@@ -83,7 +83,7 @@ is theirs.
 |---|---|---|---|
 | 0 | PR 3584, ground launches of routes leave when the station passes over the launch site | route launches from the ground | MERGED 2026-12-23 |
 | 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | MERGED 2026-12-23 (PR 3595) |
-| P | The departure turn of flights that start in an orbit, a two-lane fix of the path solver | no jump when such a loop leaves its planet | PR 3593, last lanes |
+| P | The departure turn of flights that start in an orbit, a two-lane fix of the path solver | no jump when such a loop leaves its planet | MERGED 2026-12-23 (PR 3593) |
 | 1b | The station fields of `Mission.Route*` are replaced by the trip | nothing | NEXT |
 | 2 | The planner and its table; loops get the line-up of two stations | loops leave the real station; the turned ground launch and the turned Mun path for loops too | open |
 | 3 | True transfer windows for routes (`trueWindowsFromUT`), for every route from its next launch, and routes that start on a moon; loops switched on before 1.0.6 take the new timing too | routes stop drifting off the window | open |
@@ -104,8 +104,11 @@ Every step that changes a time follows the owner's order: simulator, design docs
   transfer window in one launch, and today a unit carries only one of the two results.
 - Aimed arrivals (step 5) need step 4 too: today the arrival is fixed on the loop clock.
 - Overlapping copies (step 7) read the launches of step 4.
-- Step 3 ends the old clock of loops switched on before 1.0.6 (section 6, answer 2). The lanes that
-  guard it (`olderClock=true` in the command seam) are re-pinned or dropped in the same PR.
+- Step 3 ends the old clock of loops switched on before 1.0.6 (section 6, answer 2). What guards it
+  changes in the same PR: `EngageDepartureTurnClock` in `MissionLoopUnitBuilder.cs`, the descent trigger,
+  `ReaimKeptFirstLegLaneSpecTests`, and the lanes AT-1, TP-4, TP-9, V25M and LH-1 (`olderClock=true`).
+- To check in steps 3 and 7, read in the code and never seen in a flight: with two copies in the air, the
+  marker of an early second copy takes the turn of the launch that is flying.
 - Step 6 waits for the owner's answer on how far the planets may be off.
 
 ### 4.2 Open bugs of this area
