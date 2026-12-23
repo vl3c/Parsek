@@ -134,7 +134,7 @@ namespace Parsek
             new Dictionary<string, int>(StringComparer.Ordinal);
 
         /// <summary>
-        /// Set of all crew names appearing in any active committed recording.
+        /// Everybody who flew an active committed recording (<see cref="NoteWhoFlew"/>).
         /// Built during ProcessAction for O(1) lookups in ComputeRetiredSet
         /// and IsKerbalInAnyRecording. Includes loop recordings: the per-recording Loop
         /// toggle is visual only and a looped recording's first run is a real flight

@@ -206,6 +206,22 @@ namespace Parsek
             return seats;
         }
 
+        /// <summary>
+        /// Who sat in the seat of <paramref name="owner"/> on this flight, for a reader of the crew
+        /// end states, which are keyed by the owner, that says who flew or who died.
+        /// Both of them when the owner and his stand-in were aboard; the owner himself when the
+        /// recording does not say. Never empty.
+        /// </summary>
+        internal static List<string> WhoSatInSeatOf(Recording rec, string owner)
+        {
+            var fliers = new List<string>();
+            foreach (CrewSeat seat in ReadCrewSeats(rec))
+                if (string.Equals(seat.Owner, owner, StringComparison.Ordinal) && !fliers.Contains(seat.Flier))
+                    fliers.Add(seat.Flier);
+            if (fliers.Count == 0) fliers.Add(owner);
+            return fliers;
+        }
+
         /// <summary>The seat record of one snapshot, as owner and stand-in pairs in recorded
         /// order. Empty when there is none.</summary>
         private static List<KeyValuePair<string, string>> ReadSeatRecord(ConfigNode snapshot)
@@ -1070,7 +1086,8 @@ namespace Parsek
                 yield break;
             foreach (KeyValuePair<string, KerbalEndState> kv in rec.CrewEndStates)
                 if (kv.Value == KerbalEndState.Dead)
-                    yield return kv.Key;
+                    foreach (string flier in WhoSatInSeatOf(rec, kv.Key))
+                        yield return flier;
         }
 
         /// <summary>

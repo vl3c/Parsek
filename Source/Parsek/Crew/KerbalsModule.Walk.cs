@@ -286,21 +286,15 @@ namespace Parsek
                     $"endState={action.KerbalEndStateField} (loop replays are ghost-only, no per-cycle hold)");
             }
 
-            // Build the all-crew set for O(1) lookup in ComputeRetiredSet
-            allRecordingCrew.Add(name);
-            HashSet<string> rawCrew;
-            if (rawRecordingCrew.TryGetValue(recordingId, out rawCrew))
-            {
-                foreach (var rawName in rawCrew)
-                    allRecordingCrew.Add(rawName);
-            }
             KerbalEndState endState = action.KerbalEndStateField;
             NoteSeatedStandIns(recordingId, meta.EndUT, endState);
 
             // The flight holds the kerbal who flew it (design 9.2).
             HashSet<string> namedByRows = null;
             if (kerbalsNamedByRows != null) kerbalsNamedByRows.TryGetValue(recordingId, out namedByRows);
-            List<string> fliers = FliersOfRow(name, RecordedSeatsOf(recordingId), namedByRows);
+            List<CrewSeat> seats = RecordedSeatsOf(recordingId);
+            List<string> fliers = FliersOfRow(name, seats, namedByRows);
+            NoteWhoFlew(recordingId, seats, fliers == null ? name : null);
             if (fliers == null)
             {
                 HoldForFlight(name, meta, recordingId, endState, touristRow);
@@ -308,6 +302,19 @@ namespace Parsek
             }
             for (int i = 0; i < fliers.Count; i++)
                 HoldForFlight(fliers[i], meta, recordingId, endState, touristRow);
+        }
+
+        /// <summary>Keeps who flew a flight, for O(1) lookup in ComputeRetiredSet: the kerbals who
+        /// sat in its seats, and the one a row names that stands as it is. A flight that does not
+        /// say who sat there gives the names in its crew.</summary>
+        private void NoteWhoFlew(string recordingId, List<CrewSeat> seats, string rowName)
+        {
+            if (rowName != null) allRecordingCrew.Add(rowName);
+            for (int i = 0; seats != null && i < seats.Count; i++)
+                allRecordingCrew.Add(seats[i].Flier);
+            HashSet<string> rawCrew;
+            if (seats == null && rawRecordingCrew.TryGetValue(recordingId, out rawCrew))
+                allRecordingCrew.UnionWith(rawCrew);
         }
 
         /// <summary>

@@ -372,6 +372,8 @@ Click the "Kerbals" button in the main Parsek window to open the Kerbals window.
 
 When Parsek takes a reserved kerbal out of a craft you launched and seats his stand-in, a short on-screen message says so. Trying to dismiss a kerbal Parsek manages (reserved or standing in) shows an "Action Blocked" dialog explaining why.
 
+The Timeline (the `Lost:` rows and the crew in a launch's hover) and this window name the kerbal who sat in the seat: a stand-in's flight, or his death, is his. The Flights tab lists it under the kerbal he covers, with `(flown by <kerbal>)`.
+
 A recorded flight holds the kerbal who flew it. A stand-in's mission holds the stand-in, not the kerbal he covers: once that kerbal is home he can fly, also while the stand-in is still out. (A flight recorded by an older version that did not note who sat in the seat still holds the original kerbal.)
 
 Nobody stands in for a kerbal who is not on your crew yet. When you rewind to before you hired him, he gets a stand-in (if a recorded flight needs one) from the hire date on.

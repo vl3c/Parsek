@@ -47,12 +47,25 @@ namespace Parsek
         // ────────────────────────────────────────────────────────
 
         /// <summary>
-        /// Check if a kerbal name appears in any active committed recording's crew.
+        /// Whether the kerbal flew any active committed recording: he sat in one of its seats
+        /// (<see cref="ReadCrewSeats"/>). The owner of a seat somebody else sat in did not; a guard
+        /// that keeps a kerbal in the game asks <see cref="IsNamedInAnyRecording"/>.
         /// Uses the allRecordingCrew HashSet built during ProcessAction for O(1) lookup.
         /// </summary>
         internal bool IsKerbalInAnyRecording(string kerbalName)
         {
             return allRecordingCrew.Contains(kerbalName);
+        }
+
+        /// <summary>Whether a committed recording names the kerbal: he flew it, or its crew has his
+        /// name in a seat a stand-in sat in.</summary>
+        internal bool IsNamedInAnyRecording(string kerbalName)
+        {
+            if (string.IsNullOrEmpty(kerbalName)) return false;
+            if (IsKerbalInAnyRecording(kerbalName)) return true;
+            foreach (HashSet<string> crew in rawRecordingCrew.Values)
+                if (crew.Contains(kerbalName)) return true;
+            return false;
         }
 
         /// <summary>What the live roster knows about a kerbal, for <see cref="ResolveTraitForKerbal"/>.</summary>
