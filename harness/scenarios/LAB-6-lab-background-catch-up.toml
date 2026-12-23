@@ -1,7 +1,7 @@
 schema = 1
 id = "LAB-6-lab-background-catch-up"
 tier = "operator"
-# THE SCIENCE-LAB PROGRAM, lane LAB-6 (plan `docs/dev/research/lab-test-program-2026-10-17.md`,
+# THE SCIENCE-LAB PROGRAM, lane LAB-6 (plan `docs/dev/done/research/lab-test-program-2026-10-17.md`,
 # "LAB-6 background lab and switch back"). FIRST FLIGHT `2026-10-17_2303` PARSEK-FAIL on the
 # lane's own catch-up premise only (every product behaviour was right); re-pinned to its
 # measured values below, not re-flown.

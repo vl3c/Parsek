@@ -11,7 +11,7 @@ tier = "operator"
 # lab readings, the equality and the no-income gates are unchanged. Where the text below
 # names the committed-copy restore or the reconcile retiring the future, it describes the
 # in-session route flown before Phase 2; this block is authoritative.
-# THE SCIENCE-LAB PROGRAM, lane LAB-9a (plan `docs/dev/research/lab-test-program-2026-10-17.md`,
+# THE SCIENCE-LAB PROGRAM, lane LAB-9a (plan `docs/dev/done/research/lab-test-program-2026-10-17.md`,
 # "LAB-9a F9 mid-research"). FIRST FLIGHT `2026-10-17_2328` PARSEK-FAIL on one spec premise
 # only: the resume pin read `listhandles kind=active count=` as "recordings resumed", but for
 # kind=active that count is the BACKGROUND-member count (TestCommandListHandles.CountFromPayload

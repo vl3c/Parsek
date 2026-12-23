@@ -1,5 +1,7 @@
 # Plan: ghost RCS puffs per nozzle (todo RCS-PER-NOZZLE-RECORDING)
 
+> Archived 2026-12-23: step 1 is on main (todo RCS-PER-NOZZLE-RECORDING, closed, volume 13). Step 2 (nozzle glow) was not built; section 11 keeps why.
+
 Status: step 1 (recording and puffs) BUILT 2026-11-30 on branch `rcs-per-nozzle`, not flown;
 step 2 (nozzle glow) not started, see section 11. Planned 2026-11-30. Owner go: Vlad 2026-11-30 ("it really helps to see accurate RCS puffs
 during mission watching"), reversing the 2026-11-24 "stays a known difference" ruling.

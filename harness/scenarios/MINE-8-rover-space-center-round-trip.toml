@@ -2,7 +2,7 @@ schema = 1
 id = "MINE-8-rover-space-center-round-trip"
 tier = "nightly"
 # THE MINING PROGRAM, lane MINE-8 (Space Center round trip with converters running; plan
-# `docs/dev/research/mining-isru-test-program-2026-10-17.md`). NEVER FLOWN: its first
+# `docs/dev/done/research/mining-isru-test-program-2026-10-17.md`). NEVER FLOWN: its first
 # flight is a READING run, and the catch-up brackets below are tightened after it.
 #
 # HOST: `miner-rover-watched` (harness/tools/build_miner_rover_watched.py), MINE-9's host:

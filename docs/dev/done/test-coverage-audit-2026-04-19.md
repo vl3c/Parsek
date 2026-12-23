@@ -1,5 +1,7 @@
 # Test Coverage Audit
 
+> Archived 2026-12-23: superseded by `docs/dev/test-coverage-audit-2026-07-29.md`.
+
 Date: 2026-04-19
 Repo worktree: `C:\Users\vlad3\Documents\Code\Parsek\Parsek-audit-test-coverage`
 Branch: `audit-test-coverage-2026-04-19`

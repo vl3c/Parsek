@@ -5,7 +5,7 @@ namespace Parsek.Tests
 {
     /// <summary>
     /// Covers the rewind read-back divergence guard (audit rec #1,
-    /// docs/dev/ledger-state-reconstruction-audit.md §8): the pure two-witness floor
+    /// docs/dev/done/ledger-state-reconstruction-audit.md §8): the pure two-witness floor
     /// predicate (<see cref="KspStatePatcher.ResolveRewindDivergence"/>), the
     /// per-resource runner (<see cref="KspStatePatcher.RunRewindReadbackGuard"/>) and its
     /// logging, and the warn-only-vs-abort PatchAll integration.

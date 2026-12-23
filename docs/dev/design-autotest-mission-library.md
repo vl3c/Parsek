@@ -996,7 +996,7 @@ kerbal and accept a contract; not one of them CREDITS anything. So the two ledge
 row families a real career is mostly made of - `ScienceEarning`, produced only
 from flight science subjects via `GameStateEventConverter.ConvertScienceSubjects`,
 and the funds credit from a recovered vessel - were reachable only from a
-hand-played save. `docs/dev/plans/career-ledger-coverage.md` recorded that as a
+hand-played save. `docs/dev/done/plans/career-ledger-coverage.md` recorded that as a
 structural ceiling on any forge. These three verbs lift it.
 
 ### A.2 The three actions
@@ -1300,7 +1300,7 @@ Jumping Flea carries. That is a fixture fault of exactly the class
 `no-experiments-aboard` names ("the fixture is wrong, and re-flying it changes
 nothing"), and the terminal that fired says so in its own words ("no antenna").
 The open follow-up is therefore fixture work, not a contract change: see
-`docs/dev/plans/career-ledger-coverage.md` section 4d and the
+`docs/dev/done/plans/career-ledger-coverage.md` section 4d and the
 CAREER-FORGE-NEEDS-A-DIRECT-ANTENNA entry in `todo-and-known-bugs.md`. One
 observability improvement is worth taking with it when that wave runs: "no
 transmitter aboard" and "transmitted and nothing was credited" are the same side

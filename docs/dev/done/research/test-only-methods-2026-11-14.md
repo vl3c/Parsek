@@ -22,7 +22,7 @@ the `really-dead` rows, the tests and docs that go with the method.
 
 Files:
 
-- `docs/dev/research/test-only-methods-2026-11-14.tsv` - one row per method (656 rows since the
+- `docs/dev/done/research/test-only-methods-2026-11-14.tsv` - one row per method (656 rows since the
   really-dead removal; 773 at 24abf0dba), tab separated, ASCII. The `nTests` and `tests` cells were
   refreshed at the removal (tests deleted with a method are gone from them). Columns:
   - `module` - the `scripts/arch/modules.toml` module of the declaring type.

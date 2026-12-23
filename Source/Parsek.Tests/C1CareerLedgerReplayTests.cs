@@ -54,7 +54,7 @@ namespace Parsek.Tests
     ///   REPUTATION   45.590347290039063     45.5432281           +0.047119190039062175
     ///
     /// vs the 2026-08-09 measurement recorded in
-    /// `docs/dev/plans/career-ledger-coverage.md` Phase D:
+    /// `docs/dev/done/plans/career-ledger-coverage.md` Phase D:
     ///
     ///   FUNDS        unchanged, still bit-exact.
     ///   SCIENCE      unchanged (+90.0-shaped, same proximate cause - see below).

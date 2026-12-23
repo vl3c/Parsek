@@ -87,3 +87,5 @@ The working files of that task live outside git, in the umbrella folder
 `docs/handoff/recording-split-review/` (`atmosphere-pass-analysis.md` sections 6-8 with the case table and the owner's
 answers, `fable-whole-batch-review.md`, `q15-design.md`, `STATUS.md` with every owner ruling). This note copies the parts
 Phase 17 needs, so it stands on its own if those files are gone.
+
+> Archived 2026-12-23: the Mission Profile is built; its design is `docs/dev/design-mission-profile.md`.

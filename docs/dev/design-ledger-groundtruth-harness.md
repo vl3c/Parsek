@@ -1,7 +1,7 @@
 # Design: In-Game Ledger Ground-Truth Verification Harness
 
 **Status:** BUILT (design 2026-06-08; `Source/Parsek/InGameTests/LedgerGroundTruthHarness.cs`).
-The Problem section describes the state before it. Follow-up to `docs/dev/ledger-state-reconstruction-audit.md`
+The Problem section describes the state before it. Follow-up to `docs/dev/done/ledger-state-reconstruction-audit.md`
 recommendation #3 ("In-game ground-truth harness ... the closed loop that doesn't exist today").
 **Workflow:** this is a dev-facing test-infrastructure feature (no player-facing gameplay),
 so steps 1-2 (vision/scenarios) are compressed; the value is in the Data Model, Behavior,
