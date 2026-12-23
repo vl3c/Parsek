@@ -10,7 +10,7 @@
 # someone re-pins, so re-pin in the PR that lowers a count, and raise one only for a
 # deliberate change the PR explains.
 # 52 backward module pairs, 443 type pairs.
-# Pinned from Parsek.dll 2026-12-22
+# Pinned from Parsek.dll 2026-12-23
 
 [[backward]]
 edge = "Rewind -> Controllers"
