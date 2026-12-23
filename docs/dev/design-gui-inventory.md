@@ -2067,7 +2067,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (112 producers)
+### 3.14 Screen messages (113 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -2138,7 +2138,9 @@ multiplayer R2-02): `This Space Race save was not loaded, and nothing in it was 
 made with a newer version of Parsek.`, `A race needs the stock Kerbin, and a mod changes it in this
 game.`, `Its space centers could not be set up.`, `Its race data cannot be read.` One has joined (112,
 2026-12-23, multiplayer R2-08): `Not launched: this race does not use that launch site`
-(`Patches/RaceLaunchGuardPatch.cs`), one per refused launch, in a race save only.
+(`Patches/RaceLaunchGuardPatch.cs`), one per refused launch, in a race save only. One has joined (113,
+2026-12-23, multiplayer R3E-22): the messages of a race's exchange (`RaceSyncDriver.PostMessages`), the
+one site for all of them, in a race save only and never in flight.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2159,6 +2161,7 @@ game.`, `Its space centers could not be set up.`, `Its race data cannot be read.
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
 | Refused race load | 1 (`ParsekRaceBoot.AllowsStart`) | a race save that cannot have its space centers here; the player stays at, or goes to, the main menu |
 | Race launch rules | 1 (`Patches/RaceLaunchGuardPatch.cs`) | a launch from a site the race does not use; no stock window offers one, so it takes another mod |
+| Race exchange | 1 (`RaceSyncDriver.PostMessages`, 8 s each, `[RaceSync] Message posted: <text>`) | `<n> shared flights left the race` (`1 shared flight ...`), `<name> joined the race`, `<name> already has your look. Yours changes at the next load.`, `<name> has the same space center as you. You both keep it.`, `This game already has four players.`; each once per event, the last two once per race |
 | Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why) and the outcome of the teleport replayed after the entry reload |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |

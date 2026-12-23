@@ -99,7 +99,7 @@ namespace Parsek.Tests.Race.Sim
                     Sent.Add(request.SharedPath);
                 }
             }
-            Answer(new RaceArrival { SharedPath = request.SharedPath, Reason = reason, Proof = reason == null ? RaceHash.Proof256(bytes) : null });
+            Answer(new RaceArrival { SharedPath = request.SharedPath, Reason = reason, Proof = reason == null || reason == RaceReadReasons.OtherBytes ? RaceHash.Proof256(bytes) : null });
         }
 
         private static string Check(RaceCopyRequest request, byte[] bytes)

@@ -36,7 +36,10 @@ namespace Parsek
         internal string Reason;
         /// <summary>Of a listing: sorted, and none when there is no such folder.</summary>
         internal string[] Names;
-        /// <summary>Of a copied file.</summary>
+        /// <summary>
+        /// Of a copied file, and with <see cref="RaceReadReasons.OtherBytes"/> of the bytes that were found:
+        /// the same ones for long are no file that is still arriving.
+        /// </summary>
         internal string Proof;
     }
 

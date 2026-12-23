@@ -197,7 +197,9 @@ namespace Parsek.Tests
             }
             Assert.Equal("p/new:ok p/same:ok p/other:already-exists p/longer:already-exists p/bad:other-bytes p/gone:not-found p/named:ok p/misnamed:other-bytes race:ok none:not-found "
                 + "p/longer:too-large p/other:other-bytes", Said(all));
-            Assert.All(all, a => Assert.Equal(a.Reason == null ? proof : null, a.Proof));
+            // Of other bytes too: whether they are the same ones as the last time says whether the file still arrives.
+            string other = RaceHash.Proof256(two);
+            Assert.All(all, a => Assert.Equal(a.Reason == null ? proof : a.Reason == RaceReadReasons.OtherBytes ? other : null, a.Proof));
             Assert.Equal(one, readShared("p/new"));
             Assert.Equal(two, readShared("p/other"));
             Assert.Null(readShared("p/bad"));

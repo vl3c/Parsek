@@ -10,6 +10,15 @@ namespace Parsek
         internal const string OwnPayload = "own/payload";
         internal const string OwnTrees = OwnPayload + "/trees";
         internal const string OwnIndex = "own/index.cfg";
+        /// <summary>This player's own copy of the join record.</summary>
+        internal const string OwnPlayer = "own/" + RaceManifestCodec.PlayerFileName;
+
+        /// <summary>Which folder under <c>rivals/</c> is whose (design 6.3).</summary>
+        internal const string RivalIndex = "rivals/index.cfg";
+        // A rival's folder has the layout of the own one.
+        private const string StandingsFolder = "/standings";
+        private const string PayloadFolder = "/payload";
+        private const string TreesFolder = PayloadFolder + "/trees";
 
         /// <summary>The shared <c>race.cfg</c> as it was last read, to tell whose folder it is.</summary>
         internal const string SharedRaceCopy = "incoming/" + RaceManifestCodec.RaceFileName;
@@ -23,6 +32,34 @@ namespace Parsek
         internal static string OwnStanding(int seq)
         {
             return OwnStandings + "/" + RaceFileNames.Standing(seq);
+        }
+
+        /// <param name="shortId"><see cref="RaceIds.ShortId"/>.</param>
+        internal static string RivalFolder(string shortId)
+        {
+            return "rivals/" + shortId;
+        }
+
+        /// <param name="rival">The rival's folder, as <see cref="RivalFolder"/> gives it.</param>
+        internal static string RivalStandings(string rival)
+        {
+            return rival + StandingsFolder;
+        }
+
+        internal static string RivalPayload(string rival)
+        {
+            return rival + PayloadFolder;
+        }
+
+        internal static string RivalTrees(string rival)
+        {
+            return rival + TreesFolder;
+        }
+
+        /// <summary>Where a rival's standing or join record lies until it was judged.</summary>
+        internal static string RivalIncoming(string rival, string fileName)
+        {
+            return rival + "/incoming/" + fileName;
         }
 
         /// <summary>A player's folder in the shared folder.</summary>

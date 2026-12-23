@@ -35,9 +35,6 @@ namespace Parsek
         /// be read, are out of the committed ones meanwhile, though they are not gone.</summary>
         internal const string ReasonNotMerged = "not-merged";
 
-        private const string NodeProofs = "PROOFS";
-        private const string NodeProof = "P";
-
         // They live as long as this source, so one source serves a save across its scenes.
         private readonly PublicPayloadFailures failures = new PublicPayloadFailures();
 
@@ -143,14 +140,14 @@ namespace Parsek
         {
             var sorted = new List<Recording>(flights);
             sorted.Sort((a, b) => string.CompareOrdinal(a.RecordingId, b.RecordingId));
-            var proofs = new ConfigNode(NodeProofs);
+            var proofs = new ConfigNode(RaceTreeFile.NodeProofs);
             foreach (Recording rec in sorted)
             {
                 string prec, ghost;
                 if (!files.TryFind(rec.RecordingId, PrecFrom(rec), out _, out prec)
                     || !files.TryFind(rec.RecordingId, GhostFrom(rec), out _, out ghost))
                     return;
-                ConfigNode row = proofs.AddNode(NodeProof);
+                ConfigNode row = proofs.AddNode(RaceTreeFile.NodeProof);
                 row.AddValue(StandingCodec.KeyId, rec.RecordingId);
                 row.AddValue(StandingCodec.KeyPrec, prec);
                 row.AddValue(StandingCodec.KeyGhost, ghost);

@@ -115,7 +115,7 @@ namespace Parsek
                 bytes = StandingCodec.Write(next, inputs.RaceFormat);
             }
 
-            string hold = HoldNewStanding(inputs, latest, next);
+            string hold = HoldNewStanding(ports, inputs, latest, next);
             if (hold != null)
                 return hold;
             // Never over a file that is there: a number is given out once.
@@ -127,6 +127,11 @@ namespace Parsek
             foreach (string change in changes)
                 inputs.Memory.FirstSeenUtc.Remove(change);
             result.Outcome = SyncOutcome.Exported;
+            // By the missions: a flight of one that was flown again has not left.
+            int left = latest != null ? latest.Trees.FindAll(t => !next.Trees.Exists(n => n.Id == t.Id)).Count : 0;
+            if (left > 0)
+                result.Messages.Add(left == 1 ? "1 shared flight left the race"
+                    : left.ToString(CultureInfo.InvariantCulture) + " shared flights left the race");
             ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture,
                 "exported seq={0} flights={1} trees={2} bytes={3} digest={4} stamp={5} note={6}",
                 next.Seq, next.Recordings.Count, next.Trees.Count, bytes.Length, result.Digest,

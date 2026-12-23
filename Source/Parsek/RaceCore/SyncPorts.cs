@@ -42,6 +42,7 @@ namespace Parsek
         internal string LoggedShare;
         /// <summary>The files of missions that cannot be read whose bytes were found to be right.</summary>
         internal readonly HashSet<string> Verified = new HashSet<string>(StringComparer.Ordinal);
+        internal readonly RivalImport Rivals = new RivalImport();
     }
 
     /// <summary>What one session of the exchange starts from.</summary>
@@ -62,6 +63,10 @@ namespace Parsek
         /// standing: with one, the newest says for itself what was shared.
         /// </summary>
         internal string LastStandingDigest;
+        /// <summary>False: this game joined and does not know yet what its rivals shared. Null for a race's creator.</summary>
+        internal bool? FirstImportDone;
+        /// <summary>Null: the race has no end date.</summary>
+        internal DateTime? EndRealTime;
         /// <summary>The scan of the own mirror; <see cref="RaceSync.Run"/> keeps it true to what it writes.</summary>
         internal OwnMirrorState Mirror;
         internal SyncMemory Memory;
@@ -107,8 +112,16 @@ namespace Parsek
         internal ShareState Share;
         internal string ShareReason;
         internal int ShareLeft;
-        /// <summary>One per rival. Empty until the import (R3E-18) fills it.</summary>
+        /// <summary>
+        /// One per rival with a seat, as the import has them now; none while the shared folder is not to be
+        /// read. Their names are as the files have them: whoever shows one cleans it (<see cref="RaceText"/>).
+        /// </summary>
         internal readonly List<RivalStandingVerdict> Verdicts = new List<RivalStandingVerdict>();
+        /// <summary>Of the rivals' files: how many are here, and how many there are with those still to come ("receiving n of m").</summary>
+        internal int FilesDone;
+        internal int FilesTotal;
+        /// <summary>The look this player gets from the next load on, because an earlier joiner has the chosen one; -1 when it stays.</summary>
+        internal int NewLook = -1;
         /// <summary>The race's screen messages, for one poster to say.</summary>
         internal readonly List<string> Messages = new List<string>();
     }

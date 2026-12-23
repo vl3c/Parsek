@@ -39,6 +39,7 @@ namespace Parsek.Tests
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
             store.AddMachine(Pc);
+            folder.With("own/player.cfg", InMemoryRaceFolder.PlayerCfg(Me));
             Put("race.cfg", InMemoryRaceFolder.RaceCfg());
             Put(Mine + "player.cfg", InMemoryRaceFolder.PlayerCfg(Me));
             StartGame();
@@ -198,8 +199,8 @@ namespace Parsek.Tests
             Session();
             transport.Missing = false;
             string[] all = null;
-            // Requests: five to ask, three files and the standing, three files and the next standing.
-            for (int frames = 0; frames <= 14; frames++)
+            // Requests: five to ask, three files, the import's list of the players and the standing, three files and the next standing.
+            for (int frames = 0; frames <= 15; frames++)
             {
                 foreach (string path in store.List(Pc, Mine + "payload").Concat(store.List(Pc, Mine + "standings")).Select(f => f.Path).ToArray())
                     store.Delete(Pc, path);
@@ -215,7 +216,7 @@ namespace Parsek.Tests
                 driver.Stop();
                 Assert.False(transport.HasWork);
                 Assert.False(driver.Step());
-                Assert.Equal(frames < 9 ? 0 : frames < 13 ? 1 : 2, SharedStandings().Length);
+                Assert.Equal(frames < 10 ? 0 : frames < 14 ? 1 : 2, SharedStandings().Length);
 
                 // The game was killed before it could note what is out, or it was not.
                 if (frames % 2 == 0)

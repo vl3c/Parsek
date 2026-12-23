@@ -128,8 +128,13 @@ namespace Parsek
         /// Why the new standing is not written; null when it may be. Its flights' files are, so nothing is
         /// made twice when the hold is over.
         /// </summary>
-        private static string HoldNewStanding(SyncInputs inputs, Standing latest, Standing next)
+        private static string HoldNewStanding(SyncPorts ports, SyncInputs inputs, Standing latest, Standing next)
         {
+            if (inputs.FirstImportDone == false)
+                return ReasonFirstImport;
+            string seat = inputs.Memory.Rivals.HoldOwn(ports.Local);
+            if (seat != null)
+                return seat;
             SharedOwnFiles shared = inputs.Memory.Shared;
             if (shared != null && shared.HighestSeq > inputs.Mirror.HighestSeq)
                 return SharedNewerPrefix + RaceFileNames.Standing(shared.HighestSeq);
@@ -232,9 +237,12 @@ namespace Parsek
             SharedOwnFiles shared = inputs.Memory.Shared;
             foreach (RaceArrival arrival in ports.Transport.Drain())
             {
-                // An answer to a tick before this one says nothing now.
                 if (!shared.Open.Remove(arrival.SharedPath))
+                {
+                    // One of the import's, or an answer to a tick before this one, which says nothing now.
+                    inputs.Memory.Rivals.Take(arrival);
                     continue;
+                }
                 if (arrival.Reason == RaceReadReasons.Offline)
                     shared.Stop = arrival.Reason;
                 else if (arrival.IsListing)
@@ -247,6 +255,7 @@ namespace Parsek
             if (shared.Answered || shared.Open.Count > 0)
                 return;
             shared.Answered = true;
+            shared.IsThisRace |= shared.NoRaceFile && shared.HasPlayerFolder;
             if (shared.Stop == null && shared.NoRaceFile && !shared.HasPlayerFolder)
                 shared.Stop = ReasonNoRace;
         }
@@ -287,6 +296,8 @@ namespace Parsek
                 shared.Stop = shared.Stop ?? SharedRacePrefix + reason;
             else if (race.RaceId != inputs.RaceId)
                 shared.Stop = ReasonOtherRace;
+            else
+                shared.IsThisRace = true;
         }
 
         private static void TakeCopy(SyncPorts ports, SyncInputs inputs, RaceArrival arrival)

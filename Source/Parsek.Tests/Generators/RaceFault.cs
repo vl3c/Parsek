@@ -97,6 +97,35 @@ namespace Parsek.Tests.Generators
         /// <summary>Copies of an edited newest standing and of a trajectory as three sync programs name them.</summary>
         ConflictCopies,
         TooManyFiles,
+
+        // ----- text that no Parsek writes; the proof fits it
+
+        /// <summary>A <c>player.cfg</c> of no bytes.</summary>
+        EmptyJoinRecord,
+        StandingNotText,
+        TooManyLines,
+        TooDeep,
+        OlderRaceFormat,
+        NoPlayerId,
+
+        // ----- a flight that cannot be played, in a standing that is sound
+
+        OlderRecording,
+        /// <summary>The newest mission's tree file holds another mission.</summary>
+        WrongTree,
+        /// <summary>The newest mission's tree file proves none of its flights' files.</summary>
+        NoProofs,
+        NotInTree,
+        TwiceInTree,
+        EndsBeforeItBegins,
+        OrbitOfNoShape,
+        UnknownBody,
+        /// <summary>The newest flight's trajectory is the first one's.</summary>
+        WrongRecording,
+        EmptyTrajectory,
+        /// <summary>Few bytes that take the reader's game long: a ghost of thousands of different parts.</summary>
+        TooMuchWork,
+        GhostWithoutParts,
     }
 
     /// <summary>
@@ -299,6 +328,69 @@ namespace Parsek.Tests.Generators
                     for (int i = 0; i < OwnMirror.MaxEntries; i++)
                         Files[Standings + "desktop (" + i.ToString("D5", CultureInfo.InvariantCulture) + ").ini"] = new byte[1];
                     break;
+
+                case RaceFault.EmptyJoinRecord:
+                    Files[RaceManifestCodec.PlayerFileName] = new byte[0];
+                    break;
+                case RaceFault.StandingNotText:
+                    Append(file, new byte[] { 0xFF, (byte)'\n' });
+                    break;
+                case RaceFault.TooManyLines:
+                    Append(file, Enumerable.Repeat((byte)'\n', StandingCodec.MaxLines).ToArray());
+                    break;
+                case RaceFault.TooDeep:
+                    Append(file, Encoding.ASCII.GetBytes(string.Concat(Enumerable.Repeat("A\n{\n", RaceCfgText.MaxDepth + 1))
+                        + string.Concat(Enumerable.Repeat("}\n", RaceCfgText.MaxDepth + 1))));
+                    break;
+                case RaceFault.OlderRaceFormat:
+                    Edit(newest, s => s.RaceFormat = 0);
+                    break;
+                case RaceFault.NoPlayerId:
+                    Files[file] = StandingCodec.WithProof(Encoding.UTF8.GetBytes(
+                        Encoding.UTF8.GetString(Text(Files[file])).Replace(RaceLinkCodec.KeyPlayerId + " = ", "somebody = ")));
+                    break;
+
+                case RaceFault.OlderRecording:
+                    Edit(newest, s => NewestFlight(s).FormatVersion = 0);
+                    break;
+                case RaceFault.WrongTree:
+                    Edit(newest, s => EditTree(s, NewestFlight(s).TreeId, tree => tree.GetNode(RaceTreeFile.NodeTree).SetValue("id", "tree-x")));
+                    break;
+                case RaceFault.NoProofs:
+                    Edit(newest, s => EditTree(s, NewestFlight(s).TreeId, tree => tree.RemoveNode(RaceTreeFile.NodeProofs)));
+                    break;
+                case RaceFault.NotInTree:
+                    Edit(newest, s => EditTree(s, NewestFlight(s).TreeId, tree => tree.GetNode(RaceTreeFile.NodeTree)
+                        .RemoveNode(FlightNode(tree, NewestFlight(s).Id))));
+                    break;
+                case RaceFault.TwiceInTree:
+                    Edit(newest, s => EditTree(s, NewestFlight(s).TreeId, tree => tree.GetNode(RaceTreeFile.NodeTree)
+                        .AddNode(FlightNode(tree, NewestFlight(s).Id).CreateCopy())));
+                    break;
+                case RaceFault.EndsBeforeItBegins:
+                    Edit(newest, s => EditFlight(s, node => node.SetValue("explicitEndUT", "0")));
+                    break;
+                case RaceFault.OrbitOfNoShape:
+                    Edit(newest, s => EditFlight(s, node => node.SetValue("tOrbEcc", "1", true)));
+                    break;
+                case RaceFault.UnknownBody:
+                    Edit(newest, s => EditFlight(s, node => node.SetValue("endpointBodyName", "Nibiru", true)));
+                    break;
+                case RaceFault.WrongRecording:
+                    Edit(newest, s => Replace(s, NewestFlight(s), RaceFileNames.TrajectorySuffix, Files[TrajectoryOf(s.Recordings[0])]));
+                    break;
+                case RaceFault.EmptyTrajectory:
+                    Edit(newest, s => EditTrajectory(s, flight => { flight.Points.Clear(); flight.TrackSections.Clear(); }));
+                    break;
+                case RaceFault.TooMuchWork:
+                    var craft = new ConfigNode("VESSEL");
+                    for (int i = 0; i <= RacePayloadLimits.MaxLoadWork / RivalFlightLoader.PartFoundUnits; i++)
+                        craft.AddNode("PART").AddValue("name", "part" + i.ToString(CultureInfo.InvariantCulture));
+                    Edit(newest, s => Replace(s, NewestFlight(s), RaceFileNames.GhostSuffix, SnapshotSidecarCodec.Encode(craft)));
+                    break;
+                case RaceFault.GhostWithoutParts:
+                    Edit(newest, s => Replace(s, NewestFlight(s), RaceFileNames.GhostSuffix, SnapshotSidecarCodec.Encode(new ConfigNode("VESSEL"))));
+                    break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(fault), fault, "no damage for it");
             }
@@ -445,13 +537,22 @@ namespace Parsek.Tests.Generators
             Files[TreePath(tree)] = bytes;
         }
 
-        private void OrbitAfterTheEnd(Standing s, string number)
+        private static ConfigNode FlightNode(ConfigNode treeFile, string id)
+        {
+            return treeFile.GetNode(RaceTreeFile.NodeTree).GetNodes(RaceTreeFile.NodeRecording).Single(r => r.GetValue("recordingId") == id);
+        }
+
+        /// <summary>Changes the newest flight's node in its tree file.</summary>
+        private void EditFlight(Standing s, Action<ConfigNode> change)
         {
             StandingRecording rec = NewestFlight(s);
-            EditTree(s, rec.TreeId, file =>
+            EditTree(s, rec.TreeId, file => change(FlightNode(file, rec.Id)));
+        }
+
+        private void OrbitAfterTheEnd(Standing s, string number)
+        {
+            EditFlight(s, node =>
             {
-                ConfigNode node = file.GetNode(RaceTreeFile.NodeTree).GetNodes(RaceTreeFile.NodeRecording)
-                    .Single(r => r.GetValue("recordingId") == rec.Id);
                 node.SetValue("tOrbBody", "Kerbin", true);
                 node.SetValue("tOrbSma", number, true);
             });
@@ -459,15 +560,23 @@ namespace Parsek.Tests.Generators
 
         private void PlaceASample(Standing s, double number)
         {
+            EditTrajectory(s, flight =>
+            {
+                TrajectoryPoint point = flight.Points[0];
+                point.latitude = number;
+                flight.Points[0] = point;
+            });
+        }
+
+        private void EditTrajectory(Standing s, Action<RecordingTrajectoryPayload> change)
+        {
             StandingRecording rec = NewestFlight(s);
             byte[] file = Files[TrajectoryOf(rec)];
             var flight = new RecordingTrajectoryPayload();
             TrajectorySidecarV2.V2Header header = TrajectorySidecarV2.ParseHeader(file, TrajectorySidecarV2.MaxBodyBytes);
             TrajectorySidecarV2.ParseBody(TrajectorySidecarV2.InflateAndVerify(file, header), flight);
             TrajectorySidecarV2.ApplyFlatRule(flight, header);
-            TrajectoryPoint point = flight.Points[0];
-            point.latitude = number;
-            flight.Points[0] = point;
+            change(flight);
             var carrier = new Recording
             {
                 RecordingId = rec.Id, Points = flight.Points, OrbitSegments = flight.OrbitSegments, PartEvents = flight.PartEvents,
@@ -511,6 +620,12 @@ namespace Parsek.Tests.Generators
         private static byte[] Text(byte[] standing)
         {
             return standing.Take(Array.LastIndexOf(standing, (byte)'\n', standing.Length - 2) + 1).ToArray();
+        }
+
+        /// <summary>More text in front of the proof line, with a new proof.</summary>
+        private void Append(string standing, byte[] more)
+        {
+            Files[standing] = StandingCodec.WithProof(Text(Files[standing]).Concat(more).ToArray());
         }
 
         private void Damage(string path)

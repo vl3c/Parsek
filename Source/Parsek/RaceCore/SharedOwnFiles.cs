@@ -16,6 +16,8 @@ namespace Parsek
         /// <summary>Why nothing goes out in this tick; null while it does.</summary>
         internal string Stop;
 
+        /// <summary>The folder is this race's: by its <c>race.cfg</c>, or by this player's folder when that file is gone.</summary>
+        internal bool IsThisRace;
         /// <summary>There is no <c>race.cfg</c>.</summary>
         internal bool NoRaceFile;
         /// <summary>The folder this player joined with is there.</summary>

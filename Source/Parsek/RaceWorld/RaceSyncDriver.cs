@@ -24,6 +24,7 @@ namespace Parsek
         private const double StepMs = 2.0;
         /// <summary>A game that ends derives at most this many files a second time, and compares as many with the shared ones.</summary>
         private const int FilesPerSave = 64;
+        private const float MessageSeconds = 8f;
 
         private readonly IRaceFolder folder;
         private readonly Stopwatch frame = new Stopwatch();
@@ -64,7 +65,7 @@ namespace Parsek
             });
         }
 
-        private bool HasWork => derive != null || last != null && ports.Transport != null && ports.Transport.HasWork;
+        private bool HasWork => derive != null || last != null && ports.Transport != null && (ports.Transport.HasWork || inputs.Memory.Rivals.HasWork);
 
         /// <summary>A frame's worth of the work. False when there is none left.</summary>
         internal bool Step()
@@ -120,9 +121,42 @@ namespace Parsek
             }
             else
                 RaceSync.CopyOut(ports, inputs, last);
+            ImportSome();
             LogShare();
             if (inputs.Memory.UnsavedFiles >= FilesPerSave || !ports.Transport.HasWork)
                 SaveFiles();
+        }
+
+        private void ImportSome()
+        {
+            if (RaceSync.IsImportDue(ports, inputs, last))
+                RaceSync.BeginImport(ports, inputs);
+            bool wasFirst = RaceSync.ImportSome(inputs, last);
+            if (wasFirst)
+                NoteLocal(RaceManifestCodec.KeyFirstImportDone, "True");
+            int look = last.NewLook;
+            last.NewLook = -1;
+            if (look >= 0)
+            {
+                inputs.Look.Look = look;
+                NoteLocal(RaceManifestCodec.KeyLook, look.ToString(CultureInfo.InvariantCulture));
+            }
+            PostMessages();
+            if (!wasFirst && look < 0)
+                return;
+            Run();
+            RaceSync.ImportSome(inputs, last);
+        }
+
+        /// <summary>The one place where the race puts a message on the screen.</summary>
+        private void PostMessages()
+        {
+            foreach (string text in last.Messages)
+            {
+                ParsekLog.ScreenMessage(text, MessageSeconds);
+                ParsekLog.Info(Tag, "Message posted: " + text);
+            }
+            last.Messages.Clear();
         }
 
         /// <summary>
@@ -176,6 +210,7 @@ namespace Parsek
             if (result.Outcome == SyncOutcome.Unchanged || result.Outcome == SyncOutcome.Exported)
                 NoteDigest(result.Digest);
             LogShare();
+            PostMessages();
             if (result.Outcome == SyncOutcome.Deriving)
                 derive = ports.Own.Derive(result.PublicState, Keep);
         }
@@ -241,11 +276,15 @@ namespace Parsek
                 ParsekLog.Warn(Tag, reason);
         }
 
-        /// <summary>Notes in <c>local.cfg</c> what was shared last. Whatever else the file holds stays.</summary>
         private void NoteDigest(string digest)
         {
-            if (inputs.LastStandingDigest == digest)
-                return;
+            if (inputs.LastStandingDigest != digest && NoteLocal(RaceManifestCodec.KeyLastStandingDigest, digest))
+                inputs.LastStandingDigest = digest;
+        }
+
+        /// <summary>Notes a value in <c>local.cfg</c>. Whatever else the file holds stays.</summary>
+        private bool NoteLocal(string key, string value)
+        {
             byte[] bytes;
             string reason;
             ConfigNode node;
@@ -253,14 +292,13 @@ namespace Parsek
                 && RaceCfgText.TryParse(bytes, out node, out reason)
                 && RaceManifestCodec.TryReadLocal(node, out _, out reason))
             {
-                node.SetValue(RaceManifestCodec.KeyLastStandingDigest, digest, true);
+                node.SetValue(key, value, true);
                 if (RaceCfgText.TryFormat(node, out bytes, out reason))
                     folder.Replace(RaceManifestCodec.LocalFileName, bytes, out reason);
             }
-            if (reason == null)
-                inputs.LastStandingDigest = digest;
-            else
-                ParsekLog.Info(Tag, "last digest not noted, reason=" + reason);
+            if (reason != null)
+                ParsekLog.Info(Tag, "not noted: key=" + key + " reason=" + reason);
+            return reason == null;
         }
 
         private static void LogPublicState(PublicState state)

@@ -326,7 +326,7 @@ namespace Parsek
             }
             else if (job.Copy.Proof != null && proof != job.Copy.Proof
                 || job.NameSha != null && RaceHash.EndName(job.NameSha) != job.Copy.Name64)
-                Finish(job, RaceReadReasons.OtherBytes);
+                Finish(job, RaceReadReasons.OtherBytes, null, proof);
             else if (job.Compares)
             {
                 job.LocalProof = proof;
