@@ -125,6 +125,23 @@ namespace Parsek
             KscTailTurnLookup tailTurnLookup = null,
             double replayOffsetSeconds = 0.0,
             LoopTurnBack loopTurnBack = default(LoopTurnBack))
+            => TryInterpolateKscRecordedPose(
+                    rec, ref cachedIndex, ref cachedFrameSourceKey, targetUT, surfaceLookup, anchorLookup,
+                    out pose, bodyStateLookup, tailTurnLookup, replayOffsetSeconds, loopTurnBack)
+                && ApplyKscCircling(ref pose, rec, loopTurnBack, bodyStateLookup, tailTurnLookup);
+
+        private static bool TryInterpolateKscRecordedPose(
+            Recording rec,
+            ref int cachedIndex,
+            ref int cachedFrameSourceKey,
+            double targetUT,
+            KscSurfaceLookup surfaceLookup,
+            KscRecordedAnchorLookup anchorLookup,
+            out KscPoseResolution pose,
+            KscBodyStateLookup bodyStateLookup,
+            KscTailTurnLookup tailTurnLookup,
+            double replayOffsetSeconds,
+            LoopTurnBack loopTurnBack)
         {
             pose = KscPoseResolution.Failure("none", "recording-null", null);
             if (rec == null)
@@ -165,7 +182,8 @@ namespace Parsek
             }
 
             int targetSectionIndex = FindKscTrackSectionIndex(rec, targetUT);
-            TrackSection? targetSection = GetKscTrackSection(rec, targetSectionIndex);
+            TrackSection? targetSection = KscSectionOrShadow(
+                GetKscTrackSection(rec, targetSectionIndex), targetUT, loopTurnBack);
             bool usingSectionFrames;
             string frameSelectionFailureReason;
             List<TrajectoryPoint> frames = SelectKscInterpolationFrames(
