@@ -348,13 +348,13 @@ namespace Parsek.Tests
         // ------------------------------------------------------------------ validate-only read
 
         // TryValidatePayload decodes into a scratch payload: no Recording, so neither the
-        // heal line nor the read summary is written; the drop Warn alone, carrying the
+        // heal line nor the read summary is written; the drop line alone, carrying the
         // probe's recording id (the save gate has already matched it to the caller's).
         [Theory]
         [InlineData("flat")]
         [InlineData("section")]
         [InlineData("heal")]
-        public void ValidatePayload_WithADrop_LogsOnlyTheWarn_CarryingTheProbesId(string shape)
+        public void ValidatePayload_WithADrop_LogsOnlyTheDrop_CarryingTheProbesId(string shape)
         {
             string path = WriteDropPrec(shape, out string id);
             TrajectorySidecarProbe probe = Probe(path);
@@ -365,7 +365,7 @@ namespace Parsek.Tests
             Assert.Null(reason);
 
             AssertLogSequence(
-                "[WARN][RecordingStore] ReadBinaryTrajectoryFile: recording=" + id + " dropped 1 non-monotonic " +
+                "[VERBOSE][RecordingStore] ReadBinaryTrajectoryFile: recording=" + id + " dropped 1 non-monotonic " +
                 "flat trajectory point(s) on load (#419-class)");
         }
 
@@ -384,31 +384,28 @@ namespace Parsek.Tests
             AssertLogSequence();
         }
 
-        // The drop Warn ignores RecordingStore.SuppressLogging on both paths, as Read's always
-        // did; the read summary stays gated.
+        // RecordingStore.SuppressLogging silences the drop line on both paths, as
+        // TrajectoryTextSidecarCodec.DropBackwardPointsAfterRead does for the text files.
         [Fact]
-        public void DropWarn_IsWrittenUnderRecordingStoreSuppressLogging_ByReadAndValidate()
+        public void DropLine_IsSilentUnderRecordingStoreSuppressLogging_ByReadAndValidate()
         {
             string path = WriteFlatDropPrec();
             TrajectorySidecarProbe probe = Probe(path);
-            const string warn =
-                "[WARN][RecordingStore] ReadBinaryTrajectoryFile: recording=payload-flat-drop dropped 1 " +
-                "non-monotonic flat trajectory point(s) on load (#419-class)";
 
             RecordingStore.SuppressLogging = true;
             logLines.Clear();
             TrajectorySidecarBinary.Read(path, new Recording { RecordingId = "payload-flat-drop" }, probe);
-            AssertLogSequence(warn);
+            AssertLogSequence();
 
             logLines.Clear();
             Assert.True(TrajectorySidecarBinary.TryValidatePayload(path, probe, out _));
-            AssertLogSequence(warn);
+            AssertLogSequence();
         }
 
         // The save gate, the one production caller: a sidecar with a non-monotonic point is
-        // current, and the one line its validation writes is the Warn with the recording's id.
+        // current, and the one line its validation writes is the drop with the recording's id.
         [Fact]
-        public void SaveGate_OnADroppingSidecar_IsCurrent_AndWarnsOnceWithTheRecordingsId()
+        public void SaveGate_OnADroppingSidecar_IsCurrent_AndLogsTheDropOnceWithTheRecordingsId()
         {
             var written = new Recording
             {
@@ -435,7 +432,7 @@ namespace Parsek.Tests
                 l.Contains("ReadBinaryTrajectoryFile") || l.Contains("TryHealMalformedFlatFallbackTrajectory")).ToList();
             Assert.True(readLines.Count == 1, "got:\n" + string.Join("\n", readLines));
             Assert.Contains(
-                "[WARN][RecordingStore] ReadBinaryTrajectoryFile: recording=payload-gate-drop dropped 1 non-monotonic " +
+                "[VERBOSE][RecordingStore] ReadBinaryTrajectoryFile: recording=payload-gate-drop dropped 1 non-monotonic " +
                 "flat trajectory point(s) on load (#419-class)",
                 readLines[0]);
         }

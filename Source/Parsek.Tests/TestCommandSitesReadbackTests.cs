@@ -118,13 +118,11 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void SamplePoints_pad_and_runway_threshold_are_the_stock_points_parsek_already_holds()
+        public void SamplePoints_pad_is_the_stock_point_parsek_already_holds()
         {
             SiteSamplePoint[] points = TestCommandSitesReadback.SamplePoints;
             Assert.Equal(SpawnCollisionDetector.KscPadLatitude, points[0].Latitude);
             Assert.Equal(SpawnCollisionDetector.KscPadLongitude, points[0].Longitude);
-            Assert.Equal(SpawnCollisionDetector.KscRunwayLatitude, points[1].Latitude);
-            Assert.Equal(SpawnCollisionDetector.KscRunwayLongitude, points[1].Longitude);
         }
 
         [Fact]

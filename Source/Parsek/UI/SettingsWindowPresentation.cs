@@ -112,6 +112,94 @@ namespace Parsek
             return Mathf.Max(30f, avail / cells);
         }
 
+        /// <summary>The space a window that scrolls leaves above and below it.</summary>
+        internal const float ScreenGap = 10f;
+
+        /// <summary>The least the sections keep of a scrolling window, however low the screen.</summary>
+        internal const float LeastScrollView = 60f;
+
+        /// <summary>
+        /// Whether the window's sections scroll, and what the last Repaint measured of them. All
+        /// lengths are in scaled-root units.
+        /// </summary>
+        internal struct ScrollState
+        {
+            internal bool Scrolling;
+            /// <summary>What the scroll bar added to the window's width.</summary>
+            internal float BarWidth;
+            /// <summary>The height the window needs to show everything; 0 before it was drawn.</summary>
+            internal float FullHeight;
+            /// <summary>The part of <see cref="FullHeight"/> that never scrolls: title, help strip, buttons.</summary>
+            internal float Around;
+        }
+
+        internal struct ScrollStep
+        {
+            internal ScrollState State;
+            internal Rect Window;
+            /// <summary>The height has to be measured again, without the scroll area.</summary>
+            internal bool Refit;
+        }
+
+        /// <summary>
+        /// Decides, once per Layout pass, whether the sections scroll. They do only when the whole
+        /// window is taller than the screen; a window that fits is returned as it is.
+        ///
+        /// <para>The scroll bar widens the window instead of narrowing the sections: they need the
+        /// same width either way, so no text wraps differently, <see cref="ScrollState.FullHeight"/>
+        /// reads the same in both states, and the decision cannot flip from frame to frame.</para>
+        ///
+        /// <para>A pending fit first draws one frame without the scroll area. Only a plain window
+        /// grows to its content's width, which another interface mode can change.</para>
+        /// </summary>
+        internal static ScrollStep AdvanceScroll(
+            ScrollState state, Rect window, bool fitPending, float barWidth, float screenWidth, float screenHeight)
+        {
+            var step = new ScrollStep { State = state, Window = window };
+            bool tooTall = screenHeight > 0f && state.FullHeight > screenHeight;
+            if (state.Scrolling && (fitPending || !tooTall))
+            {
+                step.State = default(ScrollState);
+                step.Window.width -= state.BarWidth;
+                step.Refit = true;
+            }
+            else if (tooTall && !fitPending)
+            {
+                step.Window.height = screenHeight - 2f * ScreenGap;
+                if (!state.Scrolling)
+                {
+                    step.State.Scrolling = true;
+                    step.State.BarWidth = barWidth;
+                    step.Window.width += barWidth;
+                    step.Window = ParsekUiScale.PullOntoScreen(step.Window, screenWidth, screenHeight);
+                    step.Window.y = ScreenGap;
+                }
+            }
+            return step;
+        }
+
+        /// <summary>
+        /// What a Repaint pass measured. <paramref name="bottom"/> is where a plain window ends; a
+        /// scrolling one ends at the screen, so there the part around the sections stays as it was.
+        /// </summary>
+        internal static ScrollState MeasureContent(ScrollState state, float sectionsTop, float sectionsBottom, float bottom)
+        {
+            float sections = sectionsBottom - sectionsTop;
+            if (state.Scrolling)
+                state.FullHeight = state.Around + sections;
+            else
+            {
+                state.FullHeight = bottom;
+                state.Around = bottom - sections;
+            }
+            return state;
+        }
+
+        internal static float ScrollViewHeight(float windowHeight, float around)
+        {
+            return Mathf.Max(LeastScrollView, windowHeight - around);
+        }
+
         /// <summary>
         /// Whether a ghost-audio slider change that has not been persisted yet should be
         /// written now. Only once the drag is over (<paramref name="hotControl"/> is 0, no

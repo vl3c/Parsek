@@ -1069,9 +1069,8 @@ namespace Parsek
             using (SuppressionGuard.Crew())
             {
                 int standInsCreated = 0, standInsRecreated = 0;
-                int deletedUnused = 0, retiredDisplaced = 0, retainedLive = 0;
+                int deletedUnused = 0, retiredDisplaced = 0, retiredGone = 0, retainedLive = 0;
                 ApplyTombstonedRosterCleanup(roster);
-                var recreatedNames = new HashSet<string>();
 
                 // Step 1: Create missing stand-ins
                 int skippedRescuedOriginal = 0;
@@ -1242,7 +1241,6 @@ namespace Parsek
                                 else
                                 {
                                     standInsRecreated++;
-                                    recreatedNames.Add(slot.Chain[i]);
                                     ParsekLog.Info(Tag,
                                         $"Recreated stand-in '{slot.Chain[i]}' ({slot.OwnerTrait}) " +
                                         $"for slot '{slot.OwnerName}' depth {i}");
@@ -1315,17 +1313,26 @@ namespace Parsek
                     for (int i = slot.Chain.Count - 1; i >= 0; i--)
                     {
                         string standIn = slot.Chain[i];
-                        if (standIn == null) continue;
+                        // One who left the chain is gone, or a kerbal the player hired.
+                        if (standIn == null || HasLeftChain(standIn)) continue;
 
                         bool isReserved = IsReservedNow(standIn);
                         if (!IsDisplacedChainEntry(slot, i) || isReserved)
                             continue;
 
+                        ProtoCrewMember.RosterStatus rosterStatus;
                         bool usedInRecording = IsKerbalInAnyRecording(standIn);
-                        if (usedInRecording)
+                        if (usedInRecording && !roster.TryGetStatus(standIn, out rosterStatus))
+                        {
+                            retiredGone++;
+                            ParsekLog.VerboseRateLimited(Tag, "retired-gone|" + standIn,
+                                $"Stand-in '{standIn}' displaced, flew in a recording, not on the roster: stays gone");
+                        }
+                        else if (usedInRecording)
                         {
                             // Retired — keep in roster (filtered from crew dialog)
                             retiredDisplaced++;
+                            KerbalLoadRepairDiagnostics.RecordRetiredStandInKept(standIn);
                             ParsekLog.Info(Tag,
                                 $"Stand-in '{standIn}' displaced -> retired (used in recording)");
                         }
@@ -1344,7 +1351,6 @@ namespace Parsek
                         else
                         {
                             // Unused — remove from roster entirely
-                            ProtoCrewMember.RosterStatus rosterStatus;
                             if (roster.TryGetStatus(standIn, out rosterStatus)
                                 && rosterStatus == ProtoCrewMember.RosterStatus.Available
                                 && roster.TryRemove(standIn))
@@ -1373,33 +1379,11 @@ namespace Parsek
                     reservedNow++;
                     string kerbalName = kvp.Key;
                     string occupant = GetActiveOccupant(kerbalName);
+                    // A held stand-in has no slot, so he is never a key of the map, which is read
+                    // backwards to name a seat's owner (ResolveHeldStandInReplacement answers for him).
                     if (occupant != null)
                     {
                         CrewReservationManager.SetReplacement(kerbalName, occupant);
-                    }
-                }
-
-                foreach (var kvp in slots)
-                {
-                    var slot = kvp.Value;
-                    for (int i = slot.Chain.Count - 1; i >= 0; i--)
-                    {
-                        string standIn = slot.Chain[i];
-                        if (standIn == null) continue;
-
-                        bool isReserved = IsReservedNow(standIn);
-                        bool usedInRecording = IsKerbalInAnyRecording(standIn);
-                        if (!IsDisplacedChainEntry(slot, i) || isReserved || !usedInRecording)
-                            continue;
-
-                        ProtoCrewMember.RosterStatus currentStatus;
-                        if (!roster.TryGetStatus(standIn, out currentStatus))
-                            continue;
-
-                        if (recreatedNames.Contains(standIn))
-                            KerbalLoadRepairDiagnostics.RecordRetiredStandInRecreated(standIn);
-                        else
-                            KerbalLoadRepairDiagnostics.RecordRetiredStandInKept(standIn);
                     }
                 }
 
@@ -1413,7 +1397,8 @@ namespace Parsek
                     $"{reservedNow} reserved, {reservations.Count - reservedNow} released, " +
                     $"{standInsCreated} created, {standInsRecreated} recreated, " +
                     $"{deletedUnused} deleted, {retiredDisplaced} displaced, " +
-                    $"{retainedLive} retained-live");
+                    $"{retainedLive} retained-live"
+                    + (retiredGone > 0 ? $", {retiredGone} retired but gone" : ""));
             }
         }
 

@@ -24,7 +24,7 @@ namespace Parsek
         private static readonly string[] RecoveredText =
             PerState("recovered after commit (recovery ledger row, terminal ", ")");
         private static readonly string[] TerminatedText =
-            PerState("terminated by the player after commit (termination ledger row, terminal ", ")");
+            PerState("terminated or destroyed after commit (ledger row, terminal ", ")");
         private static readonly string[] UnfinalizedText =
             PerState("unfinalized recording, snapshot situation maps to terminal ", "");
 

@@ -1017,7 +1017,7 @@ namespace Parsek
             IReadOnlyList<Recording> recordings = EffectiveState.ComputeERS();
 
             IReadOnlyDictionary<string, KerbalsModule.KerbalSlot> slots =
-                kerbals != null ? kerbals.Slots : null;
+                kerbals != null ? kerbals.SlotsWithoutLeavers() : null;
             // The holds in force NOW (a Recovered flight whose end the clock has reached
             // has released its kerbal and he reads as his own status again). Each entry
             // is the same reservation object the raw map carries, so the hold flight and

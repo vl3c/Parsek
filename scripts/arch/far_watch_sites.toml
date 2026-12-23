@@ -194,6 +194,8 @@ members = [
 "Parsek.WatchModeController::ResolveWatchDistanceMeters(Parsek.GhostPlaybackState)" = { count = 2, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:620,624" }
 "Parsek.WatchModeController::SamplePostExitCameraCore(string&)" = { count = 1, codes = ["CAMERA-OK"], audit = "A WatchModeController.ExitCameraProbe.cs:113" }
 "Parsek.WatchModeController::TryResolveWatchEntryState(int32,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,Parsek.Recording&,Parsek.GhostPlaybackState&)" = { count = 2, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:1833,1839" }
+"Parsek.UncountedPartsWarning::HandleFlightReady()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "multiplayer R1-22: the warning that a flight will not score reads the vessel the player flies, and nothing while a camera drone exists" }
+"Parsek.UncountedPartsWarning::Read(Vessel)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "multiplayer R1-22: the warning that a flight will not score reads the vessel the player flies, and nothing while a camera drone exists" }
 
 [sites.IsGhostMapVessel]
 "Parsek.GhostMapPresence::IsGhostMapVessel(uint32)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Ghost/GhostMapPresence.cs:733, 735: the forwarder to the service; the guard set moved to its owning service (GhostMapVessels, multiplayer P3-02 to P3-04)" }
@@ -216,16 +218,18 @@ members = [
 "Parsek.ConverterJumpPolicy::Apply(float64,float64,string)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/ConverterJumpPolicy.cs:177" }
 "Parsek.CrewReservationManager::DescribeLiveShipCarryingCore(string)" = { count = 1, codes = ["DRONE-NA"], audit = "todo REWIND-CREW-XP-LOST-TO-STAND-IN: a stand-in aboard a real ship stays in the roster; the live vessels, a ghost map vessel is skipped and the camera drone is crewless and names nobody" }
 "Parsek.CrewReservationManager::DescribeShipCarrying(string)" = { count = 1, codes = ["DRONE-NA"], audit = "todo REWIND-CREW-XP-LOST-TO-STAND-IN: a stand-in aboard a real ship stays in the roster; the saved vessels, a ghost map vessel is skipped and the camera drone is crewless and names nobody" }
-"Parsek.CrewReservationManager::RemoveReservedEvaVessels(System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["DRONE-NA"], audit = "C Crew/CrewReservationManager.cs:773" }
+"Parsek.CrewReservationManager::ReadCrewNamesAboard(System.Collections.Generic.List`1<Vessel>)" = { count = 1, codes = ["DRONE-NA"], audit = "todo RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA: who is still aboard a live vessel after the EVA removal pass; a ghost map vessel is skipped and the camera drone is crewless" }
+"Parsek.CrewReservationManager::ReadLiveEvaVessels(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "todo RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA, the seat half: the EVA vessels the removal pass walks, a ghost map vessel skipped; the camera drone is never an EVA vessel" }
+"Parsek.CrewReservationManager::RemoveReservedEvaVessels(System.Collections.Generic.IReadOnlyDictionary`2<string,string>,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.HashSet`1<uint32>)" = { count = 1, codes = ["DRONE-NA"], audit = "C Crew/CrewReservationManager.cs:773" }
 "Parsek.FarWatchController::FindRealVesselByPid(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "far-watch-gaps 2026-11-28, item 17: the end spawn's target by pid, never a ghost map ProtoVessel (as DeferredActivateVessel); a spawned recording's pid is never the drone's" }
 "Parsek.FlightRecorder::AddLiveRecordingAnchorCandidates(Vessel,Vector3d,Parsek.Recording,int32&,int32&)" = { count = 1, codes = ["DRONE-NA"], audit = "todo LOOPED-DOCK-LIVE-STATION step 4: the active recorder's live anchor scan skips a ghost map vessel first; the drone is refused next by the shape predicate (IsGhostOrDroneVessel), so it is never an anchor candidate, in-tree or foreign" }
 "Parsek.GameStateRecorder::ResolveRescueCarrierRecordingIdLive(ProtoCrewMember)" = { count = 1, codes = ["DRONE-NA"], audit = "C GameActions/GameStateRecorder.Handlers.cs:1232" }
 "Parsek.GhostMapPresence::DescribeVessel(Vessel)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Ghost/GhostMapPresence.TargetingAndSelection.cs:479" }
 "Parsek.GhostMapPresence::RemoveAllGhostVesselsBeforeFarSwitch(Vessel)" = { count = 1, codes = ["DRONE-NA"], audit = "main after ba7cd9eb: the far Switch-To pre-stock ghost strip; a target is never the drone, and focus moves only between loaded vessels while it exists (7.3)" }
-"Parsek.GhostPlaybackLogic::AnyLiveRealVesselSharesRecordedCraft(Parsek.Recording)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/GhostPlaybackLogic.SpawnDecision.cs:819, 862" }
 "Parsek.GhostPlaybackLogic::FlagExistsAtPosition(Parsek.FlagEvent,bool)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/GhostPlaybackLogic.PartEvents.cs:1617" }
 "Parsek.GhostPlaybackLogic::RealVesselExists(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/GhostPlaybackLogic.cs:210" }
 "Parsek.GhostPlaybackLogic::RemoveStandingFlagsLive(Parsek.RemovedReplayFlags/Tombstone)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/GhostPlaybackLogic.PartEvents.cs:1509" }
+"Parsek.GhostPlaybackLogic::ScanLiveVesselsForRecordedShip(Parsek.Recording,int32&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/GhostPlaybackLogic.SpawnDecision.cs: matches a rewound recording's own number and launch guid, which the drone never carries" }
 "Parsek.GhostPlaybackLogic::ResolveLiveVesselGuid(uint32)" = { count = 1, codes = ["DRONE-NA"], audit = "C Ghost/GhostPlaybackLogic.cs:342" }
 "Parsek.KerbalsModule/KerbalRosterFacade::IsKerbalOnLiveVessel(string)" = { count = 1, codes = ["DRONE-NA"], audit = "C Crew/KerbalsModule.Roster.cs:278" }
 "Parsek.KerbalsModule/KerbalRosterFacade::IsKerbalOnVesselWithPid(string,uint64)" = { count = 1, codes = ["DRONE-NA"], audit = "C Crew/KerbalsModule.Roster.cs:325" }
@@ -380,6 +384,7 @@ guards = [
 "Parsek.ParsekScenario::OnVesselRecoveryProcessingComplete(ProtoVessel,KSP.UI.Screens.MissionRecoveryDialog,float32)" = { events = ["onVesselRecoveryProcessingComplete"], status = "guard" }
 "Parsek.ParsekScenario::OnVesselSwitching(Vessel,Vessel)" = { events = ["onVesselSwitching"], status = "guard" }
 "Parsek.ParsekScenario::OnVesselTerminated(ProtoVessel)" = { events = ["onVesselTerminated"], status = "guard" }
+"Parsek.ParsekScenario::OnVesselWillDestroyOutsideFlight(Vessel)" = { events = ["onVesselWillDestroy"], status = "exempt", reason = "returns in FLIGHT, the only scene with a far watch or its drone; the note it makes skips a ghost map vessel" }
 "Parsek.PostFlightDialogLogHost::OnVesselRecoveryProcessing(ProtoVessel,KSP.UI.Screens.MissionRecoveryDialog,float32)" = { events = ["onVesselRecoveryProcessing"], status = "exempt", reason = "names the recovered vessel in the recovery dialog log only; the drone is never recovered" }
 "Parsek.ScienceHoldingsTracker::OnCrewBoardVessel(GameEvents/FromToAction`2<Part,Part>)" = { events = ["onCrewBoardVessel"], status = "guard" }
 "Parsek.ScienceHoldingsTracker::OnCrewOnEva(GameEvents/FromToAction`2<Part,Part>)" = { events = ["onCrewOnEva"], status = "guard" }
@@ -392,3 +397,5 @@ guards = [
 "Parsek.TestCommands.ParsekTestCommandAddon::OnRecoverSeamRecoveredObserved(ProtoVessel,bool)" = { events = ["onVesselRecovered"], status = "exempt", reason = "TEST-SEAM observer; the seam refuses vessel verbs while far-watching (H7)" }
 "Parsek.TestCommands.ParsekTestCommandAddon::OnTsRecoverRecoveredObserved(ProtoVessel,bool)" = { events = ["onVesselRecovered"], status = "exempt", reason = "TEST-SEAM observer; the seam refuses vessel verbs while far-watching (H7)" }
 "Parsek.ParsekFlight::OnVesselSwitchingForFarWatch(Vessel,Vessel)" = { events = ["onVesselSwitching"], status = "exempt", reason = "far watch own camera capture at each hand-over switch (7.7); it reads the two vessels, it records nothing" }
+"Parsek.UncountedPartsWarning::HandleSituationChange(GameEvents/HostedFromToAction`2<Vessel,Vessel/Situations>)" = { events = ["onVesselSituationChange"], status = "exempt", reason = "looks at nothing while CameraDroneIdentity.Exists" }
+"Parsek.UncountedPartsWarning::HandleVesselModified(Vessel)" = { events = ["onVesselWasModified"], status = "exempt", reason = "looks at nothing while CameraDroneIdentity.Exists" }

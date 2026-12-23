@@ -1204,6 +1204,7 @@ namespace Parsek
                    string.Equals(moduleName, "ModuleRoboticServoPiston", StringComparison.Ordinal) ||
                    string.Equals(moduleName, "ModuleRoboticRotationServo", StringComparison.Ordinal) ||
                    string.Equals(moduleName, "ModuleRoboticServoRotor", StringComparison.Ordinal) ||
+                   InfernalRoboticsServo.IsServoModuleName(moduleName) ||
                    IsWheelRoboticModuleName(moduleName);
         }
 
@@ -2058,7 +2059,7 @@ namespace Parsek
             }
             var seedSets = BuildCurrentTrackingSets();
             double seedUT = Planetarium.GetUniversalTime();
-            var seedEvents = PartStateSeeder.EmitSeedEvents(seedSets, partNamesByPid, seedUT, "Recorder");
+            var seedEvents = PartStateSeeder.EmitSeedEvents(seedSets, partNamesByPid, seedUT, "Recorder", v);
             PartEvents.AddRange(seedEvents);
         }
 
@@ -2228,7 +2229,7 @@ namespace Parsek
                 PartStateSeeder.CollectPromotionPartFacts(v, activeRec.GhostVisualSnapshot);
             int emitted = PartStateSeeder.EmitPromotionStateEvents(
                 BuildCurrentTrackingSets(), facts, activeRec.PartEvents, PartEvents,
-                seedUT, lastInterestingUT, currentUT, "Recorder");
+                seedUT, lastInterestingUT, currentUT, "Recorder", v);
             ParsekLog.Verbose("Recorder",
                 $"ResetPartEventTrackingState: part state reconcile emitted {emitted} event(s) for " +
                 $"chain promotion (activeRec='{activeRecId}' parts={facts.Count} " +

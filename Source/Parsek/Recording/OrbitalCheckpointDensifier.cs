@@ -568,20 +568,7 @@ namespace Parsek
                     return false;
                 }
 
-                var orbit = new Orbit(
-                    segment.inclination,
-                    segment.eccentricity,
-                    segment.semiMajorAxis,
-                    segment.longitudeOfAscendingNode,
-                    segment.argumentOfPeriapsis,
-                    segment.meanAnomalyAtEpoch,
-                    segment.epoch,
-                    body);
-
-                // Unchanged by the same-instant lowering: still stock's Zup orbital velocity,
-                // not the world (Y-up) vector a packed boundary sample carries (open in todo
-                // COAST-CHECKPOINT-FRAME-ROTATION-RECORDER).
-                Vector3 velocity = orbit.getOrbitalVelocityAtUT(ut);
+                Vector3 velocity = CheckpointSampleVelocity(segment, ut, body);
                 point = new TrajectoryPoint
                 {
                     ut = ut,
@@ -631,6 +618,28 @@ namespace Parsek
                 Rotates = body.rotates,
                 FixedRotationAngleDeg = body.rotationAngle,
             };
+        }
+
+        /// <summary>
+        /// A densified sample's velocity: the segment's orbital velocity at the UT as a world
+        /// (Y-up) vector, the frame of every other packed sample
+        /// (<c>v.obt_velocity == orbit.vel.xzy</c>) and the one every reader of
+        /// <c>TrajectoryPoint.velocity</c> takes it in (<see cref="OrbitReseed"/>). Stock's
+        /// <c>Orbit.getOrbitalVelocityAtUT</c> returns the Zup frame. The recordings written
+        /// before 1.0.6 carry the Zup vector; nothing marks them.
+        /// </summary>
+        internal static Vector3 CheckpointSampleVelocity(OrbitSegment segment, double ut, CelestialBody body)
+        {
+            var orbit = new Orbit(
+                segment.inclination,
+                segment.eccentricity,
+                segment.semiMajorAxis,
+                segment.longitudeOfAscendingNode,
+                segment.argumentOfPeriapsis,
+                segment.meanAnomalyAtEpoch,
+                segment.epoch,
+                body);
+            return TrajectoryMath.SwizzleZupBodyRelativeToWorld(orbit.getOrbitalVelocityAtUT(ut));
         }
 
         private static CelestialBody FindBody(string bodyName)

@@ -168,6 +168,52 @@ namespace Parsek.Tests
             Assert.False(GhostPlaybackLogic.ShouldSuppressSpawnForChain(chains, ra).suppressed);
         }
 
+        // ---- GhostCommNet: one relay node per physical vessel ----
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void CommNet_ResumedShipBeforeItsDock_RelaysOnceOnlyWhenLinked(bool linked)
+        {
+            // Rewound to UT 1500: the resumed recording RA (pid 500, launch G0) is in its window,
+            // and the live vessel 500 (launch G1) is held back for the dock at 2200, so the flight
+            // host offers both as CommNet candidates.
+            if (linked) LinkResume();
+            var trees = ResumedDockTrees(G1);
+            var chains = GhostChainWalker.ComputeAllGhostChains(trees, 1500, null);
+            ChainClaimedVessel claim = Assert.Single(chains[SpawnPid].HeldBackVessels(), c => c.Pid == SpawnPid);
+            Assert.True(claim.FirstClaimUT > 1500);
+
+            var rows = new List<GhostCommNetRegistrationRow>
+            {
+                GhostCommNetManager.BuildRegistrationRow(new GhostCommNetCandidate
+                {
+                    Key = "RA",
+                    Recording = trees[0].Recordings["RA"],
+                    Eligibility = new GhostCommNetEligibility
+                    {
+                        Eligible = true, Reason = GhostCommNetMath.ReasonInWindow,
+                    },
+                }),
+                GhostCommNetManager.BuildRegistrationRow(new GhostCommNetCandidate
+                {
+                    Key = GhostCommNetMath.ChainKey(claim.Pid),
+                    ChainSnapshot = new ConfigNode("VESSEL"),
+                    VesselPid = claim.Pid,
+                    LaunchGuid = claim.LaunchGuid,
+                    Eligibility = new GhostCommNetEligibility { Eligible = true, Reason = "chain-pre-claim" },
+                }),
+            };
+            var desired = new HashSet<string>();
+            GhostCommNetMath.ResolveRegistrations(rows,
+                (int i, out string type) => { type = "Relay"; return GhostCommNetCapability.Capable; },
+                desired, null);
+
+            Assert.Contains("RA", desired);
+            // With no link row the two guids are two launches of one craft: both relay.
+            Assert.Equal(!linked, desired.Contains(GhostCommNetMath.ChainKey(SpawnPid)));
+        }
+
         [Fact]
         public void Walker_LatestLaunchFilter_KeepsLinkedClaimsTogether()
         {

@@ -48,7 +48,8 @@ namespace Parsek
         /// <summary>
         /// The player terminated the vessel in the Tracking Station after the rewind UT (a
         /// <see cref="GameActionType.VesselTerminated"/> row): held until that UT and never
-        /// back, exactly like a vessel recovered later (owner ruling Q2, 2026-12-11).
+        /// back, exactly like a vessel recovered later (owner ruling Q2, 2026-12-11). Also the
+        /// evidence of a ship another flight destroyed after it (<see cref="CollectLossClaims"/>).
         /// </summary>
         internal const string EvidenceTerminated = "terminated";
         /// <summary>
@@ -60,6 +61,9 @@ namespace Parsek
 
         /// <summary><see cref="ChangeClaim.Kind"/> of a rescue pickup claim.</summary>
         internal const string ClaimKindRescue = "rescue";
+
+        /// <summary><see cref="ChangeClaim.Kind"/> of a loss claim (<see cref="CollectLossClaims"/>).</summary>
+        internal const string ClaimKindLoss = "loss";
 
         /// <summary>Child node of the session marker holding one <see cref="ReFlyHoldEntry"/>.</summary>
         internal const string EntryNodeName = "INVOKE_HOLD";
@@ -82,6 +86,30 @@ namespace Parsek
             /// <see cref="AdoptPartWitnessedClaimLaunches"/> reads. Null otherwise.
             /// </summary>
             public List<ConfigNode> MergedSnapshots;
+            /// <summary>
+            /// Only on a loss claim: the lost ship's own recording. A save can hold the ship under
+            /// another pid and launch than the one that was lost (the first ship and the copies
+            /// Parsek put back), and it is lost in every one of them.
+            /// </summary>
+            public Recording LostShip;
+
+            /// <summary>
+            /// Pure: does this claim name the vessel (<paramref name="pid"/>, <paramref name="guid"/>)?
+            /// Its pid with a known equal launch guid, or for a loss the lost recording's ship.
+            /// </summary>
+            internal bool Names(uint pid, string guid)
+            {
+                if (Pid == pid && GuidsPositivelyEqual(LaunchGuid, guid))
+                    return true;
+                if (LostShip == null || !VesselLaunchIdentity.LiveVesselIsShipOfRecording(LostShip, pid, guid))
+                    return false;
+                ParsekLog.VerboseRateLimited(RewindVesselHold.Tag,
+                    "loss-claim-other-copy-" + pid.ToString(CultureInfo.InvariantCulture),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Destroyed ship found by its recording: rec={0} lostPid={1} heldPid={2} lossUT={3:F1}",
+                        LostShip.RecordingId, Pid, pid, UT));
+                return true;
+            }
         }
 
         /// <summary>
@@ -245,8 +273,7 @@ namespace Parsek
                 for (int c = 0; hasClaims && c < changeClaims.Count; c++)
                 {
                     ChangeClaim claim = changeClaims[c];
-                    if (claim == null || claim.Pid != pid) continue;
-                    if (!GuidsPositivelyEqual(claim.LaunchGuid, guid)) continue;
+                    if (claim == null || !claim.Names(pid, guid)) continue;
                     matched = true;
                     if (double.IsNaN(claim.UT) || claim.UT <= rewindUT) continue;
                     if (claimExempt != null && claimExempt(pid, guid, claim.RecordingId))
@@ -265,7 +292,8 @@ namespace Parsek
                     {
                         entry.FirstClaimUT = claim.UT;
                         entry.RecordingId = claim.RecordingId;
-                        entry.Evidence = claim.Kind == ClaimKindRescue ? EvidenceRescue : EvidenceChanges;
+                        entry.Evidence = claim.Kind == ClaimKindRescue ? EvidenceRescue
+                            : claim.Kind == ClaimKindLoss ? EvidenceTerminated : EvidenceChanges;
                     }
                 }
 
@@ -313,7 +341,7 @@ namespace Parsek
                 for (int c = 0; c < changeClaims.Count; c++)
                 {
                     ChangeClaim claim = changeClaims[c];
-                    if (claim == null || claim.Pid != pid || !GuidsPositivelyEqual(claim.LaunchGuid, guid)) continue;
+                    if (claim == null || !claim.Names(pid, guid)) continue;
                     if (double.IsNaN(claim.UT) || claim.UT <= rewindUT) continue;
                     if (string.IsNullOrEmpty(claim.RecordingId) || result.Contains(claim.RecordingId)) continue;
                     result.Add(claim.RecordingId);
@@ -348,6 +376,51 @@ namespace Parsek
             }
             return CollectChangeClaimsInWindow(
                 committedTrees, rewindUT, double.PositiveInfinity, claimantSkipped, out skipped);
+        }
+
+        /// <summary>
+        /// Pure: one claim per <see cref="GameActionType.VesselDestroyed"/> row of
+        /// <paramref name="ledgerActions"/> after <paramref name="rewindUT"/>: the ship is there
+        /// until that UT and never back. The claim's recording is the lost ship's; with
+        /// <paramref name="recordingOf"/> the claim names every copy of that ship
+        /// (<see cref="ChangeClaim.LostShip"/>), without it only the vessel the row carries. A
+        /// row whose flight or lost ship <paramref name="retired"/> names (superseded, or the running session's own replaced
+        /// flight: that crash has not happened, that ship is flown again) claims nothing and is
+        /// counted in <paramref name="skipped"/>.
+        /// </summary>
+        internal static List<ChangeClaim> CollectLossClaims(
+            IReadOnlyList<GameAction> ledgerActions,
+            double rewindUT,
+            Func<string, bool> retired,
+            out int skipped,
+            Func<string, Recording> recordingOf = null)
+        {
+            skipped = 0;
+            var result = new List<ChangeClaim>();
+            for (int i = 0; ledgerActions != null && i < ledgerActions.Count; i++)
+            {
+                GameAction row = ledgerActions[i];
+                if (row == null || row.Type != GameActionType.VesselDestroyed || !(row.UT > rewindUT)
+                    || string.IsNullOrEmpty(row.LostRecordingId))
+                    continue;
+                if (retired != null
+                    && (retired(row.LostRecordingId)
+                        || (!string.IsNullOrEmpty(row.RecordingId) && retired(row.RecordingId))))
+                {
+                    skipped++;
+                    continue;
+                }
+                result.Add(new ChangeClaim
+                {
+                    Pid = row.RecoveredVesselPid,
+                    LaunchGuid = row.LostVesselGuid,
+                    UT = row.UT,
+                    RecordingId = row.LostRecordingId,
+                    Kind = ClaimKindLoss,
+                    LostShip = recordingOf?.Invoke(row.LostRecordingId),
+                });
+            }
+            return result;
         }
 
         /// <summary>
@@ -740,7 +813,8 @@ namespace Parsek
         /// uses its vessel, and why. False when it uses it no more after the rewind UT. A
         /// recovery (terminal or row) and a Tracking Station termination row after the rewind
         /// UT count alike (owner ruling Q2, 2026-12-11): the vessel exists until that UT and
-        /// then leaves, and its end spawn stays refused by the row.
+        /// then leaves, and its end spawn stays refused by the row. A ship another flight
+        /// destroyed is that flight's claim (<see cref="CollectLossClaims"/>), not read here.
         /// </summary>
         internal static bool TryFirstFutureUse(
             Recording rec, IReadOnlyList<GameAction> ledgerActions, double rewindUT,

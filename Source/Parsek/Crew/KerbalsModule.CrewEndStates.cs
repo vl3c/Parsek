@@ -989,8 +989,9 @@ namespace Parsek
 
             // Reverse-map stand-in names back to originals (#254). The recording snapshot
             // may contain stand-in kerbals (e.g., Leia instead of Jeb) if a prior recording
-            // committed and swapped crew on the live vessel. Without this reverse-map, the
-            // stand-in gets reserved too, triggering a cascading chain of replacements.
+            // committed and swapped crew on the live vessel. The end states, and the crew rows
+            // made from them, are keyed by the owner of the seat; who sat there is held for the
+            // flight from the seat record and the raw crew (NoteSeatHolds).
             var replacements = CrewReservationManager.CrewReplacements;
             ReverseMapCrewNames(startingCrew, replacements, rec.VesselName);
 
@@ -1151,18 +1152,18 @@ namespace Parsek
         // ────────────────────────────────────────────────────────
 
         /// <summary>
-        /// Ensure the chain has a stand-in at every depth where the occupant is reserved.
+        /// Ensure the chain has a stand-in at every depth where the occupant is reserved or left.
         /// Stand-in names are reused from existing chain entries (deterministic).
         /// New names are generated only when a new depth is needed.
         /// </summary>
         private void EnsureChainDepth(KerbalSlot slot)
         {
             // Start with the owner. If reserved, need a stand-in at depth 0.
-            // If that stand-in is also reserved, need depth 1, etc.
+            // If that stand-in is also reserved, or left the chain, need depth 1, etc.
             string currentOccupant = slot.OwnerName;
             int depth = 0;
 
-            while (IsReservedNow(currentOccupant))
+            while (IsReservedNow(currentOccupant) || (depth > 0 && HasLeftChain(currentOccupant)))
             {
                 if (depth >= slot.Chain.Count)
                 {

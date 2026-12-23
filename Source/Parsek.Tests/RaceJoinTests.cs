@@ -527,6 +527,16 @@ namespace Parsek.Tests
             Assert.Equal(expected, RaceText.CleanName(text));
         }
 
+        [Theory]
+        [InlineData("Mun or <b>Bust</b>", "Mun or <b>Bust</b>")]
+        [InlineData(" A\u0007n\u202ea\r\n<1> ", "Ana <1>")]
+        [InlineData("<>", "<>")]
+        [InlineData("\u202e", "(no name)")]
+        public void AsTyped(string text, string expected)
+        {
+            Assert.Equal(expected, RaceText.TypedName(text));
+        }
+
         [Fact]
         public void LengthAndLines()
         {

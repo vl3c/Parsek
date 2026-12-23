@@ -116,7 +116,7 @@ namespace Parsek.Logistics
                     // Arrival: cycle has been running, transit duration has elapsed,
                     // and we have not yet emitted the pending-delivery transition.
                     if (route.CurrentCycleStartUT.HasValue
-                        && currentUT >= route.CurrentCycleStartUT.Value + route.TransitDuration
+                        && currentUT >= route.CurrentCycleStartUT.Value + route.RunSeconds
                         && !route.PendingDeliveryUT.HasValue)
                     {
                         return RouteDispatchDecision.InTransitComplete();

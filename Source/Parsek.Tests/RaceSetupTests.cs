@@ -275,8 +275,11 @@ namespace Parsek.Tests
             public bool Create(out string detail) => Step("create", out detail);
             public bool Mark(RaceLink link, out string detail) => Step("mark", out detail);
 
-            public bool Start()
+            internal bool? UnscoredAccepted;
+
+            public bool Start(bool unscoredAccepted)
             {
+                UnscoredAccepted = unscoredAccepted;
                 BeforeStart?.Invoke();
                 Steps.Add("start");
                 if (FailAt == "start" && Throws)

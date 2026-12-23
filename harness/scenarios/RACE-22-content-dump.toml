@@ -7,7 +7,8 @@ tier = "operator"
 #
 # WHAT IT DOES. At the main menu the one cell of the category RaceDev writes
 # race-content-dump.cfg into the KSP folder of the flown copy: the tech tree, every part's
-# gameplay values as numbers and hashes, upgrades, experiments, bodies, resources. It is flown three
+# gameplay values as numbers and hashes, upgrades, experiments, bodies, resources, and the physics
+# settings and planets KSP has loaded (R1-20). It is flown three
 # times when a race content table is made: the profile as provisioned, the same with ReStock
 # in GameData, the same with ReStock and ReStock+. The steps, and what to do with the three
 # files: docs/dev/plans/multiplayer/r1-mode-and-setup.md, R1-19, "Making the table".
@@ -53,7 +54,7 @@ count = { min = 0, max = 0 }
 [expectations.logContracts]
 required = [
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=RaceDev scene=MAINMENU",
-  "\\[RaceDevInGame\\] Race content dump: parts=[0-9]+ lines=[0-9]+ trees=1 path=",
+  "\\[RaceDevInGame\\] Race content dump: parts=[0-9]+ lines=[0-9]+ trees=1 physics=66 planets=17 path=",
   "\\[RaceDevInGame\\] Race content compare: table=",
 ]
 forbidden = [

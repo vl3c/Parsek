@@ -192,6 +192,101 @@ namespace Parsek.Tests
             Assert.Equal(expired.State.PassesRemaining, after.State.PassesRemaining);
         }
 
+        // ----- the scroll area of a window taller than the screen -----
+
+        private const float Bar = 16f;
+
+        /// <summary>A window whose sections need <paramref name="sections"/> px, with 40 px above and 100 px below them.</summary>
+        private static SettingsWindowPresentation.ScrollState Measured(SettingsWindowPresentation.ScrollState state, float sections)
+            => state.Scrolling
+                ? SettingsWindowPresentation.MeasureContent(state, 4f, 4f + sections, -1f)
+                : SettingsWindowPresentation.MeasureContent(state, 40f, 40f + sections, 140f + sections);
+
+        private static SettingsWindowPresentation.ScrollStep Next(SettingsWindowPresentation.ScrollState state, Rect window,
+            float screenHeight, bool fit = false, float screenWidth = 1280f)
+            => SettingsWindowPresentation.AdvanceScroll(state, window, fit, Bar, screenWidth, screenHeight);
+
+        [Theory]
+        [InlineData(510f, 720f)]   // single player, Advanced, at UI scale 1
+        [InlineData(580f, 720f)]   // exactly as tall as the screen
+        [InlineData(0f, 720f)]     // not drawn yet
+        [InlineData(5000f, 0f)]    // no screen
+        public void AWindowThatFits_IsLeftAlone(float sections, float screenHeight)
+        {
+            var window = new Rect(270f, 200f, 280f, 650f);
+            SettingsWindowPresentation.ScrollState state = sections > 0f
+                ? Measured(default(SettingsWindowPresentation.ScrollState), sections)
+                : default(SettingsWindowPresentation.ScrollState);
+            SettingsWindowPresentation.ScrollStep step = Next(state, window, screenHeight);
+            Assert.False(step.State.Scrolling);
+            Assert.False(step.Refit);
+            Assert.Equal(window, step.Window);
+        }
+
+        [Theory]
+        [InlineData(667f, 1f)]     // a race save in Advanced: 807 px
+        [InlineData(510f, 1.5f)]   // single player at the larger interface sizes
+        [InlineData(510f, 2f)]
+        public void AWindowTallerThanTheScreen_ScrollsAndStandsOnItWhole(float sections, float scale)
+        {
+            float screenWidth = 1280f / scale, screenHeight = 720f / scale;
+            var window = new Rect(600f, 200f, 280f, 140f + sections);
+            SettingsWindowPresentation.ScrollState state = Measured(default(SettingsWindowPresentation.ScrollState), sections);
+            SettingsWindowPresentation.ScrollStep step = Next(state, window, screenHeight, screenWidth: screenWidth);
+            Assert.True(step.State.Scrolling);
+            Assert.False(step.Refit);
+            // The bar widens the window; the sections keep their width.
+            Assert.Equal(280f + Bar, step.Window.width);
+            Assert.True(step.Window.y >= 0f && step.Window.yMax <= screenHeight, step.Window.ToString());
+            Assert.True(step.Window.x >= 0f && step.Window.xMax <= screenWidth, step.Window.ToString());
+            // What stands around the sections has its full height beside them.
+            float view = SettingsWindowPresentation.ScrollViewHeight(step.Window.height, step.State.Around);
+            Assert.Equal(step.Window.height, view + 140f);
+            Assert.True(view < sections);
+        }
+
+        [Fact]
+        public void TheDecisionHolds_FrameAfterFrame_AndWhereThePlayerDragsIt()
+        {
+            SettingsWindowPresentation.ScrollStep step = Next(
+                Measured(default(SettingsWindowPresentation.ScrollState), 581f), new Rect(270f, 0f, 280f, 721f), 720f);
+            step.Window.x = 40f;
+            step.Window.y = 300f;
+            for (int frame = 0; frame < 5; frame++)
+            {
+                step = Next(Measured(step.State, 581f), step.Window, 720f);
+                Assert.True(step.State.Scrolling);
+                Assert.False(step.Refit);
+                Assert.Equal(new Rect(40f, 300f, 280f + Bar, 700f), step.Window);
+                Assert.Equal(721f, step.State.FullHeight);
+            }
+        }
+
+        [Fact]
+        public void ContentThatFitsAgain_AndAModeSwitch_TakeTheScrollAreaAway()
+        {
+            SettingsWindowPresentation.ScrollStep on = Next(
+                Measured(default(SettingsWindowPresentation.ScrollState), 667f), new Rect(270f, 0f, 280f, 807f), 720f);
+            foreach (SettingsWindowPresentation.ScrollStep off in new[]
+            {
+                Next(Measured(on.State, 400f), on.Window, 720f),            // fewer sections
+                Next(Measured(on.State, 667f), on.Window, 1080f),           // a larger screen or a smaller scale
+                Next(Measured(on.State, 667f), on.Window, 720f, fit: true), // another mode: measured without it first
+            })
+            {
+                Assert.False(off.State.Scrolling);
+                Assert.True(off.Refit);
+                Assert.Equal(280f, off.Window.width);
+                Assert.Equal(0f, off.State.FullHeight);
+            }
+        }
+
+        [Fact]
+        public void ALowScreen_KeepsSomeOfTheSections()
+        {
+            Assert.Equal(SettingsWindowPresentation.LeastScrollView, SettingsWindowPresentation.ScrollViewHeight(150f, 140f));
+        }
+
         [Fact]
         public void ASecondRequestReArmsAgainstTheHeightItFindsNow()
         {

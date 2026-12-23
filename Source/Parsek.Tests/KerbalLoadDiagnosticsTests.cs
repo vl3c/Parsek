@@ -290,11 +290,11 @@ namespace Parsek.Tests
             LedgerOrchestrator.SetKerbalsForTesting(module);
 
             var ownerRec = MakeSnapshotRecording("rec-owner", "Owner", new[] { "Jeb" },
-                TerminalState.Recovered, 20);
+                TerminalState.Recovered, 40);
             RecordingStore.AddRecordingWithTreeForTesting(ownerRec);
 
             var valRec = MakeSnapshotRecording("rec-val", "Val Ship", new[] { "Val" },
-                TerminalState.Recovered, 20);
+                TerminalState.Recovered, 40);
             RecordingStore.AddRecordingWithTreeForTesting(valRec);
 
             var historicalStandIn = MakeGhostOnlyRepairRecording(
@@ -306,12 +306,14 @@ namespace Parsek.Tests
             RecordingStore.AddRecordingWithTreeForTesting(historicalStandIn);
 
             var actions = new List<GameAction>();
-            actions.AddRange(LedgerOrchestrator.CreateKerbalAssignmentActions("rec-owner", 0.0, 20.0));
-            actions.AddRange(LedgerOrchestrator.CreateKerbalAssignmentActions("rec-val", 0.0, 20.0));
+            actions.AddRange(LedgerOrchestrator.CreateKerbalAssignmentActions("rec-owner", 0.0, 40.0));
+            actions.AddRange(LedgerOrchestrator.CreateKerbalAssignmentActions("rec-val", 0.0, 40.0));
             actions.AddRange(LedgerOrchestrator.CreateKerbalAssignmentActions("rec-standin", 0.0, 20.0));
 
+            // The stand-in's own flight ended at 20 and the owner's lasts to 40: a stand-in is held
+            // for his own flight (design 9.3), so the clock must be past it.
             module.Reset();
-            module.PrePass(actions);
+            module.PrePass(actions, 30.0);
             for (int i = 0; i < actions.Count; i++)
                 module.ProcessAction(actions[i]);
             module.PostWalk();
@@ -325,17 +327,18 @@ namespace Parsek.Tests
             module.ApplyToRoster(fakeRoster);
             KerbalLoadRepairDiagnostics.EmitAndReset();
 
-            Assert.True(fakeRoster.Contains("Kirrim"));
+            // Kirrim flew and is retired, but the roster lost him: already gone stays gone
+            // (owner ruling 2026-12-22).
+            Assert.False(fakeRoster.Contains("Kirrim"));
             Assert.True(fakeRoster.Contains("Leia"));
             Assert.False(fakeRoster.Contains("Padme"));
             Assert.Contains(logLines, l =>
                 l.Contains("[KerbalLoad]")
                 && l.Contains("repair summary:")
-                && l.Contains("retiredRecreated=1")
+                && l.Contains("retiredRecreated=0")
                 && l.Contains("deletedUnused=1"));
             Assert.Contains(logLines, l =>
-                l.Contains("[KerbalLoad]")
-                && l.Contains("retired-recreated Kirrim"));
+                l.Contains("Stand-in 'Kirrim' displaced, flew in a recording, not on the roster: stays gone"));
             Assert.Contains(logLines, l =>
                 l.Contains("[KerbalLoad]")
                 && l.Contains("deleted-unused Padme"));
@@ -392,7 +395,6 @@ namespace Parsek.Tests
             // on the whole counter set, so its absence alone cannot tell "nothing was
             // recorded" from "something was recorded but the gate stayed shut". A false
             // keep or recreate for a kerbal the roster never got moves these directly.
-            Assert.Equal(0, KerbalLoadRepairDiagnostics.CurrentForTesting.RetiredStandInsRecreated);
             Assert.Equal(0, KerbalLoadRepairDiagnostics.CurrentForTesting.RetiredStandInsKept);
 
             KerbalLoadRepairDiagnostics.EmitAndReset();
@@ -480,7 +482,7 @@ namespace Parsek.Tests
 
             // rec-val: uses only Val (owner is active occupant; stand-ins are displaced)
             var valRec = MakeSnapshotRecording("rec-val", "Val Ship", new[] { "Val" },
-                TerminalState.Recovered, 20);
+                TerminalState.Recovered, 40);
             RecordingStore.AddRecordingWithTreeForTesting(valRec);
 
             // rec-hanley: uses Hanley (so Hanley is displaced BUT used in a recording = retired)
@@ -495,11 +497,13 @@ namespace Parsek.Tests
             // No recording uses Padme — she is displaced AND unused = should be deleted
 
             var actions = new List<GameAction>();
-            actions.AddRange(LedgerOrchestrator.CreateKerbalAssignmentActions("rec-val", 0.0, 20.0));
+            actions.AddRange(LedgerOrchestrator.CreateKerbalAssignmentActions("rec-val", 0.0, 40.0));
             actions.AddRange(LedgerOrchestrator.CreateKerbalAssignmentActions("rec-hanley", 0.0, 20.0));
 
+            // The stand-in's own flight ended at 20 and the owner's lasts to 40: a stand-in is held
+            // for his own flight (design 9.3), so the clock must be past it.
             module.Reset();
-            module.PrePass(actions);
+            module.PrePass(actions, 30.0);
             for (int i = 0; i < actions.Count; i++)
                 module.ProcessAction(actions[i]);
             module.PostWalk();

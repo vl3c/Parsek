@@ -420,13 +420,13 @@ namespace Parsek.Patches
 
         /// <summary>
         /// Whether the menu offers Set As Target. Not in a Mission Rewatch flight
-        /// (docs/dev/design-mission-rewatch.md 12 item 6): there is no player ship there, the
-        /// active vessel is the camera drone, so a target would be the drone's and nothing
-        /// reads it.
+        /// (docs/dev/design-mission-rewatch.md 12 item 6) and not while a far watch's camera drone
+        /// flies: the active vessel is the drone then, stock's <c>SetVesselTarget</c> gives the
+        /// target to it, and the hand-back brings the ship back with the target it had.
         /// </summary>
-        internal static bool ShowsSetAsTarget(bool rewatchFlight)
+        internal static bool ShowsSetAsTarget(bool rewatchFlight, bool cameraDroneFlies)
         {
-            return !rewatchFlight;
+            return !rewatchFlight && !cameraDroneFlies;
         }
 
         /// <summary>
@@ -437,7 +437,7 @@ namespace Parsek.Patches
         {
             int recIndex = GhostMapPresence.FindRecordingIndexByVesselPid(v.persistentId);
             string vesselName = v.vesselName ?? "Ghost";
-            bool showSetAsTarget = ShowsSetAsTarget(CameraDroneIdentity.RewatchNoShip);
+            bool showSetAsTarget = ShowsSetAsTarget(CameraDroneIdentity.RewatchNoShip, CameraDroneIdentity.Exists);
             string currentWatchReason = string.Empty;
             System.Func<GhostMapWatchAction> resolveCurrentWatchAction = () =>
             {
@@ -538,7 +538,10 @@ namespace Parsek.Patches
                 $"Ghost icon clicked: '{vesselName}' pid={v.persistentId} recIndex={recIndex} via={source}");
             if (!showSetAsTarget)
                 ParsekLog.Verbose("GhostMap",
-                    $"Ghost icon menu: Set As Target hidden for '{vesselName}' recIndex={recIndex}: a Mission Rewatch flight has no ship to target from");
+                    $"Ghost icon menu: Set As Target hidden for '{vesselName}' recIndex={recIndex}: " +
+                    (CameraDroneIdentity.RewatchNoShip
+                        ? "a Mission Rewatch flight has no ship to target from"
+                        : "the far watch's camera drone is the active vessel"));
 
             return entries;
         }

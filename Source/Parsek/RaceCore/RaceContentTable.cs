@@ -153,6 +153,15 @@ namespace Parsek
         internal readonly Dictionary<string, string> Bodies = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>Each stock resource's <see cref="ResourceValues"/> by name.</summary>
         internal readonly Dictionary<string, string> Resources = new Dictionary<string, string>(StringComparer.Ordinal);
+        /// <summary>Stock's physics settings and planets. Numbers, and compared as numbers (<see cref="RaceWorldValues.Near"/>).</summary>
+        internal readonly RaceWorldReading World = new RaceWorldReading();
+
+        /// <summary>The part of this name when it counts in a race with these part sets, else null. The base game's always count.</summary>
+        internal RaceContentPart CountedPart(string name, ICollection<string> partSets)
+        {
+            RaceContentPart part;
+            return Parts.TryGetValue(name, out part) && (part.Set == BaseSet || partSets.Contains(part.Set)) ? part : null;
+        }
 
         /// <summary>
         /// What a resource is, as a line of the dump and the table holds it behind the name: the loaded
@@ -163,6 +172,27 @@ namespace Parsek
         {
             return string.Join("|", new[] { density, unitCost, specificHeat }
                 .Select(v => ((double)v).ToString("R", CultureInfo.InvariantCulture)).Concat(new[] { flowMode, transferMode }));
+        }
+
+        /// <summary>A <c>PARTUPGRADE</c> of the game as a line of the dump and the table holds it behind the name.</summary>
+        internal static string UpgradeValues(ConfigNode upgrade)
+        {
+            return GameplayFingerprint.Clean(upgrade.GetValue("techRequired")) + "|"
+                + GameplayFingerprint.Normalize(upgrade.GetValue("entryCost") ?? "0");
+        }
+
+        /// <summary>The same for an <c>EXPERIMENT_DEFINITION</c>.</summary>
+        internal static string ExperimentValues(ConfigNode definition)
+        {
+            return GameplayFingerprint.Normalize(definition.GetValue("baseValue") ?? "0") + "|"
+                + GameplayFingerprint.Normalize(definition.GetValue("scienceCap") ?? "0") + "|"
+                + GameplayFingerprint.Normalize(definition.GetValue("dataScale") ?? "1");
+        }
+
+        /// <summary>The same for a body's science multipliers, landed first and recovery last.</summary>
+        internal static string BodyValues(params float[] multipliers)
+        {
+            return string.Join("|", multipliers.Select(m => ((double)m).ToString("R", CultureInfo.InvariantCulture)));
         }
 
         /// <summary>
@@ -195,7 +225,8 @@ namespace Parsek
                 }
             }
             reason = string.IsNullOrEmpty(read.Id) || read.Nodes.Count == 0 || read.Parts.Count == 0 || read.Resources.Count == 0
-                || read.Parts.Values.Any(p => p.Versions.Count == 0) ? "incomplete" : null;
+                || read.Parts.Values.Any(p => p.Versions.Count == 0) || read.World.Physics.Count != RaceWorldValues.PhysicsNames.Count
+                || !new HashSet<string>(read.Bodies.Keys, StringComparer.Ordinal).SetEquals(read.World.Planets.Keys) ? "incomplete" : null;
             if (reason == null)
                 table = read;
             return reason == null;
@@ -225,6 +256,11 @@ namespace Parsek
                     return TryAddRest(Bodies, cells);
                 case "resource":
                     return TryAddRest(Resources, cells);
+                case "physics":
+                    int values;
+                    return RaceWorldValues.PhysicsNames.TryGetValue(cells[0], out values) && TryAddWorld(World.Physics, cells, values);
+                case "world":
+                    return TryAddWorld(World.Planets, cells, RaceWorldValues.PlanetValues.Length);
                 case "part":
                     if (cells.Length != 2 || Parts.ContainsKey(cells[0])
                         || (cells[1] != BaseSet && Array.IndexOf(RacePartSets.All, cells[1]) < 0))
@@ -252,6 +288,15 @@ namespace Parsek
                 default:
                     return false;
             }
+        }
+
+        private static bool TryAddWorld(Dictionary<string, double[]> into, string[] cells, int count)
+        {
+            double[] values;
+            if (into.ContainsKey(cells[0]) || !RaceWorldValues.TryReadLine(cells.Skip(1), count, out values))
+                return false;
+            into.Add(cells[0], values);
+            return true;
         }
 
         private static bool TryAddRest(Dictionary<string, string> into, string[] cells)

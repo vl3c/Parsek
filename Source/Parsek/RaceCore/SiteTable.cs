@@ -15,7 +15,7 @@ namespace Parsek
         internal const double StockGroundHeightMeters = 66.0;
 
         /// <summary>The two ends of the runway's own surface, measured in the game (spike S4a). Its
-        /// west end lies some 100 m outside the threshold that <see cref="HomeSpaceCenter"/>
+        /// west end lies some 160 m outside the start spot that <see cref="HomeSpaceCenter"/>
         /// names.</summary>
         internal const double StockRunwayWestLatitude = -0.0485;
         internal const double StockRunwayWestLongitude = -74.7395;
@@ -46,9 +46,9 @@ namespace Parsek
         internal readonly double PadLatitude;
         internal readonly double PadLongitude;
 
-        /// <summary>The runway's west threshold, where stock sets a plane down.</summary>
-        internal readonly double RunwayThresholdLatitude;
-        internal readonly double RunwayThresholdLongitude;
+        /// <summary>The spot stock puts a Runway launch on (<see cref="HomeSpaceCenter"/>).</summary>
+        internal readonly double RunwayStartLatitude;
+        internal readonly double RunwayStartLongitude;
 
         /// <summary>The pad circle and the runway strip, each with its margin (design 7.3); the
         /// only definition of a race's launch areas. Test with
@@ -79,8 +79,8 @@ namespace Parsek
             HeightAboveStockMeters = groundHeightMeters - StockGroundHeightMeters;
             PadLatitude = HomeSpaceCenter.StockPadLatitude;
             PadLongitude = Shifted(HomeSpaceCenter.StockPadLongitude, shift);
-            RunwayThresholdLatitude = HomeSpaceCenter.StockRunwayThresholdLatitude;
-            RunwayThresholdLongitude = Shifted(HomeSpaceCenter.StockRunwayThresholdLongitude, shift);
+            RunwayStartLatitude = HomeSpaceCenter.StockRunwayStartLatitude;
+            RunwayStartLongitude = Shifted(HomeSpaceCenter.StockRunwayStartLongitude, shift);
             LaunchAreas = new[]
             {
                 LaunchArea.Circle(PadLatitude, PadLongitude, PadAreaRadiusMeters),

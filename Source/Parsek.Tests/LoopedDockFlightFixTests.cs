@@ -61,7 +61,7 @@ namespace Parsek.Tests
             VesselNameStore.ResetForTesting();
         }
 
-        internal sealed class SaveStations : IBodyInfo, IStationGeometrySource
+        internal sealed class SaveStations : IBodyInfo, IStationGeometrySource, IBodyOrbitLimitsSource
         {
             public readonly Dictionary<uint, StationLiveOrbit> Live = new Dictionary<uint, StationLiveOrbit>();
             public readonly List<TestLiveVessel> Vessels = new List<TestLiveVessel>();
@@ -75,6 +75,12 @@ namespace Parsek.Tests
             public double GravParameter(string b) => b == "Kerbin" ? StationMeetingPointTests.KerbinMu : double.NaN;
             public double Radius(string b) => StationMeetingPointTests.KerbinRadius;
             public BodyRotation? BodyRotationOf(string bodyName) => StationMeetingPointTests.Bodies(bodyName);
+
+            public bool TryGetOrbitLimits(string bodyName, out BodyOrbitLimits limits)
+            {
+                limits = bodyName == "Kerbin" ? StationLadderDirectCoastTests.Kerbin() : default(BodyOrbitLimits);
+                return bodyName == "Kerbin";
+            }
 
             private bool TryFind(uint pid, string guid, out StationLiveOrbit found)
             {

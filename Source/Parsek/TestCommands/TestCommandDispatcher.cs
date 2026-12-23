@@ -948,7 +948,9 @@ namespace Parsek.TestCommands
                 {
                     // Never silently discard an in-flight recording, and never overlap loads.
                     //
-                    // RF-3/A1, THE ONE OPT-IN: `allowLiveRecorder=refly` lets the load
+                    // RF-3/A1, THE ONE OPT-IN. `allowLiveRecorder=quickload` is the player's F9
+                    // during an ordinary recording (only with playerLoad=true, only while no
+                    // re-fly marker is live). `allowLiveRecorder=refly` lets the load
                     // past the recording-active guard, and ONLY when a re-fly session
                     // marker is live. That state - a reload on top of a running re-fly
                     // recorder - is a state ORDINARY PLAY reaches (F5/F9 mid re-fly; see
@@ -959,24 +961,25 @@ namespace Parsek.TestCommands
                     // exists to describe.
                     //
                     // THE GUARD IS UNCHANGED FOR EVERY OTHER CALLER, in both directions.
-                    // Without the arg, a live recorder still refuses. WITH the arg but no
-                    // marker, a live recorder still refuses with the SAME token - the arg
-                    // buys nothing on its own, so it cannot become a habit that quietly
-                    // erases the guard from lanes that are not mid-re-fly. And a
+                    // Without the arg, a live recorder still refuses. WITH the arg in a state
+                    // it does not name, a live recorder still refuses with the SAME token -
+                    // so it cannot become a habit that quietly erases the guard. And a
                     // mis-spelled value is REJECTED rather than ignored, so an opt-in that
                     // did not parse can never read as a load that was simply refused.
-                    bool allowLiveRecorderReFly;
                     if (!TestCommandLoadGame.TryParseAllowLiveRecorder(
-                            Arg(parsed, "allowLiveRecorder"), out allowLiveRecorderReFly))
+                            Arg(parsed, "allowLiveRecorder"), out LiveRecorderOptIn liveRecorderOptIn))
                         return DispatchResult.Reject(
                             TestCommandLoadGame.AllowLiveRecorderArgInvalidReason);
                     // playerLoad= (design-load-restores-the-save.md 4.1): parsed before the
                     // state terms, so a typo is an arg refusal on the first step and is never
                     // masked by recording-active / load-in-flight. It relaxes no guard.
                     if (!TestCommandLoadGame.TryParsePlayerLoad(
-                            Arg(parsed, TestCommandLoadGame.PlayerLoadKey), out _))
+                            Arg(parsed, TestCommandLoadGame.PlayerLoadKey), out bool playerLoad))
                         return DispatchResult.Reject(
                             TestCommandLoadGame.PlayerLoadArgInvalidReason);
+                    if (TestCommandLoadGame.DecideLiveRecorderOptIn(liveRecorderOptIn, playerLoad) != null)
+                        return DispatchResult.Reject(
+                            TestCommandLoadGame.AllowLiveRecorderNeedsPlayerLoadReason);
                     // backupFault= (pre-Parsek backup hold): the same fail-closed spelling
                     // check, before the state terms. It relaxes no guard.
                     if (!TestCommandLoadGame.TryParseBackupFault(
@@ -994,8 +997,14 @@ namespace Parsek.TestCommands
                         TestCommandLoadGame.DecideLoadFaultScene(loadFaultPhase, state.Scene);
                     if (loadFaultSceneRefusal != null)
                         return DispatchResult.Reject(loadFaultSceneRefusal);
+                    // unscoredConfirm= (multiplayer R1-20): the same fail-closed spelling check.
+                    if (!TestCommandRaceSetup.TryParseUnscoredConfirm(
+                            Arg(parsed, TestCommandRaceSetup.UnscoredConfirmKey), out _))
+                        return DispatchResult.Reject(
+                            TestCommandLoadGame.UnscoredConfirmArgInvalidReason);
                     if (state.Recording
-                        && !(allowLiveRecorderReFly && state.ActiveReFlyMarker))
+                        && !TestCommandLoadGame.AdmitsLiveRecorder(
+                            liveRecorderOptIn, state.ActiveReFlyMarker))
                         return DispatchResult.Reject("recording-active");
                     if (state.LoadInFlight)
                         return DispatchResult.Reject("load-in-flight");

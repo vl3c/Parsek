@@ -205,6 +205,37 @@ namespace Parsek.Tests
             Assert.Equal("terrain, no collider hit", spot.GroundSource);
         }
 
+        // ---- a de-overlap nudge ----
+
+        // The nudge goes to 100 m north. Red before the fix: the ship kept its altitude, so 30 m
+        // downhill left it 30 m up, and uphill only the root was lifted clear (2 m).
+        [Theory]
+        [InlineData(100.0, 70.0, 120.0, false, 90.0)]    // downhill, no scenery loaded there
+        [InlineData(100.0, 70.0, 120.0, true, 90.0)]     // downhill, loaded: the same height
+        [InlineData(100.0, 130.0, 120.0, false, 150.0)]  // uphill: the whole rocket, not its pod
+        [InlineData(100.0, 100.0, 120.0, false, 120.0)]  // level ground: nothing moves
+        [InlineData(100.0, 100.0, 90.0, false, 120.5)]   // buried: lifted to its standing height
+        [InlineData(-200.0, -230.0, -180.0, false, -210.0)] // a basin below the datum
+        public void NudgedLandedShip_FollowsTheGround(
+            double fromGround, double toGround, double recordedAlt, bool loaded, double expected)
+        {
+            Recording rec = Rocket(fromGround);
+            double toLat = 100.0 / MetresPerDegree;
+            double alt = InWorld(x => x < 50.0 ? fromGround : toGround,
+                x => loaded ? new[] { toGround } : new double[0], false, body =>
+                    VesselSpawner.ReFloorNudgedSurfaceSpawnAltitude(
+                        rec, 3, body, 0.0, 0.0, toLat, 0.0, recordedAlt, Upright, "test"));
+            Assert.Equal(expected, alt, 6);
+        }
+
+        [Theory]
+        [InlineData(5.0, 2.0, -8.0, true, 3.0)]     // off the beach: to the sea level, not the sea floor
+        [InlineData(5.0, 2.0, -8.0, false, -5.0)]   // no sea there
+        [InlineData(-5.0, -8.0, -10.0, true, -7.0)] // parked on the sea floor: stays on it
+        [InlineData(5.0, double.NaN, 1.0, true, 5.0)]
+        public void ShiftAltitudeWithGround_KeepsTheHeight(double alt, double from, double to, bool ocean, double expected)
+            => Assert.Equal(expected, VesselSpawner.ShiftAltitudeWithGround(alt, from, to, ocean), 6);
+
         // ---- the ground ray ----
 
         [Theory]

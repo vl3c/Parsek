@@ -155,7 +155,7 @@ namespace Parsek
             memberStartUT = unit.MemberStartUT(recordingIndex, memberStartUT);
             memberEndUT = unit.MemberEndUT(recordingIndex, memberEndUT);
 
-            double span = unit.SpanEndUT - unit.SpanStartUT;
+            double span = GhostPlaybackLogic.PlayedSpanSeconds(unit);
             bool memberHasFall = GhostPlaybackLogic.MemberHasLoopFall(unit, memberEndUT);
 
             // Self-overlap: the mission relaunches every OverlapCadenceSeconds, so watch must pin the
@@ -541,6 +541,21 @@ namespace Parsek
             // pose. Contiguous members (StartUT == activationStartUT) are unaffected.
             if (TryHideUnitMemberBeforeActivation(i, traj, f, ctx, unit, unitKey, spanLoopUT, state, ghostActive))
                 return;
+
+            // (4a') A direct hop's extra laps: while the shared clock is held this member's orbit is
+            // read this many seconds ahead (0 for every other launch, member and section). Set
+            // before the warp gate and the first placement, so a zone query and a ghost created
+            // this frame read it too. The station approach carrier reads its own drawn instant's.
+            double coastLead;
+            if (approachFrame.IsActive)
+                coastLead = approachFrame.CoastLeadSeconds != 0.0
+                    && GhostPlaybackLogic.MemberFliesOrbitAt(traj, approachFrame.PositionUT)
+                        ? approachFrame.CoastLeadSeconds : 0.0;
+            else
+                coastLead = descentMember ? 0.0
+                    : GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
+                        unit, ctx.currentUT, spanLoopUT, traj);
+            SetCoastLeadScope(state, coastLead);
 
             // (4b) This member renders. Warp suppression on the live member (edge 12): the unit
             // uses the same per-frame render path, so the same warp gate applies at spanLoopUT.
@@ -1057,10 +1072,8 @@ namespace Parsek
             {
                 // The wait between cycles (cadence greater than span): render nothing this frame.
                 ParsekLog.VerboseRateLimited(
-                    "Engine", unitKey + "-tail",
-                    "Chain-loop unit owner=" + unit.OwnerIndex.ToString(CultureInfo.InvariantCulture)
-                        + " in inter-cycle wait at loopUT=" + spanLoopUT.ToString("F2", CultureInfo.InvariantCulture)
-                        + " - all members hidden",
+                    "Engine", $"{unitKey}-tail", CultureInfo.InvariantCulture,
+                    $"Chain-loop unit owner={unit.OwnerIndex} in inter-cycle wait at loopUT={spanLoopUT:F2} - all members hidden",
                     5.0);
             }
             else
@@ -1069,23 +1082,17 @@ namespace Parsek
                 // (the member was Render before the forced hide), so name the real reason instead of the
                 // misleading "outside its window". Distinct keys too, so a genuine out-of-window hide of
                 // the same member is never deduped away behind a handoff or landed line (or vice versa).
+                // Every hidden member asks every frame: interpolated operands, so a dropped line builds nothing.
+                string hideKey = DescribeUnitMemberHide(
+                    hiddenForDescentHandoff, hiddenAfterLanding, "-landed-hide-", "-handoff-hide-", "-hide-");
+                string hideWhy = DescribeUnitMemberHide(
+                    hiddenForDescentHandoff, hiddenAfterLanding,
+                    " landed (journey over until the next cycle; window [",
+                    " descent handoff (unit descent playing; window [",
+                    " outside its window [");
                 ParsekLog.VerboseRateLimited(
-                    "Engine",
-                    unitKey + DescribeUnitMemberHide(
-                            hiddenForDescentHandoff, hiddenAfterLanding,
-                            "-landed-hide-", "-handoff-hide-", "-hide-")
-                        + i.ToString(CultureInfo.InvariantCulture),
-                    "Chain-loop unit owner=" + unit.OwnerIndex.ToString(CultureInfo.InvariantCulture)
-                        + " member #" + i.ToString(CultureInfo.InvariantCulture)
-                        + " hidden: loopUT=" + spanLoopUT.ToString("F2", CultureInfo.InvariantCulture)
-                        + DescribeUnitMemberHide(
-                            hiddenForDescentHandoff, hiddenAfterLanding,
-                            " landed (journey over until the next cycle; window [",
-                            " descent handoff (unit descent playing; window [",
-                            " outside its window [")
-                        + memberStartUT.ToString("F2", CultureInfo.InvariantCulture)
-                        + "," + memberEndUT.ToString("F2", CultureInfo.InvariantCulture) + "]"
-                        + (hiddenForDescentHandoff ? ")" : ""),
+                    "Engine", $"{unitKey}{hideKey}{i}", CultureInfo.InvariantCulture,
+                    $"Chain-loop unit owner={unit.OwnerIndex} member #{i} hidden: loopUT={spanLoopUT:F2}{hideWhy}{memberStartUT:F2},{memberEndUT:F2}]{(hiddenForDescentHandoff ? ")" : "")}",
                     5.0);
             }
             GhostRenderTrace.EmitGuardSkip(traj, i, ctx.currentUT, "mission-loop-unit-inactive");
@@ -1207,11 +1214,8 @@ namespace Parsek
             if (spanLoopUT < memberActivationStartUT)
             {
                 ParsekLog.VerboseRateLimited(
-                    "Engine", unitKey + "-pre-activation-" + i.ToString(CultureInfo.InvariantCulture),
-                    "Chain-loop unit owner=" + unit.OwnerIndex.ToString(CultureInfo.InvariantCulture)
-                        + " member #" + i.ToString(CultureInfo.InvariantCulture)
-                        + " hidden: spanLoopUT=" + spanLoopUT.ToString("F2", CultureInfo.InvariantCulture)
-                        + " below member activation UT=" + memberActivationStartUT.ToString("F2", CultureInfo.InvariantCulture),
+                    "Engine", $"{unitKey}-pre-activation-{i}", CultureInfo.InvariantCulture,
+                    $"Chain-loop unit owner={unit.OwnerIndex} member #{i} hidden: spanLoopUT={spanLoopUT:F2} below member activation UT={memberActivationStartUT:F2}",
                     5.0);
                 GhostRenderTrace.EmitGuardSkip(traj, i, ctx.currentUT, "unit-member-before-activation");
                 // Keep-watched-owner-alive guard (edge 10, design D5): mirror every other hide path

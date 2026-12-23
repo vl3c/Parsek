@@ -1,0 +1,173 @@
+schema = 1
+id = "MRW-22-rewatch-step-onto-placed-part"
+# =====================================================================================
+# MRW-22: IN A MISSION REWATCH, ] ONTO A GROUND PART WHOSE LAST SAMPLE IS ALREADY PAST PUTS THE
+# CAMERA DRONE AT THE PART (todo REWATCH-STEP-LANDED-GHOST-CAMERA).
+#
+# THE BUG. The camera drone stayed at the ship watched before the step (130 km away in the
+# owner's Minmus rewatch of 2026-12-12), and stock takes the camera's up direction and its
+# ground clamp from the drone: the part drew upside down and the camera went into the ground.
+# The fix puts the drone 50 m straight above the part and holds it there.
+#
+# WHY A NEW LANE. MRW-7 and MRW-12 place their part on the KSC pad, where its ghost is hidden
+# ("never left the launch site"), so ] never offers it. MRW-21 (PR 3460) places parts on this
+# lane's host, but each is trimmed to about 10 s past its placement and becomes a real vessel
+# there, so none is ever a ghost past its last sample.
+#
+# THE SHAPE THAT MAKES IT. A part is a ghost past its last sample only when its recording runs
+# on with no sample: it was packed for the rest of the flight. The commit's tail trim leaves
+# such a recording alone (`no-points-past-trim-ut`), but an unpack writes one more sample and
+# the trim then cuts it. So the lane leaves the flight while time warp still runs, as a player
+# can: a detached rails warp, 120 frames of it (QL-18's recipe), then ExitToSpaceCenter.
+#
+#   place    EvaExit, step to 13 m, StartRecording (Jeb's launch save), place the seismometer,
+#            step to 90 m from the capsule: Jeb is about 77 m from the part
+#   warp     detached rails warp (100x): Jeb and the part pack; the part's last sample is now
+#   commit   ExitToSpaceCenter under the warp: the scene exit's auto-commit
+#   rewatch  start on the tree, 1x to 2 s past Jeb's last step, ] onto the part
+#
+# TIMING. Jeb's recording ends no earlier than 10 s after his last move or his placement, so
+# at that step + 2 s he is still the watched ghost and the part is about 2 s past its last
+# sample. If the end approach is already counting to the next ship, ] wins over it.
+#
+# WHAT IT PROVES: ] steps from Jeb to the placed part; the hold past the part's last sample is
+# body-fixed and starts with the drone moved to the part (`past-end hold placed the drone at the
+# ghost`), never where it stood; the watch stays on the part for 4 s (screenshot); the rewatch
+# puts the save back (careerCompare clean).
+#
+# FIRST-FLIGHT RISKS: (a) the scene exit out of a rails warp could unpack the part for a frame;
+# the part then has a late sample, is trimmed, and ] finds nothing (`no other vessel of the
+# mission is flying`): read `TrimBoringTail: trimmed` for the part. (b) the part's wait at
+# 100x is about 60 to 150 s; it only has to exceed 10 s.
+#
+# FAST-LANE CHECKLIST: (1) reuse: EVA-6's host, patch and placement; no launch, no new
+# fixture. (2) waits are explicit-UT WarpToUT keyed on a captured step. (3) dwells: 120 frames
+# under warp, about 20 s of rewatch at 1x. (4)/(5) no burn, no coast. (6) retry `none`. (7)
+# recordings 11 as EVA-6 measures for the same tree. (8) tier operator until a p50 exists. (9)
+# flight_efficiency.py after the first green flight.
+#
+# STATUS: AUTHORED AND LIVE-PROVEN 2026-12-23 (`_0719`).
+# =====================================================================================
+tier = "operator"
+description = "A rewatch step onto a placed ground part past its last sample (todo REWATCH-STEP-LANDED-GHOST-CAMERA): on kerbin-splashdown-recorded Jeb places a seismometer in a recorded EVA and steps 77 m away; the flight is left under a rails warp, so the part's recording runs on with no sample; in the Mission Rewatch ] steps from Jeb to the part and the camera drone is put above it, not left where Jeb was; op=stop puts the save back, careerCompare clean."
+instanceProfile = "stock-minimal"
+tags = ["MRW-22", "rewatch", "far-watch", "watch-mode", "eva", "ground-science", "breaking-ground", "kerbin", "save-compare"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
+injectedRecordings = "none"
+craft              = []
+
+# EVA-9's boot: the index-0 asteroid goes, so the capsule is what a Space Center save
+# focuses; savepatch keeps the boot focus on the capsule (activeVessel 1 -> 0).
+[[fixture.liveState]]
+pid    = 2815888106
+remove = true
+
+[[fixture.crewInventory]]
+kerbal    = "Jebediah Kerman"
+inventory = "evaChute,DeployedSeismicSensor"
+
+[driver]
+kind = "seam"
+# Budget arithmetic: LoadGame 300 + EvaExit 120 + StartRecording 180 + 3 x 120
+# EvaGroundScience + WarpToUT 120 + ExitToSpaceCenter 120 + two SaveGame 240 + Rewatch start
+# 300 + two WarpToUT 240 + probe 60 + Rewatch stop 300 = 2340; runtime 2700 adds the inert steps.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoMerge",          value = "true" },  expect = "OK" },
+  { cmd = "MissionMark", args = { label = "mrw22-boot" },                    expect = "OK" },
+
+  # ---- the part: placed 13 m from the capsule, Jeb then 90 m from it on the same bearing ----
+  { cmd = "EvaExit",    args = { release = "true" },                         expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "13", bearing = "60" }, expect = "OK", budget = 120 },
+  # Jeb's tree starts here; its start writes the launch save the rewatch rewinds to.
+  { cmd = "StartRecording",                                                  expect = "OK", budget = 180 },
+  { cmd = "EvaGroundScience", args = { action = "place", part = "DeployedSeismicSensor", faceAway = "true" }, expect = "OK", budget = 120 },
+  { cmd = "EvaGroundScience", args = { action = "step", anchor = "2708531065", distance = "90", bearing = "60" }, label = "last", expect = "OK", budget = 120 },
+
+  # ---- packed to the end: a rails warp that is still running when the flight is left ----
+  { cmd = "WarpToUT",   args = { ut = "${last.ut+2000}", maxRate = "100", detach = "true" }, expect = "OK", budget = 120 },
+  { cmd = "FrameProbe", args = { label = "mrw22-packed", frames = "120" },   expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                               expect = "OK", budget = 120 },
+  { cmd = "SaveGame",    args = { name = "mrw22-ref" },                      expect = "OK", budget = 120 },
+
+  # ---- the rewatch: ] from Jeb onto the part, about 2 s past the part's last sample ----
+  { cmd = "MissionMark", args = { label = "mrw22-rewatch" },                 expect = "OK" },
+  { cmd = "Rewatch",     args = { op = "start", tree = "latest" }, label = "rw", expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",    args = { ut = "${last.ut+2}", maxRate = "1" },      expect = "OK", budget = 120 },
+  { cmd = "Rewatch",     args = { op = "probe", check = "nextkey" }, label = "w", expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",    args = { ut = "${last.ut+6}", maxRate = "1" },      expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "mrw22-part" },              expect = "OK" },
+  { cmd = "Rewatch",     args = { op = "status" }, label = "st",             expect = "OK" },
+  { cmd = "Rewatch",     args = { op = "stop" }, label = "out",              expect = "OK", budget = 300 },
+  { cmd = "SaveGame",    args = { name = "mrw22-after" },                    expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw22-ref", candidate = "mrw22-after" } ]
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.recordings]
+# EVA-6's tree: the fixture's nine, Jeb, the placed part.
+count = { min = 11, max = 11 }
+
+[expectations.logContracts]
+required = [
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=[0-9]+ partPid=[0-9]+ rec=[0-9a-f]+ parentRec=[0-9a-f]+ bp=[0-9a-f]+ ut=[0-9.]+ snapshot=True",
+  "warptout detached start id=[0-9]+ [^\\r\\n]*ladder=auto ",
+  "full-fidelity auto-commit \\(scene-exit[^\\r\\n]*\\): tree='Jebediah Kerman' recordings=2 ",
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  "\\[FarWatch\\] rewatch entered watch mode rec=#[0-9]+",
+  # THE CLAIM: ] lands on the part, and its first follow tick moves the drone to it. The part is
+  # named by its recording id from the placement line, its row by the step line.
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=[0-9]+ partPid=[0-9]+ rec=([0-9a-f]+) [\\s\\S]*MISSIONMARK label=mrw22-rewatch ut=[\\s\\S]*\\[Rewatch\\] Step from=#[0-9]+ to=#([0-9]+) via=\\] [\\s\\S]*\\[CameraDrone\\] past-end hold placed the drone at the ghost \\(not followed to its end\\) rec=#\\2 id=\\1 source=(?:drawn|trajectory) body=Kerbin jumpM=[1-9][0-9]+\\.[0-9] offsetM=50",
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=[0-9]+ partPid=[0-9]+ rec=([0-9a-f]+) [\\s\\S]*\\[FarWatch\\] follow past the recording end: drone hold=BodyFixed terminal=Landed rec=#[0-9]+ id=\\1 playbackUT=[0-9.]+ endUT=[0-9.]+ body=Kerbin",
+  # 4 s later the visit still watches the part.
+  "Ground part placed: tree member created part='DeployedSeismicSensor' vesselPid=[0-9]+ partPid=[0-9]+ rec=([0-9a-f]+) [\\s\\S]*\\[TestCommands\\] rewatch status state=Watching [^\\n]*following=\\1 [^\\n]*watching=true",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The part's ghost was not found: the drone holds where it stood, the old behaviour.
+  "past-end hold could not place the drone at the ghost",
+  "Cycle key \\]: no other vessel of the mission is flying",
+  # The part unpacked before the exit and was cut (FIRST-FLIGHT RISKS a).
+  "TrimBoringTail: trimmed 'Grand Slam Passive Seismometer'",
+  "Ghost hidden: vessel 'Grand Slam Passive Seismometer'",
+  "evagroundscience failed",
+  "evagroundscience refused",
+  "evagroundscience step ground [^\\r\\n]*ok=false",
+  "Vessel Jebediah Kerman crashed through terrain",
+  "Ground part placement not recorded",
+  "Ground part placement dropped",
+  "Ghost-only auto-commit",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

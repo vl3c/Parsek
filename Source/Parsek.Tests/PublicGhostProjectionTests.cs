@@ -176,6 +176,13 @@ namespace Parsek.Tests
 
         private const string Part = "PART\n{\nname = mk1pod\n}";
 
+        private ConfigNode Craft(string shared)
+        {
+            string path = Path.Combine(temp, "shared.txt");
+            File.WriteAllText(path, shared);
+            return FixtureCorpus.LoadTextNode(path).GetNode("SNAPSHOT_SIDECAR").GetNode("VESSEL");
+        }
+
         private PublicGhostJob Job(string id, bool fromVessel, ConfigNode snapshot)
         {
             string path = Path.Combine(temp, "Parsek", "Recordings", id + (fromVessel ? "_vessel.craft" : "_ghost.craft"));
@@ -232,6 +239,69 @@ namespace Parsek.Tests
                 sharedPart.GetNodes("MODULE").Select(m => m.GetValue("name")));
             ConfigNode lamp = sharedPart.GetNodes("MODULE").Last(m => m.GetValue("name") == "ModuleLight");
             Assert.Equal("True 0.5", lamp.GetValue("isOn") + " " + lamp.GetValue("lightR"));
+        }
+
+        /// <summary>A kerbal's packs are drawn by the parts he carries; what a craft carries is its own business.</summary>
+        [Fact]
+        public void AKerbalsPacksComeOut_AndACraftsCargoDoesNot()
+        {
+            const string inventory = "MODULE\n{\nname = ModuleInventoryPart\nSTOREDPARTS\n{\nSTOREDPART\n{\nslotIndex = 0\n"
+                + "partName = evaJetpack\nquantity = 1\nPART\n{\nname = evaJetpack\ncrew = secret\n}\n}\n"
+                + "STOREDPART\n{\npartName = evaChute\n}\n}\n}\n}\n";
+            string reason;
+            string shared = Project(Snapshot("PART\n{\nname = kerbalEVA\ncrew = secret\n" + inventory
+                + "PART\n{\nname = cargoContainer\n" + inventory), out reason);
+            Assert.Null(reason);
+            Assert.DoesNotContain("secret", shared);
+            ConfigNode[] parts = Craft(shared).GetNodes("PART");
+            Assert.Equal(new[] { "evaJetpack", "evaChute" }, GhostVisualBuilder.ReadEvaStoredPartNames(parts[0]));
+            Assert.Empty(GhostVisualBuilder.ReadEvaStoredPartNames(parts[1]));
+        }
+
+        /// <summary>An Infernal Robotics joint and a resized part of it stand for a rival as at home.</summary>
+        [Fact]
+        public void AnInfernalRoboticsJoint_ReadsTheSame()
+        {
+            string reason;
+            string shared = Project(Snapshot("PART\n{\nname = IR.Rotatron\nMODULE\n{\nname = ModuleIRServo_v3\nswap = True\n"
+                + "commandedPosition = 12.5\ncorrection_0 = 3\ncorrection_1 = -4\nservoName = secret\n}\n"
+                + "MODULE\n{\nname = ModuleIRVariant\ncurrentFactor = 1.5\n}\n}\n"), out reason);
+            Assert.Null(reason);
+            Assert.DoesNotContain("secret", shared);
+            ConfigNode part = Craft(shared).GetNodes("PART")[0];
+            InfernalRoboticsServoState joint;
+            Assert.True(InfernalRoboticsServo.TryReadSaved(part.GetNodes("MODULE")[0], out joint));
+            Assert.Equal(-19.5f, joint.JointValue);
+            Assert.Equal(1.5f, GhostPartScale.Resolve(part).Factor);
+        }
+
+        /// <summary>The choices the part packs save stand for a rival as at home: a look's choice left out
+        /// would show the config's own.</summary>
+        [Fact]
+        public void ThePartPacksChoices_ReadTheSame()
+        {
+            string reason;
+            string shared = Project(Snapshot("PART\n{\nname = pack\n"
+                + "MODULE\n{\nname = FSmeshSwitch\nselectedObject = 2\nother = secret\n}\n"
+                + "MODULE\n{\nname = InterstellarTextureSwitch2\nselectedTexture = 1\n}\n"
+                + "MODULE\n{\nname = ModuleBdbSymmetricalPart\nisSideA = False\n}\n"
+                + "MODULE\n{\nname = " + GhostMeshSwitches.TundraSoot + "\nselectedIndex = 3\ntoggleSoot = True\nFlag1Active = True\n"
+                + "Flag1TexturePath = Tundra/logo\nFlagNote = secret\n}\n"
+                + "MODULE\n{\nname = ModuleSimpleAdjustableFairing\ndeployed = True\nnumSegments = 4\n}\n"
+                + "MODULE\n{\nname = FSpropellerTweak\nbladeNumber = 5\nbladeLengthSlider = 1.5\nengineLengthSlider = 0.5\n}\n"
+                + "MODULE\n{\nname = FSanimateManually\ninvertMotion = True\n}\n"
+                + "MODULE\n{\nname = FSengine\nEngineIgnited = True\nflameout = True\n}\n"
+                + "MODULE\n{\nname = ModuleBdbJettison\nisJettisoned = True\nparsekPanelKept = True\n}\n}\n"), out reason);
+            Assert.Null(reason);
+            Assert.DoesNotContain("secret", shared);
+            foreach (string kept in new[]
+            {
+                "selectedObject = 2", "selectedTexture = 1", "isSideA = False", "selectedIndex = 3", "toggleSoot = True",
+                "Flag1Active = True", "Flag1TexturePath = Tundra/logo", "deployed = True", "numSegments = 4",
+                "bladeNumber = 5", "bladeLengthSlider = 1.5", "engineLengthSlider = 0.5", "invertMotion = True",
+                "EngineIgnited = True", "flameout = True", "isJettisoned = True", "parsekPanelKept = True",
+            })
+                Assert.Contains("\t" + kept + "\n", shared);
         }
 
         /// <summary>

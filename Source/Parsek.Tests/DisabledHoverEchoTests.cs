@@ -159,6 +159,7 @@ namespace Parsek.Tests
             yield return Row(RewatchDecisions.HoverWrongScene, RecordingsBudget, "Mission rewatch - wrong scene");
             yield return Row(RewatchDecisions.HoverSessionActive, RecordingsBudget, "Mission rewatch - running");
             yield return Row(RewatchDecisions.HoverNoRoot, RecordingsBudget, "Mission rewatch - no root");
+            yield return Row(RewatchDecisions.HoverNeverLaunched, RecordingsBudget, "Mission rewatch - never launched");
             yield return Row(RewatchDecisions.HoverReFly, RecordingsBudget, "Mission rewatch - Re-Fly");
             yield return Row(RewatchDecisions.HoverMergeUnfinished, RecordingsBudget, "Mission rewatch - merge");
             yield return Row(RewatchDecisions.HoverPendingTree, RecordingsBudget, "Mission rewatch - pending tree");
@@ -188,6 +189,8 @@ namespace Parsek.Tests
                 RecordingsBudget, "Mission warp - no schedule");
             yield return Row(MissionsWindowUI.MissionWarpToDisabledReason(true, true, false, true, false),
                 RecordingsBudget, "Mission warp - launch behind");
+            yield return Row(ForwardJumpLadderGate.HoverText, RecordingsBudget, "Forward / Mission warp - ladder");
+            yield return Row(ForwardJumpLadderGate.HoverText, TimelineBudget, "Timeline forward - ladder");
 
             yield return Row(LogisticsWindowUI.LinkButtonDisabledReason(null),
                 LogisticsBudget, "Logistics link - no partner");

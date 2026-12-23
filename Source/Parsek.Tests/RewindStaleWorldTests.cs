@@ -695,6 +695,61 @@ namespace Parsek.Tests
                 && l.Contains("recovered (ledger row)") && l.Contains("no ledger row, no payout"));
         }
 
+        // ---- a stranded kerbal picked up before the landing (REWIND-STALE-WORLD-RESCUE-BEFORE-LANDING)
+
+        private const uint RescuerPid = 77u;
+        private const string RescuerGuid = "44444444444444444444444444444444";
+
+        private static List<RewindSpawnScope.StaleRescue> Rescues(double pickupUT,
+            RewindSpawnScope.RewindSaveInventory inv, string inactive = null, string exemptTree = null,
+            uint excluded = 0u, string rowRecording = "rescue")
+        {
+            var rescuer = Leg("rescue", 500, 1200, TerminalState.Landed, pid: RescuerPid, guid: RescuerGuid);
+            var world = new List<(uint pid, string guid, IList<string> crew)>
+            {
+                (ShipPid, ShipGuid, new List<string> { "Lost Kerman", "Other Kerman" }),
+                (RescuerPid, RescuerGuid, new List<string> { "Lost Kerman" }),
+                (9u, null, new List<string> { "Unrelated Kerman" }),
+            };
+            var ledger = new List<GameAction>
+            {
+                new GameAction { Type = GameActionType.KerbalRescue, KerbalName = "Lost Kerman",
+                    RecordingId = rowRecording, UT = pickupUT },
+            };
+            return RewindSpawnScope.ResolveStaleRescues(world, ledger, new List<Recording> { rescuer }, LandingUT,
+                inv, inactive == null ? null : new[] { inactive }, null, exemptTree,
+                excluded == 0u ? null : new HashSet<uint> { excluded }, RewindSpawnScope.RestoredWorldContextPlainRewind);
+        }
+
+        [Theory]
+        [InlineData(600.0)]
+        [InlineData(LandingUT)]
+        public void RescuedAtOrBeforeTheLanding_ByAFlightTheSaveDoesNotKnow_LeavesHisPod(double pickupUT)
+        {
+            var r = Assert.Single(Rescues(pickupUT, Inventory("other")));
+            Assert.Equal(ShipPid, r.Pid); // the pod, never the rescuer's own ship
+            Assert.Equal(new[] { "Lost Kerman" }, r.Kerbals);
+            Assert.Contains(logLines, l => l.Contains("[Rewind]")
+                && l.Contains("Restored-world rescued kerbal (plain-rewind): 'Lost Kerman' is still aboard pid=42"));
+        }
+
+        [Fact]
+        public void RescuedAfterTheLanding_IsLeftToTheHold()
+        {
+            Assert.Empty(Rescues(LandingUT + 1, Inventory("other")));
+        }
+
+        [Fact]
+        public void RescueNotCounted_KnownInactiveSessionExcludedOrOwnerless_KeepsThePod()
+        {
+            Assert.Empty(Rescues(600, Inventory("rescue")));
+            Assert.Empty(Rescues(600, Inventory(), inactive: "rescue"));
+            Assert.Empty(Rescues(600, Inventory(), exemptTree: "t-rescue"));
+            Assert.Empty(Rescues(600, Inventory(), excluded: ShipPid));
+            Assert.Empty(Rescues(600, Inventory(), rowRecording: null));
+            Assert.Empty(Rescues(600, null));
+        }
+
         [Fact]
         public void Plan_NoInventory_LogsTheSkip_DecidesNothing()
         {

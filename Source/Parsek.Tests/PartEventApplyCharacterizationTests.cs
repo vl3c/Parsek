@@ -109,6 +109,79 @@ namespace Parsek.Tests
                 + " transitions=" + transitions + " logical=" + logical;
         }
 
+        // Todo FAR-GHOST-KEEPS-DROPPED-STAGES: in the reduced tier only a frame where a part leaves
+        // (or joins) runs the walk.
+        [Fact]
+        public void PartsChangeDue_OnlyOnceADropIsReached_AndNotAfterTheWalkPassedIt()
+        {
+            var rec = Rec(Evt(10, PartEventType.EngineIgnited, 1), Evt(20, PartEventType.Decoupled, 2),
+                Evt(25, PartEventType.EngineThrottle, 1), Evt(30, PartEventType.FairingJettisoned, 3));
+            var state = new GhostPlaybackState { ghost = FakeLiveGhost() };
+            Assert.False(GhostPlaybackEngine.IsPartsChangeFrame(rec, state, 15));
+            Assert.True(GhostPlaybackEngine.IsPartsChangeFrame(rec, state, 20));
+            state.anchorRetiredThisFrame = true;
+            Assert.False(GhostPlaybackEngine.IsPartsChangeFrame(rec, state, 20));
+            state.anchorRetiredThisFrame = false;
+
+            state.partEventIndex = 2;
+            Assert.False(GhostPlaybackEngine.IsPartsChangeFrame(rec, state, 29));
+            Assert.True(GhostPlaybackEngine.IsPartsChangeFrame(rec, state, 31));
+            state.partEventIndex = 4;
+            Assert.False(GhostPlaybackEngine.IsPartsChangeFrame(rec, state, 99));
+
+            // The next cycle, and another recording's events on the same state.
+            state.partEventIndex = 0;
+            Assert.True(GhostPlaybackEngine.IsPartsChangeFrame(rec, state, 21));
+            Assert.False(GhostPlaybackEngine.IsPartsChangeFrame(Rec(Evt(10, PartEventType.LightOn, 1)), state, 21));
+        }
+
+        private static readonly MethodInfo FrameVisuals = typeof(GhostPlaybackEngine).GetMethod(
+            "ApplyFrameVisuals", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        // Red before the fix: the skipped walk left the cursor at 0 and the dropped stage drawn.
+        [UnityEntryFact]
+        public void ReducedTierFrame_WalksTheEventsWhenAStageDrops_AndOnlyThen()
+        {
+            var rec = Rec(Evt(10, PartEventType.EngineIgnited, 1), Evt(20, PartEventType.Decoupled, 2));
+            var state = new GhostPlaybackState { ghost = FakeLiveGhost() };
+            Assert.Equal(0, ReducedTierFrame(rec, state, 15));
+            Assert.Equal(0, state.partEventIndex);
+            Assert.Equal(1, ReducedTierFrame(rec, state, 20));
+        }
+
+        // How many walks of the part events the frame started (the headless ghost refuses to finish one
+        // that hides a part, so the cursor alone does not tell).
+        private static int ReducedTierFrame(IPlaybackTrajectory rec, GhostPlaybackState state, double ut)
+        {
+            var harmony = new HarmonyLib.Harmony("parsek.tests.reduced-tier-walk");
+            walks = 0;
+            harmony.Patch(typeof(GhostPlaybackEngine).GetMethod("ApplyPartStateForFrame",
+                    BindingFlags.Static | BindingFlags.NonPublic),
+                prefix: new HarmonyLib.HarmonyMethod(typeof(PartEventApplyCharacterizationTests).GetMethod(
+                    nameof(CountWalk), BindingFlags.Static | BindingFlags.NonPublic)));
+            try
+            {
+                // The FX teardown that follows the walk needs a running game.
+                Record.Exception(() => FrameVisuals.Invoke(new GhostPlaybackEngine(null),
+                    new object[] { 0, rec, state, ut, 1f, true, true, true }));
+            }
+            finally
+            {
+                harmony.UnpatchAll("parsek.tests.reduced-tier-walk");
+            }
+            Assert.False(lateEffects);
+            return walks;
+        }
+
+        private static int walks;
+        private static bool lateEffects;
+        private static bool CountWalk(bool allowTransientEffects)
+        {
+            walks++;
+            lateEffects = allowTransientEffects;
+            return false;
+        }
+
         private void Apply(
             string label, int recIdx, IPlaybackTrajectory rec, double ut, GhostPlaybackState state,
             bool allowTransientEffects = true)

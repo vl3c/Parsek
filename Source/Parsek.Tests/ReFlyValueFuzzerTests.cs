@@ -974,6 +974,7 @@ namespace Parsek.Tests
         {
             if (a == null) return false;
             if (a.Type == GameActionType.FacilityDestruction) return true;
+            if (a.Type == GameActionType.VesselDestroyed) return true;
             if (a.Type == GameActionType.KerbalAssignment)
                 return a.KerbalEndStateField == KerbalEndState.Dead
                     || a.KerbalEndStateField == KerbalEndState.Aboard

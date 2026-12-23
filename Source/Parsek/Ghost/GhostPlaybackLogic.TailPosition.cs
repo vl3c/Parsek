@@ -414,7 +414,8 @@ namespace Parsek
         // read from the body's own surface frame each frame (never cached across frames: the
         // world frame turns with Planetarium.Zup) as the turn of the equator point at longitude
         // 0 under TrajectoryMath.FrameTransform.ShiftLongitudeDegrees, the same longitude shift
-        // the phasing derotation uses. Orbiting tails are unchanged.
+        // the phasing derotation uses. Orbiting tails are unchanged. A path that passes a moon on
+        // its way down turns that leg too when the moon stands over the ground (ResolveTailTurnBody).
 
         /// <summary>
         /// True when <paramref name="segment"/> is part of a predicted path that ends on the
@@ -423,25 +424,100 @@ namespace Parsek
         /// </summary>
         internal static bool IsGroundEndingPredictedTail(IPlaybackTrajectory traj, OrbitSegment segment)
         {
-            if (traj == null || !segment.isPredicted)
-                return false;
+            return segment.isPredicted
+                && string.Equals(FindGroundEndingTailBody(traj), segment.bodyName, System.StringComparison.Ordinal)
+                && !string.IsNullOrEmpty(segment.bodyName);
+        }
+
+        /// <summary>The body a predicted path ends on the ground of: the recording ended Destroyed,
+        /// Landed or Splashed and its final orbit segment is predicted. Null otherwise. Pure.</summary>
+        private static string FindGroundEndingTailBody(IPlaybackTrajectory traj)
+        {
+            if (traj == null)
+                return null;
             TerminalState? terminal = traj.TerminalStateValue;
             if (terminal != TerminalState.Destroyed
                 && terminal != TerminalState.Landed
                 && terminal != TerminalState.Splashed)
-                return false;
+                return null;
             var segments = traj.OrbitSegments;
             if (segments == null || segments.Count == 0)
-                return false;
+                return null;
             int finalIdx = 0;
             for (int i = 1; i < segments.Count; i++)
             {
                 if (segments[i].endUT >= segments[finalIdx].endUT)
                     finalIdx = i;
             }
-            OrbitSegment final = segments[finalIdx];
-            return final.isPredicted
-                && string.Equals(final.bodyName, segment.bodyName, System.StringComparison.Ordinal);
+            return segments[finalIdx].isPredicted ? segments[finalIdx].bodyName : null;
+        }
+
+        /// <summary>
+        /// The body whose ground <paramref name="segment"/> is turned with, null for a segment that
+        /// is not turned: the fall's own body for every predicted leg around it
+        /// (<see cref="IsGroundEndingPredictedTail"/>), and that same body for a leg the path flies
+        /// past one of its moons between two such legs, when the moon stands over the planet's
+        /// ground (<see cref="MoonStandsOverGround"/>: Ike over Duna). The turned legs then meet the
+        /// moon where it is now, so the leg around it must enter and leave on the turned side too.
+        /// A moon that moves over the ground gives no common turn, and a leg that opens the tail
+        /// continues the flight recorded before it: both stay unturned.
+        /// </summary>
+        internal static string ResolveTailTurnBody(IPlaybackTrajectory traj, OrbitSegment segment)
+        {
+            if (!segment.isPredicted || string.IsNullOrEmpty(segment.bodyName))
+                return null;
+            if (IsGroundEndingPredictedTail(traj, segment))
+                return segment.bodyName;
+            string fallBody = FindGroundEndingTailBody(traj);
+            if (string.IsNullOrEmpty(fallBody))
+                return null;
+            var segments = traj.OrbitSegments;
+            for (int i = 0; i < segments.Count; i++)
+            {
+                if (segments[i].isPredicted && segments[i].startUT < segment.startUT
+                    && string.Equals(segments[i].bodyName, fallBody, System.StringComparison.Ordinal))
+                    return MoonStandsOverGround(segment.bodyName, fallBody) ? fallBody : null;
+            }
+            return null;
+        }
+
+        /// <summary>Test seam for <see cref="MoonStandsOverGround"/> (moon name, planet name).</summary>
+        internal static System.Func<string, string, bool> MoonStandsOverGroundForTesting;
+
+        /// <summary>How far a moon's orbit and spin periods may differ from the planet's day, as a
+        /// fraction of it, and still count as standing over its ground.</summary>
+        internal const double StandingMoonPeriodTolerance = 1e-5;
+
+        /// <summary>True when the moon goes round and turns once in the planet's own day. Pure.</summary>
+        internal static bool IsStandingMoon(double planetDay, double moonOrbit, double moonDay)
+        {
+            double limit = StandingMoonPeriodTolerance * planetDay;
+            return limit > 0.0 && System.Math.Abs(moonOrbit - planetDay) <= limit
+                && System.Math.Abs(moonDay - planetDay) <= limit;
+        }
+
+        private static bool MoonStandsOverGround(string moonName, string planetName)
+        {
+            var seam = MoonStandsOverGroundForTesting;
+            return seam != null ? seam(moonName, planetName) : ReadMoonStandsOverGround(moonName, planetName);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadMoonStandsOverGround(string moonName, string planetName)
+        {
+            var bodies = FlightGlobals.Bodies;
+            if (bodies == null)
+                return false;
+            for (int i = 0; i < bodies.Count; i++)
+            {
+                CelestialBody moon = bodies[i];
+                if (moon == null || moon.bodyName != moonName)
+                    continue;
+                CelestialBody planet = moon.referenceBody;
+                return planet != null && planet != moon && planet.bodyName == planetName && moon.orbit != null
+                    && IsStandingMoon(planet.rotationPeriod, moon.orbit.period, moon.rotationPeriod);
+            }
+            return false;
         }
 
         /// <summary>Below this replay offset the tail is not turned (sub-millisecond noise).</summary>
@@ -452,10 +528,10 @@ namespace Parsek
         /// <see cref="TrajectoryMath.FrameTransform.ShiftLongitudeDegrees"/> argument) that turns
         /// a ground-ending predicted tail replayed at <paramref name="playbackUT"/> into the
         /// body-fixed frame it was recorded in: <c>playbackUT - currentUT</c> for a replay
-        /// (<paramref name="isReplay"/>), 0 otherwise or when the tail does not end on the
-        /// ground. <paramref name="bodyFixedShiftSeconds"/> is the replay's phasing derotation
+        /// (<paramref name="isReplay"/>), 0 otherwise or when the leg is not turned
+        /// (<see cref="ResolveTailTurnBody"/>). <paramref name="bodyFixedShiftSeconds"/> is the replay's phasing derotation
         /// of its recorded points (identity at 0), added so the turned tail stays on the points
-        /// it continues. Pure.
+        /// it continues. Pure apart from the moon read.
         /// </summary>
         internal static double ResolveTailPlanetTurnSeconds(
             IPlaybackTrajectory traj, OrbitSegment segment, bool isReplay,
@@ -469,7 +545,7 @@ namespace Parsek
             if (double.IsNaN(offset) || double.IsInfinity(offset)
                 || System.Math.Abs(offset) < TailPlanetTurnMinSeconds)
                 return 0.0;
-            return IsGroundEndingPredictedTail(traj, segment) ? offset : 0.0;
+            return ResolveTailTurnBody(traj, segment) != null ? offset : 0.0;
         }
 
         /// <summary>A rigid turn about the planet's spin axis through its centre.</summary>
