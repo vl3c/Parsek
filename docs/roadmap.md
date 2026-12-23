@@ -712,6 +712,9 @@ Done:
 
 - **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects), ReStock and
   ReStock+, Firefly reentry flames, B9PartSwitch subtypes, KSPCommunityFixes.
+- **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
+  docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
+  nothing.
 - **Stages** - a stage StageRecovery recovers ends recovered; a RealChute stage is seen under its
   chutes (unit tests only so far, one in-game check owed).
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns

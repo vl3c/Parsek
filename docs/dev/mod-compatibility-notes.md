@@ -324,6 +324,48 @@ Known gaps. A neighbour attached with EVA construction during a recording grows 
 
 **Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (6, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-29, run `2026-12-22_2150`), and PP-28 (run `2026-12-22_2154`) finds no difference on the 68 stowed parts. The flexible corridor, which loads only with KAS, was not tested.
 
+## Kerbal Attachment System (KAS) - pipes, winches and docking
+Todo KAS-LINK-READS-AS-DOCK, version 1.12, read 2026-12-23 from its source. A link never needed a fix.
+
+| What the player does | What KSP sees | What Parsek records |
+| --- | --- | --- |
+| Links a pipe, winch or hose between two ships ("attached") | a physics joint: no `Part.Couple`, no event, still two ships | nothing |
+| Sets a link to "docked" (or docks a winch connector) | stock `Part.Couple`: one ship. KAS lets the higher vessel type own it, then the heavier | a dock of kind `Unknown` |
+| Sets it back, or breaks it | stock `Part.Undock`: two ships | an undock, each ship in its own recording |
+| Undocks one of two docked links | an undock, and at the end of the same frame KAS couples the ships again through the other link | nothing: the recording goes on (`DeferredUndockBranch` finds no ship that left) |
+
+Three link sources never dock (`allowCoupling = false`): `KAS.TB60`, `KAS.PCB1` and `KAS.CH1`.
+
+Supply routes. A route needs a docking port or a claw, so a stop joined by a docked KAS pipe is refused (`ConnectionProducerClassifier`, kind `Unknown`). Resources pumped through an attached hose are no delivery.
+
+Known gap. KAS draws its pipes, cables and hoses at run time from the two ends, so a replay shows the two ends and not what joins them.
+
+**Status:** in-game cells `KasLinks` (3, FLIGHT, each skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-46.
+
+## Station Science - labs and long experiments
+Version 2.6.2.1 (CKAN MOARStationScience), read 2026-12-23 from its source and part configs. Nothing to build.
+
+- Looks. No part has a deploy animation. The labs' lights are stock `ModuleAnimateGeneric`, so they replay already.
+- Science. A finished experiment is a stock `ScienceData` with its own subjects and is recovered or sent the stock way, so the timeline has it (`ScienceIncrementCaptureTests.StationScienceResults_CreditWhatStockAdded`).
+- Rewind. The mod keeps the experience its labs gained in its own save data (`StnSciScenario`), which a rewind takes back to the rewind point like any mod's.
+
+**Status:** xUnit-proven; the parts beside their ghosts, lanes PP-46 and PP-47.
+
+## Infernal Robotics Next - hinges, rotators and pistons
+Todo INFERNAL-ROBOTICS-REPLAY, version 3.1.22, read 2026-12-23 from its source. It needs IR-ConnectionSystem and DockingFunctions. All names and rules are in `Recording/InfernalRoboticsServo.cs`.
+
+A Breaking Ground servo turns a transform inside its part. An Infernal Robotics servo (`ModuleIRServo_v3`) moves the servo PART and everything attached below it against its parent, along or about its `axis`, and draws one half of its own mesh back so that half stays with the parent.
+
+- The joint value. The mod builds its joint straight each time it loads and moves `commandedPosition` into `correction_0` or `correction_1`. Their combination, `JointValue`, is the same before and after, so it is what is recorded: degrees for a rotator, metres for a piston, in the stock robotic events.
+- `swap`. A servo attached by the half that normally moves turns its part the other way; the mod sets it in flight from the attach node.
+- `ModuleIRVariant.currentFactor` is the part size picked in the editor. The ghost scales the model by it, as it does for TweakScale; the two multiply.
+- On the ghost the servo gets a joint frame at the part's snapshot pose. The part and all parts below it follow that frame through the machinery of the stock servos (`ServoFollowerPlanner`).
+- A locked, stalled or free servo needs nothing of its own: `commandedPosition` is what the mod itself places the parts by.
+
+Known gaps. A rotor that spins fast is sampled at the robotic poll's four times a second. A servo that tracks the sun is not recorded while the ship is on rails. A servo that is the ship's root part has no parent to move against and stands still. The latching parts of IR-ConnectionSystem were not tested. The old Infernal Robotics (`MuMechToggle`) is another module and is not covered.
+
+**Status:** xUnit-proven (`InfernalRoboticsServoTests`). In-game cell `InfernalRobotics` (1, FLIGHT, skips without the mod) on the `modded-parts` install, lane PP-47; the parts beside their ghosts, lane PP-46.
+
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
 

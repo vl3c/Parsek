@@ -843,7 +843,21 @@ Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checke
 
 ---
 
-## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, the rest not built here; mods, ghosts, medium]
+## ~~INFERNAL-ROBOTICS-REPLAY: Infernal Robotics Next servos stand still on replays~~ [FILED 2026-12-23 for rank 10 of PART-MOD-SUPPORT-PRIORITY; mods, ghosts, medium]
+
+Real before the fix: the recorder's robotic poll knew only Breaking Ground's modules, and the ghost of an arm kept the pose of its snapshot. The mod moves the servo part with everything below it, not a transform inside it.
+
+Fix: the poll reads `ModuleIRServo_v3` into the existing robotic events (its joint value, the same before and after the mod rebuilds its joint), and the ghost gets a joint frame the servo part and its children follow. The picked part size (`ModuleIRVariant`) scales the model. No save format change. Rules, gaps and proof: `docs/dev/mod-compatibility-notes.md`, "Infernal Robotics Next". Not covered: the old `MuMechToggle` version, a fast rotor between samples, sun tracking on rails.
+
+---
+
+## ~~KAS-LINK-READS-AS-DOCK: does a KAS winch or pipe link read as a docking?~~ [FILED 2026-12-23 for rank 2 of PART-MOD-SUPPORT-PRIORITY; CLOSED, not a bug; mods, small]
+
+No. An attached link is a physics joint and fires no event. A link the player sets to "docked" calls stock `Part.Couple`, the ships are one ship in KSP, and Parsek records a dock and later an undock, as it should. Supply routes refuse it (kind `Unknown`). Table and gaps: `docs/dev/mod-compatibility-notes.md`, "Kerbal Attachment System (KAS)"; in-game cells `KasLinks`. Not filed as defects, both would be new features: pipes and hoses drawn on replays, and supply routes over a docked pipe.
+
+---
+
+## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day; 2026-12-23 rank 10 (INFERNAL-ROBOTICS-REPLAY) built, ranks 2 (KAS-LINK-READS-AS-DOCK) and Station Science of rank 4 checked with nothing to fix; the rest not built here; mods, ghosts, medium]
 
 What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. Order: 1 TweakScale, 2 KAS check, 3 RealChute canopies on replays, 4 DMagic Orbital Science and Station Science, 5 the Near Future family with Nertea's other packs, 6 part packs (measure only), 7 Kerbal Planetary Base Systems, 8 Waterfall-style engine plumes on replays, 9 SCANsat, 10 Infernal Robotics Next, 11 skin and recolour switchers, 12 procedural parts (only if players ask). KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 
