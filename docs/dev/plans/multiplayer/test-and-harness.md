@@ -1974,7 +1974,6 @@ No task relies on a manual check where a headless test, an in-game test or a lan
 | R4-09, R4-10 | the window looked at | the census step (R4-12) and `UiAction op=state` rows | legibility |
 | R4-11 | the camera half | an in-game cell asserting the camera target through `op=state` | camera feel |
 | R4-13 | the ladder half tied to the census | the ladder cell moves into R4-02 (RACE-9) | - |
-| R5-12 | the release zip checked by hand | a zip-listing cell beside `release.py`'s validation | - |
 | R6-07 | the header marks looked at | T-40's `op=state` rows | - |
 | R6-10 | a measurement on the owner's PC | a diagnostics-line budget on a lane | the number with real sync clients |
 

@@ -26,6 +26,8 @@ namespace Parsek.InGameTests
                     string basePart = RaceLookTable.BasePartFor(row.Suit, female);
                     InGameAssert.IsNotNull(PartLoader.getPartInfoByName(basePart)?.partPrefab,
                         $"look {look} female={female}: base-game part '{basePart}' is not loaded");
+                    InGameAssert.AreEqual(installed, GhostVisualBuilder.IsPartInstalled(part),
+                        $"look {look} female={female}: stock says suit {suit} installed={installed}, the ghost builder's lookup of '{part}' disagrees");
                     if (!installed)
                     {
                         replaced++;
@@ -50,7 +52,8 @@ namespace Parsek.InGameTests
             int femaleParts = 0;
             foreach (AvailablePart info in PartLoader.LoadedPartsList)
             {
-                if (info?.partPrefab == null) continue;
+                // Stock lists the kerbals of a missing expansion too, never set up.
+                if (info?.partPrefab == null || info.partPrefab.Modules == null) continue;
                 bool isKerbal = info.partPrefab.FindModuleImplementing<KerbalEVA>() != null;
                 InGameAssert.AreEqual(isKerbal, RaceLookTable.IsKerbalEvaPartName(info.name),
                     $"part '{info.name}': has a KerbalEVA module is {isKerbal}, the name rule disagrees");

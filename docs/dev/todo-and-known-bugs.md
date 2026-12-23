@@ -5315,8 +5315,17 @@ S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 - **The dresser** builds any recorded kerbal as the look's own part where it is installed, else as the
   base part with that suit's main texture and bump map on a copy that goes with the ghost.
 
-Gates: `RaceLookTableTests`, `RaceLookDresserDecideTests`. Owed on the PC: H15 at `total=9`
-(`EvaGhostDressedForEachLook`), and the owner's look at the blue and orange suits beside the real ones.
+- **Bug fixed on the way: a ghost with a Vintage or Future kerbal threw without the expansions.** Stock
+  still lists those four kerbals there, found by name and with a prefab, but never sets them up, so the
+  ghost builder's first module search threw (`GhostVisualBuilder.AccumulateAttitudeAxisContribution`, S3
+  flight of 2026-12-23). The builder's part lookup (`FindSetUpPart`) now counts such a part as absent:
+  the build skips it like any missing part, and the dresser puts on the replacement suit. `main` has
+  the same bug in single player (a recorded spacewalk in such a suit, played after the expansion is
+  removed) until this change reaches it.
+
+Gates: `RaceLookTableTests`, `RaceLookDresserDecideTests`; in game `RaceLookPartsMatchStock` also holds
+the part lookup against stock's own expansion check. Owed on the PC: H15 at `total=9`
+(`EvaGhostDressedForEachLook`), the same cells once on a copy without the expansions, and the owner's look at the blue and orange suits beside the real ones.
 
 ## MP-RACE-LOOK-TABLE, R5-07 as built: the four race looks as data [BUILT 2026-12-22, branch `mp/r5-07-look-table`; no player-visible change; final colors and stock replacement suits since 2026-12-23, see MP-RIVAL-DRESSER]
 

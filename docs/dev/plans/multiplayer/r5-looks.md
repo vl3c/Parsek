@@ -162,6 +162,10 @@ Not built here:
 - `SetNewTextures` sets the texture scale to (1, -1), so a texture made in memory must be stored
   upside down against the prefab's own, and a missing normal map path makes it use the default
   normal map at that flipped scale: always give both.
+- Without the expansions stock still lists the four Vintage and Future kerbals and finds them by
+  name with a prefab, but never sets them up (no PART config, so no `Part.Awake`): their module lists
+  are null and a module search on them throws (S3, 2026-12-23). `GhostVisualBuilder.IsPartInstalled`
+  counts such a part as absent.
 - `SetDefaultTextures` (no path set) puts on the `SuitCombos.StockCombos` entry whose `name` is the
   kerbal's `ComboId`: main texture and `_BumpMap` of the helmet, body and neck ring, at scale
   (1, 1), whatever its suit type. Stock lists 26 of them, with or without the expansions. The base
@@ -754,7 +758,7 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
   re-pinning its hosts' `total=` (a `GhostMap` cell re-pins both S1.6 and H44).
 - **In-game, two race categories, one scene each (OV-09):** `RaceLooksFlight` (FLIGHT):
   R5-09 skips with a stated reason unless the save is a race save with the rival fixture.
-  `RaceLooks` (SPACECENTER): R5-11 and R5-14 cells skip unless the save is a race save;
+  `RaceLooks` (SPACECENTER): R5-11 and R5-14 cells skip unless the save is a race save.
   The single-player halves (R5-11's log
   contract, R5-14's `SuitChoiceFreeInSinglePlayer`) run on T-44's RACE-20, which runs a
   `RaceLooks` step in a single-player save and so pins `RaceLooks` beside RACE-9; a new

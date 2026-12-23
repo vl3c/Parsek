@@ -1403,7 +1403,7 @@ blocked in a race save and free in a single-player one.
 Exit proof: `RaceLooks` on RACE-9, including `SuitChoiceBlockedInRaceSave`
 (R5-11, R5-14); `RaceLooksFlight` `RivalEvaGhostInRivalLook` on
 RACE-10 (R5-09); the `GhostVisuals` cells on H15 (R5-02, R5-08); `RaceLookDresserDecideTests`
-and `RaceLookDressTests`; R5-12's zip-listing cell; the single-player halves on RACE-20
+and `RaceLookDressTests`; the single-player halves on RACE-20
 (R5-11's log contract, R5-14's `SuitChoiceFreeInSinglePlayer`).
 
 | Id | Title | Wave |
