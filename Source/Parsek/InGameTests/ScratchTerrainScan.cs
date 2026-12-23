@@ -16,15 +16,15 @@ namespace Parsek.InGameTests
                 InGameAssert.Skip("requires a single-player save");
             string dir = Path.Combine(KSPUtil.ApplicationRootPath, "TerrainBands");
             Directory.CreateDirectory(dir);
-            yield return Band(dir, "stock", -74.64, 0.9);
-            yield return Band(dir, "site1", 105.36, 4.4);
-            yield return Band(dir, "site2", 15.36, 4.4);
-            yield return Band(dir, "site3", -164.64, 4.4);
+            yield return Band(dir, "stock", -74.64, 1.3);
+            yield return Band(dir, "site1", 105.36, 4.8);
+            yield return Band(dir, "site2", 15.36, 4.8);
+            yield return Band(dir, "site3", -164.64, 4.8);
         }
 
         private static IEnumerator Band(string dir, string name, double centre, double half)
         {
-            const double step = 0.004, latHalf = 0.9, centreLat = -0.074;
+            const double step = 0.004, latHalf = 1.3, centreLat = -0.074;
             CelestialBody world = FlightGlobals.GetHomeBody();
             PQS terrain = world.pqsController;
             int rows = (int)Math.Round(2 * latHalf / step) + 1, columns = (int)Math.Round(2 * half / step) + 1;
