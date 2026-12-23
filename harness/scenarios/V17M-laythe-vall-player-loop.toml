@@ -668,6 +668,10 @@ steps = [
   # reading: a re-aimed unit spaces on the moon-moon synodic, a faithful one does
   # not.
   { cmd = "StartLoopPlayback", args = { tree = "9aa3c87c95a147388e6220bd36796fd9" }, expect = "OK", budget = 300 },
+  # The re-arm puts the ghost far away inside the 3 s hold, and the watch follows the new copy into
+  # a far watch (todo WATCH-HOLD-END-MISSES-RELAUNCHED-COPY), which refuses a TimeJump. End it; the
+  # watch below is then a fresh request.
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   # CYCLE-2 ARRIVAL BRACKET, the same -180 / -60 / +140 offsets about the predicted
   # cycle-2 seam L1 + 75,439.623 = 29,104,390.398.
   { cmd = "TimeJump", args = { ut = "29104210" }, expect = "OK", budget = 300 },
@@ -803,6 +807,8 @@ count = { min = 1, max = 1 }
 #       moon period is not obviously safe from it either. Pin presence; read the
 #       value.
 required  = [
+  # The hold at the first watch's end hands over to the relaunched copy.
+  "enterwatchmode complete: index=0[\\s\\S]*?Overlap: hold ended, now following cycle=1\\b[\\s\\S]*?farwatch stop requested state=",
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",

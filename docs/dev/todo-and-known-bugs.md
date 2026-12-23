@@ -171,7 +171,8 @@ Design, two ways to launch on whole days without drift:
 ## ~~WATCH-HOLD-END-MISSES-RELAUNCHED-COPY: when a watched mission loop starts again during the 3 s hold at its end, the watch never takes the new copy~~ DONE 2026-12-23, flight owed
 
 - At the hold's end the watch now follows the copy that took the slot (`UnitMemberPlaybackCharacterizationTests`).
-- Owed: `V17M`, then `V15M` and `V7M` (operator, stock-minimal). They relied on the stuck watch: a watch that goes on can have a later `TimeJump` refused with `far-watch-active`, and V17M's second `EnterWatchMode` expects REJECTED. Re-pin what the flight shows.
+- Seen live 2026-12-23: `V15M` (`2026-12-23_0655`) and `V17M` (`_0655`) logged the proof line; the watch then went on into a far watch, which refuses their next `TimeJump` (INVALID). Both now end it with `FarWatch op=stop`, re-flight owed. `V7M` `_0654` PASS.
+- Left as is: on `V7M` a clock jump lands past the first stage of the next launch, so a mission of several ships waits for the launch after it (`through-line root #0 not spawned yet`). It takes a jump over a whole first stage inside the 3 s hold, and the next launch puts it right.
 - Proof: `hold ended, now following cycle=`.
 
 Full history: `done/todo-and-known-bugs-v13.md`.

@@ -826,7 +826,7 @@ Lanes per family (rows) per timeline operation (columns).
 | KscMarkerRecover | 41 | RW 19, RLH 5, RSQ 5, CT 3, WTT 2, CI 1, CPR 1, CRP 1, EVA 1, RS 1 +2 |
 | ExitMapView | 38 | FW 19, V 3, GUI 2, MRW 2, RF 2, GS 1, H 1, KEY 1, LF 1, MAPBR 1 +5 |
 | ExportRenderManifest | 38 | V 35, B 1, FAR 1, H 1 |
-| FarWatch | 35 | FW 32, LH 1, OPM 1, V 1 |
+| FarWatch | 37 | FW 32, V 3, LH 1, OPM 1 |
 | SimulateStockSwitchClick | 33 | FLY 5, EVA 3, RLH 3, S 3, CI 2, FW 2, MINE 2, RSQ 2, SWL 2, ASR 1 +8 |
 | PartParitySweep | 30 | PP 30 |
 | DumpGuiTree | 28 | GUI 26, RSC 1, RVR 1 |

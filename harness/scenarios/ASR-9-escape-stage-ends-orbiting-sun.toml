@@ -132,7 +132,9 @@ required = [
   # ACT 2: the crewed stack ends on the Kerbin escape, the Space Center defers it as an escape...
   "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=SubOrbital terminalOrbitBody=Kerbin\\b[\\s\\S]*?MISSIONMARK label=asr9-rewound ut=4[0-2][0-9]\\b[\\s\\S]*?\\[KSCSpawn\\] Spawn not needed for #[0-9]+ \"Kerbal X\": orbital vessel deferred to flight scene \\(terminal=SubOrbital on an escape trajectory\\)[\\s\\S]*?MISSIONMARK label=asr9-ksc-past-end ut=5[0-9][0-9]\\b",
   # ...and the Tracking Station brings it back on that open conic, as one real ship.
-  "CommitTreeFlight terminal: rec=([\\w-]+) terminalState=SubOrbital terminalOrbitBody=Kerbin\\b[\\s\\S]*?MISSIONMARK label=asr9-ksc-past-end ut=[\\s\\S]*?escape terminal orbit for rec=\\1 source=escape-terminal-orbit resolved=True body=Kerbin soiTransitions=0 spawnUT=5[0-9][0-9]\\.[0-9]+ sma=-1[0-9]+\\.[0-9] ecc=1\\.[45][0-9]+ [\\s\\S]*?Orbital vessel spawn for #([0-9]+) \\(Kerbal X\\) pid=([1-9][0-9]*) [^\\r\\n]*terminal=SubOrbital[\\s\\S]*?Tracking-station handoff spawned #\\2 \"Kerbal X\" pid=\\3 [\\s\\S]*?MISSIONMARK label=asr9-ts ut=",
+  # The row that comes back is the committed one or, when the recorder that CommitTree re-takes got
+  # two frames in before StopRecording (0.02 s, a matter of frame timing), its short chain piece.
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=SubOrbital terminalOrbitBody=Kerbin\\b[\\s\\S]*?MISSIONMARK label=asr9-ksc-past-end ut=[\\s\\S]*?escape terminal orbit for rec=[\\w-]+ source=escape-terminal-orbit resolved=True body=Kerbin soiTransitions=0 spawnUT=5[0-9][0-9]\\.[0-9]+ sma=-1[0-9]+\\.[0-9] ecc=1\\.[45][0-9]+ [\\s\\S]*?Orbital vessel spawn for #([0-9]+) \\(Kerbal X\\) pid=([1-9][0-9]*) [^\\r\\n]*terminal=SubOrbital[\\s\\S]*?Tracking-station handoff spawned #\\1 \"Kerbal X\" pid=\\2 [\\s\\S]*?MISSIONMARK label=asr9-ts ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -155,8 +157,9 @@ terminalStates      = ["Orbiting"]
 terminalOrbitBodies = ["Sun"]
 
 # The active stack keeps its live situation on a plain CommitTree; read, not asserted.
+# Two when the two-frame chain piece above exists.
 [expectations.recordings.endings.vessels."Kerbal X"]
-ended = { min = 1, max = 1 }
+ended = { min = 1, max = 2 }
 
 [expectations.rewind]
 # ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-21_1356`; every bound inverted reds.
