@@ -118,7 +118,7 @@ catch-up, R5.
 | L2 | `LOOP-MAP-POLYLINE-PHASING-KNOB`, `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED` | with a phasing knob, the map path and an anchored section sit where the ghost flies | BUILT 2026-12-22 (branch `claude/loop-map-knob-local`), unit tests; lane LSD-13 (a pad-launched station mission looped past two added laps) green `2026-12-23_0148`. Its follow-up `LOOP-KNOB-CHECKPOINT-CONIC-UNSHIFTED` is fixed too (2026-12-22, same lane) |
 | ~~L3~~ | `NEAR-WARP-ANCHORED-WATCH-LAG` | no flicker beside a live station at 50x to 100x (prove it first: read from code only) | CLOSED 2026-12-22 without a build: only an old save's `loopAnchorPid` reaches it |
 | L4 | ~~`LOOPED-DOCK-LIVE-STATION` leftovers~~ (built 2026-12-22; flights owed: LSD-3, LSD-1, LSD-2) | a looped dock with an outside station meets it where it is, on the map too | nothing |
-| L5 | T3.5, instant docks step 5 | looped missions that are not routes leave docked time out too. Ground stops BUILT 2026-12-23 (branch `claude/mission-stays-local`, lane LSD-16 owed); stops in orbit stay as recorded | R7 |
+| L5 | T3.5, instant docks step 5 | looped missions that are not routes leave docked time out too. Ground stops BUILT 2026-12-23 (branch `claude/mission-stays-local`, lane LSD-16 green); stops in orbit stay as recorded | R7 |
 | ~~L6~~ | `ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP` | asteroid captures and multi-SOI looped tails checked | DONE 2026-12-22 (branch `claude/loop-checks-local`): the Duna, Ike, Duna fall fixed, the other tails and asteroids needed nothing |
 
 ## 7. How the three tracks run together

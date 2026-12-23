@@ -2,7 +2,7 @@
 
 Status 2026-12-23: step 5 is BUILT for ground stops (branch `claude/mission-stays-local`, section
 9.5): a looped mission that is not a route waits 10 s per dock on the ground too. Its stays in orbit
-are replayed as recorded. Lane LSD-16 is owed.
+are replayed as recorded. Lane LSD-16 is green (2026-12-23).
 Status 2026-12-22: step 2 is BUILT (branch `claude/instant-docks-local`): ground stops leave out the
 docked time beyond 10 s per dock, for new and existing routes. Section 9.2 is the inert half, 9.3 the
 switch-on. Its flights are owed (RVR-27, RVR-28 and the re-timed relay lanes). Step 3's core for a
@@ -725,7 +725,7 @@ again when what the loop draws changes.
 - Committed fixtures with such stays: `rover-relay-c-recorded` (264.2 s -> 166.34 s),
   `rover-relay-recorded` (250.56 -> 150.4), `rover-route-recorded` (151.08 -> 80.34) and their copies.
   None changes at the default period.
-- xUnit `MissionStayCutsTests`. Owed: lane `LSD-16-mission-loop-ground-stop` (authored, never flown).
+- xUnit `MissionStayCutsTests`. Lane `LSD-16-mission-loop-ground-stop` green `2026-12-23_0910`.
 
 Open: stays in orbit, and docked time left out of copies that overlap.
 

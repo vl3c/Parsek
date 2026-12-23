@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # LSD-16: A LOOPED MISSION THAT IS NOT A SUPPLY ROUTE WAITS 10 s AT EACH DOCK ON THE GROUND
 # (todo ROUTES-FINISH-1-0-6 A4, plan docs/dev/plans/plan-route-instant-docks.md step 5, O11).
-# Authored 2026-12-23, never flown.
+# Authored 2026-12-23, first flight 2026-12-23_0910 PASS.
 #
 # THE HOST is RVR-7's `rover-relay-c-recorded` (header there), with no route made: the relay
 # drive starts at UT 111.44, docks at B at 155.82, undocks at 212.54, docks at A at 274.18,
@@ -27,10 +27,10 @@ tier = "operator"
 # waits only. 3 the 1x stretches cover 10 s and 58 s. 6 retry once. 7 recordings 10..10 (RVR-7,
 # measured). 8 operator until the first green flight. 9 flight_efficiency.py owed after it.
 # =====================================================================================
-description = "LSD-16 a looped mission with two docked stops on the ground (todo ROUTES-FINISH-1-0-6 A4, instant docks step 5), never flown: on rover-relay-c-recorded the relay mission, which is no supply route, loops every 200 s with 97.86 s of its docked time left out, so a run is 166.34 s instead of 264.20 s and no copy overlaps the next."
+description = "LSD-16 a looped mission with two docked stops on the ground (todo ROUTES-FINISH-1-0-6 A4, instant docks step 5): on rover-relay-c-recorded the relay mission, which is no supply route, loops every 200 s with 97.86 s of its docked time left out, so a run is 166.34 s instead of 264.20 s and no copy overlaps the next."
 instanceProfile = "stock-minimal"
 tags = ["missions", "loop", "ground-stop", "instant-docks", "recorded-fixture", "LSD-16",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/rover-relay-c-recorded"

@@ -311,7 +311,7 @@ plan). Both keep 10 s per dock (O5).
   ground stop put before the launch of `depot-route-recorded`), `RouteDockedStaysTests.LandedStay_WhatTheRunDidBefore`,
   `RouteStayCutsTests`, `MissionPeriodicityTests.Build_RouteStayCuts_*`.
 
-Lane `LSD-15-route-ground-stop-then-station` (authored 2026-12-23, never flown) on the DERIVED fixture
+Lane `LSD-15-route-ground-stop-then-station` (green `2026-12-23_0904`) on the DERIVED fixture
 `depot-route-ground-stop-derived` (`harness/tools/build_depot_route_ground_stop_derived.py`): `depot-route-recorded`
 with 300 s on the pad written in before its liftoff, 200 s of them docked at a landed rover. Recorded run 16358.0 s, left
 out 190 s, launch 44409.10 (190 s after the recorded run's), ground delivery 44469.10, station dock 66158.98 as before;

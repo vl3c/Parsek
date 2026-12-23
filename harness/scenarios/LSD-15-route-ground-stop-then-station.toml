@@ -8,7 +8,7 @@ tier = "operator"
 # docs/dev/plans/plan-one-wait-schedule.md 4.5).
 #
 # AUTHORED 2026-12-23. First flight 2026-12-23_0802: every required line met, red on a forbidden
-# pattern that every normal delivery writes (`Route catch-up: flew 1 window`), corrected since.
+# pattern that every normal delivery writes (`Route catch-up: flew 1 window`), corrected since; second flight 2026-12-23_0904 PASS.
 #
 # THE FIXTURE IS PARTLY EDITED, NOT FLOWN: `depot-route-ground-stop-derived` is the real
 # flight of `depot-route-recorded` (pad to the orbiting `Depot`, pid 3620499050, dock
@@ -72,7 +72,7 @@ tier = "operator"
 description = "LSD-15 a supply route with a ground stop before its flight to a station (todo ROUTES-FINISH-1-0-6 A4, plan-one-wait-schedule.md 4.5), never flown: on the derived fixture depot-route-ground-stop-derived the route is created with 190 s of its 200 s docked beside the pad left out, launches at 44409.10 instead of 44219.10, delivers 100 LiquidFuel at the ground depot at 44469.10 and 80.28 LiquidFuel and 98.12 Oxidizer at the orbiting Depot at 66158.98, once each, with the route ship drawn under 1000 m from the station at the dock."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "ground-stop", "station-phase-lock", "dock", "LSD-15",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/depot-route-ground-stop-derived"
