@@ -3,7 +3,7 @@
 # rewind the rover comes back as a base, and another ship's flight destroys it; and a saved ship
 # with a part this install does not have must stay away without stock's error window.
 #
-# STATUS: NOT GREEN YET, RE-FLIGHT OWED. AUTHORED 2026-12-23. First flights `2026-12-23_0438` and
+# STATUS: LIVE-PROVEN `2026-12-23_0700`, PASS attempt 1. AUTHORED 2026-12-23. First flights `2026-12-23_0438` and
 # `_0439` INVALID (driver-gate) at step 17 of 43: act 1 went right (S1-G1 with
 # `trigger=LandedMotion`, S14-G1 held), then the lane asked to rewind the preset's flight instead of
 # the rover's. ListHandles lists trees in the order they were added and sorts ids only inside one
@@ -80,7 +80,7 @@ tier = "operator"
 description = "CI-13: a parked rover no flight owns is opened from the Tracking Station and driven, and its flight is recorded by itself; meanwhile a saved ship with a part this install lacks is held away at its recording's end. After a rewind the rover comes back beside another ship, whose recorded flight destroys it: it stays destroyed, and after a rewind to before the loss it is a ghost until then and is not put back."
 instanceProfile = "stock-minimal"
 tags = ["CI-13", "design-review-2026-12-23", "auto-record", "tracking-station", "spawn-at-end",
-        "vessel-destroyed", "missing-parts", "rewind", "injected-recordings", "pending-flight"]
+        "vessel-destroyed", "missing-parts", "rewind", "injected-recordings"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/miner-rover-watched"

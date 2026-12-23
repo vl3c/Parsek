@@ -26,8 +26,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 191 |
 | seam-only lanes | 754 |
-| LIVE-PROVEN date in status row | 824 |
-| no LIVE-PROVEN date | 121 |
+| LIVE-PROVEN date in status row | 826 |
+| no LIVE-PROVEN date | 119 |
 | no status row | 0 |
 | expectedFail armed | 1 |
 
@@ -55,7 +55,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | CA | 1 | - | 1 | - | - | 1 | 1 |
 | CHEAT | 3 | - | 3 | - | - | - | 3 |
 | CHEATDB | 1 | - | - | 1 | - | - | 1 |
-| CI | 13 | 1 | 9 | 3 | - | 2 | 11 |
+| CI | 13 | 1 | 9 | 3 | - | 2 | 12 |
 | CKP | 1 | - | 1 | - | - | - | 1 |
 | CL | 2 | - | 2 | - | - | 2 | 2 |
 | CLK | 1 | - | 1 | - | - | - | 1 |
@@ -106,7 +106,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | KSS | 2 | - | - | 2 | - | 1 | 2 |
 | KSW | 1 | - | - | 1 | - | - | 1 |
 | L | 23 | 6 | 14 | 3 | - | 6 | 15 |
-| LAB | 19 | - | 1 | 18 | - | 1 | 18 |
+| LAB | 19 | - | 1 | 18 | - | 1 | 19 |
 | LABX | 1 | - | - | 1 | - | 1 | 1 |
 | LAY | 1 | - | - | 1 | - | 1 | 1 |
 | LDL | 1 | - | - | 1 | - | - | 1 |
@@ -470,7 +470,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 645 | 157 | 571 | PP 30, FW 29, QL 29, RF 29, B 28, RW 28, V 28, EVA 23 +137 |
+| Kerbin | 645 | 157 | 573 | PP 30, FW 29, QL 29, RF 29, B 28, RW 28, V 28, EVA 23 +137 |
 | Mun | 105 | 16 | 95 | RW 24, V 9, FW 8, B 6, RSQ 6, CS 5, MRW 5, SOI 5, CT 4 +26 |
 | Minmus | 20 | 7 | 16 | V 8, B 7, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -1271,7 +1271,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | CI-10-chain-tip-ksc-marker-recover-no-respawn | nightly | gloops-airshow +inj chain-tip-r... | seam | Kerbin | warp, scene-change | - | LIVE-PROVEN 2026-10-04 |
 | CI-11-chain-tip-krpc-recover-no-respawn | nightly | gloops-airshow +inj chain-tip-r... | ci11_krpc_recover | Kerbin | warp, scene-change | - | LIVE-PROVEN 2026-10-04 |
 | CI-12-fresh-launch-claimed-pid-kept-live | operator | bdock-recorded | seam | Kerbin | re-fly, scene-change | - | LIVE-PROVEN 2026-12-02 |
-| CI-13-found-rover-destroyed-base-missing-part | operator | miner-rover-watched +inj spawn-... | seam | Kerbin | rewind-to-launch, save, warp, vessel-switch | - | FLOWN 2026-12-23_0438 AND _0439, INVALID... |
+| CI-13-found-rover-destroyed-base-missing-part | operator | miner-rover-watched +inj spawn-... | seam | Kerbin | rewind-to-launch, save, warp, vessel-switch | - | LIVE-PROVEN 2026-12-23 |
 | CI-2-refly-claim-tip-pid | operator | bdock-recorded | seam | Kerbin | re-fly, time-jump | - | LIVE-PROVEN 2026-09-08 |
 | CI-3-chain-rederive-readback | nightly | bdock-recorded | seam | Kerbin | re-fly, reload, save | - | LIVE-PROVEN 2026-09-22 |
 | CI-4-cross-tree-chain-pooled | nightly | bdock-second-dock-recorded | seam | Kerbin | re-fly | - | LIVE-PROVEN 2026-09-23 |
@@ -1860,7 +1860,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | LAB-13-lab-process-separate-transmit | operator | lab-lko-seeded-transmit | seam | Kerbin | save, warp | - | LIVE-PROVEN 2026-10-17 |
 | LAB-13b-lab-dock-undock | operator | lab-lko-tender-rcs | d5_redock | Kerbin | save, warp | - | LIVE-PROVEN 2026-10-20 |
 | LAB-14-lab-recover | operator | lab-pad-seeded | seam | Kerbin | reload, save, warp, scene-change | - | LIVE-PROVEN 2026-10-17 |
-| LAB-15-lab-visit-kept-relaunched-craft | operator | lab-lko-seeded-transmit | seam | Kerbin | rewind-to-launch, save, warp, time-jump +1 | - | FLOWN 2026-12-23_0435, PARSEK-FAIL ON WRO... |
+| LAB-15-lab-visit-kept-relaunched-craft | operator | lab-lko-seeded-transmit | seam | Kerbin | rewind-to-launch, save, warp, time-jump +1 | - | LIVE-PROVEN 2026-12-23 |
 | LAB-2-lab-experiments-processed | operator | lab-lko-science | seam | Kerbin | reload, save, warp | - | LIVE-PROVEN 2026-10-17 |
 | LAB-3-lab-research-over-time | operator | lab-lko-science | seam | Kerbin | save, warp | - | LIVE-PROVEN 2026-10-17 |
 | LAB-3b-lab-cap-stall-and-overflow | operator | lab-lko-seeded | seam | Kerbin | save, warp | - | LIVE-PROVEN 2026-10-17 |

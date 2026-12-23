@@ -93,7 +93,7 @@ id = "LF-2-loop-armed-rewind-first-run-real"
 # the pid is pinned unchanged.
 #
 # LOOP START DATE MOVED BACK, 2026-12-23, FLOWN `2026-12-23_0441` PASS on the old host
-# (pad-runway-pair), RE-FLIGHT OWED on this one (todo DESIGN-REVIEW-2026-12-23, S9-G4: a loop stayed silent after a rewind until the date its box had been ticked on). A load that
+# (pad-runway-pair), `2026-12-23_0707` PASS on this one (todo DESIGN-REVIEW-2026-12-23, S9-G4: a loop stayed silent after a rewind until the date its box had been ticked on). A load that
 # puts the clock back before that date now moves it to the loaded clock
 # (MissionStore.RestampLoopsAheadOfClock), so both rewinds here start the loop earlier. ONE
 # TOKEN ADDED: `loop start date moved back for 'Mining Rover RC' ... reason=onload:plain-rewind`

@@ -8,7 +8,7 @@ id = "SPW-2-duna-orbit-end-spawn-runway"
 # freshly launched, LANDED active vessel (EVA-10's road) instead of a debris in orbit, so
 # the end crosses with stock's rails ceiling lifted.
 #
-# SPEC CHANGED 2026-12-23, RE-FLIGHT OWED (todo DESIGN-REVIEW-2026-12-23, S12-G1): the ship
+# SPEC CHANGED 2026-12-23, RE-FLOWN `2026-12-23_0705` PASS (todo DESIGN-REVIEW-2026-12-23, S12-G1): the ship
 # launched after the rewind is DD1 itself, from the VAB to the pad, no longer the stock
 # Kerbal X from the SPH to the runway (the id keeps its old name). The craft file carries the
 # number of the ship in orbit (persistentId 2200110044) and stock keeps it for a launch, so
@@ -56,7 +56,7 @@ id = "SPW-2-duna-orbit-end-spawn-runway"
 # allows (no vessel survives the strip).
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-11-17 (run 2026-11-17_2313, first flight); spec changed 2026-12-23, re-flight owed. Far-body end spawn in FLIGHT (Duna): on duna-park-probe ~300 s of DD1's Duna orbit is recorded and committed, Rewound-to-Launch (the strip removes DD1), the same craft is launched again from the VAB onto the pad under the same number, and an uncapped rails warp past the end must still create DD1 once at Duna through the recorded-terminal-orbit path, read back spawned with that pid and on its recorded orbit and phase (LeafVesselPlacement in FLIGHT)."
+description = "LIVE-PROVEN 2026-11-17 (run 2026-11-17_2313, first flight); spec changed 2026-12-23, re-flown 2026-12-23_0705 PASS. Far-body end spawn in FLIGHT (Duna): on duna-park-probe ~300 s of DD1's Duna orbit is recorded and committed, Rewound-to-Launch (the strip removes DD1), the same craft is launched again from the VAB onto the pad under the same number, and an uncapped rails warp past the end must still create DD1 once at Duna through the recorded-terminal-orbit path, read back spawned with that pid and on its recorded orbit and phase (LeafVesselPlacement in FLIGHT)."
 instanceProfile = "stock-minimal"
 tags = ["SPW-2", "end-spawn", "far-body", "duna", "orbital", "rewind-to-launch",
         "leaf-placement", "ingame-batch", "warp", "sandbox", "relaunch",

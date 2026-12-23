@@ -2,7 +2,7 @@
 # orbiting lab whose only act was Transmit Science is kept when the player leaves; after a rewind
 # the science is paid once, and the lab comes back beside a second launch of the same craft.
 #
-# STATUS: NOT GREEN YET, RE-FLIGHT OWED. AUTHORED 2026-12-23. First flight `2026-12-23_0435`
+# STATUS: LIVE-PROVEN `2026-12-23_0703`, PASS attempt 1. AUTHORED 2026-12-23. First flight `2026-12-23_0435`
 # PARSEK-FAIL on wrong pins; the game did right: the visit was kept (`IsNoOpResumeTail: kept rec=...
 # - 1 lab payout(s)`), the science went 100 -> 112.5 after the rewind and the payout, and the lab
 # came back in orbit (pid 3792486054) beside the relaunched craft on the pad (pid 2200110055). The
@@ -60,7 +60,7 @@ tier = "operator"
 description = "LAB-15: a recorded lab in low Kerbin orbit is visited and only transmits its 12.5 science, and leaving keeps that visit instead of dropping it as nothing happened; after a rewind the same craft is launched again and stands on the pad while time jumps past the visit, and the lab comes back beside it from the visit's own recording, the science paid once."
 instanceProfile = "stock-minimal"
 tags = ["LAB-15", "design-review-2026-12-23", "science-lab", "science", "transmit", "rewind",
-        "relaunch", "spawn-at-end", "time-jump", "pending-flight"]
+        "relaunch", "spawn-at-end", "time-jump"]
 
 [fixture]
 saveTemplate = "fixtures/saves/lab-lko-seeded-transmit"

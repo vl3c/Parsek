@@ -203,7 +203,7 @@ Built beside it (2026-12-22): `RecordingCutAndJoinFieldTests` makes every `Recor
 
 ---
 
-## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [FILED 2026-12-23 on the owner's request; tracking entry: 14 bugs FIXED, the flights still owed below; the stand-in and route bugs are next; the RULE items wait for the owner]
+## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [FILED 2026-12-23 on the owner's request; tracking entry: 14 bugs FIXED and flown; the stand-in and route bugs are next; the RULE items wait for the owner]
 
 - Every design doc was read against main 141c21762 as a player would live it, and each finding was checked a second time at e771fcc79 by a reviewer who did not write it. All by reading, the stock side in the decompiled game; nothing was flown. The docs that no longer matched were corrected in the same change. Write-ups and second checks: project files, `design-review-2026-12-23/` (`findings/`, `verify/`; `verify/` wins where they differ). Ids below are theirs. Paths are under `Source/Parsek`.
 - Decided or known already, do not file again: a landed depot replaced by a newer ship (S7-G6), the Log follows the loop checkboxes (S9-G5), no ghost switch in Basic (S12-G2), reserved money cannot pay for the same upgrade earlier (S3-G4).
@@ -240,10 +240,9 @@ Bugs: the game does not do what a ruling or a doc promises
 Flights for the bugs fixed on 2026-12-23 (the others are proven by unit tests)
 
 - Proven in the game 2026-12-23, build 37e191239d: S1-G1 and S14-G1 (CI-13's first act), S3-G1 (LAB-15), S6-G1 (MRW-4), S9-G4 (LF-2), S12-G5's losses line (CL-4; the supply route offer half is unit-tested only). LAB-5, LAB-11, MINE-5a and MINE-15, which switch off the auto-record S1-G1 restored, are green.
-- Owed, S2-G1: CI-13 again (its first flights stopped on a wrong recording index). `Destroyed ship's nearest: ... flight=<the watcher's>`, `Recorded ship destroyed: ... putBack=True ...: event of flight <the same>`, no `Spawn-death detected`, then after a rewind `Rewind held vessel for its committed future: ... evidence=terminated` and no rover at the end. No lane finds the lost ship in a save that holds an older copy of it (`Destroyed ship found by its recording`), nor a base that loses its last piece.
-- Owed, S12-G1: SPW-2, changed for it: after the rewind the orbiting ship's own craft is launched again, `... suppression lifted ... (otherLaunchesOfCraft=1)`, and the first ship still comes back at Duna. LAB-15 could not show it: the kept visit is a second recording, and the check protects a flight of one.
+- S2-G1: PROVEN 2026-12-23, CI-13 `2026-12-23_0700`. No lane finds the lost ship in a save that holds an older copy of it (`Destroyed ship found by its recording`), nor a base that loses its last piece.
+- S12-G1: PROVEN 2026-12-23, SPW-2 `2026-12-23_0705`: after the rewind the orbiting ship's own craft is launched again, `... suppression lifted ... (otherLaunchesOfCraft=1)`, and the first ship still comes back at Duna.
 - X2-G2: PROVEN 2026-12-23, RW-5 `2026-12-23_0623` with one more launch and recovery before its rewind; the `Rewind:`, `Re-Fly:` and `DiscardReFly:` `launch counter` lines each keep the higher number.
-- Owed: LAB-15 again, green on its corrected pins (it asked for one recording).
 
 Rules: the game does what was decided; the owner chooses
 
