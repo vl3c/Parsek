@@ -200,7 +200,7 @@ namespace Parsek
             {
                 case nameof(ToolKind.GravityHack): return "changed gravity";
                 case nameof(ToolKind.CheatTeleport): return "a cheat teleport";
-                case nameof(ToolKind.CheatCurrency): return "cheated funds, science or reputation";
+                case nameof(ToolKind.CheatCurrency): return "a currency cheat";
                 case nameof(ToolKind.TestTooling): return "Parsek's test tools";
                 default: return "a cheat or debug tool";
             }

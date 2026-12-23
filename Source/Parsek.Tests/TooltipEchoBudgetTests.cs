@@ -263,7 +263,9 @@ namespace Parsek.Tests
             RaceDate late = RaceDate.Of(123456789, view.Calendar);
             foreach (ClaimStatus marks in new[] { ClaimStatus.None, ClaimStatus.BadDate, ClaimStatus.Unverified,
                          ClaimStatus.NotCheckedHere, ClaimStatus.CannotWatchHere, ClaimStatus.Unverified | ClaimStatus.CannotWatchHere,
-                         ClaimStatus.ToolMarked, ClaimStatus.ToolMarked | ClaimStatus.NotCheckedHere })
+                         ClaimStatus.ToolMarked, ClaimStatus.ToolMarked | ClaimStatus.NotCheckedHere,
+                         ClaimStatus.Unverified | ClaimStatus.ToolMarked | ClaimStatus.CannotWatchHere,
+                         ClaimStatus.ToolMarked | ClaimStatus.NotCheckedHere | ClaimStatus.CannotWatchHere })
             {
                 foreach (string why in new[] { FlightCover.NoFlight, FlightCover.NotCovered, FlightCover.FlightNotListed })
                 {

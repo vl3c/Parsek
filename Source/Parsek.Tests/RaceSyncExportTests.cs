@@ -686,14 +686,14 @@ namespace Parsek.Tests
         [Fact]
         public void ATool_IsSharedWithItsFlight_AndOneNotedLaterIsAChangeOfItsOwn()
         {
-            Reach("Mun/Orbit", 40, "a");
             SessionAt(At(18, 0));
-            a.Tools = new[] { new StandingMark { MarkKind = "CheatOption", Detail = "InfinitePropellant", UT = 30.25 } };
-            source.Held["t1"] = "files-dirty";
-            Session();
+            source.Flights.Add(b);
+            source.Held["t2"] = "files-dirty";
+            SessionAt(At(19, 58));
             source.Held.Clear();
-            Standing shared = SessionAt(At(19, 0));
-            Assert.Equal(At(19, 0), shared.ExportedRealTime);
+            a.Tools = new[] { new StandingMark { MarkKind = "CheatOption", Detail = "InfinitePropellant", UT = 30.25 } };
+            Standing shared = SessionAt(At(20, 3));
+            Assert.Equal(At(20, 3), shared.ExportedRealTime);
             Assert.Equal(a.Tools, shared.Recordings.Single(r => r.Id == a.Id).Tools);
             Session();
             AssertNothingWritten("nothing new: digest=");

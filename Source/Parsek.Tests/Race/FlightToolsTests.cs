@@ -93,7 +93,7 @@ namespace Parsek.Tests.Race
         [Theory]
         [InlineData(ToolKind.GravityHack, false, "0 points: flown with changed gravity.")]
         [InlineData(ToolKind.CheatTeleport, false, "0 points: flown with a cheat teleport.")]
-        [InlineData(ToolKind.CheatCurrency, false, "0 points: flown with cheated funds, science or reputation.")]
+        [InlineData(ToolKind.CheatCurrency, false, "0 points: flown with a currency cheat.")]
         [InlineData(ToolKind.CheatOption, false, "0 points: flown with a cheat or debug tool.")]
         [InlineData((ToolKind)77, false, "0 points: flown with a cheat or debug tool.")]
         [InlineData(ToolKind.TestTooling, false, "0 points: flown with Parsek's test tools.")]
