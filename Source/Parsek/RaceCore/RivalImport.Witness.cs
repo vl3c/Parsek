@@ -130,13 +130,14 @@ namespace Parsek
         }
 
         /// <summary>Takes a standing out of effect for the sake of another file, until that one is right.</summary>
+        /// <param name="file">Null when nothing but another standing settles it.</param>
         private void Withdraw(RivalState rival, Standing standing, string file, string fileProof, string word)
         {
             string proof = rival.Witness.ProofOf(standing.Seq);
             string failed = Discard(RacePaths.RivalStandings(rival.CacheDir) + "/" + RaceFileNames.Standing(standing.Seq));
             Refuse(rival, standing.Seq, proof, word, file, fileProof);
             ParsekLog.Warn("RaceSync", string.Format(CultureInfo.InvariantCulture, "rival's standing withdrawn: player={0} seq={1} file={2} reason={3}",
-                rival.PlayerId, standing.Seq, file, failed ?? word));
+                rival.PlayerId, standing.Seq, file ?? RaceFileNames.Standing(standing.Seq), failed ?? word));
             rival.CacheRead = false;
             ReadCache(rival);
             // What it wanted is not wanted by another one as well. The files are gone through again when the walk is over.
@@ -387,7 +388,7 @@ namespace Parsek
             }
             foreach (RefusedStanding row in rival.Witness.Refused.Values)
             {
-                if (row.File == null && MayCheck(rival, row.Seq) && rival.Witness.ProofOf(row.Seq) != null)
+                if (row.File == null && !WitnessLog.IsForParts(row) && MayCheck(rival, row.Seq) && rival.Witness.ProofOf(row.Seq) != null)
                     return row.Seq;
             }
             return 0;
@@ -408,7 +409,7 @@ namespace Parsek
             if (rival.Witness.ProofOf(seq) == null)
                 rival.Witness.See(seq, new SeenStanding { Proof = proof, FirstSeenUtc = ports.Clock.UtcNow });
             RefusedStanding row = rival.Witness.RefusalOf(seq);
-            if (row != null && row.File == null)
+            if (row != null && row.File == null && !WitnessLog.IsForParts(row))
                 ClearRefusal(rival, row);
         }
 

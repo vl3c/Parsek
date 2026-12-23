@@ -62,9 +62,11 @@ namespace Parsek.Tests
             // which nobody plays on for a while after the race directory went. One in which it goes while an older save is
             // looked at, and one with a standing that is damaged before it was ever out. Of two PCs on one seat: both stop,
             // twice, a rival has the file of the one that stops, and one is killed while it gives its standings other numbers.
-            // And one in which somebody damages the race file before a player joins.
+            // And one in which somebody damages the race file before a player joins. Two long ones in which a rival's
+            // standing gets here as the scene ends.
             int[] more = shape == SimShape.Meddled ? new[] { 615, 1280, 5423, 1083, 6467 }
                 : shape == SimShape.Race ? new[] { 1273 }
+                : shape == SimShape.LongRace ? new[] { 460, 517 }
                 : shape == SimShape.TwoPcsOneSeat ? new[] { 149, 802, 1052, 5126, 10544 }
                 : shape == SimShape.LostDirectory ? new[] { 3849, 852 } : new int[0];
             // Two PCs on one seat take twice as long to come to rest.

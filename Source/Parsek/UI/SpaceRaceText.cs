@@ -315,17 +315,23 @@ namespace Parsek
             return player.Points.ToDisplay() + " points, " + Count(player.Held, "first");
         }
 
-        /// <summary><c>at day 61</c>, and <c>not scoring</c> while no flight of the player's does.</summary>
+        /// <summary>
+        /// <c>at day 61</c>, or <c>day 61, not scoring</c> while no flight of the player's does: with "at" that is too
+        /// long for a column of four players once the day has three digits.
+        /// </summary>
         internal static string Frontier(RacePlayerBlock player)
         {
-            string at = player.Frontier.IsKnown ? "at " + RaceText.Day(player.Frontier) : "";
-            return !player.Disclosure.NotScoring ? at : at.Length == 0 ? "not scoring" : at + ", not scoring";
+            string day = player.Frontier.IsKnown ? RaceText.Day(player.Frontier) : "";
+            return player.Disclosure.NotScoring ? (day.Length == 0 ? "" : day + ", ") + "not scoring"
+                : day.Length == 0 ? "" : "at " + day;
         }
 
         internal static string FrontierHover(RacePlayerBlock player)
         {
-            return !player.Disclosure.NotScoring ? FrontierIs
-                : FrontierIs + " Flights recorded in it now get 0 points: it has " + Differs(player.Disclosure) + ".";
+            RaceDisclosure found = player.Disclosure;
+            string text = !found.HasOtherGame ? FrontierIs
+                : FrontierIs + " Flights recorded in it now get 0 points: it has " + Differs(found) + ".";
+            return WithIfItFits(text, found.IsPastSaveMark ? SaveMarkSentence(player) : null, 0);
         }
 
         // A player's file can hold any number of them.

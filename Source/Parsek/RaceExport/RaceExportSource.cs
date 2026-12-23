@@ -359,6 +359,8 @@ namespace Parsek
                     : double.IsNaN(span) || double.IsInfinity(span) ? ReasonBadTime
                     : !CanSolveTerminalOrbit(rec) ? ReasonBadOrbit
                     : ghostHash == null ? ReasonNoGhost
+                    // Its rivals would see parts that this standing does not say.
+                    : walk != null && PartsOf(rec) == null ? PublicPayloadJob.ReasonFileMissing
                     : failures.Of(rec.RecordingId, PrecFrom(rec), out canPass) ?? failures.Of(rec.RecordingId, GhostFrom(rec), out canPass);
                 if (reason != null)
                 {

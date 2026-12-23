@@ -3032,16 +3032,16 @@
   "RaceSync": {
    "levels": {
     "ERROR": 1,
-    "INFO": 31,
+    "INFO": 34,
     "VERBOSE": 4,
-    "WARN": 20
+    "WARN": 22
    },
    "modules": {
-    "RaceCore": 29,
+    "RaceCore": 34,
     "RaceExport": 1,
     "RaceWorld": 26
    },
-   "sites": 56
+   "sites": 61
   },
   "ReFlySession": {
    "levels": {
@@ -4562,7 +4562,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13312,
+  "sites": 13317,
   "tags": 389
  }
 }
