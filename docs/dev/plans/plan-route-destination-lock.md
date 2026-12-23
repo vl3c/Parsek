@@ -779,7 +779,7 @@ build; the Mission fields are runtime only. Step 7's per-run charge is the next 
 | LSD-7 | 3 | same | out of step: rung 4, no hold | green `2026-12-20_1124` |
 | LSD-8 | 3 | `bdock-redock-transfer-recorded` (`station-pair-lko` has no route flight) | warp across three runs = one jump of three start laps: same cycles, rungs, cargo | green `2026-12-20_1035` |
 | rung 2 lane | 4, 5 | new fixture (T5.0f `station-phasing-recorded`, from lane PHC-0) | free laps on a different-orbit pair | fixture committed (PHC-0 `2026-12-20_1335`); step 4 lane `LSD-11-route-extra-laps` live-proven `2026-12-22_0045`; step 5 built, its direct-hop flight green (PHC-1 `2026-12-22_0559`); its lane `LSD-12-route-direct-hop-laps` authored 2026-12-22 on the fixture `station-direct-recorded` harvested from it, first flight owed |
-| three-station lane | 6 | T5.0b fixture | per-leg ladder, docked wait at B | in 1.0.6 (owner 2026-12-20), not started |
+| three-station lane | 6 | T5.0b fixture | per-leg ladder, docked wait at B | in 1.0.6 (owner 2026-12-20), not started; T5.0b's recording lane `STY-1-three-station-stay-record` authored 2026-12-23, never flown |
 
 ## 10. Risks and unverified points
 

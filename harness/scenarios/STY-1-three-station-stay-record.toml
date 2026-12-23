@@ -1,0 +1,265 @@
+schema = 1
+id = "STY-1-three-station-stay-record"
+tier = "operator"
+# =====================================================================================
+# STY-1: RECORD A FLIGHT FROM STATION A TO STATION B TO STATION C, WITH A LONG STAY DOCKED AT
+# B, the fixture `station-trio-recorded` (todo ROUTES-FINISH-1-0-6,
+# docs/dev/plans/plan-routes-1-0-6.md T5.0b; it is owed to T2.6, the A to B to C route). A tug
+# loads at Station A, delivers at Station B on the same orbit, stays docked there for three
+# laps on rails, flies on and delivers the rest at Station C. No committed fixture holds a
+# route with two station stops.
+#
+# NEVER FLOWN (authored 2026-12-23, tag `pending-flight`). The sibling of
+# `STY-0-station-stay-round-trip-record` (A to B to A): the same mission, the same docks, stay
+# and one-lap return, but the return goes to a third station (`thirdTargetName`). Every number
+# below is derived; none is measured on this lane.
+#
+# DRY CHECK: every log pattern was run (`re.search`) against lines built from the C# format
+# strings with the values derived here, and against the same log with the third dock at
+# Station A, which must not match.
+#
+# THE HOST: `station-trio-rcs-lko` (harness/tools/build_station_pair_lko.py is the authority),
+# STY-0's host with a third station; save UT 355.83, all four on one orbit (SMA 699745.83,
+# period 1957.06 s):
+#   `LSD5 Tug`  (active, pid 2710511000): one EMPTY RadialOreTank, part pid 2710011007.
+#   `Station A` (pid 2710512000) 40 m ahead: 75 Ore in the tank of part pid 2710012003.
+#   `Station B` (pid 2710513000) 40 m behind: three EMPTY RadialOreTanks, the first of part
+#               pid 2710013003; 12 parts (its RCS ring is not used here).
+#   `Station C` (pid 2710514000) 8,000 m behind: three EMPTY RadialOreTanks (225 Ore of
+#               room), the first of part pid 2710014003; 6 parts, a Ready port on top.
+# Why 8,000 m: the docks leave the docked pair up to about 100 m of semi-major axis off C's
+# orbit, 9.4 m along the track per metre per lap, so by the end of the stay C has moved up to
+# about 3.3 km and reads 4.7 to 11.3 km behind the tug. That is always one burn, prograde, and
+# keeps C out of load range of the first two docks and B about 3.7 km or more from the third.
+#
+# THE DRIVE, recording on the tug from UT about 365:
+#   1. MISSION `station_pair_dock` with `returnToFirstTarget = true`, `thirdTargetName =
+#      "Station C"`, `stayLaps = 3`: dock with Station A, 20 Ore into the tug's tank, undock,
+#      switch, back off, coast; dock with Station B, 15 Ore into its first tank; STAY three
+#      laps of the docked pair's own orbit (about 5,871 s) in one rails warp; undock, switch,
+#      back off, coast; the flight to C.
+#   2. THE FLIGHT TO C is STY-0's return with C as its target: the tug draws 100 m clear of B,
+#      burns its RCS prograde to the orbit that closes the measured lead in one lap (4.7 to
+#      11.3 km / (3 pi) = 500 to 1,200 m above C's, 0.6 to 2.1 m/s), rails-warps that lap,
+#      arrives within about 1,400 m of C on any side, flies on RCS to 50 m in front of C's
+#      port and docks from there as the first docks do.
+#   3. Post-mission seam steps: the tug's last 5 Ore into Station C's first tank, the undock, a
+#      rails warp to UT 16850, the parked reads, commit, quit. NO seal and NO route (RDK-0's
+#      convention).
+#   4. What the fixture then holds: one tree whose cargo windows are A (20 Ore loaded), B (15
+#      delivered, open for three laps) and C (5 delivered), the stay one on-rails stretch.
+#
+# THE NUMBERS, derived (none measured):
+#   Ore: A 75 -> 55; the tug 0 -> 20 -> 5 -> 0; B 0 -> 15; C 0 -> 5. The sum is 75 at every read.
+#   Times: dock A about UT 460, dock B about 700 to 900, the stay from there to about 6,600 to
+#        6,800, the flight to C about 1,960 s, dock C about 8,900 to 9,700.
+#   The mission's game-time bound (mlib.spair_game_time_bound; every give-up in a row) is UT
+#        16773; the first post-mission wait is past it plus 30 s.
+#   Recordings: the tug root, then a dock child and two undock children per dock: 10. Names:
+#        `LSD5 Tug` 4, each station 2. Up to 12 are allowed: the burn toward C is a cut
+#        candidate of split rules version 4.
+#   Wall time: about 1,400 to 1,800 s, STY-0's prediction less two laps at 50x.
+#
+# WATCH ITEMS FOR THE FIRST FLIGHT (the mission log's gate lines carry each number):
+#   - `rtLead` must read -4,700 to -11,300 (C behind the tug) and `rtTargetSma` finite, or
+#     SP-RT-ALIGN gives up after 120 s; a positive or small lead means the drift derived above
+#     is wrong, and C's place in the host with it;
+#   - `rtMiss` after the burn: over 1,400 m it burns again (three at most), over 1,500 m it
+#     gives up. The burn is up to twice STY-0's largest;
+#   - the tug arrives at up to about 2.5 m/s against C: SP-RT-FRONT must brake that first (its
+#     `front leg=` lines; the port's position must shrink toward 50 m);
+#   - Station C first loads near the tug at the arrival: its port reads only from then on;
+#   - Station B stands beside the tug during the burn (100 m clear): look for a contact;
+#   - ElectricCharge and MonoPropellant over 2.4 game hours docked with SAS on;
+#   - `staySeconds` about 5,876, and the stay's log pattern (its two UT windows).
+#
+# HARVEST (the supervisor's step; snapshot first, never --force), from the green run's own
+# snapshot:
+#   python harness/tools/harvest_bdock_station.py --save-dir harness/results/<runId>_save
+#       --target-name station-trio-recorded --keep-parsek --expect-situation ORBITING
+# then pin the fixture in the SAME commit: `test_saveparse` RECORDED_FIXTURES,
+# `RecordingLayoutFixtureSweepTests`, the split-rule pins (PARSEK_SPLIT_PINS_WRITE=1, new
+# rows only), `ReaimLandingCensusTests`' unit count and digest, `fixtures/saves/README.md`,
+# and flip this lane's tag from "pending-flight" to "flown".
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: STY-0's mission with one more parameter. No recorded lane visits a third station.
+#   2 explicit-UT waits only (WarpToUT 365 / 16850); the stay and the lap to C are one native
+#     rails warp each to a UT the mission computes.
+#   3 minimal dwells: start 5 s, settle 5 s, back-off 1 s, coast 10 s; three laps of stay,
+#     two fewer than STY-0.
+#   4 every long wait is a rails warp (50x is the orbit's ceiling).
+#   5 no coast lead: the flight stays in Kerbin's SOI.
+#   6 fail fast: every mission phase has a named give-up, the burn refuses an unread lead;
+#     retry once, since docks vary.
+#   7 tight windows: Ore pinned by `expect` reads and by the moves; the stay's two UTs.
+#   8 tier operator until the first green flight; expected near the 1,800 s longhaul floor.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "NEVER FLOWN (authored 2026-12-23). STY-1 (todo ROUTES-FINISH-1-0-6, plan-routes-1-0-6 T5.0b): records the fixture station-trio-recorded. A tug docks with Station A and takes 20 Ore, docks with Station B on the same orbit and gives it 15, stays docked three laps on rails, undocks, flies on to Station C over one phasing lap, docks and gives it the last 5 Ore, undocks; the tree is committed unsealed."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "multi-stop", "docked-stay", "dock", "undock", "mechjeb", "rcs",
+        "warp-rails", "fixture-producer", "harvest", "STY-1", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/station-trio-rcs-lko"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "autopilot"
+mission = "station_pair_dock"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",       expect = "OK" },
+  { cmd = "DiscardTree",         expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Station A holds 75 Ore; the tug, Station B and Station C none.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710511000,2710513000,2710514000", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "StartRecording",      expect = "OK", budget = 180 },
+  { cmd = "RecordingState",      expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "365", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "sty1-fly" }, expect = "OK" },
+  # 1: dock A and take 20 Ore, undock, dock B and give it 15, stay three laps on rails,
+  # undock, the one-lap flight to C, dock C.
+  { phase = "mission",           expect = "MISSION-OK", budget = 5400 },
+  { cmd = "MissionMark",         args = { label = "sty1-docked-c" }, expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "active" }, label = "dk", expect = "OK" },
+  # 2: the tug's last 5 Ore into Station C's first tank, the undock, a rails warp past
+  # the mission bound.
+  { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "2710014003", resource = "Ore", amount = "5" }, label = "tr", expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "sty1-undock" }, expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "16850", maxRate = "50" }, expect = "OK", budget = 540 },
+  { cmd = "MissionMark",         args = { label = "sty1-parked" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:55", tolerance = "0.01" }, label = "rfa", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:15", tolerance = "0.01" }, label = "rfb", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710514000", resources = "Ore", expect = "Ore:5", tolerance = "0.01" }, label = "rfc", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "rft", expect = "OK" },
+  { cmd = "StopRecording",       expect = "OK" },
+  { cmd = "CommitTree",          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",       expect = "OK" },
+  { cmd = "DiscardTree",         expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0", expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "sty1-committed-${c0.count}" }, expect = "OK" },
+  { cmd = "SaveGame",            expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",        expect = "OK" },
+]
+
+[driver.missionParams]
+tugName                = "LSD5 Tug"
+firstTargetName        = "Station A"
+secondTargetName       = "Station B"
+startSettleSeconds     = 5
+targetTimeoutSeconds   = 60
+settleSeconds          = 5
+# Dock 1: the tug's tank from Station A.
+transferPart           = "RadialOreTank"
+transferPartPid        = "2710011007"
+transferResource       = "Ore"
+transferAmount         = 20
+seamTimeoutSeconds     = 60
+switchTimeoutSeconds   = 60
+backoffSeconds         = 1
+backoffTranslation     = 0.3
+coastSeconds           = 10
+# Dock 2, at Station B: 15 Ore into its first tank, then three laps docked on rails.
+secondTransferPart     = "RadialOreTank"
+secondTransferPartPid  = "2710013003"
+secondTransferResource = "Ore"
+secondTransferAmount   = 15
+stayLaps               = 3
+stayTimeoutSeconds     = 6100
+# The flight to Station C, the one-lap return with C as its target: 100 m clear of B, a burn
+# prograde or retrograde to the orbit that closes C's lead in one lap, that lap on rails, RCS
+# to 50 m in front of C's port, the dock.
+returnToFirstTarget             = true
+thirdTargetName                 = "Station C"
+returnMinSeparationMeters       = 100
+returnDirectMeters              = 300
+returnCutLeadSeconds            = 0.5
+# One smallest burn moves the arrival by about 1,350 m; the flight to the front of C's port
+# covers this much.
+returnToleranceMeters           = 1400
+returnMaxMissMeters             = 1500
+returnArriveLeadSeconds         = 20
+returnCoastTimeoutSeconds       = 2100
+returnFrontDistanceMeters       = 50
+returnFrontClearanceMeters      = 30
+returnFrontSpeedMetersPerSec    = 3.0
+returnFrontTimeoutSeconds       = 900
+returnStallMeters               = 0.05
+returnStallSeconds              = 30
+phasingSeparationTimeoutSeconds = 300
+phasingAlignErrorDegrees        = 3
+phasingAlignTimeoutSeconds      = 120
+phasingFineTranslation          = 0.1
+phasingBurnTimeoutSeconds       = 60
+phasingSettleSeconds            = 2
+# After every undock: the station, then the tug, held under SAS until it turns slower than
+# 0.03 rad/s (30 s give-up each), as RDK-0.
+stabilizeAfterUndock        = true
+stabilizeMaxAngularVelocity = 0.03
+stabilizeTimeoutSeconds     = 30
+# bdock_dock_transfer's DOCK keys.
+dockSpeedMetersPerSec  = 0.5
+dockTimeoutSeconds     = 1200
+dockNoProgressSeconds  = 120
+
+[dimensionsCovered]
+# dock-producer <- `Route proof dock window captured: ... kind=DockingPort`, three times
+D5  = ["cross-tree-foreign-dock", "undock-split"]
+D7  = ["dock-undock"]
+D10 = ["dock-producer", "resource-cargo"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-1x", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RDK-0's measured 10 for three docks, plus up to two cuts at the burn toward C.
+count = { min = 10, max = 12 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY, derived: three docks, three undocks, one committed tree.
+gating            = false
+trees             = { min = 1, max = 1 }
+committedTrees    = { min = 1, max = 1 }
+branchPoints      = { Dock = { min = 3, max = 3 }, Undock = { min = 3, max = 3 } }
+recordingNames    = { "LSD5 Tug" = { min = 4, max = 6 }, "Station A" = { min = 2, max = 2 }, "Station B" = { min = 2, max = 2 }, "Station C" = { min = 2, max = 2 } }
+
+[expectations.logContracts]
+required = [
+  "readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*match=true",
+  # THE THREE DOCK WINDOWS, in order: Station A, Station B, Station C (the tug 14 parts).
+  "(?s)MISSIONMARK label=sty1-fly (?:(?!MISSIONMARK label=sty1-docked-c ).)*?Route proof dock window captured: child=[0-9a-f]+ window=[^ \\r\\n]+ targetPid=2710512000 kind=DockingPort transportParts=14 endpointParts=7 (?:(?!MISSIONMARK label=sty1-docked-c ).)*?Route proof dock window captured: child=[0-9a-f]+ window=[^ \\r\\n]+ targetPid=2710513000 kind=DockingPort transportParts=14 endpointParts=12 (?:(?!MISSIONMARK label=sty1-docked-c ).)*?Route proof dock window captured: child=[0-9a-f]+ window=[^ \\r\\n]+ targetPid=2710514000 kind=DockingPort transportParts=14 endpointParts=6 ",
+  # The load at A and the delivery at B, each before its undock.
+  "(?s)MISSIONMARK label=sty1-fly (?:(?!MISSIONMARK label=sty1-docked-c ).)*?partaction applied button=transfer [^\\r\\n]* resource=Ore moved=20\\.0000 sources=1 destBefore=0\\.0000 destAfter=20\\.0000 destMax=75\\.0000 cap=20\\.0000(?:(?!MISSIONMARK label=sty1-docked-c ).)*?partaction applied button=undock (?:(?!MISSIONMARK label=sty1-docked-c ).)*?partaction applied button=transfer [^\\r\\n]* resource=Ore moved=15\\.0000 sources=1 destBefore=0\\.0000 destAfter=15\\.0000 destMax=75\\.0000 cap=15\\.0000(?:(?!MISSIONMARK label=sty1-docked-c ).)*?partaction applied button=undock ",
+  # THE STAY: one on-rails stretch from UT 500 to 1999 to UT 6000 to 7999, so at least two of
+  # the three laps whatever the docks took, with no other frame change inside it.
+  "(?s)MISSIONMARK label=sty1-fly (?:(?!MISSIONMARK label=sty1-docked-c ).)*?Reference frame transition: -> OrbitalCheckpoint at UT=(?:[5-9][0-9]{2}|1[0-9]{3})\\.[0-9]{2}(?:(?!MISSIONMARK label=sty1-docked-c |Reference frame transition: ).)*?Reference frame transition: OrbitalCheckpoint -> Absolute at UT=[67][0-9]{3}\\.[0-9]{2}",
+  # The last 5 Ore into Station C's first tank, then the undock.
+  "(?s)MISSIONMARK label=sty1-docked-c (?:(?!MISSIONMARK label=sty1-undock ).)*?partaction applied button=transfer [^\\r\\n]* resource=Ore moved=5\\.0000 sources=1 destBefore=0\\.0000 destAfter=5\\.0000 destMax=75\\.0000 cap=5\\.0000",
+  "(?s)MISSIONMARK label=sty1-undock (?:(?!partaction applied button=).)*?partaction applied button=undock pid=[0-9]+ part='dockingPort3' partId=[0-9]+ event=Undock newPid=[1-9][0-9]* ",
+  # The parked reads: A 55, B 15, C 5, the tug 0.
+  "(?s)MISSIONMARK label=sty1-parked (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=55\\.0000 actual=(?:54|55)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=15\\.0000 actual=(?:14|15)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=5\\.0000 actual=(?:4|5)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=0\\.0000 actual=0\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "committree committed=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "warptout refused",
+]
+
+[runtime]
+# A LoadGame (300 s), the mission (up to 5,400 s wall: three MechJeb docks at 1x, the stay and
+# the lap to C natively warped), a rails warp of about 7,500 game s at 50x, a commit and a
+# save. About 1,400 to 1,800 s expected.
+budgetSeconds = 6000
+
+[retry]
+policy = "once"
