@@ -2540,9 +2540,7 @@ namespace Parsek
             // CLOCK paragraph above: the re-aimed (neither-convention) case deliberately falls through
             // to the live mapping instead of skipping.
             double seamUT = ResolveSeamUTOnRenderedClock(
-                renderedOrbit.epoch,
-                ResolveDrawnEpoch(renderedOrbit.epoch, covering.epoch, rec.OrbitSegments, lookupUT, shift),
-                shift, recordedSeamUT, out string clockConvention);
+                renderedOrbit.epoch, covering.epoch, shift, recordedSeamUT, out string clockConvention);
 
             string seedKind = ResolveSeamSeedKind(
                 intendedSeed, covering, legs, seedMayBeReaimed);
@@ -2841,25 +2839,6 @@ namespace Parsek
             TrajectoryMath.CoalesceSameOrbitFragments(rec.OrbitSegments);
 
         /// <summary>
-        /// Pure: the recorded epoch the drawn orbit's clock is told from. A map orbit is created from
-        /// the stored piece and driven from the joined leg a physics tick later, so for that frame it
-        /// carries the piece's own epoch; anything else is told from <paramref name="legEpoch"/>.
-        /// </summary>
-        internal static double ResolveDrawnEpoch(
-            double renderedEpoch, double legEpoch, IReadOnlyList<OrbitSegment> stored,
-            double lookupUT, double shift)
-        {
-            if (IsSynthEpochConventionBaked(renderedEpoch, legEpoch, shift, out bool legRaw) || legRaw)
-                return legEpoch;
-            int piece = FindCoveringOrbitSegmentIndex(stored, lookupUT);
-            return piece >= 0
-                && (IsSynthEpochConventionBaked(renderedEpoch, stored[piece].epoch, shift, out bool pieceRaw)
-                    || pieceRaw)
-                ? stored[piece].epoch
-                : legEpoch;
-        }
-
-        /// <summary>
         /// Pure: does a leg after <paramref name="fromIndex"/> and before <paramref name="seamIndex"/>
         /// (negative: to the end of the list, the seam being in the next recording) follow another
         /// orbit? Unnamed legs are skipped, as in <see cref="FindCrossBodySuccessorIndex"/>.
@@ -2973,7 +2952,7 @@ namespace Parsek
 
             string cycle = ResolveSeamCycle(pid, currentUT, seedUnit);
             bool reaimed = seedUnit.HasValue && seedUnit.Value.IsReaim;
-            SeamEndpointSample sample = reaimed && renderedOrbit != null
+            SeamEndpointSample sample = renderedOrbit != null
                 && WaitsForSeedOrbit(pid, renderedOrbit.epoch, intendedSeed, loopShift)
                 ? SeamEndpointSample.Skip("orbit-behind-seed")
                 : ComputeSeamEndpointGeometry(

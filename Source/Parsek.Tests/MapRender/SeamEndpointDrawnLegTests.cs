@@ -71,35 +71,22 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("bop-orbit-recorded", 29535048.3, 2178029.7)]
-        [InlineData("pol-orbit-recorded", 30101207.1, 2705707.9)]
-        public void ANewCopyStillOnItsStoredPiece_IsReadOnTheRecordedClock(string fixture, double driveUT, double shift)
+        // A new copy, still on its stored piece's own epoch.
+        [InlineData("bop-orbit-recorded", 29535048.3, 2178029.7, 29535048.3, false)]
+        [InlineData("pol-orbit-recorded", 30101207.1, 2705707.9, 30101207.1, false)]
+        // OC-2 2026-12-23_0441: one frame after a clock jump the copy drew the orbit of before it (ratio 319.8).
+        [InlineData("kerbin-return-recorded", 60365921.1, 32606578.5, 56198631.8, true)]
+        public void ACopyWaitsUntilItsOrbitIsTheOneItsSeedAsksFor(
+            string fixture, double driveUT, double shift, double drawnFromUT, bool driven)
         {
             Recording rec = Load(fixture);
-            double leg = TrajectoryMath.FindOrbitSegment(MapRenderProbe.DrawnLegs(rec), driveUT).Value.epoch;
-            // What the create applies, a tick before the drive.
-            OrbitSegment piece = TrajectoryMath.FindOrbitSegmentForMapDisplay(rec.OrbitSegments, driveUT).Value;
-            Assert.True(System.Math.Abs(piece.epoch - leg) > 1.0);
-            const double seam = 40000000.0;
-
-            string Clock(double rendered, out double seamUT)
-            {
-                double epoch = MapRenderProbe.ResolveDrawnEpoch(rendered, leg, rec.OrbitSegments, driveUT, shift);
-                seamUT = MapRenderProbe.ResolveSeamUTOnRenderedClock(rendered, epoch, shift, seam, out string clock);
-                return clock;
-            }
-
-            Assert.Equal(MapRenderProbe.SeamClockRaw, Clock(piece.epoch, out double at));
-            Assert.Equal(seam, at);
-            Assert.Equal(MapRenderProbe.SeamClockBaked, Clock(piece.epoch + shift, out at));
-            Assert.Equal(seam + shift, at);
-            Assert.Equal(MapRenderProbe.SeamClockBaked, Clock(leg + shift, out at));
-            Assert.Equal(seam + shift, at);
-            Assert.Equal(MapRenderProbe.SeamClockRaw, Clock(leg, out at));
-            Assert.Equal(seam, at);
-            // An epoch of neither stays the re-aimed arc's case.
-            Assert.Equal("assumed-live", Clock(leg + shift + 5000.0, out at));
-            Assert.Equal(seam + shift, at);
+            OrbitSegment seed = TrajectoryMath.FindOrbitSegment(MapRenderProbe.DrawnLegs(rec), driveUT).Value;
+            double drawn = driven
+                ? TrajectoryMath.FindOrbitSegment(MapRenderProbe.DrawnLegs(rec), drawnFromUT).Value.epoch + shift
+                : TrajectoryMath.FindOrbitSegmentForMapDisplay(rec.OrbitSegments, drawnFromUT).Value.epoch;
+            int behind = 0;
+            Assert.True(MapRenderProbe.WaitsForSeedOrbit(drawn, seed, shift, ref behind));
+            Assert.False(MapRenderProbe.WaitsForSeedOrbit(seed.epoch + shift, seed, shift, ref behind));
         }
 
         [Fact]
@@ -112,7 +99,8 @@ namespace Parsek.Tests
             Assert.Contains("TrajectoryMath.FindOrbitSegment(DrawnLegs(rec), lookupUT)", faithful);
             Assert.Contains("List<OrbitSegment> legs = DrawnLegs(rec);", seam);
             Assert.Contains("OrbitChangesBefore(legs, coveringIndex, nextIndex)", seam);
-            Assert.Contains("ResolveDrawnEpoch(renderedOrbit.epoch, covering.epoch, rec.OrbitSegments, lookupUT, shift)", seam);
+            // Every ghost waits for its orbit, a replayed recording's included.
+            Assert.Contains("SeamEndpointSample sample = renderedOrbit != null", probe);
         }
 
         private static string Body(string source, string signature)

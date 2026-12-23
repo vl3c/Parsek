@@ -164,7 +164,7 @@ count = { min = 9, max = 9 }
 #     is the designed benign behavior (the destination has moved on), and
 #     this lane's job is to prove the lens MEASURES it. RE-PINNED 2026-12-23
 #     (todo SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN): ONE raise per run
-#     is right, copy 0 on the leg that leads to Eve (seamUT 31437182, ratio
+#     is right, copy 0 on the leg that leads to Eve (seamUT 31437181.8 or 182.0, the clock at arming; ratio
 #     143.6). The raises described next were read on legs the ship left by a
 #     burn: the Kerbin parking orbit for the Mun, and the Sun orbit before
 #     the plane change and the last correction for Eve. Five raises per
@@ -189,7 +189,7 @@ required  = [
   "seam-endpoint summary evaluated=[1-9]",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=[1-9]",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
-  "reason=seam-endpoint-outside-soi fromBody=Sun toBody=Eve seamUT=31437182\\.",
+  "reason=seam-endpoint-outside-soi fromBody=Sun toBody=Eve seamUT=3143718\\d\\.",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+ [^\\r\\n]*skip\\.orbit-changes-before-seam=1[0-9]\\b",
   "Loop cadence #\\d+ \"Kerbal X\": requested=788199\\.\\d+s duration=15763843\\.\\d+s cap=20 effective=788199\\.\\d+s \\(cycles=20\\) no adjustment",
 ]

@@ -735,6 +735,8 @@ steps = [
   # closed all but 1.2 s of that before the fixture existed.
   { cmd = "TimeJump", args = { ut = "29873894" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "29874014" }, expect = "OK", budget = 300 },
+  # 6 s at 1x: the copy is drawn about ten frames after a jump, and the seam check needs it on its last leg.
+  { cmd = "WarpToUT", args = { ut = "29874020", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump", args = { ut = "29874214" }, expect = "OK", budget = 300 },
   # CYCLE-1 PARK EPOCH: phaseAnchor + 1,029,597.761, i.e. seam + 2,461.654 - inside
   # the 356.780 s PARKED TAIL, not merely inside the destination phase. That
@@ -809,6 +811,7 @@ steps = [
   # first time in the suite because of the dwell block above.
   { cmd = "TimeJump", args = { ut = "30933512" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "30933632" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "30933638", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump", args = { ut = "30933832" }, expect = "OK", budget = 300 },
   # CYCLE-2 PARK EPOCH: the same +1,029,597.761 offset off the cycle-2 anchor.
   { cmd = "TimeJump", args = { ut = "30936154" }, expect = "OK", budget = 300 },
