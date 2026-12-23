@@ -37,6 +37,19 @@ as-flown paths in that direction, per mission segment". So the Ideal column and 
 target for each part of a flight (the launch, the wait in orbit, the transfer, the arrival, the docking), and the planner
 moves each part that was flown toward it as far as rules 1 to 3 allow. They are not a flight that replaces the recorded one.
 
+What the planner may change (owner, 12-23 21:02): "we should be trying to keep the mission profile largely the same but
+adjust and add/remove parameters, correction burns, orbit loiter counts, wait times etc." So per part it may:
+
+| Part | May change | Stays |
+|---|---|---|
+| Launch and landing | When it happens, and the direction the whole part is turned to | The recorded path over the ground |
+| Orbit on the way | The number of laps, down to flying on without a full lap | That the orbit is there, and its height and shape |
+| Transfer | The aim, and a small correction burn on the way, added or left out | From where to where it goes |
+| Slingshot, air braking | When it happens, and the direction it is turned to | The recorded path near the planet |
+| Dock and stop | The wait before it and the time spent there | The place and the docking as recorded |
+
+The table is how his sentence works out for the situations below, not a ruling of its own.
+
 There is no drop-down with two methods: "this way we don't need to add both optimized and as-flown in a dropdown, we just
 optimize the as-flown mission" (12-23 20:45, replacing 19:49).
 This replaces the rulings of 12-23 19:23 and 19:51 that routes get an ideal path of their own and start on it. A decision
