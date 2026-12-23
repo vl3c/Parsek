@@ -15,11 +15,41 @@ namespace Parsek
     /// Each variant is a verbatim copy of the lookup it replaced (search
     /// order, match rule, null handling) and logs nothing, because the
     /// lookups run per ghost per frame. Stateless: <see cref="Own"/> is the
-    /// one instance.
+    /// one instance. <see cref="None"/> is the catalog of a lane whose
+    /// trajectories no store holds.
     /// </summary>
     internal sealed class RecordingPlaybackCatalog : IPlaybackCatalog
     {
         internal static readonly RecordingPlaybackCatalog Own = new RecordingPlaybackCatalog();
+
+        /// <summary>
+        /// Answers "none" to every lookup. A rival's flight names recordings of the rival's save, and
+        /// an own save can hold the same ids (a save was copied), so its lane must not find them here.
+        /// </summary>
+        internal static readonly IPlaybackCatalog None = new EmptyCatalog();
+
+        private sealed class EmptyCatalog : IPlaybackCatalog
+        {
+            public RecordingTree PendingTree => null;
+
+            public bool TryFindFocusTree(string recordingId, string treeId, out RecordingTree tree)
+            {
+                tree = null;
+                return false;
+            }
+
+            public bool TryFindTreeHolding(string id, CatalogTreeOrder order, out RecordingTree tree)
+            {
+                tree = null;
+                return false;
+            }
+
+            public bool TryFindRecording(string id, CatalogRecordingScope scope, out Recording rec)
+            {
+                rec = null;
+                return false;
+            }
+        }
 
         private RecordingPlaybackCatalog()
         {

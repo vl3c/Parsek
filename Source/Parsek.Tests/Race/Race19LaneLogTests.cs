@@ -368,7 +368,7 @@ namespace Parsek.Tests.Race
             RaceSession session = RaceSession.Current;
             return key == TestCommandUiWindowState.RaceFolderKey ? (session.HasFolder ? "set" : "none")
                 : key == TestCommandUiWindowState.RaceStatusKey ? RaceSettingsText.Status(session.HasFolder, session.FolderSeen)
-                : "You: " + RaceText.CleanName(session.DisplayName);
+                : "You: " + RaceText.TypedName(session.DisplayName);
         }
 
         /// <summary>The whole lane, step by step as the spec has it.</summary>

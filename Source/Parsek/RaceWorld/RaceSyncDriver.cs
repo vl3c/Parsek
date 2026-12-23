@@ -16,6 +16,7 @@ namespace Parsek
         internal const string Tag = "RaceSync";
         /// <summary>What is read from the own model, by whoever reads it.</summary>
         internal const string ExportTag = "RaceExport";
+        internal const string BoardTag = "RaceBoard";
 
         /// <summary>File names listed in one log line.</summary>
         private const int MaxListed = 5;
@@ -31,10 +32,21 @@ namespace Parsek
         private SyncInputs inputs;
         /// <summary>The deriving under way; null when there is none.</summary>
         private Func<bool> derive;
+        private string boardSaid;
+        private SyncMemory memory;
+
+        /// <summary><see cref="SyncMemory.Board"/>.</summary>
+        internal RaceBoard Board => memory?.Board;
 
         internal RaceSyncDriver(IRaceFolder folder)
         {
             this.folder = folder;
+        }
+
+        /// <summary>What is known without a run: all a scene has that shares nothing.</summary>
+        internal void Recall(SyncMemory known)
+        {
+            memory = known;
         }
 
         /// <summary>
@@ -48,6 +60,7 @@ namespace Parsek
             if (inputs != null)
                 return;
             inputs = start;
+            Recall(start.Memory);
             ports = new SyncPorts { Local = folder, Clock = clock, Own = source };
             Guarded(() =>
             {
@@ -113,6 +126,8 @@ namespace Parsek
                 ParsekLog.Info(Tag, "not shared: reason=" + result.Reason);
             else if (result.Outcome == SyncOutcome.Unchanged)
                 ParsekLog.Info(Tag, "nothing new: digest=" + result.Digest);
+            memory.Board = result.Board;
+            LogBoard();
             if (result.Digest != null)
                 NoteDigest(result.Digest);
             return result;
@@ -173,6 +188,23 @@ namespace Parsek
                 inputs.LastStandingDigest = digest;
             else
                 ParsekLog.Info(Tag, "last digest not noted, reason=" + reason);
+        }
+
+        private void LogBoard()
+        {
+            string holders = Board == null ? "none" : Board.HoldersText();
+            if (Board == null)
+                ParsekLog.Verbose(BoardTag, "No board: the race's file did not read or its ladder is not known");
+            else
+            {
+                string line = string.Format(CultureInfo.InvariantCulture, "Board computed: players={0} rows={1} held={2}",
+                    Board.Players.Count, Board.Rows.Length, Array.FindAll(Board.Rows, r => r.Holders.Count > 0).Length);
+                if (holders == boardSaid)
+                    ParsekLog.Verbose(BoardTag, line);
+                else
+                    ParsekLog.Info(BoardTag, line);
+            }
+            boardSaid = holders;
         }
 
         private static void LogPublicState(PublicState state)

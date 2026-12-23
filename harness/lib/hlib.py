@@ -3462,6 +3462,15 @@ LOADGAME_LOAD_FAULT_VALUES: Tuple[str, ...] = (
 LOADGAME_LOAD_FAULT_INVALID_REASON = "load-fault-arg-invalid"
 LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON = "load-fault-not-from-main-menu"
 
+# `unscoredConfirm=` of `LoadGame` and `RaceSetup` (multiplayer R1-20): the answer to a race's
+# warning that this install's tree or parts are not the race's. Left out is `cancel`, so a lane
+# that did not expect the warning stops at it (LoadGame: ERROR load-refused). LoadGame's FLIGHT
+# route never asks it. The C# parse is TestCommandRaceSetup.TryParseUnscoredConfirm
+# (RaceSetupSourceSyncTests).
+UNSCORED_CONFIRM_KEY = "unscoredConfirm"
+UNSCORED_CONFIRM_VALUES: Tuple[str, ...] = ("cancel", "continue")
+LOADGAME_UNSCORED_CONFIRM_INVALID_REASON = "unscored-confirm-arg-invalid"
+
 # S4.4 `RecordingState awaitRecorderLive=`: a named-condition WAIT on the read verb.
 # With `refly` the seam DEFERS the read (`refly-recorder-not-live`) until a recorder is
 # live AND a re-fly session marker is live - the state in which a bare LoadGame refuses
@@ -3538,7 +3547,8 @@ RUNTESTS_STRICT_VALUES: Tuple[str, ...] = ("true", "false")
 # and a missing key is not a value.
 LISTHANDLES_KIND_KEY = "kind"
 LISTHANDLES_KIND_VALUES: Tuple[str, ...] = ("rewindpoints", "committed", "active",
-                                             "chains", "routes", "timeline", "sites")
+                                             "chains", "routes", "timeline", "sites",
+                                             "rivals", "board")
 
 # `ListHandles kind=chains expectDigest=<hex8>`: the OPTIONAL readback comparison.
 # NOT a closed-value arg (its value is a digest, normally `${<label>.digest}` from an
@@ -3613,6 +3623,36 @@ LISTHANDLES_SITES_LAUNCH_SITE_LOG_KEYS: Tuple[str, ...] = (
 LISTHANDLES_SITES_TERRAIN_LOG_KEYS: Tuple[str, ...] = ("lat", "lon", "height")
 LISTHANDLES_SITES_SAMPLE_NAMES: Tuple[str, ...] = ("pad", "runwayWest", "runwayEast",
                                                  "siteOnePad", "siteTwoPad", "siteThreePad")
+
+# `ListHandles kind=rivals` (multiplayer T-20) writes one Info line per rival, `listhandles
+# rival index=<i> player=<short id> <LISTHANDLES_RIVALS_LOG_KEYS>`, and one per rival flight
+# with a ghost in the flight scene, `listhandles rivalGhost index=<j> rec=<recording id>
+# <LISTHANDLES_RIVALS_GHOST_LOG_KEYS>`. A lane pins `vessel=false colliders=0 commNet=false`
+# off the second. Byte-equal to `TestCommandRivalsReadback` (pinned by
+# ListHandlesSourceSyncTests).
+LISTHANDLES_RIVALS_LOG_PREFIX = "listhandles rival"
+LISTHANDLES_RIVALS_GHOST_LOG_PREFIX = "listhandles rivalGhost"
+LISTHANDLES_RIVALS_LOG_KEYS: Tuple[str, ...] = ("slot", "look", "seq", "recs", "files", "ghosts")
+LISTHANDLES_RIVALS_GHOST_LOG_KEYS: Tuple[str, ...] = (
+    "player", "body", "alt", "verdict", "mesh", "vessel", "colliders", "commNet",
+)
+# `lane=` on the summary line: why there are, or are no, rival ghosts.
+LISTHANDLES_RIVALS_LANE_TOKENS: Tuple[str, ...] = ("no-race", "none", "on", "stopped")
+
+# `ListHandles kind=board` (multiplayer T-30, the race's board) writes one Info line per
+# player, `listhandles board player index=<i> <LISTHANDLES_BOARD_PLAYER_LOG_KEYS>`, and one
+# per milestone somebody has a date for, `listhandles board row index=<j>
+# <LISTHANDLES_BOARD_ROW_LOG_KEYS>`. `name`, `names` and `marks` are quoted. Byte-equal to
+# `TestCommandBoardReadback` (pinned by ListHandlesSourceSyncTests).
+LISTHANDLES_BOARD_LOG_PREFIX = "listhandles board"
+LISTHANDLES_BOARD_FACTS: Tuple[str, ...] = ("player", "row")
+LISTHANDLES_BOARD_PLAYER_LOG_KEYS: Tuple[str, ...] = ("id", "name", "seq", "points", "held")
+LISTHANDLES_BOARD_ROW_LOG_KEYS: Tuple[str, ...] = (
+    "id", "holders", "names", "ut", "points", "marks",
+)
+LISTHANDLES_BOARD_MARKS: Tuple[str, ...] = (
+    "bad-date", "unverified", "not-checked-here", "cannot-watch-here",
+)
 
 # arg key -> (the ONLY verb that reads it, its closed value set). Iterated by
 # validate_spec, so a fifth such arg is one row rather than a fifth copied block.
@@ -3699,6 +3739,9 @@ UIACTION_WINDOW_VALUES: Tuple[str, ...] = (
     # Create Route button (create form); opened by op=target route= / mission= and driven
     # by op=trim.
     "routetrim",
+    # The Space Race window: the board of a multiplayer game. In a running race only;
+    # op=open without one is refused `window-race-only`.
+    "spacerace",
     "settings", "spawncontrol", "testrunner",
     # LAST, because it is the one window the main window has no button for: the global
     # Ctrl+Shift+T runner (TestRunnerShortcut), a separate MonoBehaviour that carries the
@@ -3797,7 +3840,8 @@ SAVEGAME_REFUSED_GUI_MOCK_REASON = "save-refused-gui-mock"
 # The windows the P1 applier has an injection seam and a builder family for, mirroring
 # GuiMockCatalogue.SupportedWindows. `op=mock` on any other window answers
 # mock-window-unsupported after a boot, so the validator refuses it here instead.
-UIACTION_MOCKABLE_WINDOWS: Tuple[str, ...] = ("kerbals", "structure", "profile")
+UIACTION_MOCKABLE_WINDOWS: Tuple[str, ...] = (
+    "kerbals", "structure", "profile", "spacerace")
 
 # `op=playback`'s OPTIONAL recording selector. OPEN valued (a RecordingId is a
 # save-specific generated token), so it is deliberately NOT a VERB_SCOPED_CLOSED_ARGS row - that table
@@ -4100,6 +4144,7 @@ UIACTION_WINDOW_TABS: Dict[str, Tuple[str, ...]] = {
     "timeline": ("overview", "details", "rewindff", "refly",
                  "contracts", "strategies", "facilities", "milestones", "tech"),
     "kerbals": ("roster", "outcomes"),
+    "spacerace": ("milestones", "dates"),
 }
 
 # The ops that REQUIRE a `window=` arg, mirroring TestCommandUiAction.OpNeedsWindow -
@@ -6712,13 +6757,14 @@ RACESETUP_VERB = "RaceSetup"
 RACESETUP_ACTIONS: Tuple[str, ...] = ("create", "join")
 RACESETUP_REQUIRED_KEYS: Tuple[str, ...] = ("race", "name", "folder", "mode", "preset")
 RACESETUP_OPTIONAL_KEYS: Tuple[str, ...] = ("look", "sites", "noRetakes", "parts", "unscored",
-                                            "endDate", "as")
+                                            "endDate", "as", UNSCORED_CONFIRM_KEY)
 RACESETUP_START_OVER_KEY = "startOverPlayerId"
 RACESETUP_ANYWAY_KEY = "anyway"
 # Starting over (startOverPlayerId=) takes the seat's own name and look.
 RACESETUP_JOIN_REQUIRED_KEYS: Tuple[str, ...] = ("folder", "name")
 RACESETUP_JOIN_OPTIONAL_KEYS: Tuple[str, ...] = ("look", RACESETUP_START_OVER_KEY,
-                                                 RACESETUP_ANYWAY_KEY, "as")
+                                                 RACESETUP_ANYWAY_KEY, "as",
+                                                 UNSCORED_CONFIRM_KEY)
 RACESETUP_ARG_KEYS: Tuple[str, ...] = (("action",) + RACESETUP_REQUIRED_KEYS
                                        + RACESETUP_OPTIONAL_KEYS
                                        + (RACESETUP_START_OVER_KEY, RACESETUP_ANYWAY_KEY))
@@ -6740,7 +6786,7 @@ RACESETUP_REASONS: Tuple[str, ...] = (
     "folder-no-race", "race-unreadable", "race-format-newer", "difficulty-unreadable",
     "players-arriving", "race-full", "display-name-taken", "look-taken", "player-unknown",
     "player-unreadable", "ladder-unknown", "site-table-unknown", "content-table-unknown",
-    "kerbin-changed",
+    "kerbin-changed", "content-differs", "content-not-confirmed",
     "install-unreadable", "save-path-too-long", "save-name-unusable", "save-exists",
     "race-frozen",
     "save-not-created", "save-not-written", "folder-not-written", "seat-taken", "start-failed",
@@ -6784,6 +6830,7 @@ def validate_race_setup_step(index: int, step_args: Dict, run_save_name: Optiona
     for key, values in (("mode", NEWGAME_MODE_VALUES), ("preset", NEWGAME_PRESET_VALUES),
                         ("sites", RACESETUP_SWITCH_VALUES), ("noRetakes", RACESETUP_SWITCH_VALUES),
                         ("unscored", RACESETUP_SWITCH_VALUES),
+                        (UNSCORED_CONFIRM_KEY, UNSCORED_CONFIRM_VALUES),
                         (RACESETUP_ANYWAY_KEY, RACESETUP_SWITCH_VALUES)):
         raw = step_args.get(key)
         if key in read and raw is not None and raw not in values:
@@ -8665,6 +8712,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     LOADGAME_PLAYER_LOAD_KEY: ("LoadGame", LOADGAME_PLAYER_LOAD_VALUES),
     LOADGAME_BACKUP_FAULT_KEY: ("LoadGame", LOADGAME_BACKUP_FAULT_VALUES),
     LOADGAME_LOAD_FAULT_KEY: ("LoadGame", LOADGAME_LOAD_FAULT_VALUES),
+    UNSCORED_CONFIRM_KEY: ("LoadGame", UNSCORED_CONFIRM_VALUES),
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
@@ -10981,7 +11029,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # is checked by validate_new_game_step.
             if cmd == NEWGAME_VERB and arg_key in NEWGAME_ARG_KEYS:
                 continue
-            # RaceSetup reads NewGame's `mode=`; validate_race_setup_step checks it.
+            # RaceSetup reads NewGame's `mode=` and LoadGame's `unscoredConfirm=`;
+            # validate_race_setup_step checks them.
             if cmd == RACESETUP_VERB and arg_key in RACESETUP_ARG_KEYS:
                 continue
             # MapCamera reads its own `focus=` (a body name; UiAction owns the table row
@@ -16572,6 +16621,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # does not start at the main menu (only that load is Cold), both the SPEC's.
     "load-fault-arg-invalid": "driver-arg",
     "load-fault-not-from-main-menu": "driver-arg",
+    # LoadGame unscoredConfirm= (multiplayer R1-20): a spelling fault.
+    "unscored-confirm-arg-invalid": "driver-arg",
     # LoadGame focusPid= (vessel names): a malformed pid and a scene= beside it are the
     # SPEC's fault, and so are a pid the save does not carry and one it carries twice.
     "focus-pid-arg-invalid": "driver-arg",
@@ -17056,6 +17107,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "site-table-unknown": "driver-gate",
     "content-table-unknown": "driver-gate",
     "kerbin-changed": "driver-gate",
+    "content-differs": "driver-gate",
+    "content-not-confirmed": "driver-arg",
     "install-unreadable": "driver-gate",
     "save-path-too-long": "driver-gate",
     "save-name-unusable": "driver-arg",

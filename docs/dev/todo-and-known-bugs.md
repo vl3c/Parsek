@@ -143,6 +143,23 @@ under the refused save's folder, so its next save lands there. A player's refuse
 menu, where no game runs. Fix: the seam's `LoadGame` puts the old folder back when the start is refused. No
 committed lane loads a refused save while a game runs.
 
+## EDITOR-LOAD-FREEZE-SITES-3: KSP froze once while opening the VAB in a race save [FILED 2026-12-23, seen once, cause unknown; OPEN]
+
+- Seen: `2026-12-23_0636_SITES-3-launch-rules`, KILLED on the step budget (build 6c68fcfaf, stock-tree copy 2, two
+  other games flying). The first `GoToEditor` of the lane never answered: the game wrote nothing for 178 s and the
+  harness killed it. No exception, no error line, no crash folder, no Windows hang event.
+- Where: after stock's `HighlightingSystem : Framebuffer depth data is not available` warning and before
+  `[UiApp] Awake: EngineersReport`. The same build passed that gap in 3 ms on each of SITES-1's four editor loads
+  minutes earlier, and neither green run logs a Parsek line in it. Parsek's race sync starts later (`[RaceSync] own mirror`).
+- Not seen again: 13 editor loads on b583515ce the same day (SITES-3 three times, SITES-1 once), one flight beside two
+  other games with 2.2 GB of RAM free. A watcher stood by to dump the thread stacks; run it beside SITES-3 again
+  when the lane flies next.
+- Two of those SITES-3 flights logged stock's `[AlarmClockUIAddPane]: There are no alarm types loaded` and a
+  NullReferenceException while the toolbar apps started, the step after the point where the frozen run stopped.
+  Stock says so while no `AlarmClockScenario` runs yet. Both flights went on; no link shown.
+- Not known: whether stock, Parsek or the machine stood still. KSP.log ends about 60 lines before Player.log, which
+  has the real end.
+
 ## HARNESS-LANE-BOOT-COST: every lane pays about 60 s outside its own work [FILED 2026-12-21; three parts built and flown 2026-12-22, no tier uses the shared boot yet; test harness, medium]
 
 - Measured (December 2026 runs): KSP boot 31 s, each verifier `dotnet test` 18 s, an injected or ledger-seeded lane 15 to 19 s more before launch.
@@ -1778,6 +1795,16 @@ Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the de
 and the no-tree answer of the three reads). In-game `GhostPlayback` and `Pipeline-Anchor`, lanes
 S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 
+## MP-SUIT-CHOICE-BLOCKED: in a race save stock's suit window offers no other suit [BUILT 2026-12-23, branch `mp/r5-14-suit-picker`; multiplayer R5-14, design 7.4]
+
+The window opens as always and the helmet, neck ring and suit light stay the player's. The suit buttons
+are grey, stock's suit label says "Set by your race look", and a choice that gets
+through anyway is refused (`RaceSuitPickerPatches`). Opening the window also no longer puts a race
+kerbal who has never been outside in the first suit of the list, which stock does by itself.
+
+Gates: `RaceSuitPickerPatchTests`; in game `RaceLooks` `SuitChoiceIsBlockedInARaceSaveOnly` (never flown;
+RACE-9 hosts it). Owed: one look at the label's second line in the window.
+
 ## MP-OWN-CREW-SUITS: in a race save the player's own kerbals wear his suit, `RaceLooks` [BUILT 2026-12-23, branch `mp/r5-11-own-suits`; multiplayer R5-10 and R5-11, design 7.4]
 
 Every crew kerbal is put in the player's race look when a scene loads, and every later one as he joins
@@ -1791,7 +1818,8 @@ Gates: `RaceLookDressTests`; in game `RaceLooks` `OwnCrewWearsTheLook`, passed o
 **Open: the inside view.** Stock shows the white suit in the cockpit and on the crew portrait for every
 base suit, so without the expansion those views do not match the kerbal outside. A postfix on
 `Kerbal.SetupKerbalModel` could paint the material, if the model inside is laid out like the one
-outside; that has to be looked at in the game first.
+outside; that has to be looked at in the game first. Stock's own expansion suits do not match inside
+either (vintage: orange sleeves, future: white-gray; seen 2026-12-23), so this is stock's habit.
 
 ## MP-RIVAL-DRESSER: a rival's ghost kerbals wear the rival's suit, `RaceLookDresser` [MERGED 2026-12-23 (PR 3492); multiplayer R5-08 and R5-12, design 7.4; no player-visible change, nothing calls it in play until R5-09]
 
@@ -2007,7 +2035,10 @@ Decided in it:
   `Game.Start`, sets the sites up before the save's first scene is asked for. When a step fails (what was
   laid is taken back), when Kerbin is not the stock one (`RaceCore/KerbinFingerprint.cs`: size, turn,
   gravity, the KSC's placement numbers, ground heights at the pad and at eight points far from every
-  site; or Kopernicus or KSC Switcher is loaded), or when the race mark is a newer build's or damaged, the
+  site; or Kopernicus or KSC Switcher is loaded. Hack Gravity left on from a game Parsek does not manage
+  is put back first (`ParsekRaceBoot.RefuseStart`, `ParsekRaceSetup.ReadInstall`): `ParsekScenario.OnAwake`,
+  which does it for every game, comes later, and it would read as a mod's gravity), or when the race mark is
+  a newer build's or damaged, the
   load is turned back: the player stays at the main menu with one message, `[Race] Race load refused:
   reason=.. path=.. save=..`. Vessels parked at the home site would otherwise be destroyed. Create and
   join ask the same (`kerbin-changed <difference>`).
@@ -2098,7 +2129,90 @@ cell `RaceRivalLane.RivalFlightFromOwnRecording`, passed on the PC on 2026-12-22
 recording had no orbit segments in either, so a coast bridge on a rival's flight is still unproven in
 the game; multiplayer T-47 brings a flown flight with one.
 
-## MP-RIVAL-HEADER-LOADER: a rival's flights are read from the shared tree file alone [BUILT 2026-12-22, branch `mp/r3w-03-rival-header`; multiplayer R3W-03, design 7.7; no player-visible change, nothing calls it in play until R3W-05]
+## MP-RIVALS-IN-FLIGHT: a rival's flight plays as a ghost in the flight scene [BUILT 2026-12-23, branch `mp/r3w-09-flight-rival-lane`; multiplayer R3W-09 and T-20, design 7.7, 15.6]
+
+What: `ParsekFlightRivalLane` runs a second ghost engine beside the player's own, over the flights of the
+race's `RivalStore`. A flight's files are opened before it starts (60 s of game time plus 5 s of real time at the
+current warp), one flight at a time and one small step a frame (R3W-10, branch `mp/r3w-10-lazy-open`), so that
+a big craft makes no visible stall; a scene opens at most 300.
+The two engines share the frame and, in a race, the spawn budget.
+Over each ghost in view stands `Ana - Kerbal X` in the color of the rival's look, by stock's rules for a
+ship's own label (R3W-15 and R3W-16, branch `mp/r3w-15-rival-style`).
+
+Decided in it:
+
+- **A fault in a rival's files stops the rivals for the scene**, never the player's own flight.
+- **Two engines, two log memories**: `ParsekLog.EnterLane`. Every line of the rival engine ends in
+  ` | lane=rival`.
+- **Nothing of a rival is watched, spawned or counted** in the player's diagnostics.
+
+Log: `[RivalLane] lane built flights=N`, `lane verdict player=P rec=R a->b`, `ghost created player=P rec=R`,
+`stopped for this scene: ...` (error), `opening player=P rec=R`, `Payload loaded: ... steps=N longestStepMs=X`,
+`no more flights are opened in this scene` (warning). Seam: `ListHandles kind=rivals`. Gate: `RivalLaneFrameTests`,
+`RivalLaneWiringGateTests` (what the lane's files must never name, R3W-28), `ParsekLogTests.Lane_*`, `RecordingPlaybackCatalogTests.None_*`, `TestCommandRivalsReadbackTests`. In-game cell
+`RaceRivalLane.RivalFlightPlaysAsGhost` passed on the PC on 2026-12-23 on two saves (once with a mesh, 40 km away, in
+its hidden first frames; once 110 km away, where no ghost has one); `LazyOpenAtWindow` (R3W-10) not flown. Owed: a
+flight in which a rival's ghost of many parts is built to the end and seen (RACE-3), suits and colors on the ghosts
+(R5-09), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).
+
+## MP-RIVAL-TAIL-LIFT: a rival's landed ghost is not lifted onto this PC's ground [OPEN, minor; found in R3W-09's first flight, 2026-12-23]
+
+An own recording that ended landed is raised over its last seconds when the ground here is higher or lower than
+where it was recorded (`ResolveTailLiftPlan`, for another terrain detail). The plan looks the recording up in the
+own list, so a rival's flight logs `TailLift inactive: ... reason=recording-missing` and is drawn at its recorded
+height: a rival with another terrain detail setting can stand a little in or over the ground. Fix: build the plan from
+the trajectory (`TerminalStateValue`, `TerrainHeightAtEnd`, the last point), not from a `Recording`.
+
+## MP-RIVAL-SEAM-BLANK: a rival's next ghost appears a moment late at a chain seam and after a kerbal leaves a seat [OPEN, minor; found building multiplayer R3W-07, R3W-09]
+
+The own lane hands the ghost over at both places (`isChainSeamSuccessor`, `isSeatDismountSuccessor`). A
+rival's header names no previous piece, so the next ghost is built over some frames and settles hidden first:
+a short blank, never a wrong picture. Closing it needs the chain id, index and branch of the shared tree file
+(R3E-02) in `RivalFlightHeader`. Design 7.7 says it.
+
+## MP-RIVAL-SCENE-CALLS: a scene reads the rivals' flights when it begins and drops them when it ends [BUILT 2026-12-23, branch `mp/r3w-08-rival-scene-calls`; multiplayer R3W-08 and R3W-27, design 15.5, 15.6; no player-visible change, no scene calls it until R3W-09]
+
+What: `RaceRuntime.SceneReady` builds the `RivalStore` from this PC's own files, `SceneExit` drops it, and
+`IsRivalShown` answers from the `SHOW` rows of `local.cfg`. The gate `GrepAuditTests.RivalStore_*` keeps the
+types of a rival's flight in the files of `scripts/rival-store-allowlist.txt`.
+
+Decided in it:
+
+- **Shown unless a row says otherwise**: `SHOW { RIVAL { playerId show } }`, and a row that does not read
+  shows the rival.
+- **A hidden rival is left out** of the scene before any file of his flights is read (R3W-13); shown again, he is
+  back in the next scene.
+- **The gate guards names.** Code that reaches a flight through `var` alone gets past it; the ban on the
+  writers and the recorders in the race files is the second wall.
+
+Log: `[RivalStore] scene ready scene=S flights=M hiddenRivals=H`, `scene exit, dropped flights=M`. Gate:
+`RaceRuntimeTests`. In-game cell `RaceRivalLane.RaceRuntimeSceneCalls`, not flown. Owed: the flight scene
+calls it (R3W-09), the switch that writes the rows (R4-10).
+
+## MP-RIVAL-STORE: every rival's flights from this PC's own files, `RivalCache` and `RivalStore` [BUILT 2026-12-23, branch `mp/r3w-05-rival-store`; multiplayer R3W-05, design 6.3, 7.7, 15.5; no player-visible change, nothing builds one in play until R3W-08]
+
+What: `RivalCache.ReadVerdicts` (`RaceCore/RivalCache.cs`) says from `Parsek/Race/rivals/` alone which
+standing of each rival is in effect; `RivalStore.Build` (`RaceWorld/RivalStore.cs`) makes the list of their
+flights from it. Neither writes, opens a trajectory or a ghost, or touches a store of the save.
+
+Decided in it:
+
+- **The newest standing that was not refused counts.** A refusal holds for the bytes it was made for (the
+  number and the proof), so the same number with other bytes is judged anew. Every `REFUSED` row that is
+  there marks the player, whatever its number; the import takes a settled one away.
+- **A file damaged on this PC is passed over without a mark**: a mark accuses the other player.
+- **A flight is left out while one of its files is on its way**, and appears at a later scene load. One that
+  this install cannot play is in the list with its reason and needs no files.
+- **The order is player id, start, recording id**, so an index means one flight for as long as a store lives.
+- **Names are made safe to show in the reader** (`RaceText.Clean`), once, for every user of a verdict.
+- **At most 32 MiB of one rival's mission files are read at a scene load** (`too-much` past that).
+
+Log: `[RivalStore] built rivals=N flights=M unplayable=K ms=T keptOut[<reason>]=J`. Gates:
+`RivalStoreBuildTests`, `RivalCacheBuilderTests`. In-game cell
+`RaceRivalLane.RivalStoreBuildsFromScratchCache`, not flown. Owed: the import (R3E-18) writes
+`rivals/index.cfg`, R3E-19 the `REFUSED` rows.
+
+## MP-RIVAL-HEADER-LOADER: a rival's flights are read from the shared tree file alone [MERGED 2026-12-23 (PR 3503); multiplayer R3W-03, design 7.7; no player-visible change, `RivalStore` calls it (MP-RIVAL-STORE)]
 
 What: `RivalFlightLoader.TryReadHeaders` (`RaceWorld/RivalFlightLoader.cs`) takes the bytes of one tree
 file and the standing that names it, and gives one `RivalFlightHeader` for every flight the standing
@@ -2207,7 +2321,7 @@ blank the parts this install lacks, attach. `RaceWorld/RivalRelativeSections.cs`
   (`DropBadPlaces`), so a ship named Infinity or 1e20 plays.
 - **Text limits.** Stock's `ConfigNode` parser overflows the stack on deep nesting and takes minutes over a
   few hundred kilobytes of blank lines, shared brace lines or values in one node.
-  `SnapshotSidecarCodec.TryLoadUntrusted` measures the text first; an own file is read as before.
+  `SnapshotSidecarCodec.TryReadUntrusted` measures the text first; an own file is read as before.
 - **Missing parts** keep their place in the list (the others name their parent by position) and lose name
   and modules. A kerbal on EVA always stays. The flight keeps their names (`RivalFlight.MissingParts`, R3W-21) and
   one `[RivalLane] Missing parts:` line lists them.
@@ -2390,8 +2504,8 @@ Decided in it:
   every player.
 
 Owed: fly RACE-22 on stock-tree without ReStock, with it, and with ReStock+, run the script and commit
-the four files (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19 "Making the table"). From
-then on the list of values is frozen with the table. Before that these joined it: an engine's
+the four files (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19 "Making the table"). These
+joined the list of values since the first build: an engine's
 propellants and a gimbal's range (2026-12-22), and the flow, lift, parachute, heat shield, decoupler and
 antenna values and the upgrade blocks (2026-12-23), then, on `mp/r1-19b-value-list` after a review, how a
 part holds heat, breaks, floats and passes fuel, intakes, radiators, motors, command modules, what a part
@@ -2400,10 +2514,59 @@ holds or uses it changed. On `mp/r1-followups` (2026-12-23) a panel's `sunTracki
 `scienceValueRatio` and the rate of an SAS unit that stands alone joined, and a key written twice counts
 as stock reads it: first line or last, key by key (the plan lists them). `ModuleEnginesFX` counts as `ModuleEngines` (so for RCS), or a visual mod that
 renames the one to the other would cost its player every engine. What stays unread, with the reasons, is
-in the plan; `Physics.cfg` and the bodies' size and air are the two that touch no part. The comparison at Create, Join
-and load is R1-20.
+in the plan. Last, the same day, what stock reads of an engine's `minResToLeave` and an SAS unit's `RequireCrew`
+joined (a resource's `varyTime` did not: only the editor's text reads it), and KSP's physics settings
+and nine numbers of every planet (`RaceWorldValues`, dump format 3). **With that the list is frozen.**
+The comparison at Create, Join and load is R1-20 (MP-RACE-CONTENT-CHECK).
 
 Gates: `GameplayFingerprintTests`, `RaceContentTableTests`, `scripts/race/test_build_content_table.py`.
+
+## MP-UNCOUNTED-PARTS-WARNING: a flight with parts that do not count says so while Revert still works [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-22, design 7.12; idle until the first content table is committed (MP-RACE-CONTENT-TABLE); in-game proof owed]
+
+What: `RaceCore/UncountedParts.cs` sorts a vessel's parts into the ones outside the game's part sets and
+the counted ones with other values; `RaceWorld/UncountedPartsWarning.cs` posts one screen message with
+up to three part titles as the player's vessel leaves the launch site and when a dock or an engineer
+brings another such part. Stowed parts are read as well, launch clamps never.
+
+Not told: a game whose tech tree differs says so before it loads (MP-RACE-CONTENT-CHECK), so its flights
+do not repeat it; and what a kerbal carries in his own inventory is not read, like in the design's
+rule, which goes by the ghost snapshot.
+
+Owed: T-41's RACE-15 (a launch with an uncounted part, a dock with another), once a table is committed.
+
+Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertnessTests`.
+
+## MP-RACE-CONTENT-CHECK: a multiplayer game knows whether this KSP's tree, parts, physics and planets are its own [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-20, design 7.2, 7.3; idle until the first content table is committed (MP-RACE-CONTENT-TABLE); in-game proof owed]
+
+What: `RaceCore/RaceContentCheck.cs` compares the tech tree, upgrades, experiments, science
+multipliers, resources and counted parts that `RaceWorld/ContentProbe.cs` reads, once per process, with
+the table the game names. It is asked before a create or a join makes anything and before a save's
+first scene. Where play without scoring is allowed the player is asked in stock's confirmation dialog,
+with the first three differences; where it is not, the game is refused. `RaceSession.ContentDiff` has
+the accepted difference for the launch warning (R1-22) and the export (R3E-25).
+
+Decided in it:
+
+- **A question answers later, so the start is asked twice.** `ParsekRaceContentGate` turns the start
+  back, and Continue starts the same game with a pass that lives for that one call.
+- **What a player lacks is no difference:** a counted part, an upgrade or an experiment that is not
+  installed. Without an expansion they are missing, and there is less to score with.
+- **Only the main menu asks.** A race save loaded from inside another game (no stock button does it)
+  is turned back to the main menu with a message that says to open it there. F9 and the pause menu's
+  Load never pass `Game.Start`, so they are not asked either.
+- **The Create page's `Check` and `Next` do not judge the content:** whether the game allows play
+  without scoring is on the second page.
+- **If the dialog cannot be built, the save loads** and the text is a screen message.
+- **The physics settings and the planets count as well** (2026-12-23, branch `mp/r1-followups`): `Physics.cfg`
+  and stock's debug menu change every part's drag, heat and strength at once. `WorldValuesProbe` reads the
+  loaded values at every question, `RaceContentCheck.WithWorld` compares within 0.1 percent, in Sandbox too.
+  Not caught: drag shapes edited in `PartDatabase.cfg`, terrain, a slider moved during a flight (spike S9).
+
+Owed: RACE-9 (`ContentProbeMatchesRnD`, `PhysicsChangeIsNamed`); once a table is committed, the second `Game.Start` after
+Continue at the main menu (SITES-2, T-41's RACE-15), the refused load (T-42's RACE-17), and the
+question on the Create and Join pages (a step of RACE-19 on an install that differs).
+
+Gates: `RaceContentCheckTests`, `RaceWorldValuesTests`, `RaceContentGateTests`, `RaceContentSetupTests`, `RaceSetupDialogTests`.
 
 ## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; in-game proof owed: lane RACE-21 flew red once, see below]
 
@@ -2425,7 +2588,8 @@ Decided in it:
   page logs under `Race`.
 - **Continue calls the private code behind Resume Saved** (`MainMenu.OnLoadDialogFinished`). A game
   version without it greys `Load` and points at Resume Saved.
-- **Names other players typed are never read as text styles.**
+- **Names are shown as they were typed, never read as text styles,** on every page and in Settings:
+  `RaceText.TypedName`, for labels with rich text off. `RaceText.CleanName` stays for the others.
 
 Fixed after the review and the first flight of RACE-21 (`2026-12-22_2300`, PARSEK-FAIL "locks after
 Cancel", build c09702588), not flown again yet:
@@ -2443,6 +2607,20 @@ Cancel", build c09702588), not flown again yet:
 - The red itself was the test's: it counted stock's own lock `MenuNavigation`, which every window with
   keyboard navigation shares and removes when it closes, stock's new game window too. The cell now
   compares the names of the locks without that one and `applicationFocus`, and prints them.
+
+Fixed on `mp/r1-picture-flaws` (2026-12-23) from the pictures of RACE-21 `2026-12-23_0648`:
+
+- "Check again" touched both edges of its button: stock never widens a button that has a width. Each
+  button now grows to its text and stock's margin of 8, a player's name is cut inside its own, and
+  RACE-21 measures every button on every page.
+- Join's second page counted the players twice: the answer of the first page came along. A page's
+  answer is now dropped when the page changes, so an old one is not there on a later visit either.
+- Create and Join showed no answer beside "Check" at UI scale 1.5 because the test never pressed Check
+  there; the one at scale 2 was the old answer of the visit before. The test now presses it.
+- Join showed "Mun or bBust/b" for a name typed "Mun or <b>Bust</b>".
+- Singleplayer / Multiplayer stood 72 further right than stock's game types, which have the flag column
+  beside them. RACE-21 compares the two.
+- `r114-start-new-singleplayer` showed the choice another cell had picked, which the window remembers.
 
 Left for R1-26: whether the shared folder is there and when it was last shared, and the note for a
 copied save whose sharing is paused.
@@ -2531,6 +2709,48 @@ Decided in it:
   (`RaceSetupText.DaysOf`), since the file carries no name of them.
 
 Gates: `RaceCalendarTests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harness `RaceSetupSourceSyncTests`.
+
+## MP-SPACE-RACE-WINDOW: the board of a multiplayer game on screen [BUILT 2026-12-23, branch `mp/r4-04-board`; multiplayer R4-09 to R4-13, design 7.13; first look in the game owed]
+
+What: `Parsek - Space Race`, opened from a `Space Race` button in the main Parsek window of a running
+multiplayer game. The board of MP-RACE-BOARD by milestone or by date, a block per player with points,
+frontier and space center, a hover that says why a date counts or not and how to see that flight, and per rival a switch that
+shows or hides that rival's flights. It wears the look of stock's own dialogs
+(`UI/StockSkin.cs`, as spike S6 proved it, with the on/off switch taken from stock's prefab). What
+each part shows: `docs/dev/design-gui-inventory.md` 3.7d.
+
+Owed:
+- a look at it in the game (the copied skin, the switch, long names at the smallest width): the
+  pictures of GUI-4, and the cells `SpaceRace` (RACE-9) and `SpaceRaceFlight` (RACE-10, T-35);
+- `Sync now` and the status of the exchange in Settings (R3E-16, R3E-17);
+- the show or hide choice does nothing until rivals' flights are drawn by it (R3W-13);
+- real dates (see MP-RACE-BOARD).
+
+Gates: `RaceBoardPresentationTests`, `StockSkinTests`, `RacePlayerSettingsTests`, `TooltipEchoBudgetTests`,
+`ParsekUIWindowSetCharacterizationTests`, `EscapeCloseTests`, harness `GuiCensusSeamVerbTests`.
+
+## MP-RACE-BOARD: who holds each first, and the points, worked out from the shared standings [BUILT 2026-12-23, branch `mp/r4-04-board`; multiplayer R4-03 to R4-06 and T-30, design 7.8; shown by MP-SPACE-RACE-WINDOW]
+
+What: at the end of every run of the exchange `RaceBoard.Compute` reads each player's newest usable
+standing and gives, per row of the ladder, everybody's dates, which one counts, who holds the row and
+what each holder gets. The session keeps the last one (`RaceRuntime.Board`), the log says `[RaceBoard]
+Board computed: players=N rows=M held=K` when it changed, and `ListHandles kind=board` reads it back.
+
+The player's rules it builds:
+
+- The earliest date holds the first, compared in whole seconds of game time. Players in the very same
+  second share its points exactly (counted in twelfths).
+- A date counts only while the player shares a flight of that mission that was being recorded at that
+  moment, up to a second outside it. Else it is shown at 0 points and the next date holds.
+- A player on a newer Parsek counts as stated, marked "not checked here". A body this game does not have
+  is marked and counts all the same.
+- With a ladder or a race file this build cannot read there is no board; sharing goes on.
+
+Owed: real dates. No standing carries milestones before R3E-11, and no rival's is read before R3E-18, so
+in a game every board is empty until both are in; the messages (R4-07) wait for the same.
+
+Gates: `RaceBoardTests`, `TestCommandBoardReadbackTests`, `RaceSyncExportTests`, harness
+`ListHandlesSourceSyncTests`.
 
 ## MP-RACE-LADDER: the milestones a race is scored by, as data [BUILT 2026-12-22, branch `mp/r4-01-calendar-ladder`; multiplayer R4-02, design 7.9; no player-visible change until the board (R4-04)]
 

@@ -12,8 +12,9 @@ namespace Parsek
     {
         internal const string StayOnThisPc = "Set this folder to always stay on this PC.";
         internal const string FolderReady = "This folder is ready.";
-        internal const string UnscoredPlay = "With this on, a KSP whose mods change the tech tree or the parts that count can still play, "
+        internal const string UnscoredPlay = "With this on, a KSP whose tech tree, counted parts, physics or planets are changed can still play, "
             + "but does not score. With this off, it cannot play.";
+        private const string OtherKsp = "This KSP is not the one this game was made for:";
         internal const string NoEnd = "The game never ends.";
         internal const string EndUnreadable = "Write the end like this: 2027-01-31 20:00. Leave it empty for a game that never ends.";
         private const string Again = " Wait until your sync program has finished, then check again.";
@@ -66,6 +67,8 @@ namespace Parsek
             { RaceSetupReasons.SiteTableUnknown, "This game has space centers this version of Parsek does not know." + UpdateParsek },
             { RaceSetupReasons.ContentTableUnknown, "This game has a list of parts this version of Parsek does not know." + UpdateParsek },
             { RaceSetupReasons.KerbinChanged, "A mod changes Kerbin in this KSP. A multiplayer game needs KSP's own Kerbin." },
+            { RaceSetupReasons.ContentDiffers, OtherKsp },
+            { RaceSetupReasons.ContentNotConfirmed, "Your KSP is not like the stock one, so your flights would not score." },
             { RaceSetupReasons.InstallUnreadable, "Parsek could not read the parts and mods of this KSP. KSP.log says why." },
             { RaceSetupReasons.SavePathTooLong, "KSP lies too deep on this PC for a multiplayer save. Move it to a shorter path." },
             { RaceSetupReasons.SaveNameUnusable, "KSP cannot name a save after this game and you. Change one of the two names." },
@@ -80,17 +83,108 @@ namespace Parsek
 
         /// <summary>
         /// The line for a <see cref="RaceSetupReasons"/> reason. The detail after the token is for the
-        /// log, which has it already; only what was left behind changes the line.
+        /// log, which has it already; only what was left behind and what differs from the race's tree
+        /// and parts are told.
         /// </summary>
         internal static string ForReason(string reason)
         {
             string text;
-            if (!Reasons.TryGetValue(reason.Split(' ')[0], out text))
+            string token = reason.Split(' ')[0];
+            if (!Reasons.TryGetValue(token, out text))
                 return "This did not work: " + reason;
+            if (token == RaceSetupReasons.ContentDiffers)
+                return text + reason.Substring(token.Length);
             return reason.EndsWith(" " + RaceSetupReasons.LeftBehind, StringComparison.Ordinal)
                 ? text.Replace(NothingLeft, "") + " Some of its files could not be removed; KSP.log names them."
                 : text;
         }
+
+        /// <summary>How many differences a text names; the others are counted.</summary>
+        internal const int DifferencesShown = 3;
+
+        /// <summary>The first differences from what the race was made for, a line each, and how many more there are.</summary>
+        internal static string Describe(RaceContentDiff diff, string between = " ")
+        {
+            List<string> lines = diff.Differences.GetRange(0, Math.Min(DifferencesShown, diff.Differences.Count)).ConvertAll(Difference);
+            int more = diff.Differences.Count - lines.Count;
+            if (more > 0)
+                lines.Add("And " + Number(more) + " more.");
+            return string.Join(between, lines.ToArray());
+        }
+
+        private static string Difference(RaceContentDifference d)
+        {
+            string name = RaceText.CleanName(d.Title);
+            const string inStock = " in stock KSP.";
+            switch (d.What)
+            {
+                case RaceContentDifferenceKind.NodeMissing:
+                    return "The tech tree has no " + name + ".";
+                case RaceContentDifferenceKind.NodeCost:
+                    return name + " costs " + d.Here + " science here, " + d.There + inStock;
+                case RaceContentDifferenceKind.NodeRules:
+                    return "The way to " + name + " in the tech tree is not the one" + inStock;
+                case RaceContentDifferenceKind.Upgrade:
+                    return "The upgrade " + name + " is not the one" + inStock;
+                case RaceContentDifferenceKind.Experiment:
+                    return name + " gives other science than" + inStock;
+                case RaceContentDifferenceKind.BodyScience:
+                    return "Science from " + name + " is worth something else than" + inStock;
+                case RaceContentDifferenceKind.PartNode:
+                    return string.IsNullOrEmpty(d.Here) ? name + " is not in the tech tree here."
+                        : name + " unlocks in " + RaceText.CleanName(d.Here) + " here, in " + RaceText.CleanName(d.There) + inStock;
+                case RaceContentDifferenceKind.PartEntryCost:
+                    return name + " costs " + d.Here + " funds to unlock here, " + d.There + inStock;
+                case RaceContentDifferenceKind.PartVariant:
+                    return "A variant of " + name + " has other values than" + inStock;
+                case RaceContentDifferenceKind.Physics:
+                    return "KSP's physics settings (" + d.Title + " " + Values(d) + ").";
+                case RaceContentDifferenceKind.Planet:
+                    return name + " (" + Values(d) + ").";
+                case RaceContentDifferenceKind.PlanetMissing:
+                    return name + " is missing.";
+                case RaceContentDifferenceKind.WorldUnreadable:
+                    return "Parsek could not read the physics settings and the planets of this KSP. KSP.log says why.";
+                case RaceContentDifferenceKind.Unreadable:
+                    return "Parsek could not read the tech tree and the parts of this KSP. KSP.log says why.";
+                default:
+                    return name + " has other values than" + inStock;
+            }
+        }
+
+        private static string Values(RaceContentDifference d)
+        {
+            return d.Here + ", stock " + d.There + (d.More > 0 ? ", and " + Number(d.More) + " more" : "");
+        }
+
+        /// <summary>A physics or planet value: up to seven digits, and never as a power of ten when it is large.</summary>
+        internal static string Value(double value)
+        {
+            return Math.Abs(value) < 1e7 ? value.ToString("G7", CultureInfo.InvariantCulture)
+                : value.ToString("0", CultureInfo.InvariantCulture);
+        }
+
+        internal const string UnscoredTitle = "Play without scoring?";
+        internal const string UnscoredYes = "Continue";
+
+        /// <summary>The question before a game that differs from what the race was made for is made, joined or loaded.</summary>
+        internal static string UnscoredWarning(RaceContentDiff diff)
+        {
+            return OtherKsp + "\n\n" + Describe(diff, "\n") + "\n\n"
+                + (diff.TreeDiffers
+                    ? "You can play, but none of your flights score while it is like this. If you unlock a tech node meanwhile, "
+                        + "nothing you fly in this save after that ever scores."
+                    : diff.PhysicsDiffers || diff.PlanetsDiffer ? "Flights do not score while this is so. Your save is not changed."
+                    : "You can play, but a flight with one of these parts does not score.");
+        }
+
+        /// <summary>The message as a flight takes on parts that keep it from scoring (design 7.12).</summary>
+        internal static string UnscoredFlight(IEnumerable<string> partTitles)
+        {
+            return "This flight will not score: " + Few(new List<string>(partTitles).ConvertAll(RaceText.CleanName));
+        }
+
+        internal static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);
 
         internal static string PartSet(string set)
         {

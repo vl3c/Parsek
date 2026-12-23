@@ -666,6 +666,7 @@ reason = "the logger's switches"
 [type.fields]
 SuppressLogging = "scoped: SuppressLoggingScope sets it and its Dispose restores it; tests also set it directly"
 t_captureLines = "scoped: CaptureLinesScope sets it and its Dispose restores the previous list; ResetTestOverrides clears it"
+t_lane = "scoped: EnterLane sets it and ExitLane in a finally puts the one before back; ResetTestOverrides clears it"
 quietVerboseDepth = "scoped: VerboseQuietScope / EnterVerboseQuiet raise it and their Dispose / ExitVerboseQuiet in a finally lower it; ResetTestOverrides clears it"
 t_freeKeyBuffers = "process: this thread's spare key buffers (at most MaxPooledKeyBuffers of them); a buffer leaves the pool while a key is in it and its old characters are never read, so no load makes one wrong"
 
@@ -1419,6 +1420,22 @@ reason = "the race content tables embedded in the DLL: read once, the same for e
 [type.fields]
 ids = "process: the ids of the embedded tables, fixed for the life of the DLL"
 loaded = "process: the tables parsed so far; one never changes"
+
+[[type]]
+name = "Parsek.ContentProbe"
+reason = "this install's tech tree and parts, which only a restart of the game changes"
+[type.fields]
+seen = "process: the install as read once, after the game's own loading"
+heldFor = "process: what the last answer was for (table, mode, part sets, bypass); another question replaces it"
+held = "process: that answer"
+
+[[type]]
+name = "Parsek.ParsekRaceContentGate"
+reason = "the answers to the question whether a race save may load without scoring"
+[type.fields]
+passFor = "scoped: the game StartAccepted starts, null again when that call of Game.Start returns"
+seamContinues = "scoped: the automation seam's answer, for the one call StartForSeam makes"
+seamArmed = "process: set once, as the automation seam arms"
 
 [[type]]
 name = "Parsek.RaceSites"

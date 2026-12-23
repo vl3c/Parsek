@@ -3,6 +3,17 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+STRUCTURAL CHANGE 2026-12-23, the Space Race window (owner rulings 2026-11-14 and 2026-12-22,
+multiplayer plan R4-09 and R4-10, todo MP-SPACE-RACE-WINDOW): one new window (3.7d) with a launcher in
+the main window (3.1), both only in a running multiplayer game, in both modes and both scenes. So
+the window population is **15** (was 14; 3.0). It is the first window that wears the look of stock's
+own dialogs (`UI/StockSkin.cs`). A single-player save shows none of it.
+
+SURFACE CHANGE 2026-12-23, race suits are locked (multiplayer R5-14, todo MP-SUIT-CHOICE-BLOCKED): no
+producer, window, dialog or control joins, and nothing changes in single player. In a race save stock's
+suit window greys its suit, color and arrow buttons and adds `Set by your race look`
+under stock's own suit name; the helmet, neck ring and suit light stay live.
+
 SURFACE CHANGE 2026-12-23, the Multiplayer section in Settings (owner rulings 2026-11-14 and 2026-12-22,
 multiplayer plan R1-18, todo MP-SETTINGS-SECTION): in a running multiplayer game the Settings window
 draws a sixth section (3.8), in both modes; its two `Change` buttons open two more pages of the race
@@ -774,7 +785,7 @@ not these lines.
 
 ### 3.0 Window index
 
-The 14 IMGUI windows Parsek draws (13 from the 2026-12-09 removal of the group picker until the Route Trim window of 2026-12-12), in the main window's own button order (the order
+The 15 IMGUI windows Parsek draws (14 until the Space Race window of 2026-12-23, 13 from the 2026-12-09 removal of the group picker until the Route Trim window of 2026-12-12), in the main window's own button order (the order
 `TestCommands/TestCommandUiAction.cs` pins for the same reason). Rows 5 and 11 are unused
 numbers kept so the rows other sections cite keep their numbers, and so is row 14 since the
 group picker's removal (2026-12-09); the Route History is row 8b,
@@ -795,6 +806,7 @@ the second instance of row 8's class, the Mission Profile row 8c (owner ruling 2
 | 8b | `Parsek - Route History: <route>` | `UI/StructureListWindowUI.cs` (second instance, `RouteHistoryWindowIdKey`) | FLIGHT, SPACECENTER | `routehistory` (`op=target route=`) | `ib-routehistory-advanced` (GUI-3) |
 | 8c | `Parsek - Profile: <mission>` (bare `Parsek - Profile` untargeted) | `UI/MissionProfileWindowUI.cs` (frame `UI/LogTableWindowFrame.cs`) | FLIGHT, SPACECENTER | `profile` (`op=target mission=`; `op=mock` states `profile.mission.mun-return`, `profile.mission.empty`) | `ksc-profile-mission-advanced/basic` (GUI-1), `bd-profile-mission-advanced/basic`, `mock-profile-mission-mun-return-advanced`, `mock-profile-mission-empty-advanced` (GUI-4); flown 2026-11-23 (GUI-4) and 2026-11-24 (GUI-1) |
 | 8d | `Parsek - Trim Route: <route>` (a route's `Trim...`) / `Parsek - Create Route: <name>` (a candidate's `Create Route`) | `UI/RouteTrimWindowUI.cs` (frame `UI/LogTableWindowFrame.cs`, pure `UI/RouteTrimPresentation.cs`) | FLIGHT, SPACECENTER | `routetrim` (`op=target route=` or `mission=`; driven by `op=trim`) | `rr-routetrim-create` (GUI-26); not flown yet |
+| 8e | `Parsek - Space Race` | `UI/SpaceRaceWindowUI.cs` (frame `UI/LogTableWindowFrame.cs` through `UI/TableWindowChrome.cs`) | FLIGHT, SPACECENTER, in a running multiplayer game | `spacerace` (tabs `milestones`, `dates`) | none yet |
 | 9 | `Parsek - Settings` | `UI/SettingsWindowUI.cs:128` | FLIGHT, SPACECENTER | `settings` | `ksc-settings-advanced/basic` |
 | 10 | `Parsek - Real Spawn Control` | `UI/SpawnControlUI.cs` | FLIGHT only | `spawncontrol` | `rsc-spawncontrol-before-warp` (RSC-1, one candidate row) |
 | 11 | (unused number) | - | - | - | - |
@@ -830,9 +842,9 @@ stock toolbar button handlers and the window's `Close`. Both hosts draw the wind
 `GUILayout.Width(250)` and reset its height to 0 each frame, so it is always exactly as tall as
 its content; it has no resize handle. The title `Parsek` uses `GetMainWindowStyle()`, the
 shared opaque window style, bold and 2 px larger than every sub-window title. No `UiSurface`
-key gates the window itself. After it, the flight host draws eleven sub-windows (Missions,
-Timeline, Kerbals, Logistics, Log, Route History, Mission Profile, Route Trim, Settings,
-Real Spawn Control, Test Runner) and the KSC host ten (the same minus Real Spawn Control).
+key gates the window itself. After it, the flight host draws twelve sub-windows (Missions,
+Timeline, Kerbals, Logistics, Log, Route History, Mission Profile, Route Trim, Space Race, Settings,
+Real Spawn Control, Test Runner) and the KSC host eleven (the same minus Real Spawn Control).
 The flight host also draws the ghost map markers outside the `showUI` gate (3.13).
 
 Contents, top-down (`ParsekUI.DrawWindow`): a 10 px gap, the launcher column, the Supply
@@ -847,6 +859,7 @@ the rest.
 | `Missions` | `Your missions, and the recordings they are built from.` | `IsVisible(MainButtonRecordings)` | `ToggleRecordingsWindow()` |
 | `Logistics` | `Supply routes that repeat a delivery you already flew.` | `IsVisible(MainButtonLogistics)` | toggles the Logistics window; tinted red when `LogisticsButtonState.AnyRouteHardBroken`, else cyan while a Supply Route candidate banner is pending (broken outranks the hint) |
 | `Kerbals` | `Who is reserved, flying or retired on timeline.` | `IsVisible(MainButtonKerbals)` | toggles the Kerbals window; a gap opens the group only when the button draws |
+| `Space Race` | `Who holds each first, and the points.` | a running multiplayer game (`ISpaceRaceWindow.CanOpen`), no `UiSurface` key | `ToggleSpaceRaceWindow()` |
 | `Settings` | `Interface, ghosts and data - plus more in Advanced.` | `IsVisible(MainButtonSettings)` | `ToggleSettingsWindow()` |
 
 The Supply Route candidate banner (`RouteRunPrompt.HasPendingPrompt`): a boxed label
@@ -858,7 +871,7 @@ a Layout pass only, so Layout and Repaint draw the same controls.
 Basic vs Advanced: every launcher reads the frame-latched mode through its `UiSurface` key.
 Basic drops `Real Spawn Control`, so both modes draw five buttons at the Space Center
 (`Timeline`, `Missions`, `Logistics`, `Kerbals`, `Settings`), and in flight Advanced draws six
-and Basic five. Each separator lives inside the block it separates, so a hidden button never
+and Basic five; a running multiplayer game adds `Space Race` everywhere. Each separator lives inside the block it separates, so a hidden button never
 leaves a double gap.
 
 Pictures: `ksc-main-basic` / `ksc-main-advanced` (GUI-1, `2026-10-01_1221`),
@@ -1801,6 +1814,55 @@ confirm buttons with the reason as their hover. The window closes itself when a 
 route is deleted, goes dormant, leaves Paused or starts a run, when a create form's tree is
 gone, and on a scene change. Rewatch: every tick and confirm refuses through the edit lock.
 
+### 3.7d Parsek - Space Race (the board of a multiplayer game)
+
+`UI/SpaceRaceWindowUI.cs`, one instance owned by `ParsekUI` (`ISpaceRaceWindow`), on
+`TableWindowChrome` (position log `SpaceRace`, input lock `Parsek_SpaceRaceWindow`; first opens 40 px
+right of and below the main window's edge, 760 x 420, floor 480 x 200), drawn by both scene hosts after the
+log-table windows, closed by Esc (row `space-race`), remembered by the window layout like the others.
+It is there while `RaceGate.IsRaceActive` holds and a race session is open, and closes itself when
+not. Owner rulings 2026-11-14 (the window) and 2026-12-22 (the look), design
+`docs/dev/design-competitive-multiplayer.md` 7.13.
+
+**The look.** The window and everything in it are drawn with `UI/StockSkin.cs`: a skin that wears the
+pictures, fonts and text colors of stock's own dialogs (`HighLogic.UISkin`), with the on/off switch
+put together from the box and the check mark of stock's toggle prefab. It is made at the window's
+first draw in a scene and freed with the scene. If a piece is missing the whole window wears
+`HighLogic.Skin`, stock's older skin.
+
+Top to bottom:
+
+| part | what it shows |
+|---|---|
+| title line | the game's name, `<name> - Test game` for a test game |
+| first column of the header | `By milestone` / `By date` (the chosen one stays pressed), and how many firsts nobody holds (`41 firsts open`) |
+| one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held); `12.50 points, 5 firsts`; `at day 61`; `site 2, 520 m` (the stock site reads `KSC`) |
+| by milestone | every first of the ladder under its body's name, one cell per player, and what the first is worth |
+| by date | every date of every player in the order of game time: date, player, milestone, points; `No milestone reached yet.` when there is none |
+| hover strip | two lines (`TooltipEchoBox`), then `Close` |
+
+In flight the window shows the board as the last visit to the Space Center (or the Tracking Station or an
+editor) worked it out, because a flight shares and receives nothing. Before the first one it says `There
+is no board yet: it is worked out when you come to the Space Center.`, and when the race's own file does
+not read, `The rules of this game could not be read, so there is no board.`
+
+A cell reads `day 31`, with the time of day (`day 31, 2:14:05`) when another player's date in the row
+is on the same day, and `+2` when the player has two more dates there. The date that holds the first
+stands on the player's color, paler when the first is shared. A date that does not count is grey. Marks:
+`?` nothing shared proves it, `~` written by a newer Parsek and not checked here, `*` cannot be watched here
+because this game lacks the body.
+
+The hover says all of it in words, with the time of day to the second and why a date counts or not. For
+a rival's date it adds how to see that flight: `It flies on day 30.`, `Flying now: look for it on the
+map.` (`Flying now: in a flight, look for it on the map.` at the Space Center), or `Rewind, or rewatch
+one of your flights from day 30, to see it.`; nothing while that rival's flights are hidden. A cell is
+not a button. What does not fit the strip's 208 characters is left out, the least useful first.
+
+The words are `UI/SpaceRaceText.cs`, the numbers `RaceCore/RaceBoardPresentation.cs`, the show or hide
+choice `RaceCore/RaceShow.cs` (kept in this PC's `local.cfg`). Only rows in view are drawn: a rival's
+file can hold thousands of dates. Pictures: none yet; GUI-4 takes `mock-spacerace-*-advanced`, five
+sample boards from the state gallery (`UI/Gallery/GuiMockSpaceRaceStates.cs`), at its next flight.
+
 ### 3.8 Parsek - Settings
 
 Purpose: the nine settings that still have a control and the complexity toggle itself. Five
@@ -2018,6 +2080,7 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Start New Game` (stock's own title; owner ruling 2026-12-22) | `ParsekRaceSetupStartNew` | `RaceSetupDialog.Show` (host `Controllers/ParsekRaceMenu.cs`) | Start New in the main menu | the choice Singleplayer / Multiplayer with a picture box, then `Cancel`, `Next`; Escape cancels |
 | the race setup dialog: `Multiplayer`, `New Multiplayer Game (1/2)` and `(2/2)`, `Join a Multiplayer Game (1/2)` and `(2/2)`, `Continue a Multiplayer Game` (owner rulings 2026-11-14, 2026-12-22) | `ParsekRaceSetupMultiplayer`, `ParsekRaceSetupCreateGame`, `ParsekRaceSetupCreateRules`, `ParsekRaceSetupJoinFolder`, `ParsekRaceSetupJoinSeat`, `ParsekRaceSetupContinue` | the same `RaceSetupDialog.Show` | `Next` with Multiplayer picked; `Create a game`, `Join a game` and the `Next` of each; `Continue a game` | `Create a game`, `Join a game`, `Continue a game`, `Back`, `Cancel`; new game 1/2: names, type of game with stock's icons and texts, end date, shared folder with `Check`, stock's difficulty panel in the page's place, `Back`, `Cancel`, `Next`; 2/2: `Your color and suit:` (four tiles: stock's crew list picture of the suit, the player color, the suit's name; a color block where the install has no picture), the part sets, other launch sites, `No retakes`, `Allow play without scoring`, `Back`, `Cancel`, `Create`; join 1/2: shared folder with `Check` and how many players it found, `Back`, `Cancel`, `Next`; 2/2: the game's rules, your name, the same suit row (a taken tile is greyed and says `<name> has it`), the space center you will get, `Check again`, `Join anyway` while files are still arriving, notes on part sets, retakes and mods, `Lost your save? Start over as:` with a button per player, `Back`, `Cancel`, `Join`; the list of multiplayer saves (name, player and game type, last played; a save that cannot be opened is greyed with its reason), `Back`, `Cancel`, `Load` |
 | `Start over as <name>?` (design 7.2; stock's confirmation dialog, in the Join page's place) | `ParsekRaceSetupStartOver` | `RaceSetupDialog.AskStartOver` | a player's button under `Lost your save? Start over as:` on the second Join page | 2: `Start over` (makes the new save in that seat), `Cancel`; Escape and `Cancel` come back to the page |
+| `Play without scoring?` (design 7.2, since 2026-12-23; stock's confirmation dialog, 500 wide) | `ParsekRaceSetupUnscored` in the page's place, `ParsekRaceContentWarning` at the main menu | `RaceSetupDialog.AskUnscored`; `ParsekRaceContentGate.ShowDialog` | `Create` or `Join` in, or the load from the main menu of, a multiplayer game that allows play without scoring, while this KSP's tech tree, counted parts, physics settings or planets are not the game's | `This KSP is not the one this game was made for:`, the first three differences and how many more, what will not score; 2: `Continue` (makes, joins or loads it; not asked again until the next load from the main menu), `Cancel`; Escape and `Cancel` come back to the page or stay at the main menu, with nothing written |
 | the race setup dialog in a running multiplayer game: `Shared Folder`, `Your Name, Color and Suit` (since 2026-12-23; two more pages of the dialog above, not one more dialog) | `ParsekRaceSetupChangeFolder`, `ParsekRaceSetupChangePlayer` | the same `RaceSetupDialog.Show`, in the skin stock's save list wears there | `Change` in the Multiplayer section of Settings (3.8) | the shared folder with `Check`, `Cancel`, `Save`; your name, the suit row of Join (a taken tile is greyed and says `<name> has it`), a note when files are still arriving, `Cancel`, `Save`. Everything else in the game is locked meanwhile |
 | `Move the game to this folder?` (design 7.2; stock's confirmation dialog, in the page's place) | `ParsekRaceSetupMove` | `RaceSetupDialog.AskToMove` | `Save` on the `Shared Folder` page over a folder with no game | 2: `Move it` (writes the game and this player there), `Cancel`; Escape and `Cancel` come back to the page |
 
@@ -2042,16 +2105,17 @@ of the 17 patched funnels; uGUI and anything drawn through `GUI.DrawTextureWithT
 `MapMarkerRenderer.ShouldDrawLabel(sticky, hover) => sticky || hover`, so a capture with the
 pointer parked off the map carries icons and no label text.
 A marker, and a trajectory line Parsek draws, can take a style (a color and a label prefix:
-`Ghost: Ana - Kerbal X`). Nothing passes one: the player's own ghosts have none and keep the stock
+`Ghost: Ana - Kerbal X`). The rival lane passes one per rival (`RivalStyleSource`); the player's own ghosts have none and keep the stock
 grey icon and line and the yellow label.
 
 | surface | draw site | scene | interaction | what only it carries |
 |---|---|---|---|---|
 | Watch Mode overlay | `WatchModeController`, called from `ParsekFlight.OnGUI`; position, drag and click block in `Controllers/WatchOverlayBox.cs` | FLIGHT | LEFT drag moves the box (right drag stays the camera's), a double-click puts it back at the default spot; while the pointer is over it the box holds its own `ALLBUTCAMERAS` lock `ParsekWatchOverlay` (the `ParsekUiScale.DecideLock` rule), freed on watch exit, under the pause menu, whenever the box is not drawn and on scene change | the ghost-to-vessel distance and the `[Horizon]` / `[Free]` camera mode; during a Mission Rewatch (design-mission-rewatch.md 11.17) the title reads `Rewatching: <mission>, <vessel>, T+<time>` (no distance: there is no ship) and the hint `[ ] vessel  |  V camera  |  F forward  |  Esc leave` (`warp held: mission ends in N s  |  Esc leave` in the end approach), and the box is not drawn under the entry curtain, during the end countdown and the leave, or while F2 hides the UI; a 300 wide box (50 tall, 72 with a two-line title, 94 with a rewatch's three-line one: mission, vessel, clock; +18 with the far-watch clause) whose default spot is centred in the LEFT half of the screen but never left of stock's time-warp widget (x >= 250 x `UI_SCALE_TIME` + 20, scaled-root units); the dragged spot is kept in `settings.cfg` (`watchOverlayX` / `watchOverlayY`, scaled-root units, written on drag end) and the whole box is clamped onto the screen at every draw |
 | Currency reservation tooltip | `CurrencyReservationOverlay.OnGUI` | SPACECENTER + FLIGHT + EDITOR (EDITOR added 2026-10-24, owner ruling) | hover only | the Total / Reserved split, the `Short by` overdraw and the `Debt` line on the stock funds / science widgets, on Parsek's opaque window background (2026-12-09); the stock bar shows only Available. Reputation is deliberately undecorated. Unconditional |
-| Stock-control annotations (the D1 exception) | Harmony patches: `Patches/RnDStockDecorationPatches.cs`, `PartPurchaseBlockPatches.cs`, `AstronautComplexDecorationPatches.cs`, `CrewDialogReservationPatches.cs`, `FlightCrewReservationPatches.cs`, `MissionControlStockUiPatches.cs`, `StrategyReservationPatch.cs`, `FacilityMenuDecorationPatch.cs` / `FacilityRepairBlock.cs` / `FacilityRebuildBlock.cs`, `ClaimedVesselDisposalPatches.cs` / `ClaimedVesselLaunchSitePatches.cs` (a vessel a committed future flight holds, `ClaimedVesselDisposalGate`), and in a race created without the other launch sites `Controllers/ParsekRaceLaunchHold.cs` (multiplayer R2-08: the difficulty window's "Allow Other Launch Sites" switch, grey, with the reason as its stock tooltip; the value is held off when the window closes), and in every race `Controllers/ParsekRaceDifficultyHold.cs` (multiplayer R1-21: that window's controls of the progression settings, grey, with `Locked for this race: it stays as the race was created.` after their stock tooltip: the science, funds and reputation reward sliders with their line of text, part upgrades, immediate level-up; at most five in one window; the values are set back when it closes); refresh host `StockUiOverlayController`; marks from `StockUiDecorationQuery`, text from `ReservationExplanation` | R&D, Mission Control, Administration, the facility menus (SPACECENTER); the Astronaut Complex and the VAB / SPH crew dialog in any scene that opens them; the flight crew portraits and hatch dialog | the tint, row labels and greyed buttons are always visible; the explanation is in the stock hover tooltip, description or reason field | a tinted R&D node icon; greyed Research / part Purchase / hire / dismiss / Accept / Cancel / Activate / facility Upgrade, Repair and Rebuild buttons, the Tracking Station's and the Space Center vessel marker's Fly / Recover (and Delete), the launch-site dialog's go-to / proceed and the Alarm Clock app's Switch To for a held vessel, and a held kerbal's EVA / Transfer in flight; the stock row label of a kerbal (`Reserved ...`, `Lost ...`, `Stand-in for <owner>`, retired stand-in) or of a contract (a committed completion on an Active contract); the reservation explanation appended to the stock tooltip, description or reason. Every click-blocked control carries a mark read from the same predicate, and a refused click raises `Action Blocked` with the same text. No Parsek-drawn box, badge or panel. Text and colour are one convention: every block reason is one participle-first sentence with the exact date (`Researched on Y1, D06, 14:05, blocked by timeline until then.`; a kerbal reads `Reserved by timeline for 'Mun Lander' until ...`) in stock's own reason orange `#f97306`, including the Mission Control detail panel; the Mission Control row status (`- Accepted on Y1, D03`, the detail panel's date form without the time) is the one blue `#8fd3ff` mark, an informational fact. A crew hover's bold title carries no date (`Reserved`, `Hired later`; the caption under it does). The VAB / SPH crew dialog's greyed row shows its status (`Reserved until Y1, D07`) in place of the trait line; the trait stays in stock's hover title. A dismissal refusal names the flight and its date (`Flown in 'Kerbal X' until ...`, `Retired after standing in for <owner> in 'X' until ...`, `Kept as a stand-in for <owner>, reserved by timeline for 'X' until ...`). A Research button the live science pool covers but later research on the timeline holds back is greyed over the click gate's own predicate (stock never greys it for science) with `Reserved for later research, blocked by timeline. Needs N science, M free.`; a plain shortage stays stock's. No stock text names the mod (the unmarked dismiss lock reads `Kept on the roster`) |
+| Stock-control annotations (the D1 exception) | Harmony patches: `Patches/RnDStockDecorationPatches.cs`, `PartPurchaseBlockPatches.cs`, `AstronautComplexDecorationPatches.cs`, `CrewDialogReservationPatches.cs`, `FlightCrewReservationPatches.cs`, `MissionControlStockUiPatches.cs`, `StrategyReservationPatch.cs`, `RaceSuitPickerPatches.cs` (a race save's locked suits, `RaceGate.HasRaceMark`; the reason is on stock's suit label), `FacilityMenuDecorationPatch.cs` / `FacilityRepairBlock.cs` / `FacilityRebuildBlock.cs`, `ClaimedVesselDisposalPatches.cs` / `ClaimedVesselLaunchSitePatches.cs` (a vessel a committed future flight holds, `ClaimedVesselDisposalGate`), and in a race created without the other launch sites `Controllers/ParsekRaceLaunchHold.cs` (multiplayer R2-08: the difficulty window's "Allow Other Launch Sites" switch, grey, with the reason as its stock tooltip; the value is held off when the window closes), and in every race `Controllers/ParsekRaceDifficultyHold.cs` (multiplayer R1-21: that window's controls of the progression settings, grey, with `Locked for this race: it stays as the race was created.` after their stock tooltip: the science, funds and reputation reward sliders with their line of text, part upgrades, immediate level-up; at most five in one window; the values are set back when it closes); refresh host `StockUiOverlayController`; marks from `StockUiDecorationQuery`, text from `ReservationExplanation` | R&D, Mission Control, Administration, the facility menus (SPACECENTER); the Astronaut Complex and the VAB / SPH crew dialog in any scene that opens them; the flight crew portraits and hatch dialog | the tint, row labels and greyed buttons are always visible; the explanation is in the stock hover tooltip, description or reason field | a tinted R&D node icon; greyed Research / part Purchase / hire / dismiss / Accept / Cancel / Activate / facility Upgrade, Repair and Rebuild buttons, the Tracking Station's and the Space Center vessel marker's Fly / Recover (and Delete), the launch-site dialog's go-to / proceed and the Alarm Clock app's Switch To for a held vessel, and a held kerbal's EVA / Transfer in flight; the stock row label of a kerbal (`Reserved ...`, `Lost ...`, `Stand-in for <owner>`, retired stand-in) or of a contract (a committed completion on an Active contract); the reservation explanation appended to the stock tooltip, description or reason. Every click-blocked control carries a mark read from the same predicate, and a refused click raises `Action Blocked` with the same text. No Parsek-drawn box, badge or panel. Text and colour are one convention: every block reason is one participle-first sentence with the exact date (`Researched on Y1, D06, 14:05, blocked by timeline until then.`; a kerbal reads `Reserved by timeline for 'Mun Lander' until ...`) in stock's own reason orange `#f97306`, including the Mission Control detail panel; the Mission Control row status (`- Accepted on Y1, D03`, the detail panel's date form without the time) is the one blue `#8fd3ff` mark, an informational fact. A crew hover's bold title carries no date (`Reserved`, `Hired later`; the caption under it does). The VAB / SPH crew dialog's greyed row shows its status (`Reserved until Y1, D07`) in place of the trait line; the trait stays in stock's hover title. A dismissal refusal names the flight and its date (`Flown in 'Kerbal X' until ...`, `Retired after standing in for <owner> in 'X' until ...`, `Kept as a stand-in for <owner>, reserved by timeline for 'X' until ...`). A Research button the live science pool covers but later research on the timeline holds back is greyed over the click gate's own predicate (stock never greys it for science) with `Reserved for later research, blocked by timeline. Needs N science, M free.`; a plain shortage stays stock's. No stock text names the mod (the unmarked dismiss lock reads `Kept on the roster`) |
 | Ghost map markers (flight map) | `MapMarkerRenderer` via `ParsekFlightMapMarkers.DrawMapMarkers` | FLIGHT map | LEFT click opens the ghost marker menu (one Watch entry, 3.12); RIGHT click toggles a sticky label | a marker for a ghost with no ProtoVessel; `ParsekFlightMapMarkers.DrawMapMarkers` decides absence through its skip conditions |
 | Ghost map markers (Tracking Station) | `ParsekTrackingStation.DrawAtmosphericMarkers` | TRACKSTATION | LEFT click opens the `Ghost` popup; RIGHT click pins | the same, plus a click-block while the popup is open |
+| Rivals' names in flight (owner answer 2026-11-15, plan R3W-16) | `ParsekFlightRivalLane.DrawLabels`, called from `ParsekFlight.OnGUI` | FLIGHT, a race with a rival's ghost in view | none | whose ghost it is: `Ana - Kerbal X` over each ghost, in the color of the rival's look (`RivalStyleSource`); not for debris. Stock's rules for a ship's own label hold: hidden on the map, by F2, by the vessel label key (F4) and past stock's ship label distance |
 | In-world ghost labels (never drawn: the ghost object they hang on is always null) | `ParsekFlight.DrawGhostLabels` | FLIGHT | none | would be a 250 x 40 two-line label per chain ghost: `Ghost -- spawn blocked` (also after an exhausted walkback) / `chain terminated` / `spawns at UT=n` (`SpawnWarningUI`) |
 | Logistics launcher tint | `ParsekUI.DrawWindow` | wherever the main window draws | none | the ONLY at-a-glance broken-route signal (red), and the cyan pending-candidate hint |
 | Mission Rewatch entry curtain (owner approval 2026-12-01 17:14Z) | `FarWatchController.DrawRewatchCurtain`, called first in `ParsekFlight.OnGUI` (`GUI.DrawTexture`, so in no `.gui.json`) | FLIGHT, the rewatch visit's flight only | none | nothing: a black screen over the view from the visit's first frame until the pad framing is on screen (at most 20 s), so the drone's parking orbit is never seen (design-mission-rewatch.md 11 item 16) |
@@ -2096,9 +2160,9 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (113 producers)
+### 3.14 Screen messages (115 producers)
 
-The whole non-window notification budget, grouped by trigger class: 113 producing call sites of
+The whole non-window notification budget, grouped by trigger class: 115 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
 `TestCommands/` (the sink itself and one forwarding wrapper excluded). Full per-site table with
 exact text: research note appendix 2 (its 2026-09-11 reading, 95 producers). Eight have left
@@ -2165,12 +2229,17 @@ save file (`RewindLauncher.AnnounceSaveFileInUse`), one per click. One has joine
 multiplayer R2-02): `This Space Race save was not loaded, and nothing in it was changed. <why>`
 (`ParsekRaceBoot.AllowsStart`), one per refused load, for a race save only. `<why>` is one of: `It was
 made with a newer version of Parsek.`, `A race needs the stock Kerbin, and a mod changes it in this
-game.`, `Its space centers could not be set up.`, `Its race data cannot be read.` One has joined (112,
+game.`, `Its space centers could not be set up.`, `Its race data cannot be read.`, and since multiplayer R1-20
+`This KSP is not the one this game was made for: <the first three differences>` and, for a load from
+inside another game, `Your KSP is not like the stock one, so your flights would not score. Open it from the main menu to choose.` One has joined (112,
 2026-12-23, multiplayer R2-08): `Not launched: this race does not use that launch site`
-(`Patches/RaceLaunchGuardPatch.cs`), one per refused launch, in a race save only. One has joined (113,
-2026-12-23, multiplayer R1-21): `Progression settings stay as this race was created`
+(`Patches/RaceLaunchGuardPatch.cs`), one per refused launch, in a race save only. Three have joined (115,
+2026-12-23): multiplayer R1-21's `Progression settings stay as this race was created`
 (`ParsekRaceDifficultyHold.SetBack`), one per close of stock's difficulty window that had changed one, in
-a race save only.
+a race save only; R1-22's `This flight will not score: <up to three part titles> and <n> more`
+(`RaceWorld/UncountedPartsWarning.cs`), once per part in a flight scene, as the vessel leaves the launch site
+or takes the part on, in a running race with a parts table only; and R1-20's own warning as a message
+(`ParsekRaceContentGate.Show`), only when its dialog cannot be built.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2189,9 +2258,10 @@ a race save only.
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
 | Spawning / proximity | 4 (`VesselSpawner` 2, `ParsekFlight` 2) | the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
-| Refused race load | 1 (`ParsekRaceBoot.AllowsStart`) | a race save that cannot have its space centers here; the player stays at, or goes to, the main menu |
+| Refused race load | 2 (`ParsekRaceBoot.AllowsStart`, `ParsekRaceContentGate.Show`) | a race save that cannot have its space centers here, or whose game this tech tree and these parts keep out; the player stays at, or goes to, the main menu; the second says that flights will not score, when the dialog for it cannot be built |
 | Race launch rules | 1 (`Patches/RaceLaunchGuardPatch.cs`) | a launch from a site the race does not use; no stock window offers one, so it takes another mod |
 | Race progression settings | 1 (`ParsekRaceDifficultyHold`) | set back when the difficulty window closes with one changed; its controls are grey, so it takes another mod or a control that was not found |
+| Flight that will not score | 1 (`RaceWorld/UncountedPartsWarning.cs`) | multiplayer design 7.12: parts outside the game's counted sets, or with other values, on the vessel the player flies; what was aboard when a flight goes on from a save is not named |
 | Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why) and the outcome of the teleport replayed after the entry reload |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |
@@ -2993,5 +3063,5 @@ annotation exception (D1) stays in CLAUDE.md in full. A new exception is added t
 - **Exception: the main menu version line** (owner request 2026-12-14, `docs/dev/design-gui-inventory.md` 3.13). On the main menu, `<version> Parsek ` is appended as the last line of stock's own version readout (`VersionReadout`, the KSP build line and one line per installed DLC; `UI/MainMenuVersionAddon.cs` over the pure `UI/MainMenuVersionLine.cs`), in stock's font, size, colour and alignment, under the last DLC line and above the copyright line; the version is the assembly's. It is not a precedent for other main menu text.
 - **Exception: the Parsek menus key row** (owner request 2026-12-14, todo PARSEK-MENUS-KEY, `docs/dev/design-gui-inventory.md` "SURFACE CHANGE 2026-12-14"). The stock main-menu Settings Input page that holds Toggle UI carries one group "Parsek" with one stock key row "Show/Hide Parsek" (`Patches/StockInputSettingsPatches.cs`: added to stock's own `SettingsInput.inputSettings`, accessor pointed at `ParsekKeyBindings.TOGGLE_MENUS`), drawn, captured, applied and reset by stock; the key (Y by default) opens and closes the Parsek windows like the toolbar button (`ParsekToggleKeyInput`). It is not a precedent for other rows on stock screens.
 - **Exception: the Start New window** (owner, 2026-12-22: "we will need a new window to pick between multiplayer and singleplayer, before career type selection"; `docs/dev/design-competitive-multiplayer.md` 7.1). Start New in the main menu opens a stock popup in the skin, width and parts of stock's own new game window (`UI/RaceSetupDialog.cs`, page `StartNew`; `Controllers/ParsekRaceMenu.cs` replaces what the button calls and keeps what it called): the choice Singleplayer or Multiplayer, a picture box with one white explanation per choice, `Cancel` and `Next`, with stock's keyboard navigation. Singleplayer calls the kept callback, so stock's window opens unchanged; Multiplayer opens the race setup dialog. It holds the menu's input lock while it is open and gives it back on every way out. If it cannot be built, stock's window opens in its place. It is the one multiplayer surface a single-player player meets, and nothing hides it. It is not a precedent for other main menu windows.
-- **Exception: the race setup dialog** (owner rulings 2026-11-14 and 2026-12-22; `docs/dev/design-competitive-multiplayer.md` 7.2). The pages behind Multiplayer in the Start New window, one stock popup each, in the same look ("the multiplayer UI will have to be visually similar to stock ksp UI"): `Multiplayer` (create, join or continue a game), `New Multiplayer Game` in two pages (the creator's choices; the suit is picked from four pictures, each with its player color, under the words `Your color and suit:`, owner 2026-12-22) and `Continue a Multiplayer Game` (this PC's multiplayer saves by name and date, last played first; `Load` runs the code behind stock's Resume Saved, which lists them too). `Join a Multiplayer Game`, two pages as well, reads the shared folder first, then shows the game, the same suit row with the taken ones greyed under their player's name, and `Start over as` for a lost save, which asks in a stock confirmation dialog what it costs before anything is made. In a running game the Multiplayer section of Settings opens two pages of it (`Shared Folder`; `Your Name, Color and Suit`, with the same suit row), and moving the game to an empty folder asks in a stock confirmation dialog. It is not a precedent for other new dialogs.
-- **Exception: the Space Race window** (owner ruling 2026-11-14; `docs/dev/design-competitive-multiplayer.md` 7.13). In FLIGHT and SPACECENTER of a race save, the table of milestones by player. NOT BUILT YET: the multiplayer plan's R4-09 builds it and completes this entry. It is not a precedent for other new windows.
+- **Exception: the race setup dialog** (owner rulings 2026-11-14 and 2026-12-22; `docs/dev/design-competitive-multiplayer.md` 7.2). The pages behind Multiplayer in the Start New window, one stock popup each, in the same look ("the multiplayer UI will have to be visually similar to stock ksp UI"): `Multiplayer` (create, join or continue a game), `New Multiplayer Game` in two pages (the creator's choices; the suit is picked from four pictures, each with its player color, under the words `Your color and suit:`, owner 2026-12-22) and `Continue a Multiplayer Game` (this PC's multiplayer saves by name and date, last played first; `Load` runs the code behind stock's Resume Saved, which lists them too). `Join a Multiplayer Game`, two pages as well, reads the shared folder first, then shows the game, the same suit row with the taken ones greyed under their player's name, and `Start over as` for a lost save, which asks in a stock confirmation dialog what it costs before anything is made. In a running game the Multiplayer section of Settings opens two pages of it (`Shared Folder`; `Your Name, Color and Suit`, with the same suit row), and moving the game to an empty folder asks in a stock confirmation dialog. So does a game whose flights would not score in this KSP (`Play without scoring?`), before it is created, joined or loaded. It is not a precedent for other new dialogs.
+- **Exception: the Space Race window** (owner ruling 2026-11-14; `docs/dev/design-competitive-multiplayer.md` 7.13). In FLIGHT and SPACECENTER of a running multiplayer game, "Parsek - Space Race" (3.7d, `UI/SpaceRaceWindowUI.cs`), opened by a `Space Race` button in the main Parsek window, in Basic and Advanced: who holds each first, every player's dates by milestone or by date, the points, and per rival a switch that shows or hides that rival's flights. It must look like stock KSP (owner, 2026-12-22), so it is drawn with a copy of stock's dialog skin. It is not a precedent for other new windows.

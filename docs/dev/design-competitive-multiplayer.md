@@ -884,7 +884,7 @@ RaceLocal (saves/<save>/Parsek/Race/local.cfg; this machine only, not in the sav
                               so that a change made while the game was closed is
                               still announced, once (7.8)
   END_SHOWN { end winners } - the final result the player was told (7.10)
-  SHOW { RIVAL playerId bool ... } - the show-ghosts toggles
+  SHOW { RIVAL { playerId show } ... } - the show-ghosts toggles; no row means shown
   Beside it: Race/race.cfg and Race/own/player.cfg, copies of the race file and of
   this player's join record. Settings rebuilds the shared files from them (7.2).
   When local.cfg is lost, the name and look are read back from the newest standing of
@@ -1281,8 +1281,8 @@ must know stands on the page.
   an installed one the creator unticks says "installed, will not score", because the choice is
   final;
 - "allow play without scoring" (below), ticked by default (owner, 2026-11-15): whether a
-  game whose tech tree or counted parts differ from the race content table may still play,
-  without scoring;
+  game whose tech tree, counted parts, physics settings or planets differ from the race content
+  table may still play, without scoring;
 - an optional end date: a real-world date and time; without one the race never ends (7.10). It
   is typed in the creator's local time, stored in UTC, and shown to each player in their own
   local time;
@@ -1349,7 +1349,11 @@ nodes, so there's no cheating". It holds:
 - every stock resource's density, unit cost, specific heat, and how it flows and is pumped, because
   they are part of every tank and engine without standing in one;
 - the science value of every experiment (base value, cap, data scale) and each body's
-  science multipliers, because they set how fast science buys the tree (13.B).
+  science multipliers, because they set how fast science buys the tree (13.B);
+- KSP's own physics settings that decide how a craft flies (43 numbers and 23 curves: drag, lift, heat,
+  what breaks, the crew's mass) and nine numbers of every planet and moon (size, gravity, rotation, air,
+  orbit), because they change every flight and stand in no part. Two values count as the same within
+  0.1 percent. The list, and what is left out, is in plan R1-19.
 
 A dev tool generates the table on the owner's PC from three clean 1.12.5 installs with both
 expansions and no mod that changes the tech tree (so the stock tree loads): without ReStock, with
@@ -1396,14 +1400,16 @@ and engine is another one; a resource a mod adds is no difference.
 one tech tree. In the first build it is always the stock tree of the content table: "for the
 first implementation lets go with the stock tree, but later we can add support for other
 trees". A tree the creator defines, captured at creation as everyone's reference, is later
-(14). Sandbox has no tree, so only the parts are checked there (13.B). At Create, at every
+(14). Sandbox has no tree, so none is compared there; everything else is (13.B). At Create, at every
 join and at every load of a race save, before its first scene (the same check point as a
-modified Kerbin, 7.3), Parsek compares the game's loaded tree, and the gameplay values of its
-counted parts (the base set and the ticked sets), with the table. Not a difference: an extra
+modified Kerbin, 7.3), Parsek compares the game's loaded tree, the gameplay values of its
+counted parts (the base set and the ticked sets), the resources, the physics settings and the planets
+with the table. The physics settings and the planets are read as they are at that moment, because
+stock's debug menu can move them while the game runs. Not a difference: an extra
 node that holds no counted part and no upgrade of one and that no node of the table needs (a
-mod's extra branch), and a counted part this install lacks (13.B). What a difference does is
-the creator's setting "Allow play without scoring" (owner, 2026-11-15: "we should have an
-option 'allow play without scoring'"):
+mod's extra branch), a counted part this install lacks (13.B), and a planet the table does not
+have. What a difference does is the creator's setting "Allow play without scoring" (owner,
+2026-11-15: "we should have an option 'allow play without scoring'"):
 
 - **Off:** no race is created from the game, the game does not join, and the race save does not
   load. One message names what differs, the first three differences and a count ("Stayputnik unlocks
@@ -1414,16 +1420,17 @@ option 'allow play without scoring'"):
   what differs, and that from now on this game's flights do not score while it differs and a tech
   node bought meanwhile stops the save scoring for good; Continue or Cancel, and Cancel leaves the
   save untouched. While the tree differs, every flight the game records carries a mark like a tool's
-  (7.12), so none scores. A flight carrying a counted part with changed values scores 0, like a
+  (7.12), so none scores; so it is while the physics settings or a planet differ, but research bought
+  then is stock research and marks no save. A flight carrying a counted part with changed values scores 0, like a
   flight with an uncounted part (7.12). A tech node bought while the tree differs marks the save
   from that game date on, for good, even if the mod is removed later, because the research stays
   bought (the dated save mark of 7.12; dates before it keep their scores). The Space Race window
   shows the player as "not scoring", with the reason in the hover (7.13).
 
 In both states a part outside the ticked sets may always be installed and flown, and its
-flights score 0 by what flew (7.12). The setting governs only the tree and the changed values
-of counted parts. In the first build no launch, research or other stock button is blocked in
-either state: Off refuses only the create, the join and the load.
+flights score 0 by what flew (7.12). The setting governs only the tree, the changed values
+of counted parts, the physics settings and the planets. In the first build no launch, research or
+other stock button is blocked in either state: Off refuses only the create, the join and the load.
 
 **Joining later** (owner ruling 2026-11-14). A race always has four seats and there is no
 player count to set. Join works at any time while a seat is free: an hour after the race was
@@ -1472,8 +1479,8 @@ Refusals, each with its exact reason: the folder is missing or not writable; the
 race (Join) or already has one (Create); the race is full; the race's `raceFormat` is newer
 than the build; the display name is taken; the race uses the shared launch sites and this
 install lacks the expansion they need (7.3); Kerbin is modified (edge case 24); the tech
-tree or a counted part's values differ from the race content table and the race does not
-allow play without scoring (above; edge case 32); the build does not know the race's ladder
+tree, a counted part's values, the physics settings or a planet differ from the race content
+table and the race does not allow play without scoring (above; edge case 32); the build does not know the race's ladder
 or content table.
 
 **Who may join.** Anyone who can write to the shared folder can take a free seat. Sharing the
@@ -1834,7 +1841,9 @@ kerbals. A look is therefore always available and always distinct, with or witho
   `KerbalEVA.SetDefaultTextures`).
 - Inside the cockpit and on the crew portraits stock shows no such color:
   `Kerbal.SetupKerbalModel` gives every kerbal the plain texture of its suit model (decompiled,
-  KSP 1.12.5), so there a replacement suit shows white for now (todo MP-OWN-CREW-SUITS).
+  KSP 1.12.5), so there a replacement suit shows white for now (todo MP-OWN-CREW-SUITS). Stock's own
+  expansion suits differ there too: seen on 2026-12-23, the vintage kerbal has orange sleeves inside and
+  the future one a white-gray suit.
 
 **Applying the look.**
 
@@ -1855,7 +1864,7 @@ kerbals. A look is therefore always available and always distinct, with or witho
   dialog both show, so one block covers every place (found by decompile; the task that
   blocks the picker, plan, looks phase, re-checks it). The block is a stock-control
   annotation under the standing exception: the suit buttons' own disabled state, with the
-  reason "Race suits are locked to your race look" on those same controls, and a click-block
+  reason "Set by your race look" on those same controls, and a click-block
   on the suit choice that reads the same predicate, so a click that reaches it anyway changes
   nothing.
   In a single-player save the picker is untouched.
@@ -2050,6 +2059,9 @@ Rival ghosts play at the game dates they were recorded, against the local player
   player's game (owner, 2026-11-15; 6.4). They never loop: a rival flight plays once, at its date.
   They can be targeted for navigation, like the player's own ghosts, for example to fly alongside
   one or measure a distance (owner, 2026-11-15).
+- **Two short blanks.** Where one recorded piece of a rival's flight ends and the next begins, and
+  when a rival's kerbal leaves a seat, the next ghost appears a moment late, because it is built
+  only then. The player's own ghosts are handed over there without a gap.
 - **Leftovers.** After a flight ends, what it left stays visible from that game date on: a
   vessel left in orbit stays on its orbit with an orbit line and a map icon in the rival's
   color; a vessel left on a surface stays where it stood. A recovered or destroyed vessel
@@ -2494,7 +2506,9 @@ when they differ from the race's:
     these actions a mod can observe is spike S9's, as for the rest of the list;
   - a tech tree that differs from the race content table, in a race that allows play
     without scoring (7.2): every recording made while it differs carries it like a tool
-    used from the recording's start.
+    used from the recording's start;
+  - physics settings, or a planet, that differ from the table (7.2): the same, each named by itself. No
+    save mark comes of them.
   Not on the list, because they change nothing a rival could not also do: part clipping,
   non-strict part attachment, and the biome overlay.
   A flight flown with a listed tool **does not score** (owner ruling 2026-11-14): its
@@ -2632,9 +2646,8 @@ window. **It must look like stock KSP**, as every multiplayer screen does (owner
 stock's own UI skin: same background, borders, buttons and text colors. A stock popup window would
 not do for a table: it would hold hundreds of text objects, jump back to the top at every sync, and
 carry no hover text, and here the hover says why a date scores or not. Spike S6 proved the copy
-(2026-12-22: under 10 ms and 0.2 MB, made once at the first use); one piece, the on/off switch, still
-needs work. If a piece does not come out right, the window uses the older stock skin Parsek's windows
-have today, for that piece. It follows KSP's UI
+(2026-12-22: under 10 ms and 0.2 MB, made at the window's first use in a scene). If a piece is missing,
+the whole window uses the older stock skin instead, never half of each. It follows KSP's UI
 scale like every Parsek window; the board itself is new drawing (the existing log-table window has
 four fixed text columns and cannot draw a column per player). Like every Parsek window it exists in
 the Flight and Space Center scenes, the two scenes that host the Parsek UI, and not in the Tracking
@@ -2663,7 +2676,8 @@ Station (owner, 2026-11-15).
   ("day 31, 2:14:05"). The window formats them itself, because the existing date formatters
   follow the player's own calendar setting.
 - **A cell's hover** says at which game date that flight flies, which is where to rewind to
-  see it. Sending the Watch camera to the flight's ghost from the cell comes with the camera
+  see it: "It flies on day 30", "Rewind, or rewatch one of your flights from day 30, to see it" once
+  that day is past, and "Flying now: look for it on the map" while it flies. Sending the Watch camera to the flight's ghost from the cell comes with the camera
   groundwork for rival flights, not in the first build (7.7).
 - **View switch:** by ladder order, or chronological by game date (the "timeline" reading:
   what happened when, across all players).
@@ -2815,15 +2829,17 @@ and progression rules have their own known limits, each a candidate for later ha
 - a module of a kind the part does not have at all, added by another mod (an autopilot module, a plume
   module, but also a reaction wheel on a fuel tank), is not in the part's gameplay values; the mod list
   shows the mod (7.2, 7.12). One more of a kind the part has is a change;
-- what no part says about itself is not compared, such as the density of a fuel;
+- the drag shape of a part is not compared: KSP keeps it in a file it writes itself
+  (`PartDatabase.cfg`), different with ReStock's models, and a player can edit it there;
+- of a planet the terrain, the oceans and the shape of its air above sea level are not compared;
+- a slider of the debug menu's physics screen moved during a flight is seen at the next load only, until
+  the record of tools used covers it (7.12, spike S9);
 - a player with ReStock builds with slightly other attach points and a few more side-mounted engines
   than one without; the owner accepted it (2026-12-22, 7.2);
 - a counted part's changed values are found by the writer's own game, against the shipped
   table; the payload does not carry them, so other games cannot check that finding;
 - facility costs and limits, contract packs and strategy mods are not in the race content
   table;
-- a planet pack that changes a ladder body other than Kerbin is not caught (only Kerbin is
-  checked, 7.3);
 - science earned by a flight that does not score still buys research in that player's game.
 
 Against all of those the answer is the same as at a table of friends: the board shows every

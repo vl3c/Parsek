@@ -14,10 +14,21 @@ Not released yet.
   your color and your suit. (MP-SETTINGS-SECTION)
 - **In a multiplayer game the reward and other progression settings stay as it was created:** their
   controls in the difficulty window are grey. (MP-PROGRESSION-HELD)
+- **A multiplayer game says when your mods keep you from scoring,** and names what differs from
+  stock KSP, before you create, join or load it. (MP-RACE-CONTENT-CHECK)
+- **A multiplayer flight says at launch, and at a dock, when it will not score** because of parts
+  that do not count in that game, and names them. (MP-UNCOUNTED-PARTS-WARNING)
+- **In a multiplayer game, the new Space Race window shows who holds each first,** when every
+  player got there, and the points. (MP-SPACE-RACE-WINDOW)
 
 ## 1.0.6
 
 Not released yet.
+
+### Multiplayer
+
+- **Your rivals' flights play as ghosts around your own ship in flight,** at the date they were
+  flown, each with its owner's name and color. (MP-RIVALS-IN-FLIGHT)
 
 ### Ghosts
 

@@ -33,6 +33,8 @@ namespace Parsek
         // with the Logistics window's create path and cache dirtying as delegates, so it
         // names neither the Logistics window nor its caches.
         private readonly RouteTrimWindowUI routeTrimUI;
+        // The Space Race window of a running multiplayer game.
+        private readonly SpaceRaceWindowUI spaceRaceUI;
 
         private ParsekWindowSet(ParsekUI ui)
         {
@@ -48,6 +50,7 @@ namespace Parsek
             routeHistoryUI = new StructureListWindowUI(ui, routeHistory: true);
             missionProfileUI = new MissionProfileWindowUI(ui, StructureListWindowUI.BuildProfileRequest);
             routeTrimUI = new RouteTrimWindowUI(ui, logisticsUI.CreateRouteFromTrimWindow, logisticsUI.OnRouteTrimmed);
+            spaceRaceUI = new SpaceRaceWindowUI(ui);
         }
 
         /// <summary>The FLIGHT scene's ParsekUI with its windows.</summary>
@@ -92,6 +95,7 @@ namespace Parsek
         internal StructureListWindowUI GetRouteHistoryUI() => routeHistoryUI;
         internal MissionProfileWindowUI GetMissionProfileUI() => missionProfileUI;
         internal RouteTrimWindowUI GetRouteTrimUI() => routeTrimUI;
+        internal SpaceRaceWindowUI GetSpaceRaceUI() => spaceRaceUI;
 
         private List<EscClosableWindow> escClosable;
 
@@ -156,6 +160,10 @@ namespace Parsek
                     () => RouteTrimWindowUI.WindowIdKey.GetHashCode(),
                     () => routeTrimUI.IsOpen,
                     () => routeTrimUI.Press(RouteTrimPress.Cancel, out _)),
+                new EscClosableWindow("space-race",
+                    () => SpaceRaceWindowUI.WindowIdKey.GetHashCode(),
+                    () => spaceRaceUI.IsOpen,
+                    () => { spaceRaceUI.IsOpen = false; spaceRaceUI.ReleaseInputLock(); }),
                 new EscClosableWindow("settings",
                     () => SettingsWindowUI.WindowIdKey.GetHashCode(),
                     () => settingsUI.IsOpen,
@@ -232,6 +240,11 @@ namespace Parsek
                     r => missionProfileUI.WindowRectForTesting = r,
                     missionProfileUI.CaptureLayoutTarget,
                     missionProfileUI.ReopenFromLayout),
+                new LayoutWindow("space-race",
+                    () => spaceRaceUI.IsOpen,
+                    () => spaceRaceUI.WindowRectForTesting,
+                    r => spaceRaceUI.WindowRectForTesting = r,
+                    () => { spaceRaceUI.IsOpen = true; return null; }),
                 new LayoutWindow("settings",
                     () => settingsUI.IsOpen,
                     () => settingsUI.WindowRectForTesting,
@@ -261,5 +274,6 @@ namespace Parsek
         IStructureLogWindow IParsekUIWindows.RouteHistory => routeHistoryUI;
         IMissionProfileWindow IParsekUIWindows.MissionProfile => missionProfileUI;
         IRouteTrimWindow IParsekUIWindows.RouteTrim => routeTrimUI;
+        ISpaceRaceWindow IParsekUIWindows.SpaceRace => spaceRaceUI;
     }
 }

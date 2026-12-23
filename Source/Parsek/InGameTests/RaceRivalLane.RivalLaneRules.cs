@@ -30,7 +30,8 @@ namespace Parsek.InGameTests
             };
 
             int vessels = FlightGlobals.Vessels.Count;
-            var engine = new GhostPlaybackEngine(new GhostSeamHandoverInGameTests.FixedPositioner());
+            var engine = new GhostPlaybackEngine(new GhostSeamHandoverInGameTests.FixedPositioner(),
+                new ParsekFlightRivalLane.DiagnosticsSink());
             var policy = new RivalPlaybackPolicy(engine);
             try
             {

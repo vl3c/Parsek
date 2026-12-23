@@ -1,0 +1,157 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+
+namespace Parsek
+{
+    /// <summary>
+    /// Every flight of every rival that this PC can draw, beside the own recordings and never among
+    /// them (design 15.5). It is built whole from what the PC keeps of the rivals and never changed: a
+    /// new share makes a new store. An own save can hold the same recording ids as a rival's (a save was
+    /// copied), so a flight is only ever named by player and recording together.
+    /// </summary>
+    internal sealed class RivalStore
+    {
+        /// <summary>The standing's row names a mission the standing does not list.</summary>
+        internal const string KeptOutNoTree = "no-tree";
+        /// <summary>The mission's file is not on this PC yet.</summary>
+        internal const string KeptOutTreeOnItsWay = "tree-on-its-way";
+        /// <summary>The trajectory or the ghost is not on this PC yet.</summary>
+        internal const string KeptOutFilesOnTheirWay = "files-on-their-way";
+        internal const string KeptOutTooMuch = "too-much";
+        /// <summary>Followed by why the mission's file could not be read from the disk.</summary>
+        internal const string KeptOutTreePrefix = "tree:";
+
+        /// <summary>
+        /// The most bytes of one rival's mission files that are read at a scene load. A real mission's file
+        /// has some kilobytes per flight; a made-up standing could name ten thousand files of 16 MiB.
+        /// </summary>
+        internal const int MaxTreeBytesPerRival = 2 * StandingCodec.MaxBytes;
+
+        private readonly List<RivalFlight> flights = new List<RivalFlight>();
+        private readonly Dictionary<RivalFlight, RivalPayloadPaths> paths = new Dictionary<RivalFlight, RivalPayloadPaths>();
+        private readonly Dictionary<string, StandingLook> looks = new Dictionary<string, StandingLook>(StringComparer.Ordinal);
+        private readonly SortedDictionary<string, int> keptOut = new SortedDictionary<string, int>(StringComparer.Ordinal);
+
+        private RivalStore()
+        {
+        }
+
+        /// <summary>
+        /// By player id, then start, then recording id: the same on every load, so an index means the same
+        /// flight for as long as the store lives. One that this install cannot play is among them, with
+        /// its reason.
+        /// </summary>
+        internal IReadOnlyList<RivalFlight> Flights => flights;
+
+        /// <summary>The name and look of every rival with a standing in effect, by player id.</summary>
+        internal IReadOnlyDictionary<string, StandingLook> Looks => looks;
+
+        /// <summary>The files <see cref="RivalFlightLoader.TryLoadPayload"/> asks for.</summary>
+        internal RivalPayloadPaths PathsOf(RivalFlight flight)
+        {
+            return paths[flight];
+        }
+
+        /// <summary>
+        /// Reads the mission files of the standings in effect and lists the folders of the flights' files;
+        /// no trajectory and no ghost is opened. A flight whose files are not all here is left out
+        /// until the next build.
+        /// </summary>
+        /// <param name="verdicts">One per rival (<see cref="RivalCache.ReadVerdicts"/>).</param>
+        /// <param name="folder">The save's race directory, which the verdicts were read from.</param>
+        /// <param name="bodies">The install's bodies (<see cref="CoastBridgePlayback.LiveBodies"/>).</param>
+        internal static RivalStore Build(IReadOnlyList<RivalStandingVerdict> verdicts, IRaceFolder folder,
+            Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            Stopwatch clock = Stopwatch.StartNew();
+            var store = new RivalStore();
+            foreach (RivalStandingVerdict verdict in verdicts)
+                if (verdict.Shared != null)
+                    store.Add(verdict, folder, bodies);
+            store.flights.Sort(Order);
+
+            int unplayable = 0;
+            foreach (RivalFlight flight in store.flights)
+                if (!flight.Playable)
+                    unplayable++;
+            var line = string.Format(CultureInfo.InvariantCulture, "built rivals={0} flights={1} unplayable={2} ms={3:F1}",
+                verdicts.Count, store.flights.Count, unplayable, clock.Elapsed.TotalMilliseconds);
+            foreach (KeyValuePair<string, int> reason in store.keptOut)
+                line += string.Format(CultureInfo.InvariantCulture, " keptOut[{0}]={1}", reason.Key, reason.Value);
+            ParsekLog.Info(RivalFlightLoader.StoreLogTag, line);
+            return store;
+        }
+
+        private void Add(RivalStandingVerdict verdict, IRaceFolder folder, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            Standing standing = verdict.Shared;
+            looks[verdict.PlayerId] = standing.Look;
+            RivalPayloadFiles here = RivalPayloadFiles.List(folder, verdict.CacheDir);
+            var waiting = new Dictionary<string, Dictionary<string, StandingRecording>>(StringComparer.Ordinal);
+            foreach (StandingRecording row in standing.Recordings)
+            {
+                if (!waiting.TryGetValue(row.TreeId, out Dictionary<string, StandingRecording> rows))
+                    waiting[row.TreeId] = rows = new Dictionary<string, StandingRecording>(StringComparer.Ordinal);
+                rows[row.Id] = row;
+            }
+            int bytesLeft = MaxTreeBytesPerRival;
+            foreach (StandingTree tree in standing.Trees)
+            {
+                if (!waiting.TryGetValue(tree.Id, out Dictionary<string, StandingRecording> rows))
+                    continue;
+                waiting.Remove(tree.Id);
+                if (!here.HasTree(tree))
+                {
+                    KeepOut(KeptOutTreeOnItsWay, rows.Count);
+                    continue;
+                }
+                string file = RacePaths.RivalTrees(verdict.CacheDir) + "/" + RivalPayloadFiles.NameOf(tree);
+                if (!folder.TryRead(file, Math.Min(bytesLeft, StandingCodec.MaxBytes), out byte[] bytes, out string reason))
+                {
+                    KeepOut(reason == RaceReadReasons.TooLarge ? KeptOutTooMuch : KeptOutTreePrefix + reason, rows.Count);
+                    continue;
+                }
+                bytesLeft -= bytes.Length;
+                RivalFlightLoader.TryReadHeaders(bytes, standing, tree, bodies, out List<RivalFlightHeader> headers, out _);
+                foreach (RivalFlightHeader header in headers)
+                    Add(header, rows[header.RecordingId], verdict.CacheDir, here, folder);
+            }
+            foreach (Dictionary<string, StandingRecording> rows in waiting.Values)
+                KeepOut(KeptOutNoTree, rows.Count);
+        }
+
+        private void Add(RivalFlightHeader header, StandingRecording row, string cacheDir, RivalPayloadFiles here, IRaceFolder folder)
+        {
+            // One that cannot be played needs no files.
+            if (header.Playable && !(here.HasTrajectory(row) && here.HasGhost(row)))
+            {
+                KeepOut(KeptOutFilesOnTheirWay, 1);
+                return;
+            }
+            var flight = new RivalFlight(header);
+            string payload = RacePaths.RivalPayload(cacheDir) + "/";
+            flights.Add(flight);
+            paths[flight] = new RivalPayloadPaths
+            {
+                TrajectoryPath = folder.PathOf(payload + RivalPayloadFiles.TrajectoryOf(row)),
+                GhostPath = row.Ghost != null ? folder.PathOf(payload + RivalPayloadFiles.GhostOf(row)) : null,
+            };
+        }
+
+        private void KeepOut(string reason, int count)
+        {
+            keptOut.TryGetValue(reason, out int before);
+            keptOut[reason] = before + count;
+        }
+
+        private static int Order(RivalFlight a, RivalFlight b)
+        {
+            int order = string.CompareOrdinal(a.Header.PlayerId, b.Header.PlayerId);
+            if (order == 0)
+                order = a.Header.StartUT.CompareTo(b.Header.StartUT);
+            return order != 0 ? order : string.CompareOrdinal(a.Header.RecordingId, b.Header.RecordingId);
+        }
+    }
+}

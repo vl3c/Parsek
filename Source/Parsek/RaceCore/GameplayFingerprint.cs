@@ -113,10 +113,11 @@ namespace Parsek
         private static readonly string[] RateNodes = { "INPUT_RESOURCE", "OUTPUT_RESOURCE", "REQUIRED_RESOURCE", "RESOURCE", "RESOURCE_PROCESS" };
         private static readonly string[] PropellantNodes = { "PROPELLANT" };
         // The keys of such a node: its resource's name, how much, and which tanks that is drawn from; of a
-        // propellant also whether it weighs in the Isp or the thrust curve. Each reader has names of its own and
+        // propellant also whether it weighs in the Isp or the thrust curve and what it leaves in the tanks
+        // (Propellant.totalResourceAvailable). Each reader has names of its own and
         // takes the first line of a key (decompiled Propellant.Load, ModuleResource.Load, ResourceRatio.Load);
         // of a ModuleResource only the science lab uses the amount, everyone else the rate.
-        private static readonly string[] PropellantKeys = { "name", "ratio", "ignoreForIsp", "ignoreForThrustCurve", "resourceFlowMode" };
+        private static readonly string[] PropellantKeys = { "name", "ratio", "ignoreForIsp", "ignoreForThrustCurve", "minResToLeave", "resourceFlowMode" };
         private static readonly string[] RateKeys = { "name", "rate", "resourceFlowMode" };
         private static readonly string[] ProcessKeys = { "name", "amount", "resourceFlowMode" };
         private static readonly string[] RatioKeys = { "ResourceName", "Ratio", "FlowMode" };
@@ -238,7 +239,8 @@ namespace Parsek
             { "ModuleCommand", ModuleKeys.Using("minimumCrew", "requiresPilot", "remoteControl", "requiresTelemetry") },
             { "ModuleProbeControlPoint", ModuleKeys.Of("minimumCrew", "multiHop") },
             // One that stands alone holds the attitude only while its rates are met (decompiled ModuleSAS.FixedUpdate).
-            { "ModuleSAS", ModuleKeys.Using("SASServiceLevel", "standalone") },
+            // With RequireCrew it steers only while the command module is fully in control (ModuleSAS.GetValue).
+            { "ModuleSAS", ModuleKeys.Using("SASServiceLevel", "standalone", "RequireCrew") },
             {
                 "ModuleDataTransmitter", new ModuleKeys
                 {

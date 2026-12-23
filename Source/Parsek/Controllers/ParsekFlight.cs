@@ -918,6 +918,11 @@ namespace Parsek
         private ParsekFlightGhostPositioner positioner;
         internal ParsekFlightGhostPositioner Positioner =>
             positioner ?? (positioner = new ParsekFlightGhostPositioner(this, Lane));
+        // The rivals' flights while a race runs, null otherwise, and the ghost spawns per frame that
+        // engine and the player's own share (null outside a race: the own engine then owns its budget).
+        private ParsekFlightRivalLane rivalLane;
+        private GhostSpawnFrameBudget raceSpawnBudget;
+        internal ParsekFlightRivalLane RivalLane => rivalLane;
         private ParsekFlightPlaybackHost playbackHost;
         private readonly FrameGapWatchdog frameGapWatchdog = new FrameGapWatchdog();
         internal ParsekFlightPlaybackHost PlaybackHost =>
@@ -1240,7 +1245,10 @@ namespace Parsek
             watchWarpCap = new WatchWarpCapController(this);
 
             // Ghost playback engine + policy (T25 extraction)
-            engine = new GhostPlaybackEngine(Positioner);
+            if (RaceGate.IsRaceActive)
+                raceSpawnBudget = new GhostSpawnFrameBudget();
+            engine = new GhostPlaybackEngine(
+                Positioner, new GlobalGhostPlaybackDiagnosticsSink(), raceSpawnBudget);
             // Tracing-only attitude residual source (GhostRenderTrace AfterUpdate dRotDeg=).
             GhostRenderTrace.ExpectedAttitudeSource = Positioner.TryResolveRecordedAttitudeForTrace;
             engine.OnLoopCameraAction += watchMode.HandleLoopCameraAction;
@@ -1373,6 +1381,7 @@ namespace Parsek
             // the camera pre-cull hook (for example, scene/camera teardown).
             if (Lane.ghostPosEntries.Count > 0)
                 Lane.ghostPosEntries.Clear();
+            raceSpawnBudget?.ResetForFrame();
 
             ClearStaleConfirmations();
             SwitchContinuation.HandleMissedVesselSwitchRecovery();
@@ -1410,6 +1419,7 @@ namespace Parsek
                 HandleInput();
                 if (isPlaying) PlaybackHost.UpdatePlayback();
                 PlaybackHost.UpdateTimelinePlaybackViaEngine();
+                ParsekFlightRivalLane.Drive(ref rivalLane, this, raceSpawnBudget);
                 TimeJumpManager.TickPlacementWatch();
                 SpawnHost.TickSpawnWarpWatch();
                 return;
@@ -1429,6 +1439,8 @@ namespace Parsek
             }
 
             PlaybackHost.UpdateTimelinePlaybackViaEngine();
+            // After the player's own ghosts, which so take the frame's spawns first.
+            ParsekFlightRivalLane.Drive(ref rivalLane, this, raceSpawnBudget);
             TimeJumpManager.TickPlacementWatch();
             SpawnHost.TickSpawnWarpWatch();
             SpawnHost.UpdateProximityCheck();
@@ -1448,10 +1460,8 @@ namespace Parsek
             // Flight map ghost marker menu: map closed, Escape, pause, ghost gone, outside press.
             mapMarkers?.TickGhostMarkerMenu();
 
-            PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.LateUpdate, Lane, Positioner);
-
-            PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.LateUpdate, Lane);
-            Lane.ghostLateUpdateReapplyFrame = Time.frameCount;
+            PlaybackHost.ReapplyGhostsAtLateUpdate(Lane, Positioner);
+            rivalLane?.ReapplyAtLateUpdate();
             // After the ghosts are placed for this frame: the far watch's drone-to-ghost check.
             farWatch?.SampleGhostDeviation();
             PlaybackHost.SampleGhostsNearVessels();
@@ -1471,36 +1481,8 @@ namespace Parsek
             if (sceneChangeInProgress)
                 return;
 
-            int frame = Time.frameCount;
-            GhostCameraPreCullAction action = ResolveGhostCameraPreCullAction(
-                frame, Lane.ghostLateUpdateReapplyFrame, Lane.ghostPreCullReapplyFrame, Lane.ghostPosEntries.Count);
-            if (action == GhostCameraPreCullAction.KeepForLateUpdate)
-            {
-                // A camera rendered between Update and LateUpdate (stock crew portraits
-                // call Camera.Render() from a coroutine every 0.10-0.15 s). The entries
-                // still carry this frame's FloatingOrigin reapply and terrain clamp, so
-                // they must survive until LateUpdate consumes them.
-                if (ParsekLog.IsVerboseEnabled)
-                {
-                    ParsekLog.VerboseRateLimited(
-                        "Playback",
-                        "ghost-camera-pre-cull-before-late-update",
-                        string.Format(
-                            CultureInfo.InvariantCulture,
-                            "Ghost camera pre-cull before LateUpdate: kept {0} reapply entries for LateUpdate (camera={1})",
-                            Lane.ghostPosEntries.Count,
-                            camera != null ? camera.name : "<null>"),
-                        5.0);
-                }
-                return;
-            }
-            if (action != GhostCameraPreCullAction.RunAndConsume)
-                return;
-
-            Lane.ghostPreCullReapplyFrame = frame;
-            PlaybackHost.ApplyGhostPosEntries(GhostPositionReapplyPhase.CameraPreCull, Lane, Positioner);
-            PlaybackHost.ClampGhostsToTerrain(GhostPositionReapplyPhase.CameraPreCull, Lane);
-            Lane.ghostPosEntries.Clear();
+            PlaybackHost.ReapplyGhostsAtCameraPreCull(camera, Lane, Positioner);
+            rivalLane?.ReapplyAtCameraPreCull(camera);
         }
 
         /// <summary>
@@ -1587,6 +1569,8 @@ namespace Parsek
 
             // Phase 6d: Ghost labels on chain ghost GOs (no-op when ghost GOs are null)
             SpawnHost.DrawGhostLabels();
+            if (!uiHiddenByF2)
+                rivalLane?.DrawLabels();
 
             if (showUI && !parsekDialogOpen)
             {
@@ -1632,6 +1616,7 @@ namespace Parsek
             ui.DrawKerbalsWindowIfOpen(windowRect);
             ui.DrawLogisticsWindowIfOpen(windowRect);
             ui.DrawStructureWindowIfOpen(windowRect);
+            ui.DrawSpaceRaceWindowIfOpen(windowRect);
             ui.DrawSettingsWindowIfOpen(windowRect);
             ui.DrawSpawnControlWindowIfOpen(windowRect);
             ui.DrawTestRunnerWindowIfOpen(windowRect, this);
@@ -1738,6 +1723,9 @@ namespace Parsek
                 engine.OnOverlapCameraAction -= watchMode.HandleOverlapCameraAction;
                 engine.OnGhostObjectDestroying -= watchMode.HandleGhostObjectDestroying;
             }
+
+            rivalLane?.Dispose();
+            rivalLane = null;
 
             // Clean up engine + policy (engine.Dispose calls DestroyAllGhosts internally)
             policy?.Dispose();
@@ -1880,6 +1868,8 @@ namespace Parsek
             // Stop manual playback
             PlaybackHost.StopPlayback();
             DestroyAllTimelineGhosts(SceneChangeGhostCleanupReason(scene));
+            rivalLane?.Dispose();
+            rivalLane = null;
             GhostVisualBuilder.ClearCanopyCache();
             GhostVisualBuilder.ClearAnimationSampleCache();
             GhostVisualBuilder.ClearFxPrefabCache();
@@ -2362,6 +2352,7 @@ namespace Parsek
         {
             ParsekLog.Verbose("Flight", "OnGamePause: pausing ghost audio");
             engine?.PauseAllGhostAudio();
+            rivalLane?.Engine?.PauseAllGhostAudio();
         }
 
         /// <summary>
@@ -2371,6 +2362,7 @@ namespace Parsek
         {
             ParsekLog.Verbose("Flight", "OnGameUnpause: resuming ghost audio");
             engine?.UnpauseAllGhostAudio();
+            rivalLane?.Engine?.UnpauseAllGhostAudio();
         }
 
         /// <summary>

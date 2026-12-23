@@ -382,6 +382,7 @@ namespace Parsek
             ui.DrawKerbalsWindowIfOpen(windowRect);
             ui.DrawLogisticsWindowIfOpen(windowRect);
             ui.DrawStructureWindowIfOpen(windowRect);
+            ui.DrawSpaceRaceWindowIfOpen(windowRect);
             ui.DrawSettingsWindowIfOpen(windowRect);
             ui.DrawTestRunnerWindowIfOpen(windowRect, this);
         }

@@ -895,6 +895,16 @@ Element cells. The write-set allowlist gained the profile builder, the window, t
 the pure track-section and delta-v enums the detached recording is built from. First captured
 by GUI-4 (never flown).
 
+### 18.11 The Space Race window joins (2026-12-23)
+
+The fourth mockable window (`spacerace`, multiplayer R4-12): `UI/Gallery/GuiMockSpaceRaceStates.cs`,
+five states. A state is a list of players' standings; the holders, points, marks and texts come from the
+real `RaceBoard.Compute` and `RaceBoardPresentation.Build`. The window's content is the running race, so
+clearing the mock restores it (`SpaceRaceWindowUI.ShowGalleryView(null, null)`), and a mock is the one
+way to open it in a single-player save. Covers: the values of `ClaimStatus` that have a mark
+(`SpaceRaceText.Marks`), witnessed by the first drawn date that carries it; a state keeps its dates in the
+rows in view, because the window draws no others. GUI-4 photographs them.
+
 ### 18.9 What P2 needs from P1
 
 * **The op grammar** is section 18.1 plus the seam doc's `op=mock` contract

@@ -1896,13 +1896,13 @@
   },
   "InGameTest": {
    "levels": {
-    "INFO": 29,
+    "INFO": 30,
     "VERBOSE": 1
    },
    "modules": {
-    "InGameTests": 30
+    "InGameTests": 31
    },
-   "sites": 30
+   "sites": 31
   },
   "IncompleteBallistic": {
    "levels": {
@@ -2860,19 +2860,29 @@
   "Race": {
    "helperSites": 2,
    "levels": {
-    "ERROR": 6,
-    "INFO": 29,
+    "ERROR": 9,
+    "INFO": 34,
     "VERBOSE": 4,
     "WARN": 10,
     "mixed": 2
    },
    "modules": {
-    "Controllers": 28,
+    "Controllers": 29,
     "Patches": 2,
-    "RaceCore": 3,
-    "RaceWorld": 18
+    "RaceCore": 5,
+    "RaceWorld": 23
    },
-   "sites": 51
+   "sites": 59
+  },
+  "RaceBoard": {
+   "levels": {
+    "INFO": 1,
+    "VERBOSE": 2
+   },
+   "modules": {
+    "RaceWorld": 3
+   },
+   "sites": 3
   },
   "RaceDevInGame": {
    "levels": {
@@ -2916,32 +2926,33 @@
   "RaceLooks": {
    "levels": {
     "INFO": 1,
-    "VERBOSE": 2,
-    "WARN": 2
+    "VERBOSE": 4,
+    "WARN": 3
    },
    "modules": {
+    "Patches": 3,
     "RaceCore": 1,
     "RaceWorld": 4
    },
-   "sites": 5
+   "sites": 8
   },
   "RaceModeInGame": {
    "levels": {
-    "INFO": 9
+    "INFO": 11
    },
    "modules": {
-    "InGameTests": 9
+    "InGameTests": 11
    },
-   "sites": 9
+   "sites": 11
   },
   "RaceSetupMenuInGame": {
    "levels": {
-    "INFO": 7
+    "INFO": 8
    },
    "modules": {
-    "InGameTests": 7
+    "InGameTests": 8
    },
-   "sites": 7
+   "sites": 8
   },
   "RaceSites": {
    "levels": {
@@ -3528,24 +3539,28 @@
   },
   "RivalLane": {
    "levels": {
-    "INFO": 6,
-    "VERBOSE": 6,
-    "WARN": 1
+    "ERROR": 2,
+    "INFO": 7,
+    "VERBOSE": 9,
+    "WARN": 3
    },
    "modules": {
-    "RaceWorld": 13
+    "Controllers": 5,
+    "RaceWorld": 16
    },
-   "sites": 13
+   "sites": 21
   },
   "RivalStore": {
    "levels": {
-    "INFO": 2,
-    "VERBOSE": 1
+    "INFO": 4,
+    "VERBOSE": 2,
+    "WARN": 2
    },
    "modules": {
-    "RaceWorld": 3
+    "RaceCore": 2,
+    "RaceWorld": 6
    },
-   "sites": 3
+   "sites": 8
   },
   "Route": {
    "helperSites": 1,
@@ -3769,12 +3784,12 @@
   },
   "SpaceRaceInGame": {
    "levels": {
-    "INFO": 1
+    "INFO": 2
    },
    "modules": {
-    "InGameTests": 1
+    "InGameTests": 2
    },
-   "sites": 1
+   "sites": 2
   },
   "SpawnCollision": {
    "levels": {
@@ -4139,14 +4154,14 @@
   "TestCommands": {
    "levels": {
     "ERROR": 182,
-    "INFO": 476,
+    "INFO": 478,
     "VERBOSE": 52,
-    "WARN": 443
+    "WARN": 445
    },
    "modules": {
-    "TestCommands": 1153
+    "TestCommands": 1157
    },
-   "sites": 1153
+   "sites": 1157
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4165,16 +4180,16 @@
    "helperSites": 6,
    "levels": {
     "ERROR": 11,
-    "INFO": 491,
+    "INFO": 496,
     "VERBOSE": 237,
     "WARN": 195,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 937,
+    "InGameTests": 942,
     "TestCommands": 1
    },
-   "sites": 938
+   "sites": 943
   },
   "TestSub": {
    "levels": {
@@ -4296,16 +4311,16 @@
   "UI": {
    "levels": {
     "INFO": 137,
-    "VERBOSE": 180,
-    "WARN": 32
+    "VERBOSE": 185,
+    "WARN": 33
    },
    "modules": {
     "Config": 1,
     "Controllers": 10,
     "Missions": 1,
-    "UI": 337
+    "UI": 343
    },
-   "sites": 349
+   "sites": 355
   },
   "UIScale": {
    "levels": {
@@ -4480,7 +4495,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 13027,
-  "tags": 383
+  "sites": 13074,
+  "tags": 384
  }
 }

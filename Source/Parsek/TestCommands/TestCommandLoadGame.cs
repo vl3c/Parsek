@@ -289,6 +289,14 @@ namespace Parsek.TestCommands
             return false;
         }
 
+        /// <summary>
+        /// Reject reason for a <c>unscoredConfirm=</c> that <see cref="TestCommandRaceSetup.TryParseUnscoredConfirm"/>
+        /// does not read: the answer to a race save's warning that its flights will not score. Only the
+        /// Space Center and Tracking Station routes ask it; the FLIGHT route does not go through
+        /// <c>Game.Start</c>, like stock's own quickload.
+        /// </summary>
+        internal const string UnscoredConfirmArgInvalidReason = "unscored-confirm-arg-invalid";
+
         /// <summary>Reject reason for a main-menu load of a save that a crashed rewatch left and that
         /// is not put back yet (design-mission-rewatch.md 6.4): the player's own Load is refused too.</summary>
         internal const string RewatchPutBackWaitingReason = "rewatch-put-back-waiting";

@@ -1,0 +1,371 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using UnityEngine;
+
+namespace Parsek
+{
+    /// <summary>
+    /// The rivals' flights in the flight scene (multiplayer design 7.7, 15.6): a ghost engine of its
+    /// own beside the player's, with its own positioner, playback lane and policy, over the flights of
+    /// one <see cref="RivalStore"/>. The two engines share the frame, the scene and the spawn budget and
+    /// nothing else: no slot number, recording id or log key of one means anything in the other.
+    ///
+    /// <para>A rival is only seen. Nothing here reads or writes the player's recordings, ledger or
+    /// vessels, no rival ghost can be watched, and a fault in a rival's files stops the rivals for the
+    /// scene, never the player's own flight.</para>
+    /// </summary>
+    internal sealed class ParsekFlightRivalLane : IGhostLaneWatch, IGhostWorldLookup
+    {
+        private readonly ParsekFlight host;
+        private readonly RaceRuntime race;
+        private readonly RivalStore store;
+        private readonly ParsekFlightPlaybackLane lane;
+        private readonly ParsekFlightGhostPositioner positioner;
+        private readonly GhostPlaybackEngine engine;
+        private readonly RivalPlaybackPolicy policy;
+
+        // One entry per flight, reused from frame to frame.
+        private readonly TrajectoryPlaybackFlags[] flags;
+        private readonly RivalLaneVerdict[] verdicts;
+        private readonly Func<string, bool> isShown;
+        private readonly RivalOpenQueue opens;
+        private readonly RivalStyleSource styles;
+        private readonly string[] labels;
+        private GUIStyle labelStyle;
+        private int labelsShown = -1;
+        private readonly ParsekLog.Lane log = new ParsekLog.Lane("rival");
+        private bool stopped;
+
+        /// <summary>
+        /// The lane of the race that runs now, once per frame after the player's own playback. The
+        /// session can come, go or be replaced one frame after the scene has begun
+        /// (<c>ParsekRaceBoot.DecideWhenLoaded</c>), so the lane follows it instead of being built with
+        /// the scene. With no race this is one null check.
+        /// </summary>
+        /// <param name="spawnBudget">Shared with the player's own engine; null gives the lane its own.</param>
+        internal static void Drive(ref ParsekFlightRivalLane current, ParsekFlight host, GhostSpawnFrameBudget spawnBudget)
+        {
+            RaceRuntime race = RaceRuntime.Current;
+            if (race != null || current != null)
+                Drive(ref current, host, race, Planetarium.GetUniversalTime(), spawnBudget);
+        }
+
+        /// <summary>The same over a race and at a moment of the caller's choice.</summary>
+        internal static void Drive(ref ParsekFlightRivalLane current, ParsekFlight host, RaceRuntime race,
+            double ut, GhostSpawnFrameBudget spawnBudget)
+        {
+            if (current != null && !ReferenceEquals(current.race, race))
+            {
+                current.Dispose();
+                current = null;
+            }
+            if (race == null)
+                return;
+            if (current == null)
+                current = new ParsekFlightRivalLane(host, race, spawnBudget);
+            current.Tick(ut);
+        }
+
+        private ParsekFlightRivalLane(ParsekFlight host, RaceRuntime race, GhostSpawnFrameBudget spawnBudget)
+        {
+            this.host = host;
+            this.race = race;
+            isShown = race.IsRivalShown;
+            opens = new RivalOpenQueue(Open);
+
+            ParsekLog.Lane before = ParsekLog.EnterLane(log);
+            try
+            {
+                race.SceneReady(GameScenes.FLIGHT, CoastBridgePlayback.LiveBodies);
+                store = race.Rivals;
+                flags = new TrajectoryPlaybackFlags[store.Flights.Count];
+                verdicts = new RivalLaneVerdict[store.Flights.Count];
+                styles = new RivalStyleSource(store.Looks);
+                labels = new string[store.Flights.Count];
+                for (int i = 0; i < labels.Length; i++)
+                    labels[i] = styles.LabelOf(store.Flights[i]);
+                lane = new ParsekFlightPlaybackLane(this, this, RecordingPlaybackCatalog.None);
+                positioner = new ParsekFlightGhostPositioner(host, lane);
+                engine = new GhostPlaybackEngine(positioner, new DiagnosticsSink(), spawnBudget,
+                    RecordingPlaybackCatalog.None, styleSource: styles)
+                {
+                    ResolvePlaybackDistanceOverride = positioner.ResolvePlaybackDistanceForEngine,
+                    ResolvePlaybackActiveVesselDistanceOverride = positioner.ResolvePlaybackActiveVesselDistanceForEngine,
+                    ResolvePlaybackPlace =
+                        (int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, out Vector3d place)
+                            => positioner.TryResolvePlaybackWorldPosition(index, traj, state, playbackUT, out place),
+                };
+                policy = new RivalPlaybackPolicy(engine);
+                ParsekLog.Info(RivalFlight.LogTag, "lane built flights="
+                    + store.Flights.Count.ToString(CultureInfo.InvariantCulture)
+                    + " sharedSpawnBudget=" + (spawnBudget != null));
+            }
+            catch (Exception ex)
+            {
+                // Kept as a stopped lane: thrown on, it would be built again in every frame.
+                Stop("build", ex);
+            }
+            finally
+            {
+                ParsekLog.ExitLane(before);
+            }
+        }
+
+        /// <summary>
+        /// In the store's order: a slot number of <see cref="Engine"/> is an index of this list. Empty
+        /// when the lane could not be built.
+        /// </summary>
+        internal IReadOnlyList<RivalFlight> Flights => policy != null ? store.Flights : new RivalFlight[0];
+
+        /// <summary>Null when the lane could not be built.</summary>
+        internal GhostPlaybackEngine Engine => engine;
+
+        internal bool IsStopped => stopped;
+
+        internal RivalLaneVerdict VerdictOf(int slot) => verdicts[slot];
+
+        private void Tick(double ut)
+        {
+            if (stopped)
+                return;
+            ParsekLog.Lane before = ParsekLog.EnterLane(log);
+            try
+            {
+                lane.ghostPosEntries.Clear();
+                // As the player's own playback: the clock is not the one the scene will go on with.
+                if (GhostPlaybackLogic.ShouldSkipTimelinePlaybackForPendingReFlyInvoke(RewindInvokeContext.Pending))
+                    return;
+                double lead = RivalLaneFrame.OpenLeadSeconds(TimeWarp.CurrentRate);
+                opens.Tick(store.Flights, ut, lead, isShown);
+                RivalLaneFrame.ComputeFlags(store.Flights, ut, lead, isShown, flags, verdicts);
+                engine.UpdatePlayback(store.Flights, flags, new FrameContext
+                {
+                    currentUT = ut,
+                    warpRate = TimeWarp.CurrentRate,
+                    warpRateIndex = TimeWarp.CurrentRateIndex,
+                    activeVesselPos = FlightGlobals.ActiveVessel != null
+                        ? (Vector3d)FlightGlobals.ActiveVessel.transform.position
+                        : Vector3d.zero,
+                    protectedIndex = -1,
+                    protectedLoopCycleIndex = -1,
+                    externalGhostCount = 0,
+                    mapViewEnabled = MapView.MapIsEnabled,
+                    autoLoopIntervalSeconds = LoopTiming.DefaultLoopIntervalSeconds,
+                    activeReFlyMarker = null,
+                });
+            }
+            catch (Exception ex)
+            {
+                Stop("tick", ex);
+            }
+            finally
+            {
+                ParsekLog.ExitLane(before);
+            }
+        }
+
+        private Func<bool> Open(RivalFlight flight)
+        {
+            return new RivalFlightLoader.PayloadLoad(flight, store.PathsOf(flight),
+                CoastBridgePlayback.LiveBodies, GhostVisualBuilder.IsPartInstalled).Step;
+        }
+
+        /// <summary>After the player's own ghosts are placed again (<c>LateUpdate</c>).</summary>
+        internal void ReapplyAtLateUpdate()
+        {
+            Reapply(null, lateUpdate: true);
+        }
+
+        /// <summary><c>Camera.onPreCull</c>.</summary>
+        internal void ReapplyAtCameraPreCull(Camera camera)
+        {
+            Reapply(camera, lateUpdate: false);
+        }
+
+        private void Reapply(Camera camera, bool lateUpdate)
+        {
+            if (stopped)
+                return;
+            ParsekLog.Lane before = ParsekLog.EnterLane(log);
+            try
+            {
+                if (lateUpdate)
+                    host.PlaybackHost.ReapplyGhostsAtLateUpdate(lane, positioner);
+                else
+                    host.PlaybackHost.ReapplyGhostsAtCameraPreCull(camera, lane, positioner);
+            }
+            catch (Exception ex)
+            {
+                Stop("reapply", ex);
+            }
+            finally
+            {
+                ParsekLog.ExitLane(before);
+            }
+        }
+
+        /// <summary>
+        /// The rival's name and the vessel's over each ghost in view (<c>OnGUI</c>). Stock's rules for a
+        /// ship's own label hold (<c>VesselLabels.ProcessLabel</c>): none on the map, none while the player
+        /// has the labels switched off, none farther from the flown vessel than stock labels a ship.
+        /// </summary>
+        internal void DrawLabels()
+        {
+            if (stopped || Event.current.type != EventType.Repaint)
+                return;
+            ParsekLog.Lane before = ParsekLog.EnterLane(log);
+            try
+            {
+                int shown = 0;
+                Camera camera = FlightCamera.fetch != null ? FlightCamera.fetch.mainCamera : null;
+                Vessel flown = FlightGlobals.ActiveVessel;
+                if (GameSettings.FLT_VESSEL_LABELS && !MapView.MapIsEnabled && VesselLabels.Instance != null
+                    && camera != null && flown != null)
+                    shown = DrawLabels(camera, flown.transform.position, VesselLabels.Instance.ShipLabel.maxDrawDistance);
+                if (shown == labelsShown)
+                    return;
+                labelsShown = shown;
+                ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "labels", "labels shown="
+                    + shown.ToString(CultureInfo.InvariantCulture));
+            }
+            catch (Exception ex)
+            {
+                Stop("labels", ex);
+            }
+            finally
+            {
+                ParsekLog.ExitLane(before);
+            }
+        }
+
+        private int DrawLabels(Camera camera, Vector3 from, float farthest)
+        {
+            if (labelStyle == null)
+                // A rival types the names: no markup of theirs is followed.
+                labelStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 12,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.UpperCenter,
+                    richText = false,
+                    normal = { textColor = Color.white },
+                };
+            int shown = 0;
+            Color content = GUI.contentColor;
+            foreach (KeyValuePair<int, GhostPlaybackState> slot in engine.ghostStates)
+            {
+                GameObject ghost = slot.Value.ghost;
+                if (labels[slot.Key] == null || ghost == null || !ghost.activeInHierarchy || slot.Value.explosionFired)
+                    continue;
+                Vector3 place = ghost.transform.position;
+                if ((place - from).sqrMagnitude > farthest * farthest
+                    || !SpawnWarningUI.TryPlaceGhostLabel(camera.WorldToScreenPoint(place), Screen.width, Screen.height, out Rect rect))
+                    continue;
+                GUI.contentColor = styles.StyleOf(store.Flights[slot.Key]).Color;
+                GUI.Label(rect, labels[slot.Key], labelStyle);
+                shown++;
+            }
+            GUI.contentColor = content;
+            return shown;
+        }
+
+        /// <summary>How many labels the last frame drew; -1 before the first.</summary>
+        internal int LabelsShown => labelsShown;
+
+        // What a rival's file made the engine trip over once it would trip over every frame, and the
+        // rest of the player's own frame comes after it.
+        private void Stop(string where, Exception ex)
+        {
+            stopped = true;
+            ParsekLog.Error(RivalFlight.LogTag, "stopped for this scene: " + where + " threw "
+                + ParsekLog.DescribeException(ex));
+            Teardown("fault");
+        }
+
+        internal void Dispose()
+        {
+            ParsekLog.Lane before = ParsekLog.EnterLane(log);
+            try
+            {
+                if (!stopped)
+                    Teardown("disposed");
+                stopped = true;
+            }
+            finally
+            {
+                ParsekLog.ExitLane(before);
+            }
+            race.SceneExit();
+        }
+
+        private void Teardown(string reason)
+        {
+            try
+            {
+                // Each is null when the lane could not be built.
+                policy?.Dispose();
+                engine?.Dispose();
+                positioner?.ClearOrbitPlaybackCaches();
+                lane?.ghostPosEntries.Clear();
+                lane?.ClearForTeardown("rival-lane-" + reason);
+            }
+            catch (Exception ex)
+            {
+                // The callers go on with the player's own frame or scene end.
+                ParsekLog.Error(RivalFlight.LogTag, "teardown threw " + ParsekLog.DescribeException(ex));
+            }
+        }
+
+        // ------------------------------------------------------------------ nothing of a rival is watched
+
+        bool IGhostLaneWatch.TryGetWatchedGhostAnchorWorldPosition(out Vector3d anchor)
+        {
+            anchor = Vector3d.zero;
+            return false;
+        }
+
+        GameObject IGhostLaneWatch.WatchedGhostObject => null;
+
+        ZoneRenderingResult IGhostLaneWatch.ApplyZoneRendering(int index, GhostPlaybackState state,
+            IPlaybackTrajectory traj, double distance, double playbackUT, int protectedIndex) =>
+            host.ApplyZoneRenderingImpl(index, state, traj, distance, playbackUT, protectedIndex, watchable: false);
+
+        bool IGhostWorldLookup.TryGetGhostWorldByRecordingId(string recordingId, out Vector3d world) =>
+            engine.TryGetGhostWorldByRecordingId(recordingId, out world);
+
+        /// <summary>
+        /// Keeps the rivals out of the player's own diagnostics: the session's ghost counters and the
+        /// playback budget are read as those of the player's engine. A frame over the budget is said in
+        /// this lane's own line.
+        /// </summary>
+        internal sealed class DiagnosticsSink : IGhostPlaybackDiagnosticsSink
+        {
+            /// <summary>The census lines are read as the player's own flights.</summary>
+            public bool WritesGhostCensus => false;
+
+            public void CountGhostBuild() { }
+            public void CountReentryFxDeferred() { }
+            public void CountReentryFxSkipped() { }
+            public void CountReentryFxBuild() { }
+            public void CountGhostReusedAcrossCycle() { }
+            public void CountGhostDestroy() { }
+            public void ClearPlaybackBudget() { }
+
+            public void PublishPlaybackBudget(long totalMicroseconds, long spawnMicroseconds, long destroyMicroseconds,
+                int ghostsProcessed, float warpRate, GhostObservability ghostObservability) { }
+
+            public void AppendPlaybackFrame(float realtime, long totalMicroseconds) { }
+
+            public void CheckPlaybackBudgetThreshold(
+                long totalMicroseconds, int ghostsProcessed, float warpRate, PlaybackBudgetPhases phases)
+            {
+                if (totalMicroseconds <= DiagnosticsComputation.PlaybackBudgetThresholdMs * 1000.0)
+                    return;
+                ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "frame-over-budget", string.Format(CultureInfo.InvariantCulture,
+                    "frame over budget ms={0:F1} ghosts={1} spawns={2} warp={3:F1}x", totalMicroseconds / 1000.0,
+                    ghostsProcessed, phases.spawnsAttempted, warpRate));
+            }
+        }
+    }
+}

@@ -8216,11 +8216,11 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # The Space Center host of the race categories, in a race save it makes itself
         # (multiplayer T-29). A cell or category added to it: the spec's header says what moves.
         "RACE-9-sc-batch": ("SPACECENTER", {
-            "RaceMode": 7,
+            "RaceMode": 9,
             "RaceSites": 4,
             "RaceExchange": 3,
-            "SpaceRace": 1,
-            "RaceLooks": 1,
+            "SpaceRace": 2,
+            "RaceLooks": 2,
         }),
         "ST-1-storage-timeline-ingame": ("FLIGHT", {
             "Timeline": 1,
@@ -19679,7 +19679,7 @@ class LoadGamePlayerLoadSourceSyncTests(unittest.TestCase):
         self.assertLess(body.index("NewSaveStarter.LoadSave(save, name)"), guard)
         self.assertLess(body.index("if (route == LoadRoute.Failed)"), guard)
         self.assertLess(body.index("game.flightState.activeVesselIdx = focusIdx;"), guard)
-        for request in ("StartLoadedGame(game)", "FlightDriver.StartAndFocusVessel(game, idx);"):
+        for request in ("StartLoadedGame(game, playUnscored)", "FlightDriver.StartAndFocusVessel(game, idx);"):
             self.assertLess(body.index(fire), body.index(request), request)
         self.assertIn("TestCommandLoadGame.TryParsePlayerLoad(playerLoadArg, out bool playerLoad)",
                       body)
@@ -20776,6 +20776,8 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
         self.assertEqual(list(hlib.RACESETUP_ACTIONS), sync(text, "KnownActions"))
         self.assertEqual(list(hlib.RACESETUP_SWITCH_VALUES), sync(text, "SwitchTokens"))
         self.assertEqual(list(hlib.RACESETUP_PART_TOKENS), sync(text, "PartTokens"))
+        self.assertEqual(list(hlib.UNSCORED_CONFIRM_VALUES), sync(text, "ConfirmTokens"))
+        self.assertEqual(consts["UnscoredConfirmKey"], hlib.UNSCORED_CONFIRM_KEY)
         self.assertEqual(consts["PartsInstalled"], hlib.RACESETUP_PARTS_INSTALLED)
         self.assertEqual(consts["ArgInvalidReason"], hlib.RACESETUP_ARG_INVALID_REASON)
         self.assertEqual(consts["NotActiveReason"], hlib.RACESETUP_NOT_ACTIVE_REASON)
@@ -20787,6 +20789,21 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
                          set(hlib.RACESETUP_JOIN_REQUIRED_KEYS + hlib.RACESETUP_JOIN_OPTIONAL_KEYS))
         self.assertEqual([consts[n] for n in re.findall(r"return Missing\((\w+),", join)],
                          list(hlib.RACESETUP_JOIN_REQUIRED_KEYS))
+
+    def test_load_game_has_the_same_answer(self):
+        self.assertIn('UnscoredConfirmArgInvalidReason = "%s";' % hlib.LOADGAME_UNSCORED_CONFIRM_INVALID_REASON,
+                      self._source("TestCommands", "TestCommandLoadGame.cs"))
+        for name in ("TestCommandDispatcher.cs", "ParsekTestCommandAddon.cs"):
+            text = self._source("TestCommands", name)
+            self.assertIn("TestCommandRaceSetup.TryParseUnscoredConfirm(", text)
+            self.assertIn("TestCommandLoadGame.UnscoredConfirmArgInvalidReason", text)
+        self.assertEqual(("LoadGame", hlib.UNSCORED_CONFIRM_VALUES),
+                         hlib.VERB_SCOPED_CLOSED_ARGS[hlib.UNSCORED_CONFIRM_KEY])
+        self.assertEqual("driver-arg", hlib.classify_seam_refusal_subkind(
+            hlib.LOADGAME_UNSCORED_CONFIRM_INVALID_REASON))
+        # The player's words behind the token are no part of it.
+        self.assertEqual("driver-gate", hlib.classify_seam_refusal_subkind(
+            "content-differs%20Start%20costs%201%20science%20here."))
 
     def test_the_reasons_mirror_the_c_sharp(self):
         text = self._source("RaceCore", "RaceSetupReasons.cs")
@@ -20834,6 +20851,7 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
                                ({"preset": "Custom"}, "racesetup-arg-invalid"),
                                ({"sites": "true"}, "racesetup-arg-invalid"),
                                ({"unscored": "no"}, "racesetup-arg-invalid"),
+                               ({"unscoredConfirm": "yes"}, "racesetup-arg-invalid"),
                                ({"look": "-1"}, "racesetup-arg-invalid"),
                                ({"parts": "mh,"}, "racesetup-arg-invalid"),
                                ({"endDate": "2026-12-24"}, "racesetup-arg-invalid"),
@@ -20851,7 +20869,8 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
         over = {"action": "join", "folder": "${raceShared}", "startOverPlayerId": "${made.playerId}",
                 "as": "camp-r"}
         self.assertEqual([], check(self.JOIN))
-        self.assertEqual([], check(dict(self.JOIN, look="9", anyway="on")))
+        self.assertEqual([], check(dict(self.JOIN, look="9", anyway="on", unscoredConfirm="continue")))
+        self.assertEqual([], check(dict(over, unscoredConfirm="cancel")))
         self.assertEqual([], check(over))
         for key in ("folder", "name"):
             errs = check({k: v for k, v in self.JOIN.items() if k != key})
@@ -32455,6 +32474,50 @@ class ListHandlesSourceSyncTests(unittest.TestCase):
         self.assertEqual(hlib.LISTHANDLES_SITES_SAMPLE_NAMES,
                          tuple(re.findall(r'new\s+SiteSamplePoint\(\s*"([^"\\]*)"', body)))
         self.assertEqual("sites", self.consts["SitesKindToken"])
+
+    def test_the_rivals_log_line_prefixes_keys_and_lane_tokens_are_byte_equal(self):
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands",
+                            "TestCommandListHandlesRivals.cs")
+        self.assertTrue(os.path.isfile(path), "the rivals read-back moved: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            raw = fh.read().replace("\r\n", "\n")
+        code = "\n".join(strip_cs_line_comment(l) for l in raw.split("\n"))
+        consts = dict(re.findall(r'\bconst\s+string\s+(\w+)\s*=\s*"([^"\\]*)"\s*;', code))
+        self.assertEqual(hlib.LISTHANDLES_RIVALS_LOG_PREFIX, consts["RivalLogLinePrefix"])
+        self.assertEqual(hlib.LISTHANDLES_RIVALS_GHOST_LOG_PREFIX, consts["RivalGhostLogLinePrefix"])
+        self.assertEqual(hlib.LISTHANDLES_RIVALS_LANE_TOKENS,
+                         (consts["LaneNoRace"], consts["NoneValue"], consts["LaneOn"],
+                          consts["LaneStopped"]))
+        for name, want in (("RivalLogLineKeys", hlib.LISTHANDLES_RIVALS_LOG_KEYS),
+                           ("RivalGhostLogLineKeys", hlib.LISTHANDLES_RIVALS_GHOST_LOG_KEYS)):
+            head = re.search(r"\b%s\s*=\s*\{" % name, code)
+            self.assertIsNotNone(head, "%s declaration not found" % name)
+            body = code[head.end():code.index("};", head.end())]
+            self.assertEqual(want, tuple(re.findall(r'"([^"\\]*)"', body)), name)
+        self.assertEqual("rivals", self.consts["RivalsKindToken"])
+
+    def test_the_board_log_line_prefix_facts_keys_and_marks_are_byte_equal(self):
+        """kind=board's lines are written by `TestCommandBoardReadback`, a sibling file
+        (multiplayer T-30); read it as code the same way."""
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands",
+                            "TestCommandListHandlesBoard.cs")
+        self.assertTrue(os.path.isfile(path), "the board read-back moved: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            raw = fh.read().replace("\r\n", "\n")
+        code = "\n".join(strip_cs_line_comment(l) for l in raw.split("\n"))
+        consts = dict(re.findall(r'\bconst\s+string\s+(\w+)\s*=\s*"([^"\\]*)"\s*;', code))
+        self.assertEqual(hlib.LISTHANDLES_BOARD_LOG_PREFIX, consts["BoardLogLinePrefix"])
+        self.assertEqual(hlib.LISTHANDLES_BOARD_FACTS,
+                         (consts["PlayerFact"], consts["RowFact"]))
+        self.assertEqual(hlib.LISTHANDLES_BOARD_MARKS,
+                         tuple(v for k, v in consts.items() if k.endswith("Mark")))
+        for name, want in (("PlayerLogLineKeys", hlib.LISTHANDLES_BOARD_PLAYER_LOG_KEYS),
+                           ("RowLogLineKeys", hlib.LISTHANDLES_BOARD_ROW_LOG_KEYS)):
+            head = re.search(r"\b%s\s*=\s*\{" % name, code)
+            self.assertIsNotNone(head, "%s declaration not found" % name)
+            body = code[head.end():code.index("};", head.end())]
+            self.assertEqual(want, tuple(re.findall(r'"([^"\\]*)"', body)), name)
+        self.assertEqual("board", self.consts["BoardKindToken"])
 
     def test_the_route_log_line_prefix_and_keys_are_byte_equal(self):
         self.assertEqual(hlib.LISTHANDLES_ROUTE_LOG_PREFIX,

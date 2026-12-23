@@ -75,6 +75,8 @@ namespace Parsek.Tests.Race
             {
                 HasGame = true, RaceNode = link != null ? Mark(link) : null, ActiveGameMode = true, SaveFolder = saveName,
             };
+            // Game.Start asks first, and moves the sites, before it asks for the scene (Patches.RaceLoadGatePatch).
+            Assert.Null(ParsekRaceBoot.RefuseStart(facts, "SPACECENTER"));
             boot.DecideAtRequest(GameScenes.SPACECENTER, facts);
             ParsekRaceBoot.ApplyAfterLoad(ParsekRaceBoot.DecideFor(facts), "SPACECENTER");
         }
@@ -255,6 +257,8 @@ namespace Parsek.Tests.Race
         [InlineData("no mark in the scene", "Gate: race save .*slot=1 .*", "Gate: not a race save")]
         [InlineData("gate kept at the main menu", ".*Gate: cleared at main menu.*", "")]
         [InlineData("sites kept at the main menu", ".*Reconcile: scene=MAINMENU.*", "")]
+        [InlineData("sites moved by the scene, not at the start", ".*Reconcile: scene=start-SPACECENTER.*", "")]
+        [InlineData("sites moved again by the scene", "scene=SPACECENTER applied=(\\S+) wanted=\\1 action=Nothing", "scene=SPACECENTER applied=stock wanted=$1 action=Apply")]
         [InlineData("another player's home site", "wanted=(\\S+)/2 ", "wanted=$1/1 ")]
         [InlineData("a mark in the single-player save", "mark=false active=false reason=no-mark", "mark=true active=false reason=inert")]
         [InlineData("a recording", "count=0", "count=1")]
@@ -271,6 +275,16 @@ namespace Parsek.Tests.Race
             string changed = Regex.Replace(text, line, instead);
             Assert.True(changed != text, defect + ": nothing to change");
             Assert.True(Patterns("required").Any(p => !Regex.IsMatch(changed, p)), defect + " passes the lane");
+        }
+
+        /// <summary>The first game of the lane, as its flight of 2026-12-23 wrote it.</summary>
+        [Fact]
+        public void TheSitesMoveAsTheGameStarts_AndTheSceneFindsThemThere()
+        {
+            Fly();
+            string[] first = log.Where(l => l.Contains("Reconcile: ") && l.Contains("wanted=kerbin-equator-1/0")).Take(2).ToArray();
+            Assert.EndsWith("[RaceSites] Reconcile: scene=start-SPACECENTER applied=stock wanted=kerbin-equator-1/0 action=Apply", first[0]);
+            Assert.EndsWith("[RaceSites] Reconcile: scene=SPACECENTER applied=kerbin-equator-1/0 wanted=kerbin-equator-1/0 action=Nothing", first[1]);
         }
 
         [Fact]

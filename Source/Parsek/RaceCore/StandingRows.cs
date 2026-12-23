@@ -34,6 +34,21 @@ namespace Parsek
     }
 
     /// <summary>
+    /// One time a player reached a once-ever stock milestone. A player has more than one row for a
+    /// milestone after a rewind and an earlier flight that reached it again.
+    /// </summary>
+    internal struct StandingMilestone
+    {
+        /// <summary>As the ledger spells it (<see cref="LadderMilestone.StockIds"/>).</summary>
+        internal string MilestoneId;
+        internal double UT;
+        /// <summary>The flight that shows it; empty when no recording ran.</summary>
+        internal string RecordingId;
+        /// <summary>The share number of the player's first standing with this date.</summary>
+        internal int Since;
+    }
+
+    /// <summary>
     /// A row that takes the score from every date at or after its own. Its kind is kept as the text it
     /// was written as: a kind this build does not know marks the date all the same, so an older build
     /// never scores what a newer one does not.

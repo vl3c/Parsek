@@ -63,10 +63,11 @@ namespace Parsek
         /// <paramref name="mainWindowRect"/>, with <paramref name="drawBody"/> and the footer
         /// inside it. The owner calls it only while open.
         /// </summary>
-        internal void Draw(Rect mainWindowRect, string title, Action drawBody)
+        /// <param name="windowStyle">Of a window that does not wear Parsek's own; null for one that does.</param>
+        internal void Draw(Rect mainWindowRect, string title, Action drawBody, GUIStyle windowStyle = null)
         {
             this.drawBody = drawBody;
-            frame.Draw(parentUI, firstOpenRect(mainWindowRect), title, windowFunction);
+            frame.Draw(parentUI, firstOpenRect(mainWindowRect), title, windowFunction, windowStyle);
         }
 
         /// <summary>Drops the camera input lock if this window holds it.</summary>

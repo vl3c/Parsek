@@ -265,12 +265,15 @@ namespace Parsek.Tests
             Assert.Equal("3|6|1", table.Experiments["look"]);
             Assert.StartsWith("0.30000001192092896|", table.Bodies["Kerbin"]);
             Assert.Equal("0|0|0|STAGE_PRIORITY_FLOW|PUMP", table.Resources["ElectricCharge"]);
+            Assert.Equal(new[] { 8.0 }, table.World.Physics["DragMultiplier"]);
+            Assert.Equal(0.166, table.World.Planets["Mun"][1]);
             Assert.Equal("base", table.Parts["kerbalEVAVintage"].Set);
             Assert.Equal("restock-plus", table.Parts["restock.tank"].Set);
 
             var dump = new RaceContentDump();
             dump.Lines.AddRange(File.ReadAllLines(SyntheticRaceContent.DumpPath("synthetic", "stock")));
             Assert.Empty(dump.CompareTree(table));
+            Assert.Equal(2, new RaceContentDump().CompareTree(table).Count(l => l.StartsWith("world = ", StringComparison.Ordinal)));
             dump.Lines.Remove("node = general|20|False|False|start");
             dump.Add("node", "general|2|False|False|start");
             Assert.Equal(new[] { "node = general|20|False|False|start", "node = general|2|False|False|start" }.OrderBy(l => l, StringComparer.Ordinal),
@@ -287,6 +290,11 @@ namespace Parsek.Tests
         [InlineData("id = a\nnode = s|0|False|False|\npart = a|base\n", "incomplete")]
         [InlineData("id = a\nnode = s|0|False|False|\npart = a|base\nvalues = stock|s|0|ab|\n", "incomplete")]
         [InlineData("resource = a|1\nresource = a|1\n", "bad:resource=a|1")]
+        [InlineData("physics = DragMultiplier|1|2\n", "bad:physics=DragMultiplier|1|2")]
+        [InlineData("physics = DragMultiplier|x\n", "bad:physics=DragMultiplier|x")]
+        [InlineData("physics = BuoyancyScalar|1\n", "bad:physics=BuoyancyScalar|1")]
+        [InlineData("physics = DragMultiplier|1\nphysics = DragMultiplier|1\n", "bad:physics=DragMultiplier|1")]
+        [InlineData("world = Mun|1|2|3\n", "bad:world=Mun|1|2|3")]
         [InlineData("what = a\n", "bad:what=a")]
         [InlineData("id = a", "truncated")]
         public void ADamagedTableIsRefused(string text, string reason)
@@ -296,6 +304,20 @@ namespace Parsek.Tests
             Assert.False(RaceContentTable.TryParse(Encoding.UTF8.GetBytes(text), out table, out got));
             Assert.Null(table);
             Assert.Equal(reason, got);
+        }
+
+        [Theory]
+        [InlineData("physics = DragCurveTip|")]
+        [InlineData("physics = PerSeatReduction|")]
+        [InlineData("world = Mun|")]
+        public void ATableWithoutOnePhysicsOrWorldLineIsRefused(string line)
+        {
+            string[] lines = File.ReadAllLines(Path.Combine(SyntheticRaceContent.Folder, "synthetic", "table.cfg"));
+            string[] left = lines.Where(l => !l.StartsWith(line, StringComparison.Ordinal)).ToArray();
+            Assert.Equal(lines.Length - 1, left.Length);
+            string reason;
+            Assert.False(RaceContentTable.TryParse(Encoding.UTF8.GetBytes(string.Join("\n", left) + "\n"), out _, out reason));
+            Assert.Equal("incomplete", reason);
         }
 
         [Fact]

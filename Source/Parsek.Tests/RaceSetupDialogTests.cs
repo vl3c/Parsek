@@ -147,9 +147,23 @@ namespace Parsek.Tests
                 throw new NotSupportedException();
             }
 
-            public bool Create(RaceCreateRequest request, Game.Modes mode, GameParameters parameters, out string reason)
+            /// <summary>What a create or join would warn about; null: nothing.</summary>
+            internal string Warning;
+            internal string Refusal;
+            internal int Made;
+
+            private bool Make(Func<string, bool> confirmUnscored, out string reason)
             {
-                throw new NotSupportedException();
+                reason = Warning != null && !confirmUnscored(Warning) ? RaceSetupReasons.ContentNotConfirmed : Refusal;
+                if (reason == null)
+                    Made++;
+                return reason == null;
+            }
+
+            public bool Create(RaceCreateRequest request, Game.Modes mode, GameParameters parameters, Func<string, bool> confirmUnscored,
+                out string reason)
+            {
+                return Make(confirmUnscored, out reason);
             }
 
             public bool ReadRace(string folder, out RaceJoinView view, out RaceInstall install, out string reason)
@@ -158,9 +172,9 @@ namespace Parsek.Tests
                 return RaceJoinView.TryRead(Shared, out view, out reason);
             }
 
-            public bool Join(RaceJoinRequest request, out string reason)
+            public bool Join(RaceJoinRequest request, Func<string, bool> confirmUnscored, out string reason)
             {
-                throw new NotSupportedException();
+                return Make(confirmUnscored, out reason);
             }
         }
 
@@ -196,6 +210,21 @@ namespace Parsek.Tests
                 Opened++;
                 if (searches)
                     Search();
+                return window;
+            }
+
+            internal string Question;
+            internal Action Yes, No;
+
+            protected override PopupDialog OpenQuestion(string name, string text, string title, string yes, Action onYes, Action onNo, float width)
+            {
+                Question = text;
+                standingPage = RaceSetupPage.Closed;
+                var window = (PopupDialog)FormatterServices.GetUninitializedObject(typeof(PopupDialog));
+                // Stock closes a question after what its button does.
+                Yes = () => { onYes(); Dismiss(window); };
+                No = () => { onNo(); Dismiss(window); };
+                Standing.Add(window);
                 return window;
             }
 
@@ -303,6 +332,25 @@ namespace Parsek.Tests
             Assert.Contains("Everything Vera has flown", RaceJoinForm.StartOverWarning(now));
         }
 
+        [Fact]
+        public void AnAnswerStaysOnThePageItWasAskedOn()
+        {
+            Shown dialog = OnJoinSeat(new Host());
+            dialog.Press(RaceSetupAct.Back);
+            Assert.NotNull(dialog.ReadPlayerAgain(RaceJoinPlanTests.CreatorId));
+            Assert.Equal(RaceSetupText.PlayersFound(1), dialog.joinAnswer);
+            // The second page says how many there are itself.
+            dialog.Press(RaceSetupAct.Next);
+            Assert.Equal(" ", dialog.joinAnswer);
+
+            // Nor is an old answer there when the page is opened again.
+            dialog.Press(RaceSetupAct.Back);
+            dialog.ReadPlayerAgain(RaceJoinPlanTests.CreatorId);
+            dialog.createAnswer = dialog.changeAnswer = "old";
+            dialog.Press(RaceSetupAct.Cancel);
+            Assert.Equal(new[] { " ", " ", " " }, new[] { dialog.joinAnswer, dialog.createAnswer, dialog.changeAnswer });
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]
@@ -320,6 +368,50 @@ namespace Parsek.Tests
             Assert.Equal(failsToOpen ? 1 : 0, host.StockOpened);
             Assert.Equal(failsToOpen ? RaceSetupPage.Closed : RaceSetupPage.JoinSeat, dialog.Page);
             Assert.Equal(failsToOpen, InputLockManager.GetControlLock(RaceSetupDialog.LockId) == ControlTypes.None);
+        }
+
+        [Fact]
+        public void AJoinThatWouldNotScore_IsAskedInThePagesPlace()
+        {
+            var host = new Host { Warning = "The tech tree has no Rockets." };
+            Shown dialog = OnJoinSeat(host);
+            dialog.JoinNow(new RaceJoinRequest(), null);
+            Assert.Equal(host.Warning, dialog.Question);
+            Assert.Equal(0, host.Made);
+            Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
+
+            dialog.No();
+            Assert.Equal(RaceSetupPage.JoinSeat, dialog.Page);
+            Assert.Equal(0, host.Made);
+            Assert.Contains(log, l => l.Contains("[Race] Content warning: choice=cancel source=dialog"));
+
+            dialog.JoinNow(new RaceJoinRequest(), null);
+            dialog.Yes();
+            Assert.Equal(1, host.Made);
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Empty(dialog.Standing);
+            Assert.Contains(log, l => l.Contains("[Race] Content warning: choice=continue source=dialog"));
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+        }
+
+        /// <summary>The folder can change while the question stands: Continue is for the text that was read.</summary>
+        [Fact]
+        public void AnotherWarningThanTheAcceptedOne_IsAskedAnew()
+        {
+            var host = new Host { Warning = "one" };
+            Shown dialog = OnJoinSeat(host);
+            dialog.JoinNow(new RaceJoinRequest(), null);
+            host.Warning = "two";
+            dialog.Yes();
+            Assert.Equal("two", dialog.Question);
+            Assert.Equal(0, host.Made);
+            host.Warning = null;
+            host.Refusal = RaceSetupReasons.SeatTaken;
+            dialog.Yes();
+            // The page again, with its problem line.
+            Assert.Equal(0, host.Made);
+            Assert.Equal(RaceSetupPage.JoinSeat, dialog.Page);
+            Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
         }
 
         [Fact]

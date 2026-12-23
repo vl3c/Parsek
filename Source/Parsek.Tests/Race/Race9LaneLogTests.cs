@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using Parsek.UI.Gallery;
 using Parsek.InGameTests;
 using Parsek.Tests.Generators;
 using Xunit;
@@ -91,6 +92,9 @@ namespace Parsek.Tests.Race
             Line(file, tag, "GateReadsTheGameBeingEntered: cached and current games told apart, own mark=", true.ToString());
             Line(file, tag, "SettingsPagesOpenAndClose: folder=", RaceStatus.FolderOk);
             Line("RaceDifficultyInGameTests.cs", tag, "ProgressionSettingsHeld: controls grey, nine values held mode=", link.GameMode.ToString());
+            Line(file, tag, "ContentProbeMatchesRnD: nodes=", "62", " parts=", "500", " physics=",
+                RaceWorldValues.PhysicsNames.Count.ToString(), " planets=", "17", " table=", "none");
+            Line(file, tag, "PhysicsChangeIsNamed: ", "KSP's physics settings (DragMultiplier 4, stock 8).");
         }
 
         private static void Sites(RaceLink link)
@@ -112,6 +116,7 @@ namespace Parsek.Tests.Race
             Assert.Equal(1, link.SiteSlot);
             Line("RaceLooksInGameTests.cs", "InGameTest", "RaceLooks: looks=", RaceLookTable.LookCount.ToString(),
                 " crewDressed=", "16", " joined=", (2 * RaceLookTable.LookCount).ToString(), " raceLook=", "1");
+            Line("RaceSuitPickerInGameTests.cs", "InGameTest", "RaceSuitPicker: suits=", "4", " choices=", "4", " labelWidth=", "150");
         }
 
         private static void RaceExchange()
@@ -129,6 +134,8 @@ namespace Parsek.Tests.Race
             Line("SpaceRaceInGameTests.cs", "SpaceRaceInGame", "LadderMembersExistInStock: rows=",
                 LadderStandard1.Rows.Count.ToString(), " found=", LadderStandard1.Rows.Sum(r => r.StockIds.Count).ToString(),
                 " wrong=", "0", " absentBodies=", "0");
+            Line("SpaceRaceInGameTests.cs", "SpaceRaceInGame", "WindowDraws: scene=", "SPACECENTER",
+                " boards=", GuiMockCatalogue.ForWindow(GuiMockSession.SpaceRaceWindow).Count.ToString(), " dates=", "40", " closed=true");
         }
 
         /// <summary>The whole lane, in the order of its steps.</summary>
@@ -143,13 +150,13 @@ namespace Parsek.Tests.Race
             lane.Label("race9-race");
             Line("ParsekTestCommandAddon.cs", "TestCommands", "runtests start category=", Categories,
                 " isolated=", "false", " ", "", "strict=", "false", " multi=", "5");
-            Batch("RaceMode", 7, () => RaceMode(bob.Plan.Link));
+            Batch("RaceMode", 9, () => RaceMode(bob.Plan.Link));
             Batch("RaceSites", 4, () => Sites(bob.Plan.Link));
             // SharedFilesAreDerivedInSteps has no committed flight here.
             Batch("RaceExchange", 3, RaceExchange, skipped: 1);
-            Batch("SpaceRace", 1, SpaceRace);
-            Batch("RaceLooks", 1, () => Looks(bob.Plan.Link));
-            Tally("multi:5", 16, 1);
+            Batch("SpaceRace", 2, SpaceRace);
+            Batch("RaceLooks", 2, () => Looks(bob.Plan.Link));
+            Tally("multi:5", 20, 1);
             lane.Status(bob);
             lane.Label("race9-done");
             return string.Join("\n", lane.log) + "\n";
@@ -173,7 +180,7 @@ namespace Parsek.Tests.Race
             string text = Fly();
             Assert.Contains("category = \"" + Categories + "\"", Spec());
             string[] required = Patterns("required");
-            Assert.Equal(25, required.Length);
+            Assert.Equal(29, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(Patterns("forbidden"), p => Assert.DoesNotMatch(p, text));
         }
@@ -183,9 +190,9 @@ namespace Parsek.Tests.Race
         [InlineData("the creator's site", " slot=1 ", " slot=0 ")]
         [InlineData("not a test game", "testGame=true name=Bob", "testGame=false name=Bob")]
         [InlineData("the shared folder is out of reach", "folder=ok", "folder=unreachable")]
-        [InlineData("a failed cell", "passed=7 failed=0", "passed=6 failed=1")]
+        [InlineData("a failed cell", "passed=9 failed=0", "passed=8 failed=1")]
         [InlineData("a category that runs nothing", "total=3 passed=2 failed=0 skipped=1", "total=3 passed=0 failed=0 skipped=3")]
-        [InlineData("a cell nobody pinned", "total=7 passed=7", "total=8 passed=8")]
+        [InlineData("a cell nobody pinned", "total=9 passed=9", "total=10 passed=10")]
         [InlineData("a category left out", "multi=5", "multi=4")]
         [InlineData("no live module", ".*live module instantiated.*", "")]
         [InlineData("the gate of another race", "(GateIsTrueInARaceSave: raceId=race_).{32}", "${1}00000000000000000000000000000000")]
@@ -197,6 +204,8 @@ namespace Parsek.Tests.Race
         [InlineData("skipped: the settings pages", ".*SettingsPagesOpenAndClose.*", "")]
         [InlineData("the settings pages without the folder", "AndClose: folder=ok", "AndClose: folder=folder-missing")]
         [InlineData("skipped: the held settings", ".*ProgressionSettingsHeld.*", "")]
+        [InlineData("skipped: the content check's reads", ".*ContentProbeMatchesRnD.*", "")]
+        [InlineData("skipped: the changed physics", ".*PhysicsChangeIsNamed.*", "")]
         [InlineData("skipped: the ground", ".*PatchHeights.*", "")]
         [InlineData("the space center of another site", "CheckHome: slot=1", "CheckHome: slot=0")]
         [InlineData("skipped: the copies", ".*Copies: .*", "")]
@@ -206,6 +215,8 @@ namespace Parsek.Tests.Race
         [InlineData("a look left out", "looks=4", "looks=3")]
         [InlineData("a misspelt milestone", "wrong=0", "wrong=1")]
         [InlineData("a missing body", "absentBodies=0", "absentBodies=1")]
+        [InlineData("skipped: the window", ".*WindowDraws.*", "")]
+        [InlineData("a sample board not drawn", "boards=5", "boards=4")]
         [InlineData("the save is not put back", ".*Disk-only batch isolation torn down.*", "")]
         public void ADefect_TurnsTheLaneRed(string defect, string line, string instead)
         {
