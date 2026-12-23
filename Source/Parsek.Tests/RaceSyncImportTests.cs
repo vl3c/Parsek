@@ -431,8 +431,12 @@ namespace Parsek.Tests
             foreach (string fails in new[] { "players", "players/" + Ana + "/standings" })
             {
                 transport.Fails[fails] = "io:IOException";
-                Poll();
-                Assert.Equal("A file cannot be read or written now. Parsek tries again every minute.", line);
+                // The import stops waiting for it at the third.
+                for (int poll = 0; poll < 4; poll++)
+                {
+                    Poll();
+                    Assert.Equal("A file cannot be read or written now. Parsek tries again every minute.", line);
+                }
                 transport.Fails.Clear();
             }
             RaceSyncDriver driver = Begin();
@@ -446,6 +450,16 @@ namespace Parsek.Tests
             transport.Missing = true;
             Poll();
             Assert.StartsWith("The folder is not there now.", line);
+        }
+
+        [Fact]
+        public void SharesWhoseOwnersFileIsNotHereYet_AreStillOnTheirWay()
+        {
+            WriteShared();
+            store.Delete(Pc, "players/" + Ana + "/player.cfg");
+            Poll();
+            Assert.Equal("KeptPrevious 0 0/0", Said(Ana));
+            Assert.Equal("Something the others shared is still on its way.", line);
         }
 
         // catches: a file that did not come over leaves "up to date" standing.

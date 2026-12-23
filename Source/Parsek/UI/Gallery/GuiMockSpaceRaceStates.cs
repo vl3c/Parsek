@@ -89,7 +89,7 @@ namespace Parsek.UI.Gallery
                 .Reached("p1", "Mun/Flyby", 11, 6000).Reached("p3", "Mun/Flyby", 11, 5000).Reached("p4", "Mun/Flyby", 15, 100)
                 .Reached("p1", "Mun/Orbit", 11, 9000).Reached("p1", "Mun/Orbit", 30, 9000).Reached("p1", "Mun/Orbit", 44, 9000)
                 .Reached("p3", "Mun/Landing", 31, 8045).Claimed("p1", "Mun/Landing", 28, 100)
-                .Reached("p3", "Mun/FlagPlant", 31, 9100).Claimed("p4", "Kerbin/Orbit", 99999999999, 0)
+                .Reached("p3", "Mun/FlagPlant", 31, 9100).Claimed("p4", "Kerbin/Orbit", double.PositiveInfinity, 0)
                 .Newer("p4").HereWithout("Minmus").Reached("p1", "Minmus/Flyby", 52, 1200).Reached("p1", "Minmus/Orbit", 53, 1200)
                 .Reached("p3", "Kerbin/Orbit", 1, 7000).Cheated("p3").WithMod("p3", "MechJeb2");
         }
@@ -196,7 +196,7 @@ namespace Parsek.UI.Gallery
             internal RaceInputs OwnKnows(string rival)
             {
                 ownOlder = new Standing { PlayerId = Own, Seq = Of(Own).Seq };
-                ownOlder.Seen[rival] = Of(rival).Seq - 1;
+                ownOlder.Seen[rival] = Of(Own).Seen[rival] = Of(rival).Seq - 1;
                 return this;
             }
 
@@ -222,6 +222,8 @@ namespace Parsek.UI.Gallery
                     };
                     then.Recordings.AddRange(s.Recordings);
                     then.Milestones.AddRange(s.Milestones);
+                    foreach (string rival in s.Seen.Keys)
+                        then.Seen[rival] = s.Seen[rival];
                     beforeEnd[s.PlayerId] = then;
                 }
                 return this;

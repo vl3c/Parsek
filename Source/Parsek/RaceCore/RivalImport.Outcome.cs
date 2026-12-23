@@ -50,9 +50,20 @@ namespace Parsek
         /// <param name="isWorking">Something is still being asked or taken in.</param>
         internal RivalsLook LookAt(SharedOwnFiles poll, bool isWorking)
         {
-            return offline ? RivalsLook.Offline
-                : IsConcludedAt(poll) ? RivalsLook.Done
-                : isWorking ? RivalsLook.UnderWay : RivalsLook.Failed;
+            if (offline && Poll != null && Poll == poll)
+                return RivalsLook.Offline;
+            if (!IsConcludedAt(poll))
+                return isWorking ? RivalsLook.UnderWay : RivalsLook.Failed;
+            // After a few polls the import no longer waits for a folder that does not read. It is not looked at for that.
+            bool isUnread = failedLists > 0;
+            foreach (RivalState rival in rivals.Values)
+                isUnread |= HasPart(rival) && (rival.Failed || rival.ListFailed);
+            return isUnread ? RivalsLook.Failed : RivalsLook.Done;
+        }
+
+        private bool HasPart(RivalState rival)
+        {
+            return !unseated.Contains(rival.PlayerId) && (rival.Record == null || IsOfThisRace(rival));
         }
 
         /// <summary>
@@ -279,14 +290,15 @@ namespace Parsek
             int left = openFiles - openChecks;
             foreach (RivalState rival in rivals.Values)
             {
-                if (unseated.Contains(rival.PlayerId) || rival.Record != null && !IsOfThisRace(rival))
+                if (!HasPart(rival))
                     continue;
                 RivalStandingVerdict verdict = VerdictOf(rival);
                 result.Verdicts.Add(verdict);
                 result.FilesDone += rival.Named.FindAll(f => rival.Here.Contains(f.Name)).Count;
                 left += rival.Wanted.FindAll(f => !rival.Here.Contains(f.Name)).Count;
-                result.IsArriving |= verdict.FilesDone < verdict.FilesTotal
-                    || verdict.Outcome == RivalStandingOutcome.KeptPrevious && verdict.Marks.Count == 0 && rival.NewestSeq > rival.AppliedSeq;
+                // The mark of an older share says nothing about the newest.
+                result.IsArriving |= verdict.FilesDone < verdict.FilesTotal || rival.IsWithoutRecord
+                    || rival.NewestSeq > rival.AppliedSeq && rival.NewerSeq <= rival.AppliedSeq && rival.Witness.RefusalOf(rival.NewestSeq) == null;
                 Log(verdict);
             }
             result.FilesTotal = result.FilesDone + left;

@@ -78,6 +78,9 @@ namespace Parsek.Tests
             store.RunUntilQuiet();
         }
 
+        /// <summary><see cref="SyncResult.IsArriving"/> of the last poll.</summary>
+        private bool isArriving;
+
         private void Poll(int polls = 1, TimeSpan? apart = null)
         {
             for (int i = 0; i < polls; i++)
@@ -85,6 +88,7 @@ namespace Parsek.Tests
                 me.EnterScene();
                 for (int frame = 0; me.Frame(); frame++)
                     Assert.True(frame < 1000, "it does not end");
+                isArriving = me.Result.IsArriving;
                 me.LeaveScene();
                 me.Clock.AdvanceReal(apart ?? TimeSpan.FromMinutes(1));
                 store.RunUntilQuiet();
@@ -467,6 +471,26 @@ namespace Parsek.Tests
             Poll();
             Assert.Equal("Applied 3", Said(Ana));
             Assert.DoesNotContain("REFUSED", Witness());
+        }
+
+        // catches: the mark of an older share hiding that the newest one is still coming.
+        [Fact]
+        public void AfterARefusedShare_TheNextOneIsStillSaidToArrive()
+        {
+            ana.With(RaceFault.DamagedTree);
+            Deliver();
+            Poll(3);
+            Assert.Equal("KeptPrevious 2 changed", Said(Ana));
+            Assert.False(isArriving);
+            // The builder repairs the bad file; the folder keeps it.
+            ana.Repair();
+            FliesAndShares(ana, 4);
+            foreach (KeyValuePair<string, byte[]> file in race.Files().Where(f => f.Key.Contains("ana4") || f.Key.EndsWith("000004.pstd")))
+                store.ForeignEdit(file.Key, file.Key.EndsWith(".pstd") ? file.Value.Take(file.Value.Length / 2).ToArray() : file.Value);
+            store.RunUntilQuiet();
+            Poll();
+            Assert.Equal("KeptPrevious 2 changed", Said(Ana));
+            Assert.True(isArriving);
         }
 
         /// <summary>A file in the shared folder that <paramref name="part"/> is in the name of gets one wrong byte.</summary>

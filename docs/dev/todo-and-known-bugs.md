@@ -2767,7 +2767,7 @@ Decided in it:
 - In the 248 characters of the hover the changed files come first. The names of settings, mods and parts shorten to a count before
   a disagreement or a newer Parsek is left out.
 
-Owed: a look at it in the game (GUI-4's board after the end has a late date).
+Owed: a look at it in the game (GUI-4's board after the end has a late date and, since this branch, the blocked retake it was meant to show).
 
 Gates: `RacePlayerNotesTests`, `RaceFinalTests`, `TooltipEchoBudgetTests`, `TestCommandBoardReadbackTests`.
 
