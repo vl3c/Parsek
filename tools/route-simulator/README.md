@@ -25,12 +25,12 @@ Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.
 | `src/ground.js` | From the ground to a station of any shape and tilt round the same body |
 | `src/route.js` | Whole routes: the recorded flight, the ideal rules, today's rules |
 | `src/methods.js` | How each trip is timed, today and ideal, under the names of `docs/dev/route-and-loop-rules.md` |
-| `src/routes-view.js` | The "Whole routes" view |
-| `src/stations-view.js` | The "Two stations in detail" view |
+| `src/routes-view.js` | The list of stops, the animation and the timelines of a route |
+| `src/stations-view.js` | "Two stops in detail" and the table of every pair of bodies |
 | `src/pairs.json` | The table of all pairs of bodies, written by `node check/pairs.js` |
 | `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |
 | `check/ground.js` | Ground launches: where the station really is at every dock |
 | `check/random-routes.js` | `node check/random-routes.js 300`: random routes, every place checked at every launch and dock |
 
-Simplified: round orbits in one plane (the "Two stations in detail" view also has stretched and tilted ones), the cheapest trip between two places, a landing always starts from a low orbit.
+Simplified: round orbits in one plane ("Two stops in detail" also has stretched and tilted ones), the cheapest trip between two places, a landing always starts from a low orbit.
 The font is Overpass (SIL Open Font License 1.1).

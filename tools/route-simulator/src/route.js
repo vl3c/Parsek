@@ -410,7 +410,7 @@ function bySling(l, due) {
   ];
 }
 // A tour: slingshots past planets, or a pass by three moons of Jool. Its launches are searched by check/tours.js (a clean one, or the
-// best one of 10 years) and kept in tours.json. Here they become trips from body to body, without a stop. The part near a
+// best one of 20 years) and kept in tours.json. Here they become trips from body to body, without a stop. The part near a
 // planet keeps the recorded shape (near); it is turned so that what does not fit is shared by the way in and the way out.
 function byTour(l, due) {
   const { X, Y, i, ang, tour: W } = l,
@@ -520,6 +520,25 @@ function level(l, r) {
     w = mod(l.ang(Y.o, r.E + Y.dn) - Y.sd - f, TAU) / (p.w - TAU / Y.o.T);
   return { ...r, dock: r.E + w + Y.dn, nb: 1, Tb: p.T, at2: p.at };
 }
+// Two planets whose launch window comes less than once in 20 years, or in 30 for Eeloo (only Jool and Eeloo: 34 years): a ship
+// that would wait longer takes the cheapest path of those years.
+function rare(l, due) {
+  const { c, x } = l,
+    max = (c.k1 == "Eeloo" || c.k2 == "Eeloo" ? 30 : 20) * KY;
+  if (c.m1 || c.m2 || !(c.P > max)) return null;
+  const w = crossGen(c, due, 0, x);
+  if (w && w.G - due <= max) return null;
+  let b = null;
+  for (let g = due + 10 * KD; g <= due + max; g += max / 60)
+    for (let f = 0.35; f <= 2; f += 0.03) {
+      const q = trip(c, g, g + f * c.tau);
+      if (!b || q < b.q) b = { q, g, e: g + f * c.tau };
+    }
+  const N = { w: 0, n: 0, Tp: 0 },
+    a = x.TA ? fit(x.TA, c.la[0], c.la[1], b.g - x.up - x.s0) : N,
+    e = x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - b.e) : N;
+  return { L: b.g - x.up - a.w, G: b.g, E: b.e, dock: b.e + e.w + x.dn, n: a.n, Tp: a.Tp, nb: e.n, Tb: e.Tp, x: b.q, ok: true, rare: true };
+}
 // one leg flown from `due` on
 function fly(l, due) {
   let r;
@@ -558,10 +577,11 @@ function fly(l, due) {
     const e = ends(l),
       d = D || !e.dep[1],
       a = A || !e.arr[1],
-      r0 = crossGen(l.c, due, 0, l.x),
+      q0 = rare(l, due),
+      r0 = q0 || crossGen(l.c, due, 0, l.x),
       go = (d, a) => (!a && l.c.m2 ? null : aimed(l, due, d, a, (r0 ? r0.x : 0) + AIM));
-    if (!d || !a) r = go(d, a) || (!d && !a && ((!l.Y.g && tag(go(false, true), "arr")) || tag(go(true, false), "dep")));
-    if (!r && !a && l.Y.g) {
+    if (!q0 && (!d || !a)) r = go(d, a) || (!d && !a && ((!l.Y.g && tag(go(false, true), "arr")) || tag(go(true, false), "dep")));
+    if (!r && !q0 && !a && l.Y.g) {
       const u = { ...l, x: { ...l.x, TB: 0 } };
       r = (!d && aimed(u, due, d, true, (r0 ? r0.x : 0) + AIM)) || tag(crossGen(l.c, due, 0, u.x), d ? null : "dep");
       if (r) r = { ...r, bend: corner(l, r.dock) };

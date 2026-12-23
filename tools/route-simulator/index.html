@@ -749,8 +749,17 @@ select:focus-visible {
 #rfig b {
   font-size: 26px;
 }
-#tabs {
-  margin: 0 auto 6px;
+#pk .chips,
+#fhA,
+#fhZ,
+.pk[hidden] {
+  display: none;
+}
+#stagesec {
+  padding-top: 0;
+}
+#ttl {
+  font-size: 24px;
 }
 .steps {
   padding-left: 1.2em;
@@ -772,7 +781,6 @@ select:focus-visible {
   <body>
     <section class="band sea" style="padding-bottom: 0">
       <h1>Supply route simulator</h1>
-      <div class="seg" id="tabs" role="group" aria-label="What to show"></div>
     </section>
     <div id="vR">
       <section class="band sea">
@@ -871,25 +879,25 @@ select:focus-visible {
         </div>
       </section>
     </div>
-    <div id="vS" hidden>
-      <section class="band sea">
+    <div id="vS">
+      <section class="band" id="detsec">
+        <h2>Two stops in detail</h2>
         <p>
-          <span
-            >Pick a body and a height for both stations. The ship flies from Station A to Station B again and again, one
-            ship at a time. See when it leaves, how long it circles and when it docks. With both stations around one
-            body, you can also stretch, tilt and turn the orbits, or let the ship start on the ground.</span
+          <span id="detno"
+            >This part opens for a route with two stops, both in orbit, or from the ground to a station round the same body.
+            Pick one of these, or change the stops at the top.</span
           >
         </p>
-        <div class="pk">
-          <div id="pA"></div>
-          <div id="pZ"></div>
-        </div>
-        <p class="l" style="margin-top: 22px">Examples</p>
+        <p class="l">Examples, also with stretched and tilted orbits</p>
         <div id="ex"></div>
       </section>
       <section class="band" id="stagesec">
-        <h2 id="ttl"></h2>
+        <h3 id="ttl"></h3>
         <p><span id="why"></span></p>
+        <div class="pk" id="pk">
+          <div id="pA"></div>
+          <div id="pZ"></div>
+        </div>
         <div class="ctl">
           <fieldset>
             <legend>How the ship is timed</legend>
@@ -935,7 +943,7 @@ select:focus-visible {
         <p>
           <span
             >Each timeline has its own length of time. The number at the end of a row is how many deliveries arrive in
-            it. Click a name to see that flight above.</span
+            it. Click a name to load that route.</span
           >
         </p>
         <div id="many"></div>
@@ -945,7 +953,7 @@ select:focus-visible {
         <p>
           <span
             >Low orbits at both ends; within one body, from a low to a middle orbit. h = hours, d = Kerbin days of 6
-            hours, y = Kerbin years of 426 days. Click a number to see that flight above.</span
+            hours, y = Kerbin years of 426 days. Click a number to load that route.</span
           >
         </p>
         <div class="ctl">
@@ -998,7 +1006,7 @@ select:focus-visible {
         <ul class="steps">
           <li>
             <b>Turned paths are not shown here:</b> trips between a planet and its own moon wait in this view until the
-            moon is back in its place. "Whole routes" shows them under "Ideal".
+            moon is back in its place. The list of stops at the top shows them under "Ideal".
           </li>
           <li>
             <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used" is
@@ -2361,10 +2369,13 @@ $("many").onclick = (e) => {
   const b = e.target.closest(".go");
   if (b) pick(b.dataset.b, +b.dataset.h);
 };
-const top_ = () =>
-  $("stagesec").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+// the list of stops at the top of the page follows a pair that is picked here (set by routes-view.js)
+let toRoute = () => {};
+const top_ = (id = "rst") =>
+  $(id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 function pick(b, h) {
   use(make(A.b, A.h, b, h));
+  toRoute();
   top_();
 }
 const ck = (s) => (s < KY ? clk(s) : clk(s).replace(/, [^,]*$/, ""));
@@ -2413,6 +2424,7 @@ $("mx").onclick = (e) => {
   if (!b) return;
   const { i, j } = b.dataset;
   use(make(i, O[i].lo, j, i == j ? O[j].mid : O[j].lo));
+  toRoute();
   top_();
 };
 // ---- choosing
@@ -2445,7 +2457,7 @@ for (const [k, l] of [
   ["Z", "Station B: the ship delivers here"],
 ]) {
   $("p" + k).innerHTML =
-    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3>${k == "A" ? '<div class="seg" id="gA" style="margin-bottom:10px"></div>' : ""}<div class="chips" role="group" aria-label="${l}">${GR.map((g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${COL[n]}"></i>${n}</button>`).join("")}</span>`).join("")}</div>${[
+    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3><div class="chips" role="group" aria-label="${l}">${GR.map((g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${COL[n]}"></i>${n}</button>`).join("")}</span>`).join("")}</div>${[
       ["h", "Height"],
       ["g", "Highest point"],
       ...(k == "Z"
@@ -2488,8 +2500,7 @@ for (const [k, l] of [
           s.h = x;
           s.hi = c ? x : Math.max(x, s.hi);
         } else {
-          s.hi = x;
-          s.h = Math.min(x, s.h);
+          s.hi = Math.max(x, s.h);
         }
       }
       cur = now2();
@@ -2500,6 +2511,9 @@ for (const [k, l] of [
     };
 }
 function sync(skip) {
+  // bodies and heights are set in the list of stops; here only the shape of two orbits round one body
+  $("pk").hidden = A.b != Z.b;
+  $("pA").hidden = A.g;
   for (const [k, s] of [
     ["A", A],
     ["Z", Z],
@@ -2522,20 +2536,6 @@ function sync(skip) {
     }
   }
   $("fiZ").querySelector("span").textContent = A.g ? "Tilt against the equator" : "Tilt against the orbit of A";
-  seg(
-    "gA",
-    [
-      ["o", "In orbit"],
-      ["g", "On the ground, equator"],
-    ],
-    A.g ? "g" : "o",
-    (v) => {
-      A.g = v == "g" && hasGround(A.b);
-      if (A.g && Z.b != A.b) Object.assign(Z, { b: A.b, h: O[A.b].lo, hi: O[A.b].lo });
-      if (!A.g && A.b == Z.b && A.h == Z.h) Z.h = Z.hi = O[A.b].mid;
-      use(now2());
-    },
-  );
   $("ex")
     .querySelectorAll("button")
     .forEach((b, i) => b.setAttribute("aria-pressed", ttl(EX[i]()) == ttl(cur)));
@@ -2584,7 +2584,8 @@ $("ex").onclick = (e) => {
   const b = e.target.closest("button");
   if (b) {
     use(EX[b.dataset.i]());
-    top_();
+    toRoute();
+    top_("stagesec");
   }
 };
 function seg(id, opts, val, cb) {
@@ -3118,7 +3119,7 @@ function bySling(l, due) {
   ];
 }
 // A tour: slingshots past planets, or a pass by three moons of Jool. Its launches are searched by check/tours.js (a clean one, or the
-// best one of 10 years) and kept in tours.json. Here they become trips from body to body, without a stop. The part near a
+// best one of 20 years) and kept in tours.json. Here they become trips from body to body, without a stop. The part near a
 // planet keeps the recorded shape (near); it is turned so that what does not fit is shared by the way in and the way out.
 function byTour(l, due) {
   const { X, Y, i, ang, tour: W } = l,
@@ -3228,6 +3229,25 @@ function level(l, r) {
     w = mod(l.ang(Y.o, r.E + Y.dn) - Y.sd - f, TAU) / (p.w - TAU / Y.o.T);
   return { ...r, dock: r.E + w + Y.dn, nb: 1, Tb: p.T, at2: p.at };
 }
+// Two planets whose launch window comes less than once in 20 years, or in 30 for Eeloo (only Jool and Eeloo: 34 years): a ship
+// that would wait longer takes the cheapest path of those years.
+function rare(l, due) {
+  const { c, x } = l,
+    max = (c.k1 == "Eeloo" || c.k2 == "Eeloo" ? 30 : 20) * KY;
+  if (c.m1 || c.m2 || !(c.P > max)) return null;
+  const w = crossGen(c, due, 0, x);
+  if (w && w.G - due <= max) return null;
+  let b = null;
+  for (let g = due + 10 * KD; g <= due + max; g += max / 60)
+    for (let f = 0.35; f <= 2; f += 0.03) {
+      const q = trip(c, g, g + f * c.tau);
+      if (!b || q < b.q) b = { q, g, e: g + f * c.tau };
+    }
+  const N = { w: 0, n: 0, Tp: 0 },
+    a = x.TA ? fit(x.TA, c.la[0], c.la[1], b.g - x.up - x.s0) : N,
+    e = x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - b.e) : N;
+  return { L: b.g - x.up - a.w, G: b.g, E: b.e, dock: b.e + e.w + x.dn, n: a.n, Tp: a.Tp, nb: e.n, Tb: e.Tp, x: b.q, ok: true, rare: true };
+}
 // one leg flown from `due` on
 function fly(l, due) {
   let r;
@@ -3266,10 +3286,11 @@ function fly(l, due) {
     const e = ends(l),
       d = D || !e.dep[1],
       a = A || !e.arr[1],
-      r0 = crossGen(l.c, due, 0, l.x),
+      q0 = rare(l, due),
+      r0 = q0 || crossGen(l.c, due, 0, l.x),
       go = (d, a) => (!a && l.c.m2 ? null : aimed(l, due, d, a, (r0 ? r0.x : 0) + AIM));
-    if (!d || !a) r = go(d, a) || (!d && !a && ((!l.Y.g && tag(go(false, true), "arr")) || tag(go(true, false), "dep")));
-    if (!r && !a && l.Y.g) {
+    if (!q0 && (!d || !a)) r = go(d, a) || (!d && !a && ((!l.Y.g && tag(go(false, true), "arr")) || tag(go(true, false), "dep")));
+    if (!r && !q0 && !a && l.Y.g) {
       const u = { ...l, x: { ...l.x, TB: 0 } };
       r = (!d && aimed(u, due, d, true, (r0 ? r0.x : 0) + AIM)) || tag(crossGen(l.c, due, 0, u.x), d ? null : "dep");
       if (r) r = { ...r, bend: corner(l, r.dock) };
@@ -3798,7 +3819,7 @@ Object.assign(HOW, {
   },
   "fits-no-rule": {
     old: "Not aimed: flown as recorded, again and again, with the planets where they happen to be. The ship jumps from one path to the next.",
-    plan: "Keeps every pass as recorded and aims new arcs between them. Flies every launch with corners of at most 10 degrees and speeds within 1,000 m/s, or the best one of 10 years.",
+    plan: "Keeps every pass as recorded and aims new arcs between them. Flies every launch with corners of at most 10 degrees and speeds within 1,000 m/s, or the best one of 20 years.",
     st: "Not built.",
   },
   "moons-of-jool": {
@@ -4480,6 +4501,8 @@ function solve() {
   T = K().length ? K()[0].L : T0;
   if (!R) RU = {};
   show();
+  clearTimeout(detail.h);
+  detail.h = setTimeout(detail, 150);
 }
 function show() {
   if (!R) {
@@ -4535,7 +4558,7 @@ function orbits() {
     if (z.tour) {
       const Q = (RU.plan || []).map((q) => q.o.find((q) => q.speed != null)).filter(Boolean);
       say.push(
-        `Flies every launch that fits closely, or the best one when none comes within 10 years. What does not fit is hidden at the edges of the planets' space: here corners of up to ${((n) => `${nf(n)} degree${n == 1 ? "" : "s"}`)(Math.round(Math.max(...Q.map((q) => q.tilt))))}, and speeds that differ by up to ${nf(Math.max(...Q.map((q) => q.speed)))} m/s in all.`,
+        `Flies every launch that fits closely, or the best one when none comes within 20 years. What does not fit is hidden at the edges of the planets' space: here corners of up to ${((n) => `${nf(n)} degree${n == 1 ? "" : "s"}`)(Math.round(Math.max(...Q.map((q) => q.tilt))))}, and speeds that differ by up to ${nf(Math.max(...Q.map((q) => q.speed)))} m/s in all.`,
       );
     } else if (bend >= 1) {
       const pl = the(z.Y.b);
@@ -4852,30 +4875,40 @@ let ow = innerWidth;
 addEventListener("resize", () => {
   if (innerWidth != ow) {
     ow = innerWidth;
-    if (!E("vR").hidden) show();
+    show();
   }
 });
-function view(v) {
-  E("vR").hidden = v != "r";
-  E("vS").hidden = v == "r";
-  stopR();
-  stop();
-  if (v == "r") show();
-  else {
-    tline();
-    frame();
-    lists();
-  }
+// ---- the part "Two stops in detail": it follows the route when the route is one pair that it can show
+const pair = () => {
+  if (!R || BK || ST.length != 2 || only()) return null;
+  const [a, z] = ST;
+  return z.g || (a.g && a.b != z.b) ? null : [a, z];
+};
+function detail() {
+  const p = pair();
+  E("stagesec").hidden = !p;
+  E("detno").hidden = !!p;
+  if (!p) return stop();
+  const [a, z] = p,
+    same_ = (s, o) => s.b == o.b && (o.g ? !!s.g : !s.g && s.h == o.h);
+  if (same_(A, a) && same_(Z, z)) return tline();
+  // the shapes that were set stay while only a height changes
+  const keep = A.b == a.b && !A.g == !a.g && Z.b == z.b && a.b == z.b,
+    hi = (s, h) => (keep && s.hi > s.h ? Math.max(s.hi, h) : h);
+  A = { b: a.b, g: !!a.g, h: a.g ? O[a.b].lo : a.h, hi: a.g ? O[a.b].lo : hi(A, a.h) };
+  Z = { b: z.b, h: z.h, hi: hi(Z, z.h), tilt: keep ? Z.tilt : 0, turn: keep ? Z.turn : 0 };
+  use(now2());
 }
-seg(
-  "tabs",
-  [
-    ["r", "Whole routes"],
-    ["s", "Two stations in detail"],
-  ],
-  "r",
-  view,
-);
+toRoute = () => {
+  ST = [A.g ? (A.b == "Kerbin" ? ksc() : GD(A.b, 0, 0)) : OR(A.b, A.h), OR(Z.b, Z.h)];
+  BK = false;
+  vw = "auto";
+  E("rex")
+    .querySelectorAll("button")
+    .forEach((b) => b.setAttribute("aria-pressed", false));
+  solve();
+  edit();
+};
 load(1);
 {
   const p = K()[1].ph.find((z) => z.k == "trip");

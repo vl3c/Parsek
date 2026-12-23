@@ -736,8 +736,17 @@ select:focus-visible {
 #rfig b {
   font-size: 26px;
 }
-#tabs {
-  margin: 0 auto 6px;
+#pk .chips,
+#fhA,
+#fhZ,
+.pk[hidden] {
+  display: none;
+}
+#stagesec {
+  padding-top: 0;
+}
+#ttl {
+  font-size: 24px;
 }
 .steps {
   padding-left: 1.2em;

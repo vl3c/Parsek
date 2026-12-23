@@ -86,7 +86,7 @@ Object.assign(HOW, {
   },
   "fits-no-rule": {
     old: "Not aimed: flown as recorded, again and again, with the planets where they happen to be. The ship jumps from one path to the next.",
-    plan: "Keeps every pass as recorded and aims new arcs between them. Flies every launch with corners of at most 10 degrees and speeds within 1,000 m/s, or the best one of 10 years.",
+    plan: "Keeps every pass as recorded and aims new arcs between them. Flies every launch with corners of at most 10 degrees and speeds within 1,000 m/s, or the best one of 20 years.",
     st: "Not built.",
   },
   "moons-of-jool": {

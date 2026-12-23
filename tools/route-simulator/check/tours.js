@@ -1,6 +1,6 @@
 // Finds the launches of the tours on the page (src/tours.json): slingshots past planets, and a pass by three moons of Jool.
 // One recorded flight that needs no burn at a slingshot, then its replays: every launch with a corner of at most 10 degrees, and
-// the best one when none comes within 10 years (docs/dev/route-and-loop-rules.md, "Rare alignments").
+// the best one when none comes within 20 years (docs/dev/route-and-loop-rules.md, "Rare alignments").
 //   node check/tours.js          write src/tours.json (about three minutes)
 //   node check/tours.js eve-duna one tour, on the screen only
 const fs = require("fs"),
@@ -12,8 +12,8 @@ const D = 21600,
   YR = O.Kerbin.T,
   CLEAN = 10, // degrees
   SPEED = 1000, // m/s, all edges together
-  WAIT = 10 * YR,
-  SPAN = 60 * YR,
+  WAIT = 20 * YR,
+  SPAN = 90 * YR,
   wrap = (a) => mod(a + Math.PI, TAU) - Math.PI,
   ang = (b, t) => O[b].l0 + (TAU * t) / O[b].T,
   mu = O.Sun.mu;
@@ -257,7 +257,7 @@ function moons(M) {
   const near0 = (h, t, w) => best((t) => miss(h, t).d, t, w)[0],
     rl = launch(b.t),
     L = [];
-  for (let z = b.z + 1; z < b.z + 60; z++) {
+  for (let z = b.z + 1; z < b.z + 110; z++) {
     const W = c.W0 + z * c.P + c.tau;
     let x = null;
     for (let k = -1; k <= 1; k++) {

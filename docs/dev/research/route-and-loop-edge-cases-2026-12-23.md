@@ -11,8 +11,9 @@ How it was checked: 628 random routes of 2 to 4 stops, some with the way back, t
 
 1. **Windows rarer than 10 years.** Only one pair of planets has them: Jool and Eeloo, one window in 34 years. Dres and Jool have one in 9.6 years,
    Dres and Eeloo one in 7.5. A route KSC, Jool, Eeloo waits up to 34 years at a stop.
-   Proposal: the 10-year limit of 12-23 22:23 holds for every trip. Between Jool and Eeloo the best path of any 10
-   years costs at most about 750 m/s more than the window.
+   DECIDED 12-23 23:20 and 23:21: the limit is 20 years ("use 20 years max then") and holds for every trip, but 30 years for Eeloo
+   ("you can push it up to 25 or 30"). Between Jool and Eeloo the best path of any 30 years costs at most about 40 m/s more than the window (190
+   with 25 years, 360 with 20, 780 with 10). The page does this for trips between the two planets (example 42), not yet between their moons.
 2. **A small corner is not enough to call a launch clean.** For Eve then Duna, launches with a corner under 10 degrees come every 2 years on
    average, but in most of them the speeds at the edges differ by 1,000 to 4,000 m/s and an arc may take nearly twice as long. The launches that
    really look like the recording come every 6.4 years.
@@ -68,11 +69,11 @@ the plain interval, so a target that has moved is missed.
 
 | Case | Page | Today's game | Ideal |
 |---|---|---|---|
-| Slingshot past a planet, then another planet | 39, 40 | As recorded: the classifier refuses a second leg round the Sun. | Clean launches, or the best one in 10 years. |
+| Slingshot past a planet, then another planet | 39, 40 | As recorded: the classifier refuses a second leg round the Sun. | Clean launches, or the best one in 20 years. |
 | Past several moons of Jool | 41 | Waits at Jool's edge until Laythe, Vall and Tylo stand as recorded, at most 9.8 days. With Bop or Pol nothing is found, and it is flown as recorded. | Arrives when they are in place, without a wait at the edge. |
 | Way back in the same recording | | As recorded, for the same reason as a slingshot. | Each trip aimed by itself. |
-| Jool, then Eeloo | 42 | The way to Jool is aimed, the second trip is not. | A new path for every window; the 10-year limit is proposal A1. |
+| Jool, then Eeloo | 42 | The way to Jool is aimed, the second trip is not. | A new path for every window; at most 30 years of waiting (A1). |
 | Moho base after an orbit | 43 | Aimed for every window. It waits at the edge until the landing place fits. | Lands within one lap, see A3. |
 | Moon of one planet to a moon of another | 44 | The path is aimed at the planet, and the second moon is waited for at the edge. A station that orbits the second moon is not matched. | Both moons in place, on an aimed path. |
 | Recording starts or ends on the way round the Sun | | As recorded. | B4 and B5. |
-| Trip longer than its window | | Launches at every 2nd, 3rd or 5th window (Jool 3rd, Eeloo 5th). There is no 10-year limit. | A ship at every window (ruling of 12-20). |
+| Trip longer than its window | | Launches at every 2nd, 3rd or 5th window (Jool 3rd, Eeloo 5th). There is no limit of years. | A ship at every window (ruling of 12-20). |

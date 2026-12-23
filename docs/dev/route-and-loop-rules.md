@@ -291,8 +291,10 @@ make the best of a bad situation".
 3. What still does not fit is hidden at the edge of a planet's space, as at Moho: a corner, and above about 90 degrees the icon
    jumps. The speed there may differ too. No fuel is counted, and no path goes through a planet.
 4. A loop flies every launch that fits cleanly: a corner of at most 10 degrees and speeds that differ by at most 1,000 m/s in all
-   (12-23 23:15 "ok, reasonable"). When none comes within 10 years, it flies the best one
-   of those 10 years. So every loop flies, and no part is left out. Decided by card, 12-23 22:23: "At most 10 years".
+   (12-23 23:15 "ok, reasonable"). When none comes within 20 years, it flies the best one
+   of those 20 years. So every loop flies, and no part is left out. 12-23 23:20: "use 20 years max then" (replaces the 10 years of 22:23).
+   This holds for every trip, also between two planets with rare windows. For Eeloo the limit is 30 years (12-23 23:21: "for Eeloo in
+   particular you can push it up to 25 or 30"): Jool and Eeloo have one window in 34 years.
 5. A pass that hardly bent the path (less than about 5 degrees) does not hold up a launch.
 6. There and back in one recording: the stay is cut only as far as the way home still works. With two planets only, such a
    flight fits at every window.
@@ -303,7 +305,7 @@ make the best of a bad situation".
 9. A ship that splits up: every ship gets its own pieces, and the shared part leaves at the launch that is best for all of them.
 
 What that gives, over 500 years of launches (round and flat orbits; scripts tour.py and moons.py of the handoff, not the page).
-The corner is the largest one on the way, in the best launch of each 10 years:
+The corner is the largest one on the way, in the best launch of each 10 years (worked out before the limit became 20):
 
 | Tour from Kerbin | Fits closely | Corner, median | Corner, worst |
 |---|---|---|---|

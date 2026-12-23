@@ -682,10 +682,13 @@ $("many").onclick = (e) => {
   const b = e.target.closest(".go");
   if (b) pick(b.dataset.b, +b.dataset.h);
 };
-const top_ = () =>
-  $("stagesec").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+// the list of stops at the top of the page follows a pair that is picked here (set by routes-view.js)
+let toRoute = () => {};
+const top_ = (id = "rst") =>
+  $(id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 function pick(b, h) {
   use(make(A.b, A.h, b, h));
+  toRoute();
   top_();
 }
 const ck = (s) => (s < KY ? clk(s) : clk(s).replace(/, [^,]*$/, ""));
@@ -734,6 +737,7 @@ $("mx").onclick = (e) => {
   if (!b) return;
   const { i, j } = b.dataset;
   use(make(i, O[i].lo, j, i == j ? O[j].mid : O[j].lo));
+  toRoute();
   top_();
 };
 // ---- choosing
@@ -766,7 +770,7 @@ for (const [k, l] of [
   ["Z", "Station B: the ship delivers here"],
 ]) {
   $("p" + k).innerHTML =
-    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3>${k == "A" ? '<div class="seg" id="gA" style="margin-bottom:10px"></div>' : ""}<div class="chips" role="group" aria-label="${l}">${GR.map((g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${COL[n]}"></i>${n}</button>`).join("")}</span>`).join("")}</div>${[
+    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3><div class="chips" role="group" aria-label="${l}">${GR.map((g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${COL[n]}"></i>${n}</button>`).join("")}</span>`).join("")}</div>${[
       ["h", "Height"],
       ["g", "Highest point"],
       ...(k == "Z"
@@ -809,8 +813,7 @@ for (const [k, l] of [
           s.h = x;
           s.hi = c ? x : Math.max(x, s.hi);
         } else {
-          s.hi = x;
-          s.h = Math.min(x, s.h);
+          s.hi = Math.max(x, s.h);
         }
       }
       cur = now2();
@@ -821,6 +824,9 @@ for (const [k, l] of [
     };
 }
 function sync(skip) {
+  // bodies and heights are set in the list of stops; here only the shape of two orbits round one body
+  $("pk").hidden = A.b != Z.b;
+  $("pA").hidden = A.g;
   for (const [k, s] of [
     ["A", A],
     ["Z", Z],
@@ -843,20 +849,6 @@ function sync(skip) {
     }
   }
   $("fiZ").querySelector("span").textContent = A.g ? "Tilt against the equator" : "Tilt against the orbit of A";
-  seg(
-    "gA",
-    [
-      ["o", "In orbit"],
-      ["g", "On the ground, equator"],
-    ],
-    A.g ? "g" : "o",
-    (v) => {
-      A.g = v == "g" && hasGround(A.b);
-      if (A.g && Z.b != A.b) Object.assign(Z, { b: A.b, h: O[A.b].lo, hi: O[A.b].lo });
-      if (!A.g && A.b == Z.b && A.h == Z.h) Z.h = Z.hi = O[A.b].mid;
-      use(now2());
-    },
-  );
   $("ex")
     .querySelectorAll("button")
     .forEach((b, i) => b.setAttribute("aria-pressed", ttl(EX[i]()) == ttl(cur)));
@@ -905,7 +897,8 @@ $("ex").onclick = (e) => {
   const b = e.target.closest("button");
   if (b) {
     use(EX[b.dataset.i]());
-    top_();
+    toRoute();
+    top_("stagesec");
   }
 };
 function seg(id, opts, val, cb) {

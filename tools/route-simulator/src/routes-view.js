@@ -601,6 +601,8 @@ function solve() {
   T = K().length ? K()[0].L : T0;
   if (!R) RU = {};
   show();
+  clearTimeout(detail.h);
+  detail.h = setTimeout(detail, 150);
 }
 function show() {
   if (!R) {
@@ -656,7 +658,7 @@ function orbits() {
     if (z.tour) {
       const Q = (RU.plan || []).map((q) => q.o.find((q) => q.speed != null)).filter(Boolean);
       say.push(
-        `Flies every launch that fits closely, or the best one when none comes within 10 years. What does not fit is hidden at the edges of the planets' space: here corners of up to ${((n) => `${nf(n)} degree${n == 1 ? "" : "s"}`)(Math.round(Math.max(...Q.map((q) => q.tilt))))}, and speeds that differ by up to ${nf(Math.max(...Q.map((q) => q.speed)))} m/s in all.`,
+        `Flies every launch that fits closely, or the best one when none comes within 20 years. What does not fit is hidden at the edges of the planets' space: here corners of up to ${((n) => `${nf(n)} degree${n == 1 ? "" : "s"}`)(Math.round(Math.max(...Q.map((q) => q.tilt))))}, and speeds that differ by up to ${nf(Math.max(...Q.map((q) => q.speed)))} m/s in all.`,
       );
     } else if (bend >= 1) {
       const pl = the(z.Y.b);
@@ -973,30 +975,40 @@ let ow = innerWidth;
 addEventListener("resize", () => {
   if (innerWidth != ow) {
     ow = innerWidth;
-    if (!E("vR").hidden) show();
+    show();
   }
 });
-function view(v) {
-  E("vR").hidden = v != "r";
-  E("vS").hidden = v == "r";
-  stopR();
-  stop();
-  if (v == "r") show();
-  else {
-    tline();
-    frame();
-    lists();
-  }
+// ---- the part "Two stops in detail": it follows the route when the route is one pair that it can show
+const pair = () => {
+  if (!R || BK || ST.length != 2 || only()) return null;
+  const [a, z] = ST;
+  return z.g || (a.g && a.b != z.b) ? null : [a, z];
+};
+function detail() {
+  const p = pair();
+  E("stagesec").hidden = !p;
+  E("detno").hidden = !!p;
+  if (!p) return stop();
+  const [a, z] = p,
+    same_ = (s, o) => s.b == o.b && (o.g ? !!s.g : !s.g && s.h == o.h);
+  if (same_(A, a) && same_(Z, z)) return tline();
+  // the shapes that were set stay while only a height changes
+  const keep = A.b == a.b && !A.g == !a.g && Z.b == z.b && a.b == z.b,
+    hi = (s, h) => (keep && s.hi > s.h ? Math.max(s.hi, h) : h);
+  A = { b: a.b, g: !!a.g, h: a.g ? O[a.b].lo : a.h, hi: a.g ? O[a.b].lo : hi(A, a.h) };
+  Z = { b: z.b, h: z.h, hi: hi(Z, z.h), tilt: keep ? Z.tilt : 0, turn: keep ? Z.turn : 0 };
+  use(now2());
 }
-seg(
-  "tabs",
-  [
-    ["r", "Whole routes"],
-    ["s", "Two stations in detail"],
-  ],
-  "r",
-  view,
-);
+toRoute = () => {
+  ST = [A.g ? (A.b == "Kerbin" ? ksc() : GD(A.b, 0, 0)) : OR(A.b, A.h), OR(Z.b, Z.h)];
+  BK = false;
+  vw = "auto";
+  E("rex")
+    .querySelectorAll("button")
+    .forEach((b) => b.setAttribute("aria-pressed", false));
+  solve();
+  edit();
+};
 load(1);
 {
   const p = K()[1].ph.find((z) => z.k == "trip");
