@@ -38,9 +38,7 @@ the default. Four kinds of gap:
   sizes are read, rank 1).
 - Motion: a mod's own deploy, spin or servo module (DMagic experiments, station centrifuges,
   Infernal Robotics, RealChute canopies).
-- Effects: engine plumes from Waterfall or SmokeScreen. On a Waterfall install a replayed engine
-  falls back to the part's original particle plume (`docs/dev/mod-compatibility-notes.md`,
-  Waterfall section), proven for stock and ReStock engines only.
+- Effects: engine plumes from SmokeScreen. Waterfall plumes are replayed (rank 8).
 - Game state: science paid outside KSP's normal path, mod save data that a rewind brings back
   to the rewind point, and links between vessels that are not docking ports.
 
@@ -65,7 +63,7 @@ Downloads are CKAN lifetime totals (section 6).
 | 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | DONE, flown 2026-12-22 (habitats, centrifuges, curved panels, radiator glow, engine shrouds, propellers, reactor panels, cabin light); gaps in the compatibility notes | Medium |
 | 6 | Spaceplane and rocket part packs (Mk2 and Mk3 Expansion, OPT, AirplanePlus, Mk IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra) | 0.23M to 0.51M each | Probably fine: stock modules plus B9 and Waterfall; to measure | Small, measure only |
 | 7 | Kerbal Planetary Base Systems | 0.95M | DONE, flown 2026-12-22, lanes PP-28 and PP-29 (modules fold out and light up, garage models and doors, corridor arms) | Medium |
-| 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | A replayed engine shows its original particle plume, not the Waterfall plume the real engine shows | Large; covers every Waterfall user |
+| 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | DONE, flown 2026-12-23 (engines and thrusters show the Waterfall plume of the real part in flight) | Large; covers every Waterfall user |
 | 9 | SCANsat | 1.45M | Built and flown green 2026-12-23 (scanners unfold on replays; after a rewind each part of a map returns on the date it was scanned) | Small for the scanners; large for the maps |
 | 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Servos stand still on replays; low because stock robotics already replay | Medium |
 | 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | Replays draw the default colour or model variant | Small for B9, medium each for the rest, large for Textures Unlimited |
@@ -115,11 +113,10 @@ across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown) an
    depots live. Built 2026-12-22 (todo KPBS-BASE-MODULES): two rows of `ModPartModuleTable`, the
    saved model choice, and the corridor arms from the attach nodes (`Ghost/GhostAttachedMeshes.cs`).
    Supply routes needed nothing.
-8. Waterfall plumes on replays. Replays draw Waterfall lamp flares only
-   (`GhostVisualBuilder.WaterfallLightFx.cs`); engines fall back to their original particle
-   plume. Matching the real Waterfall look means building Waterfall's engine effects on
-   replays, driven by the recorded throttle. It helps every Waterfall install, stock engines
-   with Stock Waterfall Effects included, not only Near Future.
+8. Waterfall plumes on replays. Built 2026-12-23 (todo GHOST-WATERFALL-PLUMES): a replay builds
+   the part's own Waterfall effects and drives them from the recorded engine and thruster power
+   (`docs/dev/mod-compatibility-notes.md`, "Waterfall plumes on ghosts"). It works from the
+   part's config, so it covers every pack, stock engines with Stock Waterfall Effects included.
 9. SCANsat. Built 2026-12-23 (todos SCANSAT-SCANNERS-AND-MAPS, MOD-PROGRESS-RETURNS-ON-ITS-DATE).
    The scanners are one row of `ModPartModuleTable`. SCANsat keeps its maps in its own save data,
    which a rewind brings back to the rewind point; Parsek files what a scan adds as timeline rows

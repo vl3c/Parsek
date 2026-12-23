@@ -661,6 +661,29 @@ downloadUrl = "https://github.com/CobaltWolf/Bluedog-Design-Bureau/releases/down
 sha256 = "ef30a528e7ce1b04e226f9b94f72ccd4461fbf6cac86d2d80294d20034613435"
 gamedataRoot = "Gamedata"
 gamedataFolders = ["Bluedog_DB", "DMagicScienceAnimate", "SimpleAdjustableFairings", "DeployableEngines", "SystemHeat", "Waterfall", "CommunityResourcePack"]
+
+[contractconfigurator]
+# Contract Configurator 2.14.0.0 (KSP-RO, the maintained one), MIT: ResearchBodies needs it for its
+# four contracts. Hash equal to CKAN's recorded digest. 601502 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.14.0.0"
+downloadUrl = "https://github.com/KSP-RO/ContractConfigurator/releases/download/v2.14.0.0/ContractConfigurator_v2.14.0.0.zip"
+sha256 = "2bd4bcdc4e22d0d309cd26f6731b4a86151a589e906d5dd64145b63fa5f0b39d"
+gamedataFolders = ["ContractConfigurator"]
+
+[researchbodies]
+# ResearchBodies 1.13.0 (JPLRepo): planets hidden until found (todo RESEARCHBODIES-SUPPORT). Assets
+# CC-BY-NC-SA-4.0, so its files are never committed here. The REPOSoftTech folder also carries its
+# map library ProgressiveCBMaps and the Agencies folder CKAN installs separately; the loose
+# ModuleManager.4.2.1.dll stays in the zip. Hash equal to CKAN's recorded digest. 12109593 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.13.0"
+downloadUrl = "https://github.com/JPLRepo/ResearchBodies/releases/download/V1.13.0/ResearchBodies_V1.13.0.0.zip"
+sha256 = "164484b41e61ed4e1451a696e677c41b25c0eab52bb97bbf071f317d965b633c"
+gamedataFolders = ["REPOSoftTech"]
+
 [ksptextureloader]
 # KSPTextureLoader 1.0.47 (Phantomical), for SCANsat 22.3, whose KSPAssemblyDependency asks for
 # 1.0.36 (todo SCANSAT-SCANNERS-AND-MAPS). Digest from CKAN's metadata. 911910 bytes.

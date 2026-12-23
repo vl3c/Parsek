@@ -404,12 +404,14 @@ namespace Parsek
         /// A cheat's funds loss (<see cref="FundsSpendingSource.LiveOnly"/>, a minus button or a
         /// console Set): no purchase and no cost row. Owner ruling Q3 2026-12-11: re-applied
         /// after a rewind it stops at 0 (stock's 0 clamp) and nothing is held back for it in
-        /// advance (floor-limited, as reputation's live-only loss).
+        /// advance (floor-limited, as reputation's live-only loss). A supported mod's cost
+        /// (<see cref="LiveOnlyIncome.IsModCostRow"/>) is one the player chose and is a cost row.
         /// </summary>
         internal static bool IsLiveOnlyFundsLoss(GameAction action)
         {
             return action != null && action.Type == GameActionType.FundsSpending
-                && action.FundsSpendingSource == FundsSpendingSource.LiveOnly;
+                && action.FundsSpendingSource == FundsSpendingSource.LiveOnly
+                && !LiveOnlyIncome.IsModCostRow(action);
         }
 
         /// <summary>The cost-row types; a row is judged by <see cref="IsFundsCostRow(GameAction)"/>.</summary>
@@ -587,6 +589,14 @@ namespace Parsek
             return ((double)action.FundsAwarded - (double)action.LiveOnlyAbsorbed) * action.ConversionShare;
         }
 
+        /// <summary>Pure: the funds a FundsSpending row charges: its captured amount less the
+        /// part of a mod's cost counted once (<see cref="GameAction.LiveOnlyAbsorbed"/>, 0 on
+        /// every other row), times its conversion share.</summary>
+        internal static double ChargedFundsSpending(GameAction action)
+        {
+            return ((double)action.FundsSpent - (double)action.LiveOnlyAbsorbed) * action.ConversionShare;
+        }
+
         /// <summary>
         /// Processes FundsSpending: checks affordability, deducts from running balance.
         /// Sets <see cref="GameAction.Affordable"/>. A part or part upgrade purchase the walk
@@ -595,7 +605,7 @@ namespace Parsek
         private void ProcessFundsSpending(GameAction action)
         {
             // A strategy conversion leg is charged its cause's share (design 3.15 step 7).
-            double cost = (double)action.FundsSpent * action.ConversionShare;
+            double cost = ChargedFundsSpending(action);
 
             // A live-only loss (a cheat, owner ruling 2026-12-07) is no purchase: it removes what
             // stock removed, so it is always affordable. Below 0 it is stopped by stock's 0 clamp
@@ -605,6 +615,8 @@ namespace Parsek
             {
                 runningBalance -= cost;
                 action.Affordable = true;
+                if (action.LiveOnlyAbsorbed != 0f)
+                    UncountPrePassSpending((double)action.LiveOnlyAbsorbed);
                 ParsekLog.Verbose(Tag,
                     $"Live-only funds loss: -{cost.ToString("R", IC)}, " +
                     $"reason={action.IncomeReason}, ut={action.UT.ToString("R", IC)}, " +
@@ -696,6 +708,9 @@ namespace Parsek
         /// <summary>
         /// Processes ContractAccept: advance payment adds to running balance.
         /// Advance payments are unconditional — they are always credited on accept.
+        /// A negative advance (a contract pack's fee) is not charged here: stock takes it, and
+        /// the stock pool reference files what it took as an adjustment row, in every saved
+        /// career since 0.10.6. Charging it here too would take it twice.
         /// </summary>
         private void ProcessContractAccept(GameAction action)
         {
@@ -1129,7 +1144,7 @@ namespace Parsek
                 case GameActionType.FundsSpending:
                     // A part or upgrade the walk already owns is not charged (3.15 step 6).
                     if (!action.Effective) return false;
-                    delta = -(double)action.FundsSpent * action.ConversionShare;
+                    delta = -ChargedFundsSpending(action);
                     return true;
                 case GameActionType.ContractFail:
                 case GameActionType.ContractCancel:

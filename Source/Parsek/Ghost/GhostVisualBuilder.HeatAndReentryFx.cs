@@ -20,6 +20,9 @@ namespace Parsek
             animationRestSampleCache.Clear();
             nozzleGlowSampleCache.Clear();
             waterfallLightFxPlanCache.Clear();
+            waterfallPlumePlanCache.Clear();
+            waterfallTemplateCache.Clear();
+            waterfallModelCache.Clear();
             modClipSampleCache.Clear();
         }
 

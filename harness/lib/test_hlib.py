@@ -5228,6 +5228,9 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # PP-31 / PP-33 / PP-35 ENTERED on 2026-12-23 (todo PART-PACK-SUPPORT: the PartPacks
     # category, `total=8` literal with the split regexed; a cell skips when no installed pack
     # carries its modules). Not H-series ids. They leave on their first green flights.
+    # RBD-1-hidden-planet-finds ENTERED on 2026-12-23 (todo RESEARCHBODIES-SUPPORT: the new
+    # ResearchBodies category, `total=5` literal with the split regexed; every cell skips without
+    # the mod). Not an H-series id. LEFT the same day (`_0200`), pinned whole.
     # PP-46-part-parity-scansat-stowed ENTERED on 2026-12-23 (todo SCANSAT-SCANNERS-AND-MAPS: the
     # ScanSatParts category, `total=3` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. LEFT the same day (`_0134`), pinned whole.
@@ -11419,6 +11422,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-25-part-parity-nf-power-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0227)",
         "KKS-1-kerbal-konstructs-pads.toml": "tier=operator by PURPOSE, NOT debt: Kerbal Konstructs launch sites (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner go 2026-12-22) on modded-sites: a ship left on a mod pad on Kerbin and on one on the Mun. LIVE-PROVEN 2026-12-22",
         "KSW-1-ksc-switcher-moved-pad.toml": "tier=operator by PURPOSE, NOT debt: a ship left on the launch pad of a space center KSC Switcher moved (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner go 2026-12-22) on modded-sites. LIVE-PROVEN 2026-12-22",
+        "RBD-1-hidden-planet-finds.toml": "tier=operator by PURPOSE, NOT debt: ResearchBodies, planets hidden until found (todo RESEARCHBODIES-SUPPORT, owner go 2026-12-22) on modded-discovery. LIVE-PROVEN 2026-12-23 (`_0200`)",
         "OPM-1-outer-planets-replays.toml": "tier=operator by PURPOSE, NOT debt: the planet pack lane (todo PLANET-MOD-SUPPORT-PRIORITY, owner approval 2026-12-21) on modded-planets (modded-compat plus Outer Planets Mod): three injected recordings in orbit of Sarnus, Urlum and Eeloo replayed on the flight map, under a far watch, in the Tracking Station and in a Mission Rewatch. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0139)",
         "PP-26-part-parity-dmagic-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0358)",
         "PP-27-part-parity-dmagic-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the DMagicPartModules in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0423)",
@@ -11634,6 +11638,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-2-rewatch-ends-by-itself.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 4 / 6.1 / 11.16 on MRW-1's host `b1-pad-craft` and setup: no seam stop, the root's end (the warp-deferred end spawn's flush) starts the Ending countdown and its spawn is refused, a warp re-engaged during the count is dropped to 1x by the countdown, 5 to 1 at 1x, the leave MissionEnded, the verified restore and cold return, careerCompare; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1836`, its second flight); owed: the ordinary promotion call",
         "MRW-3-rewatch-mission-only.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 2 (step 2, mission-only) on MRW-1's host `b1-pad-craft`: in the visit the W cycle, a watch exit, a map focus off the mission, the stock map menu Focus, a switch and an alarm Jump are refused and Parsek's time actions read the rewatch text; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1858`, 482 s)",
         "MRW-20-rewatch-played-on-keeps-both.toml": "tier=operator by the calibration discipline (LIVE-PROVEN 2026-12-22), NOT debt; design-mission-rewatch.md 6.4 on MRW-4's two-boot host `b1-pad-craft` with `relaunchAddSeconds`: the save was played on without Parsek after a crashed rewatch, so it stays and the copy becomes a save of its own; owed: the ordinary promotion call",
+        "MRW-21-rewatch-science-station-links-loaded.toml": "tier=operator by the calibration discipline (LIVE-PROVEN 2026-12-23), NOT debt; todo REWATCH-MARKER-OVER-KERBAL on RLH-3's host and placement: a placed science station spawns loaded beside the rewatch camera, its parts are linked and typed as stock types them, no map marker is left on screen; owed: the ordinary promotion call",
         "MRW-19-rewatch-put-back-held-file.toml": "tier=operator by the calibration discipline (authored 2026-12-22, tag `flown`), NOT debt; design-mission-rewatch.md 6.4 on MRW-4's two-boot host `b1-pad-craft` with `relaunchHoldFile`: a file of the save is in use at the next start, so the main menu's Load is refused until the save is back; FIRST GREEN FLIGHT 2026-12-22 (1130ec69b); owed: the ordinary promotion call",
         "MRW-4-rewatch-crash-recovery.toml": "tier=operator by the calibration discipline (authored 2026-12-01 on branch rewatch-twoboot), NOT debt; design-mission-rewatch.md 6.4, the first two-boot lane (relaunchAfter, design-autotest-harness-core.md Two-boot lanes) on MRW-1's host `b1-pad-craft`: B1's pad hop, a Mission Rewatch from the Space Center, Rewatch op=abandon quits mid-rewatch, boot 2's main-menu recovery puts the save back; owed: the ordinary promotion call after its first flights",
         "MAPBR-1-rewatch-seam-bridge-later-piece.toml": "tier=operator by the calibration discipline (authored 2026-12-09, todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE), NOT debt; MRW-5's B4 flight, then a Mission Rewatch in map view jumping to the next moments, proving the seam bridge is drawn from the burn leg of a later chain piece; owed: the ordinary promotion call after its first flights",
@@ -15501,6 +15506,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         # A Profile jump that follows the row's ship through a separation: the save comes back as it was.
         "MRW-10-rewatch-jump-follows-row-vessel",
         "MRW-11-rewatch-return-steam-mods",
+        # A placed science station that spawns beside the rewatch camera: the save comes back as it was.
+        "MRW-21-rewatch-science-station-links-loaded",
         # The board hand-over in a rewatch, no Next: countdown: the save comes back as it was.
         "MRW-12-rewatch-board-follows-at-once",
         # The watch warp cap in a rewatch (manual warp and a jump): the save comes back as it was.
@@ -16516,7 +16523,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
         # in PatchFacilities; 177 -> 184 when the install-level default landed above it.
         # The raise site itself is unchanged.
-        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:184",
+        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:186",
                       self.raised.get("ledger-vs-truth", []))
         # The LedgerTrace `resource` argument is also hyphenated on two call sites;
         # positional resolution must not mistake it for a reason.

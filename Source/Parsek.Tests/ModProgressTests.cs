@@ -319,6 +319,7 @@ namespace Parsek.Tests
         public void UnsafeText_IsRefusedOnce()
         {
             mod.LabelAnswer = "Found; it";
+            Poll(50);
             mod.Find("Mun", "a");
             Poll(100);
             Poll(200);
@@ -346,6 +347,7 @@ namespace Parsek.Tests
             GameStateRecorder.HasLiveRecorderProviderForTesting = () => true;
             mod.OwnerAnswer = ModProgressOwner.LiveFlight;
             mod.LabelAnswer = "Mun found";
+            Poll(50);
             mod.Find("Mun", "a");
             Poll(100);
             Assert.Empty(Rows());
@@ -364,9 +366,24 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void FirstLookAfterALoad_BelongsToNoFlight_AndHasNoTimelineText()
+        {
+            GameStateRecorder.TagResolverForTesting = () => "rec-1";
+            GameStateRecorder.HasLiveRecorderProviderForTesting = () => true;
+            mod.OwnerAnswer = ModProgressOwner.LiveFlight;
+            mod.LabelAnswer = "Mun found";
+            Load("Mun", "a", "Duna", "z");
+            Poll(100);
+            Assert.Equal(2, Rows().Count);
+            Assert.All(Rows(), r => { Assert.Null(r.RecordingId); Assert.Null(r.ModLabel); });
+            Assert.Empty(GameStateStore.Events);
+        }
+
+        [Fact]
         public void LiveFlight_WithNoRecorder_WritesTheRowAtOnce()
         {
             mod.OwnerAnswer = ModProgressOwner.LiveFlight;
+            Poll(50);
             mod.Find("Mun", "a");
             Poll(100);
             Assert.True(string.IsNullOrEmpty(Assert.Single(Rows()).RecordingId));

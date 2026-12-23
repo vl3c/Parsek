@@ -210,7 +210,10 @@ namespace Parsek
 
         /// <summary>Modules whose ghost builders read the shown subtype's MODULE rules.</summary>
         internal static readonly string[] ModelledModules =
-            { ModPartModuleTable.AdjustableFairingModuleName, ModPartModuleTable.DeployableEngineModuleName };
+        {
+            ModPartModuleTable.AdjustableFairingModuleName, ModPartModuleTable.DeployableEngineModuleName,
+            WaterfallLightFxPlan.ModuleName,
+        };
 
         /// <summary>Modules a MODULE rule changes no look of, unless it names an effect or a transform.</summary>
         internal static readonly string[] LooklessModules =
@@ -472,6 +475,24 @@ namespace Parsek
         private static bool NamesALook(string field)
             => field.IndexOf("effect", StringComparison.OrdinalIgnoreCase) >= 0
                 || field.IndexOf("transform", StringComparison.OrdinalIgnoreCase) >= 0;
+
+        /// <summary>
+        /// The DATA node the shown subtypes load into one module of the part config
+        /// (<see cref="ModuleRulesFor"/>; the last one wins, null for none).
+        /// <paramref name="active"/> is false when a rule switches the module off.
+        /// </summary>
+        internal static ConfigNode FindModuleData(
+            List<B9ModuleSelection> selections, ConfigNode module, out bool active)
+        {
+            active = true;
+            ConfigNode data = null;
+            foreach (B9ModuleRule rule in ModuleRulesFor(selections, Trimmed(module.GetValue("name")), module.GetValue))
+            {
+                if (!rule.Active) active = false;
+                data = rule.Data ?? data;
+            }
+            return data;
+        }
 
         /// <summary>The subtype's material changes in B9's order: its TEXTURE nodes, then each
         /// MATERIAL's FLOATs and TEXTUREs. A node without what it must name is left out.</summary>

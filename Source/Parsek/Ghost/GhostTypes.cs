@@ -273,6 +273,8 @@ namespace Parsek
         Legacy,
         EffectsNode,
         Supplement,
+        /// <summary>The module's Waterfall plume, with no particle system beside it.</summary>
+        Waterfall,
     }
 
     internal class EngineGhostInfo
@@ -1409,6 +1411,7 @@ namespace Parsek
         public List<ColorChangerGhostInfo> colorChangerInfos = new List<ColorChangerGhostInfo>();
         public List<CompoundPartGhostInfo> compoundPartInfos = new List<CompoundPartGhostInfo>();
         public List<AudioGhostInfo> audioInfos = new List<AudioGhostInfo>();
+        public List<WaterfallPlumeSet> waterfallPlumeSets = new List<WaterfallPlumeSet>();
         /// <summary>The skin each variant part's visuals were built with, keyed by persistentId.</summary>
         public Dictionary<uint, GhostAppliedSkin> appliedSkins = new Dictionary<uint, GhostAppliedSkin>();
         /// <summary>
@@ -1446,6 +1449,8 @@ namespace Parsek
         public List<ColorChangerGhostInfo> colorChangerInfos;
         public List<CompoundPartGhostInfo> compoundPartInfos;
         public List<AudioGhostInfo> audioInfos;
+        /// <summary>The Waterfall engine and thruster plumes; null when the ghost has none.</summary>
+        public GhostWaterfallPlumes waterfallPlumes;
         /// <summary>
         /// Per-part snapshot module baselines (M1), keyed by persistentId. Null when the
         /// snapshot carried nothing readable — which is also the pre-M1 behaviour.

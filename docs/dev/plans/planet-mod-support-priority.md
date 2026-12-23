@@ -63,6 +63,7 @@ Downloads are CKAN lifetime totals (section 5).
 | --- | --- | --- | --- | --- |
 | 1 | Packs that add planets to the stock system: Outer Planets Mod, Promised Worlds, Cosmic Serenity, Minor Planets Expansion | 0.57M / 0.33M / 0.23M / 0.10M | Outer Planets Mod: replays around its planets flown green 2026-12-22; the other packs never flown. With Outer Planets Mod, Eeloo becomes a moon of Sarnus, so Eeloo replays made before the install follow the old Eeloo | Small, measure only |
 | 2 | Calendar mods: Kronometer (used by GPP and JNSQ), RSS DateTimeFormatter | 0.08M / 0.44M | DONE, flown with Kronometer 2026-12-22: Parsek's dates, durations, route intervals and Warp to time follow the game's formatter | Done |
+| - | ResearchBodies: planets hidden until found (owner go 2026-12-22, ahead of the ranks below) | 0.11M | DONE, lane RBD-1: replays find nothing, its money is counted once, and finds and research come back at their own date after a rewind | Done |
 | 3 | Real Solar System on its own, with KSC Switcher | 1.33M / 0.56M | Earth as home already works; to measure: 10x distances, the moved launch site | Medium, measure first |
 | 4 | Galileo's Planet Pack | 0.26M | Gael as home already works; own calendar (rank 2); to measure: launch to orbit and replays in a new system | Medium, measure first |
 | 5 | Rescaled stock systems: Sigma Dimensions, JNSQ, Rescale | 0.19M / 0.09M / 0.03M | Stock names on bigger planets; fewer row cuts at transfer burns (safe); to measure: ascent and landing replays | Medium, measure first |
@@ -84,6 +85,10 @@ Downloads are CKAN lifetime totals (section 5).
    time text, typed interval and Warp to time follow it (todo PLANET-MOD-SUPPORT-PRIORITY has the
    detail). Flown with Kronometer 2026-12-22 (OPM-1). Left: one look in game with RSS DateTimeFormatter, whose printed
    date form was not read; if it prints months, Warp to time counts Year and Day from the game's start.
+   ResearchBodies (not ranked, asked for on 2026-12-22). BUILT 2026-12-23, todo RESEARCHBODIES-SUPPORT:
+   what it does and the rule are in `docs/dev/mod-compatibility-notes.md` "ResearchBodies". Not tried
+   with a planet pack; its telescope and Observatory finds go by body name, so a pack's planets take
+   the same path.
 3. Real Solar System on its own. A test install with RSS and KSC Switcher, without RP-1 or
    Principia. Check launch to orbit, a Moon flight replay, and that the launch-site safety zones
    find the moved launch site. The kRPC mission library assumes stock numbers (for example the

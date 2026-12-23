@@ -204,7 +204,8 @@ namespace Parsek
                             out heatInfo, out lightInfo, out fairingInfo,
                             out partRcsInfos, out partRoboticInfos, out partSynthesizedMotionInfos,
                             out partColorChangerInfos, out compoundPartInfo, out appliedSkin,
-                            build.raiseLightVisualOnly, build.raiseRcsVisualOnly);
+                            build.raiseLightVisualOnly, build.raiseRcsVisualOnly,
+                            waterfallPlumeSets: build.waterfallPlumeSets);
                         if (partVisualAdded)
                             build.visualCount++;
                         else
@@ -384,6 +385,7 @@ namespace Parsek
                 colorChangerInfos = build.colorChangerInfos.Count > 0 ? build.colorChangerInfos : null,
                 compoundPartInfos = build.compoundPartInfos.Count > 0 ? build.compoundPartInfos : null,
                 audioInfos = build.audioInfos.Count > 0 ? build.audioInfos : null,
+                waterfallPlumes = GhostWaterfallPlumes.From(build.waterfallPlumeSets),
                 snapshotBaselines =
                     build.snapshotBaselines.Count > 0 ? build.snapshotBaselines : null,
                 servoFollowerPlan = ResolveServoFollowerPlan(build, rec),
@@ -1094,7 +1096,7 @@ namespace Parsek
             out List<ColorChangerGhostInfo> colorChangerInfos, out CompoundPartGhostInfo compoundPartInfo,
             out GhostAppliedSkin appliedSkin,
             bool raiseLightVisualOnly, bool raiseRcsVisualOnly,
-            bool meshesAndJettisonOnly = false)
+            bool meshesAndJettisonOnly = false, List<WaterfallPlumeSet> waterfallPlumeSets = null)
         {
             meshCount = 0;
             appliedSkin = null;
@@ -1451,16 +1453,22 @@ namespace Parsek
             if (meshesAndJettisonOnly)
                 return added;
 
+            // The Waterfall plumes first: a module that has one needs no particle stand-in below.
+            TryBuildWaterfallPlumes(prefab, modelRoot, modelNode.transform, cloneMap, selectedVariantGameObjects,
+                b9Selections, b9HiddenNames, persistentId, partName, partSize, waterfallPlumeSets,
+                out HashSet<int> plumeEngineModules, out HashSet<int> plumeRcsModules);
+
             // Detect engine parts and clone FX particle systems
             // selectedVariantGameObjects is null when no variant rules exist or when
             // the base-implicit variant is selected (prefab defaults, no geometry toggling).
             engineInfos = EngineFxBuilder.TryBuildEngineFX(prefab, persistentId, partName, modelRoot,
-                modelNode.transform, cloneMap, selectedVariantGameObjects, partSize);
+                modelNode.transform, cloneMap, selectedVariantGameObjects, partSize, plumeEngineModules);
             GhostFxFingerprint.LogEngineInfos(partName, engineInfos);
 
             // Detect RCS parts and clone FX particle systems
             rcsInfos = TryBuildRcsFX(prefab, persistentId, partName, modelRoot,
-                modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize);
+                modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize,
+                plumeRcsModules);
             GhostFxFingerprint.LogRcsInfos(partName, rcsInfos);
 
             string ladderAnimName;

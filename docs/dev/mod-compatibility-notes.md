@@ -82,6 +82,44 @@ and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1). 
 - **Hangars are not supported** (owner ruling 2026-12-16): a stored ship leaves the world without an
   event Parsek could record.
 
+## ResearchBodies (planets hidden until found)
+Supported from 1.0.6 (todo RESEARCHBODIES-SUPPORT; read from the source of version 1.13.0). The mod
+keeps, per planet, found or hidden plus a research percentage (scenario `ResearchBodies`, node
+`RBGameSettings`), and shows it through stock's `CelestialBody.DiscoveryInfo` level and the map node
+icons. No GameEvent announces a change.
+
+- **Replays do not find planets.** `ResearchBodiesController.CheckVesselsSOI` walks every vessel at each
+  scene start and `onVesselSOIChanged` hears every one; both end in `ProcessVesselToSOI`. A ghost map
+  vessel carries its recorded type, so without the fence a replay would find the planet it orbits, be
+  paid for it, and be billed for research every month it stays (`ResearchBodiesGhostDiscoveryFencePatch`,
+  the watch camera's vessel included).
+- **Finds and research come back at their own date.** Game rule: after a rewind a planet is hidden or
+  known as it was then, and each find and research step returns when the clock reaches the date it was
+  first made; finding it earlier is allowed. Built on the shared mod progress rows
+  (`ModProgressKeeper`) with `ResearchBodiesProgressAdapter`: one row per change, holding the whole
+  state of the planet (`found=1,percent=30`), read and raised by `ResearchBodiesLive`. The Timeline
+  shows the find and the finished research, not the monthly steps. Planets found before this version
+  are filed at the first load, without a Timeline line.
+  - No flight owns a find: the science it paid stays when a Re-Fly replaces the flight, so the find
+    stays too.
+  - A stopped research plan is filed as a reset. The keeper only ever adds, so after a rewind to
+    before the stop the refund returns at its date and the research stays, on the timeline too. If the
+    player then stops that plan again, the second refund is taken back.
+  - Replays show at a planet that is still hidden: a rewind takes the find back to its date, and the
+    replay that reaches the planet gets there at the same date. Map lines are not hidden.
+- **Money.** Science is paid under `TransactionReasons.None`, research bills and refunds under
+  `Progression`. `ModMoneyScope` names both after the planet and they are counted once across a rewind
+  (ledger design 3.15, item 9, "Money of a supported mod").
+- **Never set a hidden planet above 10%.** `SetIndividualBodyDiscoveryLevel` calls itself without end
+  for a body with `isResearched` false and `researchState` above 10, which kills the game
+  (`ResearchBodiesProgress.Of` marks any researched planet found).
+- **The Observatory has two levels**, not three (`StockFacilityLevels.LevelCountOf`). A career the mod
+  is added to later gets it at the top level for free: stock does that for a facility the save does not
+  name. Parsek leaves the level alone while its timeline has no upgrade of it.
+- **The telescope needs no part work**: its mesh has no moving part.
+- **Not Parsek's**: the mod reads `lastTimeCheckedSOIs` from another node than it writes, so its weekly
+  check starts again at each load.
+
 ## Part mods to support next, and KIS
 The owner's ranked list of popular part mods, what is done and what is left, and the per-mod
 gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).
@@ -447,7 +485,7 @@ below was moved here from `.claude/CLAUDE.md` on 2026-09-01; it is the authority
   and the `EFFECTTEMPLATE` library, behind `PartHasWaterfallModule`; the pure parse / integrator is
   `WaterfallLightFxPlan.cs`. Only light and atmosphere-density controllers are modelled: an effect that
   needs another controller, randomness, particles or a non-float modifier is left out with a logged
-  reason (an engine plume is never built this way). The shader comes through reflection on
+  reason (engine and thruster plumes have their own path, next section). The shader comes through reflection on
   `Waterfall.ShaderLoader.GetShader`, no compile-time reference. The effects are written only when the
   lamp's level or, for a beam, the ghost's air density moves; reentry FX and ghost length skip
   `Waterfall_FX_` subtrees.
@@ -459,6 +497,39 @@ below was moved here from `.claude/CLAUDE.md` on 2026-09-01; it is the authority
   writes `Spot` back. The ghost reads that shared node at its build
   (`WaterfallLightFxPlan.ResolveLiveParentName`), as a real part starting then would
   (GHOST-WATERFALL-LEGACY-SPOTLIGHT2-UNBUILT).
+
+## Waterfall plumes on ghosts
+
+A replayed engine or thruster shows the Waterfall plume the real part shows (owner go 2026-12-22, which
+reverses the 2026-11-21 ruling "no Waterfall on ghosts"; todo GHOST-WATERFALL-PLUMES). Rules transcribed
+from the decompiled Waterfall 0.11:
+
+- Files: `Ghost/WaterfallPlumePlan.cs` reads the config (pure), `Ghost/GhostVisualBuilder.WaterfallPlumeFx.cs`
+  builds, `Ghost/GhostWaterfallPlumes.cs` holds the runtime types and the per-frame evaluation
+  (`WaterfallPlumeEval`, pure but for the writes), `Ghost/GhostPlaybackLogic.WaterfallPlumeFx.cs` runs a frame.
+- Built in FLIGHT only, as Waterfall itself. A module that gets a plume needs no recovered particles: it
+  skips the pristine and white-flame stand-ins, but keeps the patched part's own EFFECTS and legacy
+  children (smoke a config pack left in). A heat shimmer or glow alone is no plume, so such a module
+  keeps the stand-in. A missing model or shader leaves that effect out.
+- Controllers: throttle, thrust, engine on, engine event (ignition, flameout), RCS per nozzle, air
+  density, Mach, random, Perlin, remap and light. Throttle and thrust are the recorded engine power;
+  "on" is a power above 0. Gimbal reads 0. The response rates, legacy config upgrades, B9 `MODULE` rules
+  and part variants apply as on the real part.
+- An effect with a particle asset, `UVOFFSETMODIFIER` or a `custom` / `velocity` / unknown controller is
+  left out and named in the log.
+- Cost: a dark plume at rest costs one compare per controller, a value that did not move is not written,
+  effects that Waterfall shows only close up (shimmer) stop past 1 km, and a ghost hidden by zone or warp
+  has its plumes off. `Waterfall plume cost:` logs the measured time per ghost every 10 s; the in-game
+  test `ManyLitGhostsCostStaysUnderTheLimit` measures 100 lit engines.
+- The model object keeps Unity's `(Clone)` name: the configs address the model's root by it
+  (`Waterfall/FX/fx-cylinder(Clone)`), for the size, position, material and brightness of 1,134 nodes in
+  `modded-compat`. `missingTargets` in the `plumes built` line counts a config transform the model lacks.
+- An engine whose Waterfall config names a parent the model lacks (`restock-engine-schnauzer-1`) shows no flame
+  at all when real; its ghost keeps the recovered particles.
+- A mesh of the plume model the config pack turned off with a brightness of 0 (`CylinderMesh` in about half
+  the packs' core effects) is not drawn: Waterfall draws it black every frame.
+- A ghost's plume moves with it at a chain seam (a spool up or an ignition flash runs on), starts at the engine's power after a loop or a hidden
+  stretch, and is skipped by the distance fidelity pass (`Waterfall_FX_` subtrees).
 
 ## ReStock - engine glow, lamp patterns (and KSPCommunityFixes)
 
@@ -490,12 +561,12 @@ the same ones (cargo decals, spare end caps). B9 reads no compile-time reference
 the part config and the snapshot. Not modelled: a `MATERIAL`'s `COLOR` (no mod of the harness installs
 uses one on a part) and most `MODULE` rules; the parity sweep flags a subtype carrying either
 `skin-not-modelled:b9`. A `MODULE` rule is matched to a module by every value of its `IDENTIFIER`
-(`GhostB9Subtypes.ModuleRulesFor`) and followed for adjustable fairings (`DATA`) and
-`ModuleDeployableEngine` (`moduleActive`); a rule on an engine, a gimbal, a converter and the like that
+(`GhostB9Subtypes.ModuleRulesFor`) and followed for adjustable fairings (`DATA`),
+`ModuleDeployableEngine` (`moduleActive`) and `ModuleWaterfallFX`, whose plume the ghost draws; a rule on an engine, a gimbal, a converter and the like that
 names no effect and no transform changes nothing visible and is not flagged. On `modded-parts` the `MODULE` rules are Near Future Solar's panels (charge rate
 only, nothing to see; lane PP-25 photographed 16 of them, all alike) and Near Future Launch Vehicles'
-RCS and engines, where a rule can name another plume (`ModuleRCSFX` `runningEffectName`,
-`ModuleWaterfallFX`): a ghost of such a subtype keeps the part's default plume. Also not modelled:
+RCS and engines, where a rule can name another particle plume (`ModuleRCSFX` `runningEffectName`): a
+ghost of such a subtype keeps the part's default particles. Also not modelled:
 B9's tank / resource switching, which changes nothing visible.
 
 Two B9 modules with one `moduleID` on a part: `CustomPartModule.Start` logs an error and removes the

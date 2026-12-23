@@ -1779,7 +1779,7 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 **kRPC ports.** Each profile owns a block of 20 ports: stock-minimal 50000,
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
-modded-planes 50200, modded-rockets 50220, modded-bluedog 50240; copy k uses
+modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2106,7 +2106,8 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   mods, operator part parity lanes only), then `modded-planets` (modded-compat plus Outer Planets
   Mod, operator lane OPM-1 only), then `modded-sites` (stock-minimal plus Kerbal Konstructs and
   KSC Switcher, operator lanes KKS-1 / KSW-1 only), then `modded-planes`, `modded-rockets` and
-  `modded-bluedog` (modded-restock plus the part packs, operator part parity lanes only); inside
+  `modded-bluedog` (modded-restock plus the part packs, operator part parity lanes only), then
+  `modded-discovery` (stock-minimal plus ResearchBodies, operator lane RBD-1 only); inside
   that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
