@@ -5225,7 +5225,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # PlanetaryBaseParts category, `total=6` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. LEFT the same day (`_2150`), pinned whole.
     # PP-31 / PP-33 / PP-35 ENTERED on 2026-12-23 (todo PART-PACK-SUPPORT: the PartPacks
-    # category, `total=6` literal with the split regexed; a cell skips when no installed pack
+    # category, `total=7` literal with the split regexed; a cell skips when no installed pack
     # carries its modules). Not H-series ids. They leave on their first green flights.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
