@@ -3,15 +3,19 @@ id = "DKN-5-control-leaves-a-dead-depot"
 tier = "operator"
 # =====================================================================================
 # DKN-5: A TUG UNDOCKS FROM A DEPOT THAT HAS NOTHING TO COMMAND IT, AND CONTROL GOES WITH THE
-# TUG (todo UNDOCK-FOCUS-MOVE-RECORDS-UNDER-WRONG-VESSEL). AUTHORED 2026-12-23, NEVER FLOWN.
+# TUG (todo UNDOCK-FOCUS-MOVE-RECORDS-UNDER-WRONG-VESSEL). AUTHORED 2026-12-23.
 #
 # THE DEFECT (found by code reading, fixed 2026-11-20). The joined ship keeps the depot's root
-# and vessel id, so that is the recorded vessel. Controlled from the tug, the undock moves the
-# focus to the tug one frame later. The half left behind counted as debris, so the recorder
-# resumed, now on the tug: the depot's recording held the tug's flight.
-# WITH THE FIX: `DeferredUndockBranch: focus moved to the departing vessel ... branching` and an
-# Undock branch with one recording for each half. WITHOUT IT: `is not trackable (debris),
-# resuming recording`, forbidden below.
+# and vessel id, so that is the recorded vessel. Were the focus already on the tug when the
+# recorder looks, one frame after the undock, the half left behind would count as debris and the
+# recorder would resume on the tug: the depot's recording would hold the tug's flight.
+# WHAT A DOCKING PORT DOES (first flight, `2026-12-23_0854`). Stock's own one-frame wait before it
+# moves the focus starts after `onVesselsUndocking`, so the recorder looks first, still sees the
+# depot in focus and branches; the focus reaches the tug a few milliseconds later. The guard's own
+# line (`focus moved to the departing vessel ... branching instead of resuming`) is therefore not
+# reached this way, and this lane holds the outcome: an Undock branch, the tug followed after the
+# switch, one recording for each half. `is not trackable (debris), resuming recording` is
+# forbidden.
 #
 # HOST: `dkn-drift-dock-depot` (harness/tools/build_dock_neighbours_fixtures.py), save UT
 # 355.83, a 94 km orbit: `DKN Tug` (active, 2710524000) closing at 0.15 m/s on the port of
@@ -21,7 +25,7 @@ tier = "operator"
 # FAST-LANE CHECKLIST: (1) DKN-2 to DKN-4 dock ships that both have a probe core, so none can
 # host this; (2) explicit-UT waits; (3) 85 s of 1x, physics range by need; (4) to (5) no
 # burn, no coast; (6) an undock with no docked pair is refused by the seam, no retry
-# (deterministic); (7) count to pin from the green run; (8) about 2.5 min expected;
+# (deterministic); (7) count pinned; (8) about 2.5 min expected;
 # (9) flight_efficiency.py owed.
 # =====================================================================================
 description = "DKN-5: a tug docks by drift with a depot that has no command part, is controlled from its own probe core and undocks; the focus goes with the tug, and each half must get its own recording (todo UNDOCK-FOCUS-MOVE-RECORDS-UNDER-WRONG-VESSEL)."
@@ -67,15 +71,15 @@ D14 = ["kerbin", "sandbox", "scene-flight", "warp-1x"]
 allowedAnomalies = []
 
 [expectations.recordings]
-# The tug, the joined ship and the two halves.
-count = { min = 4, max = 5 }
+# The tug, the joined ship and the two halves; read in `2026-12-23_0854`.
+count = { min = 4, max = 4 }
 
 [expectations.logContracts]
 required = [
   "startrecording recordingId=[0-9a-f]+ already=false",
   "Tree merge created: type=Dock, [\\s\\S]*MISSIONMARK label=dkn5-docked ",
   "partaction applied button=controlfrom pid=[0-9]+ part='probeCoreOcto.v2' ",
-  "MISSIONMARK label=dkn5-docked [\\s\\S]*DeferredUndockBranch: focus moved to the departing vessel pid=[0-9]+ and the half left behind \\(pid=2710525000\\) is the recorded vessel; branching [\\s\\S]*Tree branch created: type=Undock, [\\s\\S]*MISSIONMARK label=dkn5-apart ",
+  "MISSIONMARK label=dkn5-docked [\\s\\S]*Tree branch created: type=Undock, bp=[^\\r\\n]*\\(pid=2710525000\\)[\\s\\S]*Post-switch auto-record armed: vessel='DKN Tug' pid=[0-9]+ tracked=True [\\s\\S]*MISSIONMARK label=dkn5-apart ",
   "committree committed=true",
 ]
 forbidden = [
