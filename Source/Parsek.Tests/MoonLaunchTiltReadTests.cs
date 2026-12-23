@@ -21,7 +21,8 @@ namespace Parsek.Tests
     [Collection("Sequential")]
     public class MoonLaunchTiltReadTests : IDisposable
     {
-        private const string Straight = "minmus-duna-recorded", Parked = "minmus-kpark-duna-recorded";
+        private const string Straight = "minmus-duna-recorded", Parked = "minmus-kpark-duna-recorded",
+            Ground = MoonGroundLoopFixtureTests.Fixture;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private readonly ITestOutputHelper output;
         private StockReaimBodies stock;
@@ -96,7 +97,28 @@ namespace Parsek.Tests
             double c = Math.Cos(lat * Deg);
             Vector3d inSpace = About(Pole, GroundAngle(b, recordedUT) - zup,
                 new Vector3d(c * Math.Cos(lon * Deg), c * Math.Sin(lon * Deg), Math.Sin(lat * Deg)));
-            return About(MoonOrbitNormal(), turnDeg, inSpace).xzy * (b.Radius + alt);
+            return InSpaceTurn(b, turnDeg, inSpace).xzy * (b.Radius + alt);
+        }
+
+        // From the ground, what was flown round Minmus turns about its pole, as that ground does; what was
+        // flown round Kerbin turns with Minmus and then swings onto the point the ship leaves Minmus at.
+        private Vector3d InSpaceTurn(CelestialBody b, double turnDeg, Vector3d v)
+        {
+            if (unit.MoonLaunch.Pad == null)
+                return About(MoonOrbitNormal(), turnDeg, v);
+            if (b.bodyName == "Minmus")
+                return About(Pole, turnDeg, v);
+            double exitUT = unit.MoonLaunch.Pad.MoonExitUT;
+            OrbitSegment after = u.Committed.SelectMany(r => r.OrbitSegments)
+                .First(s => s.bodyName == "Kerbin" && Math.Abs(s.startUT - exitUT) < 60.0);
+            Vector3d ship = new Orbit(after.inclination, after.eccentricity, after.semiMajorAxis, after.longitudeOfAscendingNode,
+                    after.argumentOfPeriapsis, after.meanAnomalyAtEpoch, after.epoch, b).getRelativePositionAtUT(exitUT),
+                moon = stock["Minmus"].orbit.getRelativePositionAtUT(exitUT);
+            Vector3d withMoon = About(MoonOrbitNormal(), turnDeg, ship),
+                leaves = About(MoonOrbitNormal(), turnDeg, moon) + About(Pole, turnDeg, ship - moon);
+            Vector3d side = Vector3d.Cross(withMoon, leaves);
+            double swing = Math.Atan2(side.magnitude, Vector3d.Dot(withMoon, leaves)) / Deg;
+            return About(side.normalized, swing, About(MoonOrbitNormal(), turnDeg, v));
         }
 
         // From where Minmus goes, not from its elements.
@@ -146,6 +168,8 @@ namespace Parsek.Tests
         [InlineData(Straight, 137.0)]
         [InlineData(Parked, 0.0)]
         [InlineData(Parked, 137.0)]
+        [InlineData(Ground, 0.0)]
+        [InlineData(Ground, 137.0)]
         public void EveryReader_PutsABurnWhereTheTurnedFlightPassed(string fixture, double zupAngleDeg)
         {
             Load(fixture, zupAngleDeg);
@@ -181,7 +205,9 @@ namespace Parsek.Tests
                         // Flight: the pair between two samples (Update, then LateUpdate), a lone sample.
                         LoopTurnBack draw = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, p.ut);
                         BodyFixedTurn turn = draw.BodyFixedShiftFor(p.bodyName);
-                        Assert.True(turn.Tilts, "no tilt on " + p.bodyName);
+                        // Over ground that has turned as far as the ship, a sample needs no turn at all.
+                        bool overItsGround = fixture == Ground && p.bodyName == "Minmus";
+                        Assert.True(turn.Tilts != overItsGround, "tilt on " + p.bodyName + ": " + turn.Tilts);
                         ParsekFlight.GhostPosEntry entry = ParsekFlightGhostPositioner.BuildPointPairEntry(
                             body, p, p.altitude, turn, body, section.frames[i + 1], section.frames[i + 1].altitude, turn, 0f,
                             out Vector3d first, out Vector3d second);
@@ -190,6 +216,10 @@ namespace Parsek.Tests
                         entry.t = 1f;
                         Assert.InRange((ParsekFlightGhostPositioner.ResolvePointPairPosition(entry) - second).magnitude, 0.0, 0.01);
                         Near("flight point", turn.WorldPosition(body, p.latitude, p.longitude, p.altitude));
+
+                        // From Minmus's ground the climb is over the ground it was flown over, by the clock alone.
+                        if (overItsGround)
+                            Near("recorded place over the ground", body.GetWorldSurfacePosition(p.latitude, p.longitude, p.altitude));
 
                         // The zone distance and the far watch.
                         Assert.True(positioner.TryResolvePlaybackWorldPosition(index, rec, state, p.ut, out Vector3d read), "no position read");
@@ -241,8 +271,9 @@ namespace Parsek.Tests
 
                         // Where the recorded place itself is now: what a reader that took no tilt would show.
                         BodyFixedTurn seconds = turn.Seconds;
-                        leastUntilted = Math.Min(leastUntilted,
-                            (seconds.WorldPosition(body, p.latitude, p.longitude, p.altitude) - want).magnitude);
+                        if (!overItsGround)
+                            leastUntilted = Math.Min(leastUntilted,
+                                (seconds.WorldPosition(body, p.latitude, p.longitude, p.altitude) - want).magnitude);
                     }
             }
             foreach (string key in worst.Keys.OrderBy(x => x, StringComparer.Ordinal))
@@ -287,6 +318,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(Straight, 0.0)]
         [InlineData(Parked, 137.0)]
+        [InlineData(Ground, 137.0)]
         public void TheMapLineOfABurn_LiesUnderItsMarker(string fixture, double zupAngleDeg)
         {
             Load(fixture, zupAngleDeg);
@@ -305,7 +337,17 @@ namespace Parsek.Tests
                     LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                         index, live, headUT, all, set, new LoopTurnBackBodiesCache());
                     BodyFixedTurn turn = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, leg.bodyName);
-                    Assert.True(turn.Tilts);
+                    Assert.Equal(fixture != Ground || leg.bodyName != "Minmus", turn.Tilts);
+                    // Round Minmus from its ground the turned orbits differ by a turn about the pole.
+                    double poleTurn = 0.0;
+                    if (!turn.Tilts)
+                    {
+                        OrbitSegment? before = rec.OrbitSegments.Where(s => s.bodyName == "Minmus" && s.endUT <= leg.startUT + 1.0)
+                            .OrderByDescending(s => s.endUT).Cast<OrbitSegment?>().FirstOrDefault();
+                        poleTurn = before == null ? theta : GhostTrajectoryPolylineRenderer.AnchorPoleTurnDegrees(rec,
+                            ReaimSegmentAssembler.TurnLaunchConic(before.Value, theta, unit.ReaimPlan.Value.MoonTurnAxis));
+                        Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(poleTurn - theta), 6);
+                    }
                     for (int i = 0; i < leg.PointCount; i++)
                     {
                         double ownUT = leg.recordedUTs[i];
@@ -315,7 +357,7 @@ namespace Parsek.Tests
                             - onTheGround).magnitude, 0.0, 1.0);
                         Assert.InRange((GhostTrajectoryPolylineRenderer.LegDrawPosition(leg, i, turn, turnBack, ownUT - headUT, body)
                             - inSpace).magnitude, 0.0, 1.0);
-                        GhostTrajectoryPolylineRenderer.LegAnchorPlace(leg, i, ownUT, turnBack, 0.0, out double lat, out double lon);
+                        GhostTrajectoryPolylineRenderer.LegAnchorPlace(leg, i, ownUT, turnBack, poleTurn, out double lat, out double lon);
                         Vector3d anchor = body.GetWorldSurfacePosition(lat, lon + GroundAngle(body, ownUT) - GroundAngle(body, live), leg.alts[i]);
                         Assert.InRange((anchor - inSpace).magnitude, 0.0, 1.0);
                         read++;

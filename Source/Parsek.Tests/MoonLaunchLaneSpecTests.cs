@@ -185,9 +185,9 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// The loop from Minmus's ground: its stops lie on the pad, inside the wait, on the burn after it,
-        /// each side of every edge and on the capture burn, on launch 0 and 1. The wait of each launch is in
-        /// the offsets, so a change of it reds here and not in flight.
+        /// The loop from Minmus's ground: its stops lie on the pad, on the burn out of Minmus orbit, each side
+        /// of every edge and on the capture burn, on launch 0 and 1. No launch waits, so every stop is the
+        /// recorded time after its own launch; a change of a launch time reds here and not in flight.
         /// </summary>
         [Fact]
         public void TheGroundLaneStopsWhereTheUnitSays_AndItsPatternsReadTheCodesOwnLines()
@@ -214,13 +214,12 @@ namespace Parsek.Tests
                 double moonExitUT = pad.MoonExitUT, planetExitUT = u.Plan.RecordedSoiExitUT, targetEntryUT = u.Plan.RecordedArrivalUT;
 
                 double Launch(long k) => k * unit.CadenceSeconds + unit.MoonLaunch.LaunchOffsetSeconds(k);
-                double Off(long k, double recordedUT) => Launch(k) + (recordedUT - unit.SpanStartUT)
-                    + (recordedUT > pad.ParkEndUT ? unit.MoonLaunch.WindowAt(k).WaitSeconds : 0.0);
-                double InWait(long k) => Launch(k) + (pad.RevolutionStartUT - unit.SpanStartUT) + unit.MoonLaunch.WindowAt(k).WaitSeconds / 2.0;
+                double Off(long k, double recordedUT) => Launch(k) + (recordedUT - unit.SpanStartUT);
+                Assert.All(new long[] { 0, 1 }, k => Assert.True(
+                    unit.MoonLaunch.WindowAt(k).WaitSeconds == 0.0 && unit.MoonLaunch.WindowAt(k).TurnDegrees != 0.0));
                 var want = new[]
                 {
                     (Off: 2.0, Dwell: 68, Body: "Minmus", Cycle: 0L),
-                    (Off: InWait(0), Dwell: 12, Body: "Minmus", Cycle: 0L),
                     (Off: Off(0, burnUT) - 20.0, Dwell: 60, Body: "Minmus", Cycle: 0L),
                     (Off: Off(0, moonExitUT) - 60.0, Dwell: 12, Body: "Minmus", Cycle: 0L),
                     (Off: Off(0, moonExitUT) + 60.0, Dwell: 12, Body: "Kerbin", Cycle: 0L),
@@ -230,7 +229,6 @@ namespace Parsek.Tests
                     (Off: Off(0, targetEntryUT) + 180.0, Dwell: 12, Body: "Duna", Cycle: 0L),
                     (Off: Off(0, captureBurnUT) - 20.0, Dwell: 60, Body: "Duna", Cycle: 0L),
                     (Off: Off(1, liftoffUT) - 6.0, Dwell: 12, Body: "Minmus", Cycle: 1L),
-                    (Off: InWait(1), Dwell: 12, Body: "Minmus", Cycle: 1L),
                     (Off: Off(1, burnUT) + 6.0, Dwell: 12, Body: "Minmus", Cycle: 1L),
                     (Off: Off(1, moonExitUT) - 60.0, Dwell: 12, Body: "Minmus", Cycle: 1L),
                     (Off: Off(1, moonExitUT) + 60.0, Dwell: 12, Body: "Kerbin", Cycle: 1L),
@@ -238,7 +236,6 @@ namespace Parsek.Tests
                     (Off: Off(1, planetExitUT) + 180.0, Dwell: 12, Body: "Sun", Cycle: 1L),
                 };
                 output.WriteLine(id + ": " + string.Join(" ", want.Select(w => Math.Round(w.Off).ToString("F0", IC))));
-                output.WriteLine("waits " + unit.MoonLaunch.WindowAt(0).WaitSeconds.ToString("R", IC) + " " + unit.MoonLaunch.WindowAt(1).WaitSeconds.ToString("R", IC));
 
                 string spec = Spec(id);
                 Assert.Contains("saveTemplate       = \"fixtures/saves/" + fixture + "\"", spec);
@@ -255,16 +252,10 @@ namespace Parsek.Tests
                         Assert.Equal(want[i].Cycle, cycle);
                         OrbitSegment? leg = legs.Where(s => s.startUT <= loopUT + 0.5).OrderByDescending(s => s.startUT).Cast<OrbitSegment?>().FirstOrDefault();
                         Assert.Equal(want[i].Body, leg?.bodyName ?? "Minmus"); // before any orbit it is on the ground or climbing
-                        if (i == 1 || i == 11)
-                        {
-                            Assert.InRange(loopUT, pad.RevolutionStartUT, pad.ParkEndUT);
-                            // Without the wait the ship would be past its burn by now.
-                            Assert.True(at - Launch(cycle) > burnEndUT - unit.SpanStartUT);
-                        }
                     }
                 }
 
-                // Both windows build, and the burn after the wait is drawn from the recorded launch.
+                // Both windows build, and the burn out of Minmus orbit is drawn from the recorded launch.
                 Recording transfer = u.Committed[u.TransferMemberIndex];
                 ReaimMemberKey key = unit.ResolveReaimMemberKey(transfer.RecordingId, transfer.OrbitSegments);
                 var good = new List<string>(logLines);
@@ -276,20 +267,19 @@ namespace Parsek.Tests
                         key, transfer, u.Plan, u.Schedule, w, out long _));
                     IPlaybackTrajectory source = ReaimedTrajectory.DrawnSourceAt(drawn, burnUT + 10.0);
                     Assert.NotNull(source);
+                    good.AddRange(logLines); // the window's own turn
                     logLines.Clear();
                     GhostPlaybackLogic.LogRecordedLaunchDraw(source, new GhostPlaybackState
                         { loopCycleIndex = w, lastInterpolatedBodyName = "Minmus", lastInterpolatedAltitude = 40450.0 }, burnUT + 10.0);
                     good.AddRange(logLines);
-                    double wait = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, burnUT + 10.0, w);
-                    Assert.Equal(unit.MoonLaunch.WindowAt(w).WaitSeconds, wait, 6);
-                    good.Add("[Parsek][VERBOSE][Engine] launch side after a wait at the moon: #2 rec=" + transfer.RecordingId + " cycle=" + w.ToString(IC)
-                        + " bodyFixedShift=" + wait.ToString("F1", IC) + "s keeps the recorded samples on their orbit, loopUT=5291967.1");
+                    Assert.Equal(0.0, GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, burnUT + 10.0, w));
                 }
                 string rec = transfer.RecordingId;
-                good.Add(Crossing(rec, "u0", "Minmus", "Kerbin", "jump", 0.158));
-                good.Add(Crossing(rec, "u1", "Minmus", "Kerbin", "jump", 0.136));
-                good.Add(Crossing(rec, "u0", "Kerbin", "Sun", "jump", 1.0));
-                good.Add(Crossing(rec, "u1", "Kerbin", "Sun", "jump", 1.0));
+                foreach (string cycle in new[] { "u0", "u1" })
+                {
+                    good.Add(Crossing(rec, cycle, "Minmus", "Kerbin", "clean", 0.0046));
+                    good.Add(Crossing(rec, cycle, "Kerbin", "Sun", "clean"));
+                }
                 good.Add(Crossing(rec, "u0", "Sun", "Duna", "clean"));
                 string[] flightOnly = { "missionconfig applied:", "re-aimed transfer ready:", "Orbit-turned re-aim ghost placed", "\\[FarWatch\\]" };
                 List<string> required = Patterns(spec, "required"), forbidden = Patterns(spec, "forbidden");
@@ -299,23 +289,26 @@ namespace Parsek.Tests
                     Assert.False(good.Any(l => Regex.IsMatch(l, p)), "a good run writes " + p);
                 Assert.DoesNotMatch("rec(Id|ordingId)?=[0-9a-f]{32}", spec);
 
-                // Minmus further out of place than a wait may leave it, an edge nobody measured, a launch that
-                // did not wait, and today's look are all caught.
+                // A step at any edge (what the flight of 2026-12-23 showed), an edge nobody measured, a launch
+                // that waits or does not turn, a watch on a row that is over, and today's look are all caught.
                 foreach (string cycle in new[] { "u0", "u1" })
-                {
-                    Assert.Contains(forbidden, p => Regex.IsMatch(Crossing(rec, cycle, "Minmus", "Kerbin", "jump", 0.2253), p));
-                    Assert.Contains(forbidden, p => Regex.IsMatch(Crossing(rec, cycle, "Minmus", "Kerbin", "jump", 12.5), p));
-                    foreach ((string from, string to) in new[] { ("Minmus", "Kerbin"), ("Kerbin", "Sun") })
+                    foreach ((string from, string to, double ratio) in new[] { ("Minmus", "Kerbin", 0.136), ("Kerbin", "Sun", 1.0) })
                     {
-                        string line = Crossing(rec, cycle, from, to, "jump", 0.1);
+                        Assert.Contains(forbidden, p => Regex.IsMatch(Crossing(rec, cycle, from, to, "jump", ratio), p));
+                        string line = Crossing(rec, cycle, from, to, "clean");
                         Assert.Contains(required, p => Regex.IsMatch(line, p));
-                        Assert.DoesNotContain(required, p => Regex.IsMatch(line.Replace("verdict=jump", "verdict=unmeasured"), p));
+                        Assert.DoesNotContain(required, p => Regex.IsMatch(line.Replace("verdict=clean", "verdict=unmeasured"), p));
                     }
-                }
+                // A hair over the census's own limit is no step to see.
+                string small = Crossing(rec, "u0", "Minmus", "Kerbin", "jump", 0.0058);
+                Assert.True(required.Any(p => Regex.IsMatch(small, p)) && !forbidden.Any(p => Regex.IsMatch(small, p)));
+                Assert.Contains(forbidden, p => Regex.IsMatch("launch side after a wait at the moon: #2 rec=a cycle=0 bodyFixedShift=41284.9s", p));
+                Assert.Contains(forbidden, p => Regex.IsMatch("moon turn not eligible reason=switch-off", p));
+                Assert.Contains(forbidden, p => Regex.IsMatch("[FarWatch] ghost deviation over the watch samples=0 skips=2400 maxGhostDevM=n/a", p));
                 Assert.Contains(forbidden, p => Regex.IsMatch(Crossing(rec, "u0", "Sun", "Duna", "jump"), p));
                 Assert.Contains(forbidden, p => Regex.IsMatch(MoonLaunchPlanner.FormatDecision(
                     "m", "Minmus", "Kerbin", "Duna", moonExitUT, MoonLaunchPlanner.DeclineSampledParking, null), p));
-                Assert.Equal(2, required.Count(p => p.StartsWith("launch side after a wait at the moon", StringComparison.Ordinal)));
+                Assert.Equal(3, required.Count(p => p.Contains("match=True rec=#")));
             }
         }
 

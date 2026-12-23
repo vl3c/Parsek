@@ -331,21 +331,103 @@ namespace Parsek.Tests
             Assert.Equal("touches-ground-a-tilted-turn-would-move Kerbin", From("Minmus", "Kerbin"));
         }
 
-        // The launch from Minmus's ground waits round Minmus and is counted in whole orbits of it: nothing
-        // turns.
+        // From Minmus's ground the launches are the times its ground and Minmus have turned alike, and what was
+        // flown round each body turns about its own axis.
+        // catches: a launch the pad is not back under the climb for, a wait beside a turn, a moon turned with the
+        // ship it leaves behind.
         [Fact]
-        public void FromTheGroundOfMinmus_NothingTurns()
+        public void FromTheGroundOfMinmus_EveryWindowTurnsWithTheGround()
         {
-            using (new StockReaimBodies())
+            using (var stock = new StockReaimBodies())
             {
                 MoonLaunchFixture.Chain c = MoonLaunchFixture.BuildChain(new MoonLaunchFixture.Options { Moon = "Minmus", StartFrom = MoonLaunchFixture.Start.Surface });
                 Listen();
                 Assert.True(BuildCommitted(c, "minmusground", out GhostPlaybackLogic.LoopUnit unit));
-                Assert.NotNull(unit.MoonLaunch.Pad);
-                Assert.Null(unit.MoonLaunch.Turns);
-                Assert.False(unit.ReaimPlan.Value.MoonTurnEligible);
-                Assert.Contains(lines, l => l.Contains("moon turn not eligible reason=waits-at-the-moon"));
+                Assert.Contains(lines, l => l.Contains("moon turn ELIGIBLE (Minmus, about its own orbit, from its ground): window 0 turn="));
+                MoonPadWait pad = unit.MoonLaunch.Pad;
+                double day = pad.PadDaySeconds, period = unit.MoonLaunch.MoonPeriodSeconds;
+                LaunchTurnAxis axis = unit.ReaimPlan.Value.MoonTurnAxis;
+                Assert.Equal("Minmus", axis.GroundMoon);
+                Vector3d leaves = new Vector3d(axis.MoonAtExit.x + axis.ShipAtExit.x, axis.MoonAtExit.y + axis.ShipAtExit.y, axis.MoonAtExit.z + axis.ShipAtExit.z);
+                for (long k = 0; k <= 10; k++)
+                {
+                    MoonWindow w = unit.MoonLaunch.WindowAt(k);
+                    Assert.Equal(0.0, w.WaitSeconds);
+                    Assert.NotEqual(0.0, w.TurnDegrees);
+                    double shift = unit.LaunchUTForCycle(k) - unit.SpanStartUT;
+                    Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(shift / day * 360.0 - w.TurnDegrees), 5);
+                    Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(shift / period * 360.0 - w.TurnDegrees), 5);
+                    // The orbit round Kerbin starts straight under the point the ship leaves Minmus at; only the
+                    // distance from Kerbin differs, by a few hundredths of Minmus's sphere at most.
+                    Vector3d want = TrajectoryMath.AxisTurn.About(axis.Normal, w.TurnDegrees).Rotate(axis.MoonAtExit)
+                        + TrajectoryMath.AxisTurn.About(new Vector3d(0, 0, 1), w.TurnDegrees).Rotate(axis.ShipAtExit);
+                    Vector3d starts = axis.Turn(w.TurnDegrees, "Kerbin").Rotate(leaves);
+                    double off = (starts - want).magnitude / stock["Minmus"].sphereOfInfluence;
+                    Assert.InRange(OrbitDepartureTurn.AngleDeg(starts, want), 0.0, 1e-5);
+                    Assert.True(off < 0.05, "window " + k + " starts " + off.ToString("R", CultureInfo.InvariantCulture) + " SOI off");
+                    Assert.True(k == 0 || unit.LaunchUTForCycle(k) > unit.LaunchUTForCycle(k - 1));
+                }
             }
+        }
+
+        // The wanted launch goes to the nearest step the ground allows, then to the next nearest, then declines.
+        [Theory]
+        [InlineData(1040.0, 0, 1000.0, 10)]
+        [InlineData(1060.0, 0, 1100.0, 11)]
+        [InlineData(1040.0, 1, 1100.0, 11)]
+        [InlineData(1060.0, 1, 1000.0, 10)]
+        [InlineData(1040.0, 2, double.NaN, 0)]
+        public void OnStep_TakesTheNearestLaunchTheGroundAllows(double wantedShift, int refused, double launch, int step)
+        {
+            const double whole = 300.0, period = 5000.0;
+            var asked = new List<double>();
+            var ground = new MoonGroundSteps(100.0, k => whole, ut =>
+            {
+                asked.Add(ut);
+                return asked.Count <= refused ? new MoonTurnAnswer { Decline = "no-" + asked.Count } : new MoonTurnAnswer { PsiDeg = 1.0 };
+            });
+            MoonWindowTurn got = MoonLaunchTurns.OnStep(
+                new MoonWindowTurn { TurnDegrees = 9.0, ShiftSeconds = wantedShift - whole }, 70000.0, whole, period, ground);
+            if (double.IsNaN(launch))
+            {
+                Assert.Equal("no-1", got.Decline);
+                Assert.Equal(0.0, got.TurnDegrees);
+                Assert.Equal(new[] { 70700.0, 70800.0 }, asked);
+                return;
+            }
+            Assert.Null(got.Decline);
+            Assert.Equal(launch - whole, got.ShiftSeconds, 9);
+            Assert.Equal(OrbitArrivalTurn.Wrap180(step * 100.0 / period * 360.0), got.TurnDegrees, 9);
+            Assert.Equal(70000.0 + launch - whole, asked[asked.Count - 1], 9);
+        }
+
+        // catches: the step taken for a moon that turns the other way, or its own day for the planet's.
+        [Theory]
+        [InlineData(40400.0, 1077310.52, 41974.0)]
+        [InlineData(-40400.0, 1077310.52, 38939.8)]
+        public void TurnStep_IsTheMoonsDayAsThePlanetSeesIt(double day, double period, double step)
+        {
+            var pad = new MoonPadWait(day, 3000.0, 10.0, 20.0);
+            Assert.Equal(Math.Abs(day), pad.PadDaySeconds);
+            double s = pad.TurnStepSeconds(period);
+            Assert.InRange(s, step - 1.0, step + 1.0);
+            Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(s / day * 360.0 - s / period * 360.0), 6);
+        }
+
+        [Fact]
+        public void TheShortestSwing_AndAFrameTurned()
+        {
+            var x = new Vector3d(1, 0, 0);
+            var z = new Vector3d(0, 0, 1);
+            var to = new Vector3d(0, 3, 0);
+            TrajectoryMath.AxisTurn swing = TrajectoryMath.AxisTurn.Shortest(x, to);
+            Assert.InRange((swing.Rotate(x) - new Vector3d(0, 1, 0)).magnitude, 0.0, 1e-12);
+            Assert.InRange((swing.Rotate(z) - z).magnitude, 0.0, 1e-12);
+            Assert.InRange((TrajectoryMath.AxisTurn.Shortest(x, x * 2.0).Rotate(to) - to).magnitude, 0.0, 1e-12);
+            // A turn about x, read in a frame that itself stands turned 90 degrees about the pole, is about -y.
+            Vector3d seen = TrajectoryMath.AxisTurn.About(x, 90.0).InFrameAt(90.0).Rotate(z);
+            Vector3d want = TrajectoryMath.AxisTurn.About(new Vector3d(0, -1, 0), 90.0).Rotate(z);
+            Assert.InRange((seen - want).magnitude, 0.0, 1e-12);
         }
 
         private static bool BuildCommitted(MoonLaunchFixture.Chain c, string id, out GhostPlaybackLogic.LoopUnit unit)
