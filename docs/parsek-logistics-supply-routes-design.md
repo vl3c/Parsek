@@ -1134,7 +1134,7 @@ Inventory delivery also has loaded and unloaded paths. For loaded vessels, use s
 
 ## 8. Transfer Window Scheduling
 
-**Which section holds today:** a route between two stations is timed by the method of 8.3 (round one body, built and switched on) and 8.4 (between bodies, ruled, not built). A route from the ground follows its mission's launch windows (0.9). 8.1 and 8.2 are the first design.
+**Which section holds today:** a route between two stations is timed by the method of 8.3 (round one body, built and switched on) and 8.4 (between bodies, ruled, not built). A route from the ground to a station round the same body leaves whenever the station passes (8.5, built); any other route from the ground follows its mission's launch windows (0.9). 8.1 and 8.2 are the first design.
 
 ### 8.1 Synodic period computation
 
@@ -1201,6 +1201,23 @@ Status 2026-12-23: built and switched on, the fuel charge (rule 7) with it. Sums
 3. It circles round B's body until the real Station B is in place, and docks.
 4. Circling is free at both ends. Extra fuel, at most 2% of the trip's own, is only for a trip that starts or ends at a moon of another planet: it may leave a little early or late so that the moon is in its place too.
 5. A trip that takes longer than the wait for its next window leaves at every window, so several ships are under way at once (owner ruling 2026-12-20).
+
+### 8.5 From the ground to a station round the same body: the ship leaves when the station passes
+
+**OWNER RULINGS 2026-12-23: 17:13Z (card "No, wait for the exact moment"): a ship launched from the ground does not circle. 17:31Z (card "Yes, launch when it passes"): it leaves when the station stands over the launch site as recorded, and the whole path is turned with the ground.** It replaces waiting for a turn of the planet at which the station is back at its recorded place in space, which came every few days.
+
+The rule as the player meets it:
+
+1. The ship leaves its real launch place whenever the station then stands to that place as it did in the recorded flight. For a station 150 km over Kerbin that is every 40 minutes; Kerbin's own turn no longer matters.
+2. The whole recorded flight is turned with the planet. Takeoff, climb, fallen stages and a landing on the same planet stay exactly over the ground they were recorded over (Vlad, 17:10Z: "make sure that we keep the exact ground origin and destination points"). The orbits between them are drawn turned by the same angle.
+3. No extra fuel, no extra laps: the flight takes exactly as long as the recorded one.
+4. A station on a stretched or tilted orbit does not pass at quite the same place each time. A pass counts when the station is early or late by no more than its own margin, and beside the recorded place by no more than the ship can move over on its recorded approach with 2% of the station's speed. The other passes are left out. No fuel is charged for moving over.
+5. Where so few passes count that waiting for the station's recorded place in space would bring launches more often, the route keeps that wait.
+6. One ship at a time, as in 8.3: the next one leaves on the first good pass after the last one's run has ended.
+
+These routes keep their launch windows for now: a second station on the way, a stop on the ground on the way (its docked time is cut short, which would move the station against the ground), a flight that leaves the planet. A flight recorded without an approach measured against the station ends as far from the live station's port as the station passes beside its recorded place, at most the limit of rule 4.
+
+Status 2026-12-23: built. Sums, drawing and tests: `docs/dev/plans/plan-route-catch-up-hop.md` section 9.
 
 ---
 

@@ -23,6 +23,10 @@ namespace Parsek
     // ground ending's body as surface-coupled. A moon passed on the way down is orbit-only for the
     // set, so its leg takes the fall body's shift, never the moon's own (it would undo the turn).
     //
+    // A loop whose launches turn with the planet (LoopTurnBackBodies.TurnsWithGround: a flight from
+    // the ground, launched whenever its station passes) turns every conic the same way, recorded
+    // coasts and orbits included.
+    //
     // Only an Orbit built for display takes the turn. Stored segments, cache identities and
     // the comparisons against recorded segments keep reading the raw segment.
     internal static partial class GhostPlaybackLogic
@@ -44,7 +48,8 @@ namespace Parsek
         /// the loop epoch shift) behind the live clock: non-zero only for a loop replay (an offset
         /// of at least <see cref="LoopTurnBack.MinSeconds"/>) of a segment that is part of a
         /// predicted path ending on the ground of its own body, or passing a moon that stands over
-        /// that ground (<see cref="ResolveTailTurnBody"/>, whose body also gives the shift).
+        /// that ground (<see cref="ResolveTailTurnBody"/>, whose body also gives the shift), or
+        /// of any segment of a loop that turns whole (<see cref="LoopTurnBack.TurnsWithGround"/>).
         /// </summary>
         internal static double ResolveMapTailPlanetTurnSeconds(
             IPlaybackTrajectory traj, OrbitSegment segment, double replayOffsetSeconds,
@@ -57,7 +62,8 @@ namespace Parsek
                 traj, segment, isReplay: true, playbackUT: -replayOffsetSeconds, currentUT: 0.0,
                 bodyFixedShiftSeconds: MapBodyFixedShiftSeconds(
                     // The body it ends on the ground of never takes a launch turn: the shift is all of it.
-                    turnBack, ResolveTailTurnBody(traj, segment) ?? segment.bodyName).Seconds);
+                    turnBack, ResolveTailTurnBody(traj, segment) ?? segment.bodyName).Seconds,
+                turnsWithGround: turnBack.TurnsWithGround);
         }
 
         /// <summary>
@@ -91,8 +97,8 @@ namespace Parsek
         /// replay of a ground-ending predicted segment
         /// (<see cref="ResolveMapTailPlanetTurnSeconds"/>, <see cref="TurnOrbitSegmentWithPlanet"/>),
         /// the segment itself otherwise. <paramref name="site"/> names the seed site in the
-        /// <c>Map conic turned with the planet</c> line (Verbose, rate-limited per site and
-        /// recording), printed only when the copy is turned.
+        /// <c>Map conic turned with the planet</c> line (Verbose, rate-limited per site,
+        /// recording and segment), printed only when the copy is turned.
         /// </summary>
         internal static OrbitSegment TurnMapTailSegment(
             IPlaybackTrajectory traj, OrbitSegment segment, double replayOffsetSeconds,
@@ -130,9 +136,10 @@ namespace Parsek
             public double EndUT;
         }
 
-        private static readonly LogKeyCache<ValueTuple<string, string>> MapTailTurnLogKeys =
-            new LogKeyCache<ValueTuple<string, string>>("GhostMap",
-                k => "map-tail-turn|" + (k.Item1 ?? "?") + "|" + (k.Item2 ?? "(none)"));
+        private static readonly LogKeyCache<ValueTuple<string, string, double>> MapTailTurnLogKeys =
+            new LogKeyCache<ValueTuple<string, string, double>>("GhostMap",
+                k => "map-tail-turn|" + (k.Item1 ?? "?") + "|" + (k.Item2 ?? "(none)") + "|"
+                    + k.Item3.ToString("F1", CultureInfo.InvariantCulture));
 
         private static readonly Func<MapTailTurnLog, string> MapTailTurnFormatter = FormatMapTailTurnLine;
 
@@ -149,7 +156,7 @@ namespace Parsek
             string site, string recordingId, OrbitSegment raw, OrbitSegment turned, double turnSeconds)
         {
             ParsekLog.VerboseRateLimitedComposed("GhostMap",
-                MapTailTurnLogKeys.Get(new ValueTuple<string, string>(site, recordingId)),
+                MapTailTurnLogKeys.Get(new ValueTuple<string, string, double>(site, recordingId, raw.startUT)),
                 new MapTailTurnLog
                 {
                     Site = site,

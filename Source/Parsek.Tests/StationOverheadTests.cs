@@ -1,0 +1,403 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Parsek.Display;
+using Parsek.Logistics;
+using Xunit;
+using F = Parsek.Tests.DockBranchStationConstraintTests;
+using L = Parsek.Tests.LoopedDockFlightFixTests;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// A flight from the ground to a station round the same body leaves whenever the station passes
+    /// the launch site as recorded, the whole flight turned with the planet (<see cref="StationOverhead"/>,
+    /// docs/dev/plans/plan-route-catch-up-hop.md section 9): on made-up orbits, and over the recorded
+    /// pad-to-depot route (`depot-route-recorded`).
+    /// </summary>
+    [Collection("Sequential")]
+    public class StationOverheadTests : IDisposable
+    {
+        private const string Leaf = "depot-route-recorded";
+        private const string BackingTree = "c9ef80ee91b34de2b3717a4fb8bd1226";
+        private const uint DepotPid = 3620499050u;
+        private const double KerbinTurnSeconds = 21549.425;
+        private const double Tau = 2.0 * Math.PI;
+
+        public StationOverheadTests() => Reset();
+
+        public void Dispose()
+        {
+            Reset();
+            ParsekLog.SuppressLogging = true;
+        }
+
+        private static void Reset()
+        {
+            StationLadder.GroundLaunchesTurnForTesting = null;
+            StationLaunchCommitment.ResetForTesting();
+            StationLockMemo.ResetForTesting();
+            StationLoopCancel.ResetForTesting();
+            VesselNameStore.ResetForTesting();
+            VesselNameStore.EnsureLaunchIdentityLinkRuleInstalled();
+            TrajectoryMath.FrameTransform.ResetForTesting();
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+            RecordingStore.SuppressLogging = true;
+            RecordingStore.ResetForTesting();
+        }
+
+        // ---- made-up orbits ----
+
+        private static StationLiveOrbit Station(double altitude, double e = 0.0, double inclination = 0.0)
+            => new StationLiveOrbit
+            {
+                Found = true, LaunchGuid = "g", Packed = true,
+                BodyGravParameter = StationMeetingPointTests.KerbinMu,
+                BodyRadius = StationMeetingPointTests.KerbinRadius,
+                BodyHasAtmosphere = true, BodyAtmosphereDepth = 70000.0,
+                Elements = new OrbitSegment
+                {
+                    bodyName = "Kerbin", semiMajorAxis = StationMeetingPointTests.KerbinRadius + altitude,
+                    eccentricity = e, inclination = inclination, longitudeOfAscendingNode = 40.0,
+                    argumentOfPeriapsis = 25.0, meanAnomalyAtEpoch = 0.7, epoch = 100.0,
+                },
+            };
+
+        private const double MeetingUT = 6000.0;
+
+        // A flight that met this very station at MeetingUT.
+        private static StationMeetingPoint MeetingOf(StationLiveOrbit s)
+        {
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                s.Elements, s.BodyGravParameter, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            return new StationMeetingPoint
+            {
+                BodyName = "Kerbin", UT = MeetingUT, Inertial = orbit.GetPositionAtUT(MeetingUT),
+            };
+        }
+
+        private static StationOverhead Build(StationLiveOrbit s, double bias = 0.0, double lead = 600.0)
+        {
+            StationOverhead o = StationOverhead.TryBuild(
+                MeetingOf(s), s, StationMeetingPointTests.Bodies("Kerbin").Value, bias, 20.0, lead, out string reason);
+            Assert.True(o != null, reason);
+            return o;
+        }
+
+        // catches: a grid on the station's own lap, or one that counts the planet's turn the wrong
+        // way. A station 150 km up passes the launch site every 40 minutes, not every 36.
+        [Fact]
+        public void ARoundStationOverTheEquator_PassesOncePerLapPlusTheTurn_AndEveryPassIsGood()
+        {
+            StationOverhead o = Build(Station(150000.0));
+            double lap = Tau * Math.Sqrt(Math.Pow(750000.0, 3) / StationMeetingPointTests.KerbinMu);
+            Assert.Equal(1.0 / (1.0 / lap - 1.0 / KerbinTurnSeconds), o.PeriodSeconds, 3);
+            Assert.InRange(o.PeriodSeconds, 2380.0, 2450.0);
+            Assert.Equal(1.0, o.UsableShare);
+            for (int k = 0; k < 500; k++)
+            {
+                Assert.True(o.TryReadPass(k * o.PeriodSeconds, out double leftover, out double miss));
+                Assert.InRange(leftover, -1e-3, 1e-3);
+                Assert.InRange(miss, 0.0, 1.0);
+            }
+        }
+
+        [Fact]
+        public void AStationFlyingTheOtherWay_PassesMoreOften()
+        {
+            StationOverhead o = Build(Station(150000.0, 0.0, 180.0));
+            double lap = Tau * Math.Sqrt(Math.Pow(750000.0, 3) / StationMeetingPointTests.KerbinMu);
+            Assert.Equal(1.0 / (1.0 / lap + 1.0 / KerbinTurnSeconds), o.PeriodSeconds, 3);
+            Assert.True(o.TryReadPass(7 * o.PeriodSeconds, out double leftover, out double miss));
+            Assert.InRange(leftover, -1e-3, 1e-3);
+            Assert.InRange(miss, 0.0, 1.0);
+        }
+
+        // catches: the station's head start on the recording read with the wrong sign or left on the
+        // station's own clock. Here it runs 300 s ahead of the flight that met it.
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(180.0)]
+        public void AStationAheadOfTheRecording_IsMetWhereItReallyIs(double inclination)
+        {
+            StationLiveOrbit s = Station(150000.0, 0.0, inclination);
+            StationMeetingPoint meeting = MeetingOf(s);
+            double n = Math.Sqrt(s.BodyGravParameter / Math.Pow(s.Elements.semiMajorAxis, 3));
+            s.Elements.meanAnomalyAtEpoch += 300.0 * n;
+            StationOverhead o = StationOverhead.TryBuild(
+                meeting, s, StationMeetingPointTests.Bodies("Kerbin").Value, 300.0, 20.0, 600.0, out _);
+            Assert.NotNull(o);
+            for (int k = -3; k < 40; k++)
+            {
+                Assert.True(o.TryReadPass(k * o.PeriodSeconds - o.BiasSeconds, out double leftover, out double miss));
+                Assert.InRange(leftover, -1e-3, 1e-3);
+                Assert.InRange(miss, 0.0, 1.0);
+            }
+        }
+
+        // The pass read here is the one the "station moved" rule reads: the same turned meeting
+        // point, handed to that rule, gives the same distance and the same head start.
+        [Theory]
+        [InlineData(0.0103, 0.09)]
+        [InlineData(0.003, 0.6)]
+        public void TheReadPass_IsTheOneTheMovedRuleReads(double e, double inclination)
+        {
+            StationLiveOrbit s = Station(110000.0, e, inclination);
+            StationMeetingPoint meeting = MeetingOf(s);
+            StationOverhead o = Build(s);
+            for (int k = 1; k < 25; k++)
+            {
+                double offset = k * o.PeriodSeconds;
+                double a = Tau * offset / KerbinTurnSeconds;
+                StationMeetingPoint turned = meeting;
+                turned.UT += offset;
+                turned.Inertial = new Vector3d(
+                    Math.Cos(a) * meeting.Inertial.x - Math.Sin(a) * meeting.Inertial.y,
+                    Math.Sin(a) * meeting.Inertial.x + Math.Cos(a) * meeting.Inertial.y, meeting.Inertial.z);
+                StationOrbitMatchResult m = StationOrbitMatch.Classify(turned, "g", s);
+                Assert.True(o.TryReadPass(offset, out double leftover, out double miss));
+                Assert.InRange(leftover - m.BiasSeconds, -0.05, 0.05);
+                Assert.InRange(miss - m.MissDistanceMeters, -5.0, 5.0);
+            }
+        }
+
+        // catches: a tilted or stretched station taken on every pass, the ship then docking where
+        // it is not.
+        [Fact]
+        public void ATiltedStation_IsLeftOutWhereItPassesTooFarAway()
+        {
+            StationOverhead slightly = Build(Station(150000.0, 0.0, 0.1));
+            Assert.Equal(1.0, slightly.UsableShare);
+            StationOverhead steeply = Build(Station(150000.0, 0.0, 20.0));
+            Assert.InRange(steeply.UsableShare, 0.0, 0.2);
+            Assert.Contains(Enumerable.Range(1, 60), k => double.IsNaN(steeply.LeftoverOrNaN(k * steeply.PeriodSeconds)));
+            // No time to move across: only the passes a moved station would still count as in place.
+            StationOverhead noLead = Build(Station(150000.0, 0.0, 0.1), 0.0, 0.0);
+            Assert.InRange(noLead.MissLimitMeters, 300.0, 900.0);
+            Assert.InRange(noLead.UsableShare, 0.01, 0.8);
+        }
+
+        private static PhaseConstraint Ground(string body) => new PhaseConstraint
+        {
+            Kind = ConstraintKind.Rotation, BodyName = body, PeriodSeconds = KerbinTurnSeconds,
+        };
+
+        private static PhaseConstraint Orbiting(string body) => new PhaseConstraint
+        {
+            Kind = ConstraintKind.VesselOrbital, BodyName = body, PeriodSeconds = 2400.0, AnchorVesselPid = DepotPid,
+            StationLocked = true, StationToleranceSeconds = 20.0, PhaseOffsetSeconds = 5000.0,
+        };
+
+        [Fact]
+        public void OnlyALaunchToOneStationRoundTheSameBody_Turns()
+        {
+            bool Is(params PhaseConstraint[] c) => StationOverhead.IsGroundLaunchToStation(c, "Kerbin", out _);
+            Assert.True(Is(Ground("Kerbin"), Orbiting("Kerbin")));
+            Assert.True(StationOverhead.IsGroundLaunchToStation(
+                new[] { Orbiting("Kerbin"), Ground("Kerbin") }, "Kerbin", out PhaseConstraint station));
+            Assert.Equal(DepotPid, station.AnchorVesselPid);
+            Assert.False(Is(Orbiting("Kerbin")));
+            Assert.False(Is(Ground("Kerbin"), Orbiting("Mun")));
+            Assert.False(Is(Ground("Mun"), Orbiting("Mun")));
+            Assert.False(Is(Orbiting("Kerbin"), Orbiting("Kerbin")));
+            Assert.False(Is(Ground("Kerbin"), Orbiting("Kerbin"), Orbiting("Kerbin")));
+            PhaseConstraint free = Orbiting("Kerbin");
+            free.StationLocked = false;
+            Assert.False(Is(Ground("Kerbin"), free));
+        }
+
+        // catches: a chain with no good pass timed to the station alone, from a launch site that is
+        // not under it. It waits, and searches on once the clock is there.
+        [Fact]
+        public void WithNoGoodPass_TheChainWaitsAndSearchesOn()
+        {
+            // Ten kilometres higher than the flight met it, and no time to move across: no pass fits.
+            StationLiveOrbit s = Station(160000.0);
+            StationOverhead o = StationOverhead.TryBuild(
+                MeetingOf(Station(150000.0)), s, StationMeetingPointTests.Bodies("Kerbin").Value, 0.0, 1e-9, 0.0, out _);
+            Assert.NotNull(o);
+            PhaseConstraint station = Orbiting("Kerbin");
+            Assert.True(StationLadder.TryBuildOverheadSchedule(
+                station, o, 1000.0, 9000.0, out MissionRelaunchSchedule sched, 5000.0, null, default, "t"));
+            Assert.True(sched.IsPendingNoLaunch);
+            double again = sched.NoLaunchScannedUntilUT;
+            Assert.False(sched.TryGetLadderLaunchAfter(again + 1.0, out _));
+            Assert.True(sched.NoLaunchScannedUntilUT > again);
+        }
+
+        // ---- the recorded route ----
+
+        private static MissionRelaunchSchedule Schedule(
+            out GhostPlaybackLogic.LoopUnit unit, out StationLiveOrbit depot,
+            Action<Route> change = null, Func<StationLiveOrbit, StationLiveOrbit> move = null)
+            => Schedule(out unit, out depot, out _, out _, change, move);
+
+        private static MissionRelaunchSchedule Schedule(
+            out GhostPlaybackLogic.LoopUnit unit, out StationLiveOrbit depot,
+            out GhostPlaybackLogic.LoopUnitSet set, out IReadOnlyList<Recording> committed,
+            Action<Route> change = null, Func<StationLiveOrbit, StationLiveOrbit> move = null)
+        {
+            L.LoadedFixture f = L.Load(Leaf, BackingTree);
+            Assert.NotNull(f);
+            if (move != null)
+                f.Source.Live[DepotPid] = move(f.Source.Live[DepotPid]);
+            depot = f.Source.Live[DepotPid];
+            ConfigNode root = ConfigNode.Load(Path.Combine(F.FixtureDir(Leaf), "persistent.sfs"));
+            Route route = Route.DeserializeFrom(F.FindNodeWithChild(root, "ROUTES").GetNode("ROUTES").GetNode("ROUTE"));
+            change?.Invoke(route);
+            RecordingStore.AddCommittedTreeForTesting(f.Tree);
+            Mission mission = RouteBackingMission.BuildMission(route, f.SaveUT);
+            committed = f.Committed;
+            set = MissionLoopUnitBuilder.Build(
+                new List<Mission> { mission }, new[] { f.Tree }, f.Committed,
+                LoopTiming.DefaultLoopIntervalSeconds, f.Source, ParsekSettings.LandingBodyAlignmentMode, false);
+            unit = set.UnitsByOwner.Values.Single();
+            return unit.RelaunchSchedule;
+        }
+
+        // catches: a pad route left waiting for the day launch site and station both stand as
+        // recorded (this one: 40 days without a launch after its fourth).
+        [Fact]
+        public void TheRecordedPadRoute_LeavesOnEveryPassItHasTimeFor()
+        {
+            StationLadder.GroundLaunchesTurnForTesting = true;
+            MissionRelaunchSchedule s = Schedule(out GhostPlaybackLogic.LoopUnit unit, out StationLiveOrbit depot);
+            Assert.True(s.IsStationLadder);
+            Assert.False(s.TryGetLadderStartStation(out _, out _, out _));
+            double lap = Tau * Math.Sqrt(Math.Pow(depot.Elements.semiMajorAxis, 3) / depot.BodyGravParameter);
+            double pass = 1.0 / (1.0 / lap - 1.0 / KerbinTurnSeconds);
+            double span = unit.SpanEndUT - unit.SpanStartUT;
+            double previous = double.NaN;
+            for (long cycle = s.LadderFirstCycle; cycle < s.LadderFirstCycle + 200; cycle++)
+            {
+                Assert.True(s.TryGetLadderLaunch(cycle, out LadderLaunch l));
+                Assert.Equal((byte)1, l.Rung);
+                Assert.InRange(l.DestinationErrorSeconds, -20.3, 20.3);
+                Assert.True(s.TryGetStationLeftoverSeconds(cycle, out double leftover));
+                Assert.Equal(l.DestinationErrorSeconds, leftover);
+                if (!double.IsNaN(previous))
+                {
+                    double gap = l.LaunchUT - previous, passes = gap / pass;
+                    Assert.Equal(Math.Round(passes), passes, 6);
+                    Assert.InRange(gap, span, span + 3.0 * pass);
+                }
+                previous = l.LaunchUT;
+            }
+        }
+
+        private static Vector3d PlaceAt(OrbitSegment seg, double mu, double ut)
+        {
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
+                seg, mu, out BallisticExtrapolator.TwoBodyOrbit orbit));
+            return orbit.GetPositionAtUT(ut);
+        }
+
+        private static Vector3d TurnedBy(Vector3d v, double seconds)
+        {
+            double a = Tau * seconds / KerbinTurnSeconds;
+            return new Vector3d(v.x * Math.Cos(a) - v.y * Math.Sin(a), v.x * Math.Sin(a) + v.y * Math.Cos(a), v.z);
+        }
+
+        // catches: a launch timed for the turned flight and drawn on the recorded orbits, or on orbits
+        // turned the other way. Every recorded orbit of every launch stands over the ground it was
+        // recorded over, on each surface that draws it, and the last one before the dock leads to the
+        // live station as closely as the recorded one did to the recorded station.
+        [Fact]
+        public void EveryOrbitOfEveryLaunch_KeepsItsPlaceOverTheGround_AndLeadsToTheLiveStation()
+        {
+            StationLadder.GroundLaunchesTurnForTesting = true;
+            TrajectoryMath.FrameTransform.RotationPeriodForTesting = b => KerbinTurnSeconds;
+            MissionRelaunchSchedule s = Schedule(out GhostPlaybackLogic.LoopUnit unit, out StationLiveOrbit depot,
+                out GhostPlaybackLogic.LoopUnitSet set, out IReadOnlyList<Recording> committed);
+            Assert.True(s.TurnsWithGround);
+            double mu = depot.BodyGravParameter;
+            var body = (CelestialBody)System.Runtime.Serialization.FormatterServices
+                .GetUninitializedObject(typeof(CelestialBody));
+            var cache = new LoopTurnBackBodiesCache();
+            double meetUT = unit.StationApproach.DockUT;
+            double closest = double.PositiveInfinity;
+            int orbits = 0;
+            for (long cycle = s.LadderFirstCycle; cycle < s.LadderFirstCycle + 40; cycle++)
+            {
+                Assert.True(s.TryGetLadderLaunch(cycle, out LadderLaunch l));
+                double offset = l.LaunchUT - unit.SpanStartUT;
+                OrbitSegment last = default;
+                foreach (int m in unit.MemberIndices)
+                {
+                    Recording rec = committed[m];
+                    foreach (OrbitSegment seg in rec.OrbitSegments)
+                    {
+                        if (seg.startUT < unit.SpanStartUT || seg.endUT > unit.SpanEndUT)
+                            continue;
+                        LoopTurnBack back = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                            m, seg.endUT + offset, seg.endUT, committed, set, cache);
+                        Assert.True(back.TurnsWithGround);
+                        Assert.True(back.BodyFixedShiftFor("Kerbin").IsNone);
+                        OrbitSegment drawn = GhostPlaybackLogic.TurnMapTailSegment(rec, seg, offset, body, "test", back);
+                        Vector3d want = TurnedBy(PlaceAt(seg, mu, seg.endUT), offset);
+                        Assert.InRange((PlaceAt(drawn, mu, seg.endUT) - want).magnitude, 0.0, 0.5);
+                        // A burn's samples between two such orbits on the map: turned about the pole by the
+                        // orbit's own turn before they are fitted, so nothing is left for the fit to bend.
+                        Vector3d sample = PlaceAt(seg, mu, seg.endUT);
+                        double pole = GhostTrajectoryPolylineRenderer.LegPoleTurnDegrees(rec, null, seg, drawn);
+                        Assert.InRange((TurnedBy(sample, pole / 360.0 * KerbinTurnSeconds) - want).magnitude, 0.0, 0.5);
+                        // The flight ghost's own turn, on an orbit section and past one, and the Space Center's.
+                        Assert.Equal(-offset, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(back, "Kerbin").Seconds, 6);
+                        Assert.Equal(-offset, GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
+                            rec, seg, true, seg.endUT, seg.endUT + offset, 0.0, back.TurnsWithGround), 6);
+                        double kscTurn = double.NaN;
+                        ParsekKSC.ResolveKscTailTurn(rec, seg, seg.endUT,
+                            (string n, BodyFixedTurn shift, out GhostPlaybackLogic.TailPlanetTurn t) =>
+                            {
+                                kscTurn = shift.Seconds;
+                                t = default;
+                                return false;
+                            }, -offset, 0.0, back.TurnsWithGround);
+                        Assert.Equal(-offset, kscTurn, 6);
+                        orbits++;
+                        if (seg.endUT <= meetUT + 1.0 && seg.endUT > last.endUT)
+                            last = drawn;
+                    }
+                }
+                Vector3d station = PlaceAt(depot.Elements, mu, meetUT + offset);
+                double gap = (PlaceAt(last, mu, meetUT) - station).magnitude;
+                // Within what the ship may move across on the way in (StationOverhead.MissLimitMeters).
+                Assert.InRange(gap, 0.0, 17000.0);
+                closest = Math.Min(closest, gap);
+            }
+            Assert.InRange(closest, 0.0, 500.0);
+            Assert.True(orbits >= 40);
+        }
+
+        [Fact]
+        public void WithTheRuleOff_NoRecordedOrbitTurns()
+        {
+            StationLadder.GroundLaunchesTurnForTesting = false;
+            TrajectoryMath.FrameTransform.RotationPeriodForTesting = b => KerbinTurnSeconds;
+            Schedule(out GhostPlaybackLogic.LoopUnit unit, out _,
+                out GhostPlaybackLogic.LoopUnitSet set, out IReadOnlyList<Recording> committed);
+            foreach (int m in unit.MemberIndices)
+            {
+                LoopTurnBack back = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                    m, unit.SpanStartUT + 90000.0, unit.SpanStartUT, committed, set, new LoopTurnBackBodiesCache());
+                Assert.False(back.TurnsWithGround);
+                foreach (OrbitSegment seg in committed[m].OrbitSegments)
+                    if (!seg.isPredicted)
+                        Assert.Equal(0.0, GhostPlaybackLogic.ResolveMapTailPlanetTurnSeconds(committed[m], seg, 90000.0, back));
+            }
+        }
+
+        [Fact]
+        public void WithTheRuleOff_OrWithASecondStop_ThePadRouteKeepsItsWindows()
+        {
+            StationLadder.GroundLaunchesTurnForTesting = false;
+            MissionRelaunchSchedule today = Schedule(out _, out _);
+            Assert.False(today != null && today.IsStationLadder);
+            Reset();
+            StationLadder.GroundLaunchesTurnForTesting = true;
+            Assert.False(Schedule(out _, out _, r => r.Stops.Insert(0, new RouteStop())).IsStationLadder);
+        }
+    }
+}

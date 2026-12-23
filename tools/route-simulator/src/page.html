@@ -90,14 +90,16 @@
           <p>
             <span
               ><b>Today's game.</b> What the current build of Parsek 1.0.6 does. Between two stations round one body
-              the ship circles as in the optimized view, and again on the way to a third station. On every other route
+              the ship circles as in the optimized view, and again on the way to a third station. From the ground to a
+              station round the same body the whole path is turned with the ground, as in the optimized view, unless the
+              route has a second station, a stop on the ground on the way, or leaves that body. On every other route
               the first station, or the moon or planet the ship flies to, is timed. Everything after it is flown as
               recorded, so later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared with recorded test flights of the game. In ten of them all launch and dock times
               agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here. In five
               more, between two stations, the launches the game planned and the number of laps
               are the same when the check uses the real orbits of the stations.
               Not compared: a landing on Minmus, and a start from a station to another body. The laps you get for your own stations can still differ: this view draws
-              every station orbit round, and in the game the ship can start to circle at other moments of your recorded flight too. <b>Looped missions</b> do not circle: between two stations they wait until
+              every station orbit round, and in the game the ship can start to circle at other moments of your recorded flight too. <b>Looped missions</b> do not circle and are not turned with the ground: between two stations they wait until
               Station B is back at its recorded place, and the ship can leave where Station A is not. They keep the path as it was flown; only supply routes get the optimized one.</span
             >
           </p>
@@ -249,14 +251,16 @@
             moon is back in its place. "Whole routes" shows them under "Optimized".
           </li>
           <li>
-            <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used" is what supply routes do today, for one body. Looped missions do not circle yet.
+            <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used" is
+            what supply routes do today, for one body. Looped missions do not circle.
           </li>
           <li>
-            <b>From the ground:</b> "Exact window" is what the game does today, "Turned path" is planned and not in the
-            game yet. The whole recorded flight is turned with the ground, so takeoff, climb and fallen stages stay
-            exactly where they were. A stretched or tilted orbit never passes at quite the same place, so the ship is
-            moved over a little on the last quarter lap, like a small course correction. Where that would need more
-            than 2% of the station's speed, the ship waits for a later pass. The launch site lies on the equator here.
+            <b>From the ground:</b> "Turned path" is what the game does today, "Exact window" is what it did before. The
+            whole recorded flight is turned with the ground, so takeoff, climb and fallen stages stay exactly where they
+            were. A stretched or tilted orbit never passes at quite the same place, so the ship is moved over a little
+            on the last quarter lap, like a small course correction. Where that would need more than 2% of the station's
+            speed, the ship waits for a later pass. The game takes as long for it as the recorded approach took. The
+            launch site lies on the equator here.
           </li>
           <li>
             <b>One ship at a time:</b> the next ship leaves after the previous one has docked. Flights to Dres, Jool and

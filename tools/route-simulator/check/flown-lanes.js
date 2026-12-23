@@ -141,6 +141,23 @@ ck("RVR-30 dock", 412.62 + 61.64, 474.26, 0.1);
   ck("V3L2 slot", L + 4653504.3, 24306580.07, 30);
   ck("V3L2 wait at Duna", h, 12252.94, 1500);
 }
+// Lanes V18T and LSD-19 on the recorded depot route (pad to a station at
+// about 170 km, flight 1420.25 to 17478.25, the station's 2433.781138 s lap): a pass every 2743.65 s, a launch every 6.
+{
+  const pass = 1 / Math.abs(1 / 2433.781138 - 1 / D);
+  ck("V18T pass", pass, 2743.65, 0.05);
+  ck("V18T launches apart", Math.ceil((17478.25 - 1420.25) / pass) * pass, 16461.88, 0.3);
+  const R = build(
+      [
+        { b: "Kerbin", g: 1, lat: -0.1, lon: -74.6, stay: 10 },
+        { b: "Kerbin", h: 170, stay: 10 },
+      ],
+      0,
+    ),
+    o = runsOld(R, 4);
+  ck("pad to a station, laps apart", ((o[1].L - o[0].L) / oldTurned(R)) % 1, 0, 1e-6);
+  ck("pad to a station, waits", o[1].L - o[0].end < oldTurned(R) ? 0 : 1, 0, 0);
+}
 // ---- two stations round Kerbin, where the ship may circle: the page's own trip and its own circling place, with the real
 // orbits (km, low x high; TA, TB: their laps in the log) and the height where the ship left A. UT0: the recorded undock at A.
 // lead: the recorded flight. hop: a flight of minutes beside A, on A's own orbit; the page itself only flies half a lap.

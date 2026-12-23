@@ -39,8 +39,8 @@ One launch planner serves both (12-23 19:09). Recordings themselves are never ch
 
 | | As flown (loops) | Optimized (routes) |
 |---|---|---|
-| **Today** | Waits for a day when the station is back at its recorded place. May add up to 10 laps in the parking orbit. | Same. |
-| **Decided** | | Launches whenever the station passes over the launch site, with the whole flight turned. No circling (12-23 17:13 and 17:31), confirmed on the simulator (12-23 19:17). Being built. The launch and the ascent are flown as recorded; then "we probably need a synthetic trajectory from space coasting to the destination, in case the original mission was more inefficient with the encounter" (12-23 19:17). The new path is not built. |
+| **Today** | Waits for a day when the station is back at its recorded place. May add up to 10 laps in the parking orbit. | Launches whenever the station passes over the launch site, with the whole flight turned. No extra fuel. The old windows stay for a second station, a stop on the ground on the way, or a flight that leaves the body. |
+| **Decided** | | Launches whenever the station passes over the launch site, with the whole flight turned. No circling (12-23 17:13 and 17:31), confirmed on the simulator (12-23 19:17). Built. The launch and the ascent are flown as recorded; then "we probably need a synthetic trajectory from space coasting to the destination, in case the original mission was more inefficient with the encounter" (12-23 19:17). The new path is not built. |
 | **Open** | Turn the flight in the same way? It fits the general rule for loops. | Where the recorded docking takes over from the new path. When the recorded path is already good enough to keep. Whether a run is then charged the fuel that was flown or the fuel of the new path. |
 | **Open** | | A station whose orbit is tilted: how far the ship may be moved sideways. The 16 km used now is not his ruling. |
 

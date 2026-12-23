@@ -1682,6 +1682,16 @@ class RuleViolationTests(unittest.TestCase):
         self.assertIn(rc.UNEVAL_SEAM_TRACING_OFF, unevaluable)
         self.assertGreaterEqual(unevaluable[rc.UNEVAL_SEAM_TRACING_OFF], 2)
 
+    def test_rc_seam_does_not_count_a_ship_with_no_body_change_ahead(self):
+        def endpoint(reason):
+            text = variant(("\t\t\tsampled = True\n\t\t\tratio = 1.002\n",
+                            "\t\t\tsampled = False\n\t\t\tskipReason = %s\n" % reason))
+            _s, (findings, unevaluable, _m) = rules_for(text)
+            self.assertEqual([], fails(findings, rc.RULE_SEAM))
+            return unevaluable.get(rc.UNEVAL_SEAM_SKIPPED, 0)
+        self.assertEqual(0, endpoint(rc.SEAM_SKIP_NO_BODY_CHANGE))
+        self.assertEqual(1, endpoint("next-recording-no-orbit"))
+
     def test_rc_route_reds_on_a_dock_clip_violation(self):
         _s, (findings, _u, _m) = rules_for(
             variant(("recordedDockUT = 800.0", "recordedDockUT = 600.0")))

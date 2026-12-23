@@ -120,6 +120,11 @@ namespace Parsek
         // without a usable one. The ladder build re-derives no launch before it.
         public double RouteLadderBuildUT = double.NaN;
 
+        // Route-owned backing missions only (never saved): the route launches from the ground and
+        // docks at one orbiting station, so its launches are counted from the chain base above when
+        // they follow the station's passes (MissionLoopUnitBuilder.TryApplyStationOverhead).
+        public bool RouteLaunchesFromGround;
+
         // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved):
         // the route's span floor (Route.SpanStartFloorUT), the UT a mining-site start's loop
         // begins at inside a recording. MissionLoopUnitBuilder clips every member window to

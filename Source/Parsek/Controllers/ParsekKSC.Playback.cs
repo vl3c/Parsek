@@ -404,7 +404,8 @@ namespace Parsek
             }
 
             GhostPlaybackLogic.TailPlanetTurn turn = ResolveKscTailTurn(
-                rec, tailSegment, targetUT, tailTurnLookup, replayOffsetSeconds, loopTurnBack.KnobShiftSeconds);
+                rec, tailSegment, targetUT, tailTurnLookup, replayOffsetSeconds, loopTurnBack.KnobShiftSeconds,
+                loopTurnBack.TurnsWithGround);
             Vector3d worldPos = turn.Apply(bodyPos, bodyPos + offset);
             TrajectoryPoint lastPoint = rec.Points[rec.Points.Count - 1];
             TrackSection? lastSection = FindKscTrackSection(rec, lastPoint.ut);
@@ -529,7 +530,8 @@ namespace Parsek
                     prevWorld = anchorTurn.Apply(bodyPos, prevWorld);
             }
             GhostPlaybackLogic.TailPlanetTurn turn = ResolveKscTailTurn(
-                rec, slideSegment, targetUT, tailTurnLookup, replayOffsetSeconds, loopTurnBack.KnobShiftSeconds);
+                rec, slideSegment, targetUT, tailTurnLookup, replayOffsetSeconds, loopTurnBack.KnobShiftSeconds,
+                loopTurnBack.TurnsWithGround);
             if (!GhostPlaybackLogic.TryComputeTailWorldOffset(
                     slideSegment, mu, slideSegment.startUT, out Vector3d startOffset, out Vector3d startVelocity)
                 || !GhostPlaybackLogic.TryComputeTailSlideWorldPosition(
@@ -572,7 +574,8 @@ namespace Parsek
         /// </summary>
         internal static GhostPlaybackLogic.TailPlanetTurn ResolveKscTailTurn(
             Recording rec, OrbitSegment segment, double targetUT,
-            KscTailTurnLookup tailTurnLookup, double replayOffsetSeconds, double bodyFixedShiftSeconds = 0.0)
+            KscTailTurnLookup tailTurnLookup, double replayOffsetSeconds, double bodyFixedShiftSeconds = 0.0,
+            bool turnsWithGround = false)
         {
             GhostPlaybackLogic.TailPlanetTurn turn = default(GhostPlaybackLogic.TailPlanetTurn);
             if (tailTurnLookup == null)
@@ -580,7 +583,7 @@ namespace Parsek
             double shift = GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
                 rec, segment, isReplay: true, playbackUT: targetUT,
                 currentUT: targetUT - replayOffsetSeconds,
-                bodyFixedShiftSeconds: bodyFixedShiftSeconds);
+                bodyFixedShiftSeconds: bodyFixedShiftSeconds, turnsWithGround: turnsWithGround);
             if (shift == 0.0 || !tailTurnLookup(segment.bodyName, shift, out turn))
                 return default(GhostPlaybackLogic.TailPlanetTurn);
             return turn;
