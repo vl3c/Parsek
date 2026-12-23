@@ -1,8 +1,9 @@
 # Race export and exchange - implementation plan
 
 Status: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main, see section 9 items 23
-to 37). Done: R3E-07 (#2661), R3E-12 (#2671), R3E-30 (#3440). In review: R3E-01 with
-R3E-02. Being built: R3E-03 and R3E-26. The line numbers of section 3 are from 2026-11-14 and main has moved since: find a site by the name beside it. Design sections
+to 37). By 2026-12-23 merged: R3E-01 to R3E-04, R3E-06, R3E-07,
+R3E-12, R3E-26, R3E-28, R3E-30. In review: R3E-08, R3E-10, R3E-11, R3E-15, R3E-16, R3E-27. Built on
+branches: R3E-13, R3E-17, R3E-18 with R3E-22. The line numbers of section 3 are from 2026-11-14 and main has moved since: find a site by the name beside it. Design sections
 covered: 4 (4.1 to 4.4), 6.1 (the standing, `RaceLocal`, the own mirror and the rival cache files),
 6.2 (the two new facts), 6.3, 6.5, 7.5, 7.15 (the simple version), 9, 15.3, 15.9, and additions A1,
 A2 and A3 of 15.11; 7.12's counted parts and save marks (R3E-25, owner rulings of 2026-11-15). Phase
