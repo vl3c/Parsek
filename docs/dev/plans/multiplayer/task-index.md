@@ -698,9 +698,10 @@ PRs at the same time unless the row says the edits are disjoint.
 
 ### C.2 What to start now
 
-On 2026-12-22 the free spikes are S2, S3, S7, S9, S1b, S10a, S11 and S12. Most of
-what else can start stands on a branch in review, so it is written stacked on that branch: the "Next" column. Merging what is in review comes first, because
-the third step of the chain is being built already. One agent per track, tasks in order.
+On 2026-12-22 the free spikes are S2, S3, S7, S9, S1b, S10a, S11 and S12. Most of what else can
+start stands on a branch in review, so it is written stacked on that branch: the "Next" column.
+Merging what is in review comes first, because the third step of the chain is being built already.
+One agent per track, tasks in order.
 
 | Track | In review or being built | Next | PC (a leased copy) | Files |
 |---|---|---|---|---|
