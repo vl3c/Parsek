@@ -4815,6 +4815,12 @@ def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir:
                             % (r.label, r.status, r.own_player or "-", r.ids_scanned,
                                r.files_scanned, len(r.findings)) for r in rp.saves) or "-",
                    len(rp.unrecognised)))
+    for save in rp.saves:
+        for w in save.witness:
+            logger.info("Verify", "raceParse witness save=%s rival=%s seen=%d highest=%d "
+                                  "newestInFolder=%d marks=%s problems=%s (report-only)"
+                        % (save.label, w.player or w.folder, w.seen, w.highest_seen,
+                           w.newest_in_folder, ",".join(w.marks) or "-", list(w.problems)))
     mismatches = rp.mismatches
     if mismatches and not rp.gating:
         logger.warn("Verify", "raceParse recorded %d report-only finding(s) (not gating; "

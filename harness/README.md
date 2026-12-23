@@ -1738,7 +1738,12 @@ rival. The row lands under `verifiers.raceParse` with `status` (PASS / FAIL /
 VACUOUS / ERROR / SKIPPED), `gating`, `leaked`, `unevaluable`, the folder's file
 count and problems, unrecognised folder names, and one entry per save (own
 player, ids scanned, files scanned and skipped, the first 20 findings with file
-and line, errors). SKIPPED on a killed attempt (torn save) and on a driver-INVALID
+and line, errors, and `witness`). `witness` is the facet of R3E-19
+(`raceparse.read_witness`): per rival what this save's `witness.cfg` holds, namely how
+many standings it has seen, the highest of them beside the newest one in the shared
+folder, the refused ones with their marks (`files-changed:...`), and what in the file
+is not sound. It is report-only: it moves no status, and a lane that changed a file
+(T-37) reads its marks there. SKIPPED on a killed attempt (torn save) and on a driver-INVALID
 one.
 
 Arming: `[expectations.race] gating = true` (the only key; `[expectations.race]`
@@ -4443,7 +4448,7 @@ added here in the same commit.
 
 `test_collect_logs_race.py` reads `Source/Parsek/Recording/RaceDirectoryKeep.cs` for the `Race` folder name `scripts/collect-logs.py` lists instead of copying.
 
-`test_raceparse.RaceMarkSourceSyncTests` reads `Source/Parsek/RaceCore/RaceFormat.cs` and `RaceLink.cs` (comment-stripped) so `raceparse.RACE_MARK_SCENARIO` / `RACE_MARK_PLAYER_KEY` stay `RaceFormat.ScenarioModuleName` / `RaceLinkCodec.KeyPlayerId`; rename either and it reds instead of every race row reading no mark.
+`test_raceparse.RaceMarkSourceSyncTests` reads `Source/Parsek/RaceCore/RaceFormat.cs` and `RaceLink.cs` (comment-stripped) so `raceparse.RACE_MARK_SCENARIO` / `RACE_MARK_PLAYER_KEY` stay `RaceFormat.ScenarioModuleName` / `RaceLinkCodec.KeyPlayerId`; rename either and it reds instead of every race row reading no mark. Its `test_the_witness_facets_names_are_the_c_sharp_constants` reads `WitnessLog.cs`, `StandingCodec.cs`, `RivalCache.cs` and `RacePaths.cs` there for the names of `witness.cfg` and `rivals/index.cfg`.
 
 `test_lanecatalog.CommittedDocSyncTests` regenerates the GENERATED lane catalog `docs/dev/flight-profiles.md` from the specs, `harness/coverage/registry.toml`, the `[InGameTest]` categories under `Source/Parsek` and the lane rows of `docs/dev/autotest-status.md`, and reds while the committed copy differs: adding or removing an in-game category, or editing a lane's status row, needs `python harness/tools/lane_catalog.py` in the same commit.
 

@@ -19,6 +19,8 @@ namespace Parsek.Tests.Generators
 
         /// <summary>A reason every read and listing answers with; null to serve the files.</summary>
         internal string FailWith;
+        /// <summary>Another program holds this file: it is there and cannot be read.</summary>
+        internal string HeldFile;
 
         internal InMemoryRaceFolder With(string path, string text)
         {
@@ -43,6 +45,7 @@ namespace Parsek.Tests.Generators
             reason = FailWith
                 ?? (!RacePathRules.CheckRelative(relativePath) ? RaceReadReasons.UnsafePath
                     : !Files.ContainsKey(relativePath) ? RaceReadReasons.NotFound
+                    : relativePath == HeldFile ? "io:IOException"
                     : Files[relativePath].Length > maxBytes ? RaceReadReasons.TooLarge : null);
             if (reason != null)
                 return false;

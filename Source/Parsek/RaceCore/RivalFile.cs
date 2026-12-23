@@ -24,6 +24,22 @@ namespace Parsek
             Proof = proof;
         }
 
+        private RivalFile(string name, RaceFileName parsed, string proof)
+        {
+            Name = name;
+            FileKind = parsed.FileKind;
+            Id = parsed.Id;
+            Proof = proof;
+        }
+
+        /// <summary>The file alone, as a refusal names it. Null when that is no name of a flight's or a tree file.</summary>
+        internal static RivalFile Named(string name, string proof)
+        {
+            RaceFileName parsed;
+            return RaceFileNames.TryParse(name, out parsed, out _) && parsed.FileKind != RaceFileKind.Standing
+                ? new RivalFile(name, parsed, proof) : null;
+        }
+
         internal bool IsTree => FileKind == RaceFileKind.Tree;
 
         /// <summary>The length above which the file is refused unread.</summary>

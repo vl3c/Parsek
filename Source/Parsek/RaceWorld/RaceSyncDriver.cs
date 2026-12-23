@@ -273,8 +273,10 @@ namespace Parsek
             LetGo();
             stopped = true;
             indexFailed = false;
-            if (writes)
-                SaveFiles();
+            if (!writes)
+                return;
+            SaveFiles();
+            inputs.Memory.Rivals.WriteWitness();
         }
 
         /// <summary>

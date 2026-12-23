@@ -69,8 +69,14 @@ namespace Parsek
                 isConcluded = true;
                 Settle(result);
             }
-            if (isIndexDue && (isConcluded || !HasWork && !ports.Transport.HasWork))
+            bool isIdle = !HasWork && !ports.Transport.HasWork;
+            if (isIndexDue && (isConcluded || isIdle))
                 WriteIndex();
+            if (isIdle && !wroteWitness)
+            {
+                wroteWitness = true;
+                WriteWitness();
+            }
             if (isChanged)
                 Fill(result);
         }
@@ -117,6 +123,9 @@ namespace Parsek
             }
             if (own != null && seated.Contains(own))
                 NoteClashes(seated, own, result);
+            CompareReceipts();
+            foreach (RivalState rival in rivals.Values)
+                rival.Fresh.Clear();
             hadIndex = isIndexDue = isChanged = true;
         }
 
@@ -222,7 +231,7 @@ namespace Parsek
                 ParsekLog.Info("RaceSync", "rivals' index not used, reason=" + (reason ?? OwnMirrorIndex.ReasonOtherVersion));
         }
 
-        /// <summary>Names the rivals that a scene load reads from the cache: those with a standing there, and a seat.</summary>
+        /// <summary>Names the rivals that a scene load reads from the cache: those with a seat, and a standing or a mark.</summary>
         private void WriteIndex()
         {
             var node = new ConfigNode();
@@ -231,7 +240,7 @@ namespace Parsek
                 node.AddValue(KeyTold, key);
             foreach (RivalState rival in rivals.Values)
             {
-                if (rival.Cached.Count == 0 || unseated.Contains(rival.PlayerId))
+                if (rival.Cached.Count + rival.Witness.Refused.Count == 0 || unseated.Contains(rival.PlayerId))
                     continue;
                 ConfigNode row = node.AddNode(NodeRival);
                 row.AddValue(RaceLinkCodec.KeyPlayerId, rival.PlayerId);
@@ -278,14 +287,14 @@ namespace Parsek
             var verdict = new RivalStandingVerdict
             {
                 PlayerId = rival.PlayerId, CacheDir = rival.CacheDir, AppliedSeq = rival.AppliedSeq, Shared = rival.Shared,
-                Manifest = rival.Record, Marks = new List<string>(), Disagreements = new List<string>(),
+                Manifest = rival.Record, Marks = rival.Witness.Marks(), Disagreements = new List<string>(rival.Disagreements),
             };
             if (rival.NewerSeq > rival.AppliedSeq)
                 verdict.Outcome = RivalStandingOutcome.NewerFormat;
             else if (rival.Shared == null)
-                verdict.Outcome = rival.Refused.Count + rival.Withdrawn.Count > 0 ? RivalStandingOutcome.Refused : RivalStandingOutcome.KeptPrevious;
+                verdict.Outcome = verdict.Marks.Count > 0 ? RivalStandingOutcome.Refused : RivalStandingOutcome.KeptPrevious;
             else
-                verdict.Outcome = rival.NewestSeq <= rival.AppliedSeq ? RivalStandingOutcome.Applied : RivalStandingOutcome.KeptPrevious;
+                verdict.Outcome = verdict.Marks.Count == 0 && rival.NewestSeq <= rival.AppliedSeq ? RivalStandingOutcome.Applied : RivalStandingOutcome.KeptPrevious;
             if (rival.NamedBy != rival.Shared)
                 NameFiles(rival);
             verdict.FilesTotal = rival.SharedFiles;
@@ -299,8 +308,9 @@ namespace Parsek
 
         private void Log(RivalStandingVerdict verdict)
         {
-            string line = string.Format(CultureInfo.InvariantCulture, "rival: player={0} outcome={1} seq={2} flights={3}",
-                verdict.PlayerId, verdict.Outcome, verdict.AppliedSeq, verdict.Shared?.Recordings.Count ?? 0), logged;
+            string line = string.Format(CultureInfo.InvariantCulture, "rival: player={0} outcome={1} seq={2} flights={3}{4}",
+                verdict.PlayerId, verdict.Outcome, verdict.AppliedSeq, verdict.Shared?.Recordings.Count ?? 0,
+                verdict.Marks.Count > 0 ? " marks=" + string.Join(",", verdict.Marks.ToArray()) : ""), logged;
             if (loggedVerdicts.TryGetValue(verdict.PlayerId, out logged) && logged == line)
                 return;
             loggedVerdicts[verdict.PlayerId] = line;
