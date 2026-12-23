@@ -431,7 +431,7 @@ went.
 | T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | S | T-29 | - | R3W-20 (moves it onto the staged race), R3W-30 | - | flight | - | 3 |
 | T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | S | T-31, R3E-19, R3E-20, R6-03 | - | - | - | no | - | 11 |
 | T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | S | T-03, T-05 | - | - | - | no | - | merged #2669 |
-| T-39 | Lane RACE-6, first form: two saves exchange through the seam only | M | R3E-17, R3E-18, T-03, T-04, T-38, R1-11 | - | T-28 completes the lane | - | flight | - | 6 (built with the board row of T-28, waits for #3525 and its first flight) |
+| T-39 | Lane RACE-6, first form: two saves exchange through the seam only | M | R3E-17, R3E-18, T-03, T-04, T-38, R1-11 | - | T-28 completes the lane | - | flight | - | 6 (built with the board row of T-28, waits for its first flight) |
 | T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | M | T-17, T-19, T-30, R6-12, R6-02, R6-03 | - | - | - | flight | - | 11 |
 | T-41 | Lane RACE-15-content-check-launch-warning (stock-minimal) | S | R1-20, R1-22, R1-11, T-03, T-04 | - | - | - | flight | - | 4 |
 | T-42 | Committed race-save fixtures and the refused-load lanes RACE-16, RACE-17 | M | T-13, R2-02, R1-20 | - | - | - | flight | - | 3 |

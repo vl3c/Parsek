@@ -3121,8 +3121,7 @@ saves and a shared folder on the disk.
 She gets to orbit by `CheatTeleport op=orbit-direct`, 10 s instead of the ten minutes of a flown ascent. The price: the
 date carries the teleport's mark, so nobody holds the row and it gives no points.
 
-**Order.** The lane's branch holds the sharing code as `mp/r3e-27-carry-shared` joined it (pull request
-#3525) and merges after it. Then its first flight.
+**Next:** its first flight. The sharing code it needs is in `multiplayer` (pull request #3525).
 
 **FOLLOW-UP, the rest of the second form (T-28).** Each step waits for what it reads:
 
