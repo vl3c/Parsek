@@ -194,9 +194,15 @@ namespace Parsek
         /// (<paramref name="fresh"/>). The host asks again after the load, because the gate can
         /// still change then: Parsek may turn itself off, or on, after the race module loaded.
         /// Outside an active race it reads no file. Returns the attached session, or null.
+        ///
+        /// <para>The race-only facts (<see cref="FactCapture"/>) follow the same answer, on every way
+        /// out, a session that stays included: a Cold load's reset in <c>ParsekScenario.OnLoad</c>
+        /// disarms them, and it can run after the race module's own load, because stock loads the
+        /// modules in the save's node order. The pass after the load then arms them again.</para>
         /// </summary>
         internal static RaceSession ReconcileSession(bool fresh)
         {
+            FactCapture.ArmForLoadedSave(RaceGate.IsRaceActive, RaceGate.CurrentReason);
             RaceSession current = RaceSession.Current;
             if (!RaceGate.IsRaceActive)
             {
@@ -237,8 +243,9 @@ namespace Parsek
             if (scene == GameScenes.MAINMENU || !game.HasGame)
             {
                 transition = RaceGate.Clear(out previous);
-                // The scene's race scenario detaches its own; this drops one it never owned.
-                RaceSession.Current?.Detach();
+                // The scene's race scenario detaches its own; this drops one it never owned, and
+                // disarms the race-only facts, which no scenario load does at the main menu.
+                ReconcileSession(false);
                 if (scene == GameScenes.MAINMENU)
                 {
                     loggedNotRace.Clear();
