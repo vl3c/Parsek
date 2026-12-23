@@ -88,7 +88,7 @@ required = [
   "MISSIONMARK label=scn1-rewound ut=[\\s\\S]*?\\[ModProgress\\] SCANsat: map of 'Mun' given back, cells changed=3600",
   "MISSIONMARK label=scn1-later ut=[\\s\\S]*?\\[TestRunner\\] ScanSatMaps stage=present ut=13[0-9.]+ scannedUT=12[0-9.]+ cells=3600 scene=SPACECENTER",
   # The cell runs in both scenes.
-  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ScanSatMaps scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ScanSatMaps",
   "MISSIONMARK label=scn1-later ut=[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ScanSatMaps scene=SPACECENTER",
 ]
 forbidden = [

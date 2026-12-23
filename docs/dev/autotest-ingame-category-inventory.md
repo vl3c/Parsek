@@ -1,4 +1,4 @@
-# In-game test category inventory (all 176 categories)
+# In-game test category inventory (all 180 categories)
 
 Machine-derived from `Source/Parsek` by `hlib.parse_ingame_test_declarations` +
 `hlib.derive_batch_tally`. Do NOT hand-edit the table: re-derive it. The generator
@@ -224,6 +224,8 @@ Two limits of this table, stated so nobody over-reads it:
 | `RouteRewindTimeline` | 7 | 7 | 7 | 7 | 0 | 1 | H6 | B |
 | `RouteStartDockedOrigin` | 3 | 0 | 0 | 0 | 3 | 3 | H57 (ISOLATED, LIVE-PROVEN 2026-09-06 `2026-09-06_1650` PASS attempt 1, `total=3 passed=3 failed=0 skipped=0` pinned WHOLE - a THIRD cell, the predecessor-window pickup (ROUTE-ORIGIN-PROOF-PICKUP-PREDATING-THE-RECORDING): the run starts docked, takes NOTHING while recording, and the PREVIOUS recording of the same launch holds the window that bracketed the load, and the bind read `pickup=GainFromPredecessorWindow pickupValidated=1 predecessorUndockUT=NaN` - the OPEN-window shape. `total=3` is attribute-exact and the split is now literal; the id has LEFT `IsolatedBatchWiringGroupTests.INTERIM_PIN_IDS`. PRIOR: LIVE-PROVEN 2026-09-02 `2026-09-02_1044` PASS attempt 1, `total=2 passed=2 failed=0 skipped=0` pinned whole, nightly - Tier B item 4, the START-DOCKED origin subject. Two cells that reuse the `RouteDockCapture` rig but dock BEFORE the recorder starts, so their product is the start-time ORIGIN PROOF rather than a route window: the subject docks a partner rig into the active vessel, starts the recording docked, undocks and delivers LiquidFuel to a SECOND partner, then reads the proof back off the captured recording; the negative control undocks BEFORE the start and must capture nothing. Its own category, not a seventh `RouteDockCapture` cell, precisely so H55's and H56's pinned `total=6` does not move. Pins `total=2` exactly with `passed=`/`skipped=` interim and `failed=0` asserted) | A |
 | `SaveLoad` | 4 | 4 | 4 | 4 | 0 | 2 | H51 (flown 2026-08-28, executes 4 of 4) | A |
+| `ScanSatMaps` | 1 | 1 | 1 | 1 | 0 | 1 | SCN-1-scansat-map-across-rewind (todo SCANSAT-SCANNERS-AND-MAPS; authored 2026-12-23, NEVER FLOWN). One cell for any scene, batch-runnable only in an automation run, run three times by the lane: it marks a patch of a map and sees the row filed, sees the patch gone after a Rewind to Launch, and sees it back once the clock passed the date. Skips without SCANsat. Any-scene, so all three scene columns | A |
+| `ScanSatParts` | 3 | 3 | 0 | 0 | 0 | 3 | PP-47-part-parity-scansat-states (todo SCANSAT-SCANNERS-AND-MAPS; authored 2026-12-23, NEVER FLOWN). Three FLIGHT cells: every SCANsat scanner's clip unfolds and folds on its ghost; a real scanner switched on is read by the recorder's table and its ghost matches; a satellite spawned out of range is registered with SCANsat. Each skips without the mod | A |
 | `SceneAndPatch` | 7 | 4 | 3 | 2 | 0 | 4 | H53 (FLIGHT slice, flown 2026-08-28, executes **2 of 7** - two residual skips are DRIVER-state, see below) + LT-2-long-tail-spacecenter (MULTI, SPACECENTER slice appended 2026-09-10; reading run `2026-09-10_1734` executes **3 of 7**, all three attribute-eligible cells PASSED, including `ParsekKscRelativePlaybackUsesRecordedAnchor`'s first execution anywhere; pinned whole `total=7 passed=3 failed=0 skipped=4`). Union 4 of 7 distinct cells (`PreTransitionForVesselSwitch_LiveTreeShape_Bug266` is scene-agnostic and executes on both lanes, so the two slices make 5 cell-scene executions over 4 cells) | B |
 | `SceneExitMerge` | 2 | 0 | 0 | 0 | 2 | 2 | H21 | A |
 | `ScienceDataLog` | 1 | 1 | 0 | 0 | 0 | 1 | SDM-1-science-data-eva-moves (FLIGHT, operator tier, stock-minimal), authored 2026-11-29 (todo SCIENCE-DATA-MOVES), LIVE-PROVEN 2026-11-29 `_1349`: run once after the lane's commit and SaveGame, `total=1 passed=1 failed=0 skipped=0` pinned in full. One FLIGHT cell that builds the mission Log of every committed tree holding science data moves, as the Log window builds it, logs each Science row (`Science data Log row:`), asserts a `Data ...` row per such tree, and compares the tree's moves in memory with the MOVE nodes of the saved persistent.sfs (`Science data saved: ... memory=N saved=N`). Its own category so no pinned tally moves. Self-skips when no committed tree holds a move, which the lane reds by pinning `passed=1` and its counts. RAN 2026-11-29 `_1349`: 1 passed | A |
@@ -272,9 +274,12 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-22: **178 categories / 848 declarations**.
-Buckets **A 139 categories (514 declarations)**, **B 32 categories (314 declarations)**,
-**C 7 categories (20 declarations)**: on 2026-12-22 todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY added the
+Totals, re-derived from the table on 2026-12-23: **180 categories / 852 declarations**.
+Buckets **A 141 categories (518 declarations)**, **B 32 categories (314 declarations)**,
+**C 7 categories (20 declarations)**: on 2026-12-23 todo SCANSAT-SCANNERS-AND-MAPS added the
+any-scene category `ScanSatMaps` 1 (lane SCN-1) and the FLIGHT category `ScanSatParts` 3 (lane
+PP-47) in **A** (A 139 -> 141 categories, 514 -> 518 declarations), 178 -> 180 categories, 848 -> 852
+declarations. Before it, on 2026-12-22 todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY added the
 SPACECENTER category `ModdedLaunchSites` 3 (lanes KKS-1 and KSW-1) in **A** (A 138 -> 139
 categories, 511 -> 514 declarations), 177 -> 178 categories, 845 -> 848 declarations. Before it, the
 same day, todo KPBS-BASE-MODULES added the FLIGHT
