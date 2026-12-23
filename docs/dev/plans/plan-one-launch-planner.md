@@ -128,6 +128,12 @@ Known limits:
   when it flew straight out or straight down: the recording has no orbit to add laps to. With a
   flown orbit at that end the wait goes there as laps, and the edge is only the last resort (owner,
   20:21Z). Laps of the flown orbit are whole laps, so a rest shorter than one lap needs a rule.
+- Aim the arrival between planets so the landing place or station is already in position, instead of
+  waiting at the edge (proposed, not ruled). A Lambert check with the real orbits, 6 windows per
+  planet: half a turn of the target costs 0.1 m/s at Duna, under 0.3 at Jool and Eeloo, 1 to 3 at
+  Eve, under 0.1 at Dres; a launch 3 h off as well stays under 3. One window each at Eve (27), Jool
+  (39) and Dres (3,800) is far worse, so the cost is checked per window. Moho fails; moons are not
+  checked. It needs step 4: today the arrival is fixed on the loop clock.
 - Turned ground launches for as flown trips (step 2) and exact windows for new routes (step 3):
   both open in the rules file.
 - The drop-down of step 7: where it sits. A change of style moves announced deliveries, so what
