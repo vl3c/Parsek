@@ -29,8 +29,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 191 |
 | seam-only lanes | 778 |
-| LIVE-PROVEN date in status row | 844 |
-| no LIVE-PROVEN date | 125 |
+| LIVE-PROVEN date in status row | 845 |
+| no LIVE-PROVEN date | 124 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -153,7 +153,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | QTM | 1 | - | 1 | - | - | - | 1 |
 | QWS | 1 | - | 1 | - | - | - | 1 |
 | R | 3 | - | 2 | 1 | - | 1 | 3 |
-| RACE | 9 | - | - | 9 | - | - | 5 |
+| RACE | 9 | - | - | 9 | - | - | 6 |
 | RB | 4 | - | 2 | 2 | - | 4 | 3 |
 | RBD | 1 | - | - | 1 | - | - | 1 |
 | RC | 3 | - | 2 | 1 | - | - | 3 |
@@ -494,7 +494,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 4 | 1 | 1 | V 2, B 1, OPM 1 |
 | Sun | 12 | - | 8 | TP 6, V 4, ASR 1, WL 1 |
-| (none derived) | 192 | 9 | 166 | H 62, RVR 25, CS 8, IR 8, S 8, GUI 7, VN 7, L 5, CN 4 +41 |
+| (none derived) | 192 | 9 | 167 | H 62, RVR 25, CS 8, IR 8, S 8, GUI 7, VN 7, L 5, CN 4 +41 |
 
 ## Lanes per timeline operation
 
@@ -2319,8 +2319,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RACE-20-single-player-hosts | operator | b1-pad-craft | seam | Kerbin | scene-change | RaceFacts, RaceFactsTrackingStation | LIVE-PROVEN 2026-12-23 |
 | RACE-21-start-new-window | operator | eva2-lko-crewed | seam | Kerbin | scene-change | RaceSetupMenu | LIVE-PROVEN 2026-12-23 |
 | RACE-22-content-dump | operator | career-pad-craft | seam | Kerbin | scene-change | RaceDev | AUTHORED 2026-12-22, NEVER FLOWN |
-| RACE-23-rival-cells-pad | operator | gloops-airshow-career +inj all-... | seam | - | - | RaceRivalLane, RaceRivalIsolation | AUTHORED 2026-12-23, FLOWN ONCE: 2026-12-... |
-| RACE-24-rival-cells-orbit | operator | bdock-recorded | seam | Kerbin | scene-change | RaceRivalLane +1 | AUTHORED 2026-12-23, FLOWN ONCE: 2026-12-... |
+| RACE-23-rival-cells-pad | operator | gloops-airshow-career +inj all-... | seam | - | - | RaceRivalLane, RaceRivalIsolation | LIVE-PROVEN 2026-12-23 |
+| RACE-24-rival-cells-orbit | operator | bdock-recorded | seam | Kerbin | scene-change | RaceRivalLane +1 | AUTHORED 2026-12-23, FLOWN TWICE: 2026-12... |
 | RACE-9-sc-batch | operator | fresh-career | seam | Kerbin | new-game | RaceMode, RaceSites, RaceExchange +2 | LIVE-PROVEN 2026-12-23 |
 
 ### RB (4)

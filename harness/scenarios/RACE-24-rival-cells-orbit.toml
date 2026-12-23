@@ -14,10 +14,13 @@ tier = "operator"
 # FIRST FLIGHT `2026-12-23_1633`: RaceRivalLane 14 passed 6 skipped of 20 (LeftoverStandsOnSurface,
 # RivalFlagIsNotAVessel, RivalPlaqueOpensStockDialog, RivalStageEndsQuietly and LandedMapVesselIsInert need a
 # landed ship, RivalLaneFrameCost found no ghost near it), then INVALID (driver-gate): the way out of the flight
-# would have asked whether to merge the save's own mission. The lane now switches automatic merging on. The
-# split and the Tracking Station cell (1 of 1) stay interim until a flight reaches the end.
+# would have asked whether to merge the save's own mission. The lane switches automatic merging on since.
 #
-# TIME. 76 s with eighteen cells, without the Tracking Station.
+# SECOND FLIGHT `2026-12-23_1747` (85 s): PARSEK-FAIL on one pattern of the lane. Every cell passed or skipped as
+# before, the Tracking Station's passed, and its tally read total=21 where the lane had 1: a boot's tally keeps
+# every cell it has run. Both tallies are pinned as that flight wrote them; a green flight is owed.
+#
+# TIME. 85 s.
 # =====================================================================================
 description = "The rival cells with the player in orbit (multiplayer T-35, T-36): RaceRivalLane on a save with flown missions, the leftover in orbit and the coast without a record required, then RaceRivalLaneTrackingStation in the Tracking Station."
 instanceProfile = "stock-minimal"
@@ -57,8 +60,8 @@ count = { min = 1, max = 400 }
 batchVacuityOptOut = true
 batchVacuityOptOutReason = "two categories batched in one boot, each in its scene; one pattern requires both batch lines in order, and the lines the cells write are required too"
 required = [
-  # ---- both batches in the lane's order, INTERIM until their first flight ----
-  "(?s)BATCH_COMPLETE v1 total=20 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceRivalLane scene=FLIGHT.*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceRivalLaneTrackingStation scene=TRACKSTATION",
+  # ---- both batches in the lane's order; the second tally holds the first ----
+  "(?s)BATCH_COMPLETE v1 total=20 passed=14 failed=0 skipped=6 category=RaceRivalLane scene=FLIGHT.*?BATCH_COMPLETE v1 total=21 passed=15 failed=0 skipped=6 category=RaceRivalLaneTrackingStation scene=TRACKSTATION",
 
   # ---- each cell writes its line after its last check, so a skipped one has none ----
   "RaceRivalLane rival flight OK: ",
