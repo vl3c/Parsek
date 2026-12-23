@@ -499,7 +499,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | revert | 28 | QL 5, IR 4, RW 4, VN 3, LAB 2, FAR 1, FXR 1, LX 1, REV 1, RF 1 +5 |
 | reload | 248 | QL 28, V 27, RF 16, EVA 12, LAB 10, RW 9, SPW 9, FW 8, MINE 7 +67 |
 | save | 425 | QL 29, RW 29, MRW 22, RVR 21, V 21, EVA 18, LAB 14, CS 13, MINE 13 +97 |
-| warp | 493 | FW 34, RW 29, V 29, PP 25, QL 19, EVA 18, LAB 18, MRW 18, MINE 15 +120 |
+| warp | 494 | FW 34, V 30, RW 29, PP 25, QL 19, EVA 18, LAB 18, MRW 18, MINE 15 +120 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
 | time-jump | 174 | V 47, RVR 19, FW 13, RF 9, TP 8, QL 7, IR 6, GUI 5, H 5, MINE 5 +32 |
 | scene-change | 305 | RW 29, V 29, QL 16, MRW 15, CS 11, RF 11, RLH 9, ASR 8, IR 8 +90 |
@@ -517,8 +517,8 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 | Mun | 105 | 42 | 12 | 7 | 26 | 65 | 78 | - | 23 | 62 | 2 | 1 |
 | Minmus | 20 | - | - | - | 2 | 4 | 10 | 1 | 12 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | 1 | - | 1 | - | - | - |
-| Eve | 12 | - | - | - | 3 | 3 | 1 | - | 6 | 4 | 1 | - |
-| Gilly | 6 | - | - | - | 2 | 2 | - | - | 3 | 2 | 1 | - |
+| Eve | 12 | - | - | - | 3 | 3 | 2 | - | 6 | 4 | 1 | - |
+| Gilly | 6 | - | - | - | 2 | 2 | 1 | - | 3 | 2 | 1 | - |
 | Duna | 42 | 3 | - | 1 | 9 | 12 | 16 | - | 18 | 9 | 1 | - |
 | Ike | 13 | 1 | 1 | 1 | 7 | 7 | 6 | - | 3 | 5 | 1 | - |
 | Dres | 8 | - | - | - | - | 6 | 2 | - | 2 | 1 | - | - |
@@ -705,7 +705,7 @@ Lanes per family (rows) per timeline operation (columns).
 | TSG | 1 | - | - | - | - | - | 1 | - | - | 1 | - | - |
 | TSS | 3 | 2 | - | - | 3 | 3 | 3 | - | - | 2 | - | - |
 | UIS | 1 | - | - | - | - | - | - | - | - | - | - | - |
-| V | 68 | - | - | - | 27 | 21 | 29 | 1 | 47 | 29 | - | - |
+| V | 68 | - | - | - | 27 | 21 | 30 | 1 | 47 | 29 | - | - |
 | VB | 1 | - | - | - | - | 1 | 1 | - | - | - | - | - |
 | VN | 16 | 2 | 3 | 3 | 7 | 9 | 9 | - | - | 3 | - | - |
 | W | 1 | - | - | - | - | - | 1 | - | 1 | - | - | - |
@@ -794,7 +794,7 @@ Lanes per family (rows) per timeline operation (columns).
 | LoadGame | 947 | H 75, V 68, B 45, FW 34, RF 32, QL 31, PP 30, RW 29, GUI 28 +169 |
 | SetSetting | 935 | H 75, V 68, B 45, FW 34, QL 31, RF 31, PP 30, RW 29, GUI 28 +168 |
 | StopRecording | 538 | V 64, FW 29, RW 28, RF 26, RVR 26, EVA 23, QL 18, B 17, LAB 17 +108 |
-| WarpToUT | 493 | FW 34, RW 29, V 29, PP 25, QL 19, EVA 18, LAB 18, MRW 18, MINE 15 +120 |
+| WarpToUT | 494 | FW 34, V 30, RW 29, PP 25, QL 19, EVA 18, LAB 18, MRW 18, MINE 15 +120 |
 | SaveGame | 425 | QL 29, RW 29, MRW 22, RVR 21, V 21, EVA 18, LAB 14, CS 13, MINE 13 +97 |
 | DiscardTree | 368 | V 64, FW 29, RVR 26, EVA 18, B 17, LAB 17, H 15, MINE 15, IR 10 +73 |
 | MissionMark | 356 | RW 29, EVA 20, LAB 17, QL 14, MINE 13, SPW 11, CS 10, LSD 10 +103 |
@@ -2815,7 +2815,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V13A-jool-loop-arrival | operator | jool-orbit-recorded | seam | Jool | warp, time-jump | - | FLOWN GREEN 2026-12-23: 2026-12-23_0039 PASS |
 | V14M-ike-player-loop | operator | ike-orbit-recorded | seam | Duna, Ike | time-jump | - | LIVE-PROVEN 2026-08-18 |
 | V14T-ike-ts-arrival | operator | ike-orbit-recorded | seam | Duna, Ike | reload, save, time-jump, scene-change | - | LIVE-PROVEN 2026-08-18 |
-| V15M-gilly-player-loop | operator | gilly-orbit-recorded | seam | Eve, Gilly | time-jump | - | RE-PINNED AND RE-FLOWN GREEN 2026-12-22:... |
+| V15M-gilly-player-loop | operator | gilly-orbit-recorded | seam | Eve, Gilly | warp, time-jump | - | RE-PINNED AND RE-FLOWN GREEN 2026-12-22:... |
 | V15T-gilly-ts-arrival | nightly | gilly-orbit-recorded | seam | Eve, Gilly | reload, save, time-jump, scene-change | - | 2026-09-25 (coverage wave 1b): D11 defaul... |
 | V16M-laythe-player-loop | operator | laythe-orbit-recorded | seam | Jool, Laythe | warp, time-jump | - | LIVE-PROVEN 2026-08-19 |
 | V16T-laythe-ts-arrival | operator | laythe-orbit-recorded | seam | Jool, Laythe | reload, save, time-jump, scene-change | - | LIVE-PROVEN 2026-08-19 |

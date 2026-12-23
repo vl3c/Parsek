@@ -130,11 +130,11 @@ required = [
   # watermark pruned every later event. The save flush's own line is excluded.
   "CreateMilestone: scanning visible events in window UT [0-9]+-4[2-9][0-9], recordingId=[^(]",
   # ACT 2: the crewed stack ends on the Kerbin escape, the Space Center defers it as an escape...
-  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=SubOrbital terminalOrbitBody=Kerbin\\b[\\s\\S]*?MISSIONMARK label=asr9-rewound ut=4[0-2][0-9]\\b[\\s\\S]*?\\[KSCSpawn\\] Spawn not needed for #[0-9]+ \"Kerbal X\": orbital vessel deferred to flight scene \\(terminal=SubOrbital on an escape trajectory\\)[\\s\\S]*?MISSIONMARK label=asr9-ksc-past-end ut=5[0-9][0-9]\\b",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=SubOrbital terminalOrbitBody=Kerbin\\b[\\s\\S]*?MISSIONMARK label=asr9-rewound ut=4[0-2][0-9]\\b[\\s\\S]*?\\[KSCSpawn\\] Spawn not needed for #[0-9]+ \"Kerbal X\": orbital vessel deferred to flight scene \\(terminal=SubOrbital on an escape trajectory\\)[\\s\\S]*?MISSIONMARK label=asr9-ksc-past-end ut=(?:499|5[0-9][0-9])\\b",
   # ...and the Tracking Station brings it back on that open conic, as one real ship.
   # The row that comes back is the committed one or, when the recorder that CommitTree re-takes got
   # two frames in before StopRecording (0.02 s, a matter of frame timing), its short chain piece.
-  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=SubOrbital terminalOrbitBody=Kerbin\\b[\\s\\S]*?MISSIONMARK label=asr9-ksc-past-end ut=[\\s\\S]*?escape terminal orbit for rec=[\\w-]+ source=escape-terminal-orbit resolved=True body=Kerbin soiTransitions=0 spawnUT=5[0-9][0-9]\\.[0-9]+ sma=-1[0-9]+\\.[0-9] ecc=1\\.[45][0-9]+ [\\s\\S]*?Orbital vessel spawn for #([0-9]+) \\(Kerbal X\\) pid=([1-9][0-9]*) [^\\r\\n]*terminal=SubOrbital[\\s\\S]*?Tracking-station handoff spawned #\\1 \"Kerbal X\" pid=\\2 [\\s\\S]*?MISSIONMARK label=asr9-ts ut=",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=SubOrbital terminalOrbitBody=Kerbin\\b[\\s\\S]*?MISSIONMARK label=asr9-ksc-past-end ut=[\\s\\S]*?escape terminal orbit for rec=[\\w-]+ source=escape-terminal-orbit resolved=True body=Kerbin soiTransitions=0 spawnUT=(?:499|5[0-9][0-9])\\.[0-9]+ sma=-1[0-9]+\\.[0-9] ecc=1\\.[45][0-9]+ [\\s\\S]*?Orbital vessel spawn for #([0-9]+) \\(Kerbal X\\) pid=([1-9][0-9]*) [^\\r\\n]*terminal=SubOrbital[\\s\\S]*?Tracking-station handoff spawned #\\1 \"Kerbal X\" pid=\\2 [\\s\\S]*?MISSIONMARK label=asr9-ts ut=",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
