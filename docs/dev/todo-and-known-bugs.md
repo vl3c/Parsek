@@ -5723,8 +5723,8 @@ Cancel", build c09702588), not flown again yet:
   keyboard navigation shares and removes when it closes, stock's new game window too. The cell now
   compares the names of the locks without that one and `applicationFocus`, and prints them.
 
-Left for R1-26: whether the shared folder is there and when it was last shared, the note for a copied
-save whose sharing is paused, and the ` - Test game` suffix.
+Left for R1-26: whether the shared folder is there and when it was last shared, and the note for a
+copied save whose sharing is paused.
 
 Gates: `RaceSetupFlowTests`, `RaceSetupDialogTests`, `RaceSaveListingTests`; in game the category
 `RaceSetupMenu` (RACE-21, not flown).
@@ -5769,6 +5769,30 @@ Decided in it:
 Gates: `RaceCreatePlanTests`, `RaceSetupRunTests`, `RaceFolderCheckTests`, `RaceInstallCheckTests`,
 `RaceManifestWriteTests`, `RaceDifficultyTests`, `RaceFolderWriteTests`, `TestCommandRaceSetupTests`,
 harness `RaceSetupSourceSyncTests`. Owed: the in-game proof, lane RACE-1 (T-13).
+
+## MP-RACE-TEST-GAME: a race the test tools make is a test game and says so [BUILT 2026-12-22, branch `mp/t-13-race-1-lane`; multiplayer R1-23, design 7.12; no player-visible change until a lane's folder is shared]
+
+What: `race.cfg` has the key `testGame`, fixed at creation; a file without it is a normal game, so
+the golden race and every race made before it stay normal. `RaceSetup action=create` sets it,
+nothing else in the mod does, and a join copies the file. `RaceManifest.Title` puts ` - Test game`
+after the name, on the Continue page already; the Join page (R1-17) and the Space Race window
+(R4-09) use the same member. The rule that needs it, scoring a flight the test tools flew, is R6-01.
+
+Gates: `RaceManifestWriteTests`, `RaceCreatePlanTests`, `RaceSaveListingTests`,
+`FormatGoldenRaceTests`, `GrepAuditTests.RaceTestGame_*`. Owed: the first flight of lane
+RACE-1-setup-create-join (T-13, authored 2026-12-22), which reads it in the game.
+
+## MP-RACE-SET-FOLDER: a running race's shared folder can be named again [BUILT 2026-12-22, branch `mp/t-13-race-1-lane`; multiplayer T-12, design 6.1, 7.2; no player-visible change: only the seam verb `RaceCommand action=set-folder` reaches it until the Settings section (R1-18)]
+
+What: `RaceWorld/RacePlayerSettings.TrySetFolder` checks the path with the setup dialog's rules, wants
+a folder that takes a write and holds this very race, and writes `local.cfg` whole in place of the old
+one. The running session uses the folder at once. Whatever is refused changes nothing.
+
+Left for R1-18: an empty folder (the race moves there), a folder without `race.cfg` that holds this
+player's own record, the name and the look.
+
+Gates: `RacePlayerSettingsTests`, `RaceFolderWriteTests`, `TestCommandRaceCommandTests`, harness
+`RaceCommandSourceSyncTests`. Owed: the first flight of lane RACE-1-setup-create-join (T-13).
 
 ## MP-RACE-JOIN: a player joins a race, or starts over in his seat [BUILT 2026-12-22, branch `mp/r1-11-join-race`; multiplayer R1-11, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=join` reaches it until the setup dialog (R1-15)]
 

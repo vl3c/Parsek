@@ -191,7 +191,7 @@ namespace Parsek
             reason = save.Exists ? RaceSetupReasons.SaveExists : null;
             if (!Accept(plan.Action, reason))
                 return false;
-            string detail = null, step = RaceSetupReasons.SaveNotCreated;
+            string detail = null, step = RaceSetupReasons.SaveNotCreated, wrote = "save";
             bool made = false;
             try
             {
@@ -206,7 +206,11 @@ namespace Parsek
                         step = RaceSetupReasons.FolderNotWritten;
                         made = true;
                         foreach (KeyValuePair<string, byte[]> file in plan.SharedFiles)
+                        {
                             made = made && shared.SafeWriteNew(file.Key, file.Value, out detail);
+                            if (made)
+                                wrote += "," + file.Key;
+                        }
                         if (detail == RaceReadReasons.AlreadyExists)
                             step = RaceSetupReasons.FolderHasRace;
                         if (made && !plan.HasSeat(shared))
@@ -235,10 +239,10 @@ namespace Parsek
             }
 
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                "{0}: raceId={1} playerId={2} save={3} slot={4} look={5} mode={6} partSets={7}{8}",
+                "{0}: raceId={1} playerId={2} save={3} slot={4} look={5} mode={6} partSets={7} wrote={8}{9}",
                 plan.Action, plan.Link.RaceId, plan.Link.PlayerId, plan.SaveName, plan.Link.SiteSlot, plan.Look,
                 plan.Link.GameMode, plan.Link.PartSets.Length > 0 ? string.Join(",", plan.Link.PartSets) : "none",
-                plan.LogTail));
+                wrote, plan.LogTail));
             try
             {
                 save.Start();

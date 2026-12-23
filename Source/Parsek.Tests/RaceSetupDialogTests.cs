@@ -498,6 +498,18 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ATestGameSaysSoAfterItsName()
+        {
+            RaceCreateRequest request = RaceCreatePlanTests.Request();
+            request.TestGame = true;
+            RaceCreatePlan plan;
+            string reason;
+            Assert.True(RaceCreatePlan.TryBuild(request, RaceCreatePlanTests.Install(), out plan, out reason), reason);
+            Write("test", SaveWith(MarkNode(plan.Link)), plan, new DateTime(2026, 12, 21, 20, 14, 0, DateTimeKind.Local));
+            Assert.Equal("Mun or Bust - Test game", Assert.Single(Scan()).Title);
+        }
+
+        [Fact]
         public void NoSavesFolderIsAnEmptyList()
         {
             var scan = new RaceSaveScan(Path.Combine(root, "missing"));

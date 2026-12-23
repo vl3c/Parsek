@@ -135,7 +135,11 @@ report; headline values only here.
   `ListHandles kind=sites` in a single-player save (RACE-0, multiplayer T-07), the
   values a restored stock Kerbin is compared against after a race save. RACE-20
   (T-44) claims no value: a save with no race mark logs only the race gate's idle
-  line in flight, at the Space Center and in the Tracking Station.
+  line in flight, at the Space Center and in the Tracking Station. RACE-1 (T-13)
+  claims `create` (a race made in a shared folder with its own save), `join` (three
+  players take its other seats, and one starts over in his) and `refusal` (what the
+  setup turns away: a second race, a folder with none, a taken name or look, a fifth
+  player).
 
 The existing 68 in-game test categories are the canary layer over these
 dimensions; the full list is in the mining report and in

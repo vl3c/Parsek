@@ -1451,9 +1451,10 @@ Singleplayer / Multiplayer before the career type selection".
   how the ruling "typed or pasted in the setup window and in Settings" is met: the field is reached
   from Settings, and it is the same field. A name or look change writes `local.cfg` and goes out
   with the player's next standing; `player.cfg` is a write-once join record and is not touched
-  (2026-12-22). `local.cfg` exists already and R1-10's ports only create files, so this task adds the
-  replacing write to `IRaceFolder` (temporary file, then a swap, the old file whole until then), with
-  `RaceFreeze` asked first. The folder field uses R1-10's reason words. Nothing else is offered: mode,
+  (2026-12-22). `local.cfg` exists already, so it is written through `IRaceFolder.SafeWriteOver`
+  (temporary file, then a swap, the old file whole until then, `RaceFreeze` asked first), which T-12
+  added together with `RacePlayerSettings.TrySetFolder`: the same race in another folder, with its
+  refusals. This task adds the other cases to that class. The folder field uses R1-10's reason words. Nothing else is offered: mode,
   end date, "no retakes" and shared launch sites are fixed for good after Create, and the creator is a
   player like the others (owner, 2026-11-15). R4-09 adds the Sync now button (calling `RequestSyncNow`)
   and the sync status text to this section (OV-40); rivals' times are R4.
@@ -1704,29 +1705,28 @@ design 7.12).
   overlay writer in the test project, which calls the same manifest write codec). Both go
   through one member: `RaceCreateRequest.TestGame`, whose setter is `internal` (the test
   project reaches it as a friend assembly; in `Source/Parsek` only the seam's applier
-  assigns it). The setup dialog's `RaceSetupForm` has no such field, so the dialog path
+  assigns it). The setup dialog's form (R1-15) has no such field, so the dialog path
   cannot set it by construction; a join copies the manifest and never sets it; no
   player-reachable code path sets the key. `RaceCommand action=status` reports
-  `testGame=True|False`. The words "Test game" are shown by the surfaces that already show
+  `testGame=true|false` (lower case, as every switch of that line).
+  `RaceManifest.Title` is the name with the words on it, for every surface that shows it. The words "Test game" are shown by the surfaces that already show
   the race, after the race name ("<name> - Test game" in the Space Race window header,
   R4-09 / R4-10; after the name in the Join page's race summary, R1-17, and the Continue
-  page's rows, R1-26); no new window, badge or message. The rule that uses it is R6-01's: in a
+  page's rows, which have it since this task); no new window, badge or message. The rule that uses it is R6-01's: in a
   test game the test-tools mark does not stop a flight from scoring. No format bump (an
   additive key, design save-format policy).
 - **Proof:** `RaceManifestWriteTests` gains a round trip with the key and a cell that a
-  manifest without it reads as `False`; `RaceCreatePlanTests`: a request from
-  `RaceSetupForm` never carries `testGame`, a seam request does; `TestCommandRaceSetupTests`
-  and the `RaceCommand status` formatter cells; RACE-1 (T-13) asserts `testGame=True` for
-  the created race and each join. Log: the `[Race] Create:` line gains `testGame=..`. A
-  grep cell in R1-06's `GrepAuditTests.Race.cs` (its shared `RaceSourceScan`, extended to
-  `UI/` for this cell): in `Source/Parsek` the assignment of `TestGame` (a statement or an
-  object initializer) appears in exactly one file, the seam's applier
-  `ParsekTestCommandAddon.RaceSetup.cs`, and no file of `UI/` or of the setup dialog names
-  the setter; the window header and the summaries only read `RaceManifest.TestGame`.
+  manifest without it reads as `False`; `RaceCreatePlanTests`: a request that does not ask for
+  one never carries `testGame`; `TestCommandRaceSetupTests` and the `RaceCommand status`
+  formatter cells; RACE-1 (T-13) asserts it for the created race and each join. Log: the
+  `[Race] Create:` line gains `testGame=..`. A grep cell in `GrepAuditTests.Race.cs`
+  (`RaceTestGame_OnlyTheAutomationSeamAsksForOne`) lists every place in the mod's source that
+  gives a `TestGame` member a value: the seam's applier, the plan's copy from the request to the
+  manifest, and the codec's read. A window that sets one reds it.
 - **Registers:** the seam contract (`#### RaceSetup`, `#### RaceCommand`), hlib rows,
   the golden race folder R1-12 wrote has no `testGame` key: it must still load, as False.
-- **Size:** S. **Depends on:** R1-10, R1-06 (the scanner the grep cell extends). Its own
-  pull request: R1-12 was built without it (corrected 2026-12-22). **PC:** no (rides T-13).
+- **Size:** S. **Depends on:** R1-10, R1-06 (the lexer the grep cell uses). It lands in
+  T-13's pull request (2026-12-22). **PC:** no (rides T-13).
 - **Risk:** low; the one thing to keep true is that no player path can set the key, which
   `RaceCreatePlanTests` and the grep cell pin.
 

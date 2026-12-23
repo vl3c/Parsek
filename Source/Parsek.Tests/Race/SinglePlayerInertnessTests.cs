@@ -202,7 +202,7 @@ namespace Parsek.Tests.Race
                     Invoke = v =>
                     {
                         Assert.Null(RaceRuntime.Current);
-                        Assert.EndsWith(" session=false", TestCommandRaceCommand.FormatStatusLine(
+                        Assert.EndsWith(" session=false", TestCommandRaceCommand.FormatLine(
                             TestCommandRaceCommand.BuildStatusPayload(RaceGate.HasRaceMark, RaceGate.IsRaceActive,
                                 RaceGate.CurrentReason, RaceGate.CurrentLink, null, null)));
                     },
@@ -685,7 +685,7 @@ namespace Parsek
         }
 
         /// <summary>The strings of one <c>[expectations.logContracts]</c> list.</summary>
-        private static string[] Patterns(string spec, string key)
+        internal static string[] Patterns(string spec, string key)
         {
             Match list = Regex.Match(spec, @"^" + key + @" = \[\r?\n(.*?)^\]", RegexOptions.Multiline | RegexOptions.Singleline);
             Assert.True(list.Success, "no " + key + " list in the lane");

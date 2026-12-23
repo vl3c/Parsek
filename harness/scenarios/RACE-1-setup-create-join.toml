@@ -1,0 +1,188 @@
+schema = 1
+id = "RACE-1-setup-create-join"
+tier = "operator"
+# =====================================================================================
+# A RACE IS CREATED, THREE PLAYERS JOIN IT, AND THE GAME GOES BACK TO SINGLE PLAYER
+# (multiplayer T-13, docs/dev/plans/multiplayer/test-and-harness.md; design
+# docs/dev/design-competitive-multiplayer.md 7.2). AUTHORED 2026-12-22, NEVER FLOWN.
+#
+# WHAT IT PROVES, in the live game and on a real shared folder (`${raceShared}`):
+#   create     A race save is made and started, and the race is in the folder. The save comes
+#              first, then the player's record, race.cfg last (`wrote=`), so a crash in between
+#              leaves no race and no seat nobody can play.
+#   join       B, C and D take sites 1 to 3 and the first free look each. A record in the
+#              folder, `wrote=`, comes after the save.
+#   test game  Every race the harness makes says so (`testGame=true`, R1-23), for the creator
+#              and for each joiner, who reads it from the creator's file.
+#   refusals   An empty folder has no race to join; a folder with a race takes no second one; a
+#              name or a look somebody has; a fifth player. None costs a scene load.
+#   set-folder The same folder named again in the running race is accepted (T-12).
+#   start over B gets a new save in B's own seat: same player, site and look, nothing written
+#              to the folder.
+#   the gate   On in the Space Center of each new race save, cleared at the main menu each time;
+#              the single-player save loaded afterwards has no race mark (`no-mark` is said of a
+#              save with no such node only), and A's race save loaded again is the same race.
+#   isolation  The raceParse row (armed): no save holds another player's id outside its race
+#              directory.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race1LaneLogTests (xUnit) plays these steps
+# through the code that writes the lines (the race gate's host, ParsekRaceSetup.Run, the seam's
+# formatters) and matches every pattern below, required and forbidden, against what it wrote.
+#
+# WHAT JOINS IT. From R2-01 on, the `[RaceSites] Reconcile:` line of each scene request of a
+# race save and at the main menu, in the later pull request of the two.
+#
+# PRE-REGISTERED READINGS:
+#   - `racesetup-not-active` on the create: the mark did not reach the scene. A product defect,
+#     and it blocks R1-14.
+#   - `modsMissing=` / `modsExtra=` other than none on a join: one install compared with itself
+#     reads different, so the mod list is not stable. A product defect.
+#   - `file-not-readable` / `folder-not-writable`: the staged folder; read the path in the
+#     harness log first.
+#
+# TIME. SWS-1, with one new game, one load and one launch, took 96 s on this profile. This lane
+# has five trips to the main menu (10 to 12 s each) and three loads: about 130 to 150 s, so the
+# refusals stay here.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane makes a race, and later race
+# lanes start from a staged race save; (2)-(5) no waits, dwells, burns or coasts; (6) every
+# step is deterministic, retry none; (7) recordings {0,0}; (8) operator, as every race lane;
+# (9) flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "A race created and joined (multiplayer T-13, AUTHORED, NEVER FLOWN): from a career save the race is created as A, joined as B, C and D with sites 1 to 3 and four looks, refused for a fifth player, a taken name, a taken look, a second race and an empty folder; B starts over in its seat; then the career save loads with no race mark and A's race save with its race."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-1", "career", "main-menu", "new-game", "save-switch", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-a", "${runSave}-b", "${runSave}-c", "${runSave}-d", "${runSave}-b2"]
+
+[fixture.race]
+sharedFolder = "empty"
+
+[driver]
+kind = "seam"
+# Budgets: 3 LoadGame and 5 RaceSetup that leave the save, 300 each = 2400; runtime 2700 adds the
+# reads, the refusals and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand", args = { action = "status" },                                       expect = "OK" },
+  { cmd = "RaceSetup",   args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, expect = "REJECTED" },
+
+  # ---- A creates the race ----
+  { cmd = "RaceSetup",   args = { action = "create", race = "Mun or Bust", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Normal", look = "0", as = "fresh-career-a" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand", args = { action = "status" },                                       expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" },                                      expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race1-a" },                                       expect = "OK" },
+
+  # ---- what the folder of a race refuses ----
+  { cmd = "RaceSetup",   args = { action = "create", race = "Second Race", name = "Bob", folder = "${raceShared}", mode = "CAREER", preset = "Normal", look = "1", as = "fresh-career-b" }, expect = "REJECTED" },
+  { cmd = "RaceSetup",   args = { action = "join", folder = "${raceShared}", name = "ana", as = "fresh-career-b" }, expect = "REJECTED" },
+  { cmd = "RaceSetup",   args = { action = "join", folder = "${raceShared}", name = "Bob", look = "0", as = "fresh-career-b" }, expect = "REJECTED" },
+  { cmd = "RaceCommand", args = { action = "set-folder", path = "${raceShared}" },           expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race1-refused" },                                 expect = "OK" },
+
+  # ---- B, C and D join, each with the first free look ----
+  { cmd = "RaceSetup",   args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, label = "bob", expect = "OK", budget = 300 },
+  { cmd = "RaceCommand", args = { action = "status" },                                       expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" },                                      expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race1-b" },                                       expect = "OK" },
+  { cmd = "RaceSetup",   args = { action = "join", folder = "${raceShared}", name = "Cleo", as = "fresh-career-c" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand", args = { action = "status" },                                       expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" },                                      expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race1-c" },                                       expect = "OK" },
+  { cmd = "RaceSetup",   args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand", args = { action = "status" },                                       expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" },                                      expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race1-d" },                                       expect = "OK" },
+
+  # ---- no fifth player; B starts over in B's seat ----
+  { cmd = "RaceSetup",   args = { action = "join", folder = "${raceShared}", name = "Eve", as = "fresh-career-b2" }, expect = "REJECTED" },
+  { cmd = "MissionMark", args = { label = "race1-full" },                                    expect = "OK" },
+  { cmd = "RaceSetup",   args = { action = "join", folder = "${raceShared}", startOverPlayerId = "${bob.playerId}", as = "fresh-career-b2" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand", args = { action = "status" },                                       expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "committed" },                                      expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race1-b2" },                                      expect = "OK" },
+
+  # ---- the single-player save again, then A's race save ----
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand", args = { action = "status" },                                       expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race1-single" },                                  expect = "OK" },
+  { cmd = "LoadGame",    args = { save = "fresh-career-a", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand", args = { action = "status" },                                       expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race1-a-again" },                                 expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc"]
+D19 = ["create", "join", "refusal"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- the single-player save the lane starts in ----
+  "\\[Race\\] Gate: not a race save reason=no-mark scene=SPACECENTER mark=False active=False[\\s\\S]*?racecommand status: mark=false active=false reason=no-mark session=false[\\s\\S]*?racesetup rejected reason=folder-no-race[\\s\\S]*?\\[Race\\] Create: ",
+
+  # ---- each save: the mark in the scene, the line of the setup with the order of its writes,
+  # and no recording. The mods of one install do not differ from themselves.
+  "\\[Race\\] Create: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-a slot=0 look=0 mode=CAREER partSets=none wrote=save,players/\\1/player\\.cfg,race\\.cfg testGame=true",
+  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-b slot=1 look=1 mode=CAREER partSets=none wrote=save,players/\\1/player\\.cfg late=false onlyUntouchedFirsts=false setsMissing=none modsMissing=none modsExtra=none modsChanged=none",
+  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-c slot=2 look=2 mode=CAREER partSets=none wrote=save,players/\\1/player\\.cfg late=false ",
+  "\\[Race\\] Join: raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) save=fresh-career-d slot=3 look=3 mode=CAREER partSets=none wrote=save,players/\\1/player\\.cfg late=false ",
+  "newgame complete action=create [^\\n]* save=fresh-career-a scene=SPACECENTER [\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race1-a ut=",
+  "newgame complete action=join [^\\n]* save=fresh-career-b scene=SPACECENTER [\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race1-b ut=",
+  "newgame complete action=join [^\\n]* save=fresh-career-c scene=SPACECENTER [\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race1-c ut=",
+  "newgame complete action=join [^\\n]* save=fresh-career-d scene=SPACECENTER [\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race1-d ut=",
+  "newgame complete action=join [^\\n]* startedOver=true [^\\n]* save=fresh-career-b2 scene=SPACECENTER [\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race1-b2 ut=",
+
+  # ---- one race throughout, and the gate: on in each new save, cleared at each main menu ----
+  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?Gate: race save raceId=\\1 playerId=p_[0-9a-f]{32} slot=0 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?Gate: cleared at main menu[\\s\\S]*?\\[Race\\] Join: raceId=\\1 [\\s\\S]*?Gate: race save raceId=\\1 playerId=p_[0-9a-f]{32} slot=1 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?Gate: cleared at main menu[\\s\\S]*?\\[Race\\] Join: raceId=\\1 [\\s\\S]*?Gate: race save raceId=\\1 playerId=p_[0-9a-f]{32} slot=2 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?Gate: cleared at main menu[\\s\\S]*?\\[Race\\] Join: raceId=\\1 [\\s\\S]*?Gate: race save raceId=\\1 playerId=p_[0-9a-f]{32} slot=3 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?Gate: cleared at main menu[\\s\\S]*?\\[Race\\] StartOver: raceId=\\1 ",
+
+  # ---- what each player reads: a test game, the seats in the order they were taken ----
+  "racecommand status: mark=true active=true reason=race raceId=race_[0-9a-f]{32} playerId=(p_[0-9a-f]{32}) slot=0 session=true race=Mun or Bust testGame=true name=Ana look=0 lastSync=none folder=ok seats=1 seat1=\\1,0,0,Ana ignored=none otherRace=none refused=0 freeSlot=1 freeLooks=1,2,3 seated=true sameSiteAs=none ",
+  "racecommand status: [^\\n]* slot=1 session=true race=Mun or Bust testGame=true name=Bob look=1 lastSync=none folder=ok seats=2 [^\\n]* freeSlot=2 freeLooks=2,3 seated=true sameSiteAs=none [\\s\\S]*?MISSIONMARK label=race1-b ut=",
+  "racecommand status: [^\\n]* slot=2 session=true race=Mun or Bust testGame=true name=Cleo look=2 lastSync=none folder=ok seats=3 [^\\n]* freeSlot=3 freeLooks=3 seated=true sameSiteAs=none ",
+  "racecommand status: [^\\n]* slot=3 session=true race=Mun or Bust testGame=true name=Dan look=3 lastSync=none folder=ok seats=4 seat1=p_[0-9a-f]{32},0,0,Ana seat2=p_[0-9a-f]{32},1,1,Bob seat3=p_[0-9a-f]{32},2,2,Cleo seat4=p_[0-9a-f]{32},3,3,Dan ignored=none otherRace=none refused=0 freeSlot=-1 freeLooks=none seated=true sameSiteAs=none ",
+
+  # ---- the refusals, each before the game is left ----
+  "MISSIONMARK label=race1-a ut=[\\s\\S]*?racesetup rejected reason=folder-has-race[\\s\\S]*?racesetup rejected reason=display-name-taken p_[0-9a-f]{32} nothing-shared[\\s\\S]*?racesetup rejected reason=look-taken[\\s\\S]*?racecommand set-folder: raceId=race_[0-9a-f]{32} folder=ok changed=false[\\s\\S]*?MISSIONMARK label=race1-refused ut=",
+  "MISSIONMARK label=race1-d ut=[\\s\\S]*?racesetup rejected reason=race-full[\\s\\S]*?MISSIONMARK label=race1-full ut=",
+
+  # ---- B starts over: the same seat, a new save, and still four players ----
+  "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) save=fresh-career-b [\\s\\S]*?\\[Race\\] StartOver: raceId=\\1 playerId=\\2 save=fresh-career-b2 slot=1 look=1 mode=CAREER partSets=none wrote=save late=false [\\s\\S]*?racecommand status: [^\\n]* playerId=\\2 slot=1 session=true race=Mun or Bust testGame=true name=Bob look=1 lastSync=none folder=ok seats=4 [\\s\\S]*?MISSIONMARK label=race1-b2 ut=",
+
+  # ---- single player again, then A's race again: the same race and the same player ----
+  "MISSIONMARK label=race1-b2 ut=[\\s\\S]*?\\[Race\\] Gate: not a race save reason=no-mark scene=SPACECENTER mark=False active=False[\\s\\S]*?racecommand status: mark=false active=false reason=no-mark session=false[\\s\\S]*?MISSIONMARK label=race1-single ut=",
+  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=race1-single ut=[\\s\\S]*?\\[Race\\] Gate: race save raceId=\\1 playerId=\\2 slot=0 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?racecommand status: [^\\n]* playerId=\\2 slot=0 session=true race=Mun or Bust testGame=true name=Ana look=0 lastSync=none folder=ok seats=4 [\\s\\S]*?MISSIONMARK label=race1-a-again ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Race\\] (?:Create|Join|StartOver) undone: ",
+  # The gate decides before the scene loads, and what the loaded game says must agree.
+  "\\[Race\\] Gate: corrected after load ",
+  "\\[Race\\] Gate: the loaded race mark is not the one of the scene request",
+  "\\[Race\\] Gate: race save [^\\n]* active=False",
+  "\\[Race\\] Mark held verbatim: ",
+  "racecommand status: mark=true [^\\n]*testGame=(?:false|none) ",
+  "listhandles kind=committed count=[1-9]",
+]
+
+[runtime]
+budgetSeconds = 2700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

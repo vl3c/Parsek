@@ -64,6 +64,7 @@ namespace Parsek.Tests
                 "alternateSites = True",
                 "endRealTime = 2026-12-22T19:30:05Z",
                 "noRetakes = True",
+                "testGame = False",
                 "siteTableId = " + RaceFormat.SiteTableKerbinEquator1,
                 "parsekVersion = 1.0.3",
                 "DIFFICULTY", "{", "\tCanQuickLoad = False", "}",
@@ -88,6 +89,8 @@ namespace Parsek.Tests
             Assert.Equal(race.CreatedRealTime, back.CreatedRealTime);
             Assert.Equal(race.EndRealTime, back.EndRealTime);
             Assert.True(back.NoRetakes && back.AlternateSites);
+            Assert.False(back.TestGame);
+            Assert.Equal("Mun = Bust", back.Title);
             Assert.Equal(race.PartSets, back.PartSets);
             Assert.Equal("False", back.Difficulty.GetValue("CanQuickLoad"));
             Assert.Equal("Parsek", back.ModList.GetNode("MOD").GetValue("id"));
@@ -97,6 +100,25 @@ namespace Parsek.Tests
             Assert.True(RaceManifestCodec.TryReadRace(ThroughText(RaceManifestCodec.WriteRace(race)), out back, out reason), reason);
             Assert.Null(back.EndRealTime);
             Assert.Empty(back.PartSets);
+        }
+
+        [Fact]
+        public void TestGame_RoundTrips_AndAFileWithoutTheKeyIsANormalGame()
+        {
+            RaceManifest race = Race(), back;
+            race.TestGame = true;
+            string reason;
+            ConfigNode node = ThroughText(RaceManifestCodec.WriteRace(race));
+            Assert.True(RaceManifestCodec.TryReadRace(node, out back, out reason), reason);
+            Assert.True(back.TestGame);
+            Assert.Equal("Mun = Bust - Test game", back.Title);
+
+            node.RemoveValue("testGame");
+            Assert.True(RaceManifestCodec.TryReadRace(node, out back, out reason), reason);
+            Assert.False(back.TestGame);
+            node.AddValue("testGame", "maybe");
+            Assert.False(RaceManifestCodec.TryReadRace(node, out back, out reason));
+            Assert.Equal("bad-value:testGame", reason);
         }
 
         [Fact]
