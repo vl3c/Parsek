@@ -1,0 +1,138 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 3
+	playerId = p_11111111111111111111111111111111
+	exportedRealTime = 2026-12-22T19:30:00Z
+	prevSeq = 2
+	prevHash = 73ba968601f3a971595384983a68986bd65e834960b0581f610f92b52f2be0f0
+	frontierUT = 70400
+	LOOK
+	{
+		displayName = Ada
+		look = 1
+		siteSlot = 1
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = ada-lander
+			tree = tree-ada-lander
+			startUT = 70000
+			endUT = 70400
+			prec = edced05fc23563d4
+			ghost = 72b4834b53ce4202
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-mun
+			tree = tree-ada-mun
+			startUT = 22000
+			endUT = 50000
+			prec = 04ddff932d64924b
+			ghost = 461c6d21bd88e592
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-station
+			tree = tree-ada-station
+			startUT = 1000
+			endUT = 9000
+			prec = a1a7dc92e8d570d5
+			ghost = 93a29017a0e2485c
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-ada-lander
+			hash = bddcd811c78bf219
+			proof = bbbcf76e977cd5130f33e8610d87c91c1b278772ae7c869f5ee3db0c5aaef1a9
+		}
+		TREE
+		{
+			id = tree-ada-mun
+			hash = 2f9aca53240aadd0
+			proof = 678b254fc4125c5c1331da63c6c226e499501e21fa8bf8906993a0919973859c
+		}
+		TREE
+		{
+			id = tree-ada-station
+			hash = 0f66ac4888745cff
+			proof = 5760eab3a05faa5ee507bfb5fe7948571322f519c04921733bc8db0dac235bcc
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 1200
+			recordingId = ada-station
+			since = 1
+		}
+		M
+		{
+			id = Mun/FlagPlant
+			ut = 70300
+			recordingId = ada-lander
+			since = 3
+		}
+		M
+		{
+			id = Mun/Flyby
+			ut = 38568
+			recordingId = ada-mun
+			since = 2
+		}
+		M
+		{
+			id = Mun/Landing
+			ut = 70200
+			recordingId = ada-lander
+			since = 3
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = ada-lander
+			name = Ada Lander
+		}
+		VESSEL
+		{
+			id = ada-mun
+			name = Ada Scout
+		}
+		VESSEL
+		{
+			id = ada-station
+			name = Ada Station
+		}
+		MISSION
+		{
+			id = tree-ada-lander
+			name = Ada Lander
+		}
+		MISSION
+		{
+			id = tree-ada-mun
+			name = Ada Scout
+		}
+		MISSION
+		{
+			id = tree-ada-station
+			name = Ada Station
+		}
+	}
+}
+// parsek-proof 2115 bd89a46cdeaaddf0ef4f17c2483d1b71eca1b3724bded71b3b9045f29296745c

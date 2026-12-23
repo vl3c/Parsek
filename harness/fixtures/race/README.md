@@ -1,0 +1,29 @@
+# Shared race folders
+
+One folder per race, as a sync program would bring it: `race.cfg` and `players/<id>/`. A spec
+stages one with `[fixture.race] sharedFolder = "fixtures/race/<name>"`, and its driver step
+`raceFolder` can put another one, or a part of it, over it later (`harness/README.md`, "The race
+shared folder").
+
+| Folder | What it is | Made by |
+|---|---|---|
+| `enddate-between` | `holder-gen2`, with the end of the race between Bela's two standings | `RaceFixtureFolders.EndDateBetween` |
+| `holder-gen1` | Ada holds the first Kerbin orbit; Bela has reached space | `RaceFixtureFolders.Holder(false)` |
+| `holder-gen2` | The same race later: Bela has shared an earlier orbit | `RaceFixtureFolders.Holder(true)` |
+| `pair-handshake` | One token file for the paired lanes; no race | by hand |
+| `rival-station` | Ada alone: a station in orbit, a flight past the Mun, a lander on it with a flag | `RaceFixtureFolders.RivalStation` |
+| `three-rivals` | Ada, Bela and Cora with eight flights; Ada and Cora reach space in the same second | `RaceFixtureFolders.ThreeRivals` |
+| `three-rivals-faults` | The same race with conflict copies (Ada), a newest standing that is half there (Bela), an older one changed by hand and a newer Parsek (Cora) | `RaceFixtureFolders.ThreeRivalsWithFaults` |
+
+- The rivals sit on sites 1 to 3 with looks 1 to 3. Site 0, the stock space center, and the
+  white suit are left for the player of the lane.
+- Every race is a test game. Its content facts are the ones of the test library, not those of an
+  install.
+- Never edit a file here by hand. The builders are in
+  `Source/Parsek.Tests/Generators/RaceFixtureFolders.cs`, and
+  `RaceFolderBuilderTests.ACommittedFolder_IsWhatTheWritersMakeToday` reds when a file is not what
+  the production writers make. Run it with `PARSEK_WRITE_RACE_FIXTURES=1` to write the folders,
+  then the `RegenerateManifest` fact of `TrajectoryCodecFixtureIdentityTests` with
+  `PARSEK_WRITE_CODEC_MANIFEST=1`, and commit both.
+- `frozen/`, when there is one, holds folders of an older `raceFormat`. They are never written
+  again.

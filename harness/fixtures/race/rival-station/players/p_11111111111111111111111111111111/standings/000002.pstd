@@ -1,0 +1,97 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 2
+	playerId = p_11111111111111111111111111111111
+	exportedRealTime = 2026-12-22T19:00:00Z
+	prevSeq = 1
+	prevHash = e131e02e5ef576f1dfc82d8fae5b655ecf0e4d6cec6a6c7a98977018a032122a
+	frontierUT = 50000
+	LOOK
+	{
+		displayName = Ada
+		look = 1
+		siteSlot = 1
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = ada-mun
+			tree = tree-ada-mun
+			startUT = 22000
+			endUT = 50000
+			prec = 04ddff932d64924b
+			ghost = 461c6d21bd88e592
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = ada-station
+			tree = tree-ada-station
+			startUT = 1000
+			endUT = 9000
+			prec = a1a7dc92e8d570d5
+			ghost = 93a29017a0e2485c
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-ada-mun
+			hash = 2f9aca53240aadd0
+			proof = 678b254fc4125c5c1331da63c6c226e499501e21fa8bf8906993a0919973859c
+		}
+		TREE
+		{
+			id = tree-ada-station
+			hash = 0f66ac4888745cff
+			proof = 5760eab3a05faa5ee507bfb5fe7948571322f519c04921733bc8db0dac235bcc
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 1200
+			recordingId = ada-station
+			since = 1
+		}
+		M
+		{
+			id = Mun/Flyby
+			ut = 38568
+			recordingId = ada-mun
+			since = 2
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = ada-mun
+			name = Ada Scout
+		}
+		VESSEL
+		{
+			id = ada-station
+			name = Ada Station
+		}
+		MISSION
+		{
+			id = tree-ada-mun
+			name = Ada Scout
+		}
+		MISSION
+		{
+			id = tree-ada-station
+			name = Ada Station
+		}
+	}
+}
+// parsek-proof 1464 a9c251f049b39e942bb1e0ff70f6a728c9144c9335c94eb77f4af4cfd77c85cd

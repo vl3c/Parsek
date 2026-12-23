@@ -1,0 +1,61 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_22222222222222222222222222222222
+	exportedRealTime = 2026-12-22T18:40:00Z
+	frontierUT = 460
+	LOOK
+	{
+		displayName = Bela
+		look = 2
+		siteSlot = 2
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = bela-hop
+			tree = tree-bela-hop
+			startUT = 60
+			endUT = 460
+			prec = 5524d1b3b32cca02
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-bela-hop
+			hash = f5c312155a58e275
+			proof = 278e6847c30b89ce07a8bc9a8cf4a6564898281269e7c9c8f4aea757938023b1
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = ReachedSpace
+			ut = 220
+			recordingId = bela-hop
+			since = 1
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = bela-hop
+			name = Bela Hopper
+		}
+		MISSION
+		{
+			id = tree-bela-hop
+			name = Bela Hopper
+		}
+	}
+}
+// parsek-proof 811 6661e5888dc41f329f44c27e489dc155ab36ee99c06206d6536a3c4f3de2fec2

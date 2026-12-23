@@ -409,7 +409,7 @@ went.
 | T-14 | Lane RACE-5-stock-kerbin-after-race | - | dropped: work moved to R2-13 | - | - | - | - | - | - |
 | T-15 | Race grep gate: no writer of the own model | - | dropped: work moved to R1-06 | - | - | - | - | - | - |
 | T-16 | Generator `RaceFolderBuilder` | M | R3E-04, R1-10 | - | - | - | no | - | 4 (in review, #3502) |
-| T-17 | Committed shared-folder fixtures | S | T-16 | - | - | - | no | - | 5 |
+| T-17 | Committed shared-folder fixtures | S | T-16 | - | - | - | no | - | 5 (in review) |
 | T-18 | Two-machine simulator bound to the ports | M | T-02, R3E-04, R3E-16 | - | R3E-20 (self-heal case) | - | no | - | 5 |
 | T-19 | `RaceCommand action=sync` | S | T-12, R3E-17, R3E-18 | - | - | - | no (rides a lane) | - | 6 |
 | T-20 | `ListHandles kind=rivals` | S | R3W-05, R3W-09 | - | - | - | no (rides a lane) | R3W-09 | merged #3533 |
@@ -1184,7 +1184,7 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | T-21 | Race evaluator, part 2: structure facets an... | 4 |
 | R3E-17 | Sync ticks, and what holds an import or a withdrawal back | 5 |
 | R3W-05 | `RivalStore` | merged #3533 |
-| T-17 | Committed shared-folder fixtures | 5 |
+| T-17 | Committed shared-folder fixtures | 5 (in review) |
 | R3W-08 | `RaceRuntime` scene calls | merged #3533 |
 | T-19 | `RaceCommand action=sync` | 6 |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | 6 |

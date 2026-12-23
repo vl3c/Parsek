@@ -1,0 +1,97 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 2
+	playerId = p_22222222222222222222222222222222
+	exportedRealTime = 2026-12-22T19:10:00Z
+	prevSeq = 1
+	prevHash = f4b5c51dee149d1ce818a93839d87286d720ebb3e68246568941d5d1f2879937
+	frontierUT = 5000
+	LOOK
+	{
+		displayName = Bela
+		look = 2
+		siteSlot = 2
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = bela-hop
+			tree = tree-bela-hop
+			startUT = 60
+			endUT = 460
+			prec = 5524d1b3b32cca02
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = bela-orbit
+			tree = tree-bela-orbit
+			startUT = 1000
+			endUT = 5000
+			prec = 47eef1e795d58331
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-bela-hop
+			hash = f5c312155a58e275
+			proof = 278e6847c30b89ce07a8bc9a8cf4a6564898281269e7c9c8f4aea757938023b1
+		}
+		TREE
+		{
+			id = tree-bela-orbit
+			hash = e73726316614ac2f
+			proof = 054612eac8f4c4b98dd266d40ab1c9c77beaf33516f83bddb6a3830fb9fb5a15
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 1200
+			recordingId = bela-orbit
+			since = 2
+		}
+		M
+		{
+			id = ReachedSpace
+			ut = 220
+			recordingId = bela-hop
+			since = 1
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = bela-hop
+			name = Bela Hopper
+		}
+		VESSEL
+		{
+			id = bela-orbit
+			name = Bela One
+		}
+		MISSION
+		{
+			id = tree-bela-hop
+			name = Bela Hopper
+		}
+		MISSION
+		{
+			id = tree-bela-orbit
+			name = Bela One
+		}
+	}
+}
+// parsek-proof 1458 251a21e9754a50b50b71afc219c553d0926c1f3cf52085ede8bb7493c7152531

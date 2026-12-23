@@ -1,0 +1,68 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_22222222222222222222222222222222
+	exportedRealTime = 2026-12-22T18:40:00Z
+	frontierUT = 5000
+	LOOK
+	{
+		displayName = Bela
+		look = 2
+		siteSlot = 2
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = bela-orbit
+			tree = tree-bela-orbit
+			startUT = 1000
+			endUT = 5000
+			prec = 47eef1e795d58331
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-bela-orbit
+			hash = e73726316614ac2f
+			proof = 054612eac8f4c4b98dd266d40ab1c9c77beaf33516f83bddb6a3830fb9fb5a15
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 1200
+			recordingId = bela-orbit
+			since = 1
+		}
+		M
+		{
+			id = ReachedSpace
+			ut = 1160
+			recordingId = bela-orbit
+			since = 1
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = bela-orbit
+			name = Bela One
+		}
+		MISSION
+		{
+			id = tree-bela-orbit
+			name = Bela One
+		}
+	}
+}
+// parsek-proof 909 c43164faae3f3306a9053b89df29a826487075dfc3f9c001df600820ae118f59

@@ -180,6 +180,7 @@ namespace Parsek.Tests.Generators
         private readonly InMemoryRaceFolder mirror = new InMemoryRaceFolder();
         private readonly SyncMemory memory = new SyncMemory();
         private readonly List<RaceFault> faults = new List<RaceFault>();
+        private readonly List<GameAction> milestones = new List<GameAction>();
 
         /// <summary>The name, look and site of the next standing; the join record keeps the first ones.</summary>
         internal StandingLook Look;
@@ -214,8 +215,27 @@ namespace Parsek.Tests.Generators
         /// <summary>The mission that holds the flight is in no standing from the next one on.</summary>
         internal RacePlayerBuilder TakeBack(string recordingId)
         {
-            if (missions.RemoveAll(m => m.Any(f => f.GetRecordingId() == recordingId)) == 0)
+            RecordingBuilder[] mission = missions.Find(m => m.Any(f => f.GetRecordingId() == recordingId));
+            if (mission == null)
                 throw new ArgumentException("no such flight: " + recordingId);
+            missions.Remove(mission);
+            milestones.RemoveAll(row => mission.Any(f => f.GetRecordingId() == row.RecordingId));
+            return this;
+        }
+
+        /// <summary>
+        /// A flight of a mission reached a milestone, as the ledger spells it (<c>Kerbin/Orbit</c>): in the next
+        /// standing, until the mission is taken back.
+        /// </summary>
+        internal RacePlayerBuilder Reaches(string milestoneId, double ut, string recordingId)
+        {
+            if (!missions.Any(m => m.Any(f => f.GetRecordingId() == recordingId)))
+                throw new ArgumentException("no such flight: " + recordingId);
+            milestones.Add(new GameAction
+            {
+                Type = GameActionType.MilestoneAchievement, ActionId = recordingId + "-" + milestoneId, MilestoneId = milestoneId,
+                UT = ut, RecordingId = recordingId,
+            });
             return this;
         }
 
@@ -225,7 +245,7 @@ namespace Parsek.Tests.Generators
         /// </summary>
         internal RacePlayerBuilder Share(string stamp)
         {
-            if (RecordingStore.CommittedRecordings.Count + RecordingStore.CommittedTrees.Count > 0)
+            if (RecordingStore.CommittedRecordings.Count + RecordingStore.CommittedTrees.Count + Ledger.Actions.Count > 0)
                 throw new InvalidOperationException("the export reads the whole model: build the race folder before the test's own model");
             string save = Path.Combine(Path.GetTempPath(), "parsek-race-folder-" + Path.GetRandomFileName());
             string rootBefore = RecordingPaths.SaveRootOverrideForTesting;
@@ -236,12 +256,14 @@ namespace Parsek.Tests.Generators
             try
             {
                 missions.ForEach(mission => Commit(mission, save));
+                Ledger.AddActions(milestones);
                 Export(new RaceExportSource(memory.Files, PublicPayloadFixtures.GravParameterOf), RaceFolderBuilder.Utc(stamp));
             }
             finally
             {
                 RecordingStore.ClearCommittedInternal();
                 RecordingStore.ClearCommittedTreesInternal();
+                Ledger.Clear();
                 EffectiveState.ResetCachesForTesting();
                 RecordingPaths.SaveRootOverrideForTesting = rootBefore;
                 ParsekLog.SuppressLogging = quietBefore;

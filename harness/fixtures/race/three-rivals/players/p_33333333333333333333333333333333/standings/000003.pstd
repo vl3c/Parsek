@@ -1,0 +1,140 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 3
+	playerId = p_33333333333333333333333333333333
+	exportedRealTime = 2026-12-22T19:30:00Z
+	prevSeq = 2
+	prevHash = 9ae9af6da94e0f7d95f5192691d2e077113a626c0168c850274ca534ac172390
+	frontierUT = 26000
+	LOOK
+	{
+		displayName = Cora
+		look = 3
+		siteSlot = 3
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = cora-hop
+			tree = tree-cora-hop
+			startUT = 60
+			endUT = 460
+			prec = 800a27ca83e1830a
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-orbit
+			tree = tree-cora-orbit
+			startUT = 20000
+			endUT = 26000
+			prec = 25d692c10202586e
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-second
+			tree = tree-cora-second
+			startUT = 700
+			endUT = 1100
+			prec = 2d0e06679714ba33
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-stage
+			tree = tree-cora-second
+			startUT = 740
+			endUT = 1140
+			prec = 6ec6f1801c7d53f7
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-cora-hop
+			hash = 4de79b8c1e9eabcd
+			proof = bf593e7ffc321da73ae6b0ca42a0e6c8fbdd70f7181fdf0bf3900b6047c7d9c5
+		}
+		TREE
+		{
+			id = tree-cora-orbit
+			hash = 4755d28b655cdb72
+			proof = de5717929b421f18df9f388942cf6c08b9c40960f0501fa2f4bb841a8453c942
+		}
+		TREE
+		{
+			id = tree-cora-second
+			hash = 7478c8558e92053a
+			proof = 67738405360b03f5f14ca197337a50e8c6f8cc747d807f5adb92f85db9ef2619
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 20200
+			recordingId = cora-orbit
+			since = 3
+		}
+		M
+		{
+			id = ReachedSpace
+			ut = 220
+			recordingId = cora-hop
+			since = 1
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = cora-hop
+			name = Cora Hopper
+		}
+		VESSEL
+		{
+			id = cora-orbit
+			name = Cora Orbiter
+		}
+		VESSEL
+		{
+			id = cora-second
+			name = Cora Hopper II
+		}
+		VESSEL
+		{
+			id = cora-stage
+			name = Cora Booster
+		}
+		MISSION
+		{
+			id = tree-cora-hop
+			name = Cora Hopper
+		}
+		MISSION
+		{
+			id = tree-cora-orbit
+			name = Cora Orbiter
+		}
+		MISSION
+		{
+			id = tree-cora-second
+			name = Cora Hopper II
+		}
+	}
+}
+// parsek-proof 2225 052e2589ad52520ba6e11cf9d1192af8b74d5709089f0e182b7ea6156b5ca024

@@ -1,0 +1,106 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 2
+	playerId = p_33333333333333333333333333333333
+	exportedRealTime = 2026-12-22T18:55:00Z
+	prevSeq = 1
+	prevHash = 3db969295a6f8c74a7528412ca5ad191fe8ce1ba40d59f41625a47f60e71056f
+	frontierUT = 1140
+	LOOK
+	{
+		displayName = Cora
+		look = 3
+		siteSlot = 3
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = cora-hop
+			tree = tree-cora-hop
+			startUT = 60
+			endUT = 460
+			prec = 800a27ca83e1830a
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-second
+			tree = tree-cora-second
+			startUT = 700
+			endUT = 1100
+			prec = 2d0e06679714ba33
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = cora-stage
+			tree = tree-cora-second
+			startUT = 730
+			endUT = 1130
+			prec = 6ec6f1801c7d53f7
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-cora-hop
+			hash = 4de79b8c1e9eabcd
+			proof = bf593e7ffc321da73ae6b0ca42a0e6c8fbdd70f7181fdf0bf3900b6047c7d9c5
+		}
+		TREE
+		{
+			id = tree-cora-second
+			hash = 7478c8558e92053a
+			proof = 67738405360b03f5f14ca197337a50e8c6f8cc747d807f5adb92f85db9ef2619
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = ReachedSpace
+			ut = 220
+			recordingId = cora-hop
+			since = 1
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = cora-hop
+			name = Cora Hopper
+		}
+		VESSEL
+		{
+			id = cora-second
+			name = Cora Hopper II
+		}
+		VESSEL
+		{
+			id = cora-stage
+			name = Cora Booster
+		}
+		MISSION
+		{
+			id = tree-cora-hop
+			name = Cora Hopper
+		}
+		MISSION
+		{
+			id = tree-cora-second
+			name = Cora Hopper II
+		}
+	}
+}
+// parsek-proof 1657 8cd3cbc29cab3d93bd9c5bfb6d993430a5e7698523158e41c276541dc3b57ff2

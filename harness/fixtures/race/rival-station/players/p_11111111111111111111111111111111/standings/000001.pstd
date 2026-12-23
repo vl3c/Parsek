@@ -1,0 +1,61 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_11111111111111111111111111111111
+	exportedRealTime = 2026-12-22T18:30:00Z
+	frontierUT = 9000
+	LOOK
+	{
+		displayName = Ada
+		look = 1
+		siteSlot = 1
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = ada-station
+			tree = tree-ada-station
+			startUT = 1000
+			endUT = 9000
+			prec = a1a7dc92e8d570d5
+			ghost = 93a29017a0e2485c
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-ada-station
+			hash = 0f66ac4888745cff
+			proof = 5760eab3a05faa5ee507bfb5fe7948571322f519c04921733bc8db0dac235bcc
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = Kerbin/Orbit
+			ut = 1200
+			recordingId = ada-station
+			since = 1
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = ada-station
+			name = Ada Station
+		}
+		MISSION
+		{
+			id = tree-ada-station
+			name = Ada Station
+		}
+	}
+}
+// parsek-proof 833 9022ab75fc94b81c672ebf3c91613436094b7fc19fbbd7221fcad1d41f99b236
