@@ -263,7 +263,7 @@ went.
 | R2-13 | Harness lane SITES-2: back to stock Kerbin,... | M | R2-12, T-07, R1-20 | - | T-46 | - | flight | - | 7 |
 | R2-14 | Harness lane SITES-3: launch rules and the... | S-M | R2-08, R2-12 | - | - | - | flight | - | 7 |
 | R2-15 | Fold the findings into the design and the p... | S | R2-04, R2-09 | S2 | - | - | no | - | 6 |
-| R2-16 | Recolour the grass plates of a space center to its site | S | R2-07 | - | - | - | in-game | - | 5 |
+| R2-16 | Recolour the grass plates of a space center to its site | S | R2-07 | - | - | - | in-game | - | in review |
 
 ### A.7 `r3-export-and-exchange.md` (30 tasks, 1 dropped, 3 merged, 23 pull requests left)
 

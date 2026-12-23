@@ -1048,6 +1048,17 @@ Logging (tag `RaceSites`, design section 10):
   without it.
 - **PC:** yes (pictures).
 - **Risk:** low.
+- **As built** (todo id `MP-RACE-SITES`): `SiteRow.GrassRed` / `GrassGreen` / `GrassBlue`, a factor per
+  channel, and `RaceWorld/RaceSitesWorld.Grass.cs`. The plates are the 13 materials
+  `ksc_exterior_terrain_grass_*` with the shader `KSP/Scenery/Diffuse Ground KSC`, which holds the grass
+  colour (`_GrassColor`) apart from the paving's, and no building uses it. So no material is copied: the
+  colour is laid over the material per renderer and material slot (`MaterialPropertyBlock`), and the way back
+  clears it. A building's new model, after a load or an upgrade, gets it at `OnUpgradeableObjLevelChange`.
+  - The factors are ground over plate on the daylight pictures of the 2026-12-23 flights, divided by the same
+    ratio at the stock KSC (1.02 / 1.03 / 0.91), so the faint difference stock has stays.
+  - Tests: `SiteTableTests.GrassTint_DarkensEverySiteButStocks`; in-game `RaceSites.GrassPlates` and
+    `RaceSitesStock.GrassPlatesWhenStock`.
+  - Open: site 3's factors were measured at its old place.
 
 ### 4.2 Order
 

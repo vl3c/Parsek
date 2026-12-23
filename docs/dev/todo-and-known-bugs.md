@@ -1729,6 +1729,13 @@ Decided in it:
   height where Kerbin's terrain is drawn, nothing would hide a copy on the far side. R2-07
   stands one at every site but the player's (`RaceSitesWorld.Scenery.cs`), site 0 included when the player is
   elsewhere, whether or not a seat is taken.
+- **The grass plates (R2-16, `RaceWorld/RaceSitesWorld.Grass.cs`)** under the buildings are part of their
+  models and pale beside the darker ground of sites 1 to 3. Their materials (shader `Diffuse Ground KSC`) hold
+  the grass colour apart from the paving's, so each site's row carries a factor for it, measured on daylight
+  pictures as ground over plate, divided by the same ratio at the stock KSC. It is laid over the material per
+  renderer and material slot, never written into a stock material; the plates of a building stock loads or
+  upgrades later get it when stock says so (`OnUpgradeableObjLevelChange`). Site 3's factors were measured at
+  its old place.
 
 **Flown 2026-12-23** by a throwaway spec per site (race, single player, race again): the in-game categories
 `RaceSites`, `RaceSitesFlight`, `RaceSitesTrackingStation` and `RaceSitesStock` pass at sites 1, 2 and 3, with
