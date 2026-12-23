@@ -657,7 +657,7 @@ Lands in R3E-01's pull request.
     half when it needs one.
   - **The digest is `StandingCodec.Digest(Standing)`**, of standings that were READ, over the text of
     their public part; `PublicStateDigest` is gone. The newest own standing answers what was shared last.
-    `lastStandingDigest` is asked only when the mirror holds no standing, so a game that ends between the
+    `lastStandingDigest` is asked only when that file is gone or does not read (T-18), so a game that ends between the
     standing and `local.cfg` writes no second one.
   - **A mission that is not ready and that the newest own standing lists** is not left out, as R3E-02 has
     it: it would read as withdrawn. Here it held the whole export back (`shared-tree:<reason>`); R3E-27

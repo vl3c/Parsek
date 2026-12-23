@@ -86,7 +86,7 @@ namespace Parsek
             if (!StandingCodec.TryRead(bytes, out back, out reason))
                 return StandingPrefix + reason;
             string digest = StandingCodec.Digest(back);
-            bool unchanged = digest == (latest != null ? StandingCodec.Digest(latest) : inputs.LastStandingDigest);
+            bool unchanged = digest == DigestSharedLast(inputs);
             bool setsClockRight = unchanged && latest != null && latest.ExportedRealTime > now + MaxStampAhead;
             if (!unchanged || setsClockRight)
             {
@@ -133,6 +133,20 @@ namespace Parsek
                 next.Seq, next.Recordings.Count, next.Trees.Count, bytes.Length, result.Digest,
                 RaceTimestamp.Format(next.ExportedRealTime), next.ShareNote ?? "none"));
             return null;
+        }
+
+        /// <summary>
+        /// What the newest own standing says of the player. One whose file is damaged is noted in
+        /// <c>local.cfg</c>; null when it never went out either: nobody can get it any more, so its content is
+        /// shared again under the next number.
+        /// </summary>
+        private static string DigestSharedLast(SyncInputs inputs)
+        {
+            OwnMirrorState mirror = inputs.Mirror;
+            if (mirror.Latest != null && mirror.Latest.Seq == mirror.HighestSeq)
+                return StandingCodec.Digest(mirror.Latest);
+            return mirror.HighestSeq > 0 && !inputs.Memory.Files.IsCopiedOut(RaceFileNames.Standing(mirror.HighestSeq))
+                ? null : inputs.LastStandingDigest;
         }
 
         /// <summary>

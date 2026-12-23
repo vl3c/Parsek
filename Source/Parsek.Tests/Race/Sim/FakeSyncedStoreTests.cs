@@ -316,6 +316,40 @@ namespace Parsek.Tests.Race.Sim
             Assert.Equal(1, store.Schedule.Count(SimEventKind.ConflictCopy));
         }
 
+        /// <summary>Sync programs compare contents: two copies of one save share the same flights.</summary>
+        [Fact]
+        public void TwoWritersOfTheSameBytes_AreNoConflict()
+        {
+            FakeSyncedStore store = Store();
+            store.Write("A", "f.txt", B("same"));
+            store.Write("B", "f.txt", B("same"));
+            store.RunUntilQuiet();
+            Assert.Equal(new[] { "f.txt" }, store.CloudList(""));
+            Assert.Equal(0, store.Schedule.Count(SimEventKind.ConflictCopy));
+            store.Write("B", "f.txt", B("next"));
+            store.RunUntilQuiet();
+            Assert.Equal("next", Read(store, "A", "f.txt"));
+            Assert.Equal(0, store.Schedule.Count(SimEventKind.ConflictCopy));
+        }
+
+        [Fact]
+        public void APeek_OpensNothing()
+        {
+            FakeSyncedStore store = Store(b: new FakeSyncPolicy { PlaceholderPerMille = 1000 });
+            store.Write("A", "f.txt", B("text"));
+            store.RunUntilQuiet();
+            byte[] bytes;
+            Assert.True(store.IsPlaceholder("B", "f.txt"));
+            Assert.False(store.TryPeek("B", "f.txt", out bytes));
+            Assert.True(store.IsPlaceholder("B", "f.txt"));
+            Read(store, "B", "f.txt");
+            Assert.False(store.IsPlaceholder("B", "f.txt"));
+            Assert.True(store.TryPeek("B", "f.txt", out bytes));
+            Assert.Equal("text", S(bytes));
+            Assert.False(store.IsPlaceholder("B", "none.txt"));
+            Assert.False(store.TryPeek("B", "none.txt", out bytes));
+        }
+
         [Fact]
         public void ConflictCopies_OfOnePath_CountUp()
         {

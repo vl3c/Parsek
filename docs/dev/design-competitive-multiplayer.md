@@ -1853,7 +1853,9 @@ A player's public state is exported as a new standing whenever it changed. At ea
 set with content hashes, the milestone table, the leftovers, the flags, names, the player's own
 name, look and site, disclosure facts. If it differs from `lastStandingDigest` in the local race
 file, it writes any new payload, then the standing (to the local `own/` folder first, from where it
-is copied to the shared folder), and stores the new digest. The receipts (`SEEN`) are not part of
+is copied to the shared folder), and stores the new digest. While the newest own standing reads, it
+says for itself what was shared last, and the stored digest is not asked. One whose file was
+damaged before it went out is written again under the next number, since nobody else has it. The receipts (`SEEN`) are not part of
 the digest: seeing a rival does not by itself cause an export.
 
 What "effective committed" means is exactly what single player already means by it (ERS): a
