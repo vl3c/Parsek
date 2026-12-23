@@ -272,7 +272,7 @@ namespace Parsek.InGameTests
             return module;
         }
 
-        private static ConfigNode BuildProbeNode()
+        internal static ConfigNode BuildProbeNode()
         {
             var node = new ConfigNode("SCENARIO");
             node.AddValue("name", RaceFormat.ScenarioModuleName);

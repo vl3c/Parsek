@@ -1491,6 +1491,16 @@ Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the de
 and the no-tree answer of the three reads). In-game `GhostPlayback` and `Pipeline-Anchor`, lanes
 S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 
+## MP-SUIT-CHOICE-BLOCKED: in a race save stock's suit window offers no other suit [BUILT 2026-12-23, branch `mp/r5-14-suit-picker`; multiplayer R5-14, design 7.4]
+
+The window opens as always and the helmet, neck ring and suit light stay the player's. The suit buttons
+are grey, stock's suit label says "Race suits are locked to your race look", and a choice that gets
+through anyway is refused (`RaceSuitPickerPatches`). Opening the window also no longer puts a race
+kerbal who has never been outside in the first suit of the list, which stock does by itself.
+
+Gates: `RaceSuitPickerPatchTests`; in game `RaceLooks` `SuitChoiceIsBlockedInARaceSaveOnly` (never flown;
+RACE-9 hosts it). Owed: one look at the label's second line in the window.
+
 ## MP-OWN-CREW-SUITS: in a race save the player's own kerbals wear his suit, `RaceLooks` [BUILT 2026-12-23, branch `mp/r5-11-own-suits`; multiplayer R5-10 and R5-11, design 7.4]
 
 Every crew kerbal is put in the player's race look when a scene loads, and every later one as he joins

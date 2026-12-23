@@ -386,7 +386,7 @@ went.
 | R5-11 | `RaceLooks`: own roster dressing | M | R1-03, R1-08, R1-09, R5-08, R5-10, R5-12 | - | - | - | in-game | - | 0 (in review) |
 | R5-12 | The replacement suit sets (stock's own suits) | S | R3W-02 | S3 (answered) | - | - | in-game | R5-08 | 0 (in review) |
 | R5-13 | A harness lane pins the `RaceLooks` category | - | dropped: work moved to T-29 | - | - | - | - | - | - |
-| R5-14 | Block the suit choice of the stock suit picker in a race save | M | R5-11, R1-04 | - | - | - | in-game | - | 4 |
+| R5-14 | Block the suit choice of the stock suit picker in a race save | M | R5-11, R1-04 | - | - | - | in-game | - | 0 (in review) |
 
 ### A.11 `test-and-harness.md` (60 tasks, 7 dropped, 15 merged, 35 pull requests left)
 
@@ -719,7 +719,7 @@ the third step of the chain is being built already. One agent per track, tasks i
 | Board | R4-01 with R4-02 (being built) | R4-04 after R3E-18 | no | `RaceCore/RaceCalendar.cs`, the ladder table |
 | Sites | R2-01 (in review) | R2-03, then R2-04, R2-02, R2-08 | each on RACE-9 once it exists, by hand before | `ParsekRaceBoot.cs`, `RaceWorld/` sites |
 | Harness | - | T-46; T-12, T-13, T-48 (its writer), T-29 when R1-11, R1-12 and R1-23 are in | T-44's lane RACE-20 is owed | the race specs, `test_hlib.py` |
-| Looks | R5-08 with R5-12, R5-10 with R5-11 (in review) | R5-14 | R5-07 on H15 (8 cells) is owed | `RaceCore/`, `GhostVisualBuilder.cs` |
+| Looks | R5-08 with R5-12, R5-10 with R5-11, R5-14 (in review) | R5-09 (after R3W-20) | R5-07 on H15 (8 cells) is owed | `RaceCore/`, `GhostVisualBuilder.cs` |
 | Spikes | - | S2, S9, S3, S7, S1b, S10a, S10b, S11, S12 | the owner's PC, D.1 | none in the mod |
 
 What still waits for a spike, beside its other needs: R2-12 for S1b; R2-09, R2-10 and R2-15 for S2;
@@ -1400,11 +1400,11 @@ DO / SEE: each player's kerbals wear their look's suit at the Space Center and o
 rival's EVA ghost wears the rival's look even without Making History; the stock suit picker is
 blocked in a race save and free in a single-player one.
 
-Exit proof: `RaceLooks` on RACE-9, including `SuitChoiceBlockedInRaceSave`
-(R5-11, R5-14); `RaceLooksFlight` `RivalEvaGhostInRivalLook` on
+Exit proof: `RaceLooks` on RACE-9, including
+`SuitChoiceIsBlockedInARaceSaveOnly` (R5-11, R5-14); `RaceLooksFlight` `RivalEvaGhostInRivalLook` on
 RACE-10 (R5-09); the `GhostVisuals` cells on H15 (R5-02, R5-08); `RaceLookDresserDecideTests`
-and `RaceLookDressTests`; the single-player halves on RACE-20
-(R5-11's log contract, R5-14's `SuitChoiceFreeInSinglePlayer`).
+and `RaceLookDressTests`; the single-player half of R5-11 on
+RACE-20 (its log contract).
 
 | Id | Title | Wave |
 |---|---|---|
@@ -1413,7 +1413,7 @@ and `RaceLookDressTests`; the single-player halves on RACE-20
 | R5-08 | The rival ghost dresser (RaceWorld) | 0 (in review) |
 | R5-10 | The dress rules (RaceCore, pure) | 0 (in review) |
 | R5-11 | `RaceLooks`: own roster dressing | 0 (in review) |
-| R5-14 | Block the suit choice of the stock suit picker in a race save | 4 |
+| R5-14 | Block the suit choice of the stock suit picker in a race save | 0 (in review) |
 | R5-09 | The rival lane wears the looks and colors | 12 |
 
 ### F.12 MS-8 End date and no retakes (10 tasks, 0 merged; left: waves 6 to 11)
