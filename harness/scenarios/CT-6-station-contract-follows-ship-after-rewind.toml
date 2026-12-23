@@ -1,0 +1,187 @@
+# =====================================================================================
+# CT-6: A STATION CONTRACT ON A RECORDED SHIP SURVIVES A REWIND AND FOLLOWS THE SHIP THAT COMES
+# BACK (todo CONTRACT-TARGET-SHIP-LOST-AFTER-REWIND).
+#
+# THE DEFECT. Stock's station / base / satellite contract on an existing ship keeps the ship's guid
+# and part ids (`SpecificVesselParameter`). After a rewind the ship is a ghost, then a re-spawn with
+# fresh ids, so stock's search (`TargetVesselSearch`) finds nothing and `KillContract` fails the
+# contract with its penalty.
+#
+# WHAT THIS LANE ALONE SHOWS. The fix is two Harmony prefixes (Patches/ContractVesselIdentityPatches.cs)
+# and one call at every Parsek spawn. The unit tests call the bodies; nothing else shows that the
+# prefixes attach to stock's methods:
+#   hold    `SpecificVesselTargetSearchPatch`: `Contract target held, not failed: .. reason=..`,
+#           printed only from inside the prefix on stock's own search.
+#   follow  `Contract ids moved to the re-spawned vessel: .. type=StationContract at=.. ..` (spawn or
+#           load: in flight 2026-12-23_0016 the ship came back 42 ms before stock loaded its contracts) when
+#           the ship comes back in the flight scene.
+#   load    `ContractLoadVesselIdentityPatch`: `Contract ids moved .. type=StationContract at=load ..`,
+#           printed only when a node read by stock's `Contract.Load` holds an old id while the ship is
+#           in the world under a new one. That needs the ship back BEFORE the accept is rebuilt, the
+#           other order from the first pass, so the lane rewinds twice.
+#
+# HOST. `gs2-orbital-stack-career-station` (tools/build_gs2_orbital_stack_career_station.py): one
+# crewed Kerbal X in Kerbin orbit, no recordings, career, one Offered StationContract naming it by
+# guid and 41 part ids. The node is written from stock's decompiled save code, not harvested.
+#
+# PLAN (UT 416.9):
+#   record  the save's flight scene: StartRecording on the orbiting ship at 420 (its rewind save),
+#           stop at 440, CommitTree, stop (RC-6).
+#   accept  Space Center, UT 500: accept the contract. OK means stock loaded the authored node, found
+#           its ship and took it Active.
+#   rewind  InvokeRewindToLaunch: the clock is before the recording's start and the ship is a ghost.
+#           The save's Offered copy of the contract searches for it: HOLD.
+#   cross   warp to 550 at the Space Center: past the recording's end (an orbital end spawn waits for
+#           the flight scene) and past the accept, which the ledger rebuilds Active: HOLD again.
+#   flight  a Jumping Flea to the pad: the flight scene spawns the ship: FOLLOW.
+#   again   Space Center, a second rewind. This time the flight scene comes first (UT 450, past the
+#           recording's end, before the accept), so the ship is back when the warp to 550 rebuilds the
+#           accept from the ledger's snapshot, which names the first ids: LOAD.
+#   check   save, then KscAction debug-complete-contract, which stock allows only on
+#           an Active contract (`contract-not-active` otherwise): OK is the "still Active" check.
+#
+# PINNED LITERALS (read 2026-12-22 on `closeout/lanes`):
+#   [ContractIds] Contract target held, not failed: contract= vessel='' guid= reason=
+#                                                Patches/ContractVesselIdentityPatches.cs
+#   reason tokens claimed-by-tip: / still-replaying: / not-spawned-yet:   Patches/ContractTargetHold.cs
+#   [ContractIds] Contract ids moved to the re-spawned vessel: contract= type= at=spawn changed=
+#                                                GameActions/ContractVesselIdentity.cs
+#   [SpawnIds] Spawn ids kept: guid= from= parts= rows=          Recording/SpawnIdentityMap.cs
+#   Game state: ContractFailed ''                GameActions/GameStateRecorder.Handlers.cs
+#
+# FAST-LANE CHECKLIST (harness/README.md "Authoring a fast lane"): 1 considered, not applied: no
+# committed host holds a contract with a SpecificVesselParameter. 2 applied: explicit-UT warps. 3 no
+# dwell but the 20 s recording. 4-5 n/a. 6 `[retry] policy = "once"`. 7 the count pinned to one
+# recording. 8-9 owed on the first green flight.
+#
+# STATUS: AUTHORED 2026-12-22. First flight INVALID at the first exit (merge dialog, autoMerge off);
+# autoMerge is now set. If the accept answers
+# `unknown-contract`, stock refused the authored node or withdrew the offer: a fixture fault, not a
+# Parsek one.
+# =====================================================================================
+schema = 1
+id = "CT-6-station-contract-follows-ship-after-rewind"
+tier = "nightly"
+description = "A station contract on a recorded ship survives a rewind (todo CONTRACT-TARGET-SHIP-LOST-AFTER-REWIND): on gs2-orbital-stack-career-station the orbiting Kerbal X is recorded and committed, the Offered StationContract naming it is accepted at the Space Center, and a Rewind-to-Launch makes the ship a ghost (twice: the ids move at the spawn, then again when the contract loads): stock's target search is held instead of failing the contract, the flight scene's re-spawned ship takes over the contract's ids, and the contract is still Active."
+instanceProfile = "stock-minimal"
+tags = ["CT-6", "career", "ledger", "contracts", "contract-accept", "station-contract",
+        "rewind", "rewind-to-launch", "end-spawn", "orbital", "editor", "scene-change",
+        "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gs2-orbital-stack-career-station"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+# Budget arithmetic: 300 LoadGame + 8 x 120 warps + 120 CommitTree + 3 x 120 exits + 2 x 60 KscAction +
+# 2 x 300 rewinds + 2 x (120 GoToEditor + 180 LaunchFromEditor) + 120 SaveGame = 3180; runtime 3600
+# adds the inert steps and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },           expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  # The exits below leave a stopped tree of the re-taken ship: the setting merges it with no dialog.
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  # ---- the ship recorded in orbit ----
+  { cmd = "WarpToUT",       args = { ut = "420", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "440", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active ship; stop it (RC-6).
+  { cmd = "StopRecording",                                                                 expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # ---- the accept, after the ship's recorded end ----
+  { cmd = "WarpToUT",       args = { ut = "500", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ct6-before-accept" },                        expect = "OK" },
+  { cmd = "KscAction",      args = { action = "accept-contract", contract = "9d0f2a57-3b7e-5c0e-8a53-6f1f0c2b7d41" }, expect = "OK", budget = 60 },
+  { cmd = "MissionMark",    args = { label = "ct6-accepted" },                             expect = "OK" },
+  # ---- the rewind: the ship is a ghost ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "ct6-rewound" },                              expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "550", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ct6-crossed" },                              expect = "OK" },
+  # ---- the flight scene brings the ship back ----
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "565", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ct6-in-flight" },                            expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  # ---- the other order: the ship back before the accept is rebuilt ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "ct6-rewound-again" },                        expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },                 expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "450", maxRate = "10" },                         expect = "OK", budget = 120 },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                              expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "465", maxRate = "1" },                          expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ct6-back-first" },                           expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "550", maxRate = "10" },                         expect = "OK", budget = 120 },
+  # The DEFAULT slot (persistent): the one saveParse reads.
+  { cmd = "SaveGame",                                                                      expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "ct6-saved" },                                expect = "OK" },
+  # Stock completes only an Active contract, so OK here is the check that this one still is.
+  { cmd = "KscAction",      args = { action = "debug-complete-contract", contract = "9d0f2a57-3b7e-5c0e-8a53-6f1f0c2b7d41" }, expect = "OK", budget = 60 },
+  { cmd = "FlushAndQuit",                                                                  expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["contracts", "recalc-engine", "ksp-state-patcher"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "career", "scene-ksc", "scene-editor", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+# REPORT-ONLY until the first green flight: the ship is back once, not doubled.
+[expectations.recordings.structure]
+vesselNames = { "Kerbal X" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "Captured rewind save at UT 4[12][0-9](?:\\.[0-9]+)?: vessel \"Kerbal X\" in ORBITING ",
+  "MISSIONMARK label=ct6-before-accept ut=(?:(?!MISSIONMARK label=ct6-accepted )[\\s\\S])*?kscaction action=accept-contract target=9d0f2a57-3b7e-5c0e-8a53-6f1f0c2b7d41 applied=true",
+  "MISSIONMARK label=ct6-accepted ut=[\\s\\S]*?Rewind-to-Launch initiated to UT [\\s\\S]*?MISSIONMARK label=ct6-rewound ut=4[0-3][0-9]\\b",
+  # HOLD: only the prefix on stock's own search prints it, at the Space Center, on this contract.
+  "MISSIONMARK label=ct6-accepted ut=(?:(?!MISSIONMARK label=ct6-crossed )[\\s\\S])*?\\[ContractIds\\] Contract target held, not failed: contract=9d0f2a57-3b7e-5c0e-8a53-6f1f0c2b7d41 vessel='Kerbal X' guid=368efdc6dee74702b5e6153a4235d813 reason=(?:claimed-by-tip|still-replaying|not-spawned-yet):",
+  # The accept is rebuilt when the clock reaches it.
+  "MISSIONMARK label=ct6-rewound ut=(?:(?!MISSIONMARK label=ct6-crossed )[\\s\\S])*?Clock-crossing reached committed-future rows: [^\\r\\n]*ContractAccept@(?:49[0-9]|5[01][0-9])\\b",
+  # FOLLOW: the ship is back under fresh ids and the loaded contract names them.
+  "MISSIONMARK label=ct6-crossed ut=(?:(?!MISSIONMARK label=ct6-in-flight )[\\s\\S])*?\\[SpawnIds\\] Spawn ids kept: guid=[0-9a-f]{32} from=368efdc6dee74702b5e6153a4235d813 parts=41 ",
+  "MISSIONMARK label=ct6-crossed ut=(?:(?!MISSIONMARK label=ct6-in-flight )[\\s\\S])*?\\[ContractIds\\] Contract ids moved to the re-spawned vessel: contract=9d0f2a57-3b7e-5c0e-8a53-6f1f0c2b7d41 type=StationContract at=(?:spawn|load) changed=[1-9][0-9]*",
+  # LOAD: the second pass, the accept rebuilt from the ledger's snapshot with the ship back.
+  "MISSIONMARK label=ct6-rewound-again ut=4[0-3][0-9]\\b[\\s\\S]*?MISSIONMARK label=ct6-back-first ut=4[56][0-9]\\b",
+  "MISSIONMARK label=ct6-back-first ut=(?:(?!MISSIONMARK label=ct6-saved )[\\s\\S])*?\\[ContractIds\\] Contract ids moved to the re-spawned vessel: contract=9d0f2a57-3b7e-5c0e-8a53-6f1f0c2b7d41 type=StationContract at=load changed=[1-9][0-9]*",
+  # Still Active after the save.
+  "MISSIONMARK label=ct6-saved ut=[\\s\\S]*?kscaction action=debug-complete-contract target=9d0f2a57-3b7e-5c0e-8a53-6f1f0c2b7d41 applied=true ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The defect.
+  "Game state: ContractFailed ",
+  # A prefix that did not find its stock method.
+  "Contract\\.Load\\(Contract, ConfigNode\\) not found",
+  "SpecificVesselParameter\\.TargetVesselSearch\\(bool\\) not found",
+  "Contract ids not checked at load: ",
+  "Loaded contracts not checked after a spawn",
+  "Contract target hold not decided for ",
+]
+
+[runtime]
+budgetSeconds = 3600
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

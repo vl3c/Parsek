@@ -870,6 +870,9 @@ S:"resume/restore flow will run instead"
 C:AutoCommitPendingTreeOutsideFlight
 S:"cold-load uninstall gap"
 S:"cold-load outside-flight"
+A:ctx.Phase
+S:"held-flight-return"
+C:ReturnHeldFlights
 A:node
 A:recordings
 A:ctx.Phase

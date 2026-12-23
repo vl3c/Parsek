@@ -440,6 +440,153 @@ namespace Parsek.Tests
             Assert.True(KspStatePatcher.PoolMoved(reference, 101.0, 0.01));
         }
 
+        // ---- a row its own live event already recalculated (a deployed experiment's result) ----
+
+        /// <summary>One flight or scene in which the result of a deployed experiment arrives at
+        /// <paramref name="resultUT"/>, before the frame at <paramref name="frameUT"/>.</summary>
+        private static List<string> FlyWithResults(
+            bool passes, bool sceneCursor, Action career, double[] results, double frameUT,
+            double[] later, out FlightClockRun run, out int walksInTheFrame)
+        {
+            CareerSaveFixture.Reset();
+            career();
+            run = new FlightClockRun { PassCrewRows = passes };
+            if (sceneCursor)
+                UseSceneRule(run);
+            run.LoadAt(50.0);
+            int walks = 0;
+            LedgerTimelineSignal.OnTimelineDataChanged = () => walks++;
+            for (int i = 0; i < results.Length; i++)
+            {
+                run.Clock = results[i];
+                Assert.True(LedgerOrchestrator.TryRecordKscScienceSubject(new PendingScienceSubject
+                {
+                    subjectId = "deployedSeismicSensor@MunSrfLandedMidlands" + i,
+                    science = 1.5f + i,
+                    subjectMaxValue = 40f,
+                    captureUT = results[i],
+                    reasonKey = "ScienceTransmission",
+                    recordingId = "",
+                    captureActionId = "act_result_" + i,
+                }, vesselName: null));
+            }
+            run.Frame(frameUT);
+            walksInTheFrame = walks;
+            foreach (double ut in later)
+                run.Frame(ut);
+            return run.Career();
+        }
+
+        private static void UseSceneRule(FlightClockRun run) =>
+            run.PassRule = LedgerOrchestrator.ClockPassesRecalculatedRowsOnly;
+
+        [Theory]
+        [InlineData(false, false)] // nothing committed ahead: the result is the last row
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void ADeployedExperimentResult_RecalculatesOnce_AndLeavesTheSameCareer(
+            bool committedAhead, bool sceneCursor)
+        {
+            Action career = () =>
+            {
+                Add(new GameAction { UT = 0.0, Type = GameActionType.FundsInitial, InitialFunds = 25000f });
+                Add(new GameAction { UT = 0.0, Type = GameActionType.ScienceInitial, InitialScience = 3f });
+                Funds(40.0, 300f);
+                if (committedAhead)
+                    Funds(400.0, 700f);
+            };
+            double[] later = committedAhead ? new[] { 150.0, 401.0, 450.0 } : new[] { 150.0 };
+            FlightClockRun walked, passed;
+            int before, after;
+            List<string> twice = FlyWithResults(
+                false, sceneCursor, career, new[] { 100.0 }, 100.02, later, out walked, out before);
+            List<string> once = FlyWithResults(
+                true, sceneCursor, career, new[] { 100.0 }, 100.02, later, out passed, out after);
+            Assert.Equal(2, before);
+            Assert.Equal(1, after);
+            Assert.Equal(new[] { 100.02 }, passed.Passed);
+            Assert.Equal(committedAhead ? new[] { 401.0 } : new double[0], passed.Recalculated);
+            Assert.Empty(CareerStateDump.Diff(twice, once));
+        }
+
+        [Fact]
+        public void TwoResultsInOneFrame_RecalculateOnceEach()
+        {
+            int walks;
+            FlightClockRun run;
+            FlyWithResults(true, false, () => Career(() => { }), new[] { 100.0, 100.0 }, 100.02,
+                new double[0], out run, out walks);
+            Assert.Equal(2, walks);
+            Assert.Equal(new[] { 100.02 }, run.Passed);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ACommittedRowBesideTheResult_KeepsTheClocksRecalculation(bool sceneCursor)
+        {
+            int walks;
+            FlightClockRun run;
+            FlyWithResults(true, sceneCursor, () => Career(() => Funds(99.0, 700f)), new[] { 100.0 }, 100.02,
+                new double[0], out run, out walks);
+            Assert.Equal(2, walks);
+            Assert.Empty(run.Passed);
+            Assert.Equal(new[] { 100.02 }, run.Recalculated);
+            Assert.Equal(new KeyValuePair<double, double>(50.0, 100.02), run.Windows.Single());
+        }
+
+        [Fact]
+        public void ACrewRowBesideTheResult_IsPassedInFlight_AndRecalculatesAtTheSpaceCenter()
+        {
+            Action career = () => Career(() =>
+            {
+                Flight("a", Jeb, 99.0, 900.0, KerbalEndState.Recovered);
+                Flight("b", Jeb, 200.0, 800.0, KerbalEndState.Recovered);
+            });
+            int walks;
+            FlightClockRun run;
+            FlyWithResults(true, false, career, new[] { 100.0 }, 100.02, new double[0], out run, out walks);
+            Assert.Equal(new[] { 100.02 }, run.Passed);
+            FlyWithResults(true, true, career, new[] { 100.0 }, 100.02, new double[0], out run, out walks);
+            Assert.Equal(new[] { 100.02 }, run.Recalculated);
+        }
+
+        [Fact]
+        public void TheClockMovingBackBehindTheResult_TakesItsRecalculationAgain()
+        {
+            int walks;
+            FlightClockRun run;
+            FlyWithResults(true, false, () => Career(() => { }), new[] { 100.0 }, 100.02,
+                new[] { 80.0, 101.0 }, out run, out walks);
+            Assert.Equal(new[] { 100.02 }, run.Passed);
+            // Back to 80 leaves the result ahead of the clock; reaching it again applies it.
+            Assert.Equal(new[] { 80.0, 101.0 }, run.Recalculated);
+        }
+
+        [Fact]
+        public void AResultHeldByAnOpenBatch_OrBehindAHeldLedgerFloor_KeepsTheClocksRecalculation()
+        {
+            CareerSaveFixture.Reset();
+            Career(() => { });
+            var run = new FlightClockRun();
+            run.LoadAt(50.0);
+            var row = new GameAction
+            {
+                ActionId = "act_result", UT = 100.0, Type = GameActionType.ScienceEarning,
+                SubjectId = "deployedSeismicSensor@MunSrfLandedMidlands", ScienceAwarded = 2f, SubjectMaxValue = 40f
+            };
+            Ledger.AddAction(row);
+            LiveBookedRows.Note(new[] { row });
+            // Booked, its recalculation not run yet.
+            Assert.False(LedgerOrchestrator.ClockPassesCrewRowsOnly(50.0, 100.0));
+            LedgerOrchestrator.RecalculateAndPatchForLiveTimelineEvent(100.0, "ksc-science");
+            Assert.True(LedgerOrchestrator.ClockPassesCrewRowsOnly(50.0, 100.0));
+            LedgerHeldWindow.InstallAfterLoad(20.0, 60.0, "test");
+            Assert.True(LedgerHeldWindow.IsSet);
+            Assert.False(LedgerOrchestrator.ClockPassesCrewRowsOnly(60.0, 100.0));
+        }
+
         // ---- the decision over rows alone ----
 
         private static GameAction Row(GameActionType type, double ut) =>

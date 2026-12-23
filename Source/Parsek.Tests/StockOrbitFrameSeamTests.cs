@@ -305,6 +305,42 @@ namespace Parsek.Tests
             return TrajectoryMath.ComputeQuaternionAngleDegrees(resolved, expectedWorldRotation);
         }
 
+        /// <summary>
+        /// A densified checkpoint sample stores its velocity in the world axes every reader of
+        /// <c>TrajectoryPoint.velocity</c> takes it in. The reference is stock's own position,
+        /// lifted to those axes (<c>.xzy</c>) and differenced over 2 s, on an inclined orbit so
+        /// that Y and Z differ.
+        /// </summary>
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(MeasuredZupAngleDegrees)]
+        public void DensifiedSampleVelocity_IsTheWorldFrameDerivativeOfThePosition(double inverseRotAngleDegrees)
+        {
+            Planetarium.Zup = BuildZup(inverseRotAngleDegrees);
+            CelestialBody kerbin = TestBodyRegistry.CreateBody("Kerbin", 600000.0, 3.5316e12);
+            const double startUT = 85488091.6;
+            var seg = new OrbitSegment
+            {
+                startUT = startUT, endUT = startUT + 40000.0, epoch = startUT, bodyName = "Kerbin",
+                semiMajorAxis = 2400000.0, eccentricity = 0.45, inclination = 48.5,
+                longitudeOfAscendingNode = 117.0, argumentOfPeriapsis = 63.0, meanAnomalyAtEpoch = 2.1,
+            };
+            var orbit = new Orbit(seg.inclination, seg.eccentricity, seg.semiMajorAxis,
+                seg.longitudeOfAscendingNode, seg.argumentOfPeriapsis, seg.meanAnomalyAtEpoch, seg.epoch, kerbin);
+
+            foreach (double dt in new[] { 0.0, 3000.0, 17000.0, 39000.0 })
+            {
+                double ut = startUT + dt;
+                Vector3 v = OrbitalCheckpointDensifier.CheckpointSampleVelocity(seg, ut, kerbin);
+                Vector3d expected =
+                    (orbit.getRelativePositionAtUT(ut + 1.0) - orbit.getRelativePositionAtUT(ut - 1.0)).xzy * 0.5;
+                Assert.True(expected.magnitude > 100.0);
+                double miss = (new Vector3d(v.x, v.y, v.z) - expected).magnitude;
+                Assert.True(miss < 0.01 * expected.magnitude,
+                    $"ut={ut:R} v={v} expected={expected} miss={miss:F1} m/s");
+            }
+        }
+
         private static Planetarium.CelestialFrame BuildZup(double inverseRotAngleDegrees)
         {
             var port = StockOrbitPort.PlanetaryZup(inverseRotAngleDegrees);
