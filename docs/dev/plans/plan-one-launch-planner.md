@@ -120,8 +120,14 @@ Known limits:
 
 ## 6. Open
 
-- Do loops round one planet that are already switched on take the new rules at once, or keep their
-  clock until they are switched off and on? This plan assumes they keep it. Asked before step 2.
+- Loops round one planet that are already switched on keep their clock until they are switched off
+  and on. Picked by the project's coordinator on 2026-12-23, NOT ruled by the owner; it matches his
+  ruling for loops to Moho, Eve and Duna (2026-12-23 12:09Z) and is easy to change before step 2.
+- Waits between planets (owner, 2026-12-23 20:19Z and 20:21Z): an optimized trip circles the planet
+  instead of standing at the edge of its space. An as flown trip still needs the wait at the edge
+  when it flew straight out or straight down: the recording has no orbit to add laps to. With a
+  flown orbit at that end, laps there come first (proposed, not ruled); they are whole laps of the
+  flown orbit, so a rest shorter than one lap stays at the edge.
 - Turned ground launches for as flown trips (step 2) and exact windows for new routes (step 3):
   both open in the rules file.
 - The drop-down of step 7: where it sits. A change of style moves announced deliveries, so what
