@@ -1,0 +1,201 @@
+# CI-13: three fixes of the 2026-12-23 design review in one flight (todo
+# DESIGN-REVIEW-2026-12-23). The player opens a parked rover no flight owns and drives it; after a
+# rewind the rover comes back as a base, and another ship's flight destroys it; and a saved ship
+# with a part this install does not have must stay away without stock's error window.
+#
+# STATUS: AUTHORED 2026-12-23, NEVER FLOWN (its first flight is a reading run).
+#
+# WHAT IT PROVES, and how each reads on the code before the fix:
+#   S1-G1  a parked ship no flight owns, opened from the Tracking Station and driven, is recorded.
+#          FIXED: `Post-switch auto-record armed: ... reason=flight ready with nothing recording`,
+#          then `Auto-record started (post-switch <trigger>)`. BEFORE: the flight-ready reset
+#          cleared the watch and nothing armed it again, so neither line exists and
+#          RecordingState after the drive reads recording=false.
+#   S14-G1 an end spawn whose saved ship has a part that is not installed is held. FIXED: `End
+#          spawn held for missing parts (FLIGHT) ... - no attempt counted (attempts=0), crew
+#          untouched`. BEFORE: the ship went to stock (`Spawning vessel: "Missing Part Lander"`,
+#          forbidden here), which opened its "Vessel Loading Error" window and put Bill on the
+#          respawn timer. Stock writes no log line for that window, so a log can show only that
+#          the ship never reached stock.
+#   S2-G1  a put-back base another ship's flight destroys stays destroyed. FIXED: `Recorded ship
+#          destroyed: ... putBack=True ...: event of flight <id>`, no `Spawn-death detected`, the
+#          claim cleared at the commit, and after a rewind to before the loss `Destroyed ships
+#          ahead of the cutoff: claims=1` and no rover at the end. BEFORE: `Spawn-death detected:
+#          #N "Mining Rover RC"` and a second `Spawning vessel: "Mining Rover RC"`, both forbidden.
+#
+# HOST: `miner-rover-watched` (MINE-9 / MINE-13's): SANDBOX, UT 30, both ships LANDED on open
+# ground: `Mining Rover RC` (pid 110406740) and `Miner Watcher` (pid 3179797026) 120 m north. No
+# flight owns either. The preset `spawn-missing-part` adds one committed recording, "Missing Part
+# Lander" (UT 50-62: SpawnMissingPart*OffsetSeconds 20 and 32 on the save's 30), Landed 1.8 km
+# away, whose end snapshot holds the part `parsekTest.missingPart`.
+#
+# THE DRIVE. TSS-1's: the save names no reference part, so the control point goes on the rover's
+# own probe core (partPid 2300437286), and a drive within ~2 s of a FLIGHT load moves 0.0 m on
+# this rover (TSS-1's fourth flight), so the drive waits for UT 64. That wait also crosses the
+# lander's end at 62. Full throttle for 5 s, then the brakes (RVC-1 stops from 20 m/s in ~8 s).
+# Whatever change fires the watch first starts the recording, so the trigger's name is open.
+#
+# THE CLOCK, every target from the numbers above:
+#   30..33   Tracking Station, stock Fly, FLIGHT on the rover
+#   64       drive 5 s, settle at most 30 s: the rover's flight ends by 99
+#   ~51      Rewind to Launch 1 (the recording's start minus 15 s), at the Space Center; the
+#            watcher is opened from its own Space Center marker (stock spawns one for every vessel
+#            landed on Kerbin)
+#   105      past the rover's end at the latest: it is put back 120 m from the watcher, inside
+#            stock's 200 m, so it goes under physics; 110 = 5 s at 1x for a spawn the warp deferred
+#   125      the watcher's flight starts: 15 s before it is 110, after the rover's own end (99),
+#            so the rewind finds a base that stands there and is lost later
+#   133      the base is destroyed (stock `Part.explode()` on its root part, the crash path; the
+#            loss counts as real from 5 s after the base first stood under physics)
+#   138/141  stop, commit; 3 s of flight for the claim check
+#   ~110     Rewind to Launch 2, at the Space Center
+#   150/153  past the loss (133) and the watcher's end (138): the rover must not be there
+#
+# NOT HERE: a real impact (a crash that surely destroys a landed ship needs a lander flown onto
+# it; the loss reaches Parsek through the same onVesselWillDestroy); stock's window (above).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) three proofs share one save and one flight; (2)
+# explicit-UT waits only; (3) 28 s before the drive (measured need), 5 s after the put-back, 8 s
+# before the loss; (4) no burns; (5) no coasts; (6) every verb fails its step at once, retry
+# once; (7) count 3 or 4 until the reading run; (8) operator until flown; (9) owed.
+
+schema = 1
+id = "CI-13-found-rover-destroyed-base-missing-part"
+tier = "operator"
+description = "CI-13: a parked rover no flight owns is opened from the Tracking Station and driven, and its flight is recorded by itself; meanwhile a saved ship with a part this install lacks is held away at its recording's end. After a rewind the rover comes back beside another ship, whose recorded flight destroys it: it stays destroyed, and after a rewind to before the loss it is a ghost until then and is not put back."
+instanceProfile = "stock-minimal"
+tags = ["CI-13", "design-review-2026-12-23", "auto-record", "tracking-station", "spawn-at-end",
+        "vessel-destroyed", "missing-parts", "rewind", "injected-recordings", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/miner-rover-watched"
+injectedRecordings = "spawn-missing-part"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- ACT 1 (S1-G1, S14-G1): the found rover, from the Tracking Station.
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent", scene = "trackstation" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ts", pid = "110406740" },          expect = "OK", budget = 300 },
+  { cmd = "PartAction",          args = { button = "controlfrom", part = "probeStackSmall", partPid = "2300437286" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "64", maxRate = "1" },                     expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ci13-drive" },                         expect = "OK" },
+  { cmd = "DriveVessel",         args = { wheelThrottle = "1", seconds = "5" },           expect = "OK" },
+  { cmd = "DriveVessel",         args = { settleBelow = "0.05", seconds = "30" },         expect = "OK" },
+  { cmd = "RecordingState",                                                               expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  # CommitTree takes the committed tree back for the still-active rover; stop it (RC-6).
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  # rec0 is the rover: ids sort ordinally and a 32-hex id comes before `spawn-missing-part-a`.
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "ci13-rover-committed-${c0.count}-${c0.rec0}" }, expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "${c0.rec0tree}" },                     expect = "OK", budget = 300 },
+  # ---- ACT 2 (S2-G1): the rover comes back, the watcher's flight destroys it.
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { site = "ksc", pid = "3179797026" },        expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "105", maxRate = "5" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "110", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c1",             expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "ci13-base-${c1.rec0spawned}-${c1.rec0spawnedPid}" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "125", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                               expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",            args = { ut = "133", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "PartAction",          args = { button = "explode", pid = "${c1.rec0spawnedPid}", part = "probeStackSmall" }, expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "138", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ci13-loss-commit" },                   expect = "OK" },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "CommitTree",                                                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "141", maxRate = "1" },                    expect = "OK", budget = 120 },
+  # ---- ACT 3 (S2-G1): the rewind to before the loss, and past it again.
+  { cmd = "MissionMark",         args = { label = "ci13-rewind-2" },                      expect = "OK" },
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                             expect = "OK", budget = 300 },
+  { cmd = "WarpToUT",            args = { ut = "150", maxRate = "5" },                    expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "153", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "ci13-end" },                           expect = "OK" },
+  # By recording id: a rover that is not there is `missing=1` on an OK answer.
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D1  = ["auto-record-first-mod-switch"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-ts", "scene-ksc", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The preset's one, the rover's and the watcher's; 4 until the reading run in case the
+# optimizer cuts the rover's drive (TSS-1 leaves the same question open).
+count = { min = 3, max = 4 }
+
+# REPORT-ONLY until a reading run: at the end only the watcher is a ship.
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 3, max = 3 }
+committedTrees = { min = 3, max = 3 }
+vesselNames    = { "Miner Watcher" = 1, "Mining Rover RC" = 0, "Missing Part Lander" = 0 }
+
+[expectations.logContracts]
+required = [
+  # --- ACT 1: opened by stock's own Fly, on a ship nothing recorded (S1-G1) ---
+  "switchclick fly pressed site=ts targetPid=110406740 targetName=Mining Rover RC control=trackingstation-fly",
+  "switchclick complete site=ts targetPid=110406740 targetName=Mining Rover RC [^\\r\\n]*activeVesselPid=110406740 switched=true",
+  # The watch the fix arms, the change that fires it, and the recording it starts.
+  "Post-switch auto-record armed: vessel='Mining Rover RC' pid=110406740 tracked=False reason=flight ready with nothing recording[\\s\\S]*?Post-switch trigger accepted: vessel='Mining Rover RC' pid=110406740 trigger=[A-Za-z]+ decision=StartFreshRecording[\\s\\S]*?Auto-record started \\(post-switch [A-Za-z]+\\)[\\s\\S]*?MISSIONMARK label=ci13-rover-committed-",
+  "MISSIONMARK label=ci13-drive [\\s\\S]*?drivevessel end: outcome=moved [\\s\\S]*?recordingstate recording=true tree=[0-9a-f]{32} ",
+  # --- S14-G1: held at its end, in flight, before any other line about it ---
+  "\\[Spawner\\] End spawn held for missing parts \\(FLIGHT\\) #[0-9]+ \"Missing Part Lander\" rec=spawn-missing-part-a: missing=1 \\[parsekTest\\.missingPart\\] - no attempt counted \\(attempts=0\\), crew untouched, playerTold=now",
+  "MISSIONMARK label=ci13-rover-committed-[23]-[0-9a-f]{32} [\\s\\S]*?invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=",
+  # --- ACT 2: the watcher from its Space Center marker, the rover put back beside it ---
+  "switchclick complete site=ksc targetPid=3179797026 targetName=Miner Watcher [^\\r\\n]*activeVesselPid=3179797026 switched=true",
+  "MISSIONMARK label=ci13-base-true-[1-9][0-9]* ",
+  # S2-G1: the loss is noted against the rover's own flight and belongs to the running one ...
+  "MISSIONMARK label=ci13-rover-committed-[23]-([0-9a-f]{32}) [\\s\\S]*MISSIONMARK label=ci13-base-true-([0-9]+) [\\s\\S]*\\[RestoredWorld\\] Recorded ship destroyed: pid=\\2 \\('Mining Rover RC'\\) guid=[0-9a-f]{32} ut=13[0-9]\\.[0-9] rec=\\1 putBack=True \\([^\\r\\n]*\\): event of flight [0-9a-f]{32}",
+  # ... the claim waits for that flight, and its commit clears it for good ...
+  "\\[Policy\\] Spawned vessel destroyed by an uncommitted flight: #[0-9]+ \"Mining Rover RC\" pid=[0-9]+ flight=[^\\r\\n]* - spawn claim kept, no spawn death counted, no respawn",
+  "MISSIONMARK label=ci13-loss-commit [\\s\\S]*?\\[Policy\\] Spawned vessel terminated or destroyed \\(ledger row\\): #[0-9]+ \"Mining Rover RC\" pid=[0-9]+ - spawn claim cleared, no respawn",
+  # --- ACT 3: ... the rewind to before the loss knows it is ahead ...
+  "MISSIONMARK label=ci13-rewind-2 [\\s\\S]*?\\[RewindHold\\] Destroyed ships ahead of the cutoff: claims=1 skipped=0 \\(superseded\\) cutoffUT=1[01][0-9]\\.[0-9][\\s\\S]*?invokerewindtolaunch complete ",
+  # ... and past it the rover is not there.
+  "(?s)MISSIONMARK label=ci13-end (?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=false",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "switchclick refused",
+  "switchclick failed",
+  "drivevessel rejected",
+  "partaction rejected",
+  "partaction error ",
+  "invokerewindtolaunch refused",
+  # BEFORE S14-G1's fix: the ship with the missing part handed to stock.
+  "Spawning vessel: \"Missing Part Lander\"",
+  "refused before stock's load: vessel=\"Missing Part Lander\"",
+  # BEFORE S2-G1's fix: the loss counted as a spawn death and the base put back again.
+  "Spawn-death detected: #[0-9]+ \"Mining Rover RC\"",
+  "Spawning vessel: \"Mining Rover RC\"[\\s\\S]*Spawning vessel: \"Mining Rover RC\"",
+  "Recorded ship destroyed: pid=[0-9]+ \\('Mining Rover RC'\\) [^\\r\\n]*: not noted: ",
+]
+
+[runtime]
+# One LoadGame (300), two stock Fly clicks and two rewinds (300 each budgeted), ten 1x or 5x
+# waits (about 110 s of real time), a recording start, two commits and a save. MINE-9, with three
+# loads, measured 220 s of wall; expected 3.5 to 4 min.
+budgetSeconds = 5400
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

@@ -1521,10 +1521,12 @@ class Cl3SpecStepListTests(unittest.TestCase):
         # the injected rp_cl_root sits 60 s ahead of the host save's clock, and the
         # future-rewind-point gate refuses InvokeRewind until the clock reaches it.
         # The host (CL-4, since the 2026-10-14 merge) adds one verboseLogging
-        # SetSetting before the TimeJump; everything else is CL-3's list.
+        # SetSetting before the TimeJump and, before the quit, the Space Center wait the
+        # merge's message needs (S12-G5); everything else is CL-3's list.
         self.assertEqual(
             ["LoadGame", "SetSetting", "SetSetting", "TimeJump", None,
-             "AnswerMergeDialog", "RecordingState", "FlushAndQuit"], _cmds(self.spec))
+             "AnswerMergeDialog", "RecordingState", "WarpToUT", "FlushAndQuit"],
+            _cmds(self.spec))
         self.assertEqual(4, _index_of_mission(self.spec))
 
     def test_the_steps_are_scoped_to_the_driver_table_not_the_params_sub_table(self):

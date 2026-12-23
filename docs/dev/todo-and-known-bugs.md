@@ -225,15 +225,14 @@ Bugs: the game does not do what a ruling or a doc promises
   - ~~S11-G2: a rover drive from the pad or up to a dock has no Drive row, and a rover that undocks reads as "Flight".~~ DONE 2026-12-23: up to 3 s off the ground between two stretches on it reads as ground (`ReadGroundHops`), and only a drive that touches a landing or a takeoff is a roll. Reading only, no stored row changes. Open: a hop of over 3 s, likely in low gravity, still takes the Drive rows on both sides of it.
   - ~~S11-G3: a vessel's Spent total leaves out a phase whose Spent is unknown instead of showing `-`.~~ DONE 2026-12-23: a phase with an engine burn of unknown Spent is `-`, and so is its vessel; a phase that fired no engine counts as nothing spent. Five fixture totals turn to `-` (duna-ike x3, eve-gilly, jool-laythe).
 
-Flights owed for the bugs fixed on 2026-12-23 (the others are proven by unit tests)
+Flights owed for the bugs fixed on 2026-12-23 (the others are proven by unit tests). The lanes are written, none has flown
 
-- X2-G2: RW-5 with one more launch and recovery before its rewind; `Rewind: launch counter save=N before=N+1 now=N+1`, then the `Re-Fly:` and `DiscardReFly:` lines.
-- S12-G1: MINE-13's shape: rewind a one-recording flight, launch the same craft again, let the first flight's end pass; both ships exist.
-- S1-G1: a Fly from the Tracking Station on a parked rover no flight owns, then drive; `Post-switch auto-record armed: ... reason=flight ready with nothing recording`, then `Auto-record started`. The edited lanes LAB-5, LAB-11, MINE-5a and MINE-15 fly once.
-- S3-G1: RC-7 up to the transmit, then leave the lab without Discard; `[SwitchSegment] ... kept rec=... lab payout(s) since=`.
-- S2-G1: CI-7's shape: destroy the put-back lander while a flight records; `Recorded ship destroyed: ... putBack=True`, no `Spawn-death detected`, then the ledger row holds it after the commit.
-- S14-G1: an end spawn with a part that is not installed; `End spawn held for missing parts`, no stock error window.
-- S12-G5: CL-4 with a wait in the next scene. S9-G4: LF-2. S6-G1: MRW-4 with the mission's ghosts switched off first.
+- CI-13 (new, preset `spawn-missing-part`), three bugs in one flight. S1-G1: `Post-switch auto-record armed: ... reason=flight ready with nothing recording`, then `Auto-record started`. S14-G1: `End spawn held for missing parts`, and the ship is never handed to stock (stock logs nothing for its error window). S2-G1: `Recorded ship destroyed: ... putBack=True`, no `Spawn-death detected`, then after a rewind the ledger row keeps the ship away.
+- LAB-15 (new). S3-G1: `[SwitchSegment] ... kept rec=... lab payout(s) since=`, the science paid once after a rewind. S12-G1: the same craft launched again, then `... suppression lifted ... (otherLaunchesOfCraft=1)`; both ships exist.
+- RW-5, X2-G2: one more launch and recovery before its rewind; the `Rewind:`, `Re-Fly:` and `DiscardReFly:` `launch counter` lines each keep the higher number.
+- MRW-4, S6-G1: the mission's ghosts are switched off first. CL-4, S12-G5: the losses line is posted in the next scene; the supply route offer half is unit-tested only.
+- LF-2, S9-G4: re-cut. Its rewind now moves the loop's start date, so its first run ends exactly where the loop starts; the lane still asks for one vessel put back.
+- LAB-5, LAB-11, MINE-5a and MINE-15 fly once: they switch off the auto-record that S1-G1 restored.
 
 Rules: the game does what was decided; the owner chooses
 

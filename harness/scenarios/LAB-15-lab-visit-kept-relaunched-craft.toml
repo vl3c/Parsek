@@ -1,0 +1,183 @@
+# LAB-15: two fixes of the 2026-12-23 design review in one flight (todo
+# DESIGN-REVIEW-2026-12-23). A visit to an orbiting lab whose only act was Transmit Science is
+# kept when the player leaves; and after a rewind the lab comes back although the same craft was
+# launched again in the meantime.
+#
+# STATUS: AUTHORED 2026-12-23, NEVER FLOWN (its first flight is a reading run).
+#
+# WHAT IT PROVES, and how each reads on the code before the fix:
+#   S3-G1  FIXED: `IsNoOpResumeTail: kept rec=<the lab's> ... - 1 lab payout(s) since=<the
+#          resume>` at the exit. BEFORE: `TryAutoDiscardNoOpNoSessionCommittedResume: no-op
+#          committed-restore resume detected` (forbidden): the visit was dropped, the 12.5 science
+#          stayed without a flight that owns it, and a rewind gave the lab its data back.
+#          After the rewind here the pool returns to 112.5 (100 + one payout) and never 125.
+#   S12-G1 FIXED: `same-recording spawn suppression lifted ... (otherLaunchesOfCraft=1)` and the
+#          lab is there beside the relaunch, under another number. BEFORE: the relaunch carries
+#          the craft file's number, the lab's own (2200110055), so the same check answered HELD
+#          (forbidden) and `lab15-both-` reads `false-0`.
+#
+# HOST: `lab-lko-seeded-transmit` (RC-7 / LAB-10b's): SCIENCE_SANDBOX, science 100, UT 355.8, the
+# LABX Orbital Lab (pid 2200110055, its craft file's own persistentId) in low Kerbin orbit with
+# 12.5 science in the lab and nothing researching. The shared-ships row gives the save the craft
+# file, whose parts the save has all unlocked (LABX-1 flew it from the pad).
+#
+# THE FLIGHT.
+#   record  RC-7's steps to the transmit, on its numbers: record to UT 600, commit (CommitTree
+#           takes the tree back in place and a recorder resumes on the committed recording), warp
+#           to 2240 (the Space Center sees the lab from about 2105 to 2480, live-proven), 1x to
+#           2250, transmit (six packets, about 4 s), 1x to 2262.
+#   leave   ExitToSpaceCenter with autoMerge on, instead of RC-7's Discard: the exit asks whether
+#           the resumed flight changed anything. RC-7 presses Discard, which this fix leaves alone.
+#   rewind  Rewind to Launch: the Space Center at the recording's start minus 15 s (about UT 341).
+#   again   the same craft from the VAB to the pad: same number, new launch.
+#   past    TimeJump to 2400: past the lab's recording end wherever the commit's tail trim put it
+#           (367 on RC-7's commit, 2262 at the latest) and past the payout (2250), by more than the
+#           30 s inside which the end spawn reads the trajectory tail (LAB-7). 4 s at 1x for the
+#           spawn (LAB-7's jump branch: 3 s).
+#
+# NOT HERE: the lab's own data after it is back. Reading it means flying there by the spawn's pid,
+# and a spawn that did not come would then read INVALID (LAB-7's first flights) instead of red.
+# The visit's payout is the only event that keeps it if the transmission leaves no part event; a
+# first flight confirms that (the required line is printed only when no part event was found).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) both proofs share one save, one recording and one
+# rewind; RC-7 ends on its Discard and LAB-7 on a one-launch world, so neither can carry them;
+# (2) explicit-UT waits only; (3) no dwells; (4) no burns; (5) one 50x coast (RC-7's); (6) every
+# verb fails its step at once, retry once; (7) count pinned 1; (8) operator until flown; (9) owed.
+
+schema = 1
+id = "LAB-15-lab-visit-kept-relaunched-craft"
+tier = "operator"
+description = "LAB-15: a recorded lab in low Kerbin orbit is visited and only transmits its 12.5 science, and leaving keeps that visit instead of dropping it as nothing happened; after a rewind the same craft is launched again and stands on the pad while time jumps past the lab's flight, and the first lab comes back beside it, the science paid once."
+instanceProfile = "stock-minimal"
+tags = ["LAB-15", "design-review-2026-12-23", "science-lab", "science", "transmit", "rewind",
+        "relaunch", "spawn-at-end", "time-jump", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/lab-lko-seeded-transmit"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # The exit with a live flight needs autoMerge (ExitToSpaceCenter refuses `dialog-required`).
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "PartAction",     args = { button = "inspect", part = "Large.Crewed.Lab" }, expect = "OK" },
+  # ---- the lab's flight, committed; the visit is CommitTree's in-place re-take (RC-7) ----
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "600" },                                   expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lab15-committed-${c0.count}-${c0.rec0}" }, expect = "OK" },
+  { cmd = "RecordingState",                                                          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "2240", maxRate = "50" },                  expect = "OK", budget = 540 },
+  { cmd = "WarpToUT",       args = { ut = "2250", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "lab15-t-before" },                     expect = "OK" },
+  { cmd = "PartAction",     args = { button = "labtransmit", part = "Large.Crewed.Lab" }, expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "2262", maxRate = "1" },                   expect = "OK", budget = 120 },
+  # ---- S3-G1: leave the lab ----
+  { cmd = "MissionMark",    args = { label = "lab15-leaving" },                      expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                       expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c1",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lab15-left-${c1.count}-${c1.rec0}" },  expect = "OK" },
+  # ---- S12-G1: rewind, launch the craft again, pass the first flight's end ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                        expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "GoToEditor",     args = { facility = "VAB", craft = "LABX Orbital Lab" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                        expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "lab15-relaunched" },                   expect = "OK" },
+  { cmd = "TimeJump",       args = { ut = "2400" },                                  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "2404", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c2",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "lab15-both-${c2.count}-${c2.rec0spawned}-${c2.rec0spawnedPid}" }, expect = "OK" },
+  # The pad ship by its number, the lab by its recording (a lab that is not there is
+  # `found=false` on an OK answer).
+  { cmd = "ReadVesselResources", args = { pid = "2200110055", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { rec = "${c0.rec0}", resources = "ElectricCharge" }, expect = "OK" },
+  { cmd = "SaveGame",                                                                expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D8  = ["science"]
+D9  = ["rewind-to-launch"]
+D14 = ["kerbin", "science-mode", "scene-flight", "scene-ksc", "scene-editor", "warp-1x", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The lab's one recording: the visit resumes it in place (RC-7), the relaunch is not recorded.
+count = { min = 1, max = 1 }
+
+# REPORT-ONLY until a reading run: both ships of the one craft in the final save.
+[expectations.recordings.structure]
+gating         = false
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+spawnedVessels = { min = 1, max = 1 }
+vesselNames    = { "LABX Orbital Lab" = 2 }
+
+[expectations.logContracts]
+required = [
+  "partaction applied button=inspect pid=2200110055 part='Large\\.Crewed\\.Lab' [^\\r\\n]*state='lab:storedScience=12\\.50 dataStored=0\\.00;Research:active=0'",
+  "committree committed=true",
+  # The visit: a recorder live on the committed recording, and the payout filed under it.
+  "MISSIONMARK label=lab15-committed-1-[0-9a-f]{32} [\\s\\S]*?recordingstate recording=true tree=[0-9a-f]{32} ",
+  "(?s)MISSIONMARK label=lab15-committed-1-([0-9a-f]{32}) .*?MISSIONMARK label=lab15-t-before (?:(?!MISSIONMARK label=lab15-leaving ).)*?Game state: ScienceLabCredited \\+12\\.50 reason='ScienceTransmission' vessel='LABX Orbital Lab' ut=[0-9.]+ recordingId='\\1'",
+  # --- S3-G1: the exit keeps it for that payout ---
+  "(?s)MISSIONMARK label=lab15-committed-1-([0-9a-f]{32}) .*?MISSIONMARK label=lab15-leaving (?:(?!MISSIONMARK).)*?\\[SwitchSegment\\] IsNoOpResumeTail: kept rec=\\1 vessel=\"LABX Orbital Lab\" - 1 lab payout\\(s\\) since=[0-9]",
+  "MISSIONMARK label=lab15-committed-1-([0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=lab15-left-1-\\1 ",
+  "MISSIONMARK label=lab15-left-1-[0-9a-f]{32} [\\s\\S]*?invokerewindtolaunch complete rec=[0-9a-f]{32} tree=[0-9a-f]{32} adjustedUT=3[34][0-9]",
+  # --- S12-G1: the same craft again, under the lab's own number ...
+  "goeditor complete facility=VAB craft=LABX Orbital Lab scene=EDITOR ",
+  "launchfromeditor complete scene=FLIGHT vessel=LABX Orbital Lab pid=2200110055 site=LaunchPad ",
+  # ... which does not stand in for the lab, so the lab comes back ...
+  "MISSIONMARK label=lab15-relaunched [\\s\\S]*?same-recording spawn suppression lifted for standalone rewind target rec=[0-9a-f]{32} vessel=\"LABX Orbital Lab\" pid=2200110055 [^\\r\\n]*\\(otherLaunchesOfCraft=1\\)",
+  "MISSIONMARK label=lab15-both-1-true-(?!2200110055 )[1-9][0-9]* ",
+  # ... and both ships are there.
+  "(?s)MISSIONMARK label=lab15-both-(?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=- found=true pid=2200110055 name='LABX Orbital Lab' loaded=true ",
+  "(?s)MISSIONMARK label=lab15-both-(?:(?!MISSIONMARK).)*?readvesselresources vessel index=0 rec=[0-9a-f]{32} found=true pid=(?!2200110055 )[0-9]+ name='LABX Orbital Lab' ",
+  # The payout counts once past its date again.
+  "MISSIONMARK label=lab15-left-[\\s\\S]*?PatchScience: [^\\r\\n]*target=112\\.5\\)",
+  "savegame name=persistent folder=\\S+ saved=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "partaction error ",
+  "warptout refused",
+  "timejump refused",
+  "invokerewindtolaunch refused",
+  "readvesselresources rejected",
+  # BEFORE S3-G1's fix: the visit dropped as nothing happened.
+  "TryAutoDiscardNoOpNoSessionCommittedResume: no-op committed-restore resume detected",
+  # BEFORE S12-G1's fix: the relaunch kept the lab away.
+  "same-recording spawn suppression HELD for standalone rewind target",
+  # Paid twice, by a second credit or by the pool.
+  "(?s)(?:Game state: ScienceLabCredited .*?){2}",
+  "PatchScience: [^\\r\\n]*target=125\\.0\\)",
+  "Spawn RETIRED",
+  "Spawn ABANDONED",
+  "Spawn FAILED",
+]
+
+[runtime]
+# One LoadGame and one rewind (300 each budgeted), RC-7's flight (143 s of wall, about 33 s of it
+# the 50x coast), an exit, an editor launch, a jump and a save; expected about 3.5 min.
+budgetSeconds = 3900
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

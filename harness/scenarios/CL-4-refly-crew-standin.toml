@@ -134,6 +134,23 @@ tier = "nightly"
 # (harness/scenarios/CL-3-refly-crew-tombstone.toml at origin/main 41abe0984); those
 # omissions still hold for this lane. CONFIRMED on the merged spec:
 # run 2026-10-14_1753 PASS.
+#
+# ADDED 2026-12-23, FLIGHT OWED (todo DESIGN-REVIEW-2026-12-23, S12-G5: the message that says
+# which losses a merged Re-Fly took back was posted while the flight was being left, and stock
+# removes every message at a scene load, so nobody could read it). This lane's merge takes back
+# Jebediah's death on the way to the Space Center, so it is the case itself. ONE STEP: a wait at
+# the Space Center before FlushAndQuit, because the queued message posts only after the scene
+# has stood for 3 real seconds (StartupNotices.SceneSettleSeconds). ONE TOKEN, the two lines in
+# order: `Message waits for the next settled scene reason=scene-change-follows pending=<n>:
+# <text>` (SettledSceneNotices.Post) and `Startup notice posted in SPACECENTER after <n>
+# dropped attempt(s): <text>` (StartupNoticePoster.Tick). ON THE OLD CODE neither line exists:
+# the merge posted the text straight away and stock dropped it, so the token is missing.
+# THE WAIT'S UT, 60: the rewind lands on UT 9.06 (career-pad-craft's clock), the relaunch needs
+# a 100 m climb under full throttle (a few seconds) and the merge is answered right after it,
+# so the Space Center loads at about UT 20 to 30; the split, where the committed leaves start,
+# is at 69.06. At 5x at most a wait that starts at UT 20 takes about 10 s and one that starts
+# at 47 still about 5 s (TestCommandWarpToUT enters a rung only with 2.5 real seconds of it
+# ahead and runs the last 2.5 game seconds at 1x).
 # =====================================================================================
 description = "Stage B's last flight-closable cell, D12 stand-ins: CL-3's crew-loss re-fly (career-pad-craft + rewind-crew-loss, rewind rp_cl_root slot 1, relaunch, merge) with the tombstone's release of the death-sourced permanent reservation gated through to the Parsek-generated stand-in that release triggers."
 instanceProfile = "stock-minimal"
@@ -166,6 +183,8 @@ steps = [
   { phase = "mission",                                                    expect = "MISSION-OK", budget = 600 },
   { cmd = "AnswerMergeDialog", args = { choice = "merge" },               expect = "OK", budget = 240 },
   { cmd = "RecordingState",                                               expect = "OK" },
+  # The merge's message shows once the Space Center has settled (S12-G5, see the header).
+  { cmd = "WarpToUT",          args = { ut = "60", maxRate = "5" },       expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                 expect = "OK" },
 ]
 
@@ -241,7 +260,10 @@ required  = ["Recording started",
              # penalty row tombstoned WITH the death. Its own token, so a red names it.
              "Tombstoned [1-9][0-9]* career actions \\(.*Reputation=[1-9]",
              "Recomputed after tombstones: [0-9]+ reservations remain \\(permanent=0 ",
-             "Stand-in generated: '[A-Za-z]+ Kerman' \\((Pilot|Engineer|Scientist|Tourist)\\) for slot 'Jebediah Kerman' depth 0"]
+             "Stand-in generated: '[A-Za-z]+ Kerman' \\((Pilot|Engineer|Scientist|Tourist)\\) for slot 'Jebediah Kerman' depth 0",
+             # S12-G5 (2026-12-23): the losses the merge took back are named in the next
+             # scene, not posted into the scene load that removes them.
+             "\\[Init\\] Message waits for the next settled scene reason=scene-change-follows pending=[1-9][0-9]*: Re-Fly merged - the old flight's losses are gone: Jebediah Kerman's death[\\s\\S]*?\\[Init\\] Startup notice posted in SPACECENTER after [0-9]+ dropped attempt\\(s\\): Re-Fly merged - the old flight's losses are gone: Jebediah Kerman's death"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [expectations.rewind]
@@ -275,9 +297,10 @@ maxTotal = 0
 # verb), SetSetting max(60, 60+60) = 120 EACH (240 for the two), mission 600 (the raw
 # declared budget - a mission step is a kRPC subprocess, no dispatch margin),
 # TimeJump max(120,600)+60 = 660 (deferred verb),
-# AnswerMergeDialog max(240, 60+60) = 240, RecordingState 120, FlushAndQuit 120
-# -> 2640. 2700 clears it by 60, so no step-wait is capped by the run budget.
-budgetSeconds = 2700
+# AnswerMergeDialog max(240, 60+60) = 240, RecordingState 120, WarpToUT
+# max(120,600)+60 = 660 (deferred verb), FlushAndQuit 120
+# -> 3300. 3360 clears it by 60, so no step-wait is capped by the run budget.
+budgetSeconds = 3360
 
 [retry]
 policy = "once"
