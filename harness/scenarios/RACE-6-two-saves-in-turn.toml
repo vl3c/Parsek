@@ -38,7 +38,7 @@ tier = "operator"
 #   - no `applied=true` for the upgrade: the preset's funds. Easy starts with 250000; the upgrade costs
 #     150000 at most.
 #
-# WHAT IS NOT HERE, and comes with T-28 (todo RACE6-SECOND-FORM): Ana's ghost at site 0 in Bob's game, her
+# WHAT IS NOT HERE, and comes with T-28 (todo MP-RACE6-SECOND-FORM): Ana's ghost at site 0 in Bob's game, her
 # row and what she holds, Bob's ledger against stock's, and a Mission Rewatch, during which nothing is
 # shared.
 #

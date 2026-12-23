@@ -411,7 +411,7 @@ went.
 | T-16 | Generator `RaceFolderBuilder` | M | R3E-04, R1-10 | - | - | - | no | - | 4 (in review, #3502) |
 | T-17 | Committed shared-folder fixtures | S | T-16 | - | - | - | no | - | 5 |
 | T-18 | Two-machine simulator bound to the ports | M | T-02, R3E-04, R3E-16 | - | R3E-20 (self-heal case) | - | no | - | 5 (in review) |
-| T-19 | `RaceCommand action=sync` | S | T-12, R3E-17, R3E-18 | - | - | - | no (rides a lane) | - | 6 |
+| T-19 | `RaceCommand action=sync` | S | T-12, R3E-17, R3E-18 | - | - | - | no (rides a lane) | - | 6 (`sync` built with T-39) |
 | T-20 | `ListHandles kind=rivals` | S | R3W-05, R3W-09 | - | - | - | no (rides a lane) | R3W-09 | merged #3533 |
 | T-21 | Race evaluator, part 2: structure facets an... | M | T-05, T-03, R3E-04, T-38 | - | R3E-19 (adds the witness-log facet) | - | no | - | 4 |
 | T-22 | Race grep gate: rival store names only in a... | - | dropped: work moved to R3W-27 | - | - | - | - | - | - |
@@ -431,7 +431,7 @@ went.
 | T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | S | T-29 | - | R3W-20 (moves it onto the staged race), R3W-30 | - | flight | - | 3 |
 | T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | S | T-31, R3E-19, R3E-20, R6-03 | - | - | - | no | - | 11 |
 | T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | S | T-03, T-05 | - | - | - | no | - | merged #2669 |
-| T-39 | Lane RACE-6, first form: two saves exchange through the seam only | M | R3E-17, R3E-18, T-03, T-04, T-38, R1-11 | - | T-28 completes the lane | - | flight | - | 6 |
+| T-39 | Lane RACE-6, first form: two saves exchange through the seam only | M | R3E-17, R3E-18, T-03, T-04, T-38, R1-11 | - | T-28 completes the lane | - | flight | - | 6 (built, waits for R3E-17 and R3E-18) |
 | T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | M | T-17, T-19, T-30, R6-12, R6-02, R6-03 | - | - | - | flight | - | 11 |
 | T-41 | Lane RACE-15-content-check-launch-warning (stock-minimal) | S | R1-20, R1-22, R1-11, T-03, T-04 | - | - | - | flight | - | 4 |
 | T-42 | Committed race-save fixtures and the refused-load lanes RACE-16, RACE-17 | M | T-13, R2-02, R1-20 | - | - | - | flight | - | 3 |
@@ -1186,7 +1186,7 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | R3W-05 | `RivalStore` | merged #3533 |
 | T-17 | Committed shared-folder fixtures | 5 |
 | R3W-08 | `RaceRuntime` scene calls | merged #3533 |
-| T-19 | `RaceCommand action=sync` | 6 |
+| T-19 | `RaceCommand action=sync` | 6 (`sync` built with T-39) |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | 6 |
 | R3W-09 | Flight composition (milestone MS-1d) | merged #3533 |
 | T-20 | `ListHandles kind=rivals` | merged #3533 |

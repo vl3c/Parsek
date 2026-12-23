@@ -2931,6 +2931,29 @@ private, and the job encodes a new file. `PublicRecording.PrecName` is its name.
 Gates: `PublicTrajectoryProjectionTests`, `PublicPayloadRoundTripTests` (the loaded flight plays as the one
 loaded from the save's own files; every number field of every row is judged alike by writer and loader).
 
+## MP-RACE6-SECOND-FORM: the lane in which two players' saves exchange a flight, RACE-6 [FIRST FORM BUILT 2026-12-23, NEVER FLOWN, branch `mp/t-28-race-6`; multiplayer T-39 and T-19's `sync`; test only, no player-visible change; the SECOND FORM (T-28) is OPEN]
+
+`RACE-6-two-saves-in-turn` lets the game's own exporter feed its own importer for the first time: Ana
+commits a pad flight, Bob joins and receives it, Ana loads her save from before the flight and plays on, and
+the flight leaves the race. `RaceCommand action=sync` waits for the exchange instead of a dwell.
+`Race6LaneLogTests` plays the lane on two saves and a shared folder on the disk.
+
+**Order.** The lane needs R3E-17 (MP-SYNC-TICKS) and R3E-18 (MP-IMPORT) joined; its branch joins them, and
+where their owner's join differs, the owner's is right. Then its first flight.
+
+**FOLLOW-UP, the second form (T-28).** Each step waits for what it reads:
+
+- Ana's ghost in Bob's game, starting at site 0 (`ListHandles kind=rivals` in the flight scene): R3W-22, which
+  hands an imported flight to the ghosts. It also needs a flight longer than the few seconds on the pad.
+- Ana's row, its points and who holds it, and the loss of both after the withdrawal (`kind=board`): R3E-11 puts
+  milestones into a standing, R4-04 names the holder. Until then the lane reads only that Ana is on Bob's
+  board, under the share number she gave.
+- Bob's ledger against stock's own save (`RunTests LedgerGroundTruth`): with the row, when an import could
+  first touch it.
+- A Mission Rewatch in Ana's save, a refused `action=sync` in it (`race-frozen`) and a share after it (R1-25).
+- The structure facets of the race evaluator (T-21).
+- `RaceCommand action=offline|online` (T-19's other half) is not built: RACE-8 (T-25) needs it, RACE-6 does not.
+
 ## MP-SYNC-TICKS: a flight goes out as soon as it is committed, and a look at an old save changes nothing [BUILT 2026-12-23, branch `mp/r3e-17-sync-ticks`; multiplayer R3E-17, design 7.5; no player-visible change: race saves only, and no rival is shown yet]
 
 What: `RaceSyncDriver` works for as long as a scene of a race save lasts. It shares at the scene's start,
