@@ -4,8 +4,8 @@ Status: OWNER RULING 2026-12-23 11:31Z (card, "Yes, extra fuel up to 2%"): every
 round one body flies this way. Task T2.7, sequence row R9. It replaces, for such routes, the rulings of 2026-12-19
 "lookahead, else fly at once" (R-1) and "at most +10% or 5 m/s", and it makes rung 4 a last resort. The first design
 of this file (a small hop for stations on nearly one orbit) is in the git history (cb1cf05a); its fuel section is
-carried over below. Steps G1 to G4 and the way back (section 7) are built, with the switch
-`StationLadder.CirclingEnabled` off; G5 and G6 are open. The player's rules are in the design doc,
+carried over below. Steps G1 to G5 and the way back (section 7) are built and switched on
+(`StationLadder.CirclingEnabled`); G6 (lanes) is under way. The player's rules are in the design doc,
 `docs/parsek-logistics-supply-routes-design.md` 8.3 and 8.4. Second ruling 2026-12-23 14:00Z (card "Yes, after the
 same-planet routes"): the same rule for routes between planets and moons, section 8.
 
@@ -69,8 +69,8 @@ Rung 4 only when no circling orbit exists at all (named refusal on the build lin
 | G2 | Rung 3 in the ladder: the pick, spacing, event shifts, pins, save node, signature, log line; later waits (A to B to A, A to B to C) solved after the circling with its seconds as the first leg | `MissionRelaunchSchedule.Ladder.cs`, `StationLadder*.cs`, `MissionLoopUnitBuilder.cs`, `RouteCodec.cs`, `RouteLadderChain.cs` |
 | G3 | Drawing the held ship on the circling orbit in flight, map, Tracking Station, Space Center; engines off while it circles | `GhostPlaybackLogic.LaunchInserts.cs` / `.CoastLead.cs`, `GhostMapPresence.*`, `ParsekFlightGhostPositioner.*`, `ParsekKSC.Playback.cs`, `ShadowRenderDriver.cs` |
 | G4 | The fuel charge (section 5) | `Logistics/RouteCirclingFuel.cs`, the run's gate and payment (`RouteOrchestrator.Debits.cs`), row `RouteFuelDebited` |
-| G5 | Switch on, re-pin the headless numbers of the route lanes, docs, CHANGELOG | |
-| G6 | Lanes: higher, lower, stretched, tilted, almost equal; save and load while circling; warp over the whole wait | |
+| G5 | Switch on, re-pin the headless numbers of the route lanes, docs, CHANGELOG | `StationLadderCircling.cs`; lanes LSD-6, -7, -8, -10, -11, -12, RDK-1, -2, -5, -6 |
+| G6 | Lanes: higher, lower, stretched, tilted, almost equal; save and load while circling; warp over the whole wait | LSD-7 (almost equal, two laps, warp over the wait), LSD-11 (lower, three laps, save and load on the second). Owed: a start station with a tank for the fuel; stretched and tilted are headless only (`RouteStationLadderCirclingFixtureTests`) |
 
 **The interface between G2 and G3**: a launch's `LoopInsert` with `Holds = true`, `AtUT = P`, `Seconds = n * T_p`,
 `LapSeconds = T_p` and `Circling = true` with `Orbit`, an `OrbitSegment` in the recording's stored element frame whose

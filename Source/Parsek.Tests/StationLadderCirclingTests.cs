@@ -269,7 +269,7 @@ namespace Parsek.Tests
         [Fact]
         public void WithoutADeparture_TheLadderIsAsItWas()
         {
-            Assert.False(StationLadder.CirclingEnabled);
+            Assert.True(StationLadder.CirclingEnabled);
             Hop h = Named("k3");
             MissionRelaunchSchedule s = Build(Pair(h, h.Flight - 0.35 * h.TB), null, h.Span);
             for (long c = 0; c < 20; c++)

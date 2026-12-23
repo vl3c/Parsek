@@ -185,7 +185,7 @@ namespace Parsek.Tests
             // The running coast's lap is saved with the run, and reaches the build after the load.
             Mission backing = RouteBackingMission.BuildMission(loaded, saveUT + 1.0);
             Assert.Equal(n.LapS, backing.RouteLadderBase.CoastLapSeconds, 3);
-            Assert.Equal(n.LapS, backing.RouteLadderNext.CoastLapSeconds, 3);
+            Assert.Equal(next.Laps == 0 ? 0.0 : n.LapS, backing.RouteLadderNext.CoastLapSeconds, 3);
             StationLaunchCommitment.ResetForTesting();
             StationLockMemo.ResetForTesting();
             ParsekLog.ResetRateLimitsForTesting();
@@ -237,8 +237,9 @@ namespace Parsek.Tests
             Assert.Equal(1L, n.LapsAfterLoad);
             // The move stands at least a degree inside its window, and the run after it is pinned too.
             Assert.Contains(" -55@8874.01 -54@8874.01 -53@8874.01 ", n.OneLapDegrees);
-            Assert.Equal((byte)2, n.NextRung);
-            Assert.Equal(1L, n.NextLaps);
+            Assert.Equal((byte)3, n.NextRung);
+            Assert.Equal(0L, n.NextLaps);
+            Assert.Equal(12788.53, n.NextLaunchUT, 1);
             // The save falls inside the extra lap, about half way round.
             Assert.InRange(SaveUT, n.HoldFromUT + 300.0, n.HoldToUT - 300.0);
             Assert.InRange(n.LeadAtSaveS, 950.0, 975.0);
