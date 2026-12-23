@@ -156,7 +156,8 @@ namespace Parsek
             Transform modelRoot, Transform ghostModelNode,
             Dictionary<Transform, Transform> cloneMap,
             bool raiseRcsVisualOnly,
-            Dictionary<string, bool> selectedVariantGameObjects, GhostPartScaleResult partSize)
+            Dictionary<string, bool> selectedVariantGameObjects, GhostPartScaleResult partSize,
+            HashSet<int> waterfallPlumeModules = null)
         {
             // Find all ModuleRCS on the part (catches both ModuleRCS and ModuleRCSFX)
             int midx = 0;
@@ -217,7 +218,9 @@ namespace Parsek
                 // Waterfall config packs strip the particle nodes from the RCS running
                 // group (the group itself survives, audio-only). Recover the pristine
                 // definitions from the on-disk cfg; gate closed on stock installs.
-                if (fxDefinitions.Count == 0 && WaterfallCompat.PartHasWaterfallModule(prefab))
+                // Not for a module whose own Waterfall plume the ghost draws.
+                bool hasPlume = waterfallPlumeModules != null && waterfallPlumeModules.Contains(moduleIndex);
+                if (fxDefinitions.Count == 0 && !hasPlume && WaterfallCompat.PartHasWaterfallModule(prefab))
                 {
                     TryApplyPristineRcsFxFallback(prefab, moduleIndex, partName, fxDefinitions,
                         ref emissionCurve, ref speedCurve);
@@ -225,6 +228,11 @@ namespace Parsek
 
                 if (fxDefinitions.Count == 0)
                 {
+                    if (hasPlume)
+                    {
+                        CountRcsNozzles(prefab, rcs, modelRoot, selectedVariantGameObjects, info);
+                        result.Add(info);
+                    }
                     continue;
                 }
 
