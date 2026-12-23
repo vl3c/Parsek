@@ -394,6 +394,13 @@ Common to every spike task below:
 - **Fail / fallback:** if a site has no centre meeting (b), relax (b) to 2.5 times and
   report the visible terrain step; if none meets (a), the design's site moves further from
   the ideal (raise in the report; the 3.4 deg survey margin suggests this will not happen).
+- **Result (2026-12-23, `logs/terrain/2026-12-23-s1b-final/score.txt` on the owner's PC):** stock KSC: step
+  p95 251 m at the patch's edge. **Site 1 stays** at 106.7 E, 135 m: it passes (step 305 m, 0.7% sea in the
+  patch, lowest ground within 4 km 33 m); 117 of 351 centres pass. **Site 2 stays** at 18.8 E, 520 m, by the
+  fallback: no centre passes, nine are dry, 18.70 to 18.86 E, and all have the sea at the patch's edge, so
+  the step is the site's whole height (514 to 529 m, 2.1 times stock); the least one has ground 17 m high
+  within 4 km where this one has 222 m. **Site 3 moves** from 162.3 W, 676 m (step 785 m) to 166.56 W, 716 m:
+  the smallest step of the 186 centres that pass, 157 m, no sea.
 - **Artifacts:** `<umbrella>/logs/terrain/<date>/` (the tool's own default); curated CSVs
   and one height-map PNG per site in the report folder.
 - **Duration:** half a day of agent work, 1 hour on the PC.

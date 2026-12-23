@@ -134,7 +134,7 @@ went.
 | id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
 |---|---|---|---|---|---|---|---|---|---|
 | S0 | Spike branch and spike instances | S | go | - | - | r0 Q2 (answered: a) | spike | - | done 2026-12-22 |
-| S1b | Finer terrain scan of the three spots | S | - | S0, S4a | - | - | spike | - | tool merged #3510 |
+| S1b | Finer terrain scan of the three spots | S | - | S0, S4a | - | - | spike | - | tool merged #3510, places in review |
 | S2 | KSC science at a moved site, and none from... | M | - | S4b, S5 | - | - | spike | - | 0 |
 | S3 | The four looks, replacement sets, a missing... | M | - | S0 | - | - | spike | - | 0 |
 | S4a | Probe: where the KSC is and what reads it | S | - | S0 | - | - | spike | - | done 2026-12-22 |
@@ -1062,7 +1062,7 @@ proofs of D.4 and of each task's `PC` line; S13's reports with `test_doc_spec_sy
 | T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | merged #2669 |
 | T-45 | Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer` | merged #2643 |
 | T-49 | Campaign chain runner | merged #2650 |
-| S1b | Finer terrain scan of the three spots | tool merged #3510 |
+| S1b | Finer terrain scan of the three spots | tool merged #3510, places in review |
 | S2 | KSC science at a moved site, and none from... | 0 |
 | S3 | The four looks, replacement sets, a missing... | 0 |
 | S7 | Flag replica with the stock plaque dialog | 0 |
