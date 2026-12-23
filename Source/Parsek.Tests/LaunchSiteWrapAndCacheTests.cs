@@ -309,7 +309,7 @@ namespace Parsek.Tests
         private static HomeSpaceCenter StockPositionsAtVersion(int version)
             => new HomeSpaceCenter(
                 HomeSpaceCenter.StockPadLatitude, HomeSpaceCenter.StockPadLongitude,
-                HomeSpaceCenter.StockRunwayThresholdLatitude, HomeSpaceCenter.StockRunwayThresholdLongitude,
+                HomeSpaceCenter.StockRunwayStartLatitude, HomeSpaceCenter.StockRunwayStartLongitude,
                 version);
 
         private static double MetersToDegrees(double meters)

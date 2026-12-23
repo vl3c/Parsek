@@ -498,7 +498,10 @@ namespace Parsek
         private float sliderMax;
         private float sliderBoundMin;
         private float sliderBoundMax;
+        private double sliderBoundMinUT;
+        private double sliderBoundMaxUT;
         private bool sliderBoundsInitialized;
+        private bool sliderBoundsStale; // the rows were rebuilt after the last bounds pass
 
         // Cached recording lookup by ID — refreshed on cache rebuild
         private Dictionary<string, Recording> recordingById;
@@ -905,6 +908,7 @@ namespace Parsek
                 cachedTimeline = BuildFromLiveState(recordings);
                 cachedTimelineRecordings = recordings;
                 timelineDirty = false;
+                sliderBoundsStale = true;
                 int droppedHovers = rowHover.MemoCount;
                 rowHover.Reset();
                 if (droppedHovers > 0)
@@ -1746,7 +1750,9 @@ namespace Parsek
 
         /// <summary>
         /// A slider drag's body: the thumbs define the range, stored with no preset name,
-        /// and Custom becomes the lit button.
+        /// and Custom becomes the lit button. A thumb at its end stores the bound itself, not
+        /// its float: the bound is a row's own time, and a float rounded past it would drop
+        /// that row.
         /// </summary>
         internal void ApplyCustomSliderRange(TimeRangeFilterState filter, float min, float max)
         {
@@ -1754,7 +1760,28 @@ namespace Parsek
             sliderMin = min;
             sliderMax = max;
             customRangeSelected = true;
-            filter?.SetRange(min, max);
+            filter?.SetRange(
+                min <= sliderBoundMin && sliderBoundsInitialized ? sliderBoundMinUT : min,
+                max >= sliderBoundMax && sliderBoundsInitialized ? sliderBoundMaxUT : max);
+        }
+
+        /// <summary>
+        /// Recomputes the sliders' bounds and puts the thumbs where the filter says: at the
+        /// ends with no range in force, else at the range's own ends held inside the bounds.
+        /// </summary>
+        internal void RefreshSliderBounds(TimeRangeFilterState filter,
+            IReadOnlyList<Recording> committed, IReadOnlyList<TimelineEntry> rows, double currentUT)
+        {
+            TimeRangeFilterLogic.ComputeSliderBounds(committed, rows, currentUT,
+                out sliderBoundMinUT, out sliderBoundMaxUT);
+            sliderBoundMin = (float)sliderBoundMinUT;
+            sliderBoundMax = (float)sliderBoundMaxUT;
+            sliderBoundsInitialized = true;
+            bool ranged = filter != null && filter.IsActive;
+            sliderMin = ranged && filter.MinUT.HasValue
+                ? ClampToSliderBounds(filter.MinUT.Value) : sliderBoundMin;
+            sliderMax = ranged && filter.MaxUT.HasValue
+                ? ClampToSliderBounds(filter.MaxUT.Value) : sliderBoundMax;
         }
 
         private void DrawTimeRangeFilterBar()
@@ -1767,28 +1794,15 @@ namespace Parsek
             try { currentUT = Planetarium.GetUniversalTime(); } catch { }
 
             // Recompute slider bounds when timeline data changes. Runs with the sliders
-            // hidden too: a preset applied by the seam clamps against these bounds.
-            if (!sliderBoundsInitialized || timelineDirty)
+            // hidden too: a preset applied by the seam clamps against these bounds. The rows
+            // are rebuilt after this bar draws, so a rebuild asks for one more pass, taken on
+            // a Layout event: a bound that moved between Layout and Repaint could change
+            // whether the sliders draw.
+            if (!sliderBoundsInitialized || timelineDirty
+                || (sliderBoundsStale && Event.current.type == EventType.Layout))
             {
-                TimeRangeFilterLogic.ComputeSliderBounds(committed, currentUT,
-                    out double bMin, out double bMax);
-                sliderBoundMin = (float)bMin;
-                sliderBoundMax = (float)bMax;
-                if (!sliderBoundsInitialized)
-                {
-                    sliderMin = sliderBoundMin;
-                    sliderMax = sliderBoundMax;
-                    sliderBoundsInitialized = true;
-                }
-                else
-                {
-                    // Clamp slider positions to new bounds so thumbs don't
-                    // end up outside the track after data changes
-                    if (sliderMin < sliderBoundMin) sliderMin = sliderBoundMin;
-                    if (sliderMin > sliderBoundMax) sliderMin = sliderBoundMax;
-                    if (sliderMax < sliderBoundMin) sliderMax = sliderBoundMin;
-                    if (sliderMax > sliderBoundMax) sliderMax = sliderBoundMax;
-                }
+                sliderBoundsStale = false;
+                RefreshSliderBounds(filter, committed, cachedTimeline, currentUT);
             }
 
             bool hasRange = sliderBoundMax - sliderBoundMin > 1f;
@@ -1901,9 +1915,8 @@ namespace Parsek
         /// preset name and move the thumbs.
         ///
         /// <para>The filter holds the range as named. Only the thumbs are clamped to the slider
-        /// bounds: those start at the first recording (they end at the last recording's end or
-        /// now, whichever is later), and the list also holds career rows from before the first
-        /// flight. So a slider drag after a preset drops those earlier rows.</para>
+        /// bounds, which span every flight and every row up to now or later, so a drag of one
+        /// thumb after a preset drops no row at the other end.</para>
         ///
         /// <para>Extracted from <see cref="DrawPresetButton"/> so the automation-only
         /// <c>UiAction op=state key=preset</c> applier runs THIS body rather than a copy:

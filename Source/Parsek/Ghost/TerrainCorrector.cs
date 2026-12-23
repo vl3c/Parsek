@@ -22,8 +22,17 @@ namespace Parsek
             public readonly double RampStartUT;
             public readonly double TerrainDelta;
 
-            internal TailLiftPlan(double terminalUT, double rampStartUT, double terrainDelta)
+            /// <summary>
+            /// The lift lowers the ghost and rests on the bare terrain alone: what looks like
+            /// ground that sank can be something built that the bare terrain does not count, so
+            /// the surface itself is still to be read (<see cref="LiftOverBuiltGround"/>).
+            /// </summary>
+            public readonly bool SurfaceUnread;
+
+            internal TailLiftPlan(
+                double terminalUT, double rampStartUT, double terrainDelta, bool surfaceUnread = false)
             {
+                SurfaceUnread = surfaceUnread;
                 Active = true;
                 TerminalUT = terminalUT;
                 RampStartUT = rampStartUT;
@@ -85,7 +94,34 @@ namespace Parsek
             if (System.Math.Abs(delta) < minDeltaMeters)
                 return TailLiftPlan.Inactive;
 
-            return new TailLiftPlan(terminalUT, terminalUT - rampSeconds, delta);
+            return new TailLiftPlan(terminalUT, terminalUT - rampSeconds, delta, surfaceUnread: delta < 0.0);
+        }
+
+        /// <summary>How far a surface must stand over the bare terrain to count as built.</summary>
+        internal const double BuiltGroundMinHeightMeters = 0.25;
+
+        /// <summary>
+        /// Pure: the lift of a plan that lowers the ghost, once the surface under its end was read
+        /// (<paramref name="surfaceNow"/>, the scenery a down ray meets there). The stored height
+        /// is the surface the ship stood on, buildings and the Space Center's grounds included,
+        /// about 3 m over the bare terrain there. When something built stands at that spot now and
+        /// lies nearer to the stored height than the bare terrain does, it is what the ship stood
+        /// on and the ghost moves by what IT moved; otherwise the terrain sank and the plan stays.
+        /// </summary>
+        internal static TailLiftPlan LiftOverBuiltGround(
+            in TailLiftPlan plan, double storedHeight, double bareTerrainNow, double surfaceNow,
+            double minDeltaMeters, out bool built)
+        {
+            double delta = surfaceNow - storedHeight;
+            built = plan.Active && surfaceNow - bareTerrainNow >= BuiltGroundMinHeightMeters
+                && System.Math.Abs(delta) < System.Math.Abs(bareTerrainNow - storedHeight);
+            if (!plan.Active)
+                return plan;
+            if (!built)
+                return new TailLiftPlan(plan.TerminalUT, plan.RampStartUT, plan.TerrainDelta);
+            return System.Math.Abs(delta) < minDeltaMeters
+                ? TailLiftPlan.Inactive
+                : new TailLiftPlan(plan.TerminalUT, plan.RampStartUT, delta);
         }
 
         /// <summary>

@@ -159,8 +159,8 @@ namespace Parsek.Tests
             => new GhostTrajectoryPolylineRenderer.ForwardRunWindow { Draw = true, Group = group };
 
         // catches: the EVA's stretch drawn glued to the turning planet (a hook off the orbit), and
-        // the rule reaching a burn, a stretch with an orbit on one side only, one its own
-        // recording's conics place already, or a replay with no group (a loop).
+        // the one-orbit rule reaching a burn or a stretch with an orbit on one side only, or the
+        // decision reaching one its own recording's conics place or a replay with no group (a loop).
         [Fact]
         public void DecideLegInSpace_ACoastOnOneOrbitOnly()
         {
@@ -174,11 +174,34 @@ namespace Parsek.Tests
             Assert.True(InSpace(coast, "Duna", 111911191.5, 111911209.4)); // during it
             Assert.True(InSpace(coast, "Duna", 111911209.5, 111911215.6)); // after the boarding
             Assert.False(InSpace(coast, "Ike", 111911191.5, 111911209.4));
-            Assert.False(InSpace(coast, "Duna", 111843300, 111843400)); // no orbit before it
+            Assert.False(MapLineGroups.IsCoastOnOneOrbit(coast, "Duna", 111843300, 111843400)); // no orbit before it
             Assert.False(InSpace(coast, "Duna", 111911200, 111911300)); // the orbit after starts inside it
             Assert.False(InSpace(coast, "Duna", 111911191.5, 111911209.4, coast.Conics.ToList()));
             Assert.False(InSpace(null, "Duna", 111911191.5, 111911209.4));
-            Assert.False(InSpace(DunaGroup(1990000.0), "Duna", 111911191.5, 111911209.4)); // a burn
+            Assert.False(MapLineGroups.IsCoastOnOneOrbit(DunaGroup(1990000.0), "Duna", 111911191.5, 111911209.4)); // a burn
+        }
+
+        // catches (todo MAP-HEAD-LEG-END-BEFORE-ORBIT): a climb or a burn drawn glued to the turning
+        // planet although the group draws an orbit after it, and the rule reaching a stretch with no
+        // orbit ahead (a landing), one its recording's conics place, or a replay with no group.
+        [Fact]
+        public void DecideLegInSpace_AStretchThatLeadsIntoAnOrbit()
+        {
+            var none = new List<OrbitSegment>();
+            bool InSpace(MapLineGroup g, string body, double start, double end, List<OrbitSegment> own = null)
+                => GhostTrajectoryPolylineRenderer.DecideLegInSpace(Window(g), own ?? none, body, start, end);
+
+            MapLineGroup group = DunaGroup(1990000.0);
+            Assert.True(InSpace(group, "Duna", 111843300, 111893990)); // no orbit before it, one after
+            Assert.True(InSpace(group, "Duna", 111843300, 111870000)); // a further stretch lies between
+            Assert.True(InSpace(group, "Duna", 111870000, 111893999.0));
+            Assert.True(InSpace(group, "Duna", 111911191.5, 111911209.4)); // a burn between two orbits
+            Assert.False(InSpace(group, "Duna", IkeUT, IkeUT + 300)); // the mirror: an orbit before it only
+            Assert.False(InSpace(group, "Duna", 111893000, 111900000)); // the orbit starts inside it
+            Assert.False(InSpace(group, "Duna", 111843000, 111843262.3)); // flown before the group
+            Assert.False(InSpace(group, "Ike", 111843300, 111893990));
+            Assert.False(InSpace(group, "Duna", 111911191.5, 111911209.4, group.Conics.ToList()));
+            Assert.False(InSpace(null, "Duna", 111843300, 111893990));
         }
 
         // catches: a sample turned the wrong way, or not to its own instant: the stretch must pass
