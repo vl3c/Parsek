@@ -29,8 +29,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 191 |
 | seam-only lanes | 765 |
-| LIVE-PROVEN date in status row | 837 |
-| no LIVE-PROVEN date | 119 |
+| LIVE-PROVEN date in status row | 838 |
+| no LIVE-PROVEN date | 118 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -101,7 +101,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | H | 75 | 5 | 70 | - | - | - | 60 |
 | HC | 2 | - | 2 | - | - | 1 | 2 |
 | HV | 2 | - | 2 | - | - | - | 2 |
-| IR | 11 | - | 7 | 4 | - | - | 10 |
+| IR | 11 | - | 7 | 4 | - | - | 11 |
 | KB | 5 | 1 | 4 | - | - | - | 5 |
 | KD | 1 | - | - | 1 | - | 1 | 1 |
 | KEY | 2 | - | - | 2 | - | 1 | 2 |
@@ -491,7 +491,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 | Pol | 4 | 2 | 4 | B 2, V 2 |
 | Eeloo | 4 | 1 | 1 | V 2, B 1, OPM 1 |
 | Sun | 12 | - | 8 | TP 6, V 4, ASR 1, WL 1 |
-| (none derived) | 192 | 9 | 166 | H 62, RVR 25, IR 9, CS 8, S 8, GUI 7, VN 7, L 5, CN 4 +40 |
+| (none derived) | 192 | 9 | 167 | H 62, RVR 25, IR 9, CS 8, S 8, GUI 7, VN 7, L 5, CN 4 +40 |
 
 ## Lanes per timeline operation
 
@@ -1778,7 +1778,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | IR-12-multistop-rewind-between-windows | nightly | rover-relay-c-recorded | seam | - | rewind-to-launch, save, warp, time-jump | - | LIVE-PROVEN 2026-11-07 |
 | IR-13-route-window-revert-retires-window-row | nightly | rover-route-recorded | seam | - | rewind-to-launch, revert, save, time-jump +1 | - | LIVE-PROVEN 2026-11-06 |
 | IR-14-route-on-off-back-to-save | operator | rover-route-recorded | seam | - | rewind-to-launch, revert, warp, time-jump +1 | - | LIVE-PROVEN 2026-12-22 |
-| IR-15-route-end-held-for-saved-flight | operator | rover-relay-c-recorded | seam | - | rewind-to-launch, save, warp, time-jump | - | FLOWN 2026-12-23_0818, _0819, _0844, _084... |
+| IR-15-route-end-held-for-saved-flight | operator | rover-relay-c-recorded | seam | - | rewind-to-launch, save, warp, time-jump | - | LIVE-PROVEN 2026-12-23 |
 | IR-2-route-stock-revert-mid-cycle | nightly | rover-route-recorded | seam | - | revert, time-jump, scene-change | - | LIVE-PROVEN 2026-10-24 |
 | IR-3-route-refly-discard-merge | nightly | rover-route-recorded | seam | - | re-fly, revert, reload, save, warp +1 | - | LIVE-PROVEN 2026-10-31 |
 | IR-5-mun-route-dispatch-delivery | nightly | interbody-route-recorded | seam | Mun | save, warp, scene-change | - | LIVE-PROVEN 2026-12-12 |
