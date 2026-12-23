@@ -59,10 +59,7 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
   if (st[0].g) st[0].wl = pick([0, 0, 1, 4]);
   const R = build(st, bk),
     name = st.map(keyOf).join(" > ") + (st[0].wl ? ` wl ${st[0].wl}` : "") + (bk ? " back" : "");
-  if (R) {
-    leaveEarly(R, Math.random() < 0.5);
-    planeOnTheWay(R, Math.random() < 0.5);
-  }
+  if (R) leaveEarly(R, Math.random() < 0.5);
   if (!R) {
     console.log("nobuild", name);
     continue;
@@ -74,6 +71,8 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
     nr++;
     if (A.length < 5) console.log("few", A.length, TURN, name);
     A.forEach((r, i) => {
+      // two ships that come home together: no launch of its own for the second
+      if (i && r.end - A[i - 1].end < 60) err("together", name, i);
       if (i && !R.over && r.L < A[i - 1].end - 1) err("overlap", name, i);
       let pd = -1;
       r.o.forEach((z) => {
@@ -98,8 +97,8 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
           if (tilts(l)) {
             // the ship is on the far side of Kerbin from where the moon will be, and the station is where it docks
             const m = O[c.k2],
-              da = near(z.tl.at(z.G) + Math.PI - m.l0 - (TAU * z.E) / m.T, TAU);
-            if (Math.abs(da) > 2e-3 || (z.G - z.L - X.up) > 2 * z.Tp + 60) err("tilt", name, da);
+              da = near(z.at(z.G) + Math.PI - m.l0 - (TAU * z.E) / m.T, TAU);
+            if (Math.abs(da) > 2e-3 || (z.G - z.L - X.up) > 1.01 * z.Tp) err("tilt", name, da);
             if (!(Y.g && locked(Y.b))) {
               const s = near(z.dock - l.e0 - (Y.o.T * (z.G - l.G0)) / m.T, Y.o.T);
               if (Math.abs(s) > 2) err("tend", name, s);
@@ -120,7 +119,7 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
           }
           if (z.n && Math.abs(z.n * z.Tp - (z.G - z.L - X.up)) > 2) err("laps1", name, 1);
           if (z.nb && Math.abs(z.nb * z.Tb - (z.dock - Y.dn - z.E)) > 2) err("laps2", name, 1);
-          if (c.anc != "Sun" && !tilts(l) && z.x > c.max + 0.01) err("fuel", name, z.x);
+          if (c.anc != "Sun" && !tilt(l) && z.x > c.max + 0.01) err("fuel", name, z.x);
         }
         pd = z.dock + (Y.stay || 0);
       });

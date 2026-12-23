@@ -8,7 +8,6 @@ let ST = [],
   BK = false,
   mo = "plan",
   wy = "lap",
-  tw = "low",
   R,
   RU = {},
   T = 0,
@@ -95,9 +94,7 @@ function why2(p) {
     Y = l.Y;
   if (p.k == "load") return "the planned stop";
   if (p.k == "circ" && r.edge) return `until ${low(inPlace(l))}. It left ${nm(X)} at its last pass before that`;
-  if (p.k == "tilt") return `into the plane of ${the(l.c.k2)}, for ${nf(lowTilt(l.c), 0)} m/s`;
-  if (p.k == "circ" && r.tl)
-    return p.b == r.tl.nd ? `until it crosses the plane of ${the(l.c.k2)}` : `until ${the(l.c.k2)} is in the right position`;
+  if (p.k == "circ" && r.at) return `until ${the(l.c.k2)} is in the right position`;
   if (p.k == "circ")
     return l.w && mo == "old"
       ? oldTurned(R) ? "as recorded" : "your recorded laps, more or fewer of them so that " + nm(Y) + " is in place"
@@ -120,7 +117,7 @@ function why2(p) {
           : "";
   if (p.k == "trip") {
     const e = Math.max(r.x, 0);
-    if (r.tl) return r.tl.nd == null ? `with a plane change on the way, for ${nf(e, 0)} m/s` : "";
+    if (mo == "plan" && tilt(l)) return `with a change of plane on the way, for ${nf(e, e < 10 ? 1 : 0)} m/s`;
     return e >= 0.05 ? `${nf(e, e < 10 ? 1 : 0)} m/s extra fuel in all` : "";
   }
   return "";
@@ -134,8 +131,7 @@ function what(p) {
     load: `${X.g ? "On the ground" : "Docked"} at ${nm(X)}, loading and unloading`,
     wait: `${X.g ? "Waits on the ground" : "Waits docked"} at ${nm(X)}`,
     up: `Takes off from ${nm(X)}`,
-    tilt: `Changes its plane by ${tilts(l) ? nf(TILT[l.c.k2].inc / RAD, 0) : ""} degrees`,
-    circ: r.tl ? `Circles ${the(X.b)}` : r.edge ? `Waits far out from ${the(X.b)}` : `Circles ${the(X.b)}, ${r.n} lap${r.n > 1 ? "s" : ""} of ${dur(r.Tp)}`,
+    circ: r.at ? `Circles ${the(X.b)}` : r.edge ? `Waits far out from ${the(X.b)}` : `Circles ${the(X.b)}, ${r.n} lap${r.n > 1 ? "s" : ""} of ${dur(r.Tp)}`,
     trip:
       l.kind == "hop"
         ? `Flies to ${nm(Y)}`
@@ -183,7 +179,7 @@ function ship(p, u) {
     return pol(grd(Y) + (Y.o.r - grd(Y)) * q, R.ang(Y.o, p.b) - Y.sd * g * g);
   }
   if (p.k == "circ" && r.edge) return null;
-  if (p.k == "tilt" || (p.k == "circ" && r.tl)) return pol(X.o.r, r.tl.at(u));
+  if (p.k == "circ" && r.at) return pol(X.o.r, r.at(u));
   if (p.k == "circ") return rotv(pos(O[X.b].mu, X.o.r, otherEnd(p), u - p.a), R.ang(X.o, r.L) + X.sw);
   if (p.k == "circ2")
     return r.hold ? null : rotv(pos(O[Y.b].mu, Y.o.r, otherEnd(p), u - p.a), R.ang(Y.o, r.dock) - Y.sd);
@@ -207,7 +203,7 @@ function ship(p, u) {
     off = mo == "old" && r.miss >= 1e9,
     Gt = off ? l.G0 : r.G,
     Et = off ? l.E0 : r.E,
-    g1 = c.k1 ? bang(c.k1, Gt) : r.tl ? r.tl.at(Gt) : R.ang(X.o, off ? l.s0 : r.L) + X.sw,
+    g1 = c.k1 ? bang(c.k1, Gt) : r.at ? r.at(Gt) : R.ang(X.o, off ? l.s0 : r.L) + X.sw,
     g2 = c.k2 ? bang(c.k2, Et) : R.ang(Y.o, off ? l.e0 : r.dock) - Y.sd,
     sw = c.turn ? mod(g2 - g1, TAU) : Math.PI;
   const e = Math.abs(c.r1 - c.r2) / (c.r1 + c.r2),
@@ -351,7 +347,7 @@ function draw() {
   E(id).innerHTML = s;
 }
 // ---- timelines
-const KN = { tilt: "f", circ: "c", circ2: "c", trip: "f", up: "f", down: "f", load: "l", wait: "w" },
+const KN = { circ: "c", circ2: "c", trip: "f", up: "f", down: "f", load: "l", wait: "w" },
   FI = {
     c: 'fill="var(--ship)" opacity=".32"',
     f: 'fill="var(--ship)"',
@@ -496,7 +492,7 @@ function nums() {
   f.innerHTML = [
     [c ? dur(c) : "only once", "between deliveries, on average"],
     [dur(tot), "for one ship, from start to end"],
-    [dur(av((r) => sum(r, "trip", "up", "down", "tilt"))), "of that is flying"],
+    [dur(av((r) => sum(r, "trip", "up", "down"))), "of that is flying"],
     [dur(av((r) => sum(r, "circ", "circ2") - far(r))), "is circling"],
     [dur(av((r) => sum(r, "wait") + far(r))), "is waiting: docked, on the ground or far out"],
     [x >= 0.05 ? nf(x, x < 10 ? 1 : 0) + " m/s" : "none", "extra fuel per run"],
@@ -532,10 +528,7 @@ function solve() {
   const keep = mo;
   try {
     R = build(ST, BK);
-    if (R) {
-      leaveEarly(R, wy == "far");
-      planeOnTheWay(R, tw == "way");
-    }
+    if (R) leaveEarly(R, wy == "far");
   } catch (e) {
     R = null;
   }
@@ -584,7 +577,6 @@ function show() {
     .map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v == vw}">${l}</button>`)
     .join("");
   E("rwyf").hidden = mo != "plan" || !R.legs.some(early);
-  E("rtwf").hidden = mo != "plan" || !R.legs.some(tilts);
   lines();
   nums();
   one();
@@ -621,7 +613,7 @@ function tickR() {
     : `Ship ${i + 1} is at ${nm(r.o[0].l.X)}. It leaves in ${dur(r.L - T)}.`;
   draw();
 }
-const PT = { tilt: 1.5, load: 1.2, wait: 2.5, up: 2.2, down: 2.2, trip: 5 };
+const PT = { load: 1.2, wait: 2.5, up: 2.2, down: 2.2, trip: 5 };
 function stopR() {
   go = false;
   E("rplay").textContent = "Play";
@@ -702,18 +694,6 @@ seg(
   "lap",
   (v) => {
     wy = v;
-    solve();
-  },
-);
-seg(
-  "rtw",
-  [
-    ["low", "Change it in low orbit"],
-    ["way", "Change it on the way"],
-  ],
-  "low",
-  (v) => {
-    tw = v;
     solve();
   },
 );

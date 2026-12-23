@@ -149,14 +149,13 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 | **Decided** | A parking orbit or a wait docked in orbit: about one lap. Drifting round the Sun: only the last part of a turn. Landed and idle: about 10 seconds. More stays only where a landing, a dock or a launch window needs it (12-23 19:16). Not built. | Stops are cut to 10 seconds (12-23 16:28). |
 | **Open** | | A parking orbit round one planet, and other waits on the way: the same as loops? |
 
-## 16. `planet-to-tilted-moon`: from Kerbin to Minmus, whose orbit is tilted by 6 degrees
+## 16. `planet-to-tilted-moon`: between Kerbin and Minmus, whose orbit is tilted by 6 degrees
 
 | | As flown (loops) | Optimized (routes) |
 |---|---|---|
 | **Today** | Waits until the moon is back at its recorded place, about 50 days. | Same. |
-| **Decided** | | "Add an inclination change step after reaching circular orbit, and then going directly to Minmus, then circle in orbit to meet the station" (12-23 20:02). The 2% limit does not count here: "its an ideal route path" (12-23 20:04). Not built. |
-| **Open** | | Where the plane is changed. In a 100 km orbit it costs 235 m/s on every trip; on the way out it costs 0 to 41 m/s, with the same number of launches. The simulator shows both (examples 5, 6, 15, 16 and 30). |
-| **Open** | Not discussed yet. | The way back from Minmus, and the other tilted or stretched moons (Gilly, Bop, Pol). |
+| **Decided** | | "Add an inclination change step after reaching circular orbit, and then going directly to Minmus, then circle in orbit to meet the station" (12-23 20:02). The 2% limit does not count here: "its an ideal route path" (12-23 20:04). The plane is changed on the way to Minmus, for at most 41 m/s, not in the low orbit, where it costs 235 m/s (12-23 20:07). The way back from Minmus follows the same rule (12-23 20:07). Not built. |
+| **Open** | Not discussed yet. | The other tilted or stretched moons (Gilly, Bop, Pol). |
 
 ## Where the rules are built
 
