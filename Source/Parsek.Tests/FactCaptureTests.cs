@@ -366,6 +366,8 @@ namespace Parsek.Tests
             game.Parameters = (GameParameters)FormatterServices.GetUninitializedObject(typeof(GameParameters));
             game.Parameters.Difficulty = new GameParameters.DifficultyParams();
             HighLogic.CurrentGame = game;
+            // A loaded game's settings are read through GameParameters, whose type initializer fails outside KSP.
+            ParsekSettings.CurrentOverrideForTesting = new ParsekSettings();
             try
             {
                 ConfigNode mark = RaceLinkCodecTests.BuildLinkNode();
@@ -391,6 +393,7 @@ namespace Parsek.Tests
             }
             finally
             {
+                ParsekSettings.CurrentOverrideForTesting = null;
                 HighLogic.fetch = null;
                 ContentProbe.ResetForTesting();
                 RaceContentTables.ExtraForTesting = null;
