@@ -174,7 +174,20 @@ namespace Parsek.Tests
                 Assert.Equal(want.Select(s => s.Until), Stops(spec, "WarpToUT"));
                 Assert.Contains("saveTemplate       = \"fixtures/saves/" + Fixture + "\"", spec);
                 Assert.Contains("{ cmd = \"FarWatch\", args = { op = \"start\", tree = \"" + Tree + "\", mode = \"follow\" }", spec);
-                Check(spec, 12,
+                // The ship's attitude at the first and the last second of the far watch.
+                IPlaybackTrajectory flown = ReaimPlaybackResolver.Shared.ResolveForFrame(unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments),
+                    rec, plan, unit.ReaimSchedule.Value, 0, out _);
+                var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true);
+                GhostCoastAttitudePlan attitude = GhostCoastAttitudePlan.Build(flown, UnityEngine.Vector3.up, b => stock[b].Radius, b => bodies.RotationPeriod(b));
+                foreach (double at in new[] { plan.RecordedDepartureUT - 30.0, plan.RecordedDepartureUT + 30.0 })
+                    lines.Add("[Parsek][INFO][GhostAttitude] " + GhostAttitudeSeams.FormatCoastLine(rec.RecordingId,
+                        attitude.Resolve(at, flown.OrbitSegments.First(s => at < s.endUT))));
+                foreach (string l in lines.Where(l => l.Contains("Coast attitude"))) output.WriteLine(l);
+                List<string> pinned = DepartureTurnLaneSyncTests.Patterns(spec, "required");
+                string nose = lines.First(l => l.Contains("source=as-recorded"));
+                Assert.Contains(pinned, p => Regex.IsMatch(nose, p));
+                Assert.DoesNotContain(pinned, p => Regex.IsMatch(nose.Replace("engines-ahead", "engines-behind"), p));
+                Check(spec, 14,
                     "kept first leg: member=x window=1 verdict=refused reason=burn-turn psi=1.000",
                     "kept first leg: mission='x' member=y loop=refused reason=not-asked exitUT=1",
                     "seam-crossing pid=1 recId=x cycle=u1 from=Jool to=Sun verdict=jump ratio=1.0",

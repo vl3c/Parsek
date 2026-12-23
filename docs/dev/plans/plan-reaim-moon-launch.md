@@ -3,7 +3,7 @@
 Status 2026-12-22: steps 1 to 4 are BUILT for a flight that starts in orbit round the Mun or Minmus
 (and from the ground of the Mun), section 12; the loop lanes flew red once on a live-only defect, fixed
 since, green 2026-12-23. Step 5 (from Minmus's ground) is BUILT and on since 2026-12-23, and since the same day
-turns with the ground and waits only as a fallback (section 14); its loop lane V49G flew red on the older design and
+turns with the ground and waits only as a fallback (section 14); its loop lane V49G flew red on the older design, then INVALID with every edge clean, and
 is owed a flight. Step 6 is closed. Step 7 (the turn: no jump at
 Kerbin's edge) is BUILT 2026-12-23 for the Mun and for Minmus from orbit, their flights owed (section 13).
 Sections 1 to 7 are the design as measured before that, on a synthetic flight; section 12 says
@@ -444,19 +444,23 @@ As flown: climb into 45.8 x 30.2 km, burn 159.7 m/s at 5,291,966, Minmus exit 5,
 5,571,786, Duna entry 11,731,180. The commit made three rows: ground, climb, space.
 
 The loop lane `V49G-minmus-ground-duna-player-loop` is V49M with the ground and the burn out of Minmus orbit
-added on launches 0 and 1 (15 stops, three of them watched from beside the ship). It flew once, written for the
+added on launches 0 and 1 (14 stops, two of them watched from beside the ship). Its first flight was of the
 older design that waited in orbit (`2026-12-23_0924`, 0cc6514495, PARSEK-FAIL): the edges read as modelled
 (Minmus 0.158 and 0.136, Kerbin's edge 1.00 of a sphere on both launches), but the two watches started after the
 climb took the climb's row, already over, so nothing was seen at Duna (todo WATCH-PICKS-ENDED-LOOP-ROW). Written
-again for section 14, not flown since. It must prove:
+again for section 14 it flew `2026-12-23_1045` (b320cf9271, attempt 1, 311 s): INVALID, and all it reached was right.
+`turn=56.248deg`; Minmus's edge at 0.0047 of its sphere (10,471 m), Kerbin's at 0.0002, Duna's at 0.0008; the watch on
+the ground and the one over the burn good (row #2, within 2.1 m). Its third watch, before the capture burn at Duna,
+handed back at once (`reason=GhostNearShip`: the save's own ship orbits Duna near the ghost there), so the stop after it
+was refused and launch 1 was never reached. That watch is removed: V49M flies the capture burn on a turned arrival. The
+lane must prove:
 
 - `moon launch Minmus->Kerbin->Duna TIMED to the moon` with ` padDay=40400.0s parkOrbit=`, no `PAD-ALIGN`, then
   `moon turn ELIGIBLE (Minmus, about its own orbit, from its ground): window 0 turn=56.248deg`;
 - `departure turn engaged member=.. window=0` and `window=1` with `moon=Minmus offBest=`, and no
   `launch side after a wait at the moon`;
-- the ship watched on the ground (`[FarWatch] follow body=Minmus recordingBody=Minmus match=True rec=#0`), over the
-  burn out of Minmus orbit (`rec=#2`) and into its capture burn (`follow body=Duna ... rec=#2`), no watch with
-  `samples=0`;
+- the ship watched on the ground (`[FarWatch] follow body=Minmus recordingBody=Minmus match=True rec=#0`), and over
+  the burn out of Minmus orbit (`rec=#2`, the row that flies), no watch with `samples=0`;
 - `seam-crossing ... from=Minmus to=Kerbin` with `ratio=0.00` on both launches (0.0046 and 0.0007 headless; the
   census calls 0.005 clean), `from=Kerbin to=Sun verdict=clean` on both, `from=Sun to=Duna verdict=clean`.
 

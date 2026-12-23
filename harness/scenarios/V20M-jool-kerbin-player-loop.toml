@@ -6,16 +6,20 @@ id = "V20M-jool-kerbin-player-loop"
 # LAUNCHES RUNNING.
 #
 # RE-AUTHORED 2026-12-23 for step 3 of `docs/dev/plans/plan-reaim-two-arc-trips.md` (section 8, "What a
-# lane must prove"); NOT FLOWN YET on this shape. Until then this lane was the flight-map half of the V20
+# lane must prove"). FLOWN `2026-12-23_1051` (b320cf9271, attempt 1, 274 s): PASS. Aimed on both launches
+# (psi 133.910 and -82.159, refusedLaunches=0/11), 1 m off at Jool's edge, 0 m at both burns, 41 and 62 km at
+# Kerbin's (0.0005 and 0.0007 of its sphere), 4 crossings of 4 clean, the watched ship within 22.9 m. RE-FLIGHT
+# OWED for the ship's attitude in the burn, which that build drew nose first (`Coast attitude:` below, new
+# since). Before 2026-12-23 this lane was the flight-map half of the V20
 # pair (`2026-08-27_1828` / `_1856` / `_1925` and later), watching the same flight un-aimed: twenty copies
 # on their recorded clock, with a jump at both planets. A loop switched on now has one copy, on a window
 # every 4 Jool-Kerbin conjunctions. The old header and its flight ledger are in git before this date and
 # in `docs/dev/autotest-status.md`.
 #
 # HOST: B29's `kerbin-return-recorded`, one recording from a Jool parking orbit to a Kerbin orbit. It
-# leaves Jool's sphere at UT 36198519.4, burns round the Sun from 37098556.1 to 37099419.3 (sampled in
-# physics) and enters Kerbin's sphere at 60366070.3. It never touches ground or air at Jool, so a launch
-# does not move: the whole launch side turns where it stands (`launch=in-place`).
+# leaves Jool's sphere at UT 36198519.4, burns round the Sun (sampled in physics from 37098556.1 to
+# 37099419.3; the engine runs for the last 260 s of that) and enters Kerbin's sphere at 60366070.3. It
+# never touches ground or air at Jool, so a launch does not move: the whole launch side turns where it stands (`launch=in-place`).
 #
 # STOPS: seconds after the first launch (`${mc.phaseAnchorUt}`), from the unit the real builder makes of
 # this fixture. `ReaimKeptFirstLegLaneSpecTests` recomputes each one, flies the resolver's own orbits past
@@ -33,18 +37,20 @@ id = "V20M-jool-kerbin-player-loop"
 #   4. The census counts 4 crossings, 4 clean, 0 jumps, 0 unmeasured. `line-blink` and every other map
 #      anomaly are swept (`allowedAnomalies` is empty).
 #   5. Launch 0's ship moves through the burn: a far watch from 30 s before its end to 30 s after it, on
-#      the Sun, with no jump of what it follows and the ship within a kilometre of it.
+#      the Sun, with no jump of what it follows and the ship within a kilometre of it. The ship flies tail
+#      first with its engines ahead, as recorded, turned by `thrustTurn` so that it pushes the way the drawn
+#      path bends.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: OC-2 and V20T / V20K fly this host at other settings or scenes.
 #   2 waits: explicit-UT, maxRate=1.          3 dwells: 12 s, sized above; 60 s in the watch.
 #   4/5 not applicable.                       6 fail fast: retry "none", deterministic.
 #   7 windows: exact recording count and census.
-#   8 tier: nightly as before; expected wall about 320 s (228 s of 1x dwell, boot and load).
-#   9 flight_efficiency.py owed after the first green flight.
+#   8 tier: nightly as before; 274 s flown (228 s of it 1x dwell).
+#   9 flight_efficiency.py owed (the green flight's results are on the PC).
 # =====================================================================================
 tier = "nightly"
-description = "Loops B29's return from Jool to Kerbin (kerbin-return-recorded) and stops on both sides of Jool's edge, of the burn round the Sun and of Kerbin's edge on two launches running, with a far watch through the burn: the recorded first leg flies turned with Jool, the arc after the burn is aimed at Kerbin, and nothing jumps. Re-authored 2026-12-23 (it watched the same flight un-aimed since 2026-08-27); not flown on this shape yet."
+description = "Loops B29's return from Jool to Kerbin (kerbin-return-recorded) and stops on both sides of Jool's edge, of the burn round the Sun and of Kerbin's edge on two launches running, with a far watch through the burn: the recorded first leg flies turned with Jool, the arc after the burn is aimed at Kerbin, and nothing jumps. Re-authored 2026-12-23 (it watched the same flight un-aimed since 2026-08-27), green 2026-12-23_1051; a re-flight is owed for the ship's attitude in the burn."
 instanceProfile = "stock-minimal"
 tags = ["V20", "player-loop", "loop-playback", "re-aim", "kept-first-leg", "far-watch", "seam-census", "return-leg",
         "inbound-interplanetary", "kerbin-arrival", "kerbin", "jool", "sun", "map-render"]
@@ -77,8 +83,8 @@ steps = [
   # 120 s before the end of the burn round the Sun.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+9311978}" },         expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+9311990}", maxRate = "1" }, expect = "OK", budget = 120 },
-  # From 30 s before the end of the 863 s burn to 30 s past it, beside the ship: a ship out of sight is
-  # not placed at all, so only a watch shows it move.
+  # From 30 s before the end of the burn (260 s of engine) to 30 s past it, beside the ship: a ship out of
+  # sight is not placed at all, so only a watch shows it move.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+9312068}" },         expect = "OK", budget = 300 },
   { cmd = "ExitMapView",                                                     expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "6c0002fea2134f688e2c3e9252026543", mode = "follow" }, expect = "OK", budget = 120 },
@@ -146,8 +152,8 @@ required = [
   # The loop, then each launch: aimed from the burn.
   "kept first leg: mission='[^']*' member=\\S+ loop=aimed reason=none exitUT=36198519\\.4 burnUT=37099419\\.3 [^\\r\\n]*launch=in-place refusedLaunches=0/11",
   "ENGAGED re-aim Jool->Kerbin via Sun; ",
-  "kept first leg: member=\\S+ window=0 verdict=aimed reason=none psi=-?[0-9.]+ burnUT=[0-9.]+ burnTurn=[0-9.]+ burnDv=[0-9.]+",
-  "kept first leg: member=\\S+ window=1 verdict=aimed reason=none psi=-?[0-9.]+ burnUT=[0-9.]+ burnTurn=[0-9.]+ burnDv=[0-9.]+",
+  "kept first leg: member=\\S+ window=0 verdict=aimed reason=none psi=-?[0-9.]+ burnUT=[0-9.]+ burnTurn=[0-9.]+ burnDv=[0-9.]+ thrustTurn=[0-9.]+",
+  "kept first leg: member=\\S+ window=1 verdict=aimed reason=none psi=-?[0-9.]+ burnUT=[0-9.]+ burnTurn=[0-9.]+ burnDv=[0-9.]+ thrustTurn=[0-9.]+",
   # No jump at either planet, on both launches.
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Jool to=Sun verdict=clean [^\\r\\n]*reaimed=true",
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Sun to=Kerbin verdict=clean [^\\r\\n]*reaimed=true",
@@ -162,6 +168,9 @@ required = [
   # Beside the ship through the burn.
   "\\[FarWatch\\] follow body=Sun recordingBody=Sun match=True rec=#[0-9]+",
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,3}\\.[0-9] ",
+  # In the burn it holds its recorded attitude against the path (tail first), and coasts on that way.
+  "Coast attitude: rec=[0-9a-f-]{32,36} run=\\[[0-9.]+,37099419\\.3\\] lead=engines-ahead source=as-recorded cos=-0\\.9[0-9] ",
+  "Coast attitude: rec=[0-9a-f-]{32,36} run=\\[37099419\\.3,[0-9.]+\\] lead=engines-ahead source=[a-z-]+ cos=-",
   # The recording ends at Kerbin and keeps its orbit there; no load cuts it at a planet's edge.
   "ShouldPopulateTerminalOrbitFromLastSegment: preserved cached terminal orbit .*(?:explicit endpoint|endpoint-aligned segment) body=Kerbin",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",

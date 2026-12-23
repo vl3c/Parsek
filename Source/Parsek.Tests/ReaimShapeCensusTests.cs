@@ -43,6 +43,7 @@ namespace Parsek.Tests
             "duna3-landing-stock: transfer departs from a heliocentric parking orbit or mid-course correction (deferred); staying faithful",
             "kerbin-return-recorded: transfer departs from a heliocentric parking orbit or mid-course correction (deferred); staying faithful",
             "minmus-duna-recorded: target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)",
+            "minmus-ground-duna-recorded: target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)",
             "moho2-landing-stock: transfer departs from a heliocentric parking orbit or mid-course correction (deferred); staying faithful",
             "mun-duna-recorded: target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)",
         };

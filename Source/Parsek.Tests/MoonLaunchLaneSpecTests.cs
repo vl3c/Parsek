@@ -186,7 +186,7 @@ namespace Parsek.Tests
 
         /// <summary>
         /// The loop from Minmus's ground: its stops lie on the pad, on the burn out of Minmus orbit, each side
-        /// of every edge and on the capture burn, on launch 0 and 1. No launch waits, so every stop is the
+        /// of every edge, on launch 0 and 1. No launch waits, so every stop is the
         /// recorded time after its own launch; a change of a launch time reds here and not in flight.
         /// </summary>
         [Fact]
@@ -202,12 +202,10 @@ namespace Parsek.Tests
                 GhostPlaybackLogic.LoopUnit unit = u.Unit;
                 MoonPadWait pad = unit.MoonLaunch.Pad;
                 Assert.NotNull(pad);
-                const double liftoffUT = 5280025.7599994242, burnUT = 5291957.0540451286, burnEndUT = 5291978.0940446584,
-                    captureBurnUT = 11777862.118701927;
+                const double liftoffUT = 5280025.7599994242, burnUT = 5291957.0540451286, burnEndUT = 5291978.0940446584;
                 List<OrbitSegment> legs = u.Committed.SelectMany(r => r.OrbitSegments).ToList();
                 Assert.Contains(legs, s => Math.Abs(s.endUT - burnUT) < 0.01);
                 Assert.Contains(legs, s => Math.Abs(s.startUT - burnEndUT) < 0.01);
-                Assert.Contains(legs, s => Math.Abs(s.endUT - captureBurnUT) < 0.01);
                 Assert.Equal(new[] { 0, 1, 2 }, u.Committed.Select((r, i) => i).OrderBy(i => u.Committed[i].StartUT));
                 Assert.Equal(2, u.TransferMemberIndex); // the watches name rows 0 and 2 by index
                 Assert.Equal(liftoffUT, u.Committed[1].StartUT, 3);
@@ -227,7 +225,6 @@ namespace Parsek.Tests
                     (Off: Off(0, planetExitUT) + 180.0, Dwell: 12, Body: "Sun", Cycle: 0L),
                     (Off: Off(0, targetEntryUT) - 60.0, Dwell: 12, Body: "Sun", Cycle: 0L),
                     (Off: Off(0, targetEntryUT) + 180.0, Dwell: 12, Body: "Duna", Cycle: 0L),
-                    (Off: Off(0, captureBurnUT) - 20.0, Dwell: 60, Body: "Duna", Cycle: 0L),
                     (Off: Off(1, liftoffUT) - 6.0, Dwell: 12, Body: "Minmus", Cycle: 1L),
                     (Off: Off(1, burnUT) + 6.0, Dwell: 12, Body: "Minmus", Cycle: 1L),
                     (Off: Off(1, moonExitUT) - 60.0, Dwell: 12, Body: "Minmus", Cycle: 1L),
@@ -281,7 +278,7 @@ namespace Parsek.Tests
                     good.Add(Crossing(rec, cycle, "Kerbin", "Sun", "clean"));
                 }
                 good.Add(Crossing(rec, "u0", "Sun", "Duna", "clean"));
-                string[] flightOnly = { "missionconfig applied:", "re-aimed transfer ready:", "Orbit-turned re-aim ghost placed", "\\[FarWatch\\]" };
+                string[] flightOnly = { "missionconfig applied:", "re-aimed transfer ready:", "\\[FarWatch\\]" };
                 List<string> required = Patterns(spec, "required"), forbidden = Patterns(spec, "forbidden");
                 foreach (string p in required.Where(p => !flightOnly.Any(p.StartsWith)))
                     Assert.True(good.Any(l => Regex.IsMatch(l, p)), "no line for " + p);
@@ -308,7 +305,8 @@ namespace Parsek.Tests
                 Assert.Contains(forbidden, p => Regex.IsMatch(Crossing(rec, "u0", "Sun", "Duna", "jump"), p));
                 Assert.Contains(forbidden, p => Regex.IsMatch(MoonLaunchPlanner.FormatDecision(
                     "m", "Minmus", "Kerbin", "Duna", moonExitUT, MoonLaunchPlanner.DeclineSampledParking, null), p));
-                Assert.Equal(3, required.Count(p => p.Contains("match=True rec=#")));
+                Assert.Equal(new[] { "#0", "#2" }, required.Select(p => Regex.Match(p, "match=True rec=(#[0-9])"))
+                    .Where(m => m.Success).Select(m => m.Groups[1].Value));
             }
         }
 
