@@ -71,11 +71,29 @@ Edge cases, by what the recording shows at each end:
 | Leaves a moon for another planet | The moon has to be back in its place first. From Minmus decided, 12-22 18:03. | Open. The simulator takes the cheapest path of each window that has the moon in place. |
 | Arrives in orbit, then docks | Laps in that orbit, the rest at the edge of the target's space. Decided. | Laps until the station comes round. Decided. |
 | Arrives in orbit, then lands | The same. | Laps until the landing place has turned under the ship. Decided (example 8). |
-| Arrives and lands directly, with no orbit | The edge of the target's space. Decided. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: an orbit before the landing. Decided, 12-23 20:23. The page's model gives less than 1 m/s for Duna, Eve, Dres, Laythe and Eeloo with round, flat orbits; to be checked with the real ones. |
+| Arrives and lands directly, with no orbit | The edge of the target's space. Decided. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: an orbit before the landing. Decided, 12-23 20:23. See "What aiming costs" below. |
 | Lands on a body that always shows its planet the same side (Mun, Minmus, Ike) | Nothing to wait for on arrival from that planet. | The same. |
 | Arrives at a moon of another planet | The edge, until the moon is there. | Laps cannot bring the moon into place. Open. The simulator takes the cheapest path of each window that has the moon in place. |
 | Stays round one planet (its stations, its ground, its moons) | Never the edge: it waits before it leaves. | Never the edge: turn, wait docked, or circle. |
 | Two ends that never fit within the search | Takes the closest launch, as today. | The same, open. |
+
+**What aiming costs.** The planner thread's check with the real orbits (12-23, outside the game, 6 windows per planet, extra
+m/s for moving the arrival by up to half a turn of the target, then for moving the launch by up to 3 hours too):
+
+| Target | Arrival moved | Launch moved too |
+|---|---|---|
+| Duna | 0.1 | 0.3 |
+| Eve | 1 to 3, one window 10 | 3, one window 27 |
+| Dres | under 0.1, one window 97 | under 0.5, one window 3,800 |
+| Jool, Eeloo | under 0.3 | under 0.5, one Jool window 39 |
+| Moho | thousands | thousands |
+
+So the planner has to check the cost at every window, and take a nearby path or fall back where it is high. Moons of other
+planets were not checked with the real orbits. Aiming handles one target clock: a landing place or a station, not a landing
+place and a moon together. It is planned, not in the game: today the arrival is fixed on the loop clock.
+
+Open, for loops: the same aiming could come before the edge of the planet's space (laps in a flown orbit, then aim, then the
+edge for Moho and what is left).
 
 ## 1. `ground-to-orbit`: from the ground to an orbit, no station
 
