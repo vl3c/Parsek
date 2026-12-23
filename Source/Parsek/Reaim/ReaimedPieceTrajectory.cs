@@ -20,7 +20,7 @@ namespace Parsek.Reaim
         private readonly List<TrajectoryPoint> pointsOverride;  // null => delegated
         private readonly double turnDeg;
         private readonly string turnedBody;
-        private readonly double terminalInclination, terminalLan, terminalArgPe;
+        private readonly LaunchTurnAxis axis; // null => about the pole
 
         internal ReaimedPieceTrajectory(IPlaybackTrajectory inner, OrbitArrivalTurn.TurnedPieceSurface surface,
             double turnDeg, string turnedBody)
@@ -31,21 +31,7 @@ namespace Parsek.Reaim
             pointsOverride = surface.Points;
             this.turnDeg = turnDeg;
             this.turnedBody = turnedBody;
-            if (inner == null)
-                return;
-            terminalInclination = inner.TerminalOrbitInclination;
-            terminalLan = inner.TerminalOrbitLAN;
-            terminalArgPe = inner.TerminalOrbitArgumentOfPeriapsis;
-            if (surface.Axis == null)
-            {
-                if (turnDeg != 0.0)
-                    terminalLan = OrbitArrivalTurn.TurnTerminalLan(terminalLan, inner.TerminalOrbitBody, turnedBody, turnDeg);
-            }
-            else if (!string.IsNullOrEmpty(turnedBody)
-                && string.Equals(inner.TerminalOrbitBody, turnedBody, System.StringComparison.Ordinal))
-            {
-                surface.Axis.Turn(turnDeg).TurnElements(ref terminalInclination, ref terminalLan, ref terminalArgPe);
-            }
+            axis = surface.Axis;
         }
 
         /// <summary>The recorded piece this window wraps.</summary>
@@ -65,9 +51,23 @@ namespace Parsek.Reaim
         public bool HasOrbitSegments => segments != null && segments.Count > 0;
         public List<TrajectoryPoint> Points => pointsOverride ?? inner.Points;
         public List<TrackSection> TrackSections => sectionsOverride ?? inner.TrackSections;
-        public double TerminalOrbitInclination => terminalInclination;
-        public double TerminalOrbitLAN => terminalLan;
-        public double TerminalOrbitArgumentOfPeriapsis => terminalArgPe;
+        public double TerminalOrbitInclination { get { TerminalOrbit(out double i, out _, out _); return i; } }
+        public double TerminalOrbitLAN { get { TerminalOrbit(out _, out double lan, out _); return lan; } }
+        public double TerminalOrbitArgumentOfPeriapsis { get { TerminalOrbit(out _, out _, out double a); return a; } }
+
+        private void TerminalOrbit(out double inclination, out double lan, out double argPe)
+        {
+            inclination = inner.TerminalOrbitInclination;
+            lan = inner.TerminalOrbitLAN;
+            argPe = inner.TerminalOrbitArgumentOfPeriapsis;
+            if (turnDeg == 0.0)
+                return;
+            if (axis == null)
+                lan = OrbitArrivalTurn.TurnTerminalLan(lan, inner.TerminalOrbitBody, turnedBody, turnDeg);
+            else if (!string.IsNullOrEmpty(turnedBody)
+                && string.Equals(inner.TerminalOrbitBody, turnedBody, System.StringComparison.Ordinal))
+                axis.Turn(turnDeg).TurnElements(ref inclination, ref lan, ref argPe);
+        }
 
         // === Delegated (the piece replays at its recorded UTs on the unit's clock) ===
         public List<PartEvent> PartEvents => inner.PartEvents;

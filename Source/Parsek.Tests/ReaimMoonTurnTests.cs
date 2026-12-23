@@ -19,7 +19,8 @@ namespace Parsek.Tests
     public class ReaimMoonTurnTests : IDisposable
     {
         private const long Windows = 20;
-        private const string MunFixture = "mun-duna-recorded";
+        private const string MunFixture = "mun-duna-recorded", MinmusFixture = "minmus-duna-recorded",
+            MinmusParkFixture = "minmus-kpark-duna-recorded";
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private readonly ITestOutputHelper output;
         private readonly List<string> lines = new List<string>();
@@ -72,6 +73,15 @@ namespace Parsek.Tests
             => new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
                 s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, body).getRelativePositionAtUT(ut);
 
+        // The recordings that turn with the transfer member, as the flight scene hands them to the ghosts.
+        private static List<IPlaybackTrajectory> TurnedPieces(OrbitArrivalTurnFixtureTests.LoadedUnit u, long window)
+        {
+            List<IPlaybackTrajectory> all = u.Committed.Cast<IPlaybackTrajectory>().ToList();
+            Assert.Equal(u.Unit.ReaimPlan.Value.LaunchPieces.TurnedIds.Length, ParsekFlightPlaybackHost.SubstituteLaterPieces(
+                u.Unit, u.Unit.LaunchUTForCycle(window) + 100.0, all));
+            return all.OfType<ReaimedPieceTrajectory>().Cast<IPlaybackTrajectory>().ToList();
+        }
+
         private static double Wrap(double degrees) => OrbitArrivalTurn.Wrap180(degrees);
 
         private static GhostPlaybackLogic.LoopUnitSet SetOf(GhostPlaybackLogic.LoopUnit u)
@@ -79,27 +89,35 @@ namespace Parsek.Tests
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [u.OwnerIndex] = u },
                 u.MemberIndices.ToDictionary(i => i, i => u.OwnerIndex));
 
-        // Where the drawn path hands over from one body to the next, and that the ship is at the Mun when
-        // it leaves it. The world frame's own angle must not matter.
+        // Where the drawn path hands over from one body to the next, and that the ship is at its moon when
+        // it leaves it. Minmus's orbit is tilted 6 degrees, so its windows turn about that orbit's own
+        // normal. The world frame's own angle must not matter.
         // catches: the 84,000 km jump at Kerbin's edge, a turn that leaves the Mun behind, and a launch
         // time and a window build that disagree about the turn.
         [Theory]
-        [InlineData(0.0)]
-        [InlineData(137.0)]
-        public void EveryWindowFromTheMun_JoinsAtTheMunAtKerbinsEdgeAndAtDuna(double zupAngleDeg)
+        [InlineData(MunFixture, "Mun", 0.0, 2.0)]
+        [InlineData(MunFixture, "Mun", 137.0, 2.0)]
+        [InlineData(MinmusFixture, "Minmus", 0.0, 6.0)]
+        [InlineData(MinmusFixture, "Minmus", 137.0, 6.0)]
+        [InlineData(MinmusParkFixture, "Minmus", 0.0, 6.0)]
+        [InlineData(MinmusParkFixture, "Minmus", 137.0, 6.0)]
+        public void EveryWindow_JoinsAtTheMoonAtKerbinsEdgeAndAtDuna(
+            string fixture, string moonName, double zupAngleDeg, double mostBend)
         {
             using (var stock = new StockReaimBodies(zupAngleDeg))
             {
                 Listen();
-                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(MunFixture);
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(fixture);
                 GhostPlaybackLogic.LoopUnit unit = u.Unit;
                 ReaimMissionPlan plan = u.Plan;
-                Assert.True(plan.MoonTurnEligible);
-                Assert.Single(lines, l => l.Contains("moon turn ELIGIBLE (Mun): window 0 turn="));
+                Assert.True(plan.MoonTurnEligible, string.Join("\n", lines.Where(l => l.Contains("turn"))));
+                bool tilted = moonName == "Minmus";
+                Assert.Equal(tilted, plan.MoonTurnAxis != null);
+                Assert.Single(lines, l => l.Contains("moon turn ELIGIBLE (" + moonName + (tilted ? ", about its own orbit" : "") + "): window 0 turn="));
                 Assert.Equal(unit.PhaseAnchorUT, u.Schedule.PhaseAnchorUT);
-                CelestialBody mun = stock["Mun"], kerbin = stock["Kerbin"], duna = stock["Duna"], sun = stock["Sun"];
+                CelestialBody mun = stock[moonName], kerbin = stock["Kerbin"], duna = stock["Duna"], sun = stock["Sun"];
                 double moonExitUT = unit.MoonLaunch.MoonExitUT, exitUT = plan.RecordedSoiExitUT, entryUT = plan.RecordedArrivalUT;
-                double period = mun.orbit.period, worstMoon = 0, worstEdge = 0, worstDuna = 0, worstOff = 0, worstBend = 0;
+                double period = mun.orbit.period, worstMoon = 0, worstEdge = 0, worstDuna = 0, worstOff = 0, worstBend = 0, bends = 0;
                 var turns = new List<double>();
                 for (long w = 0; w <= Windows; w++)
                 {
@@ -112,19 +130,23 @@ namespace Parsek.Tests
                     Assert.Equal(psi, window.TurnDegrees, 6);
                     string said = Assert.Single(lines, l => l.Contains("departure turn engaged member="));
                     Assert.Contains(" window=" + w.ToString(IC) + " psiD=" + psi.ToString("F3", IC) + " left=", said);
-                    Assert.Contains(" moon=Mun offBest=" + unit.MoonLaunch.OffBestSeconds(w).ToString("F1", IC), said);
+                    Assert.Contains(" moon=" + moonName + " offBest=" + unit.MoonLaunch.OffBestSeconds(w).ToString("F1", IC), said);
                     double left = double.Parse(System.Text.RegularExpressions.Regex.Match(said, @"left=([0-9.]+)").Groups[1].Value, IC);
                     worstBend = Math.Max(worstBend, left);
+                    bends += left;
 
-                    // One launch: the clock leaves the Mun, Kerbin and the Sun leg where the build says.
+                    // One launch: the clock leaves the moon, Kerbin and the Sun leg where the build says.
                     double shift = plan.RecordedDepartureUT - u.Schedule.DepartureUTForWindow(w);
                     Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(
                         unit, unit.LaunchUTForCycle(w) + 1.0, moonExitUT, out double liveMoonExit));
-                    // The Mun is as far round Kerbin as the path is turned.
+                    // The moon is as far round Kerbin as the path is turned.
                     Assert.True(Math.Abs(Wrap((liveMoonExit - moonExitUT) / period * 360.0 - psi)) < 1e-4, at);
 
-                    OrbitSegment last = drawn.Last(s => s.bodyName == "Mun");
-                    OrbitSegment fall = drawn.First(s => s.bodyName == "Kerbin" && s.startUT >= last.startUT);
+                    // With a Kerbin parking orbit the first recording holds the moon and the fall from it.
+                    List<OrbitSegment> path = TurnedPieces(u, w).SelectMany(p => p.OrbitSegments).Concat(drawn)
+                        .OrderBy(s => s.startUT).ToList();
+                    OrbitSegment last = path.Last(s => s.bodyName == moonName);
+                    OrbitSegment fall = path.First(s => s.bodyName == "Kerbin" && s.startUT >= last.startUT);
                     Vector3d fromMun = mun.orbit.getRelativePositionAtUT(liveMoonExit) + At(last, mun, moonExitUT);
                     worstMoon = Math.Max(worstMoon, (At(fall, kerbin, moonExitUT) - fromMun).magnitude);
 
@@ -140,12 +162,13 @@ namespace Parsek.Tests
                     turns.Add(psi);
                 }
                 output.WriteLine(string.Format(IC,
-                    "gap at the Mun's edge {0:F0} m, at Kerbin's {1:F0} m, at Duna's {2:F0} m, bend {3:F1} deg, off the best day {4:F2} d; turns {5}",
-                    worstMoon, worstEdge, worstDuna, worstBend, worstOff / 21600.0, string.Join(" ", turns.Select(t => t.ToString("F0", IC)))));
+                    "{6}: gap at the moon's edge {0:F0} m, at Kerbin's {1:F0} m, at Duna's {2:F0} m, bend {3:F1} deg (mean {7:F1}), off the best day {4:F2} d; turns {5}",
+                    worstMoon, worstEdge, worstDuna, worstBend, worstOff / 21600.0, string.Join(" ", turns.Select(t => t.ToString("F0", IC))),
+                    fixture + " " + zupAngleDeg.ToString(IC), bends / (Windows + 1)));
                 Assert.True(worstMoon < 100.0, worstMoon.ToString("R", IC));
                 Assert.True(worstEdge < 100.0, worstEdge.ToString("R", IC));
                 Assert.True(worstDuna < 100.0, worstDuna.ToString("R", IC));
-                Assert.True(worstBend < 2.0);
+                Assert.True(worstBend < mostBend);
                 Assert.True(worstOff <= period / 2.0 * 1.02);
                 Assert.True(turns.Max() - turns.Min() > 180.0); // or the turn is no question here
             }
