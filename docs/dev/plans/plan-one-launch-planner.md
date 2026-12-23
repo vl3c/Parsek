@@ -19,7 +19,11 @@ The rules of each situation, with their dates and what is still open, are in
 
 - The style is a setting of the trip, never "is a route" or "is a loop": "if we build both,
   separately but coordinated, we can choose between them later (maybe we want the mission loop for
-  a certain route instead of the ideal one)" (19:23Z). No control for the choice is decided.
+  a certain route instead of the ideal one)" (19:23Z).
+- The player picks the style of a route: "we will probably need a drop down with the two options to
+  pick from for every route, and leave it up to the player to choose; each will have their own
+  separate cadence probably" (19:49Z). Step 7. So the launch interval of a route comes from its
+  style, and nothing may keep one interval for both.
 - Fuel, cargo, holding a run and the announced launch belong to the route, whatever its style. A
   loop pays no fuel.
 - Loops switched on before 1.0.6 and routes without the new key keep their transfer windows.
@@ -58,6 +62,7 @@ The replay, the unit builder's member work and the path mathematics are not rewr
 | 4 | one result per launch between planets too; about 30 files read the two schedules | nothing | open |
 | 5 | new rules: turned Mun paths, planet trips from the real start station, exact landings after added laps, shorter waits | per rule | open |
 | 6 | optimized trips get newly made paths, first from the parking orbit to the station (`ground-to-station` in the rules file) | shorter, cleaner route flights | open, the largest one |
+| 7 | a drop-down per route with "Optimized" and "As flown", each with its own cadence | the choice, in the Logistics window | asked for by the owner, not to be built yet; after steps 2 and 4 |
 
 Every step that changes a time follows the owner's order: simulator, design docs, game.
 
@@ -99,7 +104,9 @@ Known limits:
 
 - Do loops round one planet that are already switched on take the new rules at once, or keep their
   clock until they are switched off and on? This plan assumes they keep it. Asked before step 2.
-- How the player picks a style for a route. Asked when both exist.
+- The drop-down of step 7: that "Optimized" is the default is an assumption, and where it sits is
+  not decided. A change of style moves announced deliveries, so what happens to a run under way
+  needs a rule.
 - What the 2% is measured on. Proposal, not confirmed: only what the optimized style adds by
   itself. The same trip in another transfer window can cost much more than 2% (roughly +5% to Duna
   and +27% to Dres as the median of ten windows), so a strict limit would stop most planet routes.
