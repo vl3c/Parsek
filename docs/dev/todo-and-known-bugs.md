@@ -1657,6 +1657,20 @@ in FLIGHT and TRACKSTATION; lanes H44 and S1.6 (both passed on 2026-12-22), GC-4
 V23T. Plan note: P3-04 says the positioner calls `GhostMapPresence.FindBodyByName`; it has its own
 `FindBodyByName(List<CelestialBody>, string)`, and the forwarder stays for the presence partials.
 
+## MP-LAUNCH-RULES: a race launches from the player's own space center, and from the other sites only when it was made with them [BUILT 2026-12-23, PR #3489; multiplayer R2-08, design 7.3; proven in game the same day]
+
+In a race created without Making History's four launch sites, stock's "Allow Other Launch Sites" option
+is held off: at every load, and when the difficulty window closes. Its switch in that window is grey
+with the reason as tooltip. In every race the launch lists of the editor and the Space Center show only
+the sites the race uses, and a launch from any other is refused with one message and a `[Race] Launch
+rules: launch refused site=.. reason=..` line. Refused in every race: the four sites stock offers after a
+visit (they favor whoever lives nearest, design 7.3) and a site another mod adds (the other players may
+not have it). The rule goes by the race mark, so it holds while Parsek is off in the save.
+`RaceCore/RaceLaunchRules.cs` decides, `Controllers/ParsekRaceLaunchHold.cs` holds the option,
+`Patches/RaceLaunchGuardPatch.cs` guards the launch and the lists. Proof: xUnit `RaceLaunchRulesTests`.
+The in-game category `RaceLaunch` (two Space Center cells, one editor cell) passed by hand on the PC on
+2026-12-23; lane SITES-3 (R2-14) will host it.
+
 ## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466), R2-03 (#3473), R2-04 (#3474), R2-06 (#3479) and R2-07 (branch `mp/r2-07-copies-at-sites`), design 7.3; open for the items at the end]
 
 What: at every scene request `ParsekRaceBoot` compares the sites that stand with the ones the game
