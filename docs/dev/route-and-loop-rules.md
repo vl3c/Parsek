@@ -103,17 +103,23 @@ For loops and routes alike (12-23 21:04), the first one that is possible:
 A replay never gets an orbit that was not flown (12-23 19:11 and 20:44). The page still draws one at the start, or before a dock, where aiming cannot do it.
 
 **A turned way in** (how line 5 works out). The path round the Sun is aimed at the point of the edge where the turned
-way in begins, so the ship does not jump and never waits. What is left is a corner at the edge: the ship comes from one
-direction and flies on in another. No fuel is charged for it. A separate estimate for Moho (12-23, flat orbits, 23
-windows, Moho's oval orbit included): the corner is 75 degrees in the median window, from 2 to 176, and 38 degrees when
-the path may cost 300 m/s more than the cheapest one. A real ship would need about 3,600 m/s for the median corner.
+way in begins, so the ship never waits, and does not jump while the corner is below about 90 degrees. What is left is a
+corner at the edge: the ship comes from one direction and flies on in another. No fuel is charged for it. A separate
+estimate for Moho (12-23, flat orbits, 23 windows, Moho's oval orbit included): the corner is 75 degrees in the median
+window, from 2 to 176, and 38 degrees when the path may cost 300 m/s more than the cheapest one. A real ship would need
+about 3,600 m/s for the median corner.
 
-The ship has to come from outside: with a corner above about 90 degrees it would have to cross the planet's space first
-to reach the point where the way in begins. In the same estimate the cheapest path comes from outside in 12 of the 23
-windows, in 17 with 300 m/s more and in all 23 with up to 1,300 m/s more. So the planner takes the cheapest path that
-comes from outside ("don't accept ones which go through the planet", 12-23 21:21). It spends nothing more to make the
-corner smaller. Decided, 12-23 21:20: the path changes there from the Sun's space to the planet's, "there's really no
-line which continues, so its easy to hide". The page does the same, with corners of at most 88 degrees.
+With a corner above about 90 degrees the ship would have to cross the planet's space first to reach the point where the
+way in begins. Never draw that: "don't accept ones which go through the planet" (12-23 21:21). There the path round the
+Sun ends where it meets the edge, and the icon jumps from there to the point where the turned way in begins: "teleport /
+change the position of the icon to the acceptable place at SOI entry instead of doing the turn while keeping the
+position" (12-23 21:22). At Moho the jump is 13,600 to 19,300 km, the size of its space. It is not a wait, and it is
+only for a turned way in: a ship that leaves a planet still does not jump (12-22 18:03).
+
+So every window can be flown on its cheapest path. In the estimate above the ship comes from outside in 12 of the 23
+windows and jumps in 11. No fuel is spent to make a corner smaller or to avoid a jump. Decided, 12-23 21:20: the path
+changes there from the Sun's space to the planet's, "there's really no line which continues, so its easy to hide". The
+page does the same and says so when a corner is above 90 degrees.
 
 Edge cases, by what the recording shows at each end:
 
