@@ -39,7 +39,7 @@ namespace Parsek.InGameTests
             "reentryFxInfo", "reentryFxPendingBuild", "reentryMpb", "launchDustInfo",
             "launchDustLogSignature", "launchDustLogKind",
             // The air and body last looked up, for an engine or a smoke that may be out by now.
-            "engineAir", "smokeDensityBodyName", "smokeDensityAltitude", "smokeDensity",
+            "engineAir", "waterfallPlumes", "smokeDensityBodyName", "smokeDensityAltitude", "smokeDensity",
             "cachedAudioBody", "cachedAudioBodyName",
             // The last heading with a usable speed; the test ghosts have none.
             "lastValidHorizonForward",
