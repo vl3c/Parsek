@@ -138,6 +138,8 @@ Not released yet.
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
 - **A rewatch no longer shows KSP's messages about science sent, contracts or world firsts,** also
   not in the mailbox; that progress is undone when you leave. (REWATCH-SCIENCE-NOTICES)
+- **No more grey marker in the middle of the view after a kerbal has placed science parts,** with
+  the KSP Community Fixes mod installed. (REWATCH-MARKER-OVER-KERBAL)
 - **With Parallax, no more freeze near the ground when a watched ship returns to a planet,** as at
   Kerbin's parachutes after a trip to Duna. (REWATCH-RETURN-TERRAIN-REBUILD)
 - **No short hitch in flight when the clock passes the deadline of a contract done long ago,**
@@ -154,6 +156,8 @@ Not released yet.
   a rewatch under time warp. (WATCH-LOST-IN-ROW-END-HOLE)
 - **The watch camera now stays with the ship when it undocks a piece without controls,** even
   when KSP keeps that piece as the original vessel.
+- **A rewatch now also starts when the game's folder and the save have long names.**
+  (REWATCH-REFUSED-LONG-PATH)
 
 ### Missions and Re-Fly
 
@@ -323,6 +327,8 @@ Not released yet.
   when you then start a Re-Fly.
 - **Flying a ship from the Tracking Station or Space Center now keeps the timeline's rules:** a
   ship a later mission needs no longer turns real too early. (TS-FLY-SKIPS-SCENE-SETUP)
+- **After going back, an experiment that returns beside its science station keeps its science**
+  instead of starting again. (GROUND-SCIENCE-EXPERIMENT-AFTER-STATION-LOSES-PROGRESS)
 
 ### Fast-forward
 
