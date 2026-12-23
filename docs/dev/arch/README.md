@@ -859,12 +859,12 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 917 | 1% | 0% | 1% | 52,311 | 2% | 0% | 0 |
+| RaceCore * | 962 | 1% | 0% | 1% | 55,329 | 2% | 0% | 0 |
 | Core * | 318 | 5% | 2% | 3% | 15,945 | 6% | 2% | 14 |
 | LogIO | 331 | 8% | 5% | 3% | 13,078 | 12% | 8% |  |
 | Trajectory * | 392 | 16% | 13% | 3% | 27,821 | 19% | 8% | 80 |
 | Missions * | 1,655 | 10% | 4% | 6% | 149,001 | 20% | 3% | 180 |
-| RaceExport | 118 | 8% | 1% | 8% | 7,404 | 23% | 0% |  |
+| RaceExport | 119 | 8% | 1% | 8% | 7,438 | 23% | 0% |  |
 | Timeline * | 127 | 9% | 0% | 9% | 9,718 | 26% | 0% | 5 |
 | GameActions | 2,948 | 20% | 9% | 10% | 206,833 | 31% | 16% |  |
 | Reaim * | 501 | 10% | 5% | 5% | 35,746 | 31% | 16% | 63 |
@@ -874,13 +874,13 @@ for instructions, and the leaks of the headless ones (`*`):
 | MapRender | 847 | 15% | 7% | 9% | 35,610 | 34% | 19% |  |
 | Rewind | 1,461 | 21% | 8% | 12% | 126,457 | 34% | 11% |  |
 | Crew | 425 | 24% | 17% | 6% | 34,279 | 36% | 21% |  |
-| RaceWorld | 572 | 27% | 19% | 8% | 28,789 | 37% | 23% |  |
+| RaceWorld | 579 | 27% | 19% | 8% | 29,371 | 37% | 23% |  |
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
 | Display | 389 | 23% | 18% | 5% | 34,644 | 48% | 42% |  |
 | Ghost | 4,867 | 33% | 24% | 9% | 370,429 | 56% | 45% |  |
-| UI | 2,742 | 37% | 25% | 12% | 152,595 | 57% | 43% |  |
+| UI | 2,742 | 37% | 25% | 12% | 152,655 | 57% | 43% |  |
 | Config | 134 | 34% | 15% | 19% | 4,187 | 63% | 12% |  |
-| Controllers | 5,554 | 43% | 29% | 14% | 405,978 | 64% | 47% |  |
+| Controllers | 5,554 | 43% | 29% | 14% | 405,979 | 64% | 47% |  |
 | Patches | 1,321 | 66% | 49% | 17% | 59,252 | 79% | 65% |  |
 At the pin: 342 leaks in 156 methods, 60 seam calls.
 The live things leaked to most: `CelestialBody` 62, `UnityEngine.Object` 54, `Orbit` 53, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
