@@ -74,31 +74,85 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
-            Description = "Every Bluedog, Tundra and Firespitter animation module moves its part on its event")]
+            Description = "Every Bluedog, Tundra and Firespitter animation module moves its part on its own event")]
         public void EveryClipModuleMovesItsPart()
             => OnEveryPart("clips", ClipModules, prefab =>
             {
                 double t0 = Planetarium.GetUniversalTime();
-                List<int> modules = GhostVisualBuilder.CollectSeveralDeployModules(prefab)?.ConvertAll(m => m.moduleIndex);
-                Recording rec = Fixture(prefab, t0);
-                foreach (int midx in modules ?? new List<int> { 0 })
-                    AddEvent(rec, t0 + 100.0, PartEventType.DeployableExtended, midx: midx);
+                List<DeployClipModule> modules = GhostVisualBuilder.CollectSeveralDeployModules(prefab)
+                    ?? new List<DeployClipModule> { new DeployClipModule { oneWay = PlaysOnce(prefab) } };
                 string problem = null;
-                WithGhost(rec, state =>
+                foreach (DeployClipModule module in modules)
                 {
-                    DeployableGhostInfo info = null;
-                    state.deployableInfos?.TryGetValue(PartPid, out info);
-                    if (info == null)
+                    // Each clip gets a ghost of its own, so one that moves cannot hide one that does not.
+                    Recording rec = Fixture(prefab, t0);
+                    if (module.oneWay)
+                        AddEvent(rec, t0 + 100.0, PartEventType.ModuleClipPlayed, ModClipEvents.PlayedOnce);
+                    else
+                        AddEvent(rec, t0 + 100.0, PartEventType.DeployableExtended, midx: module.moduleIndex);
+                    WithGhost(rec, state =>
                     {
-                        problem = "no clip on the ghost";
-                        return;
-                    }
-                    Dictionary<Transform, (Vector3, Quaternion, Vector3)> before = Poses(state);
-                    Play(rec, state, t0 + 400.0);
-                    if (MovedSince(before) == 0 && (info.colors == null || info.colors.Count == 0)) problem = "the event moves nothing";
-                });
+                        DeployableGhostInfo info = null;
+                        state.deployableInfos?.TryGetValue(PartPid, out info);
+                        info = GhostPlaybackLogic.SelectDeployableClip(info, module.moduleIndex);
+                        if (info == null && !module.oneWay)
+                        {
+                            problem = $"no clip on the ghost for module {module.moduleIndex}";
+                            return;
+                        }
+                        Play(rec, state, t0 + 99.0);
+                        Dictionary<Transform, (Vector3, Quaternion, Vector3)> before = Poses(state);
+                        Play(rec, state, t0 + 400.0);
+                        bool coloured = info?.colors != null && info.colors.Count > 0;
+                        if (MovedSince(before) == 0 && !coloured)
+                            problem = $"the event of module {module.moduleIndex} moves nothing";
+                    });
+                }
                 return problem;
             });
+
+        /// <summary>Whether the part's first clip module only plays its clip once, which is its slot 0.</summary>
+        private static bool PlaysOnce(Part prefab)
+        {
+            List<string> names = ModPartModulePoll.ModuleNames(prefab);
+            for (int m = 0; m < names.Count; m++)
+                if (ModPartModuleTable.TryGetRow(names[m], ModPartStateFamily.Deploy, out ModPartModuleRow row))
+                    return ModPartModulePoll.IsOneWay(row, prefab.Modules[m]);
+            return false;
+        }
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "A pack part with several animations records each: mod modules by clip, stock ones beside them")]
+        public void PartsWithSeveralClipsKeepThemApart()
+        {
+            var expected = new (string part, int[] modules)[]
+            {
+                ("bluedog.Viking.Orbiter.scanPlatform", new[] { 2, 3 }),
+                ("bluedog.X15.WingtipPod", new[] { 1, 2 }),
+                ("bluedog.GATV.MaterialsBay", new[] { 0, 2 }),
+                ("TE.Ghidorah.Erector", new[] { 1, 2 }),
+            };
+            int found = 0;
+            foreach (var (part, modules) in expected)
+            {
+                Part prefab = PartLoader.getPartInfoByName(part)?.partPrefab;
+                if (prefab == null) continue;
+                found++;
+                List<int> clips = GhostVisualBuilder.CollectSeveralDeployModules(prefab)?.ConvertAll(m => m.moduleIndex);
+                string got = clips == null ? "none" : string.Join(",", clips.ConvertAll(m => m.ToString()).ToArray());
+                ParsekLog.Info("TestRunner", $"PartPacks several clips: {part} modules={got}");
+                InGameAssert.IsTrue(clips != null && clips.Count == modules.Length, $"{part} has {modules.Length} clips, got {got}");
+            }
+            foreach (string part in new[] { "bluedog.Saturn.S4B.SLA", "bluedog.Mariner3.TV.Camera.UV" })
+            {
+                Part prefab = PartLoader.getPartInfoByName(part)?.partPrefab;
+                if (prefab == null) continue;
+                found++;
+                InGameAssert.IsTrue(ModPartModulePoll.PosesInStockPlace(prefab),
+                    part + ": its bay or tracker moves nothing, so the mod's own clip is recorded");
+            }
+            if (found == 0) InGameAssert.Skip("neither Bluedog nor Tundra is installed");
+        }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Every adjustable fairing stands with as many walls as saved and is gone once it has opened")]

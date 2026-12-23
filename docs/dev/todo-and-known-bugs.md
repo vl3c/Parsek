@@ -847,7 +847,9 @@ Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checke
 
 Measured first, from the packs' configs and decompiled code: Mk2 Expansion, Mk3 Expansion and most parts of the others use stock modules and B9PartSwitch and need nothing. Real gaps, each fixed: adjustable fairings (Bluedog, Tantares) showed their loose pieces instead of the fairing and never left; Bluedog's science, petal adapters, landing bag, jettisoned shrouds and nozzle extensions stood still; Tundra's animated decouplers too; Firespitter's wheels, animations and propellers (also in Airplane Plus) too; parts with a Firespitter or Interstellar mesh switch showed every variant at once and the texture switches the default paint; Bluedog's mirrored parts showed both sides. B9 texture subtypes were already built and flown with PR 3394; what was left of them is the `MODULE` rules. What each module does on a ghost: `docs/dev/mod-compatibility-notes.md`, "Spaceplane and rocket part packs".
 
-Left open there as known gaps: changes of paint, mesh or fill during a recording; windmilling and thrust-driven propellers; `ModuleTundraSoot`, `ModuleBdbAccelAnimation`, Bluedog's data-removal clip and Firespitter's smaller movers. Engine plumes of the packs' Waterfall configs belong to the Waterfall work (rank 8).
+Several animation modules on one part (review 2026-12-23): each keeps its own events and clip, by the clip it plays, also a stock animation beside a mod's module; a cargo bay or tracker that moves nothing no longer keeps the mod's module from being recorded.
+
+Left open there as known gaps: changes of paint, mesh or fill during a recording; windmilling and thrust-driven propellers; `ModuleTundraSoot`, `ModuleBdbAccelAnimation`, Bluedog's data-removal clip and Firespitter's smaller movers; the second heat shield of `bluedog_Pioneer_Probe`; the drill, doors and lamps of `bluedog_LTV`, beside its solar panel. Engine plumes of the packs' Waterfall configs belong to the Waterfall work (rank 8).
 
 ---
 

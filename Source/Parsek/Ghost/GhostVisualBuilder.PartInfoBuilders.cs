@@ -603,8 +603,16 @@ namespace Parsek
             }
 
             // A mod's own deploy clip (ModPartModuleTable); null on a part without one.
-            if (deployableInfo == null && HasModPartVisualModule(prefab))
-                deployableInfo = TryBuildModPartDeploy(prefab, modelNodeTransform, persistentId, partName);
+            // A tracking mount whose clip the model lacks leaves an info with the break subtree only.
+            if ((deployableInfo == null || deployableInfo.transforms.Count == 0) && HasModPartVisualModule(prefab))
+            {
+                DeployableGhostInfo modDeploy = TryBuildModPartDeploy(prefab, modelNodeTransform, persistentId, partName);
+                if (modDeploy != null)
+                {
+                    modDeploy.breakSubtreeRoot = deployableInfo?.breakSubtreeRoot;
+                    deployableInfo = modDeploy;
+                }
+            }
 
             // Several standalone ModuleAnimateGeneric modules: each clip follows its own events.
             if (deployableInfo == null && hasStandaloneAnimateGenericDeploy)

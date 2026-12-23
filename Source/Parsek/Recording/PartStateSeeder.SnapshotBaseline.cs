@@ -162,13 +162,18 @@ namespace Parsek
         /// stop, the same stop the ghost's open pose is sampled at
         /// (<see cref="ResolveSnapshotCargoBayDeployLimitStop"/>), so a bay recorded open at
         /// its limit spawns open and posed at that limit.
+        ///
+        /// <paramref name="modPosesInStockPlace"/> (<see cref="ModPartModulePoll.PosesInStockPlace"/>,
+        /// from the prefab too): the part's cargo bay or deployable moves nothing and a covered mod
+        /// module poses it, so their saved state is no opinion and the mod module's is.
         /// </summary>
         internal static SnapshotPartBaseline TryParseSnapshotPartBaseline(
             ConfigNode partNode,
             float? cargoBayClosedPosition = null,
             int cargoDeployModuleIndex = -1,
             bool cargoAllowDeployLimit = false,
-            bool cargoRevClampPercent = false)
+            bool cargoRevClampPercent = false,
+            bool modPosesInStockPlace = false)
         {
             if (partNode == null)
                 return null;
@@ -403,7 +408,13 @@ namespace Parsek
             if (hasModuleLight)
                 baseline.colorChangerOn = null;
 
-            ReadSnapshotModPartModules(modules, hasDedicatedAnimateHandler, baseline);
+            if (modPosesInStockPlace)
+            {
+                baseline.deployableExtended = null;
+                baseline.cargoBayOpen = null;
+            }
+            ReadSnapshotModPartModules(
+                modules, hasDedicatedAnimateHandler && !modPosesInStockPlace, !hasDedicatedAnimateHandler, baseline);
             ReadSnapshotEngineModeClip(modules, baseline);
 
             return baseline.HasAnyBaseline ? baseline : null;
@@ -438,15 +449,15 @@ namespace Parsek
 
         /// <summary>
         /// The covered mod modules of a snapshot PART node (<see cref="ModPartModuleTable"/>), read
-        /// into the baseline of the family each one records as: a deploy module replaces the
-        /// standalone ModuleAnimateGeneric read, a light module stands where the colour changer does.
+        /// into the baseline of the family each one records as: a deploy module stands for the part
+        /// before a standalone ModuleAnimateGeneric, a light module stands where the colour changer does.
         /// </summary>
         private static void ReadSnapshotModPartModules(
-            ConfigNode[] modules, bool stockDeployFamily, SnapshotPartBaseline baseline)
+            ConfigNode[] modules, bool stockDeployFamily, bool readsGenerics, SnapshotPartBaseline baseline)
         {
             if (!HasTableModule(modules)) return;
             List<string> names = SnapshotModuleNames(modules);
-            List<KeyValuePair<int, bool?>> deploys = null;
+            bool deploys = false;
             for (int i = 0; i < modules.Length; i++)
             {
                 ModPartModuleRow[] rows = ModPartModuleTable.RowsOf(names[i]);
@@ -454,21 +465,43 @@ namespace Parsek
                     if (ModPartModuleTable.TryGetOwningRow(
                         names, i, rows[r].family, stockDeployFamily, out ModPartModuleRow row))
                     {
-                        ReadSnapshotModPartModule(modules[i], i, row, baseline, ref deploys);
+                        ReadSnapshotModPartModule(modules[i], row, baseline, ref deploys);
                         // Modules that share the clip and disagree do not say where it stands: no
                         // opinion, and the recording's start seed, read live, decides.
                         if (row.startMarked && !row.ownClip && !SharersAgree(modules, names, i, row))
                             baseline.animateGenericDeployed = null;
                     }
             }
-            if (deploys == null) return;
-            // The table's modules pose the part, not its ModuleAnimateGeneric.
-            baseline.deployModuleStates = null;
-            if (deploys.Count < 2) return;
-            baseline.deployModuleStates = new List<KeyValuePair<int, bool>>();
-            for (int i = 0; i < deploys.Count; i++)
-                if (deploys[i].Value.HasValue)
-                    baseline.deployModuleStates.Add(new KeyValuePair<int, bool>(deploys[i].Key, deploys[i].Value.Value));
+            if (deploys) baseline.deployModuleStates = ReadSnapshotDeployStates(modules, names, readsGenerics);
+        }
+
+        /// <summary>
+        /// The saved state of every deploy module of a part with a covered one, by module index; null
+        /// for fewer than two. A saved part names no clips, so modules that may play one clip are all
+        /// listed, and the ghost reads only those it built a clip for.
+        /// </summary>
+        private static List<KeyValuePair<int, bool>> ReadSnapshotDeployStates(
+            ConfigNode[] modules, List<string> names, bool readsGenerics)
+        {
+            int count = 0;
+            var states = new List<KeyValuePair<int, bool>>();
+            for (int i = 0; i < modules.Length; i++)
+            {
+                bool on, off = false;
+                if (ModPartModuleTable.TryGetRow(names[i], ModPartStateFamily.Deploy, out ModPartModuleRow row))
+                {
+                    ModPartStateRead read = row.ReadSaved(modules[i]);
+                    on = read == ModPartStateRead.On;
+                    off = read == ModPartStateRead.Off;
+                }
+                else if (readsGenerics && IsSavedAnimateGeneric(modules[i])
+                    && TryParseSnapshotFloat(modules[i].GetValue("animTime"), out float animTime))
+                    FlightRecorder.ClassifyLadderState(animTime, out on, out off);
+                else continue;
+                count++;
+                if (on || off) states.Add(new KeyValuePair<int, bool>(i, on));
+            }
+            return count < 2 ? null : states;
         }
 
         private static bool SharersAgree(
@@ -482,8 +515,8 @@ namespace Parsek
         }
 
         private static void ReadSnapshotModPartModule(
-            ConfigNode module, int moduleIndex, ModPartModuleRow row, SnapshotPartBaseline baseline,
-            ref List<KeyValuePair<int, bool?>> deploys)
+            ConfigNode module, ModPartModuleRow row, SnapshotPartBaseline baseline,
+            ref bool deploys)
         {
             ModPartStateRead read = row.ReadSaved(module);
             bool? state = read == ModPartStateRead.On ? true
@@ -495,12 +528,8 @@ namespace Parsek
             if (row.family != ModPartStateFamily.Deploy) return;
 
             // The first one stands for the part; with a second, each is also kept by its index.
-            if (deploys == null)
-            {
-                baseline.animateGenericDeployed = state;
-                deploys = new List<KeyValuePair<int, bool?>>();
-            }
-            deploys.Add(new KeyValuePair<int, bool?>(moduleIndex, state));
+            if (!deploys) baseline.animateGenericDeployed = state;
+            deploys = true;
             if (row.brokenField != null
                 && TryParseSnapshotBool(module.GetValue(row.brokenField), out bool broken) && broken)
                 baseline.deployableBroken = true;

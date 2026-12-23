@@ -841,8 +841,10 @@ namespace Parsek.Tests
                 .Select(f => StripComments(SourceTextCache.ReadAllText(f))));
             string bay = MethodBody(text, "internal static bool HasDedicatedAnimateHandler(Part p)");
             string body = MethodBody(text, "private static bool HasDedicatedAnimateHandlerBesideBay(Part p)");
-            Assert.True(bay != null && body != null, "FlightRecorder.HasDedicatedAnimateHandler moved; this cell is vacuous");
-            body += bay;
+            string others = MethodBody(text, "private static bool HasFixedDeployHandler(Part p)");
+            Assert.True(bay != null && body != null && others != null,
+                "FlightRecorder.HasDedicatedAnimateHandler moved; this cell is vacuous");
+            body += others + bay;
             var types = System.Text.RegularExpressions.Regex.Matches(body, @"FindModuleImplementing<(?:\w+\.)*(\w+)>")
                 .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).ToArray();
             var names = System.Text.RegularExpressions.Regex.Matches(body, @"moduleName, ""(\w+)""")

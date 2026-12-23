@@ -15,43 +15,51 @@ namespace Parsek
         public bool cargoBay;
         /// <summary>The module's table row; null for a standalone ModuleAnimateGeneric.</summary>
         public ModPartModuleRow row;
+        /// <summary>Plays once and never deploys (<see cref="ModPartModuleRow.oneWayField"/>): no
+        /// deploy pose, and its events move no sibling.</summary>
+        public bool oneWay;
     }
 
     internal static partial class GhostVisualBuilder
     {
         /// <summary>
         /// The part's deploy modules when the recorder writes events for two or more of them, in
-        /// module order; null otherwise. The same choice the recorder makes: none on a part with a
-        /// dedicated handler, the bay's animation and the others on one whose only handler is a bay, the mod table's modules where it has one, else every
-        /// ModuleAnimateGeneric (subclasses included) that names a clip.
+        /// module order; null otherwise. The same choice the recorder makes: none on a part a
+        /// dedicated handler poses, the bay's animation and the others on one whose only handler is
+        /// a bay, the mod table's modules where it has one, and every ModuleAnimateGeneric
+        /// (subclasses included) that names a clip none of those plays.
         /// </summary>
         internal static List<DeployClipModule> CollectSeveralDeployModules(Part prefab)
         {
             if (prefab == null || prefab.Modules == null || prefab.Modules.Count < 2) return null;
-            if (FlightRecorder.SkipsStandaloneAnimateGeneric(prefab, out int bayModuleIndex)) return null;
+            bool noGenerics = FlightRecorder.SkipsStandaloneAnimateGeneric(prefab, out int bayModuleIndex);
             List<DeployClipModule> result = null;
             DeployClipModule first = default;
             bool any = false;
             List<string> names = HasModPartVisualModule(prefab) ? ModPartModulePoll.ModuleNames(prefab) : null;
-            bool fromTable = names != null && bayModuleIndex < 0 && ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Deploy);
+            bool fromTable = names != null && bayModuleIndex < 0
+                && ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Deploy)
+                && !FlightRecorder.StockPosesDeploy(prefab);
+            if (noGenerics && !fromTable) return null;
+            List<string> deployClips = fromTable ? ModPartModulePoll.DeployClips(prefab, names) : null;
             for (int m = 0; m < prefab.Modules.Count; m++)
             {
                 DeployClipModule module;
-                if (fromTable)
+                if (fromTable && ModPartModuleTable.TryGetOwningRow(
+                        names, m, ModPartStateFamily.Deploy, false, out ModPartModuleRow row, deployClips))
                 {
-                    if (!ModPartModuleTable.TryGetOwningRow(
-                            names, m, ModPartStateFamily.Deploy, false, out ModPartModuleRow row)) continue;
                     module = new DeployClipModule
                     {
-                        moduleIndex = m, row = row,
-                        animationName = ResolveModPartClipName(row, prefab.Modules[m]),
+                        moduleIndex = m, row = row, oneWay = ModPartModulePoll.IsOneWay(row, prefab.Modules[m]),
+                        animationName = deployClips[m],
                         layer = ResolveModPartClipLayer(row, prefab.Modules[m]),
                     };
                 }
                 else
                 {
                     var animate = prefab.Modules[m] as ModuleAnimateGeneric;
-                    if (animate == null || string.IsNullOrEmpty(animate.animationName)) continue;
+                    if (noGenerics || animate == null || string.IsNullOrEmpty(animate.animationName)
+                        || (fromTable && ModPartModulePoll.OwnsClip(prefab, animate.animationName))) continue;
                     module = new DeployClipModule
                     {
                         moduleIndex = m, animationName = animate.animationName, layer = animate.layer,
@@ -148,7 +156,7 @@ namespace Parsek
             {
                 DeployClipModule module = modules[i];
                 string label = module.row != null ? module.row.moduleName : "AnimateGeneric";
-                DeployableGhostInfo clip = module.cargoBay ? bayClip : ResolveSampledStatesToDeployableInfo(
+                DeployableGhostInfo clip = module.cargoBay ? bayClip : module.oneWay ? null : ResolveSampledStatesToDeployableInfo(
                     module.row != null
                         ? SampleModPartClipStates(prefab, module.animationName, module.row.StowedTime, module.row.deployedTime)
                         : SampleStandaloneAnimateGenericStates(prefab, module.animationName),

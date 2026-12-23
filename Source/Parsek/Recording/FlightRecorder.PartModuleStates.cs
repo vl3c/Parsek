@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using KSP.UI.Screens;
 using UnityEngine;
 
@@ -354,7 +355,7 @@ namespace Parsek
         {
             if (v == null || v.parts == null) return;
             PartStatePoller.PollDeployables(v, brokenDeployables, extendedDeployables,
-                Planetarium.GetUniversalTime(), ActivePollSink);
+                Planetarium.GetUniversalTime(), ActivePollSink, cachedModPartModules);
         }
 
         /// <summary>
@@ -1451,7 +1452,12 @@ namespace Parsek
         /// <summary><see cref="HasDedicatedAnimateHandler"/> without the cargo bay.</summary>
         private static bool HasDedicatedAnimateHandlerBesideBay(Part p)
         {
-            if (p.FindModuleImplementing<ModuleDeployablePart>() != null) return true;
+            return p.FindModuleImplementing<ModuleDeployablePart>() != null || HasFixedDeployHandler(p);
+        }
+
+        /// <summary>A handler that always moves something: gear, ladder, animation group, surface, arm.</summary>
+        private static bool HasFixedDeployHandler(Part p)
+        {
             if (p.FindModuleImplementing<ModuleWheels.ModuleWheelDeployment>() != null) return true;
 
             for (int m = 0; m < p.Modules.Count; m++)
@@ -1465,6 +1471,30 @@ namespace Parsek
                 if (string.Equals(module.moduleName, "ModuleRobotArmScanner", StringComparison.Ordinal)) return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Whether a stock module moves the part's deploy pose, so a covered mod deploy module gives way
+        /// to it. Not every <see cref="HasDedicatedAnimateHandler"/> does: a cargo bay moves only
+        /// through a ModuleAnimateGeneric (a shroud section's bay names its decoupler), and a
+        /// ModuleDeployablePart whose clip the model lacks only tracks (decompiled
+        /// ModuleDeployablePart.FindAnimations: useAnimation goes false).
+        /// </summary>
+        internal static bool StockPosesDeploy(Part p)
+        {
+            if (HasFixedDeployHandler(p)) return true;
+            if (p.FindModuleImplementing<ModuleCargoBay>() != null
+                && p.FindModuleImplementing<ModuleAnimateGeneric>() != null) return true;
+            var deployable = p.FindModuleImplementing<ModuleDeployablePart>();
+            return deployable != null && !PartStateSeeder.DeployableHasNoPoseAnimation(deployable.animationName)
+                && ModelHoldsClip(p, deployable.animationName);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ModelHoldsClip(Part p, string clip)
+        {
+            Animation[] animations = p.FindModelAnimators(clip);
+            return animations != null && animations.Length > 0;
         }
 
         /// <summary>

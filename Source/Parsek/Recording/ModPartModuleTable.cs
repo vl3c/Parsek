@@ -679,7 +679,7 @@ namespace Parsek
         }
 
         /// <summary>Whether the module's deploy row is a start-marked one that shares its clip with
-        /// every other such module of the part.</summary>
+        /// every other such module of the part that names the same clip.</summary>
         internal static bool SharesDeployClip(string moduleName)
             => TryGetRow(moduleName, ModPartStateFamily.Deploy, out ModPartModuleRow row)
                 && row.startMarked && !row.ownClip;
@@ -697,13 +697,15 @@ namespace Parsek
         /// reader and the ghost builder share: a family is a stock module's where the part has one.
         /// Every deploy module owns its row, since each clip has its own pose on the ghost; of the
         /// other families only the first does, because a part's ghost has one shroud state, one
-        /// lamp, one glow and one spin. Several DMagic modules (<see cref="SharesDeployClip"/>) on one
-        /// part all play the same clip, so the first owns it and answers for the others
+        /// lamp, one glow and one spin. Several DMagic modules (<see cref="SharesDeployClip"/>) that
+        /// play the same clip have one owner, the first, which answers for the others
         /// (<see cref="ModPartModuleRow.SharedClipState"/>).
+        /// <paramref name="deployClips"/> is the clip each module names; without it (a saved part
+        /// holds no clip names) they all count as playing the same one.
         /// </summary>
         internal static bool TryGetOwningRow(
             IList<string> moduleNames, int moduleIndex, ModPartStateFamily family, bool stockDeployFamily,
-            out ModPartModuleRow row)
+            out ModPartModuleRow row, IList<string> deployClips = null)
         {
             row = null;
             if (moduleNames == null || moduleIndex < 0 || moduleIndex >= moduleNames.Count
@@ -715,7 +717,8 @@ namespace Parsek
                 case ModPartStateFamily.Deploy:
                     if (stockDeployFamily) return false;
                     for (int i = 0; found.startMarked && !found.ownClip && i < moduleIndex; i++)
-                        if (SharesDeployClip(moduleNames[i])) return false;
+                        if (SharesDeployClip(moduleNames[i])
+                            && (deployClips == null || deployClips[i] == deployClips[moduleIndex])) return false;
                     break;
                 case ModPartStateFamily.Shroud:
                     if (moduleNames.Contains("ModuleJettison")) return false;

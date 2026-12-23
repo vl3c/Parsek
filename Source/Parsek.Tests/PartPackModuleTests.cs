@@ -50,6 +50,137 @@ namespace Parsek.Tests
 
         private static ConfigNode Part(params ConfigNode[] modules) => Node("PART", "name=p", modules);
 
+        // ---------------------------------------------- parts with several animation modules
+
+        private const string Science = "DMModuleScienceAnimateGeneric";
+
+        private static int[] Owners(string[] names, string[] clips, bool stockPoses = false)
+            => Enumerable.Range(0, names.Length).Where(i => ModPartModuleTable.TryGetOwningRow(
+                names, i, ModPartStateFamily.Deploy, stockPoses, out _, clips)).ToArray();
+
+        [Fact]
+        public void ScienceModulesOfOneClip_HaveOneOwner_AndEachOtherClipItsOwn()
+        {
+            string[] names = { "ModuleCommand", Science, Science, Science };
+            Assert.Equal(new[] { 1 }, Owners(names, new[] { null, "deploy", "deploy", "deploy" }));
+            // bluedog_Viking_Orbiter_scanPlatform: a scan that turns once and a camera that opens.
+            Assert.Equal(new[] { 1, 2 }, Owners(names, new[] { null, "spin", "deploy", "deploy" }));
+            Assert.Equal(new[] { 1, 2 }, Owners(names, new[] { null, "spin", "deploy", "spin" }));
+            // A saved part names no clips.
+            Assert.Equal(new[] { 1 }, Owners(names, null));
+            Assert.Empty(Owners(names, new[] { null, "spin", "deploy", "deploy" }, stockPoses: true));
+        }
+
+        [Fact]
+        public void AModule_PlaysItsDeployClip_ItsSecondClip_AndItsOtherClips_Only()
+        {
+            var entry = new ModPartModuleEntry
+            {
+                deployClip = "launch", secondClip = "door",
+                clips = new List<ModPartClipEntry> { new ModPartClipEntry { clipName = "sample" } },
+            };
+            Assert.True(entry.Plays("launch") && entry.Plays("door") && entry.Plays("sample"));
+            // TE_Ghidorah_Erector: the stock lean keeps its own events.
+            Assert.False(entry.Plays("lean") || entry.Plays(null) || entry.Plays(""));
+            Assert.False(new ModPartModuleEntry().Plays(null));
+        }
+
+        [Fact]
+        public void ASavedTracker_OrBay_ThatMovesNothing_LeavesThePoseToTheModsModule()
+        {
+            ConfigNode camera = Part(Node("MODULE", $"name={Science}|IsDeployed=False"),
+                Node("MODULE", "name=ModuleDeployablePart|deployState=EXTENDED"));
+            SnapshotPartBaseline stock = GhostVisualBuilder.TryParseSnapshotPartBaseline(camera);
+            Assert.Equal(true, stock.deployableExtended);
+            Assert.Null(stock.animateGenericDeployed);
+            SnapshotPartBaseline mod = GhostVisualBuilder.TryParseSnapshotPartBaseline(camera, modPosesInStockPlace: true);
+            Assert.Null(mod.deployableExtended);
+            Assert.Equal(false, mod.animateGenericDeployed);
+
+            // bluedog_Saturn_S4B_SLA: the bay names the petals' decoupler.
+            ConfigNode petals = Part(Node("MODULE", "name=ModuleBdbDecouplerAnimation|animPosition=1"),
+                Node("MODULE", "name=ModuleCargoBay"));
+            Assert.Null(GhostVisualBuilder.TryParseSnapshotPartBaseline(petals, 0f, 0)?.animateGenericDeployed);
+            Assert.Equal(true, GhostVisualBuilder.TryParseSnapshotPartBaseline(
+                petals, 0f, 0, modPosesInStockPlace: true).animateGenericDeployed);
+        }
+
+        private static IEnumerable<(PartEventType, double, int)> Indexed(Side side)
+            => side.Events().Select(e => (e.eventType, e.ut, e.moduleIndex));
+
+        [Theory]
+        [InlineData(false, "lean", 2)]
+        [InlineData(true, "lean", 2)]
+        [InlineData(false, "launch", 1)]
+        [InlineData(true, "launch", 1)]
+        public void AStockAnimation_BesideAModsModule_IsRecordedUnlessTheyPlayOneClip(
+            bool background, string stockClip, int events)
+        {
+            var stock = Module<ModuleAnimateGeneric>("ModuleAnimateGeneric");
+            stock.animationName = stockClip;
+            var mod = Module<PackStub>("ModuleBdbDecouplerAnimation");
+            mod.animationName = "launch";
+            Vessel v = MakeVessel("TE.Ghidorah.Erector", stock, mod);
+            Side side = background ? BackgroundSide(v, "CheckAnimateGenericState", "CheckModPartModuleState")
+                : ActiveSide(v, "CheckAnimateGenericState", "CheckModPartModuleState");
+            side.Poll(1010.0);
+            stock.animTime = 1f;
+            side.Poll(1020.0);
+            mod.animPosition = 1f;
+            side.Poll(1030.0);
+            Assert.Equal(new[] { (PartEventType.DeployableExtended, 1020.0, 0), (PartEventType.DeployableExtended, 1030.0, 1) }
+                .Skip(2 - events), Indexed(side));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ABayThatNamesTheModsModule_LeavesItRecorded(bool background)
+        {
+            var petals = Module<PackStub>("ModuleBdbDecouplerAnimation");
+            var bay = Module<ModuleCargoBay>("ModuleCargoBay");
+            bay.DeployModuleIndex = 0;
+            Vessel v = MakeVessel("bluedog.Saturn.S4B.SLA", petals, bay);
+            Assert.True(ModPartModulePoll.PosesInStockPlace(v.parts[0]));
+            Side side = SideOf(v, background);
+            side.Poll(1010.0);
+            petals.animPosition = 1f;
+            side.Poll(1020.0);
+            Assert.Equal(new[] { (PartEventType.DeployableExtended, 1020.0, 0) }, Indexed(side));
+
+            // A bay that opens through a stock animation keeps the part.
+            var door = Module<ModuleAnimateGeneric>("ModuleAnimateGeneric");
+            door.animationName = "door";
+            v = MakeVessel("bluedog.bay", door, bay, petals);
+            Assert.False(ModPartModulePoll.PosesInStockPlace(v.parts[0]));
+            Assert.Null(ModPartModulePoll.Cache(v, "Recorder"));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TwoExperimentsOfOnePart_EachRecordTheirOwnClip(bool background)
+        {
+            // bluedog_X15_WingtipPod.
+            var a = Module<PackStub>(Science);
+            var b = Module<PackStub>(Science);
+            a.animationName = "experimentA";
+            b.animationName = "experimentB";
+            Side side = SideOf(MakeVessel("bluedog.X15.WingtipPod", a, b), background);
+            side.Poll(1010.0);
+            b.IsDeployed = true;
+            side.Poll(1020.0);
+            a.IsDeployed = true;
+            side.Poll(1030.0);
+            b.IsDeployed = false;
+            side.Poll(1040.0);
+            Assert.Equal(new[]
+            {
+                (PartEventType.DeployableExtended, 1020.0, 1), (PartEventType.DeployableExtended, 1030.0, 0),
+                (PartEventType.DeployableRetracted, 1040.0, 1),
+            }, Indexed(side));
+        }
+
         // ------------------------------------------------------------- the rows
 
         private static ModPartStateRead Saved(string module, string values)

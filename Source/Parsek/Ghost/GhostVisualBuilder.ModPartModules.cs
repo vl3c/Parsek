@@ -40,7 +40,7 @@ namespace Parsek
             module = null;
             row = null;
             List<string> names = ModPartModulePoll.ModuleNames(prefab);
-            bool stockDeploy = family == ModPartStateFamily.Deploy && FlightRecorder.HasDedicatedAnimateHandler(prefab);
+            bool stockDeploy = family == ModPartStateFamily.Deploy && FlightRecorder.StockPosesDeploy(prefab);
             for (int m = 0; m < names.Count; m++)
             {
                 if (!ModPartModuleTable.TryGetOwningRow(names, m, family, stockDeploy, out row)) continue;
@@ -60,8 +60,7 @@ namespace Parsek
         private static DeployableGhostInfo TryBuildModPartDeploy(
             Part prefab, Transform modelNode, uint persistentId, string partName)
         {
-            if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row)
-                || ModPartModulePoll.IsOneWay(row, module))
+            if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row))
                 return null;
             List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
             if (several != null)
@@ -71,6 +70,7 @@ namespace Parsek
                     LogModPartMiss(partName, persistentId, row.moduleName, "none of its deploy clips moves anything");
                 return grouped;
             }
+            if (ModPartModulePoll.IsOneWay(row, module)) return null;
             string clip = ResolveModPartClipName(row, module);
             DeployableGhostInfo info = ResolveSampledStatesToDeployableInfo(
                 SampleModPartClipStates(prefab, clip, row.StowedTime, row.deployedTime),
@@ -95,10 +95,7 @@ namespace Parsek
 
         /// <summary>The clip a deploy row plays: the module's own config field, else the row's name.</summary>
         internal static string ResolveModPartClipName(ModPartModuleRow row, object module)
-        {
-            string fromField = row.clipField != null ? ModPartMember.ReadText(module, row.clipField) : null;
-            return string.IsNullOrEmpty(fromField) ? row.clipName : fromField;
-        }
+            => ModPartModulePoll.DeployClipOf(row, module);
 
         /// <summary>
         /// An engine row's clip (<see cref="ModEngineClipRow"/>): the ghost plays it from the
@@ -302,7 +299,7 @@ namespace Parsek
         {
             row = null;
             List<string> names = ModPartModulePoll.ModuleNames(prefab);
-            bool stockDeploy = FlightRecorder.HasDedicatedAnimateHandler(prefab);
+            bool stockDeploy = FlightRecorder.StockPosesDeploy(prefab);
             for (int m = 0; m < names.Count; m++)
                 if (ModPartModuleTable.TryGetOwningRow(names, m, ModPartStateFamily.Deploy, stockDeploy, out row)
                     && row.spinField != null) return true;

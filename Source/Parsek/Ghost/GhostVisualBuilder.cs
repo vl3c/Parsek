@@ -278,7 +278,8 @@ namespace Parsek
                                 out bool cargoRevClampPercent);
                             SnapshotPartBaseline baseline = TryParseSnapshotPartBaseline(
                                 partNode, cargoClosedPosition, cargoDeployModuleIndex,
-                                cargoAllowDeployLimit, cargoRevClampPercent);
+                                cargoAllowDeployLimit, cargoRevClampPercent,
+                                ModPartModulePoll.PosesInStockPlace(ap.partPrefab));
                             if (baseline != null)
                                 build.snapshotBaselines[persistentId] = baseline;
                         }
@@ -1472,9 +1473,13 @@ namespace Parsek
             string standaloneAnimateGenericAnimName;
             bool hasStandaloneAnimateGenericDeploy = TryGetStandaloneAnimateGenericDeployAnimation(
                 prefab, out standaloneAnimateGenericAnimName);
-            // The recorder writes no event for it where a mod's own deploy module poses the part.
+            // The recorder writes no event for it where a mod's own deploy module plays its clip.
             if (hasStandaloneAnimateGenericDeploy && ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Deploy))
-                hasStandaloneAnimateGenericDeploy = false;
+            {
+                DeployClipModule own = CollectSeveralDeployModules(prefab)?.Find(d => d.row == null) ?? default;
+                standaloneAnimateGenericAnimName = own.animationName;
+                hasStandaloneAnimateGenericDeploy = own.animationName != null;
+            }
             string animateHeatAnimName;
             bool hasAnimateHeat = TryGetAnimateHeatAnimation(
                 prefab, out animateHeatAnimName);

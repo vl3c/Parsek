@@ -235,7 +235,7 @@ namespace Parsek
             // motion to replay, so seeding a DeployableExtended for it stores an event that every
             // later replay of the craft must carry and can never render. The BROKEN branch below
             // is deliberately NOT gated.
-            if (DeployableHasNoPoseAnimation(deployable.animationName)
+            if ((DeployableHasNoPoseAnimation(deployable.animationName) || ModPartModulePoll.OwnsDeploy(p))
                 && deployable.deployState != ModuleDeployablePart.DeployState.BROKEN)
                 return false;
 
@@ -491,14 +491,14 @@ namespace Parsek
             PartTrackingSets sets, string logTag)
         {
             // Delegate to FlightRecorder's canonical exclusion check (avoids duplication)
-            if (FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bayModuleIndex)
-                || ModPartModulePoll.OwnsDeploy(p)) return;
+            if (FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bayModuleIndex)) return;
 
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 var animGeneric = p.Modules[m] as ModuleAnimateGeneric;
                 if (animGeneric == null || m == bayModuleIndex) continue;
-                if (string.IsNullOrEmpty(animGeneric.animationName)) continue;
+                if (string.IsNullOrEmpty(animGeneric.animationName)
+                    || ModPartModulePoll.OwnsClip(p, animGeneric.animationName)) continue;
 
                 bool agDeployed, agRetracted;
                 if (FlightRecorder.TryClassifyAnimateGenericState(animGeneric, out agDeployed, out agRetracted) && agDeployed)
