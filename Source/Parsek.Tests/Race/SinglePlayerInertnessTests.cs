@@ -31,6 +31,7 @@ namespace Parsek.Tests.Race
         {
             originalScene = HighLogic.LoadedScene;
             HighLogic.LoadedScene = GameScenes.SPACECENTER;
+            RaceSites.Reconcile(SitesState.Stock, "test");
             SaveWriterDriver.ResetAllStores();
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
@@ -44,6 +45,7 @@ namespace Parsek.Tests.Race
         public void Dispose()
         {
             RaceSession.Current?.Detach();
+            RaceSites.Reconcile(SitesState.Stock, "test");
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
             ParsekGameModeGate.ResetForTesting();
