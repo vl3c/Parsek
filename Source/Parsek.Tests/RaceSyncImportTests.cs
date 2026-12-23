@@ -832,6 +832,20 @@ namespace Parsek.Tests
             Assert.Equal(0, Warnings());
         }
 
+        /// <summary>The scene ended, or the game, before anybody judged them.</summary>
+        [Fact]
+        public void ACopyThatNobodyTook_IsGoneAfterTheNextLook()
+        {
+            WriteShared();
+            Poll();
+            foreach (string name in new[] { "000002.pstd", "000003.pstd" + RaceFileNames.PartSuffix, "player.cfg", "notes.txt" })
+                folder.Files[AnaCache + "incoming/" + name] = SharedBytes("players/" + Ana + "/player.cfg");
+            Poll();
+            Assert.Equal(new[] { "incoming/notes.txt" }, Cached(AnaCache).Where(p => p.StartsWith("incoming/")));
+            Assert.Equal("Applied 3 11/11", Said(Ana));
+            Assert.Equal(3, logLines.Count(l => l.Contains("[INFO][RaceSync] rival's stray copy deleted: player=" + Ana + " file=")));
+        }
+
         /// <summary>The last before the end stays with its files, however many follow; what came after the end goes.</summary>
         [Fact]
         public void TheLastBeforeTheEnd_StaysWithItsFiles()
