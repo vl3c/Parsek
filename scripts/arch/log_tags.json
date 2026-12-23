@@ -4214,14 +4214,14 @@
   "TestCommands": {
    "levels": {
     "ERROR": 182,
-    "INFO": 478,
+    "INFO": 479,
     "VERBOSE": 51,
-    "WARN": 445
+    "WARN": 447
    },
    "modules": {
-    "TestCommands": 1156
+    "TestCommands": 1159
    },
-   "sites": 1156
+   "sites": 1159
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4555,7 +4555,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13228,
+  "sites": 13252,
   "tags": 389
  }
 }
