@@ -46,6 +46,26 @@ namespace Parsek
             return poll != null && Poll == poll && isConcluded;
         }
 
+        /// <summary>How far the look at the rivals' folders is. <see cref="SyncResult.IsArriving"/> says whether all of it was there.</summary>
+        /// <param name="isWorking">Something is still being asked or taken in.</param>
+        internal RivalsLook LookAt(SharedOwnFiles poll, bool isWorking)
+        {
+            if (offline && Poll != null && Poll == poll)
+                return RivalsLook.Offline;
+            if (!IsConcludedAt(poll))
+                return isWorking ? RivalsLook.UnderWay : RivalsLook.Failed;
+            // After a few polls the import no longer waits for a folder that does not read. It is not looked at for that.
+            bool isUnread = failedLists > 0;
+            foreach (RivalState rival in rivals.Values)
+                isUnread |= HasPart(rival) && (rival.Failed || rival.ListFailed);
+            return isUnread ? RivalsLook.Failed : RivalsLook.Done;
+        }
+
+        private bool HasPart(RivalState rival)
+        {
+            return !unseated.Contains(rival.PlayerId) && (rival.Record == null || IsOfThisRace(rival));
+        }
+
         /// <summary>
         /// Says in the result of a new run where the rivals stand: from the first one on, by what the cache of
         /// this PC says.
@@ -266,15 +286,19 @@ namespace Parsek
             isChanged = false;
             result.Verdicts.Clear();
             result.FilesDone = 0;
+            result.IsArriving = false;
             int left = openFiles - openChecks;
             foreach (RivalState rival in rivals.Values)
             {
-                if (unseated.Contains(rival.PlayerId) || rival.Record != null && !IsOfThisRace(rival))
+                if (!HasPart(rival))
                     continue;
                 RivalStandingVerdict verdict = VerdictOf(rival);
                 result.Verdicts.Add(verdict);
                 result.FilesDone += rival.Named.FindAll(f => rival.Here.Contains(f.Name)).Count;
                 left += rival.Wanted.FindAll(f => !rival.Here.Contains(f.Name)).Count;
+                // The mark of an older share says nothing about the newest.
+                result.IsArriving |= verdict.FilesDone < verdict.FilesTotal || rival.IsWithoutRecord
+                    || rival.NewestSeq > rival.AppliedSeq && rival.NewerSeq <= rival.AppliedSeq && rival.Witness.RefusalOf(rival.NewestSeq) == null;
                 Log(verdict);
             }
             result.FilesTotal = result.FilesDone + left;
@@ -286,10 +310,12 @@ namespace Parsek
 
         private RivalStandingVerdict VerdictOf(RivalState rival)
         {
+            Standing beforeEnd = LastBeforeEnd(rival);
             var verdict = new RivalStandingVerdict
             {
                 PlayerId = rival.PlayerId, CacheDir = rival.CacheDir, AppliedSeq = rival.AppliedSeq, Shared = rival.Shared,
-                BeforeEnd = LastBeforeEnd(rival), Kept = seq => KeptOf(rival, seq), Manifest = rival.Record, Marks = rival.Witness.Marks(), Disagreements = new List<string>(rival.Disagreements),
+                BeforeEnd = beforeEnd, Kept = seq => KeptOf(rival, seq), Manifest = rival.Record, Marks = rival.Witness.Marks(),
+                SeenFrom = seq => rival.Witness.FirstSeen(seq, beforeEnd?.Seq ?? 0), Disagreements = new List<string>(rival.Disagreements),
             };
             if (rival.NewerSeq > rival.AppliedSeq)
                 verdict.Outcome = RivalStandingOutcome.NewerFormat;

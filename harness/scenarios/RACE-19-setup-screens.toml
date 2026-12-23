@@ -18,7 +18,8 @@ tier = "operator"
 #               first one has.
 #   continue    Three saves: Rita's is good, Sam's lost its race files and still opens, the
 #               third was made by a newer Parsek, says so and cannot be picked.
-#   settings    The section says the folder, what a look at it found, and the player. Sam, whose
+#   settings    The section says the folder, what a look at it found, and the player. Sync now looks
+#               again, and the line beside it says that everything is shared. Sam, whose
 #               save forgot the folder, names it again there.
 #   lock        Every step that names a page checks the lock too: held while a page stands, gone
 #               after Cancel, Escape, stock's window and a started game, and Start New answers.
@@ -126,6 +127,7 @@ steps = [
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "racePlayer", value = "You: Rita" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "settingsCheck", setupThen = "Closed" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceStatus", value = "The folder can be reached and holds this game." }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "settingsSync", setupThen = "Closed" }, expect = "OK" },
   # Pictures only: where the window fits the screen, scrollY reads back 0 and the two are alike.
   { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "racePlayer", value = "You: Rita" }, expect = "OK" },
@@ -140,6 +142,8 @@ steps = [
   { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "settingsPlayer", setupThen = "ChangePlayer" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "r19-change-player" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Cancel", setupThen = "Closed" }, expect = "OK" },
+  # Seconds after Sync now, whose look at the folder takes some frames; the next one of its own is a minute after it.
+  { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceSync", value = "Up to date, looked just now." }, expect = "OK" },
   { cmd = "RaceCommand", args = { action = "status" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "race19-rita" }, expect = "OK" },
   { cmd = "ExitToMainMenu", expect = "OK", budget = 120 },
@@ -225,6 +229,9 @@ required = [
 
   # ---- Settings in it ----
   "uiaction state window=settings key=raceStatus want=Not checked yet\\. after=Not checked yet\\. [\\s\\S]*?\\[Race\\] Folder checked: ok[\\s\\S]*?uiaction setup ok act=open on=\\[settingsCheck\\] then=Closed page=Closed lock=false [\\s\\S]*?uiaction state window=settings key=raceStatus want=The folder can be reached and holds this game\\. [\\s\\S]*?uiaction setup ok act=open on=\\[settingsPlayer\\] then=ChangePlayer page=ChangePlayer lock=true [^\\n]*Your name:Rita[\\s\\S]*?MISSIONMARK label=race19-rita ut=",
+
+  # ---- Sync now: one press, and all that is to be shared is there ----
+  "uiaction setup ok act=open on=\\[settingsCheck\\] [\\s\\S]*?\\[RaceSync\\] Sync now requested[\\s\\S]*?uiaction setup ok act=open on=\\[settingsSync\\] then=Closed page=Closed lock=false [\\s\\S]*?uiaction state window=settings key=raceSync want=Up to date, looked just now\\. after=Up to date, looked just now\\. [\\s\\S]*?MISSIONMARK label=race19-rita ut=",
 
   # ---- Join: the game as Rita made it, her suit greyed, the second seat ----
   "uiaction setup ok act=press on=\\[Check\\] then=JoinFolder page=JoinFolder [^\\n]*1 player found",

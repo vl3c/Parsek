@@ -331,8 +331,8 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// All that a board says. Not whether this PC's game has the body: that is about watching the flight here, and
-        /// the date counts all the same.
+        /// All that a board says. Not whether this PC's game has the body, nor when a share got to this PC: the date
+        /// counts all the same.
         /// </summary>
         private static string BoardOf(RaceBoard board, RaceFinal final)
         {
@@ -349,7 +349,7 @@ namespace Parsek.Tests
         private static void Write(StringBuilder text, RaceBoard board, bool isOver)
         {
             if (isOver)
-                RaceFinal.NoteAfterTheEnd(board);
+                RaceFinal.NoteShares(board, null);
             for (int i = 0; i < board.Players.Count; i++)
             {
                 RacePlayerRecord p = board.Players[i];
@@ -363,7 +363,7 @@ namespace Parsek.Tests
                 {
                     foreach (BoardEntry e in row.Cells[i].Entries)
                         text.AppendFormat(CultureInfo.InvariantCulture, "  {0}: {1} {2:R} since={3} marks={4} {5} {6} {7}{8}\n", i, e.Claim.MilestoneId, e.Claim.UT, e.Claim.Since,
-                            e.Marks & ~ClaimStatus.CannotWatchHere, e.Unproved, e.Tool?.MarkKind, e.SeenFirst?.Claim.Since, e == row.Cells[i].Counting ? " counts" : "");
+                            e.Marks & ~(ClaimStatus.CannotWatchHere | ClaimStatus.ArrivedLate), e.Unproved, e.Tool?.MarkKind, e.SeenFirst?.Claim.Since, e == row.Cells[i].Counting ? " counts" : "");
                 }
             }
         }

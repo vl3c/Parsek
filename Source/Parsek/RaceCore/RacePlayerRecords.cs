@@ -18,6 +18,14 @@ namespace Parsek
         internal Standing BeforeEnd;
         /// <summary>One of the player's older standings by its number; null when it is not here. The field is null without any.</summary>
         internal Func<int, Standing> Kept;
+        /// <summary><see cref="RivalStandingVerdict.SeenFrom"/>; null for this PC's own player.</summary>
+        internal Func<int, DateTime?> SeenFrom;
+        /// <summary><see cref="RivalStandingVerdict.Marks"/>; never null, and empty for this PC's own player.</summary>
+        internal List<string> Marks = new List<string>();
+        /// <summary><see cref="RivalStandingVerdict.Disagreements"/>, likewise.</summary>
+        internal List<string> Disagreements = new List<string>();
+        /// <summary>There is a newer share in a race format that this build does not read.</summary>
+        internal bool HasNewerShare;
         /// <summary>
         /// False when a newer Parsek wrote <see cref="Applied"/>. Its milestones were read, and count as
         /// they are stated; what else it says of a flight may mean something this build does not know.
@@ -55,7 +63,14 @@ namespace Parsek
         {
             var players = new List<RacePlayerRecord> { Of(ownPlayerId, ownLook, own, ownBeforeEnd, ownKept) };
             foreach (RivalStandingVerdict rival in rivals)
-                players.Add(Of(rival.PlayerId, rival.Shared?.Look ?? AtJoin(rival.Manifest), rival.Shared, rival.BeforeEnd, rival.Kept));
+            {
+                RacePlayerRecord player = Of(rival.PlayerId, rival.Shared?.Look ?? AtJoin(rival.Manifest), rival.Shared, rival.BeforeEnd, rival.Kept);
+                player.SeenFrom = rival.SeenFrom;
+                player.Marks = rival.Marks ?? player.Marks;
+                player.Disagreements = rival.Disagreements ?? player.Disagreements;
+                player.HasNewerShare = rival.Outcome == RivalStandingOutcome.NewerFormat;
+                players.Add(player);
+            }
             players.Sort((a, b) => string.CompareOrdinal(a.PlayerId, b.PlayerId));
             return players;
         }
