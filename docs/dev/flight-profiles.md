@@ -27,7 +27,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | seam-only lanes | 731 |
 | LIVE-PROVEN date in status row | 798 |
 | no LIVE-PROVEN date | 119 |
-| no status row | 2 |
+| no status row | 0 |
 | expectedFail armed | 0 |
 
 ## Never used by any lane
@@ -2122,8 +2122,8 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | PP-29-part-parity-kpbs-states | operator | eva2-lko-crewed | seam | Kerbin | warp | PlanetaryBaseParts | LIVE-PROVEN 2026-12-22 |
 | PP-3-part-parity-states-stock | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-22 |
 | PP-4-part-parity-states-modded | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-22 |
-| PP-46-part-parity-kas-ir-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | no status row |
-| PP-47-part-parity-kas-ir-states | operator | eva2-lko-crewed | seam | Kerbin | warp | InfernalRobotics, KasLinks | no status row |
+| PP-46-part-parity-kas-ir-stowed | operator | eva2-lko-crewed | seam | Kerbin | warp | - | AUTHORED 2026-12-23, NEVER FLOWN |
+| PP-47-part-parity-kas-ir-states | operator | eva2-lko-crewed | seam | Kerbin | warp | InfernalRobotics, KasLinks | AUTHORED 2026-12-23, NEVER FLOWN |
 | PP-5-part-parity-chutes-stock | operator | b1-pad-craft | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-23 |
 | PP-6-part-parity-chutes-modded | operator | b1-pad-craft | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-23 |
 | PP-7-part-parity-fx-stock | operator | eva2-lko-crewed | seam | Kerbin | warp | - | LIVE-PROVEN 2026-11-23 |
