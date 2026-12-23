@@ -553,7 +553,25 @@ reason = "index cache keyed on the ERS / ELS list identity, a generation and Dis
 [[type]]
 name = "Parsek.LaunchSiteOnlyGhost"
 default = "process"
-reason = "hidden-id cache keyed on RecordingStore.StateVersion and the tree count"
+reason = "hidden-id cache keyed on RecordingStore.StateVersion, the tree count, the home center's version and the launch site list's version"
+
+[[type]]
+name = "Parsek.LaunchSiteExclusionZones"
+reason = "the runtime read of the game's launch sites and its cache"
+[type.fields]
+cachedRuntimeCircles = "process: a cache of site positions keyed on the home center's version and the site list's version, dropped at the main menu"
+cachedRuntimeCirclesHomeVersion = "process: a version key of cachedRuntimeCircles, dropped with it"
+cachedRuntimeCirclesListVersion = "process: a version key of cachedRuntimeCircles, dropped with it"
+
+[[type]]
+name = "Parsek.LaunchSiteRegistry"
+default = "process"
+reason = "a cache of the game's launch site list keyed on the identity and length of the game's own lists, and the version number other caches key on"
+
+[[type]]
+name = "Parsek.LiveHomeSpaceCenter"
+default = "process"
+reason = "the last read of the space center's position, re-read from the game every frame it is asked for, and the version number caches key on"
 
 [[type]]
 name = "Parsek.RewindPointDiskUsage"
@@ -1315,6 +1333,16 @@ reason = "captured just before a plain rewind's, a Re-Fly start's or (vessels on
 name = "Parsek.GroundScienceClusterRestore"
 default = "save"
 reason = "the links (recorded vessel and part -> new part and vessel) of the Parsek spawns made in this save and the stations queued from them; every load of the same save (scene change, F9, pause-menu load, stock revert) keeps them, a new save session (cold load, another save folder) or a restored-world load clears them (OnScenarioLoad -> ResetForLoad)"
+
+[[type]]
+name = "Parsek.ModProgressHooks"
+default = "process"
+reason = "the keeper's subscriptions, made once in its static constructor"
+
+[[type]]
+name = "Parsek.ModProgressKeeper"
+default = "scene"
+reason = "what the keeper knows of each other mod's live progress and the poll clock; every OnLoad clears them (OnScenarioLoad), because the mod reads its own save again at the same load"
 
 [[type]]
 name = "Parsek.ParsekRemovalContractGuard"

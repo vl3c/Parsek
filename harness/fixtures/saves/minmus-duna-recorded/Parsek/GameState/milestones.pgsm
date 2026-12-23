@@ -1,0 +1,248 @@
+version = 1
+MILESTONE
+{
+	id = 83e8762da73e4fa08442c51a7a8a5ce9
+	startUT = 0
+	endUT = 5278500.0999999978
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 4
+	GAME_STATE_EVENT
+	{
+		ut = 1038447.4203925536
+		type = 18
+		key = Mun/Flyby
+		detail = funds=0;rep=0;sci=0
+		cseq = 1
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 1038447.4203925536
+		type = 28
+		key = Mun/Flyby
+		detail = kind=unmanned
+		cseq = 2
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 1038447.4203925536
+		type = 28
+		key = Kerbin/Escape
+		detail = kind=unmanned
+		cseq = 3
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 1044445.1729041014
+		type = 18
+		key = Mun/Escape
+		detail = funds=0;rep=0;sci=0
+		cseq = 4
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 1044445.1729041014
+		type = 28
+		key = Mun/Escape
+		detail = kind=unmanned
+		cseq = 5
+	}
+}
+MILESTONE
+{
+	id = 338e86038b2242bd8bfe1f2dfa6030e8
+	startUT = 5278500.0999999978
+	endUT = 5474846.4434845867
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 4
+	GAME_STATE_EVENT
+	{
+		ut = 5290907.7735354193
+		type = 18
+		key = Minmus/Escape
+		detail = funds=0;rep=0;sci=0
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 6
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 5290907.7735354193
+		type = 28
+		key = Minmus/Escape
+		detail = kind=manned
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 7
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 5290907.7735354193
+		type = 18
+		key = RecordsAltitude
+		detail = funds=0;rep=0;sci=0;thresholds=3;band=3:0:0:0,4:0:0:0,5:0:0:0
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 8
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 5290907.7735354193
+		type = 18
+		key = RecordsAltitude
+		detail = funds=0;rep=0;sci=0;thresholds=0
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 9
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 5406914.9342555543
+		type = 18
+		key = RecordsSpeed
+		detail = funds=0;rep=0;sci=0;thresholds=2;band=3:0:0:0,4:0:0:0
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 10
+	}
+}
+MILESTONE
+{
+	id = 02b6612b241d46e28f1eb2ee72ea830f
+	startUT = 5474846.4434845867
+	endUT = 5475146.4434778811
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 0
+	GAME_STATE_EVENT
+	{
+		ut = 5474902.4834833341
+		type = 18
+		key = RecordsSpeed
+		detail = funds=0;rep=0;sci=0;thresholds=0
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 11
+	}
+}
+MILESTONE
+{
+	id = e64dcae7f15f4a0a8c1d4b55745ed0f1
+	startUT = 5475146.4434778811
+	endUT = 8850830.5178917274
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 5
+	GAME_STATE_EVENT
+	{
+		ut = 5475235.98347588
+		type = 18
+		key = RecordsDistance
+		detail = funds=0;rep=0;sci=0;thresholds=3;band=3:0:0:0,4:0:0:0,5:0:0:0
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 12
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 5475235.98347588
+		type = 18
+		key = RecordsDistance
+		detail = funds=0;rep=0;sci=0;thresholds=0
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 13
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 5556622.8588928524
+		type = 18
+		key = Sun/Flyby
+		detail = funds=0;rep=0;sci=0
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 14
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 5556622.8588928524
+		type = 28
+		key = Sun/Flyby
+		detail = kind=manned
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 15
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 5556622.8588928524
+		type = 18
+		key = Sun/Orbit
+		detail = funds=0;rep=0;sci=0
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 16
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 5556622.8588928524
+		type = 28
+		key = Sun/Orbit
+		detail = kind=manned
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 17
+	}
+}
+MILESTONE
+{
+	id = 46d0507bcbd84a33b4b6e61f46237184
+	startUT = 8850830.5178917274
+	endUT = 11604845.105222698
+	recordingId = 
+	committed = True
+	lastReplayedIdx = 5
+	GAME_STATE_EVENT
+	{
+		ut = 11556136.874718463
+		type = 18
+		key = Duna/Flyby
+		detail = funds=0;rep=0;sci=0
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 18
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 11556136.874718463
+		type = 28
+		key = Duna/Flyby
+		detail = kind=manned
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 19
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 11556136.874718463
+		type = 18
+		key = Sun/Escape
+		detail = funds=0;rep=0;sci=0
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 20
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 11556136.874718463
+		type = 28
+		key = Sun/Escape
+		detail = kind=manned
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 21
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 11604819.189068226
+		type = 18
+		key = Duna/Orbit
+		detail = funds=0;rep=0;sci=0
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 22
+	}
+	GAME_STATE_EVENT
+	{
+		ut = 11604819.189068226
+		type = 28
+		key = Duna/Orbit
+		detail = kind=manned
+		recordingId = 7ae45eb766c840029ca328a7c8e71238
+		cseq = 23
+	}
+}

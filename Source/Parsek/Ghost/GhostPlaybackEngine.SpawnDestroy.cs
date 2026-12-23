@@ -945,6 +945,7 @@ namespace Parsek
             // the prior session.
             PlaybackTrace.Reset();
             GhostRenderTrace.Reset();
+            ResetGhostCensus();
         }
 
         /// <summary>
@@ -978,6 +979,7 @@ namespace Parsek
             // from host detection, so clear the stale transition-log keys here.
             lastUnitSelection.Clear();
             unitLineEndHolds.Clear();
+            censusUnexplainedSince.Clear();
             if (insert)
             {
                 IndexShift.DictAfterInsert(ghostStates, pivot);

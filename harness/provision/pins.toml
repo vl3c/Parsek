@@ -402,6 +402,34 @@ downloadUrl = "https://github.com/DMagic1/Orbital-Science/releases/download/1.4.
 sha256 = "a648deee718e84cab673f8b9b8db0a65f90aeceeaa9954f40de0da0eebbadbe9"
 gamedataFolders = ["DMagicOrbitalScience"]
 
+[kerbalkonstructs]
+# Kerbal Konstructs 1.12.3.0 (KSP-RO fork, the maintained one): launch sites and buildings on any
+# body (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY). Hash equal to CKAN's recorded digest.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.12.3.0"
+downloadUrl = "https://github.com/KSP-RO/Kerbal-Konstructs/releases/download/v1.12.3.0/KerbalKonstructs-v1.12.3.0.zip"
+sha256 = "13916136f1cbc8631021ade9097c1eae86e16e30d8e6da966da23f264dc1781f"
+gamedataFolders = ["KerbalKonstructs"]
+
+[customprelaunchchecks]
+# CustomPreLaunchChecks 1.8.1.1 (KSP-RO): the library Kerbal Konstructs adds its launch checks with.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.8.1.1"
+downloadUrl = "https://github.com/KSP-RO/CustomPreLaunchChecks/releases/download/1.8.1.1/CustomPreLaunchChecks-1.8.1.1.zip"
+sha256 = "1d2d355e59a6e32be4b551f90078090056638a30033258b1693a44a4ebf1cc04"
+gamedataFolders = ["CustomPreLaunchChecks"]
+
+[kscswitcher]
+# KSC Switcher 2.2.0.0 (KSP-RO): moves the whole space center to a site of its config.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.2.0.0"
+downloadUrl = "https://github.com/KSP-RO/KSCSwitcher/releases/download/v2.2.0.0/KSCSwitcher-v2.2.0.0.zip"
+sha256 = "8f0d506f6683a08ae590411d0d344c92d81ff0190009680ed38769813683e5c0"
+gamedataFolders = ["KSCSwitcher"]
+
 [kerbalplanetarybasesystems]
 # Kerbal Planetary Base Systems 1.6.16 (Nils277, now n116-software): base modules, corridors and
 # garages (todo KPBS-BASE-MODULES). CC-BY-NC-4.0, so its files are never committed here. The zip
@@ -413,3 +441,24 @@ version = "1.6.16"
 downloadUrl = "https://github.com/n116-software/KerbalPlanetaryBaseSystems/releases/download/1.6.16/Kerbal_Planetary_Base_Systems-1.6.16.zip"
 sha256 = "0799a3c538a779abe7505359e577d7cfe94fd63f9f2be53de5e4a78ac70cd058"
 gamedataFolders = ["PlanetaryBaseInc", "CommunityCategoryKit"]
+
+[ksptextureloader]
+# KSPTextureLoader 1.0.47 (Phantomical), for SCANsat 22.3, whose KSPAssemblyDependency asks for
+# 1.0.36 (todo SCANSAT-SCANNERS-AND-MAPS). Digest from CKAN's metadata. 911910 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.47"
+downloadUrl = "https://github.com/Phantomical/KSPTextureLoader/releases/download/v1.0.47/KSPTextureLoader.zip"
+sha256 = "e431912830f8aabf432c9f842fa08297946a50fa135242e65ff880ea1d8d22f9"
+gamedataFolders = ["KSPTextureLoader"]
+
+[scansat]
+# SCANsat 22.3 (KSPModStewards): surface scanners and maps (todo SCANSAT-SCANNERS-AND-MAPS). Its
+# licence is restricted, so its files are never committed here. It needs ModuleManager
+# (from the dev install) and KSPTextureLoader 1.0.36 or newer (pinned above). 20958330 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "22.3"
+downloadUrl = "https://github.com/KSPModStewards/SCANsat/releases/download/v22.3/SCANsat-22.3.zip"
+sha256 = "103b4f4d2a9dc3a4840cf685d366a69440509caa78ab54a00194edde6efad1ca"
+gamedataFolders = ["SCANsat"]

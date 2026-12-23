@@ -58,6 +58,16 @@ line 2361705ae77d4a9a9bdc45d6578b97b5/4a6e08ca5e2e4bdb94f52761f97d3ab7 rows=5 sp
 line 8770c3dd980446fb9a8774a1ecde58cd/0e4b065b576947f0925ddeb79f447bd7 rows=3 span=[423.8,1219.8]
   off-edge 469.9
   off-edge 1190.2
+# harness/fixtures/saves/minmus-duna-recorded edges=2 on-row=0
+line d06940fec42d4e2b8c8818492293e80a/7ae45eb766c840029ca328a7c8e71238 rows=1 span=[5278500.1,11604894.3]
+  edge 5281187.8 Orbit > Transfer miss
+  edge 11604832.6 Transfer > Orbit miss
+# harness/fixtures/saves/minmus-kpark-duna-recorded edges=4 on-row=1
+line 3f26491310104b8c8b9364f744622899/49f4edd3d185452aaf942f60f03e133e rows=2 span=[5275600.1,11719814.3]
+  edge 5278275.3 Orbit > Transfer miss
+  edge 5472369.9 Transfer > Orbit row
+  edge 5573733.4 Orbit > Transfer miss
+  edge 11719753.1 Transfer > Orbit miss
 # harness/fixtures/saves/moho2-landing-stock edges=6 on-row=2
 line c173a6905c994264a42b29064bc70996/34f9e78b6b6c4d2793ee3ac738adff24 rows=7 span=[149661303.4,199309719.5]
   edge 149661305.9 Prelaunch > Ascent miss
@@ -70,6 +80,10 @@ line c173a6905c994264a42b29064bc70996/34f9e78b6b6c4d2793ee3ac738adff24 rows=7 sp
   off-edge 199308011.7
   off-edge 199308062.3
   off-edge 199308679.3
+# harness/fixtures/saves/mun-duna-recorded edges=2 on-row=0
+line 8ce4f418306543638858667768b89d6e/8b69e55795574189baf7b11636cbf412 rows=1 span=[5289500.1,11143099.9]
+  edge 5292365.6 Orbit > Transfer miss
+  edge 11143038.3 Transfer > Orbit miss
 # harness/fixtures/saves/mun-landing-recorded-v4 edges=6 on-row=5
 line 397664441cc14229b3f324f41fe060fc/5d4a191c20714100af9f6885c424c288 rows=8 span=[36.0,23292.4]
   edge 36.8 Prelaunch > Ascent miss

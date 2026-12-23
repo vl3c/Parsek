@@ -3,8 +3,9 @@ regression gate (design-part-ghost-parity.md section 10, Appendix F), plus the w
 ``harness/tools/part_parity_baseline.py`` and the viewer's ``--pinned`` mode.
 
 The last class reads the COMMITTED files: ``harness/partparity/accepted.toml`` must parse
-and name open or closed todo ids that exist, every ``baseline-<profile>.json`` must
-validate, and every armed PP lane must have a baseline section for each label it sweeps.
+and name open or closed todo ids that exist (in the todo file or an archive volume), every
+``baseline-<profile>.json`` must validate, and every armed PP lane must have a baseline
+section for each label it sweeps.
 """
 
 import contextlib
@@ -39,6 +40,7 @@ REPO_ROOT = os.path.dirname(HARNESS)
 COMMITTED_DIR = os.path.join(HARNESS, pp.BASELINE_DIR_NAME)
 SCENARIOS = os.path.join(HARNESS, "scenarios")
 TODO_DOC = os.path.join(REPO_ROOT, "docs", "dev", "todo-and-known-bugs.md")
+TODO_ARCHIVE_DIR = os.path.join(REPO_ROOT, "docs", "dev", "done")
 
 
 def _view(view="side-a", real=0, ghost=0, color=0, iou=1.0, pct=None, start=None):
@@ -1640,8 +1642,13 @@ class CommittedFilesTests(unittest.TestCase):
         self.assertTrue(entries)
 
     def test_every_accepted_todo_id_is_a_todo_header(self):
-        with open(TODO_DOC, encoding="utf-8") as fh:
-            headers = set(re.findall(r"^## ~*([A-Z0-9][A-Z0-9-]*[A-Z0-9])", fh.read(), re.MULTILINE))
+        volumes = [os.path.join(TODO_ARCHIVE_DIR, name) for name in sorted(os.listdir(TODO_ARCHIVE_DIR))
+                   if re.match(r"^todo-and-known-bugs-v\d+\.md$", name)]
+        self.assertTrue(volumes)
+        headers = set()
+        for path in [TODO_DOC] + volumes:
+            with open(path, encoding="utf-8") as fh:
+                headers.update(re.findall(r"^## ~*([A-Z0-9][A-Z0-9-]*[A-Z0-9])", fh.read(), re.MULTILINE))
         entries, _ = self._accepted()
         missing = sorted({e.todo for e in entries} - headers)
         self.assertEqual([], missing, "accepted.toml names todo ids with no ## header")

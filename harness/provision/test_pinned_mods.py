@@ -225,6 +225,10 @@ class PinnedModArtifactTests(unittest.TestCase):
                                      ["DMagicOrbitalScience"]),
             "kerbalplanetarybasesystems": ("1.6.16", "0799a3c538a779abe7505359e577d7cfe94fd63f9f2be53de5e4a78ac70cd058",
                                            ["PlanetaryBaseInc", "CommunityCategoryKit"]),
+            "ksptextureloader": ("1.0.47", "e431912830f8aabf432c9f842fa08297946a50fa135242e65ff880ea1d8d22f9",
+                                 ["KSPTextureLoader"]),
+            "scansat": ("22.3", "103b4f4d2a9dc3a4840cf685d366a69440509caa78ab54a00194edde6efad1ca",
+                        ["SCANsat"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]
@@ -234,6 +238,25 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         self.assertEqual({"modded-parts.toml"}, holders)
+
+    def test_the_launch_site_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-22, each hashing to CKAN's recorded digest.
+        want = {
+            "kerbalkonstructs": ("1.12.3.0", "13916136f1cbc8631021ade9097c1eae86e16e30d8e6da966da23f264dc1781f",
+                                 ["KerbalKonstructs"]),
+            "customprelaunchchecks": ("1.8.1.1", "1d2d355e59a6e32be4b551f90078090056638a30033258b1693a44a4ebf1cc04",
+                                      ["CustomPreLaunchChecks"]),
+            "kscswitcher": ("2.2.0.0", "8f0d506f6683a08ae590411d0d344c92d81ff0190009680ed38769813683e5c0",
+                            ["KSCSwitcher"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-sites.toml"}, holders)
 
     def test_the_kronometer_pin_carries_ckans_newest_1_12_build(self):
         # Downloaded and hashed on the owner's PC 2026-12-22, equal to CKAN's recorded digest.
@@ -428,6 +451,23 @@ class PinnedModInstallShellTests(unittest.TestCase):
         self.assertEqual(("pr", "1.0", self.sha), (rec["pin"], rec["version"], rec["sha256"]))
         self.assertEqual(self.provision._content_tree_hash(self._inst("PR"), ctx), rec["treeHash"])
         self.assertTrue(any("re-hash" in l and "OK" in l for l in ctx.log_lines))
+
+    def test_a_repository_folder_is_copied_fresh_and_recorded_beside_the_pins(self):
+        self.profile["optionalMods"] = [{"name": "ParsekTestLaunchSites", "required": True,
+                                         "repoFolder": "gamedata/ParsekTestLaunchSites"}]
+        stale = self._inst("ParsekTestLaunchSites", "Stale.cfg")
+        os.makedirs(os.path.dirname(stale))
+        with open(stale, "wb") as fh:
+            fh.write(b"old")
+        ctx = self._ctx()
+        self.provision._install_pinned_mods(ctx)
+        self.provision._install_repo_mods(ctx)
+        self.assertFalse(ctx.aborted, ctx.abort_reason)
+        self.assertTrue(os.path.isfile(self._inst("ParsekTestLaunchSites", "TestPads.cfg")))
+        self.assertFalse(os.path.exists(stale))
+        rec = ctx.pinned_mods["ParsekTestLaunchSites"]
+        self.assertEqual(self.provision._content_tree_hash(self._inst("ParsekTestLaunchSites"), ctx),
+                         rec["treeHash"])
 
     def test_one_zip_with_several_folders_installs_each_and_records_each(self):
         # Outer Planets Mod's shape: three declared folders beside bundled mods the profile

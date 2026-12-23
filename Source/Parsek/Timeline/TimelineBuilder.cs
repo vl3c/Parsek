@@ -1131,6 +1131,7 @@ namespace Parsek
             if (GameStateStore.IsMilestoneFilteredEvent(e.eventType)) return false;
             if (e.eventType == GameStateEventType.MilestoneKindAdded) return false;
             if (e.eventType == GameStateEventType.MilestoneRecordReached) return false;
+            if (e.eventType == GameStateEventType.ModProgressMade) return false;
             return !IsFreePartUnlockEvent(e);
         }
 
@@ -1242,7 +1243,10 @@ namespace Parsek
                 // record reach (REPLAY-RECORD-UNPAID-REACH-LOST) are the replay's bookkeeping
                 // for stock state, not events of the career.
                 if (action.Type == GameActionType.MilestoneKindAchieved
-                    || action.Type == GameActionType.MilestoneRecordReached)
+                    || action.Type == GameActionType.MilestoneRecordReached
+                    // Another mod's progress its adapter gives no text for (a SCANsat map
+                    // filling in) is bookkeeping too.
+                    || (action.Type == GameActionType.ModProgress && string.IsNullOrEmpty(action.ModLabel)))
                 {
                     poolAdjustmentSkipped++;
                     continue;
@@ -1727,6 +1731,8 @@ namespace Parsek
                     if (e.eventType == GameStateEventType.MilestoneKindAdded) continue;
                     // So is an unpaid world record reach (REPLAY-RECORD-UNPAID-REACH-LOST).
                     if (e.eventType == GameStateEventType.MilestoneRecordReached) continue;
+                    // Another mod's progress is listed by its ledger row, or not at all.
+                    if (e.eventType == GameStateEventType.ModProgressMade) continue;
 
                     // CrewRemoved is stock's own roster cleanup (KerbalRoster.Remove: a
                     // tourist leaving after its contract ends, an expired applicant, a dead

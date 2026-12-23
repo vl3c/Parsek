@@ -1,6 +1,7 @@
 # Design: Claw/Grapple Connection Producer (logistics)
 
-Status: DESIGN. Lifts the "non-docking connection producers" out-of-scope-by-doctrine item
+Status: SHIPPED 2026-07-07 (`ConnectionProducerClassifier`, `RouteConnectionKind.Grapple`). Written before
+the build: "today" below means the code before it. Lifts the "non-docking connection producers" out-of-scope-by-doctrine item
 (design doc 17.1 Tier 3 / 19.4 / 19.6), greenlit for revisit 2026-07-07, for the claw
 (`ModuleGrappleNode`, Advanced Grabbing Unit) ONLY. Stock crossfeed / fuel-line stays out
 (section 7). Foundation: `docs/dev/research/claw-grapple-coupling-internals.md` (Phase 0
@@ -18,7 +19,7 @@ almost none of that: `ModuleGrappleNode` couples through `Part.Couple` and relea
 `Part.Undock`, the exact primitives docking ports use, with identical event order
 (`onPartCouple` first, `onVesselsUndocking` last-and-unconditional). Parsek's event pipeline
 (`ParsekFlight.OnPartCouple` / `OnPartUndock` / `OnVesselsUndocking`) has NO docking-module
-filter anywhere (verified: zero references to `ModuleDockingNode` in `Source/Parsek`), so a
+filter anywhere (verified before the build: zero references to `ModuleDockingNode` in `Source/Parsek`), so a
 claw couple ALREADY flows end to end today: branch point, partner snapshots, connection
 window, undock completion.
 
@@ -190,6 +191,8 @@ The claw window's endpoint is the grabbed vessel at couple time (`EndpointAtDock
   station -> dock -> deliver), the asteroid-side window is an empty non-stop (2.2), the
   station window is the delivery stop, and dispatch only resolves STOP endpoints, so the
   dead asteroid vessel never blocks dispatch.
+- The rock is never drained: a route that mines an asteroid or comet delivers the same ore every
+  run, without limit, like ground ore, and the real rock keeps its mass (owner ruling 2026-11-15).
 - A run that STARTS grappled (recording begins at the grab branch) follows the M1
   docked-start origin path with the asteroid as origin partner; its origin cost manifest is
   inherently empty (no PartResources) and M2 harvest provenance carries the gains, which is

@@ -325,6 +325,7 @@ namespace Parsek
             // cancels a flight, so the stock renames made inside it are undone. Its load
             // classifies ReFlyStart, which a fresh invoke shares, so the undo runs here.
             VesselNameStore.UndoCurrentFlightEpoch("refly-retry sess=" + oldSessionId);
+            ModProgressHooks.RaiseReFlyAttemptUndone(marker.SessionId, "retry");
 
             // Clear the active marker so the new StartInvoke precondition
             // (§7.5) sees no active session. The provisional recording stays
@@ -540,6 +541,7 @@ namespace Parsek
                 MergeDialog.EndDiscardedReFlySession(
                     scenario, sessionId, "DiscardReFlyHandler:marker-cleared");
             }
+            ModProgressHooks.RaiseReFlyAttemptUndone(sessionId, "discard");
 
             // Step 7: defensively clean up the prior session's temp quicksave
             // (the normal path deletes this in RewindInvoker.ConsumePostLoad's

@@ -4,8 +4,8 @@ Status 2026-12-19, later (task T3.0 of `plan-routes-1-0-6.md`): main 49f9dd825 i
 1a on branch `claude/route-docked-stays-1a` (branched from `claude/project-thread-y3qgsm`), the
 three blockers of the Fable review of 2026-12-19 are fixed there (section 9.1, "Review fixes"), the
 fixture tests read through `FixtureCorpus`, and section 9.1's numbers are re-derived on the merged
-tree. Owed: the clean-context review and the PR.
-Status 2026-12-19 (main 12cd82b): still PAUSED; nothing built since 2026-12-13. Owed before any
+tree. Both owed steps are done: step 1a merged as PR #3320.
+Status 2026-12-19 (main 12cd82b), older: PAUSED; nothing built since 2026-12-13. Owed before any
 step 2 work, in order (owner's handoff of 2026-12-16): (1) merge main into branch
 `claude/project-thread-y3qgsm` (77 commits behind main on 2026-12-19; a merge conflicts only in this
 file, add / add, keep main's copy, and in the todo, keep-both at entry level; `Logistics/RouteBuilder.cs`
