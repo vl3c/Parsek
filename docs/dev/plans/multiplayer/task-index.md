@@ -315,8 +315,8 @@ went.
 | R3W-08 | `RaceRuntime` scene calls | S | R1-08, R3W-05, R3W-06 | - | - | - | in-game | - | merged #3533 |
 | R3W-09 | Flight composition (milestone MS-1d) | M | R3W-04, R3W-05, R3W-06, R3W-07, R3W-08, P2a-02, P2a-05, P2a-06, P2a-07, P2b-09, P2b-10, P2c-04, R1-10, R3E-04, T-17, T-19, T-48 | - | - | - | in-game | - | merged #3533 |
 | R3W-10 | Lazy open budget and payload lifetime | M | R3W-09 | - | - | - | in-game | - | merged #3533 |
-| R3W-11 | Leftovers held at their last moment | M | R3W-09, R3E-14 | - | - | - | in-game | - | 8 |
-| R3W-12 | Launch areas kept clear | S | R3W-11, R2-01, P1-02 | - | - | - | no | - | 9 |
+| R3W-11 | Leftovers held at their last moment | M | R3W-09, R3E-14 | - | - | - | in-game | - | merged #3567 |
+| R3W-12 | Launch areas kept clear | S | R3W-11, R2-01, P1-02 | - | - | - | no | - | merged #3567 |
 | R3W-13 | Show or hide a rival (reader side) | S | R3W-09, R1-08 | - | - | - | no | - | merged #3535 |
 | R3W-14 | A5: one ghost budget for both engines | S | P2c-04, R5-03, R3W-09 | S11 | - | - | no | - | merged #3540 |
 | R3W-15 | A5: per-trajectory style | S | R3W-09, R5-03 | - | - | - | no | - | merged #3537 |
@@ -326,15 +326,15 @@ went.
 | R3W-19 | "Whose ghost" answers for rivals | S | R3W-18, P3-05 | - | - | - | in-game | - | merged #3543 |
 | R3W-20 | Tracking Station composition | S | R3W-18, R3W-19, T-17, T-19, T-48 | - | adds the Tracking Station step to RACE-2 (T-24) | - | in-game | - | merged #3543 |
 | R3W-21 | Missing parts | S | R3W-04 | - | - | - | in-game | - | merged #3476 |
-| R3W-22 | Removal and replacement at scene load | S | R3W-09, R3E-18 | - | - | - | no | - | 8 |
-| R3W-23 | Rival flag records | S | R3W-05, R3W-12, R3E-14 | - | - | - | in-game | - | 10 |
-| R3W-24 | Plaque replicas in flight | M | R3W-23 | S7 | - | - | in-game | - | 11 |
-| R3W-25 | Reading a rival plaque | S | R3W-24 | S7 | - | r3w Q1 (answered: popup only if S7 fails) | in-game | - | 12 |
+| R3W-22 | Removal and replacement at scene load | S | R3W-09, R3E-18 | - | - | - | no | - | merged #3567 |
+| R3W-23 | Rival flag records | S | R3W-05, R3W-12, R3E-14 | - | - | - | in-game | - | merged #3567 |
+| R3W-24 | Plaque replicas in flight | M | R3W-23 | S7 | - | - | in-game | - | merged #3567 |
+| R3W-25 | Reading a rival plaque | S | R3W-24 | S7 | - | r3w Q1 (answered: popup only if S7 fails) | in-game | - | merged #3567 |
 | R3W-26 | Watching a live rival ghost (optional) | M | P3b-04, R3W-19 | - | - | optional; deferred with P3b | in-game | - | 11 |
 | R3W-27 | Grep gates: rival store names and the loade... | S | R3W-05, R1-06 | - | - | - | no | R3W-08 | merged #3533 |
 | R3W-28 | Source gate: what the rival lane never calls | S | R3W-09 | - | - | - | no | - | merged #3535 |
-| R3W-29 | Headless byte-identity test | M | R3W-08, R3W-11, R3W-23, T-01, T-16 | - | - | - | no | - | 11 |
-| R3W-30 | In-game isolation category | M | R3W-18, R3W-20, R3W-24 | - | - | - | in-game | - | 12 |
+| R3W-29 | Headless byte-identity test | M | R3W-08, R3W-11, R3W-23, T-01, T-16 | - | - | - | no | - | merged #3567 |
+| R3W-30 | In-game isolation category | M | R3W-18, R3W-20, R3W-24 | - | - | - | in-game | - | merged #3567 |
 | R3W-31 | Whole-save harness lane | - | dropped: work moved to T-27 | - | - | - | - | - | - |
 | R3W-32 | Per-frame cost check | S | R3W-14 | - | T-47 (the scale folder) | - | in-game | - | merged #3548 |
 | R3W-33 | A foreign lane's ghost gives its own map pose | S-M | P3-05, R3W-17 | - | - | - | in-game | - | merged #3413 |
@@ -1317,23 +1317,23 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | R3W-27 | Grep gates: rival store names and the loade... | merged #3533 |
 | T-27 | Lane RACE-4-isolation-whole-save | 7 |
 | R3W-10 | Lazy open budget and payload lifetime | merged #3533 |
-| R3W-11 | Leftovers held at their last moment | 8 |
+| R3W-11 | Leftovers held at their last moment | merged #3567 |
 | R3W-13 | Show or hide a rival (reader side) | merged #3535 |
 | R3W-14 | A5: one ghost budget for both engines | merged #3540 |
 | R3W-15 | A5: per-trajectory style | merged #3537 |
-| R3W-22 | Removal and replacement at scene load | 8 |
+| R3W-22 | Removal and replacement at scene load | merged #3567 |
 | R3W-28 | Source gate: what the rival lane never calls | merged #3535 |
-| R3W-12 | Launch areas kept clear | 9 |
+| R3W-12 | Launch areas kept clear | merged #3567 |
 | R3W-16 | Labels on rival ghosts in flight | merged #3537 |
 | R3W-18 | `RivalMapPresence` | merged #3540 |
 | R3W-32 | Per-frame cost check | merged #3548 |
 | R3W-19 | "Whose ghost" answers for rivals | merged #3543 |
-| R3W-23 | Rival flag records | 10 |
+| R3W-23 | Rival flag records | merged #3567 |
 | R3W-20 | Tracking Station composition | merged #3543 |
-| R3W-24 | Plaque replicas in flight | 11 |
-| R3W-29 | Headless byte-identity test | 11 |
-| R3W-25 | Reading a rival plaque | 12 |
-| R3W-30 | In-game isolation category | 12 |
+| R3W-24 | Plaque replicas in flight | merged #3567 |
+| R3W-29 | Headless byte-identity test | merged #3567 |
+| R3W-25 | Reading a rival plaque | merged #3567 |
+| R3W-30 | In-game isolation category | merged #3567 |
 
 ### F.9 MS-5 Messages and the finished window (6 tasks, 1 merged; left: waves 7 to 9)
 

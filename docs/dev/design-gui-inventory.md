@@ -13,6 +13,12 @@ MP-RACE-NOTES): the Multiplayer section of Settings (3.8) gains a line and the b
 player's name in the Space Race window (3.7d) says what is wrong with their shared files, and dates get the mark `<`.
 All of it in a running multiplayer game only. No window, dialog, overlay or message.
 
+SURFACE CHANGE 2026-12-23, a rival's flag can be read (owner ruling 2026-11-15, multiplayer plan R3W-24 and
+R3W-25, todo MP-RIVAL-FLAGS): in a running multiplayer game, a click within 50 m on a rival's flag opens STOCK's own
+plaque dialog (`KSP.UI.Screens.Flight.Dialogs.FlagPlaqueDialog`) with the rival's site name, plaque text and a last
+line `Planted by <kerbal> (<player>)`. The flag is an object in the world, not an overlay. No Parsek window, dialog,
+message or control.
+
 SURFACE CHANGE 2026-12-23, a first changed hands (owner ruling 2026-11-15, multiplayer plan R4-07, todo
 MP-RACE-MESSAGES): one screen message producer joins (3.14, **118** producers, was 117), in a running
 multiplayer game only. No window, dialog, overlay or control.

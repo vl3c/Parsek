@@ -105,12 +105,12 @@ namespace Parsek.InGameTests
             foreach (RivalFlight start in flights)
             {
                 int count = 0;
-                double end = start.EndUT;
+                double end = start.FlightEndUT;
                 foreach (RivalFlight other in flights)
-                    if (other.Playable && other.StartUT <= start.StartUT && other.EndUT > start.StartUT)
+                    if (other.Playable && other.StartUT <= start.StartUT && other.FlightEndUT > start.StartUT)
                     {
                         count++;
-                        end = Math.Min(end, other.EndUT);
+                        end = Math.Min(end, other.FlightEndUT);
                     }
                 if (!start.Playable || count <= underWay)
                     continue;

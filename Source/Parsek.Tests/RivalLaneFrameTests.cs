@@ -181,7 +181,7 @@ namespace Parsek.Tests
                 RivalLaneFrame.ComputeFlags(flights, ut, Lead, AllShown, flags, verdicts);
 
             Assert.Equal(3, logLines.Count);
-            Assert.Contains("[RivalLane] lane verdicts: flights=2 new=2 play=1 unplayable=0 hidden=0 window=1 pending=0 not-drawn=0 ut=120.00", logLines[0]);
+            Assert.Contains("[RivalLane] lane verdicts: flights=2 new=2 play=1 unplayable=0 hidden=0 window=1 pending=0 not-drawn=0 far=0 ut=120.00", logLines[0]);
             Assert.Contains("[RivalLane] lane verdict player=ana rec=rec1 play->not-drawn ut=150.00", logLines[1]);
             Assert.Contains("[RivalLane] lane verdict player=ana rec=rec1 not-drawn->play ut=170.00", logLines[2]);
         }

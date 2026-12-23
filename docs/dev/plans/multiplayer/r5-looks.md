@@ -366,7 +366,7 @@ change it.
   `PlaybackTrajectoryStyle` (a sealed class; null means no style) and the engine arguments; R5-04
   and R5-05 own the sites. R3W-15 only supplies the rival lane's style source through this type,
   with a neutral placeholder color until R5-07 (OV-43). `LabelPrefix` has one format, `"<display
-  name> - "` (OV-45); the type stores the string and does not build it.
+  name>: "` (OV-45); the type stores the string and does not build it.
 - **Proof:** xUnit `PlaybackTrajectoryStyleTests` (immutability, null style resolves to the
   existing `ghostColor`, through an `internal static ResolveSphereColor`); a build under way
   keeps the options it began with, and one begun after a dropped build asks again; the engine suites
@@ -554,7 +554,7 @@ Lands only with R3W-26 (watching a live rival ghost).
   composition (R3W-20): build one `RaceLookDresser` per look in use and hand the rival engine an
   `IGhostBuildOptionsSource` that maps a flight to its player's look (from the rival store, which
   holds each rival's manifest from the cache, R3W-05); R3W-15's rival style source returns the
-  look's color (from `RaceLookTable`, R5-07) and `LabelPrefix = "<display name> - "` (OV-45) in
+  look's color (from `RaceLookTable`, R5-07) and `LabelPrefix = "<display name>: "` (OV-45) in
   place of the neutral placeholder. `RivalMapPresence` (R3W-18) already composes the map name
   through `GhostMapPresence.ComposeGhostVesselName` and sets the orbit color through R5-04's helper
   from its tick (OV-44), so the map and Tracking Station show `Ana: Kerbal X` and R3W-16's
@@ -849,5 +849,5 @@ light color stay the player's (owner, 2026-11-15).
    only. Recommendation: (a): colors are hard to tell apart for some players, and the
    Tracking Station list has no color.
    Answered (owner, 2026-11-15): (a), merged with r3w's label question (OV-45, OV-58): one
-   prefix format `LabelPrefix = "<display name> - "`; map and Tracking Station name
+   prefix format `LabelPrefix = "<display name>: "`; map and Tracking Station name
    `Ghost: Ana - Kerbal X`; floating label in flight `Ana - Kerbal X`, in the rival's color. Since 2026-12-23 both read `Ana: Kerbal X`.

@@ -301,6 +301,7 @@ namespace Parsek
                         FixedRotationAngleDeg = body.rotationAngle,
                     },
                     InverseRotThresholdAltitude = body.inverseRotThresholdAltitude,
+                    SphereOfInfluence = body.sphereOfInfluence,
                 };
             }
             return null;
