@@ -457,6 +457,17 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
+## ~~LAUNCH-PIECE-PROBE-MAP-LINE-UNTURNED: a probe that separated at launch is drawn on its recorded orbit on the map while its ghost flies the turned one~~ FIXED 2026-12-23 [FILED 2026-12-23 from flight IR-5 `2026-12-23_0815`; map, re-aim, low]
+
+- Seen: `launch piece turned: piece=5ca48c99 window=0 psi=36.0 segments=46`, then the Warn `PhaseFactory: parent-anchored child ... handed a re-aimed segment override`. The probe's map orbit and icon stood 36 degrees off its flight.
+- Cause: `MapRender/PhaseFactory.BuildPhaseChain` refused every replaced orbit list for a recording with a `ParentAnchorRecordingId` (a guard against drawing a solved Sun arc for such a child). Since the launch pieces turn, a separated probe is handed its own orbits turned. The phase chain is what the frame driver bakes on the map vessel, so both the flight map and the Tracking Station were wrong; `ChainAssembler` kept the turned list, which is also a `factory-parity` mismatch.
+- Fix: the guard lets a list through that is the recording's own, segment for segment, with only orbits not about the Sun turned (`PhaseFactory.IsOwnListTurned`; a turned launch piece and a turned later piece alike). Anything else is refused with the same Warn.
+- Only in this unreleased version (turned launches are new in it), so no CHANGELOG line.
+- Tests: `ReaimLaunchPieceTests.ASeparatedProbesMapOrbit_TurnsWithItsFlight_OnBothMaps` (the frame driver both scenes run, three recorded probes in two fixtures, windows 0 to 5), `PhaseFactoryTests.ParentAnchoredChild_TakesItsOwnTurnedOrbits_AndNoGeneratedList`.
+- Left: a flight that shows it (IR-5 again: the `launch piece turned: piece=5ca48c99` line and no `handed a re-aimed segment override` Warn).
+
+---
+
 ## REAIM-MOON-LAUNCH: a looped mission from the Mun or Minmus to another planet is not aimed, or is aimed with its start out of place [FILED 2026-12-22 from weakness W3a (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), step S5 of track S; BUILT 2026-12-22 for flights that start in orbit round the Mun or Minmus and from the Mun's ground, 2026-12-23 from Minmus's ground, switched off until its lane has flown; loop lanes V49M / V49K / V50M green 2026-12-23; no jump at Kerbin's edge from the Mun and from Minmus orbit BUILT 2026-12-23 and flown clean the same day; missions, re-aim, medium]
 
 - Owner ruling 2026-12-22: a looped ship from Minmus leaves "when Minmus is back in place" (up to 25 days off the best day, one launch per window).

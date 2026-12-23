@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using Parsek.Display;
+using Parsek.MapRender;
 using Parsek.Reaim;
 using Xunit;
 
@@ -348,6 +349,91 @@ namespace Parsek.Tests
             Assert.True(GhostMapPresence.IsSwitchedOnLaterPiece(piece, b.Committed[piece], units));
             Assert.Contains(lines, l => l.Contains("[INFO][Reaim]") && l.Contains("launch piece turned: piece="
                 + b.Committed[piece].RecordingId + " use=launch window=3"));
+        }
+
+        private sealed class OneGhostScene : IGhostMapScene
+        {
+            internal IPlaybackTrajectory Ghost;
+            internal int Index;
+            internal double UT;
+            internal GhostPlaybackLogic.LoopUnitSet Units;
+            public bool IsActive => true;
+            public double CurrentUT => UT;
+            public GhostPlaybackLogic.LoopUnitSet LoopUnits => Units;
+            public IReadOnlyCollection<uint> GhostPids { get; } = new[] { 77u };
+            public bool TryResolveGhost(uint pid, out IPlaybackTrajectory traj, out int idx)
+            {
+                traj = Ghost;
+                idx = Index;
+                return true;
+            }
+            public GhostTrajectoryPolylineRenderer.BodySurfaceProvider BodySurface => null;
+            public bool IsStarBody(string bodyName) => bodyName == "Sun";
+            public CelestialBody ResolveBody(string bodyName) => null;
+            public void DriveMapPresence(double currentUT) { }
+        }
+
+        /// <summary>
+        /// A probe that came off the ship at the launch planet: the orbit the flight map and the Tracking
+        /// Station bake on its map vessel is the turned one its ghost flies. The frame driver both scenes run
+        /// used to refuse a separated probe's turned list and bake its recorded orbit, psi off the ghost.
+        /// </summary>
+        [Theory]
+        [InlineData("duna-one-recorded", "6561c8eb")]
+        [InlineData("interbody-route-recorded", "527f25b4")]
+        [InlineData("interbody-route-recorded", "5ca48c99")]
+        public void ASeparatedProbesMapOrbit_TurnsWithItsFlight_OnBothMaps(string fixture, string probeId)
+        {
+            Built b = BuildAll(fixture).Single(x => x.Plan.DepartureTurnEligible
+                && x.Unit.MemberIndices.Any(m => x.Committed[m].RecordingId.StartsWith(probeId, StringComparison.Ordinal)));
+            ArmTurnedWindows();
+            int index = b.Unit.MemberIndices.Single(m => b.Committed[m].RecordingId.StartsWith(probeId, StringComparison.Ordinal));
+            Recording probe = b.Committed[index];
+            Assert.False(probe.IsDebris);
+            Assert.False(string.IsNullOrEmpty(probe.ParentAnchorRecordingId));
+            Assert.Contains(index, b.Plan.LaunchPieces.TurnedIndices);
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = lines.Add;
+            ParsekLog.VerboseOverrideForTesting = true;
+            int frame = 500, orbits = 0;
+            MapRenderTrace.FrameCounterOverrideForTesting = () => frame;
+            MapRenderTrace.ForceEnabledForTesting = true;
+            GhostMapPresence.ResetForTesting();
+            ShadowRenderDriver.Reset();
+            try
+            {
+                var scene = new OneGhostScene { Ghost = probe, Index = index, Units = UnitSet(b) };
+                for (long n = b.Plan.DepartureTurnNoRoomBeforeFirst ? 1 : 0; n <= 5; n++)
+                    foreach (OrbitSegment was in TrajectoryMath.CoalesceSameOrbitFragments(probe.OrbitSegments))
+                    {
+                        double ut = was.startUT + Math.Min(5.0, 0.5 * (was.endUT - was.startUT));
+                        if (was.endUT - was.startUT < 10.0
+                            || (b.Unit.LoiterCuts ?? new GhostPlaybackLogic.LoopCut[0]).Any(c => ut > c.StartUT && ut < c.EndUT)
+                            || ut > b.Plan.RecordedSoiExitUT)
+                            continue;
+                        frame++;
+                        scene.UT = LiveAt(b.Unit, n, Psi(n), ut);
+                        ShadowRenderDriver.RunFrame(scene);
+                        string at = string.Format(IC, "{0} window {1} ut {2:F0}", b.Name, n, ut);
+                        Assert.True(ShadowRenderDriver.TryGetFreshStockConicSeed(77u, frame, out OrbitSegment drawn, out string body), at);
+                        Assert.Equal("Kerbin", body);
+                        Assert.Equal(was.semiMajorAxis, drawn.semiMajorAxis);
+                        Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(
+                            drawn.longitudeOfAscendingNode - was.longitudeOfAscendingNode - Psi(n)), 6);
+                        orbits++;
+                    }
+            }
+            finally
+            {
+                MapRenderTrace.FrameCounterOverrideForTesting = null;
+                MapRenderTrace.ForceEnabledForTesting = false;
+                ShadowRenderDriver.Reset();
+                GhostMapPresence.ResetForTesting();
+            }
+            Assert.True(orbits >= 5, "orbits " + orbits);
+            Assert.Contains(lines, l => l.Contains("launch piece turned: piece=" + probe.RecordingId));
+            Assert.Contains(lines, l => l.Contains("factory chain rec=" + probe.RecordingId) && l.Contains("reaimed=True"));
+            Assert.DoesNotContain(lines, l => l.Contains("handed a re-aimed segment override") || l.Contains("factory-parity"));
         }
 
         [Theory]
