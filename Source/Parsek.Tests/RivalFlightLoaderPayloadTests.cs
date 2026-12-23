@@ -1096,7 +1096,7 @@ namespace Parsek.Tests
             string[] odd =
             {
                 "", " ", "x", "{", "}", "PART", "a = b", "= b", "PART = {", "// note", "PART // note", "PART {", "} PART", "{ }",
-                "\u00a0", "\u00a0PART", "\ufeff", "\u00e9t\u00e9", "\v", "PART\r", "{ // }", "a = b // c", "/", "PART (x)", "MODULE(y) z", "a (b) = c", "a =", "\t \t",
+                "\u00a0", "\u00a0PART", "\ufeff", "\u00e9t\u00e9", "\v", "PART\r", "{ // }", "a = b // c", "/", "PART (x)", "MODULE(y) z", "a (b) = c", "a =", "a = b\tc", "PA\tRT", "\t \t",
             };
             var random = new System.Random(20261223);
             int cut = 0;

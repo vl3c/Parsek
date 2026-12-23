@@ -4329,7 +4329,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The rivals in the flight scene (R3W-09): ParsekFlight owns the rival lane, which goes through the
         # race session, the store and the loader back to what the ghost code names, so the lane, its policy,
         # the store, the loader, the empty catalog and the pair of the session and its facade join: 510.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [510, 9, 4, 3, 2])
+        # The load in steps (R3W-10): the lane names the loader's PayloadLoad, so it joins: 511.
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [511, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4618,10 +4619,11 @@ class RealTreeSmokeTests(unittest.TestCase):
         # 435 -> 413, 413 -> 394).
         # The rival lane and what it brings (see above): six of the seven leave with the first cut, and the
         # empty catalog stays on the uncut side of all four (510 -> 465, 465 -> 436, 436 -> 414, 414 -> 395).
+        # The load in steps goes with the lane (511 -> 465).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
         # Both lines together (2026-12-22), without the lane: 499 -> 462, 462 -> 432, 432 -> 410, 410 -> 391.
-        self.assertEqual(first["sizeBefore"], 510)
+        self.assertEqual(first["sizeBefore"], 511)
         self.assertEqual(first["sizeAfter"], 465)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",

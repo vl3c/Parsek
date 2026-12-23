@@ -154,11 +154,14 @@ namespace Parsek
             return TryParse(firstPiece, out node, ref probe);
         }
 
-        /// <summary>Parses a later piece and puts its nodes behind those the craft has.</summary>
+        /// <summary>
+        /// Parses a later piece and puts its nodes behind those the craft has: copies, as the craft is,
+        /// because stock's copy turns a tab in a value into a space.
+        /// </summary>
         internal static void AddPiece(ConfigNode craft, string piece)
         {
             foreach (ConfigNode node in ConfigNode.Parse(piece).nodes)
-                craft.nodes.Add(node);
+                craft.nodes.Add(node.CreateCopy());
         }
 
         /// <summary>
