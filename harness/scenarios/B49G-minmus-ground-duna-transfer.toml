@@ -146,7 +146,9 @@ departBodyName               = "Minmus"
 parentBodyName               = "Kerbin"
 departParkMinPeriapsisMeters = 20000
 departParkMaxApoapsisMeters  = 100000
-departParkMaxEccentricity    = 0.05
+# The climb from the ground ends at 45.7 x 30.2 km (e 0.079, both attempts of 2026-12-23_0506);
+# MechJeb's return planner refuses only above e 0.2.
+departParkMaxEccentricity    = 0.10
 departPeriapsisMeters        = 150000
 departPeriapsisMinMeters     = 90000
 departPeriapsisMaxMeters     = 350000
