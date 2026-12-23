@@ -14,6 +14,10 @@ summary.txt
 # from one IS committed, under harness/fixtures/saves/ - the snapshot never is.
 *_save/
 *_save.harness-tmp/
+# A race lane keeps the copies its snapshotSaves names, its race folder and that folder's listing.
+*_save-*/
+*_race/
+*_race.listing.txt
 *.html
 *.html.tmp.*
 # Tier-runner output: per-invocation dated logs + the history.txt skim surface

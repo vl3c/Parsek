@@ -1545,14 +1545,18 @@ uses. A move places the KSC by its own origin point, which spike S4a measured, s
 sites' offsets in the table are taken from that measured origin.
 
 The ideal longitudes are where the sites would be if spacing were exact. The terrain survey
-of 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`, task S1) measured what
-is there:
+of 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`, task S1) and the fine
+scan of 2026-12-23 (spike S1b, 42 m between samples) measured what is there. The last column is how
+far the ground jumps at the edge of the levelled patch, at the 95th percentile; the stock KSC's own is
+251 m:
 
-| Site | Ideal point | Nearest usable ground | Its natural height |
-|------|-------------|-----------------------|--------------------|
-| 1 | 105.36 E: dry, rough upland | 106.7 E, 1.3 degrees away | about 135 m |
-| 2 | 15.36 E: open sea | 18.8 E, 3.4 degrees away (a plateau) | about 520 m |
-| 3 | 164.64 W: dry, rough highlands | 162.3 W, 2.3 degrees away | about 675 m |
+| Site | Ideal point | Its place | Its natural height | Step at the edge |
+|------|-------------|-----------|--------------------|------------------|
+| 1 | 105.36 E: dry, rough upland | 106.7 E, 1.3 degrees away | 135 m | 305 m |
+| 2 | 15.36 E: open sea | 18.8 E, 3.4 degrees away (a plateau) | 520 m | 520 m (the plateau ends at the sea) |
+| 3 | 164.64 W: dry, rough highlands | 166.56 W, 1.9 degrees away | 716 m | 157 m |
+
+Site 3 stood at 162.3 W until the scan, beside a mountain side: a step of 785 m.
 
 So every site can stand within 3.4 degrees of its ideal point, which keeps the sites opposite
 for every practical purpose (3.4 degrees is 36 km on the ground and about three and a half
@@ -1575,10 +1579,9 @@ footprint; the same latitude as the KSC, so every player launches into the same 
 with the same rotation speed; room for the full footprint at the KSC's orientation (pad to
 the east); and the same terrain patch data in every game. The survey alone cannot give the
 exact spots: its fine grid does not cover them all, its fine step is about 262 m, and none of
-its rows lies on the KSC's latitude (-0.074). Spike S1b scans that row at about 40 m around
-each spot and checks that the whole footprint is dry. Spike S4b has already stood the space center
-on all three spots at the KSC's latitude (2026-12-22): the 3 x 3 km under the buildings is dry and
-within 30, 15 and 2 m of the level the buildings stand at.
+its rows lies on the KSC's latitude (-0.074). Spike S1b's scan read that row at about 40 m around
+each spot and picked the places above: the whole footprint is dry at each. The space center has stood
+at all three spots at the KSC's latitude (spike S4b, 2026-12-22; site 3 then still at 162.3 W).
 
 **Slot assignment.** A human player takes the first free slot in the order 0, 1, 2, 3: two
 players are opposite each
@@ -1691,23 +1694,21 @@ in every game.
 pad (a circle around the pad's spawn point) and the runway (the whole strip, not only its
 threshold), and for each stock alternate site its pad or airstrip, each with a margin.
 Proposed sizes: 100 m around a pad; the strip's own length and width plus 50 m around a
-runway. The exact numbers come with the sites' final coordinates (spike S1b). Because they are in
+runway. Because they are in
 the site table, every game agrees on them. (The table built first, 2026-12-22, holds the four sites'
 areas only; the task that keeps launch areas clear, R3W-12, decides how the stock alternate sites'
 areas join it.) They are the exclusion areas of section 7.7.
 
 **Equal science at every site.** The KSC area and its buildings are science locations of
 their own (the KSC biome and the building mini-biomes), worth real science in the first hours
-of a Science or Career race. Every player must find the same ones at their home site. Stock
-names the place a landed vessel stands at from tags on the colliders and triggers of the KSC
-(the pad, the runway, the grounds and each building), and the experiment biome reads that
-name before it reads Kerbin's biome map. So the KSC area, like the building mini-biomes, is
-most likely named by those tags and moves with the working space center; the terrain
-survey's read of the biome map finds no KSC biome at the KSC's longitudes. Spike S2 settles
-it at a moved site. If the KSC names follow the move, nothing more is needed; if part of the
-KSC area does come from the biome map, a biome override in a radius around each player's
-home site gives it there. Until S2 has run, treat this as the main fairness risk of Science
-and Career races.
+of a Science or Career race. **For the player: your own space center gives the same science
+wherever it stands.** Stock names the place a landed vessel stands at from tags on the colliders
+and triggers of the KSC (the pad, the runway, the grounds and each building), and an experiment on
+the ground reads that name before it reads Kerbin's biome map. The tags are part of the space center
+and move with it. Flown at sites 1, 2 and 3 on 2026-12-23 (spike S2): a craft on the home pad is at
+`LaunchPad`, on the grounds at `KSC`. So no biome override is built. Low flight over a site reads the
+biome of the land around it, at the stock KSC too. A scenery copy has no tags, so it gives the biome
+of its ground and nothing else.
 
 **What is not equal, said plainly.** The sites share a latitude, so every player launches
 into the same inclination with the same rotation speed, and interplanetary windows are the
@@ -1731,31 +1732,38 @@ single-player save can share one session of the game. Moving it while a Space Ce
 does not work (the camera stays behind), so Parsek never does. No recovery and no career needs
 converting.
 
-What holds the stock position and must follow the move: the stock space center object caches its latitude, longitude and surface
-normal once at start, and every stock reader of that cache (recovery value, survey
-contracts, the warp to the next morning, the distance records, random surface points,
-music) reads it through that one object, so one refresh serves them all; the KSC city,
-moved along the equator, turns about its own up axis by the longitude change unless its
-final angle is corrected; both kinds of stock spawn point cache their position, each launch
-site's and each space center facility's (stock refreshes the second only on a facility
-level change); the CommNet home station caches its position when the network starts; the Space Center
-camera keeps the height it has above the stock KSC, 55 to 490 m too high at the other sites, so
-Parsek lowers it by the difference in every Space Center scene; the launch points exist only once the
-new scene is up, so the caches are read again then;
-Parsek holds the stock pad and runway coordinates as four constants and caches the circles
-of the other stock launch sites for the life of the process once a read is complete, with no
-reset (prerefactor P1). That cache needs nothing when the space center moves: stock keeps the
-KSC's own pad and runway in a list of their own, which the cache does not read (decompiled,
-2026-12-22). (The two single-player defects of the launch-area rule, a longitude wound past the
-date line and a partial read of the stock sites kept until the game restarts, are already
-fixed in base Parsek.) Last, the flattening patches: each is a copy of the stock KSC's own patch, and
-adding or removing them takes one restart of the terrain (about 1.3 seconds, inside the load). Site
-0's stock patch stays where it is in every game, and every race save, whatever its home site, adds
-the patches of sites 1 to 3.
+What a move changes, at the scene request except where it says otherwise (as built, R2-03 to R2-07 and R2-16):
 
-**What does not match yet.** The buildings' grass plates are pale and stand out against the darker
-grass of the other sites, most at site 1; recolouring them is a later polish step. The map and the
-Tracking Station go on showing the stock KSC painted into Kerbin's surface.
+- *The space center object*, by the three numbers stock places it from (radial, height, final angle).
+  Stock places it from them again whenever it starts Kerbin's terrain, so the next scene builds around
+  the new place. The final angle takes off the turn the city would make about its own up axis.
+- *What stock remembers of the place*: the space center's latitude, longitude and surface normal, which
+  every stock reader takes through that one object (recovery value, survey contracts, the warp to the next
+  morning, the distance records, random surface points, music); the launch points; the space center's
+  ground stations. Each is turned by the site's shift in longitude, the launch points and stations are raised by
+  its height above the stock KSC's ground, and all are taken back the same way. None is read from the objects again: a launch point has no object while a scene
+  changes, and in a flight near another planet the objects' positions are rounded to hundreds of metres.
+- *Parts stock holds outside the space center object.* While a Space Center is open stock takes the
+  carrier of its camera out and puts it back at the scene request. A race save's sites are set up just
+  before that, so such parts are put back first; else a load from one Space Center straight into a race
+  leaves the camera 120 m low.
+- *The Space Center camera* keeps the height it has above the stock KSC, 55 to 490 m too high at the
+  other sites. Parsek lowers it in every Space Center scene and places it at once, because the camera
+  does not move by itself while a dialog is open.
+- *The ground*: each of sites 1 to 3 is a copy of the patch that flattens the stock KSC, with another
+  place, angle and height. Site 0's stock patch stays where it is in every game, and every race save,
+  whatever its home site, has all three copies. No terrain restart is needed: stock starts the terrain
+  and reads its list of patches at every Space Center and every flight. Stock's patch also answers height
+  queries on the far side of the planet, where another site stands, so a copy refuses those.
+- *The scenery copies*, built last. A copy is drawn only from as near as stock draws the real space
+  center; from orbit it would else show through the planet.
+- *The grass plates* under the buildings are part of their models and coloured for the stock KSC's
+  ground. The other sites' ground is darker, so each site's row in the table has a factor for the
+  plates' colour, laid over the space center and its copies without changing a stock material. A building that stock loads
+  or upgrades later gets it at that moment.
+
+Parsek's own readers of the place (single player's 50 m circles and the ghost hidden inside them) take it
+from the live object, so they follow it; Parsek holds no second home position (R2-05). The map and the Tracking Station go on showing the stock KSC painted into Kerbin's surface.
 
 The whole set is applied or undone at the scene load request, before the next scene is built. The
 one scene request handler, `ParsekRaceBoot.OnSceneRequest`, calls `RaceSites.Reconcile` on every
@@ -2098,13 +2106,13 @@ Rival ghosts play at the game dates they were recorded, against the local player
   This extends a rule single player already has: a flight that ends parked on the KSC pad or
   runway threshold, or on a stock alternate site, is retired and never becomes a real vessel
   (`SpawnCollisionDetector.DecideLaunchSiteEndOfFlightRetirement`, 50 m circles: the KSC
-  pad and the runway's west threshold are constants there, the other launch sites come from
+  pad and the runway's west threshold come from `LiveHomeSpaceCenter`, the other launch sites from
   `LaunchSiteExclusionZones`). The race rule is wider (whole runways, all four sites, flags) and applies
   to what is SHOWN. Both use one pure shape test over plain coordinates (a
   circle or a strip, longitude wrapped), each with its own areas: single player keeps its
   50 m circles, the race passes the site table (prerefactor P1). In a race save the
-  single-player circles must follow the moved home site (measured by S4b: until they do, they stay
-  918 to 1871 km away at the stock pad).
+  single-player circles follow the moved home site, because they are read from the live space center
+  (R2-05, flown at sites 1, 2 and 3 on 2026-12-23).
 
   While a rival's flight is being replayed its ghost is shown wherever it is, launch areas
   included: a launch has to start on a pad, and a ghost cannot block anything. The first
@@ -3362,12 +3370,12 @@ running game.
 | Idea | Finding | Still to prove (spike) |
 |------|---------|------------------------|
 | Launch from another place | Stock has a launch-site mechanism: `LaunchSite` (public constructor) and `PSystemSetup.AddLaunchSite` (public); the stock alternate sites use it | Not needed for the home site if the working KSC is moved |
-| Move the working KSC | `SpaceCenter` reads its position from its transform at `Start` (private latitude, longitude, surface normal); the flatten patch is a `PQSMod_MapDecalTangent` with public position, radius and absolute offset; the KSC is a `PQSCity`. KSCSwitcher and Kopernicus move all three on 1.12. A race moves the space center object and leaves the stock patch at site 0, adding the patches of sites 1 to 3 (7.3). What also caches the old place: the city's longitude rotation, the facility spawn points (`PSystemSetup.SpaceCenterFacility.SpawnPoint`, refreshed only on a level change), every reader of the space center's cached position (survey contracts, morning warp, records, random surface points, music) and `CommNetHome` | PROVEN 2026-12-22 (S4a, S4b), at a scene request, at all three sites: launch points within 1.35 m, recovery in full, moving back exact to the bit. A move inside a loaded scene fails. Left for the tasks that build it: the shape of the ground point by point, a launch from the Space Center's own window |
-| The Space Center camera at the home site | `SpaceCenterCamera2` finds its start position by a named transform under Kerbin's surface (`pqsName`, `initialPositionTransformName`), which is part of the KSC object that moves; `altitudeInitial` is public. KSCSwitcher resets this camera after a move | PROVEN 2026-12-22 (S4b): 55, 363 and 488 m off as stock leaves it, at most 1.2 m after lowering it by the height difference. One reading of 55.5 m at site 1 after a runway recovery is not explained; the task that builds it looks again |
-| Exact KSC copies as scenery | Kerbal Konstructs clones the stock KSC buildings at run time as static objects | PROVEN 2026-12-22 (S5): the hierarchy cloned at the fully built level, from each facility's last `UpgradeLevel.facilityPrefab` rather than the live KSC (which shows the local levels and registers duplicate ids), stripped of facility, click and destruction behaviour before `Awake`, the colliders kept without the tags stock reads. Costs in 15.13. Left for the task that builds it: a crash that surely hits a copy, daylight pictures of every site |
+| Move the working KSC | `SpaceCenter` reads its position from its transform at `Start` (private latitude, longitude, surface normal); the flatten patch is a `PQSMod_MapDecalTangent` with public position, radius and absolute offset; the KSC is a `PQSCity`. KSCSwitcher and Kopernicus move all three on 1.12. A race moves the space center object and leaves the stock patch at site 0, adding the patches of sites 1 to 3 (7.3). What also caches the old place: the city's longitude rotation, the facility spawn points (`PSystemSetup.SpaceCenterFacility.SpawnPoint`, refreshed only on a level change), every reader of the space center's cached position (survey contracts, morning warp, records, random surface points, music) and `CommNetHome` | PROVEN 2026-12-22 (S4a, S4b), at a scene request, at all three sites: launch points within 1.35 m, recovery in full, moving back exact to the bit. A move inside a loaded scene fails. BUILT (R2-03 to R2-05) and flown at sites 1, 2 and 3 on 2026-12-23; 7.3 lists everything that follows the move |
+| The Space Center camera at the home site | `SpaceCenterCamera2` finds its start position by a named transform under Kerbin's surface (`pqsName`, `initialPositionTransformName`), which is part of the KSC object that moves; `altitudeInitial` is public. KSCSwitcher resets this camera after a move | PROVEN 2026-12-22 (S4b): 55, 363 and 488 m off as stock leaves it, at most 1.2 m after lowering it by the height difference. One reading of 55.5 m at site 1 after a runway recovery was the dialog after it, which holds the camera still; the built version places the camera at once |
+| Exact KSC copies as scenery | Kerbal Konstructs clones the stock KSC buildings at run time as static objects | PROVEN 2026-12-22 (S5): the hierarchy cloned at the fully built level, from each facility's last `UpgradeLevel.facilityPrefab` rather than the live KSC (which shows the local levels and registers duplicate ids), stripped of facility, click and destruction behaviour before `Awake`, the colliders kept without the tags stock reads. Costs in 15.13. BUILT (R2-06, R2-07) and flown on 2026-12-23: a craft stood on the pad of every copy |
 | Same terrain in every game | The patch is data on a PQS mod; the same patch data gives the same heights | PROVEN 2026-12-22 (S5): 150 heights are the same to the last bit in every process and on two installs; a second machine is a cross-check |
-| Dry land on the equator | MEASURED 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`): half the KSC latitude is dry, and there is dry ground within 3.4 degrees of each ideal point, at 135 m, about 520 m and about 675 m. The eastern quarter point itself is open sea. No fine survey grid covers the three spots (the fine step is about 262 m) and no survey row is at the KSC latitude (-0.074) | Site height is decided (natural height). Remaining: S1b scans the KSC latitude at about 40 m around the three spots for the exact coordinates and checks that the whole footprint is dry |
-| KSC science at every site | Building mini-biomes are tag-based (`MiniBiome`), so they should follow the buildings. Stock names the landed-at place from collider and trigger tags (`Part.SetLandedAt`), and the experiment biome reads that name first (`ScienceUtil.GetExperimentBiome`), so the KSC area is probably named by tags too; the survey's biome read finds no KSC biome at the KSC's longitudes | S2: prove both at a moved site; a biome override is designed only if S2 shows the KSC area is read from the biome map; prove the scenery copies give none |
+| Dry land on the equator | MEASURED 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`): half the KSC latitude is dry, and there is dry ground within 3.4 degrees of each ideal point, at 135 m, about 520 m and about 675 m. The eastern quarter point itself is open sea. No fine survey grid covers the three spots (the fine step is about 262 m) and no survey row is at the KSC latitude (-0.074) | Site height is decided (natural height). None: S1b's scan of the KSC latitude (2026-12-23) settled the places, each with a dry footprint (7.3; site 3 is now at 716 m) |
+| KSC science at every site | Building mini-biomes are tag-based (`MiniBiome`), so they should follow the buildings. Stock names the landed-at place from collider and trigger tags (`Part.SetLandedAt`), and the experiment biome reads that name first (`ScienceUtil.GetExperimentBiome`), so the KSC area is named by tags too; the survey's biome read finds no KSC biome at the KSC's longitudes | PROVEN 2026-12-23 (S2, flown at sites 1, 2 and 3): the pad and the grounds read `LaunchPad` and `KSC` at the moved site, a scenery copy gives none; no biome override is built |
 | The shared launch sites | All stock alternate launch sites belong to Making History; a game without it has none (`LaunchSiteExclusionZones` already checks for the expansion) | None; it is a race setting (7.3) |
 | The race mark survives an older build | Stock holds each scenario node as data and writes it back; a node whose module type is not installed is kept the same way (decompiled, 2026-12-22: `Game(ConfigNode)`, `ProtoScenarioModule(ConfigNode)`; 6.2) | None by a spike; an in-game test saves and reloads the mark |
 | Four stock looks | `ProtoCrewMember.KerbalSuit` has Default, Vintage, Future, Slim; Vintage and Future belong to the DLCs; per kerbal the suit, the combo id and the light color are saved | S3: confirm each look in game and pick the four UI colors. The suit picker's one opener and its suit, helmet and light controls are known by decompile; the task that blocks the picker (plan, looks phase) re-checks them and proves the block in game (7.4) |
@@ -3378,7 +3386,7 @@ running game.
 | Create a save from code | `GamePersistence.CreateNewGame(name, mode, parameters, flag, scene, facility)` is public and is what the stock New Game dialog calls | PROVEN 2026-12-22 (S6): a game is created from the dialog with the edited difficulty, a bad folder is refused and leaves no save, and Continue returns to the game. The stock difficulty panel opens from the dialog and hands back every change; the object it hands back is the one to use, because a preset or Cancel replaces the one it was given |
 | Milestones in every mode | `ProgressTracking` is added to every new game, Sandbox included; Parsek's recorder writes a milestone event in every mode | None |
 | Readable rival flags | `FlagSite` exposes Read Plaque, Take Down and Pick Up as separate part events, but a real flag is a saved vessel whose placed state re-enables taking it down, and the plaque is readable only from within 2 m on EVA. A replica (flag model, click target, the stock plaque dialog) avoids all of that. The stock `flag` part has a prefab with its model, which stock's `FlagSite.CreateFlag` instantiates, so the replica is an ordinary ghost clone; the dialog's entry `FlagPlaqueDialog.Spawn(string, string, Callback)` is public, static and shows the text it is given (decompiled, 2026-12-22) | S7: look at the clone; open the stock plaque dialog with supplied text (if it cannot, one small Parsek popup, owner 2026-11-15, 7.7); decide the click range |
-| Launch areas stay clear | Parsek already retires a flight that ends parked on the KSC pad, the runway threshold or a stock alternate site (50 m circles: the KSC pad and runway threshold are constants in `SpawnCollisionDetector`, the other launch sites are read from `PSystemSetup` by `LaunchSiteExclusionZones`); a rival end state is only a ghost, so not showing it is a filter at the rival store | None: the pads and runways move with the space center (S4b); their final coordinates come with S1b |
+| Launch areas stay clear | Parsek already retires a flight that ends parked on the KSC pad, the runway threshold or a stock alternate site (50 m circles: the KSC pad and runway threshold are read from the live space center by `LiveHomeSpaceCenter`, the other launch sites are read from `PSystemSetup` by `LaunchSiteExclusionZones`); a rival end state is only a ghost, so not showing it is a filter at the rival store | None: the pads and runways move with the space center (S4b), whose places are settled (S1b) |
 | Cheat disclosure | `CheatOptions` holds the stock cheat switches as public static fields; hack gravity is not one of them but the state of the `HackGravity` debug widget, whose switch Parsek refuses. The stock teleport buttons lead into teleport test mode, which marks nothing (7.12). The debug menu's ACTIONS (set orbit, set position, add science, unlock technology, max tech, max facilities, the console's currency sets) are not switches, no "fill resources" action is among the 1.12.5 cheat types (S9 confirms it in game), and Max Progression and the console complete milestones through `ProgressNode.CheatComplete()` | S9: which of those actions and completions a mod can observe |
 | One tree and one set of part values in every game | `GameParameters.CareerParams.TechTreeUrl` names the tree file (default `GameData/Squad/Resources/TechTree.cfg`), but stock's `RDTechTree.LoadTechTree(path, list, loadFromDatabase)` reads the game database's `TechTree` nodes first (`GetTechNodesFromDB`, which takes every such node) and the file only when there are none, so a tree mod that patches the database wins. A node's keys are `id`, `cost`, `anyToUnlock`, `hideEmpty` and `Parent { parentID }`; a part's are `AvailablePart.TechRequired` and its entry cost (`entryCost`, through the public static `AvailablePart.EntryCostGetter`). Part upgrades are `PARTUPGRADE` nodes (`PartUpgradeHandler.Upgrade`: `techRequired`, `entryCost`), named from a part module's `UPGRADES`. Experiments are `EXPERIMENT_DEFINITION` nodes (`ScienceExperiment.baseValue`, `scienceCap`, `dataScale`); a body's multipliers are `CelestialBody.scienceValues` (`CelestialBodyScienceParams`). `PartLoader.LoadedPartsList` is public and holds every part at the main menu, its name already in dot form and its `partUrl` naming its folder (`SquadExpansion/MakingHistory`, `SquadExpansion/Serenity`) | PROVEN 2026-12-22 (S6): the tree read at the main menu equals the R&D building's (63 nodes), and the check there found a planted tree change and a planted part change and nothing else. ReStock leaves cost, mass and thrust alone but moves the attach points of four stock parts and changes a few modules, and both versions count (owner, 2026-12-22, Q-27, 13.A). ReStock+ adds 124 parts and also changes three stock ones (one tank's cost and fuel, one engine's gimbal range, a decoupler on the escape tower), so the table keeps every known version of a part. 36 stock parts have variants that change values, 61 with ReStock+. BUILT 2026-12-22 (plan task R1-19) and proven on a made-up game; left: the three dumps on the owner's PC that make the first table |
 | Joining later | Nothing game-side: a join writes one new subfolder; all four sites exist in every game from the start | None |
@@ -3526,11 +3534,8 @@ so none was asked; the owner can overrule any of them.
    and uncrewed firsts differ (7.9). They want a play test before they are frozen under a
    `ladderId`. The first table assumes Jool at 3 (flyby, orbit, return from orbit), the Sun
    left out, and one "kerbal on the surface" step worth 1.
-2. **The exact coordinates of the three new sites.** Their height is decided (natural
-   height, 7.3). What remains is spike S1b: a scan of the KSC latitude at about 40 m around
-   106.7 E, 18.8 E and 162.3 W to pick the exact spot where the whole footprint is dry at
-   the KSC's orientation, and a look at what water lies near each. Biomes near each spot
-   come from the stock biome function in the game (spike S2), not from the survey's data.
+2. **The exact coordinates of the three new sites.** Decided 2026-12-23 by spike S1b's scan: the
+   table in 7.3.
 3. **Targeting rival ghosts.** Decided: allowed, like the player's own ghosts (owner,
    2026-11-15; 13.A).
 4. **How deep verification goes.** The flight exists and covers the date (the first build),
@@ -4141,7 +4146,7 @@ with no behavior change, proven by the existing suites and lanes.
 
 | Id | Change | Size | Why |
 |----|--------|------|-----|
-| P1 | One source for "where is the working space center": a `HomeSpaceCenter` value in `Source/Parsek/Core/HomeSpaceCenter.cs` (pad, runway threshold, and a version for caches to key on) that returns the stock numbers, read by the KSC circles in place of the four constants in `SpawnCollisionDetector` (the constants stay as aliases of the stock numbers); one pure launch-area shape test (`LaunchAreaGeometry.Contains` in `Source/Parsek/Core/LaunchArea.cs`: circle or strip, longitude wrapped, taking over the wrapped distance base Parsek already computes) that single player's 50 m rule calls; the launch-site circles `LaunchSiteExclusionZones` caches for the process (the stock launch sites other than the KSC's own pad and runway) are dropped when the home version changes and at the main menu. The runway end, the strip half-width, the method a race sets the value through, and the version key of `LaunchSiteOnlyGhost`'s cache (today keyed on the store's version only) come with the sites phase and the measured numbers of S4, because a member with no production caller may not land (15.14) | M | The home site moves in a race save; launch areas (7.3, 7.7) |
+| P1 | One source for "where is the working space center": a `HomeSpaceCenter` value in `Source/Parsek/Core/HomeSpaceCenter.cs` (pad, runway threshold, and a version for caches to key on) that returns the stock numbers, read by the KSC circles in place of the four constants in `SpawnCollisionDetector` (the constants stay as aliases of the stock numbers); one pure launch-area shape test (`LaunchAreaGeometry.Contains` in `Source/Parsek/Core/LaunchArea.cs`: circle or strip, longitude wrapped, taking over the wrapped distance base Parsek already computes) that single player's 50 m rule calls; the launch-site circles `LaunchSiteExclusionZones` caches for the process (the stock launch sites other than the KSC's own pad and runway) are dropped when the home version changes and at the main menu. The runway end, the strip half-width, the method a race sets the value through, and the version key of `LaunchSiteOnlyGhost`'s cache (today keyed on the store's version only) come with the sites phase and the measured numbers of S4, because a member with no production caller may not land (15.14). As built no race sets the value: `LiveHomeSpaceCenter` (#3463, for KSC Switcher) reads the live space center and gives a new version when it moves, `LaunchSiteOnlyGhost` keys on that version, and the runway end and half-width are in `SiteTable.cs` | M | The home site moves in a race save; launch areas (7.3, 7.7) |
 | P2a | The catalog port: `IPlaybackCatalog` in the `Recording` module (`Source/Parsek/Recording/IPlaybackCatalog.cs`, with the own-lane `RecordingPlaybackCatalog` beside it): find a recording by id, find the tree holding an id, the pending tree, each lookup a named variant. The variants of the tree lookup and the by-id lookups in the engine, the positioner, the anchor resolvers, the flight anchor context builder and the map state vectors call it, each keeping its search order. The empty catalog `RecordingPlaybackCatalog.None` lands with the rival lane, its first caller | M | The rival lane (15.6) |
 | P2b | Lane state: the orbit cache, the ghost position entries, the log-once sets, the watch query and the loop-unit lookup move from `ParsekFlight` fields into one per-lane object (`Source/Parsek/Controllers/ParsekFlightPlaybackLane.cs`) handed to the positioner (about 60 references to 14 members) and to the late-update helpers of `ParsekFlightPlaybackHost`. Three pull requests, merged one after the other with nothing between | M | Two lanes in one flight scene (15.6). The largest one |
 | P2c | `LoopSyncParentIdx` loses its setter on `IPlaybackTrajectory` (the getter stays; `Recording` keeps its setter for the optimizer); the engine gets its own diagnostics sink (`Source/Parsek/Ghost/GhostPlaybackDiagnosticsSink.cs`) and a per-frame spawn budget, `GhostSpawnFrameBudget` (`Source/Parsek/Ghost/GhostSpawnFrameBudget.cs`), that two engines can share; an engine resets only a budget it owns | S | An immutable `RivalFlight` (15.5); two engines in one scene |
@@ -4246,7 +4251,7 @@ can be:
 | A sync tick on the main thread | The shared copy of a trajectory or a ghost snapshot is made and hashed once per version of the recording: the own mirror's index finds it again by the hash the save already recorded for its sidecar. The long proofs of each flight's files travel in the tree files, once, so a standing carries one short row per recording (6.1). The board is a table of at most four players by about a hundred milestones. The no-retakes rule and the chain check read the kept standings (6.3), not the whole history |
 | During a flight | No polling, no import. One export after a commit: the public state is built in memory and the file copy is the copy step's work (15.9); while the copy step runs on the main thread, an export in flight writes the own mirror only and the copy-out waits until after the flight |
 | Opening a rival's flight | Reading and rebuilding one big craft (92 parts, 171 stretches) takes 40 to 60 ms, about 30 of them stock's own reading of the craft file. So the work is spread over several frames and no frame stalls for it |
-| Scenery | Three building sets, always fully built and all built at the load. Measured (S5, 2026-12-22): 20 ms for the three plus one terrain restart of about 1.3 s, under 4 MB, and no measurable frame time |
+| Scenery | Three building sets, always fully built and all built at the load. Measured (S5, 2026-12-22): 20 ms for the three and no terrain restart (R2-03), under 4 MB, and no measurable frame time |
 | Disk | The rival cache holds what each rival's applied standing names plus the kept standings; the shared folder holds, per player, the kept standings, and the tree and flight files of the 3 newest and of the last one before the end date (6.3) |
 
 ### 15.14 Existing gates the feature has to satisfy
@@ -4270,9 +4275,8 @@ itself. Named here so the phase plans carry them, not discover them:
 - A new file in `Core` (`HomeSpaceCenter`, `LaunchArea`, `SafeFileId`, the A5 types) also
   moves the architecture suite's count of `Core` files (`test_phase_two_catch_all_count`)
   and its kernel list (`test_kernel_files_resolve_to_core`), in the same commit.
-- The "statics written by another production type" ratchet: the home space center value of
-  P1 is set by `RaceWorld`, so it is set through a method of its own type, never as a static
-  field another type writes; the same holds for every static of the feature.
+- The "statics written by another production type" ratchet: a static of the feature is set
+  through a method of its own type, never as a static field another type writes.
 - The uncalled-method ratchet: a production method that only tests call counts as uncalled,
   and that count may not rise. So `RaceCore` does not land ahead of its shell as a pure
   library: each piece arrives with a thin production caller in the same change.

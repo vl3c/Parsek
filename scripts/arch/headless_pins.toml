@@ -29,14 +29,14 @@ top_things = [
     { thing = "game:UnityEngine.UI.Button", count = 6 },
 ]
 modules = [
-    { name = "RaceCore", headless = true, methods = 424, reachMethods = 3, directMethods = 0, instructions = 21189, reachInstructions = 288, directInstructions = 0, leaks = 0 },
+    { name = "RaceCore", headless = true, methods = 425, reachMethods = 3, directMethods = 0, instructions = 21227, reachInstructions = 288, directInstructions = 0, leaks = 0 },
     { name = "Core", headless = true, methods = 316, reachMethods = 16, directMethods = 6, instructions = 15865, reachInstructions = 911, directInstructions = 264, leaks = 14 },
     { name = "LogIO", headless = false, methods = 317, reachMethods = 27, directMethods = 17, instructions = 12849, reachInstructions = 1534, directInstructions = 987 },
     { name = "RaceExport", headless = false, methods = 103, reachMethods = 8, directMethods = 1, instructions = 6206, reachInstructions = 1027, directInstructions = 14 },
     { name = "Trajectory", headless = true, methods = 377, reachMethods = 63, directMethods = 50, instructions = 27298, reachInstructions = 5187, directInstructions = 2247, leaks = 80 },
     { name = "Missions", headless = true, methods = 1396, reachMethods = 139, directMethods = 58, instructions = 126854, reachInstructions = 26558, directInstructions = 4873, leaks = 174 },
     { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9617, reachInstructions = 2405, directInstructions = 0, leaks = 5 },
-    { name = "RaceWorld", headless = false, methods = 304, reachMethods = 72, directMethods = 54, instructions = 16009, reachInstructions = 4597, directInstructions = 3297 },
+    { name = "RaceWorld", headless = false, methods = 311, reachMethods = 78, directMethods = 60, instructions = 16306, reachInstructions = 4875, directInstructions = 3575 },
     { name = "Reaim", headless = true, methods = 477, reachMethods = 48, directMethods = 25, instructions = 34076, reachInstructions = 10339, directInstructions = 5280, leaks = 60 },
     { name = "GameActions", headless = false, methods = 2877, reachMethods = 559, directMethods = 263, instructions = 202059, reachInstructions = 61760, directInstructions = 32022 },
     { name = "Logistics", headless = false, methods = 1538, reachMethods = 261, directMethods = 99, instructions = 139902, reachInstructions = 42865, directInstructions = 14662 },

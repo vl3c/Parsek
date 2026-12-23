@@ -3612,7 +3612,8 @@ LISTHANDLES_SITES_LAUNCH_SITE_LOG_KEYS: Tuple[str, ...] = (
     "point", "kind", "editor", "lat", "lon", "alt", "src",
 )
 LISTHANDLES_SITES_TERRAIN_LOG_KEYS: Tuple[str, ...] = ("lat", "lon", "height")
-LISTHANDLES_SITES_SAMPLE_NAMES: Tuple[str, ...] = ("pad", "runwayWest", "runwayEast")
+LISTHANDLES_SITES_SAMPLE_NAMES: Tuple[str, ...] = ("pad", "runwayWest", "runwayEast",
+                                                 "siteOnePad", "siteTwoPad", "siteThreePad")
 
 # `ListHandles kind=board` (multiplayer T-30, the race's board) writes one Info line per
 # player, `listhandles board player index=<i> <LISTHANDLES_BOARD_PLAYER_LOG_KEYS>`, and one
