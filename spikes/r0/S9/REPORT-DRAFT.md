@@ -1,10 +1,10 @@
 # Spike S9: which debug actions a mod can observe (<YYYY-MM-DD>)
 
-Verdict: OWED (draft). The code, the run sheet and the summarizer are ready. Every measured
-cell below is OWED until `PC-RUN.md` has been run on the owner's PC.
+Verdict: OWED (draft). The code, the lanes, the run sheet and the summarizer are ready. Every
+measured cell below is OWED until `spikes/r0/S9-RUN.md` has been run on the owner's PC.
 
-This draft becomes `docs/dev/research/mp-spike-S9-<YYYY-MM-DD>/README.md` (plan 6.4). Fill
-it from `summary-s9.md` (run sheet step 26) and the notes of steps 7, 20 and 21 to 24.
+This draft becomes `docs/dev/research/mp-spike-S9-<YYYY-MM-DD>/README.md` (plan 6.4). Fill it from
+`ANSWERS.md`, which `run_s9.py` writes.
 
 ## Question
 For every stock debug action and switch, can Parsek see it happen, once per press, with
@@ -20,103 +20,88 @@ disclosure wording; waits: R3E-09, R6-01.
   (owner decision D3, design 13.A, OV-34).
 
 ## Build
-- `spike/mp-r0` at OWED (it must contain `spike/mp-r0-s9`).
-- Deployed DLL sha256: OWED (`$RS\deployed-dll-sha256.txt`).
-- Instance `spike-r0`, KSP 1.12.5, DLCs: OWED, mods: OWED (from the instance manifest).
-- Env: `PARSEK_SPIKE=S9`, `PARSEK_TEST_COMMANDS=1` (segment marks only).
+- `mp/spike-s9` at OWED, on `multiplayer` 777fd0edeb.
+- Deployed DLL sha256: OWED (the provision log).
+- A leased `stock-tree` copy, KSP 1.12.5, DLCs: OWED, mods: OWED (from the instance manifest).
+- Env: `PARSEK_SPIKE=S9`, set by `run_s9.py`.
 
 ## Procedure as run
-As in `spikes/r0/S9/PC-RUN.md`, steps 0 to 27, one KSP session. Saves: four copies of the
-`spike-s0` career (`SPIKE-S9-PRESS`, `SPIKE-S9-MS-EARLY`, `SPIKE-S9-MS-FULL`,
-`SPIKE-S9-MS-B4D455`) and one new Easy career `SPIKE-S9-CONTROL`. Record any change from
-the run sheet here.
+`spikes/r0/S9-RUN.md`: seven harness lanes, one KSP start each, nobody at the PC. Record any change
+from the run sheet here.
 
-1. Presses, N = 3 per button and 6 clicks per switch (on and off three times), 2 s
-   apart, in segments marked through the command seam: `career`, `max`, `contracts`,
-   `kerbal`, `physics`, `difficulty`, `console-ksc` at the Space Center; `toggles`,
-   `heat`, `gravity`, `comets`, `teleport`, `repair`, `thrower` (and `legacy` if
-   present) on the pad.
-2. Control: a new career, a contract accepted and completed, a facility upgraded, a
-   launch, a crew report transmitted, an EVA report, F5 / F9, a recovery, a tech bought.
-3. Milestone ways, each from a fresh copy: Max Progression right click (`ms-early`),
-   left click (`ms-full`), console `/b4d455` (`ms-b4d455`), three presses each.
+1. Presses, N = 3 per button and 6 clicks per switch, sent to stock's own controls in stock's own
+   debug window (`SPIKE-S9-KSC`, `SPIKE-S9-FLIGHT`).
+2. Milestone ways, each on a fresh career in its own process, three presses each: Max Progression
+   right click, left click, console `/b4d455` (`SPIKE-S9-MS-*`).
+3. Control: two ordinary scripted career sessions with the same hooks armed. A: two contracts
+   accepted and completed, a hop, a recovery, a facility upgrade, a tech, a quicksave and
+   quickload. B: a hop that transmits a crew report, and a recovery (A's ship has no antenna that
+   can transmit).
 
 Changes from the plan:
-- **Prefixes on entry, not postfixes.** Each hook logs when its target is entered and a
-  Harmony finalizer closes it, so an event fired inside a debug action (a milestone,
-  a currency change) is tagged with the action's tool (`scope=`). Still log only.
-- **The Difficulty screen has no apply.** Its seven switches are compiler-generated
-  lambdas that write the game parameters at once (decompile), so they are polled, not
-  hooked.
-- **Currency changes are a layer of their own.** `AddFunds` / `SetFunds`, `AddScience` /
-  `SetScience`, `AddReputation` / `SetReputation` log only when the reason is
-  `TransactionReasons.Cheating`: the plan's fallback, measured beside the entry points.
-- **Max Progression is two ways.** A right click calls `CheatEarlyProgression` (the home
-  body); any other click calls `CheatProgression` (every body). Each runs on its own copy.
-- **Not pressed:** Physics Save (writes the instance's physics file) and the console's
-  `targetv` (targets only); both are hooked.
-- **Control in an Easy career**, so a facility upgrade can be bought with normal funds
-  (250000 starting funds) without editing a save.
+- **Prefixes on entry, not postfixes.** Each hook logs when its target is entered and a Harmony
+  finalizer closes it, so an event fired inside a debug action is tagged with it (`scope=`). They
+  run first (`Priority.First`): Parsek itself now stops hack gravity, comet kill and teleports in
+  a prefix, and Harmony would then skip a later one.
+- **No hands.** The owner presses nothing; a click event is sent by code. What that leaves open
+  is listed under "Not proved".
+- **The Difficulty screen has no apply.** Its seven switches are compiler-generated lambdas that
+  write the game parameters at once (decompile), so they are polled, not hooked.
+- **Currency changes are a layer of their own.** The add and set methods log only when the reason
+  is `TransactionReasons.Cheating`.
+- **Max Progression is two ways.** A right click calls `CheatEarlyProgression` (the home body);
+  any other click calls `CheatProgression` (every body).
+- **Not pressed:** Physics Save (writes the copy's physics file) and the console's `/targetv`
+  (targets only); both are hooked.
 
 ## Measurements
-### Hooks and segments (from `summary-s9.md`)
+Paste the tables of `ANSWERS.md`.
+
 | Measure | Value | Pass number | Result |
 |---------|-------|-------------|--------|
-| `HOOKS:` line | OWED | `applied=85 missing=0 failed=0` | OWED |
-| Segments marked | OWED | all of step 26 | OWED |
-| `PRESSES:` line (rows, fails) | OWED | `fail=0` | OWED |
-| Observed lines outside every press segment | OWED | 0 (or each explained) | OWED |
-| Inventory: `DebugToolbar` objects, SPACECENTER / FLIGHT | OWED / OWED | - | - |
+| Hooks (`s9.hooks`), seven lanes | OWED | 85 applied, 0 missing, 0 failed | OWED |
+| Every tool once per press (`s9.press.*`) | OWED | the counts of the run sheet, section 5 | OWED |
+| Presses by route: click / value / method | OWED | - | - |
+| Presses a real mouse would have reached | OWED | - | - |
+| Delay of a polled switch, mean and largest | OWED | - | - |
+| Debug lines in ordinary play (`s9.control-observed`) | OWED | 0 in both lanes | OWED |
+| Control steps present (`s9.control-steps`) | OWED | all in both lanes | OWED |
+| Old cheat window at the Space Center / in flight | OWED / OWED | - | - |
+| Gravity after the refused hack (`s9.gravity-unchanged`) | OWED | - | - |
 
-### Lines per press (the rows of "Presses per segment" that FAIL, or "none")
-OWED. Paste the FAIL rows; for a switch row the `values` note shows the on / off order.
-
-### Classification of each tool (from "Classification of each tool")
-| tool group | class | entry lines per press | delay | note |
-|---|---|---|---|---|
-| funds / science / reputation buttons (12) | OWED | OWED | 0 (entry) | each also seen as a Cheating currency change |
-| Max Tech / Facilities / XP | OWED | OWED | 0 | effect `CheatTechnology` / `CheatFacilities` / `CheatExperience` |
-| Repair | OWED | OWED | 0 | `CheatRepair` once per deployable module |
-| Max Progression | OWED | OWED | 0 | milestone table below |
-| 12 cheat switches (`CheatOptions`) | OWED | OWED | entry 0; poll within 1 s | |
-| Hack Gravity switch, slider, reset | OWED | OWED | OWED | `SetGravityFactor` effect; factor polled |
-| Set Orbit, Rendezvous, Set Position | OWED | OWED | 0 | `PostOrbitSet` effect |
-| Comets (10 spawns, colliders, kill) | OWED | OWED | 0 | |
-| Object thrower: arm switch | OWED | OWED | entry 0; poll within 1 s | |
-| Object thrower: a throw | not observable by an entry point (decompile) | - | - | thrown from `Update` on mouse input |
-| Contracts: accept / complete, cancel / decline, generate, 4 tools | OWED | OWED | 0 | |
-| Kerbal create | OWED | OWED | 0 | |
-| Physics Load / Save | OWED / hooked, not pressed | OWED | 0 | |
-| Heat generation switch | OWED | OWED | 0 | |
-| Difficulty screen (7 switches) | OWED (expected: polling only) | 0 | within 1 s | no apply button |
-| Console `funds` / `science` / `reputation` | OWED | OWED | 0 | |
-| Console `rendezvous` | OWED | OWED | 0 | |
-| Console `b4d455` | OWED | OWED | 0 | milestone table below |
-| Legacy cheat window | OWED (present: OWED) | OWED | OWED | |
-| Fill resources | does not exist in 1.12.5 (decompile) | - | - | |
-| Mod teleports (HyperEdit and similar) | out of reach | - | - | disclosure line |
-
-### Control session (from "Control session")
-| Measure | Value | Pass number | Result |
-|---------|-------|-------------|--------|
-| Observed lines | OWED | 0 | OWED |
-| Poll changes | OWED | 0 | OWED |
-| Events inside a debug scope | OWED | 0 | OWED |
-| Currency events with reason Cheating | OWED | 0 | OWED |
-| Control steps covered | OWED | 7 of 7 | OWED |
-| `CONTROL:` line | OWED | PASS | OWED |
+### Classification of each tool
+| tool group | expected (decompile) | measured |
+|---|---|---|
+| funds, science, reputation buttons (12) | entry point | OWED |
+| Max Tech, Facilities, XP | entry point | OWED |
+| 12 cheat switches | entry point; polled too | OWED |
+| object thrower: arming switch; heat; comet colliders | entry point | OWED |
+| object thrower: a throw | no entry point | not measured |
+| hack gravity: switch, slider, reset | entry point; Parsek refuses the first two | OWED |
+| set orbit, rendezvous, set position, `/rendezvous` | entry point; Parsek takes them over | OWED |
+| comets (10 spawns, kill) | entry point | OWED |
+| contracts: rows, generate, 4 tools | entry point | OWED |
+| create kerbal; physics Load | entry point | OWED |
+| repair | entry point; `CheatRepair` per repairable part | OWED |
+| Difficulty page (7 switches) | polling only | OWED |
+| console `/funds`, `/science`, `/reputation`, `/b4d455` | entry point | OWED |
+| fill resources | does not exist in 1.12.5 | - |
+| teleports by other mods | out of reach unless they use stock's three methods | - |
 
 ### Milestones completed outside a flight (R3E-09's list)
-| way | entry point | nodes newly completed | observed at (UT of the first) | events fired in scope (Reached / Complete / Achieved) | same events as a real completion | Result |
-|---|---|---|---|---|---|---|
-| Max Progression, right click | `MaxProgression.OnPointerClick` -> `CheatEarlyProgression` -> `ProgressNode.CheatComplete` | OWED | OWED | OWED | OWED | OWED |
-| Max Progression, left click | -> `CheatProgression` -> `CheatComplete` | OWED | OWED | OWED | OWED | OWED |
-| Console `b4d455` | `ConsoleCommands.OnBadassCommand` -> `CheatEarlyProgression` | OWED | OWED | OWED | OWED | OWED |
-| Legacy cheat window | OWED (only if present) | OWED | OWED | OWED | OWED | OWED |
-| `ProgressNode.CheatComplete` alone | reached only through the two `ProgressTracking` cheats (decompile) | - | - | - | - | - |
+| way | entry point | milestones completed | seen with id and date | events fired | Result |
+|---|---|---|---|---|---|
+| Max Progression, right click | `MaxProgression.OnPointerClick` -> `CheatEarlyProgression` -> `CheatComplete` | OWED (expected 4) | OWED | OWED | OWED |
+| Max Progression, left click | -> `CheatProgression` -> `CheatComplete` | OWED | OWED | OWED | OWED |
+| console `/b4d455` | `OnBadassCommand` -> `CheatEarlyProgression` | OWED (expected 4) | OWED | OWED | OWED |
+| old cheat window | only if present | OWED | OWED | OWED | OWED |
 
-Real completions in the control session fired: OWED (the summary's "Real completions"
-line). Node lists per way: OWED (paste the "Nodes newly completed by ..." lines).
+Events of a milestone really reached in flight: OWED (`s9.control-progress-events`).
+
+### Not proved
+See `S9-RUN.md`, section 7: the mouse and keyboard themselves, presses that went by the method, a
+thrown object, teleports past Parsek's refusal, repair on a broken part, a sentinel comet with a
+sentinel, Physics Save, `/targetv`, and mods that move a vessel their own way.
 
 ## What the design must change
 Known before the run (decompile of KSP 1.12.5 `Assembly-CSharp.dll`):
@@ -153,11 +138,9 @@ no entry point is classified by its Cheating currency change or listed as not
 observable).
 
 ## Raw artifacts
-`<umbrella>/logs/spikes/S9/<YYYY-MM-DD>/`:
-- `KSP.log`, `observed.csv`, `seam-responses.txt`.
-- `summary-s9.md`, `deployed-dll.txt`, `deployed-dll-sha256.txt`.
-These are spike saves only; none of the owner's own saves is read. Curated into this
-folder: `summary-s9.md`.
+`<umbrella>/logs/spikes/S9/<date>/` on the PC: `ANSWERS.md` and, per lane, `KSP.log` and the CSV
+files. They come from copies of a committed test career, not from the owner's own saves. Only
+`ANSWERS.md` is copied into the report's folder.
 
 ## Follow-ups
 OWED. Owner questions raised by the draft:

@@ -21,7 +21,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor", expect = "OK", budget = 180 },
-  { cmd = "RunTests", args = { category = "SpikeS9Flight" }, expect = "OK", budget = 600 },
+  { cmd = "RunTests", args = { category = "SpikeS9Flight" }, expect = "OK", budget = 540 },
   # Last: it really moves the vessel, and the batch reloads the pad afterwards.
   { cmd = "RunTests", args = { category = "SpikeS9Direct" }, expect = "OK", budget = 300 },
   { cmd = "FlushAndQuit", expect = "OK" },

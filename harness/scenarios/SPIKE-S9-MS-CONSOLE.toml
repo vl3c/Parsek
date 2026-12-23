@@ -19,7 +19,7 @@ kind = "seam"
 steps = [
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
-  { cmd = "RunTests", args = { category = "SpikeS9MsConsole" }, expect = "OK", budget = 600 },
+  { cmd = "RunTests", args = { category = "SpikeS9MsConsole" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
