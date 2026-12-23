@@ -197,7 +197,7 @@ namespace Parsek.Tests.Race
                 ParsekLog.Info(Seam, line);
         }
 
-        /// <summary>The recorder's flight, with the files its commit writes.</summary>
+        /// <summary>The recorder's flight, with the files its commit writes: at 40 a teleport takes it into orbit.</summary>
         private Recording Fly()
         {
             string folder = Path.Combine(SaveDirectory(save), "Parsek", "Recordings");
@@ -206,6 +206,8 @@ namespace Parsek.Tests.Race
             {
                 RecordingId = id, TreeId = "tree_0123456789abcdef0123456789abcdef", VesselName = "Jumping Flea", ExplicitStartUT = 20, ExplicitEndUT = 120,
                 MergeState = MergeState.Immutable,
+                // The seam marks the flight from its start.
+                ToolUses = new List<ToolUse> { new ToolUse { Kind = ToolKind.TestTooling, FirstUT = 20 }, new ToolUse { Kind = ToolKind.CheatTeleport, FirstUT = TeleportUT } },
             };
             for (int ut = 20; ut <= 120; ut += 10)
                 rec.Points.Add(new TrajectoryPoint { ut = ut, altitude = 70, bodyName = "Kerbin" });
@@ -224,6 +226,13 @@ namespace Parsek.Tests.Race
             RecordingStore.AddCommittedTreeInternal(tree);
         }
 
+        /// <summary>What stock pays in that flight, as its commit books it.</summary>
+        private static void BookMilestones(string recordingId)
+        {
+            foreach (string id in new[] { "ReachedSpace", "Kerbin/Orbit" })
+                Ledger.AddAction(new GameAction { Type = GameActionType.MilestoneAchievement, MilestoneId = id, UT = OrbitUT, RecordingId = recordingId });
+        }
+
         private static void Book(GameActionType type)
         {
             Ledger.AddAction(new GameAction { Type = type, UT = 5, FacilityId = "SpaceCenter/TrackingStation", ToLevel = 2 });
@@ -239,7 +248,7 @@ namespace Parsek.Tests.Race
             }
         }
 
-        /// <param name="secondsAfterCommit">Between the commit and the recovery, while the flight scene shares into the own mirror.</param>
+        /// <param name="secondsAfterCommit">Between the commit and the exit, while the flight scene shares into the own mirror.</param>
         private string PlayLane(double secondsAfterCommit)
         {
             RaceCreatePlan create;
@@ -255,12 +264,19 @@ namespace Parsek.Tests.Race
             Begin(inFlight: true);
             Label("race6-a-on-pad");
             FramesFor(0.05);
-            Commit(Fly());
+            ParsekLog.Info(FactCapture.Tag, string.Format(ToolLine, ToolKind.CheatTeleport) + "none ut=40 rec=x");
+            ParsekLog.Info(Seam, TestCommandCheatTeleport.FormatDirectLine("Jumping Flea", "Kerbin", "Kerbin", 1, 700000, TeleportUT));
+            Label("race6-a-in-orbit");
+            foreach (string id in new[] { "ReachedSpace", "Kerbin/Orbit" })
+                ParsekLog.Info("GameStateRecorder", string.Format(MilestoneLine, id));
+            Recording flight = Fly();
+            Commit(flight);
+            BookMilestones(flight.RecordingId);
             FramesFor(secondsAfterCommit);
             Begin();
-            Book(GameActionType.FundsEarning);
             Sync();
             ListHandles(ListHandlesKind.Committed);
+            ListHandles(ListHandlesKind.Board);
             Label("race6-a-flew");
 
             RaceJoinView view;
@@ -296,6 +312,9 @@ namespace Parsek.Tests.Race
 
         // ------------------------------------------------------------------ the lane's patterns
 
+        private const double TeleportUT = 40, OrbitUT = 41.25;
+        private const string ToolLine = "Tool used in this flight: kind={0} detail=";
+        private const string MilestoneLine = "Game state: MilestoneAchieved '{0}' (awaiting reward enrichment)";
         private const string AppliedLine = "kscaction action={0} target={1} applied=true manifestKind={2} observedAfter={3}";
         private const string MirrorLine = "own mirror: standings={0} latest={1} chain={2} gaps={3} ignored={4} refused={5}";
         private const string OutcomeLine = "rival: player={0} outcome={1} seq={2} flights={3}";
@@ -323,15 +342,15 @@ namespace Parsek.Tests.Race
         public void EveryPattern_ReadsWhatTheExchangeWrites()
         {
             Assert.Empty(Reds(Played));
-            Assert.Equal(9, Patterns("required").Length);
+            Assert.Equal(10, Patterns("required").Length);
             Assert.DoesNotContain(SharedPath, Played);
             // The flight scene had shared it into the own mirror; the Space Center copies it out.
             Assert.Matches("MISSIONMARK label=race6-a-on-pad[\\s\\S]*?exported seq=2 flights=1 [\\s\\S]*?state=Held reason=in-flight[\\s\\S]*?copied out seq=2 ", Played);
         }
 
-        /// <summary>The recovery comes before the flight scene has shared anything: the Space Center does it all.</summary>
+        /// <summary>She leaves before the flight scene has shared anything: the Space Center does it all.</summary>
         [Fact]
-        public void ARecoveryBeforeTheFlightIsShared_IsGreenToo()
+        public void AnExitBeforeTheFlightIsShared_IsGreenToo()
         {
             string text = PlayLane(0);
             Assert.Empty(Reds(text));
@@ -345,6 +364,15 @@ namespace Parsek.Tests.Race
         [InlineData("Bob shares before he has looked", ".*not shared: reason=first-import.*\n", "")]
         [InlineData("Bob misses a file", ",2,1,3/3", ",2,1,2/3")]
         [InlineData("Bob is in another race", "(Join: raceId=race_)[0-9a-f]{4}", "$1zzzz")]
+        [InlineData("stock paid no orbit", ".*MilestoneAchieved 'Kerbin/Orbit'.*\n", "")]
+        [InlineData("the export has no milestone", "milestones=2 ", "milestones=0 ")]
+        [InlineData("the date has no flight", "withoutFlight=0", "withoutFlight=1")]
+        [InlineData("the teleport is not marked", ":tool:CheatTeleport", "")]
+        [InlineData("the date is not covered", "(p_[0-9a-f]{32}@[0-9.]+):tool", "$1:unverified:not-covered $1:tool")]
+        [InlineData("a cheated date holds the first", "Kerbin/Orbit holders=none names=''", "Kerbin/Orbit holders=x names='Ana'")]
+        [InlineData("Bob's board has another date", "(a-flew ut=[\\s\\S]*?Kerbin/Orbit [^\n]*@)41.25", "${1}42.25")]
+        [InlineData("Bob's board has no row", "(a-flew ut=[\\s\\S]*?)listhandles board row [^\n]*Kerbin/Orbit", "$1")]
+        [InlineData("the row outlives the flight", "kind=board count=0 ", "kind=board count=2 ")]
         [InlineData("the board has no Ana", ".*board player .*'Ana'.*\n", "")]
         [InlineData("nobody told of Bob", ".*Message posted: Bob.*\n", "")]
         [InlineData("a look takes the flight back", ".*not shared: reason=withdrawal.*\n", "")]
@@ -396,6 +424,8 @@ namespace Parsek.Tests.Race
         /// <summary>The words of the lines that are typed here, in the source of what writes them.</summary>
         [Theory]
         [InlineData("TestCommandKscAction.cs", AppliedLine)]
+        [InlineData("GameStateRecorder.Handlers.cs", "Game state: MilestoneAchieved '{milestoneId}' (awaiting reward enrichment)")]
+        [InlineData("FlightRecorder.ToolUse.cs", "Tool used in this flight: kind=")]
         [InlineData("ParsekTestCommandAddon.ListHandles.cs", "listhandles kind={0} count={1} truncated={2}{3}")]
         [InlineData("RaceSyncDriver.cs", MirrorLine)]
         [InlineData("RivalImport.Outcome.cs", OutcomeLine)]

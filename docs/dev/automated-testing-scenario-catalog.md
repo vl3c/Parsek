@@ -148,8 +148,8 @@ report; headline values only here.
   SITES-3 (R2-14) claims `launch-rules`: where a race lets a player launch from, with
   and without the other launch sites.
   RACE-6 (T-39) claims `two-saves` (a flight committed in one save reaches another through the
-  shared folder) and `quickload-drop` (it leaves the race when its player loads a save from before
-  it and plays on).
+  shared folder, and the orbit stock paid in it reaches the other board) and `quickload-drop` (both leave
+  the race when their player loads a save from before the flight and plays on).
 
 The existing 68 in-game test categories are the canary layer over these
 dimensions; the full list is in the mining report and in
