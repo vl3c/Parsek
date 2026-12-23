@@ -365,13 +365,17 @@ namespace Parsek.Tests
 
             string anchoring = ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.Anchoring.cs");
             string anchor = MethodBody(anchoring, "private static bool TryAnchorLegToConicSeam(");
-            Assert.Contains("TryConicWorldAtUT(AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, \"anchor-seam\"),", anchor);
+            Assert.Contains("OrbitSegment drawnBefore = AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, \"anchor-seam\");", anchor);
+            Assert.Contains("TryConicWorldAtUT(drawnBefore, body,", anchor);
+            Assert.Contains("double poleTurn = LegPoleTurnDegrees(rec, anchorSegments, segB, drawnBefore);", anchor);
             Assert.Contains("TryConicWorldAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, \"anchor-seam\"),", anchor);
             Assert.Contains("TryAnchorLegToConicSeam(rec, leg, body, scaledXform, turnBack, anchorSegments);",
                 ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.LegDraw.cs"));
             string headPublish = ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.HeadPublish.cs");
             string head = MethodBody(headPublish, "private static bool TryComputeAnchoredHead(");
-            Assert.Contains("TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, \"head-publish\"),", head);
+            Assert.Contains("OrbitSegment drawnBefore = AnchorSeamSegment(rec, segs, beforeIdx, body, turnBack, \"head-publish\");", head);
+            Assert.Contains("TryConicBodyRelativeAtUT(drawnBefore, body,", head);
+            Assert.Contains("double poleTurn = LegPoleTurnDegrees(rec, anchorSegments, segs[beforeIdx], drawnBefore);", head);
             Assert.Contains("TryConicBodyRelativeAtUT(AnchorSeamSegment(rec, segs, afterIdx, body, turnBack, \"head-publish\"),", head);
             Assert.Contains("out Vector3d anchored, turnBack, anchorSegments))", headPublish);
 

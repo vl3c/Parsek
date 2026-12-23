@@ -1,0 +1,138 @@
+schema = 1
+id = "LSD-19-route-ground-launch-turned"
+tier = "operator"
+# =====================================================================================
+# LSD-19: A SUPPLY SHIP LEAVES THE PAD WHEN ITS STATION PASSES, FLIES THE WHOLE FLIGHT TURNED
+# WITH KERBIN AND ARRIVES AT THE LIVE STATION (owner ruling 2026-12-23, "Yes, launch when it
+# passes"; design doc 8.5, docs/dev/plans/plan-route-catch-up-hop.md section 9; todo
+# ROUTE-GROUND-LAUNCH-WAITS-DAYS).
+#
+# Authored 2026-12-23, NEVER FLOWN.
+#
+# THE FIXTURE: `depot-route-recorded`, its own saved route 5420f805 (pad to `Depot`, tree
+# c9ef80ee): launch 1420.25, orbits, dock 17478.25. Save UT 36138.11, the live Depot (pid
+# 3620499050) is the active vessel, so the ship is seen arriving at the player's own station.
+# Two tanks of the Depot are part drained by the stage step, so the run has room to unload.
+#
+# THE DRIVE:
+#   1. LoadGame, StopRecording + DiscardTree. The route's next launch is 37087.66, the Depot's
+#      thirteenth pass over the recorded launch since the flight.
+#   2. TimeJump by six whole Depot orbits (it freezes every vessel, so only whole orbits keep the
+#      Depot's phase): launch + 13655, on the recorded transfer orbit.
+#   3. Three looks in the flight map: orbit (that transfer orbit, drawn turned), approach (the
+#      closing burns, ground-fixed samples), docked.
+#   4. The delivery is read back off the Depot's tanks.
+#
+# THE NUMBERS, computed from the fixture by `StationOverheadTests` (none measured in flight):
+#   every pass 2743.65 s, one launch per 6 passes (16461.88 s; the flight takes 16058.02 s);
+#   the turn of every orbit of this run 35667.42 s of Kerbin's spin (235.8 degrees);
+#   at the dock the Depot is 4.90 s from the turned dock along its orbit, which the timing-only
+#   approach takes up (this recording holds no approach relative to the station), and about
+#   9.3 km higher or lower than recorded, its own orbit being slightly stretched.
+#   Unloads 80.28 LiquidFuel and 98.12 Oxidizer.
+#
+# WATCH ITEMS on the first flight:
+#   - `lsd19-orbit`: the ship's icon stands on its drawn orbit, and that orbit meets the Depot's
+#     place at the dock (map-geometry dump);
+#   - `lsd19-approach`: no step between the orbit's end (17208.72 recorded) and the samples;
+#   - any `rigid-seam-tangent-discontinuity` line (its reading takes the recorded orbit unturned).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: V18T (Tracking Station) holds the same route; it never flies to the dock.
+#   2 explicit-UT waits only.  3 minimal dwells: MapCamera's 4.5 s hold per look.
+#   4 2,300 game s of rails warp at 50x, 100 at 10x.  5 no coast lead needed.
+#   6 fail fast: a seam lane; retry once.  7 the turn exact to 0.1 s.  8 tier operator.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "LSD-19 supply route from the ground (owner ruling 2026-12-23, plan-route-catch-up-hop.md section 9): on depot-route-recorded the pad-to-Depot route leaves at 37087.66, when the live Depot stands over the pad as recorded, its orbits are drawn turned by Kerbin's spin since the recording (35667.42 s), and it reaches the live Depot, which the player sits on, and unloads."
+instanceProfile = "stock-minimal"
+tags = ["LSD-19", "logistics", "route", "ground-launch", "station", "docking", "map-render",
+        "map-geometry", "screenshots", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/depot-route-recorded"
+injectedRecordings = "none"
+craft = []
+
+[[fixture.liveState]]
+# The Depot, full in the fixture: room for the run's cargo.
+pid       = 3620499050
+resources = { LiquidFuel = 600, Oxidizer = 700 }
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },       expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                  expect = "OK" },
+  { cmd = "DiscardTree",                                                                    expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" },   expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },        expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "ghostRenderTracing", value = "true" },    expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "mapRenderTracing", value = "true" },      expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "3620499050", resources = "LiquidFuel,Oxidizer", expect = "LiquidFuel:600;Oxidizer:700", tolerance = "0.01" }, label = "s0", expect = "OK" },
+  # Six Depot orbits (header, "THE DRIVE").
+  { cmd = "TimeJump",            args = { deltaSeconds = "14602.686828" },                  expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "lsd19-orbit" },                          expect = "OK" },
+  { cmd = "EnterMapView",                                                                   expect = "OK", budget = 60 },
+  { cmd = "MapCamera",           args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "1800000", hold = "4.5" }, expect = "OK" },
+  { cmd = "CaptureScreenshot",   args = { label = "lsd19-orbit" },                          expect = "OK" },
+  { cmd = "DumpMapGeometry",     args = { label = "lsd19-orbit" },                          expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "52995", maxRate = "50" },                   expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "lsd19-approach" },                       expect = "OK" },
+  { cmd = "MapCamera",           args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "1800000", hold = "4.5" }, expect = "OK" },
+  { cmd = "CaptureScreenshot",   args = { label = "lsd19-approach" },                       expect = "OK" },
+  { cmd = "DumpMapGeometry",     args = { label = "lsd19-approach" },                       expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "53130", maxRate = "10" },                   expect = "OK", budget = 120 },
+  { cmd = "ExitMapView",                                                                    expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",            args = { ut = "53152", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd19-docked" },                         expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "3620499050", resources = "LiquidFuel,Oxidizer", expect = "LiquidFuel:680.28;Oxidizer:798.12", tolerance = "0.01" }, label = "s1", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                                expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                   expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-map", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 22, max = 22 }
+
+[expectations.logContracts]
+required = [
+  "station overhead schedule: mission=5420f805fcbb453b8d5928b71393f14b-backing station=3620499050 \\[every=2743\\.6[0-9]s bias=-?[0-9]\\.[0-9]{2}s missLimit=673[0-9]{2}m usable=1\\.000\\] ",
+  "MissionLoopUnit: mission='[^'\\r\\n]*' tree=c9ef80ee91b34de2b3717a4fb8bd1226 turns with Kerbin: [^\\r\\n]* firstLaunch=3708[78]\\.[0-9]{2} spacing=16058\\.02s cadence=16461\\.[89][0-9]s",
+  "station approach plan: mode=TimingOnly station=3620499050 [^\\r\\n]* meeting=17478\\.25 [^\\r\\n]*dock=17478\\.25 ",
+  "Route ladder base: route 5420f805 base [^\\r\\n]*next cycle=1 rung=1 laps=0 ut=3708[78]\\.[0-9]+",
+  # The transfer orbit (15030.99 to 17208.72), turned, on the map.
+  "(?s)MISSIONMARK label=lsd19-orbit (?:(?!MISSIONMARK label=lsd19-approach ).)*?Map conic turned with the planet \\(R4b loop tail\\): site=[^ \\r\\n]+ rec=a85a7ae00da043c28e13fe221630ce85 body=Kerbin seg=\\[15031\\.0,17208\\.7\\] turnSeconds=-3566[78]\\.[0-9]{2} ",
+  "(?s)MISSIONMARK label=lsd19-approach (?:(?!MISSIONMARK label=lsd19-docked ).)*?\\[StationApproach\\] dock reached: member=#21 \"Kerbal X\" cycle=1 mode=TimingOnly origin=(?:skewed-clock|window-end) dockUT=17478\\.25 [^\\r\\n]* ghostToStation=(?:[0-9]{1,4}|1[0-4][0-9]{3})\\.[0-9]{2}m ",
+  "(?s)MISSIONMARK label=lsd19-approach (?:(?!MISSIONMARK label=lsd19-docked ).)*?LoopRoute: route 5420f805 cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=531[45][0-9]\\.?[0-9]*; [^\\r\\n]*runUT=5314[567]\\.[0-9]+",
+  "dumpmapgeometry ok label=lsd19-orbit scene=FLIGHT [^\\r\\n]* ghosts=[1-9][0-9]* lines=[1-9]",
+  "dumpmapgeometry ok label=lsd19-approach scene=FLIGHT [^\\r\\n]* ghosts=[1-9][0-9]* lines=[1-9]",
+  "(?s)MISSIONMARK label=lsd19-docked (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=LiquidFuel expected=680\\.2800 [^\\r\\n]* match=true[\\s\\S]*?readvesselresources expect resource=Oxidizer expected=798\\.1200 [^\\r\\n]* match=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused",
+  "warptout refused",
+  "mapcamera (?:rejected|not settled|scene lost)",
+  "capturescreenshot (?:rejected|not written|threw)",
+  "dumpmapgeometry (?:rejected|failed|timed out|capture threw)",
+  "station overhead: mission=[^\\r\\n]* no launch",
+  "LoopRoute: route 5420f805 cycle=cycle-[0-9]+ BLOCKED",
+  "StationApproach\\] station lost mid-cycle",
+  "meshVsTraj=[0-9]{5}",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

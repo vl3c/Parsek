@@ -797,6 +797,15 @@ What: `RouteBackingMission.CollectSpanOffshoots` (Stop and mining starts, and a 
 
 ---
 
+## ~~ROUTE-GROUND-LAUNCH-WAITS-DAYS~~: a supply route from the ground to a station launched only every few days [FILED and FIXED 2026-12-23 (owner card 17:31Z "Yes, launch when it passes"); logistics, medium]
+
+- What: such a route waited for a turn of the planet at which the station was also back at its recorded place in space. On `depot-route-recorded` that is every few days for a trip of 4.5 hours, and the ship still ended up to about 42 km from the live station.
+- Fix: the ship leaves whenever the station stands over the launch site as recorded (every 2743.65 s there), and the whole flight is turned with the planet, so every ground point stays exact. Player's rule: design doc 8.5; sums, conditions and drawing: `docs/dev/plans/plan-route-catch-up-hop.md` section 9.
+- Tests: `StationOverheadTests`, `DepotRouteStationTimedArrivalTests`; lanes V18T (re-aimed) and LSD-19 (new).
+- Left: looped missions do not follow the rule yet (they will, design doc 8.2a). The time left over at the dock (up to 5.7 s on that route) could be made zero, since every launch instant is valid. Such a route still keeps its windows with a second station, with a ground stop on the way, or when it leaves the planet.
+
+---
+
 ## ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED: a station the player flew during the recorded flight holds its route from the start
 
 - Seen 2026-12-23, lane RDK-6 on `bdock-station-flown-recorded`, run `2026-12-23_1026` PARSEK-FAIL: the ship delivers at Station B and undocks, then the player flies Station B back onto the ship with its thrusters (the T6.6 shape). The route is created (`windows=3 visits=2 folded=1`, net 15 Ore), but its one Send is held as `stop-0-endpoint-station-off-orbit:Moved:speed`: B is 2.52 m/s off, 2.00 allowed, and 113 m off its path, 511 m allowed. Nothing moved.

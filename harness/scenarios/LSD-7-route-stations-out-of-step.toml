@@ -31,7 +31,7 @@ tier = "operator"
 #      segment, an 11th recording; LSD-10's pattern).
 #   5. Rails warp at 50x to UT 8406 (`lsd7-near`), over the launch at 4385.25 and both circling
 #      laps, 1x to UT 8412: cycle 0 docks at 8408.27 at Station B, next to the player.
-#   6. Ore read-back: A 105, B 90.
+#   6. Ore read-back: A 105, B 90. MonoPropellant read-back: A 50 at the start, 46.98 after.
 #
 # THE NUMBERS, derived (the headless cell
 # `RouteStationLadderFixtureTests.LaneLsd7_StationsOutOfStep_Rung4FromTheFirstLaunch` builds
@@ -65,6 +65,12 @@ tier = "operator"
 #   The zone: `->Beyond` is forbidden only from `lsd7-near` to `lsd7-ran`: the ship circles up to
 #        a whole orbit away, and on its spawn frame it may be judged beside live A.
 #   Ore: one run of 45: A 105, B 90.
+#   The fuel: Station A pays the ship's circling (owner ruling 2026-12-23, plan section 5). The
+#        recorded Station A has no MonoPropellant tank, the one propellant the ship burns, so
+#        `[[fixture.liveState]] addTanks` gives its core one holding 50 of 100. The ship weighs
+#        1.602 t and fires four RCSBlock.v2 (240 s): 17.78 m/s is 3.02 units
+#        (`RouteStationLadderFixtureTests.LaneLsd7_StationAPaysForTheTwoLaps`), paid once, when
+#        the run docks. LSD-11 keeps a Station A without the tank (nothing paid).
 #   Recordings: the fixture's 10; this lane records nothing.
 #   The approach plan's rampStart: the plan's ramp starts at the carrier's window start, the
 #        tug's first recorded sample 471.61 in flight; the headless cell reads the route's
@@ -89,7 +95,7 @@ tier = "operator"
 #   8 tier operator (about 4 min).
 #   9 flight_efficiency.py owed after the next green flight.
 # =====================================================================================
-description = "LSD-7 stations out of step on almost the same orbit (todo ROUTES-FINISH-1-0-6 C3, circling rule): on bdock-redock-transfer-recorded the route from Station A to Station B is created and the seam moves Station B 10 degrees ahead along its own orbit (SetVesselOrbit op=phase); the destination reading stays Match and Locked (no hold), the first run leaves Station A at 4385.25 and circles two laps (rung 3), a save and a player's load focused on Station B keep the announced run, and the ship docks at 8408.27 next to the player at B (the start station read 53 s ahead, the approach re-anchored onto B, ghostToStation under 10 m, the delivery on the loaded path), one FIRED run, A 105, B 90."
+description = "LSD-7 stations out of step on almost the same orbit (todo ROUTES-FINISH-1-0-6 C3, circling rule): on bdock-redock-transfer-recorded the route from Station A to Station B is created and the seam moves Station B 10 degrees ahead along its own orbit (SetVesselOrbit op=phase); the destination reading stays Match and Locked (no hold), the first run leaves Station A at 4385.25 and circles two laps (rung 3), a save and a player's load focused on Station B keep the announced run, and the ship docks at 8408.27 next to the player at B (the start station read 53 s ahead, the approach re-anchored onto B, ghostToStation under 10 m, the delivery on the loaded path), one FIRED run, A 105, B 90, and Station A (given a MonoPropellant tank by the staging) pays 3.02 units for the circling, 50 to 46.98."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "circling", "destination-station", "dock",
         "LSD-7", "pending-flight"]
@@ -98,6 +104,11 @@ tags = ["logistics", "route", "station-ladder", "circling", "destination-station
 saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
 injectedRecordings = "none"
 craft = []
+
+[[fixture.liveState]]
+# Station A: a MonoPropellant tank, so it can pay for the circling (header, "The fuel").
+pid = 2710512000
+addTanks = [{ part = "probeCoreOcto.v2", resource = "MonoPropellant", amount = 50, maxAmount = 100 }]
 
 [driver]
 kind = "seam"
@@ -110,6 +121,7 @@ steps = [
   # As recorded: A 150, B 45.
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "r0a", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "MonoPropellant", expect = "MonoPropellant:50", tolerance = "0.01" }, label = "r0m", expect = "OK" },
   { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
   { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
   { cmd = "MissionMark",         args = { label = "lsd7-create" },                        expect = "OK" },
@@ -136,6 +148,7 @@ steps = [
   { cmd = "ReadVesselResources", args = { pid = "2710512000,2710513000", resources = "Ore", expect = "Ore:195", tolerance = "0.01" }, label = "rr", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:105", tolerance = "0.01" }, label = "rra", expect = "OK" },
   { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:90", tolerance = "0.01" }, label = "rrb", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "MonoPropellant", expect = "MonoPropellant:46.98", tolerance = "0.05" }, label = "rrm", expect = "OK" },
   { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
   { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                 expect = "OK" },
@@ -196,6 +209,8 @@ required = [
   "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?\\[StationApproach\\] dock reached: member=#[0-9]+ \"[^\"\\r\\n]*\" cycle=[0-9]+ mode=LiveApproach origin=(?:skewed-clock|window-end) dockUT=633\\.95 [^\\r\\n]*? ghostToStation=[0-9]\\.[0-9]{2}m [^\\r\\n]*maxSeamJump=[0-9]{1,2}\\.[0-9]{2}m ",
   "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=84(?:0[5-9]|1[01])\\.[0-9]+",
   "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) [^\\r\\n]* path=loaded ",
+  # 5b. Station A pays for both burns of the circling, once.
+  "(?s)MISSIONMARK label=lsd7-loaded (?:(?!MISSIONMARK label=lsd7-ran ).)*?CirclingFuelPayment: route [^ \\r\\n]+ cycle=cycle-0 ut=[0-9.]+ originPid=2710512000 due=MonoPropellant=3\\.0[0-9]{2} paid=MonoPropellant=3\\.0[0-9]{2} short=0 row=1",
   # 6. Ore conserved: A 105, B 90.
   "(?s)MISSIONMARK label=lsd7-ran (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=195\\.0000 actual=19[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
   "(?s)MISSIONMARK label=lsd7-ran (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=105\\.0000 actual=10[45]\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=90\\.0000 actual=(?:89|90)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
@@ -228,13 +243,15 @@ forbidden = [
   "(?s)MISSIONMARK label=lsd7-near (?:(?!MISSIONMARK label=lsd7-ran ).)*?Zone transition: ghost=#[0-9]+ \"LSD5 Tug\" [A-Za-z]+->Beyond ",
   # Nothing fires at the recorded run length (4547.63).
   "(?s)MISSIONMARK label=lsd7-active (?:(?!MISSIONMARK label=lsd7-near ).)*?FIRED full cycle",
+  # Station A has the tank and enough in it.
+  "CirclingFuelPayment: [^\\r\\n]* short=1 ",
   # Cycle 1 launches at 10255.72, after this lane.
   "LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED",
 ]
 
 [runtime]
 # Two LoadGames (300 s each), a seal, a route create, one seam move, about 4500 game s of
-# rails warp at 50x, 6 s at 1x, five reads and two saves.
+# rails warp at 50x, 6 s at 1x, seven reads and two saves.
 budgetSeconds = 1200
 
 [retry]

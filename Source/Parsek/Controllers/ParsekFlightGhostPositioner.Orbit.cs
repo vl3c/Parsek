@@ -263,7 +263,8 @@ namespace Parsek
                 return 0.0;
             return GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
                 traj, seg, isReplay: true, playbackUT: ut, currentUT: Planetarium.GetUniversalTime(),
-                bodyFixedShiftSeconds: state.bodyFixedShiftSeconds);
+                bodyFixedShiftSeconds: state.bodyFixedShiftSeconds,
+                turnsWithGround: state.loopTurnBackBodies != null && state.loopTurnBackBodies.TurnsWithGround);
         }
 
         /// <summary>
@@ -496,6 +497,10 @@ namespace Parsek
             // on every orbit piece on the target: the R4b value, never added to it (both are the
             // replay offset at the drawn UT). Every orbit placement of a ghost comes here, the
             // continuation coast and the orbit-only placement included, so none can miss it.
+            // A loop that turns whole (LoopTurnBackBodies.TurnsWithGround) turns every orbit it is
+            // placed on, by the value its tail and its checkpoint sections take.
+            if (planetTurnSeconds == 0.0 && activeLoopTurnBack.TurnsWithGround)
+                planetTurnSeconds = ResolveCheckpointOrbitTurnSeconds(activeLoopTurnBack, segment.bodyName).Seconds;
             bool riderTurn = false;
             if (planetTurnSeconds == 0.0)
             {

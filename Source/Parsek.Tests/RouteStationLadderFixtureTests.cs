@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Parsek.Logistics;
 using Xunit;
@@ -783,6 +784,44 @@ namespace Parsek.Tests
             Assert.False(RouteOrchestrator.ReconcileCursorClock(route, loaded, 4400.0));
             Assert.Equal((byte)3, route.LadderBaseRung);
             DumpLinesForLane("lsd7");
+        }
+
+        // What Station A pays for LSD-7's two laps, with the ship's thruster as KSP ships it
+        // (RCSBlock.v2: MonoPropellant, 240 s): the number the lane reads back on Station A.
+        [Fact]
+        public void LaneLsd7_StationAPaysForTheTwoLaps()
+        {
+            StationLadder.CirclingEnabledForTesting = null;
+            RouteCirclingFuel.DensityForTesting = name =>
+                name == "MonoPropellant" ? 0.004 : name == "Ore" ? 0.01 : name == "SolidFuel" ? 0.0075
+                : name == "ElectricCharge" ? 0.0 : 0.005;
+            RouteCirclingFuel.EngineForTesting = module =>
+            {
+                Assert.Equal("RCSBlock.v2", module.PartName);
+                var engine = new RouteCirclingFuel.EngineFacts { VacuumIsp = 240.0, Thrust = 1.0 };
+                engine.Propellants.Add(new RouteCirclingFuel.EnginePropellant { Name = "MonoPropellant", Ratio = 1.0, Density = 0.004 });
+                return engine;
+            };
+            try
+            {
+                F.Loaded f = F.Load();
+                string sidecars = Path.Combine(FixtureCorpus.HarnessSavesRoot(), "bdock-redock-transfer-recorded", "Parsek", "Recordings");
+                foreach (Recording rec in f.Committed)
+                    if (SnapshotSidecarCodec.TryLoad(Path.Combine(sidecars, rec.RecordingId + "_vessel.craft"), out ConfigNode craft, out _))
+                        rec.VesselSnapshot = craft;
+                ShiftStationPhase(f, F.StationBPid, DegreesOfB(f, 10.0));
+                Route route = FreshLaneRoute(f, 3960.0);
+                CaptureAllLogs();
+                GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 3960.0, out _);
+                Dictionary<string, double> fuel = RouteCirclingFuel.ForRun(route, unit, 0);
+                DumpLinesForLane("lsd7fuel");
+                Assert.Equal(3.02, Assert.Single(fuel, kv => kv.Key == "MonoPropellant").Value, 2);
+                AssertLine(l => l.Contains("CirclingFuel: route ") && l.Contains(" cycle=0 leg=out dv=17.78 mass=1.602t engines=4 "));
+            }
+            finally
+            {
+                RouteCirclingFuel.ResetForTesting();
+            }
         }
 
         private static TwoBodyOrbit LiveOrbit(F.Loaded f, uint pid)

@@ -3373,6 +3373,12 @@ inventory = "clear"                  # and empty both containers
   twice in one entry, or a resource named both here and in `resources`, is refused as
   ambiguous. Each write adds `<part>/<Resource> <before>-><after>` to the note's
   `resources=[...]` list. Exclusive with `remove = true`.
+* `addTanks = [{ part = "<PART name>", resource = "<Resource>", amount = N, maxAmount = M }]` -
+  give one part a RESOURCE node it does not have, for a vessel whose recorded craft has no
+  tank for what the lane needs it to hold. The part is matched as in `partResources`; a part
+  that already has the resource, or an amount above `maxAmount`, is refused. The note gains
+  `<part>/<Resource> none-><amount>`. Exclusive with `remove = true`. LSD-7 uses it so Station A
+  can pay the ship's circling fuel.
 * `inventory` - `keep` (the default; omit the key), `clear` (empty every
   `ModuleInventoryPart` and drop its `inventory` CSV key, the shape KSP itself
   writes), or `restore-dock-endpoint:<windowIndex>` (restore from that route

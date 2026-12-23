@@ -515,6 +515,8 @@ Not released yet.
   recorded dock and took it as moved. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
 - **A supply ship between two stations circles on the way until the other station is in place,** for
   at most a little extra fuel, which the first station pays. (ROUTES-FINISH-1-0-6)
+- **A supply ship from the ground now leaves whenever its station passes over the launch site,**
+  often within the hour, not once every few days. (ROUTE-GROUND-LAUNCH-WAITS-DAYS)
 - **A route that flies from one station to another and back picks its wait there for each trip,** so
   both docks line up when they can, not repeating yours. (ROUTE-DOCKED-TIME-IN-RUN)
 - **A supply route on to a third station waits docked at the second one** until the third lines up,

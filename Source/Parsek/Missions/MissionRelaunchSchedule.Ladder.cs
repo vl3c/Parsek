@@ -251,8 +251,8 @@ namespace Parsek
                 LogLadderLaunch(kept);
                 return true;
             }
-            if (ladder.MeetsNext)
-                return LadderResolveToNext(cycle, due, due, afterUT);
+            if (ladder.Parks)
+                return LadderResolveOrPark(cycle, due, due, afterUT);
             double earliest = LadderEarliest(due);
             if (ladder.Circling == null || !LadderTryCircling(cycle, due, earliest, afterUT, out LadderLaunch derived))
             {
@@ -266,12 +266,15 @@ namespace Parsek
             return true;
         }
 
-        // The launch of a run that flies on to a next station: the wait search from `searchFrom`
+        // The launch of a run that flies on to a next station (one from the ground has its own rule,
+        // LadderResolveOverhead): the wait search from `searchFrom`
         // on, and no launch at all where it finds none (the run would dock where no station is).
         // Cargo for the destination waits then too: the run is one flight.
-        private bool LadderResolveToNext(long cycle, double due, double searchFrom, double afterUT)
+        private bool LadderResolveOrPark(long cycle, double due, double searchFrom, double afterUT)
         {
             ladderSearchFromUT = double.NaN;
+            if (ladder.Overhead != null)
+                return LadderResolveOverhead(cycle, due, searchFrom, afterUT);
             double earliest = LadderEarliest(searchFrom);
             WaitChoice choice = default;
             if ((ladder.Circling == null || !LadderTryCircling(cycle, due, earliest, afterUT, out LadderLaunch launch))
@@ -294,6 +297,41 @@ namespace Parsek
             return true;
         }
 
+        // The launch of a run from the ground: the first pass of the station over the turned meeting
+        // point (StationOverhead) at or after the due time that is close enough in time and place.
+        // Every pass is flown as recorded, so there is nothing else to choose. With none in a
+        // stretch the chain parks: the run leaves its launch site for no other reason.
+        private bool LadderResolveOverhead(long cycle, double due, double searchFrom, double afterUT)
+        {
+            double earliest = LadderEarliest(searchFrom);
+            long first = LadderFirstStep(earliest, afterUT, ladder.OriginGridUT0, ladder.OriginPeriodSeconds);
+            for (long k = first; k < first + OverheadStepsPerSearch; k++)
+            {
+                if (!LadderStrictWithin(StationLadderGrid.Origin, k, 0.0, null))
+                    continue;
+                LadderLaunch launch = LadderOnGrid(
+                    cycle, StationLadderGrid.Origin, k, 0, null, due, 1, LadderLaunchSource.Scan);
+                AppendLadderLaunch(launch);
+                LogLadderLaunch(launch);
+                return true;
+            }
+            ladderSearchFromUT = ladder.OriginGridUT0 + (first + OverheadStepsPerSearch) * ladder.OriginPeriodSeconds;
+            if (!MissionPeriodicity.SuppressLogging)
+            {
+                var ic = CultureInfo.InvariantCulture;
+                ParsekLog.InfoRateLimited("MissionPeriodicity", "station-overhead." + ladder.Tag,
+                    $"station overhead: mission={ladder.Tag} cycle={cycle.ToString(ic)} due={due.ToString("F2", ic)} no launch: " +
+                    $"the station passes too far off [{ladder.Overhead}]; searched again from {ladderSearchFromUT.ToString("F2", ic)}", 60.0);
+            }
+            return false;
+        }
+
+        private const long OverheadStepsPerSearch = 4096;
+
+        /// <summary>True when every launch flies the whole recorded flight turned with the planet
+        /// (<see cref="StationOverhead"/>), so its orbits are drawn turned too.</summary>
+        internal bool TurnsWithGround => ladder?.Overhead != null;
+
         // Searches on for a parked chain once the clock is where its last search ended: one
         // stretch per call, so no frame pays for more than one search.
         private void LadderSearchOn(double ut)
@@ -302,13 +340,13 @@ namespace Parsek
                 return;
             if (ladderLaunches.Count == 0)
             {
-                if (LadderResolveToNext(ladderFirstCycle, ladderFirstDueUT, ladderSearchFromUT, double.NaN))
+                if (LadderResolveOrPark(ladderFirstCycle, ladderFirstDueUT, ladderSearchFromUT, double.NaN))
                     FirstLaunchUT = ladderLaunches[0].LaunchUT;
                 return;
             }
             LadderLaunch prev = ladderLaunches[ladderLaunches.Count - 1];
             if (prev.LaunchUT <= ut)
-                LadderResolveToNext(prev.Cycle + 1, Math.Max(prev.LaunchUT + LadderSpacingAfter(prev), floorUT),
+                LadderResolveOrPark(prev.Cycle + 1, Math.Max(prev.LaunchUT + LadderSpacingAfter(prev), floorUT),
                     ladderSearchFromUT, prev.LaunchUT);
         }
 
@@ -323,7 +361,7 @@ namespace Parsek
         private double LadderEarliest(double due)
         {
             bool stillToCome = commitmentReleased || (committedLaunches == null && ladderBuiltBase.Set)
-                || (ladder.MeetsNext && ladderPinIndex >= (committedLaunches?.Count ?? 0));
+                || (ladder.Parks && ladderPinIndex >= (committedLaunches?.Count ?? 0));
             return stillToCome && ladderBuildUT > due ? ladderBuildUT : due;
         }
 
@@ -503,6 +541,8 @@ namespace Parsek
         {
             double period = grid == StationLadderGrid.Destination
                 ? ladder.DestinationPeriodSeconds : ladder.OriginPeriodSeconds;
+            if (ladder.Overhead != null)
+                return ladder.Overhead.LeftoverOrNaN(k * period - ladder.OriginBiasSeconds);
             double gridBias = grid == StationLadderGrid.Destination
                 ? ladder.DestinationBiasSeconds : ladder.OriginBiasSeconds;
             return MissionPeriodicity.SignedPhaseWrap(
@@ -629,6 +669,8 @@ namespace Parsek
         private double ErrorAtUT(
             double launchUT, double firstLegSeconds, long[] later, in StationLadderStrict s, LadderCircling back = null)
         {
+            if (ladder.Overhead != null)
+                return ladder.Overhead.TryReadPass(launchUT - ladder.UT0, out double leftover, out _) ? leftover : double.NaN;
             return MissionPeriodicity.SignedPhaseWrap(
                 launchUT - ladder.UT0 + firstLegSeconds + LadderLaterSeconds(later, back, s.LaterPlaces)
                 + s.BiasSeconds, s.PeriodSeconds);
@@ -715,6 +757,8 @@ namespace Parsek
             if (!StationLadder.IsLaunchRung(pin.Rung))
                 return "rung " + pin.Rung.ToString(ic) + " is not built";
             long laps = pin.ShiftRevs;
+            if (ladder.Overhead != null && pin.Rung != 1)
+                return "rung " + pin.Rung.ToString(ic) + " of a run that did not start on the ground";
             if ((pin.Rung == 2) != (laps != 0))
                 return "extraLaps=" + laps.ToString(ic) + " on rung " + pin.Rung.ToString(ic);
             if ((pin.Rung == 3) != (pin.Circling != null))

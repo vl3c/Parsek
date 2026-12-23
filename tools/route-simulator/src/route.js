@@ -349,6 +349,22 @@ function oldCircling(R, d) {
   });
   return o;
 }
+// From the ground to the one station of a route that never leaves its planet: the whole recorded flight is turned with the
+// planet and leaves whenever the station passes. A stop on the ground on the way is cut short, and such a route keeps its windows.
+function oldTurned(R) {
+  const P = R.P,
+    A = P[0].o,
+    st = P.filter((p) => !p.g).map((p) => p.o);
+  if (
+    !P[0].g ||
+    !st.length ||
+    P.some((p, i) => p.b != P[0].b || (i && i < P.length - 1 && p.g)) ||
+    new Set(st).size > 1
+  )
+    return 0;
+  const q = Math.abs(1 / A.T - 1 / st[0].T);
+  return q * A.T < 1e-7 ? 0 : 1 / q;
+}
 function runsOld(R, N = 12) {
   const o = [],
     l0 = R.legs[0],
@@ -362,7 +378,29 @@ function runsOld(R, N = 12) {
     anyOrbit = R.legs.some((l) => l.kind != "hop"),
     parked = R.legs.find((l) => l.kind != "hop");
   const circles = R.cr < 0 && l0.kind == "same" && !X.g && !l0.Y.g;
+  const pass = oldTurned(R);
   for (let i = 0; i < N; i++) {
+    if (pass) {
+      const sh = Math.ceil((d - l0.s0) / pass - 1e-9) * pass,
+        r = pack(
+          R,
+          R.legs.map((l) => ({
+            l,
+            L: l.s0 + sh,
+            G: l.s0 + sh + (l.kind == "hop" ? 0 : l.X.up),
+            dock: l.e0 + sh,
+            n: 0,
+            nb: 0,
+            x: 0,
+            miss: 0,
+            E: l.e0 + sh - (l.kind == "hop" ? 0 : l.Y.dn),
+          })),
+        );
+      r.old = true;
+      o.push(r);
+      d = r.end;
+      continue;
+    }
     if (circles) {
       const r = pack(R, oldCircling(R, d));
       r.old = true;

@@ -809,13 +809,16 @@ select:focus-visible {
           </p>
           <p>
             <span
-              ><b>Today's game.</b> What the current build of Parsek 1.0.6 does. Between two stations round one body
-              the ship circles as in the planned rules, and again on the way to a third station. On every other route
-              the first station, or the moon or planet the ship flies to, is timed. Everything after it is flown as
-              recorded, so later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared with ten recorded test flights of the game: all launch and dock
-              times agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here.
-              Not compared: a landing on Minmus, and a start from a station to another body. The laps between two stations
-              can differ from the game by a few, because real station orbits are never quite round.</span
+              ><b>Today's game.</b> What the current build of Parsek 1.0.6 does. Between two stations round one body the
+              ship circles as in the planned rules, and again on the way to a third station. From the ground to a
+              station round the same body the whole path is turned with the ground, also as planned, unless the route
+              has a second station, a stop on the ground on the way, or leaves that body. On every other route the first
+              station, or the moon or planet the ship flies to, is timed. Everything after it is flown as recorded, so
+              later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared
+              with ten recorded test flights of the game: all launch and dock times agree within 20 seconds, except the
+              wait before one Duna landing, which is 19 minutes shorter here. Not compared: a landing on Minmus, and a
+              start from a station to another body. The laps between two stations can differ from the game by a few,
+              because real station orbits are never quite round.</span
             >
           </p>
           <p>
@@ -967,15 +970,16 @@ select:focus-visible {
             moon is back in its place. "Whole routes" shows them with the planned rules.
           </li>
           <li>
-            <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used"
-            is what it does today, for one body.
+            <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used" is
+            what it does today, for one body.
           </li>
           <li>
-            <b>From the ground:</b> "Exact window" is what the game does today, "Turned path" is planned and not in the
-            game yet. The whole recorded flight is turned with the ground, so takeoff, climb and fallen stages stay
-            exactly where they were. A stretched or tilted orbit never passes at quite the same place, so the ship is
-            moved over a little on the last quarter lap, like a small course correction. Where that would need more
-            than 2% of the station's speed, the ship waits for a later pass. The launch site lies on the equator here.
+            <b>From the ground:</b> "Turned path" is what the game does today, "Exact window" is what it did before. The
+            whole recorded flight is turned with the ground, so takeoff, climb and fallen stages stay exactly where they
+            were. A stretched or tilted orbit never passes at quite the same place, so the ship is moved over a little
+            on the last quarter lap, like a small course correction. Where that would need more than 2% of the station's
+            speed, the ship waits for a later pass. The game takes as long for it as the recorded approach took. The
+            launch site lies on the equator here.
           </li>
           <li>
             <b>One ship at a time:</b> the next ship leaves after the previous one has docked. Flights to Dres, Jool and
@@ -2962,6 +2966,22 @@ function oldCircling(R, d) {
   });
   return o;
 }
+// From the ground to the one station of a route that never leaves its planet: the whole recorded flight is turned with the
+// planet and leaves whenever the station passes. A stop on the ground on the way is cut short, and such a route keeps its windows.
+function oldTurned(R) {
+  const P = R.P,
+    A = P[0].o,
+    st = P.filter((p) => !p.g).map((p) => p.o);
+  if (
+    !P[0].g ||
+    !st.length ||
+    P.some((p, i) => p.b != P[0].b || (i && i < P.length - 1 && p.g)) ||
+    new Set(st).size > 1
+  )
+    return 0;
+  const q = Math.abs(1 / A.T - 1 / st[0].T);
+  return q * A.T < 1e-7 ? 0 : 1 / q;
+}
 function runsOld(R, N = 12) {
   const o = [],
     l0 = R.legs[0],
@@ -2975,7 +2995,29 @@ function runsOld(R, N = 12) {
     anyOrbit = R.legs.some((l) => l.kind != "hop"),
     parked = R.legs.find((l) => l.kind != "hop");
   const circles = R.cr < 0 && l0.kind == "same" && !X.g && !l0.Y.g;
+  const pass = oldTurned(R);
   for (let i = 0; i < N; i++) {
+    if (pass) {
+      const sh = Math.ceil((d - l0.s0) / pass - 1e-9) * pass,
+        r = pack(
+          R,
+          R.legs.map((l) => ({
+            l,
+            L: l.s0 + sh,
+            G: l.s0 + sh + (l.kind == "hop" ? 0 : l.X.up),
+            dock: l.e0 + sh,
+            n: 0,
+            nb: 0,
+            x: 0,
+            miss: 0,
+            E: l.e0 + sh - (l.kind == "hop" ? 0 : l.Y.dn),
+          })),
+        );
+      r.old = true;
+      o.push(r);
+      d = r.end;
+      continue;
+    }
     if (circles) {
       const r = pack(R, oldCircling(R, d));
       r.old = true;
