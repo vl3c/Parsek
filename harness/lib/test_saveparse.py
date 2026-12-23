@@ -1109,6 +1109,8 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # station-pair-rcs-lko is the same builder's variant with an RCS ring on Station B
         # and Station A's Ore in one tank (the STY-0 / RDK-4 host).
         "station-pair-rcs-lko": True,
+        # station-trio-rcs-lko is that one with a third station 8 km behind (the STY-1 host).
+        "station-trio-rcs-lko": True,
         # The three dkn-* hosts are lab-lko-sandbox with every vessel replaced
         # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 / 2 / 3 hosts), so they
         # carry the base's node.

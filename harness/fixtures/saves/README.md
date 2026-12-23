@@ -1173,6 +1173,22 @@ pids and part pids, and two differences:
 Whether MechJeb docks with the station's ring is a first-flight observation. Drift-gated by
 `--check` and `harness/lib/test_station_pair_lko.py`.
 
+## station-trio-rcs-lko (GAME Mode = SANDBOX, 4 VESSELS ORBITING, derived from lab-lko-sandbox)
+
+The host of the recording lane STY-1 (plan-routes-1-0-6 T5.0b, a flight from Station A to
+Station B to Station C), written by the same builder: `station-pair-rcs-lko` with its three
+vessels byte for byte and one more on the same orbit:
+
+- `Station C` (type Station, pid 2710514000) 8,000 m behind the tug: `station-pair-lko`'s
+  Station B again (an OKTO, a Ready Jr port on top, a Z-200, no RCS, 6 parts) with three EMPTY
+  RadialOreTanks, 225 Ore of room, the first of part pid 2710014003.
+
+8,000 m, because the docks leave the docked pair up to about 100 m of semi-major axis off C's
+orbit, which moves C up to about 3.3 km by the end of STY-1's three laps at Station B: C is then
+4.7 to 11.3 km behind, always one prograde burn and one lap away, and out of load range of the
+first two docks. The builder's module comment has the bounds. Never loaded in the game yet.
+Drift-gated by `--check` and `harness/lib/test_station_pair_lko.py`.
+
 ## The dkn-* hosts: dkn-claw-lko, dkn-drift-dock-lko, dkn-drift-dock-descent (GAME Mode = SANDBOX, derived from lab-lko-sandbox)
 
 `harness/tools/build_dock_neighbours_fixtures.py`, over the Klaw hosts' writer (same base, same

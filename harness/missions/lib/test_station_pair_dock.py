@@ -12,10 +12,10 @@ Three groups:
      SP-XF-* phases over a scripted transfer, their give-ups, and the rails-warp
      predicate.
   5. THE THIRD LEG'S OTHER SHAPES: the re-dock at the first station (RDK-3), the round
-     trip with its docked stay and one-lap return (STY-0), and the re-dock flown by the
-     station (RDK-4).
+     trip with its docked stay and one-lap return (STY-0), that return sent to a third
+     station (STY-1), and the re-dock flown by the station (RDK-4).
   3. SPEC / SCHEMA SYNC for every lane flying it (LSD-5, RDK-0, RDK-2 to RDK-4, PHC-0,
-     PHC-1, STY-0):
+     PHC-1, STY-0, STY-1):
      the mission name, the fixture, every required param present and none undeclared, one
      mission step after a load, and the first post-mission WarpToUT / TimeJump past the
      mission's game-time bound.
@@ -54,12 +54,16 @@ DIRECT_LANE = "PHC-1-station-direct-coast-record"
 ORIGIN_REDOCK_LANE = "RDK-3-origin-redock-record"
 STAY_LANE = "STY-0-station-stay-round-trip-record"
 FLIP_LANE = "RDK-4-station-flown-redock-record"
+# T5.0b: STY-0's flight with a third station in place of the return to the first.
+TRIO_LANE = "STY-1-three-station-stay-record"
 LANES = (LANE, "RDK-0-redock-transfer-record", "RDK-2-redock-bounce-route-offered",
-         PHASING_LANE, DIRECT_LANE, ORIGIN_REDOCK_LANE, STAY_LANE, FLIP_LANE)
+         PHASING_LANE, DIRECT_LANE, ORIGIN_REDOCK_LANE, STAY_LANE, FLIP_LANE,
+         TRIO_LANE)
 REDOCK_LANES = LANES[1:3]
 FIXTURE = "station-pair-lko"
-# The lanes that need Station B's RCS or Station A's one-tank store.
-RCS_FIXTURE_LANES = (STAY_LANE, FLIP_LANE)
+# The lanes that need Station B's RCS, Station A's one-tank store or Station C.
+OTHER_FIXTURES = {STAY_LANE: "station-pair-rcs-lko", FLIP_LANE: "station-pair-rcs-lko",
+                  TRIO_LANE: "station-trio-rcs-lko"}
 # The fixture's game UT (harness/tools/build_station_pair_lko.py keeps lab-lko-sandbox's).
 FIXTURE_UT = 355.83
 
@@ -1056,6 +1060,7 @@ ORIGIN_REDOCK_PARAMS = dict(_BASE, redockFirstTarget=True, transferAmount=50,
 ORIGIN_REDOCK = mlib.spair_params_from_dict(ORIGIN_REDOCK_PARAMS)
 STAY_PARAMS = dict(_BASE, returnToFirstTarget=True, stayLaps=5)
 STAY = mlib.spair_params_from_dict(STAY_PARAMS)
+TRIO = mlib.spair_params_from_dict(dict(STAY_PARAMS, thirdTargetName="Station C"))
 FLIP = mlib.spair_params_from_dict(dict(_BASE, redockFromStation=True))
 FLIP_STEADY = dataclasses.replace(FLIP, stabilize=True)
 
@@ -1139,6 +1144,7 @@ class SPairItineraryTests(unittest.TestCase):
         self.assertEqual(mlib.spair_itinerary(ORIGIN_REDOCK), (a, a, b))
         self.assertEqual(mlib.spair_itinerary(STAY), (a, b, a))
         self.assertEqual(mlib.spair_itinerary(FLIP), (a, b, TUG))
+        self.assertEqual(mlib.spair_itinerary(TRIO), (a, b, "Station C"))
 
     def test_two_shapes_or_a_stay_without_the_round_trip_are_refused(self):
         with self.assertRaises(ValueError):
@@ -1147,10 +1153,14 @@ class SPairItineraryTests(unittest.TestCase):
             mlib.spair_params_from_dict({"stayLaps": 5})
         with self.assertRaises(ValueError):
             mlib.spair_params_from_dict({"stayLaps": 5, "redockSecondTarget": True})
+        for shape in ({}, {"redockSecondTarget": True}):
+            with self.assertRaises(ValueError):
+                mlib.spair_params_from_dict(dict(shape, thirdTargetName="Station C"))
 
     def test_the_keys_default_off(self):
         p = mlib.spair_params_from_dict({})
         self.assertFalse(mlib.spair_has_third_leg(p))
+        self.assertEqual(p.third_target_name, "")
         self.assertEqual((p.stay_laps, p.transfer_amount, p.second_transfer_amount),
                          (0.0, 0.0, 0.0))
 
@@ -1648,6 +1658,84 @@ class SPairFrontTests(unittest.TestCase):
         self.assertTrue(any("MISSION-OK" in line for line in lines), lines[-5:])
 
 
+class SPairThirdStationTests(unittest.TestCase):
+    """thirdTargetName: the one-lap return, sent to a third station."""
+
+    def test_only_the_returns_target_changes(self):
+        # The same scripted flight decided with and without the third station.
+        for lead in (4000.0, -8000.0):
+            with self.subTest(lead=lead):
+                st_a, log_a = _fly_stay(lead=lead)
+                st_c, log_c = _fly_stay(params=TRIO, lead=lead)
+                self.assertIsNone(st_c.verdict, st_c.flake_reason)
+                self.assertTrue(st_c.done and st_c.redocked)
+                self.assertEqual(st_c.phases_reached, st_a.phases_reached)
+                self.assertEqual(len(log_c), len(log_a))
+                changed = []
+                for (ph, a), (_ph, c) in zip(log_a, log_c):
+                    if a != c:
+                        self.assertEqual([dataclasses.replace(x, text="") for x in a],
+                                         [dataclasses.replace(x, text="") for x in c])
+                        changed += [(x.kind, x.text, y.text) for x, y in zip(a, c) if x != y]
+                self.assertEqual(set(changed), {(mlib.ACTION_TARGET_NEAREST_NAMED_VESSEL,
+                                                 "Station A", "Station C")})
+                # SP-RT-ALIGN, SP-TARGET3 and SP-RT-FRONT.
+                self.assertEqual(len(changed), 3)
+
+    def test_the_first_leg_and_the_holds_stay_with_the_first_station(self):
+        st, log = _fly_stay(params=TRIO)
+        targets = [a.text for _ph, acts in log for a in acts
+                   if a.kind == mlib.ACTION_TARGET_NEAREST_NAMED_VESSEL]
+        self.assertEqual(targets, ["Station A", "Station B", "Station B", "Station C",
+                                   "Station C", "Station C"])
+        steady = dataclasses.replace(TRIO, stabilize=True)
+        st = dataclasses.replace(mlib.spair_initial_state(steady), phase=mlib.SPAIR_SEAM,
+                                 seam_tag=mlib.SPAIR_TAG_UNDOCK, phase_entry_ut=100.0)
+        st, _a = mlib.spair_decide(st, _seam(101.0, mlib.SPAIR_TAG_UNDOCK, "OK"))
+        self.assertEqual((st.phase, st.hold_name), (mlib.SPAIR_HOLD, "Station A"))
+
+    def test_the_give_ups_name_the_third_station(self):
+        st = dataclasses.replace(mlib.spair_initial_state(TRIO), phase=mlib.SPAIR_TARGET3,
+                                 phase_entry_ut=0.0, leg=3, returned=True)
+        lost, _a = mlib.spair_decide(st, _s(61.0))
+        self.assertIn("'Station C'", lost.flake_reason)
+        front, _a = mlib.spair_decide(st, _approach(0.0, 1000.0))
+        front, _a = mlib.spair_decide(front, _approach(901.0, 1000.0))
+        self.assertIn("in front of 'Station C'", front.flake_reason)
+        blind = dataclasses.replace(st, phase=mlib.SPAIR_RT_ALIGN)
+        blind, _a = mlib.spair_decide(blind, _s(121.0))
+        self.assertIn("lead of 'Station C'", blind.flake_reason)
+
+    def test_the_hosts_place_for_c_is_reached_by_one_prograde_burn(self):
+        # Station C sits 8,000 m behind; the docks leave the pair up to about 100 m of
+        # semi-major axis off its orbit, over the three laps and the docks before them.
+        p = mlib.spair_params_from_dict(_load_spec(TRIO_LANE)["driver"]["missionParams"])
+        drift = 3 * mlib.math.pi * 100.0 * (p.stay_laps + 0.5)
+        for lead in (-8000.0 - drift, -8000.0, -8000.0 + drift):
+            with self.subTest(lead=lead):
+                self.assertGreater(-lead, p.return_direct)
+                target = mlib.spair_return_target_sma(START_SMA, lead)
+                self.assertGreater(target - START_SMA, mlib.SPAIR_RT_MIN_BURN_METERS)
+                # The speed the tug meets C with.
+                self.assertLess(mlib.math.pi / START_LAP * (target - START_SMA), 2.0)
+                self.assertAlmostEqual(
+                    mlib.spair_return_miss(target, START_SMA, lead), 0.0)
+                self.assertLess(mlib.spair_orbit_period(target, MU),
+                                p.return_coast_timeout - p.xfer_settle_seconds)
+
+    def test_the_front_flight_brakes_that_arrival(self):
+        fly = SPairFrontTests()
+        for attitude in SPairFrontTests.ATTITUDES:
+            for start in ((300.0, 0.0, -1400.0), (300.0, 0.0, 1400.0)):
+                for speed in (2.5, -2.5):
+                    with self.subTest(attitude=attitude, start=start, speed=speed):
+                        st, ut, closest, _r = fly._fly(fly._enter()[0], start,
+                                                       (0.0, 0.0, speed), attitude)
+                        self.assertEqual(st.phase, mlib.BDOCK_DOCK)
+                        self.assertGreater(closest, 28.0)
+                        self.assertLess(ut, STAY.return_front_timeout)
+
+
 class SPairTargetPortReadTests(unittest.TestCase):
 
     def _control(self):
@@ -1785,7 +1873,7 @@ class SPairSpecSyncTests(unittest.TestCase):
                 self.assertEqual(spec["id"], lane)
                 self.assertEqual(spec["driver"]["kind"], "autopilot")
                 self.assertEqual(spec["driver"]["mission"], "station_pair_dock")
-                fixture = "station-pair-rcs-lko" if lane in RCS_FIXTURE_LANES else FIXTURE
+                fixture = OTHER_FIXTURES.get(lane, FIXTURE)
                 self.assertEqual(spec["fixture"]["saveTemplate"], "fixtures/saves/" + fixture)
                 params = spec["driver"]["missionParams"]
                 for key, rule in schema.items():
@@ -1828,12 +1916,21 @@ class SPairSpecSyncTests(unittest.TestCase):
     def test_the_recording_lanes_fly_their_own_third_leg(self):
         for lane, itinerary in ((ORIGIN_REDOCK_LANE, ("Station A", "Station A", "Station B")),
                                 (STAY_LANE, ("Station A", "Station B", "Station A")),
-                                (FLIP_LANE, ("Station A", "Station B", TUG))):
+                                (FLIP_LANE, ("Station A", "Station B", TUG)),
+                                (TRIO_LANE, ("Station A", "Station B", "Station C"))):
             with self.subTest(lane=lane):
                 p = mlib.spair_params_from_dict(_load_spec(lane)["driver"]["missionParams"])
                 self.assertEqual(mlib.spair_itinerary(p), itinerary)
                 self.assertTrue(p.stabilize)
-                self.assertEqual(p.stay_laps, 5.0 if lane == STAY_LANE else 0.0)
+                self.assertEqual(p.stay_laps, {STAY_LANE: 5.0, TRIO_LANE: 3.0}.get(lane, 0.0))
+
+    def test_the_trio_lane_is_the_stay_lane_with_a_third_station_and_a_shorter_stay(self):
+        stay = _load_spec(STAY_LANE)["driver"]["missionParams"]
+        trio = _load_spec(TRIO_LANE)["driver"]["missionParams"]
+        self.assertEqual({k for k in trio if trio[k] != stay.get(k)},
+                         {"thirdTargetName", "stayLaps", "stayTimeoutSeconds"})
+        self.assertEqual(set(trio) - set(stay), {"thirdTargetName"})
+        self.assertLess(trio["stayLaps"] * START_LAP + 60.0, trio["stayTimeoutSeconds"])
 
     def test_exactly_one_mission_step_after_a_load(self):
         for lane in LANES:
