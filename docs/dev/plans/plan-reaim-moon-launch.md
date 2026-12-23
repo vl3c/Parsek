@@ -1,5 +1,8 @@
 # Plan: looped missions that leave a moon for another planet (track S, step S5, first shape)
 
+Open steps of this page are ordered in `plan-one-launch-planner.md` section 4 (2026-12-23), the one plan
+for loops and routes; this page keeps the detail.
+
 Status 2026-12-22: steps 1 to 4 are BUILT for a flight that starts in orbit round the Mun or Minmus
 (and from the ground of the Mun), section 12; the loop lanes flew red once on a live-only defect, fixed
 since, green 2026-12-23. Step 5 (from Minmus's ground) is BUILT and on since 2026-12-23, and since the same day

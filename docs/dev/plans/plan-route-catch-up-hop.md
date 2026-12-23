@@ -1,5 +1,8 @@
 # A route ship circles until Station B is in place
 
+Open steps of this page are ordered in `plan-one-launch-planner.md` section 4 (2026-12-23), the one plan
+for loops and routes; this page keeps the detail.
+
 Status: OWNER RULING 2026-12-23 11:31Z (card, "Yes, extra fuel up to 2%"): every supply route between two stations
 round one body flies this way. Task T2.7, sequence row R9. It replaces, for such routes, the rulings of 2026-12-19
 "lookahead, else fly at once" (R-1) and "at most +10% or 5 m/s", and it makes rung 4 a last resort. The first design

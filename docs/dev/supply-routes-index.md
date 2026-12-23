@@ -1,16 +1,21 @@
-# Supply routes: the one index
+# Supply routes and looped missions: the one index
 
-Start here for anything about supply routes (Logistics). This page only points: the design doc,
-plans and todo entries it names are the authority for what they say. Each ruling below is one line
-with a link to where it is written in full.
+Start here for anything about supply routes (Logistics) and the timing of looped missions. This page
+only points: the rules file, the design docs, the plan and the todo entries it names are the authority.
 
-How this page is kept (owner choice 2026-12-17, decision card 16:12Z, "New index page in the
-repo"): this is the one index for supply routes; every new route doc, plan, owner ruling or
-handoff gets a line here in the same change that adds it.
+| What | Where, and only there |
+| --- | --- |
+| The rule for each situation, today and decided | `docs/dev/route-and-loop-rules.md`, with the simulator |
+| Every open step and its order | `docs/dev/plans/plan-one-launch-planner.md` section 4 |
+| Every owner decision: holds, replaced, open | section 5 below |
+| How it works in the game | the design docs of section 3 |
+| Handoff | `docs\handoff\one-launch-planner\` on the owner's PC |
 
-Last verified: 2026-12-23 against main e771fcc79 (states of plans, lanes and rulings; the route docs
-audit before it, 2026-12-19, has its working notes in the project files, `routes-audit-2026-12-19/`,
-outside git).
+How this page is kept (owner choice 2026-12-17, "New index page in the repo"; loops added 2026-12-23 on
+his word to centralize): every new route or loop doc, plan, owner ruling or handoff gets a line here in
+the same change that adds it.
+
+Last verified: 2026-12-23 against main 4ab0a1540.
 
 ## 1. Where things stand
 
@@ -30,16 +35,12 @@ outside git).
   its lanes are green (IR-6b `2026-12-22_0502`, RVR-22 `2026-12-22_0508`), instant docks step 1a is merged
   (PR #3320, no behaviour change) and the rest is in PR #3469, and the trimmed-only half of C5 is built (2026-12-22,
   design 6.8).
-- Two-station routes (C3, `plans/plan-route-destination-lock.md` rev 4, 2026-12-19): steps 1 to 3
-  merged (#3323, #3349, #3351, #3353, #3356; lanes LSD-7, LSD-8, LSD-10 green 2026-12-20); the owner
-  ruled the station timing a per-run fallback ladder on 2026-12-19 (as recorded when both stations
-  line up, else free extra laps, then a solver near-copy, past about 2 Kerbin days timed to the
-  destination only); on 2026-12-23 he replaced it by one method, circling until the station is in place
-  (section on rulings below; built, switched off); Q1 (A to B to C) ruled 2026-12-20: wait docked at B until C lines up. Step 4 (extra laps of a flown coast) built 2026-12-21, lane LSD-11. Every
-  remaining step is in 1.0.6 (owner, 2026-12-20); the order is
-  `plans/plan-1-0-6-loops-and-routes-sequence.md`. Section B: B1 (LSD-5) green `2026-12-19_1702`, B2
-  (LSD-5, LSD-6) and B6 (LSD-10) green 2026-12-20, half of B4 (RVR-26) green 2026-12-22; the other B
-  lanes are not started.
+- Two-station routes (C3): the ship leaves the real start station and circles until the destination is
+  in place, at most 2% extra fuel (`plans/plan-route-catch-up-hop.md`), built and switched on
+  2026-12-23, lanes green. The station ladder of `plans/plan-route-destination-lock.md` is what is left
+  for shapes with no such orbit. A route from the ground leaves when the station passes (PR #3584).
+- Since 2026-12-23 one planner and one design rule cover loops and routes. What is open, with the
+  section B lanes still owed, is in `plans/plan-one-launch-planner.md`.
 - Built and flown green 2026-12-18: repeated docks at one stop folded into one stop (A7; PR #3297,
   plan `plan-route-repeated-docking.md` PRs 0 to 4; PR 5 is #3311: the fixture
   `bdock-redock-transfer-recorded` from RDK-0 `2026-12-18_2039`, RDK-1 `2026-12-18_2053` and RDK-2
@@ -56,15 +57,12 @@ outside git).
 
 The owner's process rules for this work, each with its date (from the project threads):
 
-- Opus agents implement; a Fable session the owner opens plans, supervises and does the final
-  review (owner 2026-12-12 14:21Z for the trim build, 2026-12-13 19:43Z for instant docks; no agent
-  launches Fable itself, `.claude/CLAUDE.md`).
-- Every PR gets a review by a clean-context Opus agent (2026-12-12 14:21Z).
+- Opus agents implement, and every PR gets one review by a clean-context Opus agent. No Fable review
+  unless the owner asks for one (2026-12-20 14:34Z, replacing his rules of 2026-12-12 to 12-18).
 - Test flights before merge (2026-12-11), and a lane for every section B item (C6, 2026-12-16).
-- While a question waits on the owner, a Fable agent gives a second opinion (the owner's project
-  rule, which overrides `.claude/CLAUDE.md`'s "no agent names fable" for this) on the recommended
-  answer (2026-12-12 08:44Z); "lets fix things the right way, no risks, no bugs" (2026-12-18
-  13:30Z); a Fable second opinion before implementing (2026-12-18 23:16Z).
+- "lets fix things the right way, no risks, no bugs" (2026-12-18 13:30Z). While a question waits on the
+  owner, the recommended answer is built when it can be undone (2026-12-21 23:02Z).
+- A timing change goes simulator, design docs, game (2026-12-23 17:38Z).
 - Open questions go to the owner as an interview of decision cards, one gameplay situation each,
   and the answers are written into the plan or the handoff (2026-12-12 22:13Z, 2026-12-17 17:08Z).
 - After each route fix, update the route docs and the future-work plans (2026-12-18 15:06Z), and
@@ -103,11 +101,16 @@ Plans:
 
 | Plan | Status |
 | --- | --- |
-| `docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md` | 2026-12-20, the ORDER of all remaining 1.0.6 route, path-solver and mission loop work (tracks R, S, L) and the owner questions still open. |
-| `docs/dev/plans/plan-routes-1-0-6.md` | rev 3 (2026-12-20; rev 1 Fable-reviewed), the ONE plan of all 1.0.6 route work: features F1 to F7, their tasks, what each waits on, the first wave of build agents and the owner questions Q1 to Q8. Each feature keeps its own plan below for the how. |
+| `docs/dev/plans/plan-one-launch-planner.md` | THE PLAN: one planner for loops and routes, every open step, its order, open bugs, owed lanes. |
+| `docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md` | History: what tracks R, S and L built, by row number. Its open rows are in the plan above. |
+| `docs/dev/plans/plan-routes-1-0-6.md` | History: the route tasks T1.x to T7.x and their states. Its open tasks are in the plan above. |
+| `docs/dev/plans/plan-one-wait-schedule.md` | Detail: one schedule over every wait place. Commits 1 to 4 built, 5 and 6 open (planner step 5). |
+| `docs/dev/plans/plan-route-catch-up-hop.md` | Detail: circling (built), ground launches (section 9, built), planets and moons (sections 8 and 10, open, planner step 5). |
+| `docs/dev/plans/plan-reaim-two-arc-trips.md`, `plan-reaim-moon-launch.md`, `plan-reaim-departure-restitch.md`, `plan-reaim-transfer-plane.md`, `plan-reaim-fixed-vinf-transfer-search.md` | Detail: paths between planets. Open parts are planner steps P, 5 and 6. |
+| `docs/dev/plans/plan-design-review-2026-12-23.md` | PAUSED by the owner: open rules from the design review, some of them on routes and loops. Nothing in it is approved. |
 | `docs/dev/plans/plan-route-warp-catch-up.md` | rev 2, every step built 2026-12-19 to 12-22, the step 5 lanes green (IR-6b `2026-12-22_0502`, RVR-22 `2026-12-22_0508`). Status notes 2026-12-18 (stops are visits, depot draw over every stop, the time jump fix) and 2026-12-19 (prerequisite REAIM-S4-DELIVERY-OFFSET-COLD-CACHE for its descent-trigger path; section "A1 x A4"). Todo A1. |
-| `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in). Step 1a merged (#3320). Step 2 (ground stops wait about 10 s per dock) built 2026-12-22, RVR-27 and RVR-28 green (PR #3469). Step 3 (stops in orbit): the round trip core built 2026-12-22, inert, waiting for fixture T5.0c. Section "A1 x A4". Todo `ROUTE-DOCKED-TIME-IN-RUN`, A4. |
-| `docs/dev/plans/plan-route-destination-lock.md` | rev 4 (2026-12-19), the owner's station timing rulings recorded: a per-run fallback ladder (rung 1 as recorded, rung 2 free laps, rung 3 a solver near-copy, rung 4 timed to the destination past about 2 Kd); Q1, Q3, Q5, Q6, R-1, R-2 ruled (Q1 2026-12-20: wait docked at B). Steps 0 to 4 built (#3317, #3319, #3323, #3349, #3351, #3353, #3356; step 4's lane LSD-11 green `2026-12-22_0045`); step 5 built 2026-12-22, LSD-12 green `2026-12-22_2353`; steps 6 and 7 open, all in 1.0.6 (owner, 2026-12-20). Todo C3, A3. |
+| `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in). Step 1a merged (#3320). Step 2 (ground stops wait about 10 s) built 2026-12-22, RVR-27 and RVR-28 green (PR #3469). Step 3 (stops in orbit): the round trip switched on 2026-12-23, LSD-14 green; other shapes open. Section "A1 x A4". Todo `ROUTE-DOCKED-TIME-IN-RUN`, A4. |
+| `docs/dev/plans/plan-route-destination-lock.md` | rev 4 (2026-12-19), the owner's station timing rulings recorded: a per-run fallback ladder (rung 1 as recorded, rung 2 free laps, rung 3 a solver near-copy, rung 4 timed to the destination past about 2 Kd); Q1, Q3, Q5, Q6, R-1, R-2 ruled (Q1 2026-12-20: wait docked at B). Steps 0 to 4 built (#3317, #3319, #3323, #3349, #3351, #3353, #3356; step 4's lane LSD-11 green `2026-12-22_0045`); step 5 built 2026-12-22, LSD-12 green `2026-12-22_2353`; step 6 built 2026-12-23 (LSD-18 green), step 7 replaced by circling (2026-12-23). Todo C3, A3. |
 | `docs/dev/plans/plan-route-loop-start-choice.md` | rev 3, every step merged (trim). Leftovers: `ROUTES-FINISH-1-0-6` B4, B11 and two open points (section 3). Since 2026-12-18 a trim names whole stops (#3297) and the clamp's origin draw also pays a Default depot origin (#3296). |
 | `docs/dev/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), the owner's four answers in its section 7. PRs 0 to 4 MERGED (#3297), PR 5 DONE and flown green (#3311), PR 6 (depot debit) #3296 with its lane owed (B12). D6 ruled 2026-12-20 and built 2026-12-22. Todo A7. |
 | none of their own | The waiting cuts of C5 are in the instant docks plan, its trimmed-only half is built (design 6.8); the section B lanes are `plan-routes-1-0-6.md` section 7. |
@@ -147,7 +150,8 @@ Project files (outside git):
 
 ## 4. Todo entries
 
-Open:
+Open bugs of loops and routes, in the order to take them: `plans/plan-one-launch-planner.md` 4.2. The
+route entries besides those:
 
 - `ROUTES-FINISH-1-0-6`: the 1.0.6 list (above).
 - `ROUTE-DOCKED-TIME-IN-RUN`: instant docks; ground stops built 2026-12-22, stops in orbit open (round trip core built, inert).
@@ -198,10 +202,89 @@ V26T, V27M, LX-1, LX-2 and MC-6. Not green today: V18T
 (reshaped 2026-12-12, not re-flown). GUI-25 was re-flown green on 2026-12-18 (PR #3311 body,
 "Green re-flights"); its `autotest-status.md` row still says not re-flown and is owed an update.
 
-## 5. Owner rulings, one line each
+## 5. Owner decisions
 
-Standing:
+Collected on 2026-12-23 from the plans, design docs, todo, handoffs and project notes, on the owner's
+word. Dates are UTC. A new decision gets its line here in the same change, and the line it replaces
+moves to 5.2.
 
+### 5.1 Waiting for his answer
+
+The four questions of `plans/plan-one-launch-planner.md` section 6, and there also the ones asked later,
+when their step starts. The questions of the paused design review stay in
+`plans/plan-design-review-2026-12-23.md`.
+
+### 5.2 Replaced
+
+| Older decision | Replaced by |
+| --- | --- |
+| 12-23 17:36 loops and routes always use the same rules | 12-23 20:44 the design rule (5.3) |
+| 12-23 19:12, 19:23, 19:51 routes start on a cleaner path of their own | the design rule |
+| 12-23 19:49 a drop-down per route, as flown or optimized | 12-23 20:45 no drop-down |
+| 12-23 20:36 a route to Ike skips the orbit round Duna | the design rule: it keeps that orbit |
+| 12-16 a two-station route is timed to its destination only | 12-23 11:31 circling, at most 2% extra fuel |
+| 12-19 the ladder of four timings, the 2 Kerbin day lookahead (R-1, R-2), +10% or 5 m/s | the same |
+| 12-20 14:57 (F3) a new solver transfer between two stations round one planet | the same |
+| 12-19 (Q6) a loop between two stations uses the routes' ladder | 12-23 19:15 it waits until A and B line up |
+| 11-07 joins at the edge of a planet's space accepted; 12-22 18:03 wait there up to 6 h | 12-23 20:19 to 20:29: turn, laps, aim, the edge last |
+| 10-25 cargo that does not fit on arrival is lost and paid for | 12-23 the source pays for what lands |
+| 09-04 a lost surface depot is matched within 500 m | 12-13 100 m |
+| slingshots out of scope | 12-23 20:41, 20:44 they loop and can be routes |
+
+Only until the new part is built: a loop that passes the Mun first waits beside Kerbin and jumps once
+(12-23 12:09); a landing that passes a moon keeps today's look (12-19); a trip longer than its window
+launches at every Nth one (12-20 14:56 rules every window).
+
+### 5.3 Loops and routes: timing and shape
+
+The rule for each situation is written in `docs/dev/route-and-loop-rules.md`; this is the list of
+decisions behind it.
+
+- 12-23 20:43, 20:44 THE DESIGN RULE: the player's own flight is the design. Launch, landing, docks,
+  orbits, slingshots and air braking stay in order; Parsek turns the parts, trims or adds waits, aims
+  the paths between them, and never drops a part or invents a route. The player sees the time between
+  deliveries when creating a route.
+- 12-23 19:09 one planner. 17:38 simulator first, then design docs, then the game. 19:25 a visible loop
+  change the simulator does not show is described to him first. 12-20 14:45 all of it is 1.0.6.
+- 12-23 17:10 takeoffs and landings exactly on their recorded ground. 12-19 a landing is never off it.
+- 12-23 17:13, 17:31 a ground launch to a station leaves when the station passes, no circling.
+- 12-23 11:31 two stations round one body: a route circles, at most 2%; 14:00 also between planets and
+  moons; 19:51 the 2% is for such trips only, a new path between planets may cost more or less.
+- 12-23 19:15 a loop between two stations waits until they line up; if they never do, only B is timed.
+- 12-20 14:43 A to B to C waits docked at B until C is in place, without a limit.
+- 12-23 17:08 a planet and its own moon: the whole path is turned to where the moon is now.
+- 12-23 20:02 to 20:07 Minmus and back: tilt corrected on the way, at most 41 m/s, no 2% limit. 12-22
+  18:03 a loop from Minmus leaves when Minmus is back in place, once per window.
+- 12-23 20:19 to 20:29 waits between planets: turn, laps in a flown orbit, aim, the edge last; routes
+  never at the edge. 20:36, 20:44 an orbit flown round a planet on the way to its moon is kept.
+- 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight.
+- 12-22 18:03 no jump on leaving the launch planet. 18:04 a small bend on the way to a tilted planet.
+- 12-23 19:16 one lap for every kind of wait; round the Sun the last part of a turn, landed about 10 s.
+  16:28 route stops 10 s. 16:29 every trip goes forward.
+- 12-23 13:50 one ship at a time per route, except a trip longer than its window (12-20).
+- 12-23 12:07 nothing flies until the next launch after switching on. 12:09 new loops keep to the best
+  windows, loops from before 1.0.6 keep their clock (question 2 asks this again).
+- 12-16 (O10) all waits are solved once, up front, each in its most natural place.
+
+My reading of the above, not ruled in so many words: a route with a Duna depot and then a landing waits
+docked at the depot; the start station pays the extra fuel of an aimed trip; a trip between two moons
+is turned when both stand to each other as flown; a flight that starts round the Sun may leave at any
+time.
+
+Looped missions:
+
+- 09-24 a copy never starts before the recorded flight has ended. 09-27 looping is only shown; the
+  first run is the real one. 10-13, 11-18 it stays a player feature. 11-22 no cloning or deleting.
+- 11-21, 11-24 a dropped stage's fall turns with the planet, plays in loops and does not lengthen the
+  loop. 12-09 a burn near a body never landed on stays with its orbit.
+- 12-23 13:48 looped replays and route ships never offer to become real ships.
+
+### 5.4 Supply routes
+
+- 2026-12-23: a run delivers until the station is full, checked on arrival, and the source pays for what
+  lands, stop by stop (PR #3557).
+- 2026-12-19: extra fuel for a better timed trip is charged to the source; the refinery's input is
+  charged; no route ship is shown while its destination is moved.
 - 2026-10-21: logistics has no money; a route only moves resources. Todo `LOGISTICS-WITHOUT-MONEY` (closed, in the done todo volumes),
   design header "Route money removed".
 - 2026-11-20: a deleted route loses the cargo it has taken (warned in the dialog).
@@ -211,7 +294,7 @@ Standing:
 - Older rulings kept in the design: proximity transfer of a lost surface endpoint (2026-09-04,
   10.1), its 100 m radius (2026-12-13, 7.1); the harvest plausibility cap (2026-10-06, 19.4 M2);
   adopted endpoint parts (2026-10-07, 7.1); room checked once at dispatch for a multi-stop run
-  (2026-10-25, 10.13); a mission spanning a route tree is route-bound (2026-10-31, 0.6); route
+  (2026-10-25, 10.13; what does not fit is no longer paid for, see 5.2); a mission spanning a route tree is route-bound (2026-10-31, 0.6); route
   overview lines retired (2026-11-12, 17); a route seals the Re-Fly of its destination
   (2026-11-30, 5.3); a Re-Fly of a route's source is refused (Q17, 10.16).
 - 2026-12-16 (launch-site thread, 14:52Z): a launch site on another world (a Kerbal Konstructs site
@@ -258,7 +341,7 @@ Trim (plan `plan-route-loop-start-choice.md` section 1, R1 to R15):
   time order across routes, each run checked at its own time; up to 3 runs keep their own History
   rows, more become one summary row; a dry source delivers nothing.
 - A2 cargo arrives when the route ship is seen to dock (check live); A3 / C3 two-station routes lock
-  to the destination; A5 Pause then Activate has no backlog; A6 the owner plays routes by hand too.
+  to the destination (replaced, 5.2); A5 Pause then Activate has no backlog; A6 the owner plays routes by hand too.
 - C4 final limits: no crew, one route per flight, no ElectricCharge, deleted route loses its cargo,
   no cancel of a run in flight, docking port or claw only.
 - C5 waiting-time cuts and trimmed-only candidates are in 1.0.6. The waiting cuts are option D of
@@ -267,20 +350,12 @@ Trim (plan `plan-route-loop-start-choice.md` section 1, R1 to R15):
   name; the todo's A4 and C5 point at each other.
 - C6 every item of section B gets a test lane.
 
-Two stations, how the ship is timed (design doc 8.3 and 8.4, plan `plan-route-catch-up-hop.md`):
-
-- 2026-12-23 11:31Z: every route between two stations round one body circles whole laps after it left the real start
-  station until the destination is in place, at most 2% extra fuel. Replaces "lookahead, fly at once" and "+10% or 5 m/s"
-  of 2026-12-19.
-- 2026-12-23 14:00Z: the same rule for routes between planets and moons, built after the same-planet routes.
-- 2026-12-23 13:50Z: one ship at a time per route, except a trip longer than the wait for its window (2026-12-20).
-- 2026-12-23 19:06Z: the rules of every situation, for loops and routes apart, are kept in one file:
-  `docs/dev/route-and-loop-rules.md` (today, decided, open).
-
 Instant docks (plan `plan-route-instant-docks.md` section 1, O1 to O11):
 
 - 2026-12-13: docked time does not count in a run, loading is instant; the window change first;
   docked time is a wait place the schedule may use.
+- 2026-12-19: the 10 s pause comes once per ground stop, not per dock (built per dock, todo
+  `ROUTE-GROUND-PAUSE-PER-DOCK`).
 - 2026-12-16: a ground stop pauses about 10 s (chosen over the recommended "leaves at once"); a
   station stop waits for the station's lap; a dock with no cargo is a stop like any other; every
   existing route shortens at once; a stay that cannot be skipped is replayed and the Trim window
@@ -312,32 +387,11 @@ Owner cards of 2026-12-19 (route plans audit, PR #3313 and its follow-up):
   charge; the 1.0.6 changelog tells players to create such a route again.
 - Route PR descriptions keep the "Requested by" line.
 
-## 6. Build order (owner card 2026-12-19)
+## 6. Build order
 
-The order of everything still open (2026-12-20) is `plans/plan-1-0-6-loops-and-routes-sequence.md`,
-track R; the task detail is `plans/plan-routes-1-0-6.md`; this section keeps the feature-level order
-as it was set on 2026-12-19.
-
-No document gave an order across the open items. The audit proposed this order on 2026-12-19 and
-the owner confirmed its core on a card the same day ("Warp first, then instant docks": both built
-in this project, A1 first, C5's waiting cuts folded into A4); the rest stands as proposed:
-
-1. Docs first (this page and the plans brought up to date, 2026-12-19).
-2. A1 warp catch-up steps 1 and 2 before A4 instant docks step 2: the two touch the same code
-   (closed form, run-row folding, cursor resets; both plans' section "A1 x A4"), and in this order
-   instant docks adds one reset kind to a list the warp build has already audited.
-3. C3 planned now and built after the trajectory solver thread's W1 orbit-arrival PR merges: both
-   change `Missions/MissionLoopUnitBuilder.cs` (W1 merged as #3315; step 1a built on #3323; the
-   ladder of plan rev 3 follows it). The A3 reading it waited on is taken from LSD-5's
-   archived logs of 2026-12-18 (todo A3): today the route is never timed to its destination.
-4. The section B lanes for surface and station routes at any time.
-5. B7 (Duna) after the solver's W1 landing step, which moves delivery times
-   (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), and after
-   `REAIM-S4-DELIVERY-OFFSET-COLD-CACHE`.
-6. A4 step 4 (one up-front schedule over every wait place) coordinated with the solver work, which
-   owns the same scheduling.
-7. C5's waiting cuts with A4 (they are largely the same work); the trimmed-only candidates after
-   the final review of the trim build (D1).
+`docs/dev/plans/plan-one-launch-planner.md` section 4, for loops and routes together. The feature order
+the owner set on 2026-12-19 (warp catch-up, then instant docks) is done apart from the parts carried
+over there.
 
 ## 7. Owner notes not yet analysed
 
@@ -346,9 +400,10 @@ item A7, plan `plan-route-repeated-docking.md`).
 
 ## 8. Handoffs and threads
 
-- Instant docks: `docs\handoff\trim-instant-docks\HANDOFF.md` in the umbrella folder on the
-  owner's PC (outside git). Its rulings and next steps are now in `plan-route-instant-docks.md`
-  rev 2. Step 1a is merged (PR #3320); the next steps are in PR #3469.
+- The one handoff: `docs\handoff\one-launch-planner\` in the umbrella folder on the owner's PC (outside
+  git), kept by the thread "Build one planner for loops and routes". Rules and simulator:
+  `docs\handoff\route-simulator\`, thread "Route and loop simulator". The earlier handoffs of the
+  route, solver and landing threads are under `docs\handoff\done\`.
 - Route loop trim, 2026-12-12: `handoff/2026-12-12/route-loop-trim/` in the project files and on
   branch `claude/route-loop-trim-handoff`. DONE: every step it lists merged by 2026-12-13
   (#3179 #3184 #3193 #3202 #3204 #3211 #3212 #3222 #3233 #3236, PDFs #3223 #3237). Its thread

@@ -57,14 +57,16 @@ own PR, built in the phases in `docs/dev/done/plans/mission-periodicity-phases.m
 > - "Overlap rarely engages": a mission round one body that is longer than that body's day can
 >   overlap itself, and so can every mission without a window (period below span).
 >
-> **Loops and supply routes share one launch planner, but not every rule (owner, 2026-12-23
-> 19:09 to 19:15, replacing his "same rules" of 17:36).** A looped mission keeps the shape
-> that was flown and is only shifted or turned to fit; a supply route may get a cleaner path
-> within 2%. The rules per situation, with what is still open, are in
-> `docs/dev/route-and-loop-rules.md`. A looped mission today still waits until everything
-> stands as recorded.
+> **Loops and supply routes share one launch planner and one design rule (owner, 2026-12-23
+> 19:09 and 20:44).** The flight the player flew is the design: launch, landing, docks,
+> orbits, slingshots and air braking stay in order; Parsek turns the parts, adds or trims
+> waits and aims the paths between them. Between stations a route may also circle, for up to
+> 2% more fuel; a loop waits until the stations line up. The rules per situation, with what is
+> still open, are in `docs/dev/route-and-loop-rules.md`, the steps in
+> `docs/dev/plans/plan-one-launch-planner.md`. A looped mission today still waits until
+> everything stands as recorded.
 >
-> **Leaving the launch planet (owner rulings 2026-12-22, not built):** no jump at the edge of
+> **Leaving the launch planet (owner rulings 2026-12-22, built 2026-12-22 and 23):** no jump at the edge of
 > the launch planet's sphere of influence, on every window. Text and state: missions doc 7.5.
 
 ---

@@ -1,5 +1,9 @@
 # Plan: the order of the remaining 1.0.6 route, path-solving and mission loop work
 
+READ FIRST (2026-12-23): HISTORY of what was built. The order of everything still open, for loops and
+routes, is `plan-one-launch-planner.md` section 4, and only there. A row or task below that is not
+marked built is carried over there. Owner decisions: `docs/dev/supply-routes-index.md` section 5.
+
 Written 2026-12-20 on main 8c707d52d. The owner listed what is left of supply routes, the loop
 path solver and mission loops on 2026-12-20 and answered (14:45Z): "these all look like things we
 can work during the next few days and integrate in this version; lets update the related todos

@@ -1,5 +1,8 @@
 # R7 / S6: one up-front schedule over every place a loop can wait
 
+Open steps of this page are ordered in `plan-one-launch-planner.md` section 4 (2026-12-23), the one plan
+for loops and routes; this page keeps the detail.
+
 Status 2026-12-23: DESIGN; of section 11, commit 1 (the search), commit 2 (the clock) and the first half of
 commit 3 (the station ladder searches the docked wait and the way back per launch) are BUILT, INERT: no route hands
 a docked wait in yet. What they do differently from the text below is in sections 3.1, 4.1 and 4.2. The switch-on

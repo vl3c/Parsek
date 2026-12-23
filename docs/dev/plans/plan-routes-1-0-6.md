@@ -1,5 +1,9 @@
 # Plan: the 1.0.6 supply route work, split into features and tasks
 
+READ FIRST (2026-12-23): HISTORY of what was built. The order of everything still open, for loops and
+routes, is `plan-one-launch-planner.md` section 4, and only there. A row or task below that is not
+marked built is carried over there. Owner decisions: `docs/dev/supply-routes-index.md` section 5.
+
 Rev 3, 2026-12-20 (the states in the task tables are kept up to date, last 2026-12-22). Rev 2,
 2026-12-19, on main 59c45e928 (rev 1 had a Fable review the same day, SOUND WITH CHANGES;
 rev 2 takes in every change it asked for, listed in section 10). Section 3 (F2) and the
@@ -17,7 +21,7 @@ rewritten. The owner ruled the A to B to C question (Q1, card 2026-12-20 14:43Z 
 and moved every remaining route step into 1.0.6 (2026-12-20 14:45Z: "these all look like things we
 can work during the next few days and integrate in this version"), lock plan steps 6 and 7 and
 instant docks step 5 included. The order of all remaining 1.0.6 route, solver and loop work is
-`plan-1-0-6-loops-and-routes-sequence.md`; this page keeps the per-task detail.
+`plan-one-launch-planner.md`; this page keeps the per-task detail.
 
 ## 0. How the work is run (owner rules, unchanged)
 
