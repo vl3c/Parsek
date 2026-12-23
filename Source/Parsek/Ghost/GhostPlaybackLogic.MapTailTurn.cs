@@ -97,8 +97,8 @@ namespace Parsek
         /// replay of a ground-ending predicted segment
         /// (<see cref="ResolveMapTailPlanetTurnSeconds"/>, <see cref="TurnOrbitSegmentWithPlanet"/>),
         /// the segment itself otherwise. <paramref name="site"/> names the seed site in the
-        /// <c>Map conic turned with the planet</c> line (Verbose, rate-limited per site and
-        /// recording), printed only when the copy is turned.
+        /// <c>Map conic turned with the planet</c> line (Verbose, rate-limited per site,
+        /// recording and segment), printed only when the copy is turned.
         /// </summary>
         internal static OrbitSegment TurnMapTailSegment(
             IPlaybackTrajectory traj, OrbitSegment segment, double replayOffsetSeconds,
@@ -136,9 +136,10 @@ namespace Parsek
             public double EndUT;
         }
 
-        private static readonly LogKeyCache<ValueTuple<string, string>> MapTailTurnLogKeys =
-            new LogKeyCache<ValueTuple<string, string>>("GhostMap",
-                k => "map-tail-turn|" + (k.Item1 ?? "?") + "|" + (k.Item2 ?? "(none)"));
+        private static readonly LogKeyCache<ValueTuple<string, string, double>> MapTailTurnLogKeys =
+            new LogKeyCache<ValueTuple<string, string, double>>("GhostMap",
+                k => "map-tail-turn|" + (k.Item1 ?? "?") + "|" + (k.Item2 ?? "(none)") + "|"
+                    + k.Item3.ToString("F1", CultureInfo.InvariantCulture));
 
         private static readonly Func<MapTailTurnLog, string> MapTailTurnFormatter = FormatMapTailTurnLine;
 
@@ -155,7 +156,7 @@ namespace Parsek
             string site, string recordingId, OrbitSegment raw, OrbitSegment turned, double turnSeconds)
         {
             ParsekLog.VerboseRateLimitedComposed("GhostMap",
-                MapTailTurnLogKeys.Get(new ValueTuple<string, string>(site, recordingId)),
+                MapTailTurnLogKeys.Get(new ValueTuple<string, string, double>(site, recordingId, raw.startUT)),
                 new MapTailTurnLog
                 {
                     Site = site,

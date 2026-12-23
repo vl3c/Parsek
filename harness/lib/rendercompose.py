@@ -1857,6 +1857,10 @@ UNEVAL_NO_CYCLE_BOUNDARIES = "no-cycle-rollover-events"
 UNEVAL_NO_DWELLS_FOR_UNIT = "no-dwells-attributable-to-unit"
 UNEVAL_REAIM_INSTANT_ABSENT = "reaimed-seam-instant-absent"
 UNEVAL_SEAM_SKIPPED = "seam-endpoint-skipped"
+# The one skip that is an answer: the ship's next recording is around the same body, so no
+# change of body waits at the end of this one and RC-SEAM has nothing to measure. The writer
+# records it on every frame, so counting it would turn a longer dwell into a red.
+SEAM_SKIP_NO_BODY_CHANGE = "next-recording-same-body"
 # A TRANSITION that spanned SEVERAL chain boundaries (the render clock warped
 # clean across an interior segment) whose PHASE list cannot say which of them
 # carried the body change. The observed `fromBody -> toBody` pair names the ENDS
@@ -2619,6 +2623,8 @@ def _rule_seam(ctx: _Ctx) -> None:
     max_ratio = NAN
     if snap.seam_endpoints:
         for e in snap.seam_endpoints:
+            if e.skip_reason == SEAM_SKIP_NO_BODY_CHANGE:
+                continue
             if e.sampled is False or e.skip_reason:
                 if "reaim" in (e.skip_reason or "").lower():
                     ctx.uneval(UNEVAL_REAIM_INSTANT_ABSENT)

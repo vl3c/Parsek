@@ -948,7 +948,8 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     `no-reference-body`, `no-orbit`, `icon-hidden` or `icon-lift-frame`; a pass of only those has its
     own rate key. The next body is looked for in the vessel's next recording too
     (`GhostMapPresence.TryResolveNextRecordingOfVessel`; `next-recording-no-orbit`,
-    `next-recording-same-body`, `next-recording-gap` past 600 s). `exit-seam`: the next body has a
+    `next-recording-same-body`, also for a next recording with no orbit whose first point is there,
+    `next-recording-gap` past 600 s). `exit-seam`: the next body has a
     finite sphere the ghost is already inside; the Sun stays `no-usable-ratio`. Only a re-aimed unit's
     seed can be `reaimed-seed`; on any other, a seed equal to another recorded leg is
     `seed-not-at-clock` and a cut or turned one is measured as `adjusted-seed`, under the recorded

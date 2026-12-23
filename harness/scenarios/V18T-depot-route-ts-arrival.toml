@@ -818,6 +818,9 @@ forbidden = [
 # line (todo ROUTE-LINE-DETACHED-SEGMENTS; neither record kind exists any more). The block stays
 # armed on the two windows that never read the line: the `unevaluable` ceiling and the rigid seam.
 gating = true
+# 2026-12-23: run `_1910` read 14, 9 of them `next-recording-no-orbit`, one a frame: the seam lens
+# looks into the ship's next recording since #3427 and the docked stack's has no orbit. The probe
+# now reads its body off its first point and the rule does not count a ship that changes no body.
 unevaluable = { max = 10 }
 requireSeamKinds = ["rigid"]
 
