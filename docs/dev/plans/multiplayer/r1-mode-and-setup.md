@@ -1506,7 +1506,8 @@ three dumps need the owner's PC ("Making the table" below).
       `flameoutBar`, `disableUnderwater`, and `throttleLocked`, `allowShutdown` and `allowRestart`
       (a solid booster that throttles and lights again);
     - RCS: `thrusterPower`, its curves, `requiresFuel` (without it there is thrust from nothing);
-    - propellants of both: ratio, `ignoreForIsp`, `ignoreForThrustCurve`, `resourceFlowMode` (every
+    - propellants of both: ratio, `ignoreForIsp`, `ignoreForThrustCurve`, `minResToLeave` (what an engine
+      leaves in the tanks, `Propellant.totalResourceAvailable`), `resourceFlowMode` (every
       rate below has its flow mode as well);
     - gimbals: the five range keys, `useGimbalResponseSpeed` and `gimbalResponseSpeed`;
     - wings, control surfaces and airbrakes: `deflectionLiftCoeff`, the lift and drag curves and which
@@ -1522,7 +1523,8 @@ three dumps need the owner's PC ("Making the table" below).
       converter or a panel multiplies them by;
     - air intakes, radiators, `ModuleDragModifier` and `ModuleDragAreaModifier`, a fairing's mass and
       size, a shroud's mass, room for cargo, robot motors, wheel motors, the kerbal's jetpack;
-    - what a command module, a control point and an SAS unit can do, and what an SAS unit that stands
+    - what a command module, a control point and an SAS unit can do (`RequireCrew` too: such a unit
+      steers only while its command module is fully in control), and what an SAS unit that stands
       alone uses; an experiment's `xmitDataScalar`, `scienceValueRatio` (it multiplies the subject's
       science cap), `rerunnable`, `dataIsCollectable` and `experimentID`.
     `ModuleEnginesFX` is written as `ModuleEngines` and `ModuleRCSFX` as `ModuleRCS`: the two differ
@@ -1559,6 +1561,9 @@ three dumps need the owner's PC ("Making the table" below).
     - Parachute safety colors, spread angle and EVA steering, ablator charring, antenna packet sizes:
       looks, hints and sending speed.
     - Fields stock declares and never uses: `ctrlRangeFactor`, `actuatorSpeedNormScale`.
+    - `varyTime` of a module's resource: its one reader is `ModuleResource.PrintRate`, which picks by it
+      whether the editor's text says per second, per minute or per hour (every read of the field in the
+      stock DLL looked up, 2026-12-23).
     - What belongs to no part, resources apart (below): `Physics.cfg` (drag, lift and heat multipliers
       for every part at once) and the size, mass and air of the bodies.
 - **The resources.** The table has a `resource` line for every resource of the stock game: density, unit
