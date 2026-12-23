@@ -1011,7 +1011,7 @@ For each resource in stop.DeliveryManifest:
 
 1. When the ship docks at a stop, the stop gets its recorded cargo up to the room it has at that moment. Each resource and each stored part counts on its own; less than 0.01 units of room counts as full.
 2. The depot the route starts from pays at each stop, when the ship docks there, and only for what that stop takes. So nothing is ever taken for a station that was full, and nothing has to be put back. A route S to B to C with 200 for B and 300 for C: with B full and room at C, S gives 0 at B and 300 at C.
-3. A stop where the ship picks cargo up gives only what this and the later stops have room for when the ship loads. Cargo the recorded flight took home without delivering it is still taken. What a later stop got from another loading stop further on is that stop's to give: with 100 loaded at A for B and 50 loaded at C for D, a nearly full B lowers what A gives and C still gives its 50.
+3. A stop where the ship picks cargo up gives only what this and the later stops have room for when the ship loads. Cargo the recorded flight took home without delivering it is still taken. Every source gives only its own cargo: with 100 loaded at A for B and 50 loaded at C for D, a nearly full B lowers what A gives and C still gives its 50. The start depot's share is likewise the start depot's.
 4. A run is held as "destination full" only when nothing of its cargo fits at any of its stops.
 5. A run is held for lack of cargo when the depot, or a pickup source, holds less than the stops have room for now. A nearly full station therefore asks for less.
 6. The Space Center gives its cargo for free and a mining origin has no depot, so for them only 1 and 4 matter.

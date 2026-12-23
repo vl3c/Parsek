@@ -371,7 +371,7 @@ namespace Parsek.Logistics
                     if (line.Pickup[k] > 0.0)
                     {
                         double give = Math.Min(line.Pickup[k],
-                            Math.Max(0.0, NeededFrom(line, into.Delivered[l], k) - aboard));
+                            Math.Max(0.0, NeededFrom(line, into.Delivered[l], k, line.Cost - paid > Epsilon) - aboard));
                         into.PickedUp[l][k] = line.Pickup[k] - give <= Epsilon ? line.Pickup[k] : Clean(line, give);
                     }
                     aboard += into.PickedUp[l][k] + line.Free[k];
@@ -412,10 +412,11 @@ namespace Parsek.Logistics
 
         // What has to be aboard at a stop's pickup for that stop and the later ones to receive
         // their share and for what the recorded run took home of the cargo loaded by then. What a
-        // later stop received from a pickup after this one is that pickup's to bring, so one
+        // later stop received from a pickup after this one is that pickup's to bring, and the
+        // origin's share is the origin's as long as it has not paid for the whole run, so one
         // source is never emptied, or a run held, for another's cargo. Free cargo helps only from
         // the stop where it comes aboard, so each later stop is looked at on its own.
-        private double NeededFrom(CargoLine line, double[] delivered, int stop)
+        private double NeededFrom(CargoLine line, double[] delivered, int stop, bool originStillPays)
         {
             double loaded = Sum(line.Pickup, 0, stop + 1);
             double givenOut = Sum(line.FromPickups, 0, stop);
@@ -424,9 +425,11 @@ namespace Parsek.Logistics
             for (int k = stop; k < StopCount; k++)
             {
                 double loadedByNow = Math.Min(line.FromPickups[k], Math.Max(0.0, loaded - givenOut));
-                double loadedLater = line.FromPickups[k] - loadedByNow;
+                double notFromHere = originStillPays
+                    ? line.Delivery[k] - line.Free[k] - loadedByNow
+                    : line.FromPickups[k] - loadedByNow;
                 givenOut += line.FromPickups[k];
-                running += Math.Min(delivered[k], line.Delivery[k] - loadedLater) - line.Free[k];
+                running += Math.Min(delivered[k], line.Delivery[k] - notFromHere) - line.Free[k];
                 most = Math.Max(most, running);
             }
             double home = Math.Max(0.0, loaded - givenOut);

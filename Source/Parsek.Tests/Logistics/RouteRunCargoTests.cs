@@ -328,6 +328,42 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(new[] { 0.0, Math.Min(100.0, roomB), 0.0, dropD }, flight.Received);
         }
 
+        // catches: a source asked for the origin's share of a later stop because the stop its own
+        // cargo went to is full. P 50 and S 100 went to B, C 40 and S 20 to D (B full, D has room
+        // for 30, then for all 60).
+        [Theory]
+        [InlineData(30.0, 30.0, 0.0)]
+        [InlineData(60.0, 40.0, 20.0)]
+        public void OriginsShareOfALaterStop_IsNotAskedOfAnEarlierSource(double roomD, double fromC, double fromS)
+        {
+            var flight = new Flight(VesselRoute(M((LF, 120.0)),
+                Load((LF, 50.0)), Drop((LF, 150.0)), Load((LF, 40.0)), Drop((LF, 60.0))));
+            for (int i = 0; i < 4; i++)
+                flight.Arrive(i, Full, 0.0, Full, roomD);
+
+            Assert.Equal(new[] { 0.0, 0.0, fromC, 0.0 }, flight.Given);
+            Assert.Equal(new[] { 0.0, 0.0, 0.0, fromS }, flight.Paid);
+            Assert.Equal(new[] { 0.0, 0.0, 0.0, roomD }, flight.Received);
+        }
+
+        // catches: the last stop starved in a run an older build started: S paid all 120 at B, so
+        // the 20 aboard after it are D's, and C has to give its whole 40.
+        [Fact]
+        public void RunAnOlderBuildPaidInFull_LaterSourceStillGivesItsShare()
+        {
+            var flight = new Flight(VesselRoute(M((LF, 120.0)),
+                Load((LF, 50.0)), Drop((LF, 150.0)), Load((LF, 40.0)), Drop((LF, 60.0))));
+            flight.Rows.Add(Row(RouteEventType.RouteCargoPickedUp, 0, M((LF, 50.0))));
+            flight.Rows.Add(Row(RouteEventType.RouteCargoDebited, 1, M((LF, 120.0))));
+            flight.Rows.Add(Row(RouteEventType.RouteCargoDelivered, 1, M((LF, 150.0))));
+            flight.Arrive(2, Full, Full, Full, Full);
+            flight.Arrive(3, Full, Full, Full, Full);
+
+            Assert.Equal(40.0, flight.Given[2], 9);
+            Assert.Equal(60.0, flight.Received[3], 9);
+            Assert.Equal(0.0, flight.Paid[3], 9);
+        }
+
         // catches: a pickup source giving the surplus the depot's own cargo took home: 100 left
         // S and 50 came aboard at A, B got 120, so the 30 that came home are S's.
         [Fact]
