@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Parsek
@@ -29,9 +30,13 @@ namespace Parsek
             result.ImportHold = HoldImport(ports, inputs, result);
             if (inputs.Race != null)
             {
-                result.Board = RaceBoard.Compute(inputs.Race,
-                    RacePlayerRecords.Build(result.Verdicts, inputs.PlayerId, inputs.Look, inputs.Mirror.Latest),
-                    inputs.KnownBodies);
+                OwnMirrorState mirror = inputs.Mirror;
+                List<RacePlayerRecord> players = RacePlayerRecords.Build(result.Verdicts, inputs.PlayerId, inputs.Look, mirror.Latest,
+                    KeptOwn(ports, inputs, KeepRule.LastBeforeEnd(mirror.Stamps, inputs.Race.EndRealTime)), seq => KeptOwn(ports, inputs, seq));
+                result.Board = RaceBoard.Compute(inputs.Race, players, inputs.KnownBodies);
+                result.Final = RaceFinal.Compute(inputs.Race, players, inputs.KnownBodies, ports.Clock.UtcNow);
+                if (result.Final != null)
+                    RaceFinal.NoteAfterTheEnd(result.Board);
                 if (result.Board != null && result.ImportHold == null)
                     Tell(inputs, result);
             }

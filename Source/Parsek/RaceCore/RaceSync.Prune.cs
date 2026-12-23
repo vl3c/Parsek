@@ -74,18 +74,25 @@ namespace Parsek
             string of = string.Join(" ", seqs) + "/" + beforeEnd.ToString(CultureInfo.InvariantCulture);
             SyncMemory memory = inputs.Memory;
             if (memory.Kept == null || memory.KeptOf != of)
-                memory.Kept = KeepRule.For(seqs, beforeEnd, seq =>
-                    mirror.Latest != null && mirror.Latest.Seq == seq ? mirror.Latest : ReadOwn(ports, mirror, seq));
+                memory.Kept = KeepRule.For(seqs, beforeEnd, seq => KeptOwn(ports, inputs, seq));
             memory.KeptOf = of;
             return memory.Kept;
         }
 
-        private static Standing ReadOwn(SyncPorts ports, OwnMirrorState mirror, int seq)
+        /// <summary>An own standing by its number; null when it is not here or does not read. Each is read once in a visit of the save.</summary>
+        private static Standing KeptOwn(SyncPorts ports, SyncInputs inputs, int seq)
         {
+            OwnMirrorState mirror = inputs.Mirror;
+            if (mirror.Latest != null && mirror.Latest.Seq == seq)
+                return mirror.Latest;
             byte[] bytes;
-            Standing standing = null;
-            if (mirror.Standings.ContainsKey(seq) && ports.Local.TryRead(RacePaths.OwnStanding(seq), StandingCodec.MaxBytes, out bytes, out _))
-                StandingCodec.TryRead(bytes, out standing, out _);
+            Standing standing;
+            if (!mirror.Standings.ContainsKey(seq))
+                return null;
+            if (!inputs.Memory.OwnStandings.TryGetValue(seq, out standing)
+                && ports.Local.TryRead(RacePaths.OwnStanding(seq), StandingCodec.MaxBytes, out bytes, out _)
+                && StandingCodec.TryRead(bytes, out standing, out _))
+                inputs.Memory.OwnStandings[seq] = standing;
             return standing;
         }
 

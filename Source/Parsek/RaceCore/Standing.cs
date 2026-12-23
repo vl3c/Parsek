@@ -50,6 +50,11 @@ namespace Parsek
         internal readonly List<StandingTree> Trees = new List<StandingTree>();
         /// <summary>Every once-ever milestone, also those outside the race's ladder.</summary>
         internal readonly List<StandingMilestone> Milestones = new List<StandingMilestone>();
+        /// <summary>
+        /// The number of the newest standing of each rival that its writer's game knew, by player id. Empty until the
+        /// receipts of R3E-19 are written.
+        /// </summary>
+        internal readonly Dictionary<string, int> Seen = new Dictionary<string, int>(StringComparer.Ordinal);
         /// <summary>The name a vessel is shown with, by recording id.</summary>
         internal readonly Dictionary<string, string> VesselNames = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>A mission's name, by tree id.</summary>

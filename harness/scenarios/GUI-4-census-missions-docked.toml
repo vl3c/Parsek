@@ -22,7 +22,7 @@ tier = "operator"
 #     only committed fixture that populates them without flying anything, which
 #     `RH-1-live-rp-handle-rewind` already proves by enumerating the same three.
 #
-# WHAT IT PHOTOGRAPHS (20 PNGs, each with a `<label>.gui.json` dump beside it):
+# WHAT IT PHOTOGRAPHS (24 PNGs, each with a `<label>.gui.json` dump beside it):
 #   - the Missions tab and the Recordings tab COLLAPSED and then fully EXPANDED, and then
 #     the Recordings tab collapsed again. The collapse is not decoration: `key=none` is
 #     the only way to photograph the tab's DEFAULT leaf-row form over a corpus big enough
@@ -53,8 +53,8 @@ tier = "operator"
 #     <mode>`, `docs/dev/design-gui-state-gallery.md` 7.6), and each dump carries a `mock`
 #     block, so the mirror files them under the `mock` dataset rather than this fixture's.
 #     Each apply is paired with its `mockState=none` clear before the next step;
-#   - after them, five gallery states of the Space Race window (multiplayer R4-12, authored
-#     2026-12-23, not flown): that window opens in multiplayer games only, so this
+#   - after them, six gallery states of the Space Race window (multiplayer R4-12, the last
+#     one R6-03): that window opens in multiplayer games only, so this
 #     single-player save has no real capture of it, and a refused `op=open` is not what a
 #     census is for. The states are `UI/Gallery/GuiMockSpaceRaceStates.cs`.
 #
@@ -345,6 +345,10 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "mock-spacerace-board-joint-lead-advanced" }, expect = "OK" },
   { cmd = "DumpGuiTree", args = { label = "mock-spacerace-board-joint-lead-advanced" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "mock", window = "spacerace", mockState = "none" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "mock", window = "spacerace", mockState = "spacerace.board.after-the-end" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "mock-spacerace-board-after-the-end-advanced" }, expect = "OK" },
+  { cmd = "DumpGuiTree", args = { label = "mock-spacerace-board-after-the-end-advanced" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "mock", window = "spacerace", mockState = "none" }, expect = "OK" },
 
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
@@ -411,7 +415,7 @@ required = [
   "\\[Parsek\\]\\[VERBOSE\\]\\[Profile\\] Profile rows: dropped [1-9][0-9]* caret\\(s\\) on rows with no children",
   "\\[Parsek\\]\\[INFO\\]\\[GuiMock\\] mock applied state=profile.mission.empty nodes=[0-9]+ readback=ok witness=[1-9][0-9]*",
   "\\[Parsek\\]\\[INFO\\]\\[GuiMock\\] mock clear cleared=true window=profile state=profile.mission.empty",
-  # --- the Space Race window's five, the same way ---
+  # --- the Space Race window's six, the same way ---
   "\\[Parsek\\]\\[INFO\\]\\[GuiMock\\] mock applied state=spacerace.board.empty nodes=[0-9]+ readback=ok witness=[1-9][0-9]*",
   "\\[Parsek\\]\\[INFO\\]\\[GuiMock\\] mock clear cleared=true window=spacerace state=spacerace.board.empty",
   "\\[Parsek\\]\\[INFO\\]\\[GuiMock\\] mock applied state=spacerace.board.opening-tie nodes=[0-9]+ readback=ok witness=[1-9][0-9]*",
@@ -422,6 +426,8 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[GuiMock\\] mock clear cleared=true window=spacerace state=spacerace.dates.mid-race",
   "\\[Parsek\\]\\[INFO\\]\\[GuiMock\\] mock applied state=spacerace.board.joint-lead nodes=[0-9]+ readback=ok witness=[1-9][0-9]*",
   "\\[Parsek\\]\\[INFO\\]\\[GuiMock\\] mock clear cleared=true window=spacerace state=spacerace.board.joint-lead",
+  "\\[Parsek\\]\\[INFO\\]\\[GuiMock\\] mock applied state=spacerace.board.after-the-end nodes=[0-9]+ readback=ok witness=[1-9][0-9]*",
+  "\\[Parsek\\]\\[INFO\\]\\[GuiMock\\] mock clear cleared=true window=spacerace state=spacerace.board.after-the-end",
   # --- the negative dialog assertion (see the header) ---
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] uiaction dialog open=false count=0",
   # --- one capture, proving the write-and-settle path end to end ---
@@ -450,6 +456,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=mock-spacerace-board-mid-race-advanced .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=mock-spacerace-dates-mid-race-advanced .*patched=17/17",
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=mock-spacerace-board-joint-lead-advanced .*patched=17/17",
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] dumpguitree ok label=mock-spacerace-board-after-the-end-advanced .*patched=17/17",
 ]
 # EMPTY, the census host decision: a 19-sidecar harvest's cold-OnLoad ERROR surface is not
 # what a LAYOUT review controls or observes. It is gated where it is attributable - `RH-1`
@@ -457,7 +464,7 @@ required = [
 forbidden = []
 
 [runtime]
-# 20 captures and 20 dumps, each holding the FIFO head for a couple of frames, about 70
+# 24 captures and 24 dumps, each holding the FIFO head for a couple of frames, about 70
 # single-phase UI ops, and a cold load of a 10-vessel 19-sidecar sandbox save. Sized off
 # GUI-1's MEASURED 96 s for 22 captures plus 22 dumps plus an in-game batch on a 42 MB
 # career; this lane is smaller on every axis and drives no batch. Generous rather than

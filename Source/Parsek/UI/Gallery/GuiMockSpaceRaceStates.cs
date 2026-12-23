@@ -39,6 +39,9 @@ namespace Parsek.UI.Gallery
                 MidRace));
             into.Add(New("spacerace.dates.mid-race", Dates, "The same race by date.",
                 new[] { "ClaimStatus.Unverified" }, MidRace));
+            into.Add(New("spacerace.board.after-the-end", Milestones,
+                "A race with no retakes after its end: a retake, one that cannot be checked, and a date first shared after the end.",
+                new[] { "ClaimStatus.SeenFirst", "ClaimStatus.HistoryIncomplete", "ClaimStatus.AfterTheEnd" }, AfterTheEnd));
             into.Add(New("spacerace.board.joint-lead", Milestones, "Two players with the same points.",
                 new string[0], JointLead));
         }
@@ -89,6 +92,15 @@ namespace Parsek.UI.Gallery
                 .Reached("p3", "Kerbin/Orbit", 1, 7000).Cheated("p3").WithMod("p3", "MechJeb2");
         }
 
+        private static RaceInputs AfterTheEnd()
+        {
+            return FourPlayers().At("p1", 61.4).At(Own, 34.2).At("p3", 48).At("p4", 20.5)
+                .Reached("p1", "Mun/Landing", 40, 9000).Reached("p3", "Mun/Orbit", 12, 700)
+                .NextShare().OwnKnows("p1").Reached(Own, "Mun/Landing", 31, 8000).Reached("p4", "Mun/Flyby", 14, 2000)
+                .Reached("p3", "Mun/Flyby", 13, 600).Ends()
+                .NextShare().Reached("p1", "Kerbin/Orbit", 2, 900);
+        }
+
         private static RaceInputs JointLead()
         {
             return FourPlayers().At("p1", 100).At(Own, 100).At("p3", 90).At("p4", 85)
@@ -100,6 +112,8 @@ namespace Parsek.UI.Gallery
         internal sealed class RaceInputs
         {
             private readonly List<Standing> standings = new List<Standing>();
+            private readonly Dictionary<string, Standing> beforeEnd = new Dictionary<string, Standing>();
+            private Standing ownOlder;
             private string[] bodies;
             private int flights;
 
@@ -160,6 +174,30 @@ namespace Parsek.UI.Gallery
                 return this;
             }
 
+            /// <summary>What follows is first shared in everybody's next standing.</summary>
+            internal RaceInputs NextShare()
+            {
+                foreach (Standing s in standings)
+                    s.Seq++;
+                return this;
+            }
+
+            /// <summary>A race with no retakes, in which the own standing of now was written with the rival's one before it known.</summary>
+            internal RaceInputs OwnKnows(string rival)
+            {
+                ownOlder = new Standing { PlayerId = Own, Seq = Of(Own).Seq };
+                ownOlder.Seen[rival] = Of(rival).Seq - 1;
+                return this;
+            }
+
+            /// <summary>The race is over, and the standings of now are the ones that count.</summary>
+            internal RaceInputs Ends()
+            {
+                foreach (Standing s in standings)
+                    beforeEnd[s.PlayerId] = new Standing { PlayerId = s.PlayerId, Seq = s.Seq };
+                return this;
+            }
+
             /// <summary>The local game lacks a body.</summary>
             internal RaceInputs HereWithout(string body)
             {
@@ -173,7 +211,7 @@ namespace Parsek.UI.Gallery
                 foreach (Standing s in standings)
                 {
                     if (s.PlayerId != Own)
-                        rivals.Add(new RivalStandingVerdict { PlayerId = s.PlayerId, Shared = s });
+                        rivals.Add(new RivalStandingVerdict { PlayerId = s.PlayerId, Shared = s, BeforeEnd = AtTheEnd(s.PlayerId), Kept = _ => null });
                 }
                 Standing own = Of(Own);
                 var race = new RaceManifest
@@ -182,15 +220,25 @@ namespace Parsek.UI.Gallery
                     ModList = new ConfigNode(),
                     Calendar = RaceCalendar.Write(GameCalendar.StockKerbin),
                     SiteTableId = RaceFormat.SiteTableKerbinEquator1,
+                    NoRetakes = ownOlder != null,
                 };
-                return RaceBoardPresentation.Build(
-                    RaceBoard.Compute(race, RacePlayerRecords.Build(rivals, Own, own.Look, own), bodies),
-                    race, Own, player => player != "p4");
+                RaceBoard board = RaceBoard.Compute(race, RacePlayerRecords.Build(rivals, Own, own.Look, own, AtTheEnd(Own),
+                    seq => ownOlder != null && ownOlder.Seq == seq ? ownOlder : null), bodies);
+                if (beforeEnd.Count > 0)
+                    RaceFinal.NoteAfterTheEnd(board);
+                return RaceBoardPresentation.Build(board, race, Own, player => player != "p4");
+            }
+
+            private Standing AtTheEnd(string player)
+            {
+                Standing standing;
+                beforeEnd.TryGetValue(player, out standing);
+                return standing;
             }
 
             private RaceInputs Add(string player, string milestone, double ut, string flight)
             {
-                Of(player).Milestones.Add(new StandingMilestone { MilestoneId = milestone, UT = ut, RecordingId = flight, Since = 1 });
+                Of(player).Milestones.Add(new StandingMilestone { MilestoneId = milestone, UT = ut, RecordingId = flight, Since = Of(player).Seq });
                 return this;
             }
 

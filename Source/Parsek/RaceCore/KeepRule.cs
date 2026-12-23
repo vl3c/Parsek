@@ -21,10 +21,13 @@ namespace Parsek
         {
         }
 
-        /// <summary>Whether a standing comes after the race's end. The clock of whoever wrote it says so.</summary>
+        /// <summary>
+        /// Whether a time comes after the race's end: the end itself does. Of a standing the clock of whoever
+        /// wrote it says so.
+        /// </summary>
         internal static bool IsAfterEnd(DateTime stamp, DateTime? end)
         {
-            return end.HasValue && stamp > end.Value;
+            return end.HasValue && stamp >= end.Value;
         }
 
         /// <summary>

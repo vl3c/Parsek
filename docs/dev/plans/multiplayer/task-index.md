@@ -290,7 +290,7 @@ went.
 | R3E-18 | Import: copy-in, completeness and the verdict | M | R3E-16, R3E-22, R1-08, R1-09, T-16 | - | R1-11 (writes the false; `RaceText`) | - | no | - | 5 |
 | R3E-19 | Witness log, chain, receipts and the neutra... | M | R3E-18, T-18 | - | - | - | no | - | 6 |
 | R3E-20 | Self-heal of the own subfolder | M | R3E-16, R3E-19, R3E-22, R3E-29, T-18 | - | - | r3e Q1 (answered: b) | no | - | 7 |
-| R3E-21 | Keep and prune | M | R3E-11, R3E-18 | - | - | - | no | - | 6 |
+| R3E-21 | Keep and prune | M | R3E-11, R3E-18 | - | - | - | no | - | 6 (own files built, branch `mp/r3e-21-keep-prune`; the rival cache waits for R3E-18) |
 | R3E-22 | "N shared flights left the race" | S | R3E-04, R3E-27 | - | - | - | no | R3E-18 | 5 |
 | R3E-23 | The copy worker (only with the owner's yes) | M | R3E-16 | S8a, S8b | - | r3e Q2 (yes) | in-game | - | 11 |
 | R3E-24 | In-game exchange check | S | R3E-18, R3E-20 | - | - | - | in-game | - | 8 |
@@ -298,7 +298,7 @@ went.
 | R3E-26 | The derived public trajectory | M | R3E-02 | - | - | - | no | - | 2 (in review, #3491) |
 | R3E-27 | A flight that cannot be read stays as it was last shared | S-M | R3E-04 | - | - | - | no | - | 4 (in review, #3525) |
 | R3E-28 | The self-proof line of a standing | S | R3E-01 | - | - | - | no | R3E-04 | 3 (in review, #3497) |
-| R3E-29 | The own shared history comes back from the folder | S | R3E-11, R3E-16, R3E-18 | - | - | - | no | - | 6 |
+| R3E-29 | The own shared history comes back from the folder | S | R3E-11, R3E-16, R3E-18 | - | - | - | no | - | 6 (built, branch `mp/r3e-21-keep-prune`) |
 | R3E-30 | A shared file cannot unpack to more than it says | S | go | - | - | - | no | - | merged #3440 |
 
 ### A.8 `r3-rival-world.md` (33 tasks, 1 dropped, 8 merged, 24 pull requests left)
@@ -358,8 +358,8 @@ went.
 | R4-13 | In-game checks: the ladder against stock, t... | S | R4-02, R4-12 | - | - | - | in-game | R4-12 | 9 (built, branch `mp/r4-04-board`; not flown) |
 | R4-14 | Harness: the board in the two-player lanes | - | dropped: work moved to T-28, T-32 | - | - | - | - | - | - |
 | R6-01 | Tool marks | S | R4-05, R3E-07, R3E-09, R3E-10, R1-23 | S9 | - | - | no | - | 8 (built, branch `mp/r6-01-tool-marks`; debug completions owed with R3E-09) |
-| R6-02 | No retakes | M | R6-01, R3E-21 | - | - | r4 Q1 (answered: a) | no | - | 9 |
-| R6-03 | The end date and the final board | M | R6-02, R3E-21 | - | - | - | no | - | 10 |
+| R6-02 | No retakes | M | R6-01, R3E-21 | - | - | r4 Q1 (answered: a) | no | - | 9 (built, branch `mp/r6-02-no-retakes`; blocks nobody until R3E-19) |
+| R6-03 | The end date and the final board | M | R6-02, R3E-21 | - | - | - | no | - | 10 (built, branch `mp/r6-02-no-retakes`; the rivals' standings with R3E-18, R6-04 open) |
 | R6-04 | Arrived late | S | R6-03, R3E-19 | - | - | - | no | R6-03 | 10 |
 | R6-05 (mods and settings built 2026-12-23, with R3E-15) | Disclosure facts | S | R4-10, R6-01, R3E-15 | - | - | - | no | - | 9 |
 | R6-06 | Missing-parts, newer-version and cannot-be-... | S | R4-10, R1-08, R3E-18, R3W-21 | - | - | - | no | R6-05 | 9 |

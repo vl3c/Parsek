@@ -2728,6 +2728,23 @@ Owed: that the test tools ran in the save (with R3E-08, PR 3520), the milestones
 
 Gates: `RaceDisclosureTests`, `RaceSyncExportTests`, `StandingCodecTests`, `RaceDifficultyTests`.
 
+## MP-NO-RETAKES: the house rule "no retakes" and the board at the end of a race [BUILT 2026-12-23, branch `mp/r6-02-no-retakes`; multiplayer R6-02, R6-03, design 7.10, 7.11; the rule blocks nobody until R3E-19 writes who had seen what]
+
+The player's rules it builds:
+
+- In a game with "No retakes", a date first shared after the player's game had seen a rival's real, clean
+  flight to the same first is worth nothing. A date flown before that keeps counting, and flying an
+  earlier one never takes it away.
+- When the end date has passed, each player's last share from before it counts. The highest share number says which
+  is the last one, not the clock. Everybody with the most points wins; nobody does without a first.
+- What is first shared after that still shows on the board, with a `>`.
+
+Owed: the receipts (R3E-19), the rivals' older standings (R3E-18), "arrived late" (R6-04), and the window and
+messages at the end (R6-07, R6-08): today only the log names the winners.
+
+Gates: `NoRetakesTests`, `RaceFinalTests`, `KeepRuleTests`, `RaceSyncPruneTests`, `TestCommandBoardReadbackTests`,
+`TooltipEchoBudgetTests`.
+
 ## MP-TOOL-MARKS: a flight flown with a cheat, debug or test tool scores nothing [BUILT 2026-12-23, branch `mp/r6-01-tool-marks`; multiplayer R6-01 with R3E-10, design 7.12; nothing notes a tool yet]
 
 The player's rules it builds:

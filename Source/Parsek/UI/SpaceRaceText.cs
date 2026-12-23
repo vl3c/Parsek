@@ -71,6 +71,9 @@ namespace Parsek
         {
             return ((marks & (ClaimStatus.Unverified | ClaimStatus.BadDate)) != 0 ? "?" : "")
                 + ((marks & ClaimStatus.ToolMarked) != 0 ? "!" : "")
+                + ((marks & ClaimStatus.SeenFirst) != 0 ? "s" : "")
+                + ((marks & ClaimStatus.HistoryIncomplete) != 0 ? "#" : "")
+                + ((marks & ClaimStatus.AfterTheEnd) != 0 ? ">" : "")
                 + ((marks & ClaimStatus.NotCheckedHere) != 0 ? "~" : "")
                 + ((marks & ClaimStatus.CannotWatchHere) != 0 ? "*" : "");
         }
@@ -129,13 +132,18 @@ namespace Parsek
             string tool = date.Entry.Tool != null ? ToolWords(date.Entry.Tool.Value.MarkKind) : null;
             if ((marks & ClaimStatus.ToolMarked) != 0)
                 text.Append(" 0 points: flown with ").Append(tool).Append('.');
+            if ((marks & ClaimStatus.SeenFirst) != 0)
+                text.Append(" 0 points, no retakes: ").Append(ShortName(view.Players[date.Entry.SeenFirstOf])).Append("'s ")
+                    .Append(RaceText.Day(RaceDate.Of(date.Entry.SeenFirst.Claim.UT, view.Calendar))).Append(" was known by then.");
             if ((marks & ClaimStatus.NotCheckedHere) != 0)
                 text.Append(" Not checked here: a newer Parsek wrote it.");
             if ((marks & ClaimStatus.CannotWatchHere) != 0)
                 text.Append(" Cannot be watched here: your game does not have this body.");
             string dayLength = date.When.IsKnown ? "A race day is " + DayLength(view.Calendar) + "." : null;
             string allowedTool = tool != null && (marks & ClaimStatus.ToolMarked) == 0 ? "Flown with " + tool + "." : null;
-            foreach (string extra in new[] { allowedTool, SightSentence(sight, date.FlightDay), others, dayLength })
+            string late = (marks & ClaimStatus.AfterTheEnd) != 0 ? "First shared after the end." : null;
+            string unknown = (marks & ClaimStatus.HistoryIncomplete) != 0 ? "Not checked for a retake: an old share is missing." : null;
+            foreach (string extra in new[] { late, unknown, allowedTool, SightSentence(sight, date.FlightDay), others, dayLength })
             {
                 if (!string.IsNullOrEmpty(extra) && text.Length + 1 + extra.Length <= HoverMost)
                     text.Append(' ').Append(extra);

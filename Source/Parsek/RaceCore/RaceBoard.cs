@@ -20,13 +20,20 @@ namespace Parsek
         CannotWatchHere = 8,
         /// <summary>Flown with a cheat, debug or test tool; <see cref="BoardEntry.Tool"/> says which. Scores nothing.</summary>
         ToolMarked = 16,
+        /// <summary>No retakes: the player's game had seen <see cref="BoardEntry.SeenFirst"/> when it was first shared. Scores nothing.</summary>
+        SeenFirst = 32,
+        /// <summary>No retakes: the standing it was first shared in is not here, so nobody can tell whether it is a retake. It counts.</summary>
+        HistoryIncomplete = 64,
+        /// <summary>The race is over, and it was first shared after the player's standing that counts there.</summary>
+        AfterTheEnd = 128,
     }
 
     /// <summary>One date of one player.</summary>
     internal sealed class BoardEntry
     {
         /// <summary>A date with any of these is shown and scores nothing.</summary>
-        private const ClaimStatus NotScoring = ClaimStatus.BadDate | ClaimStatus.Unverified | ClaimStatus.ToolMarked;
+        private const ClaimStatus NotScoring = ClaimStatus.BadDate | ClaimStatus.Unverified | ClaimStatus.ToolMarked
+            | ClaimStatus.SeenFirst;
 
         internal readonly StandingMilestone Claim;
         internal ClaimStatus Marks;
@@ -37,6 +44,10 @@ namespace Parsek
         /// <see cref="ClaimStatus.ToolMarked"/> it is the test tools in a test game, where they may score.
         /// </summary>
         internal StandingMark? Tool;
+        /// <summary>The rival's date that blocks this one; null unless <see cref="ClaimStatus.SeenFirst"/>.</summary>
+        internal BoardEntry SeenFirst;
+        /// <summary>Whose it is: a place in <see cref="RaceBoard.Players"/>.</summary>
+        internal int SeenFirstOf;
 
         internal BoardEntry(StandingMilestone claim)
         {
@@ -117,9 +128,23 @@ namespace Parsek
                 CheckClaims(players[player], entries, race.TestGame);
                 NoteBodies(entries, knownBodies);
             }
+            if (race.NoRetakes)
+                NoRetakes.Apply(players, board.Rows);
             foreach (BoardRow row in board.Rows)
                 board.Award(row);
             return board;
+        }
+
+        /// <summary>How many dates have the mark.</summary>
+        internal int CountOf(ClaimStatus mark)
+        {
+            int count = 0;
+            foreach (BoardRow row in Rows)
+            {
+                foreach (BoardCell cell in row.Cells)
+                    count += cell.Entries.FindAll(e => (e.Marks & mark) != 0).Count;
+            }
+            return count;
         }
 
         /// <summary>The held rows, each with its holders and its second. Two boards with one text have the same scores.</summary>

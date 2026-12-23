@@ -309,7 +309,7 @@ namespace Parsek
                 return;
             frozen = !RaceFreeze.WritesAllowed(out _);
             inputs.Memory.Board = result.Board;
-            LogBoard();
+            LogBoard(result.Final);
             Post(result);
             // Not before the files are tried: one that fails at every poll would be news twice each time.
             if (result.Outcome != SyncOutcome.Deriving)
@@ -495,7 +495,7 @@ namespace Parsek
             return reason == null;
         }
 
-        private void LogBoard()
+        private void LogBoard(RaceFinal final)
         {
             bool isNew = IsNews("board", Board == null ? "" : "held " + Board.HoldersText());
             if (Board == null && isNew)
@@ -504,10 +504,16 @@ namespace Parsek
                 return;
             string line = string.Format(CultureInfo.InvariantCulture, "Board computed: players={0} rows={1} held={2}",
                 Board.Players.Count, Board.Rows.Length, Array.FindAll(Board.Rows, r => r.Holders.Count > 0).Length);
+            if (inputs.Race.NoRetakes)
+                line += string.Format(CultureInfo.InvariantCulture, " seenFirst={0} historyIncomplete={1}",
+                    Board.CountOf(ClaimStatus.SeenFirst), Board.CountOf(ClaimStatus.HistoryIncomplete));
             if (isNew)
                 ParsekLog.Info(BoardTag, line);
             else
                 ParsekLog.Verbose(BoardTag, line);
+            line = final != null ? "Final board: " + final.Describe() + " held " + final.Board.HoldersText() : null;
+            if (IsNews("final", line))
+                ParsekLog.Info(BoardTag, line);
         }
 
         private void LogPublicState(PublicState state)

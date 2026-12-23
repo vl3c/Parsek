@@ -46,6 +46,8 @@ namespace Parsek
         /// The own mirror held everything that the shared folder has of this player, once in this visit of the save.
         /// </summary>
         internal bool HistoryIsHere;
+        /// <summary>The older own standings that were asked for, by number. A standing never changes.</summary>
+        internal readonly Dictionary<int, Standing> OwnStandings = new Dictionary<int, Standing>();
         /// <summary>Which own files are kept, and the standings that this was worked out from.</summary>
         internal KeepRule Kept;
         internal string KeptOf;
@@ -153,6 +155,8 @@ namespace Parsek
         internal readonly List<RivalStandingVerdict> Verdicts = new List<RivalStandingVerdict>();
         /// <summary>Null when the race's file did not read or names a ladder of a newer build.</summary>
         internal RaceBoard Board;
+        /// <summary>The board at the race's end; null while the race goes on.</summary>
+        internal RaceFinal Final;
         /// <summary>The race's screen messages, for one poster to say.</summary>
         internal readonly List<string> Messages = new List<string>();
         /// <summary>What the player knows once <see cref="Messages"/> are said; null when this run could not tell.</summary>

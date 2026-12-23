@@ -102,10 +102,18 @@ namespace Parsek.Tests.Race
         public void TheLastOneBeforeTheEnd_IsTheOneWithTheHighestNumber()
         {
             Share(1, 40);
-            DateTime end = all[10].ExportedRealTime;
+            DateTime end = all[10].ExportedRealTime.AddSeconds(1);
             Assert.Contains(10, Standings(Rule(end)));
             all[14].ExportedRealTime = all[2].ExportedRealTime;
             Assert.Equal(new[] { 14 }.Concat(Enumerable.Range(21, 20)), Standings(Rule(end)));
+        }
+
+        [Fact]
+        public void AStampEqualToTheEnd_IsAfterIt()
+        {
+            Share(1, 40);
+            Assert.Contains(9, Standings(Rule(all[10].ExportedRealTime)));
+            Assert.DoesNotContain(10, Standings(Rule(all[10].ExportedRealTime)));
         }
 
         [Fact]
@@ -120,7 +128,7 @@ namespace Parsek.Tests.Race
         public void WhereOneThatDecidesDoesNotRead_NothingIsKnown()
         {
             Share(1, 40);
-            DateTime end = all[10].ExportedRealTime;
+            DateTime end = all[10].ExportedRealTime.AddSeconds(1);
             Assert.Null(Rule(end, 40));
             Assert.Null(Rule(end, 38));
             Assert.Null(Rule(end, 10));

@@ -163,6 +163,23 @@ namespace Parsek.Tests.Race
             Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
         }
 
+        /// <summary>From the files, on every visit of the save again (R6-03).</summary>
+        [Fact]
+        public void AfterTheEnd_TheFinalBoardGoesByTheOwnStandingFromBeforeIt()
+        {
+            source.Milestones.Add(new PublicMilestone { MilestoneId = "Mun/Orbit", UT = a.EndUT - 1, RecordingId = "a" });
+            Share(2);
+            Assert.DoesNotContain(logLines, l => l.Contains("Final board"));
+            race.EndRealTime = clock.UtcNow.AddMinutes(1);
+            source.Milestones.Add(new PublicMilestone { MilestoneId = "Mun/Landing", UT = a.EndUT - 1, RecordingId = "a" });
+            Share(2);
+            string final = "[RaceBoard] Final board: winners=" + Me + " cutoffs=" + Me + ":2 held Mun/Orbit=" + Me + "@";
+            Assert.Contains(logLines, l => l.Contains(final) && !l.Contains("Mun/Landing"));
+            StartGame();
+            Scene(loadedSave: true);
+            Assert.Contains(logLines, l => l.Contains(final) && !l.Contains("Mun/Landing"));
+        }
+
         [Fact]
         public void TheLastStandingBeforeTheEnd_StaysForGood_WithItsFiles()
         {

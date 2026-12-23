@@ -903,6 +903,20 @@ Dropped: replaced by T-28 and T-32 (OV-07).
   **Risk:** medium; it decides points from receipts, so its truth table is the review
   focus.
 
+- **As built** (2026-12-23, branch `mp/r6-02-no-retakes`, with R6-03; todo id `MP-NO-RETAKES`):
+  - `NoRetakes.Apply(players, rows)` runs inside `RaceBoard.Compute`, between the marks of the single
+    dates and the award. `HistoryIncomplete` is set only where a rival has a scoring date for the milestone:
+    without one there is nothing to check.
+  - The proof on a blocked entry is `SeenFirst` (the rival's entry, whose own `since` is the rival's number)
+    and `SeenFirstOf` (the rival's place). The player's number is the entry's own `since`.
+  - `RacePlayerRecord.StandingOf(seq)` looks in the newest standing, in the one before the end and then asks
+    `Kept`. The own ones are read from `own/standings`, each once in a visit of the save.
+  - `Standing.Seen` (player id to highest number) is what R3E-19's reader has to fill. Until then it is
+    empty and the rule blocks nobody.
+  - Row T12 waits for the recorded opponents; the case through R3E-17's driver goes with R3E-19.
+  - The counts are part of the line `Board computed: ... seenFirst=N historyIncomplete=M`, in a race
+    with the rule. Marks in the window: `s` seen first, `#` cannot be checked, `>` after the end.
+
 ### R6-03 The end date and the final board
 
 Carries R6-04, so the pull request waits for R3E-19 too (2026-12-22).
@@ -929,6 +943,16 @@ Carries R6-04, so the pull request waits for R3E-19 too (2026-12-22).
 - **Size:** M. **Depends on:** R6-02, R3E-21 (the kept pre-end standing, 6.3).
   **PC:** no. **Risk:** medium; correctness rests on the importers keeping the pre-end
   standing, which R3E-21's keep rule tests.
+
+- **As built** (2026-12-23, branch `mp/r6-02-no-retakes`):
+  - `RaceFinal.Compute` is called by `RaceSync.Run` beside the present board, not by `RaceBoard.Compute`: it
+    is the same `RaceBoard.Compute` over the players with a standing from before the end, each with that
+    standing as the newest one. `SyncResult.Final` is null while the race goes on; `NoteAfterTheEnd` marks
+    the present board.
+  - `KeepRule.IsAfterEnd` says for both, and for the files that are kept, that the end itself is after the end.
+  - The rivals' `BeforeEnd` and `Kept` come from the rival cache (R3E-18). R6-04 is not in it: it needs
+    R3E-19's first-seen times.
+  - Log: `[RaceBoard] Final board: winners=p_a cutoffs=p_a:7,p_b:9 held Mun/Orbit=p_a@..`, when it changes.
 
 ### R6-04 Arrived late
 
