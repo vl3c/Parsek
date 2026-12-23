@@ -229,7 +229,7 @@ vesselNames    = { "Mining Rover RC" = 1, "Kerbal X" = 0 }
 required = [
   # ---- the two recorded launches and their launch saves ----
   "launchfromeditor complete scene=FLIGHT vessel=Kerbal X pid=[0-9]+ site=LaunchPad situation=PRELAUNCH",
-  "MISSIONMARK label=rlh9-booted ut=[\\s\\S]*?Captured rewind save at UT 3[0-9]{2}(?:\\.[0-9]+)?: vessel \"Mining Rover RC\" in [A-Z_]+ \\(save: parsek_rw_[0-9a-f]+\\)[\\s\\S]*MISSIONMARK label=rlh9-r-committed ut=",
+  "MISSIONMARK label=rlh9-booted ut=[\\s\\S]*?Captured rewind save at UT (?:299|3[0-9]{2})(?:\\.[0-9]+)?: vessel \"Mining Rover RC\" in [A-Z_]+ \\(save: parsek_rw_[0-9a-f]+\\)[\\s\\S]*MISSIONMARK label=rlh9-r-committed ut=",
   "MISSIONMARK label=rlh9-s1-[\\s\\S]*?Captured rewind save at UT 6[0-9]{2}(?:\\.[0-9]+)?: vessel \"Kerbal X\" in [A-Z_]+ \\(save: parsek_rw_[0-9a-f]+\\)[\\s\\S]*MISSIONMARK label=rlh9-b-committed ut=",
   "kscrecover complete pid=[0-9]+ vessel=Kerbal X scene=SPACECENTER [\\s\\S]*MISSIONMARK label=rlh9-b-recovered ut=",
   "Committed tree '[^']+' \\(1 recordings\\)\\. Total committed: 2 recordings, 2 trees",

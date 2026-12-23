@@ -53,11 +53,18 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
+## FLIGHT-CUT-SHORT-HAS-NO-SHIP-AT-ITS-END: after the game ends in the middle of a flight, a rewind to before that flight does not bring its ship back [FILED 2026-12-23 from lane QL-20b, flight `2026-12-23_0013`]
+
+- What happens: the game crashes or is closed by the system while a flight is recorded. The next start resumes the last save at the Space Center and commits the flight from it. The ship is in the world, so nothing is missing yet. After a rewind to before the flight the replay runs to its end and no ship appears there.
+- Cause: the end snapshot is taken when a recording stops. A save made in flight writes the running recording with its start snapshot only, so the committed recording has no terminal state and no `_vessel.craft`, `MergeDialog.CanPersistVessel` answers no (`hasSnapshot=False`), and neither the end spawn nor the adoption of the ship in the world is possible.
+- Same for a flight set aside for an unreadable file and returned later (`shipsInWorld=0`).
+- Fix: at the commit on a load outside flight, take the ending and the snapshot from the ship in the loaded save, which is the ship at the recording's end. For a held flight take them when it is set aside.
+
 ## ~~LOAD-UNREADABLE-FILE-DROPS-RECORDING: a file that cannot be read for a moment during a load drops the flight in progress for good~~ DONE 2026-12-22, flight owed
 
 - Owner ruling 2026-12-22 (option B, set the old part aside): the flight whose first recording cannot be read is held in the save, the ship flies on with a new recording, and a later start that can read the file brings the old flight back as its own mission (`ParsekScenarioOnLoadStepOrderTests.HeldFlight_*`, `HeldFlightTests`).
 - Owed: an addition to `QL-20` (nightly, stock-minimal), which holds only the background probe's file: a second kill and load holding the active recording's `.prec`, then a relaunch to the Space Center with the file free. It must be a cold load; a scene change never returns a held flight.
-- Proof, tag `HeldFlight`: `Flight held: its root recording could not be read` with `freshRecording=armed`, `Fresh recording after held flight started`, then `Flight returned as its own mission` with `shipsInWorld=1`.
+- Proof, tag `HeldFlight`: `Flight held: its root recording could not be read` with `freshRecording=armed`, `Fresh recording after held flight started`, then `Flight returned as its own mission` (`shipsInWorld` is 0 until FLIGHT-CUT-SHORT-HAS-NO-SHIP-AT-ITS-END is fixed).
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 

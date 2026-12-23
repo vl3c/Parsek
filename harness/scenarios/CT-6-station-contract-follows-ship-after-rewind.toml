@@ -12,7 +12,8 @@
 # prefixes attach to stock's methods:
 #   hold    `SpecificVesselTargetSearchPatch`: `Contract target held, not failed: .. reason=..`,
 #           printed only from inside the prefix on stock's own search.
-#   follow  `Contract ids moved to the re-spawned vessel: .. type=StationContract at=spawn ..` when
+#   follow  `Contract ids moved to the re-spawned vessel: .. type=StationContract at=.. ..` (spawn or
+#           load: in flight 2026-12-23_0016 the ship came back 42 ms before stock loaded its contracts) when
 #           the ship comes back in the flight scene.
 #   load    `ContractLoadVesselIdentityPatch`: `Contract ids moved .. type=StationContract at=load ..`,
 #           printed only when a node read by stock's `Contract.Load` holds an old id while the ship is
@@ -157,7 +158,7 @@ required = [
   "MISSIONMARK label=ct6-rewound ut=(?:(?!MISSIONMARK label=ct6-crossed )[\\s\\S])*?Clock-crossing reached committed-future rows: [^\\r\\n]*ContractAccept@(?:49[0-9]|5[01][0-9])\\b",
   # FOLLOW: the ship is back under fresh ids and the loaded contract names them.
   "MISSIONMARK label=ct6-crossed ut=(?:(?!MISSIONMARK label=ct6-in-flight )[\\s\\S])*?\\[SpawnIds\\] Spawn ids kept: guid=[0-9a-f]{32} from=368efdc6dee74702b5e6153a4235d813 parts=41 ",
-  "MISSIONMARK label=ct6-crossed ut=(?:(?!MISSIONMARK label=ct6-in-flight )[\\s\\S])*?\\[ContractIds\\] Contract ids moved to the re-spawned vessel: contract=9d0f2a57-3b7e-5c0e-8a53-6f1f0c2b7d41 type=StationContract at=spawn changed=[1-9][0-9]*",
+  "MISSIONMARK label=ct6-crossed ut=(?:(?!MISSIONMARK label=ct6-in-flight )[\\s\\S])*?\\[ContractIds\\] Contract ids moved to the re-spawned vessel: contract=9d0f2a57-3b7e-5c0e-8a53-6f1f0c2b7d41 type=StationContract at=(?:spawn|load) changed=[1-9][0-9]*",
   # LOAD: the second pass, the accept rebuilt from the ledger's snapshot with the ship back.
   "MISSIONMARK label=ct6-rewound-again ut=4[0-3][0-9]\\b[\\s\\S]*?MISSIONMARK label=ct6-back-first ut=4[56][0-9]\\b",
   "MISSIONMARK label=ct6-back-first ut=(?:(?!MISSIONMARK label=ct6-saved )[\\s\\S])*?\\[ContractIds\\] Contract ids moved to the re-spawned vessel: contract=9d0f2a57-3b7e-5c0e-8a53-6f1f0c2b7d41 type=StationContract at=load changed=[1-9][0-9]*",

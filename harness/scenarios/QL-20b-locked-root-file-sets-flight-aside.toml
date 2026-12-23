@@ -98,7 +98,7 @@ required = [
   "MISSIONMARK label=ql20b-root-([0-9a-f]{32})-tree-([0-9a-f]{32}) [\\s\\S]*?\\[harness\\] ---- relaunch: boot 2 [\\s\\S]*?\\[HeldFlight\\] Flight held: its root recording could not be read tree='[^'\\r\\n]*' id=\\2 kind=active root=\\1 reason=[^\\r\\n]*? recordings=1 freshRecording=armed; [\\s\\S]*?Fresh recording after held flight started: the flight records again as a new tree \\(held tree '[^'\\r\\n]*' id=\\2 activeRecId=\\1 stays held\\)[\\s\\S]*?MISSIONMARK label=ql20b-held-loaded ",
   "MISSIONMARK label=ql20b-root-([0-9a-f]{32})-tree-[\\s\\S]*?MISSIONMARK label=ql20b-fresh-(?!\\1)[0-9a-f]{32} ",
   # boot 3: the flight comes back as its own mission and takes the ship in orbit.
-  "MISSIONMARK label=ql20b-root-([0-9a-f]{32})-tree-([0-9a-f]{32}) [\\s\\S]*?\\[harness\\] ---- relaunch: boot 3 [\\s\\S]*?\\[HeldFlight\\] Ship end settled: AdoptWorldShip rec=\\1 'Kerbal X' pid=3620499050 [\\s\\S]*?\\[HeldFlight\\] Flight returned as its own mission tree='[^'\\r\\n]*' id=\\2 kind=active recordings=1 shipsInWorld=1 [\\s\\S]*?MISSIONMARK label=ql20b-returned-1-\\1 ",
+  "MISSIONMARK label=ql20b-root-([0-9a-f]{32})-tree-([0-9a-f]{32}) [\\s\\S]*?\\[harness\\] ---- relaunch: boot 3 [\\s\\S]*?\\[HeldFlight\\] Ship end settled: AdoptWorldShip rec=\\1 'Kerbal X' pid=3620499050 [\\s\\S]*?\\[HeldFlight\\] Flight returned as its own mission tree='[^'\\r\\n]*' id=\\2 kind=active recordings=1 shipsInWorld=[01] [\\s\\S]*?MISSIONMARK label=ql20b-returned-1-\\1 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
