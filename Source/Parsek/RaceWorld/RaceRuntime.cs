@@ -57,7 +57,7 @@ namespace Parsek
             Session = session;
         }
 
-        /// <summary>As the session's last run of the exchange worked it out; null before the first.</summary>
+        /// <summary>As the last run of the exchange worked it out, in this scene or an earlier one of this save.</summary>
         internal RaceBoard Board => Session.Sync.Board;
 
         /// <summary>The local player sees this rival's flights: unless he said otherwise.</summary>

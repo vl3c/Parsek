@@ -124,8 +124,10 @@ namespace Parsek
             set { SelectTab((SpaceRaceTab)value); }
         }
 
-        /// <summary>The dates drawn since the texts were last cleared, about a second ago at most.</summary>
-        internal int DatesDrawnForTesting => texts.Count;
+        /// <summary>The dates the last repaint put on screen; negative when it did not get to its end.</summary>
+        internal int DatesDrawnForTesting { get; private set; }
+
+        private int datesDrawn;
 
         /// <summary>
         /// Opens the window on a synthetic board, also outside a race; null goes back to the running one.
@@ -137,6 +139,7 @@ namespace Parsek
             viewOf = null;
             gameName = name;
             texts.Clear();
+            DatesDrawnForTesting = -1;
             scroll = Vector2.zero;
             isOpen = isOpen || mocked != null;
         }
@@ -191,6 +194,17 @@ namespace Parsek
 
         private void DrawBody()
         {
+            bool repaint = Event.current.type == EventType.Repaint;
+            if (repaint)
+                DatesDrawnForTesting = -1;
+            datesDrawn = 0;
+            DrawBoard();
+            if (repaint)
+                DatesDrawnForTesting = datesDrawn;
+        }
+
+        private void DrawBoard()
+        {
             EnsureStyles();
             RaceRuntime race = galleryView != null ? null : RaceRuntime.Current;
             // Between two passes of one frame the window must hold the same controls.
@@ -208,7 +222,7 @@ namespace Parsek
             GUILayout.Label(gameName ?? "", title);
             if (view == null)
             {
-                GUILayout.Label(SpaceRaceText.NoBoard, cell);
+                GUILayout.Label(SpaceRaceText.WhyNoBoard(race?.Session.Manifest), cell);
                 GUILayout.FlexibleSpace();
                 return;
             }
@@ -377,6 +391,7 @@ namespace Parsek
                 Fill(new Rect(at.x + 1f, at.y + 1f, at.width - 2f, at.height - 2f),
                     ColorOf(view.Players[date.Player].Look, date.Row.Holders.Count > 1 ? SharedAlpha : HeldAlpha));
             GUI.Label(at, text, date.Entry.Scores ? cell : muted);
+            datesDrawn++;
         }
 
         private GUIContent TextOf(RaceCellView cellView)

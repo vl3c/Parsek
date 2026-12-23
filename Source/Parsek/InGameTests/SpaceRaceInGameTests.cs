@@ -90,7 +90,9 @@ namespace Parsek.InGameTests
             Description = "R4-13: in a race save in flight the Space Race window opens, draws the running race and every sample board, and closes without leaving a lock")]
         public IEnumerator WindowDrawsInFlight()
         {
-            RaceTestContext.RequireSession();
+            RaceSession session = RaceTestContext.RequireSession();
+            // A flight works out no board of its own: this one came with it from the Space Center.
+            InGameAssert.IsTrue(session.Runtime.Board != null, "the running race has a board in flight");
             ParsekFlight host = ParsekFlight.Instance;
             InGameAssert.IsTrue(host != null, "the flight has a Parsek host");
             bool shown = host.ShowUIForTesting;
@@ -120,13 +122,14 @@ namespace Parsek.InGameTests
                 if (!wasOpen)
                     ui.ToggleSpaceRaceWindow();
                 yield return Drawn(id, true, "the running race");
+                yield return RaceSetupMenuTests.Frames(5);
+                InGameAssert.IsTrue(window.DatesDrawnForTesting >= 0, "the running race is drawn to its end");
                 foreach (GuiMockState state in GuiMockCatalogue.ForWindow(GuiMockSession.SpaceRaceWindow))
                 {
                     GuiMockSpaceRace mock = state.Build().SpaceRace;
                     window.WindowRectForTesting = new Rect(20f, 20f, state.RectW, state.RectH);
                     window.SelectedTabForTesting = (int)(state.Tab == "dates" ? SpaceRaceTab.Dates : SpaceRaceTab.Milestones);
                     window.ShowGalleryView(mock.Title, mock.View);
-                    // A frame a wrong control count or a null style throws in draws no date.
                     yield return RaceSetupMenuTests.Frames(5);
                     InGameAssert.IsTrue(window.IsOpen, state.Id + " stays open");
                     int drawn = window.DatesDrawnForTesting;

@@ -11,6 +11,7 @@ namespace Parsek
         internal const string LauncherHover = "Who holds each first, and the points.";
         internal const string NoMilestones = "No milestone reached yet.";
         internal const string NoBoard = "The rules of this game could not be read, so there is no board.";
+        internal const string NoBoardYet = "There is no board yet: it is worked out when you come to the Space Center.";
         internal const string ByMilestone = "By milestone";
         internal const string ByMilestoneHover = "Every milestone, and when each player reached it.";
         internal const string ByDate = "By date";
@@ -101,6 +102,12 @@ namespace Parsek
         {
             string marks = Marks(date.Entry.Marks);
             return DayAndTime(date.When) + (marks.Length > 0 ? " " + marks : "");
+        }
+
+        /// <param name="rules">The race's own file; null when it did not read.</param>
+        internal static string WhyNoBoard(RaceManifest rules)
+        {
+            return rules != null && RaceLadder.IsKnown(rules.LadderId) ? NoBoardYet : NoBoard;
         }
 
         /// <param name="sight">Of the cell's date (<see cref="WatchCellDecision"/>).</param>

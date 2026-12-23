@@ -659,7 +659,10 @@ date scores or not. Parsek's other windows keep the plain skin.
   - `RaceRuntime.Board` was there already (R4-04); no `CurrentBoard`.
   - The `Sync now` button and the status text are NOT in it: they need R3E-16 and R3E-17 and follow
     as a change of their own.
-  - A race without a board (its ladder or file cannot be read) says so in one line.
+  - A race without a board says why in one line: its ladder or file cannot be read, or no scene has
+    worked one out yet.
+  - A flight runs no exchange, so its session shows the board of the scene before it: `SyncMemory.Board`,
+    kept by the host for as long as the game stays in the save (`ParsekRaceBoot.StartSync`).
 
 ### R4-10 The row model and the drawn board
 

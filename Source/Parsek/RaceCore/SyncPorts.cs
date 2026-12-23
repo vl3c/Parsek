@@ -32,6 +32,11 @@ namespace Parsek
         internal int UnsavedFiles;
         /// <summary>When each difference to the newest own standing was first seen, by the PC's clock.</summary>
         internal Dictionary<string, DateTime> FirstSeenUtc = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+        /// <summary>
+        /// As the last run worked it out: a flight runs no exchange and shows this one. Null before the
+        /// first run, and when the race's rules are not known.
+        /// </summary>
+        internal RaceBoard Board;
     }
 
     /// <summary>What one session of the exchange starts from.</summary>

@@ -194,6 +194,15 @@ namespace Parsek.Tests.Race
                 .Select(d => view.Players[d.Player].PlayerId + " " + d.Row.LadderRow.Id);
         }
 
+        [Theory]
+        [InlineData(null, SpaceRaceText.NoBoard)]
+        [InlineData("a-newer-ladder", SpaceRaceText.NoBoard)]
+        [InlineData(RaceFormat.LadderStandard1, SpaceRaceText.NoBoardYet)]
+        public void NoBoard_SaysWhy(string ladder, string says)
+        {
+            Assert.Equal(says, SpaceRaceText.WhyNoBoard(ladder == null ? null : new RaceManifest { LadderId = ladder }));
+        }
+
         // --- the header ---
 
         [Fact]

@@ -215,9 +215,9 @@ namespace Parsek
             // A rewatch's return ends in ParsekScenario.OnLoad, which has run by now.
             RaceFreeze.ForgetReturnPoint();
             RaceFreeze.WritesAllowed(out _);
-            if (session == null || !SharesIn(scene))
+            if (session == null)
                 yield break;
-            StartSync(session, game.SaveFolder);
+            StartSync(session, scene, game.SaveFolder);
             while (session.Sync.Step())
             {
                 yield return null;
@@ -235,7 +235,8 @@ namespace Parsek
             return scene != GameScenes.FLIGHT;
         }
 
-        internal void StartSync(RaceSession session, string saveFolder)
+        /// <summary>A scene that shares nothing still has what the last one worked out.</summary>
+        internal void StartSync(RaceSession session, GameScenes scene, string saveFolder)
         {
             string key = saveFolder + "|" + session.Link.RaceId + "|" + session.Link.PlayerId;
             if (key != syncKey)
@@ -244,7 +245,10 @@ namespace Parsek
                 exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf);
                 syncKey = key;
             }
-            session.StartSync(exportSource, syncMemory, LiveBodyNames());
+            if (SharesIn(scene))
+                session.StartSync(exportSource, syncMemory, LiveBodyNames());
+            else
+                session.Sync.Recall(syncMemory);
         }
 
         /// <summary>As the ledger writes them in a milestone's id; null with no game's bodies.</summary>

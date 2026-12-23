@@ -33,13 +33,20 @@ namespace Parsek
         /// <summary>The deriving under way; null when there is none.</summary>
         private Func<bool> derive;
         private string boardSaid;
+        private SyncMemory memory;
 
-        /// <summary>Of the last run; null before the first, and when the race's rules are not known.</summary>
-        internal RaceBoard Board { get; private set; }
+        /// <summary><see cref="SyncMemory.Board"/>.</summary>
+        internal RaceBoard Board => memory?.Board;
 
         internal RaceSyncDriver(IRaceFolder folder)
         {
             this.folder = folder;
+        }
+
+        /// <summary>What is known without a run: all a scene has that shares nothing.</summary>
+        internal void Recall(SyncMemory known)
+        {
+            memory = known;
         }
 
         /// <summary>
@@ -53,6 +60,7 @@ namespace Parsek
             if (inputs != null)
                 return;
             inputs = start;
+            Recall(start.Memory);
             ports = new SyncPorts { Local = folder, Clock = clock, Own = source };
             Guarded(() =>
             {
@@ -118,7 +126,7 @@ namespace Parsek
                 ParsekLog.Info(Tag, "not shared: reason=" + result.Reason);
             else if (result.Outcome == SyncOutcome.Unchanged)
                 ParsekLog.Info(Tag, "nothing new: digest=" + result.Digest);
-            Board = result.Board;
+            memory.Board = result.Board;
             LogBoard();
             if (result.Digest != null)
                 NoteDigest(result.Digest);

@@ -1836,6 +1836,11 @@ Top to bottom:
 | by date | every date of every player in the order of game time: date, player, milestone, points; `No milestone reached yet.` when there is none |
 | hover strip | two lines (`TooltipEchoBox`), then `Close` |
 
+In flight the window shows the board as the last visit to the Space Center (or the Tracking Station or an
+editor) worked it out, because a flight shares and receives nothing. Before the first one it says `There
+is no board yet: it is worked out when you come to the Space Center.`, and when the race's own file does
+not read, `The rules of this game could not be read, so there is no board.`
+
 A cell reads `day 31`, with the time of day (`day 31, 2:14:05`) when another player's date in the row
 is on the same day, and `+2` when the player has two more dates there. The date that holds the first
 stands on the player's color, paler when the first is shared. A date that does not count is grey. Marks:
