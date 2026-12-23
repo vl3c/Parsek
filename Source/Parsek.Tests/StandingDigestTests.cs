@@ -27,7 +27,7 @@ namespace Parsek.Tests
 
         private static string Digest(PublicState state, StandingLook look)
         {
-            return StandingCodec.Digest(RaceSync.Compose(state, look));
+            return StandingCodec.Digest(RaceSync.Compose(state, look, default(StandingGame)));
         }
 
         [Fact]
@@ -80,7 +80,7 @@ namespace Parsek.Tests
         [Fact]
         public void WhatDiffersBetweenTwoStandingsOfOneState_IsNotInIt()
         {
-            Standing s = RaceSync.Compose(State(new[] { Rec("a") }), Look);
+            Standing s = RaceSync.Compose(State(new[] { Rec("a") }), Look, default(StandingGame));
             string digest = StandingCodec.Digest(s);
             s.Seq = 9;
             s.PrevSeq = 8;

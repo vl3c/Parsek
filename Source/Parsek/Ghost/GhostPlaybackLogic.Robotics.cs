@@ -265,9 +265,29 @@ namespace Parsek
                     ComputeRoboticPoseAngleDegrees(value, info.poseAngleOffsetDegrees), axis);
             }
 
+            if (info.infernalJoint != null)
+                PoseInfernalMeshHalf(info.infernalJoint, info.infernalJoint.parentHalf,
+                    info.infernalJoint.snapshot.ParentHalfCorrection(value));
+
             if (info.followers != null)
                 PropagateServoFollowers(info);
             ApplyLookAtConstraints(info.transformConstraints);
+        }
+
+        /// <summary>
+        /// Puts one half of an Infernal Robotics servo's mesh where the mod draws it: moved back
+        /// along the joint axis by the correction, from its prefab rest
+        /// (<c>ModuleIRServo_v3.InitializeMeshes</c>).
+        /// </summary>
+        internal static void PoseInfernalMeshHalf(
+            InfernalJointGhostInfo joint, InfernalMeshHalf half, float correction)
+        {
+            if (half.mesh == null) return;
+            if (joint.snapshot.isRotational)
+                half.mesh.localRotation = half.restRot * Quaternion.AngleAxis(-correction, joint.axis);
+            else
+                half.mesh.localPosition = half.restPos
+                    + half.restRot * (joint.axis * (-correction / half.parentScale));
         }
 
         internal static GhostPartEventOutcome ApplyRoboticEvent(

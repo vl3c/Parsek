@@ -1506,7 +1506,8 @@ three dumps need the owner's PC ("Making the table" below).
       `flameoutBar`, `disableUnderwater`, and `throttleLocked`, `allowShutdown` and `allowRestart`
       (a solid booster that throttles and lights again);
     - RCS: `thrusterPower`, its curves, `requiresFuel` (without it there is thrust from nothing);
-    - propellants of both: ratio, `ignoreForIsp`, `ignoreForThrustCurve`, `resourceFlowMode` (every
+    - propellants of both: ratio, `ignoreForIsp`, `ignoreForThrustCurve`, `minResToLeave` (what an engine
+      leaves in the tanks, `Propellant.totalResourceAvailable`), `resourceFlowMode` (every
       rate below has its flow mode as well);
     - gimbals: the five range keys, `useGimbalResponseSpeed` and `gimbalResponseSpeed`;
     - wings, control surfaces and airbrakes: `deflectionLiftCoeff`, the lift and drag curves and which
@@ -1522,8 +1523,10 @@ three dumps need the owner's PC ("Making the table" below).
       converter or a panel multiplies them by;
     - air intakes, radiators, `ModuleDragModifier` and `ModuleDragAreaModifier`, a fairing's mass and
       size, a shroud's mass, room for cargo, robot motors, wheel motors, the kerbal's jetpack;
-    - what a command module, a control point and an SAS unit can do; an experiment's
-      `xmitDataScalar`, `rerunnable`, `dataIsCollectable` and `experimentID`.
+    - what a command module, a control point and an SAS unit can do (`RequireCrew` too: such a unit
+      steers only while its command module is fully in control), and what an SAS unit that stands
+      alone uses; an experiment's `xmitDataScalar`, `scienceValueRatio` (it multiplies the subject's
+      science cap), `rerunnable`, `dataIsCollectable` and `experimentID`.
     `ModuleEnginesFX` is written as `ModuleEngines` and `ModuleRCSFX` as `ModuleRCS`: the two differ
     only in how the flame is played, and a visual mod that renames the one to the other would otherwise
     read as a missing engine. Any other module is its name alone. Modules that only draw, only work in the editor or only serve
@@ -1536,9 +1539,19 @@ three dumps need the owner's PC ("Making the table" below).
   - Of a variant: only one that changes a value is listed, by name (`ModulePartVariants` mass and
     cost, its `baseMass` and `baseCost` under `baseName`, or `base` without one; the subtypes of
     `ModuleB9PartSwitch`).
-  - A key written twice (a patch without its `@`) counts as stock reads it: the last line of a part's
-    or module's own key and the last node of a curve, the first line inside a resource or a variant.
-  - **NOT read, and why.** A value can still join before the first table is made, never after.
+  - A key written twice (a patch without its `@`) counts as stock reads it (each listed key checked
+    against the decompiled readers, 2026-12-23). A `KSPField` or a field of `Part` ends as the last line,
+    and a curve as its last node. What stock asks for by name (`GetValue`) is the first line: an engine's
+    `maxThrust` and `minThrust`, a panel's `type` and `sunTracking`, an upgrade's `name__` and the keys
+    that join and unlock it, everything inside a resource, a propellant or a variant. Of two
+    `rescaleFactor` lines both count: the model takes the first, a fairing's shell the last. An upgrade
+    that is neither exclusive nor additive is laid with stock's overwriting copy, so of two lines or two
+    nodes of one name the last one is left.
+  - A rate is read under the names its own reader has: `name`, `rate` and `resourceFlowMode`, the lab's
+    `amount` for `rate`, and `ResourceName`, `Ratio` and `FlowMode` in converters and drills. Of what those make also
+    `DumpExcess`: without it a converter stops when the tanks for its product are full, with it it goes
+    on (decompiled `ResourceConverter.ProcessRecipe`, which asks it of the outputs only, 2026-12-23).
+  - **NOT read, and why.** No value joins any more (the list is frozen, below).
     - Attach points: the owner's answer.
     - What a player sets on the part himself and his craft file holds: thrust limit, gimbal limit,
       ejection force percent, control authority.
@@ -1550,8 +1563,9 @@ three dumps need the owner's PC ("Making the table" below).
     - Parachute safety colors, spread angle and EVA steering, ablator charring, antenna packet sizes:
       looks, hints and sending speed.
     - Fields stock declares and never uses: `ctrlRangeFactor`, `actuatorSpeedNormScale`.
-    - What belongs to no part, resources apart (below): `Physics.cfg` (drag, lift and heat multipliers
-      for every part at once) and the size, mass and air of the bodies.
+    - `varyTime` of a module's resource: its one reader is `ModuleResource.PrintRate`, which picks by it
+      whether the editor's text says per second, per minute or per hour (every read of the field in the
+      stock DLL looked up, 2026-12-23).
 - **The resources.** The table has a `resource` line for every resource of the stock game: density, unit
   cost, specific heat, flow mode and transfer mode, as `PartResourceLibrary` holds them after loading
   (of two definitions of one name stock keeps the first). They are no part's values, so they are in no
@@ -1560,6 +1574,34 @@ three dumps need the owner's PC ("Making the table" below).
   version the part is. `RaceContentTable.ChangedResources` compares, `GameplayValues.Resources` says what
   a part holds and uses, `RaceContentPart.Match` puts the two together. A lighter fuel changes each tank
   and each engine that burns it, and nothing else. A resource only this install has is no difference.
+- **KSP's physics settings and the planets** (2026-12-23, `RaceCore/RaceWorldValues.cs`). They belong to
+  no part and change every flight. One `physics` line each for 43 numbers of `PhysicsGlobals` and 23 curves,
+  one `world` line for each body:
+  - 43 numbers, by the name of their static property, a switch as 1 or 0: ten of the air (the drag, lift
+    and drag cube multipliers and the four switches that turn drag off or work it out another way), 24
+    of the heat (how it is made, radiated, conducted, taken up from the air, and the three switches), six of
+    breaking (joint strength, crashes in water), three of the crew's mass.
+  - 23 curves, each at the same 14 points from 0 to 1000 (`RaceWorldValues.Points`), which follow the
+    curves' own keys: seven drag curves and the four curves of each of stock's four lifting sets
+    (`Default`, `BodyLift`, `CapsuleBottom`, `SpeedBrake`). Points and not keys, so that a file KSP or
+    ModuleManager wrote again with other spacing or rounding is no difference.
+  - Nine numbers of a body: radius, gravity at sea level, rotation period, depth of its air, the air's
+    density at sea level, whether it holds oxygen, and its orbit's size, eccentricity and inclination. Only
+    the table's bodies are asked for: a planet more is no difference, a missing one is.
+  - **The same value** means `|a - b| <= 0.001 * max(|a|, |b|) + 0.000001` (`RaceWorldValues.Near`). KSP
+    writes these with 7 digits, a thousand times finer, and 0.1 percent of drag is under 1 m/s to orbit.
+    One percent would be too wide for the heat's exponents (about 26 percent of the heating).
+  - `RaceWorld/WorldValuesProbe.cs` reads what KSP has loaded, never the file: `Physics.cfg` is read once
+    at start, and the debug menu's physics screen moves the loaded values. A property that is not there is
+    an error that names it.
+  - **Not compared:** flames, glow, gauges and camera; how the sums are done (integration steps, occlusion);
+    `BuoyancyScalar` and the water's drag, which a common aerodynamics mod changes; the sunlight at home,
+    which cancels out in a panel; kerbal friction and G limits, radio blackout, vessel ranges;
+    `GraviticForceMultiplier`, which another mod switches in flight. `PartDatabase.cfg` holds each part's
+    drag shapes, KSP writes it itself from the models of the install, and ReStock's give other ones: an edit
+    there is not caught (design 7.15). Neither are terrain, oceans and the shape of the air above sea level.
+- **The value list is frozen (2026-12-23): no value joins the parts', the resources', the physics' or the
+  planets' lists any more, because the first table is made from them.**
 - **One part, several versions.** A part of the table has one version for each of the three installs
   (stock, with ReStock, with ReStock and ReStock+) that differs, tagged with the installs it was found
   in. `RaceContentPart.Match(values, node, entryCost)` finds the closest one. The rule:
@@ -1584,8 +1626,8 @@ three dumps need the owner's PC ("Making the table" below).
 - **The table is a file inside the DLL,** `RaceCore/ContentTables/<id>.cfg`, embedded by a wildcard in
   `Parsek.csproj`; not generated C#, as planned first. `RaceContentTable` reads it: the stock nodes
   (id, cost, `anyToUnlock`, `hideEmpty`, parents), `PARTUPGRADE` nodes, experiments, the bodies'
-  science multipliers, the resources, and the parts of the base set, `making-history`, `breaking-ground` and
-  `restock-plus` (name in dot form, set, and per version the node, entry cost, hashes and module
+  science multipliers, the resources, the physics settings, the planets' numbers, and the parts of the
+  base set, `making-history`, `breaking-ground` and `restock-plus` (name in dot form, set, and per version the node, entry cost, hashes and module
   names). The base set also has the kerbal EVA parts in every suit, `flag` and the asteroid and comet
   parts. `RaceContentTables` answers `IsKnown(id)`, `TryGet(id)` and `CurrentId`, the highest number.
   A table is never edited once a committed game can name it: a change is a new id (design 7.2, 15.10).
@@ -1594,16 +1636,16 @@ three dumps need the owner's PC ("Making the table" below).
   lands, new games name it, with no code change. A race made before keeps loading.
 - **The dump:** in-game test `RaceDevTests.DumpRaceContent` (category `RaceDev`, MAINMENU) writes
   `<KSP root>/race-content-dump.cfg` through `RaceContentDump`: the `GameData` folders, the database
-  `TechTree` nodes and the stock tree file read raw, upgrades, experiments, bodies, resources, and of every loaded
-  part its name, `partUrl`, node, entry cost, listed values and hashes. No config text of the game is
-  in it, because dumps are committed and the repository is public. It also logs how the install stands
+  `TechTree` nodes and the stock tree file read raw, upgrades, experiments, bodies, resources, the physics
+  settings and the planets (dump format 3, `physics` and `world` lines, 7 digits), and of every loaded
+  part its name, `partUrl`, node, entry cost, listed values and hashes. No config text of the game is in it, because dumps are committed and the repository is public. It also logs how the install stands
   against the newest table in the build. Lane RACE-22-content-dump runs it, so nobody has to click.
 - **The script:** `scripts/race/build_content_table.py --id <id> --stock A --restock B --restock-plus C`
   (stdlib only) sorts the parts into sets by `partUrl`, merges equal versions and writes the table and
   the three dumps (`Source/Parsek.Tests/Fixtures/RaceContent/<id>/`). It computes no value. It writes
   nothing and names every cause for: a tree mod, a `GameData` folder it does not know, a dump given as
   another install's, more than one tree, a tree that is not the raw stock file's, three dumps that
-  disagree about the tree, upgrades, experiments, bodies or resources, a kind of line that is missing or
+  disagree about the tree, upgrades, experiments, bodies, resources, physics or planets, a kind of line that is missing or
   that the dump tool does not write, a dump of an older format, a part of no set, a set with no part, names
   twice or with an underscore, and an id whose table exists.
 - **The keys** `contentTableId` and `allowUnscoredPlay` (design 6.1) in `race.cfg` and the race mark,
@@ -1616,6 +1658,7 @@ three dumps need the owner's PC ("Making the table" below).
   three installs, `Fixtures/RaceContent/synthetic/`; every part of every install known; the module and
   variant rules; damaged tables refused; and for the synthetic and every shipped table: the hashes
   recomputed from the dump's listed values, every dumped part known, names in dot form),
+  `RaceWorldValuesTests` (every listed setting is one of stock's; the tolerance just inside and outside),
   `RaceInstallCheckTests`, `RaceCreatePlanTests`, `RaceManifestWriteTests`, `RaceManifestCodecTests`,
   `RaceLinkCodecTests`, `RaceGateTests`, `FormatGoldenRaceTests`, `TestCommandRaceSetupTests`. Script:
   `scripts/race/test_build_content_table.py` (each refusal; every shipped table is byte for byte what
@@ -1645,7 +1688,8 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
    `python tools\ksp_lease.py release` in `harness`.
 7. `python scripts\race\build_content_table.py --id race-content-1 --stock <stock.cfg> --restock
    <restock.cfg> --restock-plus <restock-plus.cfg>`. Read its summary and the table: 63 nodes; about
-   20 resources, LiquidFuel among them; two or
+   20 resources, LiquidFuel among them; 66 physics lines, 17 world lines, `DragMultiplier` 8, Kerbin
+   600000; two or
    more `values` lines for `InflatableAirlock`, `Clydesdale`, `miniFuelTank`, `LaunchEscapeSystem` and
    `LiquidEngineLV-T91`; parts without a node only among the EVA, flag, asteroid, comet and test
    parts. A long list of ReStock versions that S6 did not measure means the value list reads something
@@ -1655,10 +1699,61 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
 9. Commit the four new files. From then on new games name `race-content-1` and it is frozen.
 10. Optional: build and provision again and fly the lane once more. It must log
     `Race content compare: table=race-content-1 changedParts=0 treeLines=0`.
+11. Optional: rename `Physics.cfg` in `<copy>`, fly the lane, compare the same log line, and put the file
+    back. It answers what KSP uses without the file. With `treeLines` above 0 a player who deleted the file
+    flies with other physics and is told so. Until this is known no text of ours advises deleting it.
 
 - **Risk:** medium; the value list decides what "changed values" means.
 
 ### R1-20 The tree and part-value check at create, join and load
+
+**As built, 2026-12-23** (branch `mp/r1-20-content-check`). Where it differs from the plan below:
+
+- **No `IRaceSetupHost.ConfirmUnscored`.** A stock dialog answers later, so `Create` and `Join` of the
+  host take the plan's `Func<string, bool> confirmUnscored`: the page answers no at first, keeps the text,
+  asks (`RaceSetupDialog.AskUnscored`), and Continue calls again, accepting that text only.
+- **The load gate is `Controllers/ParsekRaceContentGate.cs`,** called by `ParsekRaceBoot.RefuseStart` after
+  the Kerbin check and before any site is moved. Its one-shot pass and the seam's answer
+  (`StartAccepted`, `StartForSeam`) hold for the one `Game.Start` call they wrap, so nothing has to be
+  cleared at the main menu. In an armed process no dialog opens: no answer is `cancel`.
+- **Only the main menu asks.** Elsewhere a differing race save is turned back to the main menu
+  (`content-not-confirmed`). The load of the race that is running asks nothing.
+- **The comparison:** an extra tree node has no rule of its own, because a counted part, upgrade or
+  table node it touches differs itself; an upgrade or experiment that is not installed is no
+  difference, like a part; outside Career, and with the bypass, an upgrade is compared by its node alone.
+- **`CheckCreate` leaves the content out** (the switch that decides is on the second page), and
+  `TryReadRace` refuses a game that does not allow it on Join's first page. The seam asks through
+  `ParsekRaceSetup.CheckContent` before it leaves the loaded game.
+- **`RaceSession.ContentDiff` asks `ContentProbe` again** instead of being handed over: one read per
+  process, the last answer held.
+- **The physics settings and the planets are compared too** (same day, branch `mp/r1-followups`; the values
+  and the tolerance are in R1-19). `RaceContentCheck.WithWorld` lays them over the answer about the content,
+  in every mode, Sandbox included.
+  - They are read again at every question; the tree and the parts stay once per process. A slider of the
+    debug menu stays moved until KSP is closed.
+  - Physics is one difference however many settings differ, and so is each planet. Physics comes
+    first, since it touches every flight, then the planets, then the rest. `Describe` names the first
+    setting with both values: `KSP's physics settings (DragMultiplier 4, stock 8, and 2 more).`,
+    `Mun's gravity (0.1, stock 0.166).`, `Mun is missing.`
+  - `RaceContentDiff.PhysicsDiffers` and `PlanetsDiffer` stand beside `TreeDiffers`, for R3E-25. What
+    cannot be read sets both.
+  - `Decide` is as it was. The refusal begins `This KSP is not the one this game was made for:`, and so
+    does the warning, which without a tree difference ends `Flights do not score while this is so. Your
+    save is not changed.`
+  - In-game, `ContentProbeMatchesRnD` also finds the 66 settings and every planet, and no difference from
+    the table once there is one; `RaceModeTests.PhysicsChangeIsNamed` halves `DragMultiplier`, asks, and
+    puts it back.
+- **What could not be read is asked again and keeps nobody out of his save** (the lead, 2026-12-23).
+  `ContentProbe` holds no failed read, so the next question reads again. At load a check that found no
+  difference but could not read everything (`RaceContentDiff.OnlyUnread`) takes the warning path whatever
+  the setting, and its text begins `Parsek could not compare this KSP with the one this game was made
+  for:`; outside the main menu the save starts with that text as a message. At Create and Join it still
+  refuses when unscored play is off. A difference that was found decides as before.
+- **What cannot be read differs** (`Unreadable`), so a race never scores on an unknown install; a
+  dialog that cannot be built lets the save load, with the text as a screen message.
+- **Until a table is committed no game names one,** so nothing is compared. `ContentProbeMatchesRnD`
+  therefore checks the probe against stock's tree only.
+
 
 - **Change:**
   - `RaceCore/RaceContentCheck.cs` (pure): `Compare(table, observed, mode, bypassOff,
@@ -1670,7 +1765,7 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
     `Describe` names the resource once and not each part), whose `ExtraModules` are never a
     difference; upgrades; experiments; body multipliers. A race that names no table is not compared. Not a difference (design 7.2): an extra node holding no counted part and no
     upgrade of one that no table node needs; a counted part not installed. Sandbox compares
-    parts only. `Describe(diff)`: the first three differences and a count, invariant.
+    no tree. `Describe(diff)`: the first three differences and a count, invariant.
     `Decide(diff, allowUnscoredPlay) -> Pass | Refuse | Warn`.
   - `RaceWorld/ContentProbe.cs`: the live reads in `NoInlining` cores, once per process
     (mods do not change without a restart): the database `TechTree` nodes, else the file at
@@ -1715,7 +1810,7 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
 - **Proof:** xUnit `RaceContentCheckTests`: each difference kind found and named; a changed resource
   named once, with its parts changed and every other part untouched; an extra branch, a
   missing counted part and a cosmetic change are not differences; entry cost compared in Career with
-  the bypass off, not in Science or with it on; Sandbox compares parts only; `Describe` gives three
+  the bypass off, not in Science or with it on; Sandbox compares no tree; `Describe` gives three
   and a count under `de-DE`; `Decide` for both states. `RaceCreatePlanTests` and `RaceJoinPlanTests`
   cells for both states: off refuses with no file written; on warns, Continue writes, Cancel writes
   nothing. R2-02's load gate cells: off refuses, on warns, the pass after Continue, no second
@@ -1730,7 +1825,7 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
   with `cancel` leaving the save unchanged, and a create with `unscored=off` refused
   `content-differs`). T-41's RACE-15 and T-42's RACE-17 add the launch with an uncounted part
   and the refused load with the setting off. Logs: `[Race] Content check: result=.. differences=..
-  first=..`, `[Race] Content warning: choice=continue|cancel source=dialog|seam`.
+  first=.. tree=.. changedParts=.. physics=.. planets=..`, `[Race] Content warning: choice=continue|cancel source=dialog|seam`.
 - **Registers:** `design-gui-inventory.md` (the warning dialog; the refusal is R2-02's
   message with a second reason); the README's race screen message row; `headless_pins.toml`
   (`RaceContentCheck`); `log_tags.json`; the seam contract (`design-autotest-command-seam.md`)
@@ -1744,33 +1839,67 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
 
 ### R1-21 The progression settings are held
 
-- **Change:** `RaceCore/RaceDifficultyHold.cs` (pure): `HeldKeys(link)` = the nine
-  progression settings of design 7.12, named against R1-10's `RaceDifficulty.Keys`
-  (`ScienceGainMultiplier`, `FundsGainMultiplier`, `RepGainMultiplier`,
-  `BypassEntryPurchaseAfterResearch`, `ResourceAbundance`, `PartUpgradesInSandbox`,
-  `PartUpgradesInCareer`, `EnableKerbalExperience`, `ImmediateLevelUp`), plus
-  `AllowOtherLaunchSites` when R2-08's `AlternateSitesBlocked(link)` holds; `Apply(values,
-  manifest)` sets them back to the manifest's values. R2-08's load hold and window hold call
-  it instead of their one key (an edit to R2-08's files), and its greying postfix greys each
-  held control found by its label key, with the reason ("Locked for this race") appended to
-  its own stock description. A control it cannot reach snaps back on apply, with one screen
-  message ("Progression settings stay as this race was created"), as R2-08's fallback does.
-  The held settings follow `RaceGate.HasRaceMark`, so they stay held while Parsek is inert
-  (R1-24). `AllowNegativeCurrency` is not one of the nine and has an owner already: single
-  player's `Patches/AllowNegativeCurrencyLockPatch.cs` greys it once a career runs, race saves
-  included, so this task leaves that key alone.
-- **Proof:** xUnit `RaceDifficultyHoldTests` (the nine keys are members of
-  `RaceDifficulty.Keys`; each is set back; the other thirty-four are untouched; the launch
-  sites key only when blocked). In-game `RaceModeTests.ProgressionSettingsHeld`
-  (SPACECENTER, RACE-9): each of the nine changed and applied is set back, and either the
-  control is greyed or the message was posted. Log: `[Race] Difficulty held: keys=..`.
-- **Registers:** `design-gui-inventory.md` (nine stock-control annotations, one message);
+- **Change:** `RaceCore/RaceDifficultyHold.cs` (pure): the nine progression settings of design
+  7.12, named against R1-10's `RaceDifficulty` lists (`ScienceGainMultiplier`,
+  `FundsGainMultiplier`, `RepGainMultiplier`, `BypassEntryPurchaseAfterResearch`,
+  `ResourceAbundance`, `PartUpgradesInSandbox`, `PartUpgradesInCareer`, `EnableKerbalExperience`,
+  `ImmediateLevelUp`), and the stock controls that show them in a running game.
+  `Controllers/ParsekRaceDifficultyHold.cs`, called beside R2-08's hold at the same three points
+  (the race scenario's load, the difficulty window shown, the window closed): sets the nine back to
+  the race's values and greys their controls, with the reason after the control's own stock tooltip.
+  A change it finds when the window closes is set back with one screen message ("Progression
+  settings stay as this race was created"). The held settings follow `RaceGate.HasRaceMark`, so they
+  stay held while Parsek is inert (R1-24). `AllowNegativeCurrency` is not one of the nine and has an
+  owner already: single player's `Patches/AllowNegativeCurrencyLockPatch.cs` greys it once a career
+  runs, race saves included, so this task leaves that key alone.
+- **As built (2026-12-23, branch `mp/r1-21-progression-held`):**
+  - At most five controls are grey at once, not nine. Decompiled
+    `DifficultyOptionsMenu.CreateDifficultWindow` offers the entry purchase bypass, the resource
+    abundance and kerbal experience in the new game window only, so a running game shows no control
+    for them; their values are held all the same. Career: the three reward sliders, part upgrades,
+    immediate level-up. Science: the science slider and the same two switches. Sandbox: its part
+    upgrades switch and immediate level-up.
+  - A stock slider has no name. It is found by the line of text above it, which stock writes from the
+    setting's text key and value; that line is greyed too.
+  - The window has run its first update when it is announced, so the Advanced section is hidden by
+    then, and stock greys only what is shown. `ParsekRaceLaunchHold.Grey` therefore greys the
+    control itself besides setting stock's condition.
+  - The race's values come from the save's own `Parsek/Race/race.cfg`, checked against the
+    difficulty digest in the race mark. A missing or edited copy sets nothing back (one log line per
+    load); the controls are grey even then, since that goes by the mark alone.
+  - "Allow Other Launch Sites" keeps R2-08's own hold: its value comes from the mark and needs no
+    race file.
+- **Proof:** xUnit `RaceDifficultyHoldTests` (the nine are of the race's list; each is set back and
+  the other thirty-four stay, with Parsek on and inert; the message only after the window; a missing,
+  foreign or edited race file; the switches' text keys and modes read from stock's own attributes).
+  In-game `RaceDifficultyInGameTests.ProgressionSettingsHeld` (category `RaceMode`, SPACECENTER,
+  RACE-9): the controls of both sections grey with their reason, and all nine changed and applied are
+  set back. Log: `[Race] Difficulty held: keys=.. at=..`, `[Race] Difficulty controls greyed: keys=..`.
+- **Registers:** `design-gui-inventory.md` (the stock-control annotations, one message);
   the README's race screen message row.
 - **Size:** S. **Depends on:** R2-08, R1-10. **PC:** yes.
-- **Risk:** low; the gain multipliers are sliders, which take the same not-interactable call
-  as a toggle.
+- **Risk:** low.
 
 ### R1-22 The launch warning
+
+**As built, 2026-12-23** (branch `mp/r1-20-content-check`). Where it differs from the plan below:
+
+- **The race session owns the handlers,** as it owns `RaceLooks`' (R5-11), and not `ParsekRaceBoot`: they are
+  heard only between `Attach` and `Detach`, which an active race alone gets.
+- **A launch is the active vessel leaving `PRELAUNCH`** (`onVesselSituationChange`), not `onLaunch`, which
+  stock fires on a staging before lift-off only (decompiled `StageManager.ActivateNextStage`): a rover
+  that drives off has none.
+- **An engineer's part is heard by `OnEVAConstructionModePartAttached`** (2026-12-23), which names the
+  ship: stock opens EVA construction for a kerbal outside only, who is the active vessel, so
+  `onVesselWasModified` of the active vessel never tells it, and boarding fires none (decompiled
+  `EVAConstructionModeEditor.AttachInput`). Only the attached part and what is stowed in it are looked
+  at, so what stood on that ship before is no news, and other ships nearby are none of its business.
+  At the launch site the part is told as the ship leaves.
+- **What was aboard when a flight goes on** (F9, the Tracking Station's Fly) is not named again: it is read
+  at `onFlightReady`, before which no vessel event is looked at.
+- **The text** says `and 2 more`, as the join page does, and has the parts' titles; the log has their
+  names, the changed ones apart: `[Race] Unscored flight warned: vessel=.. parts=.. changed=..`.
+- `Classify` takes a variant as well, because `RaceSession.ContentDiff` names a changed variant by it.
 
 - **Change:** `RaceCore/UncountedParts.cs` (pure): `Classify(parts, table, partSets, changedNames)
   -> (uncounted, changed)`, over `(name, isClamp)` pairs: names compared in dot form with the
@@ -2039,7 +2168,7 @@ Hot files that force an order:
   and the `content-table-unknown` refusal after R1-10 lands; R4-02 adds the ladder refusal
   to the same check, so the two rebase.
 - `Patches/RaceLoadGatePatch.cs` (R2-02) and R2-08's hold: R1-20 adds the content check after
-  the Kerbin check; R1-21 replaces R2-08's one held key with the nine plus the sites key.
+  the Kerbin check; R1-21 holds its nine keys beside R2-08's one, in a file of its own.
 - `SaveFormat.cs` and `Fixtures/FormatGolden/checksums.txt`: R1-12 registers both race rows
   and writes the next free folder (expected `v4`); R3E-04 registers nothing and adds the one after
   it (expected `v5`) at `race-exchange = 1`
@@ -2081,7 +2210,7 @@ Unit (xUnit, headless, `Source/Parsek.Tests/`):
 | `SaveFormatTests`, `SaveFormatGoldenGateTests`, `FormatGoldenRaceTests`, `RaceFormatPinTests` (R1-12's cells) | the two rows at 1, pinned to `RaceFormat.LinkCurrent` and `RaceFormat.Current`, and the frozen race folder |
 | `GameplayFingerprintTests`, `RaceContentTableTests` | R1-19: a cosmetic key changes nothing, each listed value changes the hash, nothing else does; an added module is named, a missing one is a change; the hashes are recomputed from each dump's listed values (that a table is what its dumps give byte for byte is the script's own test) |
 | `RaceContentCheckTests` | R1-20: every difference kind; what is not a difference; Sandbox parts only; `Describe` invariant; `Decide` for the setting on and off |
-| `RaceDifficultyHoldTests` | R1-21: the nine keys held, the other thirty-four free, the sites key only when blocked |
+| `RaceDifficultyHoldTests` | R1-21: the nine keys held, the other thirty-four free |
 | `UncountedPartsTests`, `UncountedPartsWarningTests` | R1-22: the counted sets, clamps never reported, changed parts, one warning per new name |
 | `GrepAuditTests.Race.cs` | the shared `RaceSourceScan`; no store in `RaceCore`, the one no-writer gate (with the save-lifetime writers cell), the one recorder ban: each with anti-vacuity, planted-red and mirror cells; the race log tag list |
 | arch suite | the edges whose two ends exist declared (all 71 once `RaceExport` registers); `RaceCore` headless with no leak; the loader-only cell reading `scripts/race-loader-files-allowlist.txt` |

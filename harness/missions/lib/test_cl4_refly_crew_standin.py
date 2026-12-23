@@ -147,7 +147,8 @@ class Cl4ClaimPinTests(unittest.TestCase):
 
     def test_the_shape_is_cl3s_step_for_step(self):
         # Same fixture, preset, mission and mission params, plus exactly one added
-        # SetSetting (verboseLogging) and nothing else.
+        # SetSetting (verboseLogging) and one Space Center wait between the merge and the
+        # quit (S12-G5: the merge's message shows only in a settled scene).
         self.assertEqual(CL3_FIXTURE, self.spec["fixture"])
         self.assertEqual(CL3_MISSION, self.spec["driver"]["mission"])
         self.assertEqual(CL3_MISSION_PARAMS, self.spec["driver"]["missionParams"])
@@ -155,6 +156,8 @@ class Cl4ClaimPinTests(unittest.TestCase):
         cl4_steps = [s.get("cmd", "mission") for s in self.spec["driver"]["steps"]]
         cl4_minus_verbose = list(cl4_steps)
         cl4_minus_verbose.remove("SetSetting")
+        self.assertEqual("WarpToUT", cl4_minus_verbose[-2])
+        del cl4_minus_verbose[-2]
         self.assertEqual(cl3_steps, cl4_minus_verbose)
         verbose = [s for s in self.spec["driver"]["steps"]
                    if s.get("cmd") == "SetSetting"

@@ -1,6 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using Parsek.Logistics;
 using Xunit;
 using D = Parsek.Tests.StationMeetingDiagnosticTests;
@@ -599,6 +601,26 @@ namespace Parsek.Tests
             Assert.Equal(2, RouteHoldMessages().Count);
             Assert.Equal("Supply route Station Supply resumed: Station Alpha is back on its recorded orbit.",
                 RouteHoldMessages()[1]);
+        }
+
+        // catches: GAP4-1, the standing hold written into a copy of the row's values, so the window
+        // showed a healthy route until the next dock crossing recorded the held run.
+        [Fact]
+        public void LogisticsWindow_ShowsTheStandingStationHoldBeforeAnyRunIsHeld()
+        {
+            Route route = StationRoute();
+            RouteStore.AddRoute(route);
+            InstallLoopSeams();
+            BuildBacking(DockFixture(MovedStation()), route);
+
+            const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
+            Type row = typeof(LogisticsWindowUI).GetNestedType("RouteLegibility", any);
+            var args = new object[] { route, Activator.CreateInstance(row), (Func<double, string>)(ut => "now") };
+            typeof(LogisticsWindowUI).GetMethod("ApplyStationOffOrbitHold", any).Invoke(null, args);
+
+            Assert.Equal(LogisticsHoldClauses.DestinationStationMovedOffOrbit, row.GetField("HoldShort", any).GetValue(args[1]));
+            Assert.StartsWith("Held: ", (string)row.GetField("HoldText", any).GetValue(args[1]));
+            Assert.False(string.IsNullOrEmpty((string)row.GetField("HoldCellText", any).GetValue(args[1])));
         }
 
         // catches: a load (or the first tick ever) announcing a hold the save already had, or a

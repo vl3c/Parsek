@@ -1233,6 +1233,7 @@ namespace Parsek.Tests
         [InlineData(GameStateEventType.ReputationChanged, true)]
         [InlineData(GameStateEventType.CrewStatusChanged, true)]
         [InlineData(GameStateEventType.ContractOffered, true)]
+        [InlineData(GameStateEventType.VesselDestroyed, true)]
         [InlineData(GameStateEventType.CrewHired, false)]
         [InlineData(GameStateEventType.CrewRemoved, false)]
         [InlineData(GameStateEventType.TechResearched, false)]

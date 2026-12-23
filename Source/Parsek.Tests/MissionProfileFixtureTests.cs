@@ -602,6 +602,76 @@ namespace Parsek.Tests
             }
         }
 
+        private const string RoverRelayTree = "88c012a6eed94bf09ff73397a4a31410";
+
+        // catches (S11-G2): rover C's drive off the runway up to B with no row at all, its drive
+        // up to A with no Drive row, and the second each undock lifted the wheels (0.01 to 0.06 m)
+        // read as a Flight with a Liftoff and a Touchdown. A, let go at the second undock, was
+        // read as 7 s of flight though not one sample of it is in the air.
+        [Fact]
+        public void RoverRelay_ReadsItsDrives_AndNoFlight()
+        {
+            MissionProfile p = Load("rover-relay-c-recorded", RoverRelayTree).Profile;
+            Assert.Equal(new[]
+            {
+                "0 C",
+                "1 On the surface", "2 Drive",
+                "1 Docked to B (mission 'B')", "2 Undocked: B (mission 'B')",
+                "1 On the surface", "2 Drive",
+                "1 Docked: A (mission 'A') aboard", "2 Undocked: A",
+                "3 A", "4 On the surface", "5 End: Landed",
+                "1 On the surface", "2 End: Landed",
+            }, Shape(p));
+            Assert.Equal("T+0:00:00", RowOf(p, "Drive").Time);
+            Assert.Equal("44s", RowOf(p, "Drive").Duration);
+            Assert.Equal("882 m driven", RowOf(p, "Drive").Result);
+            Assert.Equal("T+0:01:49", RowOf(p, "Drive", 1).Time);
+            Assert.Equal("53s", RowOf(p, "Drive", 1).Duration);
+            Assert.Equal("723 m driven", RowOf(p, "Drive", 1).Result);
+            // The drive after the second undock is under the 30 s a Drive row needs.
+            Assert.Equal("40s", RowOf(p, "On the surface", 3).Duration);
+            Assert.DoesNotContain(p.SummaryFacts, f => f.StartsWith("Landings", StringComparison.Ordinal));
+        }
+
+        // catches (S11-G2): a rover that only drives off the runway, with an empty profile.
+        [Theory]
+        [InlineData("c4c72bdf589f4e77ae76b92acca18ff2", "A")]
+        [InlineData("6c0c38a787af4edea8ed915103edeb79", "B")]
+        public void RoverThatOnlyDrives_ShowsItsDrive(string treeId, string name)
+        {
+            MissionProfile p = Load("rover-relay-c-recorded", treeId).Profile;
+            Assert.Equal(new[] { "0 " + name, "1 On the surface", "2 Drive" }, Shape(p).Take(3).ToArray());
+            Assert.Equal("42s", RowOf(p, "Drive").Duration);
+        }
+
+        // catches (S11-G3): a vessel's Spent total over the parts it could read only. The three
+        // flights below were recorded before the delta-v readings for most of their way: 369, 973
+        // and 500 m/s stood for a trip to Ike, to Gilly and to Laythe. A flight read from its
+        // start on keeps its total.
+        [Theory]
+        [InlineData("duna-ike-recorded", "311d98e3", "-", "728")]
+        [InlineData("eve-gilly-recorded", "75a6ab25", "-", "93")]
+        [InlineData("jool-laythe-recorded", "ddcc6d00", "-", "4,492")]
+        [InlineData("mun-landing-recorded-v4", "5d4a191c", "5,092", "1,562")]
+        [InlineData("minmus-duna-recorded", "7ae45eb7", "859", "1,560")]
+        public void VesselTotal_IsADash_WhenABurnOfTheLineHasNoRecordedSpent(string fixture, string line,
+            string spent, string left)
+        {
+            List<RecordingTree> trees = StructureListBdockFixtureTests.LoadFixtureTrees(fixture, -1)
+                .GroupBy(t => t.Id).Select(g => g.First()).ToList();
+            RecordingTree tree = trees.Single(t => t.Recordings.Keys.Any(k => k.StartsWith(line, StringComparison.Ordinal)));
+            MissionProfile p = BuildLikeTheWindow(trees, tree.Id, id => MissionNameOf(trees, id)).Profile;
+            MissionProfileRow header = p.Rows.Single(r => r.Kind == MissionProfileRowKind.Line
+                && r.LineId.StartsWith(line, StringComparison.Ordinal));
+            output.WriteLine(Row(header));
+            Assert.Equal(spent, header.Spent);
+            Assert.Equal(spent != "-", header.HasSpent);
+            Assert.Equal(left, header.Left);
+            // The rows under it: a phase with an unread burn is a dash too, a coast is empty.
+            bool unread = p.Rows.Any(r => r.LineId == header.LineId && r.Kind == MissionProfileRowKind.Phase && r.Spent == "-");
+            Assert.Equal(spent == "-", unread);
+        }
+
         internal static List<string> FixturesWithTrees() => new List<string>(FixtureCorpus.FixturesWithTrees());
 
         // catches: a crash, a broken tiling, or a line set that drifted from the Missions tab's

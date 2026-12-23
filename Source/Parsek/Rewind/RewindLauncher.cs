@@ -463,6 +463,13 @@ namespace Parsek
         /// </summary>
         internal static bool CanFastForwardAtUT(Recording rec, double now, out string reason, bool isRecording)
         {
+            return CanFastForwardAtUT(rec, now, out reason, isRecording, ForwardJumpLadderGate.KerbalOnLadderNow());
+        }
+
+        /// <summary>The whole gate, with the ladder reading supplied by the caller.</summary>
+        internal static bool CanFastForwardAtUT(Recording rec, double now, out string reason, bool isRecording,
+            bool kerbalOnLadder)
+        {
             if (!CanFastForwardPreRuntime(rec, out reason, isRecording))
                 return false;
 
@@ -470,6 +477,12 @@ namespace Parsek
             {
                 reason = "Recording is not in the future";
                 // Per-frame logging removed (was 20% of all log output); reason returned to caller
+                return false;
+            }
+
+            if (kerbalOnLadder)
+            {
+                reason = ForwardJumpLadderGate.HoverText;
                 return false;
             }
 
@@ -881,6 +894,7 @@ namespace Parsek
                 PlaybackScopeTracker.UnionFromScenarios(game.scenarios, messageLabel);
 
                 DifficultySettingsCarry.ApplyTo(game, liveParameters, messageLabel);
+                LaunchCounterCarry.KeepHigher(game, HighLogic.CurrentGame, messageLabel);
                 RewindMissingScenarios.AddTo(game, messageLabel);
 
                 // The Space Center start reloads persistent.sfs, not CurrentGame: put the rewind

@@ -123,19 +123,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Re-hydrates the COMMITTED RECORDING_TREE + MISSION nodes from an on-disk KSP save
-        /// file (<paramref name="persistentSavePath"/>, a *.sfs) into <paramref name="targetNode"/>
-        /// (the ParsekScenario node being written), reading the save's own ParsekScenario SCENARIO
-        /// node. Returns the number of committed RECORDING_TREE nodes copied (0 when the file is
-        /// missing / unparseable / has no ParsekScenario node / has no committed trees). ADDITIVE
-        /// for trees: it appends the on-disk COMMITTED trees (skipping any on-disk active/pending
-        /// marker) WITHOUT removing the caller's nodes, so a live in-flight active/pending node is
-        /// preserved and no second active node is introduced. Missions (which belong to the
-        /// restored committed trees, and are empty in a fault since MissionStore.Load runs after
-        /// LoadRecordingTrees) are replaced with the on-disk set. Deep-copies each node so the
-        /// discarded loaded document is not aliased. Never throws.
-        /// </summary>
-        /// <summary>
         /// Pure node lookup: finds the COMMITTED RECORDING_TREE node whose <c>id</c>
         /// equals <paramref name="treeId"/> inside a loaded ParsekScenario node, or
         /// null. Active / pending marker nodes are skipped - carrying one forward as a
@@ -279,6 +266,19 @@ namespace Parsek
             };
         }
 
+        /// <summary>
+        /// Re-hydrates the COMMITTED RECORDING_TREE + MISSION nodes from an on-disk KSP save
+        /// file (<paramref name="persistentSavePath"/>, a *.sfs) into <paramref name="targetNode"/>
+        /// (the ParsekScenario node being written), reading the save's own ParsekScenario SCENARIO
+        /// node. Returns the number of committed RECORDING_TREE nodes copied (0 when the file is
+        /// missing / unparseable / has no ParsekScenario node / has no committed trees). ADDITIVE
+        /// for trees: it appends the on-disk COMMITTED trees (skipping any on-disk active/pending
+        /// marker) WITHOUT removing the caller's nodes, so a live in-flight active/pending node is
+        /// preserved and no second active node is introduced. Missions (which belong to the
+        /// restored committed trees, and are empty in a fault since MissionStore.Load runs after
+        /// LoadRecordingTrees) are replaced with the on-disk set. Deep-copies each node so the
+        /// discarded loaded document is not aliased. Never throws.
+        /// </summary>
         internal static int TryRehydrateCommittedTreesAndMissionsFromDiskSave(
             ConfigNode targetNode, string persistentSavePath, out int rehydratedMissions)
         {

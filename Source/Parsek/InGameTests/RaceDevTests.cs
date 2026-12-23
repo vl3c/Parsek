@@ -17,7 +17,7 @@ namespace Parsek.InGameTests
         internal const string DumpFileName = "race-content-dump.cfg";
 
         [InGameTest(Category = "RaceDev", Scene = GameScenes.MAINMENU,
-            Description = "Writes race-content-dump.cfg (the tech tree, the resources, every part's gameplay values as numbers and "
+            Description = "Writes race-content-dump.cfg (the tech tree, the resources, the physics settings, the planets, every part's gameplay values as numbers and "
                 + "hashes) into the KSP folder, and says how this install stands against the newest race content table.")]
         public void DumpRaceContent()
         {
@@ -36,20 +36,14 @@ namespace Parsek.InGameTests
                 dump.AddUpgrade(upgrade);
             foreach (ConfigNode experiment in GameDatabase.Instance.GetConfigNodes("EXPERIMENT_DEFINITION"))
                 dump.AddExperiment(experiment);
-            foreach (CelestialBody body in FlightGlobals.Bodies)
-            {
-                CelestialBodyScienceParams s = body.scienceValues;
-                dump.AddBody(body.bodyName, s.LandedDataValue, s.SplashedDataValue, s.FlyingLowDataValue, s.FlyingHighDataValue,
-                    s.InSpaceLowDataValue, s.InSpaceHighDataValue, s.RecoveryValue);
-            }
+            foreach (KeyValuePair<string, string> body in ContentProbe.ReadBodies())
+                dump.AddBody(body.Key, body.Value);
 
-            // As the game holds them: of two definitions of one name stock keeps the first (PartResourceDefinitionList.Add).
-            var resources = new Dictionary<string, string>(StringComparer.Ordinal);
-            foreach (PartResourceDefinition r in PartResourceLibrary.Instance.resourceDefinitions)
-                resources[GameplayFingerprint.Clean(r.name)] = RaceContentTable.ResourceValues(r.density, r.unitCost, r.specificHeatCapacity,
-                    r.resourceFlowMode.ToString(), r.resourceTransferMode.ToString());
+            Dictionary<string, string> resources = ContentProbe.ReadResources();
             foreach (KeyValuePair<string, string> r in resources.OrderBy(r => r.Key, StringComparer.Ordinal))
                 dump.AddResource(r.Key, r.Value);
+            RaceWorldReading world = WorldValuesProbe.Read();
+            dump.AddWorld(world);
 
             RaceContentTable table = null;
             string id = RaceContentTables.CurrentId;
@@ -77,7 +71,7 @@ namespace Parsek.InGameTests
             File.WriteAllText(path, string.Join("\n", dump.Lines) + "\n", new UTF8Encoding(false));
             InGameAssert.IsGreaterThan(parts, 300, "the stock game alone has more parts");
             ParsekLog.Info(Tag, "Race content dump: parts=" + parts + " lines=" + dump.Lines.Count + " trees=" + trees.Length
-                + " path=" + path);
+                + " physics=" + world.Physics.Count + " planets=" + world.Planets.Count + " path=" + path);
             if (table == null)
             {
                 ParsekLog.Info(Tag, "Race content compare: table=none");

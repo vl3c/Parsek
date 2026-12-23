@@ -12,7 +12,8 @@ namespace Parsek
     /// 2026-12-05, which replaces O3's drop for that case): its node is written back verbatim,
     /// the next cold load reads it again, and its rows keep their tags. A tree whose active or
     /// pending node the same save also holds is not set aside (its clone restores against the
-    /// committed original) and keeps the per-recording drop. What is still dropped (a tree
+    /// committed original) and keeps the per-recording drop, unless the root cannot be
+    /// read in either copy. What is still dropped (a tree
     /// that loads empty, a recording the load prunes) is no longer named by the next
     /// save, so its rows lose their recording for good: the cold ledger load keeps them as
     /// career rows with the tag cleared

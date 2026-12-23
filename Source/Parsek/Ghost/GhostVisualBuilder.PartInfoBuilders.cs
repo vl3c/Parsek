@@ -230,38 +230,23 @@ namespace Parsek
             // If canopy exists on the prefab but wasn't cloned (e.g. EVA kerbals where
             // canopy lives under "model" but FindModelRoot returned "model01"), lazily
             // clone only the canopy and cap transforms so they enter cloneMap.
-            // We intentionally skip all other meshes in the subtree (backpack, storage,
-            // parachute housing, etc.) — only the canopy/cap are needed for playback.
-            //
-            // P8-S4 PROBED THE BACKPACK HERE AND DELIBERATELY LEFT IT OUT. The finding, so nobody
-            // re-probes it: the asset is trivially reachable — `KerbalEVA.JetpackTransform` is a
-            // public serialized Transform field, so no name guessing is needed, and stock's own
-            // `UpdatePackModels` does nothing more than `JetpackTransform.gameObject.SetActive(flag)`.
-            // The blocker is the GATE, not the asset. That `flag` is `HasJetpack`, driven by whether
-            // an `evaJetpack` part is in the kerbal's ModuleInventoryPart — and Parsek records no
-            // such signal. Every gate reachable from recorded data renders visibly wrong:
-            // showing the pack on the first EvaJetpackDeployed event pops a backpack into existence
-            // mid-spacewalk and leaves every ground EVA (who never deploys) with no pack at all,
-            // while showing it unconditionally puts a jetpack on kerbals who carry none. Either is a
-            // worse lie than the current absence. The honest fix is to read the snapshot's
-            // ModuleInventoryPart contents as a new baseline surface, which is its own piece of work.
+            // The packs in that subtree are cloned before this (AddEvaPackModels), without their
+            // canopies; stock moves the canopy to the worn pack (ModuleEvaChute.SetCanopy), but
+            // the ghost's canopy opens at a fixed place over the head, so any copy of it will do.
             Transform canopySubtreeRoot = null;
             if (srcCanopy != null && !cloneMap.ContainsKey(srcCanopy))
             {
                 Transform canopyVisualRoot = FindImmediateChildOf(srcCanopy, prefab.transform);
                 if (canopyVisualRoot != null && canopyVisualRoot != modelRoot)
                 {
-
-                    GameObject subNode = new GameObject(canopyVisualRoot.name);
-                    subNode.transform.SetParent(partRootTransform, false);
-                    subNode.transform.localPosition = canopyVisualRoot.localPosition;
-                    subNode.transform.localRotation = canopyVisualRoot.localRotation;
-                    subNode.transform.localScale = canopyVisualRoot.localScale;
-                    cloneMap[canopyVisualRoot] = subNode.transform;
-                    canopySubtreeRoot = subNode.transform;
+                    // A kerbal's packs may have made this node already.
+                    Transform subNode = MirrorTransformChain(canopyVisualRoot, prefab.transform,
+                        partRootTransform, cloneMap);
+                    canopySubtreeRoot = subNode;
 
                     // Clone only the canopy and cap meshes, not the entire subtree
-                    Transform[] targets = srcCap != null
+                    // (a kerbal's cap comes with the pack it sits on, when that pack is worn).
+                    Transform[] targets = srcCap != null && !(chute is ModuleEvaChute)
                         ? new[] { srcCanopy, srcCap }
                         : new[] { srcCanopy };
                     foreach (var target in targets)
@@ -271,7 +256,7 @@ namespace Parsek
                         if (mr != null && mf != null && mf.sharedMesh != null)
                         {
                             Transform leaf = MirrorTransformChain(target, canopyVisualRoot,
-                                subNode.transform, cloneMap);
+                                subNode, cloneMap);
                             leaf.gameObject.AddComponent<MeshFilter>().sharedMesh = mf.sharedMesh;
                             var ghostMr = leaf.gameObject.AddComponent<MeshRenderer>();
                             ghostMr.sharedMaterials = mr.sharedMaterials;
@@ -284,7 +269,7 @@ namespace Parsek
                             // No mesh directly on the transform — still mirror the chain
                             // so it enters cloneMap for lookup
                             MirrorTransformChain(target, canopyVisualRoot,
-                                subNode.transform, cloneMap);
+                                subNode, cloneMap);
                         }
                     }
                 }
@@ -526,7 +511,9 @@ namespace Parsek
             ModuleDeployablePart deployable = prefab.FindModuleImplementing<ModuleDeployablePart>();
             if (deployable != null)
             {
-                var sampledStates = SampleDeployableStates(prefab, deployable);
+                // Where a mod's module poses the part, the deployable's own clip moves nothing drawn.
+                var sampledStates = HasModPartVisualModule(prefab) && ModPartModulePoll.PosesInStockPlace(prefab)
+                    ? null : SampleDeployableStates(prefab, deployable);
                 deployableInfo = ResolveSampledStatesToDeployableInfo(
                     sampledStates, modelNodeTransform, persistentId, partName, "Deployable", logUnresolved: true);
                 // PollDeployables emits at EXTENDED / RETRACTED, the end of stock's clip, which
@@ -605,8 +592,16 @@ namespace Parsek
             }
 
             // A mod's own deploy clip (ModPartModuleTable); null on a part without one.
-            if (deployableInfo == null && HasModPartVisualModule(prefab))
-                deployableInfo = TryBuildModPartDeploy(prefab, modelNodeTransform, persistentId, partName);
+            // A tracking mount leaves an info with the break subtree only.
+            if ((deployableInfo == null || deployableInfo.transforms.Count == 0) && HasModPartVisualModule(prefab))
+            {
+                DeployableGhostInfo modDeploy = TryBuildModPartDeploy(prefab, modelNodeTransform, persistentId, partName);
+                if (modDeploy != null)
+                {
+                    modDeploy.breakSubtreeRoot = deployableInfo?.breakSubtreeRoot;
+                    deployableInfo = modDeploy;
+                }
+            }
 
             // Several standalone ModuleAnimateGeneric modules: each clip follows its own events.
             if (deployableInfo == null && hasStandaloneAnimateGenericDeploy)
@@ -632,7 +627,12 @@ namespace Parsek
 
             // A mod's engine shroud or mode clip, which follows the recorded engine events.
             if (deployableInfo == null && !hasStandaloneAnimateGenericDeploy)
-                deployableInfo = TryBuildModEngineClip(prefab, modelRoot, modelNodeTransform, persistentId, partName);
+                deployableInfo = TryBuildModEngineClip(prefab, partNode, modelRoot, modelNodeTransform, persistentId, partName);
+
+            // Several surface modules on one part: each surface follows its own events.
+            if (deployableInfo == null && (hasAeroSurfaceDeploy || hasControlSurfaceDeploy))
+                deployableInfo = BuildSeveralSurfaceDeployables(
+                    prefab, modelRoot, modelNodeTransform, cloneMap, persistentId, partName);
 
             // Detect ModuleAeroSurface visual transforms (airbrakes/control surfaces).
             if (deployableInfo == null && hasAeroSurfaceDeploy)
@@ -1398,7 +1398,12 @@ namespace Parsek
                 Vector3 stowedPos = ghostT.localPosition;
                 Quaternion stowedRot = ghostT.localRotation;
                 Vector3 stowedScale = ghostT.localScale;
-                Quaternion deployedRot = stowedRot * Quaternion.AngleAxis(deployAngleDegrees, Vector3.right);
+                // A control surface's side comes from its vessel, so an event without a recorded
+                // deflection keeps this pose; an airbrake's is stock's own.
+                Quaternion deployedRot = config.airbrake
+                    ? GhostPlaybackLogic.ComposeSurfaceDeployedRotation(
+                        stowedRot, deployAngleDegrees, SurfaceDeflectionComposition.Fixed)
+                    : stowedRot * Quaternion.AngleAxis(deployAngleDegrees, Vector3.right);
 
                 resolvedTransforms.Add(new DeployableTransformState
                 {
@@ -1439,6 +1444,49 @@ namespace Parsek
             return null;
         }
 
+        // "<count> transforms [legend] <nodes>", at most HierarchyDumpMaxNodes of them.
+        private static string DescribeHierarchy(Transform root)
+        {
+            var hierarchy = new System.Text.StringBuilder();
+            int nodeCount = 0;
+            AppendTransformHierarchy(root, 0, hierarchy, ref nodeCount);
+            if (nodeCount > HierarchyDumpMaxNodes)
+                hierarchy.Append(" ... +")
+                         .Append((nodeCount - HierarchyDumpMaxNodes).ToString(CultureInfo.InvariantCulture))
+                         .Append(" more (truncated at ")
+                         .Append(HierarchyDumpMaxNodes.ToString(CultureInfo.InvariantCulture))
+                         .Append(')');
+            return nodeCount.ToString(CultureInfo.InvariantCulture)
+                + " transforms [depth:name[components](INACTIVE)] " + hierarchy;
+        }
+
+        private static string DescribeJettisonMesh(Transform jettison)
+        {
+            var jmf = jettison.GetComponent<MeshFilter>();
+            return jmf?.sharedMesh != null
+                ? $"verts={jmf.sharedMesh.vertexCount} bounds={jmf.sharedMesh.bounds}"
+                : "(no mesh on jettison transform)";
+        }
+
+        private static string DescribeJettisonMaterials(Transform jettison)
+        {
+            var jmr = jettison.GetComponent<MeshRenderer>();
+            if (jmr == null)
+                return "(no renderer)";
+            var mats = jmr.sharedMaterials;
+            if (mats == null || mats.Length == 0)
+                return "NO MATERIALS";
+            var matNames = new System.Text.StringBuilder();
+            for (int m = 0; m < mats.Length; m++)
+            {
+                if (m > 0) matNames.Append(", ");
+                matNames.Append(mats[m] != null
+                    ? $"{mats[m].name}[{mats[m].shader?.name}]"
+                    : "null");
+            }
+            return matNames.ToString();
+        }
+
         /// <summary>
         /// Logs a diagnostic hierarchy dump for engine parts, including warnings about
         /// MeshRenderers that live outside the model subtree (e.g. shroud transforms).
@@ -1446,19 +1494,9 @@ namespace Parsek
         private static void LogEnginePartHierarchyDump(
             Part prefab, Transform modelRoot, string partName, uint persistentId)
         {
-            var hierarchy = new System.Text.StringBuilder();
-            int nodeCount = 0;
-            AppendTransformHierarchy(prefab.transform, 0, hierarchy, ref nodeCount);
-            if (nodeCount > HierarchyDumpMaxNodes)
-                hierarchy.Append(" ... +")
-                         .Append((nodeCount - HierarchyDumpMaxNodes).ToString(CultureInfo.InvariantCulture))
-                         .Append(" more (truncated at ")
-                         .Append(HierarchyDumpMaxNodes.ToString(CultureInfo.InvariantCulture))
-                         .Append(')');
+            // The walk stays inside the message: a dropped line (rate limit, verbose off) never makes it.
             ParsekLog.VerboseRateLimited("GhostVisual", $"part_dump_{partName}",
-                $"  ENGINE PART HIERARCHY DUMP for '{partName}' pid={persistentId}: " +
-                $"{nodeCount.ToString(CultureInfo.InvariantCulture)} transforms " +
-                $"[depth:name[components](INACTIVE)] {hierarchy}", 60.0);
+                $"  ENGINE PART HIERARCHY DUMP for '{partName}' pid={persistentId}: {DescribeHierarchy(prefab.transform)}", 60.0);
 
             // Also log MeshRenderers found from Part root vs modelRoot
             var allMR = prefab.GetComponentsInChildren<MeshRenderer>(true);
@@ -1590,37 +1628,13 @@ namespace Parsek
                         ghostJettison.localScale = UnityEngine.Vector3.one;
                     }
 
-                    // Log diagnostic info for jettison transform state
-                    var jmf = ghostJettison.GetComponent<MeshFilter>();
-                    var jmr = ghostJettison.GetComponent<MeshRenderer>();
-                    string jmeshInfo = jmf?.sharedMesh != null
-                        ? $"verts={jmf.sharedMesh.vertexCount} bounds={jmf.sharedMesh.bounds}"
-                        : "(no mesh on jettison transform)";
-                    string matInfo = "(no renderer)";
-                    if (jmr != null)
-                    {
-                        var mats = jmr.sharedMaterials;
-                        if (mats == null || mats.Length == 0)
-                            matInfo = "NO MATERIALS";
-                        else
-                        {
-                            var matNames = new System.Text.StringBuilder();
-                            for (int m = 0; m < mats.Length; m++)
-                            {
-                                if (m > 0) matNames.Append(", ");
-                                matNames.Append(mats[m] != null
-                                    ? $"{mats[m].name}[{mats[m].shader?.name}]"
-                                    : "null");
-                            }
-                            matInfo = matNames.ToString();
-                        }
-                    }
+                    // Mesh and materials are read inside the message, so only for a line that prints.
                     ParsekLog.VerboseRateLimited("GhostVisual", $"jettison_hit_{partName}_{jettisonName}",
                         $"    Jettison '{jettisonName}' matched: scale={ghostJettison.localScale} " +
                         $"active={ghostJettison.gameObject.activeSelf} " +
                         $"srcScale={srcJettison.localScale} srcActive={srcJettison.gameObject.activeSelf} " +
                         $"srcPos={srcJettison.localPosition} " +
-                        $"mesh={jmeshInfo} materials=[{matInfo}]", 60.0);
+                        $"mesh={DescribeJettisonMesh(ghostJettison)} materials=[{DescribeJettisonMaterials(ghostJettison)}]", 60.0);
                     // Log world position chain for spatial debugging
                     ParsekLog.VerboseRateLimited("GhostVisual", $"jettison_pos_{partName}_{jettisonName}",
                         $"    Jettison '{jettisonName}' ghost chain: " +

@@ -364,6 +364,11 @@ namespace Parsek.Logistics
                 arrivalJointSecondaryTolerance: unit.ArrivalJointSecondaryToleranceSeconds,
                 arrivalJointMaxWholeHoldPeriods: unit.ArrivalJointMaxWholeHoldPeriods,
                 arrivalTurnSource: unit.ArrivalTurnSource);
+            // The parked tail is the span end put back through the cuts, whose rounding can land
+            // just short of it; a dock that IS the span end (a route's last one) would then not
+            // count until the next launch.
+            if (ok && isInInterCycleTail && GhostPlaybackLogic.CarriesStaticCuts(unit))
+                loopUT = unit.SpanEndUT;
             if (!ok || !unit.HasDescentTrigger)
                 return ok;
 
@@ -654,10 +659,12 @@ namespace Parsek.Logistics
         /// there is no crossing to count down to.</para>
         ///
         /// <para><b>Non-v0 paths.</b> A unit carrying a relaunch schedule
-        /// (<see cref="GhostPlaybackLogic.LoopUnit.RelaunchSchedule"/>) or loiter cuts
-        /// (<see cref="GhostPlaybackLogic.LoopUnit.LoiterCuts"/>) is a future
+        /// (<see cref="GhostPlaybackLogic.LoopUnit.RelaunchSchedule"/>) or a re-aimed unit's
+        /// loiter cuts (<see cref="GhostPlaybackLogic.LoopUnit.LoiterCuts"/>) is an
         /// inter-body / re-aim loop whose dock UTs are non-uniform; v0 same-body
-        /// routes carry null for both (see the class remarks). Returns <c>false</c>
+        /// routes carry neither (see the class remarks). A flat unit's own cuts
+        /// (<see cref="GhostPlaybackLogic.CarriesStaticCuts"/>, docked time left out of the run)
+        /// keep the docks uniform and are counted. Returns <c>false</c>
         /// for those rather than approximating with the uniform formula. A unit with
         /// a hold or launch-alignment argument (<see cref="CarriesHoldArgs"/>) counts down to
         /// its window's drawn instant (<see cref="TryComputeSecondsToNextDockInstant"/>).</para>
@@ -690,15 +697,15 @@ namespace Parsek.Logistics
 
             // Non-v0 paths (inter-body relaunch schedule / re-aim loiter cuts) have
             // non-uniform dock UTs; do not approximate with the uniform formula. v0
-            // same-body routes carry null for both, so this never trips for them.
+            // same-body routes carry neither, so this never trips for them.
             // (M-MIS-11 item 3) The schedule refusal is expressed through the typed
             // kind: a Scheduled index has non-uniform launch UTs by definition.
             // Kind == Flat alone is NOT sufficient (a re-aim unit is Flat but its
             // loiter cuts make the within-cycle dock phase non-identity), hence the
-            // separate LoiterCuts gate below.
+            // separate cut gate below.
             if (DeriveCycleIndexKind(unit) == CycleIndexKind.Scheduled)
                 return false;
-            if (unit.LoiterCuts != null && unit.LoiterCuts.Count > 0)
+            if (!HasNoOrStaticCuts(unit))
                 return false;
             // A descent-trigger unit delivers off the re-anchored descent head, whose
             // trigger waits up to one destination day; the uniform formula cannot see it.
@@ -728,9 +735,8 @@ namespace Parsek.Logistics
             if (cadence <= 0.0)
                 return false;
 
-            // dockUT_k = PhaseAnchorUT + k*cadence + (recordedDockUT - SpanStartUT).
-            // The phase offset is the in-span distance from span start to the dock.
-            double dockPhaseOffset = recordedDockUT - unit.SpanStartUT;
+            // dockUT_k = PhaseAnchorUT + k*cadence + the played time from a launch to the dock.
+            double dockPhaseOffset = PlayedSecondsToDock(unit, recordedDockUT);
             double cycleZeroDockUT = unit.PhaseAnchorUT + dockPhaseOffset;
 
             // Smallest cycle index k whose dock instant is strictly AFTER nowUT.
@@ -834,16 +840,36 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// True when a window's instant follows the uniform arithmetic exactly: no relaunch
-        /// schedule, no loiter cut, no hold or launch-alignment argument
+        /// schedule, no re-aimed loiter cut, no hold or launch-alignment argument
         /// (<see cref="CarriesHoldArgs"/>) and no descent trigger. Every v0 same-body route
-        /// and every rover route qualifies. Pure.
+        /// and every rover route qualifies, docked time left out
+        /// (<see cref="GhostPlaybackLogic.CarriesStaticCuts"/>) or not. Pure.
         /// </summary>
         internal static bool IsClosedFormDockInstantUnit(GhostPlaybackLogic.LoopUnit unit)
         {
             return unit.RelaunchSchedule == null
-                && (unit.LoiterCuts == null || unit.LoiterCuts.Count == 0)
+                && HasNoOrStaticCuts(unit)
                 && !unit.HasDescentTrigger
                 && !CarriesHoldArgs(unit);
+        }
+
+        // No cut, or only cuts every launch leaves out alike.
+        private static bool HasNoOrStaticCuts(GhostPlaybackLogic.LoopUnit unit)
+        {
+            return unit.LoiterCuts == null || unit.LoiterCuts.Count == 0
+                || GhostPlaybackLogic.CarriesStaticCuts(unit);
+        }
+
+        // Game seconds from a launch of a closed-form unit to its dock: the recorded distance
+        // less the static cuts before the dock. The recorded distance to the bit without cuts,
+        // or when the cuts leave nothing to play (the span clock ignores those).
+        private static double PlayedSecondsToDock(GhostPlaybackLogic.LoopUnit unit, double recordedDockUT)
+        {
+            double recorded = recordedDockUT - unit.SpanStartUT;
+            if (!GhostPlaybackLogic.CarriesStaticCuts(unit)
+                || GhostPlaybackLogic.TotalCutLength(unit.LoiterCuts) >= unit.SpanEndUT - unit.SpanStartUT)
+                return recorded;
+            return GhostPlaybackLogic.CompressSpanUT(recordedDockUT, unit.LoiterCuts) - unit.SpanStartUT;
         }
 
         /// <summary>
@@ -882,7 +908,8 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The closed-form instant of cycle <paramref name="cycle"/>'s dock on a flat unit:
-        /// <c>PhaseAnchorUT + cycle * clampedCadence + (recordedDockUT - SpanStartUT)</c>, the
+        /// <c>PhaseAnchorUT + cycle * clampedCadence + (recordedDockUT - SpanStartUT)</c>, less
+        /// the static cuts before the dock, the
         /// arithmetic <see cref="TryComputeSecondsToNextDockCrossing"/> uses, with the cadence
         /// clamped exactly as the span clock clamps it. Valid only where
         /// <see cref="IsClosedFormDockInstantUnit"/> holds; the caller checks. Pure.
@@ -891,7 +918,7 @@ namespace Parsek.Logistics
             GhostPlaybackLogic.LoopUnit unit, double recordedDockUT, long cycle)
         {
             double cadence = Math.Max(unit.CadenceSeconds, LoopTiming.MinCycleDuration);
-            return unit.PhaseAnchorUT + cycle * cadence + (recordedDockUT - unit.SpanStartUT);
+            return unit.PhaseAnchorUT + cycle * cadence + PlayedSecondsToDock(unit, recordedDockUT);
         }
 
         /// <summary>

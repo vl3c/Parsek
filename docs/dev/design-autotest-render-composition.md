@@ -769,7 +769,11 @@ Two further facts a reader of this design needs about what shipped:
   entry were timed off; added 2026-12-20, not in the debounce key), `detailF` on
   `CLOCK_EVENT` (today only the `descent-phase` S4 site-align offset in its trigger;
   added 2026-12-22, not in the debounce key), `ownerIndex` and the
-  recorded-clock stamps `openLoopUT` / `closeLoopUT` on `DWELL`, and the
+  recorded-clock stamps `openLoopUT` / `closeLoopUT` on `DWELL`, `jumpUtStep` on
+  `DWELL` (the widest step a clock jump made, which `maxUtStep` leaves out; added
+  2026-12-22; the verifier still judges that dwell at the wider of the two, so no
+  verdict moved, and reports them apart as `quality.maxUtStepSeconds` and
+  `quality.maxClockJumpSeconds`), and the
   observation-derived `hold-engage` / `hold-release` clock-event kinds. No
   version bump, because absence was already a defined state. The 2026-11-12
   retirement of the supply route overview line REMOVED three record kinds

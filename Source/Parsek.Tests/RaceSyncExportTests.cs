@@ -25,6 +25,7 @@ namespace Parsek.Tests
         private readonly FakePublicState.Flight a = new FakePublicState.Flight { Id = "a" };
         private readonly FakePublicState.Flight b = new FakePublicState.Flight { Id = "b", Tree = "t2" };
         private StandingLook look = new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 2 };
+        private StandingGame game;
         private int raceFormat = 1;
         private RaceManifest race;
         private SyncMemory memory;
@@ -68,7 +69,7 @@ namespace Parsek.Tests
             var driver = new RaceSyncDriver(folder);
             driver.OnSessionStart(source, clock, new SyncInputs
             {
-                PlayerId = Me, RaceFormat = raceFormat, Race = race, Look = look, Memory = memory, LastStandingDigest = local?.LastStandingDigest,
+                PlayerId = Me, RaceFormat = raceFormat, Race = race, Look = look, Game = game, Memory = memory, LastStandingDigest = local?.LastStandingDigest,
             });
             return driver;
         }
@@ -697,6 +698,40 @@ namespace Parsek.Tests
             Assert.Equal(a.Tools, shared.Recordings.Single(r => r.Id == a.Id).Tools);
             Session();
             AssertNothingWritten("nothing new: digest=");
+        }
+
+        // --- what the game runs with ---
+
+        [Fact]
+        public void TheModsAndTheDifficulty_AreShared_AndAChangeOfEitherIsShared()
+        {
+            ConfigNode difficulty = new ConfigNode("DIFFICULTY"), mods = Race.RaceDisclosureTests.Mods("FAR 0.16", "Parsek 1.1.0");
+            difficulty.AddValue("ReentryHeatScale", "0.9");
+            game = new StandingGame { Mods = mods, Difficulty = difficulty };
+            SessionAt(At(18, 0));
+            Assert.Contains(logLines, l => l.Contains(" mods=2"));
+            Assert.Equal(mods.ToString(), Newest().Game.Mods.ToString());
+            Assert.Equal(difficulty.ToString(), Newest().Game.Difficulty.ToString());
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+
+            // Held flights of an hour before give the standing no earlier time than the change has.
+            source.Flights.Add(b);
+            source.Held["t2"] = "files-dirty";
+            SessionAt(At(19, 0));
+            source.Held.Clear();
+            game.Difficulty = difficulty.CreateCopy();
+            game.Difficulty.SetValue("ReentryHeatScale", "0.5");
+            Standing changed = SessionAt(At(20, 0));
+            Assert.Equal(At(20, 0), changed.ExportedRealTime);
+            Assert.Equal("0.5", changed.Game.Difficulty.GetValue("ReentryHeatScale"));
+            source.Flights.Add(new FakePublicState.Flight { Id = "c", Tree = "t3" });
+            source.Held["t3"] = "files-dirty";
+            SessionAt(At(20, 1));
+            source.Held.Clear();
+            game.Mods = Race.RaceDisclosureTests.Mods("Parsek 1.1.0");
+            Assert.Equal(At(20, 5), SessionAt(At(20, 5)).ExportedRealTime);
+            Assert.Single(Newest().Game.Mods.GetNodes("MOD"));
         }
 
         // --- the board ---

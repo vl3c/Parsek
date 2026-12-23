@@ -6,7 +6,8 @@ tier = "operator"
 # docs/dev/plans/multiplayer/r1-mode-and-setup.md).
 # AUTHORED 2026-12-22. First flight 2026-12-22_2300 PARSEK-FAIL, before the Create and
 # Join cells: the cell counted stock's own
-# "MenuNavigation" lock (todo MP-START-NEW-WINDOW); fixed, the re-flight is owed.
+# "MenuNavigation" lock (todo MP-START-NEW-WINDOW); fixed. LIVE-PROVEN 2026-12-23
+# (`2026-12-23_0648`, 3 of 3 cells, 67 s); the checks added since have not flown.
 #
 # WHAT IT PROVES. At the live main menu, Start New opens Parsek's Singleplayer / Multiplayer
 # window; Singleplayer leads to stock's own new game window with stock's lock; Multiplayer to
@@ -19,7 +20,7 @@ tier = "operator"
 # in words, stock's difficulty panel stands in the page's place and the page comes back, the
 # second page shows the four suits as pictures (the base game's two are asserted, the two of
 # the expansions reported: `suit N picture=`), what was typed is kept, and no save and no file
-# is made. OWED BESIDE THE FIRST FLIGHT: the same on an install without expansions, where two
+# is made. STILL OWED: the same on an install without expansions, where two
 # suits are blocks of their color.
 #
 # JOIN (R1-17), over a shared folder the cell fills with one game (only the race's own files;
@@ -40,11 +41,11 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane with the tag `race` goes to the
 # main menu, and MMV-1 (which does) is a single-player lane that may log no race line;
 # (2)-(5) no waits, burns or coasts; (6) retry none; (7) recordings {0,0}; (8) operator, as
-# every race lane; (9) flight_efficiency.py is owed after the first flight.
+# every race lane; (9) flight_efficiency.py is owed.
 # =====================================================================================
-description = "The window behind Start New and the setup pages (multiplayer R1-14, R1-15, R1-17, no green flight yet): at the main menu the Singleplayer / Multiplayer window, stock's own window behind Singleplayer, the Multiplayer, Create, Join and Continue pages, the suits as pictures, every way out and UI scale 1.5 and 2, each page photographed."
+description = "The window behind Start New and the setup pages (multiplayer R1-14, R1-15, R1-17): at the main menu the Singleplayer / Multiplayer window, stock's own window behind Singleplayer, the Multiplayer, Create, Join and Continue pages, the suits as pictures, every way out and UI scale 1.5 and 2, each page photographed."
 instanceProfile = "stock-minimal"
-tags = ["race", "RACE-21", "main-menu", "ui", "screenshots", "pending-flight"]
+tags = ["race", "RACE-21", "main-menu", "ui", "screenshots"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/eva2-lko-crewed"

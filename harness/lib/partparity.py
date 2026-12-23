@@ -377,7 +377,7 @@ PRESS_GATE_STATUSES: Tuple[str, ...] = (SETUP_ACTION_FAILED, SETUP_STATE_TIMEOUT
 STATE_EXCLUSION_REASONS: Tuple[str, ...] = (
     "ground-deploy", "no-pose", "fairing-bay", "bay-deploy-not-animated", "cs-deploy-sign",
     "jettison-blocked-by-node", "jettison-node-missing", "p7-robotics", "p8-heat", "p8-fx",
-    "not-polled", "no-animation", "fairing-no-context", "auto-deploy",
+    "not-polled", "no-animation", "fairing-no-context", "auto-deploy", "no-control",
 )
 # stateProof.actionResult and the two ghost routes' outcomes (design D.2, D.5).
 ACTION_RESULTS: Tuple[str, ...] = ("invoked", "missing", "threw", "refused")
@@ -1000,6 +1000,7 @@ MOTION_EXCLUSION_REASONS: Tuple[str, ...] = (
     "motion-physics", "light-fade", "synthesized-from-trajectory", "loop-phase", "ground-scan",
     "rotor-spin-not-primed", "not-polled",
     "ground-deploy", "no-pose", "fairing-bay", "bay-deploy-not-animated", "no-animation", "auto-deploy",
+    "no-control",
 )
 MOTION_COUNTS_LITERAL = "motion cases:"
 
@@ -3752,9 +3753,11 @@ REASON_SUN_TRACKER_RESIDUAL = "sun-tracker-residual:picture differences not judg
 # The parts whose running loop spins while the state holds, and the transforms that spin, by
 # the part name the sidecar carries (lower case). A replayed spin is not phase-locked to the
 # live one by design, so a still catches the two at different angles. Names from the flights'
-# structure diffs (todos GHOST-SCANNER-STATE-NO-INFO, GHOST-GOLIATH-FAN-STATIC).
+# structure diffs (todos GHOST-SCANNER-STATE-NO-INFO, GHOST-GOLIATH-FAN-STATIC); a
+# `parent/child` name matches only that pair, for a spinner whose still parent shares its name.
 SPIN_TRANSFORMS: Dict[str, Tuple[str, ...]] = {
-    "orbitalscanner": ("Scanner_Body",),
+    # ReStock's M4435, then the stock one.
+    "orbitalscanner": ("Scanner_Body", "scanner/scanner"),
     "turbofansize2": ("FanCone", "FanBlades"),
 }
 REASON_SPIN_PHASE = "spin-phase:picture differences not judged"
@@ -3873,6 +3876,13 @@ def _sun_tracker_cap_applies(structure: Any, cap: Optional[SunTrackerCap]) -> bo
     return max(rots) - min(rots) <= STRUCTURE_ROTATION_TOLERANCE_DEG
 
 
+def _runs_through_transform(key: Any, name: str) -> bool:
+    """True when a structure key runs through ``name``, one segment or a ``/`` chain of them."""
+    if not isinstance(key, str) or not name:
+        return False
+    return "/%s/" % name in "/%s/" % key.split("#", 1)[0]
+
+
 def _spin_cap_applies(structure: Any, cap: Optional[SpinCap], route: Optional[str]) -> bool:
     """True when the route's ghost runs the loop and its structural diff is the spin alone:
     nothing but transform differences, at least one, each on a renderer under a spinning
@@ -3885,7 +3895,7 @@ def _spin_cap_applies(structure: Any, cap: Optional[SpinCap], route: Optional[st
     if not transforms:
         return False
     for t in transforms:
-        if not any(is_canopy_renderer_key(t.get("key"), name) for name in cap.transforms):
+        if not any(_runs_through_transform(t.get("key"), name) for name in cap.transforms):
             return False
         rot, pos, scl = (_num(t.get("rotationDeltaDeg")), _num(t.get("positionDeltaM")),
                          _num(t.get("scaleDeltaPct")))

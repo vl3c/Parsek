@@ -74,8 +74,9 @@ namespace Parsek
 
             StartupNotices.Enqueue(StartupNotices.BuildPatchFailureNotice(applied + failed, failedPatchNames));
             CheckInstallLocation();
+            SettledSceneNotices.InstallPoster(StartNoticePoster);
             if (StartupNotices.PendingCount > 0)
-                StartCoroutine(PostStartupNoticesWhenSceneSettles());
+                StartNoticePoster();
         }
 
         /// <summary>Patch classes applied by this process's sweep (read by the in-game check).</summary>
@@ -167,8 +168,7 @@ namespace Parsek
             noticePosterRunning = true;
             var poster = new StartupNoticePoster();
             while (!poster.Tick(HighLogic.LoadedScene, ScreenMessages.Instance != null,
-                Time.realtimeSinceStartup,
-                notice => ParsekLog.TryScreenMessage(notice, StartupNotices.NoticeDurationSeconds)))
+                Time.realtimeSinceStartup, ParsekLog.TryScreenMessage))
             {
                 yield return null;
             }
@@ -177,6 +177,12 @@ namespace Parsek
 
         private static ParsekHarmony instance;
         private static bool noticePosterRunning;
+
+        private static void StartNoticePoster()
+        {
+            if (instance != null && !noticePosterRunning)
+                instance.StartCoroutine(instance.PostStartupNoticesWhenSceneSettles());
+        }
 
         /// <summary>
         /// Posts a one-shot notice for an EVENT found during a load (a save load runs inside a
@@ -195,8 +201,7 @@ namespace Parsek
                 return;
             }
             StartupNotices.Enqueue(notice);
-            if (!noticePosterRunning)
-                instance.StartCoroutine(instance.PostStartupNoticesWhenSceneSettles());
+            StartNoticePoster();
             ParsekLog.Verbose("Init", "Notice queued for the next settled scene: " + notice);
         }
 

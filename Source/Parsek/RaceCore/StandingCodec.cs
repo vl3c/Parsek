@@ -104,6 +104,9 @@ namespace Parsek
                     reason = RaceLinkCodec.ReasonFormatNewer;
                 return false;
             }
+            ConfigNode disclosure = node.GetNode(NodeDisclosure);
+            read.Game.Mods = disclosure?.GetNode(RaceManifestCodec.NodeModList);
+            read.Game.Difficulty = disclosure?.GetNode(RaceManifestCodec.NodeDifficulty);
             standing = read;
             return true;
         }

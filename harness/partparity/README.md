@@ -27,8 +27,8 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-15 | modded-compat | `pp15` (motion) | yes |
 | PP-9 | modded-restock | `pp9` (effects) | no |
 | PP-10 | modded-restock | `pp10` (effects in the air) | no |
-| PP-16 | modded-realchute | `pp16` (RealChute canopies in the air over KSC) | no, never flown |
-| PP-17 | modded-realchute | `pp17`, `pp17st`, `pp17rd` (RealChute parts stowed, every skin) | no, never flown |
+| PP-16 | modded-realchute | `pp16` (RealChute canopies in the air over KSC) | no |
+| PP-17 | modded-realchute | `pp17`, `pp17st`, `pp17rd` (RealChute parts stowed, every skin) | no |
 | PP-18 | modded-parts | `pp18tank`, `pp18rad`, `pp18lit0`, `pp18lit`, `pp18sol0`, `pp18sol`, `pp18whl0`, `pp18whl`, `pp18eng` (parts resized with TweakScale) | no |
 | PP-20 | modded-parts | `pp20` (Station Parts Expansion Redux, stowed, every skin) | no |
 | PP-21 | modded-parts | `pp21` (Near Future Construction, Launch Vehicles and Spacecraft, stowed, every skin) | no |
@@ -40,6 +40,15 @@ history: `docs/dev/design-part-ghost-parity.md`. The contracts of the two tools 
 | PP-27 | modded-parts | `pp27` (DMagic Orbital Science, deployed states) | no |
 | PP-28 | modded-parts | `pp28` (Kerbal Planetary Base Systems, stowed, every skin) | no |
 | PP-29 | modded-parts | `pp29` (Kerbal Planetary Base Systems, deployed states) | no |
+| PP-30 | modded-planes | `pp30` (Mk2 / Mk3 Expansion, Mark IV, Airplane Plus, Firespitter, Interstellar Fuel Switch, stowed, every skin), `pp30opt` (OPT, stowed, base skin) | no |
+| PP-31 | modded-planes | `pp31` (all of PP-30's packs, deployed states) | no |
+| PP-32 | modded-rockets | `pp32` (Tantares, TantaresLV / SP / SAF, SpaceY, Tundra, Kerbal Reusability Expansion, stowed, every skin) | no |
+| PP-33 | modded-rockets | `pp33` (PP-32's packs, deployed states) | no |
+| PP-34 | modded-bluedog | `pp34saf`, `pp34psm`, `pp34sat`, `pp34gem`, `pp34sky`, `pp34cen`, `pp34pkm`, `pp34mer` (Bluedog Design Bureau parts with special modules, stowed, base skin), `pp34all` (every twentieth case of the mod, every skin) | no |
+| PP-35 | modded-bluedog | `pp35` (every sixth orbit state case of Bluedog Design Bureau), `pp35two` (its Skylab solar wings, one part with two panel clips) | no |
+| PP-46 | modded-parts | `pp46` (SCANsat, stowed, every skin) | no |
+| PP-47 | modded-parts | `pp47` (KAS, Station Science, Infernal Robotics Next, deployed states) | no |
+| PP-48 | modded-parts | `pp48` (the same three mods, stowed, every skin) | no |
 | FXC-1 | stock-minimal | screenshots only (reentry, splash) | no |
 | SPL-1 | stock-minimal | screenshots only (splash) | no |
 
@@ -85,7 +94,7 @@ Regenerating everything: `python tools/parity_regen.py run --provision`, about 7
 minutes on one copy (stock-minimal about 171, modded-compat about 71, modded-restock
 about 29, from each lane's last measured wall; modded-realchute about 80, modded-parts
 about 416 and PP-12 are estimated from their budgets, PP-12's rig measured about 22 minutes), about half with
-`--slots 2`.
+`--slots 2`. Lanes PP-30 to PP-35 add about 100 minutes (measured).
 
 ## Where outputs live
 

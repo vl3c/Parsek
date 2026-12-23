@@ -178,7 +178,7 @@ namespace Parsek
             Recording treeRec, double ut)
         {
             PartStatePoller.PollDeployables(v, state.brokenDeployables, state.extendedDeployables,
-                ut, BindPollSink(state, treeRec));
+                ut, BindPollSink(state, treeRec), state.cachedModPartModules);
         }
 
         /// <summary>

@@ -543,6 +543,22 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The <see cref="GameActionType.VesselDestroyed"/> row of a loss no flight records
+        /// (<paramref name="evt"/> is untagged and no live recorder will claim it), written at
+        /// once like a termination; a recorded flight's losses are filed by its commit. No pool
+        /// moves, so nothing is recalculated.
+        /// </summary>
+        internal static void OnUnrecordedFlightDestroyedVessel(GameStateEvent evt)
+        {
+            Initialize();
+            GameAction row = GameStateEventConverter.ConvertEvent(evt, null);
+            if (row == null)
+                return;
+            row.Sequence = AllocateKscSequence();
+            Ledger.AddAction(row, LedgerRowWriter.StockApplied);
+        }
+
+        /// <summary>
         /// <see cref="OnRealVesselRecovered"/>'s row: the
         /// <see cref="GameActionType.VesselRecovered"/> action for one owner recording at the
         /// recovery UT, naming the recovered vessel. Pure; the caller dedups, sequences and writes it.

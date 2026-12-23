@@ -100,6 +100,10 @@ namespace Parsek.Tests.SaveRoundTrip
             [GameActionType.KerbalRecovered] = Kerbal,
             [GameActionType.VesselRecovered] = new[] { "RecoveredVesselName", "RecoveredVesselPid" },
             [GameActionType.VesselTerminated] = new[] { "RecoveredVesselName", "RecoveredVesselPid" },
+            [GameActionType.VesselDestroyed] = new[]
+            {
+                "RecoveredVesselName", "RecoveredVesselPid", "LostRecordingId", "LostVesselGuid",
+            },
             [GameActionType.MilestoneKindAchieved] = new[] { "MilestoneId", "MilestoneKind" },
             [GameActionType.MilestoneRecordReached] = new[] { "MilestoneId", "MilestoneRecordReach" },
             [GameActionType.VesselEnded] = new[] { "EndedVesselName", "EndCause" },

@@ -318,8 +318,8 @@ namespace Parsek.Tests.Race
         }
 
         [Theory]
-        [InlineData(720f, 1)]
-        [InlineData(720f, 4)]
+        [InlineData(860f, 1)]
+        [InlineData(860f, 4)]
         [InlineData(440f, 4)] // the narrowest window
         [InlineData(720f, 0)]
         public void TheColumnsFillTheWidth_AndDoNotOverlap(float width, int players)
@@ -328,6 +328,16 @@ namespace Parsek.Tests.Race
             Assert.Equal(SpaceRaceColumns.MilestoneWidth, columns.PlayerX(0));
             Assert.True(columns.PlayerX(players) <= columns.PointsX + 0.01f);
             Assert.Equal(width, columns.PointsX + SpaceRaceColumns.PointsWidth);
+        }
+
+        [Theory]
+        [InlineData("Bill", 50f, "Bill")]
+        [InlineData("Jebediah the Third", 130f, "Jebediah t...")]
+        [InlineData("Jebediah the Third", 120f, "Jebediah...")] // no space before the dots
+        [InlineData("Jebediah", 10f, "...")]
+        public void ANameTooLongForItsColumn_EndsInDots(string name, float width, string shown)
+        {
+            Assert.Equal(shown, SpaceRaceColumns.Shortened(name, width, t => t.Length * 10f));
         }
 
         // --- whose flights are shown ---

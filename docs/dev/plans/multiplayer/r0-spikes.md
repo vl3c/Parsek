@@ -1045,6 +1045,9 @@ difficulty panel is up, and step (g) proves the skin copy the Space Race window 
   `Standing.DebugCompletions`), and R6-01 drops those rows from the board and gives the
   player the `DebugCompleted` mark. A completion S9 cannot observe is listed as out of
   reach in design 7.12.
+- **The physics screen needs no event:** R1-20 reads the 43 numbers of `RaceWorldValues.Settings` at every
+  load, and R3E-09 can read them again at record start and record end. Nothing in stock play writes them,
+  so a difference is the debug menu (or a mod).
 - **Change:** `Source/Parsek/InGameTests/Spikes/S9/SpikeS9Cheats.cs`: hand-applied postfixes, one
   log line each (`[Spike.S9] observed: <entry> args=...`), on `ResearchAndDevelopment.
   CheatTechnology`, `CheatAddScience`, `ScenarioUpgradeableFacilities.CheatFacilities`,

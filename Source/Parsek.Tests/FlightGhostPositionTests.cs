@@ -270,6 +270,24 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void KscSummaryLine_IsInvariantCulture()
+        {
+            CultureInfo saved = Thread.CurrentThread.CurrentCulture;
+            try
+            {
+                Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
+                Assert.Equal(
+                    "KscGhostPosition summary: scene=SPACECENTER frames=31 ghosts=1 compared=30 ok=30 bad=0 "
+                    + "looped=0 outsideWindow=1 hidden=2 unsupported=3 unresolved=4 worstHorizM=1.25 bodies=[Kerbin]",
+                    FlightGhostPosition.FormatKscSummary(31, 1, 30, 30, 0, 0, 1, 2, 3, 4, 1.25, "Kerbin"));
+            }
+            finally
+            {
+                Thread.CurrentThread.CurrentCulture = saved;
+            }
+        }
+
+        [Fact]
         public void SampleLine_IsInvariantCulture()
         {
             CultureInfo saved = Thread.CurrentThread.CurrentCulture;

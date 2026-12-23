@@ -116,6 +116,52 @@ namespace Parsek
                     result.ReleasedCrew));
             return result;
         }
+
+        /// <summary>
+        /// Takes only the kerbals <paramref name="names"/> off a vessel that stays in the world,
+        /// and sets them Available: the stranded kerbals a committed flight picked up before the
+        /// landing of a rewind (<see cref="RewindSpawnScope.ResolveStaleRescues"/>). Under the
+        /// crew suppression guard, as <see cref="Remove"/>. A loaded vessel that is also in the
+        /// flight state is emptied in both. Returns how many left it.
+        /// </summary>
+        internal static int ReleaseRescuedCrew(
+            Vessel live, ProtoVessel proto, ICollection<string> names, string context)
+        {
+            if (names == null || names.Count == 0)
+                return 0;
+            var left = new HashSet<string>(StringComparer.Ordinal);
+            int available = 0;
+            using (SuppressionGuard.Crew())
+            {
+                var targets = new List<LiveClaimedVesselRemovalTarget>();
+                if (live != null)
+                    targets.Add(new LiveClaimedVesselRemovalTarget(live, live.protoVessel, null));
+                if (proto != null && (live == null || live.loaded || !ReferenceEquals(live.protoVessel, proto)))
+                    targets.Add(new LiveClaimedVesselRemovalTarget(null, proto, null));
+                for (int t = 0; t < targets.Count; t++)
+                {
+                    List<string> detached = targets[t].DetachCrew(names.Contains);
+                    for (int i = 0; i < detached.Count; i++)
+                    {
+                        left.Add(detached[i]);
+                        if (targets[t].ReleaseCrew(detached[i]))
+                            available++;
+                    }
+                }
+                if (live != null && left.Count > 0)
+                    GameEvents.onVesselCrewWasModified.Fire(live);
+            }
+            var sorted = new List<string>(left);
+            sorted.Sort(StringComparer.Ordinal);
+            ParsekLog.Info(Tag, string.Format(ic,
+                "Rescued crew taken out of their pod ({0}): pid={1} name=\"{2}\" crewDetached={3} [{4}] " +
+                "crewSetAvailable={5} - the vessel stays, no ledger row",
+                string.IsNullOrEmpty(context) ? "(none)" : context,
+                proto != null ? proto.persistentId : (live != null ? live.persistentId : 0u),
+                (proto != null ? proto.vesselName : (live != null ? live.vesselName : null)) ?? "(null)",
+                left.Count, string.Join(", ", sorted.ToArray()), available));
+            return left.Count;
+        }
     }
 
     /// <summary>
@@ -157,6 +203,15 @@ namespace Parsek
 
         public List<string> DetachCrew()
         {
+            return DetachCrew(null);
+        }
+
+        /// <summary>
+        /// <see cref="DetachCrew()"/> for the kerbals <paramref name="take"/> names only (null =
+        /// all): the rest stay seated and the vessel stays (<see cref="ClaimedVesselRemoval.ReleaseRescuedCrew"/>).
+        /// </summary>
+        internal List<string> DetachCrew(Func<string, bool> take)
+        {
             var names = new List<string>();
             if (vessel != null && vessel.loaded)
             {
@@ -170,7 +225,7 @@ namespace Parsek
                     ProtoCrewMember[] crew = part.protoModuleCrew.ToArray();
                     for (int c = 0; c < crew.Length; c++)
                     {
-                        if (crew[c] == null)
+                        if (crew[c] == null || (take != null && !take(crew[c].name)))
                             continue;
                         part.RemoveCrewmember(crew[c]);
                         detachedFromParts.Add(new KeyValuePair<Part, ProtoCrewMember>(part, crew[c]));
@@ -190,7 +245,7 @@ namespace Parsek
                 ProtoCrewMember[] crew = pps.protoModuleCrew.ToArray();
                 for (int c = 0; c < crew.Length; c++)
                 {
-                    if (crew[c] == null)
+                    if (crew[c] == null || (take != null && !take(crew[c].name)))
                         continue;
                     pps.RemoveCrew(crew[c]);
                     proto.RemoveCrew(crew[c]);

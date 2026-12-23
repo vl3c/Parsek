@@ -168,7 +168,7 @@ namespace Parsek.TestCommands
         };
 
         /// <summary>
-        /// What the Multiplayer section of Settings shows (multiplayer plan T-43). READ ONLY:
+        /// The race keys are what the Multiplayer section of Settings shows (multiplayer plan T-43). READ ONLY:
         /// <c>value=</c> is what the lane expects to stand there after one drawn frame, and another
         /// text is <see cref="StateNotAppliedReason"/>. The section keeps no view state of its own; its
         /// buttons are pressed by <c>op=setup</c>.
@@ -178,6 +178,10 @@ namespace Parsek.TestCommands
             NewKey(RaceFolderKey, UiStateKeyKind.Value),
             NewKey(RaceStatusKey, UiStateKeyKind.Value),
             NewKey(RacePlayerKey, UiStateKeyKind.Value),
+
+            // The offset of the sections, which scroll only when the window is taller than the
+            // screen; on a screen it fits, the read-back is 0.
+            NewKey(ScrollYKey, UiStateKeyKind.Value),
         };
 
         internal static bool IsReadOnlyKey(string key)

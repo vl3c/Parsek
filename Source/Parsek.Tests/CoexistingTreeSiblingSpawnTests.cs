@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Xunit;
 
 namespace Parsek.Tests
@@ -913,11 +914,15 @@ namespace Parsek.Tests
                 ReadSource("Controllers/ParsekKSC.cs"), "VesselSpawner.GatherExistingLandedVesselPositions");
             Assert.Single(calls);
             string[] args = calls[0].Split(',');
-            Assert.Equal(6, args.Length);
+            Assert.Equal(7, args.Length);
             Assert.Equal("rec", args[2].Trim());
             Assert.Equal("spawnLat", args[3].Trim());
             Assert.Equal("spawnLon", args[4].Trim());
             Assert.Equal("SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters", args[5].Trim());
+            Assert.Equal("spawnFootprint: footprint", args[6].Trim());
+            foreach (string file in new[] { "Controllers/ParsekKSC.cs", "Controllers/VesselSpawner.EndOfRecording.cs" })
+                Assert.Equal("footprint", Assert.Single(CallArgumentLists(ReadSource(file),
+                    "SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn")).Split(',').Last().Trim());
         }
 
         [Fact]

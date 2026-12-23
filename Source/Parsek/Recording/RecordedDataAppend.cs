@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
@@ -13,20 +14,24 @@ namespace Parsek
         /// <summary>
         /// Appends the six recorded lists to <paramref name="target"/>, puts its events back in UT
         /// order and marks its files for writing. A null list adds nothing. The sources are only read.
+        /// Returns how many points were added: the leading ones a little older than the target's last
+        /// are left out (<see cref="FlightRecorder.AppendPointsInTimeOrder"/>).
         /// </summary>
         /// <remarks>The event sorts are STABLE: events at one UT keep the order they were recorded
         /// in, so an engine shutdown that ends one stretch stays before the ignition that seeds the
         /// next (#287). List.Sort is not stable.</remarks>
-        internal static void Append(
+        internal static int Append(
             Recording target,
-            IEnumerable<TrajectoryPoint> points,
+            IList<TrajectoryPoint> points,
             IEnumerable<OrbitSegment> orbitSegments,
             IEnumerable<PartEvent> partEvents,
             IEnumerable<FlagEvent> flagEvents,
             IEnumerable<SegmentEvent> segmentEvents,
-            IEnumerable<TrackSection> trackSections)
+            IEnumerable<TrackSection> trackSections,
+            [CallerMemberName] string site = null)
         {
-            if (points != null) target.Points.AddRange(points);
+            int addedPoints = FlightRecorder.AppendPointsInTimeOrder(
+                target.Points, points, target.RecordingId, site);
             if (orbitSegments != null) target.OrbitSegments.AddRange(orbitSegments);
             if (partEvents != null) target.PartEvents.AddRange(partEvents);
             if (flagEvents != null) target.FlagEvents.AddRange(flagEvents);
@@ -38,17 +43,20 @@ namespace Parsek
             Refill(target.SegmentEvents, FlightRecorder.StableSortByUT(target.SegmentEvents, e => e.ut));
 
             target.MarkFilesDirty();
+            return addedPoints;
         }
 
         /// <summary>Appends everything <paramref name="recorder"/> holds. Its buffers are left as they are.</summary>
-        internal static void Append(Recording target, FlightRecorder recorder) => Append(
+        internal static int Append(
+            Recording target, FlightRecorder recorder, [CallerMemberName] string site = null) => Append(
             target, recorder.Recording, recorder.OrbitSegments, recorder.PartEvents,
-            recorder.FlagEvents, recorder.SegmentEvents, recorder.TrackSections);
+            recorder.FlagEvents, recorder.SegmentEvents, recorder.TrackSections, site);
 
         /// <summary>Appends everything <paramref name="source"/>, a recorder's stop capture, recorded.</summary>
-        internal static void Append(Recording target, Recording source) => Append(
+        internal static int Append(
+            Recording target, Recording source, [CallerMemberName] string site = null) => Append(
             target, source.Points, source.OrbitSegments, source.PartEvents,
-            source.FlagEvents, source.SegmentEvents, source.TrackSections);
+            source.FlagEvents, source.SegmentEvents, source.TrackSections, site);
 
         /// <summary>
         /// Gives <paramref name="target"/> the vessel and the start place the recorder noted, where

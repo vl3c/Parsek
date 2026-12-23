@@ -28,8 +28,8 @@ namespace Parsek
     /// two points, and asks there and at the main menu, so the log dates the freeze even when no
     /// race file was about to be written.</para>
     ///
-    /// <para>And the launch rules' hold on the difficulty window (<see cref="ParsekRaceLaunchHold"/>,
-    /// plan R2-08).</para>
+    /// <para>And the two holds on the difficulty window: the launch rules' (<see cref="ParsekRaceLaunchHold"/>,
+    /// plan R2-08) and the progression settings' (<see cref="ParsekRaceDifficultyHold"/>, plan R1-21).</para>
     ///
     /// <para>It starts the exchange of each scene's session and gives it a part of each frame
     /// (<see cref="RaceSyncDriver"/>), and keeps what the exchange remembers of the save across its
@@ -112,14 +112,18 @@ namespace Parsek
 
         private void HandleDifficultyShown(DifficultyOptionsMenu menu)
         {
-            if (RaceGate.HasRaceMark)
-                ParsekRaceLaunchHold.GreyOption();
+            if (!RaceGate.HasRaceMark)
+                return;
+            ParsekRaceLaunchHold.GreyOption();
+            ParsekRaceDifficultyHold.GreyControls();
         }
 
         private void HandleDifficultyClosed(DifficultyOptionsMenu menu, bool applied)
         {
-            if (RaceGate.HasRaceMark)
-                ParsekRaceLaunchHold.Hold("difficulty-window");
+            if (!RaceGate.HasRaceMark)
+                return;
+            ParsekRaceLaunchHold.Hold("difficulty-window");
+            ParsekRaceDifficultyHold.Hold(true);
         }
 
         private void OnSceneRequest(GameScenes scene)
@@ -246,7 +250,7 @@ namespace Parsek
                 syncKey = key;
             }
             if (SharesIn(scene))
-                session.StartSync(exportSource, syncMemory, LiveBodyNames());
+                session.StartSync(exportSource, syncMemory, LiveBodyNames(), RaceInstallFacts.ReadRunning());
             else
                 session.Sync.Recall(syncMemory);
         }
@@ -336,18 +340,32 @@ namespace Parsek
 
         /// <summary>
         /// Whether stock may start this game, asked before it does (<c>Patches.RaceLoadGatePatch</c>).
-        /// A race save that cannot have its sites is turned back with one message: no scene of it is
-        /// built, so nothing is written to it. From the main menu the player stays there; from inside a
+        /// A race save that cannot have its sites, or whose race this install's tree and parts keep out,
+        /// is turned back with one message: no scene of it is built, so nothing is written to it. From the main menu the player stays there; from inside a
         /// game they go there, because the scene they are in belongs to a game that is gone. A game
         /// without a race mark passes without a log line.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool AllowsStart(Game game)
         {
-            string reason = RefuseStart(ReadFacts(game), game.startScene.ToString());
+            GameScenes from = HighLogic.LoadedScene;
+            string folder = HighLogic.SaveFolder;
+            bool waits = false;
+            string reason = RefuseStart(ReadFacts(game), game.startScene.ToString(), link => ParsekRaceContentGate.Judge(game, link,
+                game.Parameters.Difficulty.BypassEntryPurchaseAfterResearch, from == GameScenes.MAINMENU, () =>
+                {
+                    HighLogic.CurrentGame = game;
+                    HighLogic.SaveFolder = folder;
+                    ParsekRaceContentGate.StartAccepted(game, game.Start);
+                }, out waits));
+            if (waits)
+            {
+                // As after a refusal: the menu goes on without a game until the player has answered.
+                HighLogic.CurrentGame = null;
+                return false;
+            }
             if (reason == null)
                 return true;
-            GameScenes from = HighLogic.LoadedScene;
             ParsekLog.Warn(Tag, "Race load refused: reason=" + reason + " path=" + from + "->" + game.startScene
                 + " save=" + HighLogic.SaveFolder);
             ParsekLog.ScreenMessage(RaceLoadRefusal.MessageFor(reason), RaceLoadRefusal.MessageSeconds);
@@ -359,18 +377,28 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Why <paramref name="game"/> must not start, or null. Sets up its sites already, so that a
+        /// Why <paramref name="game"/> must not start, or null. A Hack Gravity left on by a game Parsek leaves
+        /// alone is put back first: stock keeps it until KSP is closed, and Kerbin would read as changed. Sets up its sites already, so that a
         /// step that fails is known before the first scene; the scene request then finds nothing left
         /// to do. A mark that does not read (a newer build's, a damaged one) is refused as well: where
         /// its home site is nobody can tell.
         /// </summary>
-        internal static string RefuseStart(GameFacts game, string scene)
+        /// <param name="content">
+        /// The tree and part check: a reason, or null. Asked on stock's own Kerbin only, and before the
+        /// sites are set up, because its question can wait for the player.
+        /// </param>
+        internal static string RefuseStart(GameFacts game, string scene, Func<RaceLink, string> content = null)
         {
             if (game.RaceNode == null || !game.ActiveGameMode)
                 return null;
             RaceGateDecision gate = DecideFor(game);
             if (gate.Link == null)
                 return gate.Reason;
+            GravityHackDetector.RestoreActiveHack("RaceLoad");
+            string differs = content != null && SiteTable.Get(gate.Link.SiteTableId) != null && RaceSites.CheckKerbinStock(out _)
+                ? content(gate.Link) : null;
+            if (differs != null)
+                return differs;
             SitesDecision sites = RaceSites.Reconcile(SitesOf(gate.Link), "start-" + scene);
             return sites.Action == SitesAction.Refuse ? sites.Reason : null;
         }

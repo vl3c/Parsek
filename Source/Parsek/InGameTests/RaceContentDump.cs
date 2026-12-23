@@ -14,7 +14,9 @@ namespace Parsek.InGameTests
     internal sealed class RaceContentDump
     {
         /// <summary>Known to the script, which refuses another number.</summary>
-        internal const int Format = 2;
+        internal const int Format = 3;
+
+        private static readonly string[] TreeKeys = { "node", "upgrade", "experiment", "body", "resource", "physics", "world" };
 
         internal readonly List<string> Lines = new List<string> { "dumpFormat = " + Format };
 
@@ -32,27 +34,34 @@ namespace Parsek.InGameTests
 
         internal void AddUpgrade(ConfigNode upgrade)
         {
-            Add("upgrade", GameplayFingerprint.Clean(upgrade.GetValue("name")), GameplayFingerprint.Clean(upgrade.GetValue("techRequired")),
-                GameplayFingerprint.Normalize(upgrade.GetValue("entryCost") ?? "0"));
+            Add("upgrade", GameplayFingerprint.Clean(upgrade.GetValue("name")), RaceContentTable.UpgradeValues(upgrade));
         }
 
         internal void AddExperiment(ConfigNode definition)
         {
-            Add("experiment", GameplayFingerprint.Clean(definition.GetValue("id")),
-                GameplayFingerprint.Normalize(definition.GetValue("baseValue") ?? "0"),
-                GameplayFingerprint.Normalize(definition.GetValue("scienceCap") ?? "0"),
-                GameplayFingerprint.Normalize(definition.GetValue("dataScale") ?? "1"));
+            Add("experiment", GameplayFingerprint.Clean(definition.GetValue("id")), RaceContentTable.ExperimentValues(definition));
         }
 
-        internal void AddBody(string name, params float[] multipliers)
+        internal void AddBody(string name, string values)
         {
-            Add("body", new[] { GameplayFingerprint.Clean(name) }
-                .Concat(multipliers.Select(m => ((double)m).ToString("R", CultureInfo.InvariantCulture))).ToArray());
+            Add("body", name, values);
         }
 
         internal void AddResource(string name, string values)
         {
             Add("resource", name, values);
+        }
+
+        /// <summary>
+        /// <c>physics</c> lines, and a <c>world</c> line per planet. Apart from <c>body</c>, whose science
+        /// multipliers are compared as text.
+        /// </summary>
+        internal void AddWorld(RaceWorldReading world)
+        {
+            foreach (KeyValuePair<string, double[]> value in world.Physics)
+                Add("physics", value.Key, RaceWorldValues.Line(value.Value));
+            foreach (KeyValuePair<string, double[]> planet in world.Planets)
+                Add("world", planet.Key, RaceWorldValues.Line(planet.Value));
         }
 
         internal void AddPart(string name, string url, string node, int entryCost, GameplayValues values)
@@ -86,17 +95,17 @@ namespace Parsek.InGameTests
             return values;
         }
 
-        /// <summary>What of this dump's tree, upgrades, experiments, bodies and resources is not in the table, or not there.</summary>
+        /// <summary>What of this dump's lines but the parts' is not in the table, or not there.</summary>
         internal List<string> CompareTree(RaceContentTable table)
         {
             IEnumerable<string> known = table.Nodes.Values.Select(n => "node = " + n.Line)
                 .Concat(table.Upgrades.Select(u => "upgrade = " + u.Key + "|" + u.Value))
                 .Concat(table.Experiments.Select(e => "experiment = " + e.Key + "|" + e.Value))
                 .Concat(table.Bodies.Select(b => "body = " + b.Key + "|" + b.Value))
-                .Concat(table.Resources.Select(r => "resource = " + r.Key + "|" + r.Value));
-            var here = new HashSet<string>(Lines.Where(l => l.StartsWith("node = ", StringComparison.Ordinal)
-                || l.StartsWith("upgrade = ", StringComparison.Ordinal) || l.StartsWith("experiment = ", StringComparison.Ordinal)
-                || l.StartsWith("body = ", StringComparison.Ordinal) || l.StartsWith("resource = ", StringComparison.Ordinal)));
+                .Concat(table.Resources.Select(r => "resource = " + r.Key + "|" + r.Value))
+                .Concat(table.World.Physics.Select(p => "physics = " + p.Key + "|" + RaceWorldValues.Line(p.Value)))
+                .Concat(table.World.Planets.Select(p => "world = " + p.Key + "|" + RaceWorldValues.Line(p.Value)));
+            var here = new HashSet<string>(Lines.Where(l => Array.IndexOf(TreeKeys, l.Split(' ')[0]) >= 0));
             here.SymmetricExceptWith(known);
             return here.OrderBy(l => l, StringComparer.Ordinal).ToList();
         }

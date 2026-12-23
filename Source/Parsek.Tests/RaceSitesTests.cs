@@ -151,6 +151,35 @@ namespace Parsek.Tests
             Assert.False(RaceGate.HasRaceMark);
         }
 
+        /// <summary>
+        /// Left on by a game Parsek leaves alone, the cheat would read as a mod's Kerbin. It is put back
+        /// before Kerbin is read, and no other game's start touches it.
+        /// </summary>
+        [Fact]
+        public void HackGravityLeftOn_IsPutBackBeforeKerbinIsRead()
+        {
+            double stock = kerbin.Kerbin.GravParameter;
+            kerbin.Kerbin.GravParameter = stock * 0.1;
+            GravityHackDetector.RestoreOverrideForTesting = site =>
+            {
+                Assert.Equal("RaceLoad", site);
+                kerbin.Kerbin.GravParameter = stock;
+                return 1;
+            };
+            try
+            {
+                Assert.Null(RefuseStart(Mission));
+                Assert.Null(RefuseStart(SinglePlayer));
+                Assert.Equal(stock * 0.1, kerbin.Kerbin.GravParameter);
+                Assert.Null(RefuseStart(RaceSlot2));
+                Assert.Equal(2, kerbin.Home);
+            }
+            finally
+            {
+                GravityHackDetector.ResetForTesting();
+            }
+        }
+
         [Fact]
         public void ASinglePlayerSaveAndAMissionWithAMark_StartUnasked()
         {
@@ -230,6 +259,11 @@ namespace Parsek.Tests
         [InlineData("kerbin-changed mod:Kopernicus", "A race needs the stock Kerbin, and a mod changes it in this game.")]
         [InlineData("site-setup-failed move-home: no-space-center", "Its space centers could not be set up.")]
         [InlineData("link-invalid:raceId", "Its race data cannot be read.")]
+        [InlineData("content-table-unknown", "It was made with a newer version of Parsek.")]
+        [InlineData("content-differs Mun is made of cheese.", "This KSP is not the one this game was made for: "
+            + "Mun is made of cheese.")]
+        [InlineData("content-not-confirmed", "Your KSP is not like the stock one, so your flights would not score. "
+            + "Open it from the main menu to choose.")]
         public void TheMessage_SaysWhy(string reason, string why)
         {
             Assert.Equal("This Space Race save was not loaded, and nothing in it was changed. " + why,
