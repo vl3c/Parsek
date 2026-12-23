@@ -707,7 +707,8 @@ namespace Parsek.Tests
             // unit each, none of which may turn: the pad-snapped and the held units are as they were.
             // 138 since career-earned-ksc-jeb-home (one pad flight).
             // 140 since the derived fixture depot-route-ground-stop-derived (its two trees, a unit each, neither may turn).
-            Assert.Equal("140 units, 10 pad-snapped (uniform 2), 10 held",
+            // 144 since the four recorded station round trips (origin re-dock, station-flown re-dock, stay, trio), a unit each.
+            Assert.Equal("144 units, 10 pad-snapped (uniform 2), 10 held",
                 string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
             // The units that launch early and may not turn: DepartureHoldSeamTests flies each.
             Assert.Equal("duna-park-recorded, eve-gilly-recorded, eve-orbit-recorded", string.Join(", ", unturned));
@@ -730,11 +731,14 @@ namespace Parsek.Tests
                 CheckCommittedUnits(solved ? null : Turns[turns]);
         }
 
+        private static readonly string[] MoonFixtures =
+            { "mun-duna-recorded", "minmus-duna-recorded", "minmus-kpark-duna-recorded" };
+
         // turns null: the windows are the resolver's own, solved.
         private static void CheckCommittedUnits(Func<long, double> turns)
         {
             var rows = new List<string>();
-            int asked = 0, turned = 0;
+            int asked = 0, turned = 0, moonTurned = 0;
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
                 if (turns != null)
@@ -748,6 +752,14 @@ namespace Parsek.Tests
                 for (int i = 0; i < on.Count; i++)
                 {
                     GhostPlaybackLogic.LoopUnit u = on[i].Unit, today = off[i].Unit;
+                    if (u.ReaimPlan.Value.MoonTurnEligible)
+                    {
+                        // Its launch time is its turn (ReaimMoonTurnTests).
+                        Assert.Contains(MoonFixtures, m => on[i].Name.StartsWith(m + " ", StringComparison.Ordinal));
+                        Assert.False(u.ReaimPlan.Value.DepartureTurnEligible);
+                        moonTurned++;
+                        continue;
+                    }
                     if (!u.ReaimPlan.Value.DepartureTurnEligible)
                     {
                         AssertSameButTheWait(off[i], Readings(off[i]).ToArray(), on[i]);
@@ -797,6 +809,7 @@ namespace Parsek.Tests
                 }
             }
             Assert.Equal(20, rows.Count);
+            Assert.Equal(turns == null ? MoonFixtures.Length : 0, moonTurned); // it needs the stock moons to turn
             if (turns == null)
             {
                 Assert.Equal(20 * ((int)Windows + 1), asked);
@@ -921,6 +934,7 @@ namespace Parsek.Tests
         {
             const long last = 100;
             var rows = new List<string>();
+            var later = new List<string>();
             int others = 0;
             using (new StockReaimBodies())
                 foreach (string fx in FixtureCorpus.FixturesWithTrees())
@@ -933,6 +947,15 @@ namespace Parsek.Tests
                         if (a.ArrivalTurnSource == null || !a.ArrivalTurnSource.UnturnedLaunchIsAligned)
                         {
                             others++;
+                            // Here the first launch of the older loop stands before the flight's own end; the new one
+                            // takes a later window (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR).
+                            if (GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(a) < a.SpanEndUT && a.IsReaim)
+                            {
+                                Assert.Equal(a.CadenceSeconds, u.CadenceSeconds);
+                                Assert.True(GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(u) >= u.SpanEndUT, now[i].Name);
+                                later.Add(now[i].Name);
+                                continue;
+                            }
                             Assert.True(Readings(old[i]).SequenceEqual(Readings(now[i])), now[i].Name);
                             Assert.Equal(a.ReaimSchedule?.SynodicPeriodSeconds, u.ReaimSchedule?.SynodicPeriodSeconds);
                             continue;
@@ -974,6 +997,7 @@ namespace Parsek.Tests
                     }
                 }
             Assert.True(others > 100, "others " + others);
+            Assert.Equal(new[] { "duna-park-recorded ced78481" }, later);
             // Degrees off the true window at the hundredth, as an older loop still flies.
             Assert.Equal(new[]
             {
@@ -1059,8 +1083,14 @@ namespace Parsek.Tests
             Assert.True(line.Contains(landing ? says : "Kerbin->Duna " + says), line + " free=" + free.ToString("R", IC) + " cuts="
                 + string.Join(",", (plain.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>()).Select(c => c.LengthSeconds.ToString("R", IC))));
             GhostPlaybackLogic.LoopUnit old = CommittedUnits(flight, true, Mutate, AsOld).Single().Unit;
-            Assert.Equal(how != "new", unit.CadenceSeconds == old.CadenceSeconds && unit.PhaseAnchorUT == old.PhaseAnchorUT
-                && unit.LaunchHoldEngaged == old.LaunchHoldEngaged);
+            Assert.Equal(how != "new", unit.CadenceSeconds == old.CadenceSeconds && unit.LaunchHoldEngaged == old.LaunchHoldEngaged);
+            // With the flight stretched to the window's end, the older loop's first launch stands before that end:
+            // the new loop starts at the next window, snapped to its own day (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR).
+            double laterBy = unit.PhaseAnchorUT - old.PhaseAnchorUT;
+            if (how.StartsWith("tight", StringComparison.Ordinal))
+                Assert.InRange(laterBy - plain.ReaimSchedule.Value.SynodicPeriodSeconds, -Day - 0.01, Day + 0.01);
+            else if (how != "new")
+                Assert.Equal(0.0, laterBy);
         }
 
         // Where a unit that launches early and may not turn waits, and the line that says it. The committed Eve

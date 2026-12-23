@@ -411,9 +411,9 @@ What the committed fixtures hold. Read headless (the save's `RECORDING_TREE` plu
   reads stop 0 with cargo, and all three are `no-orbit-data`: each stay was flown focused in
   physics (`Relative` sections, points only), with no orbit segment or checkpoint inside it, so no
   period reads. The Tug's on-rails coast after the last undock (one orbit segment, sma 699.77 km)
-  is outside every stay. A stay of several orbits recorded on rails is still to be recorded (step 3): the lane
-  `STY-0-station-stay-round-trip-record` is authored for it (2026-12-22, never green; fixture
-  `station-stay-recorded`, five laps docked at the second station).
+  is outside every stay. A stay of several orbits on rails (step 3) was recorded on 2026-12-23 by the lane
+  `STY-0-station-stay-round-trip-record` (fixture `station-stay-recorded`, five laps docked at the
+  second station).
 - The xUnit oracle tree `Fixtures/RoverRelayC/rover-c-tree.cfg` is the save node without
   sidecars, so the same stay reads `rest-unread` there: the reader needs the trajectories.
 

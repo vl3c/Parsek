@@ -100,7 +100,7 @@ namespace Parsek
         // surface-coupled bodies (null outside a loop) and the live UT of the frame it drove the
         // ghost in; each positioner entry writes the replay offset of the placement it draws
         // (live UT minus the drawn UT, 0 outside a loop) and turns an Absolute body-fixed point on
-        // an orbit-only body back by it (GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds).
+        // an orbit-only body back by it (LoopTurnBack.ResolveShiftSeconds).
         // Never persisted.
         internal LoopTurnBackBodies loopTurnBackBodies;
         internal double loopTurnBackLiveUT;

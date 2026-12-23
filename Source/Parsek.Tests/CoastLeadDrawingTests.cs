@@ -634,11 +634,11 @@ namespace Parsek.Tests
             {
                 Assert.True(turnBack.IsActive);
                 Assert.Equal(wantLead, turnBack.OrbitUT(loopUT) - loopUT, 1);
-                Assert.Equal(wantShift, turnBack.BodyFixedShiftFor("Kerbin"), 1);
+                Assert.Equal(wantShift, turnBack.BodyFixedShiftFor("Kerbin").Seconds, 1);
                 // A coast section's conic turns by the launch's own share of the planet's spin, one
                 // value before, in and after the hold.
                 Assert.Equal(D.UndockUT - launch, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(
-                    turnBack, "Kerbin"), 3);
+                    turnBack, "Kerbin").Seconds, 3);
             }
         }
 

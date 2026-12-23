@@ -737,6 +737,8 @@ namespace Parsek
                     mission, tree, committed, memberIndices, departureExtraction, bodyInfo, reaimPlan.Value,
                     transferMemberIndex, spanStartUT, spanEndUT, phaseAnchorUT, fallMembers, reaimSchedule,
                     launchHoldEngaged);
+            EngageMoonTurn(
+                mission.Name, committed, transferMemberIndex, reaimPlan, ref reaimSchedule, ref phaseAnchorUT);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the
@@ -800,7 +802,10 @@ namespace Parsek
                 laterPieceTransferRecordingId: laterPieceTransfer?.RecordingId,
                 laterPieceTransferSegments: laterPieceTransfer?.OrbitSegments,
                 launchCutShiftEndUT: ResolveLaunchCutShiftEnd(
-                    mission, committed, memberIndices, reaimPlan, relaunchSchedule, loiterCuts));
+                    mission, committed, memberIndices, reaimPlan, relaunchSchedule, loiterCuts),
+                launchSideTurnOf: LaunchSideTurnOf(reaimPlan, reaimSchedule, bodyInfo),
+                arrivalOrbitTurnOf: ArrivalOrbitTurnOf(
+                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, bodyInfo));
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -955,6 +960,8 @@ namespace Parsek
                 detail = plan.LaunchPieces.DeclinedPieceId;
             }
             plan.DepartureTurnEligible = plan.DepartureTurnDecline == null;
+            if (schedule.HasValue && schedule.Value.MoonLaunch != null)
+                StampMoonTurn(mission.Name, inputs, committed, schedule.Value, coupled, ref plan);
             return plan;
         }
 
@@ -1036,24 +1043,14 @@ namespace Parsek
             bool launch = Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn && reaimPlan.Value.DepartureTurnEligible;
             if (!landing && !launch)
                 return null;
-            if (committed == null || transferMemberIndex < 0 || transferMemberIndex >= committed.Count)
+            Func<long, Parsek.Reaim.ReaimPlaybackResolver.WindowDecision> Decision = WindowDecisionOf(
+                committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys,
+                out Parsek.Reaim.ReaimMemberKey key);
+            if (Decision == null)
                 return null;
-            Recording tm = committed[transferMemberIndex];
-            if (tm == null || string.IsNullOrEmpty(tm.RecordingId) || reaimMemberKeys == null
-                || !reaimMemberKeys.TryGetValue(tm.RecordingId, out Parsek.Reaim.ReaimMemberKey key)
-                || !key.Eligible)
-                return null;
-            string memberId = tm.RecordingId;
-            IReadOnlyList<OrbitSegment> segments = tm.OrbitSegments;
             ReaimMissionPlan plan = reaimPlan.Value;
-            ReaimWindowPlanner.ReaimWindowSchedule schedule = reaimSchedule.Value;
-            Parsek.Reaim.ReaimPlaybackResolver.WindowDecision Decision(long window)
-                => Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetWindowDecision(
-                        key, segments, plan, schedule, window,
-                        out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision)
-                    && decision.Reaimed
-                    ? decision
-                    : default(Parsek.Reaim.ReaimPlaybackResolver.WindowDecision);
+            string memberId = committed[transferMemberIndex].RecordingId;
+            IReadOnlyList<OrbitSegment> segments = committed[transferMemberIndex].OrbitSegments;
             return new GhostPlaybackLogic.ArrivalTurnSource(memberId, segments, key,
                 landing ? window => Decision(window).OrbitArrivalTurnDeg : (Func<long, double>)null,
                 targetBody: landing ? plan.TargetBody : null,
@@ -1061,6 +1058,64 @@ namespace Parsek
                 launchTurnDegreesForWindow: launch
                     ? window => Decision(window).DepartureTurnDeg : (Func<long, double>)null,
                 unturnedLaunchIsAligned: unturnedLaunchIsAligned);
+        }
+
+        /// <summary>The transfer member's window decisions, a default one for a window that is not re-aimed;
+        /// null (no such unit) without a re-aim plan or an eligible transfer member.</summary>
+        private static Func<long, Parsek.Reaim.ReaimPlaybackResolver.WindowDecision> WindowDecisionOf(
+            IReadOnlyList<Recording> committed, int transferMemberIndex,
+            ReaimMissionPlan? reaimPlan, ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule,
+            Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys, out Parsek.Reaim.ReaimMemberKey memberKey)
+        {
+            memberKey = default(Parsek.Reaim.ReaimMemberKey);
+            if (!reaimPlan.HasValue || !reaimSchedule.HasValue
+                || committed == null || transferMemberIndex < 0 || transferMemberIndex >= committed.Count)
+                return null;
+            Recording tm = committed[transferMemberIndex];
+            if (tm == null || string.IsNullOrEmpty(tm.RecordingId) || reaimMemberKeys == null
+                || !reaimMemberKeys.TryGetValue(tm.RecordingId, out Parsek.Reaim.ReaimMemberKey key)
+                || !key.Eligible)
+                return null;
+            memberKey = key;
+            IReadOnlyList<OrbitSegment> segments = tm.OrbitSegments;
+            ReaimMissionPlan plan = reaimPlan.Value;
+            ReaimWindowPlanner.ReaimWindowSchedule schedule = reaimSchedule.Value;
+            return window => Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetWindowDecision(
+                        key, segments, plan, schedule, window,
+                        out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision)
+                    && decision.Reaimed
+                    ? decision
+                    : default(Parsek.Reaim.ReaimPlaybackResolver.WindowDecision);
+        }
+
+        /// <summary>
+        /// The turn each window of a flight that ends in orbit round its target gave that orbit, for the
+        /// unit's shift clocks (todo REAIM-MAP-LEG-TURN-LEFTOVERS): null for a window that did not turn,
+        /// and null altogether on every other unit. A landing waits its turn out on the clock instead.
+        /// </summary>
+        private static Func<long, LaunchSideTurn> ArrivalOrbitTurnOf(
+            IReadOnlyList<Recording> committed, int transferMemberIndex,
+            ReaimMissionPlan? reaimPlan, ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule,
+            Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys, IBodyInfo bodyInfo)
+        {
+            if (!reaimPlan.HasValue || !reaimPlan.Value.OrbitArrivalTurnEligible)
+                return null;
+            var decisionOf = WindowDecisionOf(
+                committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, out _);
+            if (decisionOf == null)
+                return null;
+            ReaimMissionPlan plan = reaimPlan.Value;
+            double day = bodyInfo.RotationPeriod(plan.TargetBody);
+            if (double.IsNaN(day) || double.IsInfinity(day) || day == 0.0)
+                return null;
+            return window =>
+            {
+                Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision = decisionOf(window);
+                string target = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBody(
+                    plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
+                return target == null ? null : LaunchSideTurn.AtArrival(
+                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, target, day);
+            };
         }
 
         /// <summary>
@@ -1118,6 +1173,28 @@ namespace Parsek
                     }
                     return shift;
                 });
+        }
+
+        /// <summary>
+        /// The floor of a re-aimed loop's first departure. A loop switched on since todo
+        /// REAIM-PAD-ALIGNED-WINDOWS-DRIFT (<see cref="Mission.LoopFliesTrueWindows"/>) never has a first
+        /// copy already on its way when it is switched on: its launch, not only its departure, stands at
+        /// or after <paramref name="referenceUT"/>, the later of the switch-on and the flight's own end
+        /// (<see cref="ReaimWindowPlanner.DepartureNotBeforeUT"/>). An older loop has that copy under way
+        /// or behind it, and a supply route has announced its launch: both keep the floor they were timed
+        /// with, <paramref name="referenceUT"/> itself. Pure.
+        /// </summary>
+        private static double FirstDepartureNotBeforeUT(
+            Mission mission, in ReaimMissionPlan plan, IBodyInfo bodyInfo,
+            List<GhostPlaybackLogic.LoopCut> cuts, double spanStartUT, double span, double referenceUT)
+        {
+            if (!mission.LoopFliesTrueWindows)
+                return referenceUT;
+            double departure = cuts != null && cuts.Count > 0 && GhostPlaybackLogic.TotalCutLength(cuts) < span
+                ? GhostPlaybackLogic.CompressSpanUT(plan.RecordedDepartureUT, cuts)
+                : plan.RecordedDepartureUT;
+            return ReaimWindowPlanner.DepartureNotBeforeUT(
+                referenceUT, departure - spanStartUT, bodyInfo.RotationPeriod(plan.LaunchBody));
         }
 
         /// <summary>
@@ -2062,9 +2139,13 @@ namespace Parsek
                 double pOrigin = bodyInfo.OrbitPeriod(plan.LaunchBody);
                 double pTarget = bodyInfo.OrbitPeriod(plan.TargetBody);
 
+                List<GhostPlaybackLogic.LoopCut> cuts = moonSchedule.HasValue
+                    ? moonCuts
+                    : ReaimLoiterCompressor.ComputeCuts(transferSegments, bodyInfo.GravParameter);
                 ReaimWindowPlanner.ReaimWindowSchedule sched = ReaimWindowPlanner.Plan(
                     pOrigin, pTarget, plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds,
-                    spanStartUT, spanEndUT, referenceUT);
+                    spanStartUT, spanEndUT,
+                    FirstDepartureNotBeforeUT(mission, plan, bodyInfo, cuts, spanStartUT, span, referenceUT));
 
                 if (sched.Valid)
                 {
@@ -2086,9 +2167,6 @@ namespace Parsek
                     // shifts LATER by the cut excised before the transfer departure so the launch
                     // still lands ~1 orbit before the (unchanged, absolute) synodic window. Empty
                     // cuts (no compressible loiter) leave the clock byte-identical to faithful.
-                    List<GhostPlaybackLogic.LoopCut> cuts = moonSchedule.HasValue
-                        ? moonCuts
-                        : ReaimLoiterCompressor.ComputeCuts(transferSegments, bodyInfo.GravParameter);
                     // M-MIS-2 P4 (destination-loiter pre-landing trim): partition the transfer
                     // member's loiter runs so a recorded DESTINATION parking loiter can be
                     // re-timed jointly with the arrival hold (DestinationLoiterTrim) instead of
@@ -2600,6 +2678,20 @@ namespace Parsek
                     double descentSetMinStartUT = descentDecision.SetMinStartUT;
                     double conicEndRecorded = seamUT + descCaptureShift; // for the engage log line below
                     bool descentEngage = descentDecision.Engage;
+                    plan.ParkingKeepsRecordedFlightTime = plan.DepartedFromHeliocentricPark && !descentEngage
+                        && ReaimWindowPlanner.IsUnderOneRevolution(plan.RecordedTransferTofSeconds,
+                            plan.HeliocentricLeg.semiMajorAxis, bodyInfo.GravParameter(plan.CommonAncestor));
+                    if (plan.ParkingKeepsRecordedFlightTime)
+                    {
+                        reaimPlan = plan;
+                        if (!SuppressLogging)
+                            ParsekLog.Info("Reaim",
+                                $"MissionLoopUnit: mission='{mission.Name}' parking path keeps the recorded flight time " +
+                                $"dest={plan.TargetBody} " +
+                                $"tof={plan.RecordedTransferTofSeconds.ToString("R", CultureInfo.InvariantCulture)}s " +
+                                $"geomShift={descGeomShift.ToString("R", CultureInfo.InvariantCulture)}s " +
+                                "(no descent trigger: the approach plays at its recorded times)");
+                    }
                     if (descentEngage)
                     {
                         descentMemberIndices = descentSet;

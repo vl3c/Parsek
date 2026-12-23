@@ -269,7 +269,7 @@ next station C, or the start station on a way back (4.3).
 Limits: at the undock from B the ship is drawn where the recording had it, off live B by what the launch missed B by.
 On a leg too short to absorb C's whole error at 5 percent the rest closes in the hand-over.
 
-Owed: the lane T2.6 on the fixture of STY-1 (T5.0b, never flown); a route lane on `station-stay-recorded` (T5.0c) for
+Owed: the lane T2.6 on the fixture of STY-1 (T5.0b, `station-trio-recorded`); a route lane on `station-stay-recorded` (T5.0c) for
 the return dock; a look at the docked pair beside live Station B during a wait whose clock holds (a stay under one
 lap), which no flight has shown.
 

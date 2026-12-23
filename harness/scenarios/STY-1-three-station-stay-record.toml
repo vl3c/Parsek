@@ -9,10 +9,12 @@ tier = "operator"
 # laps on rails, flies on and delivers the rest at Station C. No committed fixture holds a
 # route with two station stops.
 #
-# NOT GREEN YET (authored 2026-12-23; first flight 2026-12-23_0544 INVALID, its approach to Station C since fixed; tag `pending-flight`). The sibling of
+# LIVE-PROVEN 2026-12-23 on its second flight, after `2026-12-23_0544` INVALID: `2026-12-23_0734` PASS attempt 1 (8f0522b0); harvested into
+# `station-trio-recorded`. Tag `flown`.
+# The first flight ended at its approach to Station C, since fixed. The sibling of
 # `STY-0-station-stay-round-trip-record` (A to B to A): the same mission, the same docks, stay
-# and one-lap return, but the return goes to a third station (`thirdTargetName`). Every number
-# below is derived; none is measured on this lane.
+# and one-lap return, but the return goes to a third station (`thirdTargetName`). The numbers
+# below were derived before the first flight.
 #
 # DRY CHECK: every log pattern was run (`re.search`) against lines built from the C# format
 # strings with the values derived here, and against the same log with the third dock at
@@ -80,7 +82,7 @@ tier = "operator"
 # then pin the fixture in the SAME commit: `test_saveparse` RECORDED_FIXTURES,
 # `RecordingLayoutFixtureSweepTests`, the split-rule pins (PARSEK_SPLIT_PINS_WRITE=1, new
 # rows only), `ReaimLandingCensusTests`' unit count and digest, `fixtures/saves/README.md`,
-# and flip this lane's tag from "pending-flight" to "flown".
+# (done 2026-12-23).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: STY-0's mission with one more parameter. No recorded lane visits a third station.
@@ -96,10 +98,10 @@ tier = "operator"
 #   8 tier operator until the first green flight; expected near the 1,800 s longhaul floor.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NOT GREEN YET (authored 2026-12-23, flown once). STY-1 (todo ROUTES-FINISH-1-0-6, plan-routes-1-0-6 T5.0b): records the fixture station-trio-recorded. A tug docks with Station A and takes 20 Ore, docks with Station B on the same orbit and gives it 15, stays docked three laps on rails, undocks, flies on to Station C over one phasing lap, docks and gives it the last 5 Ore, undocks; the tree is committed unsealed."
+description = "LIVE-PROVEN 2026-12-23. STY-1 (todo ROUTES-FINISH-1-0-6, plan-routes-1-0-6 T5.0b): records the fixture station-trio-recorded. A tug docks with Station A and takes 20 Ore, docks with Station B on the same orbit and gives it 15, stays docked three laps on rails, undocks, flies on to Station C over one phasing lap, docks and gives it the last 5 Ore, undocks; the tree is committed unsealed."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "multi-stop", "docked-stay", "dock", "undock", "mechjeb", "rcs",
-        "warp-rails", "fixture-producer", "harvest", "STY-1", "pending-flight"]
+        "warp-rails", "fixture-producer", "harvest", "STY-1", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/station-trio-rcs-lko"

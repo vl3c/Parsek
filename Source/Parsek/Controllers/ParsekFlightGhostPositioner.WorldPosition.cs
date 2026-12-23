@@ -249,7 +249,7 @@ namespace Parsek
             {
                 return true;
             }
-            // No assembled segment covers the UT: a landing-turned re-aim window presents no points
+            // No assembled segment covers the UT: an arrival-turned re-aim window presents no points
             // or sections of its own, so read the recorded section the draw places it on.
             if (TryResolveLandingTurnSectionWorldPosition(traj, playbackUT, state, out worldPos, knobShift))
                 return true;
@@ -292,7 +292,7 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Where <see cref="TryPositionLandingTurnSection"/> draws a landing-turned re-aim window
+        /// Where <see cref="TryPositionLandingTurnSection"/> draws an arrival-turned re-aim window
         /// between its conics, read without placing anything (todo
         /// FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS): the recorded Absolute section the window names,
         /// through the same section frames, under the loop turn-back every other point read here
@@ -327,15 +327,14 @@ namespace Parsek
         /// <summary>
         /// The world position of a body-fixed sample turned about the body's spin axis by the shift
         /// the positioner draws it with (ResolveBodyFixedShiftSeconds, the same rule over the same
-        /// stamps): the loop's whole replay offset on an orbit-only body, else
-        /// <paramref name="knobShiftSeconds"/> (<see cref="GhostPlaybackLogic.ResolveReadKnobShiftSeconds"/>).
+        /// stamps): the loop's whole replay offset on an orbit-only body and the launch turn of its
+        /// window, else <paramref name="knobShiftSeconds"/>
+        /// (<see cref="GhostPlaybackLogic.ResolveReadKnobShiftSeconds"/>).
         /// </summary>
         private static Vector3d TurnLoopWorldPositionBack(GhostPlaybackState state, double playbackUT,
             string bodyName, Vector3d worldPos, double knobShiftSeconds)
         {
-            double offset = state != null ? state.loopTurnBackLiveUT - playbackUT : 0.0;
-            double shift = GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds(
-                bodyName, knobShiftSeconds, offset, state?.loopTurnBackBodies);
+            BodyFixedTurn shift = WorldPositionLoopTurnBack(state, playbackUT).ShiftFor(bodyName, knobShiftSeconds);
             return TurnWorldPositionAboutBody(bodyName, shift, worldPos);
         }
 
@@ -375,12 +374,12 @@ namespace Parsek
             turnBack.StartStation = state.startStationPhase;
             turnBack.CoastLeadSeconds = coastLeadSeconds;
             turnBack.TurnedConicBody = GhostPlaybackLogic.TurnedConicBodyOf(state);
-            return turnBack;
+            return turnBack.WithLaunchTurn(state.launchCut, playbackUT);
         }
 
-        private static Vector3d TurnWorldPositionAboutBody(string bodyName, double shift, Vector3d worldPos)
+        private static Vector3d TurnWorldPositionAboutBody(string bodyName, BodyFixedTurn shift, Vector3d worldPos)
         {
-            if (shift == 0.0)
+            if (shift.IsNone)
                 return worldPos;
             CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), bodyName);
             if (body == null

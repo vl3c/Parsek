@@ -2782,10 +2782,10 @@ namespace Parsek
 
         internal bool TryLookupKscTailTurn(
             string bodyName,
-            double shiftSeconds,
+            BodyFixedTurn shift,
             out GhostPlaybackLogic.TailPlanetTurn turn)
         {
-            return GhostPlaybackLogic.TryResolveTailPlanetTurn(LookupBody(bodyName), shiftSeconds, out turn);
+            return GhostPlaybackLogic.TryResolveTailPlanetTurn(LookupBody(bodyName), shift, out turn);
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]

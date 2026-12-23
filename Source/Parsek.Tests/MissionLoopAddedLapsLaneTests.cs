@@ -81,7 +81,7 @@ namespace Parsek.Tests
             turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(i, liveUT, drawnUT,
                 f.Committed.Cast<IPlaybackTrajectory>().ToList(), units, new LoopTurnBackBodiesCache());
             Assert.NotNull(turnBack.Bodies);
-            double map = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, "Kerbin");
+            double map = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, "Kerbin").Seconds;
             // The flight ghost is stamped with this one.
             double flight = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(liveUT, launch, drawnUT, unit.SpanStartUT);
             Assert.Equal(flight, map, 6);
@@ -155,7 +155,7 @@ namespace Parsek.Tests
             Assert.Equal(f.Tree.Recordings[Ship].ChainId, f.Tree.Recordings[ShipLaunch].ChainId);
             Assert.Equal(GhostPlaybackLogic.TotalInsertLength(t.Inserts), ParsekFlightGhostPositioner.RecordedAnchorTurnSeconds(turnBack,
                 new AnchorPose(
-                Vector3d.zero, Quaternion.identity, 0, ShipLaunch, ShipLaunch, "Kerbin")), 6);
+                Vector3d.zero, Quaternion.identity, 0, ShipLaunch, ShipLaunch, "Kerbin")).Seconds, 6);
             // Docked, in flight and then at the Space Center.
             Look(looks[2], 25.0, Docked, ReferenceFrame.Absolute);
             Look(looks[3], 25.0, Docked, ReferenceFrame.Absolute);

@@ -60,6 +60,14 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
+        /// A recorded launch-side orbit turned by its window's <paramref name="turnDeg"/>: about the planet's
+        /// pole (<see cref="RotateLanForParkRephase"/>), or about <paramref name="axis"/> on a window that
+        /// starts at a moon with a tilted orbit. Pure.
+        /// </summary>
+        internal static OrbitSegment TurnLaunchConic(OrbitSegment seg, double turnDeg, LaunchTurnAxis axis)
+            => axis == null ? RotateLanForParkRephase(seg, turnDeg) : axis.Turn(turnDeg).Turn(seg);
+
+        /// <summary>
         /// The per-window park re-phase angle (degrees): how far the launch body's heliocentric longitude
         /// advanced between the RECORDED departure and a supplied live replay time
         /// <paramref name="departureUTForWindow"/>. <c>Delta_lon = omega_parent * (replayUT -
@@ -390,7 +398,8 @@ namespace Parsek.Reaim
             double arrivalRestitchRotationDeg = 0.0,
             bool includePredictedArrivalSegments = false,
             string launchBody = null, double departureTurnDeg = 0.0,
-            OrbitSegment? secondArc = null, double foldUT = double.NaN)
+            OrbitSegment? secondArc = null, double foldUT = double.NaN, string launchMoon = null,
+            LaunchTurnAxis launchTurnAxis = null)
         {
             if (memberSegments == null || string.IsNullOrEmpty(commonAncestor))
                 return null;
@@ -487,9 +496,10 @@ namespace Parsek.Reaim
                         result.Add(RotateLanForParkRephase(s, parkDeltaLonDeg));
                     }
                     else if (departureTurnDeg != 0.0 && !string.IsNullOrEmpty(launchBody)
-                        && s.bodyName == launchBody)
+                        && (s.bodyName == launchBody
+                            || (!string.IsNullOrEmpty(launchMoon) && s.bodyName == launchMoon)))
                     {
-                        result.Add(RotateLanForParkRephase(s, departureTurnDeg));
+                        result.Add(TurnLaunchConic(s, departureTurnDeg, launchTurnAxis));
                     }
                     else
                     {

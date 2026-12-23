@@ -845,28 +845,28 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Core * | 312 | 5% | 2% | 3% | 15,762 | 6% | 2% | 14 |
-| LogIO | 287 | 7% | 3% | 3% | 10,536 | 13% | 7% |  |
-| Trajectory * | 374 | 17% | 13% | 3% | 27,138 | 19% | 8% | 80 |
-| Missions * | 1,491 | 10% | 4% | 5% | 134,517 | 20% | 4% | 180 |
-| Timeline * | 127 | 9% | 0% | 9% | 9,580 | 25% | 0% | 5 |
-| GameActions | 2,875 | 19% | 9% | 10% | 202,027 | 31% | 16% |  |
-| Reaim * | 452 | 10% | 6% | 5% | 32,571 | 31% | 16% | 60 |
-| Recording | 4,550 | 22% | 14% | 7% | 358,404 | 31% | 19% |  |
-| Logistics | 1,611 | 18% | 6% | 11% | 145,965 | 32% | 10% |  |
-| SwitchIntent | 94 | 26% | 5% | 20% | 9,073 | 32% | 1% |  |
-| MapRender | 846 | 15% | 7% | 9% | 35,472 | 34% | 19% |  |
-| Rewind | 1,390 | 20% | 8% | 12% | 121,623 | 34% | 12% |  |
-| Crew | 372 | 23% | 17% | 6% | 30,168 | 37% | 21% |  |
+| Core * | 314 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
+| LogIO | 298 | 6% | 3% | 3% | 10,685 | 12% | 7% |  |
+| Trajectory * | 389 | 16% | 13% | 3% | 27,661 | 19% | 8% | 80 |
+| Missions * | 1,447 | 11% | 4% | 6% | 132,155 | 21% | 4% | 180 |
+| Timeline * | 127 | 9% | 0% | 9% | 9,678 | 26% | 0% | 5 |
+| Reaim * | 503 | 10% | 5% | 5% | 35,757 | 31% | 16% | 63 |
+| GameActions | 2,924 | 20% | 9% | 10% | 205,932 | 31% | 16% |  |
+| SwitchIntent | 95 | 25% | 5% | 20% | 9,174 | 32% | 1% |  |
+| Logistics | 1,625 | 18% | 6% | 12% | 146,265 | 32% | 10% |  |
+| Recording | 4,634 | 22% | 14% | 8% | 363,648 | 33% | 19% |  |
+| MapRender | 846 | 15% | 7% | 9% | 35,540 | 34% | 19% |  |
+| Rewind | 1,438 | 21% | 8% | 13% | 124,920 | 35% | 12% |  |
+| Crew | 425 | 24% | 17% | 6% | 34,279 | 36% | 21% |  |
 | Rendering | 219 | 24% | 15% | 9% | 17,554 | 44% | 20% |  |
-| Display | 380 | 24% | 19% | 5% | 33,755 | 48% | 42% |  |
-| Ghost | 4,458 | 34% | 24% | 9% | 349,510 | 56% | 45% |  |
-| UI | 2,441 | 36% | 23% | 13% | 136,989 | 57% | 41% |  |
-| Controllers | 5,214 | 41% | 28% | 13% | 386,919 | 63% | 47% |  |
+| Display | 388 | 23% | 18% | 5% | 34,610 | 48% | 42% |  |
+| Ghost | 4,651 | 34% | 25% | 9% | 362,403 | 56% | 45% |  |
+| UI | 2,450 | 36% | 23% | 13% | 137,628 | 56% | 41% |  |
+| Controllers | 5,322 | 42% | 28% | 13% | 396,020 | 63% | 47% |  |
 | Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
-| Patches | 1,277 | 66% | 49% | 17% | 57,101 | 80% | 65% |  |
-At the pin: 339 leaks in 155 methods, 39 seam calls.
-The live things leaked to most: `CelestialBody` 61, `UnityEngine.Object` 53, `Orbit` 52, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
+| Patches | 1,289 | 66% | 49% | 17% | 58,256 | 79% | 65% |  |
+At the pin: 342 leaks in 156 methods, 49 seam calls.
+The live things leaked to most: `CelestialBody` 62, `UnityEngine.Object` 54, `Orbit` 53, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
 **What is declared, and why.** The choice reads each module's description
 (`atlas.toml`) first and the share second: a module whose job is the live

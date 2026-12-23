@@ -16,6 +16,10 @@ Not released yet.
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
 - **A loop to Moho, Eve or Duna that you switch on now keeps to the true transfer windows.** Older
   loops do after you switch them off and on; routes do not. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
+- **A looped flight to another planet that you switch on now starts with a fresh launch,** never
+  with a first ship that is already on its way. (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR)
+- **A looped landing that first waits in orbit around the Sun keeps its ship in view** all the way
+  down on the missions where it vanished before landing. (REAIM-PARKING-APPROACH-GAPS)
 - **A looped landing no longer waits in open space and jumps to its planet** on the few missions
   where it did: it waits at the edge of that planet's space. (REAIM-ARRIVAL-WAIT-READS-AS-JUMP)
 - **A looped flight to another planet now keeps its ship in view above the air and in the burns**
@@ -54,6 +58,8 @@ Not released yet.
   Station, instead of a few km off. (LOOPED-DOCK-LIVE-STATION)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
+- **A ship left on a path out of the Sun's system no longer gets a predicted path 50 years long,**
+  ending as if in orbit. (SUN-ESCAPE-RUNS-TO-THE-HORIZON)
 - **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small
   parts a lander sheds are seen falling away when the flight replays. (DEBRIS-ON-PURPOSE)
 - **A lander base left behind when its cabin undocks no longer explodes in the replay;** it stays
@@ -144,8 +150,8 @@ Not released yet.
   taken to be still at its old one. (WATCH-REFUSED-ON-STALE-BODY-50-120-KM)
 - **The watch camera and the map keep time with a ghost on the Auto loop** while a mission loops
   beside it.
-- **A flight to another planet whose loop you turn off and on again no longer shows its old path**
-  on the map. (REAIM-MAP-LEG-TURN-LEFTOVERS)
+- **A looped ship no longer stands still in its capture burn at another planet,** and the map draws
+  its burns on their orbits, also after a loop is turned off and on. (REAIM-MAP-LEG-TURN-LEFTOVERS)
 - **Esc now closes the ghost popup in the Tracking Station,** which came straight back.
 - **Picking docking mode on the map while watching a ghost no longer unlocks your ship's controls.**
 - **A part a kerbal held before an F5 still shows in the replay after an F9.** (FLT-2)
@@ -261,8 +267,8 @@ Not released yet.
   where the descent starts: it lands on its recorded spot. (REAIM-LATER-PIECE-TURN)
 - **Watching a looped landing on another planet from far away now follows the ship down,** instead
   of staying behind where it parked. (FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS)
-- **A looped trip from the Mun or from Minmus orbit into orbit at another planet now meets it,**
-  leaving when its moon is back in place; landings there and routes stay. (REAIM-MOON-LAUNCH)
+- **A looped trip from the Mun or Minmus orbit into orbit at another planet now meets it** and
+  leaves Kerbin with no jump; landings there and routes stay. (REAIM-MOON-LAUNCH)
 - **The Mission Log's science hover names a renamed ship by its new name** where data went with
   a part or moved to another ship. (MISSION-LOG-SCIENCE-HOVER-OLD-NAME)
 - **The Timeline no longer shows a Separation row each time you switch to a ship;** a staging

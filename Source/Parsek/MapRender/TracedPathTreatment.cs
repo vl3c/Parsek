@@ -65,7 +65,7 @@ namespace Parsek.MapRender
             ref GhostTrajectoryPolylineRenderer.LegPolyline leg, Recording rec, CelestialBody body,
             int targetLayer, int drawFrame, string recordingId, int legIndex, uint pid,
             double clipFromUT = double.NaN, double clipToUT = double.NaN,
-            double turnBackSeconds = 0.0,
+            BodyFixedTurn turnBackSeconds = default(BodyFixedTurn),
             LoopTurnBack turnBack = default(LoopTurnBack),
             List<OrbitSegment> anchorSegments = null,
             double inSpaceHeadUT = double.NaN)

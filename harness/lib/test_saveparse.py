@@ -1772,6 +1772,78 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "49da8b4d380945949c60747b88390524"],
             "schemaGeneration": 4,
         },
+        # --- A TUG THAT DOCKS WITH ITS DEPOT TWICE BEFORE IT LEAVES --
+        # PROVENANCE: bdock-origin-redock-recorded <-
+        # RDK-3-origin-redock-record, --keep-parsek.
+        # Station A twice in a row (50, then 25 Ore), Station B (75 delivered). Three
+        # docks, three undocks, ten recordings in one committed, unsealed tree; no
+        # route.
+        "bdock-origin-redock-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 3,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 4, "Orbiting": 3},
+            "branchPoints": {"Dock": 3, "Undock": 3},
+            "minAuthoritativeSidecars": 33,
+            "recordingIds": ["19d313a609df495e8f6386ba6ff5ecca",
+                             "2461311d642548e9a7f9d5ebf721548c",
+                             "d877094c4be3455388fb8e93caf9b878"],
+            "schemaGeneration": 4,
+        },
+        # --- A RE-DOCK FLOWN FROM THE STATION'S SIDE --
+        # PROVENANCE: bdock-station-flown-recorded <-
+        # RDK-4-station-flown-redock-record, --keep-parsek.
+        # 25 Ore given to Station B, then Station B itself is flown back onto the tug
+        # and 10 Ore go back. Three docks, three undocks, ten recordings in one
+        # committed, unsealed tree; no route.
+        "bdock-station-flown-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 3,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 4, "Orbiting": 3},
+            "branchPoints": {"Dock": 3, "Undock": 3},
+            "minAuthoritativeSidecars": 33,
+            "recordingIds": ["575fabef647347498e9a2972807fd3ec",
+                             "fe714e57bf6444cfaf5f917b712e6d31",
+                             "ea1bc2eafdc147f2b02507514851b2aa"],
+            "schemaGeneration": 4,
+        },
+        # --- A TO B AND BACK TO A, FIVE LAPS DOCKED AT B --
+        # PROVENANCE: station-stay-recorded <-
+        # STY-0-station-stay-round-trip-record, --keep-parsek.
+        # 20 Ore out of Station A, 15 to Station B, 9,798.5 s docked there on rails, a
+        # one-lap return, the last 5 Ore to Station A. Three docks, three undocks, ten
+        # recordings in one committed, unsealed tree; no route.
+        "station-stay-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 3,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 4, "Orbiting": 3},
+            "branchPoints": {"Dock": 3, "Undock": 3},
+            "minAuthoritativeSidecars": 33,
+            "recordingIds": ["f1a7e98857b74b38bc53c7bbe45f5dce",
+                             "eb1c47701b984d2ead31f48346ed21b5",
+                             "9f521a60fc3a425299a7ca57d2fad697"],
+            "schemaGeneration": 4,
+        },
+        # --- A TO B TO C, THREE LAPS DOCKED AT B --
+        # PROVENANCE: station-trio-recorded <-
+        # STY-1-three-station-stay-record, --keep-parsek.
+        # 20 Ore out of Station A, 15 to Station B, 5,877.2 s docked there on rails, a
+        # one-lap flight to Station C 8 km behind, the last 5 Ore there. Three docks,
+        # three undocks, ten recordings in one committed, unsealed tree; no route.
+        "station-trio-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 10,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 3,
+            "rewind_retirements": 0,
+            "terminalStates": {"Docked": 3, "Orbiting": 4},
+            "branchPoints": {"Dock": 3, "Undock": 3},
+            "minAuthoritativeSidecars": 33,
+            "recordingIds": ["677db2f6cbfe41ab9669483e6753bddb",
+                             "38fc499d9a0f420ca116908eeb1257c2",
+                             "3073c28038ee487686598264f1bd966c"],
+            "schemaGeneration": 4,
+        },
         # --- A 1.0.5 SAVE WITH A LOST SWITCH LINK (SWL-2's host) ---------
         # PROVENANCE: fw24-switch-link-105 <- FW-24-watch-coasts-to-switch-child,
         # run 2026-12-16_2332 (a 1.0.5-shaped build, `parsekWrittenBy = 1.0.5.0`),

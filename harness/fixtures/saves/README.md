@@ -1890,6 +1890,31 @@ source: that window, `Title` and `Description`. Built by
 `harness/lib/test_build_rover_relay_c_trimmed_only.py`. Replace it when a flight of this kind has been
 flown and recorded.
 
+### bdock-origin-redock-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `RDK-3-origin-redock-record`. Station A twice in a row (50, then 25 Ore), Station B
+(75 delivered). Three docks, three undocks, ten recordings in one committed, unsealed tree; no
+route. Harvested with `--keep-parsek`.
+
+### bdock-station-flown-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `RDK-4-station-flown-redock-record`. 25 Ore given to Station B, then Station B
+itself is flown back onto the tug and 10 Ore go back. Three docks, three undocks, ten recordings in
+one committed, unsealed tree; no route. Harvested with `--keep-parsek`.
+
+### station-stay-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `STY-0-station-stay-round-trip-record`. 20 Ore out of Station A, 15 to Station B,
+9,798.5 s docked there on rails, a one-lap return, the last 5 Ore to Station A. Three docks, three
+undocks, ten recordings in one committed, unsealed tree; no route. Harvested with `--keep-parsek`.
+
+### station-trio-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `STY-1-three-station-stay-record`. 20 Ore out of Station A, 15 to Station B,
+5,877.2 s docked there on rails, a one-lap flight to Station C 8 km behind, the last 5 Ore there.
+Three docks, three undocks, ten recordings in one committed, unsealed tree; no route. Harvested with
+`--keep-parsek`.
+
 ### depot-route-ground-stop-derived (GAME Mode = SANDBOX, derived from depot-route-recorded)
 
 The host of `LSD-15-route-ground-stop-then-station`: a flight that docks at a depot on the ground and
