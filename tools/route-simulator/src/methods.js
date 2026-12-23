@@ -44,7 +44,7 @@ const HOW = {
   "station-to-planet": {
     old: "A new path for every launch window. Waits far out from the target until the place there fits.",
     plan: "Leaves the real station: circles beside it until the window opens, with up to 2% extra fuel.",
-    st: "Not decided. The other idea: leave up to one lap early and wait far out from the planet, with no extra fuel.",
+    st: "Not decided. The other idea: leave up to one lap early and wait far out from the planet, with no extra fuel. Switch between the two above.",
   },
   "moon-to-planet": {
     old: "A new path for every launch window. The place of the moon it leaves is not timed.",

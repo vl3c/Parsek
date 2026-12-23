@@ -97,7 +97,7 @@ One launch planner serves both (12-23 19:09). Recordings themselves are never ch
 |---|---|---|
 | **Today** | The path is aimed at the planet. Station A is not timed. | Same. |
 | **Decided** | | The 2% rule holds here too (12-23 14:00). |
-| **Open** | Time Station A? | Leave the real A up to one lap early and wait at the edge (no extra fuel), or circle beside A (up to 2%). The simulator shows only the second. |
+| **Open** | Time Station A? | Leave the real A up to one lap early and wait at the edge (no extra fuel), or circle beside A (up to 2%). The simulator shows both (examples 17, 18, 33 and 34). |
 
 ## 10. `moon-to-planet`: from a moon to another planet
 

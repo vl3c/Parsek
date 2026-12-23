@@ -775,6 +775,10 @@ select:focus-visible {
             <legend>How the ships are timed</legend>
             <div class="seg" id="rmo"></div>
           </fieldset>
+          <fieldset id="rwyf" hidden>
+            <legend>From a station to another planet</legend>
+            <div class="seg" id="rwy"></div>
+          </fieldset>
         </div>
         <div class="fig" id="rfig"></div>
         <p style="margin-top: 18px; font-size: 19px; font-weight: 600"><span id="rbad"></span></p>
@@ -1436,11 +1440,16 @@ function crossGen(c, due, ph, x) {
     let G = [];
     const done = (g, e, q) => {
       const N = { w: 0, n: 0, Tp: 0 },
-        a = x.TA ? fit(x.TA, c.la[0], c.la[1], g - x.up - x.s0) : N,
+        // x.edge: no laps beside A; the ship leaves at A's last pass before the window and waits at the edge of the planet's space
+        a = !x.TA
+          ? N
+          : x.edge
+            ? { ...N, w: mod(g - x.up - x.s0, x.TA) }
+            : fit(x.TA, c.la[0], c.la[1], g - x.up - x.s0),
         L = g - x.up - a.w;
       if (L < due - 1) return null;
       const b = x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - e) : N;
-      return { L, G: g, E: e, dock: e + b.w + x.dn, n: a.n, Tp: a.Tp, nb: b.n, Tb: b.Tp, x: q, ok: true };
+      return { L, G: g, E: e, dock: e + b.w + x.dn, n: a.n, Tp: a.Tp, nb: b.n, Tb: b.Tp, x: q, edge: !!x.edge, ok: true };
     };
     if (!c.M1 && !c.M2) {
       const r = done(W, W + c.tau, 0);
@@ -2816,6 +2825,12 @@ function build(stops, back, wl = waits(stops), at = null) {
   if (wl) R.best = build(stops, back, 0, Object.fromEntries(R.ob.map((o) => [o.key, o.th])));
   return R;
 }
+// a trip from a station to another planet, where two ways are open: circle beside the station until the window opens, or leave
+// up to one lap early and wait far out
+const early = (l) => l.kind == "cross" && l.c.anc == "Sun" && !l.c.m1 && !l.X.g;
+function leaveEarly(R, on) {
+  for (const l of [...R.legs, ...(R.best ? R.best.legs : [])]) if (early(l)) l.x.edge = on;
+}
 // Which legs are flown on a turned path: the whole leg is turned round the axis of its planet to where the moon, or the
 // ground, is now. A trip between a planet and its own moon, when that moon's orbit is round and not tilted; and a trip
 // round one body with an end on the ground. Two stations round one body circle instead (the 2% rule).
@@ -3323,7 +3338,7 @@ const HOW = {
   "station-to-planet": {
     old: "A new path for every launch window. Waits far out from the target until the place there fits.",
     plan: "Leaves the real station: circles beside it until the window opens, with up to 2% extra fuel.",
-    st: "Not decided. The other idea: leave up to one lap early and wait far out from the planet, with no extra fuel.",
+    st: "Not decided. The other idea: leave up to one lap early and wait far out from the planet, with no extra fuel. Switch between the two above.",
   },
   "moon-to-planet": {
     old: "A new path for every launch window. The place of the moon it leaves is not timed.",
@@ -3393,6 +3408,7 @@ const E = (i) => document.getElementById(i),
 let ST = [],
   BK = false,
   mo = "plan",
+  wy = "lap",
   R,
   RU = {},
   T = 0,
@@ -3478,6 +3494,7 @@ function why2(p) {
     X = l.X,
     Y = l.Y;
   if (p.k == "load") return "the planned stop";
+  if (p.k == "circ" && r.edge) return `until ${low(inPlace(l))}. It left ${nm(X)} at its last pass before that`;
   if (p.k == "circ")
     return l.w && mo == "old"
       ? "your recorded laps, more or fewer of them so that " + nm(Y) + " is in place"
@@ -3513,7 +3530,7 @@ function what(p) {
     load: `${X.g ? "On the ground" : "Docked"} at ${nm(X)}, loading and unloading`,
     wait: `${X.g ? "Waits on the ground" : "Waits docked"} at ${nm(X)}`,
     up: `Takes off from ${nm(X)}`,
-    circ: `Circles ${the(X.b)}, ${r.n} lap${r.n > 1 ? "s" : ""} of ${dur(r.Tp)}`,
+    circ: r.edge ? `Waits far out from ${the(X.b)}` : `Circles ${the(X.b)}, ${r.n} lap${r.n > 1 ? "s" : ""} of ${dur(r.Tp)}`,
     trip:
       l.kind == "hop"
         ? `Flies to ${nm(Y)}`
@@ -3560,6 +3577,7 @@ function ship(p, u) {
       q = Math.sin((g * Math.PI) / 2);
     return pol(grd(Y) + (Y.o.r - grd(Y)) * q, R.ang(Y.o, p.b) - Y.sd * g * g);
   }
+  if (p.k == "circ" && r.edge) return null;
   if (p.k == "circ") return rotv(pos(O[X.b].mu, X.o.r, otherEnd(p), u - p.a), R.ang(X.o, r.L) + X.sw);
   if (p.k == "circ2")
     return r.hold ? null : rotv(pos(O[Y.b].mu, Y.o.r, otherEnd(p), u - p.a), R.ang(Y.o, r.dock) - Y.sd);
@@ -3647,7 +3665,7 @@ function draw() {
         if (s.b == b && !(l.kind == "cross" && s.b != frameOf(p1)))
           m = Math.max(m, s.o.g && l.kind == "hop" ? s.o.r : s.o.r);
       for (const z of r.ph)
-        if (z.r === p1.r && frameOf(z) == b && (z.k == "circ" || (z.k == "circ2" && !z.r.hold)))
+        if (z.r === p1.r && frameOf(z) == b && ((z.k == "circ" && !z.r.edge) || (z.k == "circ2" && !z.r.hold)))
           m = Math.max(m, otherEnd(z));
     }
   } else {
@@ -3691,7 +3709,7 @@ function draw() {
   });
   // this run's path seen from here
   for (const z of r.ph) {
-    if (frameOf(z) != b || z.k == "load" || z.k == "wait" || (z.r.hold && z.k == "circ2")) continue;
+    if (frameOf(z) != b || z.k == "load" || z.k == "wait" || (z.r.hold && z.k == "circ2") || (z.r.edge && z.k == "circ")) continue;
     const lap = z.k == "circ" ? z.r.Tp : z.k == "circ2" ? z.r.Tb : z.b - z.a,
       N = z.k == "up" || z.k == "down" ? 24 : 90,
       at = [];
@@ -3863,6 +3881,9 @@ function nums() {
   const n = Q.length,
     av = (g) => Q.reduce((a, r) => a + g(r), 0) / n,
     sum = (r, ...k) => r.ph.reduce((a, p) => a + (k.includes(p.k) ? p.b - p.a : 0), 0),
+    // waits at the edge of a planet's space, drawn as no laps
+    far = (r) =>
+      r.ph.reduce((a, p) => a + ((p.k == "circ" && p.r.edge) || (p.k == "circ2" && p.r.hold) ? p.b - p.a : 0), 0),
     x = av((r) => r.o.reduce((a, z) => a + z.x, 0)),
     c = cad(Q),
     tot = av((r) => r.end - r.L);
@@ -3870,8 +3891,8 @@ function nums() {
     [c ? dur(c) : "only once", "between deliveries, on average"],
     [dur(tot), "for one ship, from start to end"],
     [dur(av((r) => sum(r, "trip", "up", "down"))), "of that is flying"],
-    [dur(av((r) => sum(r, "circ", "circ2"))), "is circling"],
-    [dur(av((r) => sum(r, "wait"))), "is waiting docked or on the ground"],
+    [dur(av((r) => sum(r, "circ", "circ2") - far(r))), "is circling"],
+    [dur(av((r) => sum(r, "wait") + far(r))), "is waiting: docked, on the ground or far out"],
     [x >= 0.05 ? nf(x, x < 10 ? 1 : 0) + " m/s" : "none", "extra fuel per run"],
   ]
     .map(([b, s]) => `<div><b>${b}</b>${s}</div>`)
@@ -3905,6 +3926,7 @@ function solve() {
   const keep = mo;
   try {
     R = build(ST, BK);
+    if (R) leaveEarly(R, wy == "far");
   } catch (e) {
     R = null;
   }
@@ -3952,6 +3974,7 @@ function show() {
   E("rvw").innerHTML = [["auto", "Follow the ship"], ...bs.map((b) => [b, The(b)])]
     .map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v == vw}">${l}</button>`)
     .join("");
+  E("rwyf").hidden = mo != "plan" || !R.legs.some(early);
   lines();
   nums();
   one();
@@ -4060,6 +4083,18 @@ E("rvw").onclick = (e) => {
     .forEach((z) => z.setAttribute("aria-pressed", z === b));
   draw();
 };
+seg(
+  "rwy",
+  [
+    ["lap", "Circle beside it"],
+    ["far", "Leave early, wait far out"],
+  ],
+  "lap",
+  (v) => {
+    wy = v;
+    solve();
+  },
+);
 seg("rmo", MO, "plan", (v) => {
   mo = v;
   END = ENDS[v];
