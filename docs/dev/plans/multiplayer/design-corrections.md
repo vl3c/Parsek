@@ -312,7 +312,7 @@ from the standing's player (`siteSlot`).
 **DC-042 DETAIL.** Design 7.3 (lines 852-856), 12 (line 1796) and 13.C.2 (lines 1868-1871).
 Found: r2-sites.md:791-793 and r0-spikes.md:932-935. No fine survey grid covers the spots, the
 fine step is about 262 m and no row is the KSC latitude (-0.074); S1b scans that row at about
-20 m and checks the whole footprint is dry.
+40 m and checks the whole footprint is dry.
 
 **DC-043 DETAIL.** Design 7.3 (line 844): the KSC footprint centre. Found:
 r0-spikes.md:958-960. The scan tool's centre is the pad-runway midpoint, not the `PQSCity`
