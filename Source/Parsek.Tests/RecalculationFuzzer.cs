@@ -12,7 +12,7 @@ namespace Parsek.Tests
 
         // Keep this count in sync with CreateAction's switch below so a new
         // GameActionType cannot land without an explicit fuzzer payload.
-        private const int ExpectedGameActionTypeCount = 47;
+        private const int ExpectedGameActionTypeCount = 48;
         private readonly bool priorSuppressLogging;
 
         public RecalculationFuzzerTests()
