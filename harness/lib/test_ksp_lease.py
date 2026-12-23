@@ -375,7 +375,9 @@ class WaitingListTests(_Box):
                 "cap": 2, "firstAskedAt": self.clock.t, "lastAskedAt": self.clock.t}
         for body in ("{torn", "[]", '{"waiting": 5}',
                      json.dumps({"waiting": [None, {}, dict(good, cap="2"), dict(good, copy="1"),
-                                             dict(good, worktree=7), dict(good, lastAskedAt=None)]})):
+                                             dict(good, worktree=7), dict(good, lastAskedAt=None),
+                                             dict(good, lastAskedAt=float("nan")),
+                                             dict(good, firstAskedAt=float("-inf"))]})):
             with self.subTest(body=body):
                 with open(path, "w") as fh:
                     fh.write(body)

@@ -1923,7 +1923,8 @@ python tools/ksp_lease.py release                               # when the threa
   `waiting-turn` and names who is ahead. A worktree that could not take a copy
   anyway (its own `--cap` is reached, the copy it asked for is in use) holds
   nobody up, so pass the `--cap` that is allowed right now. Asking again keeps
-  the place; five minutes without asking gives it up. `--wait MINUTES` asks
+  the place; five minutes without asking gives it up, and so do five minutes in
+  which a machine owner keeps every claim out (exit 3). `--wait MINUTES` asks
   every 20 s until it has a copy: use it instead of a polling loop, in a
   background shell when the wait is long. `status` lists who waits. The list
   only orders claims: it never ends a lease or a game, so release a copy when

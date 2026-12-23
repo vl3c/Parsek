@@ -42,6 +42,7 @@ How the pieces fit (I/O lives in ``provision/leaseio.py`` and
   refused before boot instead of flying somebody else's build.
 """
 
+import math
 import os
 import secrets
 from dataclasses import dataclass
@@ -355,7 +356,8 @@ def live_waiting(entries: Iterable, now: float) -> List[Dict]:
         first, last = _num(entry.get("firstAskedAt")), _num(entry.get("lastAskedAt"))
         worktree, profile = entry.get("worktree"), entry.get("profile")
         cap, copy = entry.get("cap"), entry.get("copy")
-        if (first is None or last is None or abs(now - last) > WAIT_TTL_SECONDS
+        if (first is None or last is None or not math.isfinite(first)
+                or not math.isfinite(last) or abs(now - last) > WAIT_TTL_SECONDS
                 or not isinstance(worktree, str) or not worktree
                 or not isinstance(profile, str) or not profile
                 or not isinstance(cap, int) or not (copy is None or isinstance(copy, int))):
@@ -417,11 +419,11 @@ def _slot_for_waiting(entry: Mapping, leases: Mapping[str, Optional[Mapping]], n
         return None
     used = set(live) | set(flying_slots)
     name = profile if copy in (None, 1) else "%s-%d" % (profile, copy)
-    if len(used) >= cap or (copy is not None and name in used | set(locked_slots)):
+    if len(used) >= cap or (copy is not None and name in used):
         return None
     while name in used:
         name += "+"   # any free copy will do; only the place it takes matters here
-    return name
+    return None if name in set(locked_slots) else name
 
 
 def decide_turn(leases: Mapping[str, Optional[Mapping]], now: float, profile: str,
