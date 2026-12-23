@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **One broken recording no longer stops the other ghosts and their ships from appearing,** and
+  a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
 - **A looped flight to another planet no longer jumps where it leaves home:** it lifts off up to a
   day earlier and waits at the edge of that planet's space. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
@@ -110,6 +112,10 @@ Not released yet.
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
 - **Bluedog, Tantares, SpaceY, Tundra, OPT, Airplane Plus and similar packs replay as built:**
   the look you picked, fairings, propellers, wheels, nozzles and dishes. (PART-PACK-SUPPORT)
+- **Procedural Parts, Procedural Fairings and B9 Procedural Wings replay in the shape you built,**
+  with their size, colours, bells and edges, not as the default part. (PROCEDURAL-PART-SUPPORT)
+- **A part whose opening you limited in the VAB opens only that far on replays,** and one saved
+  open starts open. (PROCEDURAL-PART-SUPPORT)
 - **Airbrakes and flaps already open when a recording starts open the right way in replays,**
   and a part with two flaps moves both. (PART-PACK-SUPPORT)
 - **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
@@ -432,8 +438,8 @@ Not released yet.
   brought back. (CONTRACT-TARGET-SHIP-LOST-AFTER-REWIND)
 - **After a rewind, a kerbal already rescued by then is no longer still in their pod.**
   (REWIND-STALE-WORLD-RESCUE-BEFORE-LANDING)
-- **A plane left where it was rolled out on the runway is retired at the end of its flight,** like a
-  rocket left on the pad. (KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT)
+- **A plane left where it was rolled out on the runway is retired at the end of its flight,** at
+  every runway level, like a rocket on the pad. (KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT)
 - **Long ships that come back near each other at the Space Center no longer overlap,** and one moved
   aside stands on the ground of its new spot. (SPAWN-AT-SPACE-CENTER-FIXED-GAP)
 - **After a crash or forced close in mid-flight, a rewind brings that flight's ship back** at its
