@@ -86,6 +86,7 @@ namespace Parsek
                 next.PrevSeq = latest.Seq;
                 next.PrevHash = inputs.Mirror.Standings[latest.Seq];
             }
+            inputs.Memory.Rivals.AddReceipts(ports, PlayerOf(inputs), next);
             // Read back before anything is written: a standing that no reader takes helps nobody.
             byte[] bytes = StandingCodec.Write(next, inputs.RaceFormat);
             Standing back;

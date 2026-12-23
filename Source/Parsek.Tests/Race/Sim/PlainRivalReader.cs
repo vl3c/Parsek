@@ -5,8 +5,8 @@ namespace Parsek.Tests.Race.Sim
 {
     /// <summary>
     /// Reads a rival's standings straight from one PC's view of the shared folder, by the rule of design 7.6:
-    /// from the highest number down to the first one that is whole and all of whose files are there. It stands
-    /// in for the import in <see cref="RaceSim"/>, and it is stricter: it proves every file.
+    /// from the highest number down to the first one that is whole and all of whose files are there. It is
+    /// stricter than the import, for it proves every file, and it remembers nothing.
     /// </summary>
     internal static class PlainRivalReader
     {

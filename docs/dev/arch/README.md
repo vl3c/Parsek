@@ -859,7 +859,7 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 751 | 1% | 0% | 1% | 41,705 | 3% | 0% | 0 |
+| RaceCore * | 806 | 1% | 0% | 1% | 45,299 | 2% | 0% | 0 |
 | Core * | 318 | 5% | 2% | 3% | 15,945 | 6% | 2% | 14 |
 | LogIO | 331 | 8% | 5% | 3% | 13,060 | 12% | 8% |  |
 | Trajectory * | 377 | 17% | 13% | 3% | 27,298 | 19% | 8% | 80 |
@@ -873,7 +873,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Recording | 4,694 | 22% | 14% | 8% | 367,328 | 33% | 19% |  |
 | MapRender | 846 | 15% | 7% | 9% | 35,540 | 34% | 19% |  |
 | Rewind | 1,439 | 20% | 8% | 12% | 124,929 | 34% | 12% |  |
-| RaceWorld | 503 | 27% | 18% | 9% | 24,622 | 37% | 22% |  |
+| RaceWorld | 503 | 27% | 18% | 9% | 24,631 | 37% | 22% |  |
 | Crew | 408 | 25% | 18% | 7% | 32,721 | 38% | 22% |  |
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
 | Display | 386 | 23% | 18% | 5% | 34,442 | 48% | 42% |  |
