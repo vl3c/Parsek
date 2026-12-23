@@ -1912,7 +1912,8 @@ the end `>` first shared after it, and `<` shared before it but here more than a
 
 The hover of a player's name says when they shared last and names what differs (SURFACE CHANGE
 2026-12-23, multiplayer R6-05): `Other settings: reentry heat, CommNet. Other mods: MechJeb2 added, FAR
-missing, Parsek other version.`, and a count for what does not fit. Before that it says what is known of their
+missing, Parsek other version.`, and a count for what does not fit. Before them `Parsek's test tools ran in this
+game.` where they did (multiplayer R3E-15). Before that it says what is known of their
 shared files (multiplayer R6-06): `Files in Ana's folder were changed: a file is not what it was. The last good share
 counts.` (or `one share has two versions, as from two computers`, `the newest share is gone`, `two shares do not fit
 together`), `Saw another version of Bogdan's share 5 than you.` and `Plays with a newer Parsek: update yours to see

@@ -322,10 +322,23 @@ namespace Parsek
                 return null;
             }
             if (!fresh && current != null && RaceGate.SameLink(current.Link, RaceGate.CurrentLink))
+            {
+                TakeFactsOfSave(current);
                 return current;
+            }
             RaceSession opened = RaceSession.Open(RaceGate.CurrentLink, RaceFolder.ForCurrentSave());
             opened.Attach();
             return opened;
+        }
+
+        /// <summary>
+        /// Adds what the loaded save knows of the player's game to what this game knows. Once as the race module
+        /// loads and again after the load, for the same reason as the switch: the reset in between forgets it.
+        /// </summary>
+        internal static void TakeFactsOfSave(RaceSession session)
+        {
+            if (session.TestToolingInSave)
+                FactCapture.NoteTestTooling("in-save");
         }
 
         /// <summary>

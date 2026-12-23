@@ -43,6 +43,7 @@ namespace Parsek
                 // Null in a headless host alone.
                 Mods = AssemblyLoader.loadedAssemblies == null ? null : ReadMods(),
                 Difficulty = parameters == null ? null : ReadDifficulty(parameters),
+                TestTooling = FactCapture.TestToolingUsed,
             };
         }
 

@@ -42,6 +42,7 @@ namespace Parsek
         internal const string NodeMissionName = "MISSION";
         internal const string NodeDisclosure = "DISCLOSURE";
         internal const string NodeSaveMark = "SAVE_MARK";
+        internal const string KeyTestTooling = "testTooling";
         internal const string NodeSeen = "SEEN";
         internal const string NodeSeenRival = "RIVAL";
         internal const string KeyId = "id";
@@ -112,6 +113,7 @@ namespace Parsek
             ConfigNode disclosure = node.GetNode(NodeDisclosure);
             read.Game.Mods = disclosure?.GetNode(RaceManifestCodec.NodeModList);
             read.Game.Difficulty = disclosure?.GetNode(RaceManifestCodec.NodeDifficulty);
+            read.Game.TestTooling = disclosure?.GetValue(KeyTestTooling) == bool.TrueString;
             standing = read;
             return true;
         }

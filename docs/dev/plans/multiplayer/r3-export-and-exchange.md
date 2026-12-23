@@ -1214,7 +1214,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   seen. Both nodes are optional: a standing without them says nothing. (Owner, 2026-11-15: a player
   may change their own difficulty mid-game; nothing is blocked and a mark names the changed settings,
   R6-05; apart from the progression settings, which are locked, R1-21 / design 7.12.)
-- **Change, second half (open, waits for R3E-08):** `testTooling` from
+- **Change, second half (built 2026-12-23, branch `mp/r3e-15b-race-facts`):** `testTooling` from
   `FactCapture.TestToolingUsed` (key `testTooling`, member `TestToolingUsed`, OV-28 / OV-32; R4 adds
   nothing to the wire). Persistence: a race facts child
   (`RACE_FACTS { testTooling }`, later R3E-09's `DEBUG_COMPLETION` rows), an `IRaceScenarioChild`
@@ -1227,6 +1227,15 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   `IRaceScenarioChild` handler, so it first closes R1-03's open point: `ParsekRaceScenario.OnLoad`
   clears `held` before the handlers run, and a handler that throws would let the next save overwrite
   its child with half-loaded facts.
+- **As built, second half:** the child is `RaceCore/RaceFactsNode.cs`. `FactCapture` has no restore member:
+  `ParsekRaceBoot.TakeFactsOfSave(session)` notes the save's fact through `NoteTestTooling`, once as the race
+  module loads and once more in the host's pass after the load, so it holds in both module orders. The union
+  row covers every in-session load, the revert and the scene change too: `FactCapture` lives on through all of
+  them, and only a cold load empties it (F9 is one). The unannounced backwards load, which only a harness
+  reaches, is a union as well, not the save's own copy. A child whose handler throws holds the whole node
+  (`Mark held verbatim: reason=child-failed`). R3E-09's rows go into the same class; the node keeps what it
+  does not know. The standing gets the value as the exchange of a scene begins, like the difficulty, so tools
+  that first run in a scene are shared from the next one on.
 - **Proof:** first half: `RaceSyncExportTests` (both lists shared and read back, a change of either
   shared once with its own time), `StandingCodecTests` (a standing without them), `RaceDifficultyTests`
   (the keys and their order), `RaceDisclosureTests`. Second half: the facts child round trips

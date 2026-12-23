@@ -98,11 +98,23 @@ namespace Parsek.Tests
             };
         }
 
-        private static void LoadRaceModule()
+        /// <param name="facts">The save's race facts say that test tools ran in it.</param>
+        private static ParsekRaceScenario LoadRaceModule(bool facts = false)
         {
             var scenario = new ParsekRaceScenario();
             scenario.OnAwake();
-            scenario.OnLoad(RaceLinkCodecTests.BuildLinkNode());
+            ConfigNode node = RaceLinkCodecTests.BuildLinkNode();
+            if (facts)
+                node.AddNode("RACE_FACTS").AddValue("testTooling", "True");
+            scenario.OnLoad(node);
+            return scenario;
+        }
+
+        private static string FactsIn(ParsekRaceScenario scenario)
+        {
+            var saved = new ConfigNode("SCENARIO");
+            scenario.OnSave(saved);
+            return saved.GetNode("RACE_FACTS")?.GetValue("testTooling");
         }
 
         /// <summary>The race host's pass one frame after a load.</summary>
@@ -262,6 +274,44 @@ namespace Parsek.Tests
             AfterLoad(Facts(race: true, inert: true));
             AfterLoad(Facts(race: true));
             Assert.True(FactCapture.TestToolingUsed);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void ASaveInWhichTestToolsRan_IsStillMarkedInALaterGame_WhicheverModuleTheSaveNamesFirst(bool raceModuleFirst)
+        {
+            ParsekRaceScenario scenario = null;
+            if (raceModuleFirst)
+                scenario = LoadRaceModule(facts: true);
+            ParsekScenario.ResetSaveScopedSessionState("boot");
+            if (!raceModuleFirst)
+                scenario = LoadRaceModule(facts: true);
+            // Saved between the load and the host's pass.
+            Assert.Equal("True", FactsIn(scenario));
+            AfterLoad(Facts(race: true));
+            Assert.True(FactCapture.TestToolingUsed);
+            Assert.True(RaceInstallFacts.ReadRunning().TestTooling);
+            Assert.Null(FactCapture.LiveTestTooling());
+            Assert.Equal("True", FactsIn(scenario));
+        }
+
+        [Fact]
+        public void ARewindToBeforeTheTestToolsRan_KeepsTheMark_AndAColdLoadOfThatSaveDoesNot()
+        {
+            LoadRaceModule(facts: true);
+            AfterLoad(Facts(race: true));
+            ParsekRaceScenario rewound = LoadRaceModule();
+            AfterLoad(Facts(race: true));
+            Assert.True(FactCapture.TestToolingUsed);
+            Assert.Equal("True", FactsIn(rewound));
+
+            ParsekScenario.ResetSaveScopedSessionState("save-file");
+            ParsekRaceScenario older = LoadRaceModule();
+            AfterLoad(Facts(race: true));
+            Assert.False(FactCapture.TestToolingUsed);
+            Assert.False(RaceInstallFacts.ReadRunning().TestTooling);
+            Assert.Null(FactsIn(older));
         }
 
         // ------------------------------------------------------------------ the order in the source

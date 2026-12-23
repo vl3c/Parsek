@@ -13,7 +13,10 @@ namespace Parsek
         /// <summary>The <see cref="RaceDifficulty.Keys"/> with another value.</summary>
         internal readonly List<string> Settings = new List<string>();
 
-        internal bool IsAny => Settings.Count + Mods.Count > 0;
+        /// <summary>Parsek's test tools ran in the player's save.</summary>
+        internal bool TestTooling;
+
+        internal bool IsAny => TestTooling || Settings.Count + Mods.Count > 0;
 
         /// <summary>What one of the two does not say is no difference.</summary>
         /// <param name="standing">Null for a player who has shared nothing yet.</param>
@@ -22,6 +25,7 @@ namespace Parsek
             var found = new RaceDisclosure();
             if (standing == null)
                 return found;
+            found.TestTooling = standing.Game.TestTooling;
             if (standing.Game.Mods != null && race.ModList != null)
                 found.Mods = RaceModDiff.Compare(race.ModList, standing.Game.Mods);
             if (standing.Game.Difficulty == null || race.Difficulty == null)

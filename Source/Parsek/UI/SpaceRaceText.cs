@@ -22,6 +22,7 @@ namespace Parsek
         internal const string NeverShared = "Nothing shared yet.";
         internal const string NoGoodShare = "Nothing that can be used yet.";
         internal const string NewerParsek = " Plays with a newer Parsek: update yours to see everything.";
+        internal const string TestTooling = " Parsek's test tools ran in this game.";
         internal const string FinalBoard = "Final board";
         internal const string FinalBoardHover = "What everybody had shared when the race ended. It decides the race.";
         internal const string BoardNow = "Now";
@@ -285,6 +286,7 @@ namespace Parsek
             text = WithIfItFits(text, FilesChangedSentence(player), 0);
             text = WithIfItFits(text, DisagreesSentence(player), differencesAtLeast);
             text = WithIfItFits(text, player.Notes.NewerParsek ? NewerParsek : null, differencesAtLeast);
+            text = WithIfItFits(text, differs.TestTooling ? TestTooling : null, differencesAtLeast);
             text = WithIfItFits(text, Some("Other settings: ", settings, settings.Count, HoverMost - text.Length - modsAtLeast), 0);
             text = WithIfItFits(text, Some("Other mods: ", mods, modCount, HoverMost - text.Length), 0);
             IReadOnlyList<string> lacking = player.Notes.MissingParts;

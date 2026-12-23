@@ -771,6 +771,18 @@ namespace Parsek.Tests
         // --- what the game runs with ---
 
         [Fact]
+        public void ThatTestToolsRan_IsShared_AndIsAChange()
+        {
+            Assert.False(SessionAt(At(18, 0)).Game.TestTooling);
+            game.TestTooling = true;
+            Standing marked = SessionAt(At(19, 0));
+            Assert.Equal(At(19, 0), marked.ExportedRealTime);
+            Assert.True(marked.Game.TestTooling);
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+        }
+
+        [Fact]
         public void TheModsAndTheDifficulty_AreShared_AndAChangeOfEitherIsShared()
         {
             ConfigNode difficulty = new ConfigNode("DIFFICULTY"), mods = Race.RaceDisclosureTests.Mods("FAR 0.16", "Parsek 1.1.0");

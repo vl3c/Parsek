@@ -2734,11 +2734,13 @@ The player's rules it builds:
 - A `!` stands before the name of a player whose mods or settings are not those the multiplayer game was
   made with, and the hover names them. It blocks nothing and changes no points.
 - Only stock's difficulty settings count, never those of Parsek or another mod.
+- A game in which Parsek's own test tools ever ran says so there too. A rewind to before they ran keeps
+  the mark; loading an older save of that time has none, as that game never saw them (branch
+  `mp/r3e-15b-race-facts`).
 
-Owed: that the test tools ran in the save (with R3E-08, PR 3520), the milestones completed from the debug menu
-(R3E-09), parts this game does not have and a newer Parsek (R6-06, after the import).
+Owed: the milestones completed from the debug menu (R3E-09).
 
-Gates: `RaceDisclosureTests`, `RaceSyncExportTests`, `StandingCodecTests`, `RaceDifficultyTests`.
+Gates: `RaceFactsNodeSaveRoundTripTests`, `RaceScenarioChildTests`, `RaceDisclosureTests`, `RaceSyncExportTests`, `StandingCodecTests`, `RaceDifficultyTests`.
 
 ## MP-RACE-END: the Space Race window and a message name the winner when the end date has passed [BUILT 2026-12-23, branch `mp/r6-07-final-board`; multiplayer R6-07, R6-08, design 7.10, 7.13]
 
@@ -2966,9 +2968,8 @@ Decided in it:
   quickload in a race changes nothing and logs nothing. During a Mission Rewatch it stays armed;
   the return is a Cold load of the save made before the visit.
 
-Owed: R3E-15 (facts restored before the Cold reset), under R3E-06 "As built" in
-`docs/dev/plans/multiplayer/r3-export-and-exchange.md`. The command seam, armed before any save is
-loaded, is settled by MP-TOOL-CAPTURE.
+The command seam, armed before any save is loaded, is settled by MP-TOOL-CAPTURE; the facts restored before
+the Cold reset by R3E-15 (`ParsekRaceBoot.TakeFactsOfSave`, asked again after the load).
 
 Gates: `FactCaptureTests` (with the order in the source), `SaveScopedSessionResetTests`,
 `GrepAuditTests.RaceNoWriter_EverySaveLifetimeTypeIsDenied`.
@@ -2997,7 +2998,7 @@ Decided in it:
 
 Owed: the first flight of the in-game category `RaceFacts` (lane RACE-20 for the single-player half,
 RACE-10 for the race half, not yet written); R3E-09 (the stock cheat switches, the debug actions and
-the save marks); R3E-15 (keeping `TestToolingUsed` in the save).
+the save marks). R3E-15 keeps `TestToolingUsed` in the save.
 
 Gates: `ToolUseDecisionTests`, `ToolUseCaptureTests`, `FactCaptureTests`, `ToolUseFactTests`,
 `TreeCommitServiceUnitTests`, `SplitRuleFrozenProofTests`.

@@ -77,6 +77,7 @@ namespace Parsek.Tests
             Assert.Equal("unwatched  99.5", Text(Assert.Single(s.SaveMarks)));
             Assert.Null(s.Game.Mods);
             Assert.Null(s.Game.Difficulty);
+            Assert.False(s.Game.TestTooling);
         }
 
         private static string Text(StandingMark mark)

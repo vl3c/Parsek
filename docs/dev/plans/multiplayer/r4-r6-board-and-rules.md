@@ -1010,8 +1010,8 @@ Carries R6-06 (2026-12-22).
   the name (before, because a long name is cut at its end), and the hover of the name adds `Other
   settings: reentry heat, CommNet.` and `Other mods: MechJeb2 added, FAR missing, Parsek other
   version.` within the strip's 248 characters, the rest as a count. The names of the settings are
-  `UI/RaceSettingNames.cs`. Test tooling, the debug completions and R6-06 are open: they wait for
-  R3E-08, R3E-09 and R3E-18.
+  `UI/RaceSettingNames.cs`. Test tooling came with R3E-15's second half (`Parsek's test tools ran in this
+  game.`, before the settings; the `! ` too). The debug completions are open: they wait for R3E-09.
 - **Size:** S. **Depends on:** R4-10, R6-01, R3E-15 (the `DISCLOSURE` block). **PC:** no.
   **Risk:** low.
 
