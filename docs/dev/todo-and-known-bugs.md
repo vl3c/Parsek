@@ -30,6 +30,51 @@ When referencing prior item numbers from source comments or plans, consult the r
 - Fix: `GhostMapPresence.RefillVesselIdTable`, called by the `buildVesselsList` prefix, which stock's Start runs right after that load, puts the missing rows back and logs `Ghost map vessels put back into KSP's vessel id table: added=`.
 - Proof owed: V20T again (it requires that line and the measured crossing), and the Tracking Station lanes whose ghosts were invisible to the pass before.
 
+## REAIM-AEROCAPTURE-ARRIVAL-JUMP: a looped ship that brakes in another planet's air and stays in orbit jumps at the edge of that planet's space [FILED 2026-12-23 from weakness W3g (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), step S5 of track S; BUILT 2026-12-23, its flight owed]
+
+- Was: the loop is aimed and the pass goes over its recorded ground, but the orbit-arrival turn declines (`landing`) and so did the landing turn (`not-landing`), so the ship and its map line jumped one SOI radius (47,922 km at Duna) at the edge, in every window.
+- Fix: the landing turn takes it (`Reaim/OrbitArrivalTurn.AirPass.cs`). The clock waits the window's turn at the edge, the pass replays over its recorded ground, and the approach, the coasts between passes and the captured orbit turn by the same angle and meet it. The later rows of the ship after a cut at the pass are landing pieces. Trace of the two answers and every shape: `docs/dev/plans/plan-reaim-moon-launch.md` section 9.
+- Also fixed: after an air pass the re-timer cut whole revolutions of the parking orbit, which moved the planet under everything flown over the ground later. A flight stored in one row that captures in the air, circles and then lands was 2,169 km off its place at the next burn (a flight cut at the pass by the current commit rules was not). A parking orbit flown before the pass was cut too, and the ghost stepped 452 km into and out of its capture burn (review, fixed 2026-12-23). A parking orbit on either side of a pass is played whole (`MissionLoopUnitBuilder.AirPass.cs`).
+- Log: `landing turn ELIGIBLE` ends with ` airPassUT=<recorded UT>` for this shape; the one new decline is `cut-at-target` (the loop had no room for the whole parking orbit).
+- Tests: `ReaimTurnedArrivalBurnTests.AirPass` (synthetic and recorded flights, windows 0 to 5: the gap at the edge, before, in and after each pass, the map legs, the capture burn before a first parking orbit, the whole parking orbits, a dropped heat shield and stage), `LandingTurnTests.AirPass` (the gate), `ReaimMoonLaunchTests`.
+- Not covered, all keep the old look: a flight that landed there and lifted off again, a low pass over a planet with no air, a pass of a moon of the target, a flight straight from the Mun or Minmus (not aimed when it touches air or ground at the target).
+- Left: the recorded flight, lane B17A (`B17A-duna-aerocapture-orbit`, written 2026-12-23, never flown: the DD1 brakes at the edge of Duna's sphere, passes at 20.5 km with the engine off and lifts its periapsis), its harvest as `duna-aerocapture-recorded`, then the loop lane. The corridor and what the loop lane must stop at and pin: plan section 9.
+
+---
+
+## ~~REAIM-LANDING-CAPTURE-BURN-STEP: a looped ship that brakes into orbit with its engine, circles and then lands steps hundreds of km into and out of that braking burn~~ FIXED 2026-12-23, a recorded flight owed [FILED 2026-12-23, found beside REAIM-AEROCAPTURE-ARRIVAL-JUMP; missions, re-aim, medium]
+
+- Was: the re-timer cuts whole revolutions of the parking orbit so that the planet stands right for the landing. Until that cut ends the planet is too far on by the time cut, and the capture burn before it is recorded over the ground, while the orbits on both sides of it are turned for the landing.
+- How common: of the about 28 re-aimed missions on the committed fixtures, two cut a parking orbit at the target (`duna-park-recorded`, 7,993 s, and `interbody-route-recorded`, 20,304 s). Both time their landing on the descent trigger and never draw their capture burn at that time. The recorded direct landings (Duna, Eve) circle less than twice: no cut, no step. So no recorded flight shows it; a player who circles more than two or three times before landing gets it in every window.
+- Measured on the synthetic Kerbin to Duna flight (capture burn at 80 km, 6.5 revolutions, landing; `keepRevs=1/6 cutLen=52990s`), windows 0 to 5: 452 km off on either side of the burn's middle before, at most 6.5 m now; the descent and touchdown at most 9 m from the recorded ground, the join at the edge 5 m. The loop is as long as it was. The map leg was on its orbits before too (under 20 m): it hangs between the two.
+- Fix: the mirror of REAIM-CUT-PARKING-BURN-OFF-ORBIT. What is recorded between the arrival and the end of the last cut is turned back by the time still to be cut (`LaunchCutClock.ArrivalCut`, decided once per loop in `GhostPlaybackLogic.DecideArrivalCutShift`); the flight ghost, the position read, the far camera, the map, the Tracking Station and the Space Center all read that one clock. A stage dropped before the cut goes with the ship.
+- Keeps the old look, with the reason in the log: something that touches the ground or the air of the target or one of its moons before the cut stays on its recorded ground (`ground-before-cut`; low flight over an airless body counts), a landing on the descent trigger (`descent-trigger`), a loop that does not wait for the ground (`no-rotation-hold`).
+- Log: `[Reaim] MissionLoopUnit: mission='..' target parking orbit cut by <s>s: recorded samples before it shifted to stay on their orbit from arrival=<UT>` (or `drawn as before (<reason>)`) once per build, and `[Engine] target side before a cut parking orbit: #<i> rec=.. cycle=<n> bodyFixedShift=<s>s` when a ghost first takes it.
+- Tests: `ReaimTurnedArrivalBurnTests.CaptureBurn`, the `ParkThenLands` rows of `ReaimTurnedArrivalBurnTests.AirPass`, `LaunchCutShiftTests`; `ReaimLandingCensusTests` unchanged.
+- Left, the live proof: no fixture has the shape, V49M, V3L and V3L2 included. The recorded flight is lane B17P (`B17P-duna-long-park-landing`, written 2026-12-23, never flown): B17L with the park raised from 5,700 to 360,000 s. The 30,000 s named here before would have cut nothing: the flown parks are 864 to 1,220 km up, two revolutions at most in that time, and the re-timer may keep ten. Then harvest `duna-long-park-landing-recorded` and write the loop lane that watches from the arrival through the capture burn and requires both log lines above (plan `plan-reaim-moon-launch.md` section 9).
+- Left, seen beside it and not changed: a stage dropped at the capture still keeps the landing from turning (`debris-before-loiter-cut`), and in a window that does not turn the ghost stands still through its capture burn (a short stop, not a jump). By reading only, not measured: on a target with no air, a capture burn low enough to be recorded as `Approach` counts as the first part over the ground, so the clock would be set for the burn and not for the landing after the cut.
+---
+
+## ~~LAUNCH-PIECE-PROBE-MAP-LINE-UNTURNED: a probe that separated at launch is drawn on its recorded orbit on the map while its ghost flies the turned one~~ FIXED 2026-12-23 [FILED 2026-12-23 from flight IR-5 `2026-12-23_0815`; map, re-aim, low]
+
+- Seen: `launch piece turned: piece=5ca48c99 window=0 psi=36.0 segments=46`, then the Warn `PhaseFactory: parent-anchored child ... handed a re-aimed segment override`. The probe's map orbit and icon stood 36 degrees off its flight.
+- Cause: `MapRender/PhaseFactory.BuildPhaseChain` refused every replaced orbit list for a recording with a `ParentAnchorRecordingId` (a guard against drawing a solved Sun arc for such a child). Since the launch pieces turn, a separated probe is handed its own orbits turned. The phase chain is what the frame driver bakes on the map vessel, so both the flight map and the Tracking Station were wrong; `ChainAssembler` kept the turned list, which is also a `factory-parity` mismatch.
+- Fix: the guard lets a list through that is the recording's own, segment for segment, with only orbits not about the Sun turned (`PhaseFactory.IsOwnListTurned`; a turned launch piece and a turned later piece alike). Anything else is refused with the same Warn.
+- Only in this unreleased version (turned launches are new in it), so no CHANGELOG line.
+- Tests: `ReaimLaunchPieceTests.ASeparatedProbesMapOrbit_TurnsWithItsFlight_OnBothMaps` (the frame driver both scenes run, three recorded probes in two fixtures, windows 0 to 5), `PhaseFactoryTests.ParentAnchoredChild_TakesItsOwnTurnedOrbits_AndNoGeneratedList`.
+- Left: a flight that shows it (IR-5 again: the `launch piece turned: piece=5ca48c99` line and no `handed a re-aimed segment override` Warn).
+
+---
+
+## ~~WATCH-PICKS-ENDED-LOOP-ROW~~: Watch on a looped mission far away followed a part of the flight that was over [FOUND and FIXED 2026-12-23, lane V49G; far watch, missions, medium]
+
+- What happened: a looped flight in several rows, far from the ship. Watch started after the first rows were over could take one of them: the camera went to a hidden ghost and showed nothing (V49G `2026-12-23_0924`: two of three watches took #1, the climb, over since minutes or months; every sample skipped).
+- Cause: product, not only the lane. A ghost far away has its visuals unloaded and keeps an empty state. When its row left the loop's window the engine dropped only ghosts with visuals, so the empty state stayed until the next cycle, and `WatchModeController.HasActiveGhost` reads it as a live ghost. The Missions window's Watch, the supply route's and the lane verb's `tree=` pick all take the first row that has one.
+- Fix: a row hidden outside its window, or before its first sample, gives up its state with or without visuals (`GhostPlaybackEngine.ShouldDropHiddenUnitMemberGhost`); the watched row keeps its own. No watch rule changed.
+- Tests: `LoopFallEndTests.Hidden_AGhostWithItsVisualsUnloaded_GivesUpItsState`. In the game: V49G `2026-12-23_1045` took the flying row #2 in its watch of the burn (and in the one at Duna); the lane requires that second watch on `rec=#2` and forbids a watch with `samples=0`.
+
+---
+
 ## SPLIT-OFF-OPEN-FLAP-WRONG-SIDE: a flap already open on a ship that splits off and is flown at once may replay opened to the other side [taken over 2026-12-23 from PART-PACK-SUPPORT, "still open" there; code reading, not reproduced; ghosts, low]
 
 The start, rails-span and promotion events carry the signed deploy angle of an open flap or airbrake; the start of a split-off ship's own recording writes no such event, so its replay keeps the side the part's config names. Reproduce it first with a failing test. History: `done/todo-and-known-bugs-v13.md`, PART-PACK-SUPPORT.
@@ -52,6 +97,15 @@ Each fix below is on main with unit tests, and no flight log of the 2,159 runs a
 | ROUTE-LONG-LAST-STAY-CUTS-HOP | a route whose last stay is longer than the hop to it; needs a recorded flight of that shape | both stops deliver in one run |
 | REWATCH-EVA-GHOST-HOVER, REWATCH-LANDER-GHOST-FLOATS | LT-1, which needs the PC to itself (GGH-1 and GGH-2 are green) | the `Pipeline-Terrain` batch passes |
 | STAND-IN-WHO-FLEW-IS-DELETED | `GUI-28-census-stock-screens`, which needs the mouse and an empty machine | the lane passes |
+
+---
+
+## SECOND-LEVEL-RUNWAY-NAME-IS-NOT-A-LAUNCH-SITE: a plane standing on a career's second-level runway is not known to stand on a launch site [FILED 2026-12-23 from the measuring flight of RUNWAY-CIRCLE-MISSES-LOWER-LEVEL-START-SPOTS; name measured, effect from code reading, not flown; supply routes, career, low]
+
+- Measured (`2026-12-23_1141`, stock-minimal): a ship rolled out on the second level of the Runway has `landedAt = KSC_Runway_09`; on the first and third level it is `Runway`.
+- `LaunchSiteRegistry.StockNames` knows only `Runway`, so `FlightRecorder.ResolveLandedAtLaunchSite` answers null there.
+- Expected effect: a plane that reads LANDED instead of PRELAUNCH (wheels, after a revert or a reload) and is recorded from that runway gets no launch site, so a supply route made from the flight does not count as starting at the Space Center. A fresh launch is not affected (`prelaunch` / `fresh-rollout` gates).
+- Next step: confirm it with a wheeled craft on a second-level runway, reload, record; then read the name as `Runway`.
 
 ---
 
@@ -450,42 +504,6 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## REAIM-AEROCAPTURE-ARRIVAL-JUMP: a looped ship that brakes in another planet's air and stays in orbit jumps at the edge of that planet's space [FILED 2026-12-23 from weakness W3g (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), step S5 of track S; BUILT 2026-12-23, its flight owed]
-
-- Was: the loop is aimed and the pass goes over its recorded ground, but the orbit-arrival turn declines (`landing`) and so did the landing turn (`not-landing`), so the ship and its map line jumped one SOI radius (47,922 km at Duna) at the edge, in every window.
-- Fix: the landing turn takes it (`Reaim/OrbitArrivalTurn.AirPass.cs`). The clock waits the window's turn at the edge, the pass replays over its recorded ground, and the approach, the coasts between passes and the captured orbit turn by the same angle and meet it. The later rows of the ship after a cut at the pass are landing pieces. Trace of the two answers and every shape: `docs/dev/plans/plan-reaim-moon-launch.md` section 9.
-- Also fixed: after an air pass the re-timer cut whole revolutions of the parking orbit, which moved the planet under everything flown over the ground later. A flight stored in one row that captures in the air, circles and then lands was 2,169 km off its place at the next burn (a flight cut at the pass by the current commit rules was not). A parking orbit flown before the pass was cut too, and the ghost stepped 452 km into and out of its capture burn (review, fixed 2026-12-23). A parking orbit on either side of a pass is played whole (`MissionLoopUnitBuilder.AirPass.cs`).
-- Log: `landing turn ELIGIBLE` ends with ` airPassUT=<recorded UT>` for this shape; the one new decline is `cut-at-target` (the loop had no room for the whole parking orbit).
-- Tests: `ReaimTurnedArrivalBurnTests.AirPass` (synthetic and recorded flights, windows 0 to 5: the gap at the edge, before, in and after each pass, the map legs, the capture burn before a first parking orbit, the whole parking orbits, a dropped heat shield and stage), `LandingTurnTests.AirPass` (the gate), `ReaimMoonLaunchTests`.
-- Not covered, all keep the old look: a flight that landed there and lifted off again, a low pass over a planet with no air, a pass of a moon of the target, a flight straight from the Mun or Minmus (not aimed when it touches air or ground at the target).
-- Left: the recorded flight, lane B17A (`B17A-duna-aerocapture-orbit`, written 2026-12-23, never flown: the DD1 brakes at the edge of Duna's sphere, passes at 20.5 km with the engine off and lifts its periapsis), its harvest as `duna-aerocapture-recorded`, then the loop lane. The corridor and what the loop lane must stop at and pin: plan section 9.
-
----
-
-## ~~REAIM-LANDING-CAPTURE-BURN-STEP: a looped ship that brakes into orbit with its engine, circles and then lands steps hundreds of km into and out of that braking burn~~ FIXED 2026-12-23, a recorded flight owed [FILED 2026-12-23, found beside REAIM-AEROCAPTURE-ARRIVAL-JUMP; missions, re-aim, medium]
-
-- Was: the re-timer cuts whole revolutions of the parking orbit so that the planet stands right for the landing. Until that cut ends the planet is too far on by the time cut, and the capture burn before it is recorded over the ground, while the orbits on both sides of it are turned for the landing.
-- How common: of the about 28 re-aimed missions on the committed fixtures, two cut a parking orbit at the target (`duna-park-recorded`, 7,993 s, and `interbody-route-recorded`, 20,304 s). Both time their landing on the descent trigger and never draw their capture burn at that time. The recorded direct landings (Duna, Eve) circle less than twice: no cut, no step. So no recorded flight shows it; a player who circles more than two or three times before landing gets it in every window.
-- Measured on the synthetic Kerbin to Duna flight (capture burn at 80 km, 6.5 revolutions, landing; `keepRevs=1/6 cutLen=52990s`), windows 0 to 5: 452 km off on either side of the burn's middle before, at most 6.5 m now; the descent and touchdown at most 9 m from the recorded ground, the join at the edge 5 m. The loop is as long as it was. The map leg was on its orbits before too (under 20 m): it hangs between the two.
-- Fix: the mirror of REAIM-CUT-PARKING-BURN-OFF-ORBIT. What is recorded between the arrival and the end of the last cut is turned back by the time still to be cut (`LaunchCutClock.ArrivalCut`, decided once per loop in `GhostPlaybackLogic.DecideArrivalCutShift`); the flight ghost, the position read, the far camera, the map, the Tracking Station and the Space Center all read that one clock. A stage dropped before the cut goes with the ship.
-- Keeps the old look, with the reason in the log: something that touches the ground or the air of the target or one of its moons before the cut stays on its recorded ground (`ground-before-cut`; low flight over an airless body counts), a landing on the descent trigger (`descent-trigger`), a loop that does not wait for the ground (`no-rotation-hold`).
-- Log: `[Reaim] MissionLoopUnit: mission='..' target parking orbit cut by <s>s: recorded samples before it shifted to stay on their orbit from arrival=<UT>` (or `drawn as before (<reason>)`) once per build, and `[Engine] target side before a cut parking orbit: #<i> rec=.. cycle=<n> bodyFixedShift=<s>s` when a ghost first takes it.
-- Tests: `ReaimTurnedArrivalBurnTests.CaptureBurn`, the `ParkThenLands` rows of `ReaimTurnedArrivalBurnTests.AirPass`, `LaunchCutShiftTests`; `ReaimLandingCensusTests` unchanged.
-- Left, the live proof: no fixture has the shape, V49M, V3L and V3L2 included. The recorded flight is lane B17P (`B17P-duna-long-park-landing`, written 2026-12-23, never flown): B17L with the park raised from 5,700 to 360,000 s. The 30,000 s named here before would have cut nothing: the flown parks are 864 to 1,220 km up, two revolutions at most in that time, and the re-timer may keep ten. Then harvest `duna-long-park-landing-recorded` and write the loop lane that watches from the arrival through the capture burn and requires both log lines above (plan `plan-reaim-moon-launch.md` section 9).
-- Left, seen beside it and not changed: a stage dropped at the capture still keeps the landing from turning (`debris-before-loiter-cut`), and in a window that does not turn the ghost stands still through its capture burn (a short stop, not a jump). By reading only, not measured: on a target with no air, a capture burn low enough to be recorded as `Approach` counts as the first part over the ground, so the clock would be set for the burn and not for the landing after the cut.
----
-
-## ~~LAUNCH-PIECE-PROBE-MAP-LINE-UNTURNED: a probe that separated at launch is drawn on its recorded orbit on the map while its ghost flies the turned one~~ FIXED 2026-12-23 [FILED 2026-12-23 from flight IR-5 `2026-12-23_0815`; map, re-aim, low]
-
-- Seen: `launch piece turned: piece=5ca48c99 window=0 psi=36.0 segments=46`, then the Warn `PhaseFactory: parent-anchored child ... handed a re-aimed segment override`. The probe's map orbit and icon stood 36 degrees off its flight.
-- Cause: `MapRender/PhaseFactory.BuildPhaseChain` refused every replaced orbit list for a recording with a `ParentAnchorRecordingId` (a guard against drawing a solved Sun arc for such a child). Since the launch pieces turn, a separated probe is handed its own orbits turned. The phase chain is what the frame driver bakes on the map vessel, so both the flight map and the Tracking Station were wrong; `ChainAssembler` kept the turned list, which is also a `factory-parity` mismatch.
-- Fix: the guard lets a list through that is the recording's own, segment for segment, with only orbits not about the Sun turned (`PhaseFactory.IsOwnListTurned`; a turned launch piece and a turned later piece alike). Anything else is refused with the same Warn.
-- Only in this unreleased version (turned launches are new in it), so no CHANGELOG line.
-- Tests: `ReaimLaunchPieceTests.ASeparatedProbesMapOrbit_TurnsWithItsFlight_OnBothMaps` (the frame driver both scenes run, three recorded probes in two fixtures, windows 0 to 5), `PhaseFactoryTests.ParentAnchoredChild_TakesItsOwnTurnedOrbits_AndNoGeneratedList`.
-- Left: a flight that shows it (IR-5 again: the `launch piece turned: piece=5ca48c99` line and no `handed a re-aimed segment override` Warn).
-
----
-
 ## REAIM-MOON-LAUNCH: a looped mission from the Mun or Minmus to another planet is not aimed, or is aimed with its start out of place [FILED 2026-12-22 from weakness W3a (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), step S5 of track S; BUILT 2026-12-22 for flights that start in orbit round the Mun or Minmus and from the Mun's ground, 2026-12-23 from Minmus's ground (on, turned with the ground since the same day; loop lane V49G green 2026-12-23); loop lanes V49M / V49K / V50M green 2026-12-23; no jump at Kerbin's edge from the Mun and from Minmus orbit BUILT 2026-12-23 and flown clean the same day; missions, re-aim, medium]
 
 - Owner ruling 2026-12-22: a looped ship from Minmus leaves "when Minmus is back in place" (up to 25 days off the best day, one launch per window).
@@ -510,15 +528,6 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 - Also found (W3g): a looped aerocapture is aimed and keeps its ground, but neither turn took it (`landing`, then `not-landing`). Fixed 2026-12-23, see REAIM-AEROCAPTURE-ARRIVAL-JUMP.
 - Tests: `MoonLaunchTiltReadTests` (every reader of a tilted turn beside an independent sum), `AxisTurnTests` (the rotation itself), `ReaimMoonTurnTests` (the turned launches: the joins at the moon, Kerbin and Duna, every clock reader, the burns, the pad on the Mun, the declined units and windows bit for bit), `ReaimMoonLaunchLoopTests` (the recorded flights, windows 0 to 20, and the planner's rules), `MoonGroundLoopFixtureTests` (the recorded flight from Minmus's ground, windows 0 to 20, turned and with the turn off), `ReaimMoonLaunchTests` (synthetic flights, `Generators/MoonLaunchFixture`: timed or declined with its reason, the root body as the game names it, the descent trigger per window, the planner table, the W3g answers, the wait round Minmus window by window in every clock reader), `LoneMoonHoldInGameTest` (the same reading against the live bodies), `ReaimLandingCensusTests` (every fixture's unit), `MoonLaunchLaneSpecTests` (the lanes' stops and log patterns).
 - Flown on the turned launches 2026-12-23: V50M `_0630`, V49M `_0640`, V49K `_0643`, each PARSEK-FAIL on one thing only: Kerbin's edge read `unmeasured`, because the lanes stopped 20,600 s apart around it and the census measures a re-aimed crossing within 600 s. No jump was read and none was ruled out; the stops were moved. The three on 9ae535b76f: V50M `2026-12-23_0806` and V49K `_0813` PASS, V49M `_0810` red on the capture-burn line alone (REAIM-MAP-LEG-TURN-LEFTOVERS) and PASS `_0827`; all fifteen crossings clean, Kerbin's edge at 8.3 to 24.3 km on both launches (it was 84,160 km).
-
----
-
-## ~~WATCH-PICKS-ENDED-LOOP-ROW~~: Watch on a looped mission far away followed a part of the flight that was over [FOUND and FIXED 2026-12-23, lane V49G; far watch, missions, medium]
-
-- What happened: a looped flight in several rows, far from the ship. Watch started after the first rows were over could take one of them: the camera went to a hidden ghost and showed nothing (V49G `2026-12-23_0924`: two of three watches took #1, the climb, over since minutes or months; every sample skipped).
-- Cause: product, not only the lane. A ghost far away has its visuals unloaded and keeps an empty state. When its row left the loop's window the engine dropped only ghosts with visuals, so the empty state stayed until the next cycle, and `WatchModeController.HasActiveGhost` reads it as a live ghost. The Missions window's Watch, the supply route's and the lane verb's `tree=` pick all take the first row that has one.
-- Fix: a row hidden outside its window, or before its first sample, gives up its state with or without visuals (`GhostPlaybackEngine.ShouldDropHiddenUnitMemberGhost`); the watched row keeps its own. No watch rule changed.
-- Tests: `LoopFallEndTests.Hidden_AGhostWithItsVisualsUnloaded_GivesUpItsState`. In the game: V49G `2026-12-23_1045` took the flying row #2 in its watch of the burn (and in the one at Duna); the lane requires that second watch on `rec=#2` and forbids a watch with `samples=0`.
 
 ---
 
