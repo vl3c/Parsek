@@ -41,6 +41,7 @@ namespace Parsek
                 "ContractCancelConversionCause", "ContractParameterConversionCause", "ScienceSubjectConversionCause",
                 "SurveyConversionCause", "PartPurchaseConversionCause", "PartUpgradeConversionCause" },
                 "strategy currency conversions"),
+            (new[] { "SpecificVesselTargetSearch" }, "contracts about a returned vessel"),
             (new[] { "Contract", "MissionControl" }, "contract reservations"),
             (new[] { "Strategy", "Administration" }, "strategy reservations"),
             (new[] { "Kerbal", "Crew", "AstronautComplex", "ActiveCrewCount", "FlightEvaSpawn" }, "crew reservations"),

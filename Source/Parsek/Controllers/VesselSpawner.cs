@@ -489,6 +489,8 @@ namespace Parsek
                 CrewFlightLogSnapshot.RestoreForSpawnLive(spawnNode, "SpawnAtPosition");
 
                 GameEvents.onNewVesselCreated.Fire(pv.vesselRef);
+                ContractVesselIdentity.OnVesselSpawned(spawnNode.GetValue("pid"), pv.vesselRef.persistentId,
+                    "SpawnAtPosition");
                 ScanSatProgressAdapter.Instance.OnVesselSpawned(pv.vesselRef, "SpawnAtPosition");
 
                 // #615 P1 review (fourth pass): now that pv.vesselRef has a

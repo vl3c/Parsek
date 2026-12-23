@@ -1147,19 +1147,21 @@ namespace Parsek
 
         /// <summary>
         /// Writes the <c>VESSEL_NAMES</c> node into the ParsekScenario node (design 6.4): the
-        /// next seq, every decision, every link row and every dock-absorb row. Nothing is
+        /// next seq, every decision, every link row, every dock-absorb row and every spawn id row. Nothing is
         /// written for a store that never held any of them. Doubles use "R" + InvariantCulture.
         /// </summary>
         internal static void Save(ConfigNode scenarioNode)
         {
             if (scenarioNode == null) return;
             scenarioNode.RemoveNodes(NodeName);
-            if (decisions.Count == 0 && nextSeq <= 1 && links.Count == 0 && dockAbsorbs.Count == 0) return;
+            if (decisions.Count == 0 && nextSeq <= 1 && links.Count == 0 && dockAbsorbs.Count == 0
+                && SpawnIdentityMap.Count == 0) return;
             scenarioNode.AddNode(EncodeNode());
             ParsekLog.Verbose(Tag,
                 "Saved " + NodeName + ": decisions=" + decisions.Count.ToString(CultureInfo.InvariantCulture) +
                 " links=" + links.Count.ToString(CultureInfo.InvariantCulture) +
                 " dockAbsorbs=" + dockAbsorbs.Count.ToString(CultureInfo.InvariantCulture) +
+                " spawnIds=" + SpawnIdentityMap.Count.ToString(CultureInfo.InvariantCulture) +
                 " nextSeq=" + nextSeq.ToString(CultureInfo.InvariantCulture));
         }
 

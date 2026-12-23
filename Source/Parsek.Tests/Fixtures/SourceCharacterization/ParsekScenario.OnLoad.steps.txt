@@ -162,6 +162,8 @@ call SwitchSegmentBuilder.RelinkOrphanSegments
 call CommittedListOptimizer.RunOptimizationPass
 phase crew-auto-unreserve
 phase pending-outside-flight
+phase held-flight-return
+call ParsekScenario.ReturnHeldFlights
 phase sidecar-reconcile
 call ParsekScenario.ReconcileReadableSidecarMirrorsOnLoadIfDisabled
 call DiagnosticsComputation.EmitSceneLoadSnapshot

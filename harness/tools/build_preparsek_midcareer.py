@@ -54,7 +54,16 @@ committed fixture; `--check` rebuilds in memory and diffs.
            5 science taken off the R&D pool and the loadmeta) and the Tracking
            Station upgraded one level. Neither has a ledger row, so the takeover
            files one tech row, one facility row and the science pool's change.
-      The donor's whole `Parsek/` folder is copied verbatim (the save names its
+        4. A pad building repaired in the gap: one `FacilityDestruction` row for
+           GAP_BUILDING appended to the ledger (the save's embedded copy, which is the
+           one a load reads, and `ledger.pgld`) at UT 351.5, before the stamp, while
+           the save keeps the donor's `intact = True`. It is the row Parsek writes
+           when the player demolishes a building at the Space Center (no recording),
+           in the shape `GameAction.SerializeFacilityDestruction` gives it, and the
+           save then says stock repaired it after Parsek's last save. No committed
+           flight destroyed a building, so the row claims none did. The repair's cost
+           is not taken off the pool, as the Tracking Station's is not.
+      The donor's `Parsek/` folder is otherwise copied verbatim (the save names its
       recording). The donor has no vessel, so moving the clock moves no orbit.
 
   `mci-upgrade-career`           <- `cs-career-mc1`    (lane MCI-4)
@@ -131,6 +140,10 @@ GAP_TECH_COST = 5.0
 GAP_FACILITY = "SpaceCenter/TrackingStation"
 GAP_FACILITY_FROM = "0"
 GAP_FACILITY_TO = "0.5"
+GAP_BUILDING = "SpaceCenter/LaunchPad/Facility/Flag"
+GAP_BUILDING_UT = "351.5"
+GAP_BUILDING_ACTION_ID = "act_5b6c1e0f9d7a4c238e41f0a2d9b37c60"
+LEDGER_REL = os.path.join("Parsek", "GameState", "ledger.pgld")
 
 VERBATIM_FILES: Tuple[str, ...] = ("persistent.loadmeta",)
 
@@ -229,6 +242,32 @@ def upgrade_gap_facility(lines: List[str]) -> None:
     set_value(lines, fac, "lvl", GAP_FACILITY_TO)
 
 
+def check_gap_building(sfs_lines: List[str]) -> None:
+    """The donor must have GAP_BUILDING intact: the gap's repair is what the save shows."""
+    building = find_node(sfs_lines, GAP_BUILDING, *scenario_node(sfs_lines, "ScenarioDestructibles"))
+    if building is None or get_value(sfs_lines, building, "intact") != "True":
+        raise SystemExit("gap base's %s is not intact" % GAP_BUILDING)
+
+
+def add_gap_building_row(lines: List[str], donor_ut: str) -> None:
+    """Append GAP_BUILDING's destruction after the last GAME_ACTION of `lines`: the ledger file
+    or the save, whose embedded GAME_STATE/LEDGER copy is the one a load reads."""
+    if any(l.strip() == "facilityId = %s" % GAP_BUILDING for l in lines):
+        raise SystemExit("gap base already has a row for %s" % GAP_BUILDING)
+    start = max(i for i, l in enumerate(lines) if l.strip() == "GAME_ACTION")
+    pad = lines[start][:-len("GAME_ACTION")]
+    end = lines.index(pad + "}", start) + 1
+    last = (start, end)
+    if not float(get_value(lines, last, "ut")) < float(GAP_BUILDING_UT) < float(donor_ut):
+        raise SystemExit("GAP_BUILDING_UT is not between the last row and the donor's clock")
+    block = ["GAME_ACTION", "{", "\tut = %s" % GAP_BUILDING_UT, "\ttype = 16",
+             "\tactionId = %s" % GAP_BUILDING_ACTION_ID,
+             "\tseq = %d" % (int(get_value(lines, last, "seq")) + 1),
+             "\tcseq = %d" % (int(get_value(lines, last, "cseq")) + 1),
+             "\tfacilityId = %s" % GAP_BUILDING, "}"]
+    lines[end:end] = [pad + l for l in block]
+
+
 def build_gap(base_lines: List[str]) -> Tuple[List[str], float]:
     """The reinstall-gap save and its new science pool."""
     lines = retitle(base_lines, REINSTALL_GAP)
@@ -242,6 +281,8 @@ def build_gap(base_lines: List[str]) -> Tuple[List[str], float]:
     set_value(lines, find_node(lines, "FLIGHTSTATE"), "UT", GAP_SAVE_UT)
     new_sci = add_gap_tech(lines)
     upgrade_gap_facility(lines)
+    check_gap_building(lines)
+    add_gap_building_row(lines, stamp)
     return lines, new_sci
 
 
@@ -335,6 +376,10 @@ def expected_files(target: str, base: str, kind: str) -> Dict[str, Optional[byte
             for name in names:
                 full = os.path.join(dirpath, name)
                 files[os.path.relpath(full, base_dir)] = None
+    if kind == "gap":
+        ledger = read_lines(os.path.join(base_dir, LEDGER_REL))
+        add_gap_building_row(ledger, flightstate_ut(base_lines))
+        files[LEDGER_REL] = "\r\n".join(ledger).encode("utf-8")
     if kind == "strip-backup-sentinel":
         files[SENTINEL_NAME] = SENTINEL_TEXT.encode("ascii")
     return files

@@ -189,6 +189,8 @@ namespace Parsek.Tests
                 RecordingsBudget, "Mission warp - no schedule");
             yield return Row(MissionsWindowUI.MissionWarpToDisabledReason(true, true, false, true, false),
                 RecordingsBudget, "Mission warp - launch behind");
+            yield return Row(ForwardJumpLadderGate.HoverText, RecordingsBudget, "Forward / Mission warp - ladder");
+            yield return Row(ForwardJumpLadderGate.HoverText, TimelineBudget, "Timeline forward - ladder");
 
             yield return Row(LogisticsWindowUI.LinkButtonDisabledReason(null),
                 LogisticsBudget, "Logistics link - no partner");

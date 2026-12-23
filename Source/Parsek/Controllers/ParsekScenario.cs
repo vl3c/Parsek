@@ -2563,7 +2563,7 @@ namespace Parsek
                 PendingTreeSlot.PendingTreeStateValue == PendingTreeState.Limbo
                 || PendingTreeSlot.PendingTreeStateValue == PendingTreeState.LimboVesselSwitch;
             bool coldPendingTreeRestoredFromSave = TryRestorePendingTreeNode(
-                node, coldActiveTreeRestoredFromSave);
+                node, coldActiveTreeRestoredFromSave, EarlyLoadKind.Cold);
             OnLoadPhaseLogColdPendingTreeRestore(coldPendingTreeRestoredFromSave);
             // The save's folder membership now lives on the loaded recordings; what stays
             // retained is the membership of recordings this build did not load (written back).
@@ -2724,6 +2724,12 @@ namespace Parsek
                     commitForUninstallGap ? "cold-load uninstall gap" : "cold-load outside-flight",
                     uninstallGap: commitForUninstallGap);
             }
+
+            // A flight an earlier load held because its root could not be read comes back as its
+            // own mission (design-load-restores-the-save.md 4.4). After the outside-flight commit,
+            // which empties the pending slot this uses, and before the shared tail.
+            ctx.Phase = "held-flight-return";
+            ReturnHeldFlights(node, coldLoadedSaveUT, coldClockUT, ctx.UninstallGapArmed != null);
 
             OnLoadFlowTailSweep(ctx);
 
@@ -2987,6 +2993,7 @@ namespace Parsek
             GameEvents.onVesselRecovered.Remove(OnVesselRecovered);
             GameEvents.OnVesselRecoveryRequested.Remove(OnVesselRecoveryRequested);
             GameEvents.onVesselTerminated.Remove(OnVesselTerminated);
+            GameEvents.onVesselWillDestroy.Remove(OnVesselWillDestroyOutsideFlight);
             GameEvents.onVesselSwitching.Remove(OnVesselSwitching);
             GameEvents.OnDifficultySettingsDismiss.Remove(OnDifficultySettingsDismissed);
             // M4b Phase B2: drop the scene-switch escrow-clear subscription on

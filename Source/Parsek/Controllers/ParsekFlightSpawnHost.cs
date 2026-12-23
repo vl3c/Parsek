@@ -2099,6 +2099,14 @@ namespace Parsek
         {
             if (RefuseWhileFarWatch("FastForwardToEventUT"))
                 return;
+            // The click-block of the greyed Warp to button (the kerbal can grab the ladder
+            // while its confirm dialog stands).
+            if (ForwardJumpLadderGate.KerbalOnLadderNow())
+            {
+                ParsekLog.Info("Flight", "FastForwardToEventUT: refused while a kerbal is on a ladder ("
+                    + (label ?? "") + ")");
+                return;
+            }
             double currentUT = Planetarium.GetUniversalTime();
             // Land RewindToLaunchLeadTimeSeconds before the event, matching the Forward button's lead.
             double targetUT = TimeJumpManager.ApplyJumpLead(eventUT, currentUT);
