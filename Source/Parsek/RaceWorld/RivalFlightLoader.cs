@@ -27,6 +27,9 @@ namespace Parsek
         /// largest mission of the committed fixture saves has 17.</summary>
         internal const int MaxTreeFlights = 2000;
         internal const int MaxVesselNameLength = 100;
+        /// <summary>Longest text of any other key, an id or a body's name: the save's reader logs some
+        /// of them whole.</summary>
+        internal const int MaxValueLength = 256;
 
         private static readonly string[] OrbitNumbers =
             { "tOrbInc", "tOrbEcc", "tOrbSma", "tOrbLan", "tOrbArgPe", "tOrbMna", "tOrbEpoch" };
@@ -196,9 +199,10 @@ namespace Parsek
                 }
                 // Asked before the cut: the save's reader would take the first and pass over the rest, no
                 // writer repeats a key, and stock's list copies itself for every ten values it is given.
-                if (HasRepeats(node))
+                string unusable = Unusable(node);
+                if (unusable != null)
                 {
-                    row.Refuse(ReasonUnreadable, "a key twice");
+                    row.Refuse(ReasonUnreadable, unusable);
                     continue;
                 }
                 var cut = new ConfigNode(RaceTreeFile.NodeRecording);
@@ -210,18 +214,31 @@ namespace Parsek
             return withoutRow;
         }
 
-        /// <summary>Whether what is shared of the node holds a key or a child node twice.</summary>
-        private static bool HasRepeats(ConfigNode node)
+        /// <summary>Why what is shared of the node may not go to the save's reader, or null.</summary>
+        private static string Unusable(ConfigNode node)
         {
             HashSet<string> shared = RaceTreeFile.Shared[node.name];
             var seen = new HashSet<string>(StringComparer.Ordinal);
             foreach (ConfigNode.Value value in node.values)
-                if (shared.Contains(value.name) && !seen.Add(value.name))
-                    return true;
+            {
+                if (!shared.Contains(value.name))
+                    continue;
+                if (!seen.Add(value.name))
+                    return "a key twice";
+                if (value.value.Length > MaxValueLength && value.name != "vesselName")
+                    return "a long " + value.name;
+            }
             foreach (ConfigNode child in node.nodes)
-                if (shared.Contains(child.name) && (!seen.Add(child.name) || HasRepeats(child)))
-                    return true;
-            return false;
+            {
+                if (!shared.Contains(child.name))
+                    continue;
+                string inside = !RaceTreeFile.Shared.ContainsKey(child.name) ? "a node named " + child.name
+                    : !seen.Add(child.name) ? "a node twice"
+                    : Unusable(child);
+                if (inside != null)
+                    return inside;
+            }
+            return null;
         }
 
         // Everything a header takes is judged as text, before it is read: the save's reader takes a

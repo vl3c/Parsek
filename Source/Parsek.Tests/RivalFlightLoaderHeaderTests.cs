@@ -385,6 +385,22 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ALongText_AndANodeInAKeysPlace_CostTheirOwnFlight_AndAreNotLogged()
+        {
+            ConfigNode file = FileOf(Rec("body"), Rec("chain"), Rec("node"), Rec("inner"), Rec("good"));
+            string text = new string('q', RivalFlightLoader.MaxValueLength + 1);
+            NodeOf(file, "body").SetValue("endpointBodyName", text, true);
+            NodeOf(file, "chain").SetValue("chainId", text, true);
+            NodeOf(file, "node").RemoveValues("chainId");
+            NodeOf(file, "node").AddNode("chainId");
+            NodeOf(file, "inner").AddNode("SURFACE_POSITION").AddNode("lat");
+            NodeOf(file, "good").SetValue("chainId", text.Substring(1), true);
+            Assert.Equal("body:unreadable chain:unreadable node:unreadable inner:unreadable good:ok",
+                Outcome(file, StandingOf("body", "chain", "node", "inner", "good")));
+            Assert.DoesNotContain(logLines, l => l.Contains(text));
+        }
+
+        [Fact]
         public void WhatIsNotShared_IsNotRead()
         {
             ConfigNode file = FileOf(Rec("a"));

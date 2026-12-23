@@ -5054,6 +5054,8 @@ Decided in it:
 - **`unsafe-id`**: an id Windows cannot use as a file name (reserved, a dot at the end, a path) is refused
   here again, though the standing's reader refuses a standing that holds one.
 - **At most 2000 flights in one mission**, because the reader's time grows with their square.
+- **No text over 256 characters** goes to the save's reader (the vessel name, cut to 100, never does): it
+  logs some ids whole. Such a flight is `unreadable`, and so is one with a node in a key's place.
 
 Gates: `RivalFlightLoaderHeaderTests` (every committed fixture career through the exporter and back).
 In-game cell `RaceRivalLane.RivalHeadersFromScratchTree`, never flown.
