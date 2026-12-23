@@ -18,13 +18,16 @@ id = "MRW-23-rewatch-ghost-past-section-tail"
 # The Profile draws the boarded ship on Jeb's third EVA line (d6b19daf, from 3322169.8), so the lane
 # jumps to that line's start; the watch passes to the ship at the boarding. First flight
 # `2026-12-23_1718` INVALID: it asked for a line named "Kerbin 1 - CR", which the Profile has not.
+# Second flight `2026-12-23_1740` INVALID: one jump from the launch ran into the verb's own 240 s
+# limit 8 s before 3207570, where the mission has no recording until 3322144.7. So three jumps: into
+# the low Mun flight that holds the warp at 125x, to its end, then over the hole.
 #
 # WHAT IT READS, at 1x from 3322250 to 3322304:
 #   1. The ghost is drawn across section 4's end (over 100 frames), and never retired in the whole
 #      stretch. Section 1's end is six frames at 60 fps and not required by its own line.
 #   2. op=stop restores the folder and careerCompare is clean.
 #
-# Fast-lane checklist: one host, one jump, 85 s of the EVA at 10x, 54 s at 1x (the tails have to be
+# Fast-lane checklist: one host, three jumps, 85 s of the EVA at 10x, 54 s at 1x (the tails have to be
 # crossed at 1x), retry none, tier operator (local fixture).
 # =====================================================================================
 tier = "operator"
@@ -41,15 +44,17 @@ craft              = []
 [driver]
 kind = "seam"
 
-# Budget: LoadGame 300 + SaveGame 120 + Rewatch start 420 + jump 420 + the 10x wait 120
-# + the 1x wait 180 + Rewatch stop 420 + SaveGame 120 = about 2100; runtime 2400.
+# Budget: LoadGame 300 + SaveGame 120 + Rewatch start 420 + three jumps 780 + the 10x wait 120
+# + the 1x wait 180 + Rewatch stop 420 + SaveGame 120 = about 2460; runtime 2700.
 steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },                 expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },                      expect = "OK" },
   { cmd = "SaveGame",   args = { name = "mrw23-ref" },                                           expect = "OK", budget = 120 },
   { cmd = "Rewatch",    args = { op = "start", tree = "08114c6754cf4995bad8ba82299bde33" }, label = "rw", expect = "OK", budget = 420 },
-  { cmd = "Rewatch",    args = { op = "jump", row = "line:d6b19daf3ce1499794df9c40bf6f2f6a" }, label = "j1", expect = "OK", budget = 420 },
+  { cmd = "Rewatch",    args = { op = "jump", ut = "3200000" },                         label = "ja",  expect = "OK", budget = 260 },
+  { cmd = "Rewatch",    args = { op = "jump", ut = "3207300" },                         label = "jb",  expect = "OK", budget = 260 },
+  { cmd = "Rewatch",    args = { op = "jump", row = "line:d6b19daf3ce1499794df9c40bf6f2f6a" }, label = "j1", expect = "OK", budget = 260 },
   { cmd = "WarpToUT",   args = { ut = "3322250", maxRate = "10" },                      label = "w10", expect = "OK", budget = 120 },
   { cmd = "WarpToUT",   args = { ut = "3322304", maxRate = "1" },                       label = "w1",  expect = "OK", budget = 180 },
   { cmd = "Rewatch",    args = { op = "status" },                                       label = "st",  expect = "OK" },
@@ -95,7 +100,7 @@ forbidden = [
 ]
 
 [runtime]
-budgetSeconds = 2400
+budgetSeconds = 2700
 
 [retry]
 policy = "none"
