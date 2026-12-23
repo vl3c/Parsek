@@ -266,10 +266,9 @@ warning. Every race lane that creates, joins or loads a race save therefore runs
 RACE-9 to RACE-11 included, and SITES-1 and SITES-3), where the check passes with no
 difference. One lane stays on `stock-minimal` on purpose and proves the warning path: SITES-2
 (R2-13). A lane answers a warning only through the seam arg `unscoredConfirm` (R1-20),
-whose default `cancel` makes an unexpected warning fail the step at once. Three more lanes stay
-off `stock-tree` on purpose: RACE-15 (T-41, `stock-minimal`, the launch warning), RACE-16
-(T-42, `modded-compat`, the refused load) and RACE-17 (T-42, `stock-minimal`, the refused load
-with play without scoring off). RACE-0 (T-07, a stock baseline) and RACE-20 (T-44, a
+whose default `cancel` makes an unexpected warning fail the step at once. Two more lanes stay
+off `stock-tree` on purpose: RACE-16 (T-42, `modded-compat`, the refused load) and RACE-17 (T-42,
+`stock-minimal`, the refused load with play without scoring off). RACE-0 (T-07, a stock baseline) and RACE-20 (T-44, a
 single-player save) load no race save and stay on `stock-minimal`.
 
 Tier and tag (2026-11-15): every race lane (RACE, SITES, RCA, RCB, RCI) is `tier = "operator"`, as
@@ -1323,41 +1322,53 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Size:** M. **Depends on:** T-17, T-19, T-30, R6-12, R6-02, R6-03. **PC:** yes.
 - **Risk:** low.
 
-### T-41 Lane RACE-15-content-check-launch-warning (stock-minimal)
+### T-41 Lane RACE-15-content-check-launch-warning (stock-tree)
 
-- **Change:** lane `RACE-15-content-check-launch-warning` on `stock-minimal` (the tree
-  differs, so R1-20's check warns): create with `unscoredConfirm=continue`, then build and
-  launch a craft that carries a part outside the counted sets (a MechJeb2 part, which every
-  profile installs; the exact part is checked against the pinned build when the spec is
-  written): R1-22's launch warning shows (`UiAction op=dialog` names it, and its log line is
-  pinned); answer Continue, fly, commit, `sync`; `RaceCommand status` reports the content
-  differences and the flight's uncounted part.
-- **Proof:** the lane; a source-sync cell for the warning's log literal.
+- **Change:** lane `RACE-15-content-check-launch-warning` on `stock-tree`: a race sandbox laid
+  over `fresh-sandbox` (T-48) loads without a question, the stock Jumping Flea with a MechJeb2
+  part on it (`Uncounted Flea`) takes off, and R1-22's message comes once, as it leaves the pad,
+  and names that part alone.
+- **As built (2026-12-23), what changed from the plan:** `stock-tree` and not `stock-minimal`:
+  SITES-2 already proves the question about the install, and only where nothing differs does the
+  lane show that the other parts of the craft count. The warning is a screen message and not a
+  dialog, so its log line is pinned and a picture is taken. `RaceCommand` has no `sync` and its
+  `status` names neither differences nor parts yet: committing and sharing that flight, and a dock
+  that brings such a part, are left for the lane of T-19 or later.
+- **Proof:** the lane; xUnit `RefusedLoadLaneLogTests` plays its load and its launch through the
+  code that writes the lines and matches every pattern.
 - **Registers:** catalog, D19 `content-check`, status, tag `race`.
-- **Size:** S. **Depends on:** R1-20, R1-22, R1-11, T-03, T-04. **PC:** yes.
-- **Risk:** low; the one assumption is that a counted-set miss can be built from the
-  profile's own parts.
+- **Size:** S. **Depends on:** R1-20, R1-22, T-48, and the first content table (R1-19) in the
+  build. **PC:** yes.
+- **Risk:** low.
 
-### T-42 Committed race-save fixtures and the refused-load lanes RACE-16, RACE-17
+### T-42 The refused-load lanes RACE-16, RACE-17
 
 - **Change:**
-  - Two race saves made by RACE-1 (T-13; snapshotted through T-04) are harvested with
-    `harvest_bdock_station.py --keep-parsek` into `harness/fixtures/saves/race-save-slot0`
-    and `race-save-slot1`, with their shared folder under `harness/fixtures/race/`; the
-    committed-set cell (`test_fixture_set_is_exactly_the_committed_set`) grows by two.
+  - Both lanes lay the race overlay `career-no-unscored` (T-48, seat 1) over `fresh-career`.
   - Lane `RACE-16-refused-load-modded-kerbin` on `modded-compat` (it loads Kopernicus): load
-    the slot 1 save; R2-02's refusal (`kerbin-changed mod:Kopernicus`) is logged, the race scenario stays
-    inert and the save is not changed (design edge 24).
+    the save; R2-02's refusal (`kerbin-changed mod:Kopernicus`) is logged, no gate opens
+    and the race's part of the save is not changed (design edge 24; the harness step
+    `raceSave op=unchanged`).
   - Lane `RACE-17-unscored-off-at-load` on `stock-minimal`: load a race save whose creator
     turned "allow play without scoring" off; the load is refused with R1-20's reason (edge
     32).
   - Optional cell `RACE-18-older-build-keeps-mark`: after `provision.py --parsek-dll` with
     an older build, the race save loads inert and keeps its mark (edge 22). It is flown only
     by hand, because a lane cannot provision.
-- **Proof:** the lanes; the fixture cells.
-- **Registers:** fixtures README, catalog, D19 `refused-load`, status.
-- **Size:** M. **Depends on:** T-13, R2-02, R1-20. **PC:** yes.
-- **Risk:** low; a fixture made on `stock-tree` and loaded on another profile is the point.
+- **As built (2026-12-23), what changed from the plan:** the plan harvested two saves of RACE-1.
+  They would not serve RACE-17 (RACE-1's race allows play without scoring), and one flown before
+  the first content table names none. Neither race can be made on the lane's own install, which
+  refuses to create it. So T-48's writer makes the save, and nothing is harvested. RACE-18 is
+  not built.
+- **Untouched** means the race's mark and every file under `Parsek/`. Stock writes `persistent.sfs`
+  itself, in its Load button, before Parsek is asked (decompiled
+  `MainMenu.OnLoadDialogPipelineFinished`), so the file's other lines are not compared.
+- **Proof:** the lanes; xUnit `RefusedLoadLaneLogTests`; the `raceSave` cells of
+  `test_raceoverlay.py`.
+- **Registers:** harness README, catalog, D19 `refused-load`, status.
+- **Size:** M. **Depends on:** T-48, R2-02, R1-20; RACE-17 also on the first content table (R1-19)
+  in the build. **PC:** yes.
+- **Risk:** low.
 
 ### T-43 Lane RACE-19-setup-screens: setup screens through the seam
 
@@ -1501,8 +1512,12 @@ so it is flown last, and only in such a window (2026-12-22).
 - **As built, first half (2026-12-23):** the block, its validator and the staging step
   (`harness/lib/raceoverlay.py`, `run.stage_race_overlay`; `harness/README.md` "The race
   overlay"). One folder per race, one `slot<N>/` per seat, each with `race-scenario.cfg` and
-  `Race/`. The writer, its currency test and the first committed overlay are the second half
-  and wait for R1-12 and R1-23 (todo RACE-OVERLAY-WRITER).
+  `Race/`.
+- **As built, second half (2026-12-23, with T-41 and T-42):** xUnit `RaceOverlays` seats a player
+  of T-17's folder builder through R1-12's start over (`RaceJoinPlan`), so mark, race file, join
+  record and `local.cfg` are the mod's own bytes; `RaceOverlayTests` compares the committed files
+  with a fresh write (`PARSEK_WRITE_RACE_FIXTURES=1` writes them). Overlays: `career-no-unscored`
+  seat 1, `sandbox` seat 0. The twin overlays of `cs-career-mc1` come with T-53.
 
 ### T-49 Campaign chain runner
 
@@ -2121,8 +2136,8 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-12-flown-rival-campaign | T-33 | operator | no (kRPC) | 400 s | A flown rival folder fixture |
 | RACE-13-paired-copies | T-34 | operator (two slots) | yes | unestimated | Two live writers on one folder |
 | RACE-14-scoring-marks | T-40 | operator | yes | unestimated | Every board mark and the header marks |
-| RACE-15-content-check-launch-warning | T-41 | operator (stock-minimal) | no (launch) | unestimated | The content warning and the launch warning |
-| RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | unestimated | Refused loads (edges 24, 32) |
+| RACE-15-content-check-launch-warning | T-41 | operator (stock-tree) | no (launch) | about 60 s | The launch warning |
+| RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | about 45 s and 40 s | Refused loads (edges 24, 32) |
 | RACE-19-setup-screens | T-43 | operator | yes | 130 to 185 s | The Start New window, the Create, Join and Continue pages and the Settings section drawn and driven |
 | RACE-20-single-player-hosts | T-44 | operator (stock-minimal) | yes (a vessel on the home pad, as RACE-10; the cells start their own recording) | unestimated | `RaceFacts`, `RaceFactsTrackingStation` in a single-player save, one step per category and scene |
 | RCA-1, RCB-1, RCA-2 (first flight of T-50's specs) | T-53 | operator | no (kRPC) | 860 + 860 + 1195 = 2915 s (CS p50s) | The first change of hands; each sees the other's ghost |

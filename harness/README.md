@@ -3894,6 +3894,12 @@ itself and never writes to the command channel (multiplayer T-06):
   join record stays), and `op = "newer"` gives a save without a race a mark only a
   newer Parsek reads. `save` is `${runSave}` or an entry of `snapshotSaves`. The rules
   above hold for it, and its result row carries `op` and `save`.
+  `op = "unchanged"` only looks (RACE-16, RACE-17): after a load the game refused, the
+  run save's race mark and the files under its `Parsek/` must still be what
+  `[fixture.raceOverlay]` laid there; the rest of `persistent.sfs` is stock's, whose Load
+  button writes it first. It needs that block and a template without Parsek data. A changed
+  save reads `INVALID(harness-step)` too, with `the game changed <file>` as the reason:
+  that one is Parsek's fault, not the harness's.
 
 ### Operator-local fixture saves (`fixtures/local-saves/`)
 

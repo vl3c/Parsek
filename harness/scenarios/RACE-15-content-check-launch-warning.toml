@@ -1,0 +1,97 @@
+# =====================================================================================
+# RACE-15: A CRAFT WITH A PART THAT DOES NOT COUNT (multiplayer T-41,
+# docs/dev/plans/multiplayer/test-and-harness.md; the warning is R1-22's, r1-mode-and-setup.md).
+# AUTHORED 2026-12-23, never flown.
+#
+# IT NEEDS THE REAL PARTS TABLE. The race names `race-content-1`: a build without that table
+# refuses the load with `content-table-unknown`.
+#
+# WHAT IT PROVES. A multiplayer game in which the base game's parts count loads without a question
+# on an install that does not differ. Its player launches the stock Jumping Flea with a MechJeb case
+# on the booster. On the pad nothing is said; as the rocket leaves it the player is told once that
+# this flight will not score, and the case alone is named: the nine other parts are counted ones,
+# with the values the table has (`changed=none`).
+#
+# WHY stock-tree and not the plan's stock-minimal: there the warning about the install itself comes
+# as well (SITES-2 proves that one), and the table's values are stock's.
+#
+# THE RACE is laid over the staged save (`[fixture.raceOverlay]`; the seat at the stock space
+# center), because a save that RaceSetup makes has no craft of ours. SANDBOX: every part is there
+# to launch with. The craft is `fresh-sandbox`'s own, tools/build_uncounted_flea_craft.py.
+#
+# FOR A PERSON TO LOOK AT: race15-warning (is the message readable, does it name the part?).
+#
+# NOT HERE: sharing the flight and `RaceCommand` naming the part (T-19), and a dock that brings
+# such a part.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no race lane launches one of our craft;
+# (2) the only wait is 120 frames for the booster to lift off, after which the message stands for
+# ten seconds; (3)-(5) no warp, burn or coast; (6) retry none; (7) recordings {0,0}, auto-record is
+# off; (8) operator, as every race lane; (9) flight_efficiency.py is owed. EXPECTED about 60 s.
+# =====================================================================================
+
+schema = 1
+id = "RACE-15-content-check-launch-warning"
+tier = "operator"
+description = "A race sandbox at the stock space center on an install that does not differ: the Jumping Flea with a MechJeb case takes off, and as it leaves the pad the player is told once that the flight will not score because of that case alone."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-15", "content-check", "sandbox", "editor"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-sandbox"
+injectedRecordings = "none"
+craft              = []
+
+[fixture.race]
+sharedFolder = "empty"
+
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/sandbox"
+slot = 0
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },      expect = "OK" },
+  { cmd = "GoToEditor",        args = { facility = "VAB", craft = "Uncounted Flea" },        expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "PartAction",        args = { button = "activate", part = "solidBooster.sm.v2" },  expect = "OK" },
+  { cmd = "FrameProbe",        args = { label = "race15-liftoff", frames = "120" },          expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race15-warning" },                          expect = "OK" },
+  { cmd = "MissionMark",       args = { label = "race15-flying" },                           expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["sandbox", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["content-check"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  # ---- the race loads without a question ----
+  "\\[Race\\] Content check: result=pass table=race-content-1 differences=0 first=none tree=same changedParts=0 physics=same planets=same[\\s\\S]*?\\[Race\\] Gate: race save raceId=\\S+ playerId=\\S+ slot=0 scene=SPACECENTER mark=True active=True [\\s\\S]*?\\[Race\\] Session: raceId=\\S+ folder=set name=Ana look=0",
+  # ---- nothing on the pad, and one word as the rocket leaves it ----
+  "launchfromeditor complete scene=FLIGHT vessel=Uncounted Flea pid=[0-9]+ site=LaunchPad situation=PRELAUNCH (?:(?!Unscored flight warned: )[\\s\\S])*?partaction applied button=activate [^\\n]* part='solidBooster\\.sm\\.v2' [\\s\\S]*?\\[Race\\] Unscored flight warned: vessel=Uncounted Flea parts=mumech\\.MJ2\\.AR202 changed=none[\\r\\n][\\s\\S]*?MISSIONMARK label=race15-flying ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Race\\] Race load refused: ",
+  "\\[Race\\] Content check: result=(?:warn|refuse) ",
+  "Unscored flight warned: [\\s\\S]*?Unscored flight warned: ",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

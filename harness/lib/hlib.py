@@ -12271,6 +12271,8 @@ BARRIER_STEP = "barrier"
 #   lose     removes race.cfg and local.cfg from the save's Parsek/Race/. The race mark
 #            in the save and the player's own join record stay.
 #   newer    gives a save without a race a mark that only a newer Parsek reads.
+#   unchanged  only looks: the run save's race mark and its files under Parsek/ are still
+#            what `[fixture.raceOverlay]` laid there. For a load the game refused.
 #
 # `save` is the run save or an entry of the spec's `snapshotSaves`, spelled as there, so
 # a lane changes no save but its own. Refusals and the verdict are raceFolder's.
@@ -12280,7 +12282,8 @@ RACE_SAVE_SAVE_KEY = "save"
 RACE_SAVE_ARG_KEYS: Tuple[str, ...] = (RACE_SAVE_OP_KEY, RACE_SAVE_SAVE_KEY)
 RACE_SAVE_OP_LOSE = "lose"
 RACE_SAVE_OP_NEWER = "newer"
-RACE_SAVE_OPS: Tuple[str, ...] = (RACE_SAVE_OP_LOSE, RACE_SAVE_OP_NEWER)
+RACE_SAVE_OP_UNCHANGED = "unchanged"
+RACE_SAVE_OPS: Tuple[str, ...] = (RACE_SAVE_OP_LOSE, RACE_SAVE_OP_NEWER, RACE_SAVE_OP_UNCHANGED)
 HARNESS_STEP_KINDS: Tuple[str, ...] = (RACE_FOLDER_STEP, BARRIER_STEP, RACE_SAVE_STEP)
 # The step-level keys a harness step may carry (no cmd / phase / expect / budget /
 # label: it writes nothing to the channel and has no response payload).
@@ -12476,6 +12479,12 @@ def race_save_args_problems(where: str, args: Any, race_declared: bool,
         errors.append("%s.args.%s: %r must be %s or an entry of fixture.%s: a lane changes "
                       "only its own saves" % (where, RACE_SAVE_SAVE_KEY, args.get(RACE_SAVE_SAVE_KEY),
                                               RUN_SAVE_TOKEN, SNAPSHOT_SAVES_KEY))
+    elif args.get(RACE_SAVE_OP_KEY) == RACE_SAVE_OP_UNCHANGED and (
+            race_save_step_name(spec, run_save_name, args[RACE_SAVE_SAVE_KEY]) != run_save_name
+            or raceoverlay.declared_race_overlay((spec or {}).get("fixture")) is None):
+        errors.append("%s.args.%s: %r compares the run save with the spec's [fixture.%s]"
+                      % (where, RACE_SAVE_OP_KEY, RACE_SAVE_OP_UNCHANGED,
+                         raceoverlay.RACE_OVERLAY_TABLE))
     return errors
 
 

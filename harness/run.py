@@ -2450,6 +2450,28 @@ def stage_race_overlay(spec: Dict, instance_dir: str, target_save: str,
     return True
 
 
+def _staged_overlay(spec: Dict, instance_dir: str) -> Tuple[List[str], Dict[str, bytes]]:
+    """The declared overlay as `stage_race_overlay` lays it: the race node's lines, and the
+    files by path under the save's Parsek/."""
+    name, slot = raceoverlay.declared_race_overlay(spec.get("fixture"))
+    source = os.path.join(RACE_OVERLAYS_DIR, name, "slot%d" % slot)
+    with open(os.path.join(source, raceoverlay.RACE_OVERLAY_NODE_FILE), "rb") as fh:
+        node = raceoverlay.read_race_node(fh.read().decode("utf-8"), slot)
+    files = _read_tree(os.path.join(source, raceoverlay.RACE_OVERLAY_FILES_DIR))
+    local = files[raceoverlay.RACE_LOCAL_FILE].decode("utf-8")
+    files[raceoverlay.RACE_LOCAL_FILE] = raceoverlay.resolve_shared_folder(
+        local, os.path.abspath(race_shared_root(spec, instance_dir) or ""))[0].encode("utf-8")
+    return node, {raceoverlay.RACE_SAVE_DIR[1] + "/" + rel: data for rel, data in files.items()}
+
+
+def _read_tree(root: str) -> Dict[str, bytes]:
+    files: Dict[str, bytes] = {}
+    for rel, _size, _sha in _tree_rows(root):
+        with open(_io_path(os.path.join(root, *rel.split("/"))), "rb") as fh:
+            files[rel] = fh.read()
+    return files
+
+
 def _race_folder_entry(root: str, parts: Sequence[str]) -> Optional[str]:
     """``root``/<parts> when every part of it that exists on disk is a plain child
     of the one before (no link, no junction, no other resolution) and the whole path
@@ -2577,6 +2599,15 @@ def apply_race_save_step(args: Dict, instance_dir: str, spec: Dict) -> Tuple[boo
     if not (os.path.isdir(save) and _is_plain_child(saves_dir, instance_dir)
             and _is_plain_child(save, saves_dir)):
         return False, "save %r is missing, or is not a plain folder of saves/" % name
+    if args[hlib.RACE_SAVE_OP_KEY] == hlib.RACE_SAVE_OP_UNCHANGED:
+        try:
+            with open(os.path.join(save, "persistent.sfs"), "rb") as fh:
+                text = fh.read().decode("utf-8")
+            changed = raceoverlay.differences(text, _read_tree(os.path.join(save, raceoverlay.RACE_SAVE_DIR[0])),
+                                              *_staged_overlay(spec, instance_dir))
+        except (raceoverlay.RaceOverlayError, OSError, UnicodeDecodeError) as ex:
+            return False, str(ex)
+        return (False, "the game changed %s" % ", ".join(changed)) if changed else (True, "done")
     lose = args[hlib.RACE_SAVE_OP_KEY] == hlib.RACE_SAVE_OP_LOSE
     parts = [raceoverlay.RACE_SAVE_DIR + (f,)
              for f in (raceoverlay.RACE_FILE, raceoverlay.RACE_LOCAL_FILE)] if lose \

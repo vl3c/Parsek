@@ -824,7 +824,9 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # race save of each of the four sites, before a launch, in the flight and after a recovery.
 # `launch-rules` (multiplayer R2-14, claimed by SITES-3-launch-rules): where a race lets a player launch
 # from, with and without the other launch sites. `content-check` (multiplayer R1-20, claimed by
-# SITES-2-sites-restore): the question a race asks on an install whose tech tree or parts are not its own.
+# SITES-2-sites-restore): the question a race asks on an install whose tech tree or parts are not its own;
+# RACE-15 (T-41) adds the flight with a part no race counts. `refused-load` (multiplayer T-42, claimed by
+# RACE-16-refused-load-modded-kerbin): a race save an install cannot play stays closed and unchanged.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
-          "content-check"]
+          "content-check", "refused-load"]
