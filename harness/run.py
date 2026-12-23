@@ -49,6 +49,7 @@ for _p in (LIB_DIR, PROVISION_DIR):
 
 import campaign  # noqa: E402  (the campaign-chain decisions behind --stage-from)
 import ghostlife  # noqa: E402  (the pure sibling behind the ghostLifecycle row)
+import flightcensus  # noqa: E402  (the pure sibling behind the flightCensus row)
 import careercmp  # noqa: E402  (the pure career comparer behind the careerCompare row)
 import soakcheck  # noqa: E402  (the pure leak-soak judge behind the soak row)
 import hlib  # noqa: E402
@@ -194,6 +195,8 @@ RP_SIDECAR_BY_PRESET = {
     "overlap-cap": None,
     # SLM-1's standalone non-overlap orbital loop: one committed tree, no RP.
     "standalone-loop-map": None,
+    # SLE-1's two standalone loops (a crash, a wait): two committed trees, no RP.
+    "standalone-loop-ends": None,
     # RB-1 / RB-3's resurrection RP: the two-slot tree under rp_rb_root, whose
     # quicksave re-admits the host's own Jumping Flea.
     "rewind-readback": "rp_rb_root",
@@ -2542,6 +2545,43 @@ def apply_race_folder_step(args: Dict, instance_dir: str,
     return True, "done"
 
 
+def apply_race_save_step(args: Dict, instance_dir: str, spec: Dict) -> Tuple[bool, str]:
+    """Carry out one ``raceSave`` harness step (multiplayer T-43) on a save of the lane's
+    own. ``(True, "done")`` or ``(False, <why>)``; nothing is touched on a refusal."""
+    template = str((spec.get("fixture") or {}).get("saveTemplate", ""))
+    run_save_name = os.path.basename(template.replace("\\", "/").rstrip("/"))
+    problems = hlib.race_save_args_problems("raceSave", args, True, spec, run_save_name)
+    if problems:
+        return False, "args refused: %s" % "; ".join(problems)
+    name = hlib.race_save_step_name(spec, run_save_name, args[hlib.RACE_SAVE_SAVE_KEY])
+    saves_dir = os.path.join(instance_dir, "saves")
+    save = os.path.join(saves_dir, name)
+    if not (os.path.isdir(save) and _is_plain_child(saves_dir, instance_dir)
+            and _is_plain_child(save, saves_dir)):
+        return False, "save %r is missing, or is not a plain folder of saves/" % name
+    lose = args[hlib.RACE_SAVE_OP_KEY] == hlib.RACE_SAVE_OP_LOSE
+    parts = [raceoverlay.RACE_SAVE_DIR + (f,)
+             for f in (raceoverlay.RACE_FILE, raceoverlay.RACE_LOCAL_FILE)] if lose \
+        else [("persistent.sfs",)]
+    files = [_race_folder_entry(save, p) for p in parts]
+    for path, rel in zip(files, parts):
+        if path is None or not os.path.isfile(path):
+            return False, "save %r has no plain file %s" % (name, "/".join(rel))
+    if lose:
+        for path in files:
+            if not _remove_entry(path):
+                return False, "could not remove %s" % os.path.basename(path)
+        return True, "done"
+    with open(_io_path(files[0]), "rb") as fh:
+        try:
+            text = raceoverlay.add_newer_race(fh.read().decode("utf-8"))
+        except (raceoverlay.RaceOverlayError, UnicodeDecodeError) as ex:
+            return False, str(ex)
+    with open(_io_path(files[0]), "wb") as fh:
+        fh.write(text.encode("utf-8"))
+    return True, "done"
+
+
 def harness_step_row(step: Dict, step_id: str) -> Dict:
     """The result row a harness step starts from (``driver.harnessSteps``)."""
     kind = hlib.harness_step_kind(step)
@@ -2551,6 +2591,9 @@ def harness_step_row(step: Dict, step_id: str) -> Dict:
         return {"id": step_id, "harness": kind, "name": args.get(hlib.BARRIER_NAME_KEY),
                 "timeout": args.get(hlib.BARRIER_TIMEOUT_KEY), "met": False, "reason": "",
                 "waited": 0.0}
+    if kind == hlib.RACE_SAVE_STEP:
+        return {"id": step_id, "harness": kind, "op": args.get(hlib.RACE_SAVE_OP_KEY),
+                "save": args.get(hlib.RACE_SAVE_SAVE_KEY), "met": False, "reason": ""}
     return {"id": step_id, "harness": kind,
             "op": args.get(hlib.RACE_FOLDER_OP_KEY),
             "path": args.get(hlib.RACE_FOLDER_PATH_KEY),
@@ -2649,6 +2692,8 @@ def run_harness_step(step: Dict, index: int, step_id: str, instance_dir: str,
         if kind == hlib.BARRIER_STEP:
             subkind = hlib.PARTNER_LOST_SUBKIND
             ok, reason = run_barrier_step(step, row, spec or {})
+        elif kind == hlib.RACE_SAVE_STEP:
+            ok, reason = apply_race_save_step(args, instance_dir, spec or {})
         elif kind != hlib.RACE_FOLDER_STEP:
             ok, reason = False, "unknown harness step kind %r" % kind
         else:
@@ -2667,6 +2712,9 @@ def run_harness_step(step: Dict, index: int, step_id: str, instance_dir: str,
                              "(no channel line written)"
                     % (index, step_id, kind, hlib.format_harness_step_args(step),
                        row["waited"], reason))
+    elif ok and kind == hlib.RACE_SAVE_STEP:
+        logger.info("Drive", "harness step=%d id=%s %s %s result=done (no channel line written)"
+                    % (index, step_id, kind, hlib.format_harness_step_args(step)))
     elif ok:
         logger.info("Drive", "harness step=%d id=%s %s %s result=done files=%d bytes=%d "
                              "(no channel line written)"
@@ -4424,6 +4472,24 @@ def _career_compare_skipped(expectations: Dict, reason: str) -> Dict:
             "knownButClean": [], "comparedMin": {}}
 
 
+def _flight_census_unjudged(expectations: Dict, log_text: Optional[str], status: str,
+                            reason: str) -> Dict:
+    """The flightCensus row where the run is not judged: the facets, no verdict."""
+    snap = flightcensus.parse_flight_census(log_text)
+    return {"status": status, "reason": reason, "gating": False,
+            "declared": flightcensus.declared_flight_census_block(expectations),
+            "mismatches": [], "observed": flightcensus.observed_flight_census_facets(snap),
+            "parsed": snap.parsed, "parseError": snap.error}
+
+
+def _flight_census_summary(observed: Dict) -> str:
+    facets = observed.get(flightcensus.FLIGHT_CENSUS_BLOCK) or {}
+    return "lines=%s peakExpected=%s missing=%s neverDrawn=%s partsShort=%s malformed=%s" % (
+        facets.get("lines", "-"), facets.get("peakExpected", "-"),
+        facets.get("missing", "-"), len(facets.get("neverDrawn", [])),
+        facets.get("partsShort", "-"), facets.get("malformed", "-"))
+
+
 def _soak_skipped(expectations: Dict, reason: str) -> Dict:
     """The soak row's shape on every non-evaluating path."""
     return {"status": "SKIPPED", "reason": reason, "gating": False,
@@ -5067,6 +5133,11 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                        killed_gl_facets.get("spawnLines", "-"),
                        killed_gl_facets.get("destroyLines", "-"),
                        len(killed_gl_facets.get("unbalanced", []) or [])))
+        # The flight census is triage-only on a killed attempt, for the same reason.
+        detail["flightCensus"] = _flight_census_unjudged(
+            expectations, ghostlife_log_text, flightcensus.STATUS_REPORT, "killed-triage-only")
+        logger.info("Verify", "verify flightCensus status=REPORT (killed-triage-only) %s"
+                    % _flight_census_summary(detail["flightCensus"]["observed"]))
         # The career-compare row reads named saves out of the produced save folder;
         # a killed attempt may have written none of them, or half of one.
         detail["careerCompare"] = _career_compare_skipped(
@@ -5619,6 +5690,30 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                                   "(not gating; arm with gating = true inside the "
                                   "declared block after reading report-only runs): %s"
                         % (len(gl_report_only), gl_report_only))
+
+    # 7d2. Flight-scene ghost census: the [GhostCensus] lines (what should be drawn beside
+    # what is) against [expectations.flightCensus]. Same rules as 7d: read off the log text
+    # already in hand, facets always recorded, REPORT-ONLY unless the block is armed.
+    if not driver_valid:
+        detail["flightCensus"] = _flight_census_unjudged(
+            expectations, ghostlife_log_text, "SKIPPED", "driver-invalid")
+        logger.info("Verify", "verify flightCensus status=SKIPPED reason=driver-invalid")
+    else:
+        fc = flightcensus.evaluate_flight_census(
+            expectations, flightcensus.parse_flight_census(ghostlife_log_text))
+        if fc.gating:
+            verifiers["flight_census_mismatch"] = fc.status == flightcensus.STATUS_FAIL
+        detail["flightCensus"] = {
+            "status": fc.status, "reason": "", "gating": fc.gating, "declared": fc.declared,
+            "mismatches": list(fc.mismatches), "observed": fc.observed,
+            "parsed": fc.parsed, "parseError": fc.parse_error}
+        logger.info("Verify", "verify flightCensus status=%s gating=%s %s mismatches=%d "
+                              "declared=%s"
+                    % (fc.status, fc.gating, _flight_census_summary(fc.observed),
+                       len(fc.mismatches), fc.declared if fc.declared is not None else "-"))
+        if fc.mismatches and not fc.gating:
+            logger.warn("Verify", "flightCensus recorded %d report-only mismatch(es): %s"
+                        % (len(fc.mismatches), list(fc.mismatches)))
 
     # 7e. Part ghost parity verifier (docs/dev/design-part-ghost-parity.md sections 6
     # and 10). Active iff the spec drives a PartParitySweep step; judges the sweep
@@ -8813,10 +8908,12 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
                       % (i, hlib.harness_step_kind(step), hlib.format_harness_step_args(step),
                          hlib.PARTNER_LOST_SUBKIND))
             elif hlib.is_harness_step(step):
-                # Multiplayer T-06: run by run.py on the race shared folder; no channel line.
-                print("  [HARNESS] step=%d %s %s (run.py edits ${raceShared}; refusal -> INVALID(%s))"
-                      % (i, hlib.harness_step_kind(step),
-                         hlib.format_race_folder_step_args(step.get("args")),
+                # Multiplayer T-06, T-43: run by run.py on the race shared folder or on a save
+                # of the lane; no channel line.
+                print("  [HARNESS] step=%d %s %s (run.py edits %s; refusal -> INVALID(%s))"
+                      % (i, hlib.harness_step_kind(step), hlib.format_harness_step_args(step),
+                         "the save" if hlib.harness_step_kind(step) == hlib.RACE_SAVE_STEP
+                         else hlib.RACE_SHARED_TOKEN,
                          hlib.HARNESS_STEP_INVALID_SUBKIND))
             elif step.get("phase") == "mission":
                 # M-B1 handoff: spawn the mission SUBPROCESS with the venv python
@@ -8923,6 +9020,12 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
                             % (", ".join(gl_declared), gl_assertions))
         else:
             verify_line += ", ghostLifecycle(facets only, no block declared)"
+        # flightCensus (row 7d2): only for a lane that declares the block.
+        fc_block = flightcensus.declared_flight_census_block(exp)
+        if fc_block is not None:
+            verify_line += (", flightCensus(%s; declared: %s)"
+                            % ("armed -> PARSEK-FAIL(flight-census) on a mismatch"
+                               if flightcensus.gating_armed(exp) else "report-only", fc_block))
         # careerCompare (row 7f): only for a lane that declares the block.
         cc_block = careercmp.declared_career_compare_block(exp)
         if cc_block is not None:

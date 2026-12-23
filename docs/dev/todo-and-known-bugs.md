@@ -27,7 +27,7 @@ When referencing prior item numbers from source comments or plans, consult the r
 - What: `PolylineHeadPublish_MatchesTheDrawnHead` (`InGameTests/PolylineHeadPublishInGameTest.cs`, category MapRender, lane `S1.7-maprender-parity`) fails with "published and drew on too few frames".
 - Cause: since PR 3390 (MAP-FORWARD-LINE-OF-LIVE-VESSEL) the map draws no line for a ghost the player cannot see. The test commits two synthetic recordings that nothing replays, so the walk skips both. Read in the code, not in a log: the reason should be `HistoricalNotReplayed`; the `Polyline ghost line hidden: ... reason=` line of a flight says it.
 - Fix: the test uses recordings whose ghosts are visible (in the replay scope for its duration, put back after), not a way around the visibility check. Look at the other MapRender cells that commit synthetic recordings the same way.
-- Main at 4f3faca0b (and at 8bad54250) does not have the fix.
+- Main at 4ff50d824 (and at 4f3faca0b) does not have the fix.
 
 ---
 
@@ -35,7 +35,56 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 - What: the lane requires `Chain-loop unit owner=0 (...) at loopUT=434\.5` for probe A; the game logs `loopUT=434.61`. The jump goes to UT 21984, loop clock 434.575, and the first evaluation lands a few physics frames after it, so the decimals depend on the frame.
 - Fix: widen the pattern a little, to `434\.[5-9]`. The member it names stays pinned, and its window (212.20 to 853.72) is far wider. The seed line beside it already accepts `434\.[0-9]`.
-- Main at 4f3faca0b (and at 8bad54250) does not have the fix.
+- Main at 4ff50d824 (and at 4f3faca0b) does not have the fix.
+
+---
+
+## ~~GHOST-WATERFALL-PLUMES~~: replayed engines and thrusters show the Waterfall plume the real part shows [DONE 2026-12-23, PR 3487, on the owner's go of 2026-12-22, which reverses his ruling of 2026-11-21; flown green]
+
+What it does: in flight, a ghost of a part with `ModuleWaterfallFX` builds that part's own Waterfall effects and drives them from the recorded engine and thruster power, the air, the speed and Waterfall's own randomness. Contract: `docs/dev/mod-compatibility-notes.md`, "Waterfall plumes on ghosts".
+
+Left out on purpose, each named in the `Waterfall plume plan` log line of the part where it applies:
+- An effect with a particle asset, a scrolling texture or a `custom` / `velocity` controller is not drawn. No effect of the installs `modded-compat` and `steam-mirror` has one (538 and 539 effects parsed, 0 left out).
+- An engine started again after a cut to zero throttle shows its ignition flash again, because the recording holds its power and not its on / off switch. Gimbal-driven bends stay straight.
+- The Space Center view and the VAB preview keep the particle flame, as Waterfall itself draws only in flight.
+
+Flights: MC-1 `2026-12-23_0012` PARSEK-FAIL (8 of 10 pass, 1 designed skip). Driving 100 lit engines took 0.64 ms a frame. The failing cell counted meshes the config packs turn off with a brightness of 0 (drawn black by Waterfall too; the ghost now leaves them out) and lit engines of a recording with no engine event (a debris rule the test did not allow for). PP-8 `2026-12-23_0014` (first build): 50 of 60 full-throttle plumes and all thrusters alike, 13 of 42 low-throttle ones. The rest had one cause: the ghost named the plume model without Unity's `(Clone)`, so its root's size, position, material and brightness were never applied (too wide and short at low throttle, a solid bar on the Nerv, RAPIER and Vector). Fixed. On the fixed build MC-1 `2026-12-23_0126` PASS and PP-8 `2026-12-23_0128`: 154 pass, 7 warn, 3 fail of 164. PP-6 `2026-12-23_0153` (jets in the air) PASS: 14 pass, 2 warn, 2 fail of 18, and the two fails show no difference in the pictures.
+
+Left as it is:
+- `restock-engine-schnauzer-1` with ReStock and Waterfall: its config names a parent the model lacks, so the real engine shows no flame at all. The ghost keeps the recovered particle flame.
+- `restock-engine-cherenkov`, seen from straight behind: a nearly black disc on both sides, smaller on the ghost.
+- The Juno's plume is too faint to photograph on either side, so no picture proves it; MC-1 shows its ghost plume lights and goes out.
+
+---
+
+## ~~LEASE-NO-WAITING-ORDER~~: a freed KSP copy went to whichever session asked at the right second, so a short lane could wait for hours [FILED 2026-12-23, about 15 threads on 3 copies, one single-lane thread waiting since 02:10; FIXED 2026-12-23, branch `ksp-copy-waiting-list`; Python cells; harness, small]
+
+- Fix: a claim refused because the copies are taken keeps a place on a waiting list, a freed place goes to the longest waiting worktree that could take it, and one that stops asking for five minutes drops out. `ksp_lease.py claim --wait MINUTES` asks in turn by itself. Contract: `harness/README.md` -> "Copy leases", "Waiting in turn".
+- Limits: the list only orders claims, so a session that keeps its copy for hours still holds everybody up; a checkout without this change claims without looking at the list.
+- Tests: `test_ksp_lease.WaitingListTests`.
+
+## ~~LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END: a recording looped on its own shows no ghost from its second pass on~~ [FILED 2026-12-22 by the reviewer of PR 3461; CLOSED 2026-12-23, PR 3484; flight scene]
+
+- Who meets it: a single recording set to loop (Recordings window), not a mission loop, whose pass ends in a crash or is followed by a wait. Mission loops build the ghost again on every launch.
+- Cause, as read: the end of a pass calls `GhostPlaybackLogic.HideAllGhostParts`, which switches off the ghost's `ghost_visuals` container. The next pass keeps the same ghost (`ReusePrimaryGhostAcrossCycle`), and `ReactivateGhostPartHierarchyForLoopRewind` switches on the parts inside the container but not the container itself. Nothing else in `Source/Parsek` switches it on.
+- Fix: `ReactivateGhostPartHierarchyForLoopRewind` also switches on the ghost root's own children (the container and the launch-dust object), the exact inverse of `HideAllGhostParts`. The seam handover uses the same helper and gains the same.
+- Why the tests missed it: the in-game reuse test (`Bug406_ReusePrimaryGhostAcrossCycle_PreservesGhostIdentity`) built a ghost without the container. It now builds the real hierarchy and hides it first.
+- Proof: `SLE-1-standalone-loop-shows-every-pass` red without the fix (`2026-12-23_0006`: both ghosts missing, `no-visible-parts`) and PASS with it (`2026-12-23_0009`).
+
+## FAR-GHOST-KEEPS-DROPPED-STAGES: a ghost 10 to 50 km away keeps the stages it dropped until it comes near or is hidden [FILED 2026-12-23 from the first ghost census flight; OPEN; low, flight scene]
+
+- What the player sees: an unwatched ghost more than 10 km away stays whole when it stages, while the dropped stage flies beside it as its own ghost, so that stage is drawn twice. A watched ghost is right.
+- Measured (LDL-1 `2026-12-22_2323`, DLL sha256 prefix 0a437133dc87): the same booster separation in two passes of one loop. At 8 m the ship goes from 40 to 26 parts; at 11.7 km the two boosters appear and the ship stays at 40 parts for 46 s, until it is hidden at 50 km.
+- Cause: `GhostPlaybackLogic.ApplyDistanceLodPolicy` skips every part event in the reduced tier (`FullFidelityRangeMeters` to `LoopSimplifiedMeters`), looped or not, as the LOD plan and design 11.2 say. The skip saves effects work, but it also drops the few events that change which parts exist.
+- Next: keep the skip for everything except the structural events (decoupled, destroyed, docked, undocked), without their one-shot effects; design 11.2 / 11.4 change with it. The census cannot flag this: its attached count follows the ghost's own state.
+
+## ~~FLIGHT-GHOST-CENSUS-READING-RUNS: the flight ghost census is report-only until its lanes are read~~ [FILED 2026-12-22; CLOSED 2026-12-23, PR 3484; test tooling]
+
+- Built 2026-12-22 (`docs/dev/plans/flight-ghost-census.md`, branch `claude/project-thread-75fbhs`): the `[GhostCensus]` log line and the harness row `flightCensus`, declared without `gating` on GS-8, GS-9, GS-12, GS-13, LDL-1, V12, V22M and V23M (not WL-1: a generated watch lane, and LDL-1 is its loop).
+- Read so far: LDL-1 `2026-12-22_2323` PASS, no mismatch (six debris ghosts drawn, `missing=0`, `partsShort=0`, no malformed line; skipped only `historical-not-replayed` and `superseded-by-relation`, hidden only `distance`). It found FAR-GHOST-KEEPS-DROPPED-STAGES.
+- Read 2026-12-22 and 12-23: all eight lanes PASS, no missing ghost and no missing part. Armed on GS-8, GS-9, GS-12, GS-13 and LDL-1 with the reasons each one read; SLE-1 was written armed.
+- Taken off V12, V22M and V23M: they jump on or quit within moments of a ghost appearing (0, 0 and 1 ghosts drawn), so the row proves nothing there.
+- Known limit: a ghost in orbit skips the distance limit while time is warped, so `drawn` on GS-13 (12,000 km away) means the ghost was built and shown, not that a player could see it.
 
 ---
 
@@ -147,6 +196,59 @@ Design, two ways to launch on whole days without drift:
 
 ---
 
+## SCENE-GHOST-RULE-ONE-PLACE: when a ghost shows and when it becomes a real ship is decided once per scene [FILED 2026-12-22 on the owner's pick; comparison test built, moving the scenes OPEN; ghosts, low, no wrong picture known]
+
+Flight, the map, the Space Center and the Tracking Station each work out for themselves whether a recording shows a ghost and whether it spawns its ship. `SceneGhostRuleTests` puts 14 situations to all four and fails when they disagree without a stated reason. It found ARC-1 (fixed, see PROJECT-REVIEW-2026-12-22) and one difference that stands:
+
+- A flight cut into pieces with ONE piece set to loop: flight and the map treat every piece as looping (`GhostPlaybackLogic` asks the chain), the Space Center and the Tracking Station only that piece. A piece before it then keeps its ghost out of the historical gate in two scenes and not in the other two. Decide the rule when the scenes move.
+
+**Next:** one rule asked by all four, one scene per PR with a flight each, after the open route PRs (3457, 3469) and the multiplayer work on `ParsekFlightPlaybackHost.cs` are in: they edit the same files. The test does not cover mission loop units (their window comes from the mission schedule, not from the recording).
+
+Built beside it (2026-12-22): `RecordingCutAndJoinFieldTests` makes every `Recording` field state what happens to it at an optimizer cut, a Re-Fly cut and a join; `RecordedDataAppend` is the one routine that moves recorded data into a recording (four copies before). Seen while listing the fields, none with an effect a 1.0+ save can meet, so left as they are: `TerminalSpawnSupersededByRecordingId` stays on the first half of a cut, a join drops the later row's `SplitCommitEnd`, the optimizer cut does not copy `ChainBranch`.
+
+---
+
+## DESIGN-REVIEW-2026-12-23: the review of the design docs and gameplay rules, and what it filed [FILED 2026-12-23 on the owner's request; tracking entry, nothing built; the RULE items wait for the owner]
+
+- Every design doc was read against main 141c21762 as a player would live it, and each finding was checked a second time at e771fcc79 by a reviewer who did not write it. All by reading, the stock side in the decompiled game; nothing was flown. The docs that no longer matched were corrected in the same change. Write-ups and second checks: project files, `design-review-2026-12-23/` (`findings/`, `verify/`; `verify/` wins where they differ). Ids below are theirs. Paths are under `Source/Parsek`.
+- Decided or known already, do not file again: a landed depot replaced by a newer ship (S7-G6), the Log follows the loop checkboxes (S9-G5), no ghost switch in Basic (S12-G2), reserved money cannot pay for the same upgrade earlier (S3-G4).
+
+Bugs: the game does not do what a ruling or a doc promises
+
+- Career and crew
+  - S4-G1, high: a kerbal who is home stays locked because his stand-in is still out, also without any rewind; the crew row is filed under the seat's owner unless the stand-in died. `GameActions/LedgerOrchestrator.CommitRows.cs` `ResolveCrewRowName`, `Crew/KerbalsModule.Walk.cs`. Rule: the flight holds the kerbal who flew it. Goes with STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT.
+  - S4-G5: the Timeline's `Lost:` row, the launch hover and the Kerbals window name the owner for a stand-in's flight, and "(flown by ...)" can never show. Read the seat record in all four places.
+  - S4-G4: a rewind to before a hire makes a free stand-in for the kerbal who is not hired yet. Skip the slot while the hire row is ahead.
+  - X2-G2, high: after a rewind a "new station / base / satellite" contract may never count the new ship. Stock compares launch numbers; a rewind turns the game's counter back and the restored contract keeps its high number. Keep the higher counter over the load, and let a returning ship keep its parts' launch numbers (`Controllers/VesselSpawner.Respawn.cs` about 311, `Core/VesselSnapshotOps.cs` about 765). Both halves together.
+  - X2-G1: a Re-Fly can save a kerbal who has already flown again, so he is in two places and the later ship comes back with an empty seat. The 2026-11-30 seal is built for vessels only (`Rewind/SlotInteractionSeal.cs`).
+  - S3-G1: lab science is paid again after a rewind when the visit that sent it was dropped as "nothing happened". `SwitchIntent/SwitchSegmentNoOpClassifier.cs` should read the lab payouts the idle-on-pad check reads.
+- World and spawning
+  - S2-G1: a base destroyed by another ship's crash comes back after a rewind, up to three times. Needs a "destroyed" row like the one for Terminate, tagged to the flight that did it.
+  - S12-G1: after a rewind, launching the same craft again keeps the first ship (a one-recording flight) from coming back while the second exists. `Ghost/GhostPlaybackLogic.SpawnDecision.cs` 847-874. Its reason ended with the append-only ruling of 2026-10-19.
+  - S14-G1: with a part mod removed, every end spawn opens stock's "Vessel Loading Error" again and marks the crew missing. Ask `RewindInvoker.CollectMissingParts` before both spawn calls.
+  - S2-G2, second half: a lander whose spot is taken near the player is not placed at all (its path is too short to walk back). Side step instead.
+  - S1-G1: driving a parked ship no saved flight owns, after a Fly from the Tracking Station, starts no recording on flat ground; the watch armed at the vessel change is cleared by the flight ready reset (`Controllers/ParsekFlight.cs` about 2809).
+- Routes and loops
+  - X1-G1: a station Parsek holds back after a rewind reads "destination vessel lost ... delete this route", and a held landed base can lose its route to a neighbour. One shared question "held for a saved flight, until when?" before every "not found". GAP4-1 of PROJECT-REVIEW-2026-12-22 belongs to it.
+  - S7-G3 / S8-G3: the lost-destination text names a Re-scan button that is not drawn for a loop route, and the row never turns red.
+  - S9-G4: after a rewind a loop stays silent until the date Loop was ticked. `Missions/MissionStore.cs` `SetLoopEnabled` is the only stamp; routes had the same fix.
+  - S8-G2, first half: a linked route waits for ever for a partner that lost its end. S9-G6, low: no countdown for a loop without a window, though `ComputeNextRelaunchUT` knows it.
+- Messages, watch and Profile
+  - S12-G5: messages posted while a flight's end loads the next scene are never drawn: the supply route offer, the Re-Fly losses line (owner, 2026-11-06), "Re-Fly slot sealed", the ledger guard line. `ParsekHarmony.QueueNoticeForSettledScene` exists for this.
+  - S10-G1: while you watch a nearby ghost, W also drives your parked rover. Add WHEEL_THROTTLE, WHEEL_STEER and THROTTLE_CUT_MAX to `WatchModeLockMask`.
+  - S6-G1: Rewatch of a mission whose ghost box is off shows an empty pad.
+  - S5-G3: the Re-Fly question says recovered craft are "back in flight"; since 2026-10-20 they are held. `Rewind/RewindInvoker.Advisory.cs` about 232.
+  - S11-G2: a rover drive from the pad or up to a dock has no Drive row, and a rover that undocks reads as "Flight". S11-G3: a vessel's Spent total leaves out a phase whose Spent is unknown instead of showing `-`.
+
+Rules: the game does what was decided; the owner chooses
+
+- S7-G1 / S8-G1 a route holds the whole load for one full tank; X1-G2 a rewind empties tanks routes had filled; S2-G3 time jumps make no ore, fuel or lab science; S5-G1 a cargo flight is not offered while its tanker could be re-flown; S5-G2 your own ship is listed as left behind after a station visit; S9-G1 a loop starts with 20 copies; S9-G2 flying a looped ship again stretches its loop; X1-G3 and X1-G4 alarms across rewinds and jumps; S11-G1 a docked trip is one "Docked" section; S4-G2 and X1-G5 when a stand-in is given and at what level; X2-G3 the price of a rolled-out ship that a rewind removes; S7-G2 a route comes back paused; S2-G2 base modules moved 15 m apart; S14-G2 ghost kerbals do not move their limbs; S8-G5 closed tanks; S6-G2 a revert after a test teleport stays off the timeline.
+- Low: S1-G2, S2-G4, S3-G3, S4-G3, S5-G4, S5-G7, S8-G4, S9-G3 (the typed period of a window-locked loop cannot be edited), S8-G6 (one drift limit for both checks), S10-G3, S11-G6, S15-G1, X1-G6, X2-G4.
+
+Texts, small: S2-G6, S4-G6, S5-G5, S5-G8, S6-G3, S7-G4, S9-G7, S10-G2, S11-G4, S11-G5, S12-G3, S12-G4, S12-G6 (red only), S13-G1, S13-G2.
+
+---
+
 ## PROJECT-REVIEW-2026-12-22: the whole-project review and what it filed [FILED 2026-12-22 on the owner's request; tracking entry, OPEN until the small items are done or dropped]
 
 - 28 areas were read at main 43cb1a1 and the serious findings checked again, many with a failing headless test. Nothing was flown, no fix was built. The write-ups (`findings/`), the second checks (`verify/`, they win where the two differ) and one failing-test patch per tested id are kept on the owner's PC in `docs/handoff/project-review-2026-12-22/`. "Test `X`" below is `verify/X.patch`, which fails on main. Paths are under `Source/Parsek`, line numbers are about, at 43cb1a1.
@@ -175,7 +277,7 @@ Small items, listed only here ("once" = read once, not checked again):
   - ~~GPE1-5: an old loop crash explodes when warp drops.~~ DONE 2026-12-22 (branch `claude/review-small-b`): a loop end more than 2 real seconds past (2 s of game time at 1x, scaled by the warp rate so a crash in view at warp still plays) goes by with no explosion, splash or crash hold, in flight and at the Space Center (`GhostPlaybackEngine.IsCycleEndTooOldForEffects`). Tests `LoopCrashAgeTests`.
   - ~~GPE1-6: the watch host counts mission members in the Auto loop queue.~~ DONE 2026-12-22 (branch `claude/review-small-b`): `ParsekFlightPlaybackHost.TryGetLoopSchedule` and the map's overlap schedule (`TryResolveOverlapScheduleAnchor`, `IsStandaloneOverlapRecording`) leave the loop-unit members out, as the engine and the Space Center do. The host also no longer refills the frame's `cachedTrajectories` to answer, which dropped the re-aimed members from it. Tests `AutoLoopQueueUnitExclusionTests`.
   - GPE2-5, PAT-3, PAT-6 (once): one recording that throws stops the ghosts after it (flight, Space Center) or breaks the Tracking Station (`GhostTrackingStationInitPatch.Prefix`). No known trigger. Tests for the first two.
-  - ARC-1: the Tracking Station lifts the historical gate for every mission during a Re-Fly; `GhostMapPresence.SourceResolution.cs` 2565, use `IsInReFlySessionTree`. Test, reach not shown.
+  - ~~ARC-1: the Tracking Station lifts the historical gate for every mission during a Re-Fly.~~ DONE 2026-12-22: the gate in `GhostMapPresence.SourceResolution.cs` asks `IsInReFlySessionTree`, as flight, the map and the Space Center do, so only the re-flown mission is exempt (`SceneGhostRuleTests`, red on the old code). No player path found: leaving flight ends the Re-Fly through Merge or Discard before the Tracking Station loads, so no CHANGELOG line.
   - PAT-2: a Space Center ghost beyond 25 km is toggled every frame. PAT-4: a loop whose parts are all missing is rebuilt and logged every frame. Both `ParsekKSC.cs`.
   - PAT-5: map Switch-To through the dialog skips `SetNeutralControls`; `MapFocusObjectOnSelectPatch.ArmIntentAndSwitchTo`. PAT-7: the crash check does not wait 10 s after an error; `PredictedCrashReconcilerHost`.
   - ~~STA-2: docking mode on the map drops the watch control lock.~~ DONE 2026-12-22: both watches put their lock back on the next frame (`ReassertWatchModeControlLock`, `FarWatchController.ReassertInputLock`), and so does a Mission Rewatch's end countdown (`RewatchSession.ReassertEndingWarpLock`, unit test only); FLIGHTUIMODE was not added to the masks because it also blocks the maneuver editor. Flown 2026-12-22, lane CN-2: red on c9fba3777 (`watchLockAfterFrames=False`), green on d34aa4a02. ~~STA-3: Esc does not close the Tracking Station ghost popup.~~ DONE 2026-12-22: `ParsekTrackingStation.WasGhostPopupClosedByStock` clears the selection. Flown 2026-12-22, lane H23: red on c9fba3777 (the popup came back), green on d34aa4a02 (`escClosed=true`).
@@ -306,15 +408,7 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## REWIND-FAILURE-LEFTOVERS: a rewind or Re-Fly that fails half way can leave the wrong world as the save [FILED 2026-12-22 from the project review, findings RWD1-4, RWD1-5 and RWD1-6; three parts built 2026-12-22, OPEN for the Discard Re-Fly retry; rewind, medium, rare]
-
-- Built, RWD1-5 (owner ruling 2026-12-22, "Retry briefly, then stop"): a rewind first checks that it can write `persistent.sfs` (`RewindLauncher.RefuseWhileSaveFileInUse`, 10 tries of 25 ms). Held to the end, it stops before anything changes, with one message. A file taken between that check and the write stops it too. The replay scope and an earlier rewind's held vessel copies are put back, and KSP's vessel id tables, which `GamePersistence.LoadGame` filled with the parsed save's rows, are emptied and refilled (`VesselIdTables.Rebuild`), on the null and the throw exit too. The same repair runs where a Re-Fly or a Discard Re-Fly stops at its load (`RewindInvoker.StartInvoke`, `RevertInterceptor.TryLoadGameAndAssign`, and a discard whose scene does not open): stock's `LoadGame` empties the tables whatever it makes of the file, and the player stays in the running scene. A live Re-Fly has ended by then and the message says so: it cannot end later, because the save's preprocessing (spawned vessels to strip, claims, spawn lineage) and the rewind-point capture read the recordings without it. Any other write failure goes on as before.
-- Built, RWD1-6: every failure after a Re-Fly's load, the failed restore of the recordings included, takes one exit (`RewindInvoker.FailAfterLoad`): a message and the career recalculation. A step that throws after the session marker is written is logged and the Re-Fly goes on (`RunStepOfLiveSession`). The wait for the flight is over after 300 frames and 10 s, both, and the recorder's own wait for the Re-Fly start is as long. Still so after such a failure: no vessel holds, and no way back to the save from before the Re-Fly.
-- Built, RWD1-4: a throw in the rewind load's career recalculation is logged and the load goes on, so the rewind always ends. No real trigger known; the deferred recalculation is left as it is.
-- To do, after the supply route PR that changes `RevertInterceptor.cs`: the same retry for the rewound save of a Discard Re-Fly (about line 590). A Discard is never refused.
-- Tests: `RewindFailureExitTests`, `ParsekScenarioOnLoadStepOrderTests.RewindRecalcFault`. No lane holds the save file or breaks a load; the normal paths are in the rewind and Re-Fly lanes. The id tables after a stopped rewind or Re-Fly have not been seen in the game.
-
----
+## ~~REWIND-FAILURE-LEFTOVERS: a rewind or Re-Fly that fails half way can leave the wrong world as the save~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, findings RWD1-4, RWD1-5 and RWD1-6; rewind, medium, rare]
 
 ## ~~CUT-BRINGS-BACK-REMOVED-PARTS: after a flight is cut, a part a kerbal removed or moved shows again on the ghost~~ DONE 2026-12-22 [FILED 2026-12-22 from the project review, finding REC4-2; ghosts, low-medium]
 
@@ -347,18 +441,37 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 - What was wrong: copy N of a re-aimed loop flies window N, and with the launch hold it launches up to one launch-body day before the window's nominal start. The span clock knows that; `ReaimPlaybackResolver` divided the live time by the cadence on its own (no launch hold), so from the early launch to the nominal start it answered window N-1. Every reader of a re-aimed surface went through it: flight ghost, map and Tracking Station lines, polyline, render chain, far watch, ghost CommNet, the manifest's window note. The early second ghost and a copy still falling from an older launch got the primary's window too, and on the exact nominal start the plain cycle read one window low.
 - Live today, by measurement (all committed fixtures, windows 0 to 20): all 13 launch-hold units are hit. Longest stretch per launch: dres 21135 s, duna-park 20969 s, eeloo 20590 s, eve-orbit and eve-gilly 21401 s, the eight jool units 21181 s. Nothing was drawn wrong: in that stretch the copy is still near Kerbin (at least 17134 s of recorded flight short of the SOI exit on eeloo, 18354 s jool, 33527 s dres, 88558 s eve, 270098 s duna-park), and the launch-side segments are the same in every window. None of them has the early second ghost in those windows. A turned launch side (plan step P5) would have shown it.
-- Fix: `GhostPlaybackLogic.ResolveReaimWindow(unit, liveUT, copyCycle)` is the one map from a live time, or a copy's cycle, to a window, on the span clock with the launch hold; `ResolveDrawnReaimWindow` is what a drawing reader uses. The resolver's methods take the window and call no clock. Flight copies (early second ghost, overlap and falling copies) and the map's overlap copies ask with their own cycle (`GhostPlaybackEngine.ResolveCopyTrajectory`, `ParsekFlightPlaybackHost.SelectReaimCopyTrajectory`, `ShadowRenderDriver.GetOrBuildChain`).
-- Kept on purpose: before the loop's anchor the first copy is window 0's, but it is still drawn from the recording (`DrawsRecordedLaunchBeforeAnchor`), because a window's flight trajectory has no climb (REAIM-LOOP-CLIMB-NOT-IN-WINDOW). Step P4 ends that rule.
-- Not changed: the map vessel of the early second ghost is still seeded from the recorded segments (`GhostMapPresence.OverlapInstances.cs`), the same elements while no window turns its launch side; step P5 must hand it the window's list; its polyline (`GhostTrajectoryPolylineRenderer.cs`) still asks for the primary's window, harmless for the same reason and P5's too. The supply route countdown (`Logistics/RouteOrchestrator.LoopClock.cs`, about :211) still counts to the nominal launch, up to a day late, and during an early launch to one already under way; owned by the routes thread.
+- Fix: `GhostPlaybackLogic.ResolveReaimWindow(unit, liveUT, copyCycle)` is the one map from a live time, or a copy's cycle, to a window, on the span clock with the launch hold. The resolver's methods take the window and call no clock. Flight copies (early second ghost, overlap and falling copies) and the map's overlap copies ask with their own cycle (`GhostPlaybackEngine.ResolveCopyTrajectory`, `ParsekFlightPlaybackHost.SelectReaimCopyTrajectory`, `ShadowRenderDriver.GetOrBuildChain`).
+- Before the loop's anchor the first copy is window 0's and is drawn from it (P1 kept the recording there until step P4 gave a window its recorded launch, REAIM-LOOP-CLIMB-NOT-IN-WINDOW).
+- Not changed here: the map vessel of the early second ghost was still seeded from the recorded segments (`GhostMapPresence.OverlapInstances.cs`), and its polyline still asked for the primary's window; step P5 gave both their own window (REAIM-SOI-EDGE-DEPARTURE-JUMP). The supply route countdown (`Logistics/RouteOrchestrator.LoopClock.cs`, about :211) still counts to the nominal launch, up to a day late, and during an early launch to one already under way; owned by the routes thread.
 - Mutation: `ResolveReaimWindow` put back on the plain cycle reds 13 cells.
 - Flights 2026-12-22 on f7462fabc9, all PASS: LH-1 `2026-12-22_1214` (`window=0 drawn from the recording: the first copy launched before the loop anchor, untilAnchor=8172s`), V12A `_1215`, V10 `_1216`, M2 `_1217` (the in-game re-aim cells), OC-2 `_1218`, V3L2 `_1220`.
 
 ---
 
-## REAIM-LOOP-CLIMB-NOT-IN-WINDOW: on a looped flight to another planet recorded in one piece, the flight ghost has no climb from the pad [FILED 2026-12-22 from step P1 of `docs/dev/plans/plan-reaim-departure-restitch.md`; the data is pinned, the look is by reading the code, not seen in game; re-aim, flight, low]
+## ~~REAIM-LOOP-CLIMB-NOT-IN-WINDOW~~: on a looped flight to another planet recorded in one piece, the flight ghost has no climb from the pad [FILED 2026-12-22 from step P1 of `docs/dev/plans/plan-reaim-departure-restitch.md`; FIXED 2026-12-22 by step P4 (1.0.6), live, not behind the departure switch; xUnit `ReaimRecordedLaunchTests`; lane LH-1 green 2026-12-22 (`2026-12-22_2054`), LH-2 re-flight owed; re-aim, flight, low]
 
-- A re-aimed window's trajectory holds orbit segments only (`Reaim/ReaimedTrajectory.cs`: empty `Points` and `TrackSections`). On dres-orbit, eeloo-orbit and jool-orbit the first one starts 198.5 s after liftoff, on eve-orbit 152.6 s (`AWindowsFlightTrajectory_HasNoClimbFromThePad`), with more holes at the parking burns. There `PositionFromOrbitCore` finds no segment and leaves the ghost where it was. Missions whose climb is a separate recording are not touched.
-- The launch twin of REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS (fixed for landings). Fix: plan step P4, the window names the recorded launch sections. Proof first: watch a second loop's launch of eeloo-orbit from the pad.
+- What was wrong: a re-aimed window's trajectory held orbit segments only (`Reaim/ReaimedTrajectory.cs`: empty `Points` and `TrackSections`), and its first one is also when the engine shows the ghost (`TryHideUnitMemberBeforeActivation`). On dres-orbit, eeloo-orbit, jool-orbit and moho-orbit that is 198.5 s after liftoff, on duna-direct 188.3 s, on eve-orbit 152.6 s, so every loop after the first copy's early launch had no ghost for the climb; at a burn between two parking orbits `PositionFromOrbitCore` found no segment and left the ghost where it was. Missions whose climb is a separate recording were not touched.
+- Fix: before the recorded SOI exit a window flies the recorded launch on the recorded clock, so where none of its segments covers the time it is drawn from the recording itself (`ReaimedTrajectory.DrawnSourceAt`, asked by the flight draw, the early second ghost, the position read, the wheels, the robotics, the coast attitude plan and the warp rule), and it starts when the recording does (`IBorrowedPayloadStart`). `Points` and `TrackSections` stay empty. Past the exit nothing is borrowed. With that, window 0 needs no exception before the anchor, so `DrawsRecordedLaunchBeforeAnchor` is deleted.
+- Tests: on six fixtures the second loop is placed exactly where the recording is at every recorded launch time no orbit covers; all six were red before the fix (first shown 152.6 to 198.5 s late).
+- What a player saw (measured 2026-12-22 with the load's own optimizer pass over every committed re-aimed save): never a missing pad climb. On load, or at the commit for a version 4 recording, the climb through the air is cut into its own row, which always played; no committed re-aimed save keeps climb and transfer in one row, and the tests above skip that pass. What was missing is the stretch from that cut to the first stored orbit: 113.7 s on duna-park (70 to 152 km up), 25.4 s and 6.4 s on the interbody route save, 10.7 s on duna-direct and duna-ike, 3.8 s on duna-one, under 0.3 s on the others; and every burn between two parking orbits.
+- Not a gap: a stretch flown under physics with no engine lit leaves the orbit as it was, so the window's assembly joins the orbit across it (`TrajectoryMath.CoalesceSameOrbitFragments`) and the ghost stays on it, nose along its path and turned to the burn heading before the burn. On dres-orbit that is 155 s from recorded UT 1087 and 19 s from 8446976, within 12.8 m and 2.7 m of the samples.
+- Flown 2026-12-22 on 84fed2a33e: LH-1's second loop green (`2026-12-22_2054`, duna-park, watched from the pad across that hand-over); LH-2 (`2026-12-22_2049`, dres-orbit, by far watch) red on one pattern that took the 155 s coast for a burn. Owed: LH-2 again, which now requires `[Reaim] re-aim ghost drawn on its recorded launch: rec=... cycle=1 ...` at loopUT 1684 to 1716 and 700 km, and in the transfer burn.
+- Left: a flag planted during the launch side is not shown again by a window (`FlagEvents` is empty).
+
+---
+
+## ~~REAIM-CUT-PARKING-BURN-OFF-ORBIT~~: on a looped flight to another planet that waited long in its parking orbit, the burns after the wait are drawn hundreds to thousands of km off the orbit [FILED and FIXED 2026-12-22 by step P4 of `docs/dev/plans/plan-reaim-departure-restitch.md` (1.0.6), live, not behind the departure switch; xUnit `LaunchCutShiftTests`; flown 2026-12-22 (lane LH-2, its one red is the spec's); re-aim, flight and map markers, medium]
+
+- What was wrong: a re-aimed loop skips whole revolutions of a long parking orbit (`LoopUnit.LoiterCuts`). The orbit does not notice, but the planet has turned that much less, and the burns after it are recorded over the ground. Distance from the orbit they leave, loop 1: dres-orbit 2,736 km, the jool flights 2,733 km, moho-orbit 1,295 km, eve3 1,145 km, duna-one 1,092 km, eeloo-orbit 299 km. Missions stored as several recordings showed it already; the recorded launch of REAIM-LOOP-CLIMB-NOT-IN-WINDOW would have shown it on the one-recording ones, where the ghost stood still before.
+- Fix: past a cut and up to the recorded SOI exit the samples are turned back by the time cut (`GhostPlaybackLogic.ResolveLaunchCutShiftSeconds`), through the per-placement shift the phasing knob uses, whose formula gives the same number there. The ship, the early second ghost, dropped stages, the map markers and the Tracking Station read it. The climb is before the cut and stays on its pad. 15 of the 23 re-aimed units in the committed saves take it; the other 8 cut nothing at the launch planet and are unchanged.
+- Declined, today's look with the reason in the build line (`surface-after-cut`): a member touches air or ground between the cut and the exit (a refuelling stop on Minmus), because a landing must stay on its ground. No committed save has one.
+- Tests: every burn after a cut meets its orbit within 1 m of the recording's own seam on seven fixtures, and misses it by 200 to 2,700 km without the shift. The read: `LaunchCutReadTests` (every sample past the cut on four fixtures, with a ghost state and without; each kind of section; both draws of a window's recorded launch), each fix proved by a mutation that reds.
+- FIXED the same day, found while the lane was written: the ghost was drawn shifted but its position was READ unshifted (`ParsekFlightGhostPositioner.TryResolvePlaybackWorldPosition`), so past the cut the far watch, the zone distance with its LOD and watch cutoff, and the near-ghost rule placed the ship about 300 to 2,736 km from where it is drawn: a player watching that burn lost it. Every body-fixed branch of the read now takes the shift the draw takes (Absolute sections, checkpoint frames, flat points, a landing-turned window's sections, a Relative section's body-fixed shadow), worked out for the recorded time READ (`LaunchCutClock`, one a loop unit, stamped on the ghost state), because a physics tick between two frames reads another time than the frame stamped. The far watch's two reads with no ghost state take the cut from the loop unit (`ParsekFlight.LaunchCutForFarWatch`). The phasing knob of a scheduled loop was missing from the same reads and is in them now, on the arrival side too, as in the draw. A pose built from another recording's samples turns with the ship beside it (no committed save has one past a cut). One mechanism since the merge with step L2 (LOOP-MAP-POLYLINE-PHASING-KNOB): the cut's shift is the knob shift `LoopTurnBack.KnobShiftSeconds`, stamped once by the engine (`GhostPlaybackState.bodyFixedShiftSeconds`) and worked out for the time read in a position read.
+- FIXED with it: the map marker of the early second ghost (the next launch, shown while the previous ship is still out), in the flight map and the Tracking Station, was placed unshifted beside a ghost drawn shifted (`GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds`). The plain markers had the shift already.
+- Not shifted, on purpose: the ghost's CommNet node. It stands for the real flight on the live clock and exists only inside the recording's own window (`GhostCommNetMath.EvaluateEligibility`; loop replays carry no signal), where the planet did turn that far and the recorded place is right.
+- Flown 2026-12-22 on 84fed2a33e: lane LH-2 (`2026-12-22_2049`), a far watch of loop 1 on dres-orbit across the cut and the transfer burn: `launch parking orbit cut by 8436247.8s`, `launch side after a cut parking orbit: ... bodyFixedShift=-8436247.8s`, no follow-target jump, and the watched position at most 28.3 m from the drawn ghost. The lane was red on another line (REAIM-LOOP-CLIMB-NOT-IN-WINDOW). Owed: a green flight on the merged build, where the shift is the knob's.
+- The Space Center scene takes the shift too (it reads the same knob), though a burn that far out is not visible from there. Left: a map line of a burn between two orbits is anchored to them and re-read from the raw samples, so the shift is not added to it; any other map line takes it (step L2). The on-rails coast with stored frames is LOOP-KNOB-CHECKPOINT-CONIC-UNSHIFTED.
 
 ---
 
@@ -518,13 +631,37 @@ Fix: the bucket is 0.00001 degree (5.6 cm on Duna, 10 cm on Kerbin), so each rec
 
 ---
 
-## REWATCH-MARKER-OVER-KERBAL: a grey marker sat on the ghost of an EVA kerbal in the flight view [FILED 2026-12-22, found in the owner's Steam rewatch of that night (two screenshots, Bob on Duna), OPEN: what draws it is not known; diagnostic added, branch `claude/project-thread-69p761` (1.0.6), xUnit `ScreenMarkerProbeTests`; rewatch, UI, low]
+## ~~REWATCH-MARKER-OVER-KERBAL~~: a grey marker sat on the ghost of an EVA kerbal in the flight view [FILED 2026-12-22, found in the owner's Steam rewatch of that night (two screenshots, Bob on Duna); cause FOUND and FIXED 2026-12-22, branch `claude/project-thread-69p761` (1.0.6); xUnit `MapNodeRefreshHidePatchTests`; lanes MRW-14 green `2026-12-22_2245` and MRW-21 green `2026-12-23_0158` (the type of a linked part); rewatch, UI, low]
 
-Seen: a flat grey (182,182,182) pentagon pointing down, 19 x 19 px, no text, its tip on the ghost's origin. Same size in both shots though the kerbal is twice as large in one, so it is a screen UI element, not a mesh. The watch camera looks at the ghost's origin, so it may be stuck to the screen centre instead.
+Seen: a flat grey (182,182,182) pentagon pointing down, 19 x 19 px, no text, its tip on the ghost's origin.
 
-Ruled out: Parsek's map markers (drawn only with the map open) and ghost labels (text only); a stock label of Bob's map ghost (he had none: `Skipped ghost map ... terminal=Boarded`); a stock label of the camera drone while it is the active vessel (stock `VesselLabels.ProcessLabel` disables the active vessel's label, and the drone is held 20 m above the ground). Left: another stock `VesselLabel` or `MapNode` shown at the wrong place, or another mod's UI. The KSP.log holds nothing about it, so nothing was hidden on a guess.
+What it is: a stock map node (`MapNode`) that was never updated. Its prefab shows `OrbitIcons_Pe` (that pentagon) at the middle of the screen, where the watch camera holds the ghost. The screen marker probe names it in the archived flights `2026-12-22_0235_MRW-14` and `2026-12-22_0248_MRW-18`: `path=MainCanvas/nodeCanvasContainer/Go-ob ED Monitor Map Node/Sprite sprite=OrbitIcons_Pe`, at the screen centre, one per placed science part. Not the F4 vessel labels, which were on: their sprites are half transparent corner brackets with range text.
 
-Next: `WatchModeController.SampleScreenMarkers` logs, every 5 s while a ghost is watched in the flight view (also paused, verbose logging on), `[CameraFollow] Screen marker probe: ...` with every small UI graphic near the ghost or the screen centre: object path, sprite, owning vessel label or map node, canvas. When the marker shows again, read that line: it names the object to hide, and `near=0` means it is not Unity UI (IMGUI or a mesh).
+Cause (KSP 1.12.5 and KSPCommunityFixes 1.41.1, decompiled). A placed science part Parsek spawns before its control station names no controller, so stock types its vessel `DeployedScienceController` as its module starts and calls `OrbitRendererBase.RefreshMapObject`, which makes the part a map node. Plain stock hides a new node in the same frame's `LateUpdate`; KSPCommunityFixes' `DisableMapUpdateInFlight` skips that LateUpdate while the map is closed and hides nodes only as a renderer starts, so this one stays until the map is opened. On our side, `GroundScienceClusterRestore` linked the parts to the station 1 s after its spawn, before stock's own scan at 2 s, and left out the type change stock makes when it links one, so the parts kept a station's type and marker for good.
+
+Fix: `MapNodeRefreshHidePatch` (postfix on `RefreshMapObject`) hides the nodes it leaves active in flight with the map closed, the way KSPCommunityFixes does at a start; opening the map shows them again. `RetypeLinkedPartVesselCore` gives a linked part's vessel `DeployedSciencePart`, with stock's own refresh and rename event. The `GroundScienceRestore` cell checks the type. A save made before the fix keeps the station type on parts already linked there (map marker only, the science works); no repair for it. The probe (`WatchModeController.SampleScreenMarkers`) stays: MRW-14 reads it.
+
+---
+
+## ~~REWATCH-REFUSED-LONG-PATH~~: a rewatch did not start in a game with a long folder or save name [FILED and FIXED 2026-12-23, found by lane MRW-21 (`2026-12-22_2347`, INVALID) on the install copy `stock-minimal-2`, branch `claude/project-thread-69p761` (1.0.6); xUnit `ReturnPointPaths_ResolveTheGameFolder_SoTheCopyFitsWindowsPathLimit`; MRW-21 green on that same copy `2026-12-23_0158`; rewatch, medium]
+
+Seen: `[Rewatch] return point failed DirectoryNotFoundException: Could not find a part of the path ...`, `Aborted phase=Preparing reason=return-point-copy-failed`; the save itself is not touched. The path of the file that failed is 260 characters, and Windows takes at most 259; the same lane on `stock-minimal` (258) started. The files that reach the limit are quarantined recording versions, `_versions/_quarantine/<date>/<id>.<hash>_vessel.craft`, which the copy holds under `GameData/Parsek/PluginData/Rewatch/<save>/copy/`.
+
+Cause: KSP names its own folder as `<game>/KSP_x64_Data/../`, and those 16 characters count.
+
+Fix: `RewatchReturnPoint` resolves the game folder first (`ReturnPointsRootUnder`, `SaveDirUnder`). In a default Steam install (`C:/Program Files (x86)/Steam/steamapps/common/Kerbal Space Program/`) that raises the longest save name that fits, with such a file in the save, from about 22 to about 38 characters. A longer one is still refused with the same message and an untouched save; no report of one.
+
+---
+
+## ~~GROUND-SCIENCE-EXPERIMENT-AFTER-STATION-LOSES-PROGRESS~~: a placed experiment that came back beside its running station started its science from zero [FILED and FIXED 2026-12-23, found by lane MRW-21's first flight (`2026-12-22_2306`), branch `claude/project-thread-69p761` (1.0.6); xUnit `MergeStoredClusterParts_PartStockConnectedWithNoProgress_TakesTheStoredEntry`; MRW-21 green `2026-12-23_0158` on a station with no science, RLH-7 green `2026-12-23_0207` on a later part joining with the science it had made; career, rewind, medium]
+
+Seen: after a rewind, an experiment that spawns within loading range of its station, after the station, gets its own cluster pass and nothing is restored (every counter of the pass 0).
+
+Cause (KSP 1.12.5, decompiled). The spawn unlinks the part. `ModuleGroundSciencePart.OnStart` finds `ControlUnitId == 0` and fires `onGroundSciencePartDeployed`; the running station's `ModuleGroundExpControl.OnGroundSciencePartDeployed` links it at once and `DeployedSciencePart.Spawn` puts a new experiment with `TotalScienceGenerated = 0` in the cluster under the part's new id. Our merge added only the parts the live cluster lacks, by id, so the stored entry with the real progress was dropped and the experiment could earn the same science again. An experiment that spawns unloaded (the Space Center) or before its station was not affected.
+
+Fix: `GroundScienceClusterCopy.MergeStoredClusterParts` also takes the stored entry of a part whose live experiment has generated less than the stored one. Progress only rises, so a part that carries its own keeps it. The pass line gains `unchanged=`, and a pass with nothing to do logs `DeployedScience cluster already up to date`.
+
+Not changed: a station the restored save holds itself is still left alone (`leftAlone`), so an experiment placed there after the rewind point and spawned beside it keeps stock's new entry. Not measured: an experiment with progress that spawns loaded beside its running station (MRW-21's station has made none; RLH-7's part joins unloaded, at the Space Center).
 
 ---
 
@@ -665,35 +802,123 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## REAIM-MOON-LAUNCH: a looped mission from the Mun or Minmus to another planet is not aimed, or is aimed with its start out of place [FILED 2026-12-22 from weakness W3a (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), step S5 of track S; DESIGNED and measured 2026-12-22, not built; missions, re-aim, medium]
+## REAIM-TRANSFER-PLANE-KINK: a looped flight to a tilted planet leaves and arrives steeply up or down, and some arrivals keep the SOI-edge jump because of it [FILED 2026-12-22 from weakness W7 (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`); BUILT 2026-12-22 (track S step S8, T1 to T5: orbit arrivals, landings and the departure side), not flown; missions, re-aim, map, medium]
 
-- What happens, straight from the moon (from the pad or from orbit, also with a burn at a low Kerbin periapsis): the classifier refuses the flight (`target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)`), so a copy starts every 14 days, up to 20 at once, and each flies to where Duna was (719 to 864 of Duna's SOI radii off).
-- What happens with a Kerbin parking orbit on the way: the commit cuts the flight at the braking burn, the second row starts at Kerbin, and the loop is aimed as a Kerbin launch. It meets Duna, but the launch is snapped to Kerbin's day: the ghost leaves Minmus up to 41 of its SOI radii from where Minmus is (Mun: 9.8), and the pad has turned up to 168 degrees. No line says so.
-- Fix: design and build steps in `docs/dev/plans/plan-reaim-moon-launch.md`. In short: classify in the frame of the two planets, give each window its own launch time (whole moon orbits), wait whole revolutions round Minmus for its pad and round Kerbin for the window. Step 1 is DONE 2026-12-22: the lanes B49, B49K and B50 (mission `b49_moon_kerbin_planet`) flew green and their saves are the fixtures `minmus-duna-recorded`, `minmus-kpark-duna-recorded` and `mun-duna-recorded`; their loop lanes V49M, V49K and V50M are not built.
-- Not built on purpose: the Mun alone would line up with today's fixed cadence, but it drifts 2.3 days off the window per loop, would change the clock of a supply route built on such a flight, and would keep a loiter cut that breaks the place.
-- Also found (W3g): a looped aerocapture is aimed and keeps its ground, but neither turn takes it (`landing`, then `not-landing`), so its one-SOI jump at the target's edge stays. Plan section 9.
-- Tests: `ReaimMoonLaunchTests` (synthetic flights, `Generators/MoonLaunchFixture`) pins the refusal, the half-aimed case, the planner table and the W3g answers.
+- What happens: each window's Sun leg is one conic, whose plane is set by its two ends. Near a half-turn transfer that plane stands steeply, so after both turns about the spin axis an up/down kink is left: at departure up to 66 degrees for Eve, 47 for Moho, 76 for Dres. Arrivals too steep to turn keep today's jump: 17 of Eve's windows 0 to 20 and 8 of Moho's; 7 of Jool's keep it for the tilt rule.
+- Plan: `docs/dev/plans/plan-reaim-transfer-plane.md`. Draw two arcs of one conic folded in mid-course, as the recorded flights were flown. Departure, flight time and arrival stay where they are.
+- Measured (`BrokenPlaneTransferTests`, windows 0 to 20 of eight fixtures): all those arrivals turn, no departure kink over 1.3 degrees in a folded window, a mid-course corner of at most 12.8; windows with every corner at most 10 degrees go from 40 to 152 of 168, at most 30 from 100 to 168.
+- Owner ruling 2026-12-22: such a flight may bend slightly in mid-course where that makes the path smoother (plan section 7, option A).
+- Built, the maths: `Reaim/BrokenPlaneTransfer.cs`, the pure solve and the choice of the fold.
+- Built, step T1: `ReaimSegmentAssembler.ReplaceHeliocentricLeg` stores a second arc from the fold on (`FoldRefusal`: `fold-too-small` when the coalescer would merge the two, `fold-outside-leg`), and `IsLegSupersededByReaimedConic` hides a recorded burn leg that touching Sun segments span together.
+- Built, step T2: `OrbitArrivalTurn.SolveShell` solves one arc, then the folded leg where `ShellInputs.Fold` allows it, and returns the one with the smaller largest corner (`OrbitArrivalTurn.Fold.cs`; the one-arc answer is returned bit for bit with `PlaneReason`). The switch is a policy: `WhereSmaller`, `WhereArrivalWouldJump` or `Never`. Through the product's solve windows 0 to 20 of the eight fixtures fold as the plan's table says, less one duna-one window.
+- Built, step T3: `ReaimPlaybackResolver.SolveShellLive` builds both arcs as stock orbits and accepts them only when they meet at the fold and the second ends on the turned SOI entry; else the window is solved again as one arc. One Info line per built window, tag `Reaim`: `transfer plane: member=.. window=.. legs=one|two reason=.. foldUT=.. mid=.. arrive=.. depart=..`. No digest change (no new plan input).
+- Built, step T4: `ShippedFoldPolicy = WhereSmaller` for arrivals that stay in orbit, landings with step T5. Of windows 0 to 20: Eve 20 fold, Moho 20, Dres 19, Jool 19, Eeloo 15, Duna none (bit-identical); every arrival turns.
+- Found on the way and fixed: the map's stored line window was widened over the recorded coast, so the first arc would have been drawn past the fold (`GhostMapPresence.ExpandStoredBoundsAcrossEquivalentSegments`).
+- Built, step T5: `OrbitDepartureTurn.SolveJoint` turns both ends of a folded leg in one solve (first arc from the turned SOI exit, second to the turned SOI entry), and landings fold (`ShippedLandingFoldPolicy = WhereSmaller`; their wait, stages and later pieces follow the drawn turn). A fold that fails keeps the departure turn on one arc with the reason on the `transfer plane:` line; a mission that turns at one end only keeps that end's own answer bit for bit.
+- Measured with both (`JointTransferResolverTests`, the real resolver, windows 0 to 20 of the seven missions that may turn at both ends): 147 of 147 windows have no jump at either edge (131 with the departure turn alone), 133 no bend over 10 degrees (47), none over 24.2 (153.8), and no window's largest bend is over either feature's alone.
+- Left: an Eve flight that passes the Mun on its way out (eve-orbit) cannot turn its departure, and with the fold the angle across its departure jump is larger in 10 of 21 windows (window 0: 108 to 137 degrees), while 17 arrival jumps go.
+- First flights 2026-12-22 (build 54fc48a730, the fold without the departure turn): every fold value inside its window; V11A, V8, V13A, V10 and V12A red on two script or instrument faults, M2 green. The lanes named the stored recording id, which a load replaces (they take any id now, and `ThePinnedIds_AreStillThereAfterTheLoad` holds every id a lane names to the loaded save). The arrival census read the first arc's end for one frame after the fold (`MapRenderProbe.WaitsForSeedOrbit` waits that frame out); the ship was drawn right.
+- Added with it: the fold itself is measured in the game (`seam-join`, `SeamCrossingTracker.MeasureJoin`), so a second arc that starts elsewhere reads `verdict=gap`. And a review find: a line that ends in a split predicted descent stopped at the split (`ReaimPlaybackResolver.IsBuiltOrbitChange` took two pieces of one orbit for a fold); fixed, tested with one arc and two.
+- Flown with both ends turned 2026-12-22 (build 1ca784aa75): V11A, V12A, V8 and V2 PASS; V10 and V13A red on a pin each, fixed (see REAIM-SOI-EDGE-DEPARTURE-JUMP); V10's fold as built, foldUT 34488179.7, mid and arrive 4.07, depart 0.04, the two arcs 0 m apart.
+- V3L (519 s) and V3L2 (595 s) PASS on the same build; both flown again for the arrival crossing (REAIM-ARRIVAL-WAIT-READS-AS-JUMP).
+- Re-flights owed: V10, V13A, V3L, V3L2. The lanes require the new lines with coarse numbers from the headless build (`ReaimResolverStockOrbitTests` and `DepartureTurnLaneSyncTests` match every pin against the code's own line); pin them exactly from the first green runs.
+- Open: the flights.
 
 ---
 
-## REAIM-SOI-EDGE-DEPARTURE-JUMP: a looped re-aimed interplanetary ghost jumps about one SOI radius where it leaves the launch planet, and its escape points the wrong way [FILED 2026-12-22 from weakness W1 (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), the launch side of REAIM-SOI-EDGE-ARRIVAL-JUMP; DESIGNED and measured headless 2026-12-22 (track S step S3), not built, not flown; missions, re-aim, map, medium]
+## REAIM-LAUNCH-BEFORE-LOOP-ANCHOR: the first looped launch of a re-aimed mission can stand before the time the loop was switched on [FILED 2026-12-23 from the review of REAIM-MOON-LAUNCH; missions, re-aim, small]
 
-- What happens: each window's Sun leg starts at the launch planet's centre while the escape replays as recorded, so the icon and its line jump 84,000 km at Kerbin's SOI edge and the escape leaves 2 to 179 degrees off the new leg.
-- Plan: `docs/dev/plans/plan-reaim-departure-restitch.md`. Turn the launch-side orbits about the pole by the window's angle, start the Sun leg at the turned exit point, launch up to one day earlier and wait that time out at the SOI edge. Arrival, landings and deliveries do not move.
-- Measured (`OrbitDepartureTurnFixtureTests`, windows 0 to 20 of eight fixtures): 167 of 168 windows close the jump; Duna's bend goes from up to 179 degrees to under 1 (duna-direct); Eve, Moho and Dres keep a bend up or down (up to 66, 47 and 76 degrees), which step S8 (W7) shrinks.
-- In the tree: `Reaim/OrbitDepartureTurn.cs`, the pure solve (nothing in production calls it before P5) and the launch-advance formula (`ComputePerLoopLaunchAdvanceSeconds` calls it for a window with a turn, which none has before P5); `OrbitDepartureTurn.Eligibility.cs` (step P2), which missions may turn, stamped on each re-aimed unit with one log line. 20 of the 23 committed re-aimed units are eligible; the solar-park Duna mission and the two Eve ones that pass the Mun on the way out keep today's look.
-- Found on the way, harmless until launch-side orbits differ per window: `ReaimPlaybackResolver.TryResolveWindowEntry` picks the window without the launch advance, so a copy launching early reads the previous window's entry. Build step P1.
-- The clock (step P3): `GhostPlaybackLogic.ArrivalTurnSource` answers a window's launch turn beside its arrival turn, and `ComputePerLoopLaunchAdvanceSeconds` is the one place that spends it, so flight, map, Tracking Station, Space Center, watch, Missions countdown, render manifest and the route's deliveries launch and dock alike (`DepartureTurnClockTests`). A pad-snapped unit gets the launch hold with an untouched advance of exactly 0; the early-launch branch of `ComputeSpanLoopFrame` runs for the next window's advance alone; window 0 keeps today's departure when under a launch-planet day lies before it (`no-room-before-first`). All behind `OrbitDepartureTurn.DepartureTurnSwitch`, off: no committed unit's clock moves (digest unchanged), and with it on and no window turned every reading is bit-identical too.
-- Open: the owner's answer on windows that keep a large bend (plan section 5; proposed: turn them all), then build steps P4 to P6. Before P5: ROUTE-COUNTDOWN-IGNORES-EARLY-LAUNCH.
+- Seen headless on `moho-orbit-recorded` with a loop anchor at UT 6.52e9: the first launch is 5,890 s before the anchor.
+- Cause: `ReaimWindowPlanner.Plan` floors the departure at the anchor, not the launch, which is one recorded climb and parking orbit earlier. The player sees the first copy already on its way when the loop is switched on.
+- Fix: floor the launch (departure less the recorded lead, less the launch advance) and take the next window otherwise. It moves every loop whose anchor falls in that gap, so it needs the census over all fixtures.
+
+---
+
+## RENDERCOMPOSE-DESCENT-ON-EVEN-STEPS: the render manifest check computes a descent trigger from the even step, so a moon launch with a timed landing would read red [FILED 2026-12-23; harness, small]
+
+- `harness/lib/rendercompose.py` (the descent trigger function, `entry_ut = phase_anchor_ut + n * cadence + entry_offset`) does not know the per-window launch of `LoopUnit.PhaseAnchorForCycle`. A moon launch with a landing at the target is refused today, so no lane can hit it.
+- Fix: print the window's own launch in the manifest and read it, in the PR that turns landings on for moon launches.
+
+---
+
+## REAIM-MOON-LAUNCH: a looped mission from the Mun or Minmus to another planet is not aimed, or is aimed with its start out of place [FILED 2026-12-22 from weakness W3a (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), step S5 of track S; BUILT 2026-12-22 for flights that start in orbit round the Mun or Minmus and from the Mun's ground, 2026-12-23 from Minmus's ground, switched off until its lane has flown; loop lanes V49M / V49K / V50M green 2026-12-23; missions, re-aim, medium]
+
+- Owner ruling 2026-12-22: a looped ship from Minmus leaves "when Minmus is back in place" (up to 25 days off the best day, one launch per window).
+- Built 2026-12-22 (`Reaim/MoonLaunchTiming.cs`, `MissionLoopUnitBuilder.MoonLaunch.cs`): the flight is read as moon, planet, Sun, target, and window k launches at the whole moon orbit nearest the window (an offset on the even step that the resolver, the span clock, the digest and the Missions countdown share). Measured on the three recorded flights over windows 0 to 20: the moon is in place at every exit, the launch is at most 24.0 / 24.8 (Minmus) and 3.1 (Mun) days off the best day, Duna is met in every window. Every other fixture's unit is bit-identical.
+- First flights 2026-12-22 (V49M `2026-12-22_2056`, V49K `_2059`, V50M `_2103`, all PARSEK-FAIL): the game never read a moon launch. V49K logged `reason=starts at a moon of a moon`; V49M and V50M logged only the classifier's `target 'Sun' is not a direct child of the common ancestor 'Kerbin'`. Cause: stock's `CelestialBody.referenceBody` returns the body itself when it has no OrbitDriver (1.12.5 IL), so the live Sun named itself as its parent, while every headless body table answers null there. Fixed where the live game is read: `FlightGlobalsBodyInfo.ReferenceBodyName` answers null for the root (`ParentNameOrNull`), as its contract says. With the root answering its own name, headless too, only the three moon-launch fixtures' loops change (to their old unaimed clocks); the other 129 loops read the same bits. The shared stock tables of the tests now answer every value the live reader answers; the orbital speeds they lacked move 19 committed loops that wait for a moon in `ReaimLandingCensusTests` (`mun-orbit-recorded` repeats every 280,142.5 s, as its lane has always flown, not every 15,149,246 s). Tests only, no product change.
+- Review 2026-12-22: the descent trigger (a piece timed to the target's day) counted from the even step, so on a moon launch it opened up to the window's offset early or late (measured: Minmus window 1, 254,108 s; Mun window 1, 90,084 s). All 13 call sites now pass the window's own launch (`LoopUnit.PhaseAnchorForCycle`).
+- Keeps today's look, with one `keeps today's look: reason=` line in the log per build: a mission behind a supply route, a launch from Minmus's ground without one whole recorded revolution round it, with a drop out of warp inside every one that could be repeated, or with something left on the ground after it, a station visit, any part in air or at the ground after the moon exit (a landing at the target), a flight that starts later than another one of the mission, another moon on the way.
+- From Minmus's ground, built 2026-12-23 and switched off (`MoonLaunchPlanner.GroundWaitSwitch`) until its lane has flown (plan step 5, section 12): each launch is on a whole Minmus day, so the pad and the climb are where they were flown, and the ghost then circles in its own recorded parking orbit, whole revolutions more, until Minmus is back in place (`MoonLaunchTiming.WindowAt`, the one function every clock reads). Measured on synthetic flights over windows 0 to 20: 2 to 13 extra revolutions, no jump over 0.3 m in or around the wait, Minmus within 0.18 of its SOI radii of its place at the exit. The burn after the wait is turned back by the wait (`LoopUnit.LaunchCutForCycle`), or it would be drawn up to half a turn round Minmus from its orbit. Every other fixture's unit is bit-identical.
+- Found by review and fixed 2026-12-23: samples recorded inside the repeated revolution (a drop out of warp) were drawn up to 168 degrees off the orbit on the extra laps, because the turn-back goes by the recorded instant. Only a revolution flown on rails all the way is repeated now (`FindParkingRevolution`, `HasSampledPartIn`); another orbit piece's last one is taken, else the flight keeps today's look. The same turn was on orbit pieces that also store samples (long coasts); round the launch moon they stand still in space now (`LaunchCutClock.InertialConicBody`).
+- Closed 2026-12-23, not built (plan step 6): waiting round Kerbin for the best day. On `minmus-kpark-duna-recorded` the bend at Kerbin's edge stays 107 degrees on average with or without it, Duna is met either way, and it would cost up to 32 more revolutions round Kerbin before each departure.
+- Live-proven 2026-12-23 (V49M `_0049`, V49K `_0052`, V50M `_0054`, build 5c086b039a). Left: a recorded flight from Minmus's ground and its loop lane (plan section 11, a new mission: landing, ascent, one whole revolution on rails, then B49); the departure turn that removes the jump at Kerbin's edge (step 7, with S3), landings at the target, and supply routes (plan section 10: `RouteLoopClock` and `RouteOrchestrator.ReconcileCursorClock` need the per-window launch).
+- Before the fix, straight from the moon (from the pad or from orbit, also with a burn at a low Kerbin periapsis): the classifier refuses the flight (`target 'Sun' is not a direct child of the common ancestor 'Kerbin' (deep/multi-hop, deferred)`), so a copy starts every 14 days, up to 20 at once, and each flies to where Duna was (719 to 864 of Duna's SOI radii off).
+- Before the fix, with a Kerbin parking orbit on the way: the commit cuts the flight at the braking burn, the second row starts at Kerbin, and the loop is aimed as a Kerbin launch. It meets Duna, but the launch is snapped to Kerbin's day: the ghost leaves Minmus up to 41 of its SOI radii from where Minmus is (Mun: 9.8), and the pad has turned up to 168 degrees. No line says so.
+- Fix: design and build steps in `docs/dev/plans/plan-reaim-moon-launch.md`. In short: classify in the frame of the two planets, give each window its own launch time (whole moon orbits), wait whole revolutions round Minmus for its pad and round Kerbin for the window. Step 1 is DONE 2026-12-22: the lanes B49, B49K and B50 (mission `b49_moon_kerbin_planet`) flew green and their saves are the fixtures `minmus-duna-recorded`, `minmus-kpark-duna-recorded` and `mun-duna-recorded`; their loop lanes are V49M, V49K and V50M.
+- Also found (W3g): a looped aerocapture is aimed and keeps its ground, but neither turn takes it (`landing`, then `not-landing`), so its one-SOI jump at the target's edge stays. Plan section 9.
+- Tests: `ReaimMoonLaunchLoopTests` (the recorded flights, windows 0 to 20, and the planner's rules), `ReaimMoonLaunchTests` (synthetic flights, `Generators/MoonLaunchFixture`: timed or declined with its reason, the root body as the game names it, the descent trigger per window, the planner table, the W3g answers, the wait round Minmus window by window in every clock reader), `LoneMoonHoldInGameTest` (the same reading against the live bodies), `ReaimLandingCensusTests` (every fixture's unit), `MoonLaunchLaneSpecTests` (the lanes' stops and log patterns).
+
+---
+
+## REAIM-SOI-EDGE-DEPARTURE-JUMP: a looped re-aimed interplanetary ghost jumps about one SOI radius where it leaves the launch planet, and its escape points the wrong way [FILED 2026-12-22 from weakness W1 (`docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`), the launch side of REAIM-SOI-EDGE-ARRIVAL-JUMP; BUILT and switched on 2026-12-22 (track S step S3, steps P1 to P5; 1.0.6), proving lanes green 2026-12-23; missions, re-aim, map, medium]
+
+- What happened: each window's Sun leg started at the launch planet's centre while the escape replayed as recorded, so the icon and its line jumped 84,000 km at Kerbin's SOI edge and the escape left 2 to 179 degrees off the new leg.
+- Plan: `docs/dev/plans/plan-reaim-departure-restitch.md`. Turn the launch-side orbits about the pole by the window's angle, start the Sun leg at the turned exit point, launch up to one day earlier and wait that time out just inside the SOI edge. The arrival at the other planet, docks and their deliveries do not move; a turned landing can come a few minutes earlier (Eve 3: 141 and 196 s in its first two windows).
+- Measured (`OrbitDepartureTurnFixtureTests`, windows 0 to 20 of eight fixtures): 167 of 168 windows close the jump; Duna's bend goes from up to 179 degrees to under 1 (duna-direct); Eve, Moho and Dres keep a bend up or down with one arc (up to 66, 47 and 76 degrees), which the mid-course bend of REAIM-TRANSFER-PLANE-KINK takes away where the arrival turns too; it also closes the 168th, Dres window 18.
+- Owner ruling 2026-12-22 (card, 18:03Z, "No jump, short wait at the edge", plan section 5 option A): every window turns, whatever bend is left; the ship lifts off up to a Kerbin day (6 h) early and waits at the edge.
+- The window's solve (step P5, `ReaimPlaybackResolver.Departure.cs`, switch `OrbitDepartureTurn.DepartureTurnSwitch` ON): the window's own centre and arrival solves run first and log as before; then one solve turns both ends and replaces the leg, the launch-planet orbits of every member with a Sun leg turn (`ReaimSegmentAssembler.ReplaceHeliocentricLeg`), and `departure turn engaged member= window= psiD= left= advance=` prints once a window. A window that declines keeps today's segments and clock bit for bit, with one `departure turn declined: ... reason=` line. The early second ghost's map vessel, orbit and line use their own window. The Space Center needs no window's orbits (it draws recorded ground positions, which the planet carries by the turn); a loop so tight that the last ship still flies at the early launch now draws the new launch from the pad there too (`ParsekKSC.UpdateEarlyLaunchCopyKsc`).
+- Found by the control flight `2026-12-22_1951` and fixed 2026-12-22: the ship left its planet at the START of its wait, not at the departure. The clock stood on the exit instant, which reads as the Sun leg, so the ship stood still while the planet moved 0.4 to 3 spheres away and came back. A turned window now waits 60 s before the exit, on the planet's leg (`GhostPlaybackLogic.LaunchHoldPhasePos`); `DepartureHoldSeamTests` measures the wait and the crossing on seven flights with the lanes' own instrument, with the turn on and off. A window that does not turn is unchanged.
+- Found by review and fixed 2026-12-22: with the wait always 60 s before the exit, a burn in those last 60 s was drawn after the early launch was repaid, on a planet that had turned on, off the turned orbit. The wait now stands 60 s before the exit or 1 s after the last data drawn over the ground, whichever is later (`OrbitDepartureTurn.LaunchHoldUT`, one value on the plan for every clock, in the window digest); a flight with under 1 s of coast left declines, `no-coast-before-exit`. Every committed flight keeps its 60 s. Tests: `DepartureHoldSeamTests.ABurnInTheLastMinute_IsFlownBeforeTheWait_OnTheTurnedPath`, `OrbitDepartureTurnEligibilityTests.DataInTheLastMinute_MovesTheWaitAfterIt_OrDeclines`. A wait under 30 s from the exit may blink on the map above about 60x warp.
+- Left: REAIM-UNTURNED-WAIT-LEAVES-PLANET, the loops whose launch waits but whose departure cannot turn.
+- Tests of P5: `DepartureTurnResolverTests` (stock orbits through the real resolver: windows 0 to 20 of eight fixtures, declined windows bit-identical, the early copy's own window), `DepartureTurnClockTests` with the solved turn (20 units, every clock reader), `DepartureTurnLaneSyncTests` (the lanes' warp targets and patterns against the units' numbers and the code's formatters), in-game cell `OrbitDepartureTurnInGameTest` (lane M2).
+- In the tree: `Reaim/OrbitDepartureTurn.cs`, the pure solve and the launch-advance formula (`ComputePerLoopLaunchAdvanceSeconds` calls it for a window with a turn); `OrbitDepartureTurn.Eligibility.cs` (step P2), which missions may turn, stamped on each re-aimed unit with one log line. 20 of the 23 committed re-aimed units are eligible; the solar-park Duna mission and the two Eve ones that pass the Mun on the way out keep today's look.
+- Found on the way: `ReaimPlaybackResolver.TryResolveWindowEntry` picked the window without the launch advance. Fixed by step P1, REAIM-WINDOW-PICK-IGNORES-EARLY-LAUNCH.
+- The clock (step P3): `GhostPlaybackLogic.ArrivalTurnSource` answers a window's launch turn beside its arrival turn, and `ComputePerLoopLaunchAdvanceSeconds` is the one place that spends it, so flight, map, Tracking Station, Space Center, watch, Missions countdown, render manifest and the route's deliveries launch and dock alike (`DepartureTurnClockTests`). A pad-snapped unit gets the launch hold with an untouched advance of exactly 0; the early-launch branch of `ComputeSpanLoopFrame` runs for the next window's advance alone; window 0 keeps today's departure when under a launch-planet day lies before it (`no-room-before-first`). With the switch off no committed unit's clock moves, and with it on and no window turned every reading is bit-identical too.
+- The launch pieces (step P4): the ship's earlier recordings, dropped stages and probes with orbits at the launch planet turn with the window (`OrbitDepartureTurn.IdentifyLaunchPieces`, the later pieces' substitution reused), and a launch burn's map line is anchored to the turned orbits. Same switch. On all 20 eligible units, windows 0 to 20 with a made-up turn, every turned orbit meets the recorded samples as the recording does (`ReaimLaunchPieceTests`, worst change 2 mm). A mission that never touches the launch planet's air or ground declines, `launch-orbit-only`. Two faults found on the way are fixed live: REAIM-LOOP-CLIMB-NOT-IN-WINDOW and REAIM-CUT-PARKING-BURN-OFF-ORBIT.
+- Flown 2026-12-22 on build 1ca784aa75 (turn and fold together): V11A (301 s), V12A (196 s), V8 (53 s) and V2 (373 s) PASS. V10 `_2200` red on one required token, a suppressed line-blink that no longer happens: crossing clean, 291 m, ratio 0.0000; the token is dropped. V13A red: its `advance=150[01]` pin could not match, the game's unit gives 1499.3 (the test world's Kerbin year was rounded, 1.4 s on the loop anchor); the pin and the test are fixed.
+- V3L (519 s, a clean Kerbin to Sun crossing at 1x) and V3L2 (595 s) PASS on the same build; both are owed again for the other edge, REAIM-ARRIVAL-WAIT-READS-AS-JUMP.
+- Owed, flights (step P6): V10 and V13A again; V3R (the engaged line), M2 (18 cells). Control: V10's spec on a build before P5 must read `verdict=jump` with a ratio of about 1.
+- Left: the bend on missions whose arrival does not turn; the ghost's speed change at the edge; ROUTE-COUNTDOWN-IGNORES-EARLY-LAUNCH, now live for every turned route.
+
+---
+
+## ~~REAIM-ARRIVAL-WAIT-READS-AS-JUMP: the map check calls a looped landing's arrival a jump, and a few missions do wait in open space and jump~~ DONE 2026-12-22 (found by V3L `2026-12-22_2225` and V3L2 `2026-12-22_2233` on build 1ca784aa75; branch `claude/arrival-wait-1797981245`, 1.0.6; lanes extended, both green 2026-12-23; missions, re-aim, map render tracer, medium)
+
+- What was read: `seam-crossing ... from=Sun to=Duna verdict=jump ratio=0.0616 gap=2949980m` and `from=Sun to=Eve verdict=jump ratio=0.0357 gap=3036273m`, where a looped landing waits for its planet to turn (12,253 s at Duna, 7,245 s at Eve). Both flights passed: no line required the crossing.
+- The two readings are the instrument. The clock stands exactly on the SOI entry, which is the first instant of the planet's leg (legs are half-open), so the ship waits on the planet's leg and moves with it. The census compared the ship's last place around the Sun with the planet on the first frame of the new leg, and at 10000x that frame was 383 s (Duna) and 276 s (Eve) into the wait: 2,949,980 m is 382.6 s of Duna's own motion at 7,710 m/s, 3,036,273 m is 276.0 s of Eve's at 11,003 m/s.
+- Measured (`ArrivalHoldSeamTests`, windows 0 to 20 of the 15 committed units with such a wait and 11 built landing and dock shapes, departure turn on and off): on the planet's leg in every frame of the wait, 0.909 to 1.000 SOI radii from it, moved 0. At the start of the wait a turned landing changes place by at most 0.00022 SOI radii, at its end every unit by at most 0.00016. The planet would have moved up to 9.5 radii (Duna), 6.7 (Eve 3), 47 (Gilly).
+- Found on the way, real, and in no committed fixture: a mission with a loiter cut at the launch planet AND such a wait can stand one rounding step BEFORE the entry, because the clock takes the cut and the span start off and puts them back. It then waits on the Sun leg, stands still while the planet moves on, and jumps when the wait ends (0.93 SOI radii with V3L's numbers, 1.97 with V3L2's). A few in a hundred such missions, by the low bits of their numbers.
+- Fix: (1) `SeamCrossingTracker` reads both sides at one live instant, that of the frame around the outer body; a ship that waits on the outer orbit still reads its jump. (2) `GhostPlaybackLogic.RecordedUTPastArrivalHold`, the one mapping from the held clock to the recorded instant, read by the span clock and by the early second copy, never answers before the entry once the wait has begun. Everything else is bit for bit the old mapping; landings, docks and deliveries do not move.
+- Tests: `ArrivalHoldSeamTests` (every unit and window, the lanes' own warp steps, a unit that rounds short, 20000 random clocks) and three cells of `SeamCrossingTrackerTests`; each half of the fix fails them when taken out.
+- Not this: arrivals that do not turn (moon tours, stations, duna-one) keep their 0.9 to 1.34 radii change AT the entry, REAIM-SOI-EDGE-ARRIVAL-JUMP and step S5.
+- V3L2 PASS `2026-12-23_0012`, clean at 39 m. V3L `2026-12-23_0026` PARSEK-FAIL (build 091d3bfa7c) with both edges clean (44 m, 39 m) and 60 `unmeasured` lines after them, the third part of the instrument: a ghost's loop shift is registered each half second, so during the wait the census's recorded instant ran on 25 s and fell back, and it took the same ship for a new launch each time and counted every edge again. `SeamCrossingTracker.SameLaunch` now goes by the loop's own launch name on one map vessel (`AWaitingShip_IsOneFlight_WhileItsShiftLagsTheClock`, red without it on Eve 3).
+- V3L PASS `2026-12-23_0231` (build fae65112b2): both edges clean (7 m, 39 m), `measured=2 unmeasured=0`.
+
+---
+
+## REAIM-UNTURNED-WAIT-LEAVES-PLANET: a looped trip that launches early but cannot turn its departure jumps off its planet hours before it leaves [FILED 2026-12-22 from REAIM-SOI-EDGE-DEPARTURE-JUMP; not fixed; missions, re-aim, map, low]
+
+- What you see: on a looped flight that passes the Mun on its way out (eve-orbit, eve-gilly) or parks around the Sun first (duna-park), a run that lifts off early to line up with the pad waits out the spare time, up to a Kerbin day, at the edge of Kerbin's space. The ghost jumps off the planet when that wait STARTS, stands still in space while Kerbin moves on, and carries on when the window opens.
+- Why: such a unit declines the departure turn (`launch-moon`, `solar-park`, or any other reason of `OrbitDepartureTurn.DecideEligibility`), and an unturned window's wait stands on the exit instant itself, which reads as the Sun leg (`GhostPlaybackLogic.LaunchHoldPhasePos` returns the exit phase). A turned window waits on the planet's own leg since 2026-12-22.
+- Proposed: let an unturned window that waits stand at the same place, beside the planet (`OrbitDepartureTurn.LaunchHoldUT` computed for it too), so the jump comes once, at the departure. The size of the jump does not change. It changes how those windows look today, so it needs the owner's word and its own seam test (`DepartureHoldSeamTests` with a turned-off unit) and a window digest entry.
+
+---
+
+## SUN-ESCAPE-RUNS-TO-THE-HORIZON: a ship left on a path out of the Sun's system gets a predicted path 50 years long and ends as in orbit [FILED 2026-12-22 by code read; not fixed, not reproduced in the game; recording, scene exit, low]
+
+- `BallisticExtrapolator.ClassifyFinalConicCandidate` (`Trajectory/BallisticExtrapolator.cs:847`) ends an open path around a body with no parent on the spot, as SubOrbital (`Terminal reason=final-escape`, owner ruling Q8). It asks for an EMPTY `ParentBodyName`.
+- The live bodies never have one: `IncompleteBallisticSceneExitFinalizer.TryBuildExtrapolationBodies` (`Recording/IncompleteBallisticSceneExitFinalizer.cs:2762`) stores `body.referenceBody.name`, and stock's `CelestialBody.referenceBody` returns the body itself when it has no orbit driver (read in the IL of KSP 1.12.5), so the Sun's parent is "Sun". The tests build a Sun with no parent, so they pass.
+- Read from the code, not flown: nothing else ends such a path (the Sun's sphere has no edge), so it runs to the 50-year horizon and ends Orbiting with the Warn `Terminal reason=horizon-cap: body=Sun ... finalConicStop=True`.
+- Fix: store null when `ReferenceEquals(body.referenceBody, body)`, as `RuntimeTests.cs:27590` does, and add a test through the builder's own rule. A lane proves it with `Terminal reason=final-escape: body=Sun` and no `horizon-cap`. Recordings already stored keep their ending.
 
 ---
 
 ## ROUTE-COUNTDOWN-IGNORES-EARLY-LAUNCH: the Logistics window's next-launch countdown on an interplanetary route can name a time up to a day after the ship leaves [FILED 2026-12-22 by code read while building step P3 of REAIM-SOI-EDGE-DEPARTURE-JUMP; not fixed, not flown; logistics, low]
 
 - `RouteOrchestrator.TryComputeSecondsToNextDispatchWindow` (`RouteOrchestrator.LoopClock.cs:229`, basis `ReaimWindows`) works out `anchor + k * cadence`. A looped re-aimed unit with the launch hold (cadence not one synodic period, or the pad snap declined) launches up to one launch-planet day earlier (5.99 h at Kerbin), and the Missions window's countdown and the ghost both say so.
-- Today no committed route is affected: both interbody route units are pad-snapped, advance 0. A landing route whose cadence the room reserve raised is, and every pad-snapped route becomes one when the departure turn is switched on (P5).
+- Live since the departure turn was switched on (2026-12-22, step P5): both committed interplanetary route units turn, so their countdown names a time up to 5.99 h after the ship leaves. A landing route whose cadence the room reserve raised had it before.
 - Deliveries are right: they read the clock (`RouteLoopClock`), not this line. `RouteLadderChain.ResolveForBuild` (`:133`) also uses the nominal launch, to tell a run in flight when a route changes to a station ladder: inside the early-launch stretch it takes the run for not yet launched.
-- Fix: subtract the window's advance as `MissionsWindowUI.ComputeNextRelaunchUT` does, or ask it for the window; owner thread: Logistics.
+- Fix, `RouteOrchestrator.LoopClock.cs` (basis `ReaimWindows`), when `unit.LaunchHoldEngaged`: advance(w) = `GhostPlaybackLogic.ComputeFirstInstanceLaunchAdvanceSeconds` for w = 0, `ComputeBoundaryOverlapAdvanceSeconds` for any other, with the arguments `MissionsWindowUI.ComputeNextRelaunchUT` passes (`unit.ArrivalTurnSource` last). After `k` is found and before the cadence modulo: if `anchorUT + k * cadence - advance(k) <= nowUT`, `k++`. Then `launchUT = anchorUT + k * cadence - advance(k)`. Owner thread: Logistics.
 
 ---
 
@@ -827,7 +1052,37 @@ Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checke
 
 ---
 
-## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, the rest not built here; mods, ghosts, medium]
+## SCANSAT-SCANNERS-AND-MAPS: SCANsat scanners unfold on replays and its maps follow the timeline [ASKED by the owner 2026-12-22 ("we need to add support for scansat with the maps also"); BUILT 2026-12-23, branch `claude/project-thread-flv94y` (1.0.6), flown green 2026-12-23 (PP-46, SCN-1); the rewind rule waits for the owner's word; mods, ghosts, career, medium]
+
+What a player saw: a replayed scanner stayed folded, and after a rewind the maps were back at the rewind point and stayed there, although the flights that scanned them were still on the timeline.
+
+- Scanners: one row of `ModPartModuleTable` for the module `SCANsat`. The deploy state is where the clip was last sent, not `scanning`, which SCANsat clears when the power runs out while the dish stays out.
+- Maps: `ScanSatProgressAdapter` on the shared part (MOD-PROGRESS-RETURNS-ON-ITS-DATE). A row holds the map cells found since the last row, per planet and scanner type; the write only adds cells.
+- A satellite Parsek spawns at the end of its recording away from the player is told to SCANsat, which otherwise scans only for vessels it saw loaded.
+
+Mod facts and gaps: `docs/dev/mod-compatibility-notes.md`, "SCANsat". Left: the owner's answer on the rule; a save that maps every planet with every scanner type holds rows that are never joined together (bounded by the 4 % threshold per planet and type, measured small, watch it).
+
+---
+
+## ~~MOD-ADDED-LATER-MISSING-AFTER-REWIND: a mod installed during a career may be asleep after a rewind to before it was installed~~ [FILED 2026-12-23 while flying SCN-1; FIXED the same day, branch `claude/project-thread-flv94y`; lanes SCN-2 and SCN-3 flown green (`2026-12-23_0213`, `2026-12-23_0217`); rewind, mods, low]
+
+KSP adds the scenario module of a newly installed mod (SCANsat's `SCANcontroller`) to an existing save in `GamePersistence.UpdateScenarioModules`. The main menu's load and stock's F9 call it (decompiled `QuickSaveLoad.onQuickloadPipelineFinished`); Parsek's own loads of an older save do not: `RewindLauncher` (Rewind to Launch, Warp back), `RewindInvoker` (Re-Fly) and `RevertInterceptor` (the discard's return). So after a rewind to before the mod was installed the mod has no scenario until the save is loaded from the main menu. Seen on the harness's direct flight load of a save made without SCANsat, which skips the call too. What Parsek filed for such a mod is not lost: it is given back at that next load.
+
+Fix: `RewindMissingScenarios.AddTo` makes the same call in the three loads, right after the live difficulty settings are installed and before the game is started or written as `persistent.sfs`, and logs the modules it added (`scenario modules the save lacked: added=N [names]`). A source gate in `DifficultySettingsCarryTests` holds the call and its place in each load. Lanes: SCN-2 (Rewind to Launch) and SCN-3 (Re-Fly, then Discard Re-Fly), each from a save made without SCANsat, then a scan at the Space Center.
+
+---
+
+## MOD-PROGRESS-RETURNS-ON-ITS-DATE: progress a mod keeps in its own save data comes back on the date it was made [FILED and BUILT 2026-12-23 with SCANSAT-SCANNERS-AND-MAPS; shared with ResearchBodies; the rule waits for the owner's word; career, mods, medium]
+
+Rule (built on the recommendation of two independent reviews, after the owner's resource scan ruling of 2026-10-06): after a rewind a mod's maps or discoveries go back to the rewind point, and each piece returns when the clock reaches the date it was first made. Getting it earlier by a new flight is allowed. Nothing arrives before its date and nothing is taken away while the clock runs forward. Player rule and mechanism: `docs/parsek-game-actions-and-resources-recorder-design.md` 3.16.
+
+Shape: ledger action `ModProgress` (46) with the mod, a key and packed data; `ModProgressKeeper` polls each `IModProgressAdapter`, files what is new and writes what is due. The rows carry no money and ask for no recalculation. A mod is one adapter.
+
+Two decisions that go a little past the wording of the ruling, told to the owner with the pull request: an undone Re-Fly that reloads the world drops the rows it made; and maps a save already holds when Parsek first sees them are filed at that date, not at the unknown date they were made.
+
+---
+
+## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, rank 9 (SCANSAT-SCANNERS-AND-MAPS) built 2026-12-23, the rest not built here; mods, ghosts, medium]
 
 What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. Order: 1 TweakScale, 2 KAS check, 3 RealChute canopies on replays, 4 DMagic Orbital Science and Station Science, 5 the Near Future family with Nertea's other packs, 6 part packs (measure only), 7 Kerbal Planetary Base Systems, 8 Waterfall-style engine plumes on replays, 9 SCANsat, 10 Infernal Robotics Next, 11 skin and recolour switchers, 12 procedural parts (only if players ask). KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 
@@ -846,6 +1101,30 @@ Ranks 1 and 2, built 2026-12-22 (plan section 9; `docs/parsek-flight-recorder-de
 Not measured: a Kerbal Konstructs site that is a runway, a site pack with many sites (KerbinSide Remastered), and Real Solar System with KSC Switcher.
 
 Next step when it resumes: rank 3, one test install with Simple Construction and a lane for a build at a base followed by a rewind.
+
+## ~~RESEARCHBODIES-SUPPORT: support ResearchBodies, planets hidden until they are found~~ [DONE 2026-12-23, PR 3494; owner go 2026-12-22 ("ResearchBodies yeah, we should support that also"), branch `claude/project-thread-w1jplc` (1.0.6); mods, career, medium]
+
+What breaks without support, from the mod's source (version 1.13.0): a replayed flight finds the planet it orbits and is paid and billed for it; after a rewind the mod forgets what was found while the flights that found it stay on the timeline; its science (reason `None`) and research bills (`Progression`) reach the ledger as nameless adjustments, so finding or researching a planet again after a rewind counts twice; its two-level Observatory was filed as level 3 and set again on every recalculation, firing stock's upgrade events each time.
+
+Built: the discovery fence and the money scope (`Patches/ResearchBodiesPatches.cs`, `GameActions/ModMoneyScope.cs`, `LiveOnlyIncome.DecideAbsorb` for costs and refunds) and the facility level count (`StockFacilityLevels.LevelCountOf`). Rule and details: `docs/dev/mod-compatibility-notes.md` "ResearchBodies", ledger design 3.15 item 9. xUnit `ModMoneyTests`, `ResearchBodiesPatchTests`, `ModFacilityLevelTests`.
+
+Found planets and research come back at their own date after a rewind: `ResearchBodiesProgressAdapter` on the shared mod progress rows (`ModProgressKeeper`), with `ResearchBodiesLive` / `ResearchBodiesProgress`; xUnit `ResearchBodiesLiveTests`, `ResearchBodiesProgressTests`. A find belongs to no flight, like the science it paid. Test install `modded-discovery`, lane RBD-1 (five in-game cells over the mod's own methods).
+
+RBD-1 PASS `2026-12-23_0200` (five of five cells). Not flown: the mod's monthly bill for a ship that stays at a planet, and the mod added to a running career.
+
+Accepted: the money stays on the timeline when a Re-Fly replaces the flight that found the planet, like all mission and mod income; finding it again is not paid twice. After a rewind to before a stopped research plan, the refund returns at its date and the research stays; stopping that plan again is not refunded a second time.
+
+---
+
+## TIMELINE-BREAK-FORGETS-WHICH-TIMELINE-THE-SAVE-CAME-FROM: a mod reward earned after two rewinds can be taken back as a repeat [OPEN, found 2026-12-23 by the review of RESEARCHBODIES-SUPPORT; career, mods, small]
+
+Two launches at UT 50 and UT 250, a mission or mod reward of 1000 at UT 200. The player rewinds to the first launch, lets the clock run past 250, then rewinds to the second launch, whose save already holds the reward of UT 200, and earns the same reward again at UT 300. Stock pays it, and `LiveOnlyIncome.DecideAbsorb` takes it back: a `TimelineBreak` holds only the UT it loaded, not the timeline that save was made on, so `IsOnTimeline` counts the reward of UT 200 as another timeline's. The same order can take back the refund of a second ResearchBodies plan. Fix: record on the break which timeline the loaded save belongs to and follow that lineage (an additive key). Shown by unit test in the review, for income on main and for refunds.
+
+## MOD-CONTRACT-ACCEPT-FEE-NOT-HELD-BACK: the fee of a contract that charges for accepting it is not held back ahead of its date [OPEN, found 2026-12-23 by the review of RESEARCHBODIES-SUPPORT; career, mods, small]
+
+Contract packs charge for an accept with a negative advance (Contract Configurator's `advanceFunds`; ResearchBodies' research contracts take 50,000 or 100,000 funds). `FundsModule` skips it on purpose: stock takes the money and the stock pool reference files what it took as a kept `StockPoolAdjustment`, so the total is right and comes back at its date after a rewind. What is missing: after a rewind the fee is not held back from spending ahead of its date like a purchase, and the Timeline does not name it. A fix must tell accepts of older saves apart (they already have their adjustment, so charging the row takes the fee twice) and charge only what stock took (stock's `Funding.AddFunds` stops at 0).
+
+---
 
 ## KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND: opening a Kerbal Konstructs launch site is paid again after a rewind to before the purchase [FILED 2026-12-22 from the code reading for LAUNCH-SITE-MOD-SUPPORT-PRIORITY, not flown; career, mods, small]
 
@@ -1029,7 +1308,7 @@ Fix: the KSC door's recalc tail also defers one frame while a milestone row CAPT
 ## PROFILE-SECTION-EDGE-UNKNOWN-ORBIT: a Mission Profile section starts late when the burn that opens it is followed by another burn before any time warp [OPEN: four lanes on split rule version 4]
 
 - All code is built, and B13, B46, BDOCK-1, B14, B11, B5, B6, B15, V3C, RF-21 and B7 (`2026-12-13_1116`) are green on it.
-- Left: fly CS-5 (count 17), CS-6 (26) and CS-7 (window 49-55, longhaul) on stock-tree and KSS-1 (15-16) on stock-minimal; the specs exist, no code first. A red is most likely a count pin to measure again. The same flights are owed for the 2026-12-22 parachute and warp-step changes.
+- Left: CS-6 flew green 2026-12-22. Fly CS-5 again (count 17 to 18; `2026-12-22_2136` was red on the count alone) and CS-7 (window 49-55, longhaul) on stock-tree and KSS-1 (15-16) on stock-minimal; the specs exist, no code first. A red is most likely a count pin to measure again. The same flights are owed for the 2026-12-22 parachute and warp-step changes.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
@@ -1052,7 +1331,7 @@ Cause (read, not yet proven by a fix): `ParsekFlightPlaybackHost` (around line 1
 
 Fix (flight scene): `GhostPlaybackLogic.ResolveLoopingLike` is the flight host's loop term. A recording is looping-like by its own terms as before, or as a loop-synced child: its `LoopSyncParentIdx` names another committed recording that the engine drives on a loop clock (`GhostPlaybackEngine.ShouldLoopPlayback(parent)` or a mission loop unit member), the same parent test `TryUpdateLoopSyncedDebris` dispatches on, so the debris is exempt from the render half of the dormancy gate exactly when the engine would draw it on the parent's clock. Its own end spawn still takes the gate (`forSpawn`), and the debris of a parent that does not loop stays dormant. The host logs one rate-limited aggregate `Loop-synced children on a looping parent: N recording(s) ...` line. Tests: `LoopSyncedChildDormancyTests`. The map side is left as it is: spent debris stays hidden on the map and in the Tracking Station (owner ruling 2026-11-18). KSC has no loop-synced debris path (LOOP-FALL-KSC-TS-SINGLE-COPY).
 
-How testing missed it: every lane that counted debris ghosts (GS-7 / GS-8 / GS-9 / GS-12) reached playback through a Rewind-to-Launch, which puts every recording of the flight in replay scope; the lanes that loop a loaded fixture (WL-1, V12, V22M, V23M, GS-13) never counted debris, and GS-12's header carried "booster debris does not loop" as a known note with no todo id. The tracer only writes lines for ghosts that spawn, so an absent ghost reads as silence. Lanes: `LDL-1-looped-debris-no-rewind` (new: the loaded-save loop, two launches, a debris spawn required after each) and GS-12 (new required token: a debris spawn after the stage-1 loop arm). Plan for a census that names missing ghosts: `docs/dev/plans/flight-ghost-census.md`.
+How testing missed it: every lane that counted debris ghosts (GS-7 / GS-8 / GS-9 / GS-12) reached playback through a Rewind-to-Launch, which puts every recording of the flight in replay scope; the lanes that loop a loaded fixture (WL-1, V12, V22M, V23M, GS-13) never counted debris, and GS-12's header carried "booster debris does not loop" as a known note with no todo id. The tracer only writes lines for ghosts that spawn, so an absent ghost reads as silence. Lanes: `LDL-1-looped-debris-no-rewind` (new: the loaded-save loop, two launches, a debris spawn required after each) and GS-12 (new required token: a debris spawn after the stage-1 loop arm). A census that names missing ghosts is built (2026-12-22, `docs/dev/plans/flight-ghost-census.md`); LDL-1 declares it report-only, and the case of this entry is a unit cell of `FlightGhostCensusTests`.
 
 Proof (2026-11-27, parallel run `loop-debris-saveidx-2026-11-27`, automation DLL sha256 prefix 9a283490 built from `414a2d37a`): LDL-1 `2026-11-27_1708` PASS attempt 1; the six debris recordings went `skip=True reason=historical-not-replayed` -> `skip=False reason=none` at the loop arm and spawned 6 debris ghosts on each of the two loop launches (none before). GS-12 `2026-11-27_1708` PASS attempt 1 with the new token (156 debris spawns from loop copies after the stage-1 arm). Left: arming LDL-1's ghostLifecycle windows (its own pass).
 
@@ -1078,7 +1357,7 @@ Done 2026-12-22 (step L2). `InterpolateAndPositionRelative` and `PositionFromOrb
 
 ## LOOP-KNOB-CHECKPOINT-CONIC-UNSHIFTED: with a loop phasing knob, an on-rails coast with stored frames is drawn the knob's turn away from the body-fixed stretches beside it [FILED 2026-12-22 from step L2's caller audit; not fixed, read in code only; product, low]
 
-`ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds` (`.Checkpoint.cs`) turns a framed checkpoint section's conic by minus the whole replay offset on a surface-coupled body, "where its correct body-fixed frames would" sit. Since the frames of the stretches beside it are drawn with the knob's shift, the matching turn is the knob less the offset. So after a retimed coast that conic sits `knob x 360 / rotationPeriod` degrees from both neighbours. Fix: `BodyFixedShiftFor(body) - ReplayOffsetSeconds`, and the same shift for the checkpoint-frames fallback, which is drawn without the knob too. Not done in step L2 because the coast-lead branch reasons about the same coast (`CoastLeadSeconds`): do it after that branch merges, with a flight of a looped mission past added laps.
+`ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds` (`.Checkpoint.cs`) turns a framed checkpoint section's conic by minus the whole replay offset on a surface-coupled body, "where its correct body-fixed frames would" sit. Since the frames of the stretches beside it are drawn with the knob's shift, the matching turn is the knob less the offset. So after a retimed coast that conic sits `knob x 360 / rotationPeriod` degrees from both neighbours. Fix: `BodyFixedShiftFor(body) - ReplayOffsetSeconds`. The checkpoint-frames fallback already has the knob, drawn and read (every draw entry opens it). Not done in step L2 because the coast-lead branch reasons about the same coast (`CoastLeadSeconds`): do it after that branch merges, with a flight of a looped mission past added laps. The launch cut (REAIM-CUT-PARKING-BURN-OFF-ORBIT) shifts through the same knob, so the same fix covers a framed coast after a shortened parking orbit; none of the 23 re-aimed units in the committed saves has one (counted 2026-12-22).
 
 ---
 
@@ -1965,6 +2244,170 @@ Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `Ra
 `RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
 `RaceCommandSourceSyncTests`. The in-game proof rides on lane RACE-1 (T-13).
 
+## MP-SETTINGS-SECTION: the Multiplayer section in Settings [BUILT 2026-12-23, branch `mp/r1-18-settings-section`; multiplayer R1-18, design 7.2; in-game proof owed]
+
+What: in a running race the Settings window has a Multiplayer section (`UI/SettingsRaceSection.cs`),
+in Basic and Advanced: the shared folder with Check and Change, what the last look at it found, the
+player's name with Change, his color and suit. Both Change buttons open a page of the race setup
+dialog (`UI/RaceSetupDialog.Settings.cs`), the second with the same suit pictures as Join. A
+single-player save asks one flag per draw and shows nothing.
+
+`RacePlayerSettings` is the one validator, for the pages and for `RaceCommand action=set-folder`:
+- the folder: this race; this player's own folder without the race file (the file is put back);
+  no race and no players (the race moves there after a stock confirmation); anything else is refused.
+  Files go only where they are missing, the race file last, and are taken back when a step fails;
+- the name and the look: one nobody else has, read from the folder again at Save. Only `local.cfg`
+  changes; the join record in the folder stays as it is, so the others see it with the next standing
+  (R3E), not before.
+
+The folder is read only when a button is pressed. "Not checked yet." stands there in each new scene.
+
+After its review, 2026-12-23:
+- a `local.cfg` that an interrupted save left under its backup name is put back when the race session
+  opens (`IRaceFolder.RepairReplace`), not while `RaceFreeze` holds writes;
+- a `local.cfg` of a newer format is neither read nor replaced: every change is refused with
+  `local-format-newer` and says so. A change reads the file again and keeps the keys and nodes this
+  build does not know, and what the exchange noted there since;
+- `local.cfg` may lack the name and the look, so a save that lost both its files takes the folder
+  again (the join record there gives the name and look; without one the player sets them next).
+
+Gates: `RacePlayerSettingsTests`, `RaceSetupFlowTests`, `RaceSetupDialogTests`, `SettingsWindowTextTests`,
+`SettingsSectionGateWiringTests`, `GrepAuditTests.RaceGateReaders`. Owed: the in-game category `RaceMode`
+in a race save (`SettingsPagesOpenAndClose`, with a picture of both pages) and a look at the section
+itself; then T-43 (built, MP-SETUP-SCREENS-LANE).
+
+## MP-SETUP-SCREENS-LANE: a lane walks the multiplayer setup screens [BUILT 2026-12-23, branch `mp/t-43-setup-screens-lane`; multiplayer T-43; test tooling, no player-visible change; first flight owed]
+
+What: `UiAction op=setup` (`TestCommandUiSetup.cs`, `ParsekTestCommandAddon.UiSetup.cs`) drives the
+Start New window and the Create, Join, Continue and Settings pages by name and text, at the main menu
+too, and checks the input locks with every page. `op=state window=settings` reads the section's folder,
+status and player. `ExitToMainMenu` also leaves the Space Center. The harness step `raceSave` spoils a
+race save for the Continue page. Lane RACE-19-setup-screens walks all of it and makes a real race.
+
+~~Known limit: a race save that lost its WHOLE `Parsek/Race/` folder opens from Continue, but Settings
+cannot take a folder for it, because nobody knows the player's name then.~~ Fixed 2026-12-23
+(MP-SETTINGS-SECTION): the folder is taken first, the name comes from the player's join record in it,
+and without one he sets it afterwards.
+
+Gates: `TestCommandUiSetupTests`, `SettingsRaceButtonTests`, `Race19LaneLogTests`, harness
+`GuiCensusSeamVerbTests`, `RaceSaveHarnessStepSpecTests`, `RaceSaveHarnessStepTests`. Owed: the first
+flight of RACE-19-setup-screens.
+
+## MP-CREATE-JOIN-PAGES: create or join a multiplayer game from the main menu [BUILT 2026-12-22, branch `mp/r1-15-create-join-pages`; multiplayer R1-15 and R1-17, design 7.2; in-game proof owed, lane RACE-21]
+
+What: the two Create pages of the setup dialog (`UI/RaceSetupDialog.Create.cs`) over a pure form
+(`RaceCore/RaceSetupForm.cs`) and one text for each reason of a refusal (`RaceCore/RaceSetupText.cs`).
+The two Join pages (`UI/RaceSetupDialog.Join.cs`, `RaceCore/RaceJoinForm.cs`) show the game in a shared
+folder and the seat, or start over in a player's seat. The checks, the create and the join are
+`ParsekRaceSetup`'s.
+
+Decided in it:
+
+- **The suit row says "Your color and suit" and shows four pictures** (owner, 2026-12-22), the ones
+  stock's crew list has. The vintage and the future one are in their expansion's bundle: without it
+  the player color fills the tile, and the suit can still be picked.
+- **Next on the first page runs every check of the create,** so the second page has nothing that can
+  be wrong but a folder that changed meanwhile.
+- **Stock's difficulty panel stands in the page's place,** and the settings that count are the ones it
+  hands back. If it cannot open, its four presets stand on the page.
+- **In Join a taken suit is greyed and says who has it,** worked out as the join itself does it. The
+  form refuses to pick it (`RaceJoinForm.Pick`), whatever Unity's toggle group turns on.
+- **A player whose files are still arriving is not a refusal:** the page says so and Join waits for a
+  tick.
+- **Starting over asks first,** in stock's confirmation dialog, and says what the others lose. The
+  folder is read again before the question, since the player can have shared a flight meanwhile.
+- **Every button reads the fields first,** the difficulty button too. A field without a hint gets a
+  blank one: stock would show the text it opened with, so a cleared field looked filled in.
+- **The colors come from `RaceLookTable` alone,** each with a dark edge: near-white and green show on
+  a light tile as on a dark one.
+- **A page higher than the screen scrolls, its buttons do not.**
+
+- **"Allow play without scoring" is on the second Create page,** ticked at first, and the Join page says
+  what the creator picked. So far it is only written down: the check it governs is R1-20's.
+
+Left: the tree and part check (R1-20). Owed on
+the PC: RACE-21, once also on an install without expansions (the color blocks), and stock's panel at
+UI scale 1.5 and 2 stays stock's own fault.
+
+Gates: `RaceSetupFormTests`, `RaceJoinFormTests`, `RaceSetupTextTests`, `RaceSetupFlowTests`; in game `RaceSetupMenu`.
+
+## MP-RACE-CONTENT-TABLE: what counts as a stock part in a race [BUILT 2026-12-22 but for the table itself, branch `mp/r1-19-content-table`; multiplayer R1-19, design 6.1, 7.2, 7.15; no player-visible change; OWED: the three dumps on the PC]
+
+What: a race can name a table of the stock tech tree and of every countable part with its gameplay
+values. `RaceCore/GameplayFingerprint.cs` reads the values, `RaceContentTable` / `RaceContentTables`
+hold the tables embedded in the DLL, the in-game `RaceDevTests.DumpRaceContent` (lane RACE-22) dumps an
+install and `scripts/race/build_content_table.py` makes the table from three dumps.
+
+Decided in it:
+
+- **Every known version of a part counts** (owner, 2026-12-22, Q-27): stock's, ReStock's, ReStock+'s,
+  each taken whole. A module missing from a part is a change, and so is one more of a kind it
+  has; a module of a new kind is only named.
+- **A build without a table names none.** Create leaves `contentTableId` out, and such a race is
+  compared with nothing for good. Nothing can name an id before its file is frozen.
+- **Dumps hold numbers and hashes, no config text:** they are committed and the repository is public.
+- **Only KSP's own modules are in a table,** or the tools of the dumped install would be asked of
+  every player.
+
+Owed: fly RACE-22 on stock-tree without ReStock, with it, and with ReStock+, run the script and commit
+the four files (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19 "Making the table"). From
+then on the list of values is frozen with the table. Before that these joined it: an engine's
+propellants and a gimbal's range (2026-12-22), and the flow, lift, parachute, heat shield, decoupler and
+antenna values and the upgrade blocks (2026-12-23), then, on `mp/r1-19b-value-list` after a review, how a
+part holds heat, breaks, floats and passes fuel, intakes, radiators, motors, command modules, what a part
+uses, experiments, the base variant, and the stock resources. A changed resource makes every part that
+holds or uses it changed. `ModuleEnginesFX` counts as `ModuleEngines` (so for RCS), or a visual mod that
+renames the one to the other would cost its player every engine. What stays unread, with the reasons, is
+in the plan; `Physics.cfg` and the bodies' size and air are the two that touch no part. The comparison at Create, Join
+and load is R1-20.
+
+Gates: `GameplayFingerprintTests`, `RaceContentTableTests`, `scripts/race/test_build_content_table.py`.
+
+## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; in-game proof owed: lane RACE-21 flew red once, see below]
+
+What: `Controllers/ParsekRaceMenu.cs` puts `UI/RaceSetupDialog.cs` behind the main menu's Start New.
+Singleplayer calls what the button called before; Multiplayer opens the setup dialog's first page.
+Which page follows which button is pure (`RaceCore/RaceSetupFlow.cs`), and so is the list on the
+Continue page (`RaceCore/RaceSaveListing.cs`; `RaceWorld/RaceSaveScan.cs` reads one save per frame).
+
+Decided in it:
+
+- **A failure opens stock's window.** Every new single-player game now passes through this one, so a
+  page that cannot be built is logged and the kept callback runs.
+- **One input lock for all pages, given back in `Press`,** because stock's `OnDismiss` runs on Escape
+  only. A window something else closes gives it back too.
+- **A button whose page has not landed is greyed** by the flow itself: `RaceSetupFlow.Next` answers
+  the same page. Built since: Create (R1-15), Join (R1-17).
+- **The window logs under `StartNew`, not `Race`.** Every harness lane boots through the main menu, and
+  a race line in a single-player lane reds `run_index.py race-leaks` and RACE-20. Only the Continue
+  page logs under `Race`.
+- **Continue calls the private code behind Resume Saved** (`MainMenu.OnLoadDialogFinished`). A game
+  version without it greys `Load` and points at Resume Saved.
+- **Names other players typed are never read as text styles.**
+
+Fixed after the review and the first flight of RACE-21 (`2026-12-22_2300`, PARSEK-FAIL "locks after
+Cancel", build c09702588), not flown again yet:
+
+- A greyed save could be loaded: Unity's `ToggleGroup.Start` turns its first toggle on when none is,
+  greyed or not. A row that does not load is never picked, and a group with nothing picked stays so.
+- With no or one folder in `saves/` the search ended inside stock's `SpawnPopupDialog` (it updates the
+  new window before it returns it) and left a window whose buttons were dead. It now waits for the
+  window's next update.
+- The search window stayed open when the list after it could not be built.
+- A window stock failed to finish stayed on the screen: stock names it last, so closing it by name found
+  nothing. It is closed by the object now, the two questions' too, and RACE-21 asserts after every way
+  out that no window of ours is left.
+- The list opened part way down: stock scrolls a new list to its top before the rows have their size.
+- The red itself was the test's: it counted stock's own lock `MenuNavigation`, which every window with
+  keyboard navigation shares and removes when it closes, stock's new game window too. The cell now
+  compares the names of the locks without that one and `applicationFocus`, and prints them.
+
+Left for R1-26: whether the shared folder is there and when it was last shared, and the note for a
+copied save whose sharing is paused.
+
+Gates: `RaceSetupFlowTests`, `RaceSetupDialogTests`, `RaceSaveListingTests`; in game the category
+`RaceSetupMenu` (RACE-21, not flown).
+
 ## MP-RACE-CREATE: Parsek creates a race and the save it is played in [BUILT 2026-12-22, branch `mp/r1-10-create-race`; multiplayer R1-10, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=create` reaches it until the setup dialog (R1-15)]
 
 What: `Controllers/ParsekRaceSetup.cs` makes a race from a `RaceCreateRequest`, a game mode and the
@@ -2005,6 +2448,74 @@ Decided in it:
 Gates: `RaceCreatePlanTests`, `RaceSetupRunTests`, `RaceFolderCheckTests`, `RaceInstallCheckTests`,
 `RaceManifestWriteTests`, `RaceDifficultyTests`, `RaceFolderWriteTests`, `TestCommandRaceSetupTests`,
 harness `RaceSetupSourceSyncTests`. Owed: the in-game proof, lane RACE-1 (T-13).
+
+## MP-RACE-TEST-GAME: a race the test tools make is a test game and says so [BUILT 2026-12-22, branch `mp/t-13-race-1-lane`; multiplayer R1-23, design 7.12; no player-visible change until a lane's folder is shared]
+
+What: `race.cfg` has the key `testGame`, fixed at creation; a file without it is a normal game, so
+the golden race and every race made before it stay normal. `RaceSetup action=create` sets it,
+nothing else in the mod does, and a join copies the file. `RaceManifest.Title` puts ` - Test game`
+after the name, on the Continue page and the Join page (R1-17); the Space Race window (R4-09) will
+use the same member. The rule that needs it, scoring a flight the test tools flew, is R6-01.
+
+Gates: `RaceManifestWriteTests`, `RaceCreatePlanTests`, `RaceSaveListingTests`,
+`FormatGoldenRaceTests`, `GrepAuditTests.RaceTestGame_*`. Owed: the first flight of lane
+RACE-1-setup-create-join (T-13, authored 2026-12-22), which reads it in the game.
+
+## MP-RACE-SET-FOLDER: a running race's shared folder can be named again [BUILT 2026-12-22, branch `mp/t-13-race-1-lane`; multiplayer T-12, design 6.1, 7.2; the player reaches it through MP-SETTINGS-SECTION]
+
+What: `RaceWorld/RacePlayerSettings.TrySetFolder` checks the path with the setup dialog's rules, wants
+a folder that takes a write and holds this very race, and writes `local.cfg` whole in place of the old
+one. The running session uses the folder at once. Whatever is refused changes nothing.
+
+Gates: `RacePlayerSettingsTests`, `RaceFolderWriteTests`, `TestCommandRaceCommandTests`, harness
+`RaceCommandSourceSyncTests`. Owed: the first flight of lane RACE-1-setup-create-join (T-13).
+
+## MP-RACE-CALENDAR: the race's dates are shown in its creator's calendar, a planet pack's too [BUILT 2026-12-22, branch `mp/r4-01-calendar-ladder`; multiplayer R4-01, design 6.6; no player-visible change until the board (R4-07, R4-10)]
+
+What: `race.cfg` and the race mark carry `calendar`, read from `ParsekTimeFormat.Calendar` when the
+race is created: `KERBIN`, `EARTH`, or a mod's lengths of a minute, an hour, a day and a year in whole
+seconds (`60 3600 36000 15768000`). `RaceCore/RaceCalendar.cs` writes and reads it, and the install
+check, which a create and a join both run, refuses a race whose calendar it cannot read
+(`calendar-unknown`).
+
+Decided in it:
+
+- **Dates are compared as seconds of game time**, never through a calendar, so neither the race's
+  calendar nor a player's own clock setting can change who is first.
+- **The lengths travel in the file**, not the name of a mod: a player without the creator's calendar
+  mod still reads the same days. Equal lengths are one text, stock's name first.
+- The day number and the time of day land with their first reader, the message text (R4-07).
+- The second Create page says which days the dates count in; a planet pack's by their lengths
+  (`RaceSetupText.DaysOf`), since the file carries no name of them.
+
+Gates: `RaceCalendarTests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harness `RaceSetupSourceSyncTests`.
+
+## MP-RACE-LADDER: the milestones a race is scored by, as data [BUILT 2026-12-22, branch `mp/r4-01-calendar-ladder`; multiplayer R4-02, design 7.9; no player-visible change until the board (R4-04)]
+
+What: `RaceCore/LadderStandard1.cs`, 89 rows and 488 whole points, each row the stock milestone ids that
+reach it. The install check refuses a race with another ladder (`ladder-unknown`).
+
+Every row can be judged from the ledger. Read in the decompiled stock code and in
+`GameStateRecorder.OnProgressComplete`, and every step has been booked in a flown lane or fixture
+(Landing, SurfaceEVA, FlagPlant and ReturnFromSurface on the Mun by lane CS-7; a splashdown on Kerbin
+only). The ledgers of the committed fixtures hold 29 of the 89 rows: most flybys and orbits, a landing on
+the Mun and on Duna, the return from Mun orbit. The other 60 use the same stock nodes at another body and
+have never been booked in one: every kerbal on the surface, every return but the Mun's from orbit, and
+all of Minmus, Moho, Eve, Dres, Jool and Eeloo past the flyby. What a player may not expect, and what
+R3E-11 has to handle:
+
+- **A crew that changes ships in orbit does not earn "return from the surface".** Stock reads the log of
+  the parts that touch down on Kerbin, and the lander that holds the landing stayed behind.
+- **A flyby can happen with no flight running**: a ship coasting into a sphere of influence while the
+  player is in the Tracking Station. The row then names no flight, and R3E-11 has to find one that covers
+  the date, or it stays unverified at 0 points. Its own test case there; the other steps need a flight.
+- **Another ship's flyby during a flight names the flight being flown**, not the ship that did it.
+- R3E-11 reads a flight's range from `Recording.StartUT` / `EndUT`. The save's `explicitEndUT` alone ends
+  before the moon rows of the seven Jool, Duna and Eve moon-hop fixtures.
+
+Gates: `LadderStandard1Tests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harness `RaceSetupSourceSyncTests`. Owed: the
+in-game cell `SpaceRace.LadderMembersExistInStock` (Space Center, any save), on lane RACE-9-sc-batch
+(T-29, authored 2026-12-23, not flown).
 
 ## MP-RACE-JOIN: a player joins a race, or starts over in his seat [BUILT 2026-12-22, branch `mp/r1-11-join-race`; multiplayer R1-11, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=join` reaches it until the setup dialog (R1-15)]
 
@@ -2127,8 +2638,8 @@ Gates: `RaceFileNamesTests`, `StandingCodecTests`, `OwnMirrorTests`, `RaceFolder
 
 What: the new module `RaceExport`. `RaceExportSource` reads the effective recordings and their
 missions into a `PublicState`; `RaceTreeProjection` makes each mission's public tree file;
-`PublicStateDigest` is the one hash an unchanged state is known by. `RaceSyncDriver` logs it once per
-session (`[RaceExport] public state: ...`).
+`RaceSyncDriver` logs what it found once per session (`[RaceExport] public state: ...`). The hash an
+unchanged state is known by is `StandingCodec.Digest` since R3E-04.
 
 Decided in it:
 
@@ -2155,12 +2666,95 @@ Decided in it:
 R3W-03 added five keys to the list, those `LinkedOldTip` asks about: `splitRuleVersion`,
 `parentBranchPointId`, `childBranchPointId`, `vesselPersistentId`, `switchSegmentSessionId`.
 
-Owed: `PROOFS` (R3E-03 / R3E-26);
-`recordedVesselGuid` (R3E-25).
+Owed: `recordedVesselGuid` (R3E-25).
 
 Gates: `RaceExportSourceTests` (a fully filled recording and the largest career fixture against a
 second copy of the key list; every key the save writes is named shared or private),
-`PublicStateDigestTests`, `OwnMirrorTests`.
+`StandingDigestTests`, `OwnMirrorTests`.
+
+## MP-PUBLIC-GHOST: the look of a flight as rivals get it [BUILT 2026-12-22, branch `mp/r3e-03-public-payload`; multiplayer R3E-03, design 4.3, 6.3, 7.6; no player-visible change: nothing writes it anywhere until R3E-04]
+
+What: `PublicGhostProjection` makes the shared `_ghost.craft` from the snapshot the ghost is drawn
+from. `PublicPayloadJob` does it in small steps, `PublicPayloadPass` runs the jobs of every flight
+without a name, the own index (R3E-04) keeps the names, and `RaceExportSource` says them
+(`PublicRecording.GhostName`). `PortableDeflate` compresses.
+
+Decided in it:
+
+- **A list of what is kept, not of what is cut.** The keys the ghost builder reads, one list for all
+  modules (it finds many by the class of the prefab's module, which a mod may rename), plus the fields
+  in `ModPartModuleTable` for those modules. Every module stays with its name: the n-th of a name in the
+  snapshot is the n-th of the prefab. A new snapshot reader in `Ghost/` must add its key;
+  `PublicGhostProjectionTests` reds when the fixtures hold the key.
+- **The craft's name is not in the file.** It can be a kerbal's, the ghost is not built from it, and a
+  renamed craft keeps its file.
+- **The source is the save's file with the hash the recording names**, never the snapshot in memory,
+  which play changes. A ghost that equals its craft has no file, so the craft's is read.
+- **Text to text.** Stock's `ConfigNode` reader takes 30 ms for a large craft in one piece.
+- **An own compressor.** `DeflateStream` gives other bytes with another zlib: 35 of 716 fixture ghosts
+  came out different on Linux. A file's name is the hash of its bytes. `PortableDeflate` is about 2 %
+  larger. The save's own files are written as before.
+- **What a rival's loader refuses is not written.** `RacePayloadLimits` is the one set of limits, and
+  `RivalFlightLoader` reads it too. Such a flight holds back its mission with a reason. A flight with
+  neither snapshot does too (`no-ghost`). The load budget (3 million units, R3W-04) is split: a craft may
+  have 150 different parts, and the trajectory gets the other half. A flight past either is not shared.
+
+Gates: `PublicGhostProjectionTests`, `PublicPayloadRoundTripTests` (every fixture flight through the real
+loader), `PortableDeflateTests`, `SnapshotSidecarCodecTests`, `RaceExportSourceTests`. In-game cell `RaceExchange.SharedFilesAreDerivedInSteps`, never flown (lane
+RACE-9; its save needs a committed flight or the cell skips itself).
+
+## MP-PUBLIC-TRAJECTORY: the path of a flight as rivals get it [BUILT 2026-12-22, branch `mp/r3e-03-public-payload`; multiplayer R3E-26, design 4.3, 6.1, 7.6; no player-visible change: nothing writes it anywhere until R3E-04]
+
+What: `PublicTrajectoryJob` decodes the save's `.prec`, `PublicTrajectoryProjection` takes out what is
+private, and the job encodes a new file. `PublicRecording.PrecName` is its name.
+
+- **No funds, science or reputation**, in the flat points and in both sample lists of every section. All
+  are zeroed before the encode, because the writer leaves out flat points that its reader can rebuild.
+- **Always layout 2 and save counter 0.** A flight that was saved again has other bytes at home and the
+  same file outside. The save's own file is only read.
+- **Text of events** stays for the five kinds a replay reads (time jump, flag taken down, teleport, held
+  part twice). A crew transfer's text names the kerbal, so it goes; the event stays. A flag keeps who
+  planted it (design 7.6).
+- **Held back, with a reason:** a value that is no number or above 1e18, an orbit stock cannot solve
+  (`StockOrbitLimits`, also for the orbit after the end in the tree file: `bad-orbit`), a sample without a
+  body, over 5000 sections and orbits, no sample at all, and a flight dearer to load than a rival's Parsek
+  pays for (`LoadWork`, never less than the loader's own count).
+
+Gates: `PublicTrajectoryProjectionTests`, `PublicPayloadRoundTripTests` (the loaded flight plays as the one
+loaded from the save's own files; every number field of every row is judged alike by writer and loader).
+
+## MP-STANDING-EXPORT: a player's flights are written as a standing beside the save [BUILT 2026-12-22, branch `mp/r3e-04-write-standing`; multiplayer R3E-04 and R3E-28, design 6.1, 6.3, 6.5, 7.5; no player-visible change: only a race save writes, into its own `Parsek/Race/own/`, and nothing leaves the PC until R3E-16]
+
+What: `RaceSync.Run` is one run of the exchange. Its export stage writes the shared files of new
+flights, then the tree files with their `PROOFS`, then the standing that names them.
+`StandingCodec.Write` makes the text and its last line, which proves the rest. `RaceSyncDriver` runs it when a
+scene's load is over and derives about 2 ms a frame (`[RaceSync] exported seq=...`, `nothing new`,
+`not shared: reason=...`).
+
+Decided in it:
+
+- **A standing never names a file that is not there.** A flight has names only while the own index knows
+  its files, the index only knows files the folder lists, and a file enters it after its write. A game that
+  ends anywhere leaves files the next export uses.
+- **What was shared last is read from the newest own standing**, not from `local.cfg`.
+- **A mission that was shared and is not ready holds the whole export back**, or rivals would read it as
+  withdrawn. R3E-27 shares it as it was instead.
+- **Nothing is exported in flight.** A mission flown on, and a quickload into one, take its committed
+  flights out of the effective ones until the merge. A mission that waits for its merge is `not-merged`.
+- **The stamp is when the newest change was first seen**, never before the standing it repeats, unless that one is
+  ahead of the clock. More than 5 minutes ahead of it, a standing with the note `clock-set-right` follows.
+- **A failure that lies in a file's bytes is final** for those bytes; a file that was missing, held or
+  could not be written is tried again at the next scene. Each is a WARN once.
+
+Owed: R3E-27 (until then a shared flight whose files are damaged for good stops this player's
+sharing); R3E-17 (ticks after a commit and in flight, and the standing of an older save, which is written at
+once today); R3E-18 (a game that just joined must not write before its first import; today it does);
+R3E-21 (a `.tmp` file that a crash leaves stays; every own standing is read in one frame at each scene load,
+about 2 s for 150 large ones; a `local.cfg` lost between the two renames of a fallback swap is not put back
+from its `.bak`, see `FileIOUtils.SweepStaleSafeWriteTemp`).
+
+Gates: `RaceSyncExportTests`, `StandingCodecRoundTripTests`, `OwnMirrorIndexTests`, `StandingDigestTests`,
+`RaceExportSourceTests`, `FormatGoldenRaceExchangeTests` (golden `v5`).
 
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 
@@ -2557,7 +3151,7 @@ The map/TS render cutover is COMPLETE (see the DONE entry above): the modular Di
 
 **2. Robustness / needs-in-game confirms (deferred during the cutover, non-blocking).**
 - Tracer second cut: the decision-side inc/LAN/argPe-vs-transform reconciliation layer (the reconciler core exists; see the "In progress ... tracer SECOND CUT" entry at the top of this file).
-- Sec 15.1 proto re-seed latency and Sec 15.2 per-scene patched-conic divergence (deferred, need in-game characterization; details in `docs/dev/plans/maprender-rewrite-status.md`).
+- Sec 15.1 proto re-seed latency and Sec 15.2 per-scene patched-conic divergence (deferred, need in-game characterization; details in `docs/dev/done/plans/maprender-rewrite-status.md`).
 - Phase 7b make-before-break swap-settle: the proto-vessel swap timing on scene/treatment swaps (a brief reseed window, ~0.5s).
 - Tracking-Station render-delay confirm: the 1-2s TS proto-vessel gap fix (the same-body intra-block carry) is believed working; wants a TS playtest to confirm.
 

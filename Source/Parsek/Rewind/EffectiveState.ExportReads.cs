@@ -12,5 +12,14 @@ namespace Parsek
             // By reference, like ComputeERS: Unity's == calls a destroyed scenario null.
             return !object.ReferenceEquals(null, scenario) && scenario.ActiveReFlySessionMarker != null;
         }
+
+        /// <summary>
+        /// The id of the mission that was flown on and waits for the player to merge or discard it, or
+        /// null. Its committed flights are out of ERS meanwhile, though they are not gone.
+        /// </summary>
+        internal static string TreeAwaitingMerge()
+        {
+            return PendingTreeSlot.PendingTree?.Id;
+        }
     }
 }

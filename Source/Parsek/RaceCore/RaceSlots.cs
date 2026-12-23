@@ -158,6 +158,12 @@ namespace Parsek
                 && string.Equals(RaceText.CleanName(p.DisplayName), wanted, StringComparison.OrdinalIgnoreCase));
         }
 
+        /// <summary>The player other than <paramref name="exceptPlayerId"/> who is drawn in this look, clashes settled, or null.</summary>
+        internal static PlayerManifest WhoHasLook(IEnumerable<PlayerManifest> racePlayers, int look, string exceptPlayerId)
+        {
+            return Settle(racePlayers).Find(p => p.PlayerId != exceptPlayerId && p.Look == look);
+        }
+
         private static List<int> FreeOf(IList<PlayerManifest> players, int count, Func<PlayerManifest, int> value)
         {
             var free = new List<int>();

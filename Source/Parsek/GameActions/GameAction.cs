@@ -337,7 +337,19 @@ namespace Parsek
         /// build reads it as an unknown type (Warn) and loses only the race fact there, the
         /// accepted one-way downgrade of an additive enum member.</para>
         /// </summary>
-        VesselEnded = 45
+        VesselEnded = 45,
+
+        /// <summary>
+        /// Progress another mod keeps in its own save data (a SCANsat map, a ResearchBodies
+        /// find), kept as a dated row so it returns on its date after a rewind (todo
+        /// MOD-PROGRESS-RETURNS-ON-ITS-DATE). Carries <see cref="GameAction.ModId"/>,
+        /// <see cref="GameAction.ModSubject"/> and an absolute <see cref="GameAction.ModPayload"/>;
+        /// <see cref="ModProgressKeeper"/> writes the rows and merges them back add-only, never
+        /// before their date. Moves no pool. A row no flight made is untagged; a tagged one is
+        /// retired with its owner by a Re-Fly supersede. 45 is taken on the multiplayer branch.
+        /// Explicitly numbered and append-only; an older build keeps it as an unknown type.
+        /// </summary>
+        ModProgress = 46
     }
 
     /// <summary>
@@ -1156,6 +1168,34 @@ namespace Parsek
         internal const string MilestoneMannedUTKey = "milestoneMannedUT";
         internal const string MilestoneUnmannedUTKey = "milestoneUnmannedUT";
 
+        // ---- Mod progress fields (ModProgress) ----
+
+        /// <summary><see cref="GameActionType.ModProgress"/> rows: the adapter that reads the
+        /// payload (<see cref="IModProgressAdapter.ModId"/>).</summary>
+        internal string ModId;
+
+        /// <summary><see cref="GameActionType.ModProgress"/> rows: what the progress is about in
+        /// the mod's own words (a body name).</summary>
+        internal string ModSubject;
+
+        /// <summary><see cref="GameActionType.ModProgress"/> rows: the adapter's text of the
+        /// progress made. An absolute level or set, never an increment, so a row merges twice
+        /// without harm.</summary>
+        internal string ModPayload;
+
+        /// <summary><see cref="GameActionType.ModProgress"/> rows: the player reset this subject;
+        /// the payload is everything that was left, and older rows of the subject end here.</summary>
+        internal bool ModProgressClear;
+
+        /// <summary><see cref="GameActionType.ModProgress"/> rows: the Timeline text; null for a
+        /// row the Timeline does not list.</summary>
+        internal string ModLabel;
+
+        /// <summary><see cref="GameActionType.ModProgress"/> rows no flight made: the Re-Fly
+        /// session it was made in, so a discarded attempt takes its rows with it. Null outside a
+        /// session.</summary>
+        internal string ModReFlySessionId;
+
         // ---- Contract fields ----
 
         /// <summary>KSP's unique contract instance ID.</summary>
@@ -1522,7 +1562,8 @@ namespace Parsek
         /// Count it once (owner ruling 2026-12-11): the part of a mission or mod income row's
         /// captured amount (its own units: funds, science, NOMINAL reputation) the walk does not
         /// credit because another timeline already earned that much under the same reason and
-        /// currency (<see cref="LiveOnlyIncome.DecideAbsorb"/>). Set before the module walk, reset with
+        /// currency, or of a mod's cost it does not charge because another timeline already paid
+        /// that much (<see cref="LiveOnlyIncome.DecideAbsorb"/>). Set before the module walk, reset with
         /// <see cref="Effective"/>, NOT serialized: the ledger rows, their capture order and the
         /// saved timeline breaks decide it again on every walk. Declared last: the codec golden
         /// fills fields in declaration order.
@@ -1664,6 +1705,9 @@ namespace Parsek
                     if (MilestoneId != null) node.AddValue("milestoneId", MilestoneId);
                     if (!double.IsNaN(MilestoneRecordReach) && !double.IsInfinity(MilestoneRecordReach))
                         node.AddValue(MilestoneRecordReachKey, MilestoneRecordReach.ToString("R", IC));
+                    break;
+                case GameActionType.ModProgress:
+                    SerializeModProgress(node);
                     break;
                 case GameActionType.ScienceLabEarning:
                     SerializeScienceLabEarning(node);
@@ -1862,6 +1906,9 @@ namespace Parsek
                 case GameActionType.MilestoneRecordReached:
                     a.MilestoneId = node.GetValue("milestoneId");
                     a.MilestoneRecordReach = ParseOptionalUT(node, MilestoneRecordReachKey);
+                    break;
+                case GameActionType.ModProgress:
+                    DeserializeModProgress(node, a);
                     break;
                 case GameActionType.ScienceLabEarning:
                     DeserializeScienceLabEarning(node, a);
@@ -2450,6 +2497,29 @@ namespace Parsek
             a.ScanBodyName = n.GetValue("scanBody");
             string biome = n.GetValue("scanBiome");
             a.ScanBiomeName = string.IsNullOrEmpty(biome) ? null : biome;
+        }
+
+        private void SerializeModProgress(ConfigNode n)
+        {
+            if (ModId != null) n.AddValue("modId", ModId);
+            if (ModSubject != null) n.AddValue("modSubject", ModSubject);
+            if (ModPayload != null) n.AddValue("modPayload", ModPayload);
+            if (ModProgressClear) n.AddValue("modClear", "True");
+            if (!string.IsNullOrEmpty(ModLabel)) n.AddValue("modLabel", ModLabel);
+            if (!string.IsNullOrEmpty(ModReFlySessionId)) n.AddValue("modReFlySession", ModReFlySessionId);
+        }
+
+        private static void DeserializeModProgress(ConfigNode n, GameAction a)
+        {
+            a.ModId = n.GetValue("modId");
+            a.ModSubject = n.GetValue("modSubject");
+            a.ModPayload = n.GetValue("modPayload");
+            bool clear;
+            a.ModProgressClear = bool.TryParse(n.GetValue("modClear"), out clear) && clear;
+            string label = n.GetValue("modLabel");
+            a.ModLabel = string.IsNullOrEmpty(label) ? null : label;
+            string session = n.GetValue("modReFlySession");
+            a.ModReFlySessionId = string.IsNullOrEmpty(session) ? null : session;
         }
 
         // ScienceLabEarning: the pool credit and how the lab paid it out; no subject. An

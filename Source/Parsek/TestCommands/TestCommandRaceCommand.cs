@@ -7,24 +7,29 @@ namespace Parsek.TestCommands
 {
     /// <summary>
     /// Pure half of the automation-only <c>RaceCommand</c> verb (multiplayer plan R1-08, R1-09):
-    /// one verb with an <c>action=</c> argument, <c>RouteCommand</c>'s shape. The one action today is
-    /// <c>status</c>, single-phase and read-only: the race gate's answers and the race mark, and in
-    /// a running race the session, the shared folder's state and its seats. The changing actions
-    /// (<c>set-folder</c>, <c>sync</c>, <c>offline</c>, <c>online</c>) come with their tasks; the first
-    /// of them takes the verb off <see cref="TestCommandVerbs"/>' non-mutating list.
+    /// one verb with an <c>action=</c> argument, <c>RouteCommand</c>'s shape, single-phase.
+    /// <c>status</c> only reads: the race gate's answers and the race mark, and in a running race the
+    /// session, the shared folder's state and its seats. <c>set-folder path=</c> (T-12) names the
+    /// folder again, through <see cref="RacePlayerSettings"/>. <c>sync</c>, <c>offline</c> and
+    /// <c>online</c> come with T-19.
     /// </summary>
     internal static class TestCommandRaceCommand
     {
         internal const string Verb = "RaceCommand";
         internal const string ActionKey = "action";
+        internal const string PathKey = "path";
         internal const string ActionStatus = "status";
+        internal const string ActionSetFolder = "set-folder";
 
         /// <summary>The action vocabulary, in wire spelling; exact and case-sensitive.</summary>
-        internal static readonly string[] KnownActions = { ActionStatus };
+        internal static readonly string[] KnownActions = { ActionStatus, ActionSetFolder };
 
         /// <summary>Shared with <c>RouteCommand</c> and <c>KscAction</c>.</summary>
         internal const string MissingArgReason = "missing-arg";
         internal const string UnknownActionReason = "unknown-action";
+
+        /// <summary>REJECTED: a changing action where no race runs.</summary>
+        internal const string NoRaceReason = "racecommand-no-race";
 
         /// <summary>The value of a field with nothing to say.</summary>
         internal const string None = "none";
@@ -64,6 +69,7 @@ namespace Parsek.TestCommands
                 return fields;
 
             add("race", session.Manifest != null ? session.Manifest.Name : None);
+            add("testGame", session.Manifest != null ? Bool(session.Manifest.TestGame) : None);
             add("name", session.DisplayName ?? None);
             add("look", Int(session.Look));
             add("lastSync", session.Local != null && session.Local.LastSyncRealTime != null
@@ -100,16 +106,35 @@ namespace Parsek.TestCommands
             return fields;
         }
 
+        /// <summary>The OK payload of <c>action=set-folder</c>. The path is left out, as above.</summary>
+        internal static List<KeyValuePair<string, string>> BuildSetFolderPayload(RaceSession session, bool changed)
+        {
+            return new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("action", ActionSetFolder),
+                new KeyValuePair<string, string>("raceId", session.Link.RaceId),
+                new KeyValuePair<string, string>("folder", RaceStatus.FolderOk),
+                new KeyValuePair<string, string>("changed", Bool(changed)),
+            };
+        }
+
+        /// <summary>A choice that was refused is REJECTED; one Parsek took and could not keep is an ERROR.</summary>
+        internal static string SetFolderVerdict(string reason)
+        {
+            return reason.StartsWith(RacePlayerSettings.LocalNotWritten, StringComparison.Ordinal)
+                || reason.StartsWith(RaceSetupReasons.FolderNotWritten, StringComparison.Ordinal) ? "ERROR" : "REJECTED";
+        }
+
         /// <summary><c>&lt;playerId&gt;,&lt;site&gt;,&lt;look&gt;,&lt;name&gt;</c>; the name is last because it may hold a comma.</summary>
         private static string FormatSeat(PlayerManifest p)
         {
             return p.PlayerId + "," + Int(p.SiteSlot) + "," + Int(p.Look) + "," + p.DisplayName;
         }
 
-        /// <summary>The one log line a status leaves: the payload as <c>key=value</c>.</summary>
-        internal static string FormatStatusLine(List<KeyValuePair<string, string>> payload)
+        /// <summary>The one log line an action leaves: the payload as <c>key=value</c>.</summary>
+        internal static string FormatLine(List<KeyValuePair<string, string>> payload)
         {
-            return "racecommand status: " + string.Join(" ",
+            return "racecommand " + payload[0].Value + ": " + string.Join(" ",
                 payload.Skip(1).Select(f => f.Key + "=" + f.Value).ToArray());
         }
 

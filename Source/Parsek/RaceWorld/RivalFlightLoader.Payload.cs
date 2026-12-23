@@ -31,19 +31,12 @@ namespace Parsek
         internal const string ReasonNoParts = "no-parts";
         internal const string ReasonTooMuchWork = "too-much-work";
 
-        /// <summary>
-        /// Largest value a file may hold. Vectors are floats once they are placed, so a finite number
-        /// whose square is not a finite float becomes an infinite length there.
-        /// </summary>
-        internal const double MaxAbsNumber = 1e18;
-        /// <summary>Most track sections and orbit segments together. Playback walks the lists of a flight
-        /// in every frame it is drawn; the largest recording of the committed fixture saves holds 376.</summary>
-        internal const int MaxSpans = 5000;
+        internal const int MaxSpans = RacePayloadLimits.MaxSpans;
         // Asking the install for a part compares the name with those of the parts it has, one by one
         // (decompiled PartLoader.getPartInfoByName); for one it lacks, with every part there is, and in
         // several spellings.
-        private const long PartFoundUnits = 1000;
-        private const long PartMissingUnits = 10000;
+        internal const long PartFoundUnits = 1000;
+        private const long PartMissingUnits = RacePayloadLimits.PartLookupWork;
         // Holding a time against a span that is two numbers in an array.
         private const int SpanTestsPerUnit = 16;
         // What one question of the coverage rule costs per section and per orbit segment: it goes over the
@@ -265,7 +258,7 @@ namespace Parsek
 
         private static int Count<T>(List<T> list) => list?.Count ?? 0;
 
-        private static bool Bad(double value) => !(Math.Abs(value) <= MaxAbsNumber);
+        private static bool Bad(double value) => RacePayloadLimits.IsBad(value);
 
         private static bool BadPoints(List<TrajectoryPoint> points, HashSet<string> names)
         {
@@ -415,7 +408,8 @@ namespace Parsek
                     ? run + 1 : 1;
                 sharing = Math.Max(sharing, run);
             }
-            return SearchSteps(Count(frames)) + SearchSteps(Count(section.bodyFixedFrames)) + sharing;
+            return (SearchSteps(Count(frames)) + SearchSteps(Count(section.bodyFixedFrames))) / RacePayloadLimits.SearchStepsPerUnit
+                + 1 + sharing;
         }
 
         private static int SearchSteps(int count)
@@ -586,43 +580,12 @@ namespace Parsek
             {
                 // The builder reads the first value of a key.
                 string value = node.GetValue(key);
-                if (value == null || !HoldsBadNumber(value))
+                if (value == null || !RacePayloadLimits.HoldsBadNumber(value))
                     continue;
                 node.RemoveValues(key);
                 dropped = true;
             }
             return dropped;
-        }
-
-        // One number or a comma separated vector of them, as the ghost builder reads them.
-        private static bool HoldsBadNumber(string text)
-        {
-            foreach (string token in text.Split(','))
-            {
-                string number = token.Trim();
-                if (double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out double value)
-                        ? Bad(value)
-                        : IsOverflow(number))
-                    return true;
-            }
-            return false;
-        }
-
-        // The Windows runtime refuses a number past the double range where mono reads infinity.
-        private static bool IsOverflow(string number)
-        {
-            int exponent = number.IndexOfAny(new[] { 'e', 'E' });
-            return exponent > 0 && exponent < number.Length - 1
-                && double.TryParse(number.Substring(0, exponent), NumberStyles.Float, CultureInfo.InvariantCulture, out _)
-                && IsDigits(number, number[exponent + 1] == '+' ? exponent + 2 : exponent + 1);
-        }
-
-        private static bool IsDigits(string text, int from)
-        {
-            for (int i = from; i < text.Length; i++)
-                if (text[i] < '0' || text[i] > '9')
-                    return false;
-            return from < text.Length;
         }
 
         /// <summary>

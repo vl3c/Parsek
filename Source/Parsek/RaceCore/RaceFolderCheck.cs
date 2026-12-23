@@ -33,7 +33,8 @@ namespace Parsek
                 : RaceSetupReasons.With(RaceSetupReasons.FolderNotWritable, reason);
         }
 
-        private static string CheckHoldsNoRace(IRaceSharedFolder shared)
+        /// <summary>Null when the folder holds no race file and no player, else why it is somebody's already.</summary>
+        internal static string CheckHoldsNoRace(IRaceSharedFolder shared)
         {
             string reason;
             // A race file that is there and does not read is still somebody's race.

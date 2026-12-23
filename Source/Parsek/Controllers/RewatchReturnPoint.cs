@@ -42,14 +42,37 @@ namespace Parsek
         {
             if (RootOverrideForTesting != null)
                 return RootOverrideForTesting;
-            return Path.Combine(Path.Combine(Path.Combine(Path.Combine(
-                KSPUtil.ApplicationRootPath ?? "", "GameData"), "Parsek"), "PluginData"), "Rewatch");
+            return ReturnPointsRootUnder(KSPUtil.ApplicationRootPath);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static string SaveDirFor(string folder)
         {
-            return Path.Combine(Path.Combine(KSPUtil.ApplicationRootPath ?? "", "saves"), folder ?? "");
+            return SaveDirUnder(KSPUtil.ApplicationRootPath, folder);
+        }
+
+        /// <summary>
+        /// Pure: the return points' folder in the game folder <paramref name="applicationRoot"/>.
+        /// KSP names its folder as <c>.../KSP_x64_Data/../</c>, and Windows counts those characters
+        /// against its limit of 259 for a whole file path, which the longest file of a copy (a
+        /// quarantined recording version) comes close to: resolved first, so a long game folder or
+        /// save name does not refuse the visit for them. Resolving follows no link.
+        /// </summary>
+        internal static string ReturnPointsRootUnder(string applicationRoot)
+        {
+            return Path.Combine(Path.Combine(Path.Combine(Path.Combine(
+                ResolvedRoot(applicationRoot), "GameData"), "Parsek"), "PluginData"), "Rewatch");
+        }
+
+        /// <summary>Pure: a save's folder in the game folder, resolved the same way.</summary>
+        internal static string SaveDirUnder(string applicationRoot, string folder)
+        {
+            return Path.Combine(Path.Combine(ResolvedRoot(applicationRoot), "saves"), folder ?? "");
+        }
+
+        private static string ResolvedRoot(string applicationRoot)
+        {
+            return string.IsNullOrEmpty(applicationRoot) ? "" : Path.GetFullPath(applicationRoot);
         }
 
         internal static string PointDirFor(string root, string folder)
@@ -69,14 +92,18 @@ namespace Parsek
 
         /// <summary>
         /// A later start may still put the save back from this folder's return point: its marker is
-        /// in phase Ready or Restoring and no recovery gave it up (6.4). An unreadable marker is no:
-        /// the recovery keeps it and restores nothing from it.
+        /// in phase Ready or Restoring and no recovery gave it up (6.4). A marker another program
+        /// holds is yes, because the recovery waits for it. Any other unreadable marker is no: the
+        /// recovery keeps it and restores nothing from it.
         /// </summary>
         internal static bool WillBePutBack(string root, string folder, string saveDir)
         {
-            RewatchMarker marker = string.IsNullOrEmpty(folder) ? null : ReadMarker(PointDirFor(root, folder));
-            return marker != null
-                && (marker.Phase == RewatchMarkerPhase.Ready || marker.Phase == RewatchMarkerPhase.Restoring)
+            if (string.IsNullOrEmpty(folder))
+                return false;
+            RewatchMarker marker = ReadMarker(PointDirFor(root, folder), out bool held);
+            if (marker == null)
+                return held && !UndatedSkipNoteCovers(saveDir, long.MinValue);
+            return (marker.Phase == RewatchMarkerPhase.Ready || marker.Phase == RewatchMarkerPhase.Restoring)
                 && !IsSkipped(saveDir, marker);
         }
 

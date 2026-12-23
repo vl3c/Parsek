@@ -493,7 +493,7 @@ namespace Parsek.Tests
                         RecordingStore.AddCommittedInternal(rec);
                     }
                 }
-                PublicState state = new RaceExportSource().Snapshot().Shared;
+                PublicState state = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf).Snapshot().Shared;
                 var standing = new Standing { PlayerId = "ana" };
                 foreach (PublicRecording rec in state.Recordings)
                 {

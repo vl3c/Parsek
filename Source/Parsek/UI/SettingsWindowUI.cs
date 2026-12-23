@@ -41,6 +41,12 @@ namespace Parsek
         // does not write the file every frame.
         private bool ghostAudioVolumePersistPending;
 
+        // Null outside a multiplayer game.
+        private SettingsRaceSection raceSection;
+
+        /// <summary>The multiplayer section as it was drawn last; null when it never was. Read by the automation seam.</summary>
+        internal SettingsRaceSection RaceSectionForTesting => raceSection;
+
         // Auto-loop editing
         private string settingsAutoLoopText = "";
         private bool settingsAutoLoopEditing;
@@ -428,7 +434,7 @@ namespace Parsek
             // and auto-merge are hardwired ON (fields survive for the harness command seam),
             // and the committed-future overlays + committed-action click blocks are always
             // active.
-            // Order: Interface, Ghosts, Looping, Recorder Sample Density, Diagnostics - the
+            // Order: Interface, Ghosts, Multiplayer (a running race only), Looping, Recorder Sample Density, Diagnostics - the
             // player-facing sections first, developer instrumentation last. Basic draws
             // Interface and Ghosts only. There is no Data Management section: recordings
             // are never player-deletable (a deletion breaks the timeline and the ledger),
@@ -439,6 +445,16 @@ namespace Parsek
 
             DrawGhostSettings(s);
             GUILayout.Space(SpacingSmall);
+
+            // The race gate changes only between scenes, so a frame's passes agree.
+            if (RaceGate.IsRaceActive)
+            {
+                if (raceSection == null)
+                    raceSection = new SettingsRaceSection();
+                if (raceSection.Draw(parentUI.GetSectionHeaderStyle()))
+                    RequestHeightRemeasure();
+                GUILayout.Space(SpacingSmall);
+            }
 
             // Manual-loop authoring, global half (design section 4.5): the auto-launch period
             // that IS the period of any Auto-unit mission. Hidden with the Missions tab's

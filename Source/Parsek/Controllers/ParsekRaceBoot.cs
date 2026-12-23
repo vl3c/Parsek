@@ -31,6 +31,10 @@ namespace Parsek
     /// <para>And the launch rules' hold on the difficulty window (<see cref="ParsekRaceLaunchHold"/>,
     /// plan R2-08).</para>
     ///
+    /// <para>It starts the exchange of each scene's session and gives it a part of each frame
+    /// (<see cref="RaceSyncDriver"/>), and keeps what the exchange remembers of the save across its
+    /// scenes.</para>
+    ///
     /// <para>In a single-player game it adds nothing to the save and logs one line per scene.</para>
     /// </summary>
     [KSPAddon(KSPAddon.Startup.Instantly, true)]
@@ -79,6 +83,11 @@ namespace Parsek
         // Counts scene requests, so an after-load decision that a newer request overtook is dropped.
         private int requestSerial;
 
+        // Of the race save last entered, until the main menu.
+        private SyncMemory syncMemory;
+        private RaceExportSource exportSource;
+        private string syncKey;
+
         public void Awake()
         {
             DontDestroyOnLoad(gameObject);
@@ -116,6 +125,8 @@ namespace Parsek
         private void OnSceneRequest(GameScenes scene)
         {
             requestSerial++;
+            if (scene == GameScenes.MAINMENU)
+                syncKey = null;
             DecideAtRequest(scene, scene == GameScenes.MAINMENU
                 ? default(GameFacts)
                 : Entered(scene, announced, announcedFrame == Time.frameCount, ReadEnteredGame(scene)));
@@ -194,17 +205,52 @@ namespace Parsek
             if (serial != requestSerial)
                 yield break;
             GameFacts game = ReadLoadedGame();
+            RaceSession session = null;
             if (game.HasGame)
             {
                 ApplyAfterLoad(DecideFor(game), scene.ToString());
                 RaceSites.CheckLoadedGame(WantedSites(), scene.ToString());
-                RaceSession session = ReconcileSession(false);
-                if (session != null)
-                    session.Sync.OnSessionStart(new RaceExportSource(), session.PublicLook);
+                session = ReconcileSession(false);
             }
             // A rewatch's return ends in ParsekScenario.OnLoad, which has run by now.
             RaceFreeze.ForgetReturnPoint();
             RaceFreeze.WritesAllowed(out _);
+            if (session == null || !SharesIn(scene))
+                yield break;
+            StartSync(session, game.SaveFolder);
+            while (session.Sync.Step())
+            {
+                yield return null;
+                if (serial != requestSerial || RaceSession.Current != session)
+                    yield break;
+            }
+        }
+
+        /// <summary>
+        /// Not in flight: a quickload or a mission flown on takes that mission's flights out of the
+        /// committed ones until the merge, and rivals would be told that they are gone.
+        /// </summary>
+        internal static bool SharesIn(GameScenes scene)
+        {
+            return scene != GameScenes.FLIGHT;
+        }
+
+        internal void StartSync(RaceSession session, string saveFolder)
+        {
+            string key = saveFolder + "|" + session.Link.RaceId + "|" + session.Link.PlayerId;
+            if (key != syncKey)
+            {
+                syncMemory = new SyncMemory();
+                exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf);
+                syncKey = key;
+            }
+            session.StartSync(exportSource, syncMemory);
+        }
+
+        /// <summary>Of a body of the loaded game; 0 for a name it does not have.</summary>
+        internal static double GravParameterOf(string body)
+        {
+            return CoastBridgePlayback.LiveBodies(body)?.Rotation.GravParameter ?? 0.0;
         }
 
         /// <summary>

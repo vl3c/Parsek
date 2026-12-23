@@ -134,7 +134,8 @@ namespace Parsek.Tests
         [InlineData("EvaChuteDeploy", "RequiresFlight")]
         [InlineData("EvaGroundScience", "RequiresFlight")]
         [InlineData("ExitToSpaceCenter", "RequiresFlight")]
-        [InlineData("ExitToMainMenu", "RequiresFlight")]
+        // The pause menus of FLIGHT and the Space Center both have Quit to Main Menu.
+        [InlineData("ExitToMainMenu", "RequiresRewindScene")]
         // SimulateStockSwitchClick: AnyScene plus the per-site scene sub-gate (map FLIGHT,
         // ts TRACKSTATION, ksc SPACECENTER), pinned in TestCommandDispatchTests.
         [InlineData("SimulateStockSwitchClick", "AnyScene")]

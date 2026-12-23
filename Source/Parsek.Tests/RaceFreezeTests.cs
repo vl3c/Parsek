@@ -268,6 +268,33 @@ namespace Parsek.Tests
             Assert.False(RewatchReturnPoint.WillBePutBack(Path.Combine(tempDir, "Rewatch"), "other", save));
         }
 
+        [Theory]
+        [InlineData(false)]
+        // Given up while the marker could not be read: the note alone says so.
+        [InlineData(true)]
+        public void AMarkerAnotherProgramHolds_FreezesUnlessThePointWasGivenUp(bool givenUp)
+        {
+            string save = Path.Combine(tempDir, "save");
+            string root = Path.Combine(tempDir, "Rewatch");
+            string point = Path.Combine(root, "save");
+            RewatchReturnPoint.WriteMarker(point, new RewatchMarker
+            {
+                SaveFolder = "save", ProcessSessionId = "A", StartedUtcTicks = 5, Phase = RewatchMarkerPhase.Ready,
+            });
+            if (givenUp)
+                Write(save, RewatchReturnPoint.UndatedSkipNoteRelativePath, "givenUpUtcTicks=9");
+            string file = Path.Combine(point, RewatchReturnPoint.MarkerFileName);
+            using (new FileStream(file, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Assert.Null(RewatchReturnPoint.ReadMarker(point, out bool held));
+                Assert.True(held);
+                Assert.Equal(!givenUp, RewatchReturnPoint.WillBePutBack(root, "save", save));
+            }
+            // Free but broken: the recovery restores nothing from it.
+            File.WriteAllText(file, "not a marker");
+            Assert.False(RewatchReturnPoint.WillBePutBack(root, "save", save));
+        }
+
         [Fact]
         public void AVisit_PutsTheRaceFolderBack_SoOnlyWritesInsideItAreLost()
         {

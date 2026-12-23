@@ -66,6 +66,29 @@ namespace Parsek
                 && TryWriteNewFile(path, bytes, null, out reason);
         }
 
+        public bool Replace(string relativePath, byte[] bytes, out string reason)
+        {
+            string path;
+            if (!TryResolve(root, relativePath, out path, out reason) || !MayWrite(out reason))
+                return false;
+            try
+            {
+                FileIOUtils.SafeWriteBytes(bytes, path, "Race");
+            }
+            catch (Exception ex)
+            {
+                reason = ReasonOf(ex);
+            }
+            return reason == null;
+        }
+
+        public void RepairReplace(string relativePath)
+        {
+            string path;
+            if (TryResolve(root, relativePath, out path, out _) && MayWrite(out _))
+                FileIOUtils.SweepStaleSafeWriteTemp(path, "Race");
+        }
+
         public bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason)
         {
             return TryListNames(root, relativeDirectory, maxEntries, out names, out reason);

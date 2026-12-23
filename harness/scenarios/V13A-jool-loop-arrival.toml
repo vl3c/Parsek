@@ -216,6 +216,15 @@ steps = [
   { cmd = "TimeJump", args = { ut = "34380281.820" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
+  # Across D0 with the clock running (added 2026-12-22): the turned ship launches
+  # early, waits 60 s short of the edge of Kerbin's sphere on Kerbin's own leg, and changes to the Sun
+  # leg at D0. The seam-crossing census reads that change with frames on both sides. With the departure
+  # turn off the ship reads the Sun leg from another instant, a jump, and the clean line is missing.
+  { cmd = "TimeJump", args = { ut = "34417587" }, expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "RecordingState",                                                  expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "34417827", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "WarpToUT", args = { ut = "34417947", maxRate = "1" }, expect = "OK", budget = 240 },
   # departure + 600
   { cmd = "TimeJump", args = { ut = "34418486.419" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
@@ -269,6 +278,24 @@ required = [
   # synthesizer's own geometry claim above.
   "seam-endpoint summary evaluated=1 outsideSoi=0",
   "ENGAGED re-aim Kerbin->Jool via Sun",
+  # THE DEPARTURE TURN (S3 step P5) and the clean crossing it buys. Flown green 2026-12-23_0039: numbers from
+  # DepartureTurnLaneSyncTests, which also holds the warp steps to D0. The first pin wanted
+  # `advance=150[01]`, which this flight can never print: the test built the loop with a Kerbin year
+  # rounded to 9203545 s, which put its anchor 1.4 s after the game's 34378351.11, and the launch at
+  # 34376851.78 is 1499.3 s before that one. The test uses the game's years now. The build
+  # 1ca784aa75 flew red with that pin in it (PARSEK-FAIL, 228 s).
+  "departure turn engaged member=[\\w-]+ window=0 psiD=91\\.7[0-9]* left=[0-9]+\\.[0-9]{2} advance=1499\\.3",
+  "startloopplayback initiated: mission=.* relaunchUt=343768[0-9]{2}\\.",
+  "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Kerbin to=Sun verdict=clean ratio=0\\.00[0-5][0-9] [^\\r\\n]*readAt=frame reaimed=true",
+  "seam-crossing census crossings=1 measured=1 jumps=0 phaseLocked=0 clean=1 unmeasured=0",
+  # THE BEND ITSELF (S8), measured in the game as a hand-over between the two Sun arcs: both read at the
+  # instant they meet, at most 1000 m apart. It is read when the ghost changes arc, over a jump too.
+  "seam-join pid=\\d+ recId=[\\w-]+ cycle=[uo]0 body=Sun verdict=clean gap=[0-9]+m tol=1000m",
+  # THE MID-COURSE BEND (S8, plan-reaim-transfer-plane.md, owner ruling 2026-12-22). Window 0
+  # flies two arcs: the mid-transfer jump and every later one are on the second.
+  # Flown green 2026-12-23_0039: the numbers are ReaimResolverStockOrbitTests' headless build of window 0, held coarse;
+  # pin them exactly from the first green run.
+  "transfer plane: member=[\\w-]+ window=0 legs=two reason=fold-smaller foldUT=371[67][0-9]{4}\\.[0-9] mid=0\\.[0-9]{2} arrive=0\\.[0-9]{2} depart=0\\.0[0-9]",
   # ARMED off PASS 1's own bytes (run `2026-08-17_2107`). THE TILT LINE, whole, as V12A
   # arms its own: the solved conic's 1.6174 sits below the 1.8040 bound so the
   # excessive-tilt gate never opened -- state=noop, incAch NaN, inc-after == inc-before.
@@ -325,6 +352,10 @@ required = [
 # which V10 and V11A arm). It is kept as a narrow guard against that pairing appearing.
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "departure turn declined: member=[\\w-]+ window=0 ",
+  # The two Sun arcs apart at the bend, or not readable there.
+  "seam-join [^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
   "state=declined reason=unreachable-plane",
 ]
 

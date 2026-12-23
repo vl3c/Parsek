@@ -658,7 +658,7 @@ namespace Parsek.Tests
             beside.bodyFixedFrames = new List<TrajectoryPoint> { At(T0), At(T0 + 1), At(T0 + 1 + 4e-6, 9e17) };
             RivalFlight flight = Loaded(Recorded(2, beside));
             Assert.All(flight.TrackSections.SelectMany(s => s.frames).Concat(flight.Points),
-                p => Assert.InRange(Math.Abs(p.altitude), 0.0, RivalFlightLoader.MaxAbsNumber));
+                p => Assert.InRange(Math.Abs(p.altitude), 0.0, RacePayloadLimits.MaxAbsNumber));
             Assert.True(flight.IsNotDrawnAt(T0 + 1.25));
         }
 

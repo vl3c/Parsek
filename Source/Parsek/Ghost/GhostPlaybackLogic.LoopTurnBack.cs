@@ -75,7 +75,7 @@ namespace Parsek
             {
                 KnobShiftSeconds = state.bodyFixedShiftSeconds,
                 StartStation = state.startStationPhase,
-                TurnedConicBody = state.turnedConicBody,
+                TurnedConicBody = TurnedConicBodyOf(state),
             };
         }
 
@@ -94,6 +94,7 @@ namespace Parsek
             state.loopTurnBackLiveUT = liveUT;
             state.turnedConicBody = turnedConicBody;
             state.startStationPhase = default(StartStationPhase);
+            state.launchCut = null;
             if (bodies == null)
                 state.loopReplayOffsetSeconds = 0.0;
         }
@@ -107,7 +108,7 @@ namespace Parsek
                 {
                     KnobShiftSeconds = state.bodyFixedShiftSeconds,
                     StartStation = state.startStationPhase,
-                    TurnedConicBody = state.turnedConicBody,
+                    TurnedConicBody = TurnedConicBodyOf(state),
                 };
         }
 

@@ -11,9 +11,7 @@ namespace Parsek
     /// </summary>
     internal sealed class RivalWorkBudget
     {
-        /// <summary>About a third of a second at the worst. The most a recording of the committed
-        /// fixture saves takes is about a twentieth of it.</summary>
-        internal const long UnitsPerLoad = 3L * 1000 * 1000;
+        internal const long UnitsPerLoad = RacePayloadLimits.MaxLoadWork;
 
         internal long Spent { get; private set; }
 

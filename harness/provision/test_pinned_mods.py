@@ -225,6 +225,10 @@ class PinnedModArtifactTests(unittest.TestCase):
                                      ["DMagicOrbitalScience"]),
             "kerbalplanetarybasesystems": ("1.6.16", "0799a3c538a779abe7505359e577d7cfe94fd63f9f2be53de5e4a78ac70cd058",
                                            ["PlanetaryBaseInc", "CommunityCategoryKit"]),
+            "ksptextureloader": ("1.0.47", "e431912830f8aabf432c9f842fa08297946a50fa135242e65ff880ea1d8d22f9",
+                                 ["KSPTextureLoader"]),
+            "scansat": ("22.3", "103b4f4d2a9dc3a4840cf685d366a69440509caa78ab54a00194edde6efad1ca",
+                        ["SCANsat"]),
         }
         for key, (version, sha, folders) in want.items():
             pin = self.pins[key]
@@ -253,6 +257,23 @@ class PinnedModArtifactTests(unittest.TestCase):
         holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
                    if o.get("pin") in want}
         self.assertEqual({"modded-sites.toml"}, holders)
+
+    def test_the_hidden_planet_pins_carry_ckans_digests(self):
+        # Downloaded 2026-12-23, each hashing to CKAN's recorded digest.
+        want = {
+            "contractconfigurator": ("2.14.0.0", "2bd4bcdc4e22d0d309cd26f6731b4a86151a589e906d5dd64145b63fa5f0b39d",
+                                     ["ContractConfigurator"]),
+            "researchbodies": ("1.13.0", "164484b41e61ed4e1451a696e677c41b25c0eab52bb97bbf071f317d965b633c",
+                               ["REPOSoftTech"]),
+        }
+        for key, (version, sha, folders) in want.items():
+            pin = self.pins[key]
+            self.assertEqual((version, sha, folders),
+                             (pin["version"], pin["sha256"], pin["gamedataFolders"]), key)
+        names = sorted(f for f in os.listdir(os.path.join(HERE, "profiles")) if f.endswith(".toml"))
+        holders = {n for n in names for o in _load("profiles/" + n).get("optionalMods", [])
+                   if o.get("pin") in want}
+        self.assertEqual({"modded-discovery.toml"}, holders)
 
     def test_the_kronometer_pin_carries_ckans_newest_1_12_build(self):
         # Downloaded and hashed on the owner's PC 2026-12-22, equal to CKAN's recorded digest.

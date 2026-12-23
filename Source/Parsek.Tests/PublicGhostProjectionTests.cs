@@ -1,0 +1,516 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Text;
+using System.Text.RegularExpressions;
+using Parsek.Tests.Generators;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>The committed fixture flights as the public payload jobs read them.</summary>
+    internal static class PublicPayloadFixtures
+    {
+        internal struct Flight
+        {
+            internal string Save;
+            internal string Id;
+            internal string Path;
+            internal string Hash;
+            internal bool FromVessel;
+            public override string ToString() => System.IO.Path.GetFileName(Save) + "/" + Id;
+        }
+
+        private static IEnumerable<string> RecordingFolders()
+        {
+            // The files at the head of recording-quarantine-ksc are damaged or strayed copies on purpose.
+            return FixtureCorpus.SaveDirs().Where(d => System.IO.Path.GetFileName(d) != "recording-quarantine-ksc")
+                .Select(d => System.IO.Path.Combine(d, "Parsek", "Recordings")).Where(Directory.Exists);
+        }
+
+        private static List<Flight> Distinct(IEnumerable<Flight> flights)
+        {
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var distinct = new List<Flight>();
+            foreach (Flight flight in flights)
+            {
+                Flight named = flight;
+                named.Hash = SidecarContentHash.ComputeFile(flight.Path);
+                if (seen.Add(named.Hash + named.Id))
+                    distinct.Add(named);
+            }
+            return distinct;
+        }
+
+        /// <summary>Every recording's look: its ghost file, or its vessel file when it has no other.</summary>
+        internal static List<Flight> Ghosts(bool distinct = true)
+        {
+            IEnumerable<Flight> all = RecordingFolders().SelectMany(folder =>
+            {
+                string save = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(folder));
+                return Directory.GetFiles(folder, "*.prec").OrderBy(p => p, StringComparer.Ordinal).Select(prec =>
+                {
+                    string id = System.IO.Path.GetFileNameWithoutExtension(prec);
+                    string ghost = System.IO.Path.Combine(folder, id + "_ghost.craft");
+                    bool fromVessel = !File.Exists(ghost);
+                    return new Flight { Save = save, Id = id, FromVessel = fromVessel,
+                        Path = fromVessel ? System.IO.Path.Combine(folder, id + "_vessel.craft") : ghost };
+                });
+            }).Where(f => File.Exists(f.Path) && SnapshotSidecarCodec.HasBinaryMagic(f.Path));
+            return distinct ? Distinct(all) : all.Select(f => { f.Hash = SidecarContentHash.ComputeFile(f.Path); return f; }).ToList();
+        }
+
+        /// <summary>Every snapshot file, a craft's beside its own ghost's too: any of them can be the look
+        /// of a flight whose ghost is the craft.</summary>
+        internal static List<Flight> Snapshots()
+        {
+            return Distinct(RecordingFolders().SelectMany(folder => Directory.GetFiles(folder, "*.craft")
+                .OrderBy(p => p, StringComparer.Ordinal).Where(SnapshotSidecarCodec.HasBinaryMagic)
+                .Select(path => new Flight
+                {
+                    Save = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(folder)),
+                    Id = System.IO.Path.GetFileNameWithoutExtension(path), Path = path,
+                })));
+        }
+
+        internal static List<Flight> Trajectories()
+        {
+            return Distinct(RecordingFolders().SelectMany(folder => Directory.GetFiles(folder, "*.prec")
+                .OrderBy(p => p, StringComparer.Ordinal).Select(prec => new Flight
+                {
+                    Save = System.IO.Path.GetDirectoryName(System.IO.Path.GetDirectoryName(folder)),
+                    Id = System.IO.Path.GetFileNameWithoutExtension(prec), Path = prec,
+                })));
+        }
+
+        /// <summary>Runs the job to its end; the time of its longest step.</summary>
+        internal static double Run(PublicPayloadJob job, string save)
+        {
+            RecordingPaths.SaveRootOverrideForTesting = save;
+            try
+            {
+                double longest = 0;
+                bool done;
+                do
+                {
+                    var watch = Stopwatch.StartNew();
+                    done = job.Step();
+                    longest = Math.Max(longest, watch.Elapsed.TotalMilliseconds);
+                }
+                while (!done);
+                return longest;
+            }
+            finally
+            {
+                RecordingPaths.SaveRootOverrideForTesting = null;
+            }
+        }
+
+        internal static double GravParameterOf(string body)
+        {
+            return RecordingOptimizer.StockBodyFacts(body).GravParameter;
+        }
+
+        internal static PublicTrajectoryJob Trajectory(string id, string hash, bool parentAnchored = false)
+        {
+            return new PublicTrajectoryJob(id, hash, parentAnchored, GravParameterOf);
+        }
+
+        internal static PublicGhostJob Ghost(Flight flight)
+        {
+            var job = new PublicGhostJob(flight.Id, flight.FromVessel, flight.Hash);
+            Run(job, flight.Save);
+            Assert.True(job.Reason == null, flight + ": " + job.Reason);
+            return job;
+        }
+
+        /// <summary>Every kerbal the save knows.</summary>
+        internal static string[] Kerbals(string save)
+        {
+            ConfigNode game = FixtureCorpus.LoadTextNode(System.IO.Path.Combine(save, "persistent.sfs"));
+            ConfigNode roster = (game.GetNode("GAME") ?? game).GetNode("ROSTER");
+            return roster == null ? new string[0]
+                : roster.GetNodes("KERBAL").Select(k => k.GetValue("name")).Where(n => !string.IsNullOrEmpty(n)).ToArray();
+        }
+    }
+
+    /// <summary>
+    /// The ghost file as rivals get it (multiplayer R3E-03; design 4.3, 7.6): the look and nothing
+    /// private, the same bytes on every machine. That the rival's loader takes the file is
+    /// <see cref="PublicPayloadRoundTripTests"/>'s.
+    /// </summary>
+    [Collection("Sequential")]
+    public class PublicGhostProjectionTests : IDisposable
+    {
+        private readonly string temp = Path.Combine(Path.GetTempPath(), "parsek-public-ghost-" + Guid.NewGuid().ToString("N"));
+
+        public PublicGhostProjectionTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.TestSinkForTesting = line => { };
+            ParsekLog.VerboseOverrideForTesting = true;
+            Directory.CreateDirectory(Path.Combine(temp, "Parsek", "Recordings"));
+        }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+            RecordingPaths.SaveRootOverrideForTesting = null;
+            Directory.Delete(temp, true);
+        }
+
+        private static string Project(string text, out string reason, int step = int.MaxValue)
+        {
+            var projection = new PublicGhostProjection(Encoding.UTF8.GetBytes(text));
+            while (!projection.Step(step)) { }
+            reason = projection.Reason;
+            return reason == null ? Encoding.UTF8.GetString(projection.ToArray()) : null;
+        }
+
+        private static string Snapshot(string vessel)
+        {
+            return "SNAPSHOT_SIDECAR\n{\nVESSEL\n{\n" + vessel + "\n}\n}\n";
+        }
+
+        private const string Part = "PART\n{\nname = mk1pod\n}";
+
+        private PublicGhostJob Job(string id, bool fromVessel, ConfigNode snapshot)
+        {
+            string path = Path.Combine(temp, "Parsek", "Recordings", id + (fromVessel ? "_vessel.craft" : "_ghost.craft"));
+            SnapshotSidecarCodec.Write(path, snapshot);
+            var job = new PublicGhostJob(id, fromVessel, SidecarContentHash.ComputeFile(path));
+            PublicPayloadFixtures.Run(job, temp);
+            return job;
+        }
+
+        private ConfigNode Load(byte[] file)
+        {
+            string path = Path.Combine(temp, "shared.craft");
+            File.WriteAllBytes(path, file);
+            ConfigNode node;
+            SnapshotSidecarProbe probe;
+            Assert.True(SnapshotSidecarCodec.TryLoad(path, out node, out probe), probe.FailureReason);
+            return node;
+        }
+
+        // ------------------------------------------------------------------ what is in it
+
+        [Fact]
+        public void OfACraftWithCrewNotesAndScience_OnlyTheLookComesOut()
+        {
+            ConfigNode craft = VesselSnapshotBuilder.FleaRocket("Jebediah's Ride", "Jebediah Kerman", 42)
+                .WithCrewInventory("Jebediah Kerman", "evaScienceKit")
+                .AddModuleToPart(0, "ModuleLight", ("isOn", "True"), ("lightR", "0.5"), ("uiWriteLock", "secret"))
+                .AddModuleToPart(0, "ModuleScienceExperiment", ("Deployed", "True"), ("experimentID", "secret"))
+                .AddModuleToPart(0, "KOSNameTag", ("nameTag", "secret"))
+                .Build();
+            ConfigNode part = craft.GetNodes("PART")[0];
+            part.AddValue("state", "secret");
+            part.AddNode("ACTIONS").AddValue("isOn", "secret");
+            ConfigNode science = part.GetNodes("MODULE").Last(m => m.GetValue("name") == "ModuleScienceExperiment").AddNode("ScienceData");
+            science.AddValue("name", "secret");
+            craft.AddNode("ACTIONGROUPS").AddValue("Light", "secret");
+            craft.AddNode("VESSELMODULES").AddNode("X").AddNode("PART").AddValue("name", "secret");
+
+            PublicGhostJob job = Job("a", false, craft);
+            Assert.Null(job.Reason);
+            string text = Encoding.UTF8.GetString(PortableDeflateTests.Inflate(job.Bytes.Skip(25).ToArray()));
+            Assert.DoesNotContain("Jebediah", text);
+            Assert.DoesNotContain("secret", text);
+            ConfigNode shared = Load(job.Bytes);
+            Assert.Equal("VESSEL", shared.name);
+            Assert.Null(shared.GetValue("name"));
+            Assert.Equal(craft.GetValue("root"), shared.GetValue("root"));
+            Assert.Equal(craft.GetNodes("PART").Length, shared.GetNodes("PART").Length);
+            ConfigNode sharedPart = shared.GetNodes("PART")[0];
+            foreach (string key in new[] { "name", "persistentId", "parent", "position", "rotation" })
+                Assert.Equal(part.GetValue(key), sharedPart.GetValue(key));
+            // The n-th module of the snapshot is the n-th of the prefab, so each keeps its place.
+            Assert.Equal(part.GetNodes("MODULE").Select(m => m.GetValue("name")),
+                sharedPart.GetNodes("MODULE").Select(m => m.GetValue("name")));
+            ConfigNode lamp = sharedPart.GetNodes("MODULE").Last(m => m.GetValue("name") == "ModuleLight");
+            Assert.Equal("True 0.5", lamp.GetValue("isOn") + " " + lamp.GetValue("lightR"));
+        }
+
+        /// <summary>
+        /// What the list lets through of the modules in the committed saves. A line that changes is a
+        /// decision: the value is needed for the look and tells a rival nothing the player keeps.
+        /// </summary>
+        private const string KeptInFixtures =
+            "FXModuleAnimateRCS animStates\nFXModuleAnimateThrottle animState\nFXModuleThrottleEffects state\n"
+            + "FlagDecal flagDisplayed isMirrored\nKerbalEVA state thrustPercentage\nModuleAblator nominalAmountRecip\n"
+            + "ModuleAeroSurface aeroDeployAngle deploy deployAngle\nModuleAnchoredDecoupler isDecoupled\n"
+            + "ModuleAnimateGeneric animSwitch animTime deployPercent\nModuleColorChanger animState\n"
+            + "ModuleControlSurface deploy deployAngle\nModuleDecouple isDecoupled\nModuleDeployableAntenna deployState\n"
+            + "ModuleDeployableSolarPanel deployState\nModuleDockingNode inverted state targetAngle\nModuleDynamicNodes NodeSetIdx\n"
+            + "ModuleEngines independentThrottle thrustPercentage\nModuleEnginesFX independentThrottle thrustPercentage\n"
+            + "ModuleEvaChute animTime persistentState\nModuleJettison activejettisonName isJettisoned shroudHideOverride\n"
+            + "ModuleLight blinkRate isBlinking isOn lightB lightG lightR movementTransformName pitchAngle rotationAngle\n"
+            + "ModuleParachute animTime persistentState\nModulePartVariants selectedVariant\nModuleProceduralFairing fsm nArcs\n"
+            + "ModuleRCSFX thrustPercentage\nModuleReactionWheel stateString\nModuleStructuralNode spawnState visibilityState\n"
+            + "ModuleStructuralNodeToggle showMesh\nModuleWheelDamage isDamaged\nModuleWheelDeployment stateString\n"
+            + "RetractableLadder StateName";
+
+        /// <summary>Keys the ghost's sources name although the look does not need them from a snapshot.</summary>
+        private static readonly Dictionary<string, string> NamedButCut = new Dictionary<string, string>
+        {
+            { "MODULE/position", "a landing leg's own; the literal is the part's place" },
+            { "PART/crew", "a kerbal's name; the relay of an own ghost counts its pilots, a rival's has no relay" },
+            { "PART/state", "the literal is a module's key" },
+            { "MODULE/deployAltitude", "the recorder's, for a chute it watches" },
+        };
+
+        private static string TextOf(string path)
+        {
+            byte[] text;
+            SnapshotSidecarProbe probe;
+            Assert.True(SnapshotSidecarCodec.TryReadVerifiedPayload(path, out text, out probe), path + ": " + probe.FailureReason);
+            return Encoding.UTF8.GetString(text);
+        }
+
+        /// <summary>The snapshot's lines by the node they stand in, the vessel's own being "".</summary>
+        private static void Walk(string text, Action<string, string, string> value)
+        {
+            var path = new List<string>();
+            string name = null;
+            foreach (string raw in text.Split('\n'))
+            {
+                string line = raw.Trim();
+                int equals = line.IndexOf('=');
+                if (line == "{")
+                    path.Add(name);
+                else if (line == "}")
+                    path.RemoveAt(path.Count - 1);
+                else if (equals < 0)
+                    name = line;
+                else
+                    value(string.Join("/", path.Skip(2)), line.Substring(0, equals).Trim(), line.Substring(equals + 1).Trim());
+            }
+        }
+
+        [Fact]
+        public void EveryModuleKeyOfTheFixtures_IsKeptOrCutOnPurpose()
+        {
+            var literals = new HashSet<string>(StringComparer.Ordinal);
+            string source = Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek");
+            foreach (string file in Directory.GetFiles(Path.Combine(source, "Ghost"), "*.cs")
+                .Concat(Directory.GetFiles(Path.Combine(source, "Recording"), "PartStateSeeder*.cs"))
+                .Concat(Directory.GetFiles(Path.Combine(source, "Recording"), "ParachuteProto*.cs")))
+                foreach (Match read in Regex.Matches(SourceTextCache.ReadAllText(file), "(?:Value|Values|Or|Bool|Float|Int|Node|Nodes)\\([^;\"]*\"(\\w+)\""))
+                    literals.Add(read.Groups[1].Value);
+            Assert.Contains("persistentState", literals);
+
+            var kept = new SortedDictionary<string, SortedSet<string>>(StringComparer.Ordinal);
+            var cutButNamed = new SortedSet<string>(StringComparer.Ordinal);
+            // The smallest saves hold no module the others lack; one file of each content is enough.
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (PublicPayloadFixtures.Flight flight in PublicPayloadFixtures.Snapshots())
+            {
+                if (!seen.Add(flight.Hash))
+                    continue;
+                string text = TextOf(flight.Path);
+                string reason;
+                string shared = Project(text, out reason);
+                Assert.True(reason == null, flight + ": " + reason);
+                var inShared = new HashSet<string>(StringComparer.Ordinal);
+                string module = null;
+                Walk(shared, (node, key, value) =>
+                {
+                    if (node == "PART/MODULE" && key == "name")
+                        module = value;
+                    inShared.Add(node == "PART/MODULE" ? module + "/" + key : node + "/" + key);
+                    if (node != "PART/MODULE" || key == "name")
+                        return;
+                    if (!kept.ContainsKey(module))
+                        kept.Add(module, new SortedSet<string>(StringComparer.Ordinal));
+                    kept[module].Add(key);
+                });
+                Walk(text, (node, key, value) =>
+                {
+                    if (node == "PART/MODULE" && key == "name")
+                        module = value;
+                    if (node != "" && node != "PART" && node != "PART/MODULE" || !literals.Contains(key)
+                        || inShared.Contains(node == "PART/MODULE" ? module + "/" + key : node + "/" + key))
+                        return;
+                    if (node != "")
+                        cutButNamed.Add(node.Substring(node.LastIndexOf('/') + 1) + "/" + key);
+                });
+            }
+            Assert.Equal(KeptInFixtures, string.Join("\n", kept.Select(m => m.Key + " " + string.Join(" ", m.Value))));
+            Assert.Equal(string.Join(" ", NamedButCut.Keys.OrderBy(k => k, StringComparer.Ordinal)), string.Join(" ", cutButNamed));
+        }
+
+        /// <summary>The readers of the ghost's first state see the same craft in both.</summary>
+        [Fact]
+        public void TheSnapshotReaders_ReadTheSame()
+        {
+            int parts = 0, stated = 0;
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (PublicPayloadFixtures.Flight flight in PublicPayloadFixtures.Ghosts()
+                .GroupBy(f => f.Save).Select(g => g.OrderByDescending(f => new FileInfo(f.Path).Length).First()))
+            {
+                if (!seen.Add(flight.Hash))
+                    continue;
+                ConfigNode own = Load(File.ReadAllBytes(flight.Path)), shared = Load(PublicPayloadFixtures.Ghost(flight).Bytes);
+                Assert.Equal(GhostVisualBuilder.ReadSnapshotMainThrottle(own), GhostVisualBuilder.ReadSnapshotMainThrottle(shared));
+                Assert.Equal(GhostVisualBuilder.ReadSnapshotUT(own), GhostVisualBuilder.ReadSnapshotUT(shared));
+                ConfigNode[] ownParts = own.GetNodes("PART"), sharedParts = shared.GetNodes("PART");
+                Assert.Equal(ownParts.Length, sharedParts.Length);
+                for (int i = 0; i < ownParts.Length; i++, parts++)
+                {
+                    bool fromModule;
+                    Assert.Equal(GhostVisualBuilder.ResolveVariantNameFromSnapshot(ownParts[i], out fromModule),
+                        GhostVisualBuilder.ResolveVariantNameFromSnapshot(sharedParts[i], out fromModule));
+                    string state = Said(GhostVisualBuilder.TryParseSnapshotPartBaseline(ownParts[i], null));
+                    Assert.Equal(state, Said(GhostVisualBuilder.TryParseSnapshotPartBaseline(sharedParts[i], null)));
+                    if (state != "")
+                        stated++;
+                }
+            }
+            Assert.True(parts > 500 && stated > 100, parts + " parts, " + stated + " with a state");
+        }
+
+        private static string Said(object baseline)
+        {
+            return baseline == null ? "" : string.Join(" ", baseline.GetType().GetFields().Select(f =>
+            {
+                object value = f.GetValue(baseline);
+                var many = value as System.Collections.IEnumerable;
+                return f.Name + "=" + (many == null || value is string ? value : string.Join(",", many.Cast<object>()));
+            }));
+        }
+
+        // ------------------------------------------------------------------ the same bytes everywhere
+
+        [Fact]
+        public void AGhostThatIsTheCraft_AndOneWithItsOwnFile_AreTheSameFile()
+        {
+            ConfigNode craft = VesselSnapshotBuilder.ProbeShip("Probe", 7).Build();
+            PublicGhostJob alias = Job("a", true, craft), own = Job("a", false, craft), renamed = null;
+            craft.SetValue("name", "Another name");
+            StandingDigestTests.UnderOddCulture(() => renamed = Job("a", false, craft));
+            Assert.NotEqual(own.SourceHash, renamed.SourceHash);
+            Assert.Equal(alias.Bytes, own.Bytes);
+            // A new name for the craft is no new look.
+            Assert.Equal(alias.Name, renamed.Name);
+            Assert.Equal(RaceHash.Name64(alias.Bytes), alias.Name);
+            Assert.Equal("_ghost.craft", alias.Suffix);
+        }
+
+        [Fact]
+        public void TheLineEnds_AndTheSizeOfTheSteps_DoNotShow()
+        {
+            string text = Snapshot("type = Ship\nCoM = 0,1.5,0\nCTRLSTATE\n{\nmainThrottle = 1\npitch = 0\n}\n" + Part);
+            string reason;
+            string shared = Project(text, out reason);
+            Assert.Equal("SNAPSHOT_SIDECAR\n{\n\tVESSEL\n\t{\n\t\ttype = Ship\n\t\tCoM = 0,1.5,0\n\t\tCTRLSTATE\n\t\t{\n"
+                + "\t\t\tmainThrottle = 1\n\t\t}\n\t\tPART\n\t\t{\n\t\t\tname = mk1pod\n\t\t}\n\t}\n}\n", shared);
+            Assert.Equal(shared, Project(text.Replace("\n", "\r\n\t"), out reason));
+            Assert.Equal(shared, Project(text, out reason, 1));
+        }
+
+        // ------------------------------------------------------------------ what is not shared, and what a value may hold
+
+        [Theory]
+        [InlineData("", "ghost-unreadable")]
+        [InlineData("SNAPSHOT_SIDECAR\n{\nVESSEL\n{\n" + Part, "ghost-unreadable")]
+        [InlineData("SNAPSHOT_SIDECAR\n{\nVESSEL\n{\n" + Part + "\n}\n}\n}\n", "ghost-unreadable")]
+        [InlineData("SNAPSHOT_SIDECAR\n{\nVESSEL\n{\n{\n}\n" + Part + "\n}\n}\n", "ghost-unreadable")]
+        [InlineData("SNAPSHOT_SIDECAR\n{\nVESSEL\n{\ntype = Ship\n}\n}\n", "ghost-no-parts")]
+        [InlineData("SNAPSHOT_SIDECAR\n{\nVESSEL\n{\nCoM = 0,NaN,0\n" + Part + "\n}\n}\n", "ghost-bad-number")]
+        [InlineData("SNAPSHOT_SIDECAR\n{\nVESSEL\n{\nPART\n{\nname = a\nposition = 0,1e400,0\n}\n}\n}\n", "ghost-bad-number")]
+        public void ASnapshotThatCannotBeShared_SaysWhy(string text, string expected)
+        {
+            string reason;
+            Assert.Null(Project(text, out reason));
+            Assert.Equal(expected, reason);
+        }
+
+        [Fact]
+        public void AValueTheReaderWouldMisread_IsLeftOut()
+        {
+            // The braces are text here, as the writer put them; stock's reader ends the value at one.
+            string reason;
+            string shared = Project(Snapshot("note = a { b\ntype = Sh{ip\n" + Part.Replace("mk1pod",
+                "mk1pod\nflag = a//b\nnote = }\nMODULE\n{\nname = ModuleLight\nlightR = NaN\nlightG = 1\n}")), out reason);
+            Assert.Null(reason);
+            Assert.Equal("SNAPSHOT_SIDECAR|VESSEL|PART|name = mk1pod|MODULE|name = ModuleLight|lightG = 1",
+                string.Join("|", shared.Split('\n').Select(l => l.Trim()).Where(l => l != "" && l != "{" && l != "}")));
+        }
+
+        [Fact]
+        public void ANameThatReadsLikeANumber_IsAName_AndABadShapeFallsBack()
+        {
+            string reason;
+            string shared = Project(Snapshot("lastUT = NaN\n" + Part.Replace("mk1pod",
+                "1e400\nPARTDATA\n{\npos = 0,NaN,0\n}\nMODULE\n{\nname = Infinity\n}")), out reason);
+            Assert.Null(reason);
+            Assert.Equal("SNAPSHOT_SIDECAR|VESSEL|PART|name = 1e400|PARTDATA|MODULE|name = Infinity",
+                string.Join("|", shared.Split('\n').Select(l => l.Trim()).Where(l => l != "" && l != "{" && l != "}")));
+        }
+
+        [Fact]
+        public void TheFieldsOfAModModule_ComeFromItsTable()
+        {
+            string reason;
+            Func<string, string> module = name => Project(Snapshot(Part.Replace("mk1pod",
+                "a\nMODULE\n{\nname = " + name + "\nDeployed = True\nRotating = False\nother = 1\n}")), out reason);
+            string shared = module(ModPartModuleTable.CentrifugeModuleName);
+            Assert.Contains("Deployed = True", shared);
+            Assert.Contains("Rotating = False", shared);
+            Assert.DoesNotContain("other", shared);
+            Assert.DoesNotContain("Deployed", module("ModuleScienceExperiment"));
+        }
+
+        // ------------------------------------------------------------------ the jobs, the pass and the names
+
+        [Fact]
+        public void AFileThatIsNotTheOneNamed_IsNotShared()
+        {
+            var gone = new PublicGhostJob("gone", false, "00ff00ff00ff00ff");
+            PublicPayloadFixtures.Run(gone, temp);
+            Assert.Equal("file-missing", gone.Reason);
+            string path = Path.Combine(temp, "Parsek", "Recordings", "text_ghost.craft");
+            File.WriteAllText(path, "VESSEL { }");
+            var text = new PublicGhostJob("text", false, SidecarContentHash.ComputeFile(path));
+            PublicPayloadFixtures.Run(text, temp);
+            Assert.Equal("ghost-unreadable", text.Reason);
+            Assert.Null(text.Bytes);
+            // The file may be there another time; the same bytes will not read better.
+            Assert.True(gone.CanPass);
+            Assert.False(text.CanPass);
+        }
+
+        // ------------------------------------------------------------------ every committed flight
+
+        [Fact]
+        public void EveryCommittedFlight_HasAGhost_WithNoKerbalInIt()
+        {
+            List<PublicPayloadFixtures.Flight> flights = PublicPayloadFixtures.Ghosts();
+            var kerbals = new Dictionary<string, string[]>();
+            int aliases = 0;
+            long before = 0, after = 0;
+            double longest = 0;
+            foreach (PublicPayloadFixtures.Flight flight in flights)
+            {
+                var job = new PublicGhostJob(flight.Id, flight.FromVessel, flight.Hash);
+                longest = Math.Max(longest, PublicPayloadFixtures.Run(job, flight.Save));
+                Assert.True(job.Reason == null, flight + ": " + job.Reason);
+                if (!kerbals.ContainsKey(flight.Save))
+                    kerbals.Add(flight.Save, PublicPayloadFixtures.Kerbals(flight.Save));
+                string text = Encoding.UTF8.GetString(PortableDeflateTests.Inflate(job.Bytes.Skip(25).ToArray()));
+                foreach (string kerbal in kerbals[flight.Save])
+                    Assert.False(text.Contains(kerbal), flight + " names " + kerbal);
+                aliases += flight.FromVessel ? 1 : 0;
+                before += new FileInfo(flight.Path).Length;
+                after += job.Bytes.Length;
+            }
+            Console.WriteLine("public ghosts: " + flights.Count + " (" + aliases + " from the craft), " + before + " -> " + after
+                + " bytes, longest step " + longest.ToString("F1") + " ms");
+            Assert.True(flights.Count > 300 && aliases > 10, flights.Count + " flights, " + aliases + " aliases");
+            Assert.True(kerbals.Values.Sum(k => k.Length) > 100);
+        }
+    }
+}

@@ -71,6 +71,10 @@ namespace Parsek.Tests
         /// (<c>InGameTests/</c>) are tooling, not race files, and keep their own tags.</summary>
         internal static readonly string[] RaceLogTags = { "Race", "RaceExport", "RaceLooks", "RaceSites", "RaceSync", "RivalLane", "RivalStore" };
 
+        /// <summary>The tag of the main menu window every session passes, a single-player one too. Not
+        /// a race tag: a single-player log may hold it.</summary>
+        internal const string StartNewLogTag = "StartNew";
+
         internal const string RaceNoWriterAllowlist = "race-no-writer-allowlist.txt";
 
         private static readonly Regex RaceAliasUsing = new Regex(
@@ -83,6 +87,7 @@ namespace Parsek.Tests
             public string MaskedText;
             public string KeptText;
             public string[] Masked;
+            public int TypeReferences;
             public string[] Raw;   // the file's text, line for line with Masked (BOM stripped, CR normalized)
             // Line index -> directive word of each preprocessor line whose directive is not allowed.
             public Dictionary<int, string> RefusedDirectives = new Dictionary<int, string>();
@@ -137,17 +142,34 @@ namespace Parsek.Tests
                 string rel = entry.Key.Replace('\\', '/');
                 if (rel.StartsWith(rootNorm + "/", StringComparison.Ordinal))
                     rel = rel.Substring(rootNorm.Length + 1);
-                result.Files.Add(RaceLexFile(rel, entry.Value, RaceReadText(entry.Key)));
+                result.Files.Add(RaceLexOnce(rel, entry.Value, RaceReadText(entry.Key)));
             }
             result.Files.Sort((a, b) => string.CompareOrdinal(a.Rel, b.Rel));
             foreach (RaceFile f in result.Files)
             {
                 if (f.Module == "Controllers") result.ControllerFiles++;
                 else result.ModuleFiles++;
-                foreach (string line in f.Masked)
-                    result.TypeReferences += GuiMockTypeRef.Matches(line).Count;
+                result.TypeReferences += f.TypeReferences;
             }
             return result;
+        }
+
+        // The last lexed text of each file. The tests that plant a line scan a copy of the whole race
+        // tree for every line and gate, where all files but one are as they were.
+        private static readonly Dictionary<string, KeyValuePair<string, RaceFile>> raceLexed =
+            new Dictionary<string, KeyValuePair<string, RaceFile>>(StringComparer.Ordinal);
+
+        private static RaceFile RaceLexOnce(string rel, string module, string text)
+        {
+            lock (raceLexed)
+            {
+                KeyValuePair<string, RaceFile> last;
+                if (raceLexed.TryGetValue(rel, out last) && last.Key == text && last.Value.Module == module)
+                    return last.Value;
+                RaceFile file = RaceLexFile(rel, module, text);
+                raceLexed[rel] = new KeyValuePair<string, RaceFile>(text, file);
+                return file;
+            }
         }
 
         /// <summary>A race file's text: its bytes decoded as UTF-8 (an invalid sequence becomes
@@ -200,13 +222,15 @@ namespace Parsek.Tests
                 for (int j = 0; j < d.Key; j++) if (raw[j] == '\n') line++;
                 if (!refused.ContainsKey(line)) refused.Add(line, d.Value);
             }
+            string[] maskedLines = masked.Split('\n');
             return new RaceFile
             {
                 Rel = rel,
                 Module = module,
                 MaskedText = masked,
                 KeptText = kept,
-                Masked = masked.Split('\n'),
+                Masked = maskedLines,
+                TypeReferences = maskedLines.Sum(l => GuiMockTypeRef.Matches(l).Count),
                 Raw = raw.Split('\n'),
                 RefusedDirectives = refused,
             };
@@ -606,10 +630,12 @@ namespace Parsek.Tests
                 RegexOptions.CultureInvariant))).ToList();
             foreach (RaceFile f in scan.Files)
             {
+                // A name the file does not hold at all is on none of its lines.
+                var named = patterns.Where(p => f.MaskedText.IndexOf(p.Key.TrimStart('.'), StringComparison.Ordinal) >= 0).ToList();
                 for (int i = 0; i < f.Masked.Length; i++)
                 {
                     if (RaceStructuralViolation(f, i, violations)) continue;
-                    foreach (var p in patterns)
+                    foreach (var p in named)
                     {
                         int hits = p.Value.Matches(f.Masked[i]).Count;
                         if (hits == 0) continue;
@@ -1717,7 +1743,8 @@ namespace Parsek.Tests
         public void RaceLogTags_EveryRaceLogCallUsesAListedTag()
         {
             RaceScanResult scan = RaceSourceScan(ResolveRepoRoot());
-            List<string> violations = RaceLogTagViolations(scan.Files, RaceLogTags);
+            List<string> violations = RaceLogTagViolations(scan.Files,
+                RaceLogTags.Concat(new[] { StartNewLogTag }).ToArray());
             Assert.True(violations.Count == 0,
                 "a race file logs under a tag that is not in GrepAuditTests.RaceLogTags (plan OV-57: one plain "
                 + "tag per subsystem; a task that first logs under a new tag adds it there):\n"
@@ -1812,6 +1839,8 @@ namespace Parsek.Tests
                 "the freeze's inert reason is a race save whose race is not active, so it needs both answers"),
             new RaceGateReader("Source/Parsek/RaceCore/RaceFreeze.cs", "IsRaceActive",
                 "the other half of the same reason; alone it would also freeze the main menu, where a race is created"),
+            new RaceGateReader("Source/Parsek/UI/SettingsWindowUI.cs", "IsRaceActive",
+                "the Multiplayer section is there while the race is active; an inert save has nothing to set"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceLaunchHold.cs", "HasRaceMark",
                 "the held launch site option: the race fixed it, so it stays while Parsek is inert"),
             new RaceGateReader("Source/Parsek/Patches/RaceLaunchGuardPatch.cs", "HasRaceMark",
@@ -1901,6 +1930,59 @@ namespace Parsek.Tests
                 new RaceGateReader("Source/Parsek/UI/E.cs", "HasRaceMark", " "),
                 new RaceGateReader("Source/Parsek/UI/Gone.cs", "HasRaceMark", "gone"),
             }).ToArray());
+        }
+
+        // ------------------------------------------------------------------ the test game key (R1-23)
+
+        /// <summary>
+        /// Every place in <paramref name="files"/> that gives a <c>TestGame</c> member a value: an
+        /// assignment (a statement or an object initializer; <c>==</c> is a read) or an <c>out</c> / <c>ref</c>
+        /// argument, as <c>file: text</c>.
+        /// </summary>
+        internal static List<string> RaceTestGameSetters(IEnumerable<KeyValuePair<string, string>> files)
+        {
+            var set = new Regex(
+                @"(?<![A-Za-z0-9_])@?TestGame\s*(?:[|&^]?=(?![=>])[^;,}]*|(?=\s*[,)])(?<=(?:out|ref)\s+[A-Za-z0-9_.@]*))",
+                RegexOptions.CultureInvariant);
+            var found = new List<string>();
+            foreach (var file in files)
+            {
+                if (!file.Value.Contains("TestGame") && !file.Value.Contains("\\u")) continue;
+                foreach (Match m in set.Matches(RaceLexFile(file.Key, "", file.Value).MaskedText))
+                    found.Add(file.Key.Substring("Source/Parsek/".Length) + ": " + Regex.Replace(m.Value, @"\s+", " ").Trim());
+            }
+            found.Sort(StringComparer.Ordinal);
+            return found;
+        }
+
+        [Fact]
+        public void RaceTestGame_OnlyTheAutomationSeamAsksForOne()
+        {
+            // A test game's flights score although a tool flew them (design 7.12), so no window a
+            // player can reach may make one.
+            Assert.Equal(new[]
+            {
+                "RaceCore/RaceCreatePlan.cs: TestGame = request.TestGame",
+                "RaceCore/RaceManifest.cs: TestGame",
+                "TestCommands/ParsekTestCommandAddon.RaceSetup.cs: TestGame = true",
+            }, RaceTestGameSetters(RaceProductionSources()).ToArray());
+        }
+
+        [Fact]
+        public void RaceTestGame_PlantedSetters_AreFound()
+        {
+            var files = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("Source/Parsek/UI/A.cs",
+                    "// r.TestGame = true;\nclass A { string s = \"TestGame = true\"; bool x = m.TestGame == true; bool TestGame => m.TestGame; }\n"),
+                new KeyValuePair<string, string>("Source/Parsek/UI/B.cs", "class B { void F() { r.@TestGame\n= true; } }\n"),
+                new KeyValuePair<string, string>("Source/Parsek/UI/C.cs", "class C { object o = new R { TestGame = x, Look = 1 }; }\n"),
+                new KeyValuePair<string, string>("Source/Parsek/UI/D.cs", "class D { void F() { Read(out r.TestGame, 1); r.TestGame |= y; G(m.TestGame); } }\n"),
+            };
+            Assert.Equal(new[]
+            {
+                "UI/B.cs: @TestGame = true", "UI/C.cs: TestGame = x", "UI/D.cs: TestGame", "UI/D.cs: TestGame |= y",
+            }, RaceTestGameSetters(files).ToArray());
         }
 
         // ------------------------------------------------------------------ the freeze gate (R1-25)

@@ -1274,7 +1274,15 @@ commit / auto-commit log lines, not through this verb's payload.
 
 #### R12/A3 - `ExitToMainMenu` (2026-11-23, lanes QTM-1 / RFQ-2)
 
-**Contract.** FLIGHT-only (`RequiresFlight`), two-phase, budget 120 s (the
+**From the Space Center (2026-12-23, multiplayer T-43, lane RACE-19).** The verb also runs at the
+Space Center, whose pause menu has the same button (`RequiresRewindScene`; any other scene defers
+`not-in-rewind-scene`). It leaves the way `NewGame` and `RaceSetup` leave it, through the same two
+helpers (`DecideLeaveSpaceCenter`, `SaveBeforeLeavingSpaceCenter`): refused with their reasons, the
+save written, then `LoadScene(MAINMENU)` and the completion below. Log: `Info` "exittomainmenu
+driving scene-exit dest=MAINMENU from=SPACECENTER persisted=true save=<save>", or `Warn`
+"exittomainmenu rejected reason=...". What follows is the FLIGHT half.
+
+**Contract.** FLIGHT (`RequiresRewindScene` with the Space Center above), two-phase, budget 120 s (the
 `ExitToSpaceCenter` size). Drives stock's flight Esc-menu Quit to Main Menu
 (`saveAndExit(MAINMENU)`): `SceneExitInterceptor.SafeWritePersistent(MAINMENU)` (confirm-exit,
 the pid dictionaries, the save), then `HighLogic.LoadScene(MAINMENU)`, so the LoadScene
@@ -3671,7 +3679,7 @@ table, and a fourth such state is one row rather than a fourth op.
 
 THE GRAMMAR IS TWO-SHAPED AND EACH HALF REFUSES THE OTHER. A BOOL key takes
 `state=true|false` and answers `state-value-arg-not-for-key` to a `value=`; a VALUE key
-(`preset`, `scrollY`, `scrollX`) takes `value=` and answers `state-bool-arg-not-for-key` to a
+(`preset`, `scrollY`, `scrollX`, and the three of `settings` below) takes `value=` and answers `state-bool-arg-not-for-key` to a
 `state=`. Refused rather than resolved by precedence, the `expand-state-with-bulk-key`
 rule: a step carrying the wrong half has misunderstood the key, and silently applying the
 other half would report OK over a state nobody asked for. Neither half has a default
@@ -3698,6 +3706,12 @@ by the very frame the settle waits for. `state-clamped-by-tab` names the live ta
 remedy - an `op=tab` step first - is readable from the answer. Reported as a REFUSAL and
 not as an applied-then-disagreeing ERROR because the game is not failing to follow: the
 lane asked for a state that tab does not have.
+
+`window=settings` HAS THREE READ-ONLY KEYS (2026-12-23, multiplayer T-43): what the Multiplayer
+section drew last. `raceFolder` is `set` or `none` (never the path), `raceStatus` the line under it,
+`racePlayer` the player's line (`You: <name>`). `value=` is the text the lane expects to stand there
+after one drawn frame; another one, or no section, is ERROR `state-not-applied want= after=`. The
+section's buttons are pressed by `op=setup`.
 
 `scrollY` AND `scrollX` ARE THE TWO KEYS WHOSE `after=` MAY DIFFER FROM `want=`. A scroll
 view clamps its offset to its own content during the draw, so `want=9000 after=412` is the
@@ -4118,6 +4132,43 @@ payload is read before a press closes the window, so it names the form pressed. 
 `hlib.UIROUTETRIM_*` (`GuiCensusSeamVerbTests`). The `Create Supply Route?` confirm and its
 `op=raise popup=createroute` row left in the same change: the Create form replaced it. First
 consumer: `GUI-26-census-createroute-and-running-batch` (read, photograph, cancel).
+
+**`op=setup` - the multiplayer setup pages (2026-12-23, multiplayer T-43).** The Start New window, the
+Create, Join and Continue pages and the two pages of the Settings section are stock popups. This op
+drives the one that stands through its own controls and says all it shows. It is the one `UiAction` op
+that is dispatched at the MAIN MENU with no game loaded, and it needs no Parsek window
+(`TestCommandUiSetup.NeedsNoGame`). A page is found by its name, a control by its text, never by
+position: the whole text, or a part of it that fits only one control.
+
+| `setupAct=` | reads | does |
+|---|---|---|
+| `open` | `setupFrom=startNew\|settingsCheck\|settingsFolder\|settingsPlayer` | presses Start New once Parsek has the button and the menu answers, or a button of the Settings section (greyed there: `setup-greyed`) |
+| `read` | | nothing |
+| `type` | `setupLabel=` `setupText=` | writes into the field of the row with this label |
+| `pick` | `setupLabel=` | turns a switch, a suit or a save on |
+| `press` | `setupLabel=` | presses a button; `Cancel` is stock's in every language |
+| `escape` | | closes the window as stock answers the key |
+
+`setupThen=` is optional on each act: the page the step must end on, a name of `RaceSetupPage`,
+`StartOver` or `Move` (the two questions), `StockNewGame` (stock's own window), `Closed` (none), or
+`Game`: no page, and the Space Center of a running race has settled. `Game` is waited for up to 240 s,
+so the step carries `budget = 300` (hlib refuses less).
+
+Two-phase: read 5 frames after the act, later while the search for saves runs (60 s). Each step checks
+the lock as well: ours is held exactly while one of our pages stands, stock's `newGameDialog` while
+stock's window does, and with no page neither is, and Start New answers. The payload and the line
+`uiaction setup ok act= on=[] then= page= lock= stockLock= live=[] greyed=[] picked=[] offered=[]
+fields=[] says=[] frames=` list the buttons, choices, fields and texts of the page, items split by
+`|`, lines of one text by ` / `. No path is repeated: a field with one shows `(path)`.
+
+REJECTED (nothing was done): `setup-act-arg-invalid`, `setup-from-arg-invalid`,
+`setup-then-arg-invalid`, `setup-arg-missing <key>`, `setup-arg-unused <key>`, `setup-wrong-scene`,
+`setup-no-race`, `setup-no-page`, `setup-not-found`, `setup-ambiguous`, `setup-greyed` (it is there and
+a player could not use it), `setup-page-differs` (an `open` over a page that stands). ERROR (done, and
+the page did not follow): `setup-page-differs`, `setup-two-windows`, `setup-lock-left`,
+`setup-lock-missing`, `setup-menu-dead`, `setup-timeout`. Mirrors: `hlib.UISETUP_*`
+(`GuiCensusSeamVerbTests`). A lane may type no folder but `${raceShared}`. First consumer:
+RACE-19-setup-screens.
 
 **First consumers.** `GUI-1-census-ksc` (nine KSC windows, 22 captures across Advanced and
 Basic) and `GUI-2-census-flight` (the flight-only windows plus the flight form of the main
@@ -6239,12 +6290,27 @@ are driver-gate, the arg reasons driver-arg. Pure half `TestCommandSetVesselOrbi
 **Why.** A race lane has to read what Parsek made of the save's race mark, this PC's race settings
 and the shared folder without a window to look at.
 
-**Grammar.** `cmd=RaceCommand action=status`. `action=` required (`missing-arg`), exact and
-case-sensitive (`unknown-action`); both are driver-arg. `status` is the only action; `set-folder`
-(T-12) and `sync`, `offline`, `online` (T-19) are planned. The first action that changes anything
-takes the verb off `NonMutatingVerbs` and makes its hlib tail role world-mutating.
+**Grammar.** `cmd=RaceCommand action=status`, or `cmd=RaceCommand action=set-folder path=<absolute
+path>`. `action=` required (`missing-arg`), exact and case-sensitive (`unknown-action`); both are
+driver-arg, and so is `missing-arg path`. `sync`, `offline` and `online` are planned (T-19).
+SINGLE-PHASE, `RequiresGameLoaded`, default 60 s budget. World-mutating tail role, because
+`set-folder` writes; `recording` post-mission role.
 
-**Behavior.** Read-only and SINGLE-PHASE, `RequiresGameLoaded`, default 60 s budget. It reads the
+**`set-folder`.** In a running race it names the shared folder again, as the player does in Settings
+(R1-18), through the same checks (`RacePlayerSettings.TrySetFolder`): the path rules, a folder that
+takes a write, and this very race in it. It writes this save's `Parsek/Race/local.cfg` whole in
+place of the old one, and into the folder only what is missing there: this player's join record, and
+the race file when his own player folder is there without it. An empty folder is refused
+(`folder-no-race`): moving the race takes the player's yes, which the verb does not give. The session uses the new folder at once. OK
+payload: `action raceId folder` (`ok`) `changed` (whether it is another path than before); the log
+line is `racecommand set-folder:` and the same fields. REJECTED: `racecommand-no-race` (no race
+runs), `other-race`, and `RaceSetup`'s words for the rest (`folder-path-unsafe`,
+`folder-characters`, `folder-path-too-long`, `folder-missing`, `folder-not-writable`,
+`folder-unreadable`, `folder-no-race`, `folder-has-players`, `race-unreadable`, `race-format-newer`,
+`file-not-readable`, `race-frozen`), `own-files-unreadable <file>` (the save lost the copy the
+folder needs) and `local-format-newer` (a newer Parsek wrote `local.cfg`). ERROR: `local-not-written <why>`, `folder-not-written <why>`. In a spec `path` takes `${raceShared}` only.
+
+**`status`.** Read-only. It reads the
 shared folder's `race.cfg` and each `players/<player id>/player.cfg` once, on the main thread, and
 writes nothing. A save that is no race answers OK with `mark=false`. No path is printed: a path
 holds the player's PC user name.
@@ -6258,6 +6324,7 @@ OK payload, in this order; a field with nothing to say reads `none`:
 | `raceId` `playerId` `slot` | with a readable mark | the race mark's ids and this save's site, 0 to 3 |
 | `session` | always | whether a race session is attached; false ends the payload |
 | `race` | session | the race's name from the local `race.cfg` copy |
+| `testGame` | session | whether the race is a test game, from the same copy (`none` without one) |
 | `name` `look` | session | this player's display name and look (0 to 3, -1 unknown) |
 | `lastSync` | session | the stamp of the last sync |
 | `folder` | session | `ok`, `missing` (none named, or its path is not safe), `other-race`, `no-race:<why>` (its `race.cfg` does not read); `missing` and `other-race` end the payload |
@@ -6276,8 +6343,8 @@ OK payload, in this order; a field with nothing to say reads `none`:
 This player's own seat shows the save's site and the name and look he has now, not the ones of
 his join record. The log line is `racecommand status:` and the same fields as `key=value`. Pure
 half `TestCommandRaceCommand`, applier `ParsekTestCommandAddon.RaceCommand.cs`, xUnit
-`TestCommandRaceCommandTests` and `RaceSessionTests`, mirrored by `RaceCommandSourceSyncTests`
-(`RACECOMMAND_ACTIONS`, `validate_race_command_step`).
+`TestCommandRaceCommandTests`, `RaceSessionTests` and `RacePlayerSettingsTests`, mirrored by `RaceCommandSourceSyncTests`
+(`RACECOMMAND_*`, `validate_race_command_step`).
 
 #### RaceSetup (additive; a multiplayer race created or joined with its save)
 
@@ -6289,8 +6356,8 @@ mode=<M> preset=<P>`, all required (`missing-arg <key>`; another action is `unkn
 `NewGame`'s mode and preset tokens. Optional: `look=0..3` (0), `sites=on|off` (alternate launch
 sites, off), `noRetakes=on|off` (off), `parts=` (a comma list of `mh`, `bg`, `rsp`, or `installed`
 for the sets this install has, the dialog's first offer; left out means none, so a lane never
-depends on the install by accident), `endDate=yyyy-MM-ddTHH:mm:ssZ` (never ends), `as=<save
-folder>` (`<race> - <name>`). A bad value is `racesetup-arg-invalid <key>=<value>`.
+depends on the install by accident), `unscored=on|off` (on: a game that differs from the race content
+table may play without scoring), `endDate=yyyy-MM-ddTHH:mm:ssZ` (never ends), `as=<save folder>` (`<race> - <name>`). A bad value is `racesetup-arg-invalid <key>=<value>`.
 
 **Grammar, join.** `cmd=RaceSetup action=join folder=<absolute path> name=<display name>`, both
 required. Optional: `look=0..3` (the first free one), `anyway=on|off` (off: `players-arriving`
@@ -6298,6 +6365,11 @@ refuses while a player's record has not arrived), `as=` as above. To start over 
 `startOverPlayerId=<player id>` takes the place of `name=` and `look=`: the seat keeps its own, so
 either beside it is `racesetup-arg-invalid`. The race file gives the mode, the difficulty, the part
 sets and the sites, and the site is the first free one of 1 to 3 (0 is the creator's).
+
+**Test game.** Every race this verb creates is one (`testGame = True` in `race.cfg`, multiplayer
+R1-23): its flights score although a tool flew them, and every player sees "- Test game" after its
+name. There is no argument for it, and nothing a player can reach sets it
+(`GrepAuditTests.RaceTestGame_OnlyTheAutomationSeamAsksForOne`).
 
 **Behavior.** TWO-PHASE on `NewGame`'s machinery, `RequiresGameLoaded`, 300 s. At the Space Center
 it asks the race's own checks first, so a refusal leaves the loaded game alone, and then `NewGame`'s
@@ -6319,13 +6391,14 @@ when the name is taken).
 
 - REJECTED, nothing happened: `race-name-empty|too-long|characters|invisible`,
   `display-name-empty|too-long|characters|invisible`, `look-invalid`, `mode-unsupported`, `end-date-past`,
-  `part-set-unknown`, `making-history-missing`, `date-unit-not-second`, `file-not-readable`,
+  `part-set-unknown`, `making-history-missing`, `date-unit-not-second`, `calendar-unknown`,
+  `file-not-readable`,
   `folder-path-unsafe`, `folder-characters`, `folder-path-too-long`, `folder-missing`,
   `folder-not-writable`, `folder-unreadable`, `folder-has-race`, `folder-has-players`,
   `install-unreadable`, `save-path-too-long`, `save-name-unusable`, `save-exists`, `race-frozen`.
 - REJECTED, of a join: `folder-no-race`, `race-unreadable <why>` (still arriving, or damaged),
   `race-format-newer`, `difficulty-unreadable <key or digest>`, `ladder-unknown`,
-  `site-table-unknown`, `players-arriving [<player id>:<why>]` (a player folder that does not read,
+  `site-table-unknown`, `content-table-unknown`, `players-arriving [<player id>:<why>]` (a player folder that does not read,
   or the creator's not there), `race-full`, `display-name-taken <player id> [nothing-shared]` (that
   player's seat can be started over; the suffix when he has shared no flight yet), `look-taken`,
   `player-unknown`, `player-unreadable <player id>:<why>`. A folder that does not read counts as a
@@ -6336,7 +6409,8 @@ when the name is taken).
   `racesetup-not-active gate=<reason>`, and `NewGame`'s waits (`newgame-exit-timeout`,
   `newgame-returned-to-menu`, `newgame-mismatch`, `newgame-start-timeout`).
 
-OK payload: `action raceId playerId slot sites partSets`, then of a join `look startedOver late`
+OK payload: `action raceId playerId slot sites partSets contentTable unscored` (`contentTable=none`: the
+race names no table), then of a join `look startedOver late`
 (somebody has shared a flight) `onlyUntouchedFirsts` (late in a race without retakes: only
 milestones nobody has count) `setsMissing modsMissing modsExtra modsChanged` (the installs'
 differences by name, at most 20 each and `+<n>`, `none` when there is none; a changed one reads

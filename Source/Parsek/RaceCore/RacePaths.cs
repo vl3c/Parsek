@@ -7,6 +7,9 @@ namespace Parsek
     internal static class RacePaths
     {
         internal const string OwnStandings = "own/standings";
+        internal const string OwnPayload = "own/payload";
+        internal const string OwnTrees = OwnPayload + "/trees";
+        internal const string OwnIndex = "own/index.cfg";
 
         /// <summary>What <c>RaceFolder</c>'s safe write adds to a name while it writes: a dot, eight digits and <c>.tmp</c>.</summary>
         internal const int TemporarySuffixLength = 13;

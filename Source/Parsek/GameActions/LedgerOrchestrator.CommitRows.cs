@@ -694,6 +694,11 @@ namespace Parsek
                 // holds; two records reached in one instant keep both rows.
                 case GameActionType.MilestoneRecordReached:
                     return (a.MilestoneId ?? "") + "|" + (a.RecordingId ?? "");
+                // ModProgress: per (mod, subject, payload). Two bodies, or two finds about one
+                // body, can share a UT.
+                case GameActionType.ModProgress:
+                    return (a.ModId ?? "") + "|" + (a.ModSubject ?? "") + "|"
+                        + (a.ModProgressClear ? "clear|" : "|") + (a.ModPayload ?? "");
                 default: return "";
             }
         }

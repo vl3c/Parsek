@@ -365,7 +365,9 @@ cells and stay their own pull requests; the one member that waits for a later ta
   so single-player logs do not change. `skipReasonDetail` no longer exists: R3W-07 returns the cause
   and the lane logs it. Left for R3W-09: the engine's frame summary is rate limited under one static
   key (`Engine` / `frame-summary`), so two engines in one scene would share it and one would
-  silence the other.
+  silence the other. The flight ghost census (main, #3461) is settled: an engine writes its
+  `[GhostCensus]` lines only when its diagnostics sink answers `WritesGhostCensus`, and R3W-09's
+  sink answers no.
 
 ### R3W-02 `RivalFlight` value type
 
@@ -550,9 +552,11 @@ cells and stay their own pull requests; the one member that waits for a later ta
     lines would hang it.
   - **Cost:** 40 to 60 ms for the largest committed flight (92 parts, 171 sections), about 30 of them
     stock's own parse of the ghost file; 14 to 20 ms for a craft of 14 parts. A trajectory file inside
-    every limit costs about a second at the worst. R3W-10 spreads the work.
-  - **One work budget per load** (`RivalWorkBudget`, 20 million visits): a file that would need more is
+    every limit costs about a third of a second at the worst. R3W-10 spreads the work.
+  - **One work budget per load** (`RivalWorkBudget`, 3 million units): a file that would need more is
     refused before the work is done. The first build could be frozen for half a minute by a 340 KB file.
+    Four steps of a search count as one unit (R3E-26), so a flight of an hour and a half at 20 samples
+    a second beside a station loads.
   - **Orbits stock cannot solve** are refused as `bad-number` (`StockOrbitLimits`): a negative
     eccentricity or one next to 1, an axis of the wrong sign or under 1 m, an endless mean anomaly.
   - For others: R3W-03 fills `ParentAnchored`; the exporter (R3E-03) must write a `_ghost.craft` for

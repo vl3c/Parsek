@@ -376,7 +376,8 @@ namespace Parsek
         internal static bool IsLiveOnlyScienceLoss(GameAction action)
         {
             return action != null && action.Type == GameActionType.ScienceSpending
-                && action.IsLiveOnlyIncome && string.IsNullOrEmpty(action.NodeId);
+                && action.IsLiveOnlyIncome && string.IsNullOrEmpty(action.NodeId)
+                && !LiveOnlyIncome.IsModCostRow(action);
         }
 
         /// <summary>The cost-row types; a row is judged by <see cref="IsScienceCostRow(GameAction)"/>.</summary>
@@ -869,8 +870,12 @@ namespace Parsek
             // A live-only cheat loss (owner ruling 2026-12-07) is no tech: no node, nothing owned,
             // no debt. It removes what stock removed; below 0 stock's 0 clamp in ProcessAction
             // stops it (owner ruling Q3 2026-12-11).
-            if (IsLiveOnlyScienceLoss(action))
+            // A supported mod's science cost is no tech either, charged less the part counted once.
+            if (IsLiveOnlyScienceLoss(action) || LiveOnlyIncome.IsModCostRow(action))
             {
+                cost -= action.LiveOnlyAbsorbed;
+                if (action.LiveOnlyAbsorbed != 0f)
+                    UncountPrePassSpending((double)action.LiveOnlyAbsorbed);
                 runningScience -= (double)cost;
                 action.Affordable = true;
                 ParsekLog.Verbose("ScienceModule",
@@ -1442,7 +1447,7 @@ namespace Parsek
                 case GameActionType.ScienceSpending:
                     // A tech the walk already owns is not charged (3.15 step 6).
                     if (!action.Effective) return false;
-                    delta = -(double)action.Cost;
+                    delta = -((double)action.Cost - (double)action.LiveOnlyAbsorbed);
                     return true;
                 case GameActionType.StrategyScienceDebit:
                     delta = -(double)action.Cost * action.ConversionShare;

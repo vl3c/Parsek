@@ -103,8 +103,8 @@ namespace Parsek.Tests
         [InlineData("MenusKey", true)]
         // SetVesselOrbit moves a vessel onto another orbit.
         [InlineData("SetVesselOrbit", true)]
-        // RaceCommand action=status reads the race and logs.
-        [InlineData("RaceCommand", false)]
+        // RaceCommand action=set-folder writes the save's local.cfg.
+        [InlineData("RaceCommand", true)]
         // RaceSetup creates a save and a race.
         [InlineData("RaceSetup", true)]
         // PartParitySweep spawns and removes vessels.

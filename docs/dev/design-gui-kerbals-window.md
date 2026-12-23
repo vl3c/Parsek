@@ -266,8 +266,13 @@ writing `Recording.CrewEndStates`, so the owner-keyed end states alone cannot sa
 given flight. Two sources can:
 
 1. **PRIMARY - the recording's own raw crew**, `KerbalsModule.RawRecordingCrewByRecordingId`
-   (a read-only view of the walk's `rawRecordingCrew`, added for this window). That is
-   per-flight truth: the names the recorder wrote into that flight's snapshot. A raw name
+   (a read-only view of the walk's `rawRecordingCrew`, added for this window): the names the
+   recorder wrote into that flight's snapshot. Not met today (see todo
+   DESIGN-REVIEW-2026-12-23): the recorder already writes the OWNER's name into a stand-in's
+   seat (`KerbalsModule.ReverseMapCrewNamesInSnapshot`), so on a flight recorded today this
+   source names no stand-in and the "(flown by ...)" note does not show. Who really sat there
+   is in the snapshot's `PARSEK_SEATED_STANDINS` node (`KerbalsModule.ReadSeatedStandIn`),
+   which this window does not read yet. A raw name
    counts as a stand-in only when it is a chain member of that owner's slot, and the owner
    being aboard means no stand-in whatever else flew along - so an unrelated crewmate on a
    multi-seat flight is never read as one.
@@ -385,7 +390,8 @@ Census captures of the window (PNG plus `.gui.json`), all read against the rulin
 | `play-kerbals-roster-precrew-advanced` / `-postcrew-advanced` / `play-kerbals-flights-postcrew-advanced` | GUI-6 (FLIGHT) | the live-crew column before and after one real `EvaExit` with no ledger write between, i.e. the live-crew refresh; the EVA kerbal reads as his own vessel |
 
 No picture: the `(flown by <stand-in>)` note (no committed fixture has a flight flown BY a
-stand-in; the logic is covered by unit cells), `Retired`, `Lost until <date>`, `Reserved for
+stand-in, and it would not show on one recorded today, section 4; the logic is covered by unit
+cells), `Retired`, `Lost until <date>`, `Reserved for
 <owner> until <date>`, and `Assigned` beside a reservation on one host. The crew-swap screen
 message, the dismissal dialog and the Astronaut Complex labels (rulings 18, 19) are drawn by no
 census lane; their wording is pinned by `KerbalCrewNoticeTests`,
@@ -403,8 +409,9 @@ read the shared reservation explanation (`ReservationExplanation.KerbalOnFlight`
 - **No Tracking Station host.** The window draws in FLIGHT and SPACECENTER only.
 - The `Assigned (<vessel>)` cell names the vessel but does not link to it; the window has no
   navigation affordance and gaining one would be a new control.
-- **A stand-in's own flight is filed under the OWNER, always.** The producer is
-  `KerbalsModule.ReverseMapCrewNames` (`KerbalsModule.cs:479-507`): before
+- **A stand-in's own flight is filed under the OWNER in this window.** The ledger files a
+  death under the stand-in (owner ruling 2026-11-04); the end states this window reads do not.
+  The producer is `KerbalsModule.ReverseMapCrewNames` (`KerbalsModule.CrewEndStates.cs`): before
   `PopulateCrewEndStates` writes `Recording.CrewEndStates` it maps EVERY chain member's name
   back to the slot owner, with no per-flight test at all - the reverse map and then
   `TryReverseMapCrewNameFromSlots` answer purely off names. So a stand-in who flew a whole
@@ -412,6 +419,7 @@ read the shared reservation explanation (`ReservationExplanation.KerbalOnFlight`
   bucket summary, and can FILL the owner's `Last flight` cell with a flight the owner never
   took; the stand-in's own group does not carry it at all. That filing is the reservation
   model (#254: the owner's slot is what a stand-in's flight holds) and the per-owner grouping
-  is the operator ruling of 2026-09-15, so it stays. What the player reads is labelled: the
-  `(flown by <stand-in>)` note rides the Mission cell and, since 2026-11-07, the owner's Last
-  flight cell too (KERBALS-WINDOW-RESIDUE-2026-09-15 item 5, closed).
+  is the operator ruling of 2026-09-15, so it stays. What the player reads is to be labelled:
+  the `(flown by <stand-in>)` note rides the Mission cell and, since 2026-11-07, the owner's
+  Last flight cell too (KERBALS-WINDOW-RESIDUE-2026-09-15 item 5, closed). It does not show on
+  flights recorded today (section 4, "Stand-in attribution").

@@ -329,6 +329,9 @@ namespace Parsek
                 case GameStateEventType.MilestoneRecordReached:
                     return ConvertMilestoneRecordReached(evt, recordingId);
 
+                case GameStateEventType.ModProgressMade:
+                    return ConvertModProgressMade(evt, recordingId);
+
                 case GameStateEventType.ScienceLabCredited:
                     return ConvertScienceLabCredited(evt, recordingId);
 
@@ -775,9 +778,9 @@ namespace Parsek
                 float.TryParse(costStr, NumberStyles.Float, IC, out cost);
 
             // KSP facility levels are normalized 0-1 for stock's three tiers:
-            // 0.0 = tier 1, 0.5 = tier 2, 1.0 = tier 3. GameAction.ToLevel is
-            // stored as the same 1-based tier number FacilitiesModule uses.
-            int toLevel = (int)Math.Round(evt.valueAfter * 2) + 1;
+            // 0.0 = tier 1, 0.5 = tier 2, 1.0 = tier 3 (a mod's facility may have two).
+            // GameAction.ToLevel is stored as the same 1-based tier number FacilitiesModule uses.
+            int toLevel = StockFacilityLevels.LevelFromNormalized(evt.key, evt.valueAfter);
             bool clamped = false;
             if (toLevel < 1)
             {
@@ -827,7 +830,7 @@ namespace Parsek
 
             float cost = 0f;
             float.TryParse(costStr, NumberStyles.Float, IC, out cost);
-            int toLevel = (int)Math.Round(evt.valueAfter * 2) + 1;
+            int toLevel = StockFacilityLevels.LevelFromNormalized(evt.key, evt.valueAfter);
             if (toLevel < 1)
                 toLevel = 1;
 
@@ -1389,6 +1392,35 @@ namespace Parsek
                 RecordingId = recordingId,
                 MilestoneId = evt.key,
                 MilestoneRecordReach = value
+            };
+        }
+
+        /// <summary>
+        /// ModProgressMade -> ModProgress (todo MOD-PROGRESS-RETURNS-ON-ITS-DATE). Null for an
+        /// event naming no mod, no subject or no payload. Internal static for testability.
+        /// </summary>
+        internal static GameAction ConvertModProgressMade(GameStateEvent evt, string recordingId)
+        {
+            string key = evt.key ?? "";
+            int slash = key.IndexOf('/');
+            string payload = ExtractDetail(evt.detail, "payload");
+            if (slash <= 0 || slash == key.Length - 1 || string.IsNullOrEmpty(payload))
+            {
+                ParsekLog.Warn(Tag,
+                    $"ModProgressMade event key='{key}' names no mod, no subject or no payload - skipping");
+                return null;
+            }
+            string label = ExtractDetail(evt.detail, "label");
+            return new GameAction
+            {
+                UT = evt.ut,
+                Type = GameActionType.ModProgress,
+                RecordingId = recordingId,
+                ModId = key.Substring(0, slash),
+                ModSubject = key.Substring(slash + 1),
+                ModPayload = payload,
+                ModProgressClear = ExtractDetail(evt.detail, "clear") == "1",
+                ModLabel = string.IsNullOrEmpty(label) ? null : label
             };
         }
 

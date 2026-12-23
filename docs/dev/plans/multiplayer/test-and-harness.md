@@ -575,7 +575,10 @@ Dropped: replaced by R1-10 and R1-11 (OV-01).
   `lanecatalog.py` operation map and the `#### RaceSetup` contract; R1-11 adds
   `action=join` (OV-01). This task adds:
   - `action=set-folder path=${raceShared}` to `KnownActions`, through the same validator as
-    Settings. Single-phase.
+    Settings. Single-phase. R1-18 is not built yet (2026-12-22), so the validator lands here with
+    its first caller: `RaceWorld/RacePlayerSettings.TrySetFolder` (the same race in another folder)
+    and the replacing write `IRaceFolder.Replace`; R1-18 adds the name, the look, the empty
+    folder and the folder without `race.cfg` to it. The verb leaves the non-mutating list.
   - Its rows in the hlib tables and the `#### RaceCommand` contract of
     `design-autotest-command-seam.md`, and any per-verb row R1-08, R1-10 and R1-11 left out.
   - The argument names those contracts carry (this plan's, OV-01): `RaceSetup` takes
@@ -585,7 +588,8 @@ Dropped: replaced by R1-10 and R1-11 (OV-01).
     the setup dialog's (7.2) verbatim, budget 300 s. `RaceCommand action=status` takes no
     arguments. No verb marks the save itself: R3E-08 marks it as tool-used at the seam's
     arming, at the in-game test runner and at the autorun hook (OV-33).
-- **Proof:** parse tests of `set-folder`; its hlib rows; R1-08's `KnownActions` source-sync
+- **Proof:** `RacePlayerSettingsTests` (accepted, every refusal, nothing changed after one);
+  parse and payload cells of `set-folder`; its hlib rows; R1-08's `KnownActions` source-sync
   cell grows.
 - **Registers:** `design-autotest-command-seam.md`; hlib tables; `scripts/arch/modules.toml`
   placement is automatic (the `TestCommands` folder rule).
@@ -610,10 +614,18 @@ Dropped: replaced by R1-10 and R1-11 (OV-01).
   R1-11): same slot and look, a fresh save. Every create and join is pinned in the order a crash
   leaves nothing half made: the save, then `player.cfg`, then (create only) `race.cfg` as the last
   file (R1-10, R1-11). Added 2026-11-15: `RaceCommand status` reports
-  `testGame=True` for the created race and every join (R1-23), and, from R2-01 on (soft: added in
+  `testGame=true` for the created race and every join (R1-23), and, from R2-01 on (soft: added in
   the later pull request of the two), the `[RaceSites] Reconcile:` line on each scene request of a
   race save and at the main menu (each negative assertion of the lane, such as "no `Sites apply
   failed`", gets a source-sync cell for its literal, as `WarpRunTokenSourceSyncTests` does).
+- **As built (2026-12-22, not flown).** R2-01 merged first, so the `Reconcile:` lines are in the lane:
+  each player's own site, and stock's Kerbin at each main menu. Three refusals more than planned: a
+  join in an empty folder, a taken look, and `set-folder` on the race's own folder answered `changed=false` (T-12).
+  The order of the writes is read off a new token `wrote=save,players/<id>/player.cfg[,race.cfg]` on
+  the `[Race] Create:` / `Join:` / `StartOver:` line, which names each file after it is written.
+  Before a flight xUnit `Race1LaneLogTests` plays the lane's steps through the code that writes the
+  lines and matches every required and forbidden pattern of the spec, and shows for seventeen kinds
+  of defect that the lane goes red.
 - **Proof:** the lane; T-38's `raceParse` leak scan gated from the first flight; structure
   report-only until T-21 arms it.
 - **Registers:** lane catalog; `registry.toml` D19 values `create`, `join`, `refusal`;
@@ -667,6 +679,38 @@ Dropped: replaced by R1-06 (OV-11).
 - **Registers:** none.
 - **Size:** M. **Depends on:** R3E-04, R1-10. **PC:** no.
 - **Risk:** medium; it must follow the codec exactly, so it writes only through it.
+- **As built** (branch `mp/t-16-race-folder-builder`), where the text above is wrong or not all there:
+  - **Files:** `Generators/RaceFolderBuilder.cs` (the folder, and `RacePlayerBuilder` for one player)
+    and `Generators/RaceFault.cs` (the enum and `RaceDamage`, which does it). `Files()` gives the
+    folder, or one player's part of it, as path and bytes; `WriteTo(IRaceFolder)` writes it, and a
+    second call takes away what is no longer in it, so `Repair()` then `WriteTo` is the bad file that
+    is repaired later.
+  - **A share is the real one:** `Share(stamp)` puts the player's missions into the model with the
+    sidecar files of `ScenarioWriter`, and runs `RaceSync.Run` and `RaceExportSource` over them into an
+    own mirror in memory, then clears the model again. It refuses to run beside a model of the test's
+    own, so a test builds the folder first. A user is in the collection `Sequential`.
+  - **Names** are `RaceFileNames.Payload` with `RaceHash.Name64`, as the exporter gives them, not
+    `SidecarContentHash.Compute` (the same function, in a module the race may not name).
+  - **What a fault says is proven anew** up to the standing, so that only the content is at fault; the
+    faults of a proof leave it wrong. Compressed bytes come from `PortableDeflate`, so a committed
+    folder (T-17) is the same from every runtime.
+  - **Not faults but arguments of `Player(...)`:** two players on one site, and a fifth with an early
+    join time. `WithoutRaceFile()` is the deleted `race.cfg`.
+  - **A placeholder** is a property of the transport, not of the bytes: the fault names the files
+    (`Placeholders()`), and R3E-16's fake has to serve them so.
+  - **A line feed in a name** cannot be written (stock's `AddValue` makes a blank of it), so that fault
+    is a file no Parsek wrote, and today's reader refuses it; the line break that does come through is
+    U+2028, in `NameWithTags`.
+  - **Waits:** `testGame` is added to the written node until R1-23 gives the manifest its field. Dates
+    with `since` (R3E-11), receipts (R3E-19) and tool marks from the recording (R3E-10) have no writer
+    yet; the export brings each when its task lands, and `Says(...)` puts a mark into a standing until then.
+    `EditedNewest`, `TwoMachines`, `DeletedLatest`, `FutureStamp`, `Placeholder` and `NameWithTags`
+    read as sound today and wait for R3E-16, R3E-18 and R3E-19; `InfinityInTree` waits for R3W-03's
+    header check.
+  - **Missions have no branch points** (`Fly(...)` takes flights alone); whoever first needs a
+    separation or a dock in a shared tree adds them, through `ScenarioWriter.MaterializeTree`.
+  - **The completeness cell** reads the reason constants of `RaceReadReasons`, `StandingCodec` and
+    `OwnMirror`; R3E-18 adds its type to `ReasonTables` and its verdict takes the place of the test's own.
 
 ### T-17 Committed shared-folder fixtures
 
@@ -888,9 +932,11 @@ does, instead of joining a staged rival folder, so RACE-9 flies at wave 8 instea
 RACE-10 and RACE-11 at wave 9 instead of 15; the rival categories move their host onto a
 staged race in their own pull requests (R3W-09, R3W-20).
 
-- **Change:** `Source/Parsek/InGameTests/RaceTestContext.cs` (tooling module): `RequireRace
-  (out RaceGate)` which `InGameAssert.Skip`s with the required context named, accessors for
-  the rival store and the applied site. One host lane per scene, each one `RunTests` with a
+- **Change:** `Source/Parsek/InGameTests/RaceTestContext.cs`: `RequireRace()` returns the
+  loaded save's race scenario, or `InGameAssert.Skip`s with the required context named, and
+  `RequireSession()` returns its race session. Both ask the save's own mark and not `RaceGate`, so
+  a gate that misses a race fails a cell instead of skipping it. The accessors for the applied site
+  and the rival store land with their first reader (R2's cells, R3W-05). One host lane per scene, each one `RunTests` with a
   comma list of the categories of the table in section 6 (A2; one scene per category,
   OV-09). This task adds the first:
   - **RACE-9-sc-batch**, SPACECENTER, 5 categories:
@@ -908,8 +954,10 @@ staged race in their own pull requests (R3W-09, R3W-20).
   a vessel on the home pad. When a category needs rivals (R3W-09's `RaceRivalLane`, R3W-20's
   Tracking Station cells), that task's pull request moves its host onto a race staged from
   T-17's fixtures (T-48's overlay); R3W-05's pull request adds the rival-store accessor to
-  `RaceTestContext`. RACE-9's `logContract` pins R1-07's `[TestBatch] kept Parsek/Race/` line
-  (the batch revert keeps the race directory). These three are the hosts in a RACE save.
+  `RaceTestContext`. RACE-10 and RACE-11 pin R1-07's `[TestBatch] kept Parsek/Race/` line (the
+  batch revert keeps the race directory). RACE-9 cannot: at the Space Center a batch puts back
+  `persistent.sfs` alone (`InGameTestRunner.ClassifyBatchIsolationMode`, `DiskOnly`) and never
+  touches the `Parsek/` folder, so the line is not written there. These three are the hosts in a RACE save.
   RACE-20 (T-44) hosts `RaceLooks`, `RaceFacts` and `RaceFactsTrackingStation` in a
   SINGLE-PLAYER save, one `RunTests` step per category and scene (the cells that need a race
   save skip there, the single-player halves run), so it pins those three too and is
@@ -921,10 +969,21 @@ staged race in their own pull requests (R3W-09, R3W-20).
   lands; a category whose first test lands later joins its host's comma list in that pull
   request, and after a host lands every new test in a category it hosts re-pins that host
   in its own pull request (section 6).
+- **As built (2026-12-23, not flown).** RACE-9 hosts all five categories: `RaceMode` 6,
+  `RaceSites` 3, `RaceExchange` 3, `SpaceRace` 1, `RaceLooks` 1, `multi:5` 14, predicted 13 passed
+  and 1 skipped (`SharedFilesAreDerivedInSteps`, which needs a committed flight this save has not).
+  The split is interim until the first flight, and the own line of each of the 13 is required
+  meanwhile, so another skipped cell is red. xUnit `Race9LaneLogTests` matches every pattern before a flight.
+- **To join RACE-9, a pull request edits:** the lane's `RunTests` list and its `runtests start`
+  line with `multi=`; the category's `BATCH_COMPLETE` line and the aggregate's; the cell's own
+  line; the row in `MultiCategoryBatchWiringGroupTests.GROUP`; `Race9LaneLogTests` (its list, its
+  tallies, the new line); the category's row in the inventory; the regenerated
+  `flight-profiles.md`. A cell in a category it already hosts moves that total and the aggregate's.
+  Next to come: R5-14's second cell of `RaceLooks`.
 - **Proof:** the lane; pinned through `INTERIM_PIN_IDS` until its first flight, then whole.
 - **Registers:** `MultiCategoryBatchWiringGroupTests.GROUP` (test_hlib.py:7807), catalog,
   autotest-status, D19 `ingame`.
-- **Size:** M. **Depends on:** T-03, R1-10, R1-11; soft: R1-07 (the `logContract`), T-17,
+- **Size:** M. **Depends on:** T-03, R1-10, R1-11; soft: T-17,
   T-19, R2-03, R2-05, R5-11, R3W-05 (the rival-store accessor) and the first test of each
   other Space Center category (R1-03, R2-11, R3E-01, R3E-24, R4-02 (the ladder-against-stock
   cell of `SpaceRace`), R4-13: each joins RACE-9 when it lands). **PC:** yes.
@@ -1194,8 +1253,21 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Proof:** `TestCommandUiAction` token cells; `GuiCensusSeamVerbTests` mirror; the lane.
   The keyboard feel stays on the owner list. The step that shows the content warning (R1-20's
   dialog) joins the lane in R1-20's pull request, so the lane does not wait for that task.
-- **Registers:** seam doc, hlib UiAction tables, `design-gui-state-gallery.md`, catalog, D19
-  `setup-ui`, status.
+- **Registers:** seam doc, hlib UiAction tables, catalog, D19 `setup-ui`, status.
+- **As built** (2026-12-23, branch `mp/t-43-setup-screens-lane`), where it differs from the above:
+  - One op, `UiAction op=setup`, in place of `raise` + `dialog` + `state` per page: those three need a
+    loaded game and a table row per control. It finds a page by its name and a control by its text, so
+    a row that a later task adds moves no step. `open` presses the button itself, not Parsek's method.
+  - Every step that names its page (`setupThen=`) checks the input locks, not only the ways out.
+  - `ExitToMainMenu` also leaves the Space Center: a lane starts with `LoadGame`, because a command
+    that waits for the main menu of a booting game times out.
+  - The two spoiled saves are made in the lane by a harness step (`raceSave`), so no fixture holds a
+    race. The second save loses `race.cfg` and `local.cfg` and keeps the player's own join record:
+    without that Settings cannot take a folder again (todo MP-SETUP-SCREENS-LANE).
+  - No gallery states: the gallery feeds IMGUI windows, and the setup pages are stock popups its
+    recorder does not see. RACE-21 photographs them.
+  - Rows added later (play without scoring, the content warning) add a step or a text here in their
+    own pull requests.
 - **Size:** M. **Depends on:** R1-15, R1-17, R1-18, R1-26. **PC:** yes.
 - **Risk:** medium; a stock `PopupDialog` at the main menu is new to the seam.
 
@@ -1921,7 +1993,7 @@ that to run `LedgerGroundTruth` beside a race category; per-site values still co
 | RACE-14-scoring-marks | T-40 | operator | yes | unestimated | Every board mark and the header marks |
 | RACE-15-content-check-launch-warning | T-41 | operator (stock-minimal) | no (launch) | unestimated | The content warning and the launch warning |
 | RACE-16-refused-load-modded-kerbin, RACE-17-unscored-off-at-load | T-42 | operator (modded-compat, stock-minimal) | yes | unestimated | Refused loads (edges 24, 32) |
-| RACE-19-setup-screens | T-43 | operator | yes | unestimated | The Start New window, the Create, Join and Continue pages and the Settings section drawn and driven |
+| RACE-19-setup-screens | T-43 | operator | yes | 130 to 185 s | The Start New window, the Create, Join and Continue pages and the Settings section drawn and driven |
 | RACE-20-single-player-hosts | T-44 | operator (stock-minimal) | yes (a vessel on the home pad, as RACE-10; the cells start their own recording) | unestimated | `RaceLooks`, `RaceFacts`, `RaceFactsTrackingStation` in a single-player save, one step per category and scene |
 | RCA-1, RCB-1, RCA-2 (first flight of T-50's specs) | T-53 | operator | no (kRPC) | 860 + 860 + 1195 = 2915 s (CS p50s) | The first change of hands; each sees the other's ghost |
 | RCA-3r, RCB-3r, RCA-3n, RCB-3n, RCB-3f, RCA-3f | T-56 | operator | no (kRPC) | unestimated | Retake by rewind, no retakes, Re-Fly against a rival |
@@ -1963,7 +2035,7 @@ No task relies on a manual check where a headless test, an in-game test or a lan
 |---|---|---|---|
 | P2b-07 | two categories run by hand | LT-5, which already hosts both | - |
 | R1-14, R1-15, R1-17, R1-18, R1-26 | the Start New window, pages and Settings section checked by hand | T-43 (RACE-19) | keyboard feel, legibility |
-| R1-19 | the content dump checked by hand | `ContentProbeMatchesRnD` on RACE-9 (wave 3) | - |
+| R1-19 | the content dump checked by hand | lane RACE-22 writes it; `ContentProbeMatchesRnD` on RACE-9 (wave 3) | - |
 | R1-22 | the launch warning checked by hand | T-41 (RACE-15) | - |
 | R2-02 | a refused load checked by hand | T-42 (RACE-16) | - |
 | R3E-23 | S8's sync clients rerun through the worker | xUnit over an injected slow file layer | the rerun on real sync clients |

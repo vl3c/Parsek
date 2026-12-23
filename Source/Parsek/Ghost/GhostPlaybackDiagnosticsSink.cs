@@ -28,6 +28,13 @@ namespace Parsek
         void CountGhostDestroy();
 
         /// <summary>
+        /// Whether the engine writes the <c>[GhostCensus]</c> lines (<see cref="FlightGhostCensus"/>).
+        /// The harness reads one engine's rows per log, keyed by index, so a second engine's sink
+        /// answers no.
+        /// </summary>
+        bool WritesGhostCensus { get; }
+
+        /// <summary>
         /// The frame had nothing to play (no trajectories, no positioner, or a flags array
         /// shorter than the trajectory list): the published budget returns to empty.
         /// </summary>
@@ -93,6 +100,8 @@ namespace Parsek
         {
             DiagnosticsState.health.ghostDestroysThisSession++;
         }
+
+        public bool WritesGhostCensus => true;
 
         public void ClearPlaybackBudget()
         {

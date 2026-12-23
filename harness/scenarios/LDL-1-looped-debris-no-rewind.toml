@@ -94,6 +94,16 @@ forbidden = [
 spawned = { min = 7 }
 vessels = { "Kerbal X With Probe Debris" = { spawned = { min = 6 }, spawnLines = { min = 12 }, destroyLines = { min = 12 } } }
 
+# The flight-scene ghost census (docs/dev/plans/flight-ghost-census.md): no recording a
+# clock puts on screen may be missing, and a drawn ghost shows every part it still has.
+# ARMED off `2026-12-22_2323` (missing 0, partsShort 0); the allowed reasons are the ones it read.
+[expectations.flightCensus]
+gating = true
+missing = { max = 0 }
+partsWhole = true
+allowedSkipReasons = ["distance", "historical-not-replayed", "superseded-by-relation"]
+vessels = { "Kerbal X With Probe Debris" = { drawn = { min = 6 } } }
+
 [runtime]
 budgetSeconds = 1200
 

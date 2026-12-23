@@ -74,6 +74,9 @@ namespace Parsek.Tests.Generators
         internal string FailWriteTo;
         internal string FailWriteWith = "io:IOException";
 
+        /// <summary>Every write after this many is refused: the disk is full, or the game ended there.</summary>
+        internal int WritesLeft = int.MaxValue;
+
         /// <summary>What <see cref="CanWrite"/> answers; null: yes.</summary>
         internal string CannotWrite;
 
@@ -87,13 +90,31 @@ namespace Parsek.Tests.Generators
         {
             Writes.Add(relativePath);
             reason = !RacePathRules.CheckRelative(relativePath) ? RaceReadReasons.UnsafePath
-                : relativePath == FailWriteTo ? FailWriteWith
+                : relativePath == FailWriteTo || WritesLeft-- <= 0 ? FailWriteWith
                 : Files.ContainsKey(relativePath) ? RaceReadReasons.AlreadyExists : null;
             if (reason != null)
                 return false;
             Files[relativePath] = (byte[])bytes.Clone();
             written.Add(relativePath);
             return true;
+        }
+
+        public bool Replace(string relativePath, byte[] bytes, out string reason)
+        {
+            Writes.Add(relativePath);
+            reason = !RacePathRules.CheckRelative(relativePath) ? RaceReadReasons.UnsafePath
+                : relativePath == FailWriteTo || WritesLeft-- <= 0 ? FailWriteWith : null;
+            if (reason == null)
+                Files[relativePath] = (byte[])bytes.Clone();
+            return reason == null;
+        }
+
+        /// <summary>Every path a repair was asked for, each with the number of reads before it.</summary>
+        internal readonly List<string> Repairs = new List<string>();
+
+        public void RepairReplace(string relativePath)
+        {
+            Repairs.Add(relativePath + "@" + Reads.Count);
         }
 
         public bool Exists(string relativePath)

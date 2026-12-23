@@ -101,3 +101,23 @@ the `race-link` and `race-exchange` formats at 1 (multiplayer R1-12). `formats.t
 
 `FormatGoldenRaceTests` load it. The files of the shared folder are the same `race.cfg` and
 `player.cfg`, byte for byte.
+
+## v5
+
+`v5/` was written once by `FormatGoldenRaceExchangeGeneratorTests.WriteV5` (skipped unless
+`PARSEK_WRITE_FORMAT_GOLDEN=v5`): a race save that has shared twice, written by the real export over the
+state of `SaveWriterDriver` with every format at its current number (multiplayer R3E-04). No format
+moved for it: it is the first folder with a standing, which `race-exchange` 1 covers. It holds:
+
+- `persistent.sfs`: the race mark, and the PARSEK node of three committed trees (the lander, the rover
+  and the layout probe) with no Re-Fly open. The two generated flights without a snapshot got one,
+  because a flight without a look is not shared.
+- `Parsek/Recordings/`, `Parsek/GameState/`: as in the folders before it.
+- `Parsek/Race/`: `race.cfg` and `own/player.cfg` as in `v4/`; `local.cfg` with the digest of the last
+  share; `own/standings/` with two chained standings (the second adds the layout probe's tree);
+  `own/payload/` with the trajectory and ghost of six flights and three tree files; `own/index.cfg`.
+- `shared/`: the race's shared folder as rivals see it. Its files are those of `Parsek/Race/`, byte for
+  byte, under the names of the design's section 4.1; `own/index.cfg` and `local.cfg` are never shared.
+
+`FormatGoldenRaceExchangeTests` read every standing, the chain, every proof and every flight through the
+loader a rival's game uses.
