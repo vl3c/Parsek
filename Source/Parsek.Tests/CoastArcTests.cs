@@ -413,7 +413,7 @@ namespace Parsek.Tests
             InstallMun();
             List<TrajectoryPoint> frames = Coast();
             Recording rec = SeamRecording(frames, next, frames[3].ut + 0.75 * Step);
-            var positioner = new ParsekFlightGhostPositioner(null);
+            ParsekFlightGhostPositioner positioner = OwnCatalogPositioner();
             foreach (float t in new[] { 0.25f, 0.5f, 0.74f })
             {
                 Assert.True(positioner.TryResolvePlaybackWorldPosition(
@@ -440,7 +440,7 @@ namespace Parsek.Tests
             List<TrajectoryPoint> frames = Coast();
             Recording rec = SeamRecording(frames, ReferenceFrame.Relative, frames[3].ut + 0.75 * Step);
             rec.TrackSections[1].bodyFixedFrames.RemoveAt(0);
-            Assert.False(new ParsekFlightGhostPositioner(null).TryResolvePlaybackWorldPosition(
+            Assert.False(OwnCatalogPositioner().TryResolvePlaybackWorldPosition(
                 0, rec, null, frames[3].ut + 0.5 * Step, out _));
         }
 

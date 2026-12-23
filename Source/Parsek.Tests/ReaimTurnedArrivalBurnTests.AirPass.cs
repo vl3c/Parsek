@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Reflection;
 using System.Runtime.Serialization;
 using Parsek.Display;
 using Parsek.Reaim;
@@ -119,11 +118,8 @@ namespace Parsek.Tests
             state.launchCut = unit.LaunchCutForCycle(window);
             var host = StateVectorOrbitUpdateCharacterizationTests.Alive(
                 (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight)));
-            host.orbitCache = new Dictionary<long, Orbit>();
-            typeof(ParsekFlight).GetField("orbitCacheSources", BindingFlags.Instance | BindingFlags.NonPublic)
-                .SetValue(host, new Dictionary<long, OrbitCacheElements>());
-            host.cachedLoopUnits = set;
-            Assert.True(new ParsekFlightGhostPositioner(host).TryResolvePlaybackWorldPosition(
+            var lane = new ParsekFlightPlaybackLane(null, null, RecordingPlaybackCatalog.Own) { cachedLoopUnits = set };
+            Assert.True(new ParsekFlightGhostPositioner(host, lane).TryResolvePlaybackWorldPosition(
                 index, list[index], state, ut, out Vector3d world), at + ": the ghost is not placed");
             return world - stock[u.Plan.TargetBody].position;
         }

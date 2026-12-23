@@ -812,7 +812,7 @@ namespace Parsek
                 "Playback",
                 "relative-section-edge-seam|" + (target.RecordingId ?? "(none)"),
                 CultureInfo.InvariantCulture,
-                $"RELATIVE section edge drawn across the seam: recordingId={ShortRecordingId(target.RecordingId)} sectionIndex={target.SectionIndex} drawnSection={drawnIndex} anchorRec={ShortRecordingId(target.AnchorRecordingId)} playbackUT={targetUT:F3} sectionUT=[{target.Section.startUT:F3},{target.Section.endUT:F3}]",
+                $"RELATIVE section edge drawn across the seam: recordingId={ParsekFlightPlaybackLane.ShortRecordingId(target.RecordingId)} sectionIndex={target.SectionIndex} drawnSection={drawnIndex} anchorRec={ParsekFlightPlaybackLane.ShortRecordingId(target.AnchorRecordingId)} playbackUT={targetUT:F3} sectionUT=[{target.Section.startUT:F3},{target.Section.endUT:F3}]",
                 5.0);
             return true;
         }
