@@ -4695,8 +4695,8 @@ class RealTreeSmokeTests(unittest.TestCase):
             third["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "ParsekScenario")
-        self.assertEqual(fourth["sizeBefore"], 428)
-        self.assertEqual(fourth["sizeAfter"], 407)
+        self.assertEqual(fourth["sizeBefore"], 429)
+        self.assertEqual(fourth["sizeAfter"], 408)
         self.assertIn("CommittedListOptimizer", fourth["droppedReferences"])
 
     def test_cut_sequence_halves_the_largest_knot(self):
