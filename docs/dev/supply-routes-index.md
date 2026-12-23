@@ -221,6 +221,7 @@ when their step starts. The questions of the paused design review stay in
 | 12-23 17:36 loops and routes always use the same rules | 12-23 20:44 the design rule (5.3) |
 | 12-23 19:12, 19:23, 19:51 routes start on a cleaner path of their own | the design rule |
 | 12-23 19:49 a drop-down per route, as flown or optimized | 12-23 20:45 no drop-down |
+| 12-23 19:25 the name "Optimized" | 12-23 20:59 "Ideal" |
 | 12-23 20:36 a route to Ike skips the orbit round Duna | the design rule: it keeps that orbit |
 | 12-16 a two-station route is timed to its destination only | 12-23 11:31 circling, at most 2% extra fuel |
 | 12-19 the ladder of four timings, the 2 Kerbin day lookahead (R-1, R-2), +10% or 5 m/s | the same |
@@ -244,6 +245,8 @@ decisions behind it.
   orbits, slingshots and air braking stay in order; Parsek turns the parts, trims or adds waits, aims
   the paths between them, and never drops a part or invents a route. The player sees the time between
   deliveries when creating a route.
+- 12-23 20:59, 21:00 the word is "Ideal", not "Optimized": "the direction certain abstract paths can be
+  optimized, and we try to adjust the as-flown paths in that direction, per mission segment".
 - 12-23 19:09 one planner. 17:38 simulator first, then design docs, then the game. 19:25 a visible loop
   change the simulator does not show is described to him first. 12-20 14:45 all of it is 1.0.6.
 - 12-23 17:10 takeoffs and landings exactly on their recorded ground. 12-19 a landing is never off it.

@@ -14,9 +14,15 @@ different profile" (20:43Z), "yes, lets make it a clear design rule" (20:44Z).
 
 - **Kept from the recording, in the same order:** launch, landing, docks, and every orbit, slingshot
   or air braking on the way.
-- **Optimized by Parsek:** each part is turned to fit, waits are added or trimmed, and the arcs
+- **Adjusted by Parsek:** each part is turned to fit, waits are added or trimmed, and the arcs
   between the parts are aimed so that everything is in place on arrival.
 - **Never:** a part left out, or another route invented.
+
+**Ideal** is his word for the direction of these adjustments (2026-12-23 20:59Z, instead of
+"Optimized"): "Ideal is basically the direction certain abstract paths can be optimized, and we try to
+adjust the as-flown paths in that direction, per mission segment" (21:00Z). So the planner takes each
+segment of the flown mission, knows the ideal path or timing for that kind of segment, and moves the
+flown one toward it as far as the rule of that segment allows. Ideal is never a second path to choose.
 
 What a supply route has on top of a looped mission: between stations it may circle for up to 2% more
 fuel, where a loop waits until the stations line up. The 2% belongs to such segments; a newly aimed
@@ -53,7 +59,7 @@ carries only one of them.
 ## 3. Target
 
 1. One description of the trip (`MissionTrip`), read from the recording for any mission.
-2. One planner with one ordered table: the kind of segment, then the method. Its row names are the
+2. One planner with one ordered table: the kind of segment, then the method that moves it toward its ideal. Its row names are the
    ones of the rules file; a row says where the circling setting changes it.
 3. Two calculation methods inside it: round one planet (`Missions/`) and between planets (`Reaim/`).
 4. One result per launch: launch time, waits, cuts, turn and extra fuel. `LaunchTimingEntry` is the
