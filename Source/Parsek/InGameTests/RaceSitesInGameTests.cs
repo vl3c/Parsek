@@ -451,7 +451,7 @@ namespace Parsek.InGameTests
                 return;
             }
             KerbinReading kerbin = new RaceSitesWorld().ReadKerbin();
-            ParsekLog.Info(Tag, "KerbinIsStock: " + kerbin);
+            ParsekLog.Info(Tag, "KerbinIsStock: " + KerbinFingerprint.Describe(kerbin));
             InGameAssert.IsTrue(KerbinFingerprint.FindDifference(kerbin) == null,
                 "a race would refuse this Kerbin: " + KerbinFingerprint.FindDifference(kerbin));
         }
