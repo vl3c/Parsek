@@ -1,0 +1,49 @@
+schema = 1
+id = "SPIKE-S7-FLAG-REPLICA"
+# R0 spike lane, branch mp/spike-s7 only, never merged.
+tier = "operator"
+description = "Spike S7: a kerbal plants a flag on the pad, then copies of it stand beside it: look, dialog, click range, origin shifts"
+instanceProfile = "stock-minimal"
+tags = ["SPIKE-S7-FLAG-REPLICA", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/saves/gloops-airshow"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "EvaExit", args = { release = "true" }, expect = "OK", budget = 120 },
+  { cmd = "PlantFlag", expect = "OK", budget = 180 },
+  { cmd = "RunTests", args = { category = "SpikeS7" }, expect = "OK", budget = 300 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "\\[SpikeS7\\] flag copy OK: ",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=SpikeS7 ",
+]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "R0 spike"
+forbidden = []
+
+[runtime]
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
