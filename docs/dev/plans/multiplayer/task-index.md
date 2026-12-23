@@ -1315,7 +1315,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | 5 |
 | T-47 | Rival fixture content for hosted cells | PRNUM |
 | R3W-27 | Grep gates: rival store names and the loade... | merged #3533 |
-| T-27 | Lane RACE-4-isolation-whole-save | 7 |
+| T-27 | Lane RACE-4-isolation-whole-save | PRNUM |
 | R3W-10 | Lazy open budget and payload lifetime | merged #3533 |
 | R3W-11 | Leftovers held at their last moment | merged #3567 |
 | R3W-13 | Show or hide a rival (reader side) | merged #3535 |

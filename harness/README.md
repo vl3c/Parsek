@@ -1746,7 +1746,19 @@ is not sound. It is report-only: it moves no status, and a lane that changed a f
 (T-37) reads its marks there. SKIPPED on a killed attempt (torn save) and on a driver-INVALID
 one.
 
-Arming: `[expectations.race] gating = true` (the only key; `[expectations.race]`
+Two sessions of one save (multiplayer T-27, lane RACE-4): `[expectations.race]
+sameSession = { without = "<name>", with = "<name>", gating = <bool> }` names two
+saves the lane wrote with `SaveGame` into ONE of its race saves, after the same
+session without rivals and with them. They are compared value by value under
+`raceparse.EQUIVALENCE_MASK`; the result is `verifiers.raceParse.sameSession` with a
+status of its own. With its own `gating = true` a difference reds
+`PARSEK-FAIL(race-isolation)` and a pair it cannot read is `INVALID(race-parse)`. This
+half does owe reading runs: a value that differs between any two sessions gets a mask
+entry with its reason, everything else is a finding. Mask kinds: `tolerance` (a number, or
+a comma list number by number), `ignore` (present on both sides) and `skip-node` (a whole
+node, whatever it holds).
+
+Arming the scan: `[expectations.race] gating = true` (`[expectations.race]`
 needs `[fixture.race]`, and a race lane that leaves it unarmed validates with a
 warning). Unarmed, the row reports and never moves the verdict. Armed, a rival
 id in any save reds `PARSEK-FAIL(race-isolation)`, checked first among the

@@ -271,7 +271,9 @@ craft = []
 # leak scan of every save it produced for the ids of every other player of the
 # shared folder. Optional [expectations.race] gating = true arms it (pinned by
 # RACEPARSE_ARMED_SPECS in lib/test_hlib.py): a leak reds PARSEK-FAIL(race-isolation),
-# a scan that proves nothing is INVALID(race-parse). Contract: harness/README.md
+# a scan that proves nothing is INVALID(race-parse). Optional sameSession = { without =
+# "<name>", with = "<name>", gating = <bool> } (T-27) compares two named saves of one race
+# save value by value; with its gating a difference reds the same way. Contract: harness/README.md
 # "The raceParse row (the gated leak scan)".
 
 [driver]

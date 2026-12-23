@@ -155,6 +155,8 @@ report; headline values only here.
   newer Parsek is taken in as far as it can be trusted.
   RACE-3 (T-26) claims `rival-ghosts`: a rival's shared flights are in another player's game at their
   dates, are no vessels, and are still there after a rewind.
+  RACE-4 (T-27) claims `isolation`: one session played from one save without rivals and with them leaves
+  the same save.
 
 The existing 68 in-game test categories are the canary layer over these
 dimensions; the full list is in the mining report and in

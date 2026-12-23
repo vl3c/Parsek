@@ -979,6 +979,11 @@ Dropped: replaced by R3W-29 (OV-20).
 - **Risk:** high; anything nondeterministic in a stock save (a vessel that moves under
   physics, a contract offer drawn at random) shows as a diff that is not a leak. The first
   flights are reading runs; each new mask entry needs a written reason.
+- **As built (2026-12-23, branch `mp/t-26-rival-lanes`):** one race save and not two: he joins with the exchange held
+  off (T-19's `offline`), saves, and plays the session twice from that save, the second time `online`. Two joins would
+  differ in player id, site and roster before any rival is there. The comparison is a key of the `raceParse` row,
+  `sameSession`, report-only until the reading runs; it knows a list of numbers and a node to skip, and asteroids and
+  applicants no longer shift the vessels and kerbals beside them. The pad is the runway, and the ship stays on it.
 
 ### T-28 Lane RACE-6-two-saves-in-turn
 

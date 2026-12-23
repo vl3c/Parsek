@@ -832,6 +832,9 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # copies, a half-synced share and one of a newer Parsek is taken in as far as it can be trusted.
 # `rival-ghosts` (multiplayer T-26, claimed by RACE-3-rival-ghosts-flight): a rival's shared flights fly in
 # another player's game at their dates, are no vessels, and are still there after a rewind.
+# `isolation` (multiplayer T-27, claimed by RACE-4-isolation-whole-save): one session played from one save
+# without rivals and with them leaves the same save.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
-          "content-check", "two-saves", "quickload-drop", "import", "rival-ghosts"]
+          "content-check", "two-saves", "quickload-drop", "import", "rival-ghosts",
+          "isolation"]

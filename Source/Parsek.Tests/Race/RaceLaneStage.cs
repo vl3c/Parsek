@@ -62,6 +62,7 @@ namespace Parsek.Tests.Race
         {
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
+            RaceMainThreadTransport.HeldOffline = false;
             ParsekGameModeGate.ResetForTesting();
             RecordingPaths.SaveRootOverrideForTesting = null;
             RecordingStore.ResetForTesting();
@@ -169,6 +170,26 @@ namespace Parsek.Tests.Race
         protected void Mark(string label)
         {
             ParsekLog.Info(Seam, TestCommandMissionMark.FormatMarkMessage(label, 12.5));
+        }
+
+        /// <summary><c>RaceCommand action=offline</c> and <c>action=online</c>.</summary>
+        protected void Hold(bool offline)
+        {
+            string action = offline ? TestCommandRaceCommand.ActionOffline : TestCommandRaceCommand.ActionOnline;
+            ParsekLog.Info(Seam, TestCommandRaceCommand.FormatLine(
+                TestCommandRaceCommand.BuildHoldPayload(action, RaceMainThreadTransport.HeldOffline != offline)));
+            RaceMainThreadTransport.HeldOffline = offline;
+        }
+
+        /// <summary>The scene's exchange as far as it comes in a second, whether or not it gets anywhere.</summary>
+        protected void Step()
+        {
+            DateTime until = DateTime.UtcNow.AddSeconds(1);
+            while (DateTime.UtcNow < until)
+            {
+                session.Sync.Step();
+                Thread.Sleep(5);
+            }
         }
 
         /// <summary><c>RaceCommand action=sync</c>, as its applier polls it.</summary>
