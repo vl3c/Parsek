@@ -439,12 +439,12 @@ namespace Parsek
             // DESCENT HANDOFF hide (the engine side of the ResolveTrackingStationSampleUT non-descent-member
             // hide, via the SAME pure decision - ShouldHideNonDescentMemberForDescentHandoff - so flight and
             // map/TS can never disagree). A CURRENTLY-RENDERING non-descent member hides its flight 3D ghost:
-            //  - while the unit-wide descent phase is Descent (any non-descent member): the re-anchored descent
-            //    member's ghost is playing the approach clip, and two vessels must not coexist at the handoff;
-            //  - while it is Done, for the DESTINATION transfer member only: the ship has landed, and its raw
-            //    span clock is still inside its window, so the loiter-gap clamp below would otherwise wrap the
-            //    ghost back onto the parking conic and keep it circling after the landing. A ride-along that is
-            //    not the transfer member keeps rendering in Done.
+            //  - while the unit-wide descent phase is Descent (every one but those that stay at the launch body):
+            //    the re-anchored descent member's ghost is playing the approach clip, and one ship must not show
+            //    twice at the handoff;
+            //  - while it is Done, for the DESTINATION transfer member only: the ship has landed, and its raw span clock is still inside its window, so
+            //    the loiter-gap clamp below would otherwise wrap the ghost back onto the parking conic and keep
+            //    it circling after the landing.
             // Gated identically to the TS site: HasDescentTrigger + decision==Render only, byte-identical
             // everywhere else; Inert / Loiter keep rendering (the loiter ghost is the only one until the
             // trigger fires). Checked BEFORE the loiter-gap clamp, matching the resolver's order (the hide
@@ -548,14 +548,19 @@ namespace Parsek
             // this frame read it too. The station approach carrier reads its own drawn instant's.
             double coastLead;
             if (approachFrame.IsActive)
-                coastLead = approachFrame.CoastLeadSeconds != 0.0
-                    && GhostPlaybackLogic.MemberFliesOrbitAt(traj, approachFrame.PositionUT)
+                coastLead = GhostPlaybackLogic.MemberTakesCoastLead(
+                    unit, ctx.currentUT, approachFrame.PositionUT, traj, approachFrame.CoastLeadSeconds)
                         ? approachFrame.CoastLeadSeconds : 0.0;
             else
                 coastLead = descentMember ? 0.0
                     : GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
                         unit, ctx.currentUT, spanLoopUT, traj);
             SetCoastLeadScope(state, coastLead);
+            // Between the two parts of a departure burn the ship is carried round the circling orbit.
+            if (!descentMember)
+                SetCirclingScope(state, traj, unit, ctx.currentUT,
+                    approachFrame.IsActive ? approachFrame.PositionUT : spanLoopUT,
+                    approachFrame.IsActive ? approachFrame.CoastLeadSeconds : double.NaN);
 
             // (4b) This member renders. Warp suppression on the live member (edge 12): the unit
             // uses the same per-frame render path, so the same warp gate applies at spanLoopUT.
@@ -617,7 +622,7 @@ namespace Parsek
                 && unit.RelaunchSchedule.LaunchRetimesCoast(knobLaunchCycle))
             {
                 bodyFixedShift = GhostPlaybackLogic.ComputeScheduledBodyFixedShiftSeconds(
-                    ctx.currentUT, knobLaunchUT, spanLoopUT, unit.SpanStartUT);
+                    unit.RelaunchSchedule, ctx.currentUT, knobLaunchUT, spanLoopUT, unit.SpanStartUT);
             }
             // A re-aimed loop has no schedule; past its cut parking orbit the same derotation keeps
             // the recorded burn on the orbit it leaves (0 before the cut and past the SOI exit).
@@ -643,7 +648,7 @@ namespace Parsek
             // station is read where the recording had it at the drawn UT (StartStationPhase), so
             // the ship docks at the live destination on every rung. Unset for every other member
             // and unit (the loop turn-back stamp cleared it this entry).
-            StartStationPhase startStation = ResolveCarrierStartStationPhase(unit, i);
+            StartStationPhase startStation = ResolveCarrierStartStationPhase(unit, i, ctx.currentUT);
             if (state != null)
                 state.startStationPhase = startStation;
 
@@ -659,7 +664,7 @@ namespace Parsek
             if (approachDraw)
             {
                 renderCtx.currentUT = approachFrame.PositionUT;
-                BeginStationApproachDraw(i, StationApproachKey(traj, unit.StationApproach), approachFrame);
+                BeginStationApproachDraw(i, StationApproachKey(traj, unit.StationApproachOf(i)), approachFrame);
             }
             bool rendered;
             try
@@ -977,9 +982,9 @@ namespace Parsek
 
         /// <summary>
         /// The descent handoff hide of <see cref="UpdateUnitMemberPlayback"/>: a rendering non-descent member of
-        /// a unit with a descent trigger is hidden (decision forced to HiddenOutsideWindow) while the unit-wide
-        /// descent phase is Descent, and the destination transfer member also while it is Done (the ship has
-        /// landed; <paramref name="hiddenAfterLanding"/> is set with <paramref name="hiddenForDescentHandoff"/>
+        /// a unit with a descent trigger that does not stay at the launch body is hidden (decision forced to
+        /// HiddenOutsideWindow) while the unit-wide descent phase is Descent, and the destination transfer member
+        /// also while it is Done (the ship has landed; <paramref name="hiddenAfterLanding"/> is set with <paramref name="hiddenForDescentHandoff"/>
         /// then, so the teardown names the right reason). Called only under that gate, so the closure its
         /// deferred log message captures is allocated only there, never on the per-member hot path.
         /// </summary>

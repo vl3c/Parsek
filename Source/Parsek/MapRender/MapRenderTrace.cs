@@ -994,6 +994,18 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: is a ghost's stock map icon off the screen this frame? True when Parsek suppresses it
+        /// or when its orbit renderer's <c>drawIcons</c> reads <c>NONE</c> (a loop member outside its
+        /// run's window is hidden that way with the suppression flag already cleared; stock draws no node
+        /// icon then, <c>OrbitRendererBase.CanDrawAnyIcons</c>). A renderer that
+        /// could not be read counts as shown, so a check is never skipped for lack of a reading.
+        /// </summary>
+        internal static bool IsIconHidden(bool iconSuppressed, string drawIcons)
+        {
+            return iconSuppressed || string.Equals(drawIcons, "NONE", StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Pure <c>icon-jump</c> anomaly predicate (Tier C). Returns true when
         /// the observed per-frame <paramref name="dPos"/> exceeds the threshold
         /// AND the frame is not suppressed. The threshold is the larger of the

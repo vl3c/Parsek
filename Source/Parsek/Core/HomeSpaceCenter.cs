@@ -24,14 +24,32 @@ namespace Parsek
         internal const double StockPadLongitude = -74.5575;
 
         /// <summary>
-        /// Latitude in degrees of the spot stock puts a Runway launch on, 60 m in from the west
-        /// threshold (measured: every vessel the committed fixtures and lane RLH-6 hold with
-        /// <c>landedAt = Runway</c> and no metre driven stands at -0.048685, -74.724506).
+        /// Latitude in degrees of the spot stock puts a Runway launch on when the runway is fully
+        /// built, 60 m in from the west threshold (measured: every vessel the committed fixtures and
+        /// lane RLH-6 hold with <c>landedAt = Runway</c> and no metre driven stands at -0.048685,
+        /// -74.724506). The first two levels of the building start a plane elsewhere: see
+        /// <see cref="FirstLevelRunwayStartLatitude"/>.
         /// </summary>
         internal const double StockRunwayStartLatitude = -0.048685;
 
         /// <summary>Stock KSC runway start spot longitude in degrees.</summary>
         internal const double StockRunwayStartLongitude = -74.724506;
+
+        /// <summary>
+        /// Latitude in degrees of the start spot of a first-level Runway, a new career's, about
+        /// 150 m east of the fully built one's (measured in game, lane LS-3).
+        /// </summary>
+        internal const double FirstLevelRunwayStartLatitude = -0.048904;
+
+        /// <summary>First-level Runway start spot longitude in degrees.</summary>
+        internal const double FirstLevelRunwayStartLongitude = -74.710160;
+
+        /// <summary>Latitude in degrees of the start spot of a second-level Runway (measured in
+        /// game, lane LS-3).</summary>
+        internal const double SecondLevelRunwayStartLatitude = -0.048549;
+
+        /// <summary>Second-level Runway start spot longitude in degrees.</summary>
+        internal const double SecondLevelRunwayStartLongitude = -74.713163;
 
         /// <summary>The stock Kerbin KSC, version 0.</summary>
         internal static readonly HomeSpaceCenter Stock = new HomeSpaceCenter(

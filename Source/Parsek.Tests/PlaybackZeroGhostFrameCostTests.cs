@@ -301,11 +301,15 @@ namespace Parsek.Tests
             bool stall = false;
             // The pre-start hold query runs inside the loop for each slot before its start; on
             // the stalled frame slot 0's forces a nursery collection and outlasts the 8 ms budget.
+            // Mono answers a request made while its concurrent major collection runs by finishing
+            // that one, which does not move the nursery count, so the request is repeated until the
+            // count moves.
             engine.IsPreStartHeld = idx =>
             {
                 if (stall && idx == 0)
                 {
-                    GC.Collect(0);
+                    int before = GC.CollectionCount(0);
+                    for (int i = 0; i < 10 && GC.CollectionCount(0) == before; i++) GC.Collect(0);
                     System.Threading.Thread.Sleep(15);
                 }
                 return false;

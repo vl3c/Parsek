@@ -726,6 +726,8 @@ namespace Parsek.TestCommands
                 : a.Skins == PartParitySkinSelection.Scaled
                     ? "each part with a resize module at " + string.Join(" and ",
                         Array.ConvertAll(PartParitySkinRules.ScaleFactors, PartParitySkinRules.FormatScale)) + " times its prefab size"
+                : a.Skins == PartParitySkinSelection.Shaped
+                    ? "each procedural part in each shape of PartParityShapeRules"
                     : "the base skin of each part only"));
         }
 

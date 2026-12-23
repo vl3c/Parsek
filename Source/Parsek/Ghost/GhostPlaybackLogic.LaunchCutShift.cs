@@ -92,6 +92,73 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The shift clocks of a moon launch whose windows turn (<c>MoonLaunchTiming.Turns</c>): the unit's
+        /// own loiter cuts with each window's <see cref="LaunchSideTurn"/>, built when first asked for.
+        /// </summary>
+        internal sealed class MoonTurnClocks
+        {
+            private readonly Parsek.Reaim.MoonLaunchTiming timing;
+            private readonly Func<double, LaunchSideTurn> turnOf;
+            private readonly LaunchCutClock cut;
+            private readonly Func<LaunchCutClock> newClock;
+            private readonly Dictionary<long, LaunchCutClock> byCycle = new Dictionary<long, LaunchCutClock>();
+
+            internal MoonTurnClocks(Parsek.Reaim.MoonLaunchTiming timing, Func<double, LaunchSideTurn> turnOf,
+                IReadOnlyList<LoopCut> cuts, double launchCutShiftEndUT, LaunchCutClock cut)
+            {
+                this.timing = timing;
+                this.turnOf = turnOf;
+                this.cut = cut;
+                newClock = () => BuildLaunchCutClock(cuts, launchCutShiftEndUT)
+                    ?? new LaunchCutClock(new double[0], new double[0], double.NegativeInfinity);
+            }
+
+            internal LaunchCutClock ForCycle(long cycle)
+            {
+                if (byCycle.TryGetValue(cycle, out LaunchCutClock clock))
+                    return clock;
+                double degrees = timing.WindowAt(cycle).TurnDegrees;
+                clock = cut;
+                if (degrees != 0.0)
+                {
+                    clock = newClock();
+                    clock.Turn = turnOf(degrees);
+                }
+                byCycle[cycle] = clock;
+                return clock;
+            }
+        }
+
+        /// <summary>
+        /// The shift clocks of a re-aimed loop whose windows end in orbit round the target and turn that
+        /// orbit (todo REAIM-MAP-LEG-TURN-LEFTOVERS): the launch side's clock with the window's
+        /// <see cref="LaunchCutClock.ArrivalTurn"/>. A window that does not turn keeps the launch side's
+        /// own clock, and is asked again each time: only a turned answer is kept.
+        /// </summary>
+        internal sealed class ArrivalTurnClocks
+        {
+            private readonly Func<long, LaunchSideTurn> turnOf;
+            private readonly Dictionary<long, LaunchCutClock> byCycle = new Dictionary<long, LaunchCutClock>();
+
+            internal ArrivalTurnClocks(Func<long, LaunchSideTurn> turnOf)
+            {
+                this.turnOf = turnOf;
+            }
+
+            internal LaunchCutClock ForCycle(long cycle, LaunchCutClock launchSide)
+            {
+                if (byCycle.TryGetValue(cycle, out LaunchCutClock clock))
+                    return clock;
+                LaunchSideTurn turn = cycle >= 0 ? turnOf(cycle) : null;
+                if (turn == null)
+                    return launchSide;
+                clock = LaunchCutClock.WithArrivalTurn(launchSide, turn);
+                byCycle[cycle] = clock;
+                return clock;
+            }
+        }
+
+        /// <summary>
         /// The launch cut committed index <paramref name="index"/> is drawn with when it has no ghost
         /// state to ask: its own loop unit's, or its parent's for a loop-synced dropped stage
         /// (<paramref name="loopSyncParentIdx"/>), as the engine stamps them. Null when it is drawn by

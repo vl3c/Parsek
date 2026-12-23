@@ -90,11 +90,18 @@ namespace Parsek
         private StationApproachMeasure stationApproachDrawMeasure;
         private bool stationApproachDrawStationLost;
 
-        // One live-station read per frame for the after-dock hide (keyed on the raw frame UT).
-        private double stationLiveCacheUT = double.NaN;
-        private uint stationLiveCachePid;
-        private string stationLiveCacheGuid;
-        private bool stationLiveCacheValue;
+        // One live-station read per frame for the after-dock hide (keyed on the raw frame UT), in
+        // two places so the two stations of one run do not push each other out within a frame.
+        private struct StationLiveReading
+        {
+            internal double UT;
+            internal uint Pid;
+            internal string Guid;
+            internal bool Live;
+        }
+
+        private readonly StationLiveReading[] stationLiveCache =
+            { new StationLiveReading { UT = double.NaN }, new StationLiveReading { UT = double.NaN } };
 
         internal IReadOnlyDictionary<string, StationApproachRuntime> StationApproachRuntimeForTesting
             => stationApproachRuntime;
@@ -111,7 +118,8 @@ namespace Parsek
             stationApproachDrawIndex = -1;
             stationApproachDrawMeasured = false;
             stationApproachDrawStationLost = false;
-            stationLiveCacheUT = double.NaN;
+            stationLiveCache[0].UT = double.NaN;
+            stationLiveCache[1].UT = double.NaN;
         }
 
         /// <summary>
@@ -168,9 +176,9 @@ namespace Parsek
                 return null;
             foreach (KeyValuePair<int, GhostPlaybackLogic.LoopUnit> kv in set.UnitsByOwner)
             {
-                LoopStationApproachPlan plan = kv.Value.StationApproach;
-                if (plan != null && string.Equals(plan.CarrierRecordingId, carrierId, StringComparison.Ordinal))
-                    return plan;
+                for (LoopStationApproachPlan plan = kv.Value.StationApproach; plan != null; plan = plan.Next)
+                    if (string.Equals(plan.CarrierRecordingId, carrierId, StringComparison.Ordinal))
+                        return plan;
             }
             return null;
         }
@@ -207,8 +215,9 @@ namespace Parsek
         internal bool IsWatchedLineEndAtStationDock(
             in GhostPlaybackLogic.LoopUnit unit, int memberIndex, double currentUT, double spanLoopUT)
         {
-            LoopStationApproachPlan plan = unit.StationApproach;
-            if (plan == null || memberIndex != plan.CarrierIndex || GhostPlaybackLogic.UnitMemberOverlaps(unit))
+            LoopStationApproachPlan plan = unit.StationApproachOf(memberIndex);
+            if (plan == null || GhostPlaybackLogic.UnitMemberOverlaps(unit)
+                || !GhostPlaybackLogic.LaunchMeetsStation(unit, plan, currentUT))
                 return false;
             if (IsUnitMemberHiddenByStationApproach(unit, memberIndex, currentUT, spanLoopUT))
                 return true;
@@ -240,7 +249,7 @@ namespace Parsek
             out double launchUT)
         {
             launchUT = double.NaN;
-            LoopStationApproachPlan plan = unit.StationApproach;
+            LoopStationApproachPlan plan = unit.StationApproachOf(memberIndex);
             var none = new LoopStationApproachFrame
             {
                 Stretch = StationApproachStretch.None,
@@ -251,12 +260,14 @@ namespace Parsek
                 LastSectionIndex = -1,
                 DockUT = double.NaN,
             };
-            if (plan == null || plan.CarrierIndex != memberIndex)
+            if (plan == null)
                 return none;
             MissionRelaunchSchedule schedule = unit.RelaunchSchedule;
             if (schedule == null
                 || !schedule.TryResolveActiveLaunch(currentUT, out double activeLaunchUT, out long cycleIndex)
-                || !schedule.TryGetStationLeftoverSeconds(cycleIndex, out double leftover))
+                || !(plan.IsLaterDock
+                    ? schedule.TryGetLaterStationLeftoverSeconds(cycleIndex, out double leftover)
+                    : schedule.TryGetStationLeftoverSeconds(cycleIndex, out leftover)))
                 return none;
             launchUT = activeLaunchUT;
             GhostPlaybackLogic.LoopApproachTimeline timeline = GhostPlaybackLogic.ResolveLaunchApproachTimeline(
@@ -271,14 +282,17 @@ namespace Parsek
         /// station ladder start station when the unit carries a plan and
         /// <paramref name="memberIndex"/> is its carrier, on every frame of the carrier's flight
         /// (from its departure, so the ship never jumps when its lead starts), else unset (a
-        /// mission loop's plan, which has no ladder, keeps the live station as it is). Pure over
-        /// the unit.
+        /// mission loop's plan, which has no ladder, keeps the live station as it is). The carrier
+        /// of a later dock too: on the way back the approach's hand-over closes from that place
+        /// onto the live start station, and a launch that does not meet the dock leaves it unset.
+        /// Pure over the unit.
         /// </summary>
         internal static StartStationPhase ResolveCarrierStartStationPhase(
-            in GhostPlaybackLogic.LoopUnit unit, int memberIndex)
+            in GhostPlaybackLogic.LoopUnit unit, int memberIndex, double currentUT = double.NaN)
         {
-            LoopStationApproachPlan plan = unit.StationApproach;
-            if (plan == null || plan.CarrierIndex != memberIndex || unit.RelaunchSchedule == null
+            LoopStationApproachPlan plan = unit.StationApproachOf(memberIndex);
+            if (plan == null || unit.RelaunchSchedule == null
+                || !GhostPlaybackLogic.LaunchMeetsStation(unit, plan, currentUT)
                 || !unit.RelaunchSchedule.TryGetLadderStartStation(
                     out uint pid, out double bias, out double period))
                 return default(StartStationPhase);
@@ -296,7 +310,6 @@ namespace Parsek
             long unitCycle, double spanLoopUT,
             ref GhostPlaybackLogic.UnitMemberRenderDecision decision)
         {
-            LoopStationApproachPlan plan = unit.StationApproach;
             var frame = new LoopStationApproachFrame
             {
                 Stretch = StationApproachStretch.None,
@@ -305,10 +318,19 @@ namespace Parsek
                 LastSectionIndex = -1,
                 DockUT = double.NaN,
             };
-            if (plan == null)
+            // The start station's own piece once the ship circles away from it, whatever the plan.
+            if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render
+                && !GhostPlaybackLogic.UnitMemberOverlaps(unit)
+                && GhostPlaybackLogic.IsStartStationPieceHiddenByCircling(unit, i, ctx.currentUT, spanLoopUT))
+            {
+                decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
+                return frame;
+            }
+            if (unit.StationApproach == null)
                 return frame;
 
-            if (i == plan.CarrierIndex)
+            LoopStationApproachPlan plan = unit.StationApproachOf(i);
+            if (plan != null)
             {
                 StationApproachRuntime rt = GetStationApproachRuntime(StationApproachKey(traj, plan));
                 if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render)
@@ -340,8 +362,9 @@ namespace Parsek
                 return frame;
             }
 
-            if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render
-                && GhostPlaybackLogic.IsAfterDockMemberHiddenByStation(plan, i, ctx.currentUT, this))
+            if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render)
+                plan = GhostPlaybackLogic.FindAfterDockApproach(unit, i, ctx.currentUT);
+            if (GhostPlaybackLogic.IsAfterDockMemberHiddenByStation(plan, i, ctx.currentUT, this))
             {
                 decision = GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow;
                 if (ParsekLog.IsVerboseEnabled)
@@ -399,16 +422,16 @@ namespace Parsek
 
         private bool IsStationLiveThisFrame(LoopStationApproachPlan plan, double frameUT)
         {
-            if (stationLiveCacheUT == frameUT && stationLiveCachePid == plan.StationPid
-                && string.Equals(stationLiveCacheGuid, plan.StationGuid, StringComparison.Ordinal))
-                return stationLiveCacheValue;
+            ref StationLiveReading reading = ref stationLiveCache[plan.IsLaterDock ? 1 : 0];
+            if (reading.UT == frameUT && reading.Pid == plan.StationPid
+                && string.Equals(reading.Guid, plan.StationGuid, StringComparison.Ordinal))
+                return reading.Live;
             var sap = positioner as IStationApproachPositioner;
-            bool live = sap != null && sap.IsStationLive(plan.StationPid, plan.StationGuid);
-            stationLiveCacheUT = frameUT;
-            stationLiveCachePid = plan.StationPid;
-            stationLiveCacheGuid = plan.StationGuid;
-            stationLiveCacheValue = live;
-            return live;
+            reading.Live = sap != null && sap.IsStationLive(plan.StationPid, plan.StationGuid);
+            reading.UT = frameUT;
+            reading.Pid = plan.StationPid;
+            reading.Guid = plan.StationGuid;
+            return reading.Live;
         }
 
         /// <summary>Arms the relative-section dispatch for the carrier's render call.</summary>
@@ -566,7 +589,7 @@ namespace Parsek
             int i, IPlaybackTrajectory traj, in GhostPlaybackLogic.LoopUnit unit, FrameContext ctx,
             double spanLoopUT, in LoopStationApproachFrame frame, GhostPlaybackState state)
         {
-            LoopStationApproachPlan plan = unit.StationApproach;
+            LoopStationApproachPlan plan = unit.StationApproachOf(i);
             if (plan == null
                 || !stationApproachRuntime.TryGetValue(StationApproachKey(traj, plan), out StationApproachRuntime rt))
                 return;
@@ -750,7 +773,8 @@ namespace Parsek
                     + " leftover=" + FormatSeconds(rt.LastLeftoverSeconds)
                     + " applied=" + FormatSeconds(rt.LastAppliedLeftoverSeconds)
                     + " skewAtEnd=" + rt.LastSkewSeconds.ToString("F3", ic)
-                    + (rt.StationLost ? " stationLost" : ""));
+                    + (rt.StationLost ? " stationLost" : "")
+                    + (plan.IsLaterDock ? " station=" + plan.StationPid.ToString(ic) : ""));
         }
 
         /// <summary>
@@ -769,7 +793,7 @@ namespace Parsek
             if (decision != GhostPlaybackLogic.UnitMemberRenderDecision.Render || !frame.IsActive)
                 return false;
             bool drawn;
-            BeginStationApproachDraw(i, StationApproachKey(traj, unit.StationApproach), frame);
+            BeginStationApproachDraw(i, StationApproachKey(traj, unit.StationApproachOf(i)), frame);
             try
             {
                 drawn = TryPositionRelativeSectionAtPlaybackUT(i, traj, state, frame.PositionUT, true, out _);

@@ -252,7 +252,7 @@ namespace Parsek
         /// effective ledger, so a superseded docked recording carries nobody). Returns the
         /// branch-point claims collected (the joined-vessel claims log their own count).
         /// </summary>
-        private int CollectDockClaims(IReadOnlyList<RecordingTree> trees, List<GameAction> actions)
+        private int CollectDockClaims(IReadOnlyList<RecordingTree> trees, IReadOnlyList<GameAction> actions)
         {
             if (actions != null)
             {
@@ -269,8 +269,7 @@ namespace Parsek
                         rowKerbalsByRecording[a.RecordingId] = set;
                     }
                     set.Add(a.KerbalName);
-                    string seatOwner = SeatOwnerOfRow(a);
-                    if (seatOwner != null) set.Add(seatOwner);
+                    foreach (string alias in OtherNamesOfTheSeat(a)) set.Add(alias);
                 }
             }
 
@@ -505,11 +504,11 @@ namespace Parsek
         /// Fills <see cref="splitHandoffs"/> from the walk's KerbalAssignment rows whose
         /// recording is a child of a branch point, looped or not (the child row is what carries
         /// the kerbal on, under the same reverse-mapped name the parent's row uses). Rows that
-        /// hold nobody (<see cref="RoleHoldsKerbal(string)"/>) are skipped. A dead stand-in's row is
-        /// recorded for the owner of his seat too (<see cref="SeatOwnerOfRow"/>). Returns the rows
+        /// hold nobody (<see cref="RoleHoldsKerbal(string)"/>) are skipped. A row counts for the
+        /// other names of its seat too (<see cref="OtherNamesOfTheSeat"/>). Returns the rows
         /// recorded.
         /// </summary>
-        private int CollectSplitHandoffs(List<GameAction> actions)
+        private int CollectSplitHandoffs(IReadOnlyList<GameAction> actions)
         {
             if (actions == null) return 0;
             int collected = 0;
@@ -527,8 +526,8 @@ namespace Parsek
                     continue;
 
                 bool recorded = AddSplitHandoff(meta, a.RecordingId, a.KerbalName);
-                string seatOwner = SeatOwnerOfRow(a);
-                if (seatOwner != null) recorded |= AddSplitHandoff(meta, a.RecordingId, seatOwner);
+                foreach (string alias in OtherNamesOfTheSeat(a))
+                    recorded |= AddSplitHandoff(meta, a.RecordingId, alias);
                 if (recorded) collected++;
             }
             return collected;
@@ -551,13 +550,22 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The owner of the seat a dead stand-in's crew row is about, or null. Every other row names
-        /// the owner itself; a death names who sat there (design 9.5), and the earlier rows of the
-        /// same seat, which name the owner, must still find the recording that carried it on.
+        /// The other names the seat of a crew row can go by in the rows of the same flight, so an
+        /// earlier row still finds the recording that carried its kerbal on when only one of the two
+        /// recordings says who sat there: the owner's for a stand-in's row, and his stand-ins' for a
+        /// row of the owner whose recording says nothing about the seat (an older build's).
         /// </summary>
-        private string SeatOwnerOfRow(GameAction row)
+        private IEnumerable<string> OtherNamesOfTheSeat(GameAction row)
         {
-            return row.KerbalEndStateField == KerbalEndState.Dead ? FindChainOwner(row.KerbalName) : null;
+            string owner = FindChainOwner(row.KerbalName);
+            if (owner != null)
+                yield return owner;
+            KerbalSlot slot;
+            if (!slots.TryGetValue(row.KerbalName, out slot) || slot.Chain == null) yield break;
+            List<CrewSeat> seats = RecordedSeatsOf(row.RecordingId);
+            if (seats != null && seats.Exists(s => s.Recorded && s.Owner == row.KerbalName)) yield break;
+            for (int i = 0; i < slot.Chain.Count; i++)
+                if (!string.IsNullOrEmpty(slot.Chain[i])) yield return slot.Chain[i];
         }
     }
 }

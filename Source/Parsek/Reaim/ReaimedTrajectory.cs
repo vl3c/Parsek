@@ -48,8 +48,10 @@ namespace Parsek.Reaim
     // landing riders use). The window names them through TryFindLandingTurnSection (indices into the
     // wrapped recording's own TrackSections) so the flight positioner can place the ghost where no
     // assembled segment covers the UT; Points and TrackSections stay EMPTY (the loop turn-back unwrap and
-    // the map chain assembler read that). No other window (orbit-arrival turn, declined, faithful, a
-    // re-timed capture) names any.
+    // the map chain assembler read that). A window that turned an arrival which stays in orbit names its
+    // own the same way (todo REAIM-MAP-LEG-TURN-LEFTOVERS): nothing waits there, so those samples take the
+    // window's turn from the loop turn-back (LaunchCutClock.ArrivalTurn). No other window (declined,
+    // faithful, a re-timed capture) names any.
     internal sealed class ReaimedTrajectory : IPlaybackTrajectory, IBorrowedPayloadStart
     {
         private readonly IPlaybackTrajectory inner;

@@ -4330,9 +4330,18 @@ class RealTreeSmokeTests(unittest.TestCase):
         # route tick calls and which asks it for the loop unit, joins: 502.
         # RouteEndpointNames (a depot or stop named by its vessel) reads the effective
         # recordings for the Logistics window and the origin text, so it joins: 503.
+        # The reading of the station a route flies on to (StationNextLock), which reads the mission
+        # and the recorded dock and which the loop unit builder asks, joins: 504.
+        # The docked time a relaunch schedule leaves out (MissionRelaunchSchedule.StayCuts), which
+        # reads the ghost logic's loop cuts and which the schedule build asks, joins: 505.
         # A ship another flight destroyed (DESIGN-REVIEW-2026-12-23, S2-G1): RecordedShipLosses
         # reads the recording trees for the scenario module, and the rewind hold's ChangeClaim
-        # carries the lost ship's recording, so both join: 505.
+        # carries the lost ship's recording, so both join: 507.
+        # A route end held for a saved flight, and one that is lost (X1-G1, S7-G3): SavedFlightHold
+        # reads the committed timeline for the endpoint resolver and RouteLostEnd reads the route's
+        # last hold for the Logistics window, so both join: 509.
+        # The table of the orbits a route leg may circle in (CirclingDeparture), which the ladder
+        # input carries and which asks the ladder's coast whether an orbit is safe, joins: 510.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
@@ -4643,6 +4652,17 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (499 -> 463, 463 -> 434, 434 -> 412); the route is fourth (412 -> 390).
         # The mod progress keeper (see above) goes with the scenario cut too
         # (500 -> 464, 464 -> 435, 435 -> 412).
+        # On main alone:
+        # The edge census's tracker, RouteEndpointNames and RouteStaySwitch sit on the uncut side of
+        # all four (503 -> 467, 467 -> 438, 438 -> 415, 415 -> 393).
+        # StationNextLock (see above) sits there too (504 -> 468, 468 -> 439, 439 -> 416, 416 -> 394).
+        # MissionRelaunchSchedule.StayCuts (see above) goes with the ghost playback cut
+        # (505 -> 469, 469 -> 439).
+        # RecordedShipLosses and ChangeClaim sit on the uncut side of all four
+        # (507 -> 471, 471 -> 441, 441 -> 418, 418 -> 396).
+        # SavedFlightHold and RouteLostEnd do too (509 -> 473, 473 -> 443, 443 -> 420, 420 -> 398).
+        # CirclingDeparture goes with the ghost playback cut (510 -> 474, 474 -> 443).
+        # On the multiplayer line:
         # The edge census's tracker sits on the uncut side of all four (501 -> 465, 465 -> 436,
         # 436 -> 413).
         # The playback lane and its entry sit on the knot side of the first cut only, so it

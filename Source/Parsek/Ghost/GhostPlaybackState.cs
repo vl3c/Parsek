@@ -90,6 +90,11 @@ namespace Parsek
         // the loop turn-back stamp every entry; carried into the placement's LoopTurnBack. Never
         // persisted.
         internal double coastLeadSeconds;
+        // The circling orbit the ghost is carried round this frame and whether its Relative sections
+        // are drawn from their shadows (LoopTurnBack.Circling / ShadowSections). Stamped and cleared
+        // with the coast lead.
+        internal LoopCircling circling;
+        internal bool shadowSections;
         // The launch cut bodyFixedShiftSeconds was worked out from, null when it is not a launch cut's
         // (GhostPlaybackEngine stamps the two together). A position read asks it for the shift of the
         // recorded time it reads (GhostPlaybackLogic.ResolveReadKnobShiftSeconds): on the tick that
@@ -100,7 +105,7 @@ namespace Parsek
         // surface-coupled bodies (null outside a loop) and the live UT of the frame it drove the
         // ghost in; each positioner entry writes the replay offset of the placement it draws
         // (live UT minus the drawn UT, 0 outside a loop) and turns an Absolute body-fixed point on
-        // an orbit-only body back by it (GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds).
+        // an orbit-only body back by it (LoopTurnBack.ResolveShiftSeconds).
         // Never persisted.
         internal LoopTurnBackBodies loopTurnBackBodies;
         internal double loopTurnBackLiveUT;

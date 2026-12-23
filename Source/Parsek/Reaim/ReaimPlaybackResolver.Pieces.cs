@@ -89,7 +89,7 @@ namespace Parsek.Reaim
             if (psi == 0.0 || double.IsNaN(psi) || double.IsInfinity(psi))
                 return false;
             return TryGetOrBuildPieceEntry(piece, set, plan, CombinePieceDigest(pieceDigest, transfer.Digest),
-                windowIndex, psi, out entry);
+                windowIndex, psi, plan.MoonTurnEligible ? schedule.MoonLaunch?.LaunchMoon : null, out entry);
         }
 
         /// <summary>The cache digest of a piece's window entry: the piece's own build-time digest
@@ -99,7 +99,7 @@ namespace Parsek.Reaim
 
         private bool TryGetOrBuildPieceEntry(
             IPlaybackTrajectory piece, LaterPieceSet set, ReaimMissionPlan plan, ulong digest, long window,
-            double psi, out CacheEntry entry)
+            double psi, string launchMoon, out CacheEntry entry)
         {
             string pieceId = piece.RecordingId;
             var key = (pieceId, digest, window);
@@ -149,7 +149,21 @@ namespace Parsek.Reaim
                 surface = OrbitArrivalTurn.TurnPieceSurface(piece.OrbitSegments, piece.TrackSections, piece.Points,
                     turnBody, psi, bodyFixedTurn,
                     // The playback turns a launch-side fall with the planet already (R4b).
-                    launch ? OrbitArrivalTurn.GroundTailBody(piece.TerminalStateValue, piece.OrbitSegments) : null);
+                    launch ? OrbitArrivalTurn.GroundTailBody(piece.TerminalStateValue, piece.OrbitSegments) : null,
+                    launch && plan.MoonTurnEligible ? plan.MoonTurnAxis : null);
+                // From a moon, what the piece flew round that moon turns by the same angle.
+                if (launch && launchMoon != null)
+                {
+                    OrbitArrivalTurn.TurnedPieceSurface atPlanet = surface;
+                    surface = OrbitArrivalTurn.TurnPieceSurface(atPlanet.Segments,
+                        atPlanet.Sections ?? piece.TrackSections, piece.Points, launchMoon, psi, bodyFixedTurn,
+                        OrbitArrivalTurn.GroundTailBody(piece.TerminalStateValue, piece.OrbitSegments),
+                        plan.MoonTurnAxis);
+                    surface.Sections = surface.Sections ?? atPlanet.Sections;
+                    // The body its ending orbit is about, when that is one of the two.
+                    if (!string.Equals(piece.TerminalOrbitBody, turnBody, StringComparison.Ordinal))
+                        turnBody = launchMoon;
+                }
             }
             catch (Exception ex)
             {

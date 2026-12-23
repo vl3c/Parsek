@@ -375,10 +375,10 @@ namespace Parsek.Tests
         }
 
         // catches: the looped station dock's cause-specific route hold clauses (owner request
-        // 2026-12-12) outgrowing the Logistics window's single-line strip the Status-cell hover
-        // echoes in, with the longest compact date in front.
+        // 2026-12-12), or the saved-flight holds, outgrowing the Logistics window's single-line
+        // strip the Status-cell hover echoes in, with the longest compact date in front.
         [Fact]
-        public void StationHoldClauses_FitTheLogisticsStrip()
+        public void EndpointHoldClauses_FitTheLogisticsStrip()
         {
             int budget = BudgetChars(1556f, TooltipEchoBox.SingleLine);
             foreach (string detail in new[]
@@ -389,14 +389,19 @@ namespace Parsek.Tests
                 "origin-endpoint-station-off-orbit:Moved", "origin-endpoint-station-off-orbit:Moved:speed",
                 "origin-endpoint-station-off-orbit:OtherBody", "origin-endpoint-station-off-orbit:NotAnOrbit",
                 "origin-endpoint-station-off-orbit:Gone", "origin-endpoint-station-off-orbit:Unknown",
+                "stop-9-endpoint-chain-ghosted:123456789.5", "origin-endpoint-chain-ghosted:123456789.5",
+                "stop-9-endpoint-chain-ghosted", "origin-endpoint-chain-ghosted",
+                "stop-9-no-vessel-within-radius", "origin-no-vessel-within-radius",
+                "stop-9-pid-miss-no-surface-fallback", "origin-pid-miss-no-surface-fallback",
+                "endpoint-destroyed-at-delivery:no-vessel-within-radius",
             })
             {
                 string clause = LogisticsHoldPresentation.DescribeHold(
-                    RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost, detail, 0.0);
+                    RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost, detail, 0.0, null, ut => "Y999, D426, 23:59");
                 string tip = LogisticsHoldPresentation.FormatHoldDetailLine(clause, 1.0, ut => "Y999, D426, 23:59");
                 Assert.DoesNotContain("\n", tip);
                 Assert.True(tip.Length <= budget,
-                    string.Format("The station hold hover is {0} chars, over the {1}-char single-line "
+                    string.Format("The endpoint hold hover is {0} chars, over the {1}-char single-line "
                         + "Logistics help-strip budget: \"{2}\"", tip.Length, budget, tip));
             }
         }
@@ -723,6 +728,8 @@ namespace Parsek.Tests
                 var cell = LogisticsRoutePresentation.ClassifyStatus(status, sending, false, null, 0, lost);
                 texts.Add(LogisticsRoutePresentation.StatusTooltip(
                     cell, status, null, 0, 100.0, 200.0, lost, date));
+                texts.Add(LogisticsRoutePresentation.StatusTooltip(
+                    cell, status, null, 0, 100.0, 200.0, lost, date, rescanOffered: false));
             }
             foreach (string t in texts)
             {

@@ -203,10 +203,12 @@ namespace Parsek
                 // The live velocity where the live orbit passes nearest the meeting point (the
                 // pass instant is that eccentric anomaly), same stored frame as the recorded one.
                 orbit.GetStateAtUT(result.PassUT, out _, out Vector3d liveVelocity);
-                double dvx = liveVelocity.x - meeting.InertialVelocity.x;
-                double dvy = liveVelocity.y - meeting.InertialVelocity.y;
-                double dvz = liveVelocity.z - meeting.InertialVelocity.z;
-                result.SpeedDeltaMetersPerSecond = Math.Sqrt(dvx * dvx + dvy * dvy + dvz * dvz);
+                result.SpeedDeltaMetersPerSecond = (liveVelocity - meeting.InertialVelocity).magnitude;
+                // A first section of a few hundredths of a second misreads the speed: where it says
+                // the station changed speed, the coast after it decides.
+                if (meeting.HasSettledVelocity
+                    && !(result.SpeedDeltaMetersPerSecond <= StationMoveToleranceSpeedMetersPerSecond))
+                    result.SpeedDeltaMetersPerSecond = (liveVelocity - meeting.SettledVelocity).magnitude;
             }
 
             if (!(missDistance <= result.MoveLimitMeters))

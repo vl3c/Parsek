@@ -181,7 +181,9 @@ required = [
   # leaf whose first point is on the Mun) and ParsekKSC.cs (the spawn), tied by #N.
   "MISSIONMARK label=kss1-rewound [\\s\\S]*?Spawn-only past-end: attempting spawn for #([0-9]+) \"Kerbal X\" id=[0-9a-f]+ reason=\\S+ firstBody=Mun [\\s\\S]*?\\[KSCSpawn\\] Vessel spawned for #\\1 \"Kerbal X\" pid=[0-9]+ sit=LANDED ",
   # LeafVesselPlacement.cs (FormatSummary) + InGameTestRunner.cs.
-  "MISSIONMARK label=kss1-past-end [\\s\\S]*?LeafPlacement summary: scene=SPACECENTER compared=1 ok=1 bad=0 absent=0 duplicate=0 unsupported=[0-9]+ bodies=\\[Mun\\]",
+  # A booster that survives its fall at Kerbin comes back as real debris (design 13.1), so up
+  # to the 7 debris rows may be compared next to the lander, each one ok.
+  "MISSIONMARK label=kss1-past-end [\\s\\S]*?LeafPlacement summary: scene=SPACECENTER compared=([1-8]) ok=\\1 bad=0 absent=0 duplicate=0 unsupported=[0-9]+ bodies=\\[(?:Kerbin,)?Mun\\]",
   "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=LeafVesselPlacement scene=SPACECENTER",
 ]
 forbidden = [

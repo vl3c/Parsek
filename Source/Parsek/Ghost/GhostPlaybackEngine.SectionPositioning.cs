@@ -334,6 +334,15 @@ namespace Parsek
                 usedBodyFixedPrimary = true;
                 return true;
             }
+            // Laps after the undock the real start station is somewhere else (LoopTurnBack.ShadowSections).
+            if (!parentAnchored
+                && state != null && state.shadowSections
+                && TryPositionBodyFixedPrimary(
+                    index, traj, state, playbackUT, "circled-away-from-start"))
+            {
+                usedBodyFixedPrimary = true;
+                return true;
+            }
             if (parentAnchored && !loopAnchoredDebrisChain)
             {
                 diagnostic.Reason = "body-fixed-primary-position-failed";

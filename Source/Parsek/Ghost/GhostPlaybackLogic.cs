@@ -90,6 +90,8 @@ namespace Parsek
             EnforceLoopedAudioPlaybackCapOverrideForTesting = null;
             StationApproachLiveQueryOverrideForTesting = null;
             MoonStandsOverGroundForTesting = null;
+            CirclingBodyForTesting = null;
+            CirclingMemberPidForTesting = null;
             SceneStationLiveQuery.Shared.ResetForTesting();
         }
 
@@ -327,9 +329,10 @@ namespace Parsek
         /// <summary>
         /// The flight host's loop-membership term (<c>loopingLike</c>): a recording that replays
         /// on a loop clock rather than at its recorded time. It is a recording with its own loop,
-        /// a looping chain member, a member of a live mission loop unit, or a loop-synced child
-        /// (booster debris, <see cref="Recording.LoopSyncParentIdx"/>) whose parent is one of the
-        /// first or third kind. The child mirrors the engine's own loop-sync dispatch
+        /// a member of a live mission loop unit, or a loop-synced child
+        /// (booster debris, <see cref="Recording.LoopSyncParentIdx"/>) whose parent is one of
+        /// these. A looping piece of a chain says nothing about the chain's other pieces: they
+        /// play at their recorded time (design 12.7). The child mirrors the engine's own loop-sync dispatch
         /// (<c>GhostPlaybackEngine.TryUpdateLoopSyncedDebris</c>: the parent passes
         /// <see cref="GhostPlaybackEngine.ShouldLoopPlayback"/> or owns a unit slot), so the
         /// BUG-B dormancy gate never parks debris the engine would draw on its parent's clock.
@@ -339,7 +342,6 @@ namespace Parsek
         internal static bool ResolveLoopingLike(
             Recording rec,
             int index,
-            bool chainLooping,
             IReadOnlyList<Recording> committed,
             LoopUnitSet loopUnits,
             out bool loopSyncedChild)
@@ -347,7 +349,7 @@ namespace Parsek
             loopSyncedChild = false;
             if (rec == null)
                 return false;
-            if (rec.LoopPlayback || chainLooping || (loopUnits != null && loopUnits.IsMember(index)))
+            if (rec.LoopPlayback || (loopUnits != null && loopUnits.IsMember(index)))
                 return true;
             int parentIdx = rec.LoopSyncParentIdx;
             if (committed == null || parentIdx < 0 || parentIdx >= committed.Count || parentIdx == index)

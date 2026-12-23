@@ -173,7 +173,8 @@ namespace Parsek
                 WrapStatusStyleFor(leg.Status.Color), GUILayout.Width(ColW_Status));
 
             DrawRouteInteractCell(route, section, sendingOnce, pausingAfterRun,
-                LogisticsRoutePresentation.BrokenShortReason(leg.Status), leg);
+                RouteStatusPolicy.Broken(route.Status)
+                    ? LogisticsRoutePresentation.BrokenShortReason(leg.Status) : null, leg);
 
             GUILayout.EndHorizontal();
             CaptureRevealRow(route);
@@ -312,11 +313,25 @@ namespace Parsek
             DisabledHoverEcho.CarryLastControl(enabled, reason);
             GUI.enabled = prevEnabled;
             if (clicked && enabled)
-            {
-                ParsekLog.Info("UI",
-                    $"Route Go to: route={ShortId(route.Id)} recording={leg.GoToRecordingId}");
-                ParsekWindowSet.Of(parentUI).GetRecordingsTableUI().ShowMissionForRecording(leg.GoToRecordingId);
-            }
+                PressRouteGoTo(route, leg.GoToRecordingId);
+        }
+
+        private void PressRouteGoTo(Route route, string recordingId)
+        {
+            ParsekLog.Info("UI", $"Route Go to: route={ShortId(route.Id)} recording={recordingId}");
+            ParsekWindowSet.Of(parentUI).GetRecordingsTableUI().ShowMissionForRecording(recordingId);
+        }
+
+        /// <summary>The Go to press for the command seam: refused with the greyed reason where
+        /// the row draws the button greyed.</summary>
+        internal bool TryPressRouteGoTo(Route route, out string recordingId, out string greyedReason)
+        {
+            recordingId = GetLegibility(route).GoToRecordingId;
+            greyedReason = LogisticsRoutePresentation.GoToDisabledReason(recordingId != null);
+            if (!string.IsNullOrEmpty(greyedReason))
+                return false;
+            PressRouteGoTo(route, recordingId);
+            return true;
         }
 
         /// <summary>

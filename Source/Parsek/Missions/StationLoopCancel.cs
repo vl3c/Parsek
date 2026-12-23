@@ -118,6 +118,12 @@ namespace Parsek
         private static readonly Dictionary<string, StationLoopReading> byRouteBackingOrigin =
             new Dictionary<string, StationLoopReading>(StringComparer.Ordinal);
 
+        // The route backing missions' NEXT station readings (StationNextLock: a route that flies on
+        // from its destination to one more station), keyed by backing mission id. Same rules as
+        // byRouteBacking.
+        private static readonly Dictionary<string, StationLoopReading> byRouteBackingNext =
+            new Dictionary<string, StationLoopReading>(StringComparer.Ordinal);
+
         // Bumped every time the readings are cleared. A route keeps its cached loop unit across
         // an in-session load (only a Cold load reloads the routes), so its loop clock compares
         // this with the one it built under and rebuilds (which reads the station again) instead
@@ -537,6 +543,31 @@ namespace Parsek
                     $"Station route origin reading: mission='{mission.Name}' no longer starts at an orbital station; reading dropped");
         }
 
+        /// <summary>Notes one build's NEXT station reading for a route's backing mission
+        /// (<see cref="StationNextLock.Read"/>), by the rules of
+        /// <see cref="ObserveRouteBackingOrigin"/>, for
+        /// <see cref="TryGetRouteBackingNextReading"/>.</summary>
+        internal static void ObserveRouteBackingNext(Mission mission, in StationLockResult result, IReadOnlyList<Recording> committed)
+        {
+            if (mission == null || string.IsNullOrEmpty(mission.Id)
+                || result.State == StationLockState.NotEvaluated
+                || !IsRouteBackingMissionId(mission.Id))
+                return;
+            ObserveRouteReading(byRouteBackingNext, "Station route next reading", "station-route-next|",
+                mission, result, committed);
+        }
+
+        /// <summary>Drops the NEXT station reading of a route backing mission that no longer flies
+        /// on to one. Changes and logs nothing for any other mission.</summary>
+        internal static void ForgetRouteBackingNext(Mission mission)
+        {
+            if (mission == null || string.IsNullOrEmpty(mission.Id) || !IsRouteBackingMissionId(mission.Id))
+                return;
+            if (byRouteBackingNext.Remove(mission.Id))
+                ParsekLog.Verbose(Tag,
+                    $"Station route next reading: mission='{mission.Name}' flies on to no station any more; reading dropped");
+        }
+
         private static void ObserveRouteReading(
             Dictionary<string, StationLoopReading> map, string label, string rateKeyPrefix,
             Mission mission, in StationLockResult result, IReadOnlyList<Recording> committed)
@@ -720,6 +751,16 @@ namespace Parsek
                 && byRouteBackingOrigin.TryGetValue(backingMissionId, out reading);
         }
 
+        /// <summary>The last NEXT station reading of a route's backing mission
+        /// (<see cref="ObserveRouteBackingNext"/>); false when that mission was not read since the
+        /// last load or its route flies on to no other station.</summary>
+        internal static bool TryGetRouteBackingNextReading(string backingMissionId, out StationLoopReading reading)
+        {
+            reading = default(StationLoopReading);
+            return !string.IsNullOrEmpty(backingMissionId)
+                && byRouteBackingNext.TryGetValue(backingMissionId, out reading);
+        }
+
         /// <summary>The standing reason of a cancelled mission loop, or null when it is not
         /// cancelled (or was not read since the last load).</summary>
         internal static string StandingReason(string missionId)
@@ -736,11 +777,12 @@ namespace Parsek
         internal static void ResetForLoad()
         {
             int count = byMission.Count;
-            int routes = byRouteBacking.Count + byRouteBackingOrigin.Count;
+            int routes = byRouteBacking.Count + byRouteBackingOrigin.Count + byRouteBackingNext.Count;
             int holds = byRoute.Count;
             byMission.Clear();
             byRouteBacking.Clear();
             byRouteBackingOrigin.Clear();
+            byRouteBackingNext.Clear();
             byRoute.Clear();
             unchecked { readingsEpoch++; }
             if (count > 0 || routes > 0 || holds > 0)
@@ -754,6 +796,7 @@ namespace Parsek
             byMission.Clear();
             byRouteBacking.Clear();
             byRouteBackingOrigin.Clear();
+            byRouteBackingNext.Clear();
             byRoute.Clear();
             unchecked { readingsEpoch++; }
         }

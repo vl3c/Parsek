@@ -781,10 +781,10 @@ values = ["waterfall-swe-fallback", "restock", "persistent-rotation", "better-ti
 # branch-point-free background recording of a real loaded vessel with a trigger part
 # event), not a harvested flight. Operator-confirmed 2026-09-26.
 # Why no harvest: todo D18-PR-D-SECOND-DOCK-HARVEST-BLOCKED.
-# D18 `chain-terminated-destruction-recovery` is claimed by TWO lanes, one per half: the
-# DESTROYED half on V26T-interbody-route-ts-arrival (2026-09-22: the walker's
-# `ResolveTermination ... terminalState=Destroyed` on its fixture's committed chains) and the
-# RECOVERED half on CI-6-chain-tip-recover-no-respawn (2026-10-03: a Real-Spawned chain tip
+# D18 `chain-terminated-destruction-recovery` is claimed for its RECOVERED half. The DESTROYED
+# half was V26T-interbody-route-ts-arrival's until 2026-12-23: its destroyed tips were the
+# mission's own boosters, which no tree claims since PR 3387 (unit tests keep that half,
+# `GhostChainWalkerTests`). The RECOVERED half is on CI-6-chain-tip-recover-no-respawn (2026-10-03: a Real-Spawned chain tip
 # switched to and recovered through stock's Recover is committed Recovered, the next flight's
 # walker resolves `terminalState=Recovered`, and the vessel does not spawn again). Scoped to
 # the in-flight Recover after a Switch-To; a Tracking Station recovery of a spawned tip is not

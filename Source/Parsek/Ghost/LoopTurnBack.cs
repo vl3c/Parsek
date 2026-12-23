@@ -151,10 +151,42 @@ namespace Parsek
         /// began, GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds; 0 for every other
         /// placement): an orbit is read at the drawn UT plus it, everything else at the drawn UT.</summary>
         public double CoastLeadSeconds;
+        /// <summary>The circling orbit the placement is carried round while the clock stands
+        /// (GhostPlaybackLogic.TryGetCirclingOrbit); null for every other placement. Its coast lead is
+        /// then 0: the member is drawn where it was recorded and carried from there.</summary>
+        public LoopCircling Circling;
+        /// <summary>True once the launch has begun to circle away from its start station
+        /// (GhostPlaybackLogic.HasCircledAwayFromStart): a Relative section is placed from its
+        /// body-fixed shadow, turned like an Absolute one.</summary>
+        public bool ShadowSections;
         /// <summary>The body whose conics the placement's trajectory hands out already turned (a
         /// turned later piece of a re-aimed arrival), or that stay where they stand in space (the moon a
         /// ground launch waits round); null for every other placement.</summary>
         public string TurnedConicBody;
+        /// <summary>The window's turn at the drawn time (<see cref="LaunchCutClock.TurnAt"/>): a moon
+        /// launch's up to the planet's edge, an orbit arrival's from the target's edge on; null for every
+        /// other placement.</summary>
+        public LaunchSideTurn LaunchTurn { get; private set; }
+        /// <summary>The recorded instant <see cref="LaunchTurn"/> was read for: how the ground stood under
+        /// the sample being drawn, which a turn that tilts depends on.</summary>
+        internal double DrawnUT { get; private set; }
+
+        /// <summary>The live time of a placement <see cref="WithLaunchTurn"/> was asked for.</summary>
+        internal double LiveUT => DrawnUT + ReplayOffsetSeconds;
+
+        /// <summary>This placement with the window's turn <paramref name="clock"/> has at the drawn recorded
+        /// time. Pure.</summary>
+        internal LoopTurnBack WithLaunchTurn(LaunchCutClock clock, double drawnUT)
+        {
+            LoopTurnBack turned = this;
+            turned.LaunchTurn = clock?.TurnAt(drawnUT);
+            // A turned later piece hands out its samples at the target turned already.
+            if (turned.LaunchTurn != null && turned.LaunchTurn.IsArrival
+                && turned.LaunchTurn.IsAt(TurnedConicBody))
+                turned.LaunchTurn = null;
+            turned.DrawnUT = drawnUT;
+            return turned;
+        }
 
         /// <summary>The UT an orbit is read at for a placement drawn at <paramref name="drawnUT"/>. Pure.</summary>
         internal double OrbitUT(double drawnUT) => drawnUT + CoastLeadSeconds;
@@ -212,14 +244,20 @@ namespace Parsek
         internal bool IsActive => Bodies != null && IsUsableOffset(ReplayOffsetSeconds);
 
         /// <summary>
-        /// The longitude shift (the <see cref="TrajectoryMath.FrameTransform.ShiftLongitudeDegrees"/>
-        /// argument) for an Absolute body-fixed point on <paramref name="bodyName"/>
-        /// (<see cref="ResolveShiftSeconds"/>). Pure.
+        /// The turn of an Absolute body-fixed point on <paramref name="bodyName"/>: the longitude shift of
+        /// <see cref="ResolveShiftSeconds"/> and the window's launch turn. Pure.
         /// </summary>
-        internal double ShiftFor(string bodyName, double knobShiftSeconds)
-        {
-            return ResolveShiftSeconds(bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies);
-        }
+        internal BodyFixedTurn ShiftFor(string bodyName, double knobShiftSeconds)
+            => WithLaunchSideTurn(ResolveShiftSeconds(bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies),
+                Bodies, bodyName);
+
+        // Only a sample turned back to its recorded place in space takes the window's turn: a body the
+        // flight stood on has turned under it (LaunchSideTurn).
+        private BodyFixedTurn WithLaunchSideTurn(double shift, LoopTurnBackBodies drawn, string bodyName)
+            => LaunchTurn != null && drawn != null && IsUsableOffset(ReplayOffsetSeconds)
+                && drawn.IsOrbitOnly(bodyName)
+                    ? new BodyFixedTurn(shift + LaunchTurn.ShiftSecondsFor(bodyName), LaunchTurn, DrawnUT, bodyName)
+                    : shift;
 
         /// <summary>
         /// The longitude shift for a placement tied to recording <paramref name="anchorRecordingId"/>
@@ -243,20 +281,39 @@ namespace Parsek
             return drawn != null && drawn.IsOrbitOnly(bodyName) ? loopReplayOffsetSeconds : knobShiftSeconds;
         }
 
-        /// <summary><see cref="ResolveAnchoredShiftSeconds"/> over this turn-back. Pure.</summary>
-        internal double AnchoredShiftFor(string anchorRecordingId, string bodyName, double knobShiftSeconds)
+        /// <summary>
+        /// The turn with the body that makes a circling orbit leave the place the ship is drawn at when
+        /// the clock stops: the ship's body-fixed samples are drawn <see cref="BodyFixedShiftFor"/> back
+        /// from the ground's turn, an orbit the whole replay offset. None where the samples are drawn as
+        /// they stood in space; one value for the whole wait, since shift and offset grow by the same
+        /// seconds. Pure.
+        /// </summary>
+        internal BodyFixedTurn CirclingOrbitTurn(string bodyName)
         {
-            return ResolveAnchoredShiftSeconds(
+            if (!IsActive)
+                return default(BodyFixedTurn);
+            BodyFixedTurn samples = BodyFixedShiftFor(bodyName);
+            return samples.WithSeconds(samples.Seconds - ReplayOffsetSeconds);
+        }
+
+        /// <summary><see cref="ResolveAnchoredShiftSeconds"/> over this turn-back. Pure.</summary>
+        internal BodyFixedTurn AnchoredShiftFor(string anchorRecordingId, string bodyName, double knobShiftSeconds)
+        {
+            if (ShadowSections)
+                return ShiftFor(bodyName, knobShiftSeconds);
+            double shift = ResolveAnchoredShiftSeconds(
                 anchorRecordingId, bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies);
+            return LaunchTurn == null
+                ? shift : WithLaunchSideTurn(shift, Bodies?.DrawnBodiesFor(anchorRecordingId), bodyName);
         }
 
         /// <summary><see cref="ShiftFor(string, double)"/> with this placement's own
         /// <see cref="KnobShiftSeconds"/>. Pure.</summary>
-        internal double BodyFixedShiftFor(string bodyName) => ShiftFor(bodyName, KnobShiftSeconds);
+        internal BodyFixedTurn BodyFixedShiftFor(string bodyName) => ShiftFor(bodyName, KnobShiftSeconds);
 
         /// <summary><see cref="AnchoredShiftFor(string, string, double)"/> with this placement's
         /// own <see cref="KnobShiftSeconds"/>. Pure.</summary>
-        internal double AnchoredBodyFixedShiftFor(string anchorRecordingId, string bodyName)
+        internal BodyFixedTurn AnchoredBodyFixedShiftFor(string anchorRecordingId, string bodyName)
             => AnchoredShiftFor(anchorRecordingId, bodyName, KnobShiftSeconds);
     }
 

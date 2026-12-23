@@ -360,8 +360,8 @@ namespace Parsek.Tests
                 MethodBody(bridgeSource, "private static Vector3d[] GetBridgeConicSamples("));
             Assert.Contains("System.Math.Round(seg.longitudeOfAscendingNode,",
                 MethodBody(bridgeSource, "internal BridgeConicKey("));
-            Assert.Contains("double seconds = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, bodyName);",
-                MethodBody(poly, "private double ResolveLegTurnBackSeconds("));
+            Assert.Contains("BodyFixedTurn turn = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, bodyName);",
+                MethodBody(poly, "private BodyFixedTurn ResolveLegTurnBackSeconds("));
 
             string anchoring = ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.Anchoring.cs");
             string anchor = MethodBody(anchoring, "private static bool TryAnchorLegToConicSeam(");

@@ -84,6 +84,7 @@ recorded orbit) still holds the route until it is back.
 | 2026-12-20 | Q1: a route A to B to C waits docked at B: the ship leaves A when B lines up (leg 1 on its ladder), stays docked at B whole B laps until C lines up, then flies the recorded B to C leg (its own ladder). Each leg waits for its own station, so the waits add instead of multiplying. | card "Wait docked at B", 14:43Z |
 | 2026-12-20 | Every remaining step of this plan is in 1.0.6, steps 6 (A to B to C) and 7 (rung 3) included. | words, 14:45Z |
 | 2026-12-20 | F3: rung 3a may fly a solver-made (Lambert) transfer between two stations round ONE planet; inside moon systems the "no per-leg Lambert" ruling still holds. | card "Yes, at one planet only", 14:57Z |
+| 2026-12-23 | Rung 3 is circling, no solver transfer: a route between two stations round one body leaves the real start station and circles whole laps between the two parts of its departure burn until the destination is in place, for at most 2% of the start station's orbital speed in extra fuel. It is asked before the lookahead and rung 4, which stay for legs with no such orbit (plan `plan-route-catch-up-hop.md`). Replaces R-1, the +10% or 5 m/s limit and F3 for these routes, once it is switched on. | card "Yes, extra fuel up to 2%", 11:31Z |
 
 Every owner question of this plan is ruled (above): Q1, F3, R-1 and R-2. R-3 and R-4 are taken here as technical
 decisions.
@@ -753,7 +754,12 @@ Also in 1.0.6 (owner, 2026-12-20 14:45Z; until then these were after 1.0.6):
 - Step 6 (A to B to C, Q1 ruled 2026-12-20: wait docked at B): after instant docks' docked wait (its step 4) exists:
   the per-leg ladder, the docked wait at each middle station, every station's hold (one
   origin-style reading per station after the first stop). Lane on the three-station fixture (T5.0b).
-- Step 7 (rung 3): 3b catch-up hop first (stations on one orbit out of step; the textbook phasing
+  BUILT 2026-12-23 and on (`StationLadder.NextStationWaitsEnabled`), never flown: exactly one further
+  station C round the same body, its reading and its hold (`StationNextLock`), and the docked wait at B
+  (`plan-one-wait-schedule.md` 4.4), and the ship's approach to live C (or, on a way back, to live A).
+  More than one further station is still flown as recorded.
+- Step 7 (rung 3): now `plan-route-catch-up-hop.md` (ruling of 2026-12-23); the rest of this item is the older idea.
+  3b catch-up hop first (stations on one orbit out of step; the textbook phasing
   sum, no Lambert): two added small burns, a synthesized phasing orbit, joins at both ends, a live
   departure from S, per-launch run length; then 3a, the bent transfer (one-planet Lambert, F3),
   with the solver thread's one-schedule design. Limit: extra delta-v at most max(10% of the
@@ -762,6 +768,9 @@ Also in 1.0.6 (owner, 2026-12-20 14:45Z; until then these were after 1.0.6):
   into propellant by the rocket equation over the carrier's recorded mass and engines, in the
   recorded propellant ratio, and charged to the route's source per run (a per-run addition to the
   `CostManifest` draw and its `RouteEventLog` row; held like any short source). Design pass first.
+  3b DESIGNED 2026-12-23, not built: `plan-route-catch-up-hop.md`. It repairs a drift of about 13 degrees
+  (1 Kerbin day of circling) to 36 degrees (30 laps) at 5 m/s; two owner questions are open there (how long a
+  catch-up may take, a source with no tank for the fuel). The 20% flight time proposal fits no phasing lap.
 
 Save format: step 2b adds the route's sparse ladder keys (4.6 item 4; additive, no format bump
 under `docs/dev/design-save-format-policy.md`; a save without them takes the first-build rule).
@@ -779,7 +788,7 @@ build; the Mission fields are runtime only. Step 7's per-run charge is the next 
 | LSD-7 | 3 | same | out of step: rung 4, no hold | green `2026-12-20_1124` |
 | LSD-8 | 3 | `bdock-redock-transfer-recorded` (`station-pair-lko` has no route flight) | warp across three runs = one jump of three start laps: same cycles, rungs, cargo | green `2026-12-20_1035` |
 | rung 2 lane | 4, 5 | new fixture (T5.0f `station-phasing-recorded`, from lane PHC-0) | free laps on a different-orbit pair | fixture committed (PHC-0 `2026-12-20_1335`); step 4 lane `LSD-11-route-extra-laps` live-proven `2026-12-22_0045`; step 5 built, its direct-hop flight green (PHC-1 `2026-12-22_0559`); its lane `LSD-12-route-direct-hop-laps` authored 2026-12-22 on the fixture `station-direct-recorded` harvested from it, first flight owed |
-| three-station lane | 6 | T5.0b fixture | per-leg ladder, docked wait at B | in 1.0.6 (owner 2026-12-20), not started |
+| three-station lane | 6 | T5.0b fixture | per-leg ladder, docked wait at B | in 1.0.6 (owner 2026-12-20), not started; T5.0b recorded 2026-12-23 by `STY-1-three-station-stay-record` (`station-trio-recorded`) |
 
 ## 10. Risks and unverified points
 

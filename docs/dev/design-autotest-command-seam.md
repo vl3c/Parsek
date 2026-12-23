@@ -1796,6 +1796,15 @@ the Trim window's rows; OK payload `action`, `route`, `name`, `match`, `count`,
 (`trim-source-missing`, `trim-not-eligible`). Both dirty nothing but the legibility cache
 (`trim` only).
 
+**`action=goto route=<sel>` and `action=watch route=<sel>` (added 2026-12-23, plan
+`docs/dev/plans/plan-routes-1-0-6.md` T5.5).** The route row's Go to and Watch buttons, through
+the press bodies the drawn buttons call. Refused `logistics-window-closed` while the Logistics
+window is closed, and `press-greyed <reason>` where the row draws the button greyed (Watch is
+live in flight only, while the route's ghost flies). Payload `action`, `route`, `name`, `match`,
+`status`, then `recording` (the recording whose mission the Missions tab opens on) or `watching`
+(read back after the press; a second press stops the watch and answers `false`). Closing line
+`Info` "routecommand complete action= route= name= match= status= recording=|watching=".
+
 **What v1 leaves for later:** `delete` / `dismiss` / `link` / cadence edits. Each is a
 separate production surface with its own confirmation dialog and none is on the
 create-and-run path this verb exists to unblock; all are additive under the seam's

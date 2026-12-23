@@ -31,6 +31,7 @@ namespace Parsek.Tests
         {
             "ParsekFlightGhostPositioner.BodyFixedPrimary.cs",
             "ParsekFlightGhostPositioner.Checkpoint.cs",
+            "ParsekFlightGhostPositioner.Circling.cs",
             "ParsekFlightGhostPositioner.Loop.cs",
             "ParsekFlightGhostPositioner.Orbit.cs",
             "ParsekFlightGhostPositioner.OrbitTailContinuity.cs",

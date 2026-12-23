@@ -346,6 +346,10 @@ namespace Parsek.TestCommands
                     case TestCommandRouteCommand.ActionSections:
                         RouteCommandSections(sel);
                         return;
+                    case TestCommandRouteCommand.ActionGoTo:
+                    case TestCommandRouteCommand.ActionWatch:
+                        RouteCommandRowPress(action, sel);
+                        return;
                     default: // ActionSetCadence (IsKnownAction already filtered the rest)
                         RouteCommandSetCadence(cmd, sel);
                         return;
@@ -570,6 +574,58 @@ namespace Parsek.TestCommands
                 Kv("cargoWindows", Int(set.CargoWindowIds.Count)));
             payload.AddRange(TestCommandRouteCommand.BuildSectionsPayloadBody(set.Rows));
             SetExecResult("OK", payload, null);
+        }
+
+        // ----- action=goto | watch -----
+
+        /// <summary>
+        /// The route row's Go to and Watch buttons, through the press bodies the drawn buttons
+        /// call (<c>LogisticsWindowUI.TryPressRouteGoTo</c> / <c>TryPressRouteWatch</c>). Refused
+        /// while the window is closed, and where the window draws the button greyed.
+        /// </summary>
+        private void RouteCommandRowPress(string action, RouteSelection sel)
+        {
+            Route route = sel.Route;
+            ParsekUI ui = ParsekUI.ActiveInstance;
+            LogisticsWindowUI window = ui != null ? ParsekWindowSet.Of(ui).GetLogisticsUI() : null;
+            if (window == null || !window.IsOpen)
+            {
+                ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "routecommand rejected reason={0} action={1} route={2}",
+                    TestCommandRouteCommand.LogisticsWindowClosedReason, action, route.Id ?? string.Empty));
+                SetExecResult("REJECTED", null, TestCommandRouteCommand.LogisticsWindowClosedReason);
+                return;
+            }
+
+            bool isWatch = action == TestCommandRouteCommand.ActionWatch;
+            string recordingId = string.Empty;
+            bool watching = false;
+            bool pressed = isWatch
+                ? window.TryPressRouteWatch(route, out watching, out string greyed)
+                : window.TryPressRouteGoTo(route, out recordingId, out greyed);
+            if (!pressed)
+            {
+                ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "routecommand rejected reason={0} action={1} route={2} greyed='{3}'",
+                    TestCommandRouteCommand.PressGreyedReason, action, route.Id ?? string.Empty, greyed));
+                SetExecResult("REJECTED", null,
+                    TestCommandRouteCommand.PressGreyedReason + " " + (greyed ?? string.Empty));
+                return;
+            }
+
+            string resultKey = isWatch ? "watching" : "recording";
+            string result = isWatch ? Bool(watching) : recordingId ?? string.Empty;
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                "routecommand complete action={0} route={1} name='{2}' match={3} status={4} {5}={6}",
+                action, route.Id ?? string.Empty, route.Name ?? string.Empty,
+                sel.MatchKind ?? "<none>", route.Status, resultKey, result));
+            SetExecResult("OK", Payload(
+                Kv("action", action),
+                Kv("route", route.Id ?? string.Empty),
+                Kv("name", route.Name ?? string.Empty),
+                Kv("match", sel.MatchKind ?? string.Empty),
+                Kv("status", route.Status.ToString()),
+                Kv(resultKey, result)), null);
         }
 
         // ----- action=rescan -----
