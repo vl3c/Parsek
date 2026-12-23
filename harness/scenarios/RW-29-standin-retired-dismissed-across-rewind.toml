@@ -50,11 +50,13 @@ id = "RW-29-standin-retired-dismissed-across-rewind"
 # EVA-24's host keeps Jeb held by its older flight for good, so neither can host this; (2) every
 # wait is WarpToUT to an explicit UT; (3)-(5) no dwell, burn or coast; (6) retry once; (7) count
 # exact, derived; (8) nightly, about 4 min expected; (9) flight_efficiency.py owed on the first
-# green flight. No pointer or hover step, so it flies on a leased copy.
+# green flight. No pointer or hover step, so it flies on a leased copy. (10) stock-tree, not stock-minimal:
+# that install's tech tree mods move the Jumping Flea's pod and parachute out of `start`, the only
+# node this host owns, and stock then refuses the launch.
 
 tier = "nightly"
 description = "A stand-in who flew a committed mission is retired, not deleted, and can be dismissed for good: on career-earned-ksc Jeb's pad flight is committed, recovered and rewound, his stand-in Debwig Kerman flies the next one, and when Jeb is home again Debwig stays on the roster as a retired stand-in outside the crew count; he is dismissed, comes back as Jeb's stand-in after a rewind to before that, leaves again on the dismissal's date, and stays gone through a save and a load."
-instanceProfile = "stock-minimal"
+instanceProfile = "stock-tree"
 tags = ["RW-29", "career", "kerbals", "stand-in", "kerbal-dismissal", "rewind-to-launch",
         "ksc-marker", "editor-route", "stock-ui", "timeline-ops"]
 
