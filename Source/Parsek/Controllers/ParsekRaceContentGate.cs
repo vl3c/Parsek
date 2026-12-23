@@ -17,7 +17,7 @@ namespace Parsek
         internal const string SourceDialog = "dialog";
         internal const string SourceSeam = "seam";
         internal const string LockId = "ParsekRaceContent";
-        private const string DialogName = "ParsekRaceContentWarning";
+        private const string QuestionName = "ContentWarning";
         private const string Tag = "Race";
 
         // The game whose start goes on without a question, and the automation seam's answer: each only
@@ -137,7 +137,7 @@ namespace Parsek
         private static void ShowDialog(string text, Action goOn, Action cancel)
         {
             InputLockManager.SetControlLock(ControlTypes.MAIN_MENU, LockId);
-            PopupDialog window = RaceSetupDialog.SpawnQuestion(DialogName, text, RaceSetupText.UnscoredTitle, RaceSetupText.UnscoredYes,
+            PopupDialog window = RaceSetupDialog.SpawnQuestion(QuestionName, text, RaceSetupText.UnscoredTitle, RaceSetupText.UnscoredYes,
                 goOn, cancel, RaceSetupDialog.Width);
             // A lock left behind by a window that a mod closed would keep the menu dead.
             window.onDestroy.AddListener(Unlock);

@@ -9,7 +9,7 @@ namespace Parsek
     /// <summary>The Join pages (multiplayer plan R1-17).</summary>
     internal partial class RaceSetupDialog
     {
-        private const string StartOverName = "ParsekRaceSetupStartOver";
+        private const string StartOverName = "SetupStartOver";
 
         private readonly RaceJoinForm join = new RaceJoinForm();
         internal string joinAnswer = " ";

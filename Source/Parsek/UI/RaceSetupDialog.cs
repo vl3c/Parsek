@@ -76,7 +76,9 @@ namespace Parsek
         private const string Tag = "StartNew";
         internal const string LockId = "ParsekRaceSetup";
         internal const string NamePrefix = "ParsekRaceSetup";
-        private const string UnscoredName = "ParsekRaceSetupUnscored";
+        /// <summary>Before the name of each question, which its caller gives without it: how <c>UiAction op=dialog</c> finds it.</summary>
+        private const string QuestionPrefix = "ParsekRace";
+        private const string UnscoredName = "SetupUnscored";
         private const string ChoiceSource = "dialog";
 
         internal const string NotAvailable = "Not available yet.";
@@ -363,8 +365,8 @@ namespace Parsek
             {
                 new DialogGUIButton(yes, () => onYes(), true), new DialogGUIButton(CancelText, () => onNo(), true),
             };
-            PopupDialog question = SpawnWhole(width > 0f ? new MultiOptionDialog(name, text, title, null, width, buttons)
-                : new MultiOptionDialog(name, text, title, null, buttons), null, window =>
+            PopupDialog question = SpawnWhole(width > 0f ? new MultiOptionDialog(QuestionPrefix + name, text, title, null, width, buttons)
+                : new MultiOptionDialog(QuestionPrefix + name, text, title, null, buttons), null, window =>
                 {
                     // Names in it stand as they were typed.
                     foreach (TextMeshProUGUI label in window.GetComponentsInChildren<TextMeshProUGUI>(true))

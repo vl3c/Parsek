@@ -157,9 +157,10 @@ namespace Parsek.Tests
                 "if (route == LoadRoute.NoVesselSpaceCenter)",
                 "NewSaveStarter.PrepareSpaceCenterStart(game, save);",
                 "ParsekLog.Info(Tag,",
-                "StartLoadedGame(game)",
+                "StartLoadedGame(game, playUnscored)",
             };
-            Assert.Contains("game.Start();", Body(seam, "private bool StartLoadedGame(Game game)", "\n        }"));
+            Assert.Contains("ParsekRaceContentGate.StartForSeam(playUnscored, game.Start);",
+                Body(seam, "private bool StartLoadedGame(Game game, bool playUnscored)", "\n        }"));
             foreach (string call in new[] { calls[0], calls[2], calls[4] })
                 Assert.Equal(1, Count(body, call));
             int from = body.IndexOf("if (route == LoadRoute.Failed)", StringComparison.Ordinal);
