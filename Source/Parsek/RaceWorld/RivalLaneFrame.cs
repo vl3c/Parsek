@@ -196,6 +196,9 @@ namespace Parsek
         /// <summary>How many flights were begun.</summary>
         internal int Opened { get; private set; }
 
+        /// <summary>The last frame had no flight to open, or was past what a scene opens.</summary>
+        internal bool Idle { get; private set; }
+
         /// <param name="begin">Starts to open a flight and returns its steps, one per call, which answer
         /// whether there is another. The last one leaves the flight with its payload or unplayable.</param>
         internal RivalOpenQueue(Func<RivalFlight, Func<bool>> begin)
@@ -209,7 +212,8 @@ namespace Parsek
         /// </summary>
         internal void Tick(IReadOnlyList<RivalFlight> flights, double ut, double leadSeconds, Func<string, bool> isShown)
         {
-            if (opening == null && !Choose(flights, ut, leadSeconds, isShown))
+            Idle = opening == null && !Choose(flights, ut, leadSeconds, isShown);
+            if (Idle)
                 return;
             bool more = false;
             try

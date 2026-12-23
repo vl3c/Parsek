@@ -92,7 +92,7 @@ namespace Parsek
                 lane = new ParsekFlightPlaybackLane(this, this, RecordingPlaybackCatalog.None);
                 positioner = new ParsekFlightGhostPositioner(host, lane);
                 engine = new GhostPlaybackEngine(positioner, new DiagnosticsSink(), spawnBudget,
-                    RecordingPlaybackCatalog.None, styleSource: styles)
+                    RecordingPlaybackCatalog.None, buildOptionsSource: styles, styleSource: styles)
                 {
                     ResolvePlaybackDistanceOverride = positioner.ResolvePlaybackDistanceForEngine,
                     ResolvePlaybackActiveVesselDistanceOverride = positioner.ResolvePlaybackActiveVesselDistanceForEngine,
@@ -142,8 +142,9 @@ namespace Parsek
 
         internal bool IsStopped => stopped;
 
-        /// <summary>How many flights were begun to be opened.</summary>
-        internal int Opened => opens.Opened;
+        internal RivalOpenQueue Opens => opens;
+
+        internal RivalGhostRoom Room => room;
 
         internal RivalLaneVerdict VerdictOf(int slot) => verdicts[slot];
 
@@ -184,7 +185,7 @@ namespace Parsek
                 if (room.Refused > 0)
                     ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "ghost-room", string.Format(CultureInfo.InvariantCulture,
                         "no room for more ghosts: refused={0} own={1} rivals={2} max={3}", room.Refused, own, rivals,
-                        RivalGhostRoom.MaxGhosts));
+                        room.Max));
                 CountCost((Stopwatch.GetTimestamp() - begin) * 1000.0 / Stopwatch.Frequency, Time.realtimeSinceStartup);
             }
             catch (Exception ex)

@@ -13,7 +13,8 @@ namespace Parsek.InGameTests
     {
         // Written before the first run, from spike S11: a ghost of a 73-part ship near the player costs
         // 0.44 ms of Parsek's own step when many stand. The base is for looking through 600 flights. A run
-        // may lower these, never raise them.
+        // may lower these, never raise them. The first run (2026-12-23, H15's save, the PC at 92 to 98 % of its
+        // processor, the lane still opening flights): 1.746 ms with 24 ghosts.
         private const double CostMsPerGhost = 0.5;
         private const double CostMsBase = 1.0;
 
@@ -51,12 +52,12 @@ namespace Parsek.InGameTests
                 double giveUp = Time.realtimeSinceStartup + SettleSeconds;
                 double steadySince = Time.realtimeSinceStartup;
                 var before = new int[4];
-                while (Time.realtimeSinceStartup - steadySince < 1.0 && Time.realtimeSinceStartup < giveUp)
+                while ((!lane.Opens.Idle || Time.realtimeSinceStartup - steadySince < 1.0) && Time.realtimeSinceStartup < giveUp)
                 {
                     ParsekFlightRivalLane.Drive(ref lane, host, race, ut, null);
                     InGameAssert.IsFalse(lane.IsStopped, "The lane must not stop");
                     int standing = lane.Engine.CountBuiltGhosts(andBuilding: false);
-                    int[] now = { lane.Opened, OpenFlights(lane), lane.Map.Count, standing };
+                    int[] now = { lane.Opens.Opened, OpenFlights(lane), lane.Map.Count, standing };
                     if (!now.SequenceEqual(before) || lane.Engine.CountBuiltGhosts(andBuilding: true) != standing)
                         steadySince = Time.realtimeSinceStartup;
                     before = now;

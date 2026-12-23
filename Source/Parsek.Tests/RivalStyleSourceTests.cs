@@ -67,6 +67,22 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void EveryKerbalOfARival_IsBuiltInTheRivalsLook()
+        {
+            var looks = new Dictionary<string, StandingLook>
+            {
+                [store.Flights[0].Header.PlayerId] = new StandingLook { DisplayName = "Ana", Look = 1 },
+            };
+            var ana = new RivalStyleSource(looks);
+            GhostBuildOptions options = ana.OptionsFor(0, store.Flights[0]);
+
+            Assert.Same(options, ana.OptionsFor(1, store.Flights[1]));
+            Assert.Equal(1, Assert.IsType<RaceLookDresser>(options.Dresser).Look);
+            Assert.Null(ana.OptionsFor(2, store.Flights[2]));
+            Assert.Null(ana.OptionsFor(0, new Recording { RecordingId = "a1" }));
+        }
+
+        [Fact]
         public void NoStyle_ForTheOwnRecordings_AndForAPlayerWithoutALook()
         {
             Assert.Null(styles.StyleFor(0, new Recording { RecordingId = "a1" }));

@@ -334,7 +334,7 @@ namespace Parsek.InGameTests
             return made;
         }
 
-        /// <summary>The same for some rivals, each with everything this save shares.</summary>
+        /// <summary>The same for some rivals, each with everything this save shares and with the next look.</summary>
         private static bool MakeRivalCaches(string scratch, IRaceFolder folder, int count, out List<string> playerIds,
             out List<string> shortIds, out string why)
         {
@@ -349,7 +349,7 @@ namespace Parsek.InGameTests
                 string shortId = RaceIds.ShortId(playerId, shortIds);
                 playerIds.Add(playerId);
                 shortIds.Add(shortId);
-                if (!ShareInto(folder, playerId, out why))
+                if (!ShareInto(folder, playerId, i % RaceLookTable.LookCount, out why))
                     return false;
                 Directory.Move(Path.Combine(scratch, "own"), Path.Combine(scratch, "rivals", shortId));
                 index += RivalCache.NodeRival + "\n{\n" + RaceLinkCodec.KeyPlayerId + " = " + playerId + "\n"
@@ -372,7 +372,7 @@ namespace Parsek.InGameTests
         }
 
         /// <summary>The real export of the loaded save, in one go, into another folder than the save's.</summary>
-        private static bool ShareInto(IRaceFolder folder, string playerId, out string why)
+        private static bool ShareInto(IRaceFolder folder, string playerId, int look, out string why)
         {
             var memory = new SyncMemory();
             var source = new RaceExportSource(memory.Files, ParsekRaceBoot.GravParameterOf);
@@ -380,7 +380,7 @@ namespace Parsek.InGameTests
             var inputs = new SyncInputs
             {
                 PlayerId = playerId, RaceFormat = RaceFormat.Current, Memory = memory, Mirror = OwnMirror.Scan(folder, playerId),
-                Look = new StandingLook { DisplayName = "Rival" },
+                Look = new StandingLook { DisplayName = "Rival", Look = look },
             };
             SyncResult result = RaceSync.Run(ports, inputs);
             if (result.Outcome == SyncOutcome.Deriving)
