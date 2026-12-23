@@ -5,8 +5,8 @@ flown green on 2026-12-22 on the install `modded-parts`: rank 1 (TweakScale Resc
 rank 4, rank 5 and rank 7 (todo KPBS-BASE-MODULES). Rank 3 (RealChute) built 2026-12-20: its part
 lanes flew 2026-12-21, a recorded flight is owed. Owner's go of 2026-12-22: the rest of the list
 except Textures Unlimited and the procedural parts; in work since 2026-12-23 (ranks 2, 4 Station
-Science, 6, 8, 9, 10 and 11), all done 2026-12-23. Left: Textures Unlimited of
-rank 11 and rank 12. The ranking below is the owner's order of 2026-12-16 (13:46Z to
+Science, 6, 8, 9, 10 and 11), all done 2026-12-23. Owner's go of 2026-12-23 for rank 12, all three mods, built the same day
+(todo PROCEDURAL-PART-SUPPORT). Left: Textures Unlimited of rank 11. The ranking below is the owner's order of 2026-12-16 (13:46Z to
 13:56Z); the per-mod gaps of the rows not yet built are read from Parsek's code and notes plus the mods' public pages, and are
 not yet checked in the mods' source or in game. Working copy of the same list:
 https://claude.ai/artifact/CzNgq5CMoBiUfzQ3iweqVF
@@ -16,7 +16,7 @@ https://claude.ai/artifact/CzNgq5CMoBiUfzQ3iweqVF
 - "we will stay close to the stock systems, so KIS we will not support".
 - Infernal Robotics goes lower: "stock has robotics".
 - Procedural parts mods go to the bottom: "not worth the investment unless really requested
-  by players".
+  by players". Lifted by the owner 2026-12-23 ("All three mods").
 - Order: the KAS check higher, SCANsat middle towards the end, Waterfall plumes on replays in
   the middle ("we might need to do"), texture recolouring at the bottom, small and medium jobs
   at the top; DMagic and Station Science at rank 4.
@@ -70,7 +70,7 @@ Downloads are CKAN lifetime totals (section 6).
 | 9 | SCANsat | 1.45M | Built and flown green 2026-12-23 (scanners unfold on replays; after a rewind each part of a map returns on the date it was scanned) | Small for the scanners; large for the maps |
 | 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Built and flown green 2026-12-23: servos move on replays with everything they carry. The legacy version is not covered | Medium |
 | 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | DONE for B9 textures (2026-12-22), Firespitter and Interstellar Fuel Switch (flown 2026-12-23): replays draw the picked look. Textures Unlimited still shows the default | Large for Textures Unlimited, not picked |
-| 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | Replays draw the part's default shape, not the tank, fairing or wing the player built | Medium to hard each; only if players ask |
+| 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | DONE, flown 2026-12-23, lanes PP-49 and PP-50 (replays draw the tank, booster, fairing or wing the player built, by running the mod's own shape code on a hidden copy of the part); gaps in the compatibility notes | Medium each |
 
 Not ranked, candidates only (parked 2026-12-22): the career mods Contract Configurator (contracts
 across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown) and Strategia.
@@ -145,7 +145,8 @@ across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown) an
     `GhostVisualBuilder.Fairings.cs` does for stock fairings; the mod code usually expects a
     live part), by redoing its maths in Parsek, or by saving the built mesh in the recording
     (bigger files and a save format addition; the old `.pcrf` ghost geometry sidecar was
-    retired). Procedural Parts and Procedural Fairings medium, B9 Procedural Wings hard.
+    retired). Built 2026-12-23 the first way, on a hidden copy of the
+    part, for all three mods (todo PROCEDURAL-PART-SUPPORT).
 
 ## 5. Left out or only noted
 

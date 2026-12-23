@@ -328,7 +328,7 @@ namespace Parsek.TestCommands
             ConfigNode subject = GhostCoOrbitalRig.AuthorPartNode(info, ids[0], 0, Vector3.zero,
                 attachments.Count > 0 ? attachments : null, wc.RealVariant, null);
             if (light) AddCharge(subject);
-            PartParityCaseAuthoring.AuthorScale(subject, info.partPrefab, wc.SkinOption, wc.CaseId);
+            PartParityCaseAuthoring.AuthorSize(subject, info, wc.SkinOption, wc.CaseId);
             AuthorStowedPose(subject, info, run.Option);
             parts.Add(subject);
             for (int i = 0; i < nodes.Count; i++)
