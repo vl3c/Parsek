@@ -31,14 +31,8 @@ namespace Parsek
             completedEventFired.Add(index);
             earlyDestroyedDebrisCompleted.Add(index);
 
-            if (ghostActive)
-            {
-                // P9 Y6, owner ruling Q1 (b): debris that dies in the sea splashes instead of exploding.
-                EvaluateGhostSplashAtEnd(index, traj, state, explosionUT,
-                    GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: true);
-                TriggerExplosionIfDestroyed(state, traj, index, ctx.warpRate);
-            }
-
+            // Queued with the marks, before the ending effects: an effect that throws leaves the
+            // slot marked completed, so a completion queued after it would never be sent (todo GPE2-5).
             deferredCompletedEvents.Add(new PlaybackCompletedEvent
             {
                 Index = index,
@@ -50,6 +44,14 @@ namespace Parsek
                 LastPoint = hasPointData ? traj.Points[traj.Points.Count - 1] : default,
                 CurrentUT = ctx.currentUT
             });
+
+            if (ghostActive)
+            {
+                // P9 Y6, owner ruling Q1 (b): debris that dies in the sea splashes instead of exploding.
+                EvaluateGhostSplashAtEnd(index, traj, state, explosionUT,
+                    GhostPlaybackLogic.ShouldSuppressVisualFx(ctx.warpRate), allowTransientEffects: true);
+                TriggerExplosionIfDestroyed(state, traj, index, ctx.warpRate);
+            }
 
             ParsekLog.Info("Engine",
                 $"Early debris completion: ghost #{index} \"{traj.VesselName}\" " +
