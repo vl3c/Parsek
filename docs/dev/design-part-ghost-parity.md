@@ -2,8 +2,11 @@
 
 Working with the tool (lanes, regenerating and viewing the pictures, what is safe to delete): `harness/partparity/README.md`.
 
-Status: DRAFT rev 2, 2026-11-21, not built; the P0 capture spike flew green on both installs the
-same day (Appendix B). Rev 1 was reviewed by two clean-context reviewers
+Status: BUILT and in use since 2026-11-22. Phases P0 to P8 have flown; the lanes for stowed parts
+(PP-1, PP-2), states (PP-3, PP-4), stock plumes (PP-7) and motion (PP-14, PP-15) are armed. Of P9,
+reentry and splash have flown (FXC-1, SPL-1); the dust and burst lane PP-12 is not green yet and FXC-2
+was not made. `docs/dev/autotest-status.md` holds the state of every lane. The sections and appendices
+below keep the plan text they were built from. Rev 1 was reviewed by two clean-context reviewers
 (Opus 5.5 high, Fable 5.2 high); rev 2 folds their findings in (disposition table in Appendix A).
 Third picture system, beside the GUI census (`design-gui-tree-dump.md`, `design-gui-mirror.md`) and
 the map pictures (`design-map-geometry-dump.md`, `design-map-mirror.md`).
@@ -974,10 +977,10 @@ summary; per-case Verbose lines; Warn for a setup fault.
 | P3 (DONE 2026-11-22, Appendix C) | All skins, tags, skin proof, structural diff; harvest leg; `partparity.py` row; lanes PP-1 / PP-2 report-only. C# half BUILT (not flown): `skins=all` enumerates every `ModulePartVariants` VARIANT and every `ModuleB9PartSwitch` SUBTYPE one module at a time (3.2), B9 authored as `moduleID` + `currentSubtype`, the full skin proof (`requested` / `real` / `snapshot` / `ghost`) through the new `GhostBuildResult.TryGetAppliedSkin` record (IL proof: insertions only, 11), flags `skin-mismatch` / `skin-not-modelled:b9`, per-step `skin cases:` counts. Finding: the ghost builder applies no B9 subtype, so every B9 case reads `skin-not-modelled:b9`. Harness half (verifier row, lanes) separate. Harness half BUILT 2026-11-21 (5.1, 6, 10: the harvest leg, the row with its three instrument gates and the Python recompute, PP-1 widened and PP-2 authored); status in `autotest-status.md`. Flown 2026-11-22: PP-1 `2026-11-22_0033` and PP-2 `2026-11-22_0045` PASS attempt 1 after two reading pairs; 16 ghost defects fixed (PRs #2745, #2749), the detector re-ruled, 4 report-only fails left (todo GHOST-PARITY-RESIDUALS-2026-11-22). | First full reading run on both installs; thresholds re-pinned; findings filed. |
 | P4 | Viewer (8). BUILT 2026-11-21, not yet read by the owner on a full sweep: one continuous page grouped part > skin > view, REAL / GHOST / DIFFERENCE per view with fixed identity colours, verdicts and trigger lines from `partparity.py` only, flagged parts first, filters verdict / source / search, controls in their own section, the sweep header with partparity's gates, regression mode, cross-profile links, a lazy build for about 1500 cases; run on the P2 directory `pp1-2026-11-21-p2`. Finding: the manifest's `profile` reads `..` (8). The full sweeps it is meant for exist since 2026-11-22 (`2026-11-22_0033` / `_0045`, Appendix C). | Owner reads the full stock + ReStock site. |
 | P5 (DONE 2026-11-23, Appendix F) | Baseline + accepted list; gate armed after a second matching reading run. BUILT: `partparity.gate_sweep` (10), `harness/partparity/baseline-<profile>.json` for all six labels, `accepted.toml` (72 entries), `part_parity_baseline.py`, the viewer's `--pinned` mode (8), the real-vs-real control's noise allowance (4.5). PP-1 to PP-4 armed; PP-5 / PP-6 report-only (canopy airflow). | A deliberately broken ghost (mutation) reds the armed lane. |
-| P6 | States and contexts (9.1); FGV configurations migrated. PLANNED 2026-11-22 (Appendix D, rev 2): 12 transformation families, two ghost routes per state case, the jettison node contexts, chutes deployed for real in the air near KSC, the FGV fairing contexts, new report-only lanes PP-3 / PP-4 (orbit) and PP-5 / PP-6 (air). | Chute and deployables covered: every in-scope state case on both installs has a sidecar or a recorded setup fault, the state controls behave, the press gate holds, the owner reads stowed and deployed side by side. |
-| P7 | Animation strips + GIF / APNG (9.2). PLANNED 2026-11-26 (Appendix H, rev 1): motion cases for the P6 families reached by motion plus servos and control surfaces; the real clip live, frames every T / 8 from the press, the ghost primed afterwards at each real frame's UT (same time) and at the same progress; timing measures (lag, duration ratio, curve shape, snap, steps) judged, per-frame pictures report-only; timing controls (real-vs-real, slowed and late ghosts); new report-only lanes PP-14 / PP-15 and an air label in PP-5 / PP-6; four motion defects read from the code (H.6). | Antennas, panels, robotics scrubbed in lock-step. |
-| P8 | Plumes and FX (9.3). PLANNED 2026-11-22 (Appendix E, rev 2): engine plumes and smoke, RCS puffs (the ghost's all-nozzle firing a known difference, owner ruling R4), engine and RCS glow (body atlas), `ModuleAnimateHeat` glow, the light a lamp casts on a plate; stochastic effects compared as accumulated coverage and colour from 8-bit tiles with split-half convergence and broken-plume controls; Waterfall cases reference-only; a Waterfall-free `modded-restock` profile; new report-only lanes PP-7 / PP-8 / PP-9 (orbit), PP-10 and a jet label in PP-5 / PP-6 (air); a later flight-camera reentry reference lane (R1). | Engine plumes compared on stock and on ReStock without Waterfall; reference-only on Waterfall: every in-scope FX case on every install has a sidecar or a recorded setup fault, the FX controls behave, the owner reads real and ghost plumes side by side. |
-| P9 | Effects Parsek builds itself. PLANNED 2026-11-26 (Appendix G, rev 1): explosions (stock FXMonger on both sides and Parsek's stand-ins), the decouple / joint-break puff, launch dust against stock `ModuleSurfaceFX`, reentry fire, glow and char against stock `AerodynamicsFX` and blackbody; bursts sampled in time bins over repeated trials; rig lanes PP-11 / PP-12, flight lanes FXC-1 (reentry, splash) and FXC-2 (pad launch, crash), all report-only. | Every in-scope burst and dust case on stock-minimal and modded-restock has a sidecar or a recorded setup fault, the burst and dust controls behave, the owner reads the FXC reference pages. |
+| P6 | States and contexts (9.1); FGV configurations migrated. DONE (PP-3 / PP-4 armed, PP-5 / PP-6 report-only; Appendix D): 12 transformation families, two ghost routes per state case, the jettison node contexts, chutes deployed for real in the air near KSC, the FGV fairing contexts, new report-only lanes PP-3 / PP-4 (orbit) and PP-5 / PP-6 (air). | Chute and deployables covered: every in-scope state case on both installs has a sidecar or a recorded setup fault, the state controls behave, the press gate holds, the owner reads stowed and deployed side by side. |
+| P7 | Animation strips + GIF / APNG (9.2). DONE (PP-14 / PP-15 armed 2026-12-04; Appendix H): motion cases for the P6 families reached by motion plus servos and control surfaces; the real clip live, frames every T / 8 from the press, the ghost primed afterwards at each real frame's UT (same time) and at the same progress; timing measures (lag, duration ratio, curve shape, snap, steps) judged, per-frame pictures report-only; timing controls (real-vs-real, slowed and late ghosts); new report-only lanes PP-14 / PP-15 and an air label in PP-5 / PP-6; four motion defects read from the code (H.6). | Antennas, panels, robotics scrubbed in lock-step. |
+| P8 | Plumes and FX (9.3). DONE (PP-7 armed 2026-11-27, PP-8 to PP-10 report-only; Appendix E): engine plumes and smoke, RCS puffs (the ghost's all-nozzle firing a known difference, owner ruling R4), engine and RCS glow (body atlas), `ModuleAnimateHeat` glow, the light a lamp casts on a plate; stochastic effects compared as accumulated coverage and colour from 8-bit tiles with split-half convergence and broken-plume controls; Waterfall cases reference-only; a Waterfall-free `modded-restock` profile; new report-only lanes PP-7 / PP-8 / PP-9 (orbit), PP-10 and a jet label in PP-5 / PP-6 (air); a later flight-camera reentry reference lane (R1). | Engine plumes compared on stock and on ReStock without Waterfall; reference-only on Waterfall: every in-scope FX case on every install has a sidecar or a recorded setup fault, the FX controls behave, the owner reads real and ghost plumes side by side. |
+| P9 | Effects Parsek builds itself. PARTLY DONE (FXC-1 and SPL-1 flown, PP-12 not green, FXC-2 not made; Appendix G): explosions (stock FXMonger on both sides and Parsek's stand-ins), the decouple / joint-break puff, launch dust against stock `ModuleSurfaceFX`, reentry fire, glow and char against stock `AerodynamicsFX` and blackbody; bursts sampled in time bins over repeated trials; rig lanes PP-11 / PP-12, flight lanes FXC-1 (reentry, splash) and FXC-2 (pad launch, crash), all report-only. | Every in-scope burst and dust case on stock-minimal and modded-restock has a sidecar or a recorded setup fault, the burst and dust controls behave, the owner reads the FXC reference pages. |
 
 ## 13. Open questions
 
@@ -1164,7 +1167,7 @@ both flag counts, the Warn line, the event gate) are unflown: they change no ver
 
 ## Appendix D. P6 plan: deployed state cases (rev 2, 2026-11-22)
 
-Status: PLAN, not built. Rev 1 was reviewed by one clean-context reviewer; rev 2 folds in its ten
+Status: BUILT, PP-3 / PP-4 armed. The text is the plan. Rev 1 was reviewed by one clean-context reviewer; rev 2 folds in its ten
 merge-blocking findings and three omissions (D.11) and the owner rulings below. P6 adds the
 `state` axis of 3.3: every part that transforms is compared with its ghost in the transformed state
 (deployed, open, lit, semi / full canopy, jettisoned), beside the existing stowed case. Stowed stays
@@ -2063,7 +2066,7 @@ fit: PP-3 keeps its 2 steps (960 s against about 540 s), PP-4 its 3 (the third a
 controls ok, press ok, complete, recompute 0 mismatches. Findings: `docs/dev/todo-and-known-bugs.md`
 (PARTPARITY-STATE-SWEEP-FINDINGS-2026-11-22 and the entries it names). S8 (D.1 "FGV contexts")
 adds the 13 FGV cases to both orbit lanes' plans (`contexts=none` includes the `fgv` class), about
-45 s more per lane at the measured rate; PP-3 / PP-4 have not flown with them yet.
+45 s more per lane at the measured rate.
 
 Instrument round (2026-11-22, branch `parity-instrument-fixes`: the tracker cap and still rule per
 `trackingSpeed`, the animation-group clip wait and `auto-deploy`, the light fade settle, the canopy
@@ -2136,7 +2139,7 @@ flights, not the owner: if the chute canopy window of D.4 (3 deg, 4 s) captures 
 
 ## Appendix E. P8 plan: visual effects (rev 2, 2026-11-22)
 
-Status: PLAN, not built. Rev 1 was reviewed by one clean-context reviewer; rev 2 folds in its
+Status: BUILT and flown, PP-7 armed. The text is the plan. Rev 1 was reviewed by one clean-context reviewer; rev 2 folds in its
 nine blocking findings and four omissions (E.11) and the owner rulings below. The E0 spike
 (E.12, flown 2026-11-22) answered U1 to U10; the plan text below already carries the changes it
 forced, each marked "(E0 Un)". P8 compares the
@@ -2174,7 +2177,8 @@ Owner rulings, 2026-11-22:
 - R5 (reentry). Yes to a vessel-scale reentry reference lane photographed from the flight
   camera, AFTER the P8 core (E.9 piece R1).
 - R6 (Waterfall-free profile). Yes to a modded profile without Waterfall and its config packs,
-  so ReStock's own plumes are judged (E.6). The Waterfall install's cases stay reference-only.
+  so ReStock's own plumes are judged (E.6). The Waterfall install's cases were reference-only
+  until 2026-12-23.
 
 Three facts shape the plan:
 
@@ -3290,6 +3294,13 @@ the sidecar carried it. Definitions, which a Python recompute transcribes:
 
 ### E.6 Waterfall installs and the Waterfall-free profile
 
+SUPERSEDED 2026-12-23 for the engine and RCS cases (owner go 2026-12-22, todo GHOST-WATERFALL-PLUMES):
+a ghost now draws the part's own Waterfall plume, so the sweep writes `fx.reference = null` and those
+cases are judged like any other. The analyzer still reads `reference` in older sweeps. During the
+warm-up and the samples the driver runs the plume pass on the case's ghosts every frame
+(`PartParityFxDriver.AdvanceWaterfallPlumes`), as playback does. The profile and the rest of this
+section stand. What follows is the rule as it was:
+
 Owner ruling 2026-11-21 (todo RESTOCK-GHOST-SKIRT-AND-CHUTE): no Waterfall on ghosts. On
 modded-compat the real plume of every Waterfall-patched engine and RCS part is Waterfall meshes,
 and the ghost shows the particles `WaterfallCompat` / `PristinePartFxResolver` /
@@ -3873,7 +3884,8 @@ too, a ghost that flickers between its two halves has its fails held at `warn` a
 
 ## Appendix G. P9 plan: effects Parsek builds itself (rev 1, 2026-11-26)
 
-Status: PLAN, not built, nothing flown. The owner (2026-11-26) asked for the parity comparison to
+Status: BUILT, partly flown (FXC-1 and SPL-1 green, PP-12 not yet, FXC-2 not made). The text is the
+plan; the "as built" notes in G.7 and G.10 say what was built. The owner (2026-11-26) asked for the parity comparison to
 cover the effects Parsek draws itself, explosions and reentry fire first: "I would like if they
 looked like stock". P8 (Appendix E) compares a part's OWN EFFECTS (plumes, smoke, RCS, heat clips,
 lamps). P9 compares what Parsek builds, substitutes or triggers on a ghost when stock would draw
@@ -3899,8 +3911,8 @@ world-space particles is to be re-read on that build.
 ### G.1 Inventory
 
 Every effect a ghost draws that is not the stock part's own EFFECTS, with what stock draws in the
-same situation. "Differs" is read from the code, not flown; G.8 lists the ones that look wrong
-already.
+same situation. Rows 1 to 8 are as read on 2026-11-26, before the fixes Y1 to Y5 and Y7: G.8 and the
+"as built" notes in G.7 say what a ghost draws now.
 
 | # | Ghost effect | Built / triggered at | When the ghost draws it | Stock in the same situation | Differs (from reading) |
 | --- | --- | --- | --- | --- | --- |
@@ -3912,9 +3924,10 @@ already.
 | 6 | Reentry fire | `GhostVisualBuilder.TryBuildReentryFx` (`HeatAndReentryFx.cs:582`): mesh-surface additive particles (world space, 0.1 to 0.35 s) + an additive shell redrawn 4 times behind the ghost with `Graphics.DrawMesh` | `ComputeReentryIntensity` (`HeatAndReentryFx.cs:1083`) above 0.02, from the ghost's surface speed, `body.GetDensity` at its altitude and Mach | `AerodynamicsFX`, from the ACTIVE vessel's conditions but drawn on whatever the camera sees near it (below): `FxScalar = min(1, (0.5 d' v^3.5 - p0) / (5 p0))`, `p0 = 8e6`, `d' = 0.0091 rho^0.5 + 0.09 rho^2` (faded toward 0 below rho 0.0015); colour and length blend from condensation (white) to plasma (orange) by `state = InverseLerp(2.5, 3.75, Mach)`; in air thinner than 0.25 kg/m3 the condensation share fades (`FxScalar *= Lerp(a, 1, state)`, `a = (rho - 0.0875) / 0.1625`, 0 below 0.0875), so there stock too is dark below Mach 2.5; drawn by `FXCamera`, a camera parented to the flight camera that re-renders what it sees with replacement shaders extruded along the active vessel's -velocity, so a staged booster or any other part in view near the camera wears the same fire, plus an `fxLight` lighting the vessel | the intensity curve is not stock's (G.8); no light |
 | 7 | Reentry glow | Layer A of the same build (`CollectReentryGlowMaterials`, `ReentryFx.cs` `DriveReentryLayers`): every non-heat-managed material's emissive pushed toward a hot colour above `ReentryLayerAThreshold` | the same intensity | blackbody glow of every hot part of ANY loaded vessel: `_TemperatureColor` from `PhysicsGlobals.GetBlackBodyRadiation(skinTemperature)` above about 798 K, per part, from its own heating history | intensity-driven and uniform over the ghost, where stock is per part and lags the heating |
 | 8 | Ablator char | `GhostPlaybackLogic.ApplyColorChangerCharState` from the same intensity | the same intensity | `ModuleAblator`'s char colour changer from the ablator's own state (8 parts on stock-minimal, 12 modded) | intensity-driven, not ablation-driven |
-| 9 | (none) condensation / Mach effects | - | never: intensity is 0 below Mach 2.5 | `AerodynamicsFX` with `state < 1`: white condensation streaks whenever `FxScalar > 0` in air denser than 0.0875 kg/m3 (full strength above 0.25), on the active vessel | missing on the ghost (drawn since Y1: G.7 "Condensation as built") |
-| 10 | (none) water splash | - | never: no `FXMonger.Splash` call in `Source/Parsek` | `PartBuoyancy` calls `FXMonger.Splash` when a part enters water, sized by speed and part size | missing on the ghost |
+| 9 | Condensation (built 2026-11-28, Y1) | `GhostAeroFx`, G.7 "Condensation as built" | fast flight in dense air, by stock's own rule | `AerodynamicsFX` with `state < 1`: white condensation streaks whenever `FxScalar > 0` in air denser than 0.0875 kg/m3 (full strength above 0.25), on the active vessel | per ghost, from the ghost's own speed; stock uses the active vessel's |
+| 10 | Water splash (built 2026-11-28, Y6) | `GhostPlaybackEngine.Splash.cs`, G.10 | a ghost part enters water in the flight scene; none at the Space Center and none on rails warp (owner ruling 2026-11-28); at most 8 per frame | `PartBuoyancy` calls `FXMonger.Splash` when a part enters water, sized by speed and part size | the same stock effect, G.10 |
 | 11 | EVA jetpack puff | `GhostVisualBuilder.TryBuildEvaJetpackPlume` (`TransientFx.cs`): one local-space additive puff behind the pack, 300/s, 0.08 to 0.1 m, 0.2 s, alpha 0.7, plus a burst of 8 particles on each fresh thrust start (GHOST-EVA-JETPACK-PUFFS-INVISIBLE) | a recorded jetpack event (a thrust run of at least 0.2 s of game time, owner ruling 2026-12-20; shorter taps are not recorded) | `KerbalEVA`'s 12 thruster FXGroups (pitch, yaw, roll, x, y, z, each sign) latch every Update with the input, visual power 0.2 to 0.9 scaling each emitter's prefab size and lifetime; the prefab's 18 `fx_gasJet_*` emitters (15 groups) are 0.08 to 0.1 m, 0.2 s, 150/s, local space (H37 `S4 stock kerbal FX`, 2026-12-20) | one puff for every direction (rate set to two jets' worth); size, lifetime and rate match stock's emitters; the alpha and colour are Parsek's own (stock's jet material not measured) |
+| 12 | Broken wheel | `PartEventType.WheelBroken` / `WheelRepaired`, `GhostPlaybackLogic.PartEvents.cs` | a wheel broke or was repaired in the recording (owner ruling 2026-11-07) | `ModuleWheelDamage` hides the intact wheel and shows the part's broken one | the same swap |
 
 Not in P9: a replayed flag is a real stock `FlagSite` vessel (`GhostVisualBuilder.SpawnFlagVessel`,
 `ReplayedFlagCatchUp`), so stock draws it; the part's own EFFECTS, its heat clip and its lamps are
@@ -4602,7 +4615,7 @@ measured from its own atlas tile by the X3 transcription, so the recompute passe
 
 X7 as built (2026-12-11, todo PARTPARITY-REGEN-MODULE). One rig lane: PP-12
 (`harness/scenarios/PP-12-part-parity-burst-dust-stock.toml`, stock-minimal, operator,
-report-only, never flown), labels `pp12burst` (fx = explode, vessel-explode, burst-custom,
+report-only, flown once on 2026-12-11 and not green yet), labels `pp12burst` (fx = explode, vessel-explode, burst-custom,
 decouple, contexts = air, 2 run steps) and `pp12dust` (fx = dust, contexts = ground, 4 run
 steps), controls on, 480 s per step, `budgetSeconds = 4000`; step counts come from the throwaway
 P9-burst-dust flight of 2026-11-28 (`pb` 47 cases in one 220 s step, `pd` 117 cases over three
@@ -6078,11 +6091,11 @@ readings (todo FXC1-FIRST-FLIGHT-READINGS, fixed 2026-12-01 on branch `fx-instru
   after pictures (Y1 to Y7), X0 first and X2 after ghost-fx-9 merges; flights run on the
   operator's go only.
 
-### G.10 Y6 design: the ghost water splash (2026-11-28, built 2026-11-28, not flown)
+### G.10 Y6 design: the ghost water splash (built and flown 2026-11-28, lane SPL-1)
 
-Status: BUILT 2026-11-28 on branch `p9-splash` (G.10.8 "Y6 as built" lists where the code
-follows reality instead of the text below), not flown; G.8 item 6, G.7 fix Y6. A ghost that comes down on water
-shows no splash; stock shows one. Goal: the smallest change that makes a ghost part splash the way
+Status: BUILT and flown 2026-11-28 (SPL-1; G.10.8 "Y6 as built" lists where the code
+follows reality instead of the text below); G.8 item 6, G.7 fix Y6. Before it, a ghost that came down
+on water showed no splash; stock shows one. Goal: the smallest change that makes a ghost part splash the way
 stock's does, for every existing recording (no new recorded data), cheap with many ghosts.
 
 Stock (decompile of the harness install, `<umbrella>/logs/decompile/splash/`; file:line below is
@@ -6347,7 +6360,7 @@ through the production evaluator, both FXMonger queues read) come later with X8 
   water at 5x or 10x would then show none. (a) copy stock (no splash on rails warp); (b) splash at
   rails warp too while FX are not suppressed (up to 10x). Recommended: (a), the stock rule.
 
-#### G.10.8 Y6 as built (2026-11-28, branch `p9-splash`, not flown)
+#### G.10.8 Y6 as built (2026-11-28, flown in SPL-1)
 
 Files: `Ghost/GhostPlaybackLogic.Splash.cs` (pure: the gates, the edge, the box corner, the
 strength, the prefab index, the end margin, the motion, the band, the drag cube choice and its
@@ -6457,7 +6470,7 @@ reason=ksc-scene`.
 
 ## Appendix H. P7 plan: motion over time (rev 1, 2026-11-26)
 
-Status: PLAN, not built. Owner approval to plan: 2026-11-26. Review: H.9. P6
+Status: BUILT, PP-14 / PP-15 armed 2026-12-04. The text is the plan. Owner approval to plan: 2026-11-26. Review: H.9. P6
 compares a moving part's two END states (stowed, and the state after its done signal) and P8 its
 effects; neither looks at the motion between them. P7 photographs the motion itself, real and ghost,
 at fixed times after the press, and measures when it starts, how fast it runs, the shape of its

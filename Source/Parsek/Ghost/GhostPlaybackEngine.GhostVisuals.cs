@@ -278,6 +278,7 @@ namespace Parsek
         {
             if (state == null)
                 return false;
+            NoteCensusReason(FlightGhostCensusState.Hidden, FlightGhostCensus.ReasonDistance);
 
             GhostPlaybackLogic.ApplyDistanceLodFidelity(state, shouldReduceFidelity: false);
 

@@ -647,6 +647,7 @@ namespace Parsek
                 ClearPendingFlag("rewind discard of a pending Re-Fly tree");
             }
             EndDiscardedReFlySession(scenario, sessionId, "Rewind:discard-refly-session");
+            ModProgressHooks.RaiseReFlyAttemptUndone(sessionId, "rewind");
 
             if (dropLiveTree)
             {

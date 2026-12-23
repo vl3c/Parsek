@@ -428,7 +428,8 @@ namespace Parsek.InGameTests
         /// Returns the spawned vessel pid, 0 on failure (callers skip loudly).
         /// </summary>
         internal static uint SpawnSinglePartVessel(
-            string partName, string vesselName, VesselType vtype, Vessel anchor, double offsetMeters)
+            string partName, string vesselName, VesselType vtype, Vessel anchor, double offsetMeters,
+            Action<ConfigNode> editPart = null)
         {
             CelestialBody body = anchor.mainBody;
             double ut = Planetarium.GetUniversalTime();
@@ -468,6 +469,7 @@ namespace Parsek.InGameTests
 
             uint flightId = ShipConstruction.GetUniqueFlightID(HighLogic.CurrentGame.flightState);
             ConfigNode partNode = ProtoVessel.CreatePartNode(partName, flightId);
+            editPart?.Invoke(partNode);
             // Placeholder orbit for CreateVesselNode; SpawnAtPosition replaces
             // the ORBIT node (co-orbital override or surface rebuild).
             Orbit orbit = new Orbit(

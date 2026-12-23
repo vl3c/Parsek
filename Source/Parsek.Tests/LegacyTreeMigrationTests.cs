@@ -119,6 +119,8 @@ namespace Parsek.Tests
         [InlineData(GameActionType.MilestoneRecordReached, false)]
         // VesselEnded (A2 race fact): a vessel's end outside a recording; moves no pool.
         [InlineData(GameActionType.VesselEnded,          false)]
+        // ModProgress (MOD-PROGRESS-RETURNS-ON-ITS-DATE): another mod's own progress; no pool moves.
+        [InlineData(GameActionType.ModProgress, false)]
         // RouteHeld: records that a route's run was held; moves no pool.
         [InlineData(GameActionType.RouteHeld,            false)]
         // ResourceScanUnlocked (RESOURCE-SCAN-UNLOCKS-NOT-LEDGERED): flips stock scan

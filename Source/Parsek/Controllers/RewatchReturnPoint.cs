@@ -42,14 +42,37 @@ namespace Parsek
         {
             if (RootOverrideForTesting != null)
                 return RootOverrideForTesting;
-            return Path.Combine(Path.Combine(Path.Combine(Path.Combine(
-                KSPUtil.ApplicationRootPath ?? "", "GameData"), "Parsek"), "PluginData"), "Rewatch");
+            return ReturnPointsRootUnder(KSPUtil.ApplicationRootPath);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static string SaveDirFor(string folder)
         {
-            return Path.Combine(Path.Combine(KSPUtil.ApplicationRootPath ?? "", "saves"), folder ?? "");
+            return SaveDirUnder(KSPUtil.ApplicationRootPath, folder);
+        }
+
+        /// <summary>
+        /// Pure: the return points' folder in the game folder <paramref name="applicationRoot"/>.
+        /// KSP names its folder as <c>.../KSP_x64_Data/../</c>, and Windows counts those characters
+        /// against its limit of 259 for a whole file path, which the longest file of a copy (a
+        /// quarantined recording version) comes close to: resolved first, so a long game folder or
+        /// save name does not refuse the visit for them. Resolving follows no link.
+        /// </summary>
+        internal static string ReturnPointsRootUnder(string applicationRoot)
+        {
+            return Path.Combine(Path.Combine(Path.Combine(Path.Combine(
+                ResolvedRoot(applicationRoot), "GameData"), "Parsek"), "PluginData"), "Rewatch");
+        }
+
+        /// <summary>Pure: a save's folder in the game folder, resolved the same way.</summary>
+        internal static string SaveDirUnder(string applicationRoot, string folder)
+        {
+            return Path.Combine(Path.Combine(ResolvedRoot(applicationRoot), "saves"), folder ?? "");
+        }
+
+        private static string ResolvedRoot(string applicationRoot)
+        {
+            return string.IsNullOrEmpty(applicationRoot) ? "" : Path.GetFullPath(applicationRoot);
         }
 
         internal static string PointDirFor(string root, string folder)

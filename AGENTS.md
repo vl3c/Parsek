@@ -305,7 +305,7 @@ Harness traps that bite C# work:
   - an `[InGameTest]` attribute or category (the pinned `BATCH_COMPLETE` totals). Adding or removing a category, or editing a lane's row in `autotest-status.md`, also needs `python harness/tools/lane_catalog.py` in the same commit (it regenerates `docs/dev/flight-profiles.md`);
   - a command-seam verb, argument, table or refusal literal under `Source/Parsek/TestCommands/`;
   - the JSON keys or output suffixes of the GUI tree, map geometry and FXC dumps (`.gui.json`, `.map.json`, `.fxc.json`);
-  - a log literal the harness parses: the `ParsekLog` line format, `recv id=`, `Milestone enriched:`, the two quit markers, `[GhostNearVessel] sample`, the `warpRuns=` token on `TrackSection closed:`, `SessionStart runUtc=`, the run index's `Diagnostics` lines, and the ledger audit's `SOURCE_ANCHORS` in the ledger, scenario and Re-Fly files;
+  - a log literal the harness parses: the `ParsekLog` line format, `recv id=`, `Milestone enriched:`, the two quit markers, `[GhostNearVessel] sample`, the `[GhostCensus]` lines, the `warpRuns=` token on `TrackSection closed:`, `SessionStart runUtc=`, the run index's `Diagnostics` lines, and the ledger audit's `SOURCE_ANCHORS` in the ledger, scenario and Re-Fly files;
   - `RecordingSchema.cs` (the generation literal), `RecordingTreeRecordCodec.cs` (`pointCount`), `SnapshotSidecarCodec.cs` (the `PSN0` header), the density presets in `ParsekSettings.cs`, `StockUiDecorationKind`;
   - the ghost ProtoVessel shape in `GhostMapPresence*.cs` or `GhostMapVessels.cs`, or a new `PartModule` / `VesselModule` subclass;
   - the race gate's `Gate: not a race save reason=no-mark` line (`run_index.py race-leaks`; lane RACE-20);

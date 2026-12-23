@@ -66,6 +66,8 @@ Not released yet.
   landing's 3D ghost keeps moving after it arrives. (MAP-ICON-STALE-FLIGHT-MESH-POSE)
 - **RealChute chutes open on replays,** each canopy when you deployed, cut or repacked it, with
   the case size, textures and canopy models you picked in the VAB. (REALCHUTE-SUPPORT)
+- **With Waterfall, replayed engines and thrusters now show their Waterfall plume,** the same
+  one the real engine shows, instead of the original flame. (GHOST-WATERFALL-PLUMES)
 - **Parts you resize with TweakScale now keep their size on replays,** with either version of the
   mod; their engine plumes grow or shrink the way that version does it. (TWEAKSCALE-SUPPORT)
 - **Station Parts, Near Future and SystemHeat parts move and glow on replays:** habitats inflate,
@@ -76,6 +78,8 @@ Not released yet.
   play, and Universal Storage bays open and close with their instrument. (DMAGIC-SCIENCE-REPLAY)
 - **Kerbal Planetary Base Systems bases replay as you built them:** modules fold out and light up,
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
+- **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
+  a map comes back on the date you scanned it. (SCANSAT-SCANNERS-AND-MAPS)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
 - **A ship you undocked next to yours no longer jumps about near sea level in the replay** after
@@ -96,6 +100,8 @@ Not released yet.
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
 - **The map stays usable when a ship of a looped mission you focused ends its flight** while newer
   ones fly on. (MAP-COPY-BOOKKEEPING)
+- **A recording looped on its own shows its ghost on every run,** also after a run that ended in
+  a crash or with a wait. (LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END)
 - **A looping ghost starts each run with the lights it was recorded with and a clean heat shield.**
   (LOOP-RESET-KEEPS-OLD-COLOURS)
 - **A looping ghost's old crash no longer explodes when you leave time warp,** in flight and at the
@@ -132,6 +138,8 @@ Not released yet.
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
 - **A rewatch no longer shows KSP's messages about science sent, contracts or world firsts,** also
   not in the mailbox; that progress is undone when you leave. (REWATCH-SCIENCE-NOTICES)
+- **No more grey marker in the middle of the view after a kerbal has placed science parts,** with
+  the KSP Community Fixes mod installed. (REWATCH-MARKER-OVER-KERBAL)
 - **With Parallax, no more freeze near the ground when a watched ship returns to a planet,** as at
   Kerbin's parachutes after a trip to Duna. (REWATCH-RETURN-TERRAIN-REBUILD)
 - **No short hitch in flight when the clock passes the deadline of a contract done long ago,**
@@ -148,6 +156,8 @@ Not released yet.
   a rewatch under time warp. (WATCH-LOST-IN-ROW-END-HOLE)
 - **The watch camera now stays with the ship when it undocks a piece without controls,** even
   when KSP keeps that piece as the original vessel.
+- **A rewatch now also starts when the game's folder and the save have long names.**
+  (REWATCH-REFUSED-LONG-PATH)
 
 ### Missions and Re-Fly
 
@@ -315,6 +325,8 @@ Not released yet.
   when you then start a Re-Fly.
 - **Flying a ship from the Tracking Station or Space Center now keeps the timeline's rules:** a
   ship a later mission needs no longer turns real too early. (TS-FLY-SKIPS-SCENE-SETUP)
+- **After going back, an experiment that returns beside its science station keeps its science**
+  instead of starting again. (GROUND-SCIENCE-EXPERIMENT-AFTER-STATION-LOSES-PROGRESS)
 
 ### Fast-forward
 

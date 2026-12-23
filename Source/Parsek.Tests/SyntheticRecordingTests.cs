@@ -7697,6 +7697,89 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// Injects ONLY <see cref="StandaloneLoopEndsFixture"/> (the <c>standalone-loop-ends</c>
+        /// preset behind <c>SLE-1-standalone-loop-shows-every-pass</c>): two committed
+        /// single-recording trees looped on their own toggles, one ending in a crash and one with a
+        /// wait between runs, no RewindPoint sidecar. Same env contract and guarded purge as every
+        /// sibling injector; timed off <c>pad-runway-pair</c>'s clock, so a target save at any other
+        /// UT is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("standalone-loop-ends-fixture")]
+        public void InjectStandaloneLoopEnds()
+        {
+            string saveName = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME")
+                ?? "standalone-loop-ends-fixture";
+            string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE")
+                ?? "1.sfs";
+            string kspRoot = ResolveKspRoot();
+            string cleanEnv = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_CLEAN_START");
+            bool cleanStart = cleanEnv == null || IsTruthy(cleanEnv);
+
+            string saveDir = Path.Combine(kspRoot, "saves", saveName);
+            string[] targets = { "persistent.sfs", targetSave };
+
+            string targetPath = Path.Combine(saveDir, targetSave);
+            Assert.True(File.Exists(targetPath),
+                "target save vanished after discovery: " + targetPath);
+
+            double saveUT = ReadUTFromSave(targetPath);
+            Assert.True(Math.Abs(saveUT - StandaloneLoopEndsFixture.HostSaveUT) < 1e-3,
+                "standalone-loop-ends is authored against pad-runway-pair (UT="
+                + StandaloneLoopEndsFixture.HostSaveUT.ToString("R", CultureInfo.InvariantCulture)
+                + "); target save UT is "
+                + saveUT.ToString("R", CultureInfo.InvariantCulture));
+
+            var purgeWriter = new ScenarioWriter();
+            if (!purgeWriter.TryPurgeRecordingSidecarsForInject(
+                    cleanStart ? saveDir : null,
+                    Path.Combine(kspRoot, "KSP.log"),
+                    out string refusalMessage))
+                throw new Xunit.Sdk.SkipException(refusalMessage);
+
+            if (cleanStart)
+            {
+                foreach (string file in targets)
+                {
+                    string sp = Path.Combine(saveDir, file);
+                    if (File.Exists(sp))
+                        CleanSaveStart(sp);
+                }
+            }
+
+            var writer = new ScenarioWriter().WithV3Format();
+            StandaloneLoopEndsFixture.PopulateWriter(writer);
+
+            foreach (string file in targets)
+            {
+                string savePath = Path.Combine(saveDir, file);
+                if (!File.Exists(savePath))
+                    continue;
+
+                string tempPath = savePath + ".tmp";
+                try
+                {
+                    writer.InjectIntoSaveFile(savePath, tempPath);
+
+                    string content = File.ReadAllText(tempPath);
+                    Assert.Contains("name = ParsekScenario", content);
+                    Assert.Contains("vesselName = " + StandaloneLoopEndsFixture.CrashVesselName, content);
+                    Assert.Contains("vesselName = " + StandaloneLoopEndsFixture.WaitVesselName, content);
+                    Assert.Contains(StandaloneLoopEndsFixture.CrashRecordingId, content);
+                    Assert.Contains(StandaloneLoopEndsFixture.WaitRecordingId, content);
+                    Assert.Contains("loopPlayback = True", content);
+
+                    File.Copy(tempPath, savePath, overwrite: true);
+                }
+                finally
+                {
+                    if (File.Exists(tempPath))
+                        File.Delete(tempPath);
+                }
+            }
+        }
+
+        /// <summary>
         /// Injects the REWIND-READBACK fixture (<see cref="RewindReadbackFixture"/>, the
         /// <c>rewind-readback</c> preset behind <c>RB-1-rewind-readback-divergence</c> and
         /// <c>RB-3-refly-hold-redrawn-after-reload</c>): a crewless two-slot rewindable tree

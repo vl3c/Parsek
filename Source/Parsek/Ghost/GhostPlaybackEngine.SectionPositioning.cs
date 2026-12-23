@@ -697,6 +697,7 @@ namespace Parsek
             string callsite,
             DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic)
         {
+            NoteCensusReason(FlightGhostCensusState.Hidden, FlightGhostCensus.ReasonCoverageRetired);
             GameObject ghost = state != null ? state.ghost : null;
             if (!ReferenceEquals(ghost, null))
                 GhostPlaybackLogic.HideGhostForRetire(ghost);
