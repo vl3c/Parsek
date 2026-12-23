@@ -13,7 +13,7 @@ namespace Parsek.InGameTests
     /// placement numbers; only the real game proves the ground and the buildings. <c>RaceSites</c> is hosted
     /// by RACE-9, <c>RaceSitesFlight</c> by RACE-10, <c>RaceSitesStock</c> by SITES-2.
     /// </summary>
-    public class RaceSitesInGameTests
+    public partial class RaceSitesInGameTests
     {
         private const string Tag = "RaceSitesInGame";
 
