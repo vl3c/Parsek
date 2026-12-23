@@ -11380,6 +11380,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-19-setup-screens.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the Start New window, the Create, Join and Continue pages and the Settings section walked through their own controls (`UiAction op=setup`), with one real race made and joined and a picture of each page (multiplayer T-43). LIVE-PROVEN 2026-12-23 (`2026-12-23_0802`, first flight, before the pictures)",
         "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). LIVE-PROVEN 2026-12-23 (`2026-12-23_0648`, 3 of 3 cells, 67 s; the first flight red on the cell's own lock count)",
         "SITES-1-four-sites.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created and joined three times, and in each player's save the space center, the recovery point, the pad, the runway and the ground read at the player's own site before a launch, in the flight and after a full-value recovery, with one revert at site 1 (multiplayer R2-12). AUTHORED and LIVE-PROVEN 2026-12-23 (`2026-12-23_0503`, PASS attempt 1, 116 s; the first flight `2026-12-23_0451` red on windows taken from another building level)",
+        "SITES-2-sites-restore.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-minimal, whose tech tree is not the race's, on purpose) with an empty race folder: a race created and joined twice, stock Kerbin again in a new sandbox game and after a load straight from a race game, one race game loaded from another, and the question before each on an install that differs (multiplayer R2-13). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight, which needs a committed race content table",
         "SITES-3-launch-rules.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race without the other launch sites, joined at site 1 (the RaceLaunch cells, a desert launch turned down, a rocket stock finds on the own pad), and one with them, where the desert launch goes through (multiplayer R2-14). AUTHORED and LIVE-PROVEN 2026-12-23 (`2026-12-23_0453`, first flight, PASS attempt 1, 77 s)",
         "GFR-1-ghost-fire-reach-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (the full ghost reentry fire at the old 300 m reach and at trial reaches up to the near ghost range, 1 and 4 burning ghosts, todo REENTRY-FIRE-300M-REACH); it lifts the frame cap and wants the PC quiet. AUTHORED 2026-12-16, LIVE-PROVEN on its first flight 2026-12-17_1943 (102 s wall, 1 / 0 pinned whole); owed: nothing, it is flown when the reach is weighed again",
         "GWF-1-ghost-plume-under-warp.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's loop setup on refly-a-recorded, the new GhostWarpFx cell watching the Kerbal X ascent ghost through its burn at 1x, 50x and 100x rails warp with one picture per rate (owner ruling 2026-12-02, steady ghost FX at every warp). AUTHORED 2026-12-02, LIVE-PROVEN on its first flight `2026-12-02_2147` (PASS attempt 1); the operator -> nightly promotion is a cadence call, not a debt.",
@@ -23246,6 +23247,10 @@ class NewGameSourceSyncTests(unittest.TestCase):
         self.assertEqual([], v(1, ok, "camp"))
         self.assertEqual([], v(1, dict(ok, save="camp"), "camp"))
         self.assertEqual([], v(1, dict(ok, **{"as": "camp-b"}), "camp"))
+        # After a step that created another game that game is the loaded one.
+        after_b = dict(ok, save="camp-b", **{"as": "camp-c"})
+        self.assertEqual([], v(1, after_b, "camp", ["camp-b"]))
+        self.assertIn("newgame-save-mismatch", v(1, after_b, "camp")[0])
         self.assertEqual([], v(1, dict(ok, **{"as": "camp-sws_2"}), "camp"))
         for mode in hlib.NEWGAME_MODE_VALUES:
             for preset in hlib.NEWGAME_PRESET_VALUES:
@@ -33617,7 +33622,8 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
     # The committed race lanes on a race folder of their own (`[fixture.race]`).
     RACE_FOLDER_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml",
                          "RACE-19-setup-screens.toml",
-                         "SITES-1-four-sites.toml", "SITES-3-launch-rules.toml"}
+                         "SITES-1-four-sites.toml", "SITES-2-sites-restore.toml",
+                         "SITES-3-launch-rules.toml"}
 
     def test_only_the_race_lanes_declare_the_block_or_name_the_token(self):
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
@@ -33871,7 +33877,8 @@ class SnapshotSavesSpecTests(unittest.TestCase):
     # The committed specs that name second saves, with how many.
     SNAPSHOT_SAVES_SPECS = {"RACE-1-setup-create-join.toml": 5, "RACE-9-sc-batch.toml": 2,
                             "RACE-19-setup-screens.toml": 2,
-                            "SITES-1-four-sites.toml": 4, "SITES-3-launch-rules.toml": 3}
+                            "SITES-1-four-sites.toml": 4, "SITES-2-sites-restore.toml": 4,
+                            "SITES-3-launch-rules.toml": 3}
 
     def test_the_committed_specs_that_declare_snapshot_saves(self):
         found = {}
@@ -34135,9 +34142,9 @@ class RaceParseRowSpecTests(unittest.TestCase):
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml"}
     # A race folder, and the scan report-only: RACE-19 (T-43) spoils its produced save's
     # race section on purpose, so the row has no own player to scan that save for.
-    # The SITES lanes (R2-12, R2-14) hold no rival data, so there is nothing to scan for either.
+    # The SITES lanes (R2-12 to R2-14) hold no rival data, so there is nothing to scan for either.
     RACEPARSE_REPORT_ONLY_SPECS = {"RACE-19-setup-screens.toml", "SITES-1-four-sites.toml",
-                                   "SITES-3-launch-rules.toml"}
+                                   "SITES-2-sites-restore.toml", "SITES-3-launch-rules.toml"}
 
     def _spec(self, race_exp=None, race_fixture=True):
         spec = {

@@ -30,7 +30,7 @@ Not released yet.
 ### Multiplayer
 
 - **Your rivals' flights play as ghosts in flight, on the map and in the Tracking Station,**
-  at the date they were flown, each in its owner's name and color. (MP-RIVALS-IN-FLIGHT)
+  at the date they were flown, each in its owner's name, color and suit. (MP-RIVALS-IN-FLIGHT)
 
 ### Ghosts
 

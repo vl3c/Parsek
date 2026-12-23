@@ -5508,10 +5508,12 @@ def is_run_save_backup_entry(entry: str, run_save_name: str) -> bool:
     return owner.startswith(prefix) and bool(NEWGAME_AS_SUFFIX_RE.match(owner[len(prefix):]))
 
 
-def validate_new_game_step(index: int, step_args: Dict, run_save_name: Optional[str]) -> List[str]:
+def validate_new_game_step(index: int, step_args: Dict, run_save_name: Optional[str],
+                           snapshot_saves: Iterable[str] = ()) -> List[str]:
     """Pre-launch shape check for one ``NewGame`` step: ``mode=`` and ``preset=`` REQUIRED and
-    in their closed, case-sensitive sets; ``save=`` REQUIRED and either ``${runSave}`` or the
-    literal runSaveName (the LoadGame boot handshake's rule); no other key (the verb reads
+    in their closed, case-sensitive sets; ``save=`` REQUIRED and the save that is loaded then:
+    ``${runSave}``, the literal runSaveName or, after a step that created another game, that
+    game's folder (``snapshot_saves``, the spec's own second saves); no other key (the verb reads
     none, so it would be sent and silently ignored)."""
     errors: List[str] = []
     for key, values in ((NEWGAME_MODE_KEY, NEWGAME_MODE_VALUES),
@@ -5528,17 +5530,18 @@ def validate_new_game_step(index: int, step_args: Dict, run_save_name: Optional[
                 "answers REJECTED newgame-%s-arg-invalid"
                 % (index, key, raw, " or ".join(repr(v) for v in values), key))
     save = step_args.get(NEWGAME_SAVE_KEY)
-    allowed_saves = [RUN_SAVE_TOKEN] + ([run_save_name] if run_save_name else [])
+    second_saves = list(snapshot_saves)
+    allowed_saves = [RUN_SAVE_TOKEN] + ([run_save_name] if run_save_name else []) + second_saves
     if save is None:
         errors.append(
             "driver.steps[%d].args.%s: NewGame REQUIRES it ('%s'); the seam answers REJECTED "
             "newgame-save-arg-missing" % (index, NEWGAME_SAVE_KEY, RUN_SAVE_TOKEN))
     elif save not in allowed_saves:
         errors.append(
-            "driver.steps[%d].args.%s: %r must be '%s' or runSaveName %r: the new game replaces "
-            "the save the boot LoadGame loaded (the seam answers REJECTED newgame-save-mismatch "
-            "for any other) and the produced-save harvest reads saves/<runSave>"
-            % (index, NEWGAME_SAVE_KEY, save, RUN_SAVE_TOKEN, run_save_name))
+            "driver.steps[%d].args.%s: %r must be '%s', runSaveName %r or an entry of "
+            "fixture.snapshotSaves %r: it names the save that is loaded at that step (the seam "
+            "answers REJECTED newgame-save-mismatch for any other)"
+            % (index, NEWGAME_SAVE_KEY, save, RUN_SAVE_TOKEN, run_save_name, second_saves))
     as_target = step_args.get(NEWGAME_AS_KEY)
     if as_target is not None:
         prefix = (run_save_name or "") + "-"
@@ -11234,7 +11237,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
         elif cmd == REWATCH_VERB:
             errors.extend(validate_rewatch_step(i, step_args))
         elif cmd == NEWGAME_VERB:
-            errors.extend(validate_new_game_step(i, step_args, run_save_name))
+            errors.extend(validate_new_game_step(
+                i, step_args, run_save_name,
+                [name for name, _ in spec_snapshot_saves(spec, run_save_name or "")]))
         elif cmd == ALARMJUMP_VERB:
             errors.extend(validate_alarm_jump_step(i, step_args))
         elif cmd == LAUNCHSITEPROBE_VERB:
