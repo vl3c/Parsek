@@ -23,6 +23,7 @@ namespace Parsek
             waterfallPlumePlanCache.Clear();
             waterfallTemplateCache.Clear();
             waterfallModelCache.Clear();
+            laterNamesakesCache.Clear();
             modClipSampleCache.Clear();
         }
 

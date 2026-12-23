@@ -1105,6 +1105,8 @@ namespace Parsek
         public string moduleName;
         public Transform servoTransform;
         public Vector3 axisLocal = Vector3.up;
+        /// <summary>Where the recorded value is measured from: a piston's parent zero, else the
+        /// prefab position (<c>GhostVisualBuilder.ServoZeroPosition</c>).</summary>
         public Vector3 stowedPos;
         public Quaternion stowedRot;
         public RoboticVisualMode visualMode;

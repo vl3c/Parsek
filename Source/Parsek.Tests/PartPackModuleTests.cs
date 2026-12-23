@@ -376,6 +376,43 @@ namespace Parsek.Tests
             Assert.Null(GhostMeshSwitches.Resolve(null, null));
         }
 
+        // Tundra's Falcon tank: the decals and the soot its module paints when the part starts.
+        [Theory]
+        [InlineData("selectedIndex=1|toggleSoot=True", 1f, 0.25f)]
+        [InlineData("selectedIndex=1|toggleSoot=False", 0.65f, 0f)]
+        [InlineData("selectedIndex=0|toggleSoot=False", null, null)]
+        public void ATundraSootModule_PaintsItsDecalsAndSoot(string saved, float? soot1, float? soot2)
+        {
+            ConfigNode config = Node("MODULE", "name=ModuleTundraSoot|ObjectNames=A;B|Flag1Active=true|Flag1TexturePath=T/one|Flag2Active=true|Flag2TexturePath=T/two",
+                Node("SOOT", "name=first|soot1texturePath=S/1|soot2texturePath=S/2|sootState=0.65, 0"),
+                Node("SOOT", "name=second|soot1texturePath=S/1|soot2texturePath=S/2|sootState=1, .25|transitionsFrom=first"),
+                Node("FLAG", "name=1|flagPrefix=_Flag|Tiling=6, 12.36|Offset=-2.5, -10.9|Alpha=1|Spec=0.5"),
+                Node("FLAG", "name=2|flagPrefix=_Flag|Tiling=1, 1|Offset=0, 0|Alpha=1|Spec=1"));
+            GhostSwitchPlan plan = GhostMeshSwitches.Resolve(Part(config),
+                Part(Node("MODULE", "name=ModuleTundraSoot|Flag1TexturePath=T/mine|Flag2Active=False|" + saved)));
+
+            Assert.Equal(new[] { "_Soot1=S/1", "_Soot2=S/2", "_Flag1=T/mine" },
+                plan.Textures.FindAll(t => t.ObjectName == "B").ConvertAll(t => t.ShaderProperty + "=" + t.TexturePath));
+            float[] Of(string property) => plan.Numbers.Find(n => n.ObjectName == "B" && n.ShaderProperty == property)?.Values;
+            Assert.Equal(soot1, Of("_Soot1Alpha")?[0]);
+            Assert.Equal(soot2, Of("_Soot2Alpha")?[0]);
+            Assert.Equal(new[] { 6f, 12.36f, -2.5f, -10.9f }, Of("_Flag1_ST"));
+            Assert.Equal(0.5f, Of("_Flag1Spec")[0]);
+            Assert.Equal(0f, Of("_Flag2Alpha")[0]);
+        }
+
+        [Fact]
+        public void AVariantRule_FollowsTheFirstObjectOfItsNameOnly()
+            => Assert.Equal(new[] { 4, 5 }, GhostVisualBuilder.IndexesOfLaterNamesakes(
+                new[] { "model", "body", "mesh1", "Mesh1", "mesh1", "body", "mesh2" }));
+
+        [Fact]
+        public void OnlyAMaterialWithARimColour_GetsTheRimSwitchedOff()
+        {
+            Assert.True(GhostVisualBuilder.HasRimLight(new Color(1f, 1f, 1f, 0.25f)));
+            Assert.False(GhostVisualBuilder.HasRimLight(new Color(0f, 0f, 0f, 1f)));
+        }
+
         // ------------------------------------------------------------- texture switches
 
         private static string[] Textures(ConfigNode module, int selected)
@@ -689,6 +726,25 @@ namespace Parsek.Tests
             ConfigNode config = Part(Node("MODULE", "name=ModuleRestockDepthMask|maskTransform=a, b|maskTransform=c"));
             Assert.Equal(new[] { "a", "b", "c" },
                 GhostVisualBuilder.GetDepthMaskTransformNames(config).OrderBy(n => n, StringComparer.Ordinal));
+        }
+
+        /// <summary>Tantares' mek.fgb.piston.s2.1 is exported with its moving half off the parent's
+        /// zero; stock measures the extension from that zero.</summary>
+        [Fact]
+        public void APistonIsMeasuredFromItsParentsZero_TheSuspensionFromItsRest()
+        {
+            var exported = new Vector3(0f, 0.4f, 0.1f);
+            Assert.Equal(Vector3.zero, GhostVisualBuilder.ServoZeroPosition("ModuleRoboticServoPiston", exported));
+            Assert.Equal(exported, GhostVisualBuilder.ServoZeroPosition("ModuleWheelSuspension", exported));
+            Assert.Equal(exported, GhostVisualBuilder.ServoZeroPosition("ModuleRoboticServoHinge", exported));
+        }
+
+        [Fact]
+        public void AClipsHeldPoses_CountForEveryFamilyButTheWheels()
+        {
+            Assert.False(GhostVisualBuilder.ClipHoldsCount("Gear"));
+            foreach (string family in new[] { "AnimateGeneric", "ModPart", "Ladder", "CargoBay", "Deployable" })
+                Assert.True(GhostVisualBuilder.ClipHoldsCount(family));
         }
     }
 }

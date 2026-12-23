@@ -43,17 +43,27 @@ namespace Parsek
         internal bool IsNormalMap;
     }
 
+    /// <summary>One number (or four, written as a colour) a switch module writes on the first material of
+    /// every object of a name.</summary>
+    internal sealed class MaterialNumberRule
+    {
+        internal string ObjectName;
+        internal string ShaderProperty;
+        internal float[] Values;
+    }
+
     /// <summary>What the switch modules of one part show.</summary>
     internal sealed class GhostSwitchPlan
     {
         internal readonly List<MeshSwitchRule> Meshes = new List<MeshSwitchRule>();
         internal readonly List<TextureSwitchRule> Textures = new List<TextureSwitchRule>();
+        internal readonly List<MaterialNumberRule> Numbers = new List<MaterialNumberRule>();
     }
 
     /// <summary>
     /// Pure rules for the mesh and texture switch modules that are not B9PartSwitch: Firespitter's
-    /// (Firespitter 7.17, also in Airplane Plus and SpaceY), Interstellar Fuel Switch's (3.30.0) and
-    /// Bluedog's mirrored parts (1.14.0), from their decompiled <c>OnStart</c>. Each leaves the part
+    /// (Firespitter 7.17, also in Airplane Plus and SpaceY), Interstellar Fuel Switch's (3.30.0),
+    /// Bluedog's mirrored parts (1.14.0) and the logos and soot of Tundra's Falcon parts (7.2.0), from their decompiled <c>OnStart</c>. Each leaves the part
     /// prefab untouched and applies the saved choice when the part starts, so the ghost, which clones
     /// the prefab, applies the snapshot's choice itself. The module lists come from the part config,
     /// the choice from the snapshot's module of the same name and position among its name.
@@ -69,10 +79,12 @@ namespace Parsek
         internal const string IfsTextureSwitch2 = "InterstellarTextureSwitch2";
         internal const string BdbSymmetricalPart = "ModuleBdbSymmetricalPart";
 
+        internal const string TundraSoot = "ModuleTundraSoot";
+
         internal static readonly string[] ModuleNames =
         {
             FsMeshSwitch, FsTextureSwitch, FsTextureSwitch2, IfsMeshSwitch, IfsTextureSwitch, IfsTextureSwitch2,
-            BdbSymmetricalPart,
+            BdbSymmetricalPart, TundraSoot,
         };
 
         private static readonly char[] SemicolonOnly = { ';' };
@@ -110,6 +122,9 @@ namespace Parsek
                     break;
                 case BdbSymmetricalPart:
                     plan.Meshes.Add(SideRule(config, saved));
+                    break;
+                case TundraSoot:
+                    AddSootAndDecals(plan, config, saved);
                     break;
                 case FsTextureSwitch2:
                     AddListedTextures(plan, name, config, saved, SemicolonOnly);
@@ -168,6 +183,70 @@ namespace Parsek
             rule.Groups.Add(new List<string> { (config.GetValue("transformNameA") ?? string.Empty).Trim() });
             rule.Groups.Add(new List<string> { (config.GetValue("transformNameB") ?? string.Empty).Trim() });
             return rule;
+        }
+
+        /// <summary>
+        /// <c>ModuleTundraSoot.OnStart</c>: the soot textures of the chosen flight count, their strength
+        /// (with the soot switched off, that of the step before) and up to three decals, each with its place on
+        /// the skin. Its shader is already on the prefab, which <c>OnLoad</c> changed.
+        /// </summary>
+        private static void AddSootAndDecals(GhostSwitchPlan plan, ConfigNode config, ConfigNode saved)
+        {
+            ConfigNode[] soots = config.GetNodes("SOOT");
+            int selected = ReadIndex("selectedIndex", config, saved);
+            ConfigNode soot = selected >= 0 && selected < soots.Length ? soots[selected] : null;
+            ConfigNode strength = soot;
+            if (soot != null && !IsTrue(saved?.GetValue("toggleSoot") ?? config.GetValue("toggleSoot")))
+            {
+                string before = soot.GetValue("transitionsFrom");
+                strength = string.IsNullOrEmpty(before) ? null : Array.Find(soots, s => s.GetValue("name") == before);
+            }
+            float[] state = Numbers(strength?.GetValue("sootState"), 2);
+            foreach (string target in Names(config.GetValue("ObjectNames"), SemicolonOnly, null))
+            {
+                if (soot != null)
+                {
+                    AddTexture(plan, TundraSoot, target, true, "_Soot1", soot.GetValue("soot1texturePath")?.Trim(), false);
+                    AddTexture(plan, TundraSoot, target, true, "_Soot2", soot.GetValue("soot2texturePath")?.Trim(), false);
+                }
+                if (state != null)
+                {
+                    AddNumbers(plan, target, "_Soot1Alpha", state[0]);
+                    AddNumbers(plan, target, "_Soot2Alpha", state[1]);
+                }
+                foreach (ConfigNode flag in config.GetNodes("FLAG"))
+                {
+                    string name = flag.GetValue("name")?.Trim();
+                    string property = flag.GetValue("flagPrefix")?.Trim() + name;
+                    string active = "Flag" + name + "Active", path = "Flag" + name + "TexturePath";
+                    float[] tiling = Numbers(flag.GetValue("Tiling"), 2), offset = Numbers(flag.GetValue("Offset"), 2);
+                    if (!IsTrue(saved?.GetValue(active) ?? config.GetValue(active)))
+                    {
+                        AddNumbers(plan, target, property + "Alpha", 0f);
+                        continue;
+                    }
+                    if (tiling == null || offset == null) continue;
+                    AddTexture(plan, TundraSoot, target, true, property,
+                        (saved?.GetValue(path) ?? config.GetValue(path))?.Trim(), false);
+                    AddNumbers(plan, target, property + "_ST", tiling[0], tiling[1], offset[0], offset[1]);
+                    AddNumbers(plan, target, property + "Alpha", Numbers(flag.GetValue("Alpha"), 1)?[0] ?? 1f);
+                    AddNumbers(plan, target, property + "Spec", Numbers(flag.GetValue("Spec"), 1)?[0] ?? 1f);
+                }
+            }
+        }
+
+        private static void AddNumbers(GhostSwitchPlan plan, string target, string property, params float[] values)
+            => plan.Numbers.Add(new MaterialNumberRule { ObjectName = target, ShaderProperty = property, Values = values });
+
+        /// <summary>Pure: the first <paramref name="count"/> numbers of a comma list; null when it has fewer.</summary>
+        private static float[] Numbers(string text, int count)
+        {
+            string[] items = text?.Split(',');
+            if (items == null || items.Length < count) return null;
+            var values = new float[count];
+            for (int i = 0; i < count; i++)
+                if (!float.TryParse(items[i], NumberStyles.Float, CultureInfo.InvariantCulture, out values[i])) return null;
+            return values;
         }
 
         private static void AddListedTextures(

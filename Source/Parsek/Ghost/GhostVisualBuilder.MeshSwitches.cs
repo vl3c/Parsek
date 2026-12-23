@@ -5,7 +5,7 @@ namespace Parsek
 {
     internal static partial class GhostVisualBuilder
     {
-        // The mesh and texture switch modules of Firespitter, Interstellar Fuel Switch and Bluedog on
+        // The mesh and texture switch modules of Firespitter, Interstellar Fuel Switch, Bluedog and Tundra on
         // a part's ghost (rules: GhostMeshSwitches). The prefab the ghost clones shows every variant, so
         // the snapshot's choice is applied to the clone.
 
@@ -27,7 +27,7 @@ namespace Parsek
                 shownCount += SetSwitchedObjects(shown, true, rule.EveryMatch, modelRoot, cloneMap);
             }
             int missing = 0;
-            int textures = ApplySwitchedTextures(plan.Textures, modelRoot, cloneMap, ref missing);
+            int textures = ApplySwitchedMaterials(plan, modelRoot, cloneMap, ref missing);
             ParsekLog.VerboseRateLimited("GhostVisual", $"mesh-switches-{partName}",
                 $"  Part '{partName}' pid={persistentId}: switch modules meshes={plan.Meshes.Count} " +
                 $"hidden={hiddenCount} shown={shownCount} textures={textures} textures not found={missing}", 60.0);
@@ -56,13 +56,13 @@ namespace Parsek
             return first != null ? new List<Transform> { first } : new List<Transform>();
         }
 
-        private static int ApplySwitchedTextures(
-            List<TextureSwitchRule> rules, Transform modelRoot, Dictionary<Transform, Transform> cloneMap,
+        private static int ApplySwitchedMaterials(
+            GhostSwitchPlan plan, Transform modelRoot, Dictionary<Transform, Transform> cloneMap,
             ref int missing)
         {
             int written = 0;
-            Dictionary<Renderer, Material> own = null;
-            foreach (TextureSwitchRule rule in rules)
+            var own = new Dictionary<Renderer, Material>();
+            foreach (TextureSwitchRule rule in plan.Textures)
             {
                 Texture texture = GameDatabase.Instance.ExistsTexture(rule.TexturePath)
                     ? GameDatabase.Instance.GetTexture(rule.TexturePath, rule.IsNormalMap) : null;
@@ -73,23 +73,43 @@ namespace Parsek
                 }
                 foreach (Transform source in SwitchedTransforms(modelRoot, rule.ObjectName, rule.EveryMatch))
                 {
-                    if (!cloneMap.TryGetValue(source, out Transform clone) || clone == null) continue;
-                    Renderer ghost = clone.GetComponent<Renderer>();
-                    Material[] slots = ghost != null ? ghost.sharedMaterials : null;
-                    if (slots == null || slots.Length == 0 || slots[0] == null
-                        || !slots[0].HasProperty(rule.ShaderProperty)) continue;
-                    if (own == null) own = new Dictionary<Renderer, Material>();
-                    if (!own.TryGetValue(ghost, out Material material))
-                    {
-                        own[ghost] = material = GhostAssetOwner.CopyMaterial(slots[0], ghost);
-                        slots[0] = material;
-                        ghost.sharedMaterials = slots;
-                    }
+                    Material material = OwnSwitchedMaterial(source, cloneMap, rule.ShaderProperty, own);
+                    if (material == null) continue;
                     material.SetTexture(rule.ShaderProperty, texture);
                     written++;
                 }
             }
+            foreach (MaterialNumberRule rule in plan.Numbers)
+                foreach (Transform source in SwitchedTransforms(modelRoot, rule.ObjectName, true))
+                {
+                    // A shader does not list a texture's _ST among its properties, but takes it.
+                    float[] v = rule.Values;
+                    Material material = OwnSwitchedMaterial(source, cloneMap, v.Length == 4 ? null : rule.ShaderProperty, own);
+                    if (material == null) continue;
+                    if (v.Length == 4) material.SetColor(rule.ShaderProperty, new Color(v[0], v[1], v[2], v[3]));
+                    else material.SetFloat(rule.ShaderProperty, v[0]);
+                }
             return written;
+        }
+
+        /// <summary>The ghost object's own copy of its first material; null when there is none or it lacks
+        /// <paramref name="property"/>.</summary>
+        private static Material OwnSwitchedMaterial(
+            Transform source, Dictionary<Transform, Transform> cloneMap, string property,
+            Dictionary<Renderer, Material> own)
+        {
+            if (!cloneMap.TryGetValue(source, out Transform clone) || clone == null) return null;
+            Renderer ghost = clone.GetComponent<Renderer>();
+            Material[] slots = ghost != null ? ghost.sharedMaterials : null;
+            if (slots == null || slots.Length == 0 || slots[0] == null
+                || (property != null && !slots[0].HasProperty(property))) return null;
+            if (!own.TryGetValue(ghost, out Material material))
+            {
+                own[ghost] = material = GhostAssetOwner.CopyMaterial(slots[0], ghost);
+                slots[0] = material;
+                ghost.sharedMaterials = slots;
+            }
+            return material;
         }
     }
 }

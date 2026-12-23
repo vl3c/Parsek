@@ -692,7 +692,8 @@ namespace Parsek
                     state.normalizedTime = scoredDeployedTime;
                     anim.Sample();
 
-                    result = CollectTransformDeltas(allTransforms, tempClone.transform, stowedStates);
+                    result = CollectTransformDeltas(allTransforms, tempClone.transform, stowedStates,
+                        ClipHoldsCount(label) ? defaultStates : null);
 
                     if (result.Count == 0)
                     {
@@ -724,7 +725,8 @@ namespace Parsek
                     state.normalizedTime = deployedTime;
                     anim.Sample();
 
-                    result = CollectTransformDeltas(allTransforms, tempClone.transform, stowedStates);
+                    result = CollectTransformDeltas(allTransforms, tempClone.transform, stowedStates,
+                        ClipHoldsCount(label) ? defaultStates : null);
 
                     if (result.Count == 0)
                     {
@@ -1288,16 +1290,31 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: whether a clip's held transforms count for this family of clips. Not for a wheel's:
+        /// the wheel modules write the suspension, steering and wheel transforms of a lowered gear
+        /// themselves every frame, so what its clip holds there is not where they stand.
+        /// </summary>
+        internal static bool ClipHoldsCount(string label)
+        {
+            return !string.Equals(label, "Gear", System.StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Compare current transform states against a previously captured snapshot and
         /// return a list of (path, stowed, deployed) tuples for transforms that changed
         /// beyond the threshold.  Thresholds: pos sqrMag > 0.0001, rot angle > 0.01,
         /// scale sqrMag > 0.0001.
+        /// With <paramref name="restStates"/> (the pose before the clip played), a clip that moves
+        /// something also yields every transform it HOLDS off that pose at both ends: the real part
+        /// stands where its clip puts it, not where the prefab was exported.
         /// </summary>
         private static List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> CollectTransformDeltas(
             Transform[] allTransforms, Transform root,
-            Dictionary<string, (Vector3 pos, Quaternion rot, Vector3 scale)> stowedStates)
+            Dictionary<string, (Vector3 pos, Quaternion rot, Vector3 scale)> stowedStates,
+            Dictionary<string, (Vector3 pos, Quaternion rot, Vector3 scale)> restStates)
         {
+            List<int> held = restStates != null ? new List<int>() : null;
             var result = new List<(string, Vector3, Quaternion, Vector3, Vector3, Quaternion, Vector3)>();
             string[] paths = GetTransformPaths(allTransforms, root);
             bool[] first = MarkFirstPathOccurrences(paths);
@@ -1334,6 +1351,28 @@ namespace Parsek
                         scaledParentKept++;
                     result.Add((path, stowed.pos, stowed.rot, stowed.scale, dPos, dRot, dScale));
                 }
+                else if (held != null && restStates.TryGetValue(path, out var rest)
+                    && IsSampledPoseDelta(
+                        (dPos - rest.pos).sqrMagnitude,
+                        RootFramePositionDeltaSqr(allTransforms[i], root, dPos - rest.pos),
+                        Quaternion.Angle(dRot, rest.rot),
+                        (dScale - rest.scale).sqrMagnitude))
+                {
+                    held.Add(i);
+                }
+            }
+            // A clip that moves nothing stays "no transform deltas": its callers read that as
+            // "this is not the clip that deploys the part".
+            if (result.Count > 0 && held != null && held.Count > 0)
+            {
+                foreach (int i in held)
+                {
+                    Transform t = allTransforms[i];
+                    result.Add((paths[i], t.localPosition, t.localRotation, t.localScale,
+                        t.localPosition, t.localRotation, t.localScale));
+                }
+                ParsekLog.Verbose("GhostVisual",
+                    $"  Pose sampling: kept {held.Count} transform(s) the clip holds off their prefab pose at both ends");
             }
             if (duplicates > 0)
                 ParsekLog.Verbose("GhostVisual",

@@ -303,6 +303,20 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Pure: the local position a Linear servo's recorded value is measured from. Stock puts a
+        /// piston's moving half at <c>axis * extension</c> from its parent's zero and drops whatever
+        /// position the model was exported at (<c>ModuleRoboticServoPiston.OnVisualizeServo</c> calls
+        /// <c>CalcTargetPosition(Vector3.zero, extension, relative: false)</c>, decompiled KSP
+        /// 1.12.5). The stock pistons are exported at zero; a mod's may not be.
+        /// </summary>
+        internal static Vector3 ServoZeroPosition(string moduleName, Vector3 prefabLocalPosition)
+        {
+            return string.Equals(moduleName, "ModuleRoboticServoPiston", System.StringComparison.Ordinal)
+                ? Vector3.zero
+                : prefabLocalPosition;
+        }
+
         private static RoboticVisualMode GetRoboticVisualMode(string moduleName)
         {
             if (string.Equals(moduleName, "ModuleRoboticServoPiston", System.StringComparison.Ordinal))
@@ -966,7 +980,7 @@ namespace Parsek
                     moduleName = moduleName,
                     servoTransform = ghostServo,
                     axisLocal = axis.sqrMagnitude > 0.0001f ? axis.normalized : Vector3.up,
-                    stowedPos = ghostServo.localPosition,
+                    stowedPos = ServoZeroPosition(moduleName, ghostServo.localPosition),
                     stowedRot = ghostServo.localRotation,
                     visualMode = visualMode,
                     currentValue = currentValue,

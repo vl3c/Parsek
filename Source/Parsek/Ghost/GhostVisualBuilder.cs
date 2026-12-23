@@ -1451,7 +1451,10 @@ namespace Parsek
             // A carried-shroud donor build (BuildInheritedCarriedShrouds) needs only the
             // meshes and the jettison transforms; no FX, animation or module infos.
             if (meshesAndJettisonOnly)
+            {
+                SwitchOffPartRim(partRoot, prefab, partName);
                 return added;
+            }
 
             // The Waterfall plumes first: a module that has one needs no particle stand-in below.
             TryBuildWaterfallPlumes(prefab, modelRoot, modelNode.transform, cloneMap, selectedVariantGameObjects,
@@ -1669,6 +1672,8 @@ namespace Parsek
                 return false;
             }
 
+            // After the last material was put on.
+            SwitchOffPartRim(partRoot, prefab, partName);
             return true;
         }
 

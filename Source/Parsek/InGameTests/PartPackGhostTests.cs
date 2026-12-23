@@ -309,7 +309,7 @@ namespace Parsek.InGameTests
                     {
                         if (Array.IndexOf(GhostMeshSwitches.ModuleNames, name) < 0) continue;
                         bool side = name == GhostMeshSwitches.BdbSymmetricalPart;
-                        string key = side ? "isSideA" : name.Contains("esh") ? "selectedObject" : "selectedTexture";
+                        string key = side ? "isSideA" : name == GhostMeshSwitches.TundraSoot ? "selectedIndex" : name.Contains("esh") ? "selectedObject" : "selectedTexture";
                         saved.Add((name, key, side ? (choice == 0 ? "True" : "False") : choice.ToString(CultureInfo.InvariantCulture)));
                     }
                     Recording rec = Fixture(prefab, t0, saved.ToArray());

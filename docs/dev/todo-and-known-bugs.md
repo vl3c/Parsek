@@ -953,11 +953,20 @@ The first stowed flight (PP-30, `2026-12-23_0107`, 1003 of 1026 cases alike) add
 
 PP-31 (2026-12-23, PASS): the Krueger flap's hinge arms stood 14 degrees off on the replay, because the arms aim at each other and the replay aimed them once; such a list is now repeated until it settles.
 
+PP-32 (2026-12-23, `2026-12-23_0242`, PASS, 1775 of 1958 cases alike) found five, all fixed, the first two and the last two wrong for any part of that shape:
+- Edges glowed on the replay of parts whose material has a rim colour (mostly Tantares, 116 cases): stock puts a black rim on every part when it starts, the replay did not.
+- A variant that switches off a name several objects share switched all of them off (an end cap of four Tantares parts); stock's `PartVariant.FindChild` takes the first only.
+- Tundra's Falcon 9 parts showed no logos and no soot (`ModuleTundraSoot`).
+- A clip that holds an object away from its built pose at both ends (Kerbal Reusability Expansion's booster wing, turned 90 degrees) left it at the built pose.
+- A piston whose moving half is not modelled at zero (Tantares' `mek.fgb.piston.s2.1`) stood too high; stock measures the extension from the parent's zero.
+
+Seen there and left: renderers with no mesh (colliders) count as a difference on four parts; two SpaceY tank cones miss their pack's own colour patches; Kerbal Reusability's fourth landing leg was still moving when photographed; three Tundra pods stay nearly black because KSPCommunityPartModules' `ModuleDepthMask` throws on start on the real part.
+
 Still open: a flap already open on a ship that splits off and is flown at once gets no angle event, so its replay keeps the side its config names.
 
 Not a replay defect: OPT's `opt_vtol_hc1` shows the plume of its unlit second engine mode on the real part.
 
-Left open there as known gaps: changes of paint, mesh or fill during a recording; windmilling and thrust-driven propellers; `ModuleTundraSoot`, `ModuleBdbAccelAnimation`, Bluedog's data-removal clip and Firespitter's smaller movers; the second heat shield of `bluedog_Pioneer_Probe`; the drill, doors and lamps of `bluedog_LTV`, beside its solar panel. Engine plumes of the packs' Waterfall configs belong to the Waterfall work (rank 8).
+Left open there as known gaps: changes of paint, mesh or fill during a recording; windmilling and thrust-driven propellers; `ModuleBdbAccelAnimation`, Bluedog's data-removal clip and Firespitter's smaller movers; the second heat shield of `bluedog_Pioneer_Probe`; the drill, doors and lamps of `bluedog_LTV`, beside its solar panel. Engine plumes of the packs' Waterfall configs belong to the Waterfall work (rank 8).
 
 ---
 
