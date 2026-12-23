@@ -8,6 +8,8 @@ namespace Parsek
     /// <summary>The Join pages (multiplayer plan R1-17).</summary>
     internal partial class RaceSetupDialog
     {
+        private const string StartOverName = "ParsekRaceSetupStartOver";
+
         private readonly RaceJoinForm join = new RaceJoinForm();
         private string joinAnswer = " ";
 
@@ -124,7 +126,7 @@ namespace Parsek
             PopupDialog question = null;
             var centre = new Vector2(0.5f, 0.5f);
             question = PopupDialog.SpawnPopupDialog(centre, centre,
-                new MultiOptionDialog(NamePrefix + "StartOver", RaceJoinForm.StartOverWarning(player),
+                new MultiOptionDialog(StartOverName, RaceJoinForm.StartOverWarning(player),
                     "Start over as " + RaceText.CleanName(player.DisplayName) + "?", null,
                     new DialogGUIButton("Start over", () => JoinNow(join.StartOverRequest(player)), true),
                     new DialogGUIButton(CancelText, () => ShowOrStock(null), true)),
