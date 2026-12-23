@@ -1044,6 +1044,10 @@ PP-33 (2026-12-23, `2026-12-23_0312`, 283 of 338 cases alike) was PARSEK-FAIL on
 - A tracking panel whose clip moves nothing (Tantares' `eridani.solar.srf.3.2B`) never started to track.
 The sweep also skips a stack node a pack parks far from its part (SpaceY's adapter plates, 1 km), which had left eight cases unbuilt. Left: `TT.G1.AFT`'s lamp clip has no colour on the ghost and no visible difference; the feet of three Kerbal Reusability legs turn on the live part (`ModuleWheelBogey`, as on stock legs); two SpaceY plates carry two shrouds at once in the sweep only.
 
+On the fixed builds: PP-32 `2026-12-23_0333` PASS, 1931 of 1958 alike; PP-33 `2026-12-23_0401` PASS, 302 of 330 alike. It showed that a shroud stock hands to the part below keeps its rim light on the real ship (four Tantares parts), so the replay leaves it there too. Runs after an install's second provision draw blurrier textures than those before it, on the real part and the ghost alike; cause not found, so small decal differences are judged less strictly there.
+
+Left as they are: a landing leg's strut pair that looks at each other (`vela.landing.leg.srf.2`, `ye85.landing.leg.srf.1`) rolls to another angle on every real run; colliders without a mesh count as a difference in the sweep (11 cases).
+
 Still open: a flap already open on a ship that splits off and is flown at once gets no angle event, so its replay keeps the side its config names.
 
 Not a replay defect: OPT's `opt_vtol_hc1` shows the plume of its unlit second engine mode on the real part.

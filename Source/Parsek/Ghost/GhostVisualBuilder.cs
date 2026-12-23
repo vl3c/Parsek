@@ -1452,7 +1452,7 @@ namespace Parsek
             // meshes and the jettison transforms; no FX, animation or module infos.
             if (meshesAndJettisonOnly)
             {
-                SwitchOffPartRim(partRoot, prefab, partName);
+                SwitchOffPartRim(partRoot, prefab, partName, jettisonInfo?.carriedTransforms);
                 return added;
             }
 
@@ -1673,7 +1673,7 @@ namespace Parsek
             }
 
             // After the last material was put on.
-            SwitchOffPartRim(partRoot, prefab, partName);
+            SwitchOffPartRim(partRoot, prefab, partName, jettisonInfo?.carriedTransforms);
             return true;
         }
 
