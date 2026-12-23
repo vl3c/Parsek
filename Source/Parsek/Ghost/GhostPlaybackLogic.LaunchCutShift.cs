@@ -19,13 +19,14 @@ namespace Parsek
     internal static partial class GhostPlaybackLogic
     {
         /// <summary>
-        /// The body-fixed shift (seconds, at most 0) of recorded time <paramref name="loopUT"/> on the
-        /// launch side of <paramref name="unit"/>: minus the loiter time cut before it, 0 before the
-        /// first cut, past <see cref="LoopUnit.LaunchCutShiftEndUT"/> and on every unit without one. Pure.
+        /// The body-fixed shift (seconds) of recorded time <paramref name="loopUT"/> on the launch side of
+        /// cycle <paramref name="cycle"/> of <paramref name="unit"/>: minus the loiter time cut before it,
+        /// plus that cycle's wait in the parking orbit of a launch moon; 0 before either, past
+        /// <see cref="LoopUnit.LaunchCutShiftEndUT"/> and on every unit without one. Pure.
         /// </summary>
-        internal static double ResolveLaunchCutShiftSeconds(in LoopUnit unit, double loopUT)
+        internal static double ResolveLaunchCutShiftSeconds(in LoopUnit unit, double loopUT, long cycle)
         {
-            LaunchCutClock cut = unit.LaunchCut;
+            LaunchCutClock cut = unit.LaunchCutForCycle(cycle);
             return cut != null ? cut.ShiftAt(loopUT) : 0.0;
         }
 
@@ -46,28 +47,153 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The shift clocks of a launch from the ground of a turning moon (<c>MoonLaunchTiming.Pad</c>,
+        /// todo REAIM-MOON-LAUNCH): the burn out of the parking orbit is flown later after the launch than
+        /// recorded by that window's wait, the moon has turned that much more under it, and the recorded
+        /// ground-fixed samples are derotated by the wait, a cut of negative length. One clock a number
+        /// of revolutions, built when first asked for.
+        /// </summary>
+        internal sealed class MoonWaitClocks
+        {
+            private readonly Parsek.Reaim.MoonLaunchTiming timing;
+            private readonly IReadOnlyList<LoopCut> cuts;
+            private readonly double shiftEndUT;
+            private readonly Dictionary<long, LaunchCutClock> byRevolutions = new Dictionary<long, LaunchCutClock>();
+
+            internal MoonWaitClocks(
+                Parsek.Reaim.MoonLaunchTiming timing, IReadOnlyList<LoopCut> cuts, double launchCutShiftEndUT)
+            {
+                this.timing = timing;
+                bool hasCut = !double.IsNaN(launchCutShiftEndUT);
+                this.cuts = hasCut ? cuts : null;
+                shiftEndUT = hasCut ? launchCutShiftEndUT : timing.Pad.MoonExitUT;
+            }
+
+            internal LaunchCutClock ForCycle(long cycle)
+            {
+                Parsek.Reaim.MoonWindow window = timing.WindowAt(cycle);
+                if (byRevolutions.TryGetValue(window.WaitRevolutions, out LaunchCutClock clock))
+                    return clock;
+                int count = cuts != null ? cuts.Count : 0;
+                var ends = new double[count + 1];
+                var lengths = new double[count + 1];
+                for (int i = 0; i < count; i++)
+                {
+                    ends[i] = cuts[i].EndUT;
+                    lengths[i] = cuts[i].LengthSeconds;
+                }
+                ends[count] = timing.Pad.ParkEndUT;
+                lengths[count] = -window.WaitSeconds;
+                clock = new LaunchCutClock(ends, lengths, shiftEndUT)
+                    { InertialConicBody = timing.LaunchMoon };
+                byRevolutions[window.WaitRevolutions] = clock;
+                return clock;
+            }
+        }
+
+        /// <summary>
+        /// The shift clocks of a moon launch whose windows turn (<c>MoonLaunchTiming.Turns</c>): the unit's
+        /// own loiter cuts with each window's <see cref="LaunchSideTurn"/>, built when first asked for.
+        /// </summary>
+        internal sealed class MoonTurnClocks
+        {
+            private readonly Parsek.Reaim.MoonLaunchTiming timing;
+            private readonly Func<double, LaunchSideTurn> turnOf;
+            private readonly LaunchCutClock cut;
+            private readonly Func<LaunchCutClock> newClock;
+            private readonly Dictionary<long, LaunchCutClock> byCycle = new Dictionary<long, LaunchCutClock>();
+
+            internal MoonTurnClocks(Parsek.Reaim.MoonLaunchTiming timing, Func<double, LaunchSideTurn> turnOf,
+                IReadOnlyList<LoopCut> cuts, double launchCutShiftEndUT, LaunchCutClock cut)
+            {
+                this.timing = timing;
+                this.turnOf = turnOf;
+                this.cut = cut;
+                newClock = () => BuildLaunchCutClock(cuts, launchCutShiftEndUT)
+                    ?? new LaunchCutClock(new double[0], new double[0], double.NegativeInfinity);
+            }
+
+            internal LaunchCutClock ForCycle(long cycle)
+            {
+                if (byCycle.TryGetValue(cycle, out LaunchCutClock clock))
+                    return clock;
+                double degrees = timing.WindowAt(cycle).TurnDegrees;
+                clock = cut;
+                if (degrees != 0.0)
+                {
+                    clock = newClock();
+                    clock.Turn = turnOf(degrees);
+                }
+                byCycle[cycle] = clock;
+                return clock;
+            }
+        }
+
+        /// <summary>
+        /// The shift clocks of a re-aimed loop whose windows end in orbit round the target and turn that
+        /// orbit (todo REAIM-MAP-LEG-TURN-LEFTOVERS): the launch side's clock with the window's
+        /// <see cref="LaunchCutClock.ArrivalTurn"/>. A window that does not turn keeps the launch side's
+        /// own clock, and is asked again each time: only a turned answer is kept.
+        /// </summary>
+        internal sealed class ArrivalTurnClocks
+        {
+            private readonly Func<long, LaunchSideTurn> turnOf;
+            private readonly Dictionary<long, LaunchCutClock> byCycle = new Dictionary<long, LaunchCutClock>();
+
+            internal ArrivalTurnClocks(Func<long, LaunchSideTurn> turnOf)
+            {
+                this.turnOf = turnOf;
+            }
+
+            internal LaunchCutClock ForCycle(long cycle, LaunchCutClock launchSide)
+            {
+                if (byCycle.TryGetValue(cycle, out LaunchCutClock clock))
+                    return clock;
+                LaunchSideTurn turn = cycle >= 0 ? turnOf(cycle) : null;
+                if (turn == null)
+                    return launchSide;
+                clock = LaunchCutClock.WithArrivalTurn(launchSide, turn);
+                byCycle[cycle] = clock;
+                return clock;
+            }
+        }
+
+        /// <summary>
         /// The launch cut committed index <paramref name="index"/> is drawn with when it has no ghost
         /// state to ask: its own loop unit's, or its parent's for a loop-synced dropped stage
         /// (<paramref name="loopSyncParentIdx"/>), as the engine stamps them. Null when it is drawn by
-        /// no loop unit that carries one. Pure.
+        /// no loop unit that carries one. <paramref name="liveUT"/> picks the launch on a unit whose wait
+        /// at its launch moon differs from launch to launch, and is asked only there; null reads the cuts
+        /// alone. Pure.
         /// </summary>
-        internal static LaunchCutClock ResolveLaunchCutOf(int index, int loopSyncParentIdx, LoopUnitSet units)
+        internal static LaunchCutClock ResolveLaunchCutOf(
+            int index, int loopSyncParentIdx, LoopUnitSet units, Func<double> liveUT)
         {
             if (units == null)
                 return null;
             if (units.TryGetUnitForMember(index, out LoopUnit unit)
                 || (loopSyncParentIdx >= 0 && units.TryGetUnitForMember(loopSyncParentIdx, out unit)))
-                return unit.LaunchCut;
+                return liveUT != null && unit.LaunchCutVariesByCycle
+                    ? unit.LaunchCutAt(liveUT()) : unit.LaunchCut;
             return null;
         }
 
         /// <summary>
         /// The launch cut's shift (seconds) of the map marker of one launch of loop member
         /// <paramref name="index"/> at its own head <paramref name="headUT"/>: the early second ghost
-        /// of a re-aimed loop, which the engine draws with the same shift. 0 for every other copy. Pure.
+        /// of a re-aimed loop, which the engine draws with the same shift. 0 for every other copy. A moon launch never has a
+        /// second copy, so its wait is not asked for. Pure.
         /// </summary>
         internal static double ResolveCopyMarkerShiftSeconds(int index, double headUT, LoopUnitSet units)
-            => ResolveLaunchCutOf(index, -1, units)?.ShiftAt(headUT) ?? 0.0;
+            => ResolveLaunchCutOf(index, -1, units, null)?.ShiftAt(headUT) ?? 0.0;
+
+        /// <summary>
+        /// The body whose conics a placement of <paramref name="state"/> leaves as the trajectory hands them
+        /// out (<see cref="LoopTurnBack.TurnedConicBody"/>): a turned later piece's, else the launch moon a
+        /// ground launch waits round. Null for every other ghost. Pure.
+        /// </summary>
+        internal static string TurnedConicBodyOf(GhostPlaybackState state)
+            => state.turnedConicBody ?? state.launchCut?.InertialConicBody;
 
         /// <summary>
         /// The knob shift (seconds) a position read of <paramref name="state"/> at recorded time

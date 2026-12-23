@@ -3,11 +3,59 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-23, looped replays (owner, todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN): the
+Tracking Station ghost popup's `Warp to Spawn` is greyed on a looped mission's, supply route's or
+looped recording's replay, and its line reads `Recording: looped replay`; Real Spawn Control does not
+list one. No window, dialog, overlay, message or control joins.
+
+SURFACE CHANGE 2026-12-23, the countdown of a loop with no launch window (todo
+DESIGN-REVIEW-2026-12-23, S9-G6): the mission row's `Next launch T-` countdown now also shows for a
+free loop and for one that does not line up (with the existing `(!)`); before, the row said nothing
+although `Warp to...` knew the time. No new control or text.
+
+SURFACE CHANGE 2026-12-23, a saved ship whose parts are not installed (todo
+DESIGN-REVIEW-2026-12-23, S14-G1): one screen message producer joins (3.14, **110** producers), no
+window, dialog or control. `"X" stays away until its missing parts are installed: ...` shows once per
+ship and game start (`VesselSpawner.TryHoldEndSpawnForMissingParts`, through
+`SettledSceneNotices`), in place of stock's loading error window.
+
+SURFACE CHANGE 2026-12-23, messages raised while a scene loads (todo DESIGN-REVIEW-2026-12-23,
+S12-G5): one screen message producer leaves (3.14, **109** producers, was 110), the revert's
+`Recording unstashed (revert)`; one joins with S14-G1 below, so the count is 110 again; no window, dialog, overlay or control. Stock drops a screen message
+from the load request until the scene has loaded, so the end of a flight said nothing. Four existing
+producers now wait and post once the next scene has been current for 3 s, for 6 s
+(`LogIO/SettledSceneNotices.cs`, on the startup notices' poster): the supply route offer
+(`RouteRunPrompt`), the Re-Fly losses line, `Re-Fly slot sealed` with its failure line, and the
+ledger guard's line. With no load running or following they show at once, as before. The merge lines
+(`Merged to timeline ...`) stay unseen after an ordinary scene exit on purpose: the owner wants no
+message there.
+
 SURFACE CHANGE 2026-12-22, a Discard Re-Fly while its save is in use (owner ruling 2026-12-22, todo
 REWIND-FAILURE-LEFTOVERS): no new producer, window or control. `Cannot discard the Re-Fly: a save file
 is in use by another program. Try again in a moment.` goes through the existing
 `RevertInterceptor.PostScreenMessage`, one per click that found the rewind point's save held to the end
 of the short wait; the Re-Fly goes on.
+
+SURFACE CHANGE 2026-12-23, a route that lost an end (todo DESIGN-REVIEW-2026-12-23 S7-G3): wording
+and colour only (3.6). A running route whose origin or destination is gone reads `Broken: origin
+lost` / `Broken: destination lost` in red in its Status cell (was `Held: destination vessel lost` in
+yellow), and the main window's Logistics button tints red for it, as for a stopped route. The hover
+and the detail line say what happens next (`... could not be found - each run looks again within
+100 m of its place; delete this route if it is gone for good`, in orbit `... - create the route again
+from a new flight`) and name Re-scan only for a stopped route, the one whose detail block draws the
+button; a stopped route with no stop on the ground is told to create the route again. No new window,
+dialog, overlay, message or control.
+
+SURFACE CHANGE 2026-12-23, a route end held back for a saved flight (todo
+DESIGN-REVIEW-2026-12-23 X1-G1 and GAP4-1): wording only, in the route row's existing Status cell,
+hover and detail line (3.6) and the Route History held row (3.7). After a rewind or a Re-Fly start
+a route whose origin or destination a saved flight still uses reads `Held: destination back on
+<date>` (`origin back on <date>`; `destination used by a later flight` when the return is already
+due), and the hover and detail read `destination is used by a later flight until <date> -
+deliveries resume when it is back`, in place of `destination vessel lost` with its `delete this
+route` advice and of the older `destination is a ghost`. The row says it at once, before the next
+run comes due, and the station-off-its-orbit reason now shows at once too. No new window, dialog,
+overlay, message or control.
 
 SURFACE CHANGE 2026-12-22, both saves are kept (todo REWATCH-PUT-BACK-KEEP-BOTH,
 `docs/dev/design-mission-rewatch.md` 6.4): no producer, window, dialog or control joins; the main
@@ -90,8 +138,8 @@ window, dialog, overlay, message or control.
   compared in screen space; the renames commit on the Layout pass after the press). Escape cancels the edit, except in the three loop period boxes
   (Recordings, Missions, Settings), where it only takes the keyboard off the field. The Missions and
   Settings period boxes open with the exact stored value and an unchanged text writes nothing.
-- Timeline: a preset keeps its real range, only the `Custom` sliders are held inside the recorded
-  span. A jump from Kerbals lands on the flight's start row (`TimelineRecordingJump.Resolve`) and
+- Timeline: a preset keeps its real range, only the `Custom` sliders are held inside the span
+  of the flights and the rows (2026-12-22: Space Center rows before the first flight included). A jump from Kerbals lands on the flight's start row (`TimelineRecordingJump.Resolve`) and
   opens the view, the `Recordings` filter or the range only when they hide that row.
 - First-open heights are cut to the room under the window's top edge
   (`WideWindowLayout.CapFirstOpenHeight`): Recordings, Timeline, Kerbals, Structure, Mission
@@ -951,8 +999,9 @@ The summary line (line 2) is the title's font size in a muted colour
 joined by middle dots (`MissionPresentation.SummarySeparator`). In Advanced a looping mission's summary also
 carries the amber `Next launch T- <countdown>` (the house countdown,
 `ParsekTimeFormat.FormatCountdown`: `T- `, then the two largest units, in
-`ParsekUI.CountdownTextColor` #ffcc66); a WARNED countdown (station drift, an arrival
-refusal, a launch outside its alignment tolerance) ends in `(!)` inside the same amber segment
+`ParsekUI.CountdownTextColor` #ffcc66), whenever the loop has a next launch, lined up or not; a
+WARNED countdown (station drift, an arrival refusal, a launch outside its alignment tolerance, or a
+loop that does not line up) ends in `(!)` inside the same amber segment
 (`MissionPresentation.SummaryCountdownWarningMarker`), and the warning's explanation rides the
 summary's hover with the two state words' explanations. The marker's appearance and clearing
 are logged once per transition (`next-launch countdown warned=`).
@@ -1430,7 +1479,7 @@ state). Every row is two lines tall:
 | 4 | Every | 150 | read-only `4m 42s` / `2nd window` (game time, every non-zero y d h m s part) | inline `[-] field [+] Nx` stepper | a Send-armed route shows the read-only form in both modes |
 | 5 | Runs | 80 | no | yes | `3` or `3, 1 held` |
 | 6 | Next | 135 | yes | yes | the house countdown: amber `ParsekTimeFormat.FormatCountdown` (`T- 2d 4h`), ` (!)` when the last run was held; grey `-` when no run is scheduled (a Paused route). A Send-armed route counts down to its window, then to the arrival. Hover: the exact date |
-| 7 | Status | 260 | yes | yes | ONE colour-coded word + short reason (`LogisticsRoutePresentation.ClassifyStatus`): `Delivering` green, `Scheduled` white, `Held: ...` yellow (in either table), `Paused` grey, `New` cyan, `Sending one run` / `Pausing after this run` cyan, `Broken: destination lost` / `origin lost` / `flight missing` / `flight changed` red. Hover: one dated sentence, never the raw enum |
+| 7 | Status | 260 | yes | yes | ONE colour-coded word + short reason (`LogisticsRoutePresentation.ClassifyStatus`): `Delivering` green, `Scheduled` white, `Held: ...` yellow (in either table), `Paused` grey, `New` cyan, `Sending one run` / `Pausing after this run` cyan, `Broken: destination lost` / `origin lost` (a stopped route, or a running one whose last run found the end gone) / `flight missing` / `flight changed` red. Hover: one dated sentence, never the raw enum |
 | 8 | Interact | measured | yes | yes | a 2x2 grid, below |
 
 **Interact grid.** Every cell is the same width: the widest grid label (`Activate`, `Pause`,
@@ -1552,7 +1601,7 @@ the same `FormatFromTo` arrow: the origin in the route rows' short form, the doc
 live vessel name or its place, never coordinates; hover `From KSC to Depot Mun
 (surface) 1.00,2.00.`, cut with `...` to the strip); `Would deliver` 260 (wraps; the manifest, then `; picks up ... at
 <place>` for a run that loads cargo, or that alone for a pure pickup run; no cost, since
-supply routes carry no money); `Transit` 150 (read-only, under the route tables' Every column; hover `How long
+supply routes carry no money); `Transit` 150 (read-only, the run without the docked time the route leaves out, under the route tables' Every column; hover `How long
 one run takes, from launch to undock.`); since 2026-12-22 a candidate only a part of which can be a
 route hovers `Only part of this flight can be a route. Create route opens with that part ticked.` on
 `Would deliver` and `How long one run of that part of the flight takes.` on `Transit`; Interact, the route tables' measured column under the
@@ -1676,7 +1725,7 @@ Route History rows (N is the run's position in dispatch order):
 | RouteDispatched | `Run N: Sent`, or `Run N: Sent once` for a run armed by Send, plus the cargo the launch took from an origin vessel: `, cost 257.8 LiquidFuel, 315.1 Oxidizer` (`RouteHistoryBuilder.SentCostSuffix`); a Space Center launch is free and shows no cost | the origin (`KSC` / `-`) |
 | RouteCargoPickedUp | `Run N: Picked up <amounts>` (`(the source was short)` when it was) | the pickup stop's place and vessel |
 | RouteCargoDelivered | `Run N: Delivered <amounts>` (`40.0 of 150.0 LiquidFuel (110.0 did not fit)` when short); the row that finishes a run | the stop's place and vessel |
-| RouteHeld | `Held: <reason>`, the Logistics window's hold sentence without its live-route advice (`- delivers when ...`, `- use Re-scan ...`, `- it may have moved ...`): `Held: origin is short 108.8 LiquidFuel`, `Held: destination has no room for LiquidFuel`, `Held: Depot B is short 20.0 Ore`, `Held: destination has no free inventory slot for stored part 'EVA Science Kit'` (stored parts by title, `StructureListWindowUI.ResolvePartTitle`; a linked-route wait names the partner's current name from the stored partner id, `RouteHistoryBuilder.HeldDetailForDisplay`); no run number; plain `Held` when the row's kind did not read back (`LogisticsHoldPresentation.DescribeHoldForHistory` / `FormatHistoryHeldRow`) | the origin for an origin-cargo hold (an old save's funds hold reads `-`); a pickup source hold names that source's vessel (live name first); `-` otherwise |
+| RouteHeld | `Held: <reason>`, the Logistics window's hold sentence without its live-route advice (`- delivers when ...`, `- use Re-scan ...`, `- each run looks again ...`, `- create the route again ...`, `- it may have moved ...`): `Held: origin is short 108.8 LiquidFuel`, `Held: destination has no room for LiquidFuel`, `Held: Depot B is short 20.0 Ore`, `Held: destination has no free inventory slot for stored part 'EVA Science Kit'` (stored parts by title, `StructureListWindowUI.ResolvePartTitle`; a linked-route wait names the partner's current name from the stored partner id, `RouteHistoryBuilder.HeldDetailForDisplay`); no run number; plain `Held` when the row's kind did not read back (`LogisticsHoldPresentation.DescribeHoldForHistory` / `FormatHistoryHeldRow`) | the origin for an origin-cargo hold (an old save's funds hold reads `-`); a pickup source hold names that source's vessel (live name first); `-` otherwise |
 | RoutePaused | `Paused` (a player Pause), `Paused after the run` (delivered, partly delivered, or delivered on a replayed crossing), `Paused after a held run`, `Stopped: flight missing` / `flight changed` | `-` |
 | RouteResumed | `Activated` (player), `Resumed` (automatic) | `-` |
 | RouteEndpointLost | `Stopped: destination lost` / `origin lost` | `-` |
@@ -1767,14 +1816,14 @@ they arrive (owner ruling R15, 2026-12-13): the launch leg (`Launch from KSC, lo
 <stop>`), each leg between stops (`Deliver by docking at <stop>`, `Deliver and load by docking at
 <stop>`, `... by grappling <vessel>` for a claw), a mining stretch (`Load by mining on <body>`),
 each with a tick box; and grey lines with no box (an empty Use cell): the docked time at a stop a
-leg leaves again (`Docked at <stop>`, Cargo `waiting time`; `Start depot: <stop>` / `gives <cargo>
+leg leaves again (`Docked at <stop>`, Cargo `waiting time`, or `waiting time, kept` when the route plays the recorded wait in full; `Start depot: <stop>` / `gives <cargo>
 each run` above the first ticked leg of a stop start that can start a route) and the time from the last dock on (`After
 docking at <stop>`). A create form starts with every leg ticked (a flight that
 qualifies only in part: with that part ticked); a trim form with the route's
 current trim. Under the rows: `Now: ...`
 (trim form), then `After trim: ...` / `Route: ...` (origin -> destination, what it picks up and
-delivers where, one run's time and the docked time inside its real span) or the selection's refusal, then at most one amber warning (a
-delivery the trim drops, said by the cut that drops it), then a muted hint, the hover strip
+delivers where, one run's time without the docked time it leaves out, and the docked time it keeps inside its real span) or the selection's refusal, then at most one amber warning (a
+delivery the trim drops, said by the cut that drops it; else `The route keeps the recorded wait at <stop> (<time>).`), then a muted hint, the hover strip
 (the other windows' `TooltipEchoBox`, one line, always drawn, empty while nothing is hovered) and
 the buttons. An invalid selection, or (trim form) one equal to the current trim, greys the
 confirm buttons with the reason as their hover. The window closes itself when a trim form's
@@ -1980,8 +2029,8 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Action Blocked` | `ParsekResourceBlock` | `CommittedActionDialog` | the stock-control click-blocks (3.13) | 1: `OK` |
 | `Confirm: Re-Fly` | `ParsekRewindInvoke` | `RewindInvoker` | the Recordings-table, Missions-tab and Timeline `Fly` buttons | 2: `Fly`, `Cancel` |
 | `Save failed` | `ParsekSceneExitSaveFailed` | `SceneExitInterceptor` | a throwing `SaveGame` on a flight -> main-menu exit | 1: `OK` |
-| ghost icon context menu (title = vessel name) | `ParsekGhostIconMenu` | `Patches/GhostVesselLoadPatch.cs` | left-click on a ghost orbit node in map view | 3: `Focus`, `Set As Target`, one dynamic third (2 in a Mission Rewatch flight: no `Set As Target`) |
-| `Ghost` (Tracking Station popup) | `ParsekTrackingStationGhostMenu` | `ParsekTrackingStation` (spawned through `GhostMarkerPopup.Show`) | TS ghost selection (`UpdateSelectedGhostPopup`) | 1: `Warp to Spawn` or a duration-suffixed label |
+| ghost icon context menu (title = vessel name) | `ParsekGhostIconMenu` | `Patches/GhostVesselLoadPatch.cs` | left-click on a ghost orbit node in map view | 3: `Focus`, `Set As Target`, one dynamic third (2 while the camera drone is the active vessel, in a far watch or a Mission Rewatch flight: no `Set As Target`) |
+| `Ghost` (Tracking Station popup) | `ParsekTrackingStationGhostMenu` | `ParsekTrackingStation` (spawned through `GhostMarkerPopup.Show`) | TS ghost selection (`UpdateSelectedGhostPopup`) | 1: `Warp to Spawn` or a duration-suffixed label, greyed when nothing can spawn (a looped replay always) |
 | flight map ghost marker menu (title = ghost name; owner ruling 2026-11-29) | `ParsekFlightGhostMarkerMenu` | `ParsekFlightMapMarkers.GhostMenu.cs` (spawned through `GhostMarkerPopup.Show`) | left-click on a Parsek-drawn ghost marker (no map ProtoVessel) in map view; closes on an outside press, Escape, the pause menu, the map closing, a scene change, the marker going away or its committed slot shifting | 1: the map Watch entry (`Watch`, `Stop Watching`, `Watch (Inactive)`, `Refresh Watch`), greyed with the far-watch reason as its hover |
 | `Confirm: Seal Unfinished Flight` | - | `UnfinishedFlightSealHandler` | any `Seal` button | 2: `Seal Permanently`, `Cancel` |
 | `Confirm: Warp to Time` | `ParsekWarpToTimeConfirm` | `WarpToTimeController` | the Timeline `Warp to time` button | 2: `Warp`, `Cancel` |
@@ -2132,12 +2181,14 @@ ruling): `Lost on the way: ...` (`TimeJumpManager`), one per clock jump that los
 joined (109, 2026-12-22, design-mission-rewatch.md 6.4): the main menu's Load of a save a crashed
 rewatch left (`RewatchPutBackGate.TryAgain`), one per click, for a refused load or a finished put-back.
 One has joined (110, 2026-12-22, owner ruling): a rewind refused because another program holds the
-save file (`RewindLauncher.AnnounceSaveFileInUse`), one per click.
+save file (`RewindLauncher.AnnounceSaveFileInUse`), one per click. One has left (109, 2026-12-23,
+todo DESIGN-REVIEW-2026-12-23): the revert's `Recording unstashed (revert)`. One has joined (110,
+2026-12-23, S14-G1): a saved ship waits for parts that are not installed, once per ship and game start.
 
 | trigger class | producers | notes |
 |---|---|---|
-| Recorder lifecycle | 7 (`FlightRecorder` 4, `ParsekFlight` 1, `ParsekScenario` 2) | `Recording STARTED`, `Recording STOPPED: N points`, `Recording stopped - vessel changed`, `Cannot record while paused`, `Recording unstashed (revert)`, `Recording discarded - vessel idle on pad` |
-| Commit / merge | 11 (`ParsekFlight` 3, `ParsekScenario` 1, `MergeDialog.Commit` 7) | auto-commit IS announced (not met today for an ordinary scene exit: it commits during the load, when stock drops screen messages; see todo DESIGN-REVIEW-2026-12-23) |
+| Recorder lifecycle | 6 (`FlightRecorder` 4, `ParsekFlight` 1, `ParsekScenario` 1) | `Recording STARTED`, `Recording STOPPED: N points`, `Recording stopped - vessel changed`, `Cannot record while paused`, `Recording discarded - vessel idle on pad` |
+| Commit / merge | 11 (`ParsekFlight` 3, `ParsekScenario` 1, `MergeDialog.Commit` 7) | auto-commit is announced in flight; an ordinary scene exit commits during the load, when stock drops screen messages, and stays silent on purpose (2026-12-23). `Re-Fly slot sealed` and its failure line wait for the next settled scene |
 | Re-Fly / rewind | 13 (`MergeDialog.ReFlyDiscard` 5, `RecordingStore` 2, `ParsekFlight` 1, `RewindInvoker` 2, `RevertInterceptor` 1, `RewindLauncher` 2) | the `RewindLauncher` ones are the damaged compressed launch save and the save file in use (2026-12-22), and the second `RewindInvoker` one the damaged compressed Re-Fly point (one per click each, 2026-12-09) |
 | Stock switch-to interception | 6 (`Patches/MapFocusObjectOnSelectPatch.cs`) | |
 | Ghost click refusals (map + TS) | 10 (`Patches/GhostVesselLoadPatch.cs` 6, `Patches/GhostTrackingStationPatch.cs` 4) | the main REFUSAL surface that is not log-only |
@@ -2149,13 +2200,13 @@ save file (`RewindLauncher.AnnounceSaveFileInUse`), one per click.
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Looped station dock | 4 (`Missions/StationLoopCancel.cs`: `Observe` 2, `ObserveRouteHold` 2) | `Loop stopped: ...` when the loop of a mission that docks with a station outside it stops because the station left the recorded orbit (naming the cause and the fix, 2026-12-12), `Loop resumed: ...` when it is back; one per transition, at most one per mission every 10 s (a transition inside it is not posted, then or later), none on the first reading after a load (2026-12-11). `Supply route <route> paused: ...` / `resumed: ...` the same for a loop route held for its station, one per route every 10 s, none on the first tick after a load or a pause (2026-12-12) |
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
-| Spawning / proximity | 4 (`VesselSpawner` 2, `ParsekFlight` 2) | the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
+| Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
 | Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why) and the outcome of the teleport replayed after the entry reload |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |
 | Save lifecycle / pre-Parsek backup | 2 (`PreParsekBackup`) | the backup hold's, the load-fault hold's and the backup folder's notices are texts queued through the `ParsekHarmony` settled-scene site, one per load that arms the hold |
-| Ledger | **1** (`GameActions/KspStatePatcher.cs`, latched once per session) | the only player-visible signal that the reconstructed ledger disagreed with the live pool |
+| Ledger | **1** (`GameActions/KspStatePatcher.cs`, latched once per session) | the only player-visible signal that the reconstructed ledger disagreed with the live pool; raised in a load it waits for the next settled scene |
 | Playback seam | 1 (`ParsekPlaybackPolicy`) | throttled |
 | Startup problems | 2 (`ParsekHarmony`, text from `StartupNotices`): failed Harmony patches (count + affected features), misplaced install | queued at `Startup.Instantly`, posted once per process after a playable scene has been current 3 s, re-queued while stock drops posts during a scene load; silent on a correct install |
 

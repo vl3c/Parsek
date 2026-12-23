@@ -91,6 +91,14 @@ namespace Parsek.Tests
             return Assert.Single(set.UnitsByOwner.Values);
         }
 
+        // Lane LSD-11's drive: Station B 78 degrees back along its own orbit.
+        private static void MoveStationBBack78(F.Loaded f)
+        {
+            StationLiveOrbit o = f.Source.Live[StationBPid];
+            o.Elements.meanAnomalyAtEpoch += -78.0 * Math.PI / 180.0;
+            f.Source.Live[StationBPid] = o;
+        }
+
         private static LadderLaunch Launch(MissionRelaunchSchedule s, long cycle)
         {
             Assert.True(s.TryGetLadderLaunch(cycle, out LadderLaunch l), "no ladder launch for cycle " + cycle);
@@ -104,11 +112,13 @@ namespace Parsek.Tests
         }
 
         // catches: the coast not found on a real flight (the unit's owner is Station A's piece,
-        // not the tug), or read with the start station's undock closing it. The chain takes the
-        // first start-station lap at which some number of laps meets Station B, and each run comes
-        // due when the longer run before it has ended.
+        // not the tug), or read with the start station's undock closing it. The first 2 days hold
+        // good launches (32309 with 30 extra laps is the earliest), and the chain waits past them
+        // for the one that docks soonest: the stations line up every 58713.8 s, and there the
+        // recorded flight or one more lap meets Station B. Each run comes due when the one before
+        // it has ended.
         [Fact]
-        public void PhasingRoute_FliesExtraLapsOfTheTugsCoast_FromTheFirstLaunch()
+        public void PhasingRoute_WaitsForTheLaunchThatDocksSoonest()
         {
             F.Loaded f = F.Load(Fixture, TreeId);
             Route route = PhasingRoute(f);
@@ -121,14 +131,14 @@ namespace Parsek.Tests
 
             var expected = new[]
             {
-                (Ut: 32309.48, Laps: 30L, Err: -9.93), (Ut: 96894.67, Laps: 24L, Err: -12.75),
-                (Ut: 151694.22, Laps: 29L, Err: 13.81), (Ut: 214322.28, Laps: 25L, Err: 10.60),
+                (Ut: 61666.38, Laps: 0L, Err: -4.16), (Ut: 120380.19, Laps: 0L, Err: -8.14),
+                (Ut: 179094.00, Laps: 0L, Err: -12.12), (Ut: 237807.81, Laps: 1L, Err: 15.21),
             };
             double due = 13100.0;
             for (int c = 0; c < expected.Length; c++)
             {
                 LadderLaunch l = Launch(s, c);
-                Assert.Equal(2, l.Rung);
+                Assert.Equal(expected[c].Laps == 0 ? 1 : 2, l.Rung);
                 Assert.Equal(expected[c].Ut, l.LaunchUT, 2);
                 Assert.Equal(expected[c].Laps, l.Laps);
                 Assert.Equal(expected[c].Err, l.DestinationErrorSeconds, 2);
@@ -211,10 +221,13 @@ namespace Parsek.Tests
         public void SaveAndLoadMidRun_KeepsTheRunsLapsAndTheAnnouncedRun()
         {
             F.Loaded f = F.Load(Fixture, TreeId);
+            MoveStationBBack78(f);
             Route route = PhasingRoute(f);
             GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 13100.0, out _);
             LadderLaunch run = Launch(unit.RelaunchSchedule, 0), next = Launch(unit.RelaunchSchedule, 1);
-            double mid = run.LaunchUT + 20000.0;
+            Assert.Equal(1L, run.Laps);
+            Assert.Equal(1L, next.Laps);
+            double mid = run.LaunchUT + 4000.0; // inside the extra lap (2911 to 6761 s after the launch)
             RouteOrchestrator.ReconcileCursorClock(route, unit, mid);
             Assert.Equal((byte)2, route.LadderBaseRung);
             Assert.Equal(run.Laps, route.LadderBaseLaps);
@@ -275,9 +288,7 @@ namespace Parsek.Tests
         public void LaneLsd11_StationMovedBack_FirstRunFliesOneExtraLap()
         {
             F.Loaded f = F.Load(Fixture, TreeId);
-            StationLiveOrbit o = f.Source.Live[StationBPid];
-            o.Elements.meanAnomalyAtEpoch += -78.0 * Math.PI / 180.0;
-            f.Source.Live[StationBPid] = o;
+            MoveStationBBack78(f);
             Route route = PhasingRoute(f);
             route.LoopAnchorUT = 13110.0;
             CaptureLogs();
@@ -290,7 +301,8 @@ namespace Parsek.Tests
             Assert.True(RouteLoopClock.TryGetDockInstant(unit, DockBUT, 0, run.LaunchUT, 25000.0,
                 out double dock, out _, out _));
             Assert.Equal(22063.1, dock, 1);
-            Assert.True(Launch(unit.RelaunchSchedule, 1).LaunchUT > 40000.0);
+            Assert.Equal(73409.14, Launch(unit.RelaunchSchedule, 1).LaunchUT, 1);
+            Assert.Equal(1L, Launch(unit.RelaunchSchedule, 1).Laps);
             Assert.Equal(StationApproachMode.LiveApproach, unit.StationApproach.Mode);
             Assert.False(RouteStationOrbitGate.TryGetHold(route, backing.Id, out _, out _, out _));
 
@@ -320,11 +332,9 @@ namespace Parsek.Tests
         public void ApproachBesideTheLiveStation_IsDrawnWhereTheRecordingHadItInSpace()
         {
             F.Loaded f = F.Load(Fixture, TreeId);
-            StationLiveOrbit o = f.Source.Live[StationBPid];
-            o.Elements.meanAnomalyAtEpoch += -78.0 * Math.PI / 180.0;
-            f.Source.Live[StationBPid] = o;
+            MoveStationBBack78(f);
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
-                o.Elements, StationMeetingPointTests.Kerbin.GravParameter, out BallisticExtrapolator.TwoBodyOrbit station));
+                f.Source.Live[StationBPid].Elements, StationMeetingPointTests.Kerbin.GravParameter, out BallisticExtrapolator.TwoBodyOrbit station));
             Route route = PhasingRoute(f);
             route.LoopAnchorUT = 13110.0;
             GhostPlaybackLogic.LoopUnitSet set = MissionLoopUnitBuilder.Build(
@@ -355,7 +365,7 @@ namespace Parsek.Tests
                     double live = run.LaunchUT + (p.ut - unit.SpanStartUT) + extra;
                     double knob = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(tug, live, p.ut, set);
                     Assert.Equal(extra, knob, 6);
-                    double shift = new LoopTurnBack(live - p.ut, bodies).AnchoredShiftFor(key, p.bodyName, knob);
+                    double shift = new LoopTurnBack(live - p.ut, bodies).AnchoredShiftFor(key, p.bodyName, knob).Seconds;
                     Assert.Equal(live - p.ut, shift, 9);
                     worst = Math.Max(worst, Gap(p, shift, live));
                     worstKnobOnly = Math.Max(worstKnobOnly, Gap(p, knob, live));

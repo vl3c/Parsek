@@ -841,11 +841,12 @@ namespace Parsek
 
         /// <summary>
         /// Pure interpretation half of <see cref="TryClassifyAnimateGenericState"/>.
-        /// Order: animTime endpoints (mid-travel falls through), then event activity, then the
-        /// deployed/retracted bool-field fallbacks.
+        /// Order: animTime endpoints and the deploy-limit stop (mid-travel falls through), then event
+        /// activity, then the deployed/retracted bool-field fallbacks.
         /// </summary>
         internal static bool TryClassifyAnimateGenericStateFromFieldValues<TFields>(
-            TFields fields, float animTime, out bool isDeployed, out bool isRetracted)
+            TFields fields, float animTime, out bool isDeployed, out bool isRetracted,
+            float? deployLimitStop = null)
             where TFields : IModuleFieldValues
         {
             isDeployed = false;
@@ -853,7 +854,7 @@ namespace Parsek
 
             if (!float.IsNaN(animTime) && !float.IsInfinity(animTime))
             {
-                ClassifyLadderState(animTime, out isDeployed, out isRetracted);
+                ClassifyAnimateGenericTime(animTime, deployLimitStop, out isDeployed, out isRetracted);
                 if (isDeployed || isRetracted)
                     return true;
             }
@@ -1376,6 +1377,17 @@ namespace Parsek
             if (IsWheelRoboticModuleName(moduleName))
                 return TryClassifyWheelRoboticPositionFromFieldValues(
                     fields, moduleName, out positionValue, out deadband, out sourceField);
+
+            if (InfernalRoboticsServo.IsServoModuleName(moduleName))
+            {
+                // Its fields are read together or not at all: no single one of them is a pose.
+                bool read = InfernalRoboticsServo.TryReadLive(fields, out InfernalRoboticsServoState ir);
+                positionValue = read ? ir.JointValue : 0f;
+                deadband = read && !ir.isRotational
+                    ? roboticLinearDeadbandMeters : roboticAngularDeadbandDegrees;
+                sourceField = read ? InfernalRoboticsServo.JointValueSource : null;
+                return read;
+            }
 
             ResolveRoboticFieldPlan(moduleName, out deadband, out string[] scalarFieldNames);
 

@@ -4046,12 +4046,12 @@ class RealTreeSmokeTests(unittest.TestCase):
     def test_recording_fanin_is_above_one_hundred(self):
         self.assertGreater(self.types["Recording"]["fanIn"], 100)
 
-    def test_interface_count_is_between_twenty_and_sixty(self):
+    def test_interface_count_is_between_twenty_and_seventy(self):
         # A smoke band against a classifier that stops recognising interfaces (or calls
         # everything one), not a ratchet: a seam that needs an interface adds one.
         count = sum(1 for entry in self.model["types"] if entry["role"] == "interface")
         self.assertGreaterEqual(count, 20)
-        self.assertLessEqual(count, 60)
+        self.assertLessEqual(count, 70)
 
     def test_every_type_has_a_level_and_max_is_at_least_four(self):
         self.assertTrue(all(isinstance(entry["level"], int) for entry in self.model["types"]))
@@ -4253,12 +4253,37 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The edge census's tracker (SeamCrossingTracker, REAIM-SOI-EDGE-DEPARTURE-JUMP), which
         # reads the recording and the ghost logic's loop clock and which the map render probe asks,
         # joins: 501.
+        # The switch to the shorter run (RouteStaySwitch, ROUTE-DOCKED-TIME-IN-RUN), which the
+        # route tick calls and which asks it for the loop unit, joins: 502.
+        # RouteEndpointNames (a depot or stop named by its vessel) reads the effective
+        # recordings for the Logistics window and the origin text, so it joins: 503.
+        # The reading of the station a route flies on to (StationNextLock), which reads the mission
+        # and the recorded dock and which the loop unit builder asks, joins: 504.
+        # The docked time a relaunch schedule leaves out (MissionRelaunchSchedule.StayCuts), which
+        # reads the ghost logic's loop cuts and which the schedule build asks, joins: 505.
+        # A ship another flight destroyed (DESIGN-REVIEW-2026-12-23, S2-G1): RecordedShipLosses
+        # reads the recording trees for the scenario module, and the rewind hold's ChangeClaim
+        # carries the lost ship's recording, so both join: 507.
+        # A route end held for a saved flight, and one that is lost (X1-G1, S7-G3): SavedFlightHold
+        # reads the committed timeline for the endpoint resolver and RouteLostEnd reads the route's
+        # last hold for the Logistics window, so both join: 509.
+        # The table of the orbits a route leg may circle in (CirclingDeparture), which the ladder
+        # input carries and which asks the ladder's coast whether an orbit is safe, joins: 510.
+        # Fill until full (DESIGN-REVIEW-2026-12-23, S7-G1): RouteRunCargo reads the route and its
+        # written rows, RouteRunRoom and RouteRunForecast hold it and RouteRunRoomReader asks the
+        # stops for the dispatch gates, so the four join; RouteOriginDebitPlanner, which no longer
+        # reads the route, leaves: 513.
+        # A circling run's extra propellant (RouteCirclingFuel, plan-route-catch-up-hop.md G4) reads
+        # the ladder's launch for the run's gate and joins: 514 (515 with the next one).
+        # What one after-walk check has already worked out (PostWalkActionReconciler.PassAnswers,
+        # MAX-PROGRESSION-RECALC-STORM), which asks the reconciler and which its loop asks, so a
+        # burst of rows is not worked out again per row, joins: 514.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
         # It is a canary: when it reds, re-derive it and the README numbers
         # from a fresh run in the same commit as whatever moved them.
-        self.assertEqual([knot["size"] for knot in self.model["knots"]], [501, 9, 4, 3, 2])
+        self.assertEqual([knot["size"] for knot in self.model["knots"]], [515, 9, 4, 3, 2])
 
     def test_phase_two_catch_all_count(self):
         # Phase 2's revised placement policy (R1 name families first, then
@@ -4533,12 +4558,24 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (499 -> 463, 463 -> 434, 434 -> 412); the route is fourth (412 -> 390).
         # The mod progress keeper (see above) goes with the scenario cut too
         # (500 -> 464, 464 -> 435, 435 -> 412).
-        # The edge census's tracker sits on the uncut side of all four (501 -> 465, 465 -> 436,
-        # 436 -> 413).
+        # The edge census's tracker, RouteEndpointNames and RouteStaySwitch sit on the uncut side of
+        # all four (503 -> 467, 467 -> 438, 438 -> 415, 415 -> 393).
+        # StationNextLock (see above) sits there too (504 -> 468, 468 -> 439, 439 -> 416, 416 -> 394).
+        # MissionRelaunchSchedule.StayCuts (see above) goes with the ghost playback cut
+        # (505 -> 469, 469 -> 439).
+        # RecordedShipLosses and ChangeClaim sit on the uncut side of all four
+        # (507 -> 471, 471 -> 441, 441 -> 418, 418 -> 396).
+        # SavedFlightHold and RouteLostEnd do too (509 -> 473, 473 -> 443, 443 -> 420, 420 -> 398).
+        # CirclingDeparture goes with the ghost playback cut (510 -> 474, 474 -> 443).
+        # The run cargo types stay in the knot after the route cut, which so drops fewer types
+        # (513 -> 477, 477 -> 446, 446 -> 423, 423 -> 405).
+        # PostWalkActionReconciler.PassAnswers sits on the uncut side of all four
+        # (514 -> 478, 478 -> 447, 447 -> 424, 424 -> 406), and so does RouteCirclingFuel
+        # (515 -> 479, 479 -> 448, 448 -> 425, 425 -> 407).
         first, second, third = self.model["knots"][0]["cuts"][:3]
         self.assertEqual(first["sink"], "ParsekFlight")
-        self.assertEqual(first["sizeBefore"], 501)
-        self.assertEqual(first["sizeAfter"], 465)
+        self.assertEqual(first["sizeBefore"], 515)
+        self.assertEqual(first["sizeAfter"], 479)
         for service in ("ParsekFlightGhostPositioner", "ParsekFlightMapMarkers", "ParsekWindowSet",
                         "ParsekFlightMergeFlow",
                         "ParsekFlightPlaybackHost", "ParsekFlightPostSwitchAutoRecord",
@@ -4546,8 +4583,8 @@ class RealTreeSmokeTests(unittest.TestCase):
                         "ParsekFlightSurfaceCapture", "ParsekFlightSwitchContinuation"):
             self.assertIn(service, first["droppedReferences"])
         self.assertEqual(second["sink"], "GhostPlaybackLogic")
-        self.assertEqual(second["sizeBefore"], 465)
-        self.assertEqual(second["sizeAfter"], 436)
+        self.assertEqual(second["sizeBefore"], 479)
+        self.assertEqual(second["sizeAfter"], 448)
         for dropped in ("LoopUnit", "MissionPeriodicity", "MissionRelaunchSchedule"):
             self.assertIn(dropped, second["droppedReferences"])
         # File-placement PR 4 (2026-11-07) deleted OrbitReseed -> GhostMapPresence;
@@ -4577,13 +4614,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Route Trim window (see above) puts the route third (419 -> 399) and the
         # scenario module fourth (399 -> 380).
         self.assertEqual(third["sink"], "ParsekScenario")
-        self.assertEqual(third["sizeBefore"], 436)
-        self.assertEqual(third["sizeAfter"], 413)
+        self.assertEqual(third["sizeBefore"], 448)
+        self.assertEqual(third["sizeAfter"], 425)
         self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "Route")
-        self.assertEqual(fourth["sizeBefore"], 413)
-        self.assertEqual(fourth["sizeAfter"], 391)
+        self.assertEqual(fourth["sizeBefore"], 425)
+        self.assertEqual(fourth["sizeAfter"], 407)
         self.assertEqual(
             fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
 

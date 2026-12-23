@@ -93,7 +93,7 @@ namespace Parsek.Tests
                     foreach (TrajectoryPoint p in section.frames.Skip(1).Take(section.frames.Count - 2)
                         .Where(p => p.bodyName == "Kerbin" && p.ut < b.Plan.RecordedSoiExitUT))
                     {
-                        double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(b.Unit, p.ut);
+                        double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(b.Unit, p.ut, 0);
                         if (p.ut < cutEnd && ++before > 40)
                             continue; // the climb: a sample of it is enough
                         // The tick that crosses the cut still holds the last frame's number.
@@ -101,7 +101,7 @@ namespace Parsek.Tests
                         Assert.True(positioner.TryResolvePlaybackWorldPosition(m, rec, state, p.ut, out Vector3d drawn));
                         Assert.InRange((drawn - Place(kerbin, p, shift)).magnitude, 0.0, 0.05);
                         Assert.True(positioner.TryResolvePlaybackWorldPosition(m, rec, null, p.ut, out Vector3d bare,
-                            GhostPlaybackLogic.ResolveLaunchCutOf(m, rec.LoopSyncParentIdx, units)));
+                            GhostPlaybackLogic.ResolveLaunchCutOf(m, rec.LoopSyncParentIdx, units, null)));
                         Assert.InRange((bare - drawn).magnitude, 0.0, 0.0);
                         // The real flight, which the CommNet node stands for: the recorded place.
                         Assert.True(positioner.TryResolvePlaybackWorldPosition(m, rec, null, p.ut, out Vector3d real));
@@ -205,6 +205,45 @@ namespace Parsek.Tests
             Assert.InRange((world - Place(kerbin, Samples()[1], 5000.0)).magnitude, 0.0, 0.01);
         }
 
+        // A launch turned to its window's Sun leg (todo REAIM-MOON-LAUNCH): the zone distance and the far
+        // watch read the ship where it is drawn, not a quarter turn behind it. From
+        // Minmus the turn is about its tilted orbit, a dropped stage's and a docked ship's samples included.
+        [Theory]
+        [InlineData("absolute", false)]
+        [InlineData("absolute", true)]
+        [InlineData("checkpoint-frames", false)]
+        [InlineData("checkpoint-frames", true)]
+        [InlineData("flat", false)]
+        [InlineData("flat", true)]
+        [InlineData("parent-anchored", false)]
+        [InlineData("parent-anchored", true)]
+        [InlineData("beside-an-anchor", false)]
+        [InlineData("beside-an-anchor", true)]
+        public void EveryBodyFixedRead_TakesTheWindowsLaunchTurn(string kind, bool fromMinmus)
+        {
+            CelestialBody kerbin = InstallKerbin();
+            var axis = new LaunchTurnAxis(TrajectoryMath.AxisTurn.OrbitNormal(6.0, 78.0), 90.0, 230.0);
+            var state = new GhostPlaybackState
+            {
+                launchCut = new LaunchCutClock(new[] { 100.0 }, new[] { 2000.0 }, 390.0)
+                {
+                    Turn = fromMinmus
+                        ? new LaunchSideTurn(90.0, 390.0, "Kerbin", ReaimLaunchPieceTests.Day, "Minmus", 40400.0, axis)
+                        : new LaunchSideTurn(90.0, 390.0, "Kerbin", ReaimLaunchPieceTests.Day, "Mun", 138984.0),
+                },
+                loopTurnBackBodies = new LoopTurnBackBodies(new HashSet<string>(), new[] { "piece", "ship" }, null),
+                loopTurnBackLiveUT = 5340.0,
+            };
+            BodyFixedTurn drawn = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, 340.0).BodyFixedShiftFor("Kerbin");
+            Assert.Equal(fromMinmus ? 5000.0 : 5000.0 - ReaimLaunchPieceTests.Day / 4.0, drawn.Seconds, 6);
+            Assert.Equal(fromMinmus, drawn.Tilts);
+            TrajectoryPoint p = Samples()[1];
+            Assert.True(new ParsekFlightGhostPositioner(null).TryResolvePlaybackWorldPosition(
+                0, Drawn(kind), state, 340.0, out Vector3d world));
+            Assert.InRange((world - drawn.WorldPosition(kerbin, p.latitude, p.longitude, p.altitude)).magnitude, 0.0, 0.01);
+            Assert.True(!fromMinmus || (world - Place(kerbin, p, 5000.0)).magnitude > 10000.0);
+        }
+
         // A pose built from recorded samples moves with the ship placed beside it, once, whichever
         // recording it came from; the read works the cut out for its own time, with a ghost or without.
         [Fact]
@@ -218,7 +257,7 @@ namespace Parsek.Tests
             };
             double Turn(LoopTurnBack turn, string id, string body = "Kerbin")
                 => ParsekFlightGhostPositioner.RecordedAnchorTurnSeconds(turn,
-                    new AnchorPose(Vector3d.zero, Quaternion.identity, 0, id, id, body));
+                    new AnchorPose(Vector3d.zero, Quaternion.identity, 0, id, id, body)).Seconds;
             LoopTurnBack drawn = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, 340.0);
             LoopTurnBack read = ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, 340.0);
             foreach (LoopTurnBack turn in new[] { drawn, read })
@@ -229,7 +268,7 @@ namespace Parsek.Tests
                 Assert.Equal(0.0, Turn(turn, null)); // a live or inertial pose
             }
             Assert.Equal(0.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, 395.0), "ship"));
-            Assert.Equal(-2000.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(null, 340.0, cut), "ship"));
+            Assert.Equal(-2000.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(null, 340.0, unstampedCut: cut), "ship"));
             Assert.Equal(0.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(null, 340.0), "ship"));
         }
 

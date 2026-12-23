@@ -4,7 +4,12 @@ tier = "operator"
 # =====================================================================================
 # IR-14: AFTER GOING BACK IN TIME A SUPPLY ROUTE IS ON OR OFF AS IN THAT SAVE, both ways.
 # Todo ROUTE-STATE-KEPT-WHEN-GOING-BACK (fixed 2026-12-22, xUnit only until this lane;
-# branch claude/project-thread-3n1blr, PR 3424). LIVE-PROVEN on its first flight, 2026-12-22_0917 (PASS attempt 1, 95 s).
+# branch claude/project-thread-3n1blr, PR 3424).
+#
+# RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling of that day: a run flies when
+# at least one stop has room for some of its cargo, and is held `DestinationFull` only when
+# nothing fits at any stop). Only act 1's abandoned future moves: its second run now tops the
+# tank up. FLOWN GREEN `2026-12-23_1504`; live-proven under the old rule on `2026-12-22_0917`.
 #
 # THE PLAYER'S STORY, ACT 1 (stock Revert to Launch). A route is created and never switched
 # on. The player launches Kerbal X, presses Activate in that flight, lets twelve runs come
@@ -34,7 +39,8 @@ tier = "operator"
 # THE HOST is IR-2's (`rover-route-recorded`, save clock 979.48): tree 73e50f1e... is the
 # transport rover's sealed tree, the route's one stop is `rover fuel 0` (pid 2123618197, on
 # the runway, hence the launch from the VAB to the pad), 97.6 LiquidFuel per run into
-# 297.6 / 400, so one run fits and every later one is held DestinationFull.
+# 297.6 / 400 plus three stored parts into its three free slots. The first run delivers in full
+# (-> 395.2), the second only the 4.8 that still fits (-> 400), every later one is held.
 #
 # WHY ACT 1 COMES FIRST: it needs a route that was never switched on, and act 2 switches it
 # on. Act 2 records the Kerbal X the revert put back on the pad (RR-1 and RLH-1 commit an
@@ -44,18 +50,19 @@ tier = "operator"
 # 983.5 + 5 n (IR-6 measured `anchor 981.2->983.5 P=5 cadence 45.04->50`); the first dock is
 # 45.04 s after that and the next ones every 50 s.
 #   Act 1: activation right after the launch (the launch is at ~981.8 on IR-2), so the
-#     docks to 1600 are cycle 0 plus 11 held ones (IR-2 measured completed=1 skipped=11).
+#     jump to 1600 owes twelve runs: a full delivery, a top-up and ten held ones
+#     (completed=2 skipped=10 cursor=11).
 #   Act 2: activation at ~1600.0 (the jump's target), loop start 1603.5, docks 1648.5,
 #     1698.5, 1748.5. Paused right after the commit, the jump to 1750 passes three of them.
 #     The rewind puts the clock at ~1585.5 (15 s lead), route cutoff ~1600.5. The read at
 #     1640 is before any dock an activation at or after 1600.0 can have (1645.04), and 1675
 #     is about 26 s past the first and 24 s short of the second.
 #
-# PREDICTIONS of the authoring, every one confirmed by that flight:
+# PREDICTIONS of the authoring, every one confirmed by the first flight:
 #   * the two `back to the loaded save:` lines and playerState=1 (new code, never seen in a
 #     KSP.log); the status field is pinned first in the line because it is appended first;
-#   * act 1's skipped=11 cursor=11: IR-2 measured them with the activation just before the
-#     launch, here it is a few frames after it; any activation up to 1003.5 gives the same;
+#   * act 1's cursor=11: IR-2 measured it with the activation just before the launch, here it
+#     is a few frames after it; any activation up to 1003.5 gives the same;
 #   * act 2's cutoff and rewind save in 1600 to 1602 (H58 and IR-13 read 1600.48 / 1600.5
 #     with a rover in focus), retiredRouteRows=1 (the pause row alone: a paused route writes
 #     no other row), and the one run in the 1640 to 1675 window;
@@ -68,7 +75,7 @@ tier = "operator"
 # no coast. Not merged into IR-2: IR-2 needs the route ON in the launch state, this lane
 # needs it never switched on. Operator until its first flights measure it.
 # =====================================================================================
-description = "IR-14: on rover-route-recorded, going back in time puts a supply route back on or off as in the save, both ways. Act 1: create the rover route and leave it off, launch Kerbal X, activate the route in that flight, TimeJump to 1600 (one delivery, 297.6 -> 395.2 LiquidFuel, the later runs held), Revert to Launch: the route is Paused again with no row left, the tank reads 297.6, and a second jump to 1600 flies no run. Act 2: activate the route, record and commit Kerbal X on the pad, pause the route, jump over three docks, Rewind-to-Launch: the route is Active again, no missed run is flown before its first dock, and that dock delivers exactly once. Live proof of the ROUTE-STATE-KEPT-WHEN-GOING-BACK fix."
+description = "IR-14: on rover-route-recorded, going back in time puts a supply route back on or off as in the save, both ways. Act 1: create the rover route and leave it off, launch Kerbal X, activate the route in that flight, TimeJump to 1600 (a full delivery 297.6 -> 395.2 LiquidFuel, a 4.8 top-up to 400, the later ten runs held), Revert to Launch: the route is Paused again with no row left, the tank reads 297.6, and a second jump to 1600 flies no run. Act 2: activate the route, record and commit Kerbal X on the pad, pause the route, jump over three docks, Rewind-to-Launch: the route is Active again, no missed run is flown before its first dock, and that dock delivers exactly once. Live proof of the ROUTE-STATE-KEPT-WHEN-GOING-BACK fix."
 instanceProfile = "stock-minimal"
 tags = ["IR-14", "logistics", "route", "revert", "rewind-to-launch", "timeline-ops",
         "recorded-fixture", "flown"]
@@ -100,7 +107,7 @@ steps = [
   { cmd = "TimeJump", args = { ut = "1600" }, expect = "OK", budget = 300 },
   { cmd = "MissionMark", args = { label = "ir14-ran" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "routes" }, expect = "OK" },
-  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:395.2", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2123618197", resources = "LiquidFuel", expect = "LiquidFuel:400", tolerance = "0.01" }, expect = "OK" },
   # THE STOCK REVERT (load kind StockRevert, an in-session load).
   { cmd = "RevertToLaunch", expect = "OK", budget = 180 },
   { cmd = "RecordingState", expect = "OK" },
@@ -170,11 +177,14 @@ required = [
   # ACT 1, the launch state: off, and no pause or resume row to derive that from.
   "(?s)MISSIONMARK label=ir14-launched (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR14 Rover Supply' status=Paused completed=0 skipped=0 cursor=-1 [^\\r\\n]* stopPids=2123618197 [^\\r\\n]* dispatched=0 debited=[01] pickedUp=0 delivered=0 paused=0 resumed=0 ",
   "(?s)MISSIONMARK label=ir14-launched (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=297\\.6000 actual=297\\.[56][0-9]{3} [^\\r\\n]*match=true",
-  # The abandoned future: switched on, one run delivered, the later ones held (tank full).
+  # The abandoned future: switched on, one full delivery, one top-up, the later runs held
+  # because nothing fits.
   "(?s)MISSIONMARK label=ir14-launched (?:(?!MISSIONMARK label=ir14-ran ).)*routecommand complete action=activate route=[^\\r\\n]* name='IR14 Rover Supply' match=name statusBefore=Paused status=Active",
   "(?s)MISSIONMARK label=ir14-launched (?:(?!MISSIONMARK label=ir14-ran ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=97\\.(?:6|599999)[0-9]* written=97\\.(?:6|599999)[0-9]* tankBefore=297\\.(?:6|599999)[0-9]* tankAfter=395\\.(?:2|199999)[0-9]* capacity=400 path=(?:loaded|unloaded)",
-  "(?s)MISSIONMARK label=ir14-ran (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR14 Rover Supply' status=Active completed=1 skipped=11 cursor=11 [^\\r\\n]* stopPids=2123618197 [^\\r\\n]* dispatched=1 debited=[01] pickedUp=0 delivered=1 paused=0 resumed=1 ",
-  "(?s)MISSIONMARK label=ir14-ran (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=395\\.2000 actual=395\\.[12][0-9]{3} [^\\r\\n]*match=true",
+  "(?s)MISSIONMARK label=ir14-launched (?:(?!MISSIONMARK label=ir14-ran ).)*Delivery write: route=\\S+ dest=rover fuel 0 pid=2123618197 resource=LiquidFuel requested=4\\.(?:8|79999)[0-9]* written=4\\.(?:8|79999)[0-9]* tankBefore=395\\.(?:2|199999)[0-9]* tankAfter=400 capacity=400 path=(?:loaded|unloaded)",
+  "(?s)MISSIONMARK label=ir14-launched (?:(?!MISSIONMARK label=ir14-ran ).)*cycle=cycle-2 BLOCKED kind=DestinationFull reason=LiquidFuel",
+  "(?s)MISSIONMARK label=ir14-ran (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='IR14 Rover Supply' status=Active completed=2 skipped=10 cursor=11 [^\\r\\n]* stopPids=2123618197 [^\\r\\n]* dispatched=2 debited=0 pickedUp=0 delivered=2 paused=0 resumed=1 ",
+  "(?s)MISSIONMARK label=ir14-ran (?:(?!readvesselresources expect ).)*readvesselresources expect resource=LiquidFuel expected=400\\.0000 actual=400\\.0000 [^\\r\\n]*match=true",
   # THE REVERT: the rows say nothing (0 / 0), THE FIX reads the save (Active -> Paused).
   "reverttolaunch start pid=[0-9]+ name='Kerbal X' situation=PRELAUNCH ",
   "Load classified: early=\\w+ refined=StockRevert scene=FLIGHT",
@@ -224,6 +234,9 @@ forbidden = [
   "warptout refused",
   # No run before the launch: it would sit inside the state the revert returns to.
   "(?s)routecommand complete action=create (?:(?!MISSIONMARK label=ir14-launched ).)*Delivery write: route=",
+  # Act 1's first two runs find room, and no third one does.
+  "(?s)MISSIONMARK label=ir14-launched (?:(?!MISSIONMARK label=ir14-ran ).)*cycle=cycle-[01] BLOCKED",
+  "(?s)MISSIONMARK label=ir14-launched (?:(?!MISSIONMARK label=ir14-ran ).)*(?:Delivery write: route=(?:(?!MISSIONMARK label=ir14-ran ).)*){3}",
   # THE DEFECT: a run after the revert. The window opens at the revert's own load, so the
   # ticks before the first read count, and it spans both acts up to act 2's first dock, so
   # it is also act 2's no-burst gate: a dock crossing, a run fired or held, a delivery.

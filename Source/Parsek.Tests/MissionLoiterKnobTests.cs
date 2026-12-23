@@ -300,16 +300,16 @@ namespace Parsek.Tests
             Assert.Single(t0.Cuts);
             Assert.Equal(100.0, t0.Cuts[0].StartUT, 6);
             Assert.Equal(1000.0, t0.Cuts[0].LengthSeconds, 6); // 4 revs * 250s
-            Assert.Equal(0.0, t0.ExtensionSeconds, 6);
+            Assert.Equal(0.0, GhostPlaybackLogic.TotalInsertLength(t0.Inserts), 6);
             Assert.Equal(1000.0, t0.EffectiveSpanSeconds, 6);  // 2000 - 1000
 
             Assert.True(sched.TryGetLaunchTiming(1, out LaunchTimingEntry t1));
             Assert.Equal(9, t1.KeptRevs);                      // d = +4
             Assert.True(t1.WithinTolerance);
             Assert.Empty(t1.Cuts);
-            Assert.Equal(1000.0, t1.ExtensionSeconds, 6);
-            Assert.Equal(1100.0, t1.ExtensionWrapStartUT, 6);  // RunEnd - T_park
-            Assert.Equal(250.0, t1.ExtensionWrapPeriod, 6);
+            Assert.Equal(1000.0, GhostPlaybackLogic.TotalInsertLength(t1.Inserts), 6);
+            Assert.Equal(1100.0, t1.Inserts[0].AtUT, 6);  // RunEnd - T_park
+            Assert.Equal(250.0, t1.Inserts[0].LapSeconds, 6);
             Assert.Equal(3000.0, t1.EffectiveSpanSeconds, 6);  // 2000 + 1000
         }
 

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -94,7 +95,7 @@ namespace Parsek.Tests
             RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => unit;
             // The window counts below decide where a tick stops, not a loaded machine's clock.
             RouteOrchestrator.FreezeCatchUpClockForTesting();
-            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e) =>
+            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e, due) =>
             {
                 originDebits++;
                 return new RouteOrchestrator.OriginDebitOutcome
@@ -599,6 +600,23 @@ namespace Parsek.Tests
             Assert.Equal(2, RouteHoldMessages().Count);
             Assert.Equal("Supply route Station Supply resumed: Station Alpha is back on its recorded orbit.",
                 RouteHoldMessages()[1]);
+        }
+
+        // catches: GAP4-1, the standing hold written into a copy of the row's values, so the window
+        // showed a healthy route until the next dock crossing recorded the held run.
+        [Fact]
+        public void LogisticsWindow_ShowsTheStandingStationHoldBeforeAnyRunIsHeld()
+        {
+            Route route = StationRoute();
+            RouteStore.AddRoute(route);
+            InstallLoopSeams();
+            BuildBacking(DockFixture(MovedStation()), route);
+
+            var leg = new LogisticsWindowUI.RouteLegibility();
+            LogisticsWindowUI.ApplyStandingEndpointHold(route, ref leg, 1100.0,
+                (RouteEndpoint e, out string reason) => { reason = string.Empty; return true; }, null);
+            Assert.Equal("Held: " + LogisticsHoldClauses.CompactDestinationStationMoved, leg.HoldCellText);
+            Assert.Equal("Held: " + LogisticsHoldClauses.DestinationStationMovedOffOrbit + ".", leg.HoldText);
         }
 
         // catches: a load (or the first tick ever) announcing a hold the save already had, or a

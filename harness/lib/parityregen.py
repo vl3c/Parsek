@@ -39,7 +39,9 @@ SWEEP_VERB = partparity.SWEEP_VERB
 # Profile order of every report and of `run`: stock first (the armed baselines), then the
 # modded installs.
 PROFILE_ORDER: Tuple[str, ...] = ("stock-minimal", "modded-compat", "modded-restock",
-                                  "modded-realchute", "modded-parts")
+                                  "modded-realchute", "modded-parts",
+                                  "modded-planes", "modded-rockets", "modded-bluedog",
+                                  "modded-procedural")
 
 KIND_SWEEP = "sweep"        # PartParitySweep labels, harvested into <runId>_partparity/
 KIND_PICTURES = "pictures"  # screenshots into <runId>_shots/ (FXC-1)

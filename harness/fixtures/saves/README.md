@@ -497,6 +497,14 @@ nothing in the harness requires it (H71 flew green without it). Drift-gated by
 `harness/lib/test_career_earned_ksc.py` (`--check` byte identity, shape, and the pad
 sibling's ledger extending this one by exactly its accept row).
 
+## career-earned-ksc-jeb-home (GAME Mode = CAREER, 0 VESSELS, 2 recordings)
+
+`career-earned-ksc` plus ONE `KerbalRecovered` ledger row (type 34, UT 348.08, tagged to
+`5436a7e8...`), the RW-29 host. The base was harvested before a crewed recovery wrote that row,
+so its Jebediah Kerman reads held for ever; here he is home, as in every career since 1.0.
+Built by `harness/tools/build_career_earned_ksc_jeb_home.py` and drift-gated by
+`harness/lib/test_career_earned_ksc_jeb_home.py`.
+
 ## career-earned-ksc-retired-milestone (GAME Mode = CAREER, 0 VESSELS, 2 recordings)
 
 `career-earned-ksc` plus ONE `LEDGER_TOMBSTONES` entry (the ParsekScenario node's last
@@ -742,6 +750,19 @@ trajectory that leaves an SOI without a burn. Built and drift-gated by
 `harness/lib/test_mun_escape_probe_stack.py`, which also re-derives the exit time from the
 committed elements and checks SOI-3's WarpToUT target against it; no `AddOns/` and no
 `Ships/VAB` overlay (the lane launches nothing). Host of `SOI-3-bg-probe-mun-exit-on-rails`.
+
+## gs2-orbital-stack-career-station (GAME Mode = CAREER, 1 VESSEL + 1 asteroid, derived from gs2-orbital-stack + fresh-career)
+
+`gs2-orbital-stack` put through `build_route_career.py`'s career conversion (mode, PARAMETERS,
+career scenarios, tech, top-level facilities, the 3 pieces of KSC debris removed) plus one
+Offered `StationContract` (guid `9d0f2a57-3b7e-5c0e-8a53-6f1f0c2b7d41`) whose
+`SpecificVesselParameter` names the orbiting `Kerbal X` by guid and 41 part ids. No career
+save held such a contract, so the node is written from stock's decompiled `Contract.Save`
+code, not harvested; the reward amounts and the two display nouns are chosen. It is the host
+of `CT-6-station-contract-follows-ship-after-rewind`. Built and drift-gated by
+`harness/tools/build_gs2_orbital_stack_career_station.py` (`--check`) and
+`harness/lib/test_gs2_orbital_stack_career_station.py`; no `AddOns/`. `shared-ships.toml`
+overlays `Jumping Flea`, which the lane launches to reach the flight scene.
 
 ## graze-high-probe-stack / graze-low-probe-stack (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid + pad debris, derived from gs2-orbital-stack)
 
@@ -1157,6 +1178,38 @@ and Valentina freed). Whether KSP loads the overlapping parts and the Sepratron'
 derived is a first-flight observation. Drift-gated by `--check` and
 `harness/lib/test_station_pair_lko.py`.
 
+## station-pair-rcs-lko (GAME Mode = SANDBOX, 3 VESSELS ORBITING, derived from lab-lko-sandbox)
+
+The host of the recording lanes STY-0 and RDK-4, written by the same builder as
+`station-pair-lko` (`harness/tools/build_station_pair_lko.py`), with the same vessels, vessel
+pids and part pids, and two differences:
+
+- `Station B` can fly: four RV-105 blocks and one Stratus-V pair (40 MonoPropellant) on its
+  OKTO, 0.8 m down, about the height of its centre of mass (12 parts instead of 6). RDK-4
+  switches to it and flies it onto the tug.
+- `Station A`'s Ore is 75 instead of 225, all in one tank (part pid 2710012003). The seam's
+  `PartAction transfer` fills a tank from every other part of the docked pair, the station's
+  parts first, so a station with ore in a second tank cannot be given any. STY-0 gives 5 back.
+
+Whether MechJeb docks with the station's ring is a first-flight observation. Drift-gated by
+`--check` and `harness/lib/test_station_pair_lko.py`.
+
+## station-trio-rcs-lko (GAME Mode = SANDBOX, 4 VESSELS ORBITING, derived from lab-lko-sandbox)
+
+The host of the recording lane STY-1 (plan-routes-1-0-6 T5.0b, a flight from Station A to
+Station B to Station C), written by the same builder: `station-pair-rcs-lko` with its three
+vessels byte for byte and one more on the same orbit:
+
+- `Station C` (type Station, pid 2710514000) 8,000 m behind the tug: `station-pair-lko`'s
+  Station B again (an OKTO, a Ready Jr port on top, a Z-200, no RCS, 6 parts) with three EMPTY
+  RadialOreTanks, 225 Ore of room, the first of part pid 2710014003.
+
+8,000 m, because the docks leave the docked pair up to about 100 m of semi-major axis off C's
+orbit, which moves C up to about 3.3 km by the end of STY-1's three laps at Station B: C is then
+4.7 to 11.3 km behind, always one prograde burn and one lap away, and out of load range of the
+first two docks. The builder's module comment has the bounds. Never loaded in the game yet.
+Drift-gated by `--check` and `harness/lib/test_station_pair_lko.py`.
+
 ## The dkn-* hosts: dkn-claw-lko, dkn-drift-dock-lko, dkn-drift-dock-descent (GAME Mode = SANDBOX, derived from lab-lko-sandbox)
 
 `harness/tools/build_dock_neighbours_fixtures.py`, over the Klaw hosts' writer (same base, same
@@ -1566,7 +1619,7 @@ and what a future re-harvest could silently lose:
   evaScienceKit), leaves the second container verbatim, and rewrites the module's
   `inventory = ` mirror. The 297.6 / 400 LiquidFuel is post-delivery too and is
   deliberately KEPT: 102.4 of headroom against a 97.6 manifest is what makes RVR-2's
-  cycle-1-fits / cycle-2-blocks chain reachable in two driven cycles.
+  chain (run 1 in full, run 2 the 4.8 left, run 3 held) reachable in three driven runs.
 
 All three are asserted by the builder's `--check`, so a re-harvest that lost any of them
 reds in `harness/lib` rather than on a flight.
@@ -1769,9 +1822,9 @@ Four more facts belong in a human-readable place:
 - **IT IS STAGED AT START-OF-CYCLE, AND THAT IS A BUILDER EDIT.** As harvested the save
   was written AFTER the relay ran, so the endpoints had already absorbed it: B held
   LiquidFuel 45.6/400 against the window's own 154.4 pickup manifest, and A **400/400 with
-  6 of 6 inventory slots occupied**. `RouteOriginCargoCheck.HasRequired` (eligibility step
-  6) and `RouteDestinationCapacityCheck.HasCapacityForAllStops` (step 8) are both
-  all-or-nothing and both were false, so every driven cycle BLOCKED and emitted nothing. A
+  6 of 6 inventory slots occupied**. The source could not cover its pickup
+  (`RouteOriginCargoCheck.HasRequired`, eligibility step 6) and nothing fitted at the
+  destination (step 8), so every driven cycle BLOCKED and emitted nothing. A
   route REPLAYS a recorded run against the CURRENT live endpoints, so the subject a
   dispatch lane wants is the state at the start of the NEXT cycle - and step 3 of the
   builder produces it WITHOUT inventing a number, by restoring each PHYSICAL endpoint to
@@ -1802,7 +1855,7 @@ Four more facts belong in a human-readable place:
   `ModuleGroundExpControl.OnSave`'s `canComm`.
   **What the repair does NOT buy is a second cycle.** After cycle 0 the endpoints are
   spent again exactly as the operator left them, which is why RVR-7 drives ONE send-once
-  where RVR-2 drives two - and why it can FORBID both hold tokens.
+  where RVR-2 drives three - and why it can FORBID both hold tokens.
 - **Its `activeVessel` is a BUILDER EDIT.** The source was saved from the SPACE CENTER, so
   KSP left `activeVessel = 0` pointing at `Ast. RQL-681`, a stock asteroid in solar orbit.
   That save BOOTS - `IsLoadedGameFocusable` accepts it - straight into deep space with all
@@ -1836,6 +1889,47 @@ source: that window, `Title` and `Description`. Built by
 `harness/tools/build_rover_relay_c_trimmed_only.py`, drift-gated by
 `harness/lib/test_build_rover_relay_c_trimmed_only.py`. Replace it when a flight of this kind has been
 flown and recorded.
+
+### bdock-origin-redock-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `RDK-3-origin-redock-record`. Station A twice in a row (50, then 25 Ore), Station B
+(75 delivered). Three docks, three undocks, ten recordings in one committed, unsealed tree; no
+route. Harvested with `--keep-parsek`.
+
+### bdock-station-flown-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `RDK-4-station-flown-redock-record`. 25 Ore given to Station B, then Station B
+itself is flown back onto the tug and 10 Ore go back. Three docks, three undocks, ten recordings in
+one committed, unsealed tree; no route. Harvested with `--keep-parsek`.
+
+### station-stay-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `STY-0-station-stay-round-trip-record`. 20 Ore out of Station A, 15 to Station B,
+9,798.5 s docked there on rails, a one-lap return, the last 5 Ore to Station A. Three docks, three
+undocks, ten recordings in one committed, unsealed tree; no route. Harvested with `--keep-parsek`.
+
+### station-trio-recorded (GAME Mode = SANDBOX, flown and recorded)
+
+Recorded by lane `STY-1-three-station-stay-record`. 20 Ore out of Station A, 15 to Station B,
+5,877.2 s docked there on rails, a one-lap flight to Station C 8 km behind, the last 5 Ore there.
+Three docks, three undocks, ten recordings in one committed, unsealed tree; no route. Harvested with
+`--keep-parsek`.
+
+### depot-route-ground-stop-derived (GAME Mode = SANDBOX, derived from depot-route-recorded)
+
+The host of `LSD-15-route-ground-stop-then-station`: a flight that docks at a depot on the ground and
+then flies to an orbiting station. **PARTLY EDITED, NOT FLOWN.** It is `depot-route-recorded` with 300 s
+on the pad put before the recorded liftoff (the launch recording `44129e52` starts at 1120.247 instead of
+1420.247), 200 s of them docked at a depot beside the pad, where it delivers 100 LiquidFuel. The depot is
+the rover `B` of `rover-relay-c-recorded` with its own ids, renamed `Ground Depot` and set 100 m south of
+the pad (200 of 400 LiquidFuel). The orbiting `Depot`, full in the source, holds 600 LiquidFuel and 700
+Oxidizer so it can take a delivery, and the source's stored route is dropped (the lane creates its own).
+The ship and the rover were never one vessel: no dock branch point, no recording of the docked pair, and
+the ship lifts off with the delivered fuel still aboard. Only the launch recording's `.prec` and
+`.prec.txt`, `persistent.sfs` and `persistent.loadmeta` differ from the source. Built by
+`harness/tools/build_depot_route_ground_stop_derived.py`, drift-gated by
+`harness/lib/test_build_depot_route_ground_stop_derived.py`; what the mod reads off it is held by
+`RouteGroundStopFixtureTests`. Replace it when a flight of this kind has been flown and recorded.
 
 ## Re-tier
 

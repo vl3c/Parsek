@@ -25,7 +25,8 @@ namespace Parsek
         internal const string InputLockId = "ParsekFarWatch";
         internal const ControlTypes InputLockMask =
             ControlTypes.QUICKSAVE | ControlTypes.QUICKLOAD | ControlTypes.STAGING
-            | ControlTypes.THROTTLE | ControlTypes.EVA_INPUT | ControlTypes.VESSEL_SWITCHING;
+            | ControlTypes.THROTTLE | ControlTypes.THROTTLE_CUT_MAX | ControlTypes.WHEEL_THROTTLE
+            | ControlTypes.WHEEL_STEER | ControlTypes.EVA_INPUT | ControlTypes.VESSEL_SWITCHING;
 
         internal const int SpawnLoadMaxFrames = 30;
         internal const int DroneLoadedSettleFrames = 2;
@@ -1101,6 +1102,7 @@ namespace Parsek
             else
             {
                 CameraDroneIdentity.BeginSwitch();
+                float mapZoom = MapCameraZoom.ReadDistance();
                 try
                 {
                     ok = FlightGlobals.ForceSetActiveVessel(target);
@@ -1114,6 +1116,8 @@ namespace Parsek
                 {
                     CameraDroneIdentity.EndSwitch();
                 }
+                // Stock's PlanetariumCamera.onVesselSwitching focuses the new vessel with SetTarget.
+                MapCameraZoom.PutBack(mapZoom, "vessel-switch-" + role);
             }
             ParsekLog.Info(Tag, string.Format(ic,
                 "ForceSetActiveVessel target={0} loaded={1} packed={2} result={3}", role, loaded, packed, ok));

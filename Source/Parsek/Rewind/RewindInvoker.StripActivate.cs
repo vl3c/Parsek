@@ -415,11 +415,18 @@ namespace Parsek
             var excluded = BuildInvokeHoldExcludedPids(stripResult);
             var supersededClaimants = GhostChainWalker.BuildSupersededClaimantMap(
                 ParsekScenario.Instance?.RecordingSupersedes);
+            Func<string, bool> retired =
+                id => supersededClaimants.ContainsKey(id) || SessionSuppressionState.IsSuppressed(id);
             int claimsSkipped;
             List<ReFlyInvokeHold.ChangeClaim> changeClaims = ReFlyInvokeHold.CollectChangeClaims(
-                RecordingStore.CommittedTrees, rewindUT,
-                id => supersededClaimants.ContainsKey(id) || SessionSuppressionState.IsSuppressed(id),
-                out claimsSkipped);
+                RecordingStore.CommittedTrees, rewindUT, retired, out claimsSkipped);
+            // A ship a kept flight destroys later is held until then. One the replaced flight
+            // destroyed stays real: the attempt can hit it again or miss it.
+            int lossesSkipped;
+            List<ReFlyInvokeHold.ChangeClaim> lossClaims = ReFlyInvokeHold.CollectLossClaims(
+                EffectiveState.ComputeELS(), rewindUT, retired, out lossesSkipped,
+                RecordingStore.FindRecordingById);
+            changeClaims.AddRange(lossClaims);
             int spaceObjectClaims = ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(
                 changeClaims, ParsekScenario.CollectSpaceObjectGuids(flightState.protoVessels));
             int partWitnessRefused;
@@ -455,6 +462,7 @@ namespace Parsek
                 $"spaceObjectClaims={spaceObjectClaims.ToString(ic)} " +
                 $"partWitnessClaims={partWitnessClaims.ToString(ic)} " +
                 $"partWitnessRefused={partWitnessRefused.ToString(ic)} " +
+                $"lossClaims={lossClaims.Count.ToString(ic)} lossesSkipped={lossesSkipped.ToString(ic)} " +
                 $"savedOnMarker={(marker != null)}");
         }
 

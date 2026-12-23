@@ -329,6 +329,15 @@ namespace Parsek
                 usedBodyFixedPrimary = true;
                 return true;
             }
+            // Laps after the undock the real start station is somewhere else (LoopTurnBack.ShadowSections).
+            if (!parentAnchored
+                && state != null && state.shadowSections
+                && TryPositionBodyFixedPrimary(
+                    index, traj, state, playbackUT, "circled-away-from-start"))
+            {
+                usedBodyFixedPrimary = true;
+                return true;
+            }
             if (parentAnchored && !loopAnchoredDebrisChain)
             {
                 diagnostic.Reason = "body-fixed-primary-position-failed";
@@ -458,16 +467,9 @@ namespace Parsek
 
             ParsekLog.VerboseRateLimited(
                 "Anchor",
-                "body-fixed-primary-route-" + index.ToString(CultureInfo.InvariantCulture),
-                "body-fixed-primary-route: ghost #"
-                + index.ToString(CultureInfo.InvariantCulture)
-                + " \"" + (traj?.VesselName ?? state?.vesselName ?? "(unknown)") + "\" "
-                + " phase=" + (phase ?? "(unknown)")
-                + " playbackUT=" + playbackUT.ToString("R", CultureInfo.InvariantCulture)
-                + " bracketBeforeUT=" + bracketBeforeUT.ToString("R", CultureInfo.InvariantCulture)
-                + " bracketAfterUT=" + bracketAfterUT.ToString("R", CultureInfo.InvariantCulture)
-                + " sectionIndex=" + sectionIndex.ToString(CultureInfo.InvariantCulture)
-                + " bodyFixedFrames=" + section.bodyFixedFrames.Count.ToString(CultureInfo.InvariantCulture),
+                $"body-fixed-primary-route-{index}",
+                CultureInfo.InvariantCulture,
+                $"body-fixed-primary-route: ghost #{index} \"{traj?.VesselName ?? state?.vesselName ?? "(unknown)"}\"  phase={phase ?? "(unknown)"} playbackUT={playbackUT:R} bracketBeforeUT={bracketBeforeUT:R} bracketAfterUT={bracketAfterUT:R} sectionIndex={sectionIndex} bodyFixedFrames={section.bodyFixedFrames.Count}",
                 1.0);
 
             return true;

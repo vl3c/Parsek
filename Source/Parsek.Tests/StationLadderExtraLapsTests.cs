@@ -8,9 +8,9 @@ namespace Parsek.Tests
     /// <summary>
     /// Step 4 of the route destination lock (docs/dev/plans/plan-route-destination-lock.md 4.3
     /// rung 2, 5.4, section 8): a station ladder run may fly whole laps of its recorded coast more
-    /// or fewer than the recording did. The earliest launch of rungs 1 and 2 inside the cap is
-    /// taken, on it the fewest changed laps (R-2); a round trip's return dock is strict on both
-    /// (R-3). Pure, no fixture; the oracle re-derives a mixed chain on its own.
+    /// or fewer than the recording did. When the cap holds a launch of rungs 1 and 2, the one that
+    /// docks soonest is taken, a lap left out counted like a lap added; a round trip's return dock
+    /// is strict on both (R-3). Pure, no fixture; the oracle re-derives a mixed chain on its own.
     /// </summary>
     [Collection("Sequential")]
     public class StationLadderExtraLapsTests : IDisposable
@@ -141,6 +141,31 @@ namespace Parsek.Tests
             Assert.Equal(8000.0, laps.LaunchUT, 6);
         }
 
+        // Two or more laps never pay for leaving earlier: with a coast lap 50 s short of T_D the
+        // launch at 8000 needs four (16200), the one at 10000 two (14100), and the recorded flight
+        // from 12000 docks before both.
+        [Fact]
+        public void ALaterRungOneLaunch_IsTakenBeforeAnEarlierOneThatDocksLater()
+        {
+            LadderLaunch l = Get(Build(Pair(2100.0, biasD: 600.0), Coast(4, lap: 2050.0), floor: 8000.0), 0);
+            Assert.Equal(1, l.Rung);
+            Assert.Equal(12000.0, l.LaunchUT, 6);
+        }
+
+        // The cap says whether to wait, not which launch: 192 s of error at the due time, closed
+        // 8 s per start-station lap and 4 s per coast lap. The cap (to 53200) holds good launches,
+        // the best 52000 with 6 extra laps (63976); the recorded flight fits at 58000 and docks
+        // before it. With no coast nothing fits in the cap and the run leaves at once.
+        [Fact]
+        public void TheBestLaunchAfterTheCap_IsWaitedFor_OnlyWhenTheCapHoldsAGoodOne()
+        {
+            var constraints = Pair(1992.0, biasD: -232.0, tolD: 1.5);
+            LadderLaunch l = Get(Build(constraints, Coast(1, lap: 1996.0)), 0);
+            Assert.Equal(1, l.Rung);
+            Assert.Equal(58000.0, l.LaunchUT, 6);
+            Assert.Equal(4, Get(Build(constraints, null), 0).Rung);
+        }
+
         [Fact]
         public void RoundTrip_ExtraLapsThatMissTheStartStationAtTheReturn_AreNotTaken()
         {
@@ -184,24 +209,31 @@ namespace Parsek.Tests
             var rungs = new HashSet<int>();
             for (int c = 0; c < 80; c++)
             {
-                double ut = double.NaN;
+                double ut = double.NaN, bestScore = double.PositiveInfinity;
                 long n = 0;
                 int rung = 4;
+                bool goodInCap = false;
+                // Every launch and lap count that could dock before the last lap of the last launch
+                // in the cap: the smallest launch + |laps| * lap, first found (the earliest launch,
+                // fewer laps before more) on a tie.
                 for (long k = (long)Math.Ceiling(due / TS - 1e-9);
-                    k * TS <= due + StationLadder.WaitCapSeconds + 1e-6 && rung == 4; k++)
-                {
-                    // Every lap count, the fewest changed kept, fewer laps first on equal counts.
-                    long best = long.MaxValue;
+                    k * TS <= due + StationLadder.WaitCapSeconds + 30 * lap; k++)
                     for (long d = 1 - recorded; d <= 30; d++)
                     {
                         double e = (k * TS + d * lap + biasD) % tD;
                         if (e < 0) e += tD;
-                        if (Math.Min(e, tD - e) <= tol && (best == long.MaxValue || Math.Abs(d) < Math.Abs(best)))
-                            best = d;
+                        if (Math.Min(e, tD - e) > tol)
+                            continue;
+                        goodInCap |= k * TS <= due + StationLadder.WaitCapSeconds + 1e-6;
+                        double score = k * TS + Math.Abs(d) * lap;
+                        if (score >= bestScore)
+                            continue;
+                        bestScore = score; ut = k * TS; n = d;
                     }
-                    if (best == long.MaxValue) continue;
-                    ut = k * TS; n = best; rung = n == 0 ? 1 : 2;
-                }
+                if (goodInCap)
+                    rung = n == 0 ? 1 : 2;
+                else
+                    n = 0;
                 if (rung == 4)
                     ut = Math.Ceiling((due + biasD) / tD - 1e-9) * tD - biasD;
                 LadderLaunch l = Get(s, c);
@@ -225,9 +257,9 @@ namespace Parsek.Tests
             Assert.True(more.LaunchRetimesCoast(0));
             Assert.True(more.TryGetLaunchTiming(0, out LaunchTimingEntry t));
             Assert.Equal(14, t.KeptRevs);
-            Assert.Equal(10 * Lap, t.ExtensionSeconds, 6);
-            Assert.Equal(coast.EndUT - Lap, t.ExtensionWrapStartUT, 6);
-            Assert.Equal(Lap, t.ExtensionWrapPeriod);
+            Assert.Equal(10 * Lap, GhostPlaybackLogic.TotalInsertLength(t.Inserts), 6);
+            Assert.Equal(coast.EndUT - Lap, t.Inserts[0].AtUT, 6);
+            Assert.Equal(Lap, t.Inserts[0].LapSeconds);
             Assert.Equal(12000.0 + 10 * Lap, t.EffectiveSpanSeconds, 6);
             Assert.True(t.WithinTolerance);
 
@@ -236,7 +268,7 @@ namespace Parsek.Tests
             GhostPlaybackLogic.LoopCut cut = Assert.Single(f.Cuts);
             Assert.Equal(CoastStart, cut.StartUT);
             Assert.Equal(2 * Lap, cut.LengthSeconds, 6);
-            Assert.Equal(0.0, f.ExtensionSeconds);
+            Assert.Equal(0.0, GhostPlaybackLogic.TotalInsertLength(f.Inserts));
             Assert.Equal(12000.0 - 2 * Lap, f.EffectiveSpanSeconds, 6);
 
             foreach (double biasD in new[] { 0.0, 310.0 }) // rungs 1 and 4
@@ -280,7 +312,7 @@ namespace Parsek.Tests
             Assert.Equal(LadderLaunchSource.Base, Get(kept, 0).Source);
             Assert.Equal(9, Get(kept, 0).Laps);
             Assert.True(kept.TryGetLaunchTiming(0, out LaunchTimingEntry baseTiming));
-            Assert.Equal(9 * Lap, baseTiming.ExtensionSeconds, 6);
+            Assert.Equal(9 * Lap, GhostPlaybackLogic.TotalInsertLength(baseTiming.Inserts), 6);
             LadderLaunch k = Get(kept, 1);
             Assert.Equal(LadderLaunchSource.Commitment, k.Source);
             Assert.Equal(2, k.Rung);

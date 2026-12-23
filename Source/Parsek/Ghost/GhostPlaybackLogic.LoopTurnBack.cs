@@ -26,34 +26,15 @@ namespace Parsek
             => LoopTurnBack.IsUsableOffset(offsetSeconds);
 
         /// <summary>
-        /// The longitude shift for an Absolute body-fixed point on <paramref name="bodyName"/>
-        /// drawn by a loop: the whole replay offset <paramref name="loopReplayOffsetSeconds"/>
-        /// (live UT minus the drawn UT) when the body is orbit-only for the replay set, otherwise
-        /// the phasing knob's <paramref name="knobShiftSeconds"/> (today's rule, 0 without the
-        /// knob). The two never add: the knob shift is the part of the replay offset the knob
-        /// moved past the schedule's rotation-aligned time
-        /// (<c>knob = (live - launch) - (loopUT - spanStart)</c>, so
-        /// <c>offset = live - loopUT = knob + (launch - spanStart)</c>), and the turn-back undoes
-        /// the body's whole turn since the recorded instant, the knob's part included. Identity
-        /// (the knob shift) for a null set, an offset under <see cref="LoopTurnBackMinSeconds"/>
-        /// (every non-loop placement passes 0) or a body that is not orbit-only. Pure.
-        /// </summary>
-        internal static double ResolveLoopBodyFixedShiftSeconds(
-            string bodyName, double knobShiftSeconds, double loopReplayOffsetSeconds,
-            LoopTurnBackBodies bodies)
-            => LoopTurnBack.ResolveShiftSeconds(bodyName, knobShiftSeconds, loopReplayOffsetSeconds, bodies);
-
-        /// <summary>
         /// The state's turn-back for an Absolute point on <paramref name="bodyName"/>
-        /// (<see cref="ResolveLoopBodyFixedShiftSeconds"/> over the fields the engine stamps).
+        /// (<see cref="LoopTurnBack.BodyFixedShiftFor"/> over the fields the engine stamps).
         /// The knob shift for a null state's 0. Pure.
         /// </summary>
-        internal static double ResolveStateBodyFixedShiftSeconds(GhostPlaybackState state, string bodyName)
+        internal static BodyFixedTurn ResolveStateBodyFixedShiftSeconds(GhostPlaybackState state, string bodyName)
         {
             if (state == null)
                 return 0.0;
-            return ResolveLoopBodyFixedShiftSeconds(
-                bodyName, state.bodyFixedShiftSeconds, state.loopReplayOffsetSeconds, state.loopTurnBackBodies);
+            return StateLoopTurnBack(state).BodyFixedShiftFor(bodyName);
         }
 
         /// <summary>
@@ -75,8 +56,11 @@ namespace Parsek
             {
                 KnobShiftSeconds = state.bodyFixedShiftSeconds,
                 StartStation = state.startStationPhase,
-                TurnedConicBody = state.turnedConicBody,
-            };
+                CoastLeadSeconds = state.coastLeadSeconds,
+                Circling = state.circling,
+                ShadowSections = state.shadowSections,
+                TurnedConicBody = TurnedConicBodyOf(state),
+            }.WithLaunchTurn(state.launchCut, drawnUT);
         }
 
         /// <summary>
@@ -94,6 +78,9 @@ namespace Parsek
             state.loopTurnBackLiveUT = liveUT;
             state.turnedConicBody = turnedConicBody;
             state.startStationPhase = default(StartStationPhase);
+            state.coastLeadSeconds = 0.0;
+            state.circling = null;
+            state.shadowSections = false;
             state.launchCut = null;
             if (bodies == null)
                 state.loopReplayOffsetSeconds = 0.0;
@@ -108,8 +95,11 @@ namespace Parsek
                 {
                     KnobShiftSeconds = state.bodyFixedShiftSeconds,
                     StartStation = state.startStationPhase,
-                    TurnedConicBody = state.turnedConicBody,
-                };
+                    CoastLeadSeconds = state.coastLeadSeconds,
+                    Circling = state.circling,
+                    ShadowSections = state.shadowSections,
+                    TurnedConicBody = TurnedConicBodyOf(state),
+                }.WithLaunchTurn(state.launchCut, state.loopTurnBackLiveUT - state.loopReplayOffsetSeconds);
         }
 
         /// <summary>
@@ -400,7 +390,7 @@ namespace Parsek
 
         /// <summary>
         /// Maps the live stations a loop unit is timed to meet to <paramref name="built"/>: the
-        /// unit's station approach station (its pid and the pid each section of the approach run
+        /// station of each of its approaches (its pid and the pid each section of the approach run
         /// names) and its station ladder's start station. The unit launches when such a station
         /// stands where the recording had it in space, so a stretch recorded beside it is drawn
         /// where it was in space, like the coast before it, and not over the ground it flew over.
@@ -416,23 +406,30 @@ namespace Parsek
             {
                 if (!units.TryGetUnitForMember(members[k], out LoopUnit unit))
                     continue;
-                LoopStationApproachPlan plan = unit.StationApproach;
-                if (plan == null)
+                if (unit.StationApproach == null)
                     continue;
-                MapLockedStation(plan.StationPid, built, map);
                 if (unit.RelaunchSchedule != null
                     && unit.RelaunchSchedule.TryGetLadderStartStation(out uint startPid, out _, out _))
                     MapLockedStation(startPid, built, map);
-                if (plan.IsReanchored || plan.CarrierIndex < 0 || plan.CarrierIndex >= trajectories.Count)
-                    return;
-                List<TrackSection> run = UnwrapForTurnBack(trajectories[plan.CarrierIndex])?.TrackSections;
-                if (run == null)
-                    return;
-                for (int s = Math.Max(0, plan.SectionIndex); s <= plan.RunLastSectionIndex && s < run.Count; s++)
-                    if (run[s].referenceFrame == ReferenceFrame.Relative)
-                        MapLockedStation(run[s].anchorVesselId, built, map);
+                for (LoopStationApproachPlan plan = unit.StationApproach; plan != null; plan = plan.Next)
+                    MapApproachStation(plan, built, trajectories, map);
                 return;
             }
+        }
+
+        private static void MapApproachStation(
+            LoopStationApproachPlan plan, LoopTurnBackBodies built, IReadOnlyList<IPlaybackTrajectory> trajectories,
+            Dictionary<string, LoopTurnBackBodies> map)
+        {
+            MapLockedStation(plan.StationPid, built, map);
+            if (plan.IsReanchored || plan.CarrierIndex < 0 || plan.CarrierIndex >= trajectories.Count)
+                return;
+            List<TrackSection> run = UnwrapForTurnBack(trajectories[plan.CarrierIndex])?.TrackSections;
+            if (run == null)
+                return;
+            for (int s = Math.Max(0, plan.SectionIndex); s <= plan.RunLastSectionIndex && s < run.Count; s++)
+                if (run[s].referenceFrame == ReferenceFrame.Relative)
+                    MapLockedStation(run[s].anchorVesselId, built, map);
         }
 
         private static void MapLockedStation(
@@ -470,19 +467,26 @@ namespace Parsek
         /// (<see cref="ResolveSampleReplayTurnBack"/>) with the phasing knob's shift of the
         /// sample's loop unit in <see cref="LoopTurnBack.KnobShiftSeconds"/>, the value the flight
         /// engine stamps on the ghost at the same loop time. Debris on a unit member's clock takes
-        /// the member's. Pure apart from the cache.
+        /// the member's. <paramref name="clock"/> is the one <paramref name="sampleUT"/> was read on
+        /// (the coast lead of a station approach's carrier). Pure apart from the cache.
         /// </summary>
         internal static LoopTurnBack ResolveSampleLoopTurnBack(
             int index, double liveUT, double sampleUT,
             IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units,
-            LoopTurnBackBodiesCache cache)
+            LoopTurnBackBodiesCache cache, CoastLeadClock clock = CoastLeadClock.Map)
         {
             LoopTurnBack turnBack = ResolveSampleReplayTurnBack(
-                index, liveUT, sampleUT, trajectories, units, cache);
+                index, liveUT, sampleUT, trajectories, units, cache, clock);
             // No bodies: the sample is not on a loop clock, so its unit's launch says nothing of it.
             if (turnBack.Bodies != null)
+            {
+                int clockIndex = ResolveKnobClockIndex(index, trajectories, units);
                 turnBack.KnobShiftSeconds = ComputeUnitMemberBodyFixedShiftSeconds(
-                    ResolveKnobClockIndex(index, trajectories, units), liveUT, sampleUT, units);
+                    clockIndex, liveUT, sampleUT, units);
+                if (units != null && units.TryGetUnitForMember(clockIndex, out LoopUnit unit)
+                    && unit.LaunchCutVariesByCycle)
+                    turnBack = turnBack.WithLaunchTurn(unit.LaunchCutAt(liveUT), sampleUT);
+            }
             return turnBack;
         }
 
@@ -503,18 +507,31 @@ namespace Parsek
         /// mapped onto a loop clock (<paramref name="sampleUT"/> differs from
         /// <paramref name="liveUT"/>, ResolveTrackingStationSampleUT) replays with offset
         /// <c>liveUT - sampleUT</c> over its replay set's bodies; every other recording is
-        /// sampled at the live UT and gets the default (nothing turned). Pure apart from the cache.
+        /// sampled at the live UT and gets the default (nothing turned). It also carries the
+        /// sample's coast lead (<see cref="ComputeUnitMemberCoastLeadSeconds"/>), so every plain
+        /// marker, icon pose and Space Center ghost reads a direct hop's orbit where the flight
+        /// ghost is. Pure apart from the cache.
         /// </summary>
         private static LoopTurnBack ResolveSampleReplayTurnBack(
             int index, double liveUT, double sampleUT,
             IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units,
-            LoopTurnBackBodiesCache cache)
+            LoopTurnBackBodiesCache cache, CoastLeadClock clock)
         {
             double offset = liveUT - sampleUT;
-            if (cache == null || !IsUsableTurnBackOffset(offset))
-                return default(LoopTurnBack);
-            LoopTurnBackBodies bodies = ResolveLoopTurnBackBodies(cache, index, trajectories, units);
-            return bodies == null ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies);
+            LoopTurnBackBodies bodies = cache == null || !IsUsableTurnBackOffset(offset)
+                ? null : ResolveLoopTurnBackBodies(cache, index, trajectories, units);
+            LoopTurnBack turnBack = bodies == null
+                ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies);
+            if (trajectories != null && index >= 0 && index < trajectories.Count)
+            {
+                turnBack.CoastLeadSeconds = ComputeUnitMemberCoastLeadSeconds(
+                    index, liveUT, sampleUT, units, trajectories[index], clock);
+                TryGetCirclingOrbit(
+                    index, trajectories[index], liveUT, sampleUT, units, out turnBack.Circling, clock);
+                turnBack.ShadowSections = HasCircledAwayFromStation(
+                    index, trajectories[index], liveUT, sampleUT, units);
+            }
+            return turnBack;
         }
 
         /// <summary>

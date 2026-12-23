@@ -234,7 +234,8 @@ has acknowledged the first command (the `Scene Change : From LOADING to MAINMENU
 line and then the seam's `[TestCommands] recv id=` receipt, or any seam response)
 and kills the process tree when the log has not grown for 90 s
 (`hlib.BOOT_STALL_NO_GROWTH_SECONDS`) or MAINMENU has not appeared within 240 s
-(`hlib.BOOT_MAINMENU_DEADLINE_SECONDS`). Between MAINMENU and the receipt only the
+(`hlib.BOOT_MAINMENU_DEADLINE_SECONDS`; 600 s on `modded-bluedog`, whose 2.6 GB of
+textures are not measured yet, `BOOT_MAINMENU_DEADLINE_BY_PROFILE`). Between MAINMENU and the receipt only the
 90 s no-growth rule applies (rule `no-seam-receipt`): VB-1 `2026-10-09_0755` went
 silent 0.5 s after MAINMENU, the seam never received LoadGame, and the run waited
 out 660 s as a non-retried KILLED. The attempt is `INVALID(boot-hang)`, an
@@ -776,8 +777,8 @@ check silently reading 0. Most of the input is `Verbose` (on by default);
 ## Contact sheets (V3): what a run leaves for the human eye
 
 Every attempt - PASS included - runs a light UNCONDITIONAL artifact step in
-`run.py`: the run's `KSP.log` (bounded - whole file up to 64 MiB, else first
-8 MiB + last 56 MiB with an explicit truncation marker; decision in
+`run.py`: the run's `KSP.log` (bounded - whole file up to 256 MiB, else first
+8 MiB + last 248 MiB with an explicit truncation marker; decision in
 `hlib.plan_artifact_log_copy`) plus any `Screenshots/` files stamped inside
 the run's wall-clock window (`hlib.select_run_screenshots`) land in
 `results/<runId>_shots/`. That last clause was DEAD until 2026-09-10: nothing in
@@ -1130,8 +1131,9 @@ screen while a route is actually holding, and no static fixture can be in that s
 clones deliberately declare NO `[expectations.routes]` block: the ORIGINALS keep that
 gating, and dropping it is what lets a clone append the extra `TimeJump` that moves a held
 run's date (it aged the old `(checked N ago)` suffix) without reding a cycle-count window. RVR-14's clone was DROPPED
-rather than written - its required-token set is byte-identical to RVR-13's and its hold
-renders the same literal, so it reaches no distinct window state.
+rather than written, because under the old all-or-nothing rule it held with RVR-13's own
+literal. Since 2026-12-23 (a run fills each stop up to its room and is held only when
+nothing fits) RVR-14 delivers a PARTIAL run, a window state no census lane photographs yet.
 
 | lane | host | what it photographs |
 |---|---|---|
@@ -1140,9 +1142,9 @@ renders the same literal, so it reaches no distinct window state.
 | `GUI-15-census-career-contracts` | `career-contract-pad` (SPACECENTER) | the Career State Contracts tab with REAL ROWS, on the one fixture whose ledger sidecar carries two accepts and no terminal row - every prior capture, including the operator's own dense career, read `Active (0)` |
 | `GUI-17-census-missions-loop-mun` / `GUI-18-census-missions-loop-duna` | `mun-orbit-recorded` / `duna-direct-recorded` (FLIGHT - `MissionConfig` is `RequiresFlight`) | the Missions tab with a loop ARMED: eight states behind one switch, against every prior dump reading `value=False`. The pair takes the two LABEL forms of the period cell (phase-locked, re-aim), which are a different control set from the editable field rather than a different string |
 | `GUI-19-census-timeline-supersede` | `refly-a-recorded` (FLIGHT) | the Timeline window over the one committed fixture carrying a `RECORDING_SUPERSEDES` entry, across all four tabs in FLIGHT - three of which had ZERO captures in that scene, and FLIGHT is the only scene the `W` column draws in. Plus the third and last period rendering, the editable form |
-| `GUI-20-census-logistics-hold-second-cycle` | RVR-8's `rover-relay-c-recorded` (FLIGHT) | the richest of the four clones, because RVR-8 delivers a cycle before it blocks: the Paused row with its dated hold detail line, `Recent runs:`, the dated `Last delivered on <date>: ...` line, Runs `1, 1 held` - then the ACTIVE section with `Pause` and the `Held:` Status cell (declared a MAY) |
+| `GUI-20-census-logistics-hold-second-cycle` | RVR-8's `rover-relay-c-recorded` (FLIGHT) | the richest of the four clones, because RVR-8 delivers a cycle before it blocks (rover A's tank staged empty, so the second run is held on the spent source): the Paused row with its dated hold detail line, `Recent runs:`, the dated `Last delivered on <date>: ...` line, Runs `1, 1 held` - then the ACTIVE section with `Pause` and the `Held:` Status cell (declared a MAY) |
 | `GUI-21-census-logistics-hold-origin-empty` | RVR-10's host + its `liveState` patch (FLIGHT) | the `OriginLacksCargo` hold over a drained source, the yellow `Held:` Status cell on the PAUSED row (the cyan `New (not yet run)` cell and guidance line it was designed for are gone since Logistics Model 1), Runs `0, 1 held`, and NO `Recent runs:` header - a blocked run emits no ledger cargo rows, so the ABSENCE is the state |
-| `GUI-22-census-logistics-hold-destination-full` | RVR-13's host + its `liveState` patch (FLIGHT) | the `DestinationFull` hold over a topped-out endpoint. The `<dest> tanks full:` capacity line is NOT bought and cannot be: it is gated on `RouteStatus == DestinationFull`, which the loop dispatch path never assigns |
+| `GUI-22-census-logistics-hold-destination-full` | RVR-13's host + its `liveState` patch (FLIGHT) | the `DestinationFull` hold over an endpoint with its tank AND its slots full (either one with room lets the run fly, owner ruling 2026-12-23). The `<dest> tanks full:` capacity line is NOT bought and cannot be: it is gated on `RouteStatus == DestinationFull`, which the loop dispatch path never assigns |
 
 WAVE 6 (authored AND FLOWN 2026-09-22, all four PASS on attempt 1 at 55-88 s wall, nine
 flights on one pinned DLL) is FOUR lanes, `GUI-24` through `GUI-27`, and its input is
@@ -1709,7 +1711,10 @@ slot child it is PATH-SCOPED: only a KSP whose exe lives in that child's own
 instance dir counts (`slotrun.blocking_ksp_pid`; KSP pids are taken by name
 from a process snapshot and their exe paths read with
 `QueryFullProcessImageNameW`; a KSP whose path cannot be read stays listed and
-counts as busy, never as somebody else's), because the sibling copies are expected to be running. Do not
+counts as busy, never as somebody else's; a sibling's KSP that is starting or
+exiting hides its path for a moment, so when no other KSP blocks the lane the probe
+is repeated for up to `UNREADABLE_KSP_REPROBE_SECONDS`, 10 s, before it refuses),
+because the sibling copies are expected to be running. Do not
 narrow the serial probe without re-reading this section (the deferred residual
 R8 "`_ksp_running_against` coarseness" in `docs/dev/design-autotest-stack-setup.md`
 - NOT the unrelated R8 in `autotest-roadmap.md`): it is a second, independent
@@ -1778,7 +1783,8 @@ Provisioning refuses `EC-10` while any slot lock is live. Contract:
 **kRPC ports.** Each profile owns a block of 20 ports: stock-minimal 50000,
 stock-tree 50020, modded-compat 50040, modded-restock 50060, c1-career 50080, steam-mirror
 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180,
-modded-discovery 50300; copy k uses
+modded-planes 50200, modded-rockets 50220, modded-bluedog 50240, modded-discovery 50300,
+modded-procedural 50320; copy k uses
 `base + 2*(k-1)` for RPC and the next port for the stream. Before EVERY launch
 (serial or slot) run.py
 writes the instance's `GameData/kRPC/PluginData/settings.cfg` with its slot's
@@ -2104,8 +2110,11 @@ invocation: one machine lock, one Parsek.Tests build, one coverage refresh.
   operator lanes PP-16 / PP-17 only), then `modded-parts` (modded-restock plus the pinned part
   mods, operator part parity lanes only), then `modded-planets` (modded-compat plus Outer Planets
   Mod, operator lane OPM-1 only), then `modded-sites` (stock-minimal plus Kerbal Konstructs and
-  KSC Switcher, operator lanes KKS-1 / KSW-1 only), then `modded-discovery` (stock-minimal plus
-  ResearchBodies, operator lane RBD-1 only); inside that, spec file order. A test pins that every
+  KSC Switcher, operator lanes KKS-1 / KSW-1 only), then `modded-planes`, `modded-rockets` and
+  `modded-bluedog` (modded-restock plus the part packs, operator part parity lanes only), then
+  `modded-discovery` (stock-minimal plus ResearchBodies, operator lane RBD-1 only), then
+  `modded-procedural` (modded-restock plus the procedural part mods, operator lanes PP-49 /
+  PP-50 only); inside that, spec file order. A test pins that every
   `hlib.TIERS` member is either flown or named in `FULL_RUN_EXCLUDED_TIERS`
   (today only `pending-fixture`, whose fixture does not exist yet).
 - **Skipped lanes are named, never dropped.** A lane on an operator-local
@@ -2553,7 +2562,7 @@ a run id replaces it whole), and is verdict-neutral: a failure is one
 - Size: about 0.4 MB per run (median 384 KB, max 437 KB over 10 flown runs): the
   2.2 MB KSP.log gzips to about 210 KB, the harness-log block to about 14 KB, and
   the uncompressed mission stdout (about 250 KB) is most of the rest. Growth is
-  linear in runs. A KSP.log at the 64 MB artifact cap gzips to a few MB. Nothing
+  linear in runs. A KSP.log at the 256 MB artifact cap gzips to 10-25 MB. Nothing
   prunes the archive; it is meant to be permanent.
 
 ### The run index and lane health (`tools/run_index.py`)
@@ -3420,7 +3429,9 @@ The DESTINATION-SLOTS-FULL edge needs a destination with no free slot, and on
 `ConformalStorageUnit` containers of three slots, ships three stored parts, and one
 delivery cycle consumes at most two of the three that are free. (It IS reachable by
 playing `rover-route-recorded` - 3 of 6 free, one cycle consuming all three - which
-is RVR-16, and is why this key was not built earlier.)
+is RVR-16, and is why this key was not built earlier.) Full slots alone do not hold a
+run: one is held only when nothing it carries fits at any stop, so RVR-20 fills the
+slots and delivers the fuel, and RVR-13 fills the slots AND the tank and is held.
 
 ```toml
 [[fixture.liveState]]
@@ -3484,11 +3495,10 @@ RVR-20 is the lane this key exists for, and it is **LIVE-PROVEN**: first census
 `2026-09-06_2027`, PASS attempt 1, wall 56 s, every verifier PASS, `expectations
 mismatches=0`, staged by `liveState patched pid=4280917262 name=A
 resources=[LiquidFuel 200->0] inventory=keep fill=evaChute x3 slots=3
-[c0s1,c0s2,c1s2] from this vessel's own container (slot 0)`. The cycle then held
-`DestinationFull` on `stored-part:evaChute`, the fuel did NOT deliver, and the
-produced save reads rover A with six of six slots occupied - so the mode's own
-falsification (a no-op fill leaves RVR-15's staged state, which RVR-15 measured
-DELIVERING) never fired.
+[c0s1,c0s2,c1s2] from this vessel's own container (slot 0)`. That flight held the
+cycle on `stored-part:evaChute` under the old all-or-nothing rule; since 2026-12-23
+the fuel is delivered and the stored parts stay behind (`partial=1`, `2026-12-23_1437`).
+A no-op fill would still red it: RVR-15 measured the unfilled state delivering parts.
 
 A sibling key, `[fixture.career] funds`, staged a career funds pool for the supply-route
 funds gate; it was retired 2026-10-21 with route money (todo LOGISTICS-WITHOUT-MONEY), and
@@ -3551,8 +3561,8 @@ lane, and it flew green on 2026-09-06. It remains true that the edge cannot be r
 PLAYING this fixture - rover A starts with three free slots and one cycle consumes at
 most two - and that the limit is a property of THAT fixture rather than of the
 mechanism: on `rover-route-recorded` the destination starts with three free slots and
-one cycle consumes ALL THREE (a three-part manifest), so RVR-16 reaches the same gate
-with a single `resources` declaration and no new key.
+one cycle consumes ALL THREE (a three-part manifest), so RVR-16, its tank staged full by
+a single `resources` declaration, delivers the parts once and is held on the next run.
 
 ### Per-spec inventory seeds (`[[fixture.crewInventory]]`, `[[fixture.partInventory]]`)
 

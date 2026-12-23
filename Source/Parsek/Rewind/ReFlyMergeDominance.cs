@@ -882,7 +882,7 @@ namespace Parsek
             var inputs = new Inputs
             {
                 SessionId = marker.SessionId,
-                Els = EffectiveState.ComputeELS(),
+                Els = KerbalsModule.RowsByWhoFlew(EffectiveState.ComputeELS(), EffectiveState.ComputeERS()),
                 AttemptRecordingIds = attemptIds,
                 NewRows = preview.Rows,
                 RetireSet = retire,

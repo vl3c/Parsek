@@ -68,8 +68,12 @@ namespace Parsek
         // Blocking S as well is intentional: the input lock is axis-granular,
         // not key-granular, and pitch-up on an unattended vessel is the same
         // unattended-flight hazard the rest of the mask already mitigates.
+        // The wheels are in it for the same keys: stock binds W / S to the wheel
+        // throttle and A / D to the wheel steering too, so W drove a parked rover
+        // off. THROTTLE_CUT_MAX is Z / X, which stock reads apart from THROTTLE.
         internal const ControlTypes WatchModeLockMask =
-            ControlTypes.STAGING | ControlTypes.THROTTLE |
+            ControlTypes.STAGING | ControlTypes.THROTTLE | ControlTypes.THROTTLE_CUT_MAX |
+            ControlTypes.WHEEL_THROTTLE | ControlTypes.WHEEL_STEER |
             ControlTypes.VESSEL_SWITCHING | ControlTypes.EVA_INPUT |
             ControlTypes.CAMERAMODES | ControlTypes.PITCH;
         // Manual watch entry reaches 200 km (V, 2026-11-30; 300 km before). Exit adds a
@@ -3911,6 +3915,8 @@ namespace Parsek
         {
             if (watchedRecordingIndex < 0)
             {
+                if (pivotEase.HasCentre)
+                    EndWatchPivotEase();
                 TickPostExitCameraProbe();
                 return;
             }
@@ -4043,6 +4049,7 @@ namespace Parsek
             flightCamera.pivotTranslateSharpness = 0f;
 
             // Drive camera orbit center to the cameraPivot's world position
+            TickWatchPivotEase(state);
             cameraParent.position = state.cameraPivot.position;
 
             // Update horizon proxy rotation and auto-detect camera mode
@@ -4064,6 +4071,7 @@ namespace Parsek
             if (watchedRecordingIndex < 0)
                 return;
             KeepCameraOnDuringEndHold();
+            TickWatchPivotEase(FindWatchedGhostState());
             TickNearWatchFrameCarry();
             TickNearModeEase();
         }
@@ -4113,6 +4121,8 @@ namespace Parsek
             {
                 if (lastMapViewEnabled)
                     HandMapFocusOffHiddenGhostIcon();
+                else
+                    hiddenIconGap = default(HiddenIconGap);
                 return;
             }
 
@@ -4168,7 +4178,7 @@ namespace Parsek
             LogMapFocusRestoreDecision(ghostPid, ghostVessel, planetariumCamera != null, restoreReason);
             if (DropMapFocusRestoreForPlayer(ghostVessel.vesselName))
                 return;
-            planetariumCamera.SetTarget(ghostVessel.mapObject);
+            MapCameraZoom.SetTargetKeepingZoom(planetariumCamera, ghostVessel.mapObject, "watch-focus-restore");
             pendingMapFocusRestore = false;
             ParsekLog.Info("GhostMap",
                 $"Restored map focus to watched ghost '{ghostVessel.vesselName}' (recIndex={watchedRecordingIndex})");
@@ -4178,23 +4188,27 @@ namespace Parsek
         /// The map camera already sits on the watched ghost's map vessel (restored while its icon
         /// showed, or picked by the player) and the ghost's leg has since passed to the polyline or the
         /// icon floor: that map vessel is no longer where the ghost is, so the camera goes back to the
-        /// active vessel and the restore re-arms for when the icon returns.
+        /// active vessel and the restore re-arms for when the icon returns. A hand-over between two
+        /// kinds of trajectory can leave the icon out for a frame or two; the focus stays through
+        /// such a gap (<see cref="HiddenIconGapSeconds"/>).
         /// </summary>
         private void HandMapFocusOffHiddenGhostIcon()
         {
             uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(watchedRecordingIndex);
-            if (ghostPid == 0)
-                return;
-            Vessel ghostVessel = GhostMapPresence.FindGhostMapVesselByPid(ghostPid);
+            Vessel ghostVessel = ghostPid != 0 ? GhostMapPresence.FindGhostMapVesselByPid(ghostPid) : null;
             if (ghostVessel == null || ghostVessel.mapObject == null)
+            {
+                hiddenIconGap = default(HiddenIconGap);
                 return;
+            }
             PlanetariumCamera planetariumCamera = PlanetariumCamera.fetch;
             bool cameraOnGhost = planetariumCamera != null
                 && ReferenceEquals(planetariumCamera.target, ghostVessel.mapObject);
-            if (!ShouldHandMapFocusOffHiddenGhost(
-                    MapView.MapIsEnabled,
-                    cameraOnGhost,
-                    cameraOnGhost && GhostMapPresence.ShouldDrawNonProtoMarkerForGhost(ghostPid)))
+            bool hidden = ShouldHandMapFocusOffHiddenGhost(
+                MapView.MapIsEnabled,
+                cameraOnGhost,
+                cameraOnGhost && GhostMapPresence.ShouldDrawNonProtoMarkerForGhost(ghostPid));
+            if (!HiddenIconOutlastsGap(ref hiddenIconGap, ghostPid, hidden, Time.unscaledTime))
                 return;
 
             GhostMapPresence.RetargetPlanetariumCameraOffDyingGhosts(

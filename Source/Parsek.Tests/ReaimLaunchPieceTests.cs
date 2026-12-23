@@ -189,7 +189,7 @@ namespace Parsek.Tests
                                     continue; // not a hand-off: something else was drawn in between
                                 double live = LiveAt(b.Unit, n, psi, pt.ut);
                                 // Past a cut parking orbit the playback shifts the samples by the cut time.
-                                double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(b.Unit, pt.ut);
+                                double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(b.Unit, pt.ut, 0);
                                 // A path that ends on the ground is turned by the playback itself (R4b).
                                 double tail = GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
                                     drawn[i], turned, true, pt.ut, live, shift);
@@ -332,8 +332,9 @@ namespace Parsek.Tests
             {
                 Recording rec = b.Committed[m];
                 List<OrbitSegment> anchor = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
-                    m, rec.RecordingId, rec.OrbitSegments, live, units, out string body);
-                Assert.Equal("Kerbin", body);
+                    m, rec.RecordingId, rec.OrbitSegments, live, units, out OrbitDepartureTurn.LaunchTurnBodies body);
+                Assert.Equal("Kerbin", body.Planet);
+                Assert.Null(body.Moon);
                 int k = rec.OrbitSegments.FindIndex(s => s.bodyName == "Kerbin");
                 Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(anchor[k].longitudeOfAscendingNode
                     - rec.OrbitSegments[k].longitudeOfAscendingNode - Psi(3)), 6);
@@ -369,8 +370,8 @@ namespace Parsek.Tests
                 Assert.Same(b.Committed[i], drawn[i]);
             int m = b.Unit.TransferMemberIndex;
             Assert.Null(GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
-                m, b.Committed[m].RecordingId, b.Committed[m].OrbitSegments, live, UnitSet(b), out string body));
-            Assert.Null(body);
+                m, b.Committed[m].RecordingId, b.Committed[m].OrbitSegments, live, UnitSet(b), out OrbitDepartureTurn.LaunchTurnBodies body));
+            Assert.Null(body.Planet);
         }
     }
 }

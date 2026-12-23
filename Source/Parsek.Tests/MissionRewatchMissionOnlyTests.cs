@@ -226,7 +226,7 @@ namespace Parsek.Tests
             Assert.Contains("Input.GetKeyDown(KeyCode.Tab)", handler);
             Assert.Contains("RewatchMissionOnly.DecideTabRecenter(", handler);
             Assert.Contains("InputLockManager.IsUnlocked(ControlTypes.CAMERACONTROLS)", handler);
-            Assert.Contains("camera.SetTarget(to);", handler);
+            Assert.Contains("MapCameraZoom.SetTargetKeepingZoom(camera, to, \"rewatch-tab\");", handler);
             Assert.Contains("Map Tab: camera back on the watched vessel", handler);
             Assert.Equal(1, CountOf(watch + handler, "HandleRewatchTabRecenter();"));
         }
@@ -424,13 +424,17 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ the ghost icon menu
 
-        // catches: Set As Target offered in a rewatch flight, where the active vessel is the drone.
+        // catches: Set As Target offered while the active vessel is the camera drone (a rewatch
+        // flight, and an ordinary far watch), or hidden while the player's ship is.
         [Theory]
-        [InlineData(false, true)]
-        [InlineData(true, false)]
-        public void GhostIconMenu_SetAsTargetHiddenOnlyInARewatchFlight(bool rewatchFlight, bool expected)
+        [InlineData(false, false, true)]
+        [InlineData(true, false, false)]
+        [InlineData(true, true, false)]
+        [InlineData(false, true, false)]
+        public void GhostIconMenu_SetAsTargetHiddenWhileTheDroneIsTheActiveVessel(
+            bool rewatchFlight, bool cameraDroneFlies, bool expected)
         {
-            Assert.Equal(expected, GhostIconClickPatch.ShowsSetAsTarget(rewatchFlight));
+            Assert.Equal(expected, GhostIconClickPatch.ShowsSetAsTarget(rewatchFlight, cameraDroneFlies));
         }
 
         [Fact]
@@ -456,7 +460,7 @@ namespace Parsek.Tests
             int prefix = patch.IndexOf("static bool Prefix(OrbitRendererBase __instance", StringComparison.Ordinal);
             int open = patch.IndexOf("OpenGhostIconMenu(__instance.vessel, \"icon click\")", prefix, StringComparison.Ordinal);
             Assert.True(prefix >= 0 && open > prefix, "the left click opens the menu through OpenGhostIconMenu");
-            Assert.Contains("ShowsSetAsTarget(CameraDroneIdentity.RewatchNoShip)", patch);
+            Assert.Contains("ShowsSetAsTarget(CameraDroneIdentity.RewatchNoShip, CameraDroneIdentity.Exists)", patch);
             int gate = patch.IndexOf("if (showSetAsTarget)", StringComparison.Ordinal);
             int entry = patch.IndexOf("new DialogGUIButton(SetAsTargetLabel", StringComparison.Ordinal);
             Assert.True(gate >= 0 && entry > gate, "the Set As Target entry sits behind the rewatch gate");

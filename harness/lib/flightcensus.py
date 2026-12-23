@@ -19,7 +19,7 @@ committed list changes, and the producer writes a new name line when they do).
 States: ``drawn`` (expected and up with at least one visible part), ``extra`` (up though no
 clock asks for it: an end hold, an older loop copy), ``hidden`` / ``skipped`` (not up, with
 the rule that says so), ``pending`` (not up, no reason, under 5 s: a build), ``missing``
-(not up, no reason, 5 s or more; or a build that failed). ``visible`` counts the ghost's
+(not up, no reason, 5 s or more; or a build that failed, or a turn that threw, ``playback-failed``). ``visible`` counts the ghost's
 active part objects, ``attached`` the parts the ghost's own books say are still on the ship,
 ``snapshot`` the parts it was built from.
 

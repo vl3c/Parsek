@@ -3,14 +3,15 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using Parsek.Logistics;
+using Parsek.TestCommands;
 using Xunit;
 using F = Parsek.Tests.RouteDestinationLockTests;
 
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The numbers of the two warp catch-up lanes (plan-route-warp-catch-up.md section 6, step 5),
-    /// read from the committed fixture each lane flies: the route is analyzed and built from the
+    /// The numbers of the two warp catch-up lanes (plan-route-warp-catch-up.md section 6, step 5)
+    /// and of lanes RVR-29 and LSD-17 (plan-routes-1-0-6.md T5.3 and T5.10), read from the committed fixture each lane flies: the route is analyzed and built from the
     /// fixture's own recorded flight, its loop unit is the production build, and the route tick flies
     /// the runs over a tank model that starts from the lane's staged amounts. Set
     /// PARSEK_LANE_LINE_DUMP to a folder to write the lane's log lines there.
@@ -41,6 +42,8 @@ namespace Parsek.Tests
         private static void ResetAll()
         {
             RouteOrchestrator.LoopUnitResolverForTesting = null;
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
+            RecordingStore.ResetForTesting();
             RouteOrchestrator.DeliveryApplierForTesting = null;
             RouteOrchestrator.OriginDebitApplierForTesting = null;
             RouteOrchestrator.DeliveryRowEmitterForTesting = null;
@@ -72,7 +75,7 @@ namespace Parsek.Tests
             RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) =>
             {
                 string key = r.LoopAnchorUT.ToString("R", IC) + "|" + r.LastObservedLoopCycleIndex.ToString(IC)
-                    + "|" + r.LadderBaseCycle.ToString(IC);
+                    + "|" + r.LadderBaseCycle.ToString(IC) + "|" + r.RunLengthSeconds.ToString("R", IC);
                 if (built != key)
                 {
                     unit = MissionLoopUnitBuilder.Build(new List<Mission> { RouteBackingMission.BuildMission(r, ut) },
@@ -200,14 +203,22 @@ namespace Parsek.Tests
             env.Stored[roverB] = RoverBStock();
             env.FreeSlots[roverA] = 6;
             env.InstallMultiStop(roverB, roverA);
+            // The game's own state: the source tree committed and Kerbin loaded, so the route
+            // leaves out the docked wait at B beyond 10 s from its activation on.
+            foreach (Recording rec in f.Tree.Recordings.Values)
+                RecordingStore.AddCommittedInternal(rec);
+            RecordingStore.CommittedTrees.Add(f.Tree);
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = f.Source;
             Route route = StartRoute(f, press);
-            TickTo(press + 1.0, 500.0, 1.0, 1.0, env);
-            TickTo(501.0, press + 345.0, 5.0, 100.0, env);
+            Assert.Equal(116.02, route.RunLengthSeconds, 3);
+            // The lane's first warp ends in the middle of the pause at B (44.38 .. 54.38).
+            TickTo(press + 1.0, press + 49.0, 1.0, 1.0, env);
+            TickTo(press + 50.0, press + 255.0, 5.0, 100.0, env);
             lines.AddRange(History(route));
             Dump("rvr22");
 
             Assert.Equal(2, route.Stops.Count);
-            Assert.Equal(new[] { "44.38", "162.74", "207.12", "325.48" },
+            Assert.Equal(new[] { "44.38", "116.02", "160.40", "232.04" },
                 RouteEventLog.StoredRows.Where(r => r.Type == RouteEventType.RouteCargoPickedUp
                     || r.Type == RouteEventType.RouteCargoDelivered)
                     .Select(r => (r.HistoryUT - press).ToString("F2", IC)));
@@ -220,6 +231,179 @@ namespace Parsek.Tests
             Assert.Equal(2, route.CompletedCycles);
             Assert.Equal(0, route.SkippedCycles);
             Assert.DoesNotContain(lines, l => l.Contains("Run table: "));
+        }
+
+        // The game's own state for a lane that makes its route with the seam: the source tree
+        // committed, the save's bodies and stations, the production create, the seam's end-only trim
+        // (`start=default end=<endStop>`, 0 = none) and the player's Activate.
+        private static Route CreateAndActivate(F.Loaded f, double activateUT, int endStop)
+        {
+            foreach (Recording rec in f.Tree.Recordings.Values)
+                RecordingStore.AddCommittedInternal(rec);
+            RecordingStore.CommittedTrees.Add(f.Tree);
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = f.Source;
+            RouteAnalysisResult whole = RouteAnalysisEngine.AnalyzeTree(f.Tree, RouteAnalysisLogMode.Quiet);
+            Route route = RouteCreationService.CreatePausedFromCandidate(
+                new RouteCandidate { Tree = f.Tree, Analysis = whole }, "Lane",
+                RouteCreationDialog.ComputeRootToUndockSpan(whole, f.Tree), Game.Modes.SANDBOX, activateUT - 5.0, null).Route;
+            Assert.NotNull(route);
+            if (endStop > 0)
+            {
+                Assert.True(TestCommandRouteCommand.TryParseTrimArgs(TestCommandRouteCommand.StartDefaultValue,
+                    endStop.ToString(IC), true, out TestCommandRouteCommand.RouteTrimArgs args));
+                Assert.True(TestCommandRouteCommand.TryResolveTrimChoice(
+                    args, RouteTrimService.CargoWindowIds(f.Tree, whole), out RouteTrimChoice choice));
+                RouteTrimApplyOutcome trimmed = RouteTrimService.Apply(
+                    route, choice, activateUT - 1.0, Game.Modes.SANDBOX, e => "pid " + e.VesselPersistentId.ToString(IC));
+                Assert.True(trimmed.Applied, trimmed.Refusal + " " + trimmed.RefusalDetail);
+            }
+            Assert.True(RouteOrchestrator.TryActivate(route, activateUT));
+            return route;
+        }
+
+        private static int Count(RouteEventType type) => RouteEventLog.StoredRows.Count(r => r.Type == type);
+
+        private bool Logged(params string[] parts) => lines.Any(l => parts.All(l.Contains));
+
+        // Lane RVR-29 (harness/scenarios/RVR-29-route-ended-at-earlier-stop.toml): the pad-to-station
+        // route of LSD-15 trimmed at its end only, to the depot beside the pad. Catches: the dropped
+        // station still served, or the trimmed route keeping the untrimmed run or launch schedule
+        // (launch 44409.10, then 87507.95).
+        [Fact]
+        public void LaneRvr29_EndTrimmedToTheGroundStop_TwoRunsOnItsOwnSchedule_StationUntouched()
+        {
+            const uint ground = 90564594u, station = 3620499050u;
+            const double activate = 36150.0;
+            F.Loaded f = F.Load("depot-route-ground-stop-derived", "c9ef80ee91b34de2b3717a4fb8bd1226");
+            var env = new Cargo { Resource = "LiquidFuel" };
+            env.Stage(ground, 200.0, 400.0);
+            env.Stage(station, 600.0, 720.0);
+            env.Install();
+            Route route = CreateAndActivate(f, activate, 1);
+            Assert.True(Logged("Trim applied: route=", " old=[start=Default] new=[start=Default end=dock-1180.246738452149-target-90564594] ",
+                " newSpan=1120.246738452149..1180.246738452149 transit=60 interval=60 cadence=1 stops=2->1 ", " status=Paused"));
+            RouteStop kept = Assert.Single(route.Stops);
+            Assert.Equal(ground, kept.Endpoint.VesselPersistentId);
+            Assert.Equal(100.0, kept.DeliveryManifest["LiquidFuel"], 6);
+            Assert.Equal(60.0, route.RunSeconds, 6);
+            Assert.False(route.HasCutRun);
+
+            // The one recording kept runs from the pad to orbit, so the launch keeps the pad's
+            // heading: one launch per Kerbin turn, the first two turns after the recorded one.
+            GhostPlaybackLogic.LoopUnit unit = RouteOrchestrator.ResolveLoopUnit(route, activate).Value;
+            Assert.Null(unit.RelaunchSchedule);
+            Assert.Equal(44219.10, unit.PhaseAnchorUT, 2);
+            Assert.Equal(21549.425, unit.CadenceSeconds, 3);
+
+            // The lane's warps: 44200, 44300, 65810, 65850.
+            TickTo(activate + 1.0, 44200.0, 100.0, 100.0, env);
+            Assert.Empty(Docks());
+            TickTo(44201.0, 44300.0, 1.0, 10.0, env);
+            Assert.Equal(new[] { "44279.10" }, Docks());
+            Assert.Equal(300.0, env.Amount[ground], 6);
+            TickTo(44400.0, 65810.0, 100.0, 100.0, env);
+            Assert.Single(Docks());
+            TickTo(65811.0, 65850.0, 1.0, 10.0, env);
+            Dump("rvr29");
+            Assert.Equal(new[] { "44279.10", "65828.52" }, Docks());
+            Assert.Equal(400.0, env.Amount[ground], 6);
+            Assert.Equal(600.0, env.Amount[station], 6);
+            Assert.Equal(2, route.CompletedCycles);
+            Assert.Equal(0, route.SkippedCycles);
+            Assert.Equal(2, Count(RouteEventType.RouteCargoDelivered));
+            Assert.DoesNotContain(lines, l => l.Contains("LoopRoute(multi): ") || l.Contains("[ERROR]"));
+        }
+
+        // What a load of `saved` leaves the route tick: the save's own routes and rows, and none of
+        // the session's launch pins and station readings.
+        private Route LoadRoutes(ConfigNode saved)
+        {
+            StationLaunchCommitment.ResetForTesting();
+            StationLockMemo.ResetForTesting();
+            StationLoopCancel.ResetForTesting();
+            RouteStore.LoadRoutesFrom(saved);
+            RouteOrchestrator.FreezeCatchUpClockForTesting();
+            return RouteStore.CommittedRoutes.Single();
+        }
+
+        // The unit the flight scene builds for the route ship; unlike the route tick's own it logs the schedule.
+        private static void BuildDrawnUnit(F.Loaded f, Route route, double ut)
+        {
+            MissionPeriodicity.SuppressLogging = false;
+            Assert.Single(MissionLoopUnitBuilder.Build(new List<Mission> { RouteBackingMission.BuildMission(route, ut) },
+                new[] { f.Tree }, f.Committed, 30.0, f.Source).UnitsByOwner);
+        }
+
+        // Lane LSD-17 (harness/scenarios/LSD-17-route-orbital-f9-and-cold-load.toml): the LSD-10
+        // route between two orbiting stations, quicksaved 65 s into its first run, flown to the dock,
+        // loaded back, flown again, then saved and loaded cold 78 s into its second run. Catches: a
+        // load that keeps the abandoned delivery (the run skipped) or books it twice, one that
+        // starts the run again, or one that moves the next launch.
+        [Fact]
+        public void LaneLsd17_F9AndColdLoadInTheMiddleOfARun_EachRunDeliversOnce_NextLaunchKept()
+        {
+            F.Loaded f = F.Load();
+            var env = new Cargo { Resource = "Ore" };
+            Action stage = () =>
+            {
+                env.Stage(F.StationAPid, 150.0, 225.0);
+                env.Stage(F.StationBPid, 45.0, 225.0);
+            };
+            stage();
+            env.Install();
+            Route route = CreateAndActivate(f, 3960.0, 0);
+
+            // The quicksave, 65 s into cycle 0's run (launch 4385.25, dock 4547.63).
+            TickTo(3961.0, 4450.0, 1.0, 50.0, env);
+            Assert.Empty(Docks());
+            Assert.Equal(0L, route.LadderBaseCycle);
+            Assert.Equal(4385.25, route.LadderBaseUT, 2);
+            Assert.Equal(6342.08, route.LadderNextUT, 2);
+            var quick = new ConfigNode("PARSEK");
+            RouteStore.SaveRoutesTo(quick);
+            TickTo(4451.0, 4549.0, 1.0, 1.0, env);
+            Assert.Equal(new[] { "4547.63" }, Docks());
+            Assert.Equal(90.0, env.Amount[F.StationBPid], 6);
+
+            // F9: the run is under way again, with nothing of the dock left.
+            route = LoadRoutes(quick);
+            stage();
+            Assert.Equal(0, route.CompletedCycles);
+            Assert.Equal(-1L, route.LastObservedLoopCycleIndex);
+            Assert.Equal(0, Count(RouteEventType.RouteCargoDelivered));
+            lines.Clear();
+            ParsekLog.ResetRateLimitsForTesting();
+            BuildDrawnUnit(f, route, 4450.0);
+            Assert.True(Logged("station ladder schedule: ", " base=[cycle=0 rung=1 laps=0 ut=4385.25", " firstCycle=0 firstLaunch=4385.25 firstRung=1 "));
+            TickTo(4450.5, 4549.0, 1.0, 1.0, env);
+            Assert.Equal(new[] { "4547.63" }, Docks());
+            Assert.Equal(6342.08, route.LadderNextUT, 2);
+
+            // The save and the cold load, 78 s into cycle 1's run (launch 6342.08, dock 6504.46).
+            TickTo(4550.0, 6420.0, 1.0, 50.0, env);
+            Assert.Single(Docks());
+            Assert.True(Logged("Route ladder base: route ", " base cycle=1 rung=1 laps=0 ut=6342.0", " next cycle=2 rung=1 laps=0 ut=8298.9", " consumed=0 "));
+            var cold = new ConfigNode("PARSEK");
+            RouteStore.SaveRoutesTo(cold);
+            Dump("lsd17-f9");
+            route = LoadRoutes(cold);
+            Assert.Equal(1, route.CompletedCycles);
+            Assert.Equal(0L, route.LastObservedLoopCycleIndex);
+            Assert.Equal(1, Count(RouteEventType.RouteCargoDelivered));
+            lines.Clear();
+            ParsekLog.ResetRateLimitsForTesting();
+            BuildDrawnUnit(f, route, 6420.0);
+            Assert.True(Logged("station ladder schedule: ", " base=[cycle=1 rung=1 laps=0 ut=6342.0", " firstCycle=1 firstLaunch=6342.08 firstRung=1 "));
+            TickTo(6420.5, 6509.0, 1.0, 1.0, env);
+            Dump("lsd17-cold");
+            Assert.Equal(new[] { "6504.46" }, Docks());
+            Assert.Equal(60.0, env.Amount[F.StationAPid], 6);
+            Assert.Equal(135.0, env.Amount[F.StationBPid], 6);
+            Assert.Equal(2, route.CompletedCycles);
+            Assert.Equal(0, route.SkippedCycles);
+            Assert.Equal(2, Count(RouteEventType.RouteCargoDelivered));
+            Assert.Equal(2L, route.LadderNextCycle);
+            Assert.Equal(8298.90, route.LadderNextUT, 2);
         }
 
         // Rover B's stored parts as the lane stages them: the save's own, and the three clones its
@@ -256,7 +440,7 @@ namespace Parsek.Tests
 
             internal void Install()
             {
-                RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, e) =>
+                RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, e, due) =>
                     new RouteOrchestrator.OriginDebitOutcome
                     {
                         ActualDebited = Take(route.Origin.VesselPersistentId, route.CostManifest),
@@ -309,13 +493,21 @@ namespace Parsek.Tests
                 Assert.False(plan.IsPartial);
                 double written = 0.0;
                 int units = 0;
+                var unitsOfPart = new Dictionary<string, int>();
                 RouteOrchestrator.ApplyDeliveryFromPlan(route, plan, new RouteOrchestrator.ApplyDeliveryContext
                 {
                     CycleId = cycleId, CurrentUT = ut, StopIndex = stop, BumpCompletedCycle = completes,
                     ResourceWriter = (name, amount) => { written = amount; Amount[pid] += amount; },
                     ResourceActualReader = name => written,
-                    InventoryWriter = (item, slot, count) => { units += count; FreeSlots[pid]--; },
+                    InventoryWriter = (item, slot, count) =>
+                    {
+                        units += count;
+                        unitsOfPart.TryGetValue(item.IdentityHash, out int already);
+                        unitsOfPart[item.IdentityHash] = already + count;
+                        FreeSlots[pid]--;
+                    },
                     InventoryActualCountReader = () => units,
+                    InventoryActualReader = hash => unitsOfPart.TryGetValue(hash, out int stored) ? stored : 0,
                     EventEmitter = RouteEventLog.Add,
                 });
             }
@@ -332,11 +524,12 @@ namespace Parsek.Tests
                 reason = "";
                 return true;
             }
+            // The space center has everything.
             public bool OriginHasCargo(Route route, out string lackingResource, out double shortfall) =>
-                RouteOriginCargoCheck.HasRequired(route.CostManifest,
+                RouteOriginCargoCheck.HasRequired(route.IsKscOrigin ? null : route.CostManifest,
                     r => r == Resource ? Amount[route.Origin.VesselPersistentId] : 0.0, out lackingResource, out shortfall);
             public bool DestinationHasCapacity(Route route, out string fullResource) =>
-                RouteDestinationCapacityCheck.HasCapacityForAllStops(route, i => Probe(route, i), out fullResource, out _);
+                RouteDestinationCapacityCheck.HasRoom(route, i => Probe(route, i), out fullResource, out _);
             public bool RouteHasValidSourcesInErs(Route route) => true;
 
             private sealed class TankProbe : IDeliveryCapacityProbe

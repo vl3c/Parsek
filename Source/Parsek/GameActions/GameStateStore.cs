@@ -61,6 +61,29 @@ namespace Parsek
         #region Event Management
 
         /// <summary>
+        /// Counts the science-lab payouts (<see cref="GameStateEventType.ScienceLabCredited"/>)
+        /// in <paramref name="events"/> tagged to one of <paramref name="recordingIds"/> whose
+        /// UT is at or after <paramref name="sinceUT"/> (NaN counts every one). Pure, null-safe.
+        /// </summary>
+        internal static int CountLabPayouts(
+            IReadOnlyList<GameStateEvent> events, ICollection<string> recordingIds, double sinceUT)
+        {
+            if (events == null || recordingIds == null || recordingIds.Count == 0)
+                return 0;
+            int count = 0;
+            for (int i = 0; i < events.Count; i++)
+            {
+                GameStateEvent e = events[i];
+                if (e.eventType == GameStateEventType.ScienceLabCredited
+                    && !string.IsNullOrEmpty(e.recordingId)
+                    && !(e.ut < sinceUT)
+                    && recordingIds.Contains(e.recordingId))
+                    count++;
+            }
+            return count;
+        }
+
+        /// <summary>
         /// Every untagged event of <paramref name="type"/> the store still holds: those in
         /// committed milestones first, then the live list (an event pruned from the live list
         /// sits in a milestone; one not yet flushed sits only in the live list, so a copy in
@@ -269,12 +292,14 @@ namespace Parsek
         /// internal bookkeeping (Available↔Assigned) and not a player action;
         /// ContractOffered is a KSP ContractSystem tick artifact — the UT a contract
         /// was advertised to the player carries no planning value and pre-#398 saves
-        /// still carry these events baked into historical milestones.
+        /// still carry these events baked into historical milestones; VesselDestroyed is
+        /// spawn evidence, like the recovery and termination rows, which get no entry either.
         /// </summary>
         internal static bool IsMilestoneFilteredEvent(GameStateEventType type)
         {
             return IsResourceEvent(type) ||
                    type == GameStateEventType.CrewStatusChanged ||
+                   type == GameStateEventType.VesselDestroyed ||
                    type == GameStateEventType.ContractOffered;
         }
 

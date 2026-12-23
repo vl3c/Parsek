@@ -34,7 +34,8 @@ outside git).
   merged (#3323, #3349, #3351, #3353, #3356; lanes LSD-7, LSD-8, LSD-10 green 2026-12-20); the owner
   ruled the station timing a per-run fallback ladder on 2026-12-19 (as recorded when both stations
   line up, else free extra laps, then a solver near-copy, past about 2 Kerbin days timed to the
-  destination only); Q1 (A to B to C) ruled 2026-12-20: wait docked at B until C lines up. Step 4 (extra laps of a flown coast) built 2026-12-21, lane LSD-11. Every
+  destination only); on 2026-12-23 he replaced it by one method, circling until the station is in place
+  (section on rulings below; built, switched off); Q1 (A to B to C) ruled 2026-12-20: wait docked at B until C lines up. Step 4 (extra laps of a flown coast) built 2026-12-21, lane LSD-11. Every
   remaining step is in 1.0.6 (owner, 2026-12-20); the order is
   `plans/plan-1-0-6-loops-and-routes-sequence.md`. Section B: B1 (LSD-5) green `2026-12-19_1702`, B2
   (LSD-5, LSD-6) and B6 (LSD-10) green 2026-12-20, half of B4 (RVR-26) green 2026-12-22; the other B
@@ -105,8 +106,8 @@ Plans:
 | `docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md` | 2026-12-20, the ORDER of all remaining 1.0.6 route, path-solver and mission loop work (tracks R, S, L) and the owner questions still open. |
 | `docs/dev/plans/plan-routes-1-0-6.md` | rev 3 (2026-12-20; rev 1 Fable-reviewed), the ONE plan of all 1.0.6 route work: features F1 to F7, their tasks, what each waits on, the first wave of build agents and the owner questions Q1 to Q8. Each feature keeps its own plan below for the how. |
 | `docs/dev/plans/plan-route-warp-catch-up.md` | rev 2, every step built 2026-12-19 to 12-22, the step 5 lanes green (IR-6b `2026-12-22_0502`, RVR-22 `2026-12-22_0508`). Status notes 2026-12-18 (stops are visits, depot draw over every stop, the time jump fix) and 2026-12-19 (prerequisite REAIM-S4-DELIVERY-OFFSET-COLD-CACHE for its descent-trigger path; section "A1 x A4"). Todo A1. |
-| `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in), PAUSED until the warp catch-up's steps 1 and 2 land (owner card 2026-12-19: built in this project after A1, with C5's waiting cuts). Step 1a code is on branch `claude/project-thread-y3qgsm`, unmerged, unreviewed, 77 commits behind main on 2026-12-19 (a merge conflicts in the plan, add / add, and the todo only). Owed: a Fable review and a clean review of 3fdfcaa, then a PR from the PC (todo D2). Section "A1 x A4". Todo `ROUTE-DOCKED-TIME-IN-RUN`, A4. |
-| `docs/dev/plans/plan-route-destination-lock.md` | rev 4 (2026-12-19), the owner's station timing rulings recorded: a per-run fallback ladder (rung 1 as recorded, rung 2 free laps, rung 3 a solver near-copy, rung 4 timed to the destination past about 2 Kd); Q1, Q3, Q5, Q6, R-1, R-2 ruled (Q1 2026-12-20: wait docked at B). Steps 0 to 4 built (#3317, #3319, #3323, #3349, #3351, #3353, #3356; step 4's lane LSD-11 green `2026-12-22_0045`); steps 5 to 7 open, all in 1.0.6 (owner, 2026-12-20). Todo C3, A3. |
+| `docs/dev/plans/plan-route-instant-docks.md` | rev 2 (2026-12-17, the owner's seven answers folded in). Step 1a merged (#3320). Step 2 (ground stops wait about 10 s per dock) built 2026-12-22, RVR-27 and RVR-28 green (PR #3469). Step 3 (stops in orbit): the round trip core built 2026-12-22, inert, waiting for fixture T5.0c. Section "A1 x A4". Todo `ROUTE-DOCKED-TIME-IN-RUN`, A4. |
+| `docs/dev/plans/plan-route-destination-lock.md` | rev 4 (2026-12-19), the owner's station timing rulings recorded: a per-run fallback ladder (rung 1 as recorded, rung 2 free laps, rung 3 a solver near-copy, rung 4 timed to the destination past about 2 Kd); Q1, Q3, Q5, Q6, R-1, R-2 ruled (Q1 2026-12-20: wait docked at B). Steps 0 to 4 built (#3317, #3319, #3323, #3349, #3351, #3353, #3356; step 4's lane LSD-11 green `2026-12-22_0045`); step 5 built 2026-12-22, LSD-12 green `2026-12-22_2353`; steps 6 and 7 open, all in 1.0.6 (owner, 2026-12-20). Todo C3, A3. |
 | `docs/dev/plans/plan-route-loop-start-choice.md` | rev 3, every step merged (trim). Leftovers: `ROUTES-FINISH-1-0-6` B4, B11 and two open points (section 3). Since 2026-12-18 a trim names whole stops (#3297) and the clamp's origin draw also pays a Default depot origin (#3296). |
 | `docs/dev/plans/plan-route-repeated-docking.md` | rev 1 (2026-12-17), the owner's four answers in its section 7. PRs 0 to 4 MERGED (#3297), PR 5 DONE and flown green (#3311), PR 6 (depot debit) #3296 with its lane owed (B12). D6 ruled 2026-12-20 and built 2026-12-22. Todo A7. |
 | none of their own | The waiting cuts of C5 are in the instant docks plan, its trimmed-only half is built (design 6.8); the section B lanes are `plan-routes-1-0-6.md` section 7. |
@@ -149,7 +150,7 @@ Project files (outside git):
 Open:
 
 - `ROUTES-FINISH-1-0-6`: the 1.0.6 list (above).
-- `ROUTE-DOCKED-TIME-IN-RUN`: instant docks; plan above, paused.
+- `ROUTE-DOCKED-TIME-IN-RUN`: instant docks; ground stops built 2026-12-22, stops in orbit open (round trip core built, inert).
 - ~~`ROUTE-VISIT-ORIGIN-REDOCK-SPAN`~~: a depot origin docked to twice before leaving built no route
   (`origin-span-mismatch`); filed with #3296, fixed 2026-12-21 (73af523d). Its lane is owed and needs a fixture whose transport docks twice
   at its depot origin (none committed).
@@ -165,7 +166,8 @@ Open:
   seam verb `SetVesselOrbit`; green `2026-12-19_1702`.
 - `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS`: the forward jump turned loaded orbits in low orbit (the FF button's twin of the time jump fix); built 2026-12-19 (T6.3), not yet seen in game.
 - `LOOPED-DOCK-LIVE-STATION`: steps 1 to 7 merged; leftovers of the live-station approach routes use.
-- ~~`LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`~~: built 2026-12-22 (step L2), not yet flown.
+- ~~`LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`~~: built 2026-12-22 (step L2), not yet flown
+  (lane LSD-13).
 - ~~`WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE`~~: closed 2026-12-22 (a new recording of the
   approach is station-relative, fixture `bdock-relative-recorded`).
 - ~~`ROUTE-CREATION-TREE-IDS-UNREAD`~~: fixed 2026-12-22 (the unread field and its save key are gone).
@@ -264,6 +266,14 @@ Trim (plan `plan-route-loop-start-choice.md` section 1, R1 to R15):
   orbits, later perhaps a mining wait shrunk to its drill time), which is largely A4 by another
   name; the todo's A4 and C5 point at each other.
 - C6 every item of section B gets a test lane.
+
+Two stations, how the ship is timed (design doc 8.3 and 8.4, plan `plan-route-catch-up-hop.md`):
+
+- 2026-12-23 11:31Z: every route between two stations round one body circles whole laps after it left the real start
+  station until the destination is in place, at most 2% extra fuel. Replaces "lookahead, fly at once" and "+10% or 5 m/s"
+  of 2026-12-19.
+- 2026-12-23 14:00Z: the same rule for routes between planets and moons, built after the same-planet routes.
+- 2026-12-23 13:50Z: one ship at a time per route, except a trip longer than the wait for its window (2026-12-20).
 
 Instant docks (plan `plan-route-instant-docks.md` section 1, O1 to O11):
 

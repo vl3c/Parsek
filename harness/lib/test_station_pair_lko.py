@@ -1,4 +1,5 @@
-"""Fixture gates for `station-pair-lko` (the LSD-5 host).
+"""Fixture gates for `station-pair-lko` (the LSD-5 host), `station-pair-rcs-lko` (the STY-0
+and RDK-4 host) and `station-trio-rcs-lko` (the STY-1 host).
 
 DERIVED by `harness/tools/build_station_pair_lko.py` from the committed `lab-lko-sandbox`
 plus donor part texts (`bdock-recorded`, `miner-rover-full`, `b18-dres-pad`), through
@@ -7,7 +8,9 @@ These cells pin what LSD-5 reads: the vessel set and the active tug, the persist
 part pids the spec names, the Ore each tank starts with (Station A 3 x 75, Station B and
 the tug empty), Station A's one Sepratron with 1 unit of SolidFuel and every heavy part of
 Station A on the stack axis, the three Ready Jr ports, the stations' along-track places
-(A ahead, B behind) on the tug's own orbit, and well-formed part trees.
+(A ahead, B behind) on the tug's own orbit, and well-formed part trees. The variant runs the
+same cells with its own Ore (Station A's 75 in one tank) and adds Station B's RCS ring;
+the trio runs the variant's cells and adds Station C, with the other three vessels unchanged.
 
 Stdlib only; ASCII only; no em dashes.
 """
@@ -36,11 +39,15 @@ VK = "\t\t\t"
 
 class StationPairFixtureTests(unittest.TestCase):
 
+    NAME = "station-pair-lko"
+    ORE_A = [75.0, 75.0, 75.0]
+    STATIONS = ("Station A", "Station B")
+
     @classmethod
     def setUpClass(cls):
         cls.b = _load()
         cls.akf = cls.b.akf
-        cls.lines = cls.akf._lines(cls.b.NAME)
+        cls.lines = cls.akf._lines(cls.NAME)
         blocks = cls.akf.vessel_blocks(cls.lines)
         cls.order = [n for _s, _e, n in blocks]
         cls.vessels = {n: cls.lines[s:e] for s, e, n in blocks}
@@ -64,21 +71,20 @@ class StationPairFixtureTests(unittest.TestCase):
                 [l for l in orbit if not l.startswith(P + "MNA = ")])
 
     def test_committed_bytes_match_the_builder(self):
-        self.assertEqual([], self.b.committed_problems(self.b.NAME),
+        self.assertEqual([], self.b.committed_problems(self.NAME),
                          "re-run python harness/tools/build_station_pair_lko.py")
 
     def test_vessel_set_types_pids_and_the_active_tug(self):
         b = self.b
-        self.assertEqual(self.order, [b.TUG_NAME, b.STATION_A, b.STATION_B])
+        self.assertEqual(self.order, [b.TUG_NAME] + list(self.STATIONS))
         self.assertIn("\t\tactiveVessel = 0", self.lines)
-        for name, vtype in ((b.TUG_NAME, "Probe"), (b.STATION_A, "Station"),
-                            (b.STATION_B, "Station")):
+        for name, vtype in [(b.TUG_NAME, "Probe")] + [(n, "Station") for n in self.STATIONS]:
             v = self.vessels[name]
             self.assertEqual(self.akf._value(v, VK, "type"), vtype)
             self.assertEqual(self.akf._value(v, VK, "persistentId"), str(b.VESSEL_PIDS[name]))
             self.assertEqual(self.akf._value(v, VK, "sit"), "ORBITING")
         self.assertEqual(b.VESSEL_PIDS, {"LSD5 Tug": 2710511000, "Station A": 2710512000,
-                                         "Station B": 2710513000})
+                                         "Station B": 2710513000, "Station C": 2710514000})
 
     def test_the_part_pids_the_spec_names(self):
         b = self.b
@@ -93,7 +99,7 @@ class StationPairFixtureTests(unittest.TestCase):
                 self.assertEqual(b.part_pid(vessel, index), pid)
 
     def test_the_ore_each_tank_starts_with(self):
-        expected = {self.b.TUG_NAME: [0.0], self.b.STATION_A: [75.0, 75.0, 75.0],
+        expected = {self.b.TUG_NAME: [0.0], self.b.STATION_A: self.ORE_A,
                     self.b.STATION_B: [0.0, 0.0, 0.0]}
         for vessel, amounts in expected.items():
             with self.subTest(vessel=vessel):
@@ -157,7 +163,76 @@ class StationPairFixtureTests(unittest.TestCase):
     def test_save_edits(self):
         self.assertIn("\t\t\tEnableCommNet = False", self.lines)
         self.assertIn("\t\t\tEnableFullSASInSandbox = True", self.lines)
-        self.assertIn("\tTitle = station-pair-lko (SANDBOX)", self.lines)
+        self.assertIn("\tTitle = %s (SANDBOX)" % self.NAME, self.lines)
+
+    def test_station_b_has_no_rcs(self):
+        self.assertFalse(any(self._hv(p, "name") in ("RCSBlock.v2", "radialRCSTank")
+                             for p in self._parts(self.b.STATION_B)))
+
+
+class StationPairRcsFixtureTests(StationPairFixtureTests):
+    """The variant: every cell above, Station A's Ore in one tank, and an RCS ring with
+    monopropellant on Station B."""
+
+    NAME = "station-pair-rcs-lko"
+    ORE_A = [75.0, 0.0, 0.0]
+
+    def test_station_b_has_no_rcs(self):
+        """Here it has: four blocks and 40 MonoPropellant at the height of its centre of
+        mass, after the six parts the other lanes name."""
+        parts = self._parts(self.b.STATION_B)
+        self.assertEqual(len(parts), 12)
+        self.assertEqual([self._hv(p, "name") for p in parts[6:]],
+                         ["RCSBlock.v2"] * 4 + ["radialRCSTank"] * 2)
+        for p in parts[6:]:
+            self.assertEqual(self._hv(p, "position").split(",")[1], self.b.RCS_RING_B_Y)
+        self.assertEqual([self._res(p, "MonoPropellant") for p in parts[10:]],
+                         [(20.0, 20.0)] * 2)
+
+    def test_station_as_ore_sits_in_the_tank_the_hand_back_names(self):
+        part = self._parts(self.b.STATION_A)[self.b.A_FIRST_TANK]
+        self.assertEqual(self._hv(part, "persistentId"), "2710012003")
+        self.assertEqual(self._res(part, "Ore"), (75.0, 75.0))
+
+    def test_the_tug_is_the_other_fixtures_tug(self):
+        lines = self.akf._lines(self.b.NAME)
+        s, e = next((s, e) for s, e, n in self.akf.vessel_blocks(lines)
+                    if n == self.b.TUG_NAME)
+        self.assertEqual(self.vessels[self.b.TUG_NAME], lines[s:e])
+
+
+class StationTrioFixtureTests(StationPairRcsFixtureTests):
+    """The variant with a third station: every cell above, plus Station C."""
+
+    NAME = "station-trio-rcs-lko"
+    STATIONS = ("Station A", "Station B", "Station C")
+
+    def test_the_other_three_vessels_are_the_variants(self):
+        lines = self.akf._lines(self.b.RCS_NAME)
+        for s, e, n in self.akf.vessel_blocks(lines):
+            with self.subTest(vessel=n):
+                self.assertEqual(self.vessels[n], lines[s:e])
+
+    def test_station_c_is_empty_stock_and_has_a_ready_port(self):
+        parts = self._parts(self.b.STATION_C)
+        self.assertEqual([self._hv(p, "name") for p in parts],
+                         ["probeCoreOcto.v2", "dockingPort3", "batteryBankMini"]
+                         + ["RadialOreTank"] * 3)
+        self.assertEqual([self._res(p, "Ore") for p in parts[3:]], [(0.0, 75.0)] * 3)
+        self.assertEqual(self._hv(parts[self.b.C_FIRST_TANK], "persistentId"), "2710014003")
+        self.assertEqual(self._hv(parts[1], "position"), "0,0.187,0")
+        self.assertIn(P + "\tstate = Ready", parts[1])
+
+    def test_station_c_rides_the_same_orbit_eight_kilometres_behind(self):
+        tug_mna, sma, tug_rest = self._mna(self.b.TUG_NAME)
+        mna, _sma, rest = self._mna(self.b.STATION_C)
+        self.assertEqual(rest, tug_rest)
+        self.assertAlmostEqual((mna - tug_mna) * sma, -8000.0, places=3)
+
+    def test_no_identity_is_shared_between_the_vessels(self):
+        for key in ("uid", "cid", "persistentId"):
+            ids = [self._hv(p, key) for v in self.order for p in self._parts(v)]
+            self.assertEqual(len(ids), len(set(ids)), key)
 
 
 if __name__ == "__main__":

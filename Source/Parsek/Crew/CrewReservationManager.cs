@@ -130,6 +130,10 @@ namespace Parsek
             // vessel; real spawns use a KSP-unique pid and stay pid-only (see ActiveVesselIsParsekSpawned).
             var ers = EffectiveState.ComputeERS();
             var spawnedPids = BuildSpawnedVesselPidSet(ers);
+            // A stand-in held for his own recorded flight is reserved like the kerbal he covers.
+            KerbalsModule kerbals = LedgerOrchestrator.Kerbals;
+            IReadOnlyDictionary<string, string> reserved = kerbals != null
+                ? kerbals.WithHeldStandIns(crewReplacements) : crewReplacements;
             uint activePid = playerShip.persistentId;
             string activeGuid = playerShip.id != Guid.Empty
                 ? playerShip.id.ToString("N")
@@ -139,7 +143,7 @@ namespace Parsek
                 ParsekLog.Info("CrewReservation",
                     $"SwapReservedCrewInFlight skipped: active vessel pid={activePid} " +
                     "is a Parsek-spawned vessel (crew already set by spawn path)");
-                RemoveReservedEvaVessels(ers, spawnedPids);
+                RemoveReservedEvaVessels(reserved, ers, spawnedPids);
                 return 0;
             }
 
@@ -160,7 +164,8 @@ namespace Parsek
                 for (int i = 0; i < crewList.Count; i++)
                 {
                     ProtoCrewMember original = crewList[i];
-                    if (!crewReplacements.TryGetValue(original.name, out string replacementName))
+                    if (!TryResolveSeatSwap(original.name, crewReplacements, reserved,
+                            playerShip.situation == Vessel.Situations.PRELAUNCH, out string replacementName))
                         continue;
 
                     // Find the replacement in the roster
@@ -247,7 +252,9 @@ namespace Parsek
             }
             else
             {
-                orphanPlaced = PlaceOrphanedReplacements(roster, swappedOriginals);
+                orphanPlaced = PlaceOrphanedReplacements(roster, swappedOriginals,
+                    SelectKerbalsKeptOutside(ReadLiveEvaVessels(playerShip), reserved,
+                        ers, spawnedPids, Planetarium.GetUniversalTime()));
             }
             swapCount += orphanPlaced;
 
@@ -275,7 +282,7 @@ namespace Parsek
                 ParsekLog.ScreenMessage(swapMessage, ReservedCrewSwapMessageSeconds);
             }
 
-            RemoveReservedEvaVessels(ers, spawnedPids);
+            RemoveReservedEvaVessels(reserved, ers, spawnedPids);
 
             return swapCount;
         }
@@ -303,6 +310,33 @@ namespace Parsek
             }
             return swaps.Count.ToString(System.Globalization.CultureInfo.InvariantCulture)
                    + " kerbals are reserved by timeline; their stand-ins take the seats.";
+        }
+
+        /// <summary>
+        /// Pure: who takes the seat of the kerbal sitting in it, or false when he stays. A held
+        /// owner is swapped wherever the ship is; a held stand-in only on the pad, where the ship
+        /// is a new launch (or one put back there by a revert). In flight he is the crew of the
+        /// flight that books him, or of one that began before it, and nobody takes his place.
+        /// </summary>
+        internal static bool TryResolveSeatSwap(
+            string seatedName, IReadOnlyDictionary<string, string> replacements,
+            IReadOnlyDictionary<string, string> withHeldStandIns, bool onPad, out string replacementName)
+        {
+            replacementName = null;
+            if (string.IsNullOrEmpty(seatedName)) return false;
+            if (replacements != null && replacements.TryGetValue(seatedName, out replacementName))
+                return true;
+            if (withHeldStandIns == null
+                || !withHeldStandIns.TryGetValue(seatedName, out string standInCover))
+                return false;
+            if (!onPad)
+            {
+                CrewLog($"Held stand-in '{seatedName}' stays aboard: the ship is under way " +
+                    $"('{standInCover}' covers the seat he stands in)");
+                return false;
+            }
+            replacementName = standInCover;
+            return true;
         }
 
         /// <summary>
@@ -336,6 +370,8 @@ namespace Parsek
         ///
         /// Adds successfully-placed originals to <paramref name="swappedOriginals"/>
         /// so RemoveReservedEvaVessels can proceed cleanly afterwards.
+        /// A kerbal of <paramref name="keptOutside"/> (<see cref="SelectKerbalsKeptOutside"/>) keeps
+        /// his empty seat: he is outside on his own EVA vessel and can board again.
         /// Returns the number of placements completed.
         ///
         /// `internal` rather than `private` so the in-game integration test
@@ -344,7 +380,7 @@ namespace Parsek
         /// SpawnCrew + RemoveReservedEvaVessels side effects.
         /// </summary>
         internal static int PlaceOrphanedReplacements(
-            KerbalRoster roster, HashSet<string> swappedOriginals)
+            KerbalRoster roster, HashSet<string> swappedOriginals, ICollection<string> keptOutside = null)
         {
             int placed = 0;
             int orphanCount = 0;
@@ -357,6 +393,7 @@ namespace Parsek
             int skippedAlreadyOnActiveVessel = 0;        // Info: nothing to do, expected sometimes
             int skippedAssignedToOtherVessel = 0;        // Info: stand-in busy on another live vessel — placing would duplicate
             int skippedOriginalStillOnActiveVessel = 0;  // Info: defensive — Pass 1 didn't swap them but they're seated
+            int skippedOriginalOutside = 0;              // Info: he is on EVA and keeps his seat
             int skippedSnapshotMiss = 0;                 // Warn: orphan but no snapshot trail
             int skippedNoMatchingPart = 0;               // Warn: snapshot found but no live part
 
@@ -391,6 +428,7 @@ namespace Parsek
             // O(parts × crew) per orphan. Negligible at small N but cleaner for
             // pathological multi-pod cases.
             var activeVesselCrewNames = BuildActiveVesselCrewNameSet();
+            KerbalsModule kerbals = LedgerOrchestrator.Kerbals;
 
             // Snapshot crew lists may contain stand-in names from earlier
             // recordings (see KerbalsModule.ReverseMapCrewNames). Pass the
@@ -414,6 +452,33 @@ namespace Parsek
                 {
                     CrewLog($"Orphan placement: '{originalName}' is still seated on the active vessel — skipping (Pass 1 left it unprocessed)");
                     skippedOriginalStillOnActiveVessel++;
+                    continue;
+                }
+
+                if (keptOutside != null && keptOutside.Contains(originalName))
+                {
+                    CrewLog($"Orphan placement: '{originalName}' is outside on EVA - his seat stays free, " +
+                        $"stand-in '{replacementName}' not placed");
+                    skippedOriginalOutside++;
+                    continue;
+                }
+
+                // A stand-in of his is in the seat, or outside and can board again: the seat is
+                // taken, whoever covers it on the timeline now.
+                string seatedStandIn = kerbals?.FindStandInAmong(originalName, activeVesselCrewNames);
+                string outsideStandIn = seatedStandIn == null
+                    ? kerbals?.FindStandInAmong(originalName, keptOutside) : null;
+                if (seatedStandIn != null || outsideStandIn != null)
+                {
+                    CrewLog($"Orphan placement: skipping '{originalName}' -> '{replacementName}': his stand-in " +
+                        $"'{seatedStandIn ?? outsideStandIn}' is " +
+                        (seatedStandIn != null ? "already on active vessel" : "outside on EVA and keeps the seat"));
+                    if (seatedStandIn != null)
+                    {
+                        swappedOriginals.Add(originalName);
+                        skippedAlreadyOnActiveVessel++;
+                    }
+                    else skippedOriginalOutside++;
                     continue;
                 }
 
@@ -563,6 +628,7 @@ namespace Parsek
                     $"skippedAlreadyOnActiveVessel={skippedAlreadyOnActiveVessel} " +
                     $"skippedAssignedToOtherVessel={skippedAssignedToOtherVessel} " +
                     $"skippedOriginalStillOnActiveVessel={skippedOriginalStillOnActiveVessel} " +
+                    $"skippedOriginalOutside={skippedOriginalOutside} " +
                     $"skippedSnapshotMiss={skippedSnapshotMiss} " +
                     $"skippedNoMatchingPart={skippedNoMatchingPart}");
             }
@@ -686,8 +752,9 @@ namespace Parsek
 
         /// <summary>
         /// Drops the stand-in mapping of a kerbal named in <paramref name="snapshot"/> and
-        /// removes his stand-in from the roster when he is unused: Available, not seated in the
-        /// snapshot and aboard no ship. The status alone does not say that: a rewind frees
+        /// removes his stand-in from the roster when he is unused: Available, in no committed
+        /// flight, not seated in the snapshot and aboard no ship.
+        /// The status alone does not say that: a rewind frees
         /// everybody (<see cref="RescueOrphanedCrew"/>), and stock makes the crew of a ship
         /// created outside the launch flow Assigned only at the next save
         /// (KerbalRoster.ValidateAssignments). A seated kerbal who leaves the roster is a null in
@@ -733,9 +800,11 @@ namespace Parsek
 
             string seat = null;
             if (replacement.rosterStatus == ProtoCrewMember.RosterStatus.Available)
-                seat = ExtractCrewFromSnapshot(snapshot).Contains(replacementName)
-                    ? "seated in this snapshot"
-                    : DescribeShipCarrying(replacementName);
+                seat = LedgerOrchestrator.Kerbals?.IsKerbalInAnyRecording(replacementName) == true
+                    ? "flew a committed flight"
+                    : ExtractCrewFromSnapshot(snapshot).Contains(replacementName)
+                        ? "seated in this snapshot"
+                        : DescribeShipCarrying(replacementName);
 
             if (replacement.rosterStatus == ProtoCrewMember.RosterStatus.Available && seat == null)
             {
@@ -803,7 +872,8 @@ namespace Parsek
             $"aboard \"{name ?? "(unnamed)"}\" (pid={pid})";
 
         /// <summary>
-        /// Removes EVA vessels whose crew is reserved (in the replacements dict).
+        /// Removes EVA vessels whose crew is reserved (in <paramref name="reserved"/>: the
+        /// replacements dict and the held stand-ins).
         /// Reserved crew on EVA are separate vessels, not in ActiveVessel.parts.
         /// Removing them prevents duplicates at ghost EndUT spawn: a stale EVA vessel a
         /// revert or rewind save still carries, while the recording that will spawn the
@@ -813,6 +883,7 @@ namespace Parsek
         /// duplicate, and is kept (todo RESERVED-EVA-REMOVAL-DELETES-LIVE-EVA).
         /// </summary>
         private static void RemoveReservedEvaVessels(
+            IReadOnlyDictionary<string, string> reserved,
             IReadOnlyList<Recording> ers = null, HashSet<uint> spawnedPids = null)
         {
             // [Phase 3] ERS-routed: see Phase 3 comment on BuildSpawnedVesselPidSet
@@ -828,6 +899,7 @@ namespace Parsek
             int liveContinuationKept = 0;
 
             int evaRemoved = 0;
+            var removedCrew = new HashSet<string>(StringComparer.Ordinal);
             int loadedKept = 0;
             int pidKept = 0;
             var allVessels = FlightGlobals.Vessels;
@@ -845,7 +917,7 @@ namespace Parsek
                 if (vessel.loaded)
                 {
                     string loadedName = GetEvaCrewName(vessel);
-                    if (crewReplacements.ContainsKey(loadedName ?? ""))
+                    if (reserved.ContainsKey(loadedName ?? ""))
                     {
                         loadedKept++;
                         CrewLog($"Kept loaded EVA vessel '{loadedName}' (pid={vessel.persistentId}) — in physics bubble");
@@ -856,7 +928,7 @@ namespace Parsek
                 string evaCrewName = GetEvaCrewName(vessel);
                 string evaGuid = vessel.id != Guid.Empty ? vessel.id.ToString("N") : null;
                 bool liveContinuation = false;
-                if (crewReplacements.ContainsKey(evaCrewName ?? "")
+                if (reserved.ContainsKey(evaCrewName ?? "")
                     && IsLiveContinuationOfEndedRecording(
                         ers, vessel.persistentId, evaGuid, currentUT,
                         out string continuedRecordingId, out double continuedEndUT))
@@ -868,12 +940,12 @@ namespace Parsek
                         $"(ended UT={continuedEndUT.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)}, " +
                         $"now UT={currentUT.ToString("F1", System.Globalization.CultureInfo.InvariantCulture)})");
                 }
-                if (!ShouldRemoveEvaVessel(true, evaCrewName, crewReplacements,
+                if (!ShouldRemoveEvaVessel(true, evaCrewName, reserved,
                     vessel.persistentId, spawnedPids, liveContinuation))
                 {
                     if (liveContinuation)
                         continue;
-                    if (crewReplacements.ContainsKey(evaCrewName ?? ""))
+                    if (reserved.ContainsKey(evaCrewName ?? ""))
                         pidKept++;
                     continue;
                 }
@@ -896,6 +968,7 @@ namespace Parsek
                     UnityEngine.Object.Destroy(vessel.gameObject);
                 }
                 evaRemoved++;
+                removedCrew.Add(evaCrewName);
             }
 
             if (loadedKept > 0)
@@ -908,17 +981,23 @@ namespace Parsek
             if (evaRemoved > 0)
             {
                 CrewLog($"Removed {evaRemoved} reserved EVA vessel(s)");
-                RescueReservedCrewAfterEvaRemoval();
+                RescueReservedCrewAfterEvaRemoval(reserved, removedCrew, ReadCrewNamesAboard(allVessels));
             }
         }
 
         /// <summary>
-        /// Rescues reserved crew members that were set to Missing by vessel.Unload()
-        /// during EVA vessel removal. Sets them back to Assigned (not Available) because
-        /// they are still reserved for a future ghost spawn.
+        /// Frees the reserved kerbals the EVA cleanup left with no vessel. Stock leaves a
+        /// removed EVA's kerbal Assigned, and its next save sets him Missing with a 2000 s timer
+        /// (<c>KerbalRoster.ValidateAssignments</c> -> <c>StartRespawnPeriod(2000.0)</c>,
+        /// decompiled). When that runs out before his recording's end brings him back, a game
+        /// with crew respawn off (the Moderate and Hard presets) kills him
+        /// (<c>ProtoCrewMember.CheckRespawnTimer</c>), and the end spawn refuses a dead crew. So
+        /// he goes Available at once, as <c>ClaimedVesselRemoval</c> does; his reservation keeps
+        /// him out of the crew lists. A reserved kerbal already Missing is freed too (#137).
         /// Must be called after RemoveReservedEvaVessels when EVA vessels were removed.
         /// </summary>
-        private static void RescueReservedCrewAfterEvaRemoval()
+        private static void RescueReservedCrewAfterEvaRemoval(IReadOnlyDictionary<string, string> reserved,
+            HashSet<string> removedEvaCrew, HashSet<string> crewAboard)
         {
             var roster = HighLogic.CurrentGame?.CrewRoster;
             if (roster == null)
@@ -929,21 +1008,48 @@ namespace Parsek
 
             using (SuppressionGuard.Crew())
             {
-                int rescued = 0;
-                foreach (ProtoCrewMember pcm in roster.Crew)
-                {
-                    if (!ShouldRescueFromMissing(pcm.rosterStatus, pcm.name, crewReplacements))
-                        continue;
-
-                    pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
-                    rescued++;
-                    CrewLog($"Rescued Missing crew '{pcm.name}' → Available " +
-                        $"(was orphaned by EVA vessel removal)");
-                }
-
+                int rescued = FreeKerbalsLeftByEvaRemoval(roster.Crew, reserved, removedEvaCrew, crewAboard);
                 if (rescued > 0)
-                    CrewLog($"Rescued {rescued} reserved crew member(s) from Missing status");
+                    CrewLog($"Rescued {rescued} reserved crew member(s) after EVA vessel removal");
             }
+        }
+
+        /// <summary>The roster half of <see cref="RescueReservedCrewAfterEvaRemoval"/>: returns
+        /// how many kerbals went Available.</summary>
+        internal static int FreeKerbalsLeftByEvaRemoval(
+            IEnumerable<ProtoCrewMember> crew, IReadOnlyDictionary<string, string> reserved,
+            HashSet<string> removedEvaCrew, HashSet<string> crewAboard)
+        {
+            int rescued = 0;
+            foreach (ProtoCrewMember pcm in crew)
+            {
+                ProtoCrewMember.RosterStatus was = pcm.rosterStatus;
+                if (!ShouldRescueFromMissing(was, pcm.name, reserved)
+                    && !ShouldFreeRemovedEvaKerbal(was, pcm.name, removedEvaCrew, crewAboard))
+                    continue;
+
+                pcm.rosterStatus = ProtoCrewMember.RosterStatus.Available;
+                rescued++;
+                CrewLog($"Rescued {was} crew '{pcm.name}' → Available " +
+                    $"(was orphaned by EVA vessel removal)");
+            }
+            return rescued;
+        }
+
+        /// <summary>The names of everyone aboard the given live vessels, ghosts left out.</summary>
+        private static HashSet<string> ReadCrewNamesAboard(List<Vessel> vessels)
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            for (int v = 0; v < vessels.Count; v++)
+            {
+                if (vessels[v] == null || GhostMapPresence.IsGhostMapVessel(vessels[v].persistentId))
+                    continue;
+                List<ProtoCrewMember> crew = vessels[v].GetVesselCrew();
+                for (int i = 0; i < crew.Count; i++)
+                    if (crew[i] != null && !string.IsNullOrEmpty(crew[i].name))
+                        names.Add(crew[i].name);
+            }
+            return names;
         }
 
         /// <summary>
@@ -993,6 +1099,29 @@ namespace Parsek
                         $"Rescued {rescued} orphaned crew member(s) from vessel strip → Available");
                 return rescued;
             }
+        }
+
+        /// <summary>The live EVA vessels other than <paramref name="playerShip"/>, ghost map
+        /// vessels left out: the set <c>RemoveReservedEvaVessels</c> walks.</summary>
+        private static List<EvaVesselFacts> ReadLiveEvaVessels(Vessel playerShip)
+        {
+            var result = new List<EvaVesselFacts>();
+            List<Vessel> vessels = FlightGlobals.Vessels;
+            for (int v = 0; vessels != null && v < vessels.Count; v++)
+            {
+                Vessel vessel = vessels[v];
+                if (vessel == null || vessel == playerShip || !vessel.isEVA
+                    || GhostMapPresence.IsGhostMapVessel(vessel.persistentId))
+                    continue;
+                result.Add(new EvaVesselFacts
+                {
+                    Pid = vessel.persistentId,
+                    Guid = vessel.id != Guid.Empty ? vessel.id.ToString("N") : null,
+                    CrewName = GetEvaCrewName(vessel),
+                    Loaded = vessel.loaded,
+                });
+            }
+            return result;
         }
 
         /// <summary>
@@ -1094,7 +1223,8 @@ namespace Parsek
             // ELS = ledger minus tombstones (design §3.2). This is the only
             // source of truth for "which kerbal actions are still effective."
             // Feed roster-creation rows as well as assignments so tombstoned
-            // roster cleanup can preserve kerbals still created by surviving ELS.
+            // roster cleanup can preserve kerbals still created by surviving ELS,
+            // and dismissals so a dismissed stand-in stays out of his chain.
             // VesselTerminated rows end the terminated vessel's crew holds
             // (KerbalsModule.CollectTerminationClosures).
             var els = EffectiveState.ComputeELS();
@@ -1109,6 +1239,7 @@ namespace Parsek
                         && a.Type != GameActionType.KerbalHire
                         && a.Type != GameActionType.KerbalRescue
                         && a.Type != GameActionType.KerbalStandIn
+                        && a.Type != GameActionType.KerbalDismissal
                         && a.Type != GameActionType.KerbalRecovered
                         && a.Type != GameActionType.VesselTerminated)
                         continue;

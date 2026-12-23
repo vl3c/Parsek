@@ -399,6 +399,7 @@ namespace Parsek
             loadCommitPatchOwed = false;
             lastPatchDeferred = false;
             lastRecalculationUnfinished = false;
+            LiveBookedRows.Reset();
             lastFacilityInstallLevelsSummary = "";
         }
 
@@ -406,6 +407,7 @@ namespace Parsek
         internal static void ResetForTesting()
         {
             LiveRecalcBatch.ResetForTesting();
+            DeferredLiveRecalc.ResetForTesting();
             initialized = false;
             lastFacilityInstallLevelsSummary = "";
             CurrencyPoolProbeForTesting = null;
@@ -449,6 +451,7 @@ namespace Parsek
             loadCommitPatchOwed = false;
             lastPatchDeferred = false;
             lastRecalculationUnfinished = false;
+            LiveBookedRows.Reset();
             ParsekLog.Verbose(Tag, "ResetForTesting: all state cleared");
         }
 

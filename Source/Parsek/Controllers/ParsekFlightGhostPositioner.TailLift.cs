@@ -144,6 +144,50 @@ namespace Parsek
             return plan;
         }
 
+        /// <summary>
+        /// Settles a plan that lowers the ghost by reading the surface under the recording's end
+        /// with a down ray, scenery only (<see cref="TerrainCorrector.LiftOverBuiltGround"/>).
+        /// Asked only in the ramp. While no scenery is loaded there the bare-terrain plan is drawn
+        /// and the next draw asks again; an answer replaces the cached plan.
+        /// </summary>
+        internal static TerrainCorrector.TailLiftPlan ReadSurfaceForTailLift(
+            string recordingId, CelestialBody body, in TerrainCorrector.TailLiftPlan plan)
+        {
+            Recording rec = ResolveRecordingForTailLift(recordingId);
+            if (rec == null || rec.Points == null || rec.Points.Count == 0)
+                return plan;
+            TrajectoryPoint lastPt = rec.Points[rec.Points.Count - 1];
+            double bareTerrain = Parsek.Rendering.TerrainCacheBuckets.GetCachedSurfaceHeight(
+                body, lastPt.latitude, lastPt.longitude);
+            if (double.IsNaN(bareTerrain))
+                return plan;
+            double startAlt = System.Math.Max(rec.TerrainHeightAtEnd, TailLiftEndAltitude(rec))
+                + VesselSpawner.SceneryRayStartAboveMeters;
+            double surface = VesselSpawner.CastDownOntoScenery(body, lastPt.latitude, lastPt.longitude,
+                startAlt, startAlt - bareTerrain + VesselSpawner.SceneryRayStartAboveMeters, out string hit);
+            if (double.IsNaN(surface))
+            {
+                LogTailLiftSurfaceMiss(recordingId, plan.TerrainDelta);
+                return plan;
+            }
+            TerrainCorrector.TailLiftPlan settled = TerrainCorrector.LiftOverBuiltGround(
+                in plan, rec.TerrainHeightAtEnd, bareTerrain, surface,
+                TerrainCorrector.TailLiftMinAbsDeltaMeters, out bool built);
+            ParsekFlight.s_tailLiftPlanCache[recordingId] = settled;
+            ParsekLog.Verbose("Pipeline-Terrain", string.Format(CultureInfo.InvariantCulture,
+                "TailLift ground read: rec={0} vessel='{1}' built={2} recTerrain={3:F2} bareTerrain={4:F2} " +
+                "surface={5:F2} delta={6:F2}->{7:F2}m {8}",
+                recordingId, rec.VesselName ?? "?", built, rec.TerrainHeightAtEnd, bareTerrain,
+                surface, plan.TerrainDelta, settled.Active ? settled.TerrainDelta : 0.0, hit));
+            return settled;
+        }
+
+        private static void LogTailLiftSurfaceMiss(string recordingId, double delta)
+            => ParsekLog.VerboseRateLimited("Pipeline-Terrain", $"tail-lift-surface-miss-{recordingId}",
+                CultureInfo.InvariantCulture,
+                $"TailLift ground not read: rec={recordingId} no scenery loaded at its end; delta={delta:F2}m from the bare terrain",
+                30.0);
+
         private static void CacheInactiveTailLiftPlanIfStable(
             string recordingId, string terminalBodyName, string reason)
         {
@@ -229,12 +273,13 @@ namespace Parsek
         /// </summary>
         internal static bool TailLiftStoredHeightIsAboveGround(Recording rec, double currentTerrain)
         {
-            double endAltitude = rec.TerminalPosition.HasValue
-                ? rec.TerminalPosition.Value.altitude
-                : rec.Points[rec.Points.Count - 1].altitude;
             return TerrainCorrector.StoredTerrainIsHeightAboveGround(
-                rec.TerrainHeightAtEnd, endAltitude, currentTerrain);
+                rec.TerrainHeightAtEnd, TailLiftEndAltitude(rec), currentTerrain);
         }
+
+        private static double TailLiftEndAltitude(Recording rec) => rec.TerminalPosition.HasValue
+            ? rec.TerminalPosition.Value.altitude
+            : rec.Points[rec.Points.Count - 1].altitude;
 
         /// <summary>
         /// Names why a recording's tail lift is inactive, checked in order: the recording, its

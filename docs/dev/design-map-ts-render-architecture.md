@@ -950,10 +950,13 @@ or `TracedPathTreatment`.
   body-fixed capture, or, when the conic anchor's inputs accept the leg, its inertial re-capture
   rotated by the same slerp with the shared fraction rule `PolylineHeadMath.AnchorSlerpFraction`),
   then the chord. The anchor (draw and head alike) brackets and takes its seam conics from ONE
-  list, the enqueued leg's `anchorSegments`: a landing-turned re-aim window's turned list for a
-  leg on the target body (`GhostMapPresence.ResolveLandingTurnedMapOrbitSegments` +
+  list, the enqueued leg's `anchorSegments`: the turned list of a re-aim window with a turned
+  arrival, in orbit or landing, for a leg on the target body (`GhostMapPresence.ResolveLandingTurnedMapOrbitSegments` +
   `SelectLegAnchorSegments`, so the leg meets the turned conics the map draws, todo
-  MAP-REAIM-LANDING-LEG-UNTURNED), null otherwise, which reads `rec.OrbitSegments` as before.
+  MAP-REAIM-LANDING-LEG-UNTURNED), null otherwise, which reads `rec.OrbitSegments` as before. A
+  leg between turned conics is first turned about the body's pole by the window's angle
+  (`AnchorPoleTurnDegrees`, todo REAIM-MAP-LEG-TURN-LEFTOVERS): read as motion along a tilted
+  orbit, that angle would slide the leg off its path.
   It is body-relative in doubles (`Body.position + BodyRelative` is world), so
   no ScaledSpace offset or floating origin enters it. The dictionary is cleared at the top of
   every `LateUpdate` (before any early return), on a level load and on a game-state load, and
@@ -1836,3 +1839,27 @@ knob's shift (`LoopTurnBack.KnobShiftSeconds`, the only part a fall's own body t
 So the conics, the markers, the polyline fill and the flight mesh agree. A surface that takes the
 knob by parameter (the markers' samples) must not add the struct's. Stored segments,
 seeds and every identity comparison stay raw. Orbiting tails are unchanged.
+A leg flown past a moon between two turned legs takes the same turn, and the fall body's shift,
+when that moon stands over the planet's ground (`ResolveTailTurnBody`, Ike over Duna;
+2026-12-22, todo ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP): the turned legs meet the moon where
+it is now. Any other leg around another body stays unturned.
+
+**The coast lead (a direct hop's extra laps, todo ROUTES-FINISH-1-0-6 C3).** During such a run the
+loop clock waits at one recorded instant of a coast while the ship flies whole laps of its orbit.
+Which segment, section or window applies is asked at the held loop time; only the place on the orbit
+is read at loop time plus the lead. On the map the lead goes into the epoch shift
+(`GhostMapPresence.ResolveMapLoopEpochShift`, `live - (effUT + lead)`), for a vessel on a recorded
+segment or endpoint tail only: one value through the whole hold, one hold longer after it, so the
+icon glides at the live rate with no re-seed. The stored bounds take the whole hold in
+(`WidenCoastHoldBounds`), the same two live instants before, in and after it; a window of a lap or
+more draws the stock full ellipse. Every segment refresh goes through `DriveGhostOrbitForLoopSample`
+(source gate `CoastLeadDrawingTests`). The plain markers, the icon placement pass and the Space
+Center take the lead with the loop turn-back (`ResolveSampleLoopTurnBack`, `LoopTurnBack.OrbitUT`).
+A station approach's carrier is drawn ahead of or behind the loop clock (its skew), inside the hold
+too, where every instant reads the same recorded UT. So its lead is the corrected instant's: the
+sample is exactly the held UT and the lead carries the skew. The caller names the clock it sampled
+(`CoastLeadClock`): `Map` (default, the skew in 0.25 s steps, `ResolveStationApproachMapUT`), `Flight`
+(the flight ghost's own instant) or `Plain` (the Space Center, no skew). The epoch shift then moves
+only by those steps. A caller that moves a loop UT itself before it asks gets no lead.
+The probe's recorded-segment parity check finds no segment at `live - shift` during a hold and stands
+down there; its other checks run.

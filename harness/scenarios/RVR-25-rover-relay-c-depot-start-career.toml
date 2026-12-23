@@ -6,8 +6,12 @@ tier = "nightly"
 # center" is measured on live Funding / R&D / Reputation singletons (todo ROUTE-LOOP-TRIM,
 # plan `docs/dev/plans/plan-route-loop-start-choice.md` Step E).
 #
-# NEVER FLOWN (authored 2026-12-13 on branch `claude/route-trim-lanes`). Every log pattern
-# was dry-checked against a line built from its C# format string; none is measured yet.
+# RE-PINNED 2026-12-23 to the owner ruling of that day (a run fills each stop up to its room,
+# and an origin vessel pays at each stop's arrival only what lands there). A has 200 of fuel
+# room and three free slots, so everything still fits and no amount moves; what moved is the
+# line that names the payment: `OriginPayment:` at stop 0 instead of `DispatchDebit:`, which
+# is the run's start and names no amount. FLOWN GREEN `2026-12-23_1436`; live-proven before it on
+# `2026-12-13_2206`.
 #
 # THE HOST is `rover-relay-c-recorded-career`, H74's: the RVR-7 save converted to CAREER by
 # `harness/tools/build_route_career.py` (funds 500000, science 100, reputation 0; vessels,
@@ -28,8 +32,12 @@ tier = "nightly"
 # FAST-LANE CHECKLIST: as RVR-24 (same host shape, one instant TimeJump, retry none,
 # windows pinned to the derived values); not folded into RVR-24 because the mode is the
 # fixture's, and not into H74 because a trim before H74's cycle removes H74's own subject.
+#
+# CHECKED 2026-12-22 (todo ROUTE-DOCKED-TIME-IN-RUN): the untrimmed route now runs 116.02 s, and
+# the trim to depot B leaves no docked stay inside the run, so `transit=61.64` and every other
+# pin here stays. New lines to expect: `Route run length: ... site=create` before the trim.
 # =====================================================================================
-description = "RVR-25 (todo ROUTE-LOOP-TRIM, plan Step E), RVR-24 on the CAREER copy: on rover-relay-c-recorded-career create RVR-7's two-stop relay route, trim it to start at the first depot (RouteCommand action=trim start=stop:1), send one cycle and jump to UT 1100: the route now runs from B to A only, B is debited 154.4 LiquidFuel and three stored parts, A is credited the same 154.4 (not the untrimmed 200) and three stored units, nothing is taken from the space center, and funds 500000 / science 100 / reputation 0 stay as staged (no pool write, ledger oracle against the staged pools). NEVER FLOWN."
+description = "RVR-25 (todo ROUTE-LOOP-TRIM, plan Step E), RVR-24 on the CAREER copy: on rover-relay-c-recorded-career create RVR-7's two-stop relay route, trim it to start at the first depot (RouteCommand action=trim start=stop:1), send one cycle and jump to UT 1100: the route now runs from B to A only, B is debited 154.4 LiquidFuel and three stored parts, A is credited the same 154.4 (not the untrimmed 200) and three stored units, nothing is taken from the space center, and funds 500000 / science 100 / reputation 0 stay as staged (no pool write, ledger oracle against the staged pools). RE-PINNED 2026-12-23 (owner ruling: an origin vessel pays at each stop only what lands there): no amount moves, the payment is read from the OriginPayment line. FLOWN GREEN `2026-12-23_1436`; live-proven before it on 2026-12-13_2206."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery",
         "career", "recorded-fixture", "RVR-25"]
@@ -94,7 +102,8 @@ required  = [
   "Origin debit: route=\\S+ origin=B pid=90564594 resource=LiquidFuel requested=154\\.399999999995[0-9]* debited=154\\.399999999995[0-9]* tankBefore=200 tankAfter=45\\.(?:6|59999)[0-9]* path=(?:loaded|unloaded) ",
   "OriginDebit inventory: route=[0-9a-f]{8} requested=3 removed=3 short=0 path=(?:loaded|unloaded)",
   "Inventory remove \\((?:loaded|unloaded)\\): source=B pid=90564594 [^\\r\\n]*removed=1",
-  "DispatchDebit: route [0-9a-f]{8} cycle=cycle-0 ut=[0-9.E+-]+ originPid=90564594 debitedResources=1 short=0 unresolved=0",
+  "DispatchDebit: route [0-9a-f]{8} cycle=cycle-0 ut=[0-9.E+-]+ dispatch row only \\(the origin pays at each stop\\)",
+  "OriginPayment: route [0-9a-f]{8} cycle=cycle-0 stop=0 ut=[0-9.E+-]+ originPid=90564594 debitedResources=1 debitedParts=3 short=0 unresolved=0",
   # A gets the same clamped amount, not the untrimmed 200 / 4 units.
   "Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=154\\.399999999995[0-9]* written=154\\.399999999995[0-9]* tankBefore=200 tankAfter=354\\.399999999995[0-9]* capacity=400 path=(?:loaded|unloaded) ",
   "Inventory store: route=\\S+ dest=A pid=4280917262 part=evaScienceKit slot=[^\\r\\n]* units=1/1 path=(?:loaded|unloaded)",

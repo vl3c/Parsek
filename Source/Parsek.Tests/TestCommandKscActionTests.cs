@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.IO;
 using Parsek.TestCommands;
 using Xunit;
 
@@ -834,6 +836,19 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void MaxProgression_ParsesAndDecides()
+        {
+            const string a = "max-progression";
+            Assert.Equal(KscActionKind.MaxProgression, TestCommandKscAction.ParseKind(a));
+            Assert.Equal("progress-tracking-missing", TestCommandKscAction.Decide(a, "all",
+                new KscActionInputs { ArgPresent = true, TargetResolves = false }).RejectReason);
+            var ok = TestCommandKscAction.Decide(a, "all",
+                new KscActionInputs { ArgPresent = true, TargetResolves = true });
+            Assert.True(ok.Accepted);
+            Assert.Equal("cheat-progression", ok.ManifestKind);
+        }
+
+        [Fact]
         public void IsFirstActiveContractArg_CaseInsensitiveTrimmed()
         {
             Assert.Equal("active-first", TestCommandKscAction.FirstActiveContractArg);
@@ -841,6 +856,26 @@ namespace Parsek.Tests
             Assert.True(TestCommandKscAction.IsFirstActiveContractArg(" Active-First "));
             Assert.False(TestCommandKscAction.IsFirstActiveContractArg("offered-first"));
             Assert.False(TestCommandKscAction.IsFirstActiveContractArg(null));
+        }
+
+        [Theory]
+        // A refusal (another verb's or this one's own) and a TIMEOUT both end the head here,
+        // without the KscAction executor and its finally.
+        [InlineData("private void WriteTerminalNoSideEffect(")]
+        [InlineData("private void InterruptHead(")]
+        public void HeadThatNeverExecuted_ReleasesTheHiddenAdministrationScreen(string declaration)
+        {
+            // The defer on administration-not-ready hosts the screen before the stock call runs,
+            // so every way the head can end without executing must release it too. Canvas needs a
+            // live Unity, so this reads the source.
+            string path = Path.GetFullPath(Path.Combine(
+                AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek", "TestCommands", "ParsekTestCommandAddon.cs"));
+            string src = SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(path));
+            int at = src.IndexOf(declaration, StringComparison.Ordinal);
+            Assert.True(at >= 0, declaration + " not found");
+            string body = SourceScanText.BraceMatchedBlock(src, src.IndexOf('{', at));
+            Assert.Contains("ReleaseHiddenAdministrationScreen(", body);
         }
     }
 }

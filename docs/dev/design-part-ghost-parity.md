@@ -139,9 +139,15 @@ the part's `partConfig`; `skins=default` is the base case of each part only, exa
   save different fields, so the case asks the installed module's own fields which one it is and
   authors the size that mod's way (`PartParityCaseAuthoring.AuthorScale`, one Verbose
   `authored size factor=` line). A `skins=scaled` run with `states=`, `fx=` or `motion=` plans those
-  cases once per size (`PartParitySkinRules.AtScaledSizes`) instead of at the base skin; burst, dust
+  cases once per size (`PartParitySkinRules.AtSelectedSkins`) instead of at the base skin; burst, dust
   and fairing configurations author their own vessels and get none. Lane PP-18 (`modded-parts`),
   green 2026-12-22 (run `2026-12-22_0403`).
+- **A procedural part** (Procedural Parts, Procedural Fairings, B9 Procedural Wings): one case per
+  shape of `PartParityShapeRules.All` its config's modules allow (`shape=cone`, `shape=swept`, ...),
+  selected ONLY by `skins=shaped`, with `states=` / `fx=` / `motion=` as for `skins=scaled`. No shape
+  is a part's default, so a ghost built from the plain prefab cannot match. The shape's fields are
+  written into the authored MODULE nodes and read back from the live modules (`real`) and the
+  snapshot; `ghost` is the label when the builder used a hidden copy (`GhostAppliedSkin.proceduralShape`).
 - Other switchers: enumerated only through a known adapter; otherwise tagged and captured in the
   default skin.
 
@@ -1319,6 +1325,9 @@ in `PartParityStateRules.ExclusionReasons`, mirrored as `partparity.STATE_EXCLUS
   cargo bay's own deploy module (no part of either install since todo THRUST-REVERSER-NOT-RECORDED,
   which made the two thrust reversers cases).
 - `no-animation`: a `ModuleAnimateGeneric` whose config sets an empty `animationName`.
+- `no-control`: a `ModuleAnimateGeneric` with `allowManualControl = false` on a part with no module
+  the sweep can press instead (stock's `Toggle` returns at once). Three Station Science labs where
+  the mod's SystemHeat patch is active.
 - `p7-robotics`: servos, rotors, pistons (`BaseServo`, 22 parts) and `ModuleRobotArmScanner` (3; a
   `ModuleDeployablePart` that extends only while scanning a surface feature): continuous positions,
   the P7 strips (9.2).
@@ -1442,7 +1451,7 @@ One case, in order (the 4.2 steps keep their order; new steps marked):
    `PartParity`) with the tracking sets of step 2, at the live UT, so the events are the ones
    `FlightRecorder` would append. Done = the family's done signal (D.1), then the existing settle
    rule (no `Animation` on the part playing, 0.5 s). Timeout = `min(20 s, 2 x clip / |speed| + 2 s)`
-   from the part's own Animation (5 s for the airbrake and the lights), then `state-timeout`. A done
+   from the part's own Animation, a clip longer than that its own length + 2 s up to 45 s (7 s for the airbrake, 5 s for the lights), then `state-timeout`. A done
    signal that reached the target while the poll emitted no event is the flag `state-not-recorded`.
 5. Records, ghosts (D.5), framing and views as 4.2, records read AFTER the state is reached.
 6. NEW: teardown destroys everything the press threw off (below), in the wave teardown and in
@@ -1526,10 +1535,10 @@ Per family:
 - Step time box: a wave starts only when `elapsed + worstCase(bucket) <= maxSeconds` (480, under the
   540 s seam cap), where `worstCase` is the wave's bound, not the last wave's wall: spawn cap 20 s +
   the bucket's state timeout (20 s long, 5 s quick) + the longest settle cap of the wave's families
-  (0.5 s, an airbrake, a light or a cabin light 5 s) + the slowest tracker's cap of the wave (25 s
+  (0.5 s, an airbrake 7 s, a light or a cabin light 5 s) + the slowest tracker's cap of the wave (25 s
   for a solar panel, 62.5 s for a radiator, none without a tracker) + capture (4 rows x 4 views x 2
   clears, about 0.3 s per case, x 4) + teardown (5 s). Long bucket about 47 s (about 72 s with a
-  solar panel, about 109 s with a radiator), quick about 32 s (about 36 s with an airbrake, a light
+  solar panel, about 109 s with a radiator), quick about 32 s (about 38 s with an airbrake, 36 s with a light
   or a cabin light), air (D.4) about 60 s (spawn 20 s, settle 0.5 s, semi 10 s and full 15 s each
   followed by the 4 s canopy window, capture, teardown). Pure,
   `PartParitySweepPlan.WaveWorstCaseSeconds`.
@@ -1892,7 +1901,7 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
   - Spin rule (`spin-phase`, todo PARTPARITY-SPIN-PHASE). A running loop is not phase-locked to
     the live one, so a still catches the two at different angles. For a state or FX case of a
     part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
-    `Scanner_Body`, `turbofansize2` -> `FanCone`, `FanBlades`), on a route whose ghost outcome is
+    `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`), on a route whose ghost outcome is
     `applied` (the ghost runs the loop; `no-info` is the flag's finding), the rule applies when the route
     has at least one transform entry and every entry is a renderer under a spinning transform
     (a `/` segment of its key, as the canopy's), `scaleDeltaPct <= 1.0`, and an entry that moved

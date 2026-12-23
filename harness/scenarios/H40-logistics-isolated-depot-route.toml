@@ -119,8 +119,10 @@ tier = "nightly"
 #               `LogisticsRoundTripRuntimeTests` cells, and the three MultiOrigin /
 #               Shuttle consolidation cells - resolved `FlightGlobals.ActiveVessel` as
 #               their route's delivery DESTINATION without checking headroom. The
-#               all-or-nothing `DestinationHasCapacity` gate is CORRECT PRODUCT
-#               BEHAVIOUR; it simply held every synthetic cycle against a 720/720 tank.
+#               all-or-nothing `DestinationHasCapacity` gate was CORRECT PRODUCT
+#               BEHAVIOUR (since 2026-12-23 a run is held only when nothing fits, which
+#               a 720/720 tank still causes); it simply held every synthetic cycle
+#               against that full tank.
 #               A shared `DestinationHeadroomFixture.TryEnsureDestinationHeadroom` now
 #               drains the minimum deficit through the production
 #               `ShouldDeliverToResource` predicate and is wired into all nine (per-cell
@@ -348,7 +350,8 @@ steps = [
 # EVIDENCE FOR WHY.** The question was open after H38 and this host was the obvious
 # place to settle it: an ORBITING `Depot` whose LiquidFuel tank is 720 / 720 is the most
 # destination-full state in the entire fixture suite. MEASURED IN CENSUS 3: seventeen
-# `DestinationHasCapacity: route <id> full manifest fits` lines and ZERO occurrences of
+# `DestinationHasCapacity: route <id> full manifest fits` lines (worded `some cargo fits`
+# since 2026-12-23) and ZERO occurrences of
 # `DestinationFull` / `WaitDestinationFull` anywhere in the log; the only
 # `hold recorded kind=` value in the whole run is `OriginLacksCargo`, twice. The gate is
 # reached constantly and takes the PERMISSIVE branch every single time.

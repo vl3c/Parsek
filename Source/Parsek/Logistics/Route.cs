@@ -107,8 +107,25 @@ namespace Parsek.Logistics
 
         // --- Scheduling / timing ---
 
-        /// <summary>Seconds (= total chain duration).</summary>
+        /// <summary>Seconds of the RECORDED run (= total chain duration), docked time included.
+        /// How long a run takes to play is <see cref="RunSeconds"/>.</summary>
         public double TransitDuration;
+
+        /// <summary>
+        /// Seconds one run takes to play when the route's loop leaves out docked time
+        /// (docs/dev/plans/plan-route-instant-docks.md), or NaN when it plays the recorded run.
+        /// Set only once the live loop unit has taken the cuts
+        /// (<c>RouteStaySwitch</c>), and <c>RouteBackingMission.BuildMission</c> hands the cuts
+        /// to the loop only while it is set, so the clock, the ghosts and this number change
+        /// together. Sparse in the codec (key <c>runLength</c>).
+        /// </summary>
+        public double RunLengthSeconds = double.NaN;
+
+        /// <summary>True when the route's loop leaves out docked time.</summary>
+        internal bool HasCutRun => !double.IsNaN(RunLengthSeconds);
+
+        /// <summary>Seconds one run takes to play: what every reader of the run's length uses.</summary>
+        internal double RunSeconds => HasCutRun ? RunLengthSeconds : TransitDuration;
 
         /// <summary>Seconds between cycle starts.</summary>
         public double DispatchInterval;
@@ -118,9 +135,9 @@ namespace Parsek.Logistics
         /// <c>&gt;= 1</c>; default 1 = the MINIMUM loop time = the floor (the
         /// route dispatches as often as the run allows; it cannot go faster). The
         /// player raises <c>N</c> to launch LESS often. For a v0 SAME-BODY route
-        /// the run's natural period IS the span (<see cref="TransitDuration"/>), so
+        /// the run's natural period IS the run (<see cref="RunSeconds"/>), so
         /// <see cref="DispatchInterval"/> is DERIVED as
-        /// <c>CadenceMultiplier * TransitDuration</c> (set in <c>RouteBuilder</c> at
+        /// <c>CadenceMultiplier * RunSeconds</c> (set in <c>RouteBuilder</c> at
         /// creation and recomputed by the cadence UI when <c>N</c> changes). The loop
         /// clock still reads <see cref="DispatchInterval"/> directly (Phase 4
         /// unchanged); <see cref="CadenceMultiplier"/> is only the UI/derivation
@@ -184,6 +201,11 @@ namespace Parsek.Logistics
 
         /// <summary>Stop due at <see cref="PendingDeliveryUT"/>, or -1 when current boundary has no stop.</summary>
         public int PendingStopIndex = -1;
+
+        /// <summary>What the run that is being checked and sent burns to circle
+        /// (<see cref="RouteCirclingFuel"/>), units per resource; null when it does not. Set from the
+        /// run's gate, which takes out what the origin has no tank for, to its dispatch. Never saved.</summary>
+        internal Dictionary<string, double> PendingCirclingFuel;
 
         // --- Linking ---
 
@@ -324,13 +346,10 @@ namespace Parsek.Logistics
         /// Plain-ASCII summary of the most recent PARTIAL delivery
         /// (actual-vs-requested per short item, built by
         /// <c>RouteOrchestrator.BuildPartialDeliverySummary</c>); null when the
-        /// most recent delivery was full or none has happened. The
-        /// destination-capacity dispatch gate makes partials rare (capacity
-        /// that shrinks between the gate and the write), so when one DOES
-        /// happen the Logistics window must show exactly what was lost - the
-        /// undelivered remainder does not come back (the origin was debited in
-        /// full and the transport is a ghost). CLEARED by the next FULL
-        /// delivery so stale loss reports never outlive the condition. Sparse
+        /// most recent delivery was full or none has happened. A run fills a
+        /// stop until it is full, so the Logistics window shows what did not
+        /// fit (the origin paid only for what the stop took). CLEARED by the
+        /// next FULL delivery so a stale report never outlives the condition. Sparse
         /// in the codec (omitted when null/empty).
         /// </summary>
         public string LastPartialDeliverySummary;
@@ -427,6 +446,33 @@ namespace Parsek.Logistics
         /// backing tree's topology signature plus the stops' recorded dock UTs (and a trimmed
         /// start's loop start).</summary>
         public string IntermediateStopRenderSignature;
+
+        /// <summary>
+        /// Runtime-only cache (NOT serialized) of the docked time this route's loop can leave
+        /// out (<see cref="RouteStayCuts.Plan"/> over the stored route), derived by
+        /// <c>RouteBackingMission.BuildMission</c> and re-derived when
+        /// <see cref="StayCutPlanSignature"/> changes. Null until the first derivation, and while
+        /// the tree or its body cannot be read.
+        /// </summary>
+        internal RouteStayCutPlan StayCutPlan;
+
+        /// <summary>Runtime-only cache key of <see cref="StayCutPlan"/>.</summary>
+        internal string StayCutPlanSignature;
+
+        /// <summary>Runtime-only: the body that did not resolve when the plan was last read under
+        /// <see cref="StayCutPlanSignature"/>; null when none was missing.</summary>
+        internal string StayCutPlanMissingBody;
+
+        /// <summary>Runtime-only: <see cref="StayCutPlan"/>'s cuts as the loop builder takes them,
+        /// derived with it; null when there is none. The backing mission is built every rendered
+        /// frame, so they are kept.</summary>
+        internal IReadOnlyList<GhostPlaybackLogic.LoopCut> StayLoopCuts;
+
+        /// <summary>
+        /// Runtime-only state of the switch to the cut run (NOT serialized,
+        /// <c>RouteStaySwitch</c>); null until the switch first looks at the route.
+        /// </summary>
+        internal RouteStaySwitchState StaySwitch;
 
         /// <summary>
         /// Runtime-only cache (M-MIS-11 item 1; NOT serialized, <see cref="RouteCodec"/>
@@ -657,7 +703,7 @@ namespace Parsek.Logistics
         /// 4.6 item 4): a supply route between two orbiting stations counts its cursors in the
         /// absolute cycles of a ladder chain that starts here, so a rebuild (a station's phase
         /// moved, a load) re-derives only the launches after it and the count of launches before
-        /// now never changes. The cycle (-1 = unset), the launch UT, the rung (1, 2 or 4; 0 = a
+        /// now never changes. The cycle (-1 = unset), the launch UT, the rung (1 to 4; 0 = a
         /// virtual base, which has no launch: the cycle is the last one the cursors consumed and
         /// the UT the first ladder launch may not precede) and the extra laps. Written by every
         /// loop tick on a ladder unit (<c>RouteOrchestrator.RecordLadderBase</c>), copied into the
@@ -676,21 +722,45 @@ namespace Parsek.Logistics
         /// <summary>The base launch's extra laps (rung 2).</summary>
         public long LadderBaseLaps;
 
+        /// <summary>The coast lap <see cref="LadderBaseLaps"/> is counted in (seconds), so a run
+        /// under way keeps its coast across a load. 0 with no extra lap, and in a save written
+        /// before it was kept.</summary>
+        public double LadderBaseCoastLapSeconds;
+
+        /// <summary>The waits after the first dock the base launch flies (laps docked at the
+        /// destination, laps of the coast back); null for none. A run under way keeps them.</summary>
+        internal LadderWait[] LadderBaseWaits;
+
+        /// <summary>The base launch's circling on the way to the destination (rung 3); null for
+        /// none. A run under way keeps its numbers.</summary>
+        internal LadderCircling LadderBaseCircling;
+
         /// <summary>
         /// The ladder launch announced after the base (4.6 item 4): seeds the schedule's
         /// commitment after a load, so an announced launch keeps its cycle, rung and UT while it
-        /// is still admissible. -1 = none. Same lifecycle and codec rule as the base.
+        /// is still admissible. Stored without a base while the route waits for its first launch.
+        /// -1 = none. Same lifecycle and codec rule as the base.
         /// </summary>
         public long LadderNextCycle = -1;
 
         /// <summary>The announced launch's UT.</summary>
         public double LadderNextUT = double.NaN;
 
-        /// <summary>The announced launch's rung (1, 2 or 4).</summary>
+        /// <summary>The announced launch's rung (1 to 4).</summary>
         public byte LadderNextRung;
 
         /// <summary>The announced launch's extra laps.</summary>
         public long LadderNextLaps;
+
+        /// <summary>The coast lap <see cref="LadderNextLaps"/> is counted in (see
+        /// <see cref="LadderBaseCoastLapSeconds"/>).</summary>
+        public double LadderNextCoastLapSeconds;
+
+        /// <summary>The same of the announced launch (see <see cref="LadderBaseWaits"/>).</summary>
+        internal LadderWait[] LadderNextWaits;
+
+        /// <summary>The announced launch's circling (see <see cref="LadderBaseCircling"/>).</summary>
+        internal LadderCircling LadderNextCircling;
 
         /// <summary>True when the route stores a ladder base: a cycle, a known rung, and a
         /// finite UT (a virtual base carries its floor UT).</summary>
@@ -699,13 +769,13 @@ namespace Parsek.Logistics
         /// <summary>True when the route stores an announced next ladder launch.</summary>
         internal bool HasLadderNext => IsValidLadderPoint(LadderNextCycle, LadderNextUT, LadderNextRung, false);
 
-        /// <summary>True for a stored ladder point: cycle at least 0, a finite UT, rung 1, 2 or
-        /// 4 (or 0 where a virtual point is allowed). Pure.</summary>
+        /// <summary>True for a stored ladder point: cycle at least 0, a finite UT, a rung a
+        /// launch can be on (or 0 where a virtual point is allowed). Pure.</summary>
         internal static bool IsValidLadderPoint(long cycle, double ut, byte rung, bool allowVirtual)
         {
             if (cycle < 0 || double.IsNaN(ut) || double.IsInfinity(ut))
                 return false;
-            return rung == 1 || rung == 2 || rung == 4 || (allowVirtual && rung == 0);
+            return StationLadder.IsLaunchRung(rung) || (allowVirtual && rung == 0);
         }
 
         /// <summary>True for the extra laps of a stored ladder point: only rung 2 flies any
@@ -714,6 +784,13 @@ namespace Parsek.Logistics
         internal static bool IsValidLadderLaps(byte rung, long laps)
         {
             return rung == 2 || laps == 0;
+        }
+
+        /// <summary>The coast lap kept with a ladder point: 0 unless the point flies extra laps
+        /// and the lap is finite and positive. Pure.</summary>
+        internal static double LadderCoastLapFor(long laps, double lapSeconds)
+        {
+            return laps != 0 && lapSeconds > 0.0 && !double.IsInfinity(lapSeconds) ? lapSeconds : 0.0;
         }
 
         /// <summary>Copies the ladder base and the announced launch from <paramref name="from"/>
@@ -729,10 +806,16 @@ namespace Parsek.Logistics
             LadderBaseUT = from.LadderBaseUT;
             LadderBaseRung = from.LadderBaseRung;
             LadderBaseLaps = from.LadderBaseLaps;
+            LadderBaseCoastLapSeconds = from.LadderBaseCoastLapSeconds;
             LadderNextCycle = from.LadderNextCycle;
             LadderNextUT = from.LadderNextUT;
             LadderNextRung = from.LadderNextRung;
             LadderNextLaps = from.LadderNextLaps;
+            LadderNextCoastLapSeconds = from.LadderNextCoastLapSeconds;
+            LadderBaseWaits = from.LadderBaseWaits;
+            LadderNextWaits = from.LadderNextWaits;
+            LadderBaseCircling = from.LadderBaseCircling;
+            LadderNextCircling = from.LadderNextCircling;
         }
 
         /// <summary>Forgets the ladder base and the announced launch (the cursors were reset,
@@ -743,10 +826,22 @@ namespace Parsek.Logistics
             LadderBaseUT = double.NaN;
             LadderBaseRung = 0;
             LadderBaseLaps = 0;
+            LadderBaseCoastLapSeconds = 0.0;
+            LadderBaseWaits = null;
+            LadderBaseCircling = null;
+            ClearLadderNext();
+        }
+
+        /// <summary>Forgets the announced launch alone.</summary>
+        internal void ClearLadderNext()
+        {
             LadderNextCycle = -1;
             LadderNextUT = double.NaN;
             LadderNextRung = 0;
             LadderNextLaps = 0;
+            LadderNextCoastLapSeconds = 0.0;
+            LadderNextWaits = null;
+            LadderNextCircling = null;
         }
 
         /// <summary>

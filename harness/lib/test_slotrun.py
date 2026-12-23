@@ -85,6 +85,20 @@ class BlockingPidTests(unittest.TestCase):
     def test_an_unreadable_path_blocks_a_slot(self):
         self.assertEqual(12, slotrun.blocking_ksp_pid([(12, None)], self.MINE, scoped=True))
 
+    def test_the_blocker_says_whether_its_path_was_readable(self):
+        mine = os.path.join(self.MINE, "KSP_x64.exe")
+        other = os.path.join(self.OTHER, "KSP_x64.exe")
+        find = slotrun.find_ksp_blocker
+        self.assertIsNone(find([(10, other)], self.MINE, scoped=True))
+        self.assertEqual(slotrun.KspBlocker(12, True), find([(10, other), (12, None)],
+                                                           self.MINE, scoped=True))
+        # This copy's own KSP wins over an unreadable one: no re-probe can clear it.
+        self.assertEqual(slotrun.KspBlocker(11, False), find([(12, None), (11, mine)],
+                                                            self.MINE, scoped=True))
+        # A serial run is blocked by any KSP, so the path never matters.
+        self.assertEqual(slotrun.KspBlocker(12, False), find([(12, None)], self.MINE,
+                                                            scoped=False))
+
     def test_is_ksp_image(self):
         self.assertTrue(slotrun.is_ksp_image(r"C:\x\KSP_x64.exe"))
         self.assertTrue(slotrun.is_ksp_image("ksp_x64.EXE"))

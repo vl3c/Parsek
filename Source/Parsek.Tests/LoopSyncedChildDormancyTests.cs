@@ -53,7 +53,7 @@ namespace Parsek.Tests
             var units = UnitWithMembers(0);
 
             bool loopingLike = GhostPlaybackLogic.ResolveLoopingLike(
-                debris, 1, false, committed, units, out bool child);
+                debris, 1, committed, units, out bool child);
 
             Assert.True(loopingLike);
             Assert.True(child);
@@ -73,7 +73,7 @@ namespace Parsek.Tests
             var committed = new List<Recording> { parent, debris };
 
             Assert.True(GhostPlaybackLogic.ResolveLoopingLike(
-                debris, 1, false, committed, GhostPlaybackLogic.LoopUnitSet.Empty, out bool child));
+                debris, 1, committed, GhostPlaybackLogic.LoopUnitSet.Empty, out bool child));
             Assert.True(child);
         }
 
@@ -87,7 +87,7 @@ namespace Parsek.Tests
             var units = UnitWithMembers(5);
 
             bool loopingLike = GhostPlaybackLogic.ResolveLoopingLike(
-                debris, 1, false, committed, units, out bool child);
+                debris, 1, committed, units, out bool child);
 
             Assert.False(loopingLike);
             Assert.False(child);
@@ -107,7 +107,7 @@ namespace Parsek.Tests
             var committed = new List<Recording> { parent, debris };
 
             Assert.False(GhostPlaybackLogic.ResolveLoopingLike(
-                debris, 1, false, committed, GhostPlaybackLogic.LoopUnitSet.Empty, out bool child));
+                debris, 1, committed, GhostPlaybackLogic.LoopUnitSet.Empty, out bool child));
             Assert.False(child);
         }
 
@@ -125,7 +125,7 @@ namespace Parsek.Tests
             // Index 1 (the debris itself) is not a member; a link to itself or out of the
             // list never exempts it.
             Assert.False(GhostPlaybackLogic.ResolveLoopingLike(
-                debris, 1, false, committed, units, out bool child));
+                debris, 1, committed, units, out bool child));
             Assert.False(child);
         }
 
@@ -136,16 +136,19 @@ namespace Parsek.Tests
             committed[0].LoopPlayback = true;
 
             Assert.True(GhostPlaybackLogic.ResolveLoopingLike(
-                committed[0], 0, false, committed, GhostPlaybackLogic.LoopUnitSet.Empty, out bool c0));
+                committed[0], 0, committed, GhostPlaybackLogic.LoopUnitSet.Empty, out bool c0));
             Assert.False(c0);
-            Assert.True(GhostPlaybackLogic.ResolveLoopingLike(
-                committed[1], 1, true, committed, GhostPlaybackLogic.LoopUnitSet.Empty, out bool c1));
+            // Another piece of its flight loops: this one still plays at its recorded time.
+            committed[0].ChainId = committed[1].ChainId = "chain";
+            committed[1].ChainIndex = 1;
+            Assert.False(GhostPlaybackLogic.ResolveLoopingLike(
+                committed[1], 1, committed, GhostPlaybackLogic.LoopUnitSet.Empty, out bool c1));
             Assert.False(c1);
             Assert.True(GhostPlaybackLogic.ResolveLoopingLike(
-                committed[1], 1, false, committed, UnitWithMembers(1), out bool c2));
+                committed[1], 1, committed, UnitWithMembers(1), out bool c2));
             Assert.False(c2);
             Assert.False(GhostPlaybackLogic.ResolveLoopingLike(
-                null, 0, true, committed, UnitWithMembers(0), out bool c3));
+                null, 0, committed, UnitWithMembers(0), out bool c3));
             Assert.False(c3);
         }
 

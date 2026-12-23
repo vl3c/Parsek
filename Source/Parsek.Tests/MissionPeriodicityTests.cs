@@ -2949,6 +2949,132 @@ namespace Parsek.Tests
                 l.Contains("zeroDrift=no"));
         }
 
+        private static GhostPlaybackLogic.LoopUnit BuildWithStayCuts(
+            RecordingTree tree, double anchorUT, IBodyInfo bodies, params GhostPlaybackLogic.LoopCut[] cuts)
+            => BuildWithStayCuts(tree, anchorUT, bodies, 0, cuts);
+
+        private static GhostPlaybackLogic.LoopUnit BuildWithStayCuts(
+            RecordingTree tree, double anchorUT, IBodyInfo bodies, int leadCuts, params GhostPlaybackLogic.LoopCut[] cuts)
+        {
+            Mission mission = LoopMissionFor("t", anchorUT);
+            mission.DockedStayLeadCuts = leadCuts;
+            mission.DockedStayCuts = cuts.Length == 0 ? null : cuts;
+            var set = MissionLoopUnitBuilder.Build(
+                new[] { mission }, new[] { tree }, new List<Recording>(tree.Recordings.Values), 30.0, bodies);
+            Assert.True(set.TryGetUnitForMember(0, out var unit));
+            return unit;
+        }
+
+        private static void AssertSameTiming(GhostPlaybackLogic.LoopUnit expected, GhostPlaybackLogic.LoopUnit actual)
+        {
+            Assert.Equal(expected.CadenceSeconds, actual.CadenceSeconds);
+            Assert.Equal(expected.OverlapCadenceSeconds, actual.OverlapCadenceSeconds);
+            Assert.Equal(expected.PhaseAnchorUT, actual.PhaseAnchorUT);
+            Assert.Equal(expected.LoiterCuts?.Count ?? 0, actual.LoiterCuts?.Count ?? 0);
+            Assert.Equal(expected.RelaunchSchedule?.FirstLaunchUT, actual.RelaunchSchedule?.FirstLaunchUT);
+        }
+
+        // catches: a supply route's docked time put on a scheduled unit itself (its clock ignores a
+        // unit's cuts and warns: they enter each launch's timing entry), left out before something the
+        // schedule times (the Mun at 1600), moving a launch it only follows, or not moving one it
+        // leads; put on a re-aimed unit, or a refused unit losing its own timing.
+        [Fact]
+        public void Build_RouteStayCuts_OnAScheduledUnit_AndRefusedOnAReaimedOne()
+        {
+            var ascent = SurfaceLeg("s", 1000, 1100, "Kerbin");
+            var transfer = OrbitLeg("o", 1100, 5000, "Kerbin");
+            WithSoiEntry(transfer, 1600, 2000, "Mun");
+            ascent.ChainId = "C"; ascent.ChainIndex = 0;
+            transfer.ChainId = "C"; transfer.ChainIndex = 1;
+            var munTree = TreeOf("t", ascent, transfer);
+            var cut = new GhostPlaybackLogic.LoopCut { StartUT = 3000.0, LengthSeconds = 500.0 };
+            double enabled = 1000.0 + 2.5 * KerbinRotation;
+
+            GhostPlaybackLogic.LoopUnit whole = BuildWithStayCuts(munTree, enabled, StockFake());
+            GhostPlaybackLogic.LoopUnit after = BuildWithStayCuts(munTree, enabled, StockFake(), cut);
+            Assert.True(after.RelaunchSchedule.CarriesStayCuts);
+            Assert.Null(after.LoiterCuts);
+            AssertSameTiming(whole, after);
+            Assert.Contains(logLines, l => l.Contains("stay cuts taken"));
+
+            var early = new GhostPlaybackLogic.LoopCut { StartUT = 1020.0, LengthSeconds = 50.0 };
+            GhostPlaybackLogic.LoopUnit lead = BuildWithStayCuts(munTree, enabled, StockFake(), 1, early, cut);
+            Assert.True(lead.RelaunchSchedule.CarriesStayCuts);
+            Assert.Null(lead.LoiterCuts);
+            Assert.Equal(whole.PhaseAnchorUT + 50.0, lead.PhaseAnchorUT, 6);
+            Assert.Equal(whole.CadenceSeconds, lead.CadenceSeconds, 6);
+
+            GhostPlaybackLogic.LoopUnit timedLater = BuildWithStayCuts(munTree, enabled, StockFake(), early, cut);
+            Assert.False(timedLater.RelaunchSchedule.CarriesStayCuts);
+            AssertSameTiming(whole, timedLater);
+            Assert.Contains(logLines, l => l.Contains("stay cuts refused: timed-event-after-cut"));
+
+            GhostPlaybackLogic.LoopUnit reaimed = BuildWithStayCuts(ReaimStationTree(), 1.2e6, StationFake(body: "Duna"), cut);
+            Assert.True(reaimed.IsReaim);
+            AssertSameTiming(BuildWithStayCuts(ReaimStationTree(), 1.2e6, StationFake(body: "Duna")), reaimed);
+            Assert.Contains(logLines, l => l.Contains("stay cuts refused: re-aimed-unit"));
+        }
+
+        // catches: a cut on a pad-locked flat unit dropping the whole-day spacing its launches
+        // need, or the cadence staying at the recorded length: 1.4 days recorded, 0.9 played, so
+        // it launches daily instead of every second day.
+        [Fact]
+        public void Build_RouteStayCuts_OnAPadLockedUnit_KeepsWholeDays()
+        {
+            var surface = SurfaceLeg("s", 1000, 1100, "Kerbin");
+            var orbit = OrbitLeg("o", 1100, 1000.0 + 1.4 * KerbinRotation, "Kerbin");
+            surface.ChainId = "C"; surface.ChainIndex = 0;
+            orbit.ChainId = "C"; orbit.ChainIndex = 1;
+            var tree = TreeOf("t", surface, orbit);
+            double enabled = 1000.0 + 2.5 * KerbinRotation;
+            var cut = new GhostPlaybackLogic.LoopCut { StartUT = 5000.0, LengthSeconds = 0.5 * KerbinRotation };
+
+            GhostPlaybackLogic.LoopUnit whole = BuildWithStayCuts(tree, enabled, StockFake());
+            GhostPlaybackLogic.LoopUnit unit = BuildWithStayCuts(tree, enabled, StockFake(), cut);
+            Assert.Null(unit.RelaunchSchedule);
+            Assert.Equal(2.0 * KerbinRotation, whole.CadenceSeconds, 6);
+            Assert.True(GhostPlaybackLogic.CarriesStaticCuts(unit));
+            Assert.Equal(KerbinRotation, unit.CadenceSeconds, 6);
+            Assert.Equal(unit.CadenceSeconds, unit.OverlapCadenceSeconds);
+            Assert.Equal(whole.PhaseAnchorUT, unit.PhaseAnchorUT);
+            Assert.False(GhostPlaybackLogic.UnitMemberOverlaps(unit));
+        }
+
+        // catches: docked time before a flight into orbit moving the flight off its launch window, a
+        // first launch before the loop was started, or taken on a loop with no window to move.
+        [Theory]
+        [InlineData(2.5, 3.0)]
+        [InlineData(2.99, 3.0)]
+        [InlineData(3.005, 3.0)]
+        [InlineData(3.02, 4.0)]
+        public void Build_RouteStayCuts_BeforeTheFlight_OfAPadLockedUnit_StartLater(double enabledDays, double windowDays)
+        {
+            var surface = SurfaceLeg("s", 1000, 1300, "Kerbin");
+            var orbit = OrbitLeg("o", 1300, 9000.0, "Kerbin");
+            surface.ChainId = "C"; surface.ChainIndex = 0;
+            orbit.ChainId = "C"; orbit.ChainIndex = 1;
+            var tree = TreeOf("t", surface, orbit);
+            const double left = 200.0;
+            var cut = new GhostPlaybackLogic.LoopCut { StartUT = 1050.0, LengthSeconds = left };
+            double enabled = 1000.0 + enabledDays * KerbinRotation;
+
+            GhostPlaybackLogic.LoopUnit unit = BuildWithStayCuts(tree, enabled, StockFake(), 1, cut);
+            Assert.True(GhostPlaybackLogic.CarriesStaticCuts(unit));
+            Assert.Equal(1000.0 + windowDays * KerbinRotation + left, unit.PhaseAnchorUT, 6);
+            Assert.True(unit.PhaseAnchorUT >= enabled);
+            Assert.Equal(KerbinRotation, unit.CadenceSeconds, 6);
+            // The flight is where the recorded run's flight is, whole days later.
+            Assert.True(RouteLoopClockLoopUT(unit, unit.PhaseAnchorUT + 700.0, out double loopUT));
+            Assert.Equal(1700.0 + left, loopUT, 6);
+            Assert.Equal(0.0, (unit.PhaseAnchorUT + 700.0 - loopUT) / KerbinRotation - windowDays, 9);
+
+            Assert.Equal(MissionLoopUnitBuilder.StayCutRefusalNoWindow, MissionLoopUnitBuilder.RefuseRouteStayCuts(
+                new[] { cut }, 1, null, false, false, 1000.0, 9000.0));
+        }
+
+        private static bool RouteLoopClockLoopUT(GhostPlaybackLogic.LoopUnit unit, double ut, out double loopUT)
+            => Parsek.Logistics.RouteLoopClock.TryGetRouteLoopState(unit, ut, out loopUT, out _, out _);
+
         [Fact]
         public void Build_DriftingLongSpan_ThrottleFlooredAtSpan_NonOverlappingByConstruction()
         {

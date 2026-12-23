@@ -144,7 +144,7 @@ namespace Parsek.TestCommands
             foreach (Part p in real.parts)
                 if (p != null && !names.ContainsKey(p.persistentId)) names[p.persistentId] = p.partInfo?.name ?? "unknown";
             double seedUT = Planetarium.GetUniversalTime();
-            List<PartEvent> seeds = PartStateSeeder.EmitSeedEvents(sets, names, seedUT, PartParitySweepRunner.Tag);
+            List<PartEvent> seeds = PartStateSeeder.EmitSeedEvents(sets, names, seedUT, PartParitySweepRunner.Tag, real);
             wc.SeedEvents = seeds.Count;
 
             Action<ConfigNode> mutate = wc.ControlId == TestCommandPartParitySweep.ControlWrongSkin && wc.GhostVariant != null
@@ -726,6 +726,8 @@ namespace Parsek.TestCommands
                 : a.Skins == PartParitySkinSelection.Scaled
                     ? "each part with a resize module at " + string.Join(" and ",
                         Array.ConvertAll(PartParitySkinRules.ScaleFactors, PartParitySkinRules.FormatScale)) + " times its prefab size"
+                : a.Skins == PartParitySkinSelection.Shaped
+                    ? "each procedural part in each shape of PartParityShapeRules"
                     : "the base skin of each part only"));
         }
 

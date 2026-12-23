@@ -249,10 +249,10 @@ namespace Parsek.InGameTests
 
                 // M1 depot origin debit seam: the depot-A origin (pid 777) has no
                 // live vessel, so hand back a full debit of the route's cost
-                // manifest; the REAL EmitDispatchDebit builds the debited row
+                // manifest; the REAL PayOriginShare builds the debited row
                 // from this outcome.
                 int originDebits = 0;
-                RouteOrchestrator.OriginDebitApplierForTesting = (r, debitUT, e) =>
+                RouteOrchestrator.OriginDebitApplierForTesting = (r, debitUT, e, due) =>
                 {
                     originDebits++;
                     return new RouteOrchestrator.OriginDebitOutcome

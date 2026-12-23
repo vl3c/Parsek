@@ -65,6 +65,10 @@ namespace Parsek.Logistics
         /// row (<see cref="RouteEvent.RunTable"/>). Only the log's own storage holds it:
         /// <see cref="RouteEventLog.Events"/> hands readers the rows it stands for.</summary>
         RouteRunTable = 102,
+
+        /// <summary>The propellant a circling run burned on top of its recorded flight, taken from
+        /// its origin once, when the run was sent (<see cref="RouteCirclingFuel"/>).</summary>
+        RouteFuelDebited = 103,
     }
 
     /// <summary>

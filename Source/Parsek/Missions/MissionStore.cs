@@ -451,7 +451,8 @@ namespace Parsek
         /// concurrently with no conflict.) Enabling also stamps <see cref="Mission.LoopAnchorUT"/>
         /// to <paramref name="currentUT"/> so the span clock phases from this moment: every enable
         /// (including the first, and every re-enable after a disable) restarts the looped mission
-        /// from the recording's start instead of resuming mid-phase. Disabling only clears the
+        /// from the recording's start instead of resuming mid-phase. The same stamp asks for the true
+        /// transfer windows (<see cref="Mission.LoopTrueWindowsFromUT"/>). Disabling only clears the
         /// target's flag and leaves the stale anchor in place (the next enable overwrites it).
         /// </summary>
         internal static void SetLoopEnabled(Mission target, bool on, double currentUT,
@@ -465,6 +466,7 @@ namespace Parsek
                     out int clearedCrossTree, "SetLoopEnabled");
                 target.LoopPlayback = true;
                 target.LoopAnchorUT = currentUT;
+                target.LoopTrueWindowsFromUT = currentUT;
                 if (!SuppressLogging)
                     ParsekLog.Info("Mission",
                         $"SetLoopEnabled: loop ON for '{target.Name}' (tree={target.TreeId}); " +
@@ -479,6 +481,41 @@ namespace Parsek
                     ParsekLog.Info("Mission",
                         $"SetLoopEnabled: loop OFF for '{target.Name}' (tree={target.TreeId})");
             }
+        }
+
+        /// <summary>
+        /// Moves the start date of every loop that was ticked after <paramref name="clockUT"/>, the
+        /// clock a load just put back, to that clock. Missions stay in memory across a rewind, a
+        /// Re-Fly, a revert and F9, and the loop builder starts no run before
+        /// <see cref="Mission.LoopAnchorUT"/>, so without this the loop stays silent until the date
+        /// its box was ticked on. Supply routes do the same (RouteRewindClassifier). Not during a
+        /// Mission Rewatch, which goes back on purpose and puts the save back when it ends.
+        /// Returns the number of loops moved.
+        /// </summary>
+        internal static int RestampLoopsAheadOfClock(double clockUT, bool rewatchActive, string reason)
+        {
+            if (rewatchActive || double.IsNaN(clockUT) || double.IsInfinity(clockUT))
+            {
+                ParsekLog.Verbose("Mission",
+                    $"Loop start dates kept: {(rewatchActive ? "a Mission Rewatch runs" : "the loaded clock is unreadable")} " +
+                    $"reason={reason}");
+                return 0;
+            }
+            int moved = 0;
+            for (int i = 0; i < missions.Count; i++)
+            {
+                Mission m = missions[i];
+                if (m == null || !m.LoopPlayback || !(m.LoopAnchorUT > clockUT))
+                    continue;
+                ParsekLog.Info("Mission",
+                    $"loop start date moved back for '{m.Name}' (tree={m.TreeId}): " +
+                    $"{m.LoopAnchorUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} -> " +
+                    $"{clockUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}, the clock went back " +
+                    $"before the loop was switched on reason={reason}");
+                m.LoopAnchorUT = clockUT;
+                moved++;
+            }
+            return moved;
         }
 
         /// <summary>

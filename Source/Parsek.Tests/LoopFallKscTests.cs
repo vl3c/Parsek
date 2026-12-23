@@ -223,6 +223,19 @@ namespace Parsek.Tests
             Assert.True(classify > 0 && branch > classify && ending > branch && destroy > ending);
         }
 
+        // catches: PAT-2, a ghost past the cull distance switched on to be placed and off again by the
+        // cull check on every frame. SetActive cannot run headless.
+        [Fact]
+        public void KscHost_NeverSwitchesOnAGhostTheCullWillHide()
+        {
+            string src = ReadKscSource();
+            string place = Body(src, "internal bool InterpolateAndPositionKsc(", "ShouldHideKscRelativeAnchorUnresolvedGhost(GhostPlaybackState");
+            Assert.Contains("if (!ghost.activeSelf && !IsPastKscCullDistance(ghost)) ghost.SetActive(true);", place);
+            Assert.Equal(1, place.Split(new[] { "SetActive(true)" }, StringSplitOptions.None).Length - 1);
+            Assert.Contains("else if (!state.ghost.activeSelf && !IsPastKscCullDistance(state.ghost))", src);
+            Assert.Equal(3, src.Split(new[] { "SetActive(true)" }, StringSplitOptions.None).Length - 1);
+        }
+
         private static string ReadKscSource()
         {
             return SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(
@@ -447,7 +460,8 @@ namespace Parsek.Tests
             // The ordinary (non-loop) ghost carries no loop cycle, as flight's does, so the handover sees
             // it; stamped 0 it was read as cycle 0's copy and the first run's fall was never kept.
             string flat = src.Replace("\r\n", "\n");
-            Assert.Contains("UpdateSingleGhostKsc(i, rec, currentUT, currentUT,\n                        GhostPlaybackLogic.OrdinaryGhostCycleIndex, inRange, false,", flat);
+            string oneLine = System.Text.RegularExpressions.Regex.Replace(flat, @"\s+", " ");
+            Assert.Contains("UpdateSingleGhostKsc(i, rec, currentUT, currentUT, GhostPlaybackLogic.OrdinaryGhostCycleIndex, inRange, false,", oneLine);
             Assert.DoesNotContain("UpdateSingleGhostKsc(i, rec, currentUT, currentUT, 0,", flat);
             string member = Body(src, "void UpdateUnitMemberKsc(", "void UpdateUnitMemberFallScheduleKsc(");
             AssertInOrder(member,

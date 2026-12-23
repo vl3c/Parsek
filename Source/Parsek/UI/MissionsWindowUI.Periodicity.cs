@@ -369,7 +369,11 @@ namespace Parsek
             if (double.IsNaN(anchor) || double.IsInfinity(anchor))
                 return double.NaN;
 
-            double span = unit.SpanEndUT - unit.SpanStartUT;
+            // A flight that starts at a moon launches at whole moon orbits, not on the even step.
+            if (unit.MoonLaunch != null)
+                return unit.MoonLaunch.NextLaunchUT(anchor, nowUT);
+
+            double span = GhostPlaybackLogic.PlayedSpanSeconds(unit);
             // The engine overlaps the whole mission with itself when the overlap cadence is shorter
             // than the span (relaunch on the overlap cadence); otherwise there is a single span
             // instance that relaunches once per span-clock cadence. Mirror that exact choice.
@@ -422,8 +426,8 @@ namespace Parsek
 
         /// <summary>
         /// The next-launch text for the four states (design doc UX); the summary line shows it when
-        /// it is a countdown (MissionPresentation.SummaryNextLaunchText) and its tooltip explains
-        /// the two state words:
+        /// it is a countdown (BuildSummaryNextLaunchText, which also counts down for the two state
+        /// words when a relaunch is known) and its tooltip explains the two state words:
         /// - not looping / not solved -> "" (blank);
         /// - unsupported (cross-parent / rendezvous; the no-lock sentinel, ShouldPhaseLock==false)
         ///   OR no engine unit built for this mission -> "not aligned";
@@ -468,6 +472,23 @@ namespace Parsek
             if (delta < 0.0)
                 delta = 0.0;            // relaunch is at/behind now -> launching now
             return ParsekTimeFormat.FormatCountdown(delta);
+        }
+
+        /// <summary>
+        /// The countdown on the mission's row, or null for none: the text above when it is a
+        /// countdown, and for a loop whose text is a state word ("continuous", "not aligned") the
+        /// time to the engine's next relaunch when it has one. Such a loop repeats on its own
+        /// interval, and Warp to... already goes to that same time. Null for an empty text (no
+        /// loop, or Basic mode), with no unit built, and while a station loop waits (NaN). Pure.
+        /// </summary>
+        internal static string BuildSummaryNextLaunchText(
+            string cellText, bool unitBuilt, double nextRelaunchUT, double nowUT)
+        {
+            string countdown = MissionPresentation.SummaryNextLaunchText(cellText);
+            if (countdown != null || string.IsNullOrEmpty(cellText) || !unitBuilt
+                || double.IsNaN(nextRelaunchUT) || double.IsInfinity(nextRelaunchUT))
+                return countdown;
+            return ParsekTimeFormat.FormatCountdown(System.Math.Max(0.0, nextRelaunchUT - nowUT));
         }
 
         /// <summary>

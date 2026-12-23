@@ -70,7 +70,7 @@ namespace Parsek.Display
 
         /// <summary>
         /// PURE: the segment list a leg's conic anchor brackets with (todo
-        /// MAP-REAIM-LANDING-LEG-UNTURNED). On a landing-turned re-aim window
+        /// MAP-REAIM-LANDING-LEG-UNTURNED). On a re-aim window that turned its target orbits
         /// (<paramref name="landingTurned"/> non-null, from
         /// <see cref="GhostMapPresence.ResolveLandingTurnedMapOrbitSegments"/>) a leg on the target
         /// body <paramref name="landingTurnBody"/> brackets with the window's turned list, the conics
@@ -88,12 +88,47 @@ namespace Parsek.Display
         /// <summary><see cref="SelectLegAnchorSegments(List{OrbitSegment}, string, string)"/> for both
         /// ends of a window: the landing's list for a leg on its target, the departure's
         /// (<see cref="GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments"/>) for a leg on its launch
-        /// planet. PURE.</summary>
+        /// planet, or on the moon it starts at. PURE.</summary>
         internal static List<OrbitSegment> SelectLegAnchorSegments(
             List<OrbitSegment> landingTurned, string landingTurnBody,
-            List<OrbitSegment> launchTurned, string launchTurnBody, string legBodyName)
+            List<OrbitSegment> launchTurned, Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchTurnBody,
+            string legBodyName)
             => SelectLegAnchorSegments(landingTurned, landingTurnBody, legBodyName)
                 ?? SelectLegAnchorSegments(launchTurned, launchTurnBody, legBodyName);
+
+        /// <summary>The departure's list for a leg on one of <paramref name="launchTurnBody"/>, else null.
+        /// PURE.</summary>
+        internal static List<OrbitSegment> SelectLegAnchorSegments(
+            List<OrbitSegment> launchTurned, Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchTurnBody,
+            string legBodyName)
+            => launchTurnBody.Covers(legBodyName) ? launchTurned : null;
+
+        /// <summary>
+        /// How far (degrees about the body's pole) the window turned the conics a leg is anchored between:
+        /// the node of <paramref name="turned"/>, the window's piece before the leg, less that of the
+        /// recorded piece it was made from (the window joins pieces of one orbit and keeps the first one's
+        /// start and elements). The samples take it before the fit, which is then left with next to nothing: the fit
+        /// swings each end along the shortest arc, which is not the way round the pole, so on its own it
+        /// carries the middle of a long leg, or of any leg on an inclined orbit, off its path (todo
+        /// REAIM-MAP-LEG-TURN-LEFTOVERS). 0 for a leg anchored to the recording's own segments, and for a
+        /// turn about a moon's tilted orbit (its inclination changes, and <see cref="LegAnchorPlace"/>
+        /// takes that one from the turn-back). Pure.
+        /// </summary>
+        internal static double AnchorPoleTurnDegrees(Recording rec, OrbitSegment turned)
+        {
+            List<OrbitSegment> recorded = rec.OrbitSegments;
+            for (int i = 0; recorded != null && i < recorded.Count; i++)
+            {
+                OrbitSegment was = recorded[i];
+                if (was.startUT != turned.startUT
+                    || !string.Equals(was.bodyName, turned.bodyName, StringComparison.Ordinal))
+                    continue;
+                double degrees = turned.longitudeOfAscendingNode - was.longitudeOfAscendingNode;
+                return was.inclination != turned.inclination || was.argumentOfPeriapsis != turned.argumentOfPeriapsis
+                    || double.IsNaN(degrees) || double.IsInfinity(degrees) ? 0.0 : degrees;
+            }
+            return 0.0;
+        }
 
         /// <summary>Finite-component guard for a Vector3d (KSP's Vector3d has no instance IsFinite).</summary>
         private static bool IsFiniteVec(Vector3d v)
@@ -566,7 +601,7 @@ namespace Parsek.Display
             if (rec == null || body == null || m < 2 || leg.scratchScaledSpace == null) return false;
 
             // The bracket, the seam conics and the diagnostics all index ONE list: the window's
-            // turned list for a target-body leg of a landing-turned window
+            // turned list for a target-body leg of an arrival-turned window
             // (SelectLegAnchorSegments), the recording's own segments otherwise.
             List<OrbitSegment> segs = anchorSegments ?? rec.OrbitSegments;
             FindBracketingOrbitSegments(
@@ -624,15 +659,11 @@ namespace Parsek.Display
             var segA = segs[afterIdx];
             if (IsSeamResidualTooLarge(predResidStartKm, predResidEndKm, legRadiusKm))
             {
-                ParsekLog.VerboseRateLimited(Tag, "polyline.anchor." + rec.RecordingId,
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Anchor leg SKIPPED: rec={0} leg=[{1:F1},{2:F1}] body={3} anchored=false reason=seam-mismatch " +
-                        "predResidStart={4:F0}km predResidEnd={5:F0}km legRadius={6:F0}km relResid={7:F2} " +
-                        "before=seg{8}(ecc={9:F3} sma={10:F0}) after=seg{11}(ecc={12:F3} sma={13:F0})",
-                        rec.RecordingId, leg.startUT, leg.endUT, leg.bodyName ?? "(null)",
-                        predResidStartKm, predResidEndKm, legRadiusKm, relResid,
-                        beforeIdx, segB.eccentricity, segB.semiMajorAxis,
-                        afterIdx, segA.eccentricity, segA.semiMajorAxis),
+                ParsekLog.VerboseRateLimited(Tag, $"polyline.anchor.{rec.RecordingId}",
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"Anchor leg SKIPPED: rec={rec.RecordingId} leg=[{leg.startUT:F1},{leg.endUT:F1}] body={leg.bodyName ?? "(null)"} anchored=false reason=seam-mismatch " +
+                    $"predResidStart={predResidStartKm:F0}km predResidEnd={predResidEndKm:F0}km legRadius={legRadiusKm:F0}km relResid={relResid:F2} " +
+                    $"before=seg{beforeIdx}(ecc={segB.eccentricity:F3} sma={segB.semiMajorAxis:F0}) after=seg{afterIdx}(ecc={segA.eccentricity:F3} sma={segA.semiMajorAxis:F0})",
                     2.0);
                 return false; // leave the leg body-fixed; the marker rides the body-fixed head
             }
@@ -662,13 +693,13 @@ namespace Parsek.Display
             double rotationPeriod = body.rotationPeriod;
             Vector3d bodyPos = body.position;
             double invScale = ScaledSpace.InverseScaleFactor;
+            double poleTurn = anchorSegments != null ? AnchorPoleTurnDegrees(rec, segB) : 0.0;
             for (int i = 0; i < m; i++)
             {
                 double basisUT = ResolveAnchoredPointBasisUT(leg.recordedUTs, i, m, leg.startUT);
-                double lonAtBasis = BodyFixedLongitudeAtUT(
-                    leg.lons[i], basisUT, liveUT, rotationPeriod);
-                Vector3d world = body.GetWorldSurfacePosition(
-                    leg.lats[i], lonAtBasis, leg.alts[i]);
+                LegAnchorPlace(leg, i, basisUT, turnBack, poleTurn, out double lat, out double lon);
+                double lonAtBasis = BodyFixedLongitudeAtUT(lon, basisUT, liveUT, rotationPeriod);
+                Vector3d world = body.GetWorldSurfacePosition(lat, lonAtBasis, leg.alts[i]);
                 leg.scratchScaledSpace[i] = center + (Vector3)((world - bodyPos) * invScale);
             }
             Vector3 relStartInertial = leg.scratchScaledSpace[0] - center;
@@ -690,17 +721,12 @@ namespace Parsek.Display
             // sma/ecc + applied rotation angles so a future mismatch is self-evident without cross-grep.
             float residStart = Vector3.Distance(leg.scratchScaledSpace[0], cBefore) * sf / 1000f;
             float residEnd = Vector3.Distance(leg.scratchScaledSpace[m - 1], cAfter) * sf / 1000f;
-            ParsekLog.VerboseRateLimited(Tag, "polyline.anchor." + rec.RecordingId,
-                string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "Anchor leg: rec={0} leg=[{1:F1},{2:F1}] body={3} anchored=true basis=inertial " +
-                    "before=seg{4}(ecc={5:F3} sma={6:F0}) " +
-                    "after=seg{7}(ecc={8:F3} sma={9:F0}) residualStart={10:F0}km residualEnd={11:F0}km " +
-                    "rotAngleStart={12:F1} rotAngleEnd={13:F1}",
-                    rec.RecordingId, leg.startUT, leg.endUT, leg.bodyName ?? "(null)",
-                    beforeIdx, segB.eccentricity, segB.semiMajorAxis,
-                    afterIdx, segA.eccentricity, segA.semiMajorAxis, residStart, residEnd,
-                    Quaternion.Angle(Quaternion.identity, rotStart),
-                    Quaternion.Angle(Quaternion.identity, rotEnd)),
+            ParsekLog.VerboseRateLimited(Tag, $"polyline.anchor.{rec.RecordingId}",
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"Anchor leg: rec={rec.RecordingId} leg=[{leg.startUT:F1},{leg.endUT:F1}] body={leg.bodyName ?? "(null)"} anchored=true basis=inertial " +
+                $"before=seg{beforeIdx}(ecc={segB.eccentricity:F3} sma={segB.semiMajorAxis:F0}) " +
+                $"after=seg{afterIdx}(ecc={segA.eccentricity:F3} sma={segA.semiMajorAxis:F0}) residualStart={residStart:F0}km residualEnd={residEnd:F0}km " +
+                $"rotAngleStart={Quaternion.Angle(Quaternion.identity, rotStart):F1} rotAngleEnd={Quaternion.Angle(Quaternion.identity, rotEnd):F1} windowTurn={poleTurn:F1}",
                 2.0);
             return true;
         }

@@ -62,7 +62,7 @@ namespace Parsek
 
             var materials = new HashSet<Material>(
                 CollectPartOwnedMaterialProperties(heatInfo, lightInfo, colorChangerInfos).Keys);
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             if (deployable?.clips != null)
                 AppendClipColorsPerModule(prefab, modelRoot, modelNode, cloneMap, materials, deployable, partKey);
             else if (deployable != null && row.startMarked)
@@ -165,7 +165,7 @@ namespace Parsek
             List<DeployClipModule> modules = CollectSeveralDeployModules(prefab);
             for (int i = 0; modules != null && i < modules.Count; i++)
             {
-                if (modules[i].row == null || !modules[i].row.startMarked) continue;
+                if (modules[i].row == null || !modules[i].row.startMarked || modules[i].oneWay) continue;
                 DeployableGhostInfo clip = GhostPlaybackLogic.SelectDeployableClip(deployable, modules[i].moduleIndex);
                 if (clip == null) continue;
                 AppendModPartDeployColors(
@@ -277,6 +277,7 @@ namespace Parsek
                 {
                     AnimationState state = animation[clipName];
                     if (state == null) continue;
+                    StopOtherClips(animation);
                     state.enabled = true;
                     state.speed = 0f;
                     state.weight = 1f;

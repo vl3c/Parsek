@@ -28,6 +28,8 @@ namespace Parsek
             => ModPartModuleTable.Covers(name)
                 || ModPartModuleTable.TryGetEngineClipRow(name, out _)
                 || string.Equals(name, ModPartModuleTable.PropSpinnerModuleName, StringComparison.Ordinal)
+                || string.Equals(name, ModPartModuleTable.FirespitterPropellerModuleName, StringComparison.Ordinal)
+                || Array.IndexOf(ModPartModuleTable.FillClipModuleNames, name) >= 0
                 || string.Equals(name, ModPartModuleTable.AdjustableLegModuleName, StringComparison.Ordinal)
                 || string.Equals(name, GhostAttachedMeshes.ModuleName, StringComparison.Ordinal);
 
@@ -38,7 +40,7 @@ namespace Parsek
             module = null;
             row = null;
             List<string> names = ModPartModulePoll.ModuleNames(prefab);
-            bool stockDeploy = family == ModPartStateFamily.Deploy && FlightRecorder.HasDedicatedAnimateHandler(prefab);
+            bool stockDeploy = family == ModPartStateFamily.Deploy && FlightRecorder.StockPosesDeploy(prefab);
             for (int m = 0; m < names.Count; m++)
             {
                 if (!ModPartModuleTable.TryGetOwningRow(names, m, family, stockDeploy, out row)) continue;
@@ -56,22 +58,22 @@ namespace Parsek
         /// row's marks its start.
         /// </summary>
         private static DeployableGhostInfo TryBuildModPartDeploy(
-            Part prefab, Transform modelNode, uint persistentId, string partName)
+            Part prefab, ConfigNode partNode, Transform modelNode, uint persistentId, string partName)
         {
-            if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row)
-                || ModPartModulePoll.IsOneWay(row, module))
+            if (!TryFindModPartModule(prefab, ModPartStateFamily.Deploy, out PartModule module, out ModPartModuleRow row))
                 return null;
             List<DeployClipModule> several = CollectSeveralDeployModules(prefab);
             if (several != null)
             {
-                DeployableGhostInfo grouped = BuildDeployClips(prefab, several, modelNode, persistentId, partName);
+                DeployableGhostInfo grouped = BuildDeployClips(prefab, partNode, several, modelNode, persistentId, partName);
                 if (grouped == null)
                     LogModPartMiss(partName, persistentId, row.moduleName, "none of its deploy clips moves anything");
                 return grouped;
             }
+            if (ModPartModulePoll.IsOneWay(row, module)) return null;
             string clip = ResolveModPartClipName(row, module);
             DeployableGhostInfo info = ResolveSampledStatesToDeployableInfo(
-                SampleModPartClipStates(prefab, clip, row.StowedTime, row.deployedTime),
+                prefab, SampleModPartClipStates(prefab, clip, row.StowedTime, row.deployedTime),
                 modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
             info = AddSecondDeployClip(info, prefab, module, row, clip, modelNode, persistentId, partName);
             // An own clip may be all colour (a base module's light), which BuildModPartClips adds.
@@ -80,7 +82,7 @@ namespace Parsek
                 {
                     partPersistentId = persistentId, transforms = new List<DeployableTransformState>(),
                     clipLengthSeconds = ResolveDeployableClipSeconds(
-                        ClipLengthKey(prefab.partInfo?.name ?? prefab.name, clip)),
+                        ClipLengthKey(ProceduralPartCopy.CacheName(prefab), clip)),
                 };
             if (info != null && row.startMarked)
                 StampStartMarkedDeploy(info, row, module);
@@ -93,29 +95,34 @@ namespace Parsek
 
         /// <summary>The clip a deploy row plays: the module's own config field, else the row's name.</summary>
         internal static string ResolveModPartClipName(ModPartModuleRow row, object module)
-        {
-            string fromField = row.clipField != null ? ModPartMember.ReadText(module, row.clipField) : null;
-            return string.IsNullOrEmpty(fromField) ? row.clipName : fromField;
-        }
+            => ModPartModulePoll.DeployClipOf(row, module);
 
         /// <summary>
         /// An engine row's clip (<see cref="ModEngineClipRow"/>): the ghost plays it from the
         /// recorded engine events, from the event on. A mode clip needs a second engine module.
         /// </summary>
         private static DeployableGhostInfo TryBuildModEngineClip(
-            Part prefab, Transform modelRoot, Transform modelNode, uint persistentId, string partName)
+            Part prefab, ConfigNode partNode, Transform modelRoot, Transform modelNode, uint persistentId,
+            string partName)
         {
+            List<B9ModuleSelection> subtypes = null;
             for (int m = 0; prefab.Modules != null && m < prefab.Modules.Count; m++)
             {
-                string name = prefab.Modules[m] != null ? prefab.Modules[m].moduleName : null;
+                PartModule module = prefab.Modules[m];
+                string name = module != null ? module.moduleName : null;
                 if (!ModPartModuleTable.TryGetEngineClipRow(name, out ModEngineClipRow row)) continue;
-                string clip = null;
+                // An engine with a nozzle per subtype has a module for each, and B9 switches off the others.
+                if (subtypes == null) subtypes = GhostB9Subtypes.Resolve(prefab.partInfo?.partConfig, partNode);
+                if (GhostB9Subtypes.ModuleRulesFor(subtypes, name, field => ModPartMember.ReadText(module, field))
+                    .Exists(rule => !rule.Active)) continue;
+                string clip = row.clipField != null ? ModPartMember.ReadText(module, row.clipField)?.Trim() : null;
+                if (string.IsNullOrEmpty(clip) || !ModelHoldsClip(modelRoot, clip)) clip = null;
                 for (int c = 0; clip == null && c < row.clipNames.Length; c++)
                     if (ModelHoldsClip(modelRoot, row.clipNames[c])) clip = row.clipNames[c];
                 int engine = row.secondMode ? ResolveSecondEngineIndex(prefab) : -1;
                 DeployableGhostInfo info = clip == null || (row.secondMode && engine < 0)
                     ? null
-                    : ResolveSampledStatesToDeployableInfo(SampleModPartClipStates(prefab, clip, 0f, 1f),
+                    : ResolveSampledStatesToDeployableInfo(prefab, SampleModPartClipStates(prefab, clip, 0f, 1f),
                         modelNode, persistentId, partName, row.moduleName, logUnresolved: true);
                 if (info == null)
                 {
@@ -154,15 +161,19 @@ namespace Parsek
         }
 
         /// <summary>A Shroud row's panels join the part's jettison transforms, which the
-        /// ShroudJettisoned event hides.</summary>
+        /// ShroudJettisoned event hides. An adjustable fairing has none of its own on the model
+        /// (<see cref="BuildAdjustableFairing"/>).</summary>
         private static void AppendModPartShroud(
             Part prefab, Dictionary<Transform, Transform> cloneMap, uint persistentId, string partName,
             List<Transform> jettisonTransforms)
         {
-            if (!ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Shroud)) return;
+            if (!TryFindModPartModule(prefab, ModPartStateFamily.Shroud, out PartModule module, out ModPartModuleRow row)
+                || (row.transformName == null && row.transformField == null)) return;
             int added = 0;
-            List<Transform> panels = FindTransformsRecursive(
-                prefab.transform, ModPartModuleTable.MultiJettisonPanelTransformName);
+            var panels = new List<Transform>();
+            foreach (string name in SplitTransformNames(
+                row.transformField != null ? ModPartMember.ReadText(module, row.transformField) : row.transformName))
+                panels.AddRange(FindTransformsRecursive(prefab.transform, name));
             for (int i = 0; i < panels.Count; i++)
             {
                 if (!cloneMap.TryGetValue(panels[i], out Transform ghost) || ghost == null
@@ -171,11 +182,11 @@ namespace Parsek
                 added++;
             }
             if (added == 0)
-                LogModPartMiss(partName, persistentId, ModPartModuleTable.MultiJettisonModuleName,
+                LogModPartMiss(partName, persistentId, row.moduleName,
                     "no shroud panel on the ghost model");
             else
                 ParsekLog.VerboseRateLimited("GhostVisual", $"mod-shroud-{partName}",
-                    $"    Mod shroud '{partName}' pid={persistentId}: panels={added}", 60.0);
+                    $"    Mod shroud '{partName}' pid={persistentId}: module={row.moduleName} panels={added}", 60.0);
         }
 
         /// <summary>
@@ -277,6 +288,7 @@ namespace Parsek
                     module, mirrored, reversed, persistentId, partName, modelRoot, modelNode, cloneMap);
                 if (spin != null) spins.Add(spin);
             }
+            AppendFirespitterPropellers(prefab, persistentId, partName, modelRoot, modelNode, cloneMap, spins);
             if (spins.Count == 0) return;
             if (synth == null) synth = new SynthesizedMotionGhostInfos();
             synth.modSpins = spins;
@@ -287,7 +299,7 @@ namespace Parsek
         {
             row = null;
             List<string> names = ModPartModulePoll.ModuleNames(prefab);
-            bool stockDeploy = FlightRecorder.HasDedicatedAnimateHandler(prefab);
+            bool stockDeploy = FlightRecorder.StockPosesDeploy(prefab);
             for (int m = 0; m < names.Count; m++)
                 if (ModPartModuleTable.TryGetOwningRow(names, m, ModPartStateFamily.Deploy, stockDeploy, out row)
                     && row.spinField != null) return true;

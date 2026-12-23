@@ -41,13 +41,15 @@ namespace Parsek
 
         internal const string AnimationRestModuleAnimateThrottle = "FXModuleAnimateThrottle";
         internal const string AnimationRestModuleAnimateGeneric = "ModuleAnimateGeneric";
+        internal const string AnimationRestModuleAnimationGroup = "ModuleAnimationGroup";
 
         /// <summary>
         /// The clips a live part holds at a known rest time (KSP 1.12.5, decompiled):
         /// FXModuleAnimateThrottle samples its clip at the engine's level, 0 with the engine
         /// off; ModuleAnimateGeneric's OnStart sets <c>normalizedTime = animTime</c> (persisted,
         /// default 0, matched to the snapshot module by declaration order and clamped to
-        /// [0, 1]). A clip named twice is listed once (first module wins).
+        /// [0, 1]); ModuleAnimationGroup holds its deploy clip at 1 while <c>isDeployed</c>, else 0.
+        /// A clip named twice is listed once (first module wins).
         /// </summary>
         internal static List<AnimationRestCandidate> CollectAnimationRestCandidates(
             ConfigNode prefabPartConfig, ConfigNode snapshotPartNode)
@@ -58,16 +60,20 @@ namespace Parsek
             if (modules == null) return result;
 
             var snapshotGeneric = new List<ConfigNode>();
+            ConfigNode snapshotGroup = null;
             ConfigNode[] snapshotModules = snapshotPartNode?.GetNodes("MODULE");
             if (snapshotModules != null)
             {
                 for (int i = 0; i < snapshotModules.Length; i++)
                     if (snapshotModules[i]?.GetValue("name") == AnimationRestModuleAnimateGeneric)
                         snapshotGeneric.Add(snapshotModules[i]);
+                    else if (snapshotGroup == null && snapshotModules[i]?.GetValue("name") == AnimationRestModuleAnimationGroup)
+                        snapshotGroup = snapshotModules[i];
             }
 
             var seen = new HashSet<string>();
             int genericIndex = 0;
+            bool group = false;
             for (int m = 0; m < modules.Length; m++)
             {
                 if (modules[m] == null) continue;
@@ -83,12 +89,20 @@ namespace Parsek
                     genericIndex++;
                     rest = ResolveAnimateGenericRestTime(snapshot?.GetValue("animTime"));
                 }
+                else if (name == AnimationRestModuleAnimationGroup)
+                {
+                    // The ghost has one animation group state, the first module's.
+                    if (group) continue;
+                    group = true;
+                    rest = bool.TryParse(snapshotGroup?.GetValue("isDeployed")?.Trim(), out bool on) && on ? 1f : 0f;
+                }
                 else
                 {
                     continue;
                 }
 
-                string anim = modules[m].GetValue("animationName");
+                string anim = modules[m].GetValue(
+                    name == AnimationRestModuleAnimationGroup ? "deployAnimationName" : "animationName");
                 if (string.IsNullOrEmpty(anim) || !seen.Add(anim)) continue;
                 result.Add(new AnimationRestCandidate
                 {
@@ -149,7 +163,7 @@ namespace Parsek
                 CollectAnimationRestCandidates(prefab.partInfo?.partConfig, partNode);
             if (candidates.Count == 0) return;
 
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             Renderer[] modelRenderers = null;
             Transform[] modelTransforms = null;
             var owned = CollectPartOwnedMaterialProperties(heatInfo, lightInfo, colorChangerInfos);
@@ -195,6 +209,9 @@ namespace Parsek
                     feedsDeploy = candidate.moduleName == AnimationRestModuleAnimateGeneric && sample.colors.Count > 0
                         && (colorClip = ResolveColorClipInfo(prefab, several, candidate.animationName,
                             persistentId, partName, ref deployableInfo)) != null;
+                // An animation group's clip that moves nothing (a reactor's lamps): its event starts it.
+                bool groupColors = candidate.moduleName == AnimationRestModuleAnimationGroup && deployableInfo == null;
+                feedsDeploy |= groupColors;
                 for (int i = 0; i < sample.colors.Count; i++)
                 {
                     AnimatedColorSample s = sample.colors[i];
@@ -225,8 +242,16 @@ namespace Parsek
                     {
                         if (deployableInfo == null)
                         {
-                            deployableInfo = CreateColorOnlyDeployableInfo(
-                                persistentId, partName, ResolveDeployableClipSeconds(partKey));
+                            deployableInfo = groupColors
+                                ? new DeployableGhostInfo
+                                {
+                                    partPersistentId = persistentId,
+                                    transforms = new List<DeployableTransformState>(),
+                                    clipLengthSeconds = ResolveDeployableClipSeconds(
+                                        ClipLengthKey(partKey, candidate.animationName)),
+                                }
+                                : CreateColorOnlyDeployableInfo(
+                                    persistentId, partName, ResolveDeployableClipSeconds(partKey));
                         }
                         DeployableGhostInfo owner = colorClip ?? deployableInfo;
                         if (owner.colors == null)
@@ -371,7 +396,7 @@ namespace Parsek
             if (prefab == null || string.IsNullOrEmpty(animName)) return null;
             Transform modelRoot = FindModelRoot(prefab);
             if (modelRoot == null) return null;
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             AnimationRestSample sample = GetAnimationRestSample(prefab, modelRoot, partKey, animName, 0f);
             if (sample == null || !sample.found) return null;
             return sample.movesTransforms;
@@ -422,6 +447,7 @@ namespace Parsek
 
                 for (int i = 0; i < states.Count; i++)
                 {
+                    StopOtherClips(animations[i]);
                     states[i].enabled = true;
                     states[i].speed = 0f;
                     states[i].weight = 1f;
@@ -491,6 +517,16 @@ namespace Parsek
                 Object.DestroyImmediate(tempClone);
             }
             return sample;
+        }
+
+        /// <summary>
+        /// A model whose Animation plays its default clip on start blends that clip into every
+        /// sample of the copy (Airplane Plus's galaxy cockpit: its door clip holds the windows
+        /// dark, so its light clip read half as bright). Call before enabling the clip to sample.
+        /// </summary>
+        private static void StopOtherClips(Animation animation)
+        {
+            if (animation != null) animation.Stop();
         }
 
         private static void SampleAt(List<Animation> animations, List<AnimationState> states, float t)

@@ -121,6 +121,8 @@ namespace Parsek.MapRender
         private readonly Dictionary<uint, DwellRecord> openDwellByPid = new Dictionary<uint, DwellRecord>();
         private readonly List<uint> openDwellOrder = new List<uint>();
         private readonly Dictionary<uint, double> lastFrameUtByPid = new Dictionary<uint, double>();
+        // The clock-jump frame each pid's previous sample carried (DwellSample.TimeJumpFrame).
+        private readonly Dictionary<uint, int> lastTimeJumpFrameByPid = new Dictionary<uint, int>();
         private readonly Dictionary<uint, int> dwellCountByPid = new Dictionary<uint, int>();
         private readonly List<TransitionRecord> transitions = new List<TransitionRecord>();
         private readonly Dictionary<uint, int> transitionCountByPid = new Dictionary<uint, int>();
@@ -171,6 +173,7 @@ namespace Parsek.MapRender
             openDwellByPid.Clear();
             openDwellOrder.Clear();
             lastFrameUtByPid.Clear();
+            lastTimeJumpFrameByPid.Clear();
             dwellCountByPid.Clear();
             transitions.Clear();
             transitionCountByPid.Clear();
@@ -344,10 +347,20 @@ namespace Parsek.MapRender
                 && lastFrameUtByPid.TryGetValue(sample.Pid, out double prevUT))
             {
                 double step = sample.CurrentUT - prevUT;
-                if (step > open.MaxUtStep)
+                // A step the clock was SET across is no frame step: it goes on its own key, so
+                // maxUtStep stays the resolution the frames really had.
+                bool acrossJump = lastTimeJumpFrameByPid.TryGetValue(sample.Pid, out int prevJumpFrame)
+                    && prevJumpFrame != sample.TimeJumpFrame;
+                if (acrossJump)
+                {
+                    if (step > open.JumpUtStep)
+                        open.JumpUtStep = step;
+                }
+                else if (step > open.MaxUtStep)
                     open.MaxUtStep = step;
             }
             lastFrameUtByPid[sample.Pid] = sample.CurrentUT;
+            lastTimeJumpFrameByPid[sample.Pid] = sample.TimeJumpFrame;
         }
 
         /// <summary>
@@ -1502,6 +1515,8 @@ namespace Parsek.MapRender
             n.AddValue("minHeadUT", D(d.MinHeadUT));
             n.AddValue("maxHeadUT", D(d.MaxHeadUT));
             n.AddValue("maxUtStep", D(d.MaxUtStep));
+            if (d.JumpUtStep > 0.0)
+                n.AddValue("jumpUtStep", D(d.JumpUtStep));
             if (d.HasOpenPos)
             {
                 n.AddValue("openBody", d.OpenBody ?? "");
@@ -1624,6 +1639,10 @@ namespace Parsek.MapRender
             internal string FrameBody;
             internal double CurrentUT;
             internal double HeadUT;
+            /// <summary>The frame of Parsek's last clock jump (<c>MapRenderTrace.LastTimeJumpFrame</c>).
+            /// A value that differs from this pid's previous sample says the clock was SET between
+            /// the two, so the UT between them was never rendered through.</summary>
+            internal int TimeJumpFrame;
             internal double WarpRate;
             internal bool PhysicsWarp;
             internal bool MarkerDecision;
@@ -1695,6 +1714,9 @@ namespace Parsek.MapRender
             internal double MinHeadUT;
             internal double MaxHeadUT;
             internal double MaxUtStep;
+            /// <summary>The widest step of the dwell that a clock jump made (0 = none); written as
+            /// <c>jumpUtStep</c> only when there was one, and left out of <see cref="MaxUtStep"/>.</summary>
+            internal double JumpUtStep;
             internal bool HasOpenPos;
             internal string OpenBody;
             internal double OpenX;

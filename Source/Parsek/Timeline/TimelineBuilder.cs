@@ -65,6 +65,9 @@ namespace Parsek
             // so we can filter out crew reassignment noise at EVA branch times.
             var evaBranchKeys = BuildEvaBranchKeys(committedRecordings);
             var crewStayKeyById = BuildCrewStayKeys(committedRecordings);
+            // A crew row names the kerbal who flew, also one an older build filed under the
+            // owner of the seat.
+            ledgerActions = KerbalsModule.RowsByWhoFlew(ledgerActions, committedRecordings);
             var legacyDuplicateKeys = BuildLegacyDuplicateKeys(ledgerActions);
             int retiredTwinKeys = AddRetiredLegacyDuplicateKeys(retiredLedgerActions, legacyDuplicateKeys);
             if (retiredTwinKeys > 0)
@@ -722,27 +725,36 @@ namespace Parsek
                 if (kvp.Value != KerbalEndState.Dead)
                     continue;
 
-                var deathType = TimelineEntryType.CrewDeath;
-                // The respawn delay comes from the policy stamped at the death, never the
-                // live difficulty (owner ruling S8), and only while the walk's resolved hold
-                // still respawns him (an overlapping open-ended co-row
-                // makes the death permanent).
-                double respawnSeconds = KerbalsModule.ResolveTimelineRespawnSeconds(
-                    rec, kvp.Key, resolvedHolds);
-                string deathText = TimelineEntryDisplay.GetCrewDeathText(
-                    kvp.Key, rec.VesselName, respawnSeconds);
-                entries.Add(new TimelineEntry
+                // The end states are keyed by the owner of the seat; the row names who died in it.
+                foreach (string dead in KerbalsModule.WhoSatInSeatOf(rec, kvp.Key))
                 {
-                    UT = rec.EndUT,
-                    Type = deathType,
-                    DisplayText = deathText,
-                    Source = TimelineSource.Recording,
-                    Tier = TimelineEntryDisplay.GetTier(deathType),
-                    DisplayColor = new Color(1f, 0.4f, 0.4f), // red-ish
-                    RecordingId = rec.RecordingId,
-                    VesselName = rec.VesselName
-                });
-                count++;
+                    var deathType = TimelineEntryType.CrewDeath;
+                    // The respawn delay comes from the policy stamped at the death, never the
+                    // live difficulty (owner ruling S8), and only while the walk's resolved hold
+                    // still respawns him (an overlapping open-ended co-row
+                    // makes the death permanent).
+                    double respawnSeconds = KerbalsModule.ResolveTimelineRespawnSeconds(
+                        rec, dead, resolvedHolds);
+                    if (!string.Equals(dead, kvp.Key, StringComparison.Ordinal))
+                        ParsekLog.Verbose("Timeline",
+                            $"Lost row: '{dead}' sat in the seat of '{kvp.Key}' in recording '{rec.RecordingId}' " +
+                            $"(deathUT={rec.EndUT.ToString("F1", CultureInfo.InvariantCulture)} " +
+                            $"respawnSeconds={respawnSeconds.ToString("R", CultureInfo.InvariantCulture)})");
+                    string deathText = TimelineEntryDisplay.GetCrewDeathText(
+                        dead, rec.VesselName, respawnSeconds);
+                    entries.Add(new TimelineEntry
+                    {
+                        UT = rec.EndUT,
+                        Type = deathType,
+                        DisplayText = deathText,
+                        Source = TimelineSource.Recording,
+                        Tier = TimelineEntryDisplay.GetTier(deathType),
+                        DisplayColor = new Color(1f, 0.4f, 0.4f), // red-ish
+                        RecordingId = rec.RecordingId,
+                        VesselName = rec.VesselName
+                    });
+                    count++;
+                }
             }
 
             return count;
@@ -1648,12 +1660,14 @@ namespace Parsek
 
         /// <summary>
         /// Ledger rows that exist only as spawn evidence and get no timeline entry:
-        /// <see cref="GameActionType.VesselRecovered"/> and <see cref="GameActionType.VesselTerminated"/>.
+        /// <see cref="GameActionType.VesselRecovered"/>, <see cref="GameActionType.VesselTerminated"/>
+        /// and <see cref="GameActionType.VesselDestroyed"/>.
         /// </summary>
         internal static bool IsSpawnEvidenceOnlyActionType(GameActionType type)
         {
             return type == GameActionType.VesselRecovered
-                || type == GameActionType.VesselTerminated;
+                || type == GameActionType.VesselTerminated
+                || type == GameActionType.VesselDestroyed;
         }
 
         private static bool IsInitialResourceSeed(GameActionType type)

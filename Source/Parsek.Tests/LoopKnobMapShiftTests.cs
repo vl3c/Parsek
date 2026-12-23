@@ -142,9 +142,9 @@ namespace Parsek.Tests
 
         // Records the seconds the Space Center asks its planet turn for.
         private static ParsekKSC.KscTailTurnLookup Asked(List<double> into)
-            => (string bodyName, double seconds, out GhostPlaybackLogic.TailPlanetTurn turn) =>
+            => (string bodyName, BodyFixedTurn seconds, out GhostPlaybackLogic.TailPlanetTurn turn) =>
             {
-                into.Add(seconds);
+                into.Add(seconds.Seconds);
                 turn = default(GhostPlaybackLogic.TailPlanetTurn);
                 return true;
             };
@@ -166,20 +166,20 @@ namespace Parsek.Tests
 
             LoopTurnBack flight = Flight(Partner, liveUT, loopUT, trajs, units, out GhostPlaybackState state);
             Assert.Equal(wantShift, state.bodyFixedShiftSeconds, 6);
-            double flightShift = GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, "Kerbin");
+            double flightShift = GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, "Kerbin").Seconds;
             Assert.Equal(wantShift, flightShift, 6);
 
             LoopTurnBack map = Map(Partner, liveUT, loopUT, trajs, units);
             Assert.Equal(flight.KnobShiftSeconds, map.KnobShiftSeconds);
-            double legShift = GhostPlaybackLogic.MapBodyFixedShiftSeconds(map, "Kerbin");
+            double legShift = GhostPlaybackLogic.MapBodyFixedShiftSeconds(map, "Kerbin").Seconds;
             Assert.Equal(flightShift, legShift);
 
             // The drawn longitude of a leg point, and of a Relative leg's shadow point.
             CelestialBody body = FakeBody();
             double wantLon = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(10.0, flightShift, body);
-            Assert.Equal(wantLon, GhostTrajectoryPolylineRenderer.LegDrawLongitude(
+            Assert.Equal(wantLon, LegLongitude(
                 10.0, null, 0, legShift, map, "Kerbin", body), 9);
-            Assert.Equal(wantLon, GhostTrajectoryPolylineRenderer.LegDrawLongitude(
+            Assert.Equal(wantLon, LegLongitude(
                 10.0, new[] { "partner" }, 0, legShift, map, "Kerbin", body), 9);
 
             // The marker takes the knob by parameter and the struct: once, not twice.
@@ -199,10 +199,10 @@ namespace Parsek.Tests
 
             // The Space Center ghost, its own points and a Relative section's.
             var asked = new List<double>();
-            ParsekKSC.ResolveKscLoopTurnBack("Kerbin", map, Asked(asked), out double own);
-            ParsekKSC.ResolveKscAnchoredLoopTurnBack("partner", "Kerbin", map, Asked(asked), out double anchored);
-            Assert.Equal(flightShift, own);
-            Assert.Equal(flightShift, anchored);
+            ParsekKSC.ResolveKscLoopTurnBack("Kerbin", map, Asked(asked), out BodyFixedTurn own);
+            ParsekKSC.ResolveKscAnchoredLoopTurnBack("partner", "Kerbin", map, Asked(asked), out BodyFixedTurn anchored);
+            Assert.Equal(flightShift, own.Seconds);
+            Assert.Equal(flightShift, anchored.Seconds);
         }
 
         [Theory]
@@ -245,6 +245,16 @@ namespace Parsek.Tests
                 recs[Tail], Fall(), liveUT - loopUT, conic), 6);
         }
 
+        // Where the map line draws the recorded longitude (latitude 0: a pole turn keeps it).
+        private static double LegLongitude(double lon, string[] mask, int i, BodyFixedTurn turn, LoopTurnBack turnBack,
+            string bodyName, CelestialBody body)
+        {
+            GhostTrajectoryPolylineRenderer.LegDrawPlace(0.0, lon, mask, i, turn, turnBack, bodyName, 0.0, body,
+                out double lat, out double drawn);
+            Assert.Equal(0.0, lat);
+            return drawn;
+        }
+
         [Fact]
         public void ConicSeed_ReadsNoKnob_OutsideALoopedPredictedTail()
         {
@@ -267,8 +277,8 @@ namespace Parsek.Tests
             List<IPlaybackTrajectory> trajs = AsTrajectories(Recordings());
             LoopTurnBack map = Map(Partner, 7150.0, 1150.0, trajs, units);
             Assert.Equal(1000.0, map.KnobShiftSeconds, 6);
-            Assert.Equal(6000.0, GhostPlaybackLogic.MapBodyFixedShiftSeconds(map, "Mun"), 6);
-            Assert.Equal(6000.0, map.AnchoredBodyFixedShiftFor("partner", "Mun"), 6);
+            Assert.Equal(6000.0, GhostPlaybackLogic.MapBodyFixedShiftSeconds(map, "Mun").Seconds, 6);
+            Assert.Equal(6000.0, map.AnchoredBodyFixedShiftFor("partner", "Mun").Seconds, 6);
         }
 
         [Fact]
@@ -302,16 +312,16 @@ namespace Parsek.Tests
                 Assert.Equal(0L, BitConverter.DoubleToInt64Bits(tb.KnobShiftSeconds));
                 foreach (string body in new[] { "Kerbin", "Mun", null })
                 {
-                    SameBits(tb.TurnBackOnlyFor(body), tb.BodyFixedShiftFor(body));
+                    SameBits(tb.ShiftFor(body, 0.0).Seconds, tb.BodyFixedShiftFor(body).Seconds);
                     foreach (string anchor in new[] { "partner", "ship", "nobody", null })
                     {
                         double turnBackAlone = LoopTurnBack.ResolveAnchoredShiftSeconds(
                             anchor, body, 0.0, tb.ReplayOffsetSeconds, tb.Bodies);
-                        SameBits(turnBackAlone, tb.AnchoredBodyFixedShiftFor(anchor, body));
+                        SameBits(turnBackAlone, tb.AnchoredBodyFixedShiftFor(anchor, body).Seconds);
                         SameBits(
                             string.IsNullOrEmpty(anchor) || !tb.IsActive ? 0.0 : turnBackAlone,
                             ParsekFlightGhostPositioner.RecordedAnchorTurnSeconds(tb, new AnchorPose(
-                                Vector3d.zero, Quaternion.identity, 0, anchor, anchor, body)));
+                                Vector3d.zero, Quaternion.identity, 0, anchor, anchor, body)).Seconds);
                     }
                 }
             }
@@ -351,7 +361,7 @@ namespace Parsek.Tests
 
             // The partner's own ghost: its body-fixed sample at the shifted longitude.
             Flight(Partner, liveUT, loopUT, trajs, units, out GhostPlaybackState partnerState);
-            double partnerShift = GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(partnerState, "Kerbin");
+            double partnerShift = GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(partnerState, "Kerbin").Seconds;
             Assert.Equal(wantShift, partnerShift, 6);
             Vector3d partnerPos = Surface(
                 TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(0.0, partnerShift, FakeBody()));
@@ -367,7 +377,7 @@ namespace Parsek.Tests
             Assert.True(RelativeAnchorResolver.TryResolveAnchorPose(
                 context, "partner", loopUT, new HashSet<string>(), out AnchorPose pose, out _));
             LoopTurnBack turnBack = Flight(Ship, liveUT, loopUT, trajs, units, out _);
-            double seconds = ParsekFlightGhostPositioner.RecordedAnchorTurnSeconds(turnBack, pose);
+            double seconds = ParsekFlightGhostPositioner.RecordedAnchorTurnSeconds(turnBack, pose).Seconds;
             Vector3d anchorPos = seconds == 0.0
                 ? pose.WorldPos : PlanetTurn(seconds).Apply(Vector3d.zero, pose.WorldPos);
             Vector3d shipPos = anchorPos + new Vector3d(5.0, 0.0, 0.0);

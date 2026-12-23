@@ -95,6 +95,11 @@ namespace Parsek
         /// <c>PhaseAnchorUT + n * cadence</c> and recorded time 1:1 inside the span. A zero-drift
         /// schedule, loiter cuts, an arrival hold, the launch alignment and the descent trigger each
         /// break one of the two. Pure.
+        ///
+        /// <para>Static cuts (<see cref="CarriesStaticCuts"/>) are refused too, although every
+        /// launch leaves out the same time: the overlap schedule this admits plays a member 1:1
+        /// from <c>memberStart - spanStart</c> after the launch, so a member after a cut would
+        /// run late by the cut. The per-cycle fall path reads the cuts.</para>
         /// </summary>
         internal static bool UnitHasUniformCycles(in LoopUnit unit)
         {
@@ -102,6 +107,7 @@ namespace Parsek
                 && (unit.LoiterCuts == null || unit.LoiterCuts.Count == 0)
                 && !(unit.ArrivalHoldSeconds > 0.0)
                 && !unit.LaunchHoldEngaged
+                && unit.MoonLaunch == null
                 && !unit.HasDescentTrigger;
         }
 
@@ -160,11 +166,7 @@ namespace Parsek
                     return false;
                 double effSpan = span;
                 if (schedule.TryGetLaunchTiming(cycle, out LaunchTimingEntry timing))
-                {
-                    effSpan = span - TotalCutLength(timing.Cuts) + timing.ExtensionSeconds;
-                    if (effSpan <= 0.0)
-                        effSpan = span;
-                }
+                    effSpan = EffectiveLaunchSpanSeconds(timing, span);
                 liveUT = launchUT + effSpan;
                 return true;
             }
@@ -176,7 +178,7 @@ namespace Parsek
                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
                 unit.ArrivalJointMaxWholeHoldPeriods, out double compressedSpan, out double hold,
                 unit.ArrivalTurnSource);
-            liveUT = unit.PhaseAnchorUT + cycle * cadence + compressedSpan + hold;
+            liveUT = unit.PhaseAnchorForCycle(cycle) + cycle * cadence + compressedSpan + hold;
             return !double.IsNaN(liveUT) && !double.IsInfinity(liveUT);
         }
 

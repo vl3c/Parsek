@@ -258,9 +258,9 @@ namespace Parsek.Tests.Logistics
         {
             var cell = Classify(RouteStatus.Active, hold: "Held: origin out of LiquidFuel");
             string held = LogisticsHoldPresentation.FormatHoldDetailLine(
-                "origin is out of LiquidFuel - delivers when the origin has the full amount", 50.0, Date);
+                "origin is out of LiquidFuel - delivers when the origin has enough", 50.0, Date);
             Assert.Equal(
-                "Last run held on Y1, D06, 14:05: origin is out of LiquidFuel - delivers when the origin has the full amount.",
+                "Last run held on Y1, D06, 14:05: origin is out of LiquidFuel - delivers when the origin has enough.",
                 LogisticsRoutePresentation.StatusTooltip(cell, RouteStatus.Active, held, 0, -1.0, double.NaN, false, Date));
         }
 

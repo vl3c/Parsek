@@ -294,7 +294,7 @@ namespace Parsek
             "flight",
             recalculate: RecalculateLedgerAtFlightClockCrossing,
             afterRecalculate: ApplyCrossedBuildingRowsAtFlightClockCrossing,
-            passesWithoutRecalculation: LedgerOrchestrator.ClockPassesCrewRowsOnly);
+            passesWithoutRecalculation: FlightClockPassesWithoutRecalculation);
         // Pid of the active vessel the M-A2 DiscardTree seam verb asked to leave idle
         // (0 = none). While it matches the active vessel, TryRestoreCommittedTreeForSpawnedActiveVessel
         // refuses to re-adopt that vessel's committed tree; otherwise the 1 Hz Update
@@ -444,6 +444,9 @@ namespace Parsek
             // The pair is drawn on its coast arc (CoastArc); LateUpdate rebuilds the arc from
             // the two positions it re-reads.
             public bool coastArc;
+            // A turn that tilts, when both ends take the same one: the ends then stay as recorded and
+            // the point between them is turned whole, as every read of the place turns it.
+            public BodyFixedTurn pairTurn;
             public Quaternion interpolatedRot;
             public Vector3 velocityBefore;
             public Vector3 velocityAfter;
@@ -455,6 +458,10 @@ namespace Parsek
             // Orbit fields
             public long orbitCacheKey;
             public double orbitUT;
+            // The coast lead the orbit was read with (LoopTurnBack.CoastLeadSeconds): the re-apply
+            // reads the orbit at OrbitDrawUT, and orbitUT stays the recorded UT.
+            public double orbitLeadSeconds;
+            internal double OrbitDrawUT => orbitUT + orbitLeadSeconds;
             public Vector3d orbitContinuityOffset;
             public bool hasOrbitContinuityOffset;
             public double orbitContinuityAnchorUT;
@@ -808,7 +815,8 @@ namespace Parsek
         internal FlightRecorder pendingSplitRecorder;
         internal DeferredSplitCheckTrigger pendingDeferredSplitCheckTrigger;
         // True from HandleJointBreakDeferredCheck's coroutine start until its finally: that
-        // coroutine owns the decouple captures, so no flush feeds them a second time.
+        // coroutine owns the decouple captures, so no flush feeds them a second time. A scene exit
+        // finishes it first (CompleteDeferredSplitBeforeSceneExit): it would never run otherwise.
         internal bool deferredJointBreakCheckInFlight;
         internal double pendingSplitTriggerUT = double.NaN;
         // Vessel PIDs that existed before a joint break (for filtering pre-existing vessels)
@@ -1101,8 +1109,12 @@ namespace Parsek
         void OnVesselsUndocking(Vessel oldVessel, Vessel newVessel) =>
             SplitBrancher.OnVesselsUndocking(oldVessel, newVessel);
         // Always subscribed: a decouple of the post-switch watched vessel while nothing records.
-        private void OnDecoupleNewVesselForPostSwitchWatch(Vessel originalVessel, Vessel newVessel) =>
+        // And a piece off any ship: a recorded ship is not lost while a piece of it stands.
+        private void OnDecoupleNewVesselForPostSwitchWatch(Vessel originalVessel, Vessel newVessel)
+        {
+            policy?.ShipLosses.NotePieceSplit(originalVessel, newVessel);
             PostSwitchAutoRecorder.OnDecoupleNewVesselForPostSwitchWatch(originalVessel, newVessel);
+        }
         private void OnDecoupleNewVesselDuringSplitCheck(Vessel originalVessel, Vessel newVessel) =>
             SplitBrancher.OnDecoupleNewVesselDuringSplitCheck(originalVessel, newVessel);
 
@@ -1981,6 +1993,7 @@ namespace Parsek
             // transient reset clears a parked split recorder and the tree is finalized.
             if (activeTree != null && !restoringActiveTree)
             {
+                SplitBrancher.CompleteDeferredSplitBeforeSceneExit("OnSceneChangeRequested:" + scene);
                 SplitBrancher.FlushPendingSplits("OnSceneChangeRequested:" + scene);
 
                 // A rewind point authored in the last frame (by the flush above, or by the flush
@@ -2267,7 +2280,8 @@ namespace Parsek
         /// <summary>The launch cut the engine draws <paramref name="index"/> with, for a far-watch read
         /// with no ghost state (the copy is not drawn), which would else miss its shift.</summary>
         internal LaunchCutClock LaunchCutForFarWatch(int index, Recording rec)
-            => GhostPlaybackLogic.ResolveLaunchCutOf(index, rec != null ? rec.LoopSyncParentIdx : -1, cachedLoopUnits);
+            => GhostPlaybackLogic.ResolveLaunchCutOf(index, rec != null ? rec.LoopSyncParentIdx : -1, cachedLoopUnits,
+                () => Planetarium.GetUniversalTime());
 
         internal GhostPlaybackState WatchedGhostStateForFarWatch(int index)
         {
@@ -2384,7 +2398,10 @@ namespace Parsek
             // rewind removes or holds it (todo REWIND-RESTORED-WORLD-PHASE-3 part B). A docking
             // absorption is no departure.
             if (v != null && !IsDockAbsorption(v.persistentId))
+            {
+                policy?.ShipLosses.NoteVesselEnding(v);
                 ParsekScenario.NoteUnrecordedVesselDestroyed(v, "destroyed-in-flight");
+            }
 
             // EVA-construction pocket: a DroppedPart/Debris vessel removed because its
             // part was picked up into an inventory is a deliberate disassembly, not a loss.
@@ -2759,6 +2776,9 @@ namespace Parsek
                 Log($"Crew swap on flight ready: {swapResult} crew swapped out of active vessel");
             else if (CrewReservationManager.CrewReplacements.Count > 0)
                 Log($"Crew swap on flight ready: 0 swapped ({CrewReservationManager.CrewReplacements.Count} reservations exist but no matches on active vessel)");
+
+            // After every step that can restore, start or change something on the active vessel.
+            PostSwitchAutoRecorder.ArmPostSwitchAutoRecordAtFlightReady();
 
             var committed = RecordingStore.CommittedRecordings;
             Log($"Timeline has {committed.Count} committed recording(s)");
@@ -3793,6 +3813,8 @@ namespace Parsek
 
         /// <summary>The far watch changed its held camera frame with the view kept: the roll eases.</summary>
         internal void ArmWatchCameraRollForFarWatch(string context) => watchMode?.ArmWatchCameraRoll(context);
+        internal void ArmWatchCameraRollForFarWatch(string context, Vector3 fromForward, Vector3 fromUp, float seconds)
+            => watchMode?.ArmWatchCameraRoll(context, fromForward, fromUp, seconds);
         internal int WatchedRecordingIndexForDiagnostics => watchMode != null
             ? watchMode.WatchedRecordingIndex
             : -1;
@@ -3939,7 +3961,8 @@ namespace Parsek
                 && activeVessel != null
                 && activeVessel.mapObject != null)
             {
-                PlanetariumCamera.fetch.SetTarget(activeVessel.mapObject);
+                MapCameraZoom.SetTargetKeepingZoom(
+                    PlanetariumCamera.fetch, activeVessel.mapObject, "watch-cleanup-guard");
                 ParsekLog.Verbose("GhostMap",
                     $"Watch cleanup guard: PlanetariumCamera retargeted to active vessel '{activeVessel.vesselName}' before {cleanupContext}");
                 return;

@@ -72,16 +72,22 @@ namespace Parsek
             if (els == null || string.IsNullOrEmpty(routeId))
                 return new List<StructureStep>();
 
-            // The run's debit, keyed by RouteCycleId, folded into its Sent row below.
+            // What the origin paid over the run (one debit row per stop it paid at), keyed by
+            // RouteCycleId, folded into the run's Sent row below.
             var debitByRun = new Dictionary<string, RouteEvent>(StringComparer.Ordinal);
+            var fuelByRun = new Dictionary<string, RouteEvent>(StringComparer.Ordinal);
             for (int i = 0; i < els.Count; i++)
             {
                 RouteEvent d = els[i];
                 if (d != null && d.Type == RouteEventType.RouteCargoDebited
                     && !string.IsNullOrEmpty(d.RouteCycleId)
-                    && string.Equals(d.RouteId, routeId, StringComparison.Ordinal)
-                    && !debitByRun.ContainsKey(d.RouteCycleId))
-                    debitByRun[d.RouteCycleId] = d;
+                    && string.Equals(d.RouteId, routeId, StringComparison.Ordinal))
+                    debitByRun[d.RouteCycleId] = debitByRun.TryGetValue(d.RouteCycleId, out RouteEvent paid)
+                        ? SumDebits(paid, d) : d;
+                else if (d != null && d.Type == RouteEventType.RouteFuelDebited
+                    && !string.IsNullOrEmpty(d.RouteCycleId)
+                    && string.Equals(d.RouteId, routeId, StringComparison.Ordinal))
+                    fuelByRun[d.RouteCycleId] = d;
             }
 
             CatchUpRuns[] catchUps = FindSummarizedCatchUps(els, routeId, out List<CatchUpRuns> summaries);
@@ -125,12 +131,15 @@ namespace Parsek
                 {
                     case RouteEventType.RouteDispatched:
                     {
-                        RouteEvent debit = null;
+                        RouteEvent debit = null, fuel = null;
                         if (!string.IsNullOrEmpty(a.RouteCycleId))
+                        {
                             debitByRun.TryGetValue(a.RouteCycleId, out debit);
+                            fuelByRun.TryGetValue(a.RouteCycleId, out fuel);
+                        }
                         step = Row(a.HistoryUT, StructureStepKind.Launch,
                             RunPrefix(runOrdinal, a.RouteCycleId) + (a.RouteSendOnce ? "Sent once" : "Sent")
-                                + SentCostSuffix(debit),
+                                + SentCostSuffix(debit) + ExtraFuelSuffix(fuel),
                             Or(originPlace), Or(originVessel));
                         break;
                     }
@@ -204,8 +213,34 @@ namespace Parsek
             return result;
         }
 
+        // Two debits of one run as one row, for the cost text only.
+        private static RouteEvent SumDebits(RouteEvent a, RouteEvent b)
+        {
+            var sum = new RouteEvent
+            {
+                Type = a.Type,
+                RouteOriginVesselPid = a.RouteOriginVesselPid != 0u ? a.RouteOriginVesselPid : b.RouteOriginVesselPid,
+                RouteResourceManifest = new Dictionary<string, double>(StringComparer.Ordinal),
+                RouteInventoryManifest = new List<InventoryPayloadItem>(),
+            };
+            foreach (RouteEvent e in new[] { a, b })
+            {
+                if (e.RouteOriginVesselPid == 0u)
+                    continue;
+                if (e.RouteResourceManifest != null)
+                    foreach (KeyValuePair<string, double> kv in e.RouteResourceManifest)
+                    {
+                        sum.RouteResourceManifest.TryGetValue(kv.Key, out double before);
+                        sum.RouteResourceManifest[kv.Key] = before + kv.Value;
+                    }
+                if (e.RouteInventoryManifest != null)
+                    sum.RouteInventoryManifest.AddRange(e.RouteInventoryManifest);
+            }
+            return sum;
+        }
+
         /// <summary>
-        /// What a run's launch took from its origin vessel, from its RouteCargoDebited row:
+        /// What a run took from its origin vessel, from its RouteCargoDebited rows:
         /// ", cost 257.8 LiquidFuel, 315.1 Oxidizer", or "" when it took nothing. Cargo is
         /// shown only for a debit taken from an origin VESSEL (the row carries its pid): a
         /// legacy row's manifest is one nothing removed, so it is not a cost. A Space Center
@@ -220,7 +255,15 @@ namespace Parsek
             return string.IsNullOrEmpty(cargo) ? "" : ", cost " + cargo;
         }
 
-        // The cargo a launch took from its origin vessel; null when it took nothing.
+        /// <summary>What a run that circled burned on top of its recorded flight, from its
+        /// RouteFuelDebited row: ", extra fuel 1.2 LiquidFuel, 1.5 Oxidizer", or "".</summary>
+        internal static string ExtraFuelSuffix(RouteEvent fuel)
+        {
+            string burned = fuel == null ? null : DebitedCargo(fuel.RouteResourceManifest, null);
+            return string.IsNullOrEmpty(burned) ? "" : ", extra fuel " + burned;
+        }
+
+        // The cargo a run took from its origin vessel; null when it took nothing.
         private static string DebitedCargo(
             IReadOnlyDictionary<string, double> resources, List<InventoryPayloadItem> inventory)
         {
@@ -233,7 +276,7 @@ namespace Parsek
                         taken.Add(kv.Value.ToString("F1", IC) + " " + kv.Key);
                 }
             }
-            int parts = inventory?.Count ?? 0;
+            int parts = InventoryPayloadItem.CountUnits(inventory);
             if (parts > 0)
                 taken.Add(parts.ToString(IC) + (parts == 1 ? " stored part" : " stored parts"));
             return taken.Count == 0 ? null : string.Join(", ", taken.ToArray());
@@ -435,7 +478,7 @@ namespace Parsek
             {
                 text = null;
             }
-            int parts = inventory?.Count ?? 0;
+            int parts = InventoryPayloadItem.CountUnits(inventory);
             if (parts > 0)
             {
                 string partsText = parts.ToString(IC) + (parts == 1 ? " stored part" : " stored parts");

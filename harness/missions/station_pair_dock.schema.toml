@@ -268,3 +268,117 @@ min = 0.0
 required = false
 type = "number"
 min = 0.0
+
+# The two seam transfers' unit caps (the seam's amount=); absent or 0 = fill the part.
+[params.transferAmount]
+required = false
+type = "number"
+min = 0.0
+
+[params.secondTransferAmount]
+required = false
+type = "number"
+min = 0.0
+
+# The third leg's other shapes; a flight takes at most one of them or redockSecondTarget.
+# redockFirstTarget: legs 1 and 2 both dock with the first station, leg 3 with the second
+# (lane RDK-3). returnToFirstTarget: leg 3 docks with the first station again (STY-0).
+# redockFromStation: the second station, switched to, docks with the tug (RDK-4).
+[params.redockFirstTarget]
+required = false
+type = "bool"
+
+[params.returnToFirstTarget]
+required = false
+type = "bool"
+
+[params.redockFromStation]
+required = false
+type = "bool"
+
+# returnToFirstTarget only: the vessel leg 3 flies to instead of the first station (STY-1).
+[params.thirdTargetName]
+required = false
+type = "string"
+
+# returnToFirstTarget only: stayLaps laps docked at the second station on rails, and the
+# one-lap phasing return. returnDirectMeters: within it the tug docks at once, no return
+# lap. returnMaxMissMeters: the largest predicted miss the lap is flown with.
+# returnFront*: the flight to the point in front of the port before the docking autopilot
+# is engaged (its distance out, the closest pass to the port, the top speed, the give-up).
+# returnStall*: the return dock's stall watch (band, seconds). The burns'
+# alignment, thrust and budgets are the phasing* keys.
+[params.stayLaps]
+required = false
+type = "number"
+min = 0.0
+
+[params.stayTimeoutSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.returnMinSeparationMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.returnDirectMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.returnCutLeadSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.returnToleranceMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.returnMaxMissMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.returnArriveLeadSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.returnCoastTimeoutSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.returnFrontDistanceMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.returnFrontClearanceMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.returnFrontSpeedMetersPerSec]
+required = false
+type = "number"
+min = 0.0
+
+[params.returnFrontTimeoutSeconds]
+required = false
+type = "number"
+min = 0.0
+
+[params.returnStallMeters]
+required = false
+type = "number"
+min = 0.0
+
+[params.returnStallSeconds]
+required = false
+type = "number"
+min = 0.0

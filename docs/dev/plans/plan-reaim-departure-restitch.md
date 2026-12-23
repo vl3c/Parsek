@@ -237,7 +237,7 @@ order: `no-transfer-member`, `not-heliocentric`, `solar-park`, `launch-moon`, `l
 | Dock, undock or station at the launch planet; a supply route loading there | declined, `launch-station` | the live station is where it is. Cargo and delivery are untouched. A route that loads on the pad turns like any mission. Every dock and undock counts, a partner recorded in the mission's own tree too (a depot joins the tree as a background member, interbody-route), so a craft that turns round and docks with its own lander in Kerbin orbit declines as well; telling the two apart is a later refinement |
 | Pass by a moon of the launch planet before leaving, or a mission whose FIRST recording starts at a moon | declined, `launch-moon` (eve-orbit and eve-gilly: 54 minutes in the Mun's SOI) | the moon would not be there after a turn; it is not there in today's loop either, whose windows do not wait for it. The rule reads the mission's launch body: the transfer row of a moon launch with a kept Kerbin parking orbit says Kerbin |
 | Mission leaving a solar park | declined, `solar-park` | that path already meets the live launch planet (duna-park) |
-| Launch from a moon | straight from the moon: not re-aimed today, refused by the single-hop guard (`ReaimClassifier.cs:203`). With a kept Kerbin parking orbit: re-aimed today, with the moon up to 41 (Minmus) or 9.8 (Mun) of its SOI radii out of place; declined here, `launch-moon` | belongs to S5, `plan-reaim-moon-launch.md` |
+| Launch from a moon | aimed by its own launch timing (`Reaim/MoonLaunchTiming.cs`: each window's copy leaves when the moon is back in place, one launch per window), with no launch hold and no early second copy; declined here, `launch-moon` | belongs to S5, `plan-reaim-moon-launch.md` |
 | Moon-to-moon loops | declined, `not-heliocentric` | owner ruling: no per-leg solve inside moon systems |
 | Mission whose recordings never touch the launch planet's air or ground (its selection starts in orbit) | declined, `launch-orbit-only` | playback then draws its burn points where they were in space (the loop turn-back), not over the turned ground, so they would sit psiD off the turned orbits |
 | Launch planet that does not turn, or whose day is over 100,000 s | declined, `launch-day` | Moho's day is 1.21 million s: up to 14 days standing at the SOI edge. Kerbin, Duna and Eve pass |
@@ -260,14 +260,14 @@ earlier than today (below).
 |---|---|---|
 | Kerbin to Duna | today: 84,000 km jump, escape 81 degrees off. After: no jump, 1 degree | 161 degrees off -> under 1 |
 | Kerbin to Eve, tilted Eve 3 landing | 129 degrees off -> no jump, under 1; 1 in mid-course | 30 -> under 1; 2 in mid-course |
-| Kerbin to Eve past the Mun | unchanged at Kerbin (`launch-moon`): the jump stays | the same |
+| Kerbin to Eve past the Mun | never turned (`launch-moon`): the jump stays, at the departure and no longer hours before it | the same |
 | Kerbin to Moho | 104 -> no jump, under 1; 7 in mid-course | 68 -> 12, one arc |
 | Kerbin to Eeloo | 169 -> no jump, under 1; 12 in mid-course | 52 -> under 1; 3 in mid-course |
 | Kerbin to Dres | 119 -> no jump, under 1; 4 in mid-course | 87 -> under 1; 4 in mid-course |
 
 Rules in plain words:
 
-- A looped ship never jumps when it leaves its planet, or that window looks exactly as it does now.
+- A looped ship never jumps when it leaves its planet, or that window jumps once, when it leaves.
 - It always starts from the pad it was launched from.
 - The time it reaches the other planet does not move, and a dock and its delivery keep their instants.
 - A turned landing can come a few minutes earlier: turning both ends in one solve changes the arrival's
@@ -287,8 +287,11 @@ a burn of the last minute after the wait, the turn (psiD) off its path. 60 s is 
 may run between two refreshes, so the line and the icon stay lit; a wait
 moved under 30 s from the exit by such a burn may blink there above about 60x warp. Measured on seven flights, windows 0
 to 3 (`DepartureHoldSeamTests`): 0.997 to 1.000 spheres from the planet through the whole wait, one
-crossing, at D_k, with a gap of at most 1.5 km. A window that does not turn keeps the old clock bit for
-bit, its jump at the start of its own wait included.
+crossing, at D_k, with a gap of at most 1.5 km. Since 2026-12-23 the wait is the unit's, turned or not
+(todo REAIM-UNTURNED-WAIT-LEAVES-PLANET, its own commit, the owner's word open): a launch-held flight
+that may not turn (eve-orbit, eve-gilly, duna-park) also waits beside its planet and jumps once, at D_k.
+A unit whose last minute has no orbit to wait on waits on the exit, as before; launch and arrival
+instants are the same in every case.
 
 ## 8. Build steps
 

@@ -1,0 +1,97 @@
+version = 2
+recordingSchemaGeneration = 4
+recordingId = 6ea7ba4b15fe45ff8abe39e3fc40365f
+sidecarEpoch = 3
+sectionAuthoritative = True
+TRACK_SECTION
+{
+	env = 2
+	ref = 2
+	startUT = 8812.83218750735
+	endUT = 16825.832187507353
+	sampleRate = 0
+	src = 2
+	ORBIT_SEGMENT
+	{
+		startUT = 8812.83218750735
+		endUT = 16825.832187507353
+		inc = 0.088536057059660472
+		ecc = 0.0099149525828651826
+		sma = 699814.66594946408
+		lan = 136.32986477809459
+		argPe = 180.91243844395115
+		mna = 3.73720406002561
+		epoch = 8812.83218750735
+		body = Kerbin
+		isPredicted = False
+	}
+}
+TRACK_SECTION
+{
+	env = 2
+	ref = 2
+	startUT = 16825.832187507353
+	endUT = 16845.032187507422
+	sampleRate = 0
+	src = 2
+	ORBIT_SEGMENT
+	{
+		startUT = 16825.832187507353
+		endUT = 16845.032187507422
+		inc = 0.088536057059660472
+		ecc = 0.0099149525828651826
+		sma = 699814.66594946408
+		lan = 136.32986477809459
+		argPe = 180.91243844395115
+		mna = 3.73720406002561
+		epoch = 8812.83218750735
+		body = Kerbin
+		isPredicted = False
+	}
+}
+TRACK_SECTION
+{
+	env = 2
+	ref = 2
+	startUT = 16845.032187507422
+	endUT = 16847.532187507386
+	sampleRate = 0
+	src = 2
+	ORBIT_SEGMENT
+	{
+		startUT = 16845.032187507422
+		endUT = 16847.532187507386
+		inc = 0.088536057059660472
+		ecc = 0.0099149525828651826
+		sma = 699814.66594946408
+		lan = 136.32986477809459
+		argPe = 180.91243844395115
+		mna = 3.73720406002561
+		epoch = 8812.83218750735
+		body = Kerbin
+		isPredicted = False
+	}
+}
+TRACK_SECTION
+{
+	env = 2
+	ref = 2
+	startUT = 16847.532187507386
+	endUT = 16849.972187507439
+	sampleRate = 0
+	src = 2
+	ORBIT_SEGMENT
+	{
+		startUT = 16847.532187507386
+		endUT = 16849.972187507439
+		inc = 0.088536057059660472
+		ecc = 0.0099149525828651826
+		sma = 699814.66594946408
+		lan = 136.32986477809459
+		argPe = 180.91243844395115
+		mna = 3.73720406002561
+		epoch = 8812.83218750735
+		body = Kerbin
+		isPredicted = False
+	}
+}

@@ -78,8 +78,9 @@ namespace Parsek
         /// station (the origin's, a middle stop's), logged and ignored instead of making the
         /// state <see cref="StationLockState.MultipleStations"/>.</summary>
         public int IgnoredDockCount;
-        /// <summary>Route focus only: true when <see cref="Dock"/> holds the destination dock the
-        /// lock chose by the route's dock UT (lock plan gap 9).</summary>
+        /// <summary>Route focus only: true when <see cref="Dock"/> holds the dock the reading
+        /// chose by the route's dock UT (lock plan gap 9): the destination's, or on the reading of
+        /// a later dock (<see cref="StationOriginLock.ReadDock"/>) that one.</summary>
         public bool HaveDock;
         /// <summary>Route focus only: the destination dock the lock chose (its branch point id,
         /// carrier and UT), in the tree or out of it. The station approach plan docks there
@@ -356,9 +357,11 @@ namespace Parsek
         /// since the lead may run back over earlier members (the same ship's earlier chain pieces)
         /// that are drawn on their own clock. The schedule's tolerance and the approach's ramp
         /// then read the same lead, so the tolerance never admits a leftover the shorter ramp
-        /// cannot absorb. Unchanged when there is no such dock, its member has no window, or the
-        /// window starts at or after <paramref name="meetingUT"/>. Pure apart from the installed
-        /// link rule.
+        /// cannot absorb. A <paramref name="meetingUT"/> outside that window (an earlier pass by an
+        /// earlier chain piece, or a piece after the dock) is not the meeting the ship ramps to: the
+        /// lead is then cut at the docking member's own one, the plan's (the start of its approach
+        /// run, else the dock). Unchanged when there is no such dock, its member has no window, or
+        /// its meeting leaves no stretch inside the window. Pure apart from the installed link rule.
         /// </summary>
         internal static double ClipLeadToCarrierWindow(
             double leadSeconds, double meetingUT, in StationMeetingCandidate candidate,
@@ -370,9 +373,14 @@ namespace Parsek
                 || windows == null || committed == null)
                 return leadSeconds;
             string carrierId = null;
+            double dockUT = double.NaN;
             for (int i = 0; i < docks.Count && carrierId == null; i++)
-                if (IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i]))
-                    carrierId = docks[i].Carrier?.RecordingId;
+            {
+                if (!IsSameStation(candidate.StationPid, candidate.StationGuid, docks[i]))
+                    continue;
+                carrierId = docks[i].Carrier?.RecordingId;
+                dockUT = docks[i].UT;
+            }
             if (string.IsNullOrEmpty(carrierId))
                 return leadSeconds;
             foreach (var kv in windows)
@@ -382,7 +390,17 @@ namespace Parsek
                 Recording rec = committed[kv.Key];
                 if (rec == null || !string.Equals(rec.RecordingId, carrierId, StringComparison.Ordinal))
                     continue;
-                double own = meetingUT - kv.Value.StartUT;
+                GhostPlaybackLogic.LoopUnit.MemberWindow win = kv.Value;
+                double carrierMeetingUT = meetingUT;
+                if (meetingUT <= win.StartUT || meetingUT > win.EndUT)
+                {
+                    double dockedUT = Math.Min(dockUT, win.EndUT);
+                    carrierMeetingUT = StationApproachPlanBuilder.FindApproachRun(
+                            rec, win, candidate.StationPid, candidate.StationGuid, dockedUT, out int first, out _)
+                        ? Math.Max(rec.TrackSections[first].startUT, win.StartUT)
+                        : dockedUT;
+                }
+                double own = carrierMeetingUT - win.StartUT;
                 return own > 0.0 && own < leadSeconds ? own : leadSeconds;
             }
             return leadSeconds;
@@ -703,7 +721,12 @@ namespace Parsek
                 && (!a.HasVelocity
                     || (a.InertialVelocity.x == b.InertialVelocity.x
                         && a.InertialVelocity.y == b.InertialVelocity.y
-                        && a.InertialVelocity.z == b.InertialVelocity.z));
+                        && a.InertialVelocity.z == b.InertialVelocity.z))
+                && a.HasSettledVelocity == b.HasSettledVelocity
+                && (!a.HasSettledVelocity
+                    || (a.SettledVelocity.x == b.SettledVelocity.x
+                        && a.SettledVelocity.y == b.SettledVelocity.y
+                        && a.SettledVelocity.z == b.SettledVelocity.z));
         }
 
         private static bool SameElements(in OrbitSegment a, in OrbitSegment b)

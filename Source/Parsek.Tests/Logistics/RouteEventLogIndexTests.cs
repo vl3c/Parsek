@@ -15,7 +15,7 @@ namespace Parsek.Tests.Logistics
     /// <see cref="RouteEventLog.RowsForCycle"/> return exactly the rows a full scan of
     /// <see cref="RouteEventLog.Events"/> filtered by ordinal route id (and cycle id) returns,
     /// in the same order, and <see cref="RouteEventLog.IndexMatchesFullScanForTesting"/> agrees.
-    /// Every replay guard and deficit read filters its rows by route and cycle itself, so equal
+    /// Every replay guard and cargo read filters its rows by route and cycle itself, so equal
     /// rows in equal order is what makes it decide exactly as the full scan did.
     /// </summary>
     [Collection("Sequential")]
@@ -221,7 +221,7 @@ namespace Parsek.Tests.Logistics
             Assert.False(RouteOrchestrator.IsPickupAlreadyLogged("route-b", "cycle-3", 2));
         }
 
-        // catches: the per-cycle supply deficit or the open-hold-episode walk deciding
+        // catches: what a run has aboard, or the open-hold-episode walk, deciding
         // differently on the index's rows than on the whole log (a row of the cycle missing
         // from the index, or rows handed over out of log order, which both walks use to break
         // Sequence and UT ties).
@@ -230,7 +230,7 @@ namespace Parsek.Tests.Logistics
         [InlineData(12)]
         [InlineData(13)]
         [InlineData(14)]
-        public void DeficitAndHoldReads_DecideTheSameOnTheIndexRows(int seed)
+        public void AboardAndHoldReads_DecideTheSameOnTheIndexRows(int seed)
         {
             var rng = new Random(seed);
             const string LF = "LiquidFuel";
@@ -268,7 +268,7 @@ namespace Parsek.Tests.Logistics
                 RouteEventLog.Add(e);
             }
 
-            int deficits = 0, held = 0;
+            int runsWithCargo = 0, held = 0;
             foreach (string routeId in RouteIds.Take(2))
             {
                 var route = new Route
@@ -282,13 +282,14 @@ namespace Parsek.Tests.Logistics
                 };
                 foreach (string cycleId in CycleIds.Skip(2))
                 {
-                    for (int seq = 0; seq <= 12; seq++)
+                    RouteRunCargo full = RouteRunCargo.FromRows(route, cycleId, RouteEventLog.Events);
+                    RouteRunCargo indexed = RouteRunCargo.FromRows(
+                        route, cycleId, RouteEventLog.RowsForCycle(routeId, cycleId));
+                    for (int stop = 0; stop < 2; stop++)
                     {
-                        var full = RouteOrchestrator.ComputeCycleSupplyDeficit(route, cycleId, seq, RouteEventLog.Events);
-                        var indexed = RouteOrchestrator.ComputeCycleSupplyDeficit(
-                            route, cycleId, seq, RouteEventLog.RowsForCycle(routeId, cycleId));
-                        Assert.Equal(full.OrderBy(kv => kv.Key), indexed.OrderBy(kv => kv.Key));
-                        if (full.Count > 0) deficits++;
+                        double aboard = full.AboardAt(LF, isPart: false, stop);
+                        Assert.Equal(aboard, indexed.AboardAt(LF, isPart: false, stop));
+                        if (aboard > 0.0) runsWithCargo++;
                     }
                 }
                 foreach (var kind in kinds)
@@ -304,7 +305,7 @@ namespace Parsek.Tests.Logistics
                     }
                 }
             }
-            Assert.True(deficits > 0, "the random log produced no supply deficit to compare");
+            Assert.True(runsWithCargo > 0, "the random log produced no run with cargo aboard to compare");
             Assert.True(held > 0, "the random log produced no recorded hold reason to compare");
         }
 
@@ -317,7 +318,8 @@ namespace Parsek.Tests.Logistics
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", ".."));
             string Read(string rel) => SourceScanText.StripCSharpComments(SourceScanText.ReadSourceText(System.IO.Path.Combine(root, rel)));
             string delivery = Read("Source/Parsek/Logistics/RouteOrchestrator.Delivery.cs");
-            Assert.Contains("stopIndex * SeqStride + 3, RouteEventLog.RowsForCycle(route.Id, cycleId));", delivery);
+            Assert.Contains("RouteRunCargo.FromRows(route, cycleId, RouteEventLog.RowsForCycle(route.Id, cycleId));",
+                System.Text.RegularExpressions.Regex.Replace(delivery, @"\(\s+", "("));
             Assert.Equal(3, CountOf(delivery, "RouteEventLog.RowsForCycle(routeId, cycleId);"));
             Assert.Contains("RouteEventLog.RowsForCycle(route.Id, cycleId);", delivery);
             Assert.DoesNotContain("= RouteEventLog.Events;", delivery);

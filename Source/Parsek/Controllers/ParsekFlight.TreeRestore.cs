@@ -578,7 +578,7 @@ namespace Parsek
                 {
                     StartRecording(suppressStartScreenMessage: true);
                     if (IsRecording)
-                        Log("Auto-record started (quickload into a discarded flight)");
+                        Log("Auto-record started (the loaded flight's own recording was discarded or is held)");
                     return IsRecording;
                 });
         }
@@ -2386,6 +2386,48 @@ namespace Parsek
                 $"whose recorded data runs past the live clock " +
                 $"ut={liveUT.ToString("F2", CultureInfo.InvariantCulture)} (the vessel is behind its own " +
                 "recorded future; resuming would record over it)");
+        }
+
+        /// <summary>
+        /// Owner ruling Q1b at a dock, claw grab or boarding: the merge partner is a vessel of
+        /// <paramref name="tree"/> whose recording already ended in a prediction (it is no
+        /// background member any more). Resolves that leaf for either merge vessel
+        /// (<paramref name="pidA"/>, <paramref name="pidB"/>; the launch guid
+        /// <paramref name="guid"/> only for <paramref name="guidPid"/>), drops its prediction
+        /// with the coast-keep rule read from <paramref name="liveVessel"/> (the merged vessel,
+        /// null for none), and returns its id, for the merge to end it as its second parent.
+        /// Null (nothing changed) when no such leaf exists. Logs one line when it took one over.
+        /// </summary>
+        internal static string TakeOverPredictedMergePartnerLeaf(
+            RecordingTree tree, uint pidA, uint pidB, uint guidPid, string guid,
+            Vessel liveVessel, double mergeUT, string context)
+        {
+            if (tree?.Recordings == null)
+                return null;
+            string leafId = null;
+            uint leafPid = 0u;
+            uint[] pids = { pidA, pidB };
+            for (int i = 0; i < pids.Length && leafId == null; i++)
+            {
+                if (pids[i] == 0u)
+                    continue;
+                leafId = PredictedTakeoverLeaf.ResolveInTree(
+                    tree, pids[i], pids[i] == guidPid ? guid : null);
+                leafPid = pids[i];
+            }
+            if (leafId == null || !tree.Recordings.TryGetValue(leafId, out Recording leaf) || leaf == null)
+                return null;
+            if (string.Equals(leafId, tree.ActiveRecordingId, StringComparison.Ordinal))
+                return null;
+
+            DropPredictedEndingForLiveTakeover(leaf, liveVessel, mergeUT, "MergeBranch." + context);
+            ParsekLog.Info("Flight",
+                string.Format(CultureInfo.InvariantCulture,
+                    "Merge partner flown again: {0} joins predicted leaf '{1}' pid={2} tree={3} at ut={4} " +
+                    "as the second parent (owner ruling Q1b)",
+                    context ?? "(none)", leafId, leafPid, tree.Id ?? "(null)",
+                    mergeUT.ToString("F2", CultureInfo.InvariantCulture)));
+            return leafId;
         }
 
         /// <summary>

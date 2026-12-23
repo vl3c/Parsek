@@ -82,6 +82,9 @@ namespace Parsek.Logistics
                 LaunchUT = route.LadderBaseUT,
                 Rung = route.LadderBaseRung,
                 Laps = route.LadderBaseLaps,
+                CoastLapSeconds = route.LadderBaseCoastLapSeconds,
+                Later = route.LadderBaseWaits,
+                Circling = route.LadderBaseCircling,
             };
         }
 
@@ -107,7 +110,7 @@ namespace Parsek.Logistics
             droppedFutureBase = false;
             if (route == null)
                 return default;
-            bool utUsable = !double.IsNaN(currentUT) && !double.IsInfinity(currentUT) && currentUT > 0.0;
+            bool utUsable = IsUsableUT(currentUT);
             if (route.HasLadderBase)
             {
                 bool future = route.LadderBaseRung != 0 && utUsable
@@ -141,6 +144,7 @@ namespace Parsek.Logistics
                         LaunchUT = launch,
                         Rung = 1,
                         Laps = 0,
+                        Derived = true,
                     };
                 }
                 source = BaseSource.StampedVirtual;
@@ -156,8 +160,14 @@ namespace Parsek.Logistics
                 LaunchUT = currentUT,
                 Rung = 0,
                 Laps = 0,
+                Derived = true,
             };
         }
+
+        /// <summary>False for a UT that is no clock reading: NaN, infinite, or the 0 of a cold
+        /// load. Pure.</summary>
+        internal static bool IsUsableUT(double ut)
+            => !double.IsNaN(ut) && !double.IsInfinity(ut) && ut > 0.0;
 
         /// <summary>
         /// What a tick on a ladder unit records on its route (4.6 item 4): the base is the launch
@@ -186,13 +196,21 @@ namespace Parsek.Logistics
                 long cycle = Math.Max(schedule.LadderFirstCycle, Math.Min(newest.Cycle, cap));
                 if (cycle != newest.Cycle && !schedule.TryGetLadderLaunch(cycle, out newest))
                     return false;
+                // A circling this build could not fly stays the run's.
+                StationLadderBase built = schedule.LadderBuiltBase;
+                bool sameRun = built.Set && built.Cycle == newest.Cycle;
+                bool notFlown = sameRun && built.Circling != null && newest.Circling == null;
+                bool backNotFlown = sameRun && newest.CirclingBack == null && StationLadder.ReadCirclingBack(built.Later) != null;
                 recordBase = new StationLadderBase
                 {
                     Set = true,
                     Cycle = newest.Cycle,
                     LaunchUT = newest.LaunchUT,
-                    Rung = newest.Rung,
+                    Rung = notFlown ? built.Rung : newest.Rung,
                     Laps = newest.Laps,
+                    CoastLapSeconds = newest.CoastLapSeconds,
+                    Later = backNotFlown ? built.Later : newest.Later,
+                    Circling = notFlown ? built.Circling : newest.Circling,
                 };
             }
             else

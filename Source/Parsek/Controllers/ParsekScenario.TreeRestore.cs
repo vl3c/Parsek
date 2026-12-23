@@ -12,6 +12,11 @@ namespace Parsek
     // context the restore arms.
     public partial class ParsekScenario
     {
+        /// <summary>
+        /// Returns true if a RECORDING_TREE ConfigNode represents an active (in-flight)
+        /// tree written by <c>SaveActiveTreeIfAny</c>, distinguished by the
+        /// <c>isActive=True</c> key.
+        /// </summary>
         internal static bool IsActiveTreeNode(ConfigNode treeNode)
         {
             if (treeNode == null) return false;
@@ -35,7 +40,8 @@ namespace Parsek
 
         internal static bool TryRestorePendingTreeNode(
             ConfigNode node,
-            bool activeTreeRestoredFromSave = false)
+            bool activeTreeRestoredFromSave = false,
+            EarlyLoadKind earlyLoadKind = EarlyLoadKind.InSession)
         {
             if (node == null) return false;
             if (RewindContext.IsRewinding)
@@ -109,6 +115,12 @@ namespace Parsek
             // would come back as an empty shell to merge or auto-commit.
             if (TryDeclineDiscardedPendingTree(tree))
                 return false;
+            if (TryDeclineParkedCopyOfSetAsideTree(tree, earlyLoadKind, active: false, loadedSceneIsFlight: false))
+                return false;
+            // No flight without its root: held beside the session, not dropped from the save.
+            if (TryHoldFlightWithUnreadableRoot(
+                    pendingNode, tree, InertRecordingTrees.HeldPendingKind, earlyLoadKind, loadedSceneIsFlight: false))
+                return false;
 
             int droppedHydrationFailures = DropFailedSidecarHydrationRecordings(
                 tree,
@@ -149,21 +161,6 @@ namespace Parsek
             return true;
         }
 
-        /// <summary>
-        /// Attempts to restore an active (in-flight) recording tree from the save node
-        /// into the pending-limbo slot. Called from OnLoad immediately after settings
-        /// persistence and before revert detection, so the revert-detection logic can
-        /// decide whether to restore-and-resume (quickload) or finalize-and-commit
-        /// (real revert).
-        ///
-        /// <para>Skipped when rewinding — <see cref="RewindContext.IsRewinding"/> means
-        /// the load is Parsek's own rewind flow which explicitly resets playback state.</para>
-        ///
-        /// Returns true if an active tree was found and stashed as Limbo.
-        /// <paramref name="earlyLoadKind"/> is the load's prologue kind (the save-attempt re-arm
-        /// reads it) and <paramref name="loadedSceneIsFlight"/> whether the load lands in FLIGHT
-        /// (the discarded-tree decline reads it).
-        /// </summary>
         /// <summary>
         /// Pure: true when <paramref name="tree"/>, the active tree a load restores, is the live
         /// Re-Fly session's tree: the marker names its id and its active Re-Fly recording is a
@@ -444,6 +441,21 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Attempts to restore an active (in-flight) recording tree from the save node
+        /// into the pending-limbo slot. Called from OnLoad immediately after settings
+        /// persistence and before revert detection, so the revert-detection logic can
+        /// decide whether to restore-and-resume (quickload) or finalize-and-commit
+        /// (real revert).
+        ///
+        /// <para>Skipped when rewinding — <see cref="RewindContext.IsRewinding"/> means
+        /// the load is Parsek's own rewind flow which explicitly resets playback state.</para>
+        ///
+        /// Returns true if an active tree was found and stashed as Limbo.
+        /// <paramref name="earlyLoadKind"/> is the load's prologue kind (the save-attempt re-arm
+        /// reads it) and <paramref name="loadedSceneIsFlight"/> whether the load lands in FLIGHT
+        /// (the discarded-tree decline reads it).
+        /// </summary>
         internal static bool TryRestoreActiveTreeNode(
             ConfigNode node,
             EarlyLoadKind earlyLoadKind = EarlyLoadKind.InSession,
@@ -503,6 +515,8 @@ namespace Parsek
                 // records again as a new tree (QUICKLOAD-INTO-DISCARDED-FLIGHT-RECORDS-AGAIN).
                 if (TryDeclineDiscardedActiveTree(tree, loadedSceneIsFlight))
                     return false;
+                if (TryDeclineParkedCopyOfSetAsideTree(tree, earlyLoadKind, active: true, loadedSceneIsFlight: loadedSceneIsFlight))
+                    return false;
 
                 if (ShouldKeepPendingTreeAfterHydrationFailure(tree, staleEpochHydrationFailures))
                 {
@@ -514,6 +528,10 @@ namespace Parsek
                 }
 
                 int salvagedHydrationFailures = RestoreHydrationFailedRecordingsFromPendingTree(tree);
+                // No flight without its root: held beside the session, not dropped from the save.
+                if (TryHoldFlightWithUnreadableRoot(
+                        treeNodes[t], tree, InertRecordingTrees.HeldActiveKind, earlyLoadKind, loadedSceneIsFlight))
+                    return false;
                 int droppedHydrationFailures = DropFailedSidecarHydrationRecordings(
                     tree,
                     "TryRestoreActiveTreeNode",

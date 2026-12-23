@@ -623,7 +623,7 @@ namespace Parsek.MapRender
         // (re-aim is decided per active segment via ShouldSkipReaimSegment after Decide). The scope is
         // used only for a diagnostic counter; every member proceeds. The window resolution
         // (trimmed MemberStartUT/MemberEndUT) is the load-bearing output now.
-        private static ShadowScope ClassifyOverlapForMember(
+        internal static ShadowScope ClassifyOverlapForMember(
             GhostPlaybackLogic.LoopUnitSet units, int idx,
             out double windowStartUT, out double windowEndUT,
             double fallbackStartUT, double fallbackEndUT)
@@ -636,7 +636,7 @@ namespace Parsek.MapRender
                 windowEndUT = unit.MemberEndUT(idx, fallbackEndUT);
                 // Heliocentric flag false: re-aim is handled per active segment, this classifies overlap.
                 return ClassifyScope(false, true, unit.OverlapCadenceSeconds,
-                    unit.SpanEndUT - unit.SpanStartUT);
+                    GhostPlaybackLogic.PlayedSpanSeconds(unit));
             }
             return ClassifyScope(false, false, 0.0, 0.0);
         }
@@ -681,6 +681,9 @@ namespace Parsek.MapRender
 
             ulong windowDigest = GhostMapPresence.ResolveReaimWindowDigest(
                 idx, traj.RecordingId, recorded, units, windowIndex);
+            // Another list without a window is a circling ship's, which no recorded count tells.
+            if (chainHasReaimedSegments && windowIndex < 0)
+                windowDigest = GhostMapPresence.CirclingDigest(effective);
             ChainSignatureKey key = ChainSignatureKey.Of(traj, wStart, wEnd, windowIndex, bridgeCount, windowDigest);
             if (chainByPid.TryGetValue(pid, out CachedChain cached) && cached.Key.Matches(key))
             {

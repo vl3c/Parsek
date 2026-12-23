@@ -1,0 +1,154 @@
+schema = 1
+id = "RVR-30-route-window-trim-goto-watch"
+tier = "operator"
+# =====================================================================================
+# RVR-30: A SUPPLY ROUTE HANDLED FROM ITS WINDOWS: THE TRIM WINDOW'S APPLY, THEN THE ROUTE ROW'S
+# GO TO AND WATCH (todo ROUTES-FINISH-1-0-6 items B4 and B5, plan-routes-1-0-6.md T5.4 and T5.5).
+# Every other trim lane trims by command; RVR-26 presses only the Create Route form's button.
+#
+# FLOWN GREEN 2026-12-23 (`_1417`, 72 s). Its first flight (`_1347`, `_1349_a2`) was INVALID: the Logistics
+# and Missions windows stayed open under the mouse pointer and locked time warp, so both are closed now.
+# The host, the tick rows and every amount are RVR-24's and
+# RVR-26's measured ones; the trimmed route is RVR-24's, made through the window.
+#
+# THE HOST: RVR-7's `rover-relay-c-recorded` (header there): rover C docks at B at 155.82, leaves
+# at 212.54 and docks at A at 274.18. Save clock 410.40, all three rovers inside physics range.
+#
+# THE DRIVE. `create` (untrimmed, ticks 1010), the Trim window opened by the route's own Trim
+# button body, the launch leg unticked (ticks 0010: start at the undock from B), Apply. Go to on
+# the route's row opens the Missions tab on the mission. `activate` starts run 1 at the press P:
+# the trimmed run is 61.64 s, so its ship drives to A from P to P + 61.64. At P + 20 Watch is
+# pressed and follows that ship, pressed again it stops; at P + 75 run 1 has delivered and run 2
+# (dock at P + 123.28) has not.
+#
+# WHAT IT GATES: the window's Apply trims the stored route (`Trim applied:`, stops 2 -> 1) and
+# closes the window; Go to reveals the mission of the route's recording; Watch enters on the
+# route's own ghost and the second press leaves it; run 1 then moves the trimmed cargo
+# (B 200 -> 45.6, A 200 -> 354.4 LiquidFuel).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 RVR-24's host, a second
+# trim there would need its route untrimmed; 2 explicit-UT waits; 3 75 s at 1x to 10x; 4/5 no
+# burn or coast; 6 retry once; 7 recordings 10..10, amounts exact; 8 tier operator (about 2 min);
+# 9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "RVR-30 (todo ROUTES-FINISH-1-0-6 B4 and B5): on rover-relay-c-recorded, trim the relay route to start at depot B with the Trim window's own Apply, press Go to on its row (the Missions tab opens on the mission), activate it, press Watch while its ship drives to A and again to stop, then read run 1's cargo: B 200 -> 45.6 and A 200 -> 354.4 LiquidFuel."
+instanceProfile = "stock-minimal"
+tags = ["seam-verbs", "logistics", "route-create", "route-trim", "route-delivery", "route-watch",
+        "gui", "recorded-fixture", "RVR-30", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/rover-relay-c-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                    expect = "OK" },
+  { cmd = "DiscardTree",                                                      expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
+  { cmd = "SealSlot",     args = { tree = "88c012a6eed94bf09ff73397a4a31410" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "create", tree = "88c012a6eed94bf09ff73397a4a31410", name = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
+  # With the window closed there is no row to press.
+  { cmd = "RouteCommand", args = { action = "goto", route = "relay-c" }, expect = "REJECTED", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "logistics" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
+  # The Trim window: the launch leg unticked, Apply.
+  { cmd = "UiAction", args = { op = "target", window = "routetrim", route = "relay-c" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "trim", window = "routetrim" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "trim", window = "routetrim", trimRow = "0", trimTick = "false" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "rvr30-trim" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "trim", window = "routetrim", trimPress = "apply" }, expect = "OK" },
+  # Go to: the Missions tab opens on the route's mission. The describe waits for a drawn frame.
+  { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "goto", route = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "describe" }, expect = "OK" },
+  # Watch: run 1's ship on its way to A, then the second press.
+  { cmd = "RouteCommand", args = { action = "activate", route = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",  args = { label = "rvr30-active" }, label = "act", expect = "OK" },
+  { cmd = "WarpToUT",     args = { ut = "${act.ut+20}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand", args = { action = "watch", route = "relay-c" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "rvr30-watch" }, expect = "OK" },
+  { cmd = "RouteCommand", args = { action = "watch", route = "relay-c" }, expect = "OK", budget = 120 },
+  # A window under the mouse pointer locks time warp above 1x; closing it frees the lock.
+  { cmd = "UiAction", args = { op = "close", window = "logistics" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "close", window = "missions" }, expect = "OK" },
+  { cmd = "MissionMark",  args = { label = "rvr30-watched" }, expect = "OK" },
+  { cmd = "WarpToUT",     args = { ut = "${act.ut+75}", maxRate = "10" }, expect = "OK", budget = 180 },
+  { cmd = "ReadVesselResources", args = { pid = "90564594", resources = "LiquidFuel", expect = "LiquidFuel:45.6", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "4280917262", resources = "LiquidFuel", expect = "LiquidFuel:354.4", tolerance = "0.01" }, expect = "OK" },
+  { cmd = "SaveGame",                                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                     expect = "OK" },
+]
+
+[dimensionsCovered]
+# Boot facts only (CLAIM-IS-NOT-GATE): no D10 value is claimed before the first flight.
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 10, max = 10 }
+
+[expectations.logContracts]
+required  = [
+  "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
+  "routecommand complete action=create tree=88c012a6eed94bf09ff73397a4a31410 route=[0-9a-f]{32} name='relay-c' status=Paused [^\\r\\n]*stops=2 ",
+  "routecommand rejected reason=logistics-window-closed action=goto route=[0-9a-f]{32}",
+  # The Trim window, pressed.
+  "Route Trim window opened: mode=trim route=[0-9a-f]{32} name='relay-c' rows=4 ticks=1010 current=\\[start=Default\\]",
+  "Route Trim window tick: row=0 now=unticked ticks=0010 choice=\\[start=Stop:dock-155\\.8200000000059-target-90564594\\]",
+  "Trim applied: route=[0-9a-f]{8} old=\\[start=Default\\] new=\\[start=Stop:dock-155\\.8200000000059-target-90564594\\] [^\\r\\n]*stops=2->1 [^\\r\\n]*status=Paused",
+  "Route Trim window Apply: route=[0-9a-f]{32} name='relay-c' choice=\\[start=Stop:dock-155\\.8200000000059-target-90564594\\]",
+  "uiaction trim window=routetrim action=apply mode=trim [^\\r\\n]*open=false ",
+  "capturescreenshot ok label=rvr30-trim",
+  # Go to.
+  "Route Go to: route=[0-9a-f]{8} recording=[0-9a-f]{32}",
+  "routecommand complete action=goto route=[0-9a-f]{32} name='relay-c' match=name status=Paused recording=[0-9a-f]{32}",
+  "Cross-link: reveal requested for mission '[^'\\r\\n]*' id=\\S+ tree=88c012a6eed94bf09ff73397a4a31410 ",
+  # Watch, then Watch again.
+  "(?s)MISSIONMARK label=rvr30-active (?:(?!MISSIONMARK label=rvr30-watched ).)*?Entering watch mode for recording #[0-9]+ [\\s\\S]*?Logistics: route watch entered route=[0-9a-f]{8} 'relay-c' on recording #[0-9]+[\\s\\S]*?routecommand complete action=watch route=[0-9a-f]{32} name='relay-c' match=name status=[A-Za-z]+ watching=true[\\s\\S]*?Logistics: route watch stop pressed route=[0-9a-f]{8} 'relay-c'[\\s\\S]*?routecommand complete action=watch route=[0-9a-f]{32} name='relay-c' match=name status=[A-Za-z]+ watching=false",
+  "capturescreenshot ok label=rvr30-watch",
+  # Run 1 moves the trimmed cargo.
+  "(?s)MISSIONMARK label=rvr30-watched .*?Origin debit: route=\\S+ origin=B pid=90564594 resource=LiquidFuel requested=154\\.399999999995[0-9]* debited=154\\.399999999995[0-9]* tankBefore=200 tankAfter=45\\.(?:6|59999)[0-9]* ",
+  "(?s)MISSIONMARK label=rvr30-watched .*?Delivery write: route=\\S+ dest=A pid=4280917262 resource=LiquidFuel requested=154\\.399999999995[0-9]* written=154\\.399999999995[0-9]* tankBefore=200 tankAfter=354\\.399999999995[0-9]* ",
+  "readvesselresources expect resource=LiquidFuel expected=45\\.6000 actual=45\\.6000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+  "readvesselresources expect resource=LiquidFuel expected=354\\.4000 actual=354\\.4000 diff=-?0\\.0000 tolerance=0\\.0100 match=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected reason=press-greyed",
+  "Route Trim window open refused",
+  "Route Trim window Apply refused",
+  "Cross-link: [^\\r\\n]*opening the Missions tab unscrolled",
+  "route watch pressed but nothing to watch",
+  "BLOCKED kind=",
+  "RouteHeld: route ",
+  "LoopRoute\\(multi\\): ",
+  "LoopRoute: route [0-9a-f]{8} cycle=cycle-1 ",
+]
+
+[expectations.routes]
+# Report-only until a reading run matches every window.
+gating          = false
+count           = { min = 1, max = 1 }
+dormant         = { min = 0, max = 0 }
+stops           = { min = 1, max = 1 }
+completedCycles = { min = 1, max = 1 }
+skippedCycles   = { min = 0, max = 0 }
+statuses        = { Active = { min = 1, max = 1 } }
+
+[runtime]
+# LoadGame 300 + the route verbs + about 75 s of game time at 1x to 10x + SaveGame 120.
+budgetSeconds = 1200
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

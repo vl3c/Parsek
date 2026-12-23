@@ -127,13 +127,36 @@ namespace Parsek
         /// <summary>What the run was recorded against, for the log (re-anchored plans only).</summary>
         internal string ReanchoredFrom;
 
+        /// <summary>The dock the ship's leg on from the timed station ends at (the next station, or
+        /// back at the start station). Its time error is that dock's own
+        /// (<see cref="MissionRelaunchSchedule.TryGetLaterStationLeftoverSeconds"/>), and a launch
+        /// that does not meet it draws it as recorded.</summary>
+        internal bool IsLaterDock;
+
+        /// <summary>The unit's approach at the ship's next dock with a live-read station, in
+        /// recorded order; null on the last one. A dock ends the recording that flies to it, so
+        /// no member is the carrier of two approaches (<see cref="ForCarrier"/>).</summary>
+        internal LoopStationApproachPlan Next;
+
+        /// <summary>The approach of the unit whose first one is <paramref name="first"/> that
+        /// <paramref name="memberIndex"/> flies, from its window's start to its dock; null for
+        /// every other member. Pure.</summary>
+        internal static LoopStationApproachPlan ForCarrier(LoopStationApproachPlan first, int memberIndex)
+        {
+            for (LoopStationApproachPlan plan = first; plan != null; plan = plan.Next)
+                if (plan.CarrierIndex == memberIndex)
+                    return plan;
+            return null;
+        }
+
         /// <summary>True when the plan carries <see cref="ReanchoredFrames"/>.</summary>
         internal bool IsReanchored => ReanchoredFrames != null && ReanchoredFrames.Count > 0;
 
         /// <summary>The run's last section index (<see cref="SectionIndex"/> for a one-section run).</summary>
         internal int RunLastSectionIndex => LastSectionIndex >= SectionIndex ? LastSectionIndex : SectionIndex;
         /// <summary>Members that descend from the dock (the merged ship + station and everything
-        /// after it): left undrawn while the live station exists (owner decision Q4).</summary>
+        /// after it): left undrawn while the live station exists (owner decision Q4). On a supply
+        /// route only the docked stretch: its ship is drawn again once it undocks.</summary>
         internal int[] HiddenAfterDockMembers = Array.Empty<int>();
 
         internal bool IsHiddenAfterDock(int committedIndex)
@@ -266,6 +289,10 @@ namespace Parsek
         /// wrapped rev puts the skewed instant on the other side of a wrap (a whole number of
         /// parking revs, GhostPlaybackLogic.LoopApproachTimeline).</summary>
         internal double WrapSeconds;
+        /// <summary>The coast lead at the drawn instant (a direct hop's extra laps,
+        /// GhostPlaybackLogic.LoopApproachTimeline.CoastLeadAt): inside the hold every instant has
+        /// one PositionUT, and an orbit is read at PositionUT plus this. 0 outside a hold.</summary>
+        internal double CoastLeadSeconds;
         internal uint StationPid;
         internal string StationGuid;
         /// <summary>The approach run's first section (the plan's <see cref="LoopStationApproachPlan.SectionIndex"/>).</summary>

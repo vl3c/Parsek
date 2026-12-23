@@ -504,14 +504,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The longitude shift (seconds) a body-fixed placement of <paramref name="plan"/> uses:
+        /// The turn a body-fixed placement of <paramref name="plan"/> uses:
         /// the phasing knob's <paramref name="knobShiftSeconds"/>, or, in a loop, the replay
         /// offset for a sample on an orbit-only body (<see cref="LoopTurnBack"/>),
         /// the flight positioner's rule. A Relative shadow sample follows its section's anchor
         /// (turned iff the anchor is drawn turned, else the knob shift); an orbit tail reads no
         /// shift. Pure.
         /// </summary>
-        internal static double ResolvePlacementShiftSeconds(
+        internal static BodyFixedTurn ResolvePlacementShiftSeconds(
             PlacementPlan plan, double knobShiftSeconds, LoopTurnBack turnBack)
         {
             switch (plan.Source)
@@ -610,44 +610,68 @@ namespace Parsek
                 return Refused(ref placement, PlacementRefusal.MissingBody, rec, recordingIndex, ut);
             placement.Body = body;
 
-            double shiftSeconds = ResolvePlacementShiftSeconds(plan, bodyFixedShiftSeconds, turnBack);
-            if (shiftSeconds != bodyFixedShiftSeconds && plan.Source != PlacementSource.OrbitTail
+            BodyFixedTurn shift = ResolvePlacementShiftSeconds(plan, bodyFixedShiftSeconds, turnBack);
+            if (shift != bodyFixedShiftSeconds && plan.Source != PlacementSource.OrbitTail
                 && ParsekLog.IsVerboseEnabled)
                 GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, keyPrefix,
-                    rec.RecordingId, plan.BodyName, shiftSeconds,
+                    rec.RecordingId, plan.BodyName, shift.Seconds,
                     GhostPlaybackLogic.LoopTurnBackDegrees(
-                        shiftSeconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
+                        shift.Seconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
             GhostPlaybackLogic.TailPlanetTurn tailTurn =
                 ResolveLiveTailTurn(rec, plan, ut, turnBack, body);
             Vector3d world;
             switch (plan.Source)
             {
                 case PlacementSource.OrbitTail:
-                    if (!GhostPlaybackLogic.TryGetTailWorldPosition(plan.Segment, body, ut, out world))
+                    if (!GhostPlaybackLogic.TryGetTailWorldPosition(
+                            plan.Segment, body, turnBack.OrbitUT(ut), out world))
                         return Refused(ref placement, PlacementRefusal.TailPropagationFailed, rec, recordingIndex, ut);
                     world = tailTurn.Apply(body.position, world);
                     LogTail(rec, ut, plan.Segment);
                     break;
                 case PlacementSource.TailSlide:
                     if (!GhostPlaybackLogic.TryGetTailSlideWorldPosition(
-                            rec, plan.Segment, body, plan.LastPointUT, ut, shiftSeconds, out world, tailTurn))
+                            rec, plan.Segment, body, plan.LastPointUT, ut, shift, out world, tailTurn))
                         return Refused(ref placement, PlacementRefusal.TailSlideFailed, rec, recordingIndex, ut);
                     LogSlide(rec, ut, plan.LastPointUT, plan.Segment);
                     break;
                 default:
-                    world = body.GetWorldSurfacePosition(
-                        plan.Sampled.latitude,
-                        TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                            plan.Sampled.longitude, shiftSeconds, body),
-                        plan.Sampled.altitude);
+                    world = shift.WorldPosition(
+                        body, plan.Sampled.latitude, plan.Sampled.longitude, plan.Sampled.altitude);
                     if (plan.SurfaceHold)
                         LogSurfaceHold(rec, recordingIndex, ut, plan);
                     else
                         LogSamples(rec, recordingIndex, ut, plan);
                     break;
             }
-            placement.WorldPos = world;
+            placement.WorldPos = CarryRoundCirclingOrbit(rec, turnBack, body, world);
             return true;
+        }
+
+        /// <summary>
+        /// Live: a placement at the instant the loop clock stands at, moved round the orbit the ship
+        /// circles on meanwhile (<see cref="LoopCirclingCarry"/>); the same place for every other.
+        /// </summary>
+        private Vector3d CarryRoundCirclingOrbit(
+            Recording rec, in LoopTurnBack turnBack, CelestialBody body, Vector3d world)
+        {
+            LoopCircling circling = turnBack.Circling;
+            if (circling == null
+                || !string.Equals(circling.Orbit.bodyName, body.bodyName, StringComparison.Ordinal))
+                return world;
+            BodyFixedTurn shift = turnBack.CirclingOrbitTurn(circling.Orbit.bodyName);
+            var turn = default(GhostPlaybackLogic.TailPlanetTurn);
+            if (!shift.IsNone
+                && !(tailTurnLookup != null
+                    ? tailTurnLookup(body, shift.Seconds, out turn)
+                    : GhostPlaybackLogic.TryResolveTailPlanetTurn(body, shift, out turn)))
+                return world;
+            if (!GhostPlaybackLogic.TryCreateCirclingCarry(circling, body.gravParameter, turn, out LoopCirclingCarry carry))
+                return world;
+            if (ParsekLog.IsVerboseEnabled)
+                ParsekLog.VerboseRateLimited(logTag, keyPrefix + "circling-" + rec.RecordingId,
+                    LoopCircling.FormatDrawn(logPrefix, rec.RecordingId, circling, carry.Radius), 5.0);
+            return carry.Place(body.position, world);
         }
 
         /// <summary>

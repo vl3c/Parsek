@@ -197,6 +197,22 @@ namespace Parsek.Tests
             Assert.Contains(500.0, run.Released);
         }
 
+        [Fact]
+        public void AStandInHeldForTheFlightHeFlewInTheOwnersSeat_IsPassed_AndReleasedAtItsEnd()
+        {
+            // The recorder's shape: the row names the owner, the seat record names who flew.
+            FlightClockRun run = SameCareer(() => Career(() =>
+            {
+                Flight("a", Jeb, 100.0, 300.0, KerbalEndState.Recovered);
+                Flight("b", Jeb, 120.0, 250.0, KerbalEndState.Recovered);
+                RecordingStore.CommittedRecordings[1].GhostVisualSnapshot
+                    .AddNode(KerbalsModule.SeatedStandInNodeName).AddValue("seat", Jeb + "|" + StandIn);
+                SeatStandIn(Jeb, StandIn);
+            }), 50, 100, 120, 200, 250, 251, 300, 400);
+            Assert.Equal(new[] { 100.0, 120.0 }, run.Passed);
+            Assert.Equal(new[] { 250.0, 300.0 }, run.Released);
+        }
+
         private static void SeatStandIn(string owner, string standIn)
         {
             var node = new ConfigNode("PARSEK");
@@ -438,6 +454,277 @@ namespace Parsek.Tests
             reference.LastWritten = 100.0;
             Assert.False(KspStatePatcher.PoolMoved(reference, 100.0, 0.01));
             Assert.True(KspStatePatcher.PoolMoved(reference, 101.0, 0.01));
+        }
+
+        // ---- a row its own live event already recalculated (a deployed experiment's result) ----
+
+        /// <summary>One flight or scene in which the result of a deployed experiment arrives at
+        /// <paramref name="resultUT"/>, before the frame at <paramref name="frameUT"/>.</summary>
+        private static List<string> FlyWithResults(
+            bool passes, bool sceneCursor, Action career, double[] results, double frameUT,
+            double[] later, out FlightClockRun run, out int walksInTheFrame,
+            Func<double, double, bool> rule = null)
+        {
+            CareerSaveFixture.Reset();
+            career();
+            run = new FlightClockRun { PassCrewRows = passes };
+            if (sceneCursor)
+                UseSceneRule(run);
+            if (rule != null)
+                run.PassRule = rule;
+            run.LoadAt(50.0);
+            int walks = 0;
+            LedgerTimelineSignal.OnTimelineDataChanged = () => walks++;
+            for (int i = 0; i < results.Length; i++)
+            {
+                run.Clock = results[i];
+                Assert.True(LedgerOrchestrator.TryRecordKscScienceSubject(new PendingScienceSubject
+                {
+                    subjectId = "deployedSeismicSensor@MunSrfLandedMidlands" + i,
+                    science = 1.5f + i,
+                    subjectMaxValue = 40f,
+                    captureUT = results[i],
+                    reasonKey = "ScienceTransmission",
+                    recordingId = "",
+                    captureActionId = "act_result_" + i,
+                }, vesselName: null));
+            }
+            run.Frame(frameUT);
+            walksInTheFrame = walks;
+            foreach (double ut in later)
+                run.Frame(ut);
+            return run.Career();
+        }
+
+        private static void UseSceneRule(FlightClockRun run) =>
+            run.PassRule = LedgerOrchestrator.ClockPassesRecalculatedRowsOnly;
+
+        [Theory]
+        [InlineData(false, false)] // nothing committed ahead: the result is the last row
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void ADeployedExperimentResult_RecalculatesOnce_AndLeavesTheSameCareer(
+            bool committedAhead, bool sceneCursor)
+        {
+            Action career = () =>
+            {
+                Add(new GameAction { UT = 0.0, Type = GameActionType.FundsInitial, InitialFunds = 25000f });
+                Add(new GameAction { UT = 0.0, Type = GameActionType.ScienceInitial, InitialScience = 3f });
+                Funds(40.0, 300f);
+                if (committedAhead)
+                    Funds(400.0, 700f);
+            };
+            double[] later = committedAhead ? new[] { 150.0, 401.0, 450.0 } : new[] { 150.0 };
+            FlightClockRun walked, passed;
+            int before, after;
+            List<string> twice = FlyWithResults(
+                false, sceneCursor, career, new[] { 100.0 }, 100.02, later, out walked, out before);
+            List<string> once = FlyWithResults(
+                true, sceneCursor, career, new[] { 100.0 }, 100.02, later, out passed, out after);
+            Assert.Equal(2, before);
+            Assert.Equal(1, after);
+            Assert.Equal(new[] { 100.02 }, passed.Passed);
+            Assert.Equal(committedAhead ? new[] { 401.0 } : new double[0], passed.Recalculated);
+            Assert.Empty(CareerStateDump.Diff(twice, once));
+        }
+
+        [Fact]
+        public void TwoResultsInOneFrame_RecalculateOnceEach()
+        {
+            int walks;
+            FlightClockRun run;
+            FlyWithResults(true, false, () => Career(() => { }), new[] { 100.0, 100.0 }, 100.02,
+                new double[0], out run, out walks);
+            Assert.Equal(2, walks);
+            Assert.Equal(new[] { 100.02 }, run.Passed);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ACommittedRowBesideTheResult_KeepsTheClocksRecalculation(bool sceneCursor)
+        {
+            int walks;
+            FlightClockRun run;
+            FlyWithResults(true, sceneCursor, () => Career(() => Funds(99.0, 700f)), new[] { 100.0 }, 100.02,
+                new double[0], out run, out walks);
+            Assert.Equal(2, walks);
+            Assert.Empty(run.Passed);
+            Assert.Equal(new[] { 100.02 }, run.Recalculated);
+            Assert.Equal(new KeyValuePair<double, double>(50.0, 100.02), run.Windows.Single());
+        }
+
+        [Fact]
+        public void ACrewRowBesideTheResult_IsPassedInFlight_AndRecalculatesAtTheSpaceCenter()
+        {
+            Action career = () => Career(() =>
+            {
+                Flight("a", Jeb, 99.0, 900.0, KerbalEndState.Recovered);
+                Flight("b", Jeb, 200.0, 800.0, KerbalEndState.Recovered);
+            });
+            int walks;
+            FlightClockRun run;
+            FlyWithResults(true, false, career, new[] { 100.0 }, 100.02, new double[0], out run, out walks);
+            Assert.Equal(new[] { 100.02 }, run.Passed);
+            FlyWithResults(true, true, career, new[] { 100.0 }, 100.02, new double[0], out run, out walks);
+            Assert.Equal(new[] { 100.02 }, run.Recalculated);
+        }
+
+        [Fact]
+        public void TheClockMovingBackBehindTheResult_TakesItsRecalculationAgain()
+        {
+            int walks;
+            FlightClockRun run;
+            FlyWithResults(true, false, () => Career(() => { }), new[] { 100.0 }, 100.02,
+                new[] { 80.0, 101.0 }, out run, out walks);
+            Assert.Equal(new[] { 100.02 }, run.Passed);
+            // Back to 80 leaves the result ahead of the clock; reaching it again applies it.
+            Assert.Equal(new[] { 80.0, 101.0 }, run.Recalculated);
+        }
+
+        [Fact]
+        public void AResultHeldByAnOpenBatch_OrBehindAHeldLedgerFloor_KeepsTheClocksRecalculation()
+        {
+            CareerSaveFixture.Reset();
+            Career(() => { });
+            var run = new FlightClockRun();
+            run.LoadAt(50.0);
+            var row = new GameAction
+            {
+                ActionId = "act_result", UT = 100.0, Type = GameActionType.ScienceEarning,
+                SubjectId = "deployedSeismicSensor@MunSrfLandedMidlands", ScienceAwarded = 2f, SubjectMaxValue = 40f
+            };
+            Ledger.AddAction(row);
+            LiveBookedRows.Note(new[] { row });
+            // Booked, its recalculation not run yet.
+            Assert.False(LedgerOrchestrator.ClockPassesCrewRowsOnly(50.0, 100.0));
+            LedgerOrchestrator.RecalculateAndPatchForLiveTimelineEvent(100.0, "ksc-science");
+            Assert.True(LedgerOrchestrator.ClockPassesCrewRowsOnly(50.0, 100.0));
+            LedgerHeldWindow.InstallAfterLoad(20.0, 60.0, "test");
+            Assert.True(LedgerHeldWindow.IsSet);
+            Assert.False(LedgerOrchestrator.ClockPassesCrewRowsOnly(60.0, 100.0));
+        }
+
+        // ---- a rewatch visit leaves the rows that only move a pool to its next recalculation ----
+
+        private static FlightClockRun FlyVisit(bool inVisit, Action career, double[] clocks)
+        {
+            ParsekFlight.RewatchVisitForLedgerWalksOverrideForTesting = () => inVisit;
+            CareerSaveFixture.Reset();
+            career();
+            var run = new FlightClockRun { PassRule = ParsekFlight.FlightClockPassesWithoutRecalculation };
+            run.LoadAt(clocks[0]);
+            for (int i = 1; i < clocks.Length; i++)
+                run.Frame(clocks[i]);
+            return run;
+        }
+
+        private static void Pool(double ut, GameActionType type) => Add(new GameAction
+        {
+            UT = ut,
+            Type = type,
+            FundsAwarded = 100f,
+            ScienceAwarded = 2f,
+            SubjectId = "crewReport@DunaInSpaceHigh" + ut,
+            SubjectMaxValue = 40f,
+            MilestoneId = type == GameActionType.MilestoneAchievement ? "Duna/Flyby" : null,
+            MilestoneFundsAwarded = 1000f,
+            NominalRep = 3f,
+            NominalPenalty = 1f,
+        });
+
+        private static void DunaMission() => Career(() =>
+        {
+            Pool(100.0, GameActionType.ScienceEarning);
+            Pool(110.0, GameActionType.FundsEarning);
+            Pool(110.0, GameActionType.ReputationPenalty);
+            Pool(120.0, GameActionType.MilestoneAchievement);
+            Flight("a", Jeb, 130.0, 100000.0, KerbalEndState.Recovered);
+            Pool(140.0, GameActionType.ReputationEarning);
+            Add(new GameAction { UT = 200.0, Type = GameActionType.FacilityUpgrade, FacilityId = "SpaceCenter/LaunchPad", ToLevel = 2, FacilityCost = 500f });
+            Pool(300.0, GameActionType.ScienceEarning);
+        });
+
+        [Fact]
+        public void InARewatchVisit_ThePoolRowsWaitForTheNextRecalculation_WhichLeavesTheSameCareer()
+        {
+            double[] toTheBuilding = { 50, 100, 110, 120, 130, 140, 200 };
+            FlightClockRun play = FlyVisit(false, DunaMission, toTheBuilding);
+            List<string> walkedAtEachRow = play.Career();
+            FlightClockRun visit = FlyVisit(true, DunaMission, toTheBuilding);
+
+            Assert.Equal(new[] { 100.0, 110.0, 120.0, 140.0, 200.0 }, play.Recalculated);
+            Assert.Equal(new[] { 200.0 }, visit.Recalculated);
+            Assert.Equal(new[] { 100.0, 110.0, 120.0, 130.0, 140.0 }, visit.Passed);
+            Assert.Empty(CareerStateDump.Diff(walkedAtEachRow, visit.Career()));
+            // The building hook still gets the whole stretch since the last recalculation.
+            Assert.Equal(new KeyValuePair<double, double>(50.0, 200.0), visit.Windows.Single());
+        }
+
+        [Fact]
+        public void InARewatchVisit_TheLastRowOfTheLedger_AndAClockThatMovesBack_StillRecalculate()
+        {
+            FlightClockRun run = FlyVisit(true, DunaMission, new[] { 210.0, 300.0, 250.0, 301.0, Far });
+            Assert.Equal(new[] { 250.0, Far }, run.Recalculated);
+            Assert.Equal(new[] { 300.0, 301.0 }, run.Passed);
+        }
+
+        [Fact]
+        public void InARewatchVisit_AMovedPoolIsExpected_ElsewhereItRecalculates()
+        {
+            // Set by the career: the fixture's reset clears it.
+            Action<Action> moved = career =>
+            {
+                career();
+                KspStatePatcher.LivePoolsMovedProviderForTesting = () => true;
+            };
+            FlightClockRun run = FlyVisit(true, () => moved(DunaMission), new[] { 50.0, 100.0 });
+            Assert.Equal(new[] { 100.0 }, run.Passed);
+            run = FlyVisit(false, () => moved(() => Career(() =>
+                Flight("a", Jeb, 100.0, 900.0, KerbalEndState.Recovered))), new[] { 50.0, 100.0 });
+            Assert.Equal(new[] { 100.0 }, run.Recalculated);
+        }
+
+        [Theory]
+        [InlineData(false, 2)]
+        [InlineData(true, 0)]
+        public void AStationsResult_InARewatchVisit_IsBooked_AndWaitsForTheNextRecalculation(bool inVisit, int walksExpected)
+        {
+            Func<bool> installed = RewatchHooks.IsInVisitFlight;
+            RewatchHooks.IsInVisitFlight = () => inVisit;
+            ParsekFlight.RewatchVisitForLedgerWalksOverrideForTesting = () => inVisit;
+            try
+            {
+                int walks;
+                FlightClockRun run;
+                FlyWithResults(true, false, () => Career(() => { }), new[] { 100.0, 101.0 }, 101.02,
+                    new double[0], out run, out walks, ParsekFlight.FlightClockPassesWithoutRecalculation);
+                Assert.Equal(walksExpected, walks);
+                Assert.Equal(new[] { 101.02 }, run.Passed);
+                Assert.Equal(2, Ledger.Actions.Count(a => a.Type == GameActionType.ScienceEarning));
+                run.Frame(Far);
+                Assert.Equal(new[] { Far }, run.Recalculated);
+                Assert.Equal(4.0, LedgerOrchestrator.Science.GetRunningScience(), 3);
+            }
+            finally
+            {
+                RewatchHooks.IsInVisitFlight = installed;
+            }
+        }
+
+        [Fact]
+        public void OnlyRowsThatChangeNothingButAPoolOrAWorldFirst_AreLeftToTheNextRecalculation()
+        {
+            var left = Enum.GetValues(typeof(GameActionType)).Cast<GameActionType>()
+                .Where(LedgerOrchestrator.IsPoolOrWorldFirstRow).ToArray();
+            Assert.Equal(new[]
+            {
+                GameActionType.ScienceEarning, GameActionType.FundsEarning, GameActionType.MilestoneAchievement,
+                GameActionType.ReputationEarning, GameActionType.ReputationPenalty,
+                GameActionType.ScienceLabEarning, GameActionType.StockPoolAdjustment,
+                GameActionType.MilestoneKindAchieved, GameActionType.MilestoneRecordReached,
+            }, left);
         }
 
         // ---- the decision over rows alone ----

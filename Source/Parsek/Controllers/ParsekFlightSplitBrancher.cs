@@ -1727,6 +1727,48 @@ namespace Parsek
             ProcessBreakupEvent(breakupBp);
         }
 
+        // The one-frame-deferred half of the split being processed (joint break, undock or EVA).
+        // Read only while host.pendingSplitInProgress is set, which that half clears.
+        internal IEnumerator deferredSplitStep;
+
+        private void StartDeferredSplit(IEnumerator step)
+        {
+            deferredSplitStep = step;
+            host.StartCoroutine(step);
+        }
+
+        /// <summary>
+        /// Runs, now, the half of a split that waits one frame. A scene exit inside that frame
+        /// would never run it: its recorder is parked (<c>pendingSplitRecorder</c>), so the
+        /// finalize would find neither the live recorder nor the separated vessel. Both scene-exit
+        /// entries call it before their split flush. Each deferred split yields once, and stock
+        /// makes the new vessel inside the decouple / undock / EVA call, so nothing it reads is
+        /// still to come. Unity finds the finished coroutine and drops it. True when it ran.
+        /// </summary>
+        internal bool CompleteDeferredSplitBeforeSceneExit(string reason)
+        {
+            IEnumerator step = deferredSplitStep;
+            deferredSplitStep = null;
+            if (!host.pendingSplitInProgress || step == null)
+                return false;
+
+            ParsekLog.Info("Flight",
+                $"Scene exit inside a split's one-frame deferral ({reason}): finishing the split now " +
+                $"(jointBreakCheck={host.deferredJointBreakCheckInFlight}, " +
+                $"captured={host.decoupleControllerStatus?.Count ?? 0})");
+            try
+            {
+                while (step.MoveNext()) { }
+                return true;
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn("Flight",
+                    $"Finishing the deferred split before scene exit threw ({reason}): {ex.GetType().Name}: {ex.Message}");
+                return false;
+            }
+        }
+
         /// <summary>
         /// Writes, now, every rewind-point quicksave still waiting for its deferred frame on
         /// the live scenario (<see cref="RewindPointAuthor.CompletePendingWritesBeforeSceneExit"/>).
@@ -2198,6 +2240,12 @@ namespace Parsek
                 {
                     uint pid = controlledChildren[i];
                     Vessel childVessel = FlightRecorder.FindVesselByPid(pid);
+                    // A background ship that broke in the same instant may have recorded this
+                    // piece already (its window closed first): one recording per piece.
+                    if (BackgroundRecorder.IsPieceAlreadyRecordedBySameSplit(
+                            host.activeTree, breakupBp, pid, childVessel, "Coalescer",
+                            "ProcessBreakupEvent controlled child"))
+                        continue;
                     // Keep the split-time ghost snapshot even when the child vessel is
                     // still alive 0.5s later; otherwise the ghost builds from a later
                     // post-split snapshot and can appear spatially ahead on frame 1.
@@ -2286,6 +2334,11 @@ namespace Parsek
                 {
                     uint pid = debrisPids[i];
                     Vessel debrisVessel = FlightRecorder.FindVesselByPid(pid);
+
+                    if (BackgroundRecorder.IsPieceAlreadyRecordedBySameSplit(
+                            host.activeTree, breakupBp, pid, debrisVessel, "Coalescer",
+                            "ProcessBreakupEvent debris"))
+                        continue;
 
                     if (debrisVessel != null)
                     {
@@ -2557,7 +2610,7 @@ namespace Parsek
             host.pendingSplitInProgress = true;
             host.Log($"Background-parent EVA detected: '{kerbalName}' from pid={sourceVessel.persistentId} " +
                 $"parentRec={parentRecordingId} - starting deferred tree branch");
-            host.StartCoroutine(host.DeferredEvaBranchFromBackgroundParent(
+            StartDeferredSplit(host.DeferredEvaBranchFromBackgroundParent(
                 parentRecordingId,
                 sourceVessel.persistentId,
                 kerbalName,
@@ -2620,7 +2673,7 @@ namespace Parsek
                 host.recorder = null;
                 host.pendingSplitInProgress = true;
                 host.Log($"Mid-recording EVA detected: '{kerbalName}' — starting deferred tree branch");
-                host.StartCoroutine(host.DeferredEvaBranch(kerbalName, data));
+                StartDeferredSplit(host.DeferredEvaBranch(kerbalName, data));
                 return;
             }
 
@@ -2685,6 +2738,22 @@ namespace Parsek
             return null;
         }
 
+        /// <summary>
+        /// The ship the flight's own recorder owns: the live or stopped recorder's, a parked
+        /// split recorder's, else the active recording's. 0 when the flight flies none.
+        /// </summary>
+        private uint ResolveFlightRecordedPid()
+        {
+            if (host.recorder != null && host.recorder.RecordingVesselId != 0u)
+                return host.recorder.RecordingVesselId;
+            if (host.pendingSplitRecorder != null && host.pendingSplitRecorder.RecordingVesselId != 0u)
+                return host.pendingSplitRecorder.RecordingVesselId;
+            string activeId = host.activeTree?.ActiveRecordingId;
+            Recording active;
+            return activeId != null && host.activeTree.Recordings.TryGetValue(activeId, out active) && active != null
+                ? active.VesselPersistentId : 0u;
+        }
+
         internal void OnPartCouple(GameEvents.FromToAction<Part, Part> data)
         {
             // Vessel names (design 7.7): stock fires onPartCouple from Part.Couple before the
@@ -2724,15 +2793,27 @@ namespace Parsek
                 $"fromPart={data.from?.partInfo?.name ?? "<null>"} " +
                 $"toPart={data.to?.partInfo?.name ?? "<null>"} involvesEva={coupleInvolvesEva}");
 
+            uint coupleFromPid = data.from?.vessel != null ? data.from.vessel.persistentId : 0u;
+
+            // A dock nobody flies, with a background ship of the flight in it: noted here while
+            // both ships exist, branched once stock has merged them. A dock noted earlier this
+            // frame is branched first: this couple can absorb the ship it merged into.
+            bool memberDock = false;
+            if (host.activeTree != null && host.backgroundRecorder != null)
+            {
+                host.backgroundRecorder.CompletePendingMemberDocks("another-couple");
+                memberDock = host.backgroundRecorder.NoteMemberDock(
+                    data.from, data.to, ResolveFlightRecordedPid(), host.pendingTreeDockMerge);
+            }
+
             // Two other ships joined: the recorded one goes on as it was. Not while a merge is
             // already pending: a second couple in the same frame can absorb the vessel the first
             // one merged into, and the pending merge then follows it.
-            uint coupleFromPid = data.from?.vessel != null ? data.from.vessel.persistentId : 0u;
             if (host.recorder != null && !host.pendingTreeDockMerge
                 && ParsekFlight.IsCoupleBetweenOtherVessels(
                     coupleFromPid, mergedPid, host.recorder.RecordingVesselId))
             {
-                if (host.recorder.IsRecording && !host.pendingSplitInProgress)
+                if (!memberDock && host.recorder.IsRecording && !host.pendingSplitInProgress)
                     host.backgroundRecorder?.AppendStructuralEventSnapshot(
                         Planetarium.GetUniversalTime(),
                         new List<Vessel>(2) { data.from.vessel, data.to.vessel }, "Dock");
@@ -2741,6 +2822,8 @@ namespace Parsek
                     $"toPid={mergedPid}, recordedPid={host.recorder.RecordingVesselId}) - no dock merge");
                 return;
             }
+            if (memberDock)
+                return;
 
             // Phase 9 (design doc §12, §18 Phase 9): structural-event snapshot at the
             // exact dock UT for the recorded vessel. Done BEFORE
@@ -3252,7 +3335,7 @@ namespace Parsek
             host.pendingSplitInProgress = true;
             host.Log($"onVesselsUndocking: vessel split off (recordedPid={recordedPid}, " +
                 $"oldPid={oldPid}, newPid={newPid}); starting deferred Undock branch");
-            host.StartCoroutine(host.DeferredUndockBranch(oldPid, newPid, undockRootPartSeed, undockPartPid));
+            StartDeferredSplit(host.DeferredUndockBranch(oldPid, newPid, undockRootPartSeed, undockPartPid));
         }
 
         /// <summary>
@@ -3401,7 +3484,7 @@ namespace Parsek
             host.recorder = null;
             host.pendingSplitInProgress = true;
             host.Log($"Kerbal left vehicle through an undock: '{kerbalName}' - starting deferred EVA branch");
-            host.StartCoroutine(host.DeferredEvaBranch(kerbalName, evaData));
+            StartDeferredSplit(host.DeferredEvaBranch(kerbalName, evaData));
         }
 
         /// <summary>
@@ -3423,52 +3506,6 @@ namespace Parsek
             host.pendingDockSelfSnapshotPid = 0u;
             host.pendingDockRouteEndpointAtDock = null;
             host.pendingDockRouteEndpointSituation = -1;
-        }
-
-        /// <summary>
-        /// Handles tree dock merge: creates merge branch point when recorder is stopped
-        /// and dock merge is pending. Consumes pending dock state.
-        /// </summary>
-        /// <summary>
-        /// Owner ruling Q1b at a dock, claw grab or boarding: the merge partner is a vessel of
-        /// <paramref name="tree"/> whose recording already ended in a prediction (it is no
-        /// background member any more). Resolves that leaf for either merge vessel
-        /// (<paramref name="pidA"/>, <paramref name="pidB"/>; the launch guid
-        /// <paramref name="guid"/> only for <paramref name="guidPid"/>), drops its prediction
-        /// with the coast-keep rule read from <paramref name="liveVessel"/> (the merged vessel,
-        /// null for none), and returns its id, for the merge to end it as its second parent.
-        /// Null (nothing changed) when no such leaf exists. Logs one line when it took one over.
-        /// </summary>
-        internal static string TakeOverPredictedMergePartnerLeaf(
-            RecordingTree tree, uint pidA, uint pidB, uint guidPid, string guid,
-            Vessel liveVessel, double mergeUT, string context)
-        {
-            if (tree?.Recordings == null)
-                return null;
-            string leafId = null;
-            uint leafPid = 0u;
-            uint[] pids = { pidA, pidB };
-            for (int i = 0; i < pids.Length && leafId == null; i++)
-            {
-                if (pids[i] == 0u)
-                    continue;
-                leafId = PredictedTakeoverLeaf.ResolveInTree(
-                    tree, pids[i], pids[i] == guidPid ? guid : null);
-                leafPid = pids[i];
-            }
-            if (leafId == null || !tree.Recordings.TryGetValue(leafId, out Recording leaf) || leaf == null)
-                return null;
-            if (string.Equals(leafId, tree.ActiveRecordingId, StringComparison.Ordinal))
-                return null;
-
-            ParsekFlight.DropPredictedEndingForLiveTakeover(leaf, liveVessel, mergeUT, "MergeBranch." + context);
-            ParsekLog.Info("Flight",
-                string.Format(CultureInfo.InvariantCulture,
-                    "Merge partner flown again: {0} joins predicted leaf '{1}' pid={2} tree={3} at ut={4} " +
-                    "as the second parent (owner ruling Q1b)",
-                    context ?? "(none)", leafId, leafPid, tree.Id ?? "(null)",
-                    mergeUT.ToString("F2", CultureInfo.InvariantCulture)));
-            return leafId;
         }
 
         /// <summary>
@@ -3495,6 +3532,10 @@ namespace Parsek
             return mergeUT;
         }
 
+        /// <summary>
+        /// Handles tree dock merge: creates merge branch point when recorder is stopped
+        /// and dock merge is pending. Consumes pending dock state.
+        /// </summary>
         internal void HandleTreeDockMerge()
         {
             if (host.activeTree == null || !host.pendingTreeDockMerge || host.recorder == null
@@ -3518,7 +3559,7 @@ namespace Parsek
             // grab: its prediction goes and it joins the merge as the second parent.
             if (bgParentId == null)
             {
-                bgParentId = TakeOverPredictedMergePartnerLeaf(
+                bgParentId = ParsekFlight.TakeOverPredictedMergePartnerLeaf(
                     host.activeTree, host.pendingDockAbsorbedPid, host.pendingDockMergedPid,
                     host.pendingDockPartnerPid, host.pendingDockPartnerGuid,
                     FlightRecorder.FindVesselByPid(host.pendingDockMergedPid), mergeUT, "Dock");
@@ -3584,6 +3625,9 @@ namespace Parsek
 
             double mergeUT = ResolveStoppedRecorderMergeUT(host.recorder, "Board");
 
+            // The boarded ship may have docked in this same frame: its row is the merged child then.
+            host.backgroundRecorder?.CompletePendingMemberDocks("board");
+
             uint mergedPid = host.pendingBoardingTargetPid;
 
             string activeParentId = host.activeTree.ActiveRecordingId;
@@ -3597,7 +3641,7 @@ namespace Parsek
             bool boardedPredictedLeaf = false;
             if (bgParentId == null)
             {
-                bgParentId = TakeOverPredictedMergePartnerLeaf(
+                bgParentId = ParsekFlight.TakeOverPredictedMergePartnerLeaf(
                     host.activeTree, mergedPid, 0u, mergedPid, boardedVesselGuid,
                     FlightGlobals.ActiveVessel, mergeUT, "Board");
                 boardedPredictedLeaf = bgParentId != null;
@@ -3739,7 +3783,7 @@ namespace Parsek
                 host.Log("Joint break detected \u2014 starting deferred vessel split check");
             else
                 host.Log("Decouple-created vessel detected without joint-break callback \u2014 starting deferred vessel split check");
-            host.StartCoroutine(host.DeferredJointBreakCheck());
+            StartDeferredSplit(host.DeferredJointBreakCheck());
         }
 
         /// <summary>

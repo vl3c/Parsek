@@ -623,6 +623,8 @@ namespace Parsek
         CopyRotation = 2,
         /// <summary>ReStock CopyPositionConstraint: the mover takes the target's position.</summary>
         CopyPosition = 3,
+        /// <summary>Bluedog's ModuleAdvancedLookAtConstraint: rotation = LookRotation(target - mover, target.up).</summary>
+        LookAtTargetUp = 4,
     }
 
     /// <summary>
@@ -643,6 +645,8 @@ namespace Parsek
         public Transform target;
         /// <summary>LookAtPartUp only: the transform whose up is the aim's up hint.</summary>
         public Transform upReference;
+        /// <summary>The target hangs under a mover that a later constraint of the list turns, so one pass aims at a stale point.</summary>
+        public bool aimsAtLaterMover;
     }
 
     /// <summary>
@@ -653,6 +657,8 @@ namespace Parsek
     internal class ControlSurfaceGhostInfo
     {
         public uint partPersistentId;
+        /// <summary>The surface's module in part.Modules, the key of its own deploy clip.</summary>
+        public int moduleIndex = -1;
         public List<Transform> surfaceTransforms = new List<Transform>();
         public List<Quaternion> neutralRotations = new List<Quaternion>();
         public float rangeDegrees;
@@ -672,6 +678,11 @@ namespace Parsek
         public uint partPersistentId;
         public Transform pivotTransform;
         public Quaternion neutralRotation;
+        /// <summary>What the module turns to (<c>trackingMode</c>): the Sun, the home planet or the
+        /// planet the ship is at.</summary>
+        public ModuleDeployablePart.TrackingMode target;
+        /// <summary>The module's <c>TrackingAlignmentOffset</c>, added to the angle to the target.</summary>
+        public float alignmentOffsetDegrees;
         /// <summary>The pivot's rotation axis, in the pivot's own local frame.</summary>
         public Vector3 axisLocal = Vector3.up;
         /// <summary>Current slewed angle in degrees about <see cref="axisLocal"/> from neutral.</summary>
@@ -1099,6 +1110,8 @@ namespace Parsek
         public string moduleName;
         public Transform servoTransform;
         public Vector3 axisLocal = Vector3.up;
+        /// <summary>Where the recorded value is measured from: a piston's parent zero, else the
+        /// prefab position (<c>GhostVisualBuilder.ServoZeroPosition</c>).</summary>
         public Vector3 stowedPos;
         public Quaternion stowedRot;
         public RoboticVisualMode visualMode;
@@ -1197,6 +1210,40 @@ namespace Parsek
         public Transform[] pistonSlaves;
         /// <summary>The base transform's local position (<c>baseTransformName</c>), the far end of the sleeve spread.</summary>
         public Vector3 pistonBaseLocalPos;
+        /// <summary>
+        /// Infernal Robotics servos only (null for every other): the joint this part turns or
+        /// slides on. <see cref="servoTransform"/> is then not a mesh of the part but the
+        /// joint's moving frame, a child of <see cref="InfernalJointGhostInfo.pivot"/>, and the
+        /// part itself is one of <see cref="followers"/>.
+        /// </summary>
+        public InfernalJointGhostInfo infernalJoint;
+    }
+
+    /// <summary>
+    /// The ghost side of one Infernal Robotics joint: the pivot its part moves against and the
+    /// two halves of its own mesh (InfernalRoboticsServo has the mod's rules).
+    /// </summary>
+    internal sealed class InfernalJointGhostInfo
+    {
+        /// <summary>What the snapshot says of the joint; its value is the pose every part's snapshot position is in.</summary>
+        public InfernalRoboticsServoState snapshot;
+        /// <summary>The joint axis in the part's frame, unit length.</summary>
+        public Vector3 axis;
+        /// <summary>The joint's fixed frame: a child of the ghost part container standing at the servo part's snapshot pose; rides the servo that carries this one.</summary>
+        public Transform pivot;
+        /// <summary>The half drawn with the part this servo hangs on, moved back as the part moves.</summary>
+        public InfernalMeshHalf parentHalf;
+        /// <summary>The half drawn with the servo part; posed once.</summary>
+        public InfernalMeshHalf ownHalf;
+    }
+
+    internal struct InfernalMeshHalf
+    {
+        public Transform mesh;
+        public Vector3 restPos;
+        public Quaternion restRot;
+        /// <summary>The scale of the mesh's parent chain up to the part: a slide is in metres.</summary>
+        public float parentScale;
     }
 
     /// <summary>
@@ -1496,6 +1543,10 @@ namespace Parsek
         /// <summary>The size factor the builder applied to the part's model
         /// (<see cref="GhostPartScale"/>); 1 is the prefab size.</summary>
         public float partScale = 1f;
+
+        /// <summary>The visuals were built from a hidden copy in the shape the player gave a procedural
+        /// part (<see cref="ProceduralPartCopy"/>), not from the prefab.</summary>
+        public bool proceduralShape;
     }
 
     /// <summary>One <c>ModuleB9PartSwitch</c> module's subtype as the ghost builder resolved it

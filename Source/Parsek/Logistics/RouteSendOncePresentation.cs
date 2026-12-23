@@ -44,7 +44,7 @@ namespace Parsek.Logistics
         /// <param name="routeId">The route id, for the unnamed-route fallback label.</param>
         /// <param name="resourceLines">Count of resource lines actually written at the destination.</param>
         /// <param name="inventoryUnits">Count of inventory parts actually placed at the destination.</param>
-        /// <param name="isPartial">True when the delivery plan was short (remainder lost).</param>
+        /// <param name="isPartial">True when the delivery was less than the recorded cargo.</param>
         internal static string BuildDeliveredMessage(
             string routeName, string routeId, int resourceLines, int inventoryUnits, bool isPartial)
         {
@@ -65,7 +65,7 @@ namespace Parsek.Logistics
         /// </summary>
         /// <param name="routeName">The route's display name (blank falls back to the short id).</param>
         /// <param name="routeId">The route id, for the unnamed-route fallback label.</param>
-        /// <param name="isPartial">True when any window of the cycle fell short (remainder lost).</param>
+        /// <param name="isPartial">True when any window of the cycle brought less than its recorded cargo.</param>
         internal static string BuildCycleDeliveredMessage(
             string routeName, string routeId, bool isPartial)
         {

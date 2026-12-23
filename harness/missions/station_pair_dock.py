@@ -20,7 +20,15 @@ station's orbit far ahead, and after the first undock the tug flies a two-burn R
 down to a lower orbit with whole laps on rails in between (none on PHC-1's direct
 transfer: half a lap from burn to burn), and the seam lowers the second
 station onto the tug's orbit as the tug passes under it (the section comment in mlib says
-how). That coast is the only rails warp the mission ever asks for.
+how), on a rails warp.
+
+The recording lanes of todo ROUTES-FINISH-1-0-6 turn on one other third leg each:
+`redockFirstTarget` (RDK-3: two docks with the first station before the second one),
+`returnToFirstTarget` with `stayLaps` (STY-0: laps docked at the second station on rails,
+then a one-lap phasing return to the first, flown to the front of its port under RCS before
+the docking autopilot takes over; `thirdTargetName` sends that return to a third station
+instead, STY-1) and `redockFromStation` (RDK-4: the second
+station flies onto the tug). The stay and the return lap are the only other rails warps.
 
 A THIN shell: every decision is the pure ``mlib.spair_decide`` (which delegates both
 DOCK legs to ``mlib.bdock_decide``) and ``mlib.evaluate_spair_assertions``; the connect
@@ -64,11 +72,12 @@ def evaluate(frames, params: dict, state=None) -> List[mlib.AssertionOutcome]:
 
 def make_control() -> mission_runner.MissionControl:
     # MechJeb for both DOCK legs, the docking telemetry (target distance, port state,
-    # part count), the active vessel's name (the SP-SWITCH read-back gate) and the
-    # periapsis clock (the phasing meet's tug radius).
+    # part count), the active vessel's name (the SP-SWITCH read-back gate), the periapsis
+    # clock (the phasing meet's tug radius) and the target vessel's orbit (the return
+    # burn's lead).
     return mission_runner.KrpcMissionControl(
         use_mechjeb=True, client_name=MISSION_NAME, read_docking=True,
-        read_vessel_name=True, read_periapsis=True)
+        read_vessel_name=True, read_periapsis=True, read_target_orbit=True)
 
 
 SPEC = mission_runner.MissionSpec(
@@ -77,10 +86,12 @@ SPEC = mission_runner.MissionSpec(
     decide=decide,
     evaluate=evaluate,
     make_control=make_control,
-    # A 1x proximity operation, except the phasing coast (mlib's per-state predicate);
-    # never physics warp.
+    # A 1x proximity operation, except the phasing coast, the docked stay and the return
+    # lap (mlib's per-state predicate). A rails warp to a UT reads as physics warp of up to
+    # stock's 4x in its last game seconds, so that is let through in those phases alone.
     allow_rails_warp=mlib.spair_rails_warp_permitted,
-    max_physics_warp=0.0,
+    max_physics_warp=lambda state: (mlib.STOCK_PHYSICS_WARP_CEILING
+                                    if mlib.spair_rails_warp_permitted(state) else 0.0),
     settle_frames=0,
 )
 

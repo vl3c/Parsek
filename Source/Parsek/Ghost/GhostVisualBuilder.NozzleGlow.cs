@@ -649,7 +649,7 @@ namespace Parsek
             List<NozzleGlowPlan> plans = CollectNozzleGlowPlans(prefab, partNode, modelRoot);
             if (plans == null) return;
 
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             Renderer[] modelRenderers = modelRoot.GetComponentsInChildren<Renderer>(true);
             var owned = CollectPartOwnedMaterialProperties(heatInfo, lightInfo, colorChangerInfos);
             var perGhost = new HashSet<Material>(owned.Keys);
@@ -837,6 +837,7 @@ namespace Parsek
                 Renderer[] renderers = tempClone.GetComponentsInChildren<Renderer>(true);
                 for (int i = 0; i < states.Count; i++)
                 {
+                    StopOtherClips(animations[i]);
                     states[i].enabled = true;
                     states[i].speed = 0f;
                     states[i].weight = 1f;

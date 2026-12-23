@@ -253,6 +253,8 @@ namespace Parsek
         // the candidate refreshes.
         private readonly RouteTrimService.TrimOfferCache trimOffers =
             new RouteTrimService.TrimOfferCache(RouteTrimService.SearchOffer);
+        // How long one run of each candidate really takes, remembered the same way.
+        private readonly CandidateRunLengths candidateRuns = new CandidateRunLengths();
         // DisplayNames.Version the candidate display cache was built under: a rename (a depot
         // origin's current name) rebuilds it at once instead of at the next throttle tick.
         private int candidateDisplayNamesVersion = int.MinValue;
@@ -293,6 +295,8 @@ namespace Parsek
             // The destination's live vessel name, null when none answers; the create
             // dialog names the destination by it.
             public string DestinationName;
+            // One run as the route would fly it (the docked time it leaves out taken off).
+            public double RunSeconds;
         }
         private readonly Dictionary<string, CandidateDisplay> candidateDisplayCache =
             new Dictionary<string, CandidateDisplay>();
@@ -404,7 +408,7 @@ namespace Parsek
         /// format). Built once per ~1 Hz cache refresh, read by route.Id while drawing, so
         /// no IMGUI frame recomputes them. In-memory only; nothing persists.
         /// </summary>
-        private struct RouteLegibility
+        internal struct RouteLegibility
         {
             // Countdown: the branch and seconds (the Next sort key), the run-scheduled gate
             // (a Paused route not armed by Send shows "-"), and the rendered cell, hover and
@@ -456,6 +460,11 @@ namespace Parsek
             public string HoldText;
             public string HoldShort;
             public string HoldCellText;
+            // A running route has lost an end (RouteLostEnd.TryGet): the Status cell reads
+            // "Broken: destination lost" in red although the route's status stays Active.
+            // OriginLost: the lost end is the origin.
+            public bool EndLost;
+            public bool OriginLost;
 
             // The dated last-partial-delivery report; null when the latest delivery was
             // full or none happened. Shown on every status: it reports a past loss.
@@ -495,8 +504,7 @@ namespace Parsek
         // Paused -> Active -> InTransit while still armed, so route.Status alone cannot
         // tell a Send-Once-in-transit from a Pause-armed-in-transit. This UI-side set
         // (populated when a Send Once succeeds, pruned on the ~1 Hz refresh) records the
-        // provenance so the disabled-button label is correct for the whole cycle; the
-        // status heuristic stays the fallback for entries lost across save/reload.
+        // provenance so the disabled-button label is correct for the whole cycle.
         private readonly HashSet<string> sendOnceArmedRouteIds = new HashSet<string>();
         // Two-step delete: the X button captures the route to confirm here during
         // the draw loop; ApplyPendingActions spawns the confirm dialog (once) and
@@ -1023,7 +1031,7 @@ namespace Parsek
                 return false;
             bool sendOnceArmed = !string.IsNullOrEmpty(route.Id)
                 && (sendOnceArmedRouteIds.Contains(route.Id) || route.SendOnceArmed);
-            return ResolveArmedKind(sendOnceArmed, route.Status) == ArmedSendKind.SendOnce;
+            return ResolveArmedKind(sendOnceArmed, RouteOrchestrator.IsRunUnderWay(route)) == ArmedSendKind.SendOnce;
         }
 
         /// <summary>True when a route is armed by Pause while a run is in flight.</summary>

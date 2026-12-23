@@ -238,7 +238,7 @@ namespace Parsek
                 // point into the predicted tail. Both corrections
                 // are applied to transform.position, not to the
                 // orbital rotation inputs.
-                Vector3d rawOrbitPos = orbit.getPositionAtUT(e.orbitUT);
+                Vector3d rawOrbitPos = orbit.getPositionAtUT(e.OrbitDrawUT);
                 Vector3d orbitContinuityOffset = ParsekFlightGhostPositioner.ResolveOrbitContinuityOffset(e, e.orbitUT);
                 Vector3d targetPos = rawOrbitPos + orbitContinuityOffset;
                 Quaternion targetRot = e.ghost.transform.rotation;
@@ -250,7 +250,7 @@ namespace Parsek
                 // block is a hand-inlined copy of that decode (LateUpdate re-apply
                 // after FloatingOrigin shifts) and MUST move with it.
                 Vector3d vel = TrajectoryMath.SwizzleZupBodyRelativeToWorld(
-                    orbit.getOrbitalVelocityAtUT(e.orbitUT));
+                    orbit.getOrbitalVelocityAtUT(e.OrbitDrawUT));
 
                 if (e.isSpinning)
                 {
@@ -269,7 +269,7 @@ namespace Parsek
                             orbFrameAtStart = Quaternion.LookRotation(velAtStart, radialAtStart);
 
                         Quaternion bwRot = orbFrameAtStart * e.orbitFrameRot;
-                        double dt = e.orbitUT - e.orbitSegmentStartUT;
+                        double dt = e.OrbitDrawUT - e.orbitSegmentStartUT;
                         Vector3 worldAxis = bwRot * e.orbitAngularVelocity;
                         float angle = (float)((double)e.orbitAngularVelocity.magnitude * dt * Mathf.Rad2Deg);
                         targetRot = Quaternion.AngleAxis(angle, worldAxis) * bwRot;
@@ -349,7 +349,7 @@ namespace Parsek
                 // lifted at the read so nothing downstream can pair it with the
                 // world radial by accident.
                 Vector3d vel = TrajectoryMath.SwizzleZupBodyRelativeToWorld(
-                    orbit.getOrbitalVelocityAtUT(e.orbitUT));
+                    orbit.getOrbitalVelocityAtUT(e.OrbitDrawUT));
 
                 if (e.isSpinning)
                 {
@@ -367,7 +367,7 @@ namespace Parsek
                             orbFrameAtStart = Quaternion.LookRotation(velAtStart, radialAtStart);
 
                         Quaternion bwRot = orbFrameAtStart * e.orbitFrameRot;
-                        double dt = e.orbitUT - e.orbitSegmentStartUT;
+                        double dt = e.OrbitDrawUT - e.orbitSegmentStartUT;
                         Vector3 worldAxis = bwRot * e.orbitAngularVelocity;
                         float angle = (float)((double)e.orbitAngularVelocity.magnitude * dt * Mathf.Rad2Deg);
                         targetRot = Quaternion.AngleAxis(angle, worldAxis) * bwRot;
@@ -1829,7 +1829,7 @@ namespace Parsek
                 // Computed here (the later BUG-B dormancy block reuses it) so the Step-2
                 // suppression below can scope itself to loop members only.
                 bool loopingLike = GhostPlaybackLogic.ResolveLoopingLike(
-                    rec, i, chainLooping, committed, host.cachedLoopUnits,
+                    rec, i, committed, host.cachedLoopUnits,
                     out bool loopSyncedChild);
                 if (loopSyncedChild)
                     loopSyncedChildCount++;
@@ -1893,21 +1893,17 @@ namespace Parsek
                 // normal forward play. A recording only replays (and spawns its
                 // terminal vessel) when the player rewound so its window lies ahead of
                 // the live playhead; PlaybackScopeTracker latches that per recording.
-                // Looping / chain-loop / mission-unit members (explicit live-replay
+                // Looping / mission-unit members (explicit live-replay
                 // opt-in) keep RENDERING regardless, but their first-run terminal spawn
-                // is a real spawn and takes the same gate (spawnHistoricalNeverReplayed).
+                // is a real spawn and takes the same gate (GhostReplayScope.HoldsSpawn).
                 // The active re-fly session's own tree is exempt from both (no other tree:
                 // IsInReFlySessionTree). Every committed recording is noted each frame so a
                 // later rewind re-arms its scope.
-                double activationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
-                PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, activationStartUT);
-                bool scopeHistorical = PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                    rec.RecordingId, currentUT, activationStartUT);
-                bool inReFlySessionTree = GhostPlaybackLogic.IsInReFlySessionTree(activeReFlyMarker, rec);
-                bool historicalNeverReplayed = GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
-                    loopingLike, inReFlySessionTree, scopeHistorical, forSpawn: false);
-                bool spawnHistoricalNeverReplayed = GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
-                    loopingLike, inReFlySessionTree, scopeHistorical, forSpawn: true);
+                GhostReplayScope replayScope = GhostPlaybackLogic.ResolveReplayScope(
+                    rec, loopingLike, currentUT, activeReFlyMarker, notePlayhead: true);
+                double activationStartUT = replayScope.ActivationStartUT;
+                bool historicalNeverReplayed = replayScope.HidesGhost;
+                bool spawnHistoricalNeverReplayed = replayScope.HoldsSpawn;
 
                 GhostPlaybackSkipReason skipReason = ParsekFlight.ResolveGhostPlaybackSkipReason(
                     hasData,
@@ -2219,6 +2215,7 @@ namespace Parsek
                 autoLoopIntervalSeconds = ParsekSettings.Current?.autoLoopIntervalSeconds
                     ?? LoopTiming.DefaultLoopIntervalSeconds,
                 activeReFlyMarker = activeReFlyMarker,
+                committedStateVersion = RecordingStore.StateVersion,
             };
 
             // Build trajectory list (Recording implements IPlaybackTrajectory)

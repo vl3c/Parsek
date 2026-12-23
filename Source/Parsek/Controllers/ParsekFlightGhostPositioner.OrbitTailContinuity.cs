@@ -101,23 +101,9 @@ namespace Parsek
 
             ParsekLog.VerboseRateLimited(
                 "Playback",
-                "orbit-tail-continuity|" + (traj.RecordingId ?? "<no-rec>"),
-                string.Format(
-                    CultureInfo.InvariantCulture,
-                    "Predicted orbit-tail continuity: rec={0} vessel=\"{1}\" playbackUT={2:F3} anchorUT={3:F3} segmentUT=[{4:F3},{5:F3}] source={6} rawOffset={7} rawMeters={8:F2} weight={9:F3} blendSeconds={10:F3} appliedOffset={11}",
-                    ShortRecordingId(traj.RecordingId),
-                    traj.VesselName ?? "?",
-                    playbackUT,
-                    anchorUT,
-                    segment.startUT,
-                    segment.endUT,
-                    anchorSource ?? "<none>",
-                    GhostRenderTrace.FormatVector3d(rawOffset),
-                    rawMeters,
-                    weight,
-                    blendSeconds,
-                    GhostRenderTrace.FormatVector3d(weightedOffset)
-                    + " cache=" + (!useCache ? "off" : cacheHit ? "hit" : "miss")),
+                $"orbit-tail-continuity|{traj.RecordingId ?? "<no-rec>"}",
+                CultureInfo.InvariantCulture,
+                $"Predicted orbit-tail continuity: rec={ShortRecordingId(traj.RecordingId)} vessel=\"{traj.VesselName ?? "?"}\" playbackUT={playbackUT:F3} anchorUT={anchorUT:F3} segmentUT=[{segment.startUT:F3},{segment.endUT:F3}] source={anchorSource ?? "<none>"} rawOffset={GhostRenderTrace.FormatVector3d(rawOffset)} rawMeters={rawMeters:F2} weight={weight:F3} blendSeconds={blendSeconds:F3} appliedOffset={GhostRenderTrace.FormatVector3d(weightedOffset)} cache={(!useCache ? "off" : cacheHit ? "hit" : "miss")}",
                 5.0);
             return true;
         }
@@ -254,8 +240,8 @@ namespace Parsek
             if (!activeLoopTurnBack.IsActive)
                 return anchorWorld;
             CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, bodyName);
-            double shift = ResolveBodyFixedShiftSeconds(body);
-            if (shift == 0.0
+            BodyFixedTurn shift = ResolveBodyFixedShiftSeconds(body);
+            if (shift.IsNone
                 || !GhostPlaybackLogic.TryResolveTailPlanetTurn(body, shift, out GhostPlaybackLogic.TailPlanetTurn turn))
                 return anchorWorld;
             return turn.Apply(body.position, anchorWorld);

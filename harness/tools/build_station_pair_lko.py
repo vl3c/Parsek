@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
-"""Build the committed `station-pair-lko` fixture BY CONSTRUCTION (the LSD-5 host).
+"""Build the committed `station-pair-lko` fixture BY CONSTRUCTION (the LSD-5 host), its
+variant `station-pair-rcs-lko` (the recording lanes STY-0 and RDK-4) and that one with a
+third station, `station-trio-rcs-lko` (the recording lane STY-1).
 
 WHY THIS FIXTURE EXISTS. LSD-5 proves owner ruling R14's origin half: a supply route that
 STARTS docked at an orbital station pauses while that station is off the orbit it was on
@@ -52,6 +54,34 @@ so any direction of an 8.9 m/s push reads Moved, and the worst case (all retrogr
 apoapsis, about 1.26 km of periapsis per m/s) leaves the periapsis near 81 km, above the
 70 km atmosphere (no NotAnOrbit).
 
+THE VARIANT `station-pair-rcs-lko` (todo ROUTES-FINISH-1-0-6, plan-routes-1-0-6 T5.0c and
+T6.6) differs in two things, every vessel name, vessel pid and named part pid the same:
+  - Station B can fly: four RV-105 blocks and one Stratus-V pair (40 MonoPropellant) hang on
+    its OKTO at RCS_RING_B_Y, about the height of its centre of mass with 25 to 50 Ore
+    aboard, so a sideways push carries little torque. RDK-4 flies the station onto the tug.
+  - Station A's 75 Ore sit in ONE tank (part pid 2710012003), the other two empty. The
+    seam's transfer fills a part from every OTHER part in part order, and a docked pair
+    lists the station's parts first, so with ore in a second station tank a hand-back to
+    the station would only move the station's own ore about. STY-0 gives ore back to A.
+
+THE TRIO `station-trio-rcs-lko` (plan-routes-1-0-6 T5.0b) is `station-pair-rcs-lko`, its three
+vessels byte for byte, plus one:
+
+  `Station C`  (type Station, pid 2710514000) 8,000 m behind the tug, on the same orbit:
+               the parts of `station-pair-lko`'s Station B (port on top, no RCS, three
+               EMPTY RadialOreTanks, the first of part pid 2710014003).
+
+WHY 8,000 m BEHIND. STY-1 docks at A and B, stays three laps at B, then flies the one-lap
+return of `station_pair_dock` to C. That return burns for the lead it measures, so C may be
+anywhere the drift leaves it, but three things bound the place:
+  - the docks leave the docked pair up to about 100 m of semi-major axis off C's orbit, and
+    one metre is 9.4 m along the track per lap, so after three laps and the docks (3.5 laps)
+    C has moved up to about 3.3 km against the tug. From 8 km it reads 4.7 to 11.3 km behind:
+    always one prograde burn, to an orbit 500 to 1,200 m above C's (0.6 to 2.1 m/s);
+  - C is never within the 2.5 km load range of the first two docks, and B, one more lap of
+    drift later, is still about 3.7 km from C at the third;
+  - farther out the burn, and the speed the tug arrives with, only grow.
+
 SOURCED PART TEXT. Every part body (EVENTS onward) is a donor's, byte for byte, through
 `build_ast_klaw_fixtures.render_part`: OKTO, Z-200, Jr port, Z-400 from `lab-lko-sandbox`;
 RV-105 from `bdock-recorded`; Stratus-V and RadialOreTank from `miner-rover-full`;
@@ -98,19 +128,25 @@ _P = akf._P
 LF = akf.LF
 
 NAME = "station-pair-lko"
-FIXTURES = (NAME,)
+RCS_NAME = "station-pair-rcs-lko"
+TRIO_NAME = "station-trio-rcs-lko"
+FIXTURES = (NAME, RCS_NAME, TRIO_NAME)
 
 D_SEP = ("b18-dres-pad", "sepMotor1")
 
 TUG_NAME = "LSD5 Tug"
 STATION_A = "Station A"
 STATION_B = "Station B"
-VESSEL_PIDS = {TUG_NAME: 2710511000, STATION_A: 2710512000, STATION_B: 2710513000}
+STATION_C = "Station C"
+VESSEL_PIDS = {TUG_NAME: 2710511000, STATION_A: 2710512000, STATION_B: 2710513000,
+               STATION_C: 2710514000}
 # Fixture-vessel slots for akf.part_ids (the AST fixtures use 1 to 4).
-SLOTS = {TUG_NAME: 11, STATION_A: 12, STATION_B: 13}
+SLOTS = {TUG_NAME: 11, STATION_A: 12, STATION_B: 13, STATION_C: 14}
 
 A_AHEAD_M = 40.0
 B_BEHIND_M = 40.0
+# The trio only (see the module comment for the bounds).
+C_BEHIND_M = 8000.0
 
 ORE_PER_TANK = 75.0
 SEP_SOLID_FUEL = 1.0
@@ -119,6 +155,8 @@ SEP_SOLID_FUEL = 1.0
 TUG_ORE_TANK = 7
 A_SEPRATRON = 6
 B_FIRST_TANK = 3
+C_FIRST_TANK = 3
+A_FIRST_TANK = 3
 
 
 def tug_parts() -> List[PartSpec]:
@@ -166,7 +204,13 @@ CARGO_POS = "0,1,0"
 CARGO_POS_B = "0,-1,0"
 
 
-def station_a_parts() -> List[PartSpec]:
+# station-pair-rcs-lko: Station B's RCS ring and mono pair, metres below its OKTO. With the
+# tanks' 0.375 t and 25 Ore 1 m down, the OKTO, port, Z-200, ring and full pair, the centre
+# of mass is about 0.83 m down.
+RCS_RING_B_Y = "-0.8"
+
+
+def station_a_parts(ore: tuple = (ORE_PER_TANK,) * 3) -> List[PartSpec]:
     """OKTO root, Jr port under it facing the tug, Z-200 on top, and the cargo and the
     Sepratron at one point on the axis above the Z-200 (see the module comment)."""
     return [
@@ -175,9 +219,9 @@ def station_a_parts() -> List[PartSpec]:
                  att=(("top", -1), ("bottom", 0)), dock_state="Ready"),
         PartSpec(akf.D_Z200, 0, akf._pos(0, akf.OKTO_TO_Z200, 0), akf.IDENT,
                  att=(("top", -1), ("bottom", 0))),
-        PartSpec(akf.D_ORE, 0, CARGO_POS, akf.IDENT, srf_parent=0, ore=ORE_PER_TANK),
-        PartSpec(akf.D_ORE, 0, CARGO_POS, akf.IDENT, srf_parent=0, ore=ORE_PER_TANK),
-        PartSpec(akf.D_ORE, 0, CARGO_POS, akf.IDENT, srf_parent=0, ore=ORE_PER_TANK),
+        PartSpec(akf.D_ORE, 0, CARGO_POS, akf.IDENT, srf_parent=0, ore=ore[0]),
+        PartSpec(akf.D_ORE, 0, CARGO_POS, akf.IDENT, srf_parent=0, ore=ore[1]),
+        PartSpec(akf.D_ORE, 0, CARGO_POS, akf.IDENT, srf_parent=0, ore=ore[2]),
         PartSpec(D_SEP, 0, CARGO_POS, akf.IDENT, srf_parent=0),
     ]
 
@@ -197,6 +241,24 @@ def station_b_parts() -> List[PartSpec]:
     ]
 
 
+def station_b_rcs_parts() -> List[PartSpec]:
+    """Station B with the tug's RCS ring and one of its mono pairs, both at RCS_RING_B_Y
+    (parts 6 to 11, after the six the other lanes name)."""
+    r, d, y = akf.RCS_R, akf.TANK_D, RCS_RING_B_Y
+    return station_b_parts() + [
+        PartSpec(akf.D_RCS, 0, "-%s,%s,0" % (r, y), "0,0,0,1", srf_parent=0, sym=(7, 8, 9)),
+        PartSpec(akf.D_RCS, 0, "0,%s,%s" % (y, r), "0,0.707106829,0,0.707106829",
+                 srf_parent=0, sym=(6, 8, 9)),
+        PartSpec(akf.D_RCS, 0, "%s,%s,0" % (r, y), "0,1,0,0", srf_parent=0, sym=(6, 7, 9)),
+        PartSpec(akf.D_RCS, 0, "0,%s,-%s" % (y, r), "0,0.707106829,0,-0.707106829",
+                 srf_parent=0, sym=(6, 7, 8)),
+        PartSpec(akf.D_MONO, 0, "-%s,%s,%s" % (d, y, d), "0,0.923879504,0,0.382683456",
+                 srf_parent=0, sym=(11,)),
+        PartSpec(akf.D_MONO, 0, "%s,%s,-%s" % (d, y, d), "0,0.382683456,0,-0.923879504",
+                 srf_parent=0, sym=(10,)),
+    ]
+
+
 def part_pid(vessel: str, index: int) -> str:
     return akf.part_ids(SLOTS[vessel], index)[2]
 
@@ -213,8 +275,12 @@ def _cut_solid_fuel(ship: List[str]) -> List[str]:
 
 
 def build_fixture(name: str) -> Dict[str, bytes]:
-    if name != NAME:
+    if name not in FIXTURES:
         raise ValueError(name)
+    if name in (RCS_NAME, TRIO_NAME):
+        a_parts, b_parts = station_a_parts((ORE_PER_TANK, 0.0, 0.0)), station_b_rcs_parts()
+    else:
+        a_parts, b_parts = station_a_parts(), station_b_parts()
     base_dir = akf.BASE_DIR
     base_text = akf._read(os.path.join(base_dir, "persistent.sfs"))
     lines = base_text.replace(akf.CRLF, LF).split(LF)
@@ -229,10 +295,13 @@ def build_fixture(name: str) -> Dict[str, bytes]:
     vessels = [
         akf.build_ship(labx, TUG_NAME, "Probe", SLOTS[TUG_NAME], tug_parts(), 0.0, used),
         _cut_solid_fuel(akf.build_ship(labx, STATION_A, "Station", SLOTS[STATION_A],
-                                       station_a_parts(), A_AHEAD_M, used)),
-        akf.build_ship(labx, STATION_B, "Station", SLOTS[STATION_B], station_b_parts(),
+                                       a_parts, A_AHEAD_M, used)),
+        akf.build_ship(labx, STATION_B, "Station", SLOTS[STATION_B], b_parts,
                        -B_BEHIND_M, used),
     ]
+    if name == TRIO_NAME:
+        vessels.append(akf.build_ship(labx, STATION_C, "Station", SLOTS[STATION_C],
+                                      station_b_parts(), -C_BEHIND_M, used))
     for ident in used | {str(p) for p in VESSEL_PIDS.values()}:
         assert ident not in donors_text, "identity %s already in a donor / the base" % ident
     blocks = akf.vessel_blocks(lines)
@@ -242,9 +311,10 @@ def build_fixture(name: str) -> Dict[str, bytes]:
     out[out.index("\tTitle = " + akf.BASE_TITLE)] = "\tTitle = %s (SANDBOX)" % name
     desc = [i for i, l in enumerate(out) if l.startswith("\tDescription = ")]
     assert len(desc) == 1
+    third = ", a third station 8 km behind" if name == TRIO_NAME else ""
     out[desc[0]] = ("\tDescription = Parsek autotest fixture (file-constructed by "
                     "build_station_pair_lko.py: a tug parked between two stations in low "
-                    "Kerbin orbit).")
+                    "Kerbin orbit%s)." % third)
     for old, new in akf.GAME_EDITS:
         assert out.count(old) == 1, old
         out[out.index(old)] = new

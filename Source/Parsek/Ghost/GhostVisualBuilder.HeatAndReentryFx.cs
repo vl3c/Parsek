@@ -23,6 +23,7 @@ namespace Parsek
             waterfallPlumePlanCache.Clear();
             waterfallTemplateCache.Clear();
             waterfallModelCache.Clear();
+            laterNamesakesCache.Clear();
             modClipSampleCache.Clear();
         }
 
@@ -164,7 +165,7 @@ namespace Parsek
             Vector3 hotPos, Quaternion hotRot, Vector3 hotScale)> SampleAnimateHeatStates(
             Part prefab, string animationName)
         {
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             string cacheKey = partKey + "|" + (animationName ?? string.Empty);
             if (animateHeatCache.TryGetValue(cacheKey, out var cached))
                 return cached;
@@ -212,6 +213,7 @@ namespace Parsek
                 }
 
                 AnimationState animState = anim[animationName];
+                StopOtherClips(anim);
                 animState.enabled = true;
                 animState.weight = 1f;
 
@@ -522,7 +524,7 @@ namespace Parsek
         {
             if (prefab == null || modelRoot == null || modelNode == null || cloneMap == null) return null;
             List<NozzleGlowColorSample> samples = GetClipColorSamples(
-                modelRoot, animName, false, prefab.partInfo?.name ?? prefab.name);
+                modelRoot, animName, false, ProceduralPartCopy.CacheName(prefab));
             if (samples.Count == 0) return null;
 
             Renderer[] modelRenderers = modelRoot.GetComponentsInChildren<Renderer>(true);

@@ -1,0 +1,203 @@
+schema = 1
+id = "RDK-3-origin-redock-record"
+tier = "operator"
+# =====================================================================================
+# RDK-3: RECORD TWO DOCKS IN A ROW AT THE STATION A ROUTE STARTS FROM, the fixture
+# `bdock-origin-redock-recorded` (todo ROUTES-FINISH-1-0-6, docs/dev/plans/plan-routes-1-0-6.md
+# T6.1). RDK-0 recorded two docks in a row at the DESTINATION; no recorded flight has them at
+# the origin, so the fold of the route's own start is proven by xUnit only.
+#
+# LIVE-PROVEN 2026-12-22 on its first flight: `2026-12-22_2125` PASS attempt 1 (45e5b38f1c); harvested into
+# `bdock-origin-redock-recorded`. Tag `flown`.
+#
+# DRY CHECK: every log pattern was run (`re.search`) against lines built from the C# format
+# strings with the values derived here. The green flight met them all.
+#
+# THE HOST: `station-pair-lko`, RDK-0's (harness/tools/build_station_pair_lko.py is the
+# authority), save UT 355.83, all three vessels on one orbit:
+#   `LSD5 Tug`  (active, pid 2710511000): one EMPTY RadialOreTank, part pid 2710011007.
+#   `Station A` (pid 2710512000) 40 m ahead: three RadialOreTanks holding 225 Ore.
+#   `Station B` (pid 2710513000) 40 m behind: three EMPTY RadialOreTanks, the first of part
+#               pid 2710013003.
+#
+# THE DRIVE, recording on the tug from UT about 365:
+#   1. MISSION `station_pair_dock` with `redockFirstTarget = true`: dock with Station A, 50
+#      Ore into the tug's tank, undock, switch back to the tug, back off, coast; dock with
+#      Station A AGAIN, 25 Ore more, undock, switch, back off, coast; dock with Station B.
+#   2. Post-mission seam steps: the tug's 75 Ore into Station B's first tank, the undock, a
+#      rails warp to UT 3900, the parked reads, commit, quit. NO seal and NO route: the
+#      fixture ships the committed, unsealed tree (RDK-0's convention).
+#   3. What the fixture then holds: one tree whose cargo windows are A1 (50 Ore loaded), A2
+#      (25 loaded) and B (75 delivered). A1 and A2 are one VISIT to the origin whose cargo is
+#      75 Ore loaded; both docks carry cargo, so neither can be dropped as an empty bounce.
+#
+# THE NUMBERS, derived (none measured):
+#   Ore: A 225 -> 175 -> 150; the tug 0 -> 50 -> 75 -> 0; B 0 -> 75. A + B + tug = 225 at
+#        every read.
+#   The mission's game-time bound (mlib.spair_game_time_bound) is UT 3829; the first
+#        post-mission wait (WarpToUT 3900) is past it plus 30 s.
+#   Recordings: the tug root, then a dock child and two undock children per dock: 10. Names:
+#        `LSD5 Tug` 4, `Station A` 4, `Station B` 2 (Station A and Station B are dominant).
+#   Wall time: about 750 s (RDK-0 measured 752 s for the same three docks).
+#
+# FIRST-FLIGHT WATCH ITEMS:
+#   - the second approach to A starts where the back-off left the tug (2 s of push with an
+#     empty-to-two-thirds tank, about 20 to 60 m out); too close is as bad as too far;
+#   - the third dock turns the tug round to Station B, 80 m behind A at the start and further
+#     after two undocks;
+#   - the A2 window carries A's pid and root part (the fold reads the root part id first).
+#
+# HARVEST (the supervisor's step; snapshot first, never --force), from the green run's own
+# snapshot:
+#   python harness/tools/harvest_bdock_station.py --save-dir harness/results/<runId>_save
+#       --target-name bdock-origin-redock-recorded --keep-parsek --expect-situation ORBITING
+# then pin the fixture in the SAME commit: `test_saveparse` RECORDED_FIXTURES,
+# `RecordingLayoutFixtureSweepTests`, the split-rule pins (PARSEK_SPLIT_PINS_WRITE=1, new
+# rows only), `ReaimLandingCensusTests`' unit count and digest, `fixtures/saves/README.md`,
+# (done 2026-12-23).
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: RDK-0's host and mission. Its flight cannot carry this claim: it docks with the
+#     origin once.
+#   2 explicit-UT waits only (WarpToUT 365 / 3900).
+#   3 minimal dwells: start 5 s, settle 5 s, back-off 2 s, coast 10 s.
+#   4 the long wait is one rails warp.
+#   5 no coast lead needed (every dock starts parked within about 150 m).
+#   6 fail fast: every mission phase has a named give-up; retry once, since docks vary.
+#   7 tight windows: recordings 10 exactly, Ore pinned by `expect` reads and by the moves.
+#   8 tier operator until the first green flight.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "LIVE-PROVEN 2026-12-22. RDK-3 (todo ROUTES-FINISH-1-0-6, plan-routes-1-0-6 T6.1): records the fixture bdock-origin-redock-recorded. A tug docks with Station A and takes 50 Ore, undocks, docks with Station A again and takes 25 more, undocks, docks with Station B and gives it the 75 Ore, undocks; the tree is committed unsealed."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "repeated-dock", "dock", "undock", "mechjeb", "rcs",
+        "fixture-producer", "harvest", "RDK-3", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/station-pair-lko"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "autopilot"
+mission = "station_pair_dock"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",       expect = "OK" },
+  { cmd = "DiscardTree",         expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Station A holds 225 Ore; the tug and Station B none.
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:225", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710511000,2710513000", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "StartRecording",      expect = "OK", budget = 180 },
+  { cmd = "RecordingState",      expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "365", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "rdk3-fly" }, expect = "OK" },
+  # 1: dock A and take 50 Ore, undock, dock A again and take 25 more, undock, dock B.
+  { phase = "mission",           expect = "MISSION-OK", budget = 3300 },
+  { cmd = "MissionMark",         args = { label = "rdk3-docked-b" }, expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "active" }, label = "dk", expect = "OK" },
+  # 2: the tug's 75 Ore into Station B's first tank, the undock, a rails warp past the bound.
+  { cmd = "PartAction",          args = { button = "transfer", part = "RadialOreTank", partPid = "2710013003", resource = "Ore" }, label = "tr", expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "rdk3-undock" }, expect = "OK" },
+  { cmd = "PartAction",          args = { button = "undock" }, label = "und", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "3900", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "rdk3-parked" }, expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "rfa", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:75", tolerance = "0.01" }, label = "rfb", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "${und.newPid}", resources = "Ore", expect = "Ore:0", tolerance = "0.01" }, label = "rft", expect = "OK" },
+  { cmd = "StopRecording",       expect = "OK" },
+  { cmd = "CommitTree",          expect = "OK", budget = 120 },
+  { cmd = "StopRecording",       expect = "OK" },
+  { cmd = "DiscardTree",         expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0", expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "rdk3-committed-${c0.count}" }, expect = "OK" },
+  { cmd = "SaveGame",            expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",        expect = "OK" },
+]
+
+[driver.missionParams]
+tugName                = "LSD5 Tug"
+firstTargetName        = "Station A"
+secondTargetName       = "Station B"
+startSettleSeconds     = 5
+targetTimeoutSeconds   = 60
+settleSeconds          = 5
+# Dock 1: the tug's tank from Station A.
+transferPart           = "RadialOreTank"
+transferPartPid        = "2710011007"
+transferResource       = "Ore"
+transferAmount         = 50
+seamTimeoutSeconds     = 60
+switchTimeoutSeconds   = 60
+backoffSeconds         = 2
+backoffTranslation     = 0.3
+coastSeconds           = 10
+# Dock 2, at Station A again: 25 Ore more into the same tank.
+redockFirstTarget      = true
+secondTransferPart     = "RadialOreTank"
+secondTransferPartPid  = "2710011007"
+secondTransferResource = "Ore"
+secondTransferAmount   = 25
+# After every undock: the station, then the tug, held under SAS until it turns slower than
+# 0.03 rad/s (30 s give-up each), as RDK-0.
+stabilizeAfterUndock        = true
+stabilizeMaxAngularVelocity = 0.03
+stabilizeTimeoutSeconds     = 30
+# bdock_dock_transfer's DOCK keys.
+dockSpeedMetersPerSec  = 0.5
+dockTimeoutSeconds     = 900
+dockNoProgressSeconds  = 120
+
+[dimensionsCovered]
+# dock-producer <- `Route proof dock window captured: ... kind=DockingPort`, three times
+D5  = ["cross-tree-foreign-dock", "undock-split"]
+D7  = ["dock-undock"]
+D10 = ["dock-producer", "resource-cargo"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-1x", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# RDK-0's measured 10 for the same three docks, whichever station each is at.
+count = { min = 10, max = 10 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY, derived: three docks, three undocks, one committed tree.
+gating            = false
+trees             = { min = 1, max = 1 }
+committedTrees    = { min = 1, max = 1 }
+branchPoints      = { Dock = { min = 3, max = 3 }, Undock = { min = 3, max = 3 } }
+recordingNames    = { "LSD5 Tug" = { min = 4, max = 4 }, "Station A" = { min = 4, max = 4 }, "Station B" = { min = 2, max = 2 } }
+
+[expectations.logContracts]
+required = [
+  "readvesselresources complete vessels=1 missing=0 uidCollisions=0 [^\\r\\n]*match=true",
+  # THE THREE DOCK WINDOWS, in order: Station A, Station A, Station B (the tug 14 parts).
+  "(?s)MISSIONMARK label=rdk3-fly (?:(?!MISSIONMARK label=rdk3-docked-b ).)*?Route proof dock window captured: child=[0-9a-f]+ window=[^ \\r\\n]+ targetPid=2710512000 kind=DockingPort transportParts=14 endpointParts=7 (?:(?!MISSIONMARK label=rdk3-docked-b ).)*?Route proof dock window captured: child=[0-9a-f]+ window=[^ \\r\\n]+ targetPid=2710512000 kind=DockingPort transportParts=14 endpointParts=7 (?:(?!MISSIONMARK label=rdk3-docked-b ).)*?Route proof dock window captured: child=[0-9a-f]+ window=[^ \\r\\n]+ targetPid=2710513000 kind=DockingPort transportParts=14 endpointParts=6 ",
+  # The mission's two loads into the tug's tank and its two undocks, in order.
+  "(?s)MISSIONMARK label=rdk3-fly (?:(?!MISSIONMARK label=rdk3-docked-b ).)*?partaction applied button=transfer [^\\r\\n]* resource=Ore moved=50\\.0000 sources=1 destBefore=0\\.0000 destAfter=50\\.0000 destMax=75\\.0000 cap=50\\.0000(?:(?!MISSIONMARK label=rdk3-docked-b ).)*?partaction applied button=undock (?:(?!MISSIONMARK label=rdk3-docked-b ).)*?partaction applied button=transfer [^\\r\\n]* resource=Ore moved=25\\.0000 sources=1 destBefore=50\\.0000 destAfter=75\\.0000 destMax=75\\.0000 cap=25\\.0000(?:(?!MISSIONMARK label=rdk3-docked-b ).)*?partaction applied button=undock ",
+  # The delivery: the tug's 75 Ore into Station B's first tank, then the undock.
+  "(?s)MISSIONMARK label=rdk3-docked-b (?:(?!MISSIONMARK label=rdk3-undock ).)*?partaction applied button=transfer [^\\r\\n]* resource=Ore moved=75\\.0000 sources=1 destBefore=0\\.0000 destAfter=75\\.0000 destMax=75\\.0000",
+  "(?s)MISSIONMARK label=rdk3-undock (?:(?!partaction applied button=).)*?partaction applied button=undock pid=[0-9]+ part='dockingPort3' partId=[0-9]+ event=Undock newPid=[1-9][0-9]* ",
+  # The parked reads: A 150, B 75, the tug 0.
+  "(?s)MISSIONMARK label=rdk3-parked (?:(?!MISSIONMARK label=).)*?readvesselresources expect resource=Ore expected=150\\.0000 actual=(?:149|150)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=75\\.0000 actual=(?:74|75)\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true[\\s\\S]*?readvesselresources expect resource=Ore expected=0\\.0000 actual=0\\.[0-9]{4} diff=-?0\\.00[0-9]{2} tolerance=0\\.0100 match=true",
+  "committree committed=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction rejected",
+  "warptout refused",
+]
+
+[runtime]
+# A LoadGame (300 s), the mission (up to 3,300 s wall: three MechJeb docks at 1x), a rails
+# warp (up to about 2,500 game s at 50x), a commit and a save. About 750 s expected.
+budgetSeconds = 4600
+
+[retry]
+policy = "once"

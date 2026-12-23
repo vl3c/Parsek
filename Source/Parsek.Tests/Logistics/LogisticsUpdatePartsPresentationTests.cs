@@ -288,6 +288,11 @@ namespace Parsek.Tests.Logistics
             return route;
         }
 
+        // This build lets a run under way finish before a pause takes effect, so a route paused
+        // with a stop still to serve only comes out of a save an older build wrote.
+        private static void PausedBetweenStopsByAnOlderBuild(Route route) =>
+            route.TransitionTo(RouteStatus.Paused, RouteOrchestrator.PlayerPauseReason);
+
         // catches: the button going live on a paused half-fired cycle, after which Send
         // finishes that cycle's later stop under the pre-pause dispatch (the reviewer's probe).
         [Fact]
@@ -301,8 +306,7 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(-1, route.Stops[1].LastFiredCycleIndex);
             Assert.True(LogisticsRoutePresentation.IsRunInFlight(route));
 
-            Assert.True(RouteOrchestrator.TryPause(route, 1160.0));
-            Assert.Equal(RouteStatus.Paused, route.Status);
+            PausedBetweenStopsByAnOlderBuild(route);
             Assert.True(LogisticsRoutePresentation.IsRunInFlight(route));
             Assert.Equal(LogisticsRoutePresentation.UpdatePartsInFlightReason,
                 LogisticsRoutePresentation.UpdatePartsDisabledReason(route));
@@ -329,7 +333,7 @@ namespace Parsek.Tests.Logistics
             var env = new EligibleEnv();
 
             RouteOrchestrator.Tick(1150.0, env);
-            Assert.True(RouteOrchestrator.TryPause(route, 1160.0));
+            PausedBetweenStopsByAnOlderBuild(route);
             Assert.True(LogisticsRoutePresentation.IsRunInFlight(route));
 
             Assert.True(RouteOrchestrator.TryActivate(route, 1170.0));

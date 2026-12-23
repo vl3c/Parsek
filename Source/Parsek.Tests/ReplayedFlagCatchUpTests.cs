@@ -265,7 +265,7 @@ namespace Parsek.Tests
             int dispatch = ksc.IndexOf("KscStructuralDispatch structuralDispatch = DecideKscStructuralDispatch(", StringComparison.Ordinal);
             Assert.True(inactive > 0 && call > inactive && dispatch > call,
                 "the Space Center must ask after the timeline-inactive exit and before any draw decision");
-            Assert.Contains("replays: !historicalNeverReplayed", ksc.Substring(call, dispatch - call));
+            Assert.Contains("replays: !replayScope.HoldsSpawn", ksc.Substring(call, dispatch - call));
 
             string flight = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(Path.Combine(root, "Source", "Parsek", "Controllers", "ParsekFlightPlaybackHost.cs")));
             int engine = flight.IndexOf("host.engine.UpdatePlayback(cachedTrajectories, flags, ctx);", StringComparison.Ordinal);

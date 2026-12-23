@@ -100,6 +100,8 @@ steps = [
   # Across the seam to TP-1's arrival epoch, ~142 s inside the Mun SOI.
   { cmd = "WarpToUT", args = { ut = "296690" },                              expect = "OK", budget = 540 },
   { cmd = "FarWatch", args = { op = "status" },                              expect = "OK" },
+  # The watched ghost's icon menu under the drone: no Set As Target (added 2026-12-22, not flown).
+  { cmd = "FarWatch", args = { op = "iconmenu", tree = "d18969d6121444c1a30e4a55ae87a442" }, expect = "OK" },
   { cmd = "ExitMapView",                                                     expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" },                                expect = "OK", budget = 120 },
   { cmd = "CaptureScreenshot", args = { label = "fw5-ship-after-watch" },    expect = "OK" },
@@ -146,6 +148,8 @@ required = [
   # appear; the forbidden list holds the inverse. The marker's part is never built, so it
   # cannot be drawn either.
   "farwatch stop complete ",
+  # A target set now would be the drone's, and the hand-back brings the ship's own back.
+  "\\[GhostMap\\] Ghost icon menu: Set As Target hidden for '[^'\\n]*' recIndex=[0-9]+: the far watch's camera drone is the active vessel",
   # A (design 16.2 ghostDevM): the drone stood at the ghost the engine drew; bound 10 km
   # (computed in FW-10's header), a wrong playback clock (1,000 km and more) reds.
   "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",

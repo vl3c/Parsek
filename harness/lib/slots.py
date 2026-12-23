@@ -43,8 +43,11 @@ PROFILE_PORT_BASE: Dict[str, int] = {
     "modded-parts": 50140,
     "modded-planets": 50160,
     "modded-sites": 50180,
-    # 50200 to 50280 are kept for the part pack profiles.
+    "modded-planes": 50200,
+    "modded-rockets": 50220,
+    "modded-bluedog": 50240,
     "modded-discovery": 50300,
+    "modded-procedural": 50320,
 }
 
 # Copies a profile may have (ports for copy k must fit the profile's block).

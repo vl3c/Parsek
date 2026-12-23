@@ -25,6 +25,14 @@ id = "PVS-1-poodle-bells-after-staging"
 # applied, and the old include-every-renderer line never prints. The pictures are the
 # owner's evidence, not a gate.
 #
+# THE CAMERA EASE AT A STAGING (todo WATCH-PIVOT-JUMPS-AT-STAGING, added 2026-12-23, flight
+# owed). The watched ghost (32ca5546..., until +158.1) drops its core stage in line at
+# recorded ut 188.82, inside the 1x leg +145 to +160. The camera's centre is the middle of
+# the shown parts' box (`RecalculateCameraPivot`): from its ghost snapshot that is y -7.95 m
+# before the drop (29 parts) and -0.74 m after (14 parts), so it moves 7.24 m, far over
+# `WatchPivotEase.SameCentreMeters` (0.01 m). The three booster pairs before it move the
+# centre 0.13 m or not at all, so the token asks for 5 to 9 m.
+#
 # LIVE-PROVEN 2026-11-29 on its first flight: `2026-11-29_1129` PASS attempt 1 (copy lease, automation
 # DLL 8bec31ec built from 3821151f). Pictures on branch `pvs1-evidence`, docs/dev/research/pvs-1/.
 # =====================================================================================
@@ -78,6 +86,7 @@ required = [
   "enterwatchmode camera framing set: index=8 distance=",
   "Part 'liquidEngine2-2\\.v2': snapshot variant 'TwoBell' \\(PART moduleVariantName\\) names no VARIANT of this install; using 'DoubleBell' via snapshot-unknown-first",
   "Carried shroud hidden: part 'liquidEngine2-2\\.v2' pid=[0-9]+ shroud 'Shroud1' left with carrier",
+  "Watch camera centre ease started: ghost=#[0-9]+ \"Kerbal X With Probe\" move=[5-9]\\.[0-9]+m ",
   "capturescreenshot ok label=pvs-after-side-t163 bytes=",
 ]
 forbidden = [

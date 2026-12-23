@@ -228,6 +228,7 @@ namespace Parsek
                 profile.MeasureAttempts += p.MeasureAttempts;
                 profile.Measured += p.Measured;
                 profile.MeasureBurnPoints += p.MeasureBurnPoints;
+                profile.MeasureCutCoasts += p.MeasureCutCoasts;
                 foreach (KeyValuePair<string, int> r in p.MeasureRefusals)
                     profile.MeasureRefusals[r.Key] = (profile.MeasureRefusals.TryGetValue(r.Key, out int n) ? n : 0) + r.Value;
                 profile.OrbitUnknown += p.OrbitUnknown;
@@ -258,13 +259,14 @@ namespace Parsek
                 "dvEstimated={6}/{7} dvRecorded={8} inferred={9} orbitUnknown={10} unclassified={11} " +
                 "reflown={12} clippedByInclude={13} gaps={14} partners={15} collapsedEva={16} rows={17} " +
                 "maneuvers={18} maneuverBurns={19} measured={20}/{21} measureRefused={22} ms={23:F2} flags={24} " +
-                "mergedPiecesLeft={25} quietParts={26} lonePhasesDropped={27} evaFolded={28} measureBurnPoints={29}",
+                "mergedPiecesLeft={25} quietParts={26} lonePhasesDropped={27} evaFolded={28} measureBurnPoints={29} " +
+                "measureCutCoasts={30}",
                 p.MissionId ?? "<none>", p.TreeId ?? "<none>", p.LineCount, p.Phases, p.Events, p.Burns,
                 p.DvEstimated, p.Burns, p.DvRecorded, p.Inferred, p.OrbitUnknown, p.Unclassified,
                 p.Reflown, p.ClippedByInclude, p.Gaps, tally.Partners, tally.Collapsed, p.Rows.Count,
                 p.Maneuvers, p.ManeuverBurns, p.Measured, p.MeasureAttempts, FormatRefusals(p.MeasureRefusals),
                 watch.Elapsed.TotalMilliseconds, p.Flags, tally.MergedPiecesLeft, p.QuietPlacedParts,
-                p.LoneEvaPhasesDropped, p.EvasFolded, p.MeasureBurnPoints));
+                p.LoneEvaPhasesDropped, p.EvasFolded, p.MeasureBurnPoints, p.MeasureCutCoasts));
         }
 
         // "frame-speed:2,span-too-short:5" in reason order, "none" when nothing was refused.
@@ -293,11 +295,12 @@ namespace Parsek
             {
                 if (l.Plan == null) continue;
                 ParsekLog.Verbose(Tag, string.Format(Ic,
-                    "Profile line: id={0} name='{1}' pieces={2} ut=[{3:F1},{4:F1}] phases={5} gaps={6} tiling={7} rendezvous={8} predictedFrom={9}",
+                    "Profile line: id={0} name='{1}' pieces={2} ut=[{3:F1},{4:F1}] phases={5} gaps={6} tiling={7} rendezvous={8} predictedFrom={9} spent={10} groundHops={11}",
                     l.LineId, l.Name, l.Pieces.Count, l.Plan.StartUT, l.Plan.EndUT,
                     PhaseTrace(l.Plan.Phases), GapTrace(l.Plan.Gaps), l.Plan.TilingProblem ?? "ok",
                     l.Plan.RendezvousReads.Count == 0 ? "none" : string.Join(",", l.Plan.RendezvousReads.ToArray()),
-                    double.IsNaN(l.Plan.PredictedFromUT) ? "none" : l.Plan.PredictedFromUT.ToString("F1", Ic)));
+                    double.IsNaN(l.Plan.PredictedFromUT) ? "none" : l.Plan.PredictedFromUT.ToString("F1", Ic),
+                    SpentTrace(l.Plan), l.Plan.GroundHops));
                 foreach (ProfilePhase ph in l.Plan.Phases)
                 {
                     if (ph.Kind != ProfilePhaseKind.Unclassified) continue;
@@ -307,6 +310,23 @@ namespace Parsek
                             l.LineId, ph.StartUT, ph.EndUT, reason));
                 }
             }
+        }
+
+        // The line's recorded total, or why it has none: `unknown(<phases>)` names the phases
+        // whose engine burns have no recorded Spent, `none` is a line that spent nothing or has
+        // no readings.
+        private static string SpentTrace(PhasePlan plan)
+        {
+            if (!plan.SpentUnknown)
+                return double.IsNaN(plan.SpentRecorded) ? "none" : plan.SpentRecorded.ToString("F1", Ic);
+            var sb = new StringBuilder("unknown(");
+            foreach (ProfilePhase p in plan.Phases)
+            {
+                if (!p.SpentUnknown) continue;
+                if (sb[sb.Length - 1] != '(') sb.Append(',');
+                sb.Append(p.Kind);
+            }
+            return sb.Append(')').ToString();
         }
 
         private static string PhaseTrace(List<ProfilePhase> phases)

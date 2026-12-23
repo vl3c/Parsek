@@ -119,7 +119,9 @@ namespace Parsek
                     || !LiveVesselSnapshot.TryResolveBodyByName(bodyName, out CelestialBody body)
                     || object.ReferenceEquals(body, null))
                     return decision;
-                IList<LaunchSiteCircle> altCircles = LaunchSiteExclusionZones.GetAltSiteCircles();
+                IList<LaunchSiteCircle> altCircles = LaunchSiteExclusionZones.WithOwnRunwayStart(
+                    LaunchSiteExclusionZones.GetAltSiteCircles(),
+                    rec, body.isHomeWorld, bodyName, body.Radius);
                 if (!LaunchSiteExclusionZones.HasSiteOnBody(altCircles, bodyName, body.isHomeWorld))
                     return decision;
 
@@ -250,6 +252,46 @@ namespace Parsek
                 && rec.SpawnAbandoned
                 && rec.SpawnedVesselPersistentId == 0
                 && EvaluateKscEndOfFlightRetirement(rec).Retire;
+        }
+
+        /// <summary>
+        /// The first effective recording of <paramref name="recordingIds"/> that has ended by
+        /// <paramref name="nowUT"/> and whose ship has still to appear, in this scene or a later
+        /// one, or null. For the crew side (a stand-in's dismissal waits for the ship he is
+        /// aboard), so it reads the gates every scene's end spawn shares.
+        /// </summary>
+        internal static Recording FindFlightWhoseShipIsStillDue(ICollection<string> recordingIds, double nowUT)
+        {
+            if (recordingIds == null || recordingIds.Count == 0 || double.IsNaN(nowUT)) return null;
+            var effective = EffectiveState.ComputeERS();
+            for (int i = 0; effective != null && i < effective.Count; i++)
+            {
+                Recording rec = effective[i];
+                if (rec != null && recordingIds.Contains(rec.RecordingId) && IsShipStillDue(rec, nowUT))
+                    return rec;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// False once the spawn is settled (spawned, abandoned, retired at the KSC, out of attempts,
+        /// recovered or terminated since), for a historical flight nobody replays, and for a ship
+        /// a later committed flight carries on (its own tip answers).
+        /// </summary>
+        private static bool IsShipStillDue(Recording rec, double nowUT)
+        {
+            if (nowUT < rec.EndUT || GhostPlaybackLogic.IsSpawnSettledUnspawnable(rec))
+                return false;
+            if (GhostPlaybackLogic.ResolveReplayScope(
+                    rec, rec.LoopPlayback, nowUT,
+                    SessionSuppressionState.ActiveMarker, notePlayhead: false).HoldsSpawn)
+                return false;
+            if (!GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(
+                    rec, isActiveChainMember: false, treeContext: null,
+                    GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence(rec)).needsSpawn)
+                return false;
+            return !GhostPlaybackLogic.ShouldSuppressSpawnForChain(
+                GhostChainWalker.ComputeAllGhostChains(RecordingStore.CommittedTrees, nowUT), rec).suppressed;
         }
 
         /// <summary>

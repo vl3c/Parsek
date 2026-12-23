@@ -354,7 +354,7 @@ namespace Parsek
         {
             if (v == null || v.parts == null) return;
             PartStatePoller.PollDeployables(v, brokenDeployables, extendedDeployables,
-                Planetarium.GetUniversalTime(), ActivePollSink);
+                Planetarium.GetUniversalTime(), ActivePollSink, cachedModPartModules);
         }
 
         /// <summary>
@@ -1192,7 +1192,9 @@ namespace Parsek
 
             return TryClassifyAnimateGenericStateFromFieldValues(
                 new LegacyPartModuleFieldValues(animateModule), animateModule.animTime,
-                out isDeployed, out isRetracted);
+                out isDeployed, out isRetracted,
+                ResolveAnimateGenericDeployLimitStop(animateModule.allowDeployLimit, animateModule.deployPercent,
+                    animateModule.revClampPercent, animateModule.revClampSpeed));
         }
 
         /// <summary>
@@ -1451,7 +1453,12 @@ namespace Parsek
         /// <summary><see cref="HasDedicatedAnimateHandler"/> without the cargo bay.</summary>
         private static bool HasDedicatedAnimateHandlerBesideBay(Part p)
         {
-            if (p.FindModuleImplementing<ModuleDeployablePart>() != null) return true;
+            return p.FindModuleImplementing<ModuleDeployablePart>() != null || HasFixedDeployHandler(p);
+        }
+
+        /// <summary>A handler that always moves something: gear, ladder, animation group, surface, arm.</summary>
+        private static bool HasFixedDeployHandler(Part p)
+        {
             if (p.FindModuleImplementing<ModuleWheels.ModuleWheelDeployment>() != null) return true;
 
             for (int m = 0; m < p.Modules.Count; m++)
@@ -1466,6 +1473,30 @@ namespace Parsek
             }
             return false;
         }
+
+        /// <summary>
+        /// Whether a stock module moves the part's deploy pose, so a covered mod deploy module gives way
+        /// to it. Not every <see cref="HasDedicatedAnimateHandler"/> does: a cargo bay moves only
+        /// through a ModuleAnimateGeneric (a shroud section's bay names its decoupler), and a
+        /// ModuleDeployablePart with no clip or a placeholder one only tracks.
+        /// </summary>
+        internal static bool StockPosesDeploy(Part p)
+        {
+            if (HasFixedDeployHandler(p)) return true;
+            if (p.FindModuleImplementing<ModuleCargoBay>() != null
+                && p.FindModuleImplementing<ModuleAnimateGeneric>() != null) return true;
+            var deployable = p.FindModuleImplementing<ModuleDeployablePart>();
+            return deployable != null && !PartStateSeeder.DeployableHasNoPoseAnimation(deployable.animationName)
+                && !IsPlaceholderClip(deployable.animationName);
+        }
+
+        /// <summary>
+        /// Pure: a clip that is there only because ModuleDeployablePart wants one to track with. The
+        /// Bluedog scan platforms name theirs "dummy" and "dummy_animation", and in their models those
+        /// turn one empty object. By name, so the live part and the prefab give one answer.
+        /// </summary>
+        internal static bool IsPlaceholderClip(string clip)
+            => clip != null && clip.StartsWith("dummy", StringComparison.OrdinalIgnoreCase);
 
         /// <summary>
         /// Whether no ModuleAnimateGeneric of the part is recorded as a deploy of its own. False on

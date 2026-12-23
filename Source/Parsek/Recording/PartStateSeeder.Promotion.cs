@@ -25,7 +25,7 @@ namespace Parsek
         internal static int EmitPromotionStateEvents(
             PartTrackingSets live, List<PromotionPartFacts> facts, List<PartEvent> recordedEvents,
             List<PartEvent> events, double seedUT, double lastInterestingUT, double currentUT,
-            string logTag)
+            string logTag, Vessel vessel = null)
         {
             if (live == null || facts == null || facts.Count == 0 || events == null)
                 return 0;
@@ -38,7 +38,7 @@ namespace Parsek
             }
 
             PartTrackingSets shown = BuildShownStates(live, facts, recordedEvents);
-            List<PartEvent> diff = EmitDiffEvents(shown, live, names, seedUT, logTag, label: null);
+            List<PartEvent> diff = EmitDiffEvents(shown, live, names, seedUT, logTag, label: null, vessel: vessel);
             for (int i = 0; i < diff.Count; i++)
             {
                 PartEvent evt = diff[i];
@@ -201,6 +201,11 @@ namespace Parsek
                         SetModuleOn(shown.deployedAnimateGenericModules, pid,
                             spawn.deployModuleStates[i].Key, spawn.deployModuleStates[i].Value);
             }
+            for (int i = 0; spawn.deployModuleStates != null && i < spawn.deployModuleStates.Count; i++)
+                if (fact.moduleFamilies.TryGetValue(spawn.deployModuleStates[i].Key, out PromotionModuleFamily family)
+                    && (family == PromotionModuleFamily.AeroSurface || family == PromotionModuleFamily.ControlSurface))
+                    SetModuleOn(ModuleSet(shown, family), pid,
+                        spawn.deployModuleStates[i].Key, spawn.deployModuleStates[i].Value);
             if (fact.aeroSurfaceIndex >= 0)
                 SetModuleOn(shown.deployedAeroSurfaceModules, pid, fact.aeroSurfaceIndex, spawn.surfaceDeployed);
             else
@@ -568,7 +573,7 @@ namespace Parsek
                 chuteOutsideSnapshotReader = chute != null && chute.moduleName != "ModuleParachute",
                 hasDeployable = deployable != null,
                 hasPosedDeployable = deployable != null
-                    && !DeployableHasNoPoseAnimation(deployable.animationName),
+                    && !DeployableHasNoPoseAnimation(deployable.animationName) && !ModPartModulePoll.OwnsDeploy(p),
                 deployableOutsideSnapshotReader =
                     deployable != null && deployable.moduleName == "ModuleRobotArmScanner",
                 hasGear = p.FindModuleImplementing<ModuleWheels.ModuleWheelDeployment>() != null,
@@ -603,7 +608,8 @@ namespace Parsek
             fact.spawn = TryParseSnapshotPartBaseline(
                 node, cargoClosedPosition, cargoDeployModuleIndex,
                 cargoAnim != null && cargoAnim.allowDeployLimit,
-                cargoAnim != null && cargoAnim.revClampPercent) ?? new SnapshotPartBaseline();
+                cargoAnim != null && cargoAnim.revClampPercent, ModPartModulePoll.PosesInStockPlace(p),
+                AnimateGenericStops(p)) ?? new SnapshotPartBaseline();
             ReadSnapshotShroudAndFairing(
                 node, out fact.spawnShroudJettisoned, out fact.spawnFairingDeployed);
         }
@@ -626,11 +632,11 @@ namespace Parsek
         {
             bool dedicated = FlightRecorder.SkipsStandaloneAnimateGeneric(p, out int bayModuleIndex);
             var seen = new HashSet<PromotionModuleFamily>();
-            // A covered mod deploy module poses the part in place of its ModuleAnimateGeneric and
-            // is tracked in the same set, so it is a module of the AnimateGeneric family.
+            // A covered mod deploy module is tracked in the ModuleAnimateGeneric set, so it is a module
+            // of the AnimateGeneric family; one that plays the same clip is not tracked beside it.
             var definite = new List<int>();
             int generics = 0;
-            List<KeyValuePair<int, bool>> modDeploys = dedicated || bayModuleIndex >= 0 ? null : ModPartModulePoll.ReadDeployModules(p);
+            List<KeyValuePair<int, bool>> modDeploys = bayModuleIndex >= 0 ? null : ModPartModulePoll.ReadDeployModules(p);
             if (modDeploys != null)
             {
                 generics = modDeploys.Count;
@@ -641,13 +647,14 @@ namespace Parsek
                 }
                 seen.Add(PromotionModuleFamily.AnimateGeneric);
                 if (modDeploys[0].Value) fact.animateGenericIndex = modDeploys[0].Key;
-                dedicated = true;
             }
             for (int m = 0; m < p.Modules.Count; m++)
             {
                 PartModule module = p.Modules[m];
                 if (module == null || !TryResolveModuleFamily(module, dedicated || m == bayModuleIndex, out PromotionModuleFamily family))
                     continue;
+                if (modDeploys != null && module is ModuleAnimateGeneric generic
+                    && ModPartModulePoll.OwnsClip(p, generic.animationName)) continue;
 
                 fact.moduleFamilies[m] = family;
                 if (family == PromotionModuleFamily.AnimateGeneric)

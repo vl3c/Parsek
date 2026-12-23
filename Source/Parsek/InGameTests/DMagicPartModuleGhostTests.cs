@@ -25,7 +25,7 @@ namespace Parsek.InGameTests
                 Part prefab = ap?.partPrefab;
                 if (prefab?.Modules == null) continue;
                 List<string> names = ModPartModulePoll.ModuleNames(prefab);
-                bool stockDeploy = FlightRecorder.HasDedicatedAnimateHandler(prefab);
+                bool stockDeploy = FlightRecorder.StockPosesDeploy(prefab);
                 for (int m = 0; m < names.Count; m++)
                     if (ModPartModuleTable.TryGetOwningRow(
                             names, m, ModPartStateFamily.Deploy, stockDeploy, out ModPartModuleRow row)

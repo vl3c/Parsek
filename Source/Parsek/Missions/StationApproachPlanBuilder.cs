@@ -89,6 +89,61 @@ namespace Parsek
                 return null;
             }
 
+            return BuildForDock(
+                dock, candidate.StationPid,
+                !string.IsNullOrEmpty(candidate.StationGuid) ? candidate.StationGuid : dock.StationGuid,
+                stationLock.LeadSeconds, stationLock.RouteFocus, tree, memberWindows, committed, out reason);
+        }
+
+        /// <summary>
+        /// The approach at the dock a route's leg on from its destination ends at, or null with
+        /// <paramref name="reason"/>: <paramref name="reading"/> is that dock's own live reading
+        /// (<see cref="StationOriginLock.ReadDock"/>), whose station must match.
+        /// <paramref name="previous"/> is the approach at the destination, null when it has none.
+        /// Refused after it: a carrier that flies before that dock, or one its station hides (the
+        /// ship then kept that station's identity). Pure apart from the installed link rule.
+        /// </summary>
+        internal static LoopStationApproachPlan TryBuildLater(
+            in StationLockResult reading, LoopStationApproachPlan previous,
+            RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed, out string reason)
+        {
+            if (!reading.HaveDock || reading.Match.Class != StationOrbitClass.Match || !reading.LiveRead)
+            {
+                reason = "the later dock's station does not match (" + reading.State.ToString() + ")";
+                return null;
+            }
+            if (tree == null || memberWindows == null || committed == null)
+            {
+                reason = "no tree";
+                return null;
+            }
+            LoopStationApproachPlan plan = BuildForDock(
+                reading.Dock, reading.Dock.StationPid, reading.Dock.StationGuid, reading.LeadSeconds, true,
+                tree, memberWindows, committed, out reason);
+            if (plan == null)
+                return null;
+            if (previous != null
+                && (memberWindows[plan.CarrierIndex].StartUT < previous.DockUT - WindowEpsilonSeconds
+                    || previous.IsHiddenAfterDock(plan.CarrierIndex)))
+            {
+                reason = "the docking recording does not leave the previous station";
+                return null;
+            }
+            plan.IsLaterDock = true;
+            return plan;
+        }
+
+        // The approach at one dock with one station. `shipFliesOn`: a supply route's, whose ship
+        // is drawn again after its undock.
+        private static LoopStationApproachPlan BuildForDock(
+            in StationMeetingCandidate dock, uint stationPid, string stationGuid, double lead, bool shipFliesOn,
+            RecordingTree tree,
+            IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
+            IReadOnlyList<Recording> committed, out string reason)
+        {
+            reason = null;
             int carrierIndex = FindMemberIndex(memberWindows, committed, dock.Carrier?.RecordingId);
             if (carrierIndex < 0)
             {
@@ -98,13 +153,9 @@ namespace Parsek
             Recording carrier = committed[carrierIndex];
             GhostPlaybackLogic.LoopUnit.MemberWindow win = memberWindows[carrierIndex];
             double dockUT = Math.Min(dock.UT, win.EndUT);
-            string stationGuid = !string.IsNullOrEmpty(candidate.StationGuid)
-                ? candidate.StationGuid
-                : dock.StationGuid;
-
             var plan = new LoopStationApproachPlan
             {
-                StationPid = candidate.StationPid,
+                StationPid = stationPid,
                 StationGuid = stationGuid,
                 CarrierIndex = carrierIndex,
                 CarrierRecordingId = carrier.RecordingId,
@@ -157,7 +208,6 @@ namespace Parsek
                 plan.MeetingUT = dockUT;
             }
 
-            double lead = stationLock.LeadSeconds;
             double rampStart = !double.IsNaN(lead) && !double.IsInfinity(lead) && lead > 0.0
                 ? plan.MeetingUT - lead
                 : win.StartUT;
@@ -169,7 +219,8 @@ namespace Parsek
             }
 
             plan.HiddenAfterDockMembers = CollectAfterDockMembers(
-                tree, dock.BranchPointId, memberWindows, committed, carrierIndex);
+                tree, dock.BranchPointId, memberWindows, committed, carrierIndex,
+                shipFliesOn, plan.StationPid, stationGuid);
             return plan;
         }
 
@@ -489,12 +540,16 @@ namespace Parsek
         /// <summary>
         /// The members that descend from the dock: the dock's children, every later chain piece of
         /// each, and the children of each one's own branch point, transitively; the carrier itself
-        /// never. Sorted committed indices. Pure.
+        /// never. With <paramref name="shipFliesOn"/> (a supply route, whose ship leaves a middle stop
+        /// again) only the docked stretch and the pieces that kept the station's own identity: its
+        /// leg between two docks and a later docked stretch it carries, which would stand beside
+        /// the live station. Sorted committed indices. Pure apart from the installed link rule.
         /// </summary>
         internal static int[] CollectAfterDockMembers(
             RecordingTree tree, string dockBranchPointId,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            IReadOnlyList<Recording> committed, int carrierIndex)
+            IReadOnlyList<Recording> committed, int carrierIndex,
+            bool shipFliesOn = false, uint stationPid = 0, string stationGuid = null)
         {
             if (tree?.BranchPoints == null || tree.Recordings == null || string.IsNullOrEmpty(dockBranchPointId))
                 return Array.Empty<int>();
@@ -503,6 +558,7 @@ namespace Parsek
                 return Array.Empty<int>();
 
             var ids = new HashSet<string>(StringComparer.Ordinal);
+            var left = new HashSet<string>(StringComparer.Ordinal); // drawn: the ship after its undock
             var queue = new Queue<string>();
             for (int i = 0; i < dockBp.ChildRecordingIds.Count; i++)
                 queue.Enqueue(dockBp.ChildRecordingIds[i]);
@@ -513,6 +569,7 @@ namespace Parsek
                     continue;
                 if (!tree.Recordings.TryGetValue(id, out Recording rec) || rec == null)
                     continue;
+                bool drawn = left.Contains(id);
                 if (!string.IsNullOrEmpty(rec.ChainId))
                 {
                     foreach (Recording other in tree.Recordings.Values)
@@ -521,7 +578,11 @@ namespace Parsek
                             && string.Equals(other.ChainId, rec.ChainId, StringComparison.Ordinal)
                             && other.ChainBranch == rec.ChainBranch
                             && other.ChainIndex > rec.ChainIndex)
+                        {
                             queue.Enqueue(other.RecordingId);
+                            if (drawn)
+                                left.Add(other.RecordingId);
+                        }
                     }
                 }
                 if (!string.IsNullOrEmpty(rec.ChildBranchPointId))
@@ -529,7 +590,11 @@ namespace Parsek
                     BranchPoint child = FindBranchPoint(tree, rec.ChildBranchPointId);
                     if (child?.ChildRecordingIds != null)
                         for (int c = 0; c < child.ChildRecordingIds.Count; c++)
+                        {
                             queue.Enqueue(child.ChildRecordingIds[c]);
+                            if (shipFliesOn)
+                                left.Add(child.ChildRecordingIds[c]);
+                        }
                 }
             }
 
@@ -539,7 +604,10 @@ namespace Parsek
                 if (kv.Key == carrierIndex || kv.Key < 0 || kv.Key >= committed.Count)
                     continue;
                 Recording r = committed[kv.Key];
-                if (r != null && r.RecordingId != null && ids.Contains(r.RecordingId))
+                if (r == null || r.RecordingId == null || !ids.Contains(r.RecordingId))
+                    continue;
+                if (!left.Contains(r.RecordingId)
+                    || MissionPeriodicity.IsSameAnchorIdentity(stationPid, stationGuid, r.VesselPersistentId, r.RecordedVesselGuid))
                     result.Add(kv.Key);
             }
             result.Sort();

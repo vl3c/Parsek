@@ -183,13 +183,8 @@ namespace Parsek
                             }
 
                             ParsekLog.VerboseRateLimited(
-                                "Engine", "debris-self-overlap-" + i.ToString(CultureInfo.InvariantCulture),
-                                "Mission self-overlap debris #" + i.ToString(CultureInfo.InvariantCulture)
-                                    + " parent #" + parentIdx.ToString(CultureInfo.InvariantCulture)
-                                    + " owner=" + parentUnit.OwnerIndex.ToString(CultureInfo.InvariantCulture)
-                                    + " overlapCadence=" + launchCadence.ToString("F2", CultureInfo.InvariantCulture)
-                                    + " debrisDur=" + debrisDuration.ToString("F2", CultureInfo.InvariantCulture)
-                                    + (debrisHasFall ? " fall=yes" : ""),
+                                "Engine", $"debris-self-overlap-{i}", CultureInfo.InvariantCulture,
+                                $"Mission self-overlap debris #{i} parent #{parentIdx} owner={parentUnit.OwnerIndex} overlapCadence={launchCadence:F2} debrisDur={debrisDuration:F2}{(debrisHasFall ? " fall=yes" : "")}",
                                 5.0);
 
                             UpdateOverlapPlayback(
@@ -227,7 +222,7 @@ namespace Parsek
                                 parentUnit.RecordedSoiExitUT,
                                 parentUnit.ArrivalJointSecondaryPeriodSeconds,
                                 parentUnit.ArrivalJointSecondaryToleranceSeconds,
-                                parentUnit.ArrivalJointMaxWholeHoldPeriods, parentUnit.ArrivalTurnSource))
+                                parentUnit.ArrivalJointMaxWholeHoldPeriods, parentUnit.ArrivalTurnSource, parentUnit.MoonLaunch))
                         {
                             GhostRenderTrace.EmitGuardSkip(
                                 traj, i, ctx.currentUT, "parent-unit-span-clock-unresolved");
@@ -271,6 +266,10 @@ namespace Parsek
                                     + (landingRiderBody != null
                                         ? " turned with the ship on " + landingRiderBody
                                         : " window not turned: drawn as recorded"));
+                        // Orbiting debris goes round with its parent through a direct hop's extra laps.
+                        SetCoastLeadScope(state, GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
+                            parentUnit, ctx.currentUT, parentLoopUT, traj));
+                        SetCirclingScope(state, traj, parentUnit, ctx.currentUT, parentLoopUT);
                         ParsekLog.VerboseOnChange(
                             "Engine",
                             "loop-sync-debris-unit-" + i.ToString(CultureInfo.InvariantCulture),
@@ -340,7 +339,7 @@ namespace Parsek
                         {
                             LaunchCutShift(i, traj, launchCutUnit.Value, parentLoopUT, parentCycle);
                             if (state != null)
-                                state.launchCut = launchCutUnit.Value.LaunchCut;
+                                state.launchCut = launchCutUnit.Value.LaunchCutForCycle(parentCycle);
                         }
                         try
                         {
@@ -827,9 +826,9 @@ namespace Parsek
             else
             {
                 bool activatedDeferredState = ActivateGhostVisualsIfNeeded(state);
-                if (!skipLoopPartEvents)
+                if (!skipLoopPartEvents || IsPartsChangeFrame(traj, state, loopUT))
                     ApplyFrameVisuals(index, traj, state, loopUT, ctx.warpRate,
-                        false, effectiveSuppressVisualFx);
+                        skipLoopPartEvents, effectiveSuppressVisualFx);
                 if (ShouldRestoreDeferredRuntimeFxState(
                         activatedDeferredState,
                         effectiveSuppressVisualFx))

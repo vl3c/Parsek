@@ -1093,7 +1093,9 @@ namespace Parsek.Tests
             if (Count(maskedClass, "if (ArcSpansARevolution(seg.eccentricity, orbit.meanMotion, seg.startUT, seg.endUT))\n                        sampleUTs = null;") != 1)
                 bad.Add("ArcSpansARevolution: a conic stored over a revolution must draw whole (no sample UTs)");
             if (Regex.Matches(maskedClass, @"if \(fset\.hasStayKey\) stayEllipsesDrawn\+\+;\s*else fwdArcsDrawn\+\+;").Count != 1
-                || Count(maskedClass, "hasStayKey = true,") != 1 || Words(maskedClass, "stayEllipsesDrawn") != 4)
+                || Count(maskedClass, "hasStayKey = true,") != 1 || Words(maskedClass, "stayEllipsesDrawn") != 3
+                // The log line reads it inside an interpolated string, which the mask blanks.
+                || Count(rendererClass, " stays={stayEllipsesDrawn}\"") != 1)
                 bad.Add("stayEllipsesDrawn: a stay ellipse must be counted apart from the run arcs (stays=)");
             foreach (Match m in Regex.Matches(maskedBody, @"(?<![A-Za-z0-9_])mapGroup(?![A-Za-z0-9_])"))
             {
@@ -1116,7 +1118,7 @@ namespace Parsek.Tests
             // The head leg's bridge candidate is built in AddHeadLegBridgeCandidate, which
             // takes the run answer as a parameter: one pass-through argument and one parameter.
             if (Words(maskedClass, "runWindow") != 11
-                || Count(maskedClass, "DecideLegInSpace(\n                                runWindow, member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);") != 1
+                || Count(maskedClass, "DecideLegInSpace(\n                                runWindow, legAnchorSegs ?? member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);") != 1
                 || Count(maskedClass, "headUT, loopUnits, runWindow,") != 1
                 || Count(maskedClass, "GhostPlaybackLogic.LoopUnitSet loopUnits, ForwardRunWindow runWindow,") != 1
                 || Count(maskedClass, "runWindow.Draw") != 1 || Count(maskedClass, "runWindow.From") != 1
@@ -1183,8 +1185,9 @@ namespace Parsek.Tests
                 || Count(linePieces, "if (answer.Group == null || answer.Group.Rule == MapGroupRule.SurfaceOrAir) return true;") != 1
                 || Count(linePieces, "pieces, headPiece, answer.Group.EndUT, committed, loopUnits, chainRunMemberScratch);") != 1)
                 bad.Add(LinePieces + ": expected one definition and one call, taking the line's pieces up to the group's end and nothing with no group or on the ground");
-            if (Count(maskedClass, LegInSpace + "(") != 4 || MemberReads(legInSpace, "Group") != 2
-                || Count(legInSpace, "MapLineGroups.IsCoastOnOneOrbit(") != 1)
+            if (Count(maskedClass, LegInSpace + "(") != 4 || MemberReads(legInSpace, "Group") != 3
+                || Count(legInSpace, "MapLineGroups.IsCoastOnOneOrbit(") != 1
+                || Count(legInSpace, "MapLineGroups.LeadsIntoOrbit(") != 1)
                 bad.Add(LegInSpace + ": expected one definition and three calls (the forward legs, the head leg on its own answer, a kerbal's on the ship's)");
             CheckHelperWritesNoDrawState(maskedClass, LegInSpace, bad);
             // Two more: the line log's group end, and the kerbal's test for no group of its own.

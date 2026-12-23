@@ -51,9 +51,7 @@ namespace Parsek
                 deferHost(() =>
                 {
                     ReconcileKscAction(GameStateStore.Events, Ledger.Actions, deferredAction, deferredUt);
-                    RecalculateAndPatchForLiveTimelineEvent(
-                        ResolveDeferredLiveEventUT(deferredUt, TryReadNowUTForDeferredRecalc(), "ksc-spending"),
-                        "ksc-spending");
+                    RunDeferredLiveEventRecalc(deferredUt, "ksc-spending");
                 });
                 return;
             }
@@ -250,14 +248,27 @@ namespace Parsek
                         $"{unenrichedMilestones.ToString(CultureInfo.InvariantCulture)} milestone row(s) " +
                         "still await their reward, so a walk now would count them at 0");
                 }
-                deferHost(() => RecalculateAndPatchForLiveTimelineEvent(
-                    ResolveDeferredLiveEventUT(deferredUt, TryReadNowUTForDeferredRecalc(), reason),
-                    reason));
+                deferHost(() => RunDeferredLiveEventRecalc(deferredUt, reason));
             }
             else
             {
                 RecalculateAndPatchForLiveTimelineEvent(eventUt, reason);
             }
+        }
+
+        /// <summary>
+        /// The recalculation a door put off by one frame. Rows one stock call filed each queue
+        /// one, and they all run in the next frame: the first walks for all of them
+        /// (<see cref="DeferredLiveRecalc"/>, todo MAX-PROGRESSION-RECALC-STORM).
+        /// </summary>
+        internal static bool RunDeferredLiveEventRecalc(double eventUt, string reason)
+        {
+            return DeferredLiveRecalc.Run(
+                ResolveDeferredLiveEventUT(eventUt, TryReadNowUTForDeferredRecalc(), reason),
+                reason,
+                Ledger.StateVersion,
+                RecordingStore.StateVersion,
+                RecalculateAndPatchForLiveTimelineEvent);
         }
 
         /// <summary>
@@ -554,9 +565,7 @@ namespace Parsek
             if (dispatch == StrategyConversionRecalcDispatch.Deferred)
             {
                 double deferredUt = ut;
-                deferHost(() => RecalculateAndPatchForLiveTimelineEvent(
-                    ResolveDeferredLiveEventUT(deferredUt, TryReadNowUTForDeferredRecalc(), "strategy-conversion"),
-                    "strategy-conversion"));
+                deferHost(() => RunDeferredLiveEventRecalc(deferredUt, "strategy-conversion"));
             }
             else if (dispatch == StrategyConversionRecalcDispatch.Immediate)
             {
@@ -613,9 +622,7 @@ namespace Parsek
             if (dispatch == StrategyConversionRecalcDispatch.Deferred)
             {
                 double deferredUt = ut;
-                deferHost(() => RecalculateAndPatchForLiveTimelineEvent(
-                    ResolveDeferredLiveEventUT(deferredUt, TryReadNowUTForDeferredRecalc(), "live-only-income"),
-                    "live-only-income"));
+                deferHost(() => RunDeferredLiveEventRecalc(deferredUt, "live-only-income"));
             }
             else if (dispatch == StrategyConversionRecalcDispatch.Immediate)
             {
@@ -1496,6 +1503,9 @@ namespace Parsek
 
             Ledger.AddActions(scienceActions, LedgerRowWriter.StockApplied);
             GameStateStore.CommitScienceActions(scienceActions);
+            // The recalculation below applies them; the clock cursor must not run a second one
+            // when it finds them at the same clock.
+            LiveBookedRows.Note(scienceActions);
 
             // Verbose: paired Info "Science subject captured" already fires per subject; this row carries the direct-path detail without amplifying multi-subject recoveries.
             ParsekLog.Verbose(Tag,
@@ -1503,6 +1513,15 @@ namespace Parsek
                 $"science={subject.science.ToString("R", CultureInfo.InvariantCulture)} " +
                 $"method={scienceActions[0].Method} ut={subject.captureUT.ToString("F1", CultureInfo.InvariantCulture)} " +
                 $"recordingId={recordingId ?? "(none)"} vessel='{vesselName ?? ""}'");
+
+            // A rewatch visit's career is thrown away at its end, and a deployed station can send
+            // results through the whole of it: the visit's next recalculation reads the row.
+            if (RewatchHooks.CallIsInVisitFlight())
+            {
+                ParsekLog.Verbose(Tag,
+                    $"KSC science left to the next recalculation of this rewatch: subject='{subject.subjectId}'");
+                return true;
+            }
 
             RecalculateAndPatchForLiveTimelineEvent(subject.captureUT, "ksc-science");
             return true;

@@ -243,7 +243,7 @@ namespace Parsek.TestCommands
                 "manualLoopsCleared={8}",
                 treeArg, route.Id ?? string.Empty, route.Name ?? string.Empty, route.Status,
                 route.DispatchInterval.ToString("R", CultureInfo.InvariantCulture),
-                route.TransitDuration.ToString("R", CultureInfo.InvariantCulture),
+                route.RunSeconds.ToString("R", CultureInfo.InvariantCulture),
                 route.CadenceMultiplier,
                 route.Stops != null ? route.Stops.Count : 0,
                 outcome.ManualLoopsCleared));
@@ -258,7 +258,7 @@ namespace Parsek.TestCommands
                 Kv("intervalSeconds",
                     route.DispatchInterval.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("transitSeconds",
-                    route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)),
+                    route.RunSeconds.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("cadence", Int(route.CadenceMultiplier)),
                 Kv("stops", Int(route.Stops != null ? route.Stops.Count : 0)),
                 Kv("manualLoopsCleared", Int(outcome.ManualLoopsCleared)));
@@ -345,6 +345,10 @@ namespace Parsek.TestCommands
                         return;
                     case TestCommandRouteCommand.ActionSections:
                         RouteCommandSections(sel);
+                        return;
+                    case TestCommandRouteCommand.ActionGoTo:
+                    case TestCommandRouteCommand.ActionWatch:
+                        RouteCommandRowPress(action, sel);
                         return;
                     default: // ActionSetCadence (IsKnownAction already filtered the rest)
                         RouteCommandSetCadence(cmd, sel);
@@ -494,7 +498,7 @@ namespace Parsek.TestCommands
 
             Game.Modes mode = HighLogic.CurrentGame != null ? HighLogic.CurrentGame.Mode : Game.Modes.SANDBOX;
             RouteTrimApplyOutcome outcome = RouteTrimService.Apply(
-                route, choice, TryGetRouteCommandUT(), mode, RouteCommandEndpointName);
+                route, choice, TryGetRouteCommandUT(), mode, RouteCreationFormatters.EndpointNameOrPlace);
 
             if (!outcome.Applied)
             {
@@ -517,7 +521,7 @@ namespace Parsek.TestCommands
                 route.DispatchWindowEpochUT.ToString("R", CultureInfo.InvariantCulture),
                 route.RecordedDockUT.ToString("R", CultureInfo.InvariantCulture),
                 route.Stops != null ? route.Stops.Count : 0,
-                route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)));
+                route.RunSeconds.ToString("R", CultureInfo.InvariantCulture)));
             SetExecResult("OK", Payload(
                 Kv("action", TestCommandRouteCommand.ActionTrim),
                 Kv("route", route.Id ?? string.Empty),
@@ -528,7 +532,7 @@ namespace Parsek.TestCommands
                 Kv("spanStartUT", route.DispatchWindowEpochUT.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("spanEndUT", route.RecordedDockUT.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("stops", Int(route.Stops != null ? route.Stops.Count : 0)),
-                Kv("transit", route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)),
+                Kv("transit", route.RunSeconds.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("status", route.Status.ToString())), null);
         }
 
@@ -572,21 +576,56 @@ namespace Parsek.TestCommands
             SetExecResult("OK", payload, null);
         }
 
-        /// <summary>An endpoint's live vessel name for the Trimmed history row, else its place.</summary>
-        private static string RouteCommandEndpointName(RouteEndpoint endpoint)
+        // ----- action=goto | watch -----
+
+        /// <summary>
+        /// The route row's Go to and Watch buttons, through the press bodies the drawn buttons
+        /// call (<c>LogisticsWindowUI.TryPressRouteGoTo</c> / <c>TryPressRouteWatch</c>). Refused
+        /// while the window is closed, and where the window draws the button greyed.
+        /// </summary>
+        private void RouteCommandRowPress(string action, RouteSelection sel)
         {
-            try
+            Route route = sel.Route;
+            ParsekUI ui = ParsekUI.ActiveInstance;
+            LogisticsWindowUI window = ui != null ? ParsekWindowSet.Of(ui).GetLogisticsUI() : null;
+            if (window == null || !window.IsOpen)
             {
-                if (endpoint.VesselPersistentId != 0u && FlightGlobals.fetch != null
-                    && FlightGlobals.FindVessel(endpoint.VesselPersistentId, out Vessel found)
-                    && found != null && !string.IsNullOrEmpty(found.vesselName))
-                    return found.vesselName;
+                ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "routecommand rejected reason={0} action={1} route={2}",
+                    TestCommandRouteCommand.LogisticsWindowClosedReason, action, route.Id ?? string.Empty));
+                SetExecResult("REJECTED", null, TestCommandRouteCommand.LogisticsWindowClosedReason);
+                return;
             }
-            catch (Exception ex)
+
+            bool isWatch = action == TestCommandRouteCommand.ActionWatch;
+            string recordingId = string.Empty;
+            bool watching = false;
+            bool pressed = isWatch
+                ? window.TryPressRouteWatch(route, out watching, out string greyed)
+                : window.TryPressRouteGoTo(route, out recordingId, out greyed);
+            if (!pressed)
             {
-                ParsekLog.Verbose(Tag, $"routecommand endpoint name lookup threw {ex.GetType().Name}; using the place");
+                ParsekLog.Warn(Tag, string.Format(CultureInfo.InvariantCulture,
+                    "routecommand rejected reason={0} action={1} route={2} greyed='{3}'",
+                    TestCommandRouteCommand.PressGreyedReason, action, route.Id ?? string.Empty, greyed));
+                SetExecResult("REJECTED", null,
+                    TestCommandRouteCommand.PressGreyedReason + " " + (greyed ?? string.Empty));
+                return;
             }
-            return RouteCreationFormatters.FormatEndpointPlace(endpoint);
+
+            string resultKey = isWatch ? "watching" : "recording";
+            string result = isWatch ? Bool(watching) : recordingId ?? string.Empty;
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
+                "routecommand complete action={0} route={1} name='{2}' match={3} status={4} {5}={6}",
+                action, route.Id ?? string.Empty, route.Name ?? string.Empty,
+                sel.MatchKind ?? "<none>", route.Status, resultKey, result));
+            SetExecResult("OK", Payload(
+                Kv("action", action),
+                Kv("route", route.Id ?? string.Empty),
+                Kv("name", route.Name ?? string.Empty),
+                Kv("match", sel.MatchKind ?? string.Empty),
+                Kv("status", route.Status.ToString()),
+                Kv(resultKey, result)), null);
         }
 
         // ----- action=rescan -----
@@ -879,7 +918,7 @@ namespace Parsek.TestCommands
                 Kv("intervalSeconds",
                     route.DispatchInterval.ToString("R", CultureInfo.InvariantCulture)),
                 Kv("transitSeconds",
-                    route.TransitDuration.ToString("R", CultureInfo.InvariantCulture)));
+                    route.RunSeconds.ToString("R", CultureInfo.InvariantCulture)));
 
             if (!ok)
             {

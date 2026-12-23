@@ -61,7 +61,8 @@ namespace Parsek.Reaim
 
         /// <summary>Ships on: every eligible window whose departure solves turns, whatever bend is
         /// left (owner ruling 2026-12-22, option A of plan-reaim-departure-restitch.md section 5).
-        /// Off, no unit's launch moves and no window solves a turn.</summary>
+        /// Off, no unit's launch moves, no window solves a turn, and a unit that launches early waits
+        /// on the exit itself, as before the turn was built.</summary>
         internal const bool DepartureTurnSwitch = true;
 
         /// <summary>Test-only: turns the departure turn off.</summary>
@@ -83,6 +84,8 @@ namespace Parsek.Reaim
         /// </summary>
         internal static string DeclineWindowBeforeSolve(ReaimMissionPlan plan, long window)
         {
+            if (plan.MoonTurnEligible)
+                return null; // its windows are decided with their launch times (MoonLaunchTurns)
             if (!plan.DepartureTurnEligible)
                 return plan.DepartureTurnDecline ?? "not-decided";
             return window == 0 && plan.DepartureTurnNoRoomBeforeFirst ? ReasonNoRoomBeforeFirst : null;
@@ -94,6 +97,10 @@ namespace Parsek.Reaim
             /// <summary>The body the MISSION starts on. The plan's own launch body is the transfer
             /// member's, which reads the planet for a moon launch that parks there first.</summary>
             public string MissionLaunchBody;
+            /// <summary>Set to ask for a moon launch's turn (<see cref="MoonLaunchTurns"/>): the moon the
+            /// ship starts at turns with its launch time and nothing waits before the exit, so the launch
+            /// moon, the planet's day and the coast to wait on are not asked about.</summary>
+            public string LaunchMoon;
             public string CommonAncestor;
             public double RecordedSoiExitUT;
             public double RecordedArrivalUT;
@@ -141,7 +148,8 @@ namespace Parsek.Reaim
                 return OrbitArrivalTurn.ReasonNotHeliocentric;
             if (i.DepartedFromHeliocentricPark)
                 return OrbitArrivalTurn.ReasonSolarPark;
-            if (TouchesLaunchMoon(i, out detail))
+            bool fromMoon = !string.IsNullOrEmpty(i.LaunchMoon);
+            if (!fromMoon && TouchesLaunchMoon(i, out detail))
                 return ReasonLaunchMoon;
             if (MeetsLaunchStation(i, out detail))
                 return ReasonLaunchStation;
@@ -156,9 +164,9 @@ namespace Parsek.Reaim
                 }
             }
             double day = Math.Abs(i.LaunchDaySeconds);
-            if (!(day > 0.0) || !(day <= MaxLaunchDaySeconds))
+            if (!fromMoon && (!(day > 0.0) || !(day <= MaxLaunchDaySeconds)))
                 return ReasonLaunchDay;
-            if (i.LaunchOrbitOnly)
+            if (!fromMoon && i.LaunchOrbitOnly)
                 return ReasonLaunchOrbitOnly;
             if (!HasExitState(i))
                 return ReasonExitState;
@@ -168,7 +176,7 @@ namespace Parsek.Reaim
             Func<string, string> refOf = i.ReferenceBodyOf;
             if (AnyRecording(i, r => HoldsMisplacedDataAfterExit(r, tm, launch, exit, refOf), out detail))
                 return ReasonLaunchDataAfterExit;
-            if (double.IsNaN(LaunchHoldUT(i, out detail)))
+            if (!fromMoon && double.IsNaN(LaunchHoldUT(i, out detail)))
                 return ReasonNoCoastBeforeExit;
             detail = null;
             if (i.Members != null)

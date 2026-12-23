@@ -593,7 +593,8 @@ namespace Parsek.TestCommands
 
         /// <summary>
         /// Pure H7 rule: while a far watch runs, only the FarWatch verb itself, the
-        /// non-mutating verbs, a SaveGame to a residual name, AlarmJump and WarpToUT pass. WarpToUT is a
+        /// non-mutating verbs, a SaveGame to a residual name, AlarmJump, WarpToUT and the map view
+        /// verbs (EnterMapView, ExitMapView, MapCamera) pass. WarpToUT is a
         /// real rails warp through <c>TimeWarp.SetRate</c>, the player's own warp, so stock's
         /// limit (read at the watched ghost, 8.4) and the return-point ceiling bound it.
         /// </summary>
@@ -619,6 +620,11 @@ namespace Parsek.TestCommands
             // The map view toggle is a player's view change: no vessel, scene or save moves,
             // and the watch camera's map-view rules (design 7.7) need a lane to toggle it mid-watch.
             if (verb == "EnterMapView" || verb == "ExitMapView")
+                return true;
+            // Turning or zooming the map camera is the player's too, and a lane needs a known
+            // distance to see that the watch leaves it alone. A Mission Rewatch still refuses a
+            // focus off the mission (RewatchMapFocusPatch).
+            if (verb == "MapCamera")
                 return true;
             return false;
         }

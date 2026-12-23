@@ -10,10 +10,12 @@ namespace Parsek
             float? cargoBayClosedPosition = null,
             int cargoDeployModuleIndex = -1,
             bool cargoAllowDeployLimit = false,
-            bool cargoRevClampPercent = false)
+            bool cargoRevClampPercent = false,
+            bool modPosesInStockPlace = false,
+            System.Func<int, ConfigNode, float?> animateGenericStop = null)
             => PartStateSeeder.TryParseSnapshotPartBaseline(
                 partNode, cargoBayClosedPosition, cargoDeployModuleIndex,
-                cargoAllowDeployLimit, cargoRevClampPercent);
+                cargoAllowDeployLimit, cargoRevClampPercent, modPosesInStockPlace, animateGenericStop);
 
         internal static ConfigNode FindSnapshotCargoAnimateGenericNode(
             ConfigNode partNode, int deployModuleIndex)

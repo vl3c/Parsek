@@ -115,6 +115,7 @@ namespace Parsek
             internal readonly double CatchUpUT;
             internal readonly List<StopTotal> Stops = new List<StopTotal>();
             internal readonly Cargo Cost = new Cargo();
+            internal readonly Cargo ExtraFuel = new Cargo();
             internal int RunCount;
             // The log index of the last run's Sent row (or of the last folded table).
             internal int LastRunIndex = -1;
@@ -171,6 +172,9 @@ namespace Parsek
                         if (a.RouteOriginVesselPid != 0u)
                             Cost.Add(a.RouteResourceManifest, null, a.RouteInventoryManifest, count);
                         break;
+                    case RouteEventType.RouteFuelDebited:
+                        ExtraFuel.Add(a.RouteResourceManifest, null, null, count);
+                        break;
                     case RouteEventType.RouteCargoPickedUp:
                     case RouteEventType.RouteCargoDelivered:
                     {
@@ -209,8 +213,11 @@ namespace Parsek
             string prefix = "Runs " + runs.FirstRun.ToString(IC) + " to " + runs.LastRun.ToString(IC) + ": ";
             string suffix = HeldText(runs.HeldRuns);
             string costText = runs.Cost.Describe(showAsked: false);
-            if (costText != null)
-                suffix += " (cost " + costText + ")";
+            string fuelText = runs.ExtraFuel.Describe(showAsked: false);
+            if (costText != null || fuelText != null)
+                suffix += " (" + (costText != null ? "cost " + costText : "")
+                    + (costText != null && fuelText != null ? ", " : "")
+                    + (fuelText != null ? "extra fuel " + fuelText : "") + ")";
             List<StopTotal> stops = runs.Stops;
             if (stops.Count == 0)
             {
@@ -289,7 +296,7 @@ namespace Parsek
                             if (!requested.ContainsKey(kv.Key))
                                 asked[kv.Key] = (asked.TryGetValue(kv.Key, out double had) ? had : 0.0) + kv.Value * count;
                 }
-                parts += (long)(inventory?.Count ?? 0) * count;
+                parts += (long)InventoryPayloadItem.CountUnits(inventory) * count;
             }
 
             private static void Sum(IDictionary<string, double> into, IReadOnlyDictionary<string, double> from, int count)

@@ -460,6 +460,7 @@ namespace Parsek
                 {
                     positioner.PositionFromOrbit(i, traj, state, visiblePlaybackUT);
                 }
+                CarryRoundCirclingOrbit(i, traj, state, visiblePlaybackUT);
             }
 
             // Bug #613 (PR #594 P1): when the relative positioner retired the
@@ -703,16 +704,26 @@ namespace Parsek
             return state.partEventIndex;
         }
 
+        /// <summary>A frame of the reduced tier that runs the part events after all, because one that
+        /// changes which parts are drawn is due. Never on a retired ghost, which is hidden.</summary>
+        internal static bool IsPartsChangeFrame(IPlaybackTrajectory traj, GhostPlaybackState state, double ut)
+            => traj != null && state != null && state.ghost != null && !state.anchorRetiredThisFrame
+                && GhostPlaybackLogic.IsPartsChangeDue(traj.PartEvents, state, ut);
+
         /// <summary>
         /// Applies per-frame visual events to a ghost: part events, flag events,
         /// reentry FX, and RCS emission state. Called after positioning.
-        /// When skipPartEvents is true, only reentry FX and RCS are applied.
+        /// When skipPartEvents is true, only reentry FX and RCS are applied, except on a frame
+        /// where a part leaves or joins the vessel (<see cref="IsPartsChangeFrame"/>).
         /// </summary>
         private void ApplyFrameVisuals(int index, IPlaybackTrajectory traj,
             GhostPlaybackState state, double ut, float warpRate,
             bool skipPartEvents, bool suppressVisualFx, bool allowTransientEffects = true)
         {
             state.audioPaused = ghostAudioPaused;
+            // The clock stands in the middle of a burn while a ship circles: its engines are off until
+            // it runs again, and the restore of an unsuppressed frame lights them from the same events.
+            suppressVisualFx |= state.circling != null;
 
             // Set before the part events, so a gate the walk reads (the jetpack puff burst) sees
             // THIS frame's suppression, not the last frame's. Nothing else in the walk reads it.
@@ -723,10 +734,17 @@ namespace Parsek
             // entry this frame splashes first (stock fires the splash before its crash check).
             UpdateGhostSplash(index, traj, state, ut, suppressVisualFx, allowTransientEffects);
 
-            if (!skipPartEvents)
+            bool partsChange = skipPartEvents && IsPartsChangeFrame(traj, state, ut);
+            if (!skipPartEvents || partsChange)
             {
-                ApplyPartStateForFrame(index, traj, state, ut, allowTransientEffects);
+                int eventsBefore = state.partEventIndex;
+                ApplyPartStateForFrame(index, traj, state, ut, allowTransientEffects && !partsChange);
                 ApplyLoopUnitPartMask(index, state);
+                if (partsChange)
+                    ParsekLog.VerboseRateLimited("Zone", $"reduced-tier-parts-change-{index}",
+                        CultureInfo.InvariantCulture,
+                        $"Reduced tier: ghost #{index} \"{state.vesselName}\" caught up on its parts at ut={ut:F2} events={eventsBefore}->{state.partEventIndex}",
+                        5.0);
                 // Flag events are applied earlier in RenderInRangeGhost, before zone check (#249).
             }
 

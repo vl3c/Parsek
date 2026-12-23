@@ -122,6 +122,64 @@ namespace Parsek.Tests
                 && l.Contains("vesselsHidden=1 recordingsHidden=2"));
         }
 
+        // A plane left on a first-level Runway's start spot, and one that taxied to the same place
+        // (todo RUNWAY-CIRCLE-MISSES-LOWER-LEVEL-START-SPOTS).
+        [Theory]
+        [InlineData(-0.048904, -74.710160, true)]
+        [InlineData(-0.048685, -74.724506, false)]
+        public void PlaneOnTheFirstLevelRunwayStart_HidesItsGhostOnlyWhenItBeganThere(
+            double startLat, double startLon, bool hides)
+        {
+            Recording plane = Rec("plane", 3333u, null, TerminalState.Landed, 100.0, 3700.0);
+            TrajectoryPoint first = plane.Points[0], last = plane.Points[1];
+            first.latitude = startLat;
+            first.longitude = startLon;
+            last.latitude = -0.048904;
+            last.longitude = -74.710160;
+            plane.Points[0] = first;
+            plane.Points[1] = last;
+            var tree = new RecordingTree { Id = "tree-pad", TreeName = "Plane" };
+            tree.Recordings[plane.RecordingId] = plane;
+
+            HashSet<string> hidden = LaunchSiteOnlyGhost.ComputeHiddenRecordingIds(
+                new[] { tree },
+                _ => new VesselSpawner.KscRetirementDecision { Zone = KscExclusionZone.Runway, IsKsc = true, SiteName = "KSC" },
+                HomeRadius, null, logChanges: true);
+
+            Assert.Equal(hides, hidden.Contains("plane"));
+            Assert.Equal(hides, logLines.Exists(l => l.Contains("never left the launch site (KSC runway)")));
+        }
+
+        // catches: Rewatch offered for a mission whose ship has no ghost by this rule, a visit to
+        // an empty pad (or refused with this reason for one that did fly).
+        [Theory]
+        [InlineData(0.0, RewatchDecisions.TokenNeverLaunched)]
+        [InlineData(2000.0, RewatchDecisions.TokenNoLaunchSave)]
+        public void RewatchOfThePadRocketsMission_IsGreyedForItsOwnReason(double eastMeters, string token)
+        {
+            RecordingTree tree = PadEvaTree(Rec("rocket-after-eva", 1111u, null, TerminalState.Landed,
+                160.0, 3700.0, eastMetersAtEnd: eastMeters));
+            tree.RootRecordingId = "rocket-root";
+            RecordingStore.AddCommittedTreeForTesting(tree);
+            foreach (Recording rec in tree.Recordings.Values)
+                RecordingStore.AddRecordingWithTreeForTesting(rec);
+            GameScenes scene = HighLogic.LoadedScene;
+            string folder = HighLogic.SaveFolder;
+            try
+            {
+                HighLogic.LoadedScene = GameScenes.SPACECENTER;
+                HighLogic.SaveFolder = "";
+                RewatchEntryVerdict v = RewatchSession.EvaluateEntryForTree("tree-pad", out Recording root);
+                Assert.Equal("rocket-root", root.RecordingId);
+                Assert.Equal(token, v.Token);
+            }
+            finally
+            {
+                HighLogic.LoadedScene = scene;
+                HighLogic.SaveFolder = folder;
+            }
+        }
+
         [Fact]
         public void KerbalStandingOnThePad_KeepsHisGhost()
         {

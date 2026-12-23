@@ -351,15 +351,15 @@ namespace Parsek
 
         /// <summary>
         /// Live: world position of the slide around <paramref name="body"/>, for the markers
-        /// (flight map, Tracking Station). <paramref name="bodyFixedShiftSeconds"/> is the
-        /// marker's phasing derotation of the recorded points (identity at 0).
+        /// (flight map, Tracking Station). <paramref name="bodyFixedTurn"/> is the turn the
+        /// marker's recorded points are drawn with (identity by default).
         /// <paramref name="tailTurn"/> turns the slide's end, the tail's start, with the planet
         /// (owner ruling R4b; inactive by default, which leaves the end as before).
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool TryGetTailSlideWorldPosition(
             IPlaybackTrajectory traj, OrbitSegment segment, CelestialBody body,
-            double lastPointUT, double ut, double bodyFixedShiftSeconds, out Vector3d worldPos,
+            double lastPointUT, double ut, BodyFixedTurn bodyFixedTurn, out Vector3d worldPos,
             TailPlanetTurn tailTurn = default(TailPlanetTurn))
         {
             worldPos = Vector3d.zero;
@@ -374,15 +374,9 @@ namespace Parsek
             // The slide ends where the tail is drawn: turned with the planet for a looped
             // ground-ending predicted tail (owner ruling R4b), as the flight and KSC slides end.
             TurnTailSlideEnd(tailTurn, ref startOffset, ref startVelocity);
-            Vector3d lastWorld = body.GetWorldSurfacePosition(
-                last.latitude,
-                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(last.longitude, bodyFixedShiftSeconds, body),
-                last.altitude);
+            Vector3d lastWorld = bodyFixedTurn.WorldPosition(body, last.latitude, last.longitude, last.altitude);
             Vector3d prevWorld = hasPrev
-                ? body.GetWorldSurfacePosition(
-                    prev.latitude,
-                    TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(prev.longitude, bodyFixedShiftSeconds, body),
-                    prev.altitude)
+                ? bodyFixedTurn.WorldPosition(body, prev.latitude, prev.longitude, prev.altitude)
                 : Vector3d.zero;
             return TryComputeTailSlideWorldPosition(
                 body.position, lastWorld, prevWorld, hasPrev, last.ut - prev.ut,
@@ -414,7 +408,8 @@ namespace Parsek
         // read from the body's own surface frame each frame (never cached across frames: the
         // world frame turns with Planetarium.Zup) as the turn of the equator point at longitude
         // 0 under TrajectoryMath.FrameTransform.ShiftLongitudeDegrees, the same longitude shift
-        // the phasing derotation uses. Orbiting tails are unchanged.
+        // the phasing derotation uses. Orbiting tails are unchanged. A path that passes a moon on
+        // its way down turns that leg too when the moon stands over the ground (ResolveTailTurnBody).
 
         /// <summary>
         /// True when <paramref name="segment"/> is part of a predicted path that ends on the
@@ -423,25 +418,100 @@ namespace Parsek
         /// </summary>
         internal static bool IsGroundEndingPredictedTail(IPlaybackTrajectory traj, OrbitSegment segment)
         {
-            if (traj == null || !segment.isPredicted)
-                return false;
+            return segment.isPredicted
+                && string.Equals(FindGroundEndingTailBody(traj), segment.bodyName, System.StringComparison.Ordinal)
+                && !string.IsNullOrEmpty(segment.bodyName);
+        }
+
+        /// <summary>The body a predicted path ends on the ground of: the recording ended Destroyed,
+        /// Landed or Splashed and its final orbit segment is predicted. Null otherwise. Pure.</summary>
+        private static string FindGroundEndingTailBody(IPlaybackTrajectory traj)
+        {
+            if (traj == null)
+                return null;
             TerminalState? terminal = traj.TerminalStateValue;
             if (terminal != TerminalState.Destroyed
                 && terminal != TerminalState.Landed
                 && terminal != TerminalState.Splashed)
-                return false;
+                return null;
             var segments = traj.OrbitSegments;
             if (segments == null || segments.Count == 0)
-                return false;
+                return null;
             int finalIdx = 0;
             for (int i = 1; i < segments.Count; i++)
             {
                 if (segments[i].endUT >= segments[finalIdx].endUT)
                     finalIdx = i;
             }
-            OrbitSegment final = segments[finalIdx];
-            return final.isPredicted
-                && string.Equals(final.bodyName, segment.bodyName, System.StringComparison.Ordinal);
+            return segments[finalIdx].isPredicted ? segments[finalIdx].bodyName : null;
+        }
+
+        /// <summary>
+        /// The body whose ground <paramref name="segment"/> is turned with, null for a segment that
+        /// is not turned: the fall's own body for every predicted leg around it
+        /// (<see cref="IsGroundEndingPredictedTail"/>), and that same body for a leg the path flies
+        /// past one of its moons between two such legs, when the moon stands over the planet's
+        /// ground (<see cref="MoonStandsOverGround"/>: Ike over Duna). The turned legs then meet the
+        /// moon where it is now, so the leg around it must enter and leave on the turned side too.
+        /// A moon that moves over the ground gives no common turn, and a leg that opens the tail
+        /// continues the flight recorded before it: both stay unturned.
+        /// </summary>
+        internal static string ResolveTailTurnBody(IPlaybackTrajectory traj, OrbitSegment segment)
+        {
+            if (!segment.isPredicted || string.IsNullOrEmpty(segment.bodyName))
+                return null;
+            if (IsGroundEndingPredictedTail(traj, segment))
+                return segment.bodyName;
+            string fallBody = FindGroundEndingTailBody(traj);
+            if (string.IsNullOrEmpty(fallBody))
+                return null;
+            var segments = traj.OrbitSegments;
+            for (int i = 0; i < segments.Count; i++)
+            {
+                if (segments[i].isPredicted && segments[i].startUT < segment.startUT
+                    && string.Equals(segments[i].bodyName, fallBody, System.StringComparison.Ordinal))
+                    return MoonStandsOverGround(segment.bodyName, fallBody) ? fallBody : null;
+            }
+            return null;
+        }
+
+        /// <summary>Test seam for <see cref="MoonStandsOverGround"/> (moon name, planet name).</summary>
+        internal static System.Func<string, string, bool> MoonStandsOverGroundForTesting;
+
+        /// <summary>How far a moon's orbit and spin periods may differ from the planet's day, as a
+        /// fraction of it, and still count as standing over its ground.</summary>
+        internal const double StandingMoonPeriodTolerance = 1e-5;
+
+        /// <summary>True when the moon goes round and turns once in the planet's own day. Pure.</summary>
+        internal static bool IsStandingMoon(double planetDay, double moonOrbit, double moonDay)
+        {
+            double limit = StandingMoonPeriodTolerance * planetDay;
+            return limit > 0.0 && System.Math.Abs(moonOrbit - planetDay) <= limit
+                && System.Math.Abs(moonDay - planetDay) <= limit;
+        }
+
+        private static bool MoonStandsOverGround(string moonName, string planetName)
+        {
+            var seam = MoonStandsOverGroundForTesting;
+            return seam != null ? seam(moonName, planetName) : ReadMoonStandsOverGround(moonName, planetName);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReadMoonStandsOverGround(string moonName, string planetName)
+        {
+            var bodies = FlightGlobals.Bodies;
+            if (bodies == null)
+                return false;
+            for (int i = 0; i < bodies.Count; i++)
+            {
+                CelestialBody moon = bodies[i];
+                if (moon == null || moon.bodyName != moonName)
+                    continue;
+                CelestialBody planet = moon.referenceBody;
+                return planet != null && planet != moon && planet.bodyName == planetName && moon.orbit != null
+                    && IsStandingMoon(planet.rotationPeriod, moon.orbit.period, moon.rotationPeriod);
+            }
+            return false;
         }
 
         /// <summary>Below this replay offset the tail is not turned (sub-millisecond noise).</summary>
@@ -452,10 +522,10 @@ namespace Parsek
         /// <see cref="TrajectoryMath.FrameTransform.ShiftLongitudeDegrees"/> argument) that turns
         /// a ground-ending predicted tail replayed at <paramref name="playbackUT"/> into the
         /// body-fixed frame it was recorded in: <c>playbackUT - currentUT</c> for a replay
-        /// (<paramref name="isReplay"/>), 0 otherwise or when the tail does not end on the
-        /// ground. <paramref name="bodyFixedShiftSeconds"/> is the replay's phasing derotation
+        /// (<paramref name="isReplay"/>), 0 otherwise or when the leg is not turned
+        /// (<see cref="ResolveTailTurnBody"/>). <paramref name="bodyFixedShiftSeconds"/> is the replay's phasing derotation
         /// of its recorded points (identity at 0), added so the turned tail stays on the points
-        /// it continues. Pure.
+        /// it continues. Pure apart from the moon read.
         /// </summary>
         internal static double ResolveTailPlanetTurnSeconds(
             IPlaybackTrajectory traj, OrbitSegment segment, bool isReplay,
@@ -469,7 +539,7 @@ namespace Parsek
             if (double.IsNaN(offset) || double.IsInfinity(offset)
                 || System.Math.Abs(offset) < TailPlanetTurnMinSeconds)
                 return 0.0;
-            return IsGroundEndingPredictedTail(traj, segment) ? offset : 0.0;
+            return ResolveTailTurnBody(traj, segment) != null ? offset : 0.0;
         }
 
         /// <summary>A rigid turn about the planet's spin axis through its centre.</summary>
@@ -576,6 +646,38 @@ namespace Parsek
             Vector3d turned = body.GetWorldSurfacePosition(
                 0.0, TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(0.0, shiftSeconds, body), 0.0) - center;
             return TryBuildTailPlanetTurn(pole, equator, turned, out turn);
+        }
+
+        /// <summary>
+        /// Live: <paramref name="bodyFixedTurn"/> as one rigid turn about <paramref name="body"/>, read from
+        /// the body's surface frame this frame: the turn above for a longitude shift alone, else that shift
+        /// after the tilt, about the axis the two make together.
+        /// </summary>
+        internal static bool TryResolveTailPlanetTurn(
+            CelestialBody body, BodyFixedTurn bodyFixedTurn, out TailPlanetTurn turn)
+        {
+            if (!bodyFixedTurn.TryGetTilt(out TrajectoryMath.AxisTurn whole))
+                return TryResolveTailPlanetTurn(body, bodyFixedTurn.Seconds, out turn);
+            turn = default(TailPlanetTurn);
+            if (ReferenceEquals(body, null))
+                return false;
+            whole = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0),
+                -TrajectoryMath.FrameTransform.RotationAngleAtUT(body, bodyFixedTurn.Seconds)).After(whole);
+            whole.ToAxisPlace(out double lat, out double lon, out double angleDeg);
+            if (double.IsNaN(angleDeg) || System.Math.Abs(angleDeg) < 1e-7)
+                return false;
+            Vector3d center = body.position;
+            Vector3d At(double atLat, double atLon) => body.GetWorldSurfacePosition(atLat, atLon, 0.0) - center;
+            // The world frame may be of the other hand than the body's: ask it which way east is.
+            double hand = System.Math.Sign(Vector3d.Dot(Vector3d.Cross(At(0.0, 0.0), At(0.0, 90.0)), At(90.0, 0.0)));
+            Vector3d axis = At(lat, lon).normalized;
+            if (hand == 0.0 || !IsFiniteTailVector(axis))
+                return false;
+            turn.Active = true;
+            turn.Axis = axis;
+            turn.AngleRad = hand * angleDeg * (System.Math.PI / 180.0);
+            turn.Rotation = TrajectoryMath.PureAngleAxis((float)(hand * angleDeg), (Vector3)axis);
+            return true;
         }
 
         private static bool IsFiniteTailVector(Vector3d v)

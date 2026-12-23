@@ -116,7 +116,7 @@ namespace Parsek.Logistics
                     // Arrival: cycle has been running, transit duration has elapsed,
                     // and we have not yet emitted the pending-delivery transition.
                     if (route.CurrentCycleStartUT.HasValue
-                        && currentUT >= route.CurrentCycleStartUT.Value + route.TransitDuration
+                        && currentUT >= route.CurrentCycleStartUT.Value + route.RunSeconds
                         && !route.PendingDeliveryUT.HasValue)
                     {
                         return RouteDispatchDecision.InTransitComplete();
@@ -309,10 +309,11 @@ namespace Parsek.Logistics
         /// in a non-ghost-driving status (the three Broken states), the constraint
         /// does NOT apply - this route dispatches on its own schedule. The bypass
         /// set is precisely <c>!RouteStatusPolicy.GhostDriving(partner.Status)</c>
-        /// (Paused + EndpointLost + MissingSourceRecording + SourceChanged), which
-        /// is exactly the set of partners that will never complete a cycle to
-        /// satisfy the constraint, so holding on them would stall this route
-        /// forever.</para>
+        /// (Paused + EndpointLost + MissingSourceRecording + SourceChanged), plus a
+        /// ghost-driving partner whose last run was held because an end is lost or its
+        /// station is off its orbit (<see cref="PartnerHeldAtAnEnd"/>): these partners
+        /// complete no cycle until the player acts, so holding on them would stall this
+        /// route forever.</para>
         ///
         /// <para><b>The hold</b>: a linked, live partner that has NOT completed a
         /// new cycle since this route last consumed one
@@ -366,6 +367,17 @@ namespace Parsek.Logistics
                 return true;
             }
 
+            // A loop partner that lost an end keeps its status, so the hold its last
+            // run recorded says it (todo DESIGN-REVIEW-2026-12-23 S8-G2).
+            if (PartnerHeldAtAnEnd(partner))
+            {
+                ParsekLog.Verbose("Route",
+                    $"PartnerGate: route {RouteIds.Short(route.Id)} partner={RouteIds.Short(partner.Id)} " +
+                    $"last run held at a lost or moved end ({partner.LastHoldDetail ?? "<none>"}) - " +
+                    "bypassing chain constraint (dispatch allowed)");
+                return true;
+            }
+
             // Deadlock seed: a fresh mutual chain (NEITHER route has completed a
             // cycle yet) would have BOTH routes hold at the default
             // LastConsumedPartnerCycle (both compute 0 <= 0). The SEED dispatches
@@ -403,6 +415,20 @@ namespace Parsek.Logistics
                 $"PartnerGate: route {RouteIds.Short(route.Id)} CLEAR partner={RouteIds.Short(partner.Id)} " +
                 $"partnerCompleted={partner.CompletedCycles} lastConsumed={route.LastConsumedPartnerCycle} - dispatch allowed");
             return true;
+        }
+
+        /// <summary>
+        /// Whether <paramref name="partner"/>'s last run was held because one of its ends is lost
+        /// or its station is off the orbit it was recorded on: every run of it is held until the
+        /// player acts. An end held back for a saved flight
+        /// (<see cref="RouteEndpointChainHold.IsHold"/>) comes back by itself at a known time and
+        /// is waited for, and so is a full or dry partner. The partner's next eligible run clears
+        /// its hold, and the two take turns again. Pure.
+        /// </summary>
+        private static bool PartnerHeldAtAnEnd(Route partner)
+        {
+            return partner.LastHoldKind == EligibilityFailureKind.EndpointLost
+                && !RouteEndpointChainHold.IsHold(partner.LastHoldDetail);
         }
 
         /// <summary>

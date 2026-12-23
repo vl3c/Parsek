@@ -24,8 +24,8 @@ namespace Parsek.Tests
             HomeSpaceCenter stock = HomeSpaceCenter.Stock;
             Assert.Equal(HomeSpaceCenter.StockPadLatitude, stock.PadLatitude);
             Assert.Equal(HomeSpaceCenter.StockPadLongitude, stock.PadLongitude);
-            Assert.Equal(HomeSpaceCenter.StockRunwayThresholdLatitude, stock.RunwayThresholdLatitude);
-            Assert.Equal(HomeSpaceCenter.StockRunwayThresholdLongitude, stock.RunwayThresholdLongitude);
+            Assert.Equal(HomeSpaceCenter.StockRunwayStartLatitude, stock.RunwayStartLatitude);
+            Assert.Equal(HomeSpaceCenter.StockRunwayStartLongitude, stock.RunwayStartLongitude);
         }
 
         [Fact]
@@ -34,8 +34,8 @@ namespace Parsek.Tests
             HomeSpaceCenter stock = HomeSpaceCenter.Stock;
             Assert.Equal(SpawnCollisionDetector.KscPadLatitude, stock.PadLatitude);
             Assert.Equal(SpawnCollisionDetector.KscPadLongitude, stock.PadLongitude);
-            Assert.Equal(SpawnCollisionDetector.KscRunwayLatitude, stock.RunwayThresholdLatitude);
-            Assert.Equal(SpawnCollisionDetector.KscRunwayLongitude, stock.RunwayThresholdLongitude);
+            Assert.Equal(SpawnCollisionDetector.KscRunwayLatitude, stock.RunwayStartLatitude);
+            Assert.Equal(SpawnCollisionDetector.KscRunwayLongitude, stock.RunwayStartLongitude);
         }
 
         [Fact]
@@ -45,8 +45,8 @@ namespace Parsek.Tests
             // and not only in the equality cells above.
             Assert.Equal(-0.0972, HomeSpaceCenter.StockPadLatitude);
             Assert.Equal(-74.5575, HomeSpaceCenter.StockPadLongitude);
-            Assert.Equal(-0.0502, HomeSpaceCenter.StockRunwayThresholdLatitude);
-            Assert.Equal(-74.7300, HomeSpaceCenter.StockRunwayThresholdLongitude);
+            Assert.Equal(-0.048685, HomeSpaceCenter.StockRunwayStartLatitude);
+            Assert.Equal(-74.724506, HomeSpaceCenter.StockRunwayStartLongitude);
         }
 
         [Fact]
@@ -60,7 +60,7 @@ namespace Parsek.Tests
                     SpawnCollisionDetector.DefaultKscExclusionRadiusMeters));
             Assert.Equal(KscExclusionZone.Runway,
                 SpawnCollisionDetector.ClassifyKscExclusionZone(
-                    home.RunwayThresholdLatitude, home.RunwayThresholdLongitude, kerbinRadius,
+                    home.RunwayStartLatitude, home.RunwayStartLongitude, kerbinRadius,
                     SpawnCollisionDetector.DefaultKscExclusionRadiusMeters));
         }
     }

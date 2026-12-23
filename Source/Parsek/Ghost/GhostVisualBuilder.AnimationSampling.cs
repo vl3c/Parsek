@@ -69,7 +69,7 @@ namespace Parsek
         /// </summary>
         private static CanopySample SampleCanopyStates(Part prefab, ModuleParachute chute)
         {
-            string key = prefab.partInfo?.name ?? prefab.name;
+            string key = ProceduralPartCopy.CacheName(prefab);
             string semiAnim = chute.semiDeployedAnimation;
             string fullAnim = chute.fullyDeployedAnimation;
 
@@ -91,7 +91,7 @@ namespace Parsek
         private static CanopySample SampleRealChuteCanopyStates(
             Part prefab, int canopyIndex, RealChuteCanopyNames names)
         {
-            string key = (prefab.partInfo?.name ?? prefab.name) + "|realchute|"
+            string key = (ProceduralPartCopy.CacheName(prefab)) + "|realchute|"
                 + canopyIndex.ToString(CultureInfo.InvariantCulture) + "|" + names.canopyName + "|"
                 + names.preDeploymentAnimation + "|" + names.deploymentAnimation;
             string deployedAnimName = !string.IsNullOrEmpty(names.deploymentAnimation) ? names.deploymentAnimation
@@ -513,11 +513,12 @@ namespace Parsek
         /// </summary>
         private enum AnimLookup
         {
-            /// <summary>GetComponentInChildren (simplest — used by ModuleDeployablePart).</summary>
+            /// <summary>GetComponentInChildren (simplest).</summary>
             Simple,
             /// <summary>Try named transform first, fallback to GetComponentInChildren (used by landing gear).</summary>
             ByTransformName,
-            /// <summary>Search all Animation components for one containing the clip, fallback to GetComponentInChildren (used by cargo bays).</summary>
+            /// <summary>Search all Animation components for one containing the clip, fallback to GetComponentInChildren (used by cargo bays and ModuleDeployablePart, whose own search goes through every
+            /// Animation component: a part with two panels can hold each clip in its own).</summary>
             ByClipSearch,
             /// <summary>Try named transform, then search all for clip. Intentionally NO GetComponentInChildren fallback (used by ladders/animation groups).</summary>
             ByTransformThenClipSearch
@@ -608,7 +609,7 @@ namespace Parsek
             AnimLookup lookupMode, string lookupTransformName,
             float stowedTime, float deployedTime, bool useScoring)
         {
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             Transform modelRoot = FindModelRoot(prefab);
             GameObject tempClone = Object.Instantiate(modelRoot.gameObject);
             List<(string, Vector3, Quaternion, Vector3, Vector3, Quaternion, Vector3)> result = null;
@@ -692,7 +693,8 @@ namespace Parsek
                     state.normalizedTime = scoredDeployedTime;
                     anim.Sample();
 
-                    result = CollectTransformDeltas(allTransforms, tempClone.transform, stowedStates);
+                    // Moves only: the robot arm picks its clip by how many transforms each moves.
+                    result = CollectTransformDeltas(allTransforms, tempClone.transform, stowedStates, null);
 
                     if (result.Count == 0)
                     {
@@ -724,7 +726,11 @@ namespace Parsek
                     state.normalizedTime = deployedTime;
                     anim.Sample();
 
-                    result = CollectTransformDeltas(allTransforms, tempClone.transform, stowedStates);
+                    result = CollectTransformDeltas(allTransforms, tempClone.transform, stowedStates,
+                        ClipHoldsCount(label) ? defaultStates : null);
+                    if (result.Count == 0 && ClipMayReturn(label))
+                        AddMovesThatReturn(anim, state, allTransforms, tempClone.transform, stowedStates,
+                            result, stowedTime, deployedTime);
 
                     if (result.Count == 0)
                     {
@@ -766,7 +772,7 @@ namespace Parsek
             clipSeconds = GhostPlaybackLogic.ClampDeployableClipSeconds(0f);
             if (prefab == null || string.IsNullOrEmpty(animName)) return null;
 
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             string cacheKey = partKey + "|" + animName;
             if (converterLoopSampleCache.TryGetValue(cacheKey, out var cached))
             {
@@ -936,7 +942,7 @@ namespace Parsek
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleGearStates(
             Part prefab, string animationStateName, string animationTrfName, float deployedPosition)
         {
-            string key = prefab.partInfo?.name ?? prefab.name;
+            string key = ProceduralPartCopy.CacheName(prefab);
             if (animationSampleCache.TryGetValue(key, out var cached))
                 return cached;
 
@@ -1048,7 +1054,7 @@ namespace Parsek
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleRetractableLadderStates(
             Part prefab, string animationName, string animationRootName)
         {
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             string cacheKey = partKey + "|retractableLadder|" + (animationName ?? string.Empty)
                 + "|" + (animationRootName ?? string.Empty);
             if (animationSampleCache.TryGetValue(cacheKey, out var cached))
@@ -1089,14 +1095,17 @@ namespace Parsek
 
         /// <summary>
         /// Samples a standalone <c>ModuleAnimateGeneric</c> deploy clip at stock's animTime
-        /// endpoints (stowed 0, deployed 1) instead of scoring them.
+        /// endpoints (stowed 0, deployed 1, or the saved deploy limit's <paramref name="stop"/>)
+        /// instead of scoring them.
         /// </summary>
         private static List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleStandaloneAnimateGenericStates(
-            Part prefab, string animationName)
+            Part prefab, string animationName, float? stop)
         {
-            string partKey = prefab.partInfo?.name ?? prefab.name;
-            string cacheKey = partKey + "|animateGeneric|" + (animationName ?? string.Empty);
+            string partKey = ProceduralPartCopy.CacheName(prefab);
+            float deployedTime = stop ?? AnimateGenericDeployedNormalizedTime;
+            string cacheKey = partKey + "|animateGeneric|" + (animationName ?? string.Empty)
+                + (stop.HasValue ? "|stop=" + stop.Value.ToString("R", CultureInfo.InvariantCulture) : string.Empty);
             if (animationSampleCache.TryGetValue(cacheKey, out var cached))
                 return cached;
 
@@ -1108,15 +1117,27 @@ namespace Parsek
 
             var result = SampleAnimationStates(prefab, animationName, "AnimateGeneric",
                 AnimLookup.ByTransformThenClipSearch, null,
-                AnimateGenericStowedNormalizedTime, AnimateGenericDeployedNormalizedTime,
+                AnimateGenericStowedNormalizedTime, deployedTime,
                 useScoring: false);
             if (result != null)
                 ParsekLog.Verbose("GhostVisual",
                     $"  AnimateGeneric '{partKey}': poses from stock animTime endpoints " +
                     $"(stowed=animTime {AnimateGenericStowedNormalizedTime:0}, " +
-                    $"deployed=animTime {AnimateGenericDeployedNormalizedTime:0})");
+                    $"deployed=animTime {deployedTime.ToString("0.##", CultureInfo.InvariantCulture)})");
             animationSampleCache[cacheKey] = result;
             return result;
+        }
+
+        /// <summary>The deploy-limit stop of the prefab module that plays <paramref name="animationName"/>,
+        /// by the limit saved in <paramref name="partNode"/>; null when its clip runs to the end.</summary>
+        private static float? AnimateGenericStop(Part prefab, ConfigNode partNode, string animationName)
+        {
+            System.Func<int, ConfigNode, float?> stops = PartStateSeeder.AnimateGenericStops(prefab);
+            ConfigNode[] saved = stops != null ? partNode?.GetNodes("MODULE") : null;
+            if (saved == null) return null;
+            for (int i = 0; i < prefab.Modules.Count && i < saved.Length; i++)
+                if (prefab.Modules[i] is ModuleAnimateGeneric g && g.animationName == animationName) return stops(i, saved[i]);
+            return null;
         }
 
         /// <summary>A mod module's clip (<see cref="ModPartModuleTable"/>) at the two ends its table row names.</summary>
@@ -1125,7 +1146,7 @@ namespace Parsek
             Part prefab, string animationName, float stowedTime, float deployedTime)
         {
             if (string.IsNullOrEmpty(animationName)) return null;
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             string cacheKey = partKey + "|modPart|" + animationName;
             if (animationSampleCache.TryGetValue(cacheKey, out var cached))
                 return cached;
@@ -1143,7 +1164,7 @@ namespace Parsek
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleLadderStates(
             Part prefab, string animationName, string animationRootName)
         {
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             string cacheKey = partKey + "|" + (animationName ?? string.Empty) + "|" + (animationRootName ?? string.Empty);
             if (animationSampleCache.TryGetValue(cacheKey, out var cached))
                 return cached;
@@ -1165,7 +1186,7 @@ namespace Parsek
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleCargoBayStates(
             Part prefab, string animationName, float closedPosition, float? deployLimitStop)
         {
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             // A deploy-limited instance samples a different open pose from the same part at
             // full deploy, so its cache key carries the stop. '#' never appears in a part
             // name, and the ladder's compound keys use '|', so no collision either way.
@@ -1209,7 +1230,7 @@ namespace Parsek
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleDeployableStates(
             Part prefab, ModuleDeployablePart deployable)
         {
-            string key = prefab.partInfo?.name ?? prefab.name;
+            string key = ProceduralPartCopy.CacheName(prefab);
             if (animationSampleCache.TryGetValue(key, out var cached))
                 return cached;
 
@@ -1224,7 +1245,7 @@ namespace Parsek
             }
 
             var result = SampleAnimationStates(prefab, animName, "Deployable",
-                AnimLookup.Simple, null, 0f, 1f, false);
+                AnimLookup.ByClipSearch, null, 0f, 1f, false);
             animationSampleCache[key] = result;
             return result;
         }
@@ -1288,16 +1309,69 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Pure: whether a clip's held transforms count for this family of clips. Not for a wheel's:
+        /// the wheel modules write the suspension, steering and wheel transforms of a lowered gear
+        /// themselves every frame, so what its clip holds there is not where they stand.
+        /// </summary>
+        internal static bool ClipHoldsCount(string label)
+        {
+            return !string.Equals(label, "Gear", System.StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Pure: whether a clip that ends where it began is still this family's motion. A mod's
+        /// module names its clip, so there is no other it could be (Tundra's Falcon 9 interstage
+        /// pushes its rams out and draws them back); for the stock families "moves nothing from end
+        /// to end" stays the sign of a clip that is no deploy.
+        /// </summary>
+        internal static bool ClipMayReturn(string label)
+            => string.Equals(label, "ModPart", System.StringComparison.Ordinal);
+
+        /// <summary>
+        /// Adds each transform a clip moves in between and brings back, at the clip's own end pose;
+        /// <see cref="AttachDeployPoseTrack"/> then gives it the shape of the move. Leaves the clip
+        /// sampled at the deployed end, as it found it.
+        /// </summary>
+        private static void AddMovesThatReturn(
+            Animation anim, AnimationState state, Transform[] allTransforms, Transform root,
+            Dictionary<string, (Vector3 pos, Quaternion rot, Vector3 scale)> stowedStates,
+            List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
+                Vector3 dPos, Quaternion dRot, Vector3 dScale)> result,
+            float stowedTime, float deployedTime)
+        {
+            const int steps = 32;
+            var moving = new HashSet<string>();
+            for (int k = 1; k < steps; k++)
+            {
+                state.normalizedTime = stowedTime + (deployedTime - stowedTime) * k / steps;
+                anim.Sample();
+                foreach (var moved in CollectTransformDeltas(allTransforms, root, stowedStates, null))
+                    moving.Add(moved.path);
+            }
+            state.normalizedTime = deployedTime;
+            anim.Sample();
+            foreach (var end in SnapshotTransformStates(allTransforms, root))
+                if (moving.Contains(end.Key))
+                    result.Add((end.Key, end.Value.pos, end.Value.rot, end.Value.scale,
+                        end.Value.pos, end.Value.rot, end.Value.scale));
+        }
+
+        /// <summary>
         /// Compare current transform states against a previously captured snapshot and
         /// return a list of (path, stowed, deployed) tuples for transforms that changed
         /// beyond the threshold.  Thresholds: pos sqrMag > 0.0001, rot angle > 0.01,
         /// scale sqrMag > 0.0001.
+        /// With <paramref name="restStates"/> (the pose before the clip played), a clip that moves
+        /// something also yields every transform it HOLDS off that pose at both ends: the real part
+        /// stands where its clip puts it, not where the prefab was exported.
         /// </summary>
         private static List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> CollectTransformDeltas(
             Transform[] allTransforms, Transform root,
-            Dictionary<string, (Vector3 pos, Quaternion rot, Vector3 scale)> stowedStates)
+            Dictionary<string, (Vector3 pos, Quaternion rot, Vector3 scale)> stowedStates,
+            Dictionary<string, (Vector3 pos, Quaternion rot, Vector3 scale)> restStates)
         {
+            List<int> held = restStates != null ? new List<int>() : null;
             var result = new List<(string, Vector3, Quaternion, Vector3, Vector3, Quaternion, Vector3)>();
             string[] paths = GetTransformPaths(allTransforms, root);
             bool[] first = MarkFirstPathOccurrences(paths);
@@ -1334,6 +1408,28 @@ namespace Parsek
                         scaledParentKept++;
                     result.Add((path, stowed.pos, stowed.rot, stowed.scale, dPos, dRot, dScale));
                 }
+                else if (held != null && restStates.TryGetValue(path, out var rest)
+                    && IsSampledPoseDelta(
+                        (dPos - rest.pos).sqrMagnitude,
+                        RootFramePositionDeltaSqr(allTransforms[i], root, dPos - rest.pos),
+                        Quaternion.Angle(dRot, rest.rot),
+                        (dScale - rest.scale).sqrMagnitude))
+                {
+                    held.Add(i);
+                }
+            }
+            // A clip that moves nothing stays "no transform deltas": its callers read that as
+            // "this is not the clip that deploys the part".
+            if (result.Count > 0 && held != null && held.Count > 0)
+            {
+                foreach (int i in held)
+                {
+                    Transform t = allTransforms[i];
+                    result.Add((paths[i], t.localPosition, t.localRotation, t.localScale,
+                        t.localPosition, t.localRotation, t.localScale));
+                }
+                ParsekLog.Verbose("GhostVisual",
+                    $"  Pose sampling: kept {held.Count} transform(s) the clip holds off their prefab pose at both ends");
             }
             if (duplicates > 0)
                 ParsekLog.Verbose("GhostVisual",

@@ -223,6 +223,74 @@ namespace Parsek.Tests.Logistics
             Assert.True(double.IsNaN(stay.KeptSeconds));
         }
 
+        // catches: a run that drove to the stop and flies away from it not told as one that may
+        // start later, or one that flew there, came from another body or cannot be read told so.
+        // before: g drive, h drive and a hop in the air, o an orbit, k an on-rails orbit, p an orbit
+        // segment, m points at another body, - nothing, a air only, s a stop in orbit, u a stop with
+        // no endpoint, G a stop on the ground.
+        [Theory]
+        [InlineData('g', "Ground")]
+        [InlineData('h', "Ground")]
+        [InlineData('G', "Ground")]
+        [InlineData('o', "Flight")]
+        [InlineData('k', "Flight")]
+        [InlineData('p', "Flight")]
+        [InlineData('m', "Flight")]
+        [InlineData('s', "Flight")]
+        [InlineData('u', "Unknown")]
+        [InlineData('-', "Unknown")]
+        [InlineData('a', "Unknown")]
+        public void LandedStay_WhatTheRunDidBefore(char before, string expectedName)
+        {
+            var expected = (RouteDockedStayBefore)Enum.Parse(typeof(RouteDockedStayBefore), expectedName);
+            foreach (char after in new[] { 's', 'o', 'b', 'g' })
+            {
+                var s = new Shape(Kerbin, true, after == 'b' ? Mun : Kerbin, after == 'o' || after == 'g' || after == 'b');
+                Recording l = s.Launch;
+                if (before != '-' && before != 'a')
+                    l.TrackSections.Add(Section(SegmentEnvironment.SurfaceMobile, 0.0, 40.0));
+                if (before == 'h' || before == 'a')
+                    l.TrackSections.Add(Section(SegmentEnvironment.Atmospheric, 40.0, 60.0));
+                if (before == 'o')
+                    l.TrackSections.Add(Section(SegmentEnvironment.ExoBallistic, 40.0, 60.0));
+                if (before == 'k')
+                    l.TrackSections.Add(Section(SegmentEnvironment.Atmospheric, 40.0, 60.0, ReferenceFrame.OrbitalCheckpoint));
+                if (before == 'p')
+                    l.OrbitSegments.Add(Segment(Kerbin, 700000.0, 40.0, 60.0));
+                if (before == 'm')
+                    l.Points.Add(new TrajectoryPoint { ut = 50.0, bodyName = Mun });
+                if (before == 's' || before == 'u' || before == 'G')
+                    l.RouteConnectionWindows = new List<RouteConnectionWindow>
+                    { Window("earlier", 45.0, 55.0, before == 'u' ? null : Kerbin, before == 'G') };
+                s.LegB.TrackSections.Add(Section(
+                    after == 'g' ? SegmentEnvironment.SurfaceMobile : SegmentEnvironment.ExoBallistic, 400.0, 600.0));
+
+                List<RouteDockedStay> stays = RouteDockedStays.ReadStored(
+                    new List<RouteStop> { new RouteStop { RecordedDockUT = 100.0 }, new RouteStop { RecordedDockUT = 600.0 } },
+                    s.Tree.Recordings, new List<string> { "launch", "dockA", "legB", "dockB" },
+                    new List<RouteDrawnStretch> { Drawn(l, 0.0, 100.0), Drawn(s.LegB, 400.0, 600.0) },
+                    0.0, 600.0, b => KerbinMu, b => MunDay);
+                RouteDockedStay stay = stays.Single(x => x.DockUT == 100.0);
+
+                Assert.Equal(expected, stay.Before);
+                Assert.Equal(after != 'g', stay.FliesOn);
+                bool lead = after != 'g' && expected == RouteDockedStayBefore.Ground;
+                Assert.Equal(lead, stay.Row == RouteDockedStays.RowLandedLead);
+                if (lead)
+                {
+                    Assert.True(stay.IsTold);
+                    Assert.Equal(0.0, stay.KeptSeconds);
+                }
+                else if (after == 'g')
+                {
+                    Assert.Equal(RouteDockedStays.RowLandedGround, stay.Row);
+                    Assert.Equal(0.0, stay.KeptSeconds);
+                }
+                Assert.Equal(after != 'g', RouteDockedStays.FormatLogLine("r", 0.0, 600.0, stays)
+                    .Contains(" before=" + expected.ToString().ToLowerInvariant()));
+            }
+        }
+
         // catches: a station stay cut by anything but whole station orbits, or its period read
         // from anything but the recorded orbit segments of the combined vessel. The later
         // stop is at the SAME station (a re-dock the visit rule keeps apart, e.g. a claw
@@ -250,6 +318,162 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(RouteDockedStays.RowStation, read.Row);
             Assert.True(read.IsTold);
             Assert.Equal(123.0, read.KeptSeconds, 3);
+        }
+
+        // catches: a run A to B to A whose docked wait at B is not handed to the station ladder, or
+        // one handed over whose rest does something else too: a third station, B again after A, a
+        // landing. A second dock at B on the way out of it changes nothing (whole laps of B's).
+        [Theory]
+        [InlineData("A", true)]
+        [InlineData("BA", true)]
+        [InlineData("AA", true)]
+        [InlineData("B", false)]
+        [InlineData("CA", false)]
+        [InlineData("AC", false)]
+        [InlineData("AB", false)]
+        [InlineData("GA", false)]
+        [InlineData("AG", false)]
+        public void StationStay_BackToTheStartStation_IsTimedPerLaunch(string rest, bool returns)
+        {
+            const double sma = 700000.0;
+            double period = Period(sma, KerbinMu);
+            double undock = 1000.0 + 3.0 * period + 123.0;
+            uint Root(char c) => c == 'B' ? 777u : c == 'A' ? 888u : c == 'C' ? 999u : 555u;
+            double last = undock + 1000.0 * rest.Length;
+            var s = new Shape(Kerbin, false, Kerbin, rest[rest.Length - 1] == 'G', dockA: 1000.0, undockA: undock,
+                dockB: last, rootA: 777u, rootB: Root(rest[rest.Length - 1]));
+            for (int i = 0; i < rest.Length - 1; i++)
+                s.LegB.RouteConnectionWindows = new List<RouteConnectionWindow>
+                {
+                    Window("mid", undock + 1000.0 * (i + 1), undock + 1000.0 * (i + 1) + 50.0, Kerbin, rest[i] == 'G', Root(rest[i])),
+                };
+            s.DockA.OrbitSegments.Add(Segment(Kerbin, sma, 1010.0, undock - 10.0));
+            s.LegB.TrackSections.Add(Section(SegmentEnvironment.ExoBallistic, undock, last));
+
+            List<RouteDockedStay> stays = RouteDockedStays.ReadStored(
+                new List<RouteStop> { new RouteStop { RecordedDockUT = 1000.0 }, new RouteStop { RecordedDockUT = last } },
+                s.Tree.Recordings, new List<string> { "launch", "dockA", "legB", "dockB" },
+                new List<RouteDrawnStretch> { Drawn(s.LegB, undock, last) }, 0.0, last,
+                b => KerbinMu, b => MunDay, null, e => e.RootPartUId == 888u);
+
+            RouteDockedStay stay = stays[0];
+            Assert.Equal(returns, stay.ReturnsToStart);
+            Assert.Equal(returns, stay.Row == RouteDockedStays.RowStationReturn);
+            Assert.Equal(100u, stay.StationPid);
+            Assert.Equal(3L, stay.WholeLaps);
+            if (returns)
+            {
+                Assert.True(stay.IsTold);
+                Assert.Equal(123.0, stay.KeptSeconds, 3);
+            }
+        }
+
+        // catches: a run on from its destination to one other station read wrong: which later dock
+        // is that station, and every shape the wait at the destination cannot be timed for told as
+        // one it can. O: another body, U: a dock with no endpoint, D: a vessel that may be the
+        // stay's own, N: a station with no launch guid, Z: with no pid; the flight to it, last
+        // argument: g lands on the way, b leaves the body, - has no recorded flight.
+        [Theory]
+        [InlineData("C", 's', null)]
+        [InlineData("BC", 's', null)]
+        [InlineData("CC", 's', RouteDockedStays.NextStopNotLast)]
+        [InlineData("CA", 's', RouteDockedStays.NextStopNotLast)]
+        [InlineData("CB", 's', RouteDockedStays.NextStopNotLast)]
+        [InlineData("GC", 's', RouteDockedStays.NextStopOnSurface)]
+        [InlineData("G", 's', RouteDockedStays.NextStopOnSurface)]
+        [InlineData("O", 's', RouteDockedStays.NextStopOtherBody)]
+        [InlineData("U", 's', RouteDockedStays.NextStopUnread)]
+        [InlineData("D", 's', RouteDockedStays.NextStopInDoubt)]
+        [InlineData("N", 's', RouteDockedStays.NextStationUnnamed)]
+        [InlineData("Z", 's', RouteDockedStays.NextStationUnnamed)]
+        [InlineData("C", 'g', RouteDockedStays.ReasonLandingAfterOrbit)]
+        [InlineData("C", 'b', RouteDockedStays.ReasonTransferWindow)]
+        [InlineData("C", '-', RouteDockedStays.ReasonRestUnread)]
+        [InlineData("A", 's', "none")]
+        [InlineData("AC", 's', "none")]
+        [InlineData("B", 's', "none")]
+        public void StationStay_TheNextStation_IsToldOnlyWhenTheRunEndsThere(string rest, char flight, string reason)
+        {
+            const double sma = 700000.0;
+            double lap = Period(sma, KerbinMu);
+            double undock = 1000.0 + 0.6 * lap, last = undock + 1000.0 * rest.Length;
+            var s = new Shape(Kerbin, false, Kerbin, false, dockA: 1000.0, undockA: undock, dockB: last, rootA: 777u, rootB: 1u);
+            s.LegB.RouteConnectionWindows = new List<RouteConnectionWindow>();
+            s.DockB.RouteConnectionWindows.Clear();
+            for (int i = 0; i < rest.Length; i++)
+            {
+                char c = rest[i];
+                double dock = undock + 1000.0 * (i + 1);
+                uint root = c == 'B' ? 777u : c == 'A' ? 888u : c == 'D' ? 0u : 999u;
+                RouteConnectionWindow w = Window("rest" + i, dock, dock + 50.0, c == 'U' ? null : c == 'O' ? Mun : Kerbin, c == 'G', root);
+                if (c != 'U')
+                {
+                    RouteEndpoint e = w.EndpointAtDock.Value;
+                    e.VesselPersistentId = c == 'Z' ? 0u : c == 'D' ? 100u : 100u + root;
+                    e.LaunchGuid = c == 'N' ? null : "guid-" + c;
+                    w.EndpointAtDock = e;
+                }
+                (i == rest.Length - 1 ? s.DockB : s.LegB).RouteConnectionWindows.Add(w);
+            }
+            s.DockA.OrbitSegments.Add(Segment(Kerbin, sma, 1010.0, undock - 10.0));
+            if (flight != '-')
+                s.LegB.TrackSections.Add(Section(SegmentEnvironment.ExoBallistic, undock, last));
+            if (flight == 'g')
+                s.LegB.TrackSections.Add(Section(SegmentEnvironment.SurfaceStationary, undock + 10.0, undock + 20.0));
+            if (flight == 'b')
+                s.LegB.OrbitSegments.Add(Segment(Mun, 250000.0, undock + 10.0, undock + 20.0));
+
+            RouteDockedStay stay = RouteDockedStays.ReadStored(
+                new List<RouteStop> { new RouteStop { RecordedDockUT = 1000.0 }, new RouteStop { RecordedDockUT = last } },
+                s.Tree.Recordings, new List<string> { "launch", "dockA", "legB", "dockB" },
+                new List<RouteDrawnStretch> { Drawn(s.LegB, undock, last) }, 0.0, last,
+                b => KerbinMu, b => MunDay, null, e => e.RootPartUId == 888u)[0];
+
+            string line = RouteDockedStays.FormatLogLine("r", 0.0, last, new List<RouteDockedStay> { stay });
+            if (reason == "none")
+            {
+                Assert.Null(stay.NextStation);
+                Assert.DoesNotContain(" next=", line);
+                return;
+            }
+            Assert.Equal(reason, stay.NextStation.Reason);
+            Assert.False(stay.ReturnsToStart);
+            Assert.Contains(reason == null ? " next=1099@" : " next=cannot-tell:" + reason, line);
+            if (reason != null)
+                return;
+            Assert.Equal(1099u, stay.NextStation.StationPid);
+            Assert.Equal("guid-C", stay.NextStation.StationGuid);
+            Assert.Equal(last, stay.NextStation.DockUT);
+            Assert.Equal(0L, stay.WholeLaps);
+            Assert.Equal((1010.0 + undock - 10.0) / 2.0, stay.OnRailsHoldUT, 6);
+
+            // What the plan takes from it: nothing unless asked to, the station and the wait before
+            // it when asked, which is what the product does.
+            var stays = new List<RouteDockedStay> { stay };
+            RouteStayCutPlan off = RouteStayCuts.Plan(stays, 0.0, last, 1000.0);
+            Assert.True(StationLadder.NextStationWaitsEnabled);
+            Assert.Null(off.NextStation);
+            Assert.Equal(RouteDockedStays.ReasonOtherStationSearch, Assert.Single(off.Kept).Reason);
+            var untouched = new Mission();
+            RouteBackingMission.HandOverWaits(off, 100u, untouched);
+            Assert.False(untouched.RouteNextStation.IsSet);
+            Assert.False(untouched.RouteLadderStay.IsSet);
+
+            RouteStayCutPlan on = RouteStayCuts.Plan(stays, 0.0, last, 1000.0, true);
+            Assert.Empty(on.Cuts);
+            Assert.False(on.ReturnsToStart);
+            Assert.Equal(RouteStayCuts.KeptPerLaunch, Assert.Single(on.Kept).Reason);
+            Assert.Contains(" next=1099@", RouteStayCuts.FormatLogLine("r", 0.0, last, on));
+            var mission = new Mission();
+            RouteBackingMission.HandOverWaits(on, 100u, mission);
+            Assert.False(mission.RouteGoesBack);
+            Assert.Equal(1099u, mission.RouteNextStation.StationPid);
+            Assert.Equal(last, mission.RouteNextStation.DockUT);
+            Assert.Equal("guid-C", mission.RouteNextStation.StationGuid);
+            Assert.True(mission.RouteLadderStay.HoldsClock);
+            Assert.Equal(stay.OnRailsLapSeconds, mission.RouteLadderStay.LapSeconds);
+            // A dock the route is not timed to waits for nobody.
+            Assert.Null(RouteStayCuts.Plan(stays, 0.0, last, 500.0, true).NextStation);
         }
 
         // catches: a station stay followed by a stop at ANOTHER station given a whole-orbit
@@ -407,6 +631,143 @@ namespace Parsek.Tests.Logistics
             var orbit = new Shape(Kerbin, false, Kerbin, false);
             orbit.DockA.TrackSections.Add(Section(SegmentEnvironment.SurfaceStationary, 150.0, 200.0));
             Assert.Equal(RouteDockedStays.ReasonPiecesDisagree, Single(orbit.Read()).Reason);
+        }
+
+        // catches: a bounce or a graze at the dock making a landed stay unreadable, a longer
+        // hop read as a graze, several short hops each under the limit, and any recorded orbit
+        // inside a landed stay forgiven.
+        [Theory]
+        [InlineData(4.9, 0.0, false, true)]
+        [InlineData(5.1, 0.0, false, false)]
+        [InlineData(3.0, 3.0, false, false)]
+        [InlineData(1.0, 0.0, true, false)]
+        public void LandedStay_BriefHopIsAGraze(double first, double second, bool checkpoint, bool told)
+        {
+            var s = new Shape(Kerbin, true, Kerbin, true);
+            s.LegB.TrackSections.Add(Section(SegmentEnvironment.SurfaceMobile, 400.0, 600.0));
+            s.DockA.TrackSections.Add(Section(
+                checkpoint ? SegmentEnvironment.ExoBallistic : SegmentEnvironment.Atmospheric, 150.0, 150.0 + first,
+                checkpoint ? ReferenceFrame.OrbitalCheckpoint : ReferenceFrame.Absolute));
+            if (second > 0.0)
+                s.DockA.TrackSections.Add(Section(SegmentEnvironment.Atmospheric, 300.0, 300.0 + second));
+
+            RouteDockedStay stay = Single(s.Read());
+
+            Assert.Equal(told ? null : RouteDockedStays.ReasonPiecesDisagree, stay.Reason);
+        }
+
+        // ------------------------------------------------------------------
+        // The on-rails stretch
+        // ------------------------------------------------------------------
+
+        // catches: the stretch taken across a gap or across two orbits, a duplicate piece (the
+        // flat list and the checkpoints hold the same one) breaking it, the stretch reaching
+        // outside the stay, or the lap read from a short piece instead of the longest.
+        [Fact]
+        public void OrbitStay_ReportsItsLongestOnRailsStretchOfOneOrbit()
+        {
+            const double sma = 700000.0;
+            const double nudged = sma * (1.0 + 5e-6);
+            var s = new Shape(Kerbin, false, Kerbin, false, dockA: 1000.0, undockA: 9000.0, dockB: 9500.0,
+                rootA: 7u, rootB: 7u);
+            s.LegB.TrackSections.Add(Section(SegmentEnvironment.ExoBallistic, 9000.0, 9500.0));
+            s.DockA.OrbitSegments.Add(Segment(Kerbin, sma, 900.0, 1500.0));
+            s.DockA.OrbitSegments.Add(Segment(Kerbin, sma, 1700.0, 2000.0));
+            s.DockA.OrbitSegments.Add(Segment(Kerbin, sma, 1700.0, 2000.0));
+            s.DockA.OrbitSegments.Add(Segment(Kerbin, nudged, 2000.5, 6000.0));
+            // Within the period row's 0.1 % but not the same orbit.
+            s.DockA.OrbitSegments.Add(Segment(Kerbin, sma * 1.0005, 6000.0, 9200.0));
+
+            RouteDockedStay stay = Single(s.Read());
+
+            Assert.True(stay.IsTold, stay.Reason);
+            Assert.Equal(1700.0, stay.OnRailsStartUT);
+            Assert.Equal(6000.0, stay.OnRailsEndUT);
+            Assert.Equal(Period(nudged, KerbinMu), stay.OnRailsLapSeconds, 9);
+            Assert.NotEqual(Period(sma, KerbinMu), stay.OnRailsLapSeconds, 9);
+            Assert.Contains(" onRails=1700..6000 lap=", RouteDockedStays.FormatLogLine("r", 0.0, 9500.0,
+                new List<RouteDockedStay> { stay }));
+
+            // Alone, the last piece is clipped to the undock.
+            s.DockA.OrbitSegments.RemoveRange(0, 4);
+            stay = Single(s.Read());
+            Assert.Equal(6000.0, stay.OnRailsStartUT);
+            Assert.Equal(9000.0, stay.OnRailsEndUT);
+        }
+
+        // ------------------------------------------------------------------
+        // A stored route
+        // ------------------------------------------------------------------
+
+        private static List<RouteDockedStay> ReadStored(Shape s, List<RouteStop> stops, List<RouteDrawnStretch> drawn)
+        {
+            return RouteDockedStays.ReadStored(stops, s.Tree.Recordings,
+                new List<string> { "launch", "dockA", "legB", "dockB" }, drawn, s.SpanStart, s.SpanEnd,
+                b => KerbinMu, b => MunDay);
+        }
+
+        private static RouteDrawnStretch Drawn(Recording rec, double from, double to)
+        {
+            return new RouteDrawnStretch { Recording = rec, StartUT = from, EndUT = to };
+        }
+
+        // catches: the rest of a stored route read past what its loop draws: an unrelated stage
+        // left in orbit, or a drawn recording's own flight after its drawn window, turning a
+        // drive into a flight (the analysis reader, which has no selection, still reads it so).
+        [Fact]
+        public void StoredRoute_RestIsReadFromWhatTheLoopDraws()
+        {
+            var s = new Shape(Kerbin, true, Kerbin, true);
+            Recording stage = Rec("stage");
+            stage.TrackSections.Add(Section(SegmentEnvironment.ExoBallistic, 420.0, 600.0));
+            s.Tree.Recordings[stage.RecordingId] = stage;
+            s.LegB.TrackSections.Add(Section(SegmentEnvironment.SurfaceMobile, 400.0, 500.0));
+            s.LegB.TrackSections.Add(Section(SegmentEnvironment.ExoBallistic, 500.0, 600.0));
+            var stops = new List<RouteStop>
+            {
+                new RouteStop { RecordedDockUT = 100.0, PickupManifest = new Dictionary<string, double> { { "Ore", 3.0 } } },
+                new RouteStop { RecordedDockUT = 600.0 }
+            };
+            Assert.Equal(RouteDockedStayRest.Orbit, Single(s.Read()).Rest);
+
+            RouteDockedStay stay = Single(ReadStored(s, stops, new List<RouteDrawnStretch> { Drawn(s.LegB, 400.0, 500.0) }));
+            Assert.Equal(RouteDockedStayRest.Ground, stay.Rest);
+            Assert.Equal(RouteDockedStays.RowLandedGround, stay.Row);
+            Assert.Equal(0, stay.StopIndex);
+            Assert.True(stay.CargoMoved);
+
+            Assert.Equal(RouteDockedStayRest.Orbit,
+                Single(ReadStored(s, stops, new List<RouteDrawnStretch> { Drawn(s.LegB, 400.0, 600.0) })).Rest);
+            Assert.Equal(RouteDockedStayRest.Orbit, Single(ReadStored(s, stops, new List<RouteDrawnStretch>
+                { Drawn(s.LegB, 400.0, 500.0), Drawn(stage, 420.0, 600.0) })).Rest);
+            // Nothing drawn after the undock: no answer, never ground.
+            Assert.Equal(RouteDockedStays.ReasonRestUnread,
+                Single(ReadStored(s, stops, new List<RouteDrawnStretch> { Drawn(s.DockA, 100.0, 400.0) })).Reason);
+        }
+
+        // catches: a re-dock of a visit, which the stored route keeps no stop for, read as no
+        // stop; or an empty dock at another vessel read as the visit before it.
+        [Theory]
+        [InlineData(777u, 0, true)]
+        [InlineData(888u, -1, false)]
+        [InlineData(0u, -1, false)]
+        public void StoredRoute_LaterDockOfAVisitReadsItsStop(uint secondRoot, int stop, bool cargo)
+        {
+            var s = new Shape(Kerbin, true, Kerbin, true, rootA: 777u, rootB: 999u);
+            s.DockA.RouteConnectionWindows.Add(Window("dock-A2", 420.0, 460.0, Kerbin, true, secondRoot));
+            s.LegB.TrackSections.Add(Section(SegmentEnvironment.SurfaceMobile, 460.0, 600.0));
+            var stops = new List<RouteStop>
+            {
+                new RouteStop { RecordedDockUT = 100.0, DeliveryManifest = new Dictionary<string, double> { { "Ore", 3.0 } } },
+                new RouteStop { RecordedDockUT = 600.0 }
+            };
+
+            List<RouteDockedStay> stays = ReadStored(s, stops, new List<RouteDrawnStretch> { Drawn(s.LegB, 400.0, 600.0) });
+
+            Assert.Equal(new[] { "dock-A", "dock-A2" }, stays.Select(x => x.WindowId).ToArray());
+            Assert.Equal(0, stays[0].StopIndex);
+            Assert.Equal(stop, stays[1].StopIndex);
+            Assert.Equal(cargo, stays[1].CargoMoved);
         }
 
         // catches: two pieces of one stay on different orbits (or another body) averaged into
@@ -755,7 +1116,7 @@ namespace Parsek.Tests.Logistics
             logLines.Clear();
             RouteTrimPreview preview = RouteTrimService.Preview(tree, null);
             Assert.True(preview.Eligible, preview.Refusal);
-            Assert.DoesNotContain(logLines, l => l.Contains("Docked stays:"));
+            Assert.DoesNotContain(logLines, l => l.Contains("Docked stay"));
         }
 
         // ------------------------------------------------------------------
@@ -807,6 +1168,28 @@ namespace Parsek.Tests.Logistics
             string line = Assert.Single(logLines, l => l.Contains("Docked stays:"));
             Assert.Contains("stays=1 told=1 cannotTell=0", line);
             Assert.Contains("row=landed-ground kept=0]", line);
+
+            // The same from the stored route alone.
+            RouteDockedStay stored = Assert.Single(RouteBackingMission.ReadDockedStays(route, tree,
+                route.ExcludedIntervalKeys, b => double.NaN, b => double.NaN, b => 600000.0, out double loopStart, out double loopEnd));
+            Assert.Equal(route.DispatchWindowEpochUT, loopStart);
+            Assert.Equal(route.RecordedDockUT, loopEnd);
+            Assert.Equal(stay.WindowId, stored.WindowId);
+            Assert.Equal(0, stored.StopIndex);
+            Assert.True(stored.CargoMoved);
+            Assert.Equal(RouteDockedStays.RowLandedGround, stored.Row);
+            Assert.Null(stored.Reason);
+
+            // 162.74 s becomes 116.02 s: 5 s docked after the dock, 5 s before the undock.
+            RouteStayCutPlan plan = RouteStayCuts.Plan(new[] { stored }, loopStart, loopEnd);
+            RouteStayCut cut = Assert.Single(plan.Cuts);
+            Assert.Empty(plan.Kept);
+            Assert.Equal(160.82, cut.StartUT, 3);
+            Assert.Equal(207.54, cut.EndUT, 3);
+            Assert.Equal(46.72, plan.CutSeconds, 3);
+            Assert.Equal(116.02, loopEnd - loopStart - plan.CutSeconds, 3);
+            Assert.Contains("Docked stay cuts: id=relay-c run=162.74 cuts=1 cut=46.72 shortRun=116.02 " +
+                "[160.82..207.54] kept=0", RouteStayCuts.FormatLogLine("relay-c", loopStart, loopEnd, plan));
         }
 
         // catches: the Stop start at rover B (lane RVR-24's trim) still listing the stay at

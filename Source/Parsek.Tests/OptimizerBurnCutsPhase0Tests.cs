@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using Parsek.Reaim;
+using Parsek.Tests.Generators;
 using Xunit;
 using Xunit.Abstractions;
 
@@ -43,7 +44,8 @@ namespace Parsek.Tests
         }
 
         /// <summary>The stock system as the re-aim seam: parents, GM, SOI and radius from the
-        /// optimizer's stock table, planet periods from KSP 1.12.</summary>
+        /// optimizer's stock table, planet periods from KSP 1.12, rotation and orbital velocity from
+        /// the shared stock table, so it answers every body the live reader answers.</summary>
         internal sealed class StockBodies : IBodyInfo
         {
             private static readonly Dictionary<string, double> Periods = new Dictionary<string, double>
@@ -55,12 +57,13 @@ namespace Parsek.Tests
                 { "Vall", 105962.09 }, { "Tylo", 211926.36 }, { "Bop", 544507.43 }, { "Pol", 901902.62 },
             };
 
+            private static readonly MoonLaunchBodies Shared = new MoonLaunchBodies();
             private static RecordingOptimizer.BodyFacts F(string b) => RecordingOptimizer.StockBodyFacts(b);
-            public double RotationPeriod(string b) => double.NaN;
+            public double RotationPeriod(string b) => Shared.RotationPeriod(b);
             public double OrbitPeriod(string b) => Periods.TryGetValue(b ?? "", out double p) ? p : double.NaN;
             public string ReferenceBodyName(string b) => F(b).Known ? F(b).ParentName : null;
             public double SoiRadius(string b) => F(b).Known ? F(b).SoiRadius : double.NaN;
-            public double OrbitalVelocity(string b) => double.NaN;
+            public double OrbitalVelocity(string b) => Shared.OrbitalVelocity(b);
             public double GravParameter(string b) => F(b).Known ? F(b).GravParameter : double.NaN;
             public double Radius(string b) => F(b).Known ? F(b).Radius : double.NaN;
             public bool TryGetVesselOrbit(uint pid, string recordedVesselGuid,

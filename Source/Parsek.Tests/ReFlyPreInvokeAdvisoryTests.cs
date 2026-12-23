@@ -241,10 +241,8 @@ namespace Parsek.Tests
 
             // "world state reverts" is unactionable on its own; the examples are
             // the load-bearing part of the statement.
-            Assert.Contains("kerbal experience", body);
-            Assert.Contains("resource-survey unlocks", body);
             Assert.Contains("contract waypoint progress", body);
-            Assert.Contains("deployed-science", body);
+            Assert.Contains("deployed science", body);
         }
 
         // catches: the career paragraph dropping the design 2.12 Rule 1 promise. Only a
@@ -260,18 +258,77 @@ namespace Parsek.Tests
             Assert.Contains("only adds what the new flight earns", body);
         }
 
+        // catches: the dialog telling the player that craft he recovered later fly again and that
+        // their rewards are taken back. Since 2026-10-20 they are held as ghosts until their
+        // recovery date and their recovery rows stay (ReFlyInvokeHold).
         [Fact]
-        public void ComposeAdvisoryBody_StatesThatRecoveredCraftComeBackAndGiveTheirRewardsUp()
+        public void ComposeAdvisoryBody_SaysLaterUsedOrRecoveredShipsAreGhostsAndKeepTheirRewards()
         {
-            // #15: the rewind resurrects craft the player had already recovered, and the
-            // matching recovery funds/science/crew rows are retired at invoke. That is a
-            // funds-visible consequence, so the player has to be told BEFORE they confirm.
-            // Fails if the sentence is dropped or reworded away from the two facts it
-            // carries — the craft comes back, AND its rewards go back.
             string body = RewindInvoker.ComposeReFlyAdvisoryBody(new List<string>());
 
-            Assert.Contains("Craft you recovered after this point are back in flight", body);
-            Assert.Contains("recovery rewards are returned to the ledger", body);
+            Assert.DoesNotContain("back in flight", body);
+            Assert.DoesNotContain("returned to the ledger", body);
+            Assert.Contains("used or recovered later show as ghosts until then", body);
+            Assert.Contains("What they earned stays", body);
+        }
+
+        // catches: the two facts that no longer hold in the list of what is lost. Experience has
+        // its own ledger row and is put back at the merge or the discard
+        // (KerbalsModule.ReassertCareerLogEntries); a survey is put back when the clock reaches
+        // it (KspStatePatcher.PatchResourceScans).
+        [Fact]
+        public void ComposeAdvisoryBody_DoesNotNameExperienceOrSurveysAsLost()
+        {
+            string body = RewindInvoker.ComposeReFlyAdvisoryBody(new List<string>());
+
+            Assert.DoesNotContain("experience", body);
+            Assert.DoesNotContain("survey", body);
+        }
+
+        // catches: "Everything else stays where it is", which the held ships contradict.
+        [Fact]
+        public void ComposeAdvisoryBody_DoesNotPromiseThatEverythingElseStays()
+        {
+            Assert.DoesNotContain("Everything else", RewindInvoker.ComposeReFlyAdvisoryBody(null));
+        }
+
+        // catches: a dialog that does not say how far back the clock goes, or that offers to fly
+        // a kerbal (Re-Fly is for vessels only, owner ruling 2026-09-27).
+        [Fact]
+        public void ComposeReFlyQuestion_NamesTheDateAndTheShip()
+        {
+            Assert.Equal(
+                "Fly this again? The clock goes back to Year 1, Day 12 - 3:04, just after the "
+                + "separation, and you take control of \"Kerbal X Booster\".",
+                RewindInvoker.ComposeReFlyQuestion("Kerbal X Booster", "Year 1, Day 12 - 3:04"));
+            Assert.Equal(
+                "Fly this again? The clock goes back to just after the separation, and you take "
+                + "control of the ship.",
+                RewindInvoker.ComposeReFlyQuestion(null, null));
+        }
+
+        // catches: the question naming another slot's ship, or throwing on a slot whose
+        // recording is gone.
+        [Fact]
+        public void ResolveSlotVesselName_IsTheSelectedSlotsOwnRecording()
+        {
+            var recordings = new List<Recording> { Rec("rec_a", "Alpha"), Rec("rec_b", "Beta") };
+            RewindPoint rp = BuildMappedRp((0, "rec_a"), (1, "rec_b"));
+            Assert.Equal("Beta", RewindInvoker.ResolveSlotVesselName(rp.ChildSlots[1], recordings));
+            Assert.Null(RewindInvoker.ResolveSlotVesselName(
+                new ChildSlot { OriginChildRecordingId = "gone" }, recordings));
+            Assert.Null(RewindInvoker.ResolveSlotVesselName(null, recordings));
+            Assert.Null(RewindInvoker.ResolveSlotVesselName(rp.ChildSlots[0], null));
+        }
+
+        // catches: the dialog growing. The pinned lengths are those of the text it replaced
+        // (130 characters for the question, 765 for the advisory with no sibling).
+        [Fact]
+        public void ReFlyDialog_IsNoLongerThanBefore()
+        {
+            string question = RewindInvoker.ComposeReFlyQuestion("Kerbal X Booster", "Year 1, Day 12 - 3:04");
+            string body = RewindInvoker.ComposeReFlyAdvisoryBody(null);
+            Assert.True(question.Length + body.Length <= 895, "length " + (question.Length + body.Length));
         }
 
         [Fact]
@@ -322,7 +379,7 @@ namespace Parsek.Tests
 
             // Post-P1: the fleet is PRESERVED, so the advisory must say so
             // rather than warn about deletion.
-            Assert.Contains("Everything else stays where it is", body);
+            Assert.Contains("Your other ships, stations", body);
             Assert.Contains("asteroids", body);
             Assert.Contains("comets", body);
             Assert.Contains("planted flags", body);
