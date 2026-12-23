@@ -115,7 +115,7 @@ id = "GS-9-kerbalx-repeat-rewind"
 #
 # =====================================================================================
 # ADDED 2026-09-15 BY THE REGISTRY-DECISIONS PR (operator rulings B2 and B7, memo s2 and
-# s12 of docs/dev/research/wave-0910-open-decisions-2026-09-11.md):
+# s12 of docs/dev/done/research/wave-0910-open-decisions-2026-09-11.md):
 #   (a) the D9 `rewind-to-launch-repeat` claim, a NEW registry value added in the same
 #       commit, claimed off the two BACKREFERENCE tokens this spec ALREADY requires -
 #       no new token, no new flight;
@@ -484,7 +484,7 @@ terminalStates = { SubOrbital = { min = 1, max = 1 }, Destroyed = { min = 5 } }
 maxTotal = 6
 maxParsekFrames = 0
 
-# The flight-scene ghost census (docs/dev/plans/flight-ghost-census.md): no recording a
+# The flight-scene ghost census (docs/dev/done/plans/flight-ghost-census.md): no recording a
 # clock puts on screen may be missing, and a drawn ghost shows every part it still has.
 # ARMED off `2026-12-22_2346` (missing 0, partsShort 0); the allowed reasons are the ones it read.
 [expectations.flightCensus]

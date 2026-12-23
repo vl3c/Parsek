@@ -12,7 +12,7 @@ namespace Parsek
     {
         // ================================================================
         // Rewind read-back divergence guard (audit rec #1,
-        // docs/dev/ledger-state-reconstruction-audit.md §8). Reports the case where a
+        // docs/dev/done/ledger-state-reconstruction-audit.md §8). Reports the case where a
         // Rewind-to-Separation recalc writes an economy BELOW the real career floor.
         // Two-witness floor, downward-only, realized-vs-realized. Warn-and-proceed with no
         // production abort switch: the flag is a reporting signal, not a gate, because a

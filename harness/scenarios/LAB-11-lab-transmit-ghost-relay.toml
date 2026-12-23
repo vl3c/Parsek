@@ -1,7 +1,7 @@
 schema = 1
 id = "LAB-11-lab-transmit-ghost-relay"
 tier = "operator"
-# THE SCIENCE-LAB PROGRAM, lane LAB-11 (plan `docs/dev/research/lab-test-program-2026-10-17.md`,
+# THE SCIENCE-LAB PROGRAM, lane LAB-11 (plan `docs/dev/done/research/lab-test-program-2026-10-17.md`,
 # "LAB-11 a ghost relay is the only link"). Operator tier and tagged `pending-flight` until a
 # green flight of THIS shape pins the measured values.
 #

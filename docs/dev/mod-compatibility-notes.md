@@ -37,7 +37,7 @@ A rewind or Re-Fly restores stock state only, except for a mod with an adapter: 
 back on their dates (`ModProgressKeeper`, `IModProgressAdapter`; design
 `docs/parsek-game-actions-and-resources-recorder-design.md` 3.16). For every other mod four limits follow from that, stated for the
 player in the user guide ("Other Mods and Rewinds"); none is fixable inside Parsek (replay-theory
-audit 2026-11-04, tensions T3-T5, `docs/dev/research/replay-theory-audit-2026-11-04.md`):
+audit 2026-11-04, tensions T3-T5, `docs/dev/done/research/replay-theory-audit-2026-11-04.md`):
 
 - **Mod scenario modules come back at the rewind point** while Parsek keeps the committed future
   (T5). Parsek replays no third-party state, so a mod's own counters can disagree with it.

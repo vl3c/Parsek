@@ -1,6 +1,8 @@
 <!-- Drafts are stored as *.toml.draft so no suite parses them; rename to .toml when moving into harness/scenarios. -->
 # Moon flight-test drafts (Group A) - order of work
 
+> Archived 2026-12-23: the drafts became lanes and flew; see the V31T to V37M rows in `docs/dev/autotest-status.md`.
+
 Plan: `../moon-flight-test-matrix-2026-11-07.md`, Group A. Branch `claude/project-thread-ni23y9`
 (PR #2468, the lone-moon arrival hold).
 

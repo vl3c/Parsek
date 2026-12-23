@@ -2,7 +2,7 @@ schema = 1
 id = "LAB-13b-lab-dock-undock"
 tier = "operator"
 # THE SCIENCE-LAB PROGRAM, lane LAB-13 in its TRUE dock / undock form (plan
-# `docs/dev/research/lab-test-program-2026-10-17.md`, "LAB-13 dock and undock"). LIVE-PROVEN
+# `docs/dev/done/research/lab-test-program-2026-10-17.md`, "LAB-13 dock and undock"). LIVE-PROVEN
 # 2026-10-20 on its first flight: `2026-10-20_1844` PASS (wall 240 s), flown from this spec on a
 # DLL of main plus the last orbit-estimate fixes. The re-dock merged the tender into the lab
 # (`dock merge pending (merged=2200110055, absorbed=4283818694)`: the lab stays dominant) and the

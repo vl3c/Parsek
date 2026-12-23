@@ -1,5 +1,7 @@
 # Trajectory Frame Overview
 
+> Archived 2026-12-23: out of date (the save format has moved on). The current contract is in `docs/dev/source-file-contracts.md` and `docs/dev/design-save-format-policy.md`.
+
 **Date:** 2026-05-11
 **Branch:** `claude/investigate-trajectory-logic-OtzVx`
 **Status:** Updated after the v0 recording/rendering schema reset. This is a current-contract overview, not a legacy compatibility guide.

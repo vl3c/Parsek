@@ -1,5 +1,7 @@
 # Science lab test program (2026-10-17)
 
+> Archived 2026-12-23: the lanes are built and live-proven (`docs/dev/autotest-status.md`).
+
 Owner ask (V, 2026-10-17): flight lanes for the Mobile Processing Lab (`ModuleScienceLab` +
 `ModuleScienceConverter`), LAB-2 .. LAB-14, on real craft, in the shape of the drill program
 (`mining-isru-test-program-2026-10-17.md`). LAB-1 keeps its number. This is the

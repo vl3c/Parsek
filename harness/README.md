@@ -53,7 +53,7 @@ Everything the harness fetches or generates lives UNDER `harness/`:
   recording a clock puts on screen with its state, its visible parts and the
   reason when it is not drawn; keys `missing`, `vessels`, `partsWhole`,
   `allowedSkipReasons`; REPORT-ONLY unless armed via `FLIGHTCENSUS_ARMED_SPECS`;
-  docs/dev/plans/flight-ghost-census.md),
+  docs/dev/done/plans/flight-ghost-census.md),
   + `partparity.py`, the pure part ghost parity verifier behind the
   `partParity` row (docs/dev/design-part-ghost-parity.md sections 5, 6, 10):
   run.py's harvest leg MOVES each `<instance>/parsek-partparity/<label>/` a

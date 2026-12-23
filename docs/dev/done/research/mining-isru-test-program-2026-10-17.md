@@ -1,5 +1,7 @@
 # Mining and ISRU test program (2026-10-17)
 
+> Archived 2026-12-23: the lanes are built and live-proven (`docs/dev/autotest-status.md`), except MINE-10, which never became a lane.
+
 Owner ask (V, 2026-10-17): cover every drill and ISRU test idea already written down, plus new
 ones, and fly them on real craft. The lab (`ModuleScienceLab`) is out of scope here.
 

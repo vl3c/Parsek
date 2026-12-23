@@ -68,7 +68,7 @@ namespace Parsek
 
     /// <summary>
     /// The load's repair of what the commit of version 1.0.5 wrote (todo
-    /// SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES, plan <c>docs/dev/plans/plan-switch-link-old-saves.md</c>
+    /// SWITCH-LINK-LOST-AT-COMMIT-OLD-SAVES, plan <c>docs/dev/done/plans/plan-switch-link-old-saves.md</c>
     /// rev 2, owner card 2026-12-18 "Build the safe repair"). A split rule version 4 recording whose
     /// ship was flown on in a recording of its own names that flight's
     /// <see cref="BranchPointType.VesselSwitchContinuation"/> in <see cref="Recording.ChildBranchPointId"/>;

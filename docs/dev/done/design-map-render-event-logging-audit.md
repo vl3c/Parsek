@@ -1,5 +1,7 @@
 # Audit + Design: Map / Tracking-Station Render-EVENT Logging Gaps
 
+> Archived 2026-12-23: the logging it asks for shipped (todo volume 7); the current contract is `docs/dev/design-map-ts-render-tracer.md`.
+
 *Status: AUDIT + design note, pending a clean-context review before implementation.
 Goal: close the gaps in the map / tracking-station RENDER-TRACER (`MapRenderTrace`)
 so that EVERY visible render EVENT is captured in KSP.log as a clean, greppable,
