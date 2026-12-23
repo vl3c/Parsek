@@ -506,6 +506,19 @@ namespace Parsek
             return refFrameRotating ? Vector3d.Cross(frameAngularVelocity, rFromFollowBody) : Vector3d.zero;
         }
 
+        /// <summary>
+        /// The follow target's last velocity in this tick's world frame. <paramref name="lastFrameVelocity"/> was
+        /// measured in the last tick's frame; where the frame began or stopped turning since, or turns with another
+        /// body, the inertial velocity is put into the frame of now. A watch of a ghost round the Sun started from
+        /// the launch pad stops Kerbin's frame at its first write: 79 km a tick at that distance, which read as a
+        /// teleport on every tick after it. Pure.
+        /// </summary>
+        internal static Vector3d LastVelocityInFrame(Vector3d lastFrameVelocity, Vector3d lastObtVelocity,
+            Vector3d frameRotationVelocity, bool frameChanged)
+        {
+            return frameChanged ? lastObtVelocity - frameRotationVelocity : lastFrameVelocity;
+        }
+
         /// <summary>The once-per-change key of the follow body / recording body line.</summary>
         internal static string FollowBodyKey(string body, string recordingBody, string mainBody,
             FarWatchFollowBodySource source)

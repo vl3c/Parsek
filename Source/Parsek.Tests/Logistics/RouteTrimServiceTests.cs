@@ -1044,6 +1044,7 @@ namespace Parsek.Tests.Logistics
                 case nameof(Route.LoopUnitBuilderSignature):
                 case nameof(Route.LoopUnitTopologySignature):
                 case nameof(Route.LoopUnitStationReadingsEpoch):
+                case nameof(Route.PendingCirclingFuel):
                     return RouteTrimFieldClass.Cache;
                 default:
                     return RouteTrimFieldClass.Unclassified;

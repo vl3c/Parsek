@@ -196,7 +196,9 @@ namespace Parsek
                 double launchCutShiftEndUT = double.NaN,
                 Func<double, LaunchSideTurn> launchSideTurnOf = null,
                 Func<long, LaunchSideTurn> arrivalOrbitTurnOf = null,
-                int[] launchSideMemberIndices = null)
+                Func<long, LaunchSideTurn> launchOrbitTurnOf = null,
+                int[] launchSideMemberIndices = null,
+                ArrivalCutShift arrivalCutShift = null)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -245,14 +247,15 @@ namespace Parsek
                 ArrivalTurnSource = arrivalTurnSource;
                 DescentCaptureShiftSource = descentCaptureShiftSource;
                 LaunchCutShiftEndUT = launchCutShiftEndUT;
-                LaunchCut = BuildLaunchCutClock(loiterCuts, launchCutShiftEndUT);
+                LaunchCut = BuildLaunchCutClock(loiterCuts, launchCutShiftEndUT, arrivalCutShift);
+                moonTurnClocks = MoonLaunch?.Turns != null && launchSideTurnOf != null
+                    ? new MoonTurnClocks(MoonLaunch, launchSideTurnOf, loiterCuts, launchCutShiftEndUT, LaunchCut, arrivalCutShift)
+                    : null;
                 moonWaitClocks = MoonLaunch != null && MoonLaunch.Pad != null
-                    ? new MoonWaitClocks(MoonLaunch, loiterCuts, launchCutShiftEndUT)
+                    ? new MoonWaitClocks(MoonLaunch, loiterCuts, launchCutShiftEndUT, moonTurnClocks, arrivalCutShift)
                     : null;
-                moonTurnClocks = moonWaitClocks == null && MoonLaunch?.Turns != null && launchSideTurnOf != null
-                    ? new MoonTurnClocks(MoonLaunch, launchSideTurnOf, loiterCuts, launchCutShiftEndUT, LaunchCut)
-                    : null;
-                arrivalTurnClocks = arrivalOrbitTurnOf != null ? new ArrivalTurnClocks(arrivalOrbitTurnOf) : null;
+                arrivalTurnClocks = arrivalOrbitTurnOf != null || launchOrbitTurnOf != null
+                    ? new ArrivalTurnClocks(arrivalOrbitTurnOf, launchOrbitTurnOf) : null;
             }
 
             private readonly MoonWaitClocks moonWaitClocks;
@@ -301,8 +304,9 @@ namespace Parsek
             /// </summary>
             internal double LaunchCutShiftEndUT { get; }
 
-            /// <summary>The same decision with its cuts, as the shift of any recorded time; null
-            /// where <see cref="LaunchCutShiftEndUT"/> is NaN. Runtime-only, never persisted.</summary>
+            /// <summary>The same decision with its cuts, as the shift of any recorded time, and the shift
+            /// before a cut parking orbit at the target (<see cref="DecideArrivalCutShift"/>); null on a unit
+            /// with neither. Runtime-only, never persisted.</summary>
             internal LaunchCutClock LaunchCut { get; }
 
             /// <summary>
@@ -1722,16 +1726,18 @@ namespace Parsek
         /// a cut parking orbit (<see cref="ResolveLaunchCutShiftSeconds"/>).
         /// <paramref name="loopUT"/> must be the same span-clock loopUT the caller renders at.
         /// The surface seam for map markers / tracking-station sampling (the flight engine computes
-        /// the same value inline from the unit it already holds). Pure.
+        /// the same value inline from the unit it already holds). <paramref name="riderIndex"/> names the
+        /// debris drawn on the member's clock, -1 for the member itself. Pure.
         /// </summary>
         internal static double ComputeUnitMemberBodyFixedShiftSeconds(
-            int committedIndex, double currentUT, double loopUT, LoopUnitSet units)
+            int committedIndex, double currentUT, double loopUT, LoopUnitSet units, int riderIndex = -1)
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit))
                 return 0.0;
             MissionRelaunchSchedule sched = unit.RelaunchSchedule;
             if (sched == null)
-                return unit.LaunchCutAt(currentUT)?.ShiftAt(loopUT) ?? 0.0;
+                return unit.LaunchCutAt(currentUT)?.ForIndex(riderIndex >= 0 ? riderIndex : committedIndex)
+                    .ShiftAt(loopUT) ?? 0.0;
             if (!sched.TryResolveActiveLaunch(currentUT, out double launchUT, out long launchCycle))
                 return 0.0;
             bool retimed = sched.LaunchRetimesCoast(launchCycle);

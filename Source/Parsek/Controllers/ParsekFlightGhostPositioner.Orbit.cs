@@ -745,8 +745,7 @@ namespace Parsek
                     out Vector3 noseLocal))
                 return false;
             coast = ResolveCoastPlacement(seams, traj, noseLocal, ut, segment);
-            Quaternion alignedOfr = GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(
-                coast.Run.Lead < 0 ? reversedOfr : forwardOfr, coast.Run.RollDeg);
+            Quaternion alignedOfr = coast.Run.FrameRotation(forwardOfr, reversedOfr);
             attitudeSegment = GhostAttitudeAxes.ApplyAlignedSubstitute(segment, alignedOfr, out hasOfr, out spinning);
             return true;
         }
@@ -994,7 +993,7 @@ namespace Parsek
             if (!TrajectoryMath.HasUsableOrbitSegmentElements(segment))
                 return false;
 
-            body = FindBodyByNameOrNull(FlightGlobals.Bodies, segment.bodyName);
+            body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), segment.bodyName);
             if (body == null)
                 return false;
 
@@ -1181,7 +1180,7 @@ namespace Parsek
                 if (targetUT < seg.startUT || targetUT > seg.endUT)
                     continue;
 
-                CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, seg.bodyName);
+                CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), seg.bodyName);
                 if (body == null)
                     return false;
 

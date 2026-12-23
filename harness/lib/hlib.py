@@ -386,6 +386,15 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # RP. Consumer:
                                         # SLE-1-standalone-loop-shows-every-pass.
                                         "standalone-loop-ends",
+                                        # low-capture-orbit: ONE committed recording,
+                                        # low Kerbin orbit to Dres, a capture burn
+                                        # 10 km over the ground, 6.5 turns, then a
+                                        # wider orbit; computed from the stock
+                                        # bodies. `--filter InjectLowCaptureOrbit`;
+                                        # the injector refuses a target save past
+                                        # the flight's start. No RP. Consumer:
+                                        # LCO-1-dres-low-capture-orbit-loop.
+                                        "low-capture-orbit",
                                         # rewind-readback: a crewless two-slot
                                         # rewindable tree (both slots
                                         # Destroyed, slot 1 an open Unfinished
@@ -1161,8 +1170,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     lastEnd=` once the drone is the active vessel; ERROR `far-watch-ended:<reason>`
     #     when the watch ended first. `op=stop` answers OK once it is back to Idle,
     #     `op=status` at once. While a watch runs every other state-mutating verb but a
-    #     SaveGame to a residual name, WarpToUT, AlarmJump and EnterMapView / ExitMapView is
-    #     REJECTED `far-watch-active`.
+    #     SaveGame to a residual name, WarpToUT, AlarmJump and EnterMapView / ExitMapView /
+    #     MapCamera is REJECTED `far-watch-active`.
     "FarWatch",
     # ADDITIVE (66 -> 68 implemented, reserved unchanged at 4), the Tracking Station route:
     # the IN-SESSION Space Center <-> Tracking Station scene change a player makes, which
@@ -1409,6 +1418,10 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 #     recorded inside the span does not recur at shifted epochs - a benign
 #     shape this entry had not catalogued). V8F REQUIRES outsideSoi=[1-9]:
 #     on that lane the raise IS the designed reading.
+#     CORRECTED 2026-12-23 (todo SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN): only
+#     the raise on the leg that leads into the seam was real (Sun->Eve, copy 0). The
+#     others were read on orbits the ship left by a burn, the Mun one on the Kerbin
+#     parking orbit; the lens now skips those (`skip.orbit-changes-before-seam`).
 #     THE CALIBRATION FACT THAT NOW BLOCKS GATING OUTRIGHT: the benign ratios
 #     (4.80-203.2) STRADDLE the defect reading (4.6216). Ratio cannot separate
 #     the populations; any gate must discriminate on unit MODE and seed
@@ -1464,10 +1477,12 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # same todo landed above it.
     # The two probe pointers moved 577 -> 584 and 2855 -> 2956 on 2026-12-22: the seam
     # census's per-ghost accounting and next-recording lookup landed above them.
+    # The seam pointer moved 2975 -> 3010 on 2026-12-23: the lens reads the drawn legs
+    # (todo SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN).
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3000"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3035"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS

@@ -38,6 +38,8 @@ namespace Parsek.Tests
             StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();
             VesselNameStore.ResetForTesting();
+            // The rungs under circling (rung 3), which a flight with no circling orbit falls back to; the lane cells switch it back.
+            StationLadder.CirclingEnabledForTesting = false;
         }
 
         public void Dispose()
@@ -50,6 +52,7 @@ namespace Parsek.Tests
             StationLaunchCommitment.ResetForTesting();
             StationLoopCancel.ResetForTesting();
             VesselNameStore.ResetForTesting();
+            StationLadder.CirclingEnabledForTesting = null;
         }
 
         private void CaptureLogs()
@@ -91,11 +94,13 @@ namespace Parsek.Tests
             return Assert.Single(set.UnitsByOwner.Values);
         }
 
-        // Lane LSD-11's drive: Station B 78 degrees back along its own orbit.
-        private static void MoveStationBBack78(F.Loaded f)
+        // From 78 degrees back along its own orbit the first run meets Station B after one extra lap.
+        private static void MoveStationBBack78(F.Loaded f) => MoveStationB(f, -78.0);
+
+        private static void MoveStationB(F.Loaded f, double degrees)
         {
             StationLiveOrbit o = f.Source.Live[StationBPid];
-            o.Elements.meanAnomalyAtEpoch += -78.0 * Math.PI / 180.0;
+            o.Elements.meanAnomalyAtEpoch += degrees * Math.PI / 180.0;
             f.Source.Live[StationBPid] = o;
         }
 
@@ -281,44 +286,46 @@ namespace Parsek.Tests
         }
 
         // Lane LSD-11 (harness/scenarios/LSD-11-route-extra-laps.toml): the lane's drive with no
-        // game. Station B stands 78 degrees behind its saved place, so the first launch of the
-        // lookahead meets it after one extra lap of the tug's coast; a save and a load during that
-        // extra lap keep the run; its dock is one lap later than the recorded flight's.
+        // game. Station B stands 60 degrees behind its saved place, so the first launch leaves
+        // Station A at its next lap and circles three laps on the coast until B is in place; a
+        // save and a load during the second lap keep the run and its laps.
         [Fact]
-        public void LaneLsd11_StationMovedBack_FirstRunFliesOneExtraLap()
+        public void LaneLsd11_StationMovedBack_FirstRunCirclesThreeLaps()
         {
+            StationLadder.CirclingEnabledForTesting = null;
             F.Loaded f = F.Load(Fixture, TreeId);
-            MoveStationBBack78(f);
+            MoveStationB(f, -60.0);
             Route route = PhasingRoute(f);
             route.LoopAnchorUT = 13110.0;
             CaptureLogs();
             GhostPlaybackLogic.LoopUnit unit = BuildUnit(f, route, 13110.0, out Mission backing);
             LadderLaunch run = Launch(unit.RelaunchSchedule, 0);
-            Assert.Equal((byte)2, run.Rung);
-            Assert.Equal(1L, run.Laps);
+            Assert.Equal((byte)3, run.Rung);
             Assert.Equal(14695.34, run.LaunchUT, 2);
-            Assert.Equal(-1.2, run.DestinationErrorSeconds, 1);
-            Assert.True(RouteLoopClock.TryGetDockInstant(unit, DockBUT, 0, run.LaunchUT, 25000.0,
+            Assert.Equal(3L, run.Circling.Laps);
+            Assert.Equal(1873.40, run.Circling.LapSeconds, 2);
+            Assert.Equal(3855.09, run.Circling.AtUT, 2);
+            Assert.Equal(0.0, run.DestinationErrorSeconds, 3);
+            Assert.True(RouteLoopClock.TryGetDockInstant(unit, DockBUT, 0, run.LaunchUT, 30000.0,
                 out double dock, out _, out _));
-            Assert.Equal(22063.1, dock, 1);
-            Assert.Equal(73409.14, Launch(unit.RelaunchSchedule, 1).LaunchUT, 1);
-            Assert.Equal(1L, Launch(unit.RelaunchSchedule, 1).Laps);
+            Assert.Equal(25757.92, dock, 2);
+            Assert.Equal(26438.10, Launch(unit.RelaunchSchedule, 1).LaunchUT, 2);
             Assert.Equal(StationApproachMode.LiveApproach, unit.StationApproach.Mode);
             Assert.False(RouteStationOrbitGate.TryGetHold(route, backing.Id, out _, out _, out _));
 
-            RouteOrchestrator.ReconcileCursorClock(route, unit, 19800.0);
+            RouteOrchestrator.ReconcileCursorClock(route, unit, 18400.0);
             var node = new ConfigNode("ROUTE");
             RouteCodec.SerializeInto(route, node);
             Route loaded = RouteCodec.DeserializeFrom(node);
             StationLaunchCommitment.ResetForTesting();
             StationLockMemo.ResetForTesting();
             ParsekLog.ResetRateLimitsForTesting();
-            GhostPlaybackLogic.LoopUnit again = BuildUnit(f, loaded, 19801.0, out _);
+            GhostPlaybackLogic.LoopUnit again = BuildUnit(f, loaded, 18401.0, out _);
             string dir = Environment.GetEnvironmentVariable("PARSEK_LANE_LINE_DUMP");
             if (!string.IsNullOrEmpty(dir))
                 System.IO.File.WriteAllLines(System.IO.Path.Combine(dir, "lsd11.txt"), lines);
-            Assert.Equal(1L, Launch(again.RelaunchSchedule, 0).Laps);
-            Assert.True(RouteLoopClock.TryGetDockInstant(again, DockBUT, 0, 19801.0, 25000.0,
+            Assert.True(LadderCircling.Same(run.Circling, Launch(again.RelaunchSchedule, 0).Circling));
+            Assert.True(RouteLoopClock.TryGetDockInstant(again, DockBUT, 0, 18401.0, 30000.0,
                 out double dockAfterLoad, out _, out _));
             Assert.Equal(dock, dockAfterLoad, 6);
         }
@@ -328,11 +335,14 @@ namespace Parsek.Tests
         // 20 s hand-over: the launch is phased to the stations, so the planet has turned 196
         // degrees more than the recording had, and the coast before the approach is drawn in
         // space. Also the map's own body-fixed shift not carrying a run's extra laps.
-        [Fact]
-        public void ApproachBesideTheLiveStation_IsDrawnWhereTheRecordingHadItInSpace()
+        [Theory]
+        [InlineData(false, -78.0)]
+        [InlineData(true, -60.0)]
+        public void ApproachBesideTheLiveStation_IsDrawnWhereTheRecordingHadItInSpace(bool circles, double degrees)
         {
+            StationLadder.CirclingEnabledForTesting = circles;
             F.Loaded f = F.Load(Fixture, TreeId);
-            MoveStationBBack78(f);
+            MoveStationB(f, degrees);
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(
                 f.Source.Live[StationBPid].Elements, StationMeetingPointTests.Kerbin.GravParameter, out BallisticExtrapolator.TwoBodyOrbit station));
             Route route = PhasingRoute(f);
@@ -342,7 +352,7 @@ namespace Parsek.Tests
                 new[] { f.Tree }, f.Committed, 30.0, f.Source);
             GhostPlaybackLogic.LoopUnit unit = Assert.Single(set.UnitsByOwner.Values);
             LadderLaunch run = Launch(unit.RelaunchSchedule, 0);
-            Assert.Equal(1L, run.Laps);
+            Assert.Equal(circles ? 3 : 2, run.Rung);
             int tug = F.IndexOf(f, TugToB);
             Assert.Equal(tug, unit.StationApproach.CarrierIndex);
             Assert.False(unit.StationApproach.IsReanchored);

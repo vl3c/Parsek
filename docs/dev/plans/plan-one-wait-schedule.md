@@ -235,7 +235,7 @@ only: no lane has flown it.
 - No launch that meets C (none within 1024 laps, the try budget spent, C gone or unread): none is taken. The chain
   parks as "no launch scheduled yet", with its recheck date, and is searched again from the cap's end, one stretch
   each time the clock gets there. A run under way and an announced launch that still fits keep their waits (section 6).
-- A recording with nowhere to wait before C (no stretch on rails at B and no coast) flies to C as recorded, as today,
+- A recording with nowhere to wait before C (no stretch on rails at B, no coast, no circling orbit on the leg) flies to C as recorded, as today,
   with `nowhere-to-wait` on the schedule line.
 - A dock at C the recording cannot name (`NoStation`, `NoMeetingPoint`) flies on as recorded too, with one line: no later
   reading could change it, so the route would stay parked for ever without a reason.

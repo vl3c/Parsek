@@ -235,7 +235,7 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
 
 ### 5.3 Log lines (tag `GhostAttitude`)
 
-- `Coast attitude: rec=<id> run=[<startUT>,<endUT|open>] lead=<engines-behind|engines-ahead> source=<next-recorded|warp-in|default> cos=<F2> rollDeg=<F1>` (Verbose, once per run per ghost; Info when watched; again when the run's lead, source or roll changes).
+- `Coast attitude: rec=<id> run=[<startUT>,<endUT|open>] lead=<engines-behind|engines-ahead> source=<next-recorded|warp-in|default|as-recorded> cos=<F2> rollDeg=<F1>` (Verbose, once per run per ghost; Info when watched; again when the run's lead, source or roll changes).
 - `Attitude pre-turn: rec=<id> runEnd=<F1> remainingGame=<F1> rate=<F0> jumpDeg=<F1> ut=<F1>` (Info watched, Verbose otherwise) and `Attitude pre-turn done: rec=<id> maxStepDeg=<F2> frames=<n> leftGame=<F1>`.
 - `Attitude pre-turn skipped: rec=<id> runEnd=<F1> jumpDeg=<F2> reason=already-there` (Verbose) when the run's end attitude is already on screen.
 - `Coast attitude plan <built|rebuilt>: rec=<id> runs=<n> sections=<n> segments=<n> endUT=<F1>` (Verbose, rate-limited) and `Coast attitude plans pruned: removed=<n> kept=<n>` (Verbose).
@@ -266,3 +266,32 @@ Relative sections were recorded against, KSC and Tracking Station ghosts.
   position right but read a 127.0 deg pre-turn: the attitude took the opposite turn, two body
   turns (482.4 deg, 122.4 deg as an angle) away from the conic, plus the 4.5 deg residue. The
   same sign served the M4b phasing knob's shifted frames.
+
+### 5.5 Looped trips aimed at another planet (1.0.6, todo FLYBY-SEAM-CENSUS-MISSES-JUMPS)
+
+A re-aimed launch with a turned arrival draws the launch side and the turned arrival from the recorded samples
+and everything between them on orbits. The samples between them (a course correction, the burn round the Sun)
+are not drawn, but they still say which way round the ship flew.
+
+- **The plan is read from the recording.** For such a launch (`ReaimedTrajectory.AttitudeWindowOf`) the runs, leads
+  and rolls come from the recording's own sections and orbits, so each coast leads as recorded. Before, the plan saw no
+  samples after the launch planet's edge and every later coast read its own warp-in: the coast before the capture burn
+  of `mun-duna-recorded` flew engines-behind into a braking burn.
+- **An undrawn stretch is held as recorded** (`source=as-recorded`). Inside it the attitude is the recorded one against
+  the recorded path, sample by sample, put on the drawn path. It starts up to 60 s before the first sample, at most a
+  quarter of the coast before it, so the 1.5 s ease is over before an engine lights. Sections written one after the
+  other are one stretch. The coast before it has no pre-turn: there is no drawn frame to turn into.
+- **The burn a launch is aimed from** (`KeptFirstLeg`) changes direction a little per launch. The recorded attitude is
+  turned by the rotation that takes the recorded push to this launch's (`KeptFirstLeg.ThrustTurn`, on the
+  `kept first leg:` line as `thrustTurn=`). The nose must stand on the push, not on the path: on `kerbin-return-recorded`
+  the recorded nose is 0.00 degrees off the recorded push, and the drawn nose stays within 5 degrees of the drawn push
+  through the 260 s of engine, turning under 2 degrees each half second. The turn is 5.2 to 19.6 degrees in windows
+  0 to 10.
+- The aimed orbits carry the recorded orbital-frame rotation, so an uncontrolled ghost keeps its attitude too.
+- Checked and already right: the launch side of every turned launch, the ground of Minmus included (its samples are
+  drawn, turned with the tilted axis), the capture burn and the approach of a turned arrival (drawn samples), and the
+  ship's later recordings.
+- A flight aimed from its burn is held this way whether its arrival turned or not (`duna3-landing-stock`: the nose
+  within 0.05 degrees of the drawn push).
+- Left as it was: any other launch whose arrival does not turn reads its Sun coasts from their warp-in, as in 1.0.5; the solved
+  arc of a trip without a kept first leg stores no attitude for an uncontrolled ghost.

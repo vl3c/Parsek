@@ -501,6 +501,18 @@ pairs = [
 ]
 
 [[backward]]
+edge = "GameActions -> Missions"
+layers = "model -> features"
+count = 5
+pairs = [
+    "ClickReservationGate -> ContractReserveInput",
+    "CommittedFutureIndexCache -> DisplayNames",
+    "CommittedFutureIndexCache -> Mission",
+    "CommittedFutureIndexCache -> MissionStore",
+    "LedgerOrchestrator -> RewatchHooks",
+]
+
+[[backward]]
 edge = "Recording -> Missions"
 layers = "model -> features"
 count = 5
@@ -532,17 +544,6 @@ pairs = [
     "MilestoneStore -> GameStateEventType",
     "MilestoneStore -> GameStateStore",
     "MilestoneStore -> Milestone",
-]
-
-[[backward]]
-edge = "GameActions -> Missions"
-layers = "model -> features"
-count = 4
-pairs = [
-    "ClickReservationGate -> ContractReserveInput",
-    "CommittedFutureIndexCache -> DisplayNames",
-    "CommittedFutureIndexCache -> Mission",
-    "CommittedFutureIndexCache -> MissionStore",
 ]
 
 [[backward]]

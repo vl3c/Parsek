@@ -14,6 +14,8 @@ namespace Parsek
         WarpIn,
         /// <summary>The recorded attitude of the first Absolute frame after the run.</summary>
         NextRecorded,
+        /// <summary>Not a coast: the recorded attitude against the path, sample by sample.</summary>
+        AsRecorded,
     }
 
     /// <summary>
@@ -45,6 +47,18 @@ namespace Parsek
         public Quaternion PreTurnSurfaceRelative;
         public string PreTurnBodyName;
         public double PreTurnUT;
+        /// <summary>
+        /// Set inside a stretch whose samples a re-aimed window does not draw
+        /// (<see cref="GhostCoastLeadSource.AsRecorded"/>): the whole attitude at this placement in the
+        /// orbital frame, in place of <see cref="Lead"/> and <see cref="RollDeg"/>. Zero elsewhere.
+        /// </summary>
+        public Quaternion RecordedFrameRotation;
+
+        /// <summary>The orbital-frame rotation an aligned placement of this run shows, from the ghost's two
+        /// nose-on-line rotations. Pure.</summary>
+        internal Quaternion FrameRotation(Quaternion noseAlong, Quaternion noseAgainst)
+            => Source == GhostCoastLeadSource.AsRecorded ? RecordedFrameRotation
+                : GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(Lead < 0 ? noseAgainst : noseAlong, RollDeg);
 
         internal static GhostCoastRun DefaultRun()
         {
@@ -110,6 +124,9 @@ namespace Parsek
             public double LastUT;
             public StretchKind Kind;
             public List<TrajectoryPoint> Frames;
+            /// <summary>Recorded, but drawn on a re-aimed window's orbits: no pre-turn into it, and a
+            /// placement inside it is a run of its own.</summary>
+            public bool OffPath;
         }
 
         private readonly List<Stretch> stretches = new List<Stretch>();
@@ -119,6 +136,7 @@ namespace Parsek
         private readonly Func<string, double> bodyRotationPeriod;
         private readonly Vector3 noseLocal;
         private readonly ChangeKey builtFrom;
+        private Reaim.ReaimedTrajectory window; // Reaim.ReaimedTrajectory.AttitudeWindowOf
 
         /// <summary>
         /// What a growing trajectory changes, read in O(1): the list counts and the last
@@ -134,6 +152,7 @@ namespace Parsek
             public double LastPointUT;
             public double LastSectionEndUT;
             public double LastSegmentEndUT;
+            public Quaternion AimedBurnTurn;
 
             internal static ChangeKey Of(IPlaybackTrajectory traj)
             {
@@ -145,6 +164,8 @@ namespace Parsek
                 };
                 if (traj == null)
                     return k;
+                if (traj is Reaim.ReaimedTrajectory window)
+                    window.TryGetAimedBurn(out _, out k.AimedBurnTurn);
                 List<TrajectoryPoint> points = traj.Points;
                 if (points != null && points.Count > 0)
                 {
@@ -169,7 +190,9 @@ namespace Parsek
             }
 
             internal bool SameAs(ChangeKey o)
-                => Points == o.Points && Sections == o.Sections && Segments == o.Segments
+                => AimedBurnTurn.x == o.AimedBurnTurn.x && AimedBurnTurn.y == o.AimedBurnTurn.y
+                    && AimedBurnTurn.z == o.AimedBurnTurn.z && AimedBurnTurn.w == o.AimedBurnTurn.w
+                    && Points == o.Points && Sections == o.Sections && Segments == o.Segments
                     && LastSectionFrames == o.LastSectionFrames
                     && LastPointUT.Equals(o.LastPointUT)
                     && LastSectionEndUT.Equals(o.LastSectionEndUT)
@@ -203,7 +226,12 @@ namespace Parsek
             if (traj == null)
                 return plan;
 
-            List<TrackSection> sections = Reaim.ReaimedTrajectory.SampledSectionsOf(traj);
+            Reaim.ReaimedTrajectory window = Reaim.ReaimedTrajectory.AttitudeWindowOf(traj);
+            plan.window = window;
+            if (window != null)
+                traj = window.Inner;
+            List<TrackSection> sections = window != null
+                ? traj.TrackSections : Reaim.ReaimedTrajectory.SampledSectionsOf(traj);
             if (sections != null && sections.Count > 0)
             {
                 for (int i = 0; i < sections.Count; i++)
@@ -229,6 +257,7 @@ namespace Parsek
                         LastUT = frames[frames.Count - 1].ut,
                         Kind = absolute ? StretchKind.Absolute : StretchKind.Opaque,
                         Frames = absolute ? frames : null,
+                        OffPath = absolute && window != null && !window.PlacesOnSamplesOf(s),
                     });
                 }
             }
@@ -249,6 +278,8 @@ namespace Parsek
 
             plan.stretches.Sort((a, b) => a.FirstUT.CompareTo(b.FirstUT));
             plan.segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            if (window != null)
+                plan.JoinOffPathStretches();
             return plan;
         }
 
@@ -273,6 +304,8 @@ namespace Parsek
         internal GhostCoastRun Resolve(double placementUT, OrbitSegment placementSegment)
         {
             int endIdx = FindRunEndIndex(placementUT);
+            if (window != null && TryResolveOffPath(endIdx, placementUT, placementSegment.bodyName, out GhostCoastRun held))
+                return held;
             if (!runCache.TryGetValue(endIdx, out GhostCoastRun run))
             {
                 run = BuildRun(endIdx, null);
@@ -298,6 +331,109 @@ namespace Parsek
             }
             return lo;
         }
+
+        // Sections written one after the other are one stretch: the ship is held through their joints.
+        private void JoinOffPathStretches()
+        {
+            for (int i = stretches.Count - 1; i > 0; i--)
+            {
+                Stretch a = stretches[i - 1], b = stretches[i];
+                if (!a.OffPath || !b.OffPath || a.Frames[0].bodyName != b.Frames[0].bodyName
+                    || b.FirstUT - a.LastUT > MaxNextSectionDirectionSeconds)
+                    continue;
+                a.Frames = new List<TrajectoryPoint>(a.Frames);
+                foreach (TrajectoryPoint p in b.Frames)
+                    if (p.ut > a.LastUT)
+                        a.Frames.Add(p);
+                a.LastUT = Math.Max(a.LastUT, b.LastUT);
+                stretches[i - 1] = a;
+                stretches.RemoveAt(i);
+            }
+        }
+
+        /// <summary>
+        /// A placement inside a stretch the window draws on its orbits although the recording has samples
+        /// there (the burn round the Sun, a course correction; the design doc's 5.5): the recorded attitude
+        /// against the recorded path, turned with the burn's push on the stretch that ends in the aimed burn.
+        /// It begins the pre-turn's longest lead before the first sample, held as it is there, so the ease
+        /// from the coast is over before an engine lights.
+        /// </summary>
+        private bool TryResolveOffPath(int endIdx, double ut, string bodyName, out GhostCoastRun run)
+        {
+            run = default(GhostCoastRun);
+            int i = endIdx > 0 && ut <= stretches[endIdx - 1].LastUT ? endIdx - 1 : endIdx;
+            if (i >= stretches.Count || !stretches[i].OffPath || stretches[i].Frames[0].bodyName != bodyName)
+                return false;
+            Stretch s = stretches[i];
+            double lead = i > 0 ? Math.Min(OffPathLeadSeconds, (s.FirstUT - stretches[i - 1].LastUT) * 0.25)
+                : OffPathLeadSeconds;
+            if (ut < s.FirstUT - lead || !TryFrameRotationAt(s.Frames, ut, out Quaternion held))
+                return false;
+            if (window.TryGetAimedBurn(out double burnUT, out Quaternion burnTurn)
+                && burnUT > s.FirstUT && burnUT <= s.LastUT + MaxNextSectionDirectionSeconds)
+                held = TrajectoryMath.PureMultiply(burnTurn, held);
+            TryFrameRotationAt(s.Frames, s.LastUT, out Quaternion last);
+            run = new GhostCoastRun
+            {
+                Valid = true,
+                StartUT = s.FirstUT - lead,
+                EndUT = s.LastUT,
+                Source = GhostCoastLeadSource.AsRecorded,
+                Cos = TrajectoryMath.PureRotateVector(last, noseLocal).z,
+                RecordedFrameRotation = TrajectoryMath.PureNormalize(held),
+            };
+            run.Lead = run.Cos < 0.0 ? -1 : 1;
+            return true;
+        }
+
+        /// <summary>How long before an undrawn stretch its first attitude is taken up, at most, and at most a
+        /// quarter of the coast before it (the pre-turn's own limits).</summary>
+        internal const double OffPathLeadSeconds = 60.0;
+
+        // The recorded attitude in the recorded orbital frame at ut, held still outside the samples.
+        private bool TryFrameRotationAt(List<TrajectoryPoint> frames, double ut, out Quaternion rotation)
+        {
+            int lo = 0, hi = frames.Count;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) / 2;
+                if (frames[mid].ut < ut)
+                    lo = mid + 1;
+                else
+                    hi = mid;
+            }
+            int b = Math.Min(lo, frames.Count - 1), a = Math.Max(0, lo - 1);
+            bool hasA = TryFrameRotationOf(frames, a, out Quaternion atA), hasB = TryFrameRotationOf(frames, b, out Quaternion atB);
+            rotation = hasA ? atA : atB;
+            if (hasA && hasB && frames[b].ut > frames[a].ut)
+                rotation = TrajectoryMath.PureSlerp(atA, atB,
+                    (float)((ut - frames[a].ut) / (frames[b].ut - frames[a].ut)));
+            return hasA || hasB;
+        }
+
+        // Against the inertial motion between the samples either side of it, at least MinDirectionSeconds apart.
+        private bool TryFrameRotationOf(List<TrajectoryPoint> frames, int index, out Quaternion rotation)
+        {
+            rotation = Quaternion.identity;
+            int from = Math.Max(0, index - 1), to = Math.Min(frames.Count - 1, index + 1);
+            while (frames[to].ut - frames[from].ut < MinDirectionSeconds && (from > 0 || to < frames.Count - 1))
+            {
+                from = Math.Max(0, from - 1);
+                to = Math.Min(frames.Count - 1, to + 1);
+            }
+            if (!TryInertialVelocity(frames[from], frames[to], out Vector3d velocity, out _))
+                return false;
+            TrajectoryPoint f = frames[index];
+            Vector3d p = BodyLocalPosition(f.latitude, f.longitude, f.altitude, bodyRadius(f.bodyName));
+            rotation = TrajectoryMath.PureMultiply(
+                TrajectoryMath.PureInverse(OrbitalFrame(velocity, p)), TrajectoryMath.PureNormalize(f.rotation));
+            return true;
+        }
+
+        private static Quaternion OrbitalFrame(Vector3d velocity, Vector3d position)
+            => TrajectoryMath.PureLookRotation(
+                new Vector3((float)velocity.x, (float)velocity.y, (float)velocity.z),
+                new Vector3((float)position.x, (float)position.y, (float)position.z));
 
         /// <summary>
         /// Reads one run's lead. With no trajectory segment in the run and no
@@ -335,10 +471,13 @@ namespace Parsek
                 TrajectoryPoint f0 = frames[0];
                 if (!string.IsNullOrEmpty(f0.bodyName) && f0.bodyName == last.bodyName)
                 {
-                    run.HasPreTurn = true;
-                    run.PreTurnSurfaceRelative = TrajectoryMath.PureNormalize(f0.rotation);
-                    run.PreTurnBodyName = f0.bodyName;
-                    run.PreTurnUT = f0.ut;
+                    if (!stretches[endIdx].OffPath)
+                    {
+                        run.HasPreTurn = true;
+                        run.PreTurnSurfaceRelative = TrajectoryMath.PureNormalize(f0.rotation);
+                        run.PreTurnBodyName = f0.bodyName;
+                        run.PreTurnUT = f0.ut;
+                    }
                     if (TryNextRecordedCos(endIdx, out double cos2a, out Vector3d velocity, out Vector3d position))
                     {
                         run.Cos = cos2a;
@@ -346,7 +485,7 @@ namespace Parsek
                         {
                             run.Lead = cos2a < 0.0 ? -1 : 1;
                             run.Source = GhostCoastLeadSource.NextRecorded;
-                            run.RollDeg = NextRecordedRollDegrees(run.PreTurnSurfaceRelative, velocity, position);
+                            run.RollDeg = NextRecordedRollDegrees(TrajectoryMath.PureNormalize(f0.rotation), velocity, position);
                             return run;
                         }
                     }
@@ -408,8 +547,19 @@ namespace Parsek
             position = default(Vector3d);
             List<TrajectoryPoint> frames = stretches[endIdx].Frames;
             TrajectoryPoint f0 = frames[0];
-            if (!TryFindDirectionFrame(endIdx, out TrajectoryPoint f1))
+            if (!TryFindDirectionFrame(endIdx, out TrajectoryPoint f1)
+                || !TryInertialVelocity(f0, f1, out velocity, out position))
                 return false;
+            Vector3 nose = TrajectoryMath.PureRotateVector(TrajectoryMath.PureNormalize(f0.rotation), noseLocal);
+            cos = (nose.x * velocity.x + nose.y * velocity.y + nose.z * velocity.z) / velocity.magnitude;
+            return !double.IsNaN(cos);
+        }
+
+        // The inertial velocity between two samples, in body-local axes, and where the first one is.
+        private bool TryInertialVelocity(TrajectoryPoint f0, TrajectoryPoint f1, out Vector3d velocity, out Vector3d position)
+        {
+            velocity = default(Vector3d);
+            position = default(Vector3d);
             if (f1.bodyName != f0.bodyName || bodyRadius == null || bodyRotationPeriod == null)
                 return false;
             double radius = bodyRadius(f0.bodyName);
@@ -419,6 +569,8 @@ namespace Parsek
                 return false;
 
             double dt = f1.ut - f0.ut;
+            if (!(dt > 0.0))
+                return false;
             Vector3d p0 = BodyLocalPosition(f0.latitude, f0.longitude, f0.altitude, radius);
             Vector3d p1 = BodyLocalPosition(f1.latitude, f1.longitude, f1.altitude, radius);
             Vector3d spin = SurfaceFrameVelocity((p0 + p1) * 0.5, omega);
@@ -426,12 +578,9 @@ namespace Parsek
             double vLen = Math.Sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
             if (!(vLen > 1e-6))
                 return false;
-            Quaternion rot = TrajectoryMath.PureNormalize(f0.rotation);
-            Vector3 nose = TrajectoryMath.PureRotateVector(rot, noseLocal);
-            cos = (nose.x * v.x + nose.y * v.y + nose.z * v.z) / vLen;
             velocity = v;
             position = p0;
-            return !double.IsNaN(cos);
+            return true;
         }
 
         /// <summary>
@@ -444,9 +593,7 @@ namespace Parsek
         /// </summary>
         private double NextRecordedRollDegrees(Quaternion f0Rotation, Vector3d velocity, Vector3d position)
         {
-            Quaternion orbitalFrame = TrajectoryMath.PureLookRotation(
-                new Vector3((float)velocity.x, (float)velocity.y, (float)velocity.z),
-                new Vector3((float)position.x, (float)position.y, (float)position.z));
+            Quaternion orbitalFrame = OrbitalFrame(velocity, position);
             Vector3 topBodyLocal = TrajectoryMath.PureRotateVector(
                 f0Rotation, GhostAttitudeAxes.ResolveTopReference(noseLocal));
             return GhostAttitudeAxes.RollDegrees(
@@ -554,6 +701,7 @@ namespace Parsek
             {
                 case GhostCoastLeadSource.NextRecorded: return "next-recorded";
                 case GhostCoastLeadSource.WarpIn: return "warp-in";
+                case GhostCoastLeadSource.AsRecorded: return "as-recorded";
                 default: return "default";
             }
         }

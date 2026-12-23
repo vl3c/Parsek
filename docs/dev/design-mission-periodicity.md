@@ -57,6 +57,14 @@ own PR, built in the phases in `docs/dev/done/plans/mission-periodicity-phases.m
 > - "Overlap rarely engages": a mission round one body that is longer than that body's day can
 >   overlap itself, and so can every mission without a window (period below span).
 >
+> **Loops and supply routes follow the same rules (owner ruling 2026-12-23, "loops and route
+> should always use the same rules by default, because routes are built on loops").** What a
+> route does to meet a station or a moon (`docs/parsek-logistics-supply-routes-design.md` 8.3
+> and 8.4: circling for at most 2% extra speed, a path turned to where the moon is, a launch
+> from the ground when the station passes over the pad), a looped mission does too, with no
+> fuel charge. A difference between the two needs a stated reason. Built for routes first; a
+> looped mission today still waits until everything stands as recorded.
+>
 > **Leaving the launch planet (owner rulings 2026-12-22, not built):** no jump at the edge of
 > the launch planet's sphere of influence, on every window. Text and state: missions doc 7.5.
 
@@ -890,7 +898,8 @@ at all; it also lacks the destination loiter the re-timer needs. Admitting it is
 separate, larger classifier change deferred past this phase.
 CORRECTED 2026-12-22 (`ReaimMoonLaunchTests`): an approach hyperbola flown on rails IS a target-body
 OrbitSegment, so an aerocapture or a direct entry classifies Supported and takes the rotation hold.
-Only a ship that was never on rails inside the target's SOI is Unsupported.
+Only a ship that was never on rails inside the target's SOI is Unsupported. Since 2026-12-23 an
+aerocapture that stays in orbit also takes the landing turn (todo REAIM-AEROCAPTURE-ARRIVAL-JUMP).
 
 **Decision: validate orbit-only / orbital-arrival FIRST** (risk reducer). Prove the
 arrival-UT control on ORBIT-ONLY cross-parent arrival (where the SOI seam is far from

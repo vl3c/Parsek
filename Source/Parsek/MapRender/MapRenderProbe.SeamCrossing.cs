@@ -41,11 +41,13 @@ namespace Parsek
         private readonly Dictionary<uint, int> seedBehindFrames = new Dictionary<uint, int>();
 
         /// <summary>
-        /// Pure: does the endpoint census wait, because the drawn orbit is not yet the re-aimed arc the
+        /// Pure: does the endpoint census wait, because the drawn orbit is not yet the one the
         /// Director's seed asks for? The seed is this frame's and the icon drive puts it on the orbit on
         /// the next physics tick, so on the first frame of a transfer's second arc the orbit is still the
-        /// first one, which ends at the bend and never reaches the destination. Told by the epoch, as the
-        /// crossing census tells it. A wait is short: an orbit that is still another one after
+        /// first one, which ends at the bend and never reaches the destination. A recorded leg waits too:
+        /// a clock jump leaves the orbit of before it for a frame, and a new map orbit carries its stored
+        /// piece's epoch where the leg is joined. Told by the epoch, as the crossing census tells it.
+        /// A wait is short: an orbit that is still another one after
         /// <see cref="SeamCrossingTracker.LateBodyChangeFrames"/> frames is what the map shows, and is
         /// measured.
         /// </summary>
@@ -132,6 +134,19 @@ namespace Parsek
                 out standIn);
         }
 
+        /// <summary>
+        /// PURE: is the ghost on its map conic this frame, as the seam measure reads it? Its icon or
+        /// its stock line shows there, or the only thing that took it off is the zoom fade of a conic
+        /// that dips under the ground (<see cref="GhostStockLineRule.HeldFadedOut"/>): a map looking
+        /// at another planet fades every orbit there, and one above the ground is measured through
+        /// that fade too.
+        /// </summary>
+        internal static bool IsOnConic(
+            bool placed, bool standIn, bool iconSuppressed, bool lineActive, bool heldFadedOut)
+        {
+            return !placed && !standIn && (!iconSuppressed || lineActive || heldFadedOut);
+        }
+
         private void ObserveSeamCrossing(Vessel v, uint pid, int frame, double currentUT)
         {
             OrbitDriver driver = v.orbitDriver;
@@ -148,8 +163,9 @@ namespace Parsek
                     ? fresh
                     : (GhostPlaybackLogic.LoopUnit?)null);
             double shift = ResolveSeamShift(pid, out bool standIn);
-            bool placed = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement placement)
-                && placement.Mode == GhostIconMode.Placed;
+            bool hasPlacement = GhostIconPlacement.TryGetThisFrame(pid, frame, out GhostIconPlacement placement);
+            bool placed = hasPlacement && placement.Mode == GhostIconMode.Placed;
+            bool fadedOut = hasPlacement && placement.LineRule == GhostStockLineRule.HeldFadedOut;
 
             seamCrossingScratch.Clear();
             SeamCrossings.Observe(new SeamCrossingTracker.Sample
@@ -174,8 +190,8 @@ namespace Parsek
                     pid, frame, out OrbitSegment seed, out string _)
                     ? seed
                     : (OrbitSegment?)null,
-                OnConic = !placed && !standIn && (!GhostMapPresence.IsIconSuppressed(pid)
-                    || ReadLineActive(v.orbitRenderer) == "True"),
+                OnConic = IsOnConic(placed, standIn, GhostMapPresence.IsIconSuppressed(pid),
+                    ReadLineActive(v.orbitRenderer) == "True", fadedOut),
                 Reaimed = seamUnitByPid.TryGetValue(pid, out GhostPlaybackLogic.LoopUnit unit) && unit.IsReaim,
                 Segments = rec.OrbitSegments,
             }, seamCrossingScratch);

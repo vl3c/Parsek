@@ -298,6 +298,7 @@ namespace Parsek.TestCommands
                         Index = i,
                         InScope = inScope,
                         HasActiveGhost = inScope && flight.HasActiveGhost(i),
+                        IsDebris = rec != null && rec.IsDebris,
                     });
                 }
                 index = TestCommandFarWatch.ResolveTargetIndex(candidates, args.Follow);

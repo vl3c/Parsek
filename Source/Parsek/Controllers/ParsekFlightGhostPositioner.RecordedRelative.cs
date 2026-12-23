@@ -637,7 +637,8 @@ namespace Parsek
                     out firstBodyFixedUT,
                     out lastBodyFixedUT))
             {
-                return false;
+                return TryDrawRelativeSectionEdgeSeam(
+                    trajectory, state, target, targetUT, out interpResult);
             }
 
             int absolutePlaybackIdx = playbackIdx;
@@ -703,6 +704,116 @@ namespace Parsek
                         $"sectionUT=[{target.Section.startUT:F1},{target.Section.endUT:F1}]");
                 }
             }
+            return true;
+        }
+
+        // The two samples of a Relative section's edge seam, one list for the draw and one for the
+        // position query; reused, so a drawn seam allocates nothing.
+        private readonly List<TrajectoryPoint> relativeEdgeSeamDrawPair = new List<TrajectoryPoint>(2);
+        private readonly List<TrajectoryPoint> relativeEdgeSeamReadPair = new List<TrajectoryPoint>(2);
+
+        /// <summary>
+        /// The body-fixed samples that draw a Relative section past its last own one (or before its
+        /// first): the neighbouring section's own list when that covers the UT, drawn as the
+        /// neighbour draws it (<paramref name="drawnIndex"/>, its coast arc) so nothing steps at the
+        /// boundary, else the two samples around a short gap on a straight line. The draw and the
+        /// position query both ask here. A parent-anchored recording keeps its own coverage contract.
+        /// </summary>
+        private static bool TryGetRelativeEdgeSeamSurface(
+            IPlaybackTrajectory trajectory,
+            int sectionIndex,
+            double targetUT,
+            List<TrajectoryPoint> pair,
+            out List<TrajectoryPoint> samples,
+            out int drawnIndex,
+            out CoastArcScope seamScope)
+        {
+            samples = null;
+            drawnIndex = sectionIndex;
+            seamScope = default(CoastArcScope);
+            if (trajectory == null
+                || trajectory.ParentAnchorRecordingId != null
+                || !DebrisRelativePlaybackPolicy.TryGetRelativeSectionEdgeSeam(
+                    trajectory.TrackSections, sectionIndex, targetUT,
+                    out int neighbourIndex, out bool neighbourCovers,
+                    out TrajectoryPoint before, out TrajectoryPoint after))
+            {
+                return false;
+            }
+
+            if (neighbourCovers)
+            {
+                drawnIndex = neighbourIndex;
+                samples = DebrisRelativePlaybackPolicy.SurfaceSamples(trajectory.TrackSections, neighbourIndex);
+                seamScope = CoastArcScope.ForSection(trajectory.TrackSections[neighbourIndex]);
+                return true;
+            }
+
+            pair.Clear();
+            pair.Add(before);
+            pair.Add(after);
+            samples = pair;
+            return true;
+        }
+
+        /// <summary>
+        /// Draws a Relative section whose anchor has no pose across the stretch its own body-fixed
+        /// samples do not reach (<see cref="TryGetRelativeEdgeSeamSurface"/>). The samples follow
+        /// their section's anchor in a loop, like the section's own shadow.
+        /// </summary>
+        private bool TryDrawRelativeSectionEdgeSeam(
+            IPlaybackTrajectory trajectory,
+            GhostPlaybackState state,
+            RelativeSectionPlaybackTarget target,
+            double targetUT,
+            out InterpolationResult interpResult)
+        {
+            interpResult = InterpolationResult.Zero;
+            if (state?.ghost == null
+                || !TryGetRelativeEdgeSeamSurface(
+                    trajectory, target.SectionIndex, targetUT, relativeEdgeSeamDrawPair,
+                    out List<TrajectoryPoint> samples, out int drawnIndex, out CoastArcScope seamScope))
+            {
+                return false;
+            }
+
+            int seamPlaybackIdx = 0;
+            bool ghostWasActive = state.ghost.activeSelf;
+            string savedRelativeAnchor = activeRelativeAnchorRecordingId;
+            activeRelativeAnchorRecordingId =
+                GhostPlaybackLogic.TurnBackAnchorKey(trajectory.TrackSections[drawnIndex]);
+            try
+            {
+                InterpolateAndPosition(
+                    state.ghost,
+                    samples,
+                    ref seamPlaybackIdx,
+                    targetUT,
+                    ParsekFlight.ShouldAutoActivateGhost(state),
+                    out interpResult,
+                    recordingId: target.RecordingId,
+                    sectionIndex: drawnIndex,
+                    pointFrameSource: "relative-section-edge-seam",
+                    coastScope: seamScope);
+            }
+            finally
+            {
+                activeRelativeAnchorRecordingId = savedRelativeAnchor;
+            }
+
+            if (!GhostPlaybackEngine.IsInterpolationResultValid(interpResult))
+            {
+                if (state.ghost != null && state.ghost.activeSelf != ghostWasActive)
+                    state.ghost.SetActive(ghostWasActive);
+                return false;
+            }
+
+            ParsekLog.VerboseRateLimited(
+                "Playback",
+                "relative-section-edge-seam|" + (target.RecordingId ?? "(none)"),
+                CultureInfo.InvariantCulture,
+                $"RELATIVE section edge drawn across the seam: recordingId={ShortRecordingId(target.RecordingId)} sectionIndex={target.SectionIndex} drawnSection={drawnIndex} anchorRec={ShortRecordingId(target.AnchorRecordingId)} playbackUT={targetUT:F3} sectionUT=[{target.Section.startUT:F3},{target.Section.endUT:F3}]",
+                5.0);
             return true;
         }
 

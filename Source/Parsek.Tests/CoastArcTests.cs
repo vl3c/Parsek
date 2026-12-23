@@ -402,6 +402,76 @@ namespace Parsek.Tests
             Assert.InRange((drawn - Vector3d.Lerp(World(frames[3]), World(frames[4]), 0.5f)).magnitude, 0.0, 1e-6);
         }
 
+        // Todo GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL: a Relative section closes after its last
+        // sample, its anchor has no pose, and the next section starts with that sample. The query
+        // refusing here reads as an infinite distance, which hides the ghost before it is drawn.
+        [Theory]
+        [InlineData(ReferenceFrame.Relative)]
+        [InlineData(ReferenceFrame.Absolute)]
+        public void PastARelativeSectionsLastSample_TheReadIsOnTheNextSectionsArc(ReferenceFrame next)
+        {
+            InstallMun();
+            List<TrajectoryPoint> frames = Coast();
+            Recording rec = SeamRecording(frames, next, frames[3].ut + 0.75 * Step);
+            var positioner = new ParsekFlightGhostPositioner(null);
+            foreach (float t in new[] { 0.25f, 0.5f, 0.74f })
+            {
+                Assert.True(positioner.TryResolvePlaybackWorldPosition(
+                    0, rec, null, frames[3].ut + t * Step, out Vector3d drawn), "t=" + t);
+                Assert.InRange((drawn - Arc(frames, 3, t)).magnitude, 0.0, 1e-3);
+            }
+            // No step where the next section takes over.
+            double edge = rec.TrackSections[1].startUT;
+            Assert.True(positioner.TryResolvePlaybackWorldPosition(0, rec, null, edge - 1e-6, out Vector3d last));
+            Assert.True(positioner.TryResolvePlaybackWorldPosition(0, rec, null, edge + 1e-6, out Vector3d first));
+            Assert.InRange((last - first).magnitude, 0.0, 0.01);
+
+            // A parent-anchored recording keeps its own coverage contract.
+            rec.ParentAnchorRecordingId = "gone";
+            Assert.False(positioner.TryResolvePlaybackWorldPosition(
+                0, rec, null, frames[3].ut + 0.5 * Step, out _));
+        }
+
+        // Without a shared sample only a short gap is bridged: here the samples are a step apart.
+        [Fact]
+        public void PastARelativeSectionsLastSample_ALongHoleHasNoPosition()
+        {
+            InstallMun();
+            List<TrajectoryPoint> frames = Coast();
+            Recording rec = SeamRecording(frames, ReferenceFrame.Relative, frames[3].ut + 0.75 * Step);
+            rec.TrackSections[1].bodyFixedFrames.RemoveAt(0);
+            Assert.False(new ParsekFlightGhostPositioner(null).TryResolvePlaybackWorldPosition(
+                0, rec, null, frames[3].ut + 0.5 * Step, out _));
+        }
+
+        // Section 0 holds samples 0 to 3 and ends at edgeUT, section 1 samples 3 on.
+        private static Recording SeamRecording(List<TrajectoryPoint> frames, ReferenceFrame next, double edgeUT)
+        {
+            List<TrajectoryPoint> tail = frames.GetRange(3, frames.Count - 3);
+            var rec = new Recording { RecordingId = "ship", ExplicitStartUT = frames[0].ut, ExplicitEndUT = tail[tail.Count - 1].ut };
+            rec.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = ReferenceFrame.Relative,
+                environment = SegmentEnvironment.ExoBallistic,
+                anchorRecordingId = "gone",
+                startUT = frames[0].ut,
+                endUT = edgeUT,
+                frames = new List<TrajectoryPoint>(),
+                bodyFixedFrames = frames.GetRange(0, 4),
+            });
+            rec.TrackSections.Add(new TrackSection
+            {
+                referenceFrame = next,
+                environment = SegmentEnvironment.ExoBallistic,
+                anchorRecordingId = next == ReferenceFrame.Relative ? "gone" : null,
+                startUT = edgeUT,
+                endUT = tail[tail.Count - 1].ut,
+                frames = next == ReferenceFrame.Relative ? new List<TrajectoryPoint>() : tail,
+                bodyFixedFrames = next == ReferenceFrame.Relative ? tail : null,
+            });
+            return rec;
+        }
+
         private static RecordingTree TreeOf(params Recording[] recordings)
         {
             var tree = new RecordingTree { Id = "tree" };
@@ -722,6 +792,8 @@ namespace Parsek.Tests
         [InlineData("ParsekFlightGhostPositioner.cs", "coastScope: CoastArcScope.ForSection(", 1)]
         [InlineData("ParsekFlightGhostPositioner.Loop.cs", "coastScope: CoastArcScope.ForSection(", 1)]
         [InlineData("ParsekFlightGhostPositioner.RecordedRelative.cs", "coastScope: CoastArcScope.ForSection(", 1)]
+        [InlineData("ParsekFlightGhostPositioner.RecordedRelative.cs", "coastScope: seamScope", 1)]
+        [InlineData("ParsekFlightGhostPositioner.WorldPosition.cs", "coastScope: seamScope", 1)]
         [InlineData("ParsekFlightGhostPositioner.BodyFixedPrimary.cs", "coastScope: CoastArcScope.ForSection(", 1)]
         [InlineData("ParsekFlightGhostPositioner.WorldPosition.cs", "coastScope: CoastArcScope.ForSection(", 3)]
         [InlineData("ParsekFlightPlaybackHost.cs", "coastScope: CoastArcScope.ForFlatPoints(", 1)]

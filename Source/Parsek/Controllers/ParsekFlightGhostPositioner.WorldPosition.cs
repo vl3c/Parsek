@@ -173,6 +173,24 @@ namespace Parsek
                             }
                             return bodyFixedResolved;
                         }
+                        // Past the section's last sample the draw goes on with the neighbour's
+                        // (TryDrawRelativeSectionEdgeSeam). Refusing here would read as an infinite
+                        // distance, and the zone rule would hide the ghost before it is drawn.
+                        if (TryGetRelativeEdgeSeamSurface(
+                                traj, sectionIdx, playbackUT, relativeEdgeSeamReadPair,
+                                out List<TrajectoryPoint> seamSamples, out int seamDrawnIndex,
+                                out CoastArcScope seamScope))
+                        {
+                            int seamCachedIndex = 0;
+                            if (!TryResolvePointWorldPosition(
+                                    seamSamples, ref seamCachedIndex, playbackUT, out worldPos,
+                                    coastScope: seamScope))
+                                return false;
+                            worldPos = TurnLoopWorldPositionBack(relativeTurnBack,
+                                seamSamples[0].bodyName, worldPos,
+                                GhostPlaybackLogic.TurnBackAnchorKey(traj.TrackSections[seamDrawnIndex]));
+                            return true;
+                        }
                         if (skipRecordedRelativeResolverForAuthoredFrameGap)
                         {
                             LogPlaybackWorldPositionParentAnchoredDebrisBodyFixedFailClosed(
@@ -586,7 +604,7 @@ namespace Parsek
         bool TryResolveTrajectoryPointWorldPosition(TrajectoryPoint point, out Vector3d worldPos)
         {
             worldPos = Vector3d.zero;
-            CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, point.bodyName);
+            CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), point.bodyName);
             if (body == null)
                 return false;
 

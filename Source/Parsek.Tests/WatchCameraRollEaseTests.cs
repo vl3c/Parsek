@@ -94,16 +94,19 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AWatchSwitch_CarriesTheRoll()
+        public void AWatchSwitch_EndsTheRollAndTheEase_AndPlacesTheViewAtOnce()
         {
             string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
             int start = watch.IndexOf("Switching watch from #", StringComparison.Ordinal);
-            int take = watch.LastIndexOf("WatchCameraRollEaseState rollCarry = rollEase;", start, StringComparison.Ordinal);
+            int settle = watch.LastIndexOf("SettleModeEaseForGhostSwitch();", start, StringComparison.Ordinal);
+            int capture = watch.LastIndexOf("TryCaptureActiveWatchCameraState(out switchCameraState)", start, StringComparison.Ordinal);
+            int stop = watch.LastIndexOf("StopWatchCameraRoll(\"ghost-switch\");", start, StringComparison.Ordinal);
             int exit = watch.IndexOf("ExitWatchMode(skipCameraRestore: true);", start, StringComparison.Ordinal);
-            int failed = watch.IndexOf("ResumeWatchCameraRoll(rollCarry, viewKept: false);", exit, StringComparison.Ordinal);
-            int pivot = watch.IndexOf("WriteCameraPivotRotation(switchPivotRotation);", failed, StringComparison.Ordinal);
-            int resume = watch.IndexOf("ResumeWatchCameraRoll(rollCarry, restoredSwitchCameraState);", pivot, StringComparison.Ordinal);
-            Assert.True(take >= 0 && take < start && start < exit && exit < failed && failed < pivot && pivot < resume);
+            int pivot = watch.IndexOf("WriteCameraPivotRotation(switchPivotRotation);", exit, StringComparison.Ordinal);
+            int place = watch.IndexOf("PlaceViewForGhostSwitch();", pivot, StringComparison.Ordinal);
+            int remember = watch.IndexOf("RememberCurrentWatchCameraState();", pivot, StringComparison.Ordinal);
+            Assert.True(settle >= 0 && settle < capture && capture < stop && stop < start && start < exit
+                && exit < pivot && pivot < place && place < remember);
         }
 
         [Fact]
@@ -195,6 +198,8 @@ namespace Parsek.Tests
         {
             string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
             string change = FarWatchSource.Body(watch, "private void ChangeWatchCameraMode(");
+            // A switch to another ship is a cut: the one change that arms no roll.
+            Assert.Contains("if (cut)", change);
             int arm = change.IndexOf("ArmWatchCameraRoll(", StringComparison.Ordinal);
             int flip = change.IndexOf("currentCameraMode = nextMode;", StringComparison.Ordinal);
             Assert.True(arm >= 0 && flip > arm);

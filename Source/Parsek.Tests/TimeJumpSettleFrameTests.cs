@@ -206,6 +206,11 @@ namespace Parsek.Tests
             int currentFrame, int jumpFrame, bool expected)
         {
             Assert.Equal(expected, MapRenderTrace.IsTimeJumpSettleFrame(currentFrame, jumpFrame));
+            // The conic icon step is left unjudged on the same frames, in a turning world frame only (lane V3S).
+            Assert.Equal(expected, MapRenderTrace.IsJumpStepInTurningFrame(
+                RotatingFrameCompensation.PairKind.Rotating, currentFrame, jumpFrame));
+            Assert.False(MapRenderTrace.IsJumpStepInTurningFrame(
+                RotatingFrameCompensation.PairKind.NotRotating, currentFrame, jumpFrame));
         }
 
         [Fact]

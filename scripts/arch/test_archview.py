@@ -4346,6 +4346,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         # written rows, RouteRunRoom and RouteRunForecast hold it and RouteRunRoomReader asks the
         # stops for the dispatch gates, so the four join; RouteOriginDebitPlanner, which no longer
         # reads the route, leaves: 513.
+        # A circling run's extra propellant (RouteCirclingFuel, plan-route-catch-up-hop.md G4) reads
+        # the ladder's launch for the run's gate and joins: 514 (515 with the next one).
         # What one after-walk check has already worked out (PostWalkActionReconciler.PassAnswers,
         # MAX-PROGRESSION-RECALC-STORM), which asks the reconciler and which its loop asks, so a
         # burst of rows is not worked out again per row, joins: 514.
