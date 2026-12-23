@@ -329,8 +329,9 @@ namespace Parsek.InGameTests
                 // Stock adds the height of its own ground to the one it is given. Eased down at a tenth of the
                 // weight: a small rocket dropped from a metre tips over and loses a fin (spike S5).
                 double ground = Height(Terrain(), world.GetRelSurfaceNVector(latitude, longitude));
+                // An inclination of 0 lays a rocket on its side: 90 stands it on its tail.
                 FlightGlobals.fetch.SetVesselPosition(world.flightGlobalsIndex, latitude, longitude,
-                    Math.Max(0.1, altitude + stands + 0.3 - ground), 0.0, 90.0, true, true);
+                    Math.Max(0.1, altitude + stands + 0.3 - ground), 90.0, 90.0, true, true);
                 // The craft is packed at first, and still lands from its last pose for a few frames.
                 yield return new WaitForSecondsRealtime(3f);
                 deadline = Time.realtimeSinceStartup + 60f;
