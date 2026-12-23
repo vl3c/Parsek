@@ -9,7 +9,7 @@ tier = "operator"
 # RE-PINNED 2026-12-23 to the fill-until-full rule (owner ruling of that day: a run flies when
 # at least one stop has room for some of its cargo, and is held `DestinationFull` only when
 # nothing fits at any stop). Only act 1's abandoned future moves: its second run now tops the
-# tank up. RE-FLIGHT OWED: live-proven under the old rule on `2026-12-22_0917`.
+# tank up. FLOWN GREEN `2026-12-23_1504`; live-proven under the old rule on `2026-12-22_0917`.
 #
 # THE PLAYER'S STORY, ACT 1 (stock Revert to Launch). A route is created and never switched
 # on. The player launches Kerbal X, presses Activate in that flight, lets twelve runs come

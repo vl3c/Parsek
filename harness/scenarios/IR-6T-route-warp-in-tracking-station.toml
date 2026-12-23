@@ -5,7 +5,7 @@ tier = "operator"
 # RE-PINNED 2026-12-23 with IR-6 to the fill-until-full rule (owner ruling of that day: a run
 # flies when at least one stop has room for some of its cargo, and is held `DestinationFull`
 # only when nothing fits at any stop): the first run of phase C tops the tank up with 4.8 and
-# only the runs after it are held. RE-FLIGHT OWED, for this and for the warp catch-up re-pin
+# only the runs after it are held. FLOWN GREEN `2026-12-23_1503`, for this and for the warp catch-up re-pin
 # of 2026-12-19 it has not flown yet; last green under the old rules on 2026-11-23_2109.
 #
 # IR-6T: IR-6's TRACKING STATION HALF (test-gap list 2026-11-18, batch 4; roadmap IR-6 row,
@@ -64,7 +64,7 @@ tier = "operator"
 # STATUS: AUTHORED 2026-11-23 (test-gap list batch 4, branch `b4-career`), flown the same day. Todo
 # TEST-GAPS-BATCH4-CAREER. Operator by the calibration discipline until its first green flight.
 # =====================================================================================
-description = "IR-6's Tracking Station half: on rover-route-recorded (Tracking Station intro marked done, endpoint set so two full deliveries fit) the rover route is created and activated in flight, the save is reloaded straight into the Tracking Station, and real warp runs there: 10x past one crossing (one unloaded delivery, tank 297.6), 10x past the next (tank 395.2), then 100000x across hundreds of periods (the first run delivers the 4.8 LiquidFuel that still fits and no part, tank 400; every later run is held DestinationFull because nothing fits; frames longer than a period fly several owed runs in one tick). Gates the route ticking in the Tracking Station, one delivery per crossed cycle at moderate warp, every owed run flown at high warp (completed=3 skipped=1177 cursor=1179), and the tank stopping at 400. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop). RE-FLIGHT OWED; last green under the old rules on 2026-11-23_2109."
+description = "IR-6's Tracking Station half: on rover-route-recorded (Tracking Station intro marked done, endpoint set so two full deliveries fit) the rover route is created and activated in flight, the save is reloaded straight into the Tracking Station, and real warp runs there: 10x past one crossing (one unloaded delivery, tank 297.6), 10x past the next (tank 395.2), then 100000x across hundreds of periods (the first run delivers the 4.8 LiquidFuel that still fits and no part, tank 400; every later run is held DestinationFull because nothing fits; frames longer than a period fly several owed runs in one tick). Gates the route ticking in the Tracking Station, one delivery per crossed cycle at moderate warp, every owed run flown at high warp (completed=3 skipped=1177 cursor=1179), and the tank stopping at 400. RE-PINNED 2026-12-23 for the fill-until-full rule (owner ruling: a run is held only when nothing fits at any stop). FLOWN GREEN `2026-12-23_1503`; last green under the old rules on 2026-11-23_2109."
 instanceProfile = "stock-minimal"
 tags = ["IR-6T", "logistics", "route", "warp", "tracking-station", "timeline-ops",
         "recorded-fixture", "flown"]
