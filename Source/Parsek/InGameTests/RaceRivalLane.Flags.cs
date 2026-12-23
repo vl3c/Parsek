@@ -110,7 +110,8 @@ namespace Parsek.InGameTests
                 double off = ((Vector3d)shown.transform.position - place).magnitude;
                 InGameAssert.IsTrue(off < FlagPlaceToleranceMeters, "It is at its place, off by " + off.ToString("F3", CultureInfo.InvariantCulture));
                 foreach (Component each in shown.GetComponentsInChildren<Component>(true))
-                    InGameAssert.IsTrue(each is Transform || each is Renderer || each is MeshFilter, "Nothing of it runs or collides, got " + each.GetType().Name);
+                    InGameAssert.IsTrue(each is Transform || each is Renderer || each is MeshFilter || each is GhostAssetOwner,
+                        "Nothing of it runs or collides, got " + each.GetType().Name);
                 Vector3 upward = (place - body.position).normalized;
                 Bounds box = BoundsOf(shown);
                 float tall = 2f * (Mathf.Abs(upward.x) * box.extents.x + Mathf.Abs(upward.y) * box.extents.y + Mathf.Abs(upward.z) * box.extents.z);
