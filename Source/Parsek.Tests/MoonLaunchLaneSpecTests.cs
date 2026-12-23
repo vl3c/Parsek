@@ -78,8 +78,6 @@ namespace Parsek.Tests
             string id, string fixture, string moon, double moonExitUT, double planetExitUT, double targetEntryUT,
             string moonRec, string targetRec)
         {
-            // The stock bodies on hand, as in the game: from the Mun each launch turns, from Minmus none does.
-            bool turned = moon == "Mun";
             using (new StockReaimBodies())
             {
                 ParsekLog.VerboseOverrideForTesting = true;
@@ -87,7 +85,7 @@ namespace Parsek.Tests
                 OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit(fixture);
                 GhostPlaybackLogic.LoopUnit unit = u.Unit;
                 Assert.NotNull(unit.MoonLaunch);
-                Assert.Equal(turned, u.Plan.MoonTurnEligible);
+                Assert.True(u.Plan.MoonTurnEligible);
                 double Off(double recordedUT) => GhostPlaybackLogic.CompressSpanUT(recordedUT, unit.LoiterCuts) - unit.SpanStartUT;
                 double launch1 = unit.CadenceSeconds + unit.MoonLaunch.LaunchOffsetSeconds(1);
                 var want = new[]
@@ -101,12 +99,9 @@ namespace Parsek.Tests
                     (Off: Off(targetEntryUT) + 180.0, Body: "Duna", Cycle: 0L),
                     (Off: launch1 + Off(moonExitUT) - 60.0, Body: moon, Cycle: 1L),
                     (Off: launch1 + Off(moonExitUT) + 60.0, Body: "Kerbin", Cycle: 1L),
-                }.ToList();
-                if (turned)
-                {
-                    want.Add((Off: launch1 + Off(planetExitUT) - 20000.0, Body: "Kerbin", Cycle: 1L));
-                    want.Add((Off: launch1 + Off(planetExitUT) + 600.0, Body: "Sun", Cycle: 1L));
-                }
+                    (Off: launch1 + Off(planetExitUT) - 20000.0, Body: "Kerbin", Cycle: 1L),
+                    (Off: launch1 + Off(planetExitUT) + 600.0, Body: "Sun", Cycle: 1L),
+                };
                 output.WriteLine(id + ": " + string.Join(" ", want.Select(w => Math.Round(w.Off).ToString("F0", IC))));
 
                 string spec = Spec(id);
@@ -115,7 +110,7 @@ namespace Parsek.Tests
                 Assert.Equal(want.Select(w => (long)Math.Round(w.Off)), jumps);
                 Assert.Equal(jumps.Select(j => j + 12), dwells);
                 List<OrbitSegment> legs = u.Committed.SelectMany(r => r.OrbitSegments).ToList();
-                for (int i = 0; i < want.Count; i++)
+                for (int i = 0; i < want.Length; i++)
                 {
                     foreach (long at in new[] { jumps[i], dwells[i] })
                     {
@@ -135,12 +130,11 @@ namespace Parsek.Tests
                         u.Plan, u.Schedule, w, out _, out _));
 
                 // The builder's own lines, then the crossings as the census would write them.
-                string edge = turned ? "clean" : "jump";
                 var good = new List<string>(logLines)
                 {
                     Crossing(moonRec, "u0", moon, "Kerbin", "clean"),
-                    Crossing(targetRec, "u0", "Kerbin", "Sun", edge),
-                    Crossing(targetRec, "u1", "Kerbin", "Sun", edge),
+                    Crossing(targetRec, "u0", "Kerbin", "Sun", "clean"),
+                    Crossing(targetRec, "u1", "Kerbin", "Sun", "clean"),
                     Crossing(targetRec, "u0", "Sun", "Duna", "clean"),
                     Crossing(moonRec, "u1", moon, "Kerbin", "clean"),
                 };
@@ -165,8 +159,6 @@ namespace Parsek.Tests
                 Assert.Contains(forbidden, p => Regex.IsMatch(Crossing(targetRec, "u0", "Sun", "Duna", "jump"), p));
                 Assert.Contains(forbidden, p => Regex.IsMatch(MoonLaunchPlanner.FormatDecision(
                     "m", moon, "Kerbin", "Duna", moonExitUT, MoonLaunchPlanner.DeclineStation, null), p));
-                if (!turned)
-                    return;
                 // So is a launch that does not turn, and the jump it leaves at Kerbin's edge.
                 foreach (string cycle in new[] { "u0", "u1" })
                 {
@@ -174,8 +166,9 @@ namespace Parsek.Tests
                     Assert.Contains(forbidden, p => Regex.IsMatch(Crossing(targetRec, cycle, "Kerbin", "Sun", "jump"), p));
                 }
                 Assert.Equal(2, required.Count(p => p.StartsWith("departure turn engaged", StringComparison.Ordinal)));
+                Assert.Contains(required, p => p.Contains("moon turn ELIGIBLE"));
                 Assert.Contains(forbidden, p => Regex.IsMatch("departure turn declined: member=x window=0 reason=y", p));
-                Assert.Contains(forbidden, p => Regex.IsMatch("moon turn not eligible reason=bodies-not-loaded at=Mun: leaves Mun", p));
+                Assert.Contains(forbidden, p => Regex.IsMatch("moon turn not eligible reason=bodies-not-loaded at=" + moon + ": leaves " + moon, p));
             }
         }
 
