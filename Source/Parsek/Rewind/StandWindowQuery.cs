@@ -63,7 +63,7 @@ namespace Parsek
         internal static List<StandWindow> Compute(IReadOnlyList<Recording> ers, IReadOnlyList<RecordingTree> trees,
             IReadOnlyList<GameAction> els)
         {
-            var flights = new Flights(ers, trees);
+            var flights = new FlightIndex(ers, trees);
             Func<string, bool> gone = id => !flights.ById.ContainsKey(id);
             // Those of the rewind holds, over all time: what ends a hold there ends a stand here.
             List<ReFlyInvokeHold.ChangeClaim> claims = ReFlyInvokeHold.CollectChangeClaimsInWindow(
@@ -118,7 +118,7 @@ namespace Parsek
                 ? type : (VesselType?)null;
         }
 
-        private static bool LeavesAVessel(Recording rec, Flights flights)
+        private static bool LeavesAVessel(Recording rec, FlightIndex flights)
         {
             VesselType? type = SnapshotType(rec);
             if (rec.IsDebris || rec.ChainBranch > 0 || rec.VesselDestroyed || double.IsNaN(rec.EndUT) || double.IsInfinity(rec.EndUT)
@@ -180,7 +180,7 @@ namespace Parsek
         }
 
         /// <summary>The flights by what tells which of them fly one vessel.</summary>
-        private sealed class Flights
+        private sealed class FlightIndex
         {
             internal readonly Dictionary<string, Recording> ById = new Dictionary<string, Recording>(StringComparer.Ordinal);
             internal readonly Dictionary<string, RecordingTree> TreeOf = new Dictionary<string, RecordingTree>(StringComparer.Ordinal);
@@ -188,7 +188,7 @@ namespace Parsek
             private readonly Dictionary<string, List<Recording>> byGuid = new Dictionary<string, List<Recording>>(StringComparer.OrdinalIgnoreCase);
             private readonly Dictionary<string, List<Recording>> byChain = new Dictionary<string, List<Recording>>(StringComparer.Ordinal);
 
-            internal Flights(IReadOnlyList<Recording> ers, IReadOnlyList<RecordingTree> trees)
+            internal FlightIndex(IReadOnlyList<Recording> ers, IReadOnlyList<RecordingTree> trees)
             {
                 foreach (Recording rec in ers)
                 {

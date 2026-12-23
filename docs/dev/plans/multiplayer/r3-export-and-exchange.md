@@ -1097,7 +1097,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   - **A flight that was flown on later is in it:** the vessel stood in between. The middle pieces of one
     flight are not, nor is a stand of less than a second.
   - `vtype` is the type the player chose for the vessel, else the snapshot's.
-  - **A flag is told by its place** (`RemovedReplayFlags.Matches`, 3 m), as the player's own replay tells
+  - **A flag is told by its place** (`Rewind/FlagStandQuery.cs`, by `RemovedReplayFlags.Matches`, 3 m), as the player's own replay tells
     it, because the kerbal who takes it is on another flight. `pickupUT` is the earliest recorded pick-up of
     any flight in effect, else the earliest removal the save has noted. A removal during a flight that is
     not merged is not told until that flight is shared.
