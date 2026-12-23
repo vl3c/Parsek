@@ -65,6 +65,13 @@ namespace Parsek.Tests
             Assert.Equal("clipping mun-landing 99.5", Text(Assert.Single(second.Uncounted)));
             StandingTree tree = Assert.Single(s.Trees);
             Assert.Equal(TreeId + Name + Proof, tree.Id + tree.Hash + tree.Proof);
+            StandingLeftover left = Assert.Single(s.Leftovers);
+            Assert.Equal(RecId(1) + " 1234.5  Lander", string.Join(" ", left.RecordingId, left.FromUT, left.UntilUT, left.TypeName));
+            StandingFlag flag = Assert.Single(s.Flags);
+            Assert.Equal(new[] { RecId(1), "Landing site", "Bill Kerman", "Two lines\nof text", "Squad/Flags/default", "Mun" },
+                new[] { flag.RecordingId, flag.SiteName, flag.PlacedBy, flag.Plaque, flag.FlagUrl, flag.BodyName });
+            Assert.Equal(new[] { -1.5, 20.25, 1200, 1200, 1300 }, new[] { flag.Latitude, flag.Longitude, flag.Altitude, flag.UT, flag.PickupUT.Value });
+            Assert.Equal(new[] { 0, 0.5, -0.5, 1 }, flag.Rotation);
             Assert.Equal("Mun Rocket", s.VesselNames[RecId(1)]);
             Assert.Equal("First Mun flight", s.MissionNames[TreeId]);
             Assert.Equal("unwatched  99.5", Text(Assert.Single(s.SaveMarks)));
@@ -81,7 +88,7 @@ namespace Parsek.Tests
         public void TheFirstStanding_AndOneWithNoFlights()
         {
             ConfigNode file = Node();
-            foreach (string block in new[] { "RECORDINGS", "TREES", "NAMES", "DISCLOSURE" })
+            foreach (string block in new[] { "RECORDINGS", "TREES", "NAMES", "DISCLOSURE", "LEFTOVERS", "FLAGS" })
                 file.GetNode("STANDING").RemoveNode(block);
             Standing s = Read(Bytes(file));
             Assert.Equal(0, s.PrevSeq);
@@ -89,6 +96,8 @@ namespace Parsek.Tests
             Assert.Empty(s.Recordings);
             Assert.Empty(s.Trees);
             Assert.Empty(s.SaveMarks);
+            Assert.Empty(s.Leftovers);
+            Assert.Empty(s.Flags);
         }
 
         [Fact]
@@ -147,6 +156,22 @@ namespace Parsek.Tests
         [InlineData("MILESTONES/M", "since", "0", "bad-value:since")]
         // No standing before this one is newer than it.
         [InlineData("MILESTONES/M", "since", "6", "bad-value:since")]
+        [InlineData("LEFTOVERS/L", "recordingId", null, "missing:recordingId")]
+        [InlineData("LEFTOVERS/L", "recordingId", "..", "unsafe-id:recordingId")]
+        [InlineData("LEFTOVERS/L", "fromUT", "NaN", "bad-number:fromUT")]
+        [InlineData("LEFTOVERS/L", "untilUT", "soon", "bad-value:untilUT")]
+        [InlineData("LEFTOVERS/L", "untilUT", "1234.4", "bad-value:untilUT")]
+        [InlineData("FLAGS/F", "recordingId", null, "missing:recordingId")]
+        [InlineData("FLAGS/F", "body", "", "missing:body")]
+        [InlineData("FLAGS/F", "lat", null, "missing:lat")]
+        [InlineData("FLAGS/F", "lon", "Infinity", "bad-number:lon")]
+        [InlineData("FLAGS/F", "alt", "high", "bad-value:alt")]
+        [InlineData("FLAGS/F", "rot", null, "missing:rot")]
+        [InlineData("FLAGS/F", "rot", "0,0,1", "bad-value:rot")]
+        [InlineData("FLAGS/F", "rot", "0,0,0,0,1", "bad-value:rot")]
+        [InlineData("FLAGS/F", "rot", "0,0,NaN,1", "bad-value:rot")]
+        [InlineData("FLAGS/F", "ut", "NaN", "bad-number:ut")]
+        [InlineData("FLAGS/F", "pickupUT", "1199", "bad-value:pickupUT")]
         [InlineData("NAMES/VESSEL", "id", "", "missing:id")]
         [InlineData("DISCLOSURE/SAVE_MARK", "ut", "-Infinity", "bad-number:ut")]
         public void OneWrongValue_RefusesTheFile(string path, string key, string value, string why)
@@ -178,6 +203,13 @@ namespace Parsek.Tests
             file = Node();
             AddMilestone(file.GetNode("STANDING").GetNode("MILESTONES"), "Mun/Landing", "9.95E1", 1);
             Assert.Equal("duplicate:M", Refusal(Bytes(file)));
+            file = Node();
+            AddLeftover(file.GetNode("STANDING").GetNode("LEFTOVERS"), RecId(1), "50", "60", "");
+            Assert.Equal("duplicate:L", Refusal(Bytes(file)));
+            // A flight can plant several flags.
+            file = Node();
+            AddFlag(file.GetNode("STANDING").GetNode("FLAGS"), RecId(1), "");
+            Assert.Equal(new double?[] { 1300, null }, Read(Bytes(file)).Flags.Select(f => f.PickupUT));
         }
 
         [Fact]

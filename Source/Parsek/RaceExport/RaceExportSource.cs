@@ -168,7 +168,8 @@ namespace Parsek
                 if (!trees.Exists(t => t.Id == waiting.Id) && !notReady.Exists(t => t.TreeId == waiting.Id))
                     notReady.Add(new PublicTreeNotReady { TreeId = waiting.Id, Reason = ReasonNotMerged, CanPass = true });
             }
-            return new PublicStateResult { Shared = new PublicState(recordings, trees, notReady, Milestones()) };
+            return new PublicStateResult { Shared = new PublicState(recordings, trees, notReady, Milestones(),
+                Leftovers(recordings), Flags(reading.Visible, recordings, awaitingMerge.Count > 0)) };
         }
 
         public bool HasPendingFlight()
