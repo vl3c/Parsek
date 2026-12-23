@@ -754,11 +754,14 @@ Not covered by a lane: no lane presses the stock warp gauge during a jump (the s
 
 ---
 
-## REAIM-LAUNCH-BEFORE-LOOP-ANCHOR: the first looped launch of a re-aimed mission can stand before the time the loop was switched on [FILED 2026-12-23 from the review of REAIM-MOON-LAUNCH; missions, re-aim, small]
+## ~~REAIM-LAUNCH-BEFORE-LOOP-ANCHOR~~: the first looped launch of a re-aimed mission can stand before the time the loop was switched on [FILED 2026-12-23 from the review of REAIM-MOON-LAUNCH; FIXED 2026-12-23 for loops switched on from this build; live lane owed; missions, re-aim]
 
-- Seen headless on `moho-orbit-recorded` with a loop anchor at UT 6.52e9: the first launch is 5,890 s before the anchor.
-- Cause: `ReaimWindowPlanner.Plan` floors the departure at the anchor, not the launch, which is one recorded climb and parking orbit earlier. The player sees the first copy already on its way when the loop is switched on.
-- Fix: floor the launch (departure less the recorded lead, less the launch advance) and take the next window otherwise. It moves every loop whose anchor falls in that gap, so it needs the census over all fixtures.
+- Real, and common: on 25 of the 26 re-aimed units the committed fixtures build (all but `minmus-duna-recorded`) some switch-on times gave a first launch in the past. Worst per unit: 31,533 s (Moho) to 113,254 s (Eve) on ordinary flights, 279,190 s from Minmus orbit, and 13,814,385 s (160 days) on `duna-park-recorded`, whose launch stands a whole solar park before its departure.
+- Cause: `ReaimWindowPlanner.Plan` floored the departure at the anchor, not the launch, which is one recorded climb and parking orbit earlier.
+- Fix: a loop switched on from this build (`loopTrueWindowsFromUT == loopAnchorUT`) floors the departure at the anchor (or the end of the flight's own first play, when that is later: after a rewind) plus the recorded lead (loiter cuts out) plus 1.5 launch-planet days: half a day for the pad snap, one for an early turned launch (`ReaimWindowPlanner.DepartureNotBeforeUT`). A flight from a moon floors its real launch, the moon shift included (`MoonLaunchTiming.Plan`, `launchNotBeforeUT`), and a first window that only its turn moves too early gives way as before. Cost: a loop switched on less than 9 h (Kerbin) before a launch that would still have made it waits for the next window.
+- Which loops move: none saved by a released build (a loop switched on by a 1.0.6 development build since REAIM-PAD-ALIGNED-WINDOWS-DRIFT carries the key and drops a first copy that stood before its anchor). A saved loop whose first launch stood before its anchor has had that copy in flight or past since it was switched on; moving its anchor a window later would only make that ghost vanish, and every later launch is the same either way. Supply routes never move: their backing mission does not carry the key.
+- Tests: `ReaimLaunchAfterSwitchOnTests` (33 switch-on times per unit: never before the switch-on, never a window later than needed; and at each fixture's own save time no first launch moves, so no committed lane's numbers move).
+- Lane owed: LH-1's drive, with a `TimeJump` to about 5,000 s after the first launch and before its departure ahead of `MissionConfig loop=true`: `StartLoopPlayback`'s `relaunchUt` and the `ENGAGED re-aim` line's `phaseAnchor` must both be after the `anchorUT` of the switch-on.
 
 ---
 

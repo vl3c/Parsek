@@ -116,7 +116,9 @@ namespace Parsek
                     bodyInfo.OrbitPeriod(moonPlan.LaunchBody), bodyInfo.OrbitPeriod(moonPlan.TargetBody),
                     moonPlan.RecordedDepartureUT, moonPlan.RecordedTransferTofSeconds,
                     cutBeforeDeparture, Math.Max(0.0, cutBeforeDeparture - cutBeforeMoonExit),
-                    spanStartUT, spanEndUT, referenceUT, pad, shape.MoonExitUT);
+                    spanStartUT, spanEndUT, referenceUT, pad, shape.MoonExitUT,
+                    // As FirstDepartureNotBeforeUT: an older loop keeps the first launch it has.
+                    launchNotBeforeUT: mission.LoopFliesTrueWindows ? referenceUT : double.NaN);
                 if (!sched.Valid)
                     decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
             }
@@ -188,7 +190,7 @@ namespace Parsek
         /// <summary>
         /// Gives an eligible moon launch its turned windows (<see cref="MoonLaunchTiming.WithTurns"/>) and
         /// moves the unit's anchor and first departure by window 0's own shift, before anything reads
-        /// either. A first window whose turn would leave the planet before the loop may start
+        /// either. A first window whose turn would leave the planet, or its moon, before the loop may start
         /// (<see cref="MoonLaunchTiming.NotBeforeUT"/>) gives way to the next. Changes nothing on every other unit.
         /// </summary>
         private static void EngageMoonTurn(

@@ -399,13 +399,14 @@ namespace Parsek.Reaim
         /// <param name="cutAfterMoonExitSeconds">The part of it after the moon exit.</param>
         /// <param name="pad">The pad and parking orbit of a launch from the ground of a turning moon,
         /// null for every other start. Nothing may be cut before the moon exit then.</param>
+        /// <param name="launchNotBeforeUT">When given, the first launch stands at or after it too.</param>
         internal static ReaimWindowPlanner.ReaimWindowSchedule Plan(
             string launchMoon, double moonPeriodSeconds,
             double planetPeriodSeconds, double targetPeriodSeconds,
             double recordedDepartureUT, double recordedTofSeconds,
             double cutBeforeDepartureSeconds, double cutAfterMoonExitSeconds,
             double spanStartUT, double spanEndUT, double referenceUT, MoonPadWait pad = null,
-            double moonExitUT = double.NaN)
+            double moonExitUT = double.NaN, double launchNotBeforeUT = double.NaN)
         {
             ReaimWindowPlanner.ReaimWindowSchedule even = ReaimWindowPlanner.Plan(
                 planetPeriodSeconds, targetPeriodSeconds, recordedDepartureUT, recordedTofSeconds,
@@ -433,6 +434,7 @@ namespace Parsek.Reaim
             // The departure the recorded moon exit leads to once the parking after it is cut.
             double baseDepartureUT = recordedDepartureUT - cutAfterMoonExitSeconds;
             double j = Math.Max(0.0, Math.Floor((referenceUT - moonPeriodSeconds - recordedDepartureUT) / synodic));
+            double lead = recordedDepartureUT - spanStartUT - cutBeforeDepartureSeconds;
             double flownUT, bestUT, exitShift, wait = 0.0, departureUT;
             do
             {
@@ -445,7 +447,7 @@ namespace Parsek.Reaim
                         + (MoonLaunchTiming.PadLaunchShiftSeconds(pad, exitShift, out _, out wait) + wait);
                 j += 1.0;
             }
-            while (departureUT < referenceUT);
+            while (departureUT < referenceUT || departureUT - lead - wait < launchNotBeforeUT);
 
             even.FirstDepartureUT = departureUT;
             even.CadenceSeconds = cadence;
@@ -453,7 +455,8 @@ namespace Parsek.Reaim
             if (pad != null)
                 even.PhaseAnchorUT -= wait;
             even.MoonLaunch = new MoonLaunchTiming(
-                launchMoon, moonPeriodSeconds, cadence, bestUT - flownUT, pad, exitShift, moonExitUT, referenceUT);
+                launchMoon, moonPeriodSeconds, cadence, bestUT - flownUT, pad, exitShift, moonExitUT,
+                double.IsNaN(launchNotBeforeUT) ? referenceUT : Math.Max(referenceUT, launchNotBeforeUT + lead));
             return even;
         }
 

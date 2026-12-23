@@ -931,6 +931,7 @@ namespace Parsek.Tests
         {
             const long last = 100;
             var rows = new List<string>();
+            var later = new List<string>();
             int others = 0;
             using (new StockReaimBodies())
                 foreach (string fx in FixtureCorpus.FixturesWithTrees())
@@ -943,6 +944,15 @@ namespace Parsek.Tests
                         if (a.ArrivalTurnSource == null || !a.ArrivalTurnSource.UnturnedLaunchIsAligned)
                         {
                             others++;
+                            // Here the first launch of the older loop stands before the flight's own end; the new one
+                            // takes a later window (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR).
+                            if (GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(a) < a.SpanEndUT && a.IsReaim)
+                            {
+                                Assert.Equal(a.CadenceSeconds, u.CadenceSeconds);
+                                Assert.True(GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(u) >= u.SpanEndUT, now[i].Name);
+                                later.Add(now[i].Name);
+                                continue;
+                            }
                             Assert.True(Readings(old[i]).SequenceEqual(Readings(now[i])), now[i].Name);
                             Assert.Equal(a.ReaimSchedule?.SynodicPeriodSeconds, u.ReaimSchedule?.SynodicPeriodSeconds);
                             continue;
@@ -984,6 +994,7 @@ namespace Parsek.Tests
                     }
                 }
             Assert.True(others > 100, "others " + others);
+            Assert.Equal(new[] { "duna-park-recorded ced78481" }, later);
             // Degrees off the true window at the hundredth, as an older loop still flies.
             Assert.Equal(new[]
             {
@@ -1069,8 +1080,14 @@ namespace Parsek.Tests
             Assert.True(line.Contains(landing ? says : "Kerbin->Duna " + says), line + " free=" + free.ToString("R", IC) + " cuts="
                 + string.Join(",", (plain.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>()).Select(c => c.LengthSeconds.ToString("R", IC))));
             GhostPlaybackLogic.LoopUnit old = CommittedUnits(flight, true, Mutate, AsOld).Single().Unit;
-            Assert.Equal(how != "new", unit.CadenceSeconds == old.CadenceSeconds && unit.PhaseAnchorUT == old.PhaseAnchorUT
-                && unit.LaunchHoldEngaged == old.LaunchHoldEngaged);
+            Assert.Equal(how != "new", unit.CadenceSeconds == old.CadenceSeconds && unit.LaunchHoldEngaged == old.LaunchHoldEngaged);
+            // With the flight stretched to the window's end, the older loop's first launch stands before that end:
+            // the new loop starts at the next window, snapped to its own day (REAIM-LAUNCH-BEFORE-LOOP-ANCHOR).
+            double laterBy = unit.PhaseAnchorUT - old.PhaseAnchorUT;
+            if (how.StartsWith("tight", StringComparison.Ordinal))
+                Assert.InRange(laterBy - plain.ReaimSchedule.Value.SynodicPeriodSeconds, -Day - 0.01, Day + 0.01);
+            else if (how != "new")
+                Assert.Equal(0.0, laterBy);
         }
 
         // Where a unit that launches early and may not turn waits, and the line that says it. The committed Eve
