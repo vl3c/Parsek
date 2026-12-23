@@ -5,8 +5,8 @@ Scope: RecordingOptimizer, RecordingStore.RunOptimizationPass, tree-mode recordi
 
 > **Historical snapshot (status 2026-11-21).** The file and line references below are from
 > 2026-04 and no longer match the code: the pass is `CommittedListOptimizer.RunOptimizationPass`
-> and the rules live in `docs/dev/done/plans/optimizer-persistence-split.md` (sections 3 and 14,
-> the latter the version-2 rules for flights committed from 2026-11-21). Issue 2 is resolved:
+> and the current rules are in `docs/dev/source-file-contracts.md`, "Optimizer split predicate"
+> (version 4: `docs/dev/design-split-rule-v4.md`). Issue 2 is resolved:
 > an all-boring leaf is trimmed to a minimal window from its start (`TrimBoringTailInternal`).
 > Issue 3 is resolved as its own resolution note says, and under the version-2 rules every SOI
 > change in space stays one row, burning or not. Read the issues as the April state.

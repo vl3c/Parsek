@@ -6,6 +6,7 @@ call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
+call ModProgressKeeper.OnScenarioLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
@@ -202,6 +203,7 @@ call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
+call ModProgressKeeper.OnScenarioLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
@@ -311,6 +313,7 @@ call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
+call ModProgressKeeper.OnScenarioLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
@@ -488,6 +491,7 @@ call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
+call ModProgressKeeper.OnScenarioLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
@@ -670,6 +674,7 @@ call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
+call ModProgressKeeper.OnScenarioLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
@@ -864,6 +869,7 @@ call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
+call ModProgressKeeper.OnScenarioLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
@@ -1042,6 +1048,7 @@ call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
+call ModProgressKeeper.OnScenarioLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear

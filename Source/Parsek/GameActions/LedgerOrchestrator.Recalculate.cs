@@ -998,7 +998,13 @@ namespace Parsek
             // behavior (Ledger.Actions raw) matches the Phase 9 output on a
             // save with no tombstones (trivially), so this is a drop-in for
             // existing behavior plus the new tombstone filter.
-            return new List<GameAction>(EffectiveState.ComputeELS());
+            //
+            // A ModProgress row stays out: no module reads it, and a future one would move the
+            // walk's last row past open contract deadlines while HasActionsAfterUT, which passes
+            // it over, asks for no cutoff.
+            var actions = new List<GameAction>(EffectiveState.ComputeELS());
+            actions.RemoveAll(ModProgressRows.IsModProgressRow);
+            return actions;
         }
 
         private static void LogRecalculationInputSummary(
@@ -2024,6 +2030,10 @@ namespace Parsek
                     continue;
                 if (RecalculationEngine.IsSeedType(action.Type))
                     continue;
+                // No walk result depends on one: ModProgressKeeper applies it by its own clock,
+                // and a mapping satellite writes one every few minutes.
+                if (ModProgressRows.IsModProgressRow(action))
+                    continue;
                 if (action.UT <= ut)
                     continue;
 
@@ -2167,7 +2177,7 @@ namespace Parsek
             for (int i = 0; i < actions.Count; i++)
             {
                 GameAction a = actions[i];
-                if (a == null || RecalculationEngine.IsSeedType(a.Type))
+                if (a == null || RecalculationEngine.IsSeedType(a.Type) || ModProgressRows.IsModProgressRow(a))
                     continue;
                 if (a.UT > currentUT)
                 {

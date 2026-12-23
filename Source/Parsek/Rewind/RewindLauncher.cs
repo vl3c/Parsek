@@ -652,6 +652,8 @@ namespace Parsek
                 return false;
             }
 
+            ModProgressHooks.RaiseLedgerLeaving("rewind");
+
             // A plain rewind taken while a Re-Fly session is live ends that session here, before
             // the rewind is armed and before the load (operator ruling 2026-09-24; the reasons
             // it cannot wait for the rewind's OnLoad are on the callee).
@@ -1030,6 +1032,8 @@ namespace Parsek
             // Same save file check and live Re-Fly session end as InitiateRewind.
             if (RefuseWhileSaveFileInUse("Warp-to-game-start"))
                 return false;
+
+            ModProgressHooks.RaiseLedgerLeaving("rewind");
 
             bool reFlyEnded = MergeDialog.TryDiscardLiveReFlySessionForRewind(
                 ParsekFlight.Instance?.ActiveTreeForSerialization, "Warp-to-game-start",

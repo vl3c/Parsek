@@ -181,6 +181,7 @@ namespace Parsek
                 GameEvents.onNewVesselCreated.Fire(pv.vesselRef);
                 ContractVesselIdentity.OnVesselSpawned(spawnNode.GetValue("pid"), pv.vesselRef.persistentId,
                     "RespawnVessel");
+                ScanSatProgressAdapter.Instance.OnVesselSpawned(pv.vesselRef, "RespawnVessel");
 
                 // #615 P1 review (fourth pass): now that pv.vesselRef has a
                 // persistentId, mark each rescued kerbal with the new vessel's

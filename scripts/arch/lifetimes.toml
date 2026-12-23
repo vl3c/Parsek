@@ -1357,6 +1357,16 @@ default = "save"
 reason = "the links (recorded vessel and part -> new part and vessel) of the Parsek spawns made in this save and the stations queued from them; every load of the same save (scene change, F9, pause-menu load, stock revert) keeps them, a new save session (cold load, another save folder) or a restored-world load clears them (OnScenarioLoad -> ResetForLoad)"
 
 [[type]]
+name = "Parsek.ModProgressHooks"
+default = "process"
+reason = "the keeper's subscriptions, made once in its static constructor"
+
+[[type]]
+name = "Parsek.ModProgressKeeper"
+default = "scene"
+reason = "what the keeper knows of each other mod's live progress and the poll clock; every OnLoad clears them (OnScenarioLoad), because the mod reads its own save again at the same load"
+
+[[type]]
 name = "Parsek.ParsekRemovalContractGuard"
 default = "scene"
 reason = "the launch guids of vessels Parsek removed in this scene, for the stock contract triggers their removal fires; every OnLoad clears them (ResetForLoad)"

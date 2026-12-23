@@ -4,7 +4,7 @@
 
 *Parsek is a KSP1 mod for time-rewind mission recording. Players fly missions, commit recordings to a timeline, rewind to earlier points, and see previously recorded missions play back as ghost vessels alongside new ones. This document specifies the UI complexity mode: which surfaces Basic hides, how the gate is implemented, and the visibility-only guarantee.*
 
-**Status:** IMPLEMENTED (phases 1-8 landed on branch `claude/mods-ui-basic-advanced-amrgy9`, in-game validation pending). All blocking decisions are RESOLVED. First-run default (section 7.3): the stored setting always wins, Basic is the default for new installs only, an existing install is never changed. Basic hide-set (section 4): as specified, with Logistics explicitly kept visible for discoverability (philosophy 7); the conditional "appear once used" variant is rejected in section 10. Naming (section 4.1): the main-window button, window title, and first/default tab all become Missions in BOTH modes, the one deliberate Advanced-visible change in this feature; section 4.2 lists the "Recordings" strings that must NOT be renamed.
+**Status:** SHIPPED and in use. All blocking decisions are RESOLVED. First-run default (section 7.3): the stored setting always wins, Basic is the default for new installs only, an existing install is never changed. Basic hide-set (section 4): as specified, with Logistics explicitly kept visible for discoverability (philosophy 7); the conditional "appear once used" variant is rejected in section 10. Naming (section 4.1): the main-window button, window title, and first/default tab all become Missions in BOTH modes, the one deliberate Advanced-visible change in this feature; section 4.2 lists the "Recordings" strings that must NOT be renamed.
 **Logistics (section 4.6):** the Logistics window draws in both modes; its route TUNING controls are hidden in Basic under `UiSurface.LogisticsRouteTuning`.
 
 **Amendment 2026-12-09 (owner ruling, todo MANUAL-FOLDERS-REMOVED):** the Recordings tab's manual folders are REMOVED - the group picker popup, its `GroupPicker` entry in the section 7.2 close set (and `CloseGroupPickerForModeChange`), `New Group`, the `G` / `S` / `X` folder controls and the `Confirm: Disband Group` dialog. The close set is now `spawnControlUI`, the Settings-launched `testRunnerUI` and the Logistics link picker (pinned by `UiComplexityModeCloseHandlerTests.ApplyingBasicClosesEveryGatedWindowAndTheLinkPicker`). The rows below that name the group picker are kept as the record of the decision they took.
@@ -56,7 +56,7 @@ A new player installs Parsek and starts a career save.
 
 1. Main window opens with `Timeline`, `Missions`, `Logistics`, `Kerbals`, `Settings`.
 2. They launch a rocket. Recording starts automatically, no UI needed.
-3. They return to the Space Center. The scene-exit Merge dialog commits the recording, unchanged in Basic.
+3. They return to the Space Center. The flight is kept by itself, with no question, in both modes.
 4. They open `Missions` and see one mission: its name and summary, `Profile`, `Log`, `Watch`, `Rewind`, the collapse caret.
 5. They open `Timeline`, find the launch row, and click `R` to rewind to it.
 6. The ghost of the first flight replays alongside their new one.
@@ -131,20 +131,23 @@ The Timeline's view row (`Overview` / `Details` / `Rewind/FF` / `Re-Fly` / `Care
 | Logistics link picker (a second top-level IMGUI window) | `UI/LogisticsWindowUI.cs` | Logistics |
 | Settings-launched test runner window | `UI/TestRunnerUI.cs` (`ParsekTestRunner`) | Settings -> Diagnostics |
 | Global test runner window (separate window, separate lock) | `InGameTests/TestRunnerShortcut.cs` (`ParsekTestRunnerGlobal`) | Ctrl+Shift+T, any scene |
-| Merge / Discard dialogs | `MergeDialog.cs` | Scene exit, pre-switch |
+| Merge / Discard dialogs | `MergeDialog.cs` | Leaving a Re-Fly; a map Switch To during one |
 | Missions warp-to-launch confirm | `MissionsWindowUI.ShowMissionWarpToWindowConfirmation` | Missions `Warp to...` |
 | Rewind / fast-forward / re-fly / warp confirms | `RecordingsTableUI.ShowRewindConfirmation` / `ShowFastForwardConfirmation`, `RewindInvoker`, `ReFlyRevertDialog`, `WarpToTimeController` | Missions, Recordings tab, Timeline |
 | Seal confirm | `UnfinishedFlightSealHandler` | Missions / Recordings / Timeline `Seal` |
-| Logistics delete / create confirms (the Disband-group confirm was removed 2026-12-09) | `LogisticsWindowUI` | Logistics |
+| Logistics delete and depot configuration confirms | `LogisticsWindowUI` | Logistics |
+| Route Trim / Create Route window | `UI/RouteTrimWindowUI.cs` | Logistics route `Trim...`, candidate `Create Route` |
+| Mission Rewatch confirm and leave-rewatch confirm | `UI/MissionsWindowUI.Interact.cs`, `Controllers/RewatchLeaveConfirmDialog.cs` | Missions `Rewatch` at the Space Center; leaving the rewatch |
+| Teleport test mode confirm | `Controllers/CheatTeleportTestMode.cs` | A stock cheat teleport |
+| Flight-map ghost marker menu | `Controllers/ParsekFlightMapMarkers.GhostMenu.cs` | Clicking a Parsek-drawn ghost marker in the flight map; NO parent window |
 | Save-failed popup | `SceneExitInterceptor` | Scene-exit save failure |
 | Blocked-action popup | `CommittedActionDialog` | A refused stock-control click, no UI parent |
 | Flight-map ghost icon menu | `Patches/GhostVesselLoadPatch.cs` (`ParsekGhostIconMenu`) | Clicking a ghost icon in the flight map; NO parent window |
 | Tracking Station ghost icon menu | `ParsekTrackingStation` (`ParsekTrackingStationGhostMenu`) | Clicking a ghost icon in the TS; NO parent window |
 | Flight map markers | `ParsekFlightMapMarkers.DrawMapMarkers` | Map view |
 | Tracking Station markers | `ParsekTrackingStation.OnGUI` | Tracking Station |
-| In-world ghost labels | `ParsekFlight.DrawGhostLabels` (text from `SpawnWarningUI`) | Flight |
 
-Most of these are reached only through a parent surface or a game-flow event, so gating the parent gates them implicitly. Explicit exceptions with their own rules: the two test runner windows (section 6.3: only the Settings-launched instance is affected, the global Ctrl+Shift+T window is never gated), the Group picker (force-closed on mode change until its removal 2026-12-09, section 7.2), and the two ghost icon menus (parentless; deliberately NOT gated: they are playback surfaces, not complexity surfaces, and hold no input locks). The Timeline `Go to` cross-link targets the Missions tab (section 4.1a), so no kept surface links to a hidden one.
+Most of these are reached only through a parent surface or a game-flow event, so gating the parent gates them implicitly. Explicit exceptions with their own rules: the two test runner windows (section 6.3: only the Settings-launched instance is affected, the global Ctrl+Shift+T window is never gated), the Group picker (force-closed on mode change until its removal 2026-12-09, section 7.2), and the three ghost menus (parentless; deliberately NOT gated: they are playback surfaces, not complexity surfaces, and hold no input locks). The Timeline `Go to` cross-link targets the Missions tab (section 4.1a), so no kept surface links to a hidden one.
 
 ---
 
@@ -162,7 +165,7 @@ The test applied to each surface: **can a player complete the core loop (fly -> 
 | Kerbals window | **Keep** | Zero mutations (every control is a fold or a Timeline cross-link). Reports roster state and per-kerbal mission outcomes, and is the one surface that lists every reserved, stand-in, retired and lost kerbal with the reason. Read-only, so showing it costs nothing a Basic player could break. Same window in both modes; no Basic-specific variant. |
 | Real Spawn Control | **Hide** | Proximity spawning of nearby recorded vessels. Advanced staging tool, already conditional (InFlight, disabled at zero candidates). Residual loss: it is also the only surface listing when a still-playing ghost becomes a real craft (`SelectiveSpawnUI`); spawn-at-end itself stays automatic, so no capability is lost, only the countdown / warp convenience. |
 | Settings: Looping | **Hide** | The global half of the section 4.5 authoring set: the auto-launch period, which IS the period of any Auto-unit mission, i.e. the value the hidden loop-period cell would show. |
-| Settings: Diagnostics | **Hide** | Verbose logging, ghost / map / ledger render tracing, readable recording copies, Test Runner, Diagnostics Report. Developer instrumentation; the tracing toggles warn about huge logs. Also hides the RewindPoints disk-usage readout, a power-user report rather than developer instrumentation; accepted. |
+| Settings: Diagnostics | **Hide** | Verbose logging, ghost / map / ledger tracing, the render probe, readable recording copies, Test Runner, Diagnostics Report. Developer instrumentation; the tracing toggles warn about huge logs. Also hides the RewindPoints disk-usage readout, a power-user report rather than developer instrumentation; accepted. |
 | Settings: Sample Density | **Hide** | Recorder fidelity tuning. A wrong value degrades recordings; the Medium default is correct for normal play. |
 
 There is no Career window and no Settings Data Management section in either mode: contracts and strategies are read through stock Mission Control / Administration and the Timeline's Career view, and recordings are never player-deletable (the per-row Archive checkbox is the only way to stop seeing a recording).
@@ -210,7 +213,7 @@ A grep for `"Recordings"` surfaces all of the above; the table is the dispositio
 
 The only UI writing `Recording.PlaybackEnabled` is the hidden Recordings tab (per-row toggle, header select-all, group aggregates, chain block). The Missions tab deliberately has no per-row enable (its first column is a blank enable slot); its include checkboxes write `Mission.ExcludedIntervalKeys`, read by the loop-unit pipeline, the Mission Log (excluded intervals' rows dropped) and Watch (target picked from the trimmed windows), while non-loop ghost playback, KSC showcase, and map presence gate on `PlaybackEnabled`. The collapse caret is view state only and leaves loop / ghost state untouched; there is no mission delete (a tree keeps its one mission).
 
-Consequence: "I committed this flight and later want its ghost gone" is Advanced-only in v1. Pre-commit regret is fully covered in Basic by the Merge dialog's Discard. This is a deliberate, documented exception to philosophy 3, accepted because fixing it inside this feature would require a new Missions-tab control in both modes, violating philosophy 6. The follow-up is section 17.8 (mission-level ghost-visibility toggle). Related: debris recordings never become mission rows (debris rides its parent), so individual debris enable / hide is likewise Advanced-only; acceptable because debris follows its parent's loop inclusion.
+Consequence: "I flew this and want its ghost gone" is Advanced-only in v1. An ordinary flight is kept without a question, so what Basic has is a stock revert before leaving the flight, or quitting without saving. After that the only switch is the Recordings tab, in Advanced. This is a deliberate, documented exception to philosophy 3, accepted because fixing it inside this feature would require a new Missions-tab control in both modes, violating philosophy 6. The follow-up is section 17.8 (mission-level ghost-visibility toggle). Related: debris recordings never become mission rows (debris rides its parent), so individual debris enable / hide is likewise Advanced-only; acceptable because debris follows its parent's loop inclusion.
 
 Not to be confused with `Recording.Hidden`, the OTHER Recordings-tab-only flag, which is a different axis and is NOT a v1 limitation: it is decided in section 4.4.
 
@@ -297,10 +300,10 @@ One key, `UiSurface.LogisticsRouteTuning`, splits the Logistics window by mode.
 | The Runs column ("3, 1 held") | Route (name over a grey from/to line), Delivers, Next (the Missions amber countdown), the Status cell |
 | Priority stepper | The Interact grid: Activate / Pause / Cancel with Send, then Go to and Watch |
 | Link round-trip... / Unlink and the link picker | The round-trip pairing note when a route is linked |
-| Flights used | Delivers each run, next run, dated hold / partial lines, Last delivered, run cost, "Built from mission 'X'." |
-| The manual-looping clause after "Built from mission 'X'." | Rename and Delete, Log, Add docked modules (the detail block's Interact stack), Re-scan for a lost endpoint, the Route History window |
+| Flights used | Delivers each run, next run, dated hold / partial lines, Last delivered, "Built from mission 'X'." |
+| The manual-looping clause after "Built from mission 'X'." | Rename and Delete, Log, Trim..., Add docked modules (the detail block's Interact stack), Re-scan for a lost endpoint, the Route History window |
 
-**Why.** Every, Priority and Link change WHEN a route that already runs makes its runs. Add docked modules (once `Update parts`; owner ruling 2026-10-07) changes which parts of its stations take the cargo, not when it runs, so it is endpoint upkeep like Re-scan and stays in Basic; it sits on the block's third line in both modes, before Link, so a mode switch never moves it. A Basic player reads when (Every, Next) without needing to author it, and the Advanced steppers are the window's densest controls. The flight list is a diagnostic. The Every column exists in both modes, so a switch never moves a column or resizes the window (one `MinWindowWidth`).
+**Why.** Every, Priority and Link change WHEN a route that already runs makes its runs. Add docked modules (once `Update parts`; owner ruling 2026-10-07) changes which parts of its stations take the cargo, not when it runs, so it is endpoint upkeep like Re-scan and stays in Basic; it sits on the block's fourth line in both modes, after Trim... and before Link, so a mode switch never moves it. A Basic player reads when (Every, Next) without needing to author it, and the Advanced steppers are the window's densest controls. The flight list is a diagnostic. The Every column exists in both modes, so a switch never moves a column or resizes the window (one `MinWindowWidth`).
 
 **Philosophy 1 holds.** Nothing here writes a route field. A route retimed, re-prioritised or linked in Advanced keeps that schedule in Basic.
 

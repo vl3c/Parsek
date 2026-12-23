@@ -1886,6 +1886,7 @@ Contract: `lib/leases.py` (pure), `provision/leaseio.py` (file I/O),
 cd harness
 python tools/ksp_lease.py claim --owner "<thread name>"        # lowest free copy, provisioned first
 python tools/ksp_lease.py claim --owner "<thread name>" --copy 2
+python tools/ksp_lease.py claim --owner "<thread name>" --wait 60   # wait in turn, up to 60 min
 python provision/provision.py --profile stock-minimal --lease  # this worktree's DLL to THIS copy only
 python run.py --lease --id LANE-A                                  # flies in the leased copy (or --tag, --ids-file)
 python tools/ksp_lease.py status                                # every lease + the machine lock
@@ -1918,6 +1919,20 @@ python tools/ksp_lease.py release                               # when the threa
   `--copy` the lowest free copy is chosen, provisioned copies first; an
   unprovisioned one is named and must be provisioned under the lease. The
   claim pins the copy's deployed Parsek.dll sha256 (when it has one).
+- **Waiting in turn.** A claim refused because the copies are taken puts its
+  worktree on the waiting list, `automation/.ksp-copy-waiting.json`, and prints
+  its place (`waiting: place 2 of 4`). A freed place goes to the worktree that
+  has waited longest among those that could take it; any other claim is refused
+  `waiting-turn` and names who is ahead. A worktree that could not take a copy
+  anyway (its own `--cap` is reached, the copy it asked for is in use) holds
+  nobody up, so pass the `--cap` that is allowed right now. Asking again keeps
+  the place; five minutes without asking gives it up, and so do five minutes in
+  which a machine owner keeps every claim out (exit 3). `--wait MINUTES` asks
+  every 20 s until it has a copy: use it instead of a polling loop, in a
+  background shell when the wait is long. `status` lists who waits. The list
+  only orders claims: it never ends a lease or a game, so release a copy when
+  its flights are done. A checkout older than the list claims without looking
+  at it.
 - **Machine owners refuse while a lease is live.** A serial `run.py` writes
   `INVALID(instance-locked)` rows, a plain `provision.py` (and `--copy K
   --remove`) aborts `EC-10` naming the lease, the parallel runner exits 3,

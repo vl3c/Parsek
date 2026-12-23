@@ -33,7 +33,9 @@ ClickThroughBlocker or ToolbarControl keeps `Parsek.dll` from loading at all, so
 report it.
 
 ## Any mod with its own saved state (rewind scope)
-A rewind or Re-Fly restores stock state only. Four limits follow from that, stated for the
+A rewind or Re-Fly restores stock state only, except for a mod with an adapter: SCANsat's maps come
+back on their dates (`ModProgressKeeper`, `IModProgressAdapter`; design
+`docs/parsek-game-actions-and-resources-recorder-design.md` 3.16). For every other mod four limits follow from that, stated for the
 player in the user guide ("Other Mods and Rewinds"); none is fixable inside Parsek (replay-theory
 audit 2026-11-04, tensions T3-T5, `docs/dev/research/replay-theory-audit-2026-11-04.md`):
 
@@ -81,11 +83,17 @@ and KSC Switcher 2.2.0.0 on the `modded-sites` install, lanes KKS-1 and KSW-1). 
   event Parsek could record.
 
 ## Part mods to support next, and KIS
-The owner's ranked list of popular part mods to support next (paused 2026-12-16) and the per-mod
+The owner's ranked list of popular part mods to support next (resumed 2026-12-21) and the per-mod
 gaps are in `docs/dev/plans/part-mod-support-priority.md` (todo PART-MOD-SUPPORT-PRIORITY).
 
 **KIS: not supported** (owner ruling 2026-12-16: "we will stay close to the stock systems, so KIS
 we will not support"). Stock inventories and EVA construction cover what KIS did.
+
+**Left out** (owner, 2026-12-16; not tested, nothing built): Kerbalism, Realism Overhaul / RP-1, KSP
+Interstellar Extended and BDArmory. **Life support mods** (TAC LS, USI-LS, Snacks) are only noted:
+nothing is built for them, and their supply timers live in the mod's own save data, so a rewind puts
+those timers back to the rewind point (user guide, Other Mods and Rewinds). The reasons are in
+section 5 of the plan above.
 
 ## Physics range mods (PhysicsRangeExtender and the like) - ghost map vessels
 
@@ -113,12 +121,12 @@ Strategia completely replaces the stock strategy system. StrategiesModule tracks
 ## Contract Configurator
 Contract Configurator adds custom contract types with complex parameters. Parsek captures contract ConfigNode snapshots at accept time. CC contracts may not round-trip correctly if CC version changes between capture and restore.
 
-**Status:** Untested. Contract state patching (Task 33) is scaffolded but not implemented, partly due to CC compatibility concerns.
+**Status:** Untested in game. Contract state is rebuilt after a rewind from its saved node (`KspStatePatcher.PatchContractsCore`), and `Patches/ContractConfiguratorPatches.cs` marks this mod's own accept button; never flown. Known limit: a pack's contract that counts vessels may count a ghost (user guide, Other Mods and Rewinds).
 
 ## Better Time Warp (BetterTimeWarpContinued)
 Better Time Warp raises KSP's warp ceiling by swapping the `TimeWarp.fetch.warpRates` / `physicsWarpRates` rate tables and overriding every body's `timeWarpAltitudeLimits`. It uses no Harmony patches and never programmatically drives warp or time; Parsek never patches `TimeWarp` either, so there is no patch collision.
 
-Parsek reads warp state in only two safe ways: value-threshold comparisons (`ShouldSuppressVisualFx` at >10×, `ShouldSuppressGhosts` at >50×, map-reseed at >1×), which stay correct at any rate the mod unlocks (higher rates simply suppress ghost FX/meshes more, as intended); and index/`>0` checks (`CurrentRateIndex`, `SetRate(0)`, save-and-restore `SetRate(index)` in time-jump / rewind), which are unaffected because the mod preserves the 8-rails / 4-physics index structure. There are no hardcoded rate tables or "max = 100000×" assumptions in the runtime.
+Parsek reads warp state in only two safe ways: value-threshold comparisons (one-off effects stop above 10x, ghost meshes hide above 50x or, for up to 3 near ones, above 100x, engine flames and reentry fire never stop, `WarpThresholds` in `Config/ParsekConfig.cs`; map-reseed above 1x; while watching, `WatchWarpCap` holds 100x in some stretches), which stay correct at any rate the mod unlocks; and index/`>0` checks (`CurrentRateIndex`, `SetRate(0)`, save-and-restore `SetRate(index)` in time-jump / rewind), which are unaffected because the mod preserves the 8-rails / 4-physics index structure. There are no hardcoded rate tables or "max = 100000x" assumptions in the runtime.
 
 The one concrete interaction was benign: `FlightRecorder.ComputeApproachAltitude` uses `body.timeWarpAltitudeLimits[4]` as the airless-body recording-split threshold, and Better Time Warp zeroes that index at `MainMenu` startup, which forced Parsek's radius fallback. `StockWarpAltitudeLimits` now snapshots each body's stock array on `PSystemManager.OnPSystemReady` (during the `PSystemSpawn` phase, before the mod's `MainMenu` override) so the split altitude keeps its stock value. The snapshot is fail-safe: if it never runs, the cache is empty and behavior is identical to before (live array → radius fallback).
 
@@ -142,7 +150,7 @@ VAB looks (todo REALCHUTE-VAB-LOOKS). A part with a texture library (RealChute's
 
 Known gaps. Nyan mode is not reproduced. Live RealChute reparents a library model unturned in the Unity world, so the real root keeps a share of its parent's unevenness (up to the MODEL scale's ratio: 8% for RC.cone.double's main canopy, 15% for its drogue) that depends on how the part faces in the world at flight start; the ghost draws the even size. A swapped library canopy rests with its up down the part (its root takes the old canopy's turn and the canopy is turned again inside it), so on an upright fall RealChute's first aim has no roll of its own and the cluster's clock position comes from the fall's angle of attack or the noise, on both sides (logged `RealChute canopy aim seed: ... roll=undefined`). RealChute's Perlin canopy noise and the smoothing of its forced tilt are not reproduced, and the forced tilt is read live from the canopy's position rather than frozen at the first deploy as RealChute's cached vector is. On a flight-scene load RealChute resets a staged canopy to STOWED until its next update re-deploys it (ABANDONED-STAGE-REALCHUTE-LOADED's known limit), so a recording running across such a load can carry a repack-and-deploy pair for an open canopy. No sound.
 
-**Status:** Field and clip semantics read from RealChute's source (v1.4.10.1: `Parachute.cs`, `RealChuteModule.cs`, `ProceduralChute.cs`, `ChuteTemplate.cs`, `RCUtils.cs`). xUnit-proven (`RealChuteSupportTests`). xUnit-proven library looks (`RealChuteLibraryLooksTests`). In-game cells `RealChuteGhostVisual` (7, FLIGHT, every cell skips without RealChute; two of them pick non-default case, canopy and model ids and check the swapped canopy, its scale and the textures) are written but never flown. The harness install `modded-realchute` (modded-restock plus RealChute 1.4.10.1 with its stock patch) carries it, with two never-flown part parity lanes: PP-16-part-parity-realchute-air runs the in-game cells and photographs every canopy at semi and full in the air beside its ghosts (the sweep presses a canopy through RealChute's own `Parachute.PreDeploy()` by reflection, with the module staged past its arming and charge wait, and a full case raises that canopy's `deploymentAlt` so RealChute's own update deploys it; `PartParityRealChute`), PP-17-part-parity-realchute-stowed photographs the parts stowed in every skin. A real case part is authored with the canopy nodes of its part config, because RealChute loads no canopy from a bare module node, and each RealChute part whose `ProceduralChute` has SIZE nodes or a texture library (RealChute's own case parts and the stock chutes its patch converts) is authored the way the VAB saves a freshly placed one (`RealChuteEditorDefaults`: `initiated`, `originalSize` = the prefab model root scale, the config's `size`, the editor's default `caseId` and `CHUTE` `chuteID` / `modelID` / `typeID`), so the pictures compare its library looks and case size; authored bare, its case was scaled to zero in flight and the real side of every picture was empty (first flights at 9920ae7). The editor fills those ids by RealChute's own rules: `caseId` is `currentCase`'s index among ALL the library's cases (flight then reads it among the cases of the part's type), `chuteID` the texture named by `currentCanopies` (else 0), `modelID` the model named by `currentCanopyModels`, else the model one of whose `PARAMETERS` names the canopy's `parachuteName` (else 0), and `typeID` an ordinal match of `currentTypes` against `MAIN` / `DROGUE` / `DRAG` (so the shipped `Main, Drogue` reads 0).
+**Status:** Field and clip semantics read from RealChute's source (v1.4.10.1: `Parachute.cs`, `RealChuteModule.cs`, `ProceduralChute.cs`, `ChuteTemplate.cs`, `RCUtils.cs`). xUnit-proven (`RealChuteSupportTests`). xUnit-proven library looks (`RealChuteLibraryLooksTests`). In-game cells `RealChuteGhostVisual` (7, FLIGHT, every cell skips without RealChute; two of them pick non-default case, canopy and model ids and check the swapped canopy, its scale and the textures) passed 2026-12-21 (6 of 7; the patched stock chute cell skips with ReStock). The harness install `modded-realchute` (modded-restock plus RealChute 1.4.10.1 with its stock patch) carries it, with two part parity lanes, both flown 2026-12-21 (open canopies sit slightly off, todo REALCHUTE-OPEN-CANOPY-PARITY; a recorded flight with a real canopy is still owed): PP-16-part-parity-realchute-air runs the in-game cells and photographs every canopy at semi and full in the air beside its ghosts (the sweep presses a canopy through RealChute's own `Parachute.PreDeploy()` by reflection, with the module staged past its arming and charge wait, and a full case raises that canopy's `deploymentAlt` so RealChute's own update deploys it; `PartParityRealChute`), PP-17-part-parity-realchute-stowed photographs the parts stowed in every skin. A real case part is authored with the canopy nodes of its part config, because RealChute loads no canopy from a bare module node, and each RealChute part whose `ProceduralChute` has SIZE nodes or a texture library (RealChute's own case parts and the stock chutes its patch converts) is authored the way the VAB saves a freshly placed one (`RealChuteEditorDefaults`: `initiated`, `originalSize` = the prefab model root scale, the config's `size`, the editor's default `caseId` and `CHUTE` `chuteID` / `modelID` / `typeID`), so the pictures compare its library looks and case size; authored bare, its case was scaled to zero in flight and the real side of every picture was empty (first flights at 9920ae7). The editor fills those ids by RealChute's own rules: `caseId` is `currentCase`'s index among ALL the library's cases (flight then reads it among the cases of the part's type), `chuteID` the texture named by `currentCanopies` (else 0), `modelID` the model named by `currentCanopyModels`, else the model one of whose `PARAMETERS` names the canopy's `parachuteName` (else 0), and `typeID` an ordinal match of `currentTypes` against `MAIN` / `DROGUE` / `DRAG` (so the shipped `Main, Drogue` reads 0).
 
 ## TweakScale - resized parts
 Two mods carry the name and cannot be installed together: Lisias' TweakScale (facts from 2.4.8.9)
@@ -323,6 +331,28 @@ The garage side wall has two stock door animations and a stock cargo bay module 
 Known gaps. A neighbour attached with EVA construction during a recording grows no arm on that recording's ghost. With Kerbalism the greenhouse has no `PlanetaryModule`; its light alone is covered by code and was not tested.
 
 **Status:** xUnit-proven (`PlanetaryBasePartTests`, both recorders over stand-in modules). In-game cells `PlanetaryBaseParts` (6, FLIGHT, each skips without the mod) pass on the `modded-parts` install (lane PP-29, run `2026-12-22_2150`), and PP-28 (run `2026-12-22_2154`) finds no difference on the 68 stowed parts. The flexible corridor, which loads only with KAS, was not tested.
+
+## SCANsat - scanners that unfold and maps that follow the timeline
+Todos SCANSAT-SCANNERS-AND-MAPS and MOD-PROGRESS-RETURNS-ON-ITS-DATE, version 22.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. It needs ModuleManager and KSPTextureLoader 1.0.36 or newer; with an older one KSP does not load SCANsat at all. CKAN lists its licence as restricted and some models are all rights reserved: nothing of it is committed here.
+
+**Scanners.** Sixteen parts carry the module `SCANsat` with a clip (13 play one named `Deploy`, three older ones their own). The row in `ModPartModuleTable` is `startMarked` and `clipSpeedIsState`: the state is the direction the clip was last sent, falling back to `scanning` before anything played. `scanning` alone is wrong, because SCANsat clears it when the power runs out, leaves the dish out and tries again 30 physics frames later. A module without a clip is skipped. The resource scanners (`ModuleSCANresourceScanner`) do not move.
+
+**Maps.** SCANsat keeps, per body, a 360 x 180 grid with one bit per scanner type (1 to 256); scanning only sets bits, its reset button clears them. `ScanSatProgressAdapter` reads the grids by reflection and files the new cells of one type on one body as one `ModProgress` row, packed.
+- A row waits until a type gained 4 % of a body, so an active scan does not write a row per poll. A save, a scene change and a rewind file what is left at once.
+- Writing is add-only and marks the map for a redraw. A row can arrive one poll late, never early.
+- A reset with SCANsat's own button is filed too, dated: the map stays empty after it, and a rewind to before the reset shows the map again until the clock reaches it.
+- Maps a save already holds when Parsek first reads them are filed at that moment.
+- Rows are never joined together. A full map of one type on one body is at most 25 rows.
+- Discarding a flight at the merge question keeps its map, because the world is kept too; an undone Re-Fly that loads its rewind point loses it.
+- A row belongs to no flight: a satellite scans while the player is elsewhere, and SCANsat does not say which vessel found a cell. A Re-Fly of the scanner's launch therefore keeps the map.
+
+**A satellite Parsek spawns.** SCANsat learns of a scanner when its vessel loads. A recorded satellite that spawns at the end of its recording away from the player never does, so Parsek registers its running scanners (`RegisterRunningScanners`), and it goes on mapping. A replaying ghost never scans.
+
+**Looks.** 27 stowed cases photographed 2026-12-23 (`2026-12-23_0116`): shapes are exact on all; the altimetry sensor (`SCANsat.Scanner`) shades its small folded arm slightly differently on the replay, as does the bottom of `SCANsat.Scanner2`. No action (owner ruling 2026-11-30: similar is enough).
+
+If a new SCANsat version renames what Parsek reads, Parsek says so once in the log and leaves the maps alone.
+
+**Status:** xUnit-proven (`ScanSatTests`, `ModProgressTests`). In-game cells `ScanSatParts` (3, FLIGHT) and `ScanSatMaps` (1), each skips without the mod; lanes PP-46 and SCN-1 on the `modded-parts` install (green 2026-12-23: `2026-12-23_0134`, `2026-12-23_0138`).
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.

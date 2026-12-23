@@ -146,6 +146,20 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Appends a <see cref="GameActionType.ModProgress"/> row no flight made. No game-state
+        /// event, no reconcile and no recalculation, here or when the clock reaches the row
+        /// (<see cref="TryGetNextActionUTAfter"/> passes it over): the row moves no pool, and
+        /// a mapping satellite writes one every few minutes.
+        /// </summary>
+        internal static void AddUnownedModProgressRow(GameAction row)
+        {
+            kscSequenceCounter++;
+            row.Sequence = kscSequenceCounter;
+            LedgerHeldWindow.StampKscOriginRow(row, "AddUnownedModProgressRow");
+            Ledger.AddAction(row, LedgerRowWriter.StockApplied);
+        }
+
+        /// <summary>
         /// Converts one KSC event, sequences and stamps it, and appends it to the ledger.
         /// False (nothing added) when the event type produces no action.
         /// </summary>
@@ -893,7 +907,9 @@ namespace Parsek
                 || type == GameStateEventType.ScienceLabCredited
                 // A rescued kerbal is crew in the roster the moment he boards; a discard
                 // that reloads no quicksave keeps him aboard, so the ledger keeps the rescue.
-                || type == GameStateEventType.KerbalRescued;
+                || type == GameStateEventType.KerbalRescued
+                // Another mod's own save data keeps a find across such a discard.
+                || type == GameStateEventType.ModProgressMade;
         }
 
         /// <summary>

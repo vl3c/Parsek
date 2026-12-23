@@ -475,6 +475,9 @@ namespace Parsek
                     "Restored-world tick threw " + ex.GetType().Name + ": " + ex.Message, 5.0);
             }
 
+            // Other mods' own progress (a SCANsat map) back on its dates; never throws.
+            ModProgressKeeper.Tick(currentUT, ReadUnityRealtimeSinceStartupCore());
+
             // One static read per frame; the fallback runs only when an OnLoad commit left its
             // KSP patch to a load walk that did not run (ONLOAD-COMMIT-WALK-PATCHES-THE-FUTURE).
             if (LedgerOrchestrator.IsLoadCommitPatchOwed)
@@ -581,6 +584,9 @@ namespace Parsek
 
                 // A just-spawned miner whose drills stock switched off before it settled.
                 SpawnedHarvesterRestore.CarryIntoSavedFlightState("OnSave");
+
+                // Before the ledger is written: this save holds the mod's progress up to now.
+                ModProgressKeeper.Flush("save");
 
                 // Diagnostic: detect if HighLogic.SaveFolder changed since this scenario loaded.
                 // Under normal KSP flow OnSave fires before the folder changes, but if it doesn't,
@@ -1181,6 +1187,7 @@ namespace Parsek
             GroundScienceClusterRestore.OnScenarioLoad(
                 newSaveSession, restoredWorldLoad || DiscardReFlyLoadIntent.IsArmed);
             ParsekRemovalContractGuard.ResetForLoad();
+            ModProgressKeeper.OnScenarioLoad();
             // The crew audit runs after every restored-world load, the Discard Re-fly's included;
             // one still waiting from the last load runs in this scene unless this load is cold
             // (a new save session or a save-file load: the world is not the restored one).
