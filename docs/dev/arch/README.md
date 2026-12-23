@@ -860,28 +860,29 @@ for instructions, and the leaks of the headless ones (`*`):
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
 | RaceExport | 17 | 12% | 6% | 6% | 1,384 | 2% | 1% |  |
+| RaceCore * | 271 | 1% | 0% | 1% | 11,749 | 2% | 0% | 0 |
 | Core * | 316 | 5% | 2% | 3% | 15,865 | 6% | 2% | 14 |
-| LogIO | 300 | 9% | 6% | 3% | 11,050 | 14% | 9% |  |
-| RaceWorld | 222 | 14% | 9% | 5% | 11,416 | 15% | 8% |  |
+| LogIO | 300 | 9% | 6% | 3% | 11,056 | 14% | 9% |  |
 | Trajectory * | 377 | 17% | 13% | 3% | 27,298 | 19% | 8% | 80 |
-| Missions * | 1,387 | 10% | 4% | 6% | 125,394 | 21% | 4% | 174 |
+| Missions * | 1,396 | 10% | 4% | 6% | 126,854 | 21% | 4% | 174 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,617 | 25% | 0% | 5 |
+| Reaim * | 477 | 10% | 5% | 5% | 34,076 | 30% | 15% | 60 |
 | GameActions | 2,877 | 19% | 9% | 10% | 202,059 | 31% | 16% |  |
-| Logistics | 1,538 | 17% | 6% | 11% | 139,901 | 31% | 10% |  |
-| Reaim * | 450 | 10% | 6% | 5% | 32,560 | 31% | 16% | 60 |
+| Logistics | 1,538 | 17% | 6% | 11% | 139,902 | 31% | 10% |  |
 | Recording | 4,589 | 21% | 14% | 7% | 360,942 | 31% | 19% |  |
+| RaceWorld | 263 | 26% | 20% | 6% | 14,088 | 31% | 23% |  |
 | SwitchIntent | 94 | 26% | 5% | 20% | 9,073 | 32% | 1% |  |
-| MapRender | 846 | 15% | 7% | 9% | 35,475 | 34% | 19% |  |
+| MapRender | 846 | 15% | 7% | 9% | 35,478 | 34% | 19% |  |
 | Rewind | 1,393 | 20% | 8% | 12% | 121,896 | 34% | 12% |  |
 | Crew | 372 | 23% | 17% | 6% | 30,168 | 37% | 21% |  |
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
 | Display | 381 | 23% | 19% | 5% | 33,772 | 48% | 42% |  |
-| UI | 2,446 | 35% | 23% | 13% | 136,821 | 56% | 41% |  |
-| Ghost | 4,496 | 34% | 25% | 9% | 347,714 | 56% | 45% |  |
-| Controllers | 5,283 | 42% | 28% | 13% | 389,063 | 63% | 47% |  |
+| UI | 2,446 | 35% | 23% | 13% | 136,835 | 56% | 41% |  |
+| Ghost | 4,508 | 33% | 24% | 9% | 348,242 | 56% | 45% |  |
+| Controllers | 5,295 | 42% | 28% | 13% | 389,665 | 63% | 47% |  |
 | Config | 126 | 36% | 16% | 20% | 4,050 | 65% | 13% |  |
-| Patches | 1,282 | 66% | 49% | 17% | 57,202 | 80% | 65% |  |
-At the pin: 333 leaks in 151 methods, 39 seam calls.
+| Patches | 1,287 | 66% | 49% | 17% | 57,350 | 80% | 65% |  |
+At the pin: 333 leaks in 151 methods, 51 seam calls.
 The live things leaked to most: `CelestialBody` 59, `UnityEngine.Object` 53, `Orbit` 51, `Vessel` 23, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
 **What is declared, and why.** The choice reads each module's description
