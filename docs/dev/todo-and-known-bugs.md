@@ -143,6 +143,23 @@ under the refused save's folder, so its next save lands there. A player's refuse
 menu, where no game runs. Fix: the seam's `LoadGame` puts the old folder back when the start is refused. No
 committed lane loads a refused save while a game runs.
 
+## EDITOR-LOAD-FREEZE-SITES-3: KSP froze once while opening the VAB in a race save [FILED 2026-12-23, seen once, cause unknown; OPEN]
+
+- Seen: `2026-12-23_0636_SITES-3-launch-rules`, KILLED on the step budget (build 6c68fcfaf, stock-tree copy 2, two
+  other games flying). The first `GoToEditor` of the lane never answered: the game wrote nothing for 178 s and the
+  harness killed it. No exception, no error line, no crash folder, no Windows hang event.
+- Where: after stock's `HighlightingSystem : Framebuffer depth data is not available` warning and before
+  `[UiApp] Awake: EngineersReport`. The same build passed that gap in 3 ms on each of SITES-1's four editor loads
+  minutes earlier, and neither green run logs a Parsek line in it. Parsek's race sync starts later (`[RaceSync] own mirror`).
+- Not seen again: 13 editor loads on b583515ce the same day (SITES-3 three times, SITES-1 once), one flight beside two
+  other games with 2.2 GB of RAM free. A watcher stood by to dump the thread stacks; run it beside SITES-3 again
+  when the lane flies next.
+- Two of those SITES-3 flights logged stock's `[AlarmClockUIAddPane]: There are no alarm types loaded` and a
+  NullReferenceException while the toolbar apps started, the step after the point where the frozen run stopped.
+  Stock says so while no `AlarmClockScenario` runs yet. Both flights went on; no link shown.
+- Not known: whether stock, Parsek or the machine stood still. KSP.log ends about 60 lines before Player.log, which
+  has the real end.
+
 ## HARNESS-LANE-BOOT-COST: every lane pays about 60 s outside its own work [FILED 2026-12-21; three parts built and flown 2026-12-22, no tier uses the shared boot yet; test harness, medium]
 
 - Measured (December 2026 runs): KSP boot 31 s, each verifier `dotnet test` 18 s, an injected or ledger-seeded lane 15 to 19 s more before launch.
