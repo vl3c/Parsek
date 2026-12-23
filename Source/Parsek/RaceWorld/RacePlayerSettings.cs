@@ -154,7 +154,7 @@ namespace Parsek
 
         private static string OwnDirectory(RaceSession session)
         {
-            return RacePlayerFolders.DirectoryName + "/" + session.Link.PlayerId;
+            return RacePaths.SharedPlayers + "/" + session.Link.PlayerId;
         }
 
         /// <summary>
@@ -222,8 +222,9 @@ namespace Parsek
                 reason = RaceSetupReasons.With(RaceSetupReasons.Frozen, reason);
             else
             {
-                reason = RaceNames.Check(typedName, out name);
-                if (reason != null)
+                reason = RaceNames.CheckPlayer(typedName, out name);
+                // A name from before it was reserved stays until its player changes it.
+                if (reason != null && !(reason == RaceNames.Reserved && name == wasName))
                     reason = RaceSetupReasons.DisplayNamePrefix + reason;
                 else if (look < 0 || look >= RaceSlots.LookCount)
                     reason = RaceSetupReasons.LookInvalid;
@@ -301,7 +302,8 @@ namespace Parsek
                     return LocalNewer;
                 if (reason.StartsWith(RaceReadReasons.IoPrefix, StringComparison.Ordinal))
                     return RaceSetupReasons.With(LocalNotWritten, reason);
-                local = session.Local != null ? session.Local.Copy() : new RaceLocal { Look = -1 };
+                local = session.Local != null ? session.Local.Copy()
+                    : new RaceLocal { Look = -1, LastStandingDigest = RaceSync.DigestNotKnown };
             }
             local.DisplayName = local.DisplayName ?? session.DisplayName;
             if (local.Look < 0)

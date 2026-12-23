@@ -100,7 +100,7 @@ namespace Parsek.Tests
 
         private static PublicState Snapshot(params string[] sharedFlights)
         {
-            PublicStateResult result = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree).Snapshot(sharedFlights);
+            PublicStateResult result = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, () => false).Snapshot(sharedFlights);
             Assert.Null(result.NotReadyReason);
             return result.Shared;
         }
@@ -154,7 +154,7 @@ namespace Parsek.Tests
             Assert.Equal(41.5, state.FrontierUT);
             PublicRecording later = state.Recordings[0];
             Assert.Equal("t1 30 41.5 Lander " + Hash + " 2 4",
-                string.Join(" ", later.TreeId, later.StartUT, later.EndUT, later.VesselName, later.PrecHash, later.Format, later.Generation));
+                FormattableString.Invariant($"{later.TreeId} {later.StartUT} {later.EndUT} {later.VesselName} {later.PrecHash} {later.Format} {later.Generation}"));
 
             PublicTree shared = Assert.Single(state.Trees);
             Assert.Equal("Tree t1", shared.Name);
@@ -233,7 +233,7 @@ namespace Parsek.Tests
         {
             AddTree("t1", Rec("a"));
             Scenario(new ReFlySessionMarker { SessionId = "s", TreeId = "t1", ActiveReFlyRecordingId = "x", OriginChildRecordingId = "a" });
-            PublicStateResult result = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree).Snapshot(null);
+            PublicStateResult result = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, () => false).Snapshot(null);
             Assert.Null(result.Shared);
             Assert.Equal("re-fly", result.NotReadyReason);
         }
@@ -1099,7 +1099,7 @@ namespace Parsek.Tests
                 File.Move(hidden, hidden + ".away");
 
                 var index = new OwnMirrorIndex();
-                var source = new RaceExportSource(index, PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree);
+                var source = new RaceExportSource(index, PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, () => false);
                 Assert.All(source.Snapshot(null).Shared.Recordings, r => Assert.Null(r.PrecName ?? r.GhostName));
                 Assert.All(source.Snapshot(null).Shared.Trees, t => Assert.DoesNotContain("PROOFS", Text(t)));
                 var files = new List<string>();
@@ -1327,7 +1327,7 @@ namespace Parsek.Tests
             own.GhostVisualSnapshot = Walk("Ray Kerman");
             own.GhostVisualSnapshot.SetValue("type", "Ship");
             AddTree("t1", pod, part, own).TreeName = pod.VesselName + " #2";
-            PublicState state = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree) { Localize = (tag, args) => StockText(rescueShip, mark, tag, args) }
+            PublicState state = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, () => false) { Localize = (tag, args) => StockText(rescueShip, mark, tag, args) }
                 .Snapshot(null).Shared;
             Func<string, string> nameOf = id => state.Recordings.Single(r => r.Id == id).VesselName;
             Assert.Equal(ship("Kerbal", "Shipwreck"), nameOf("pod"));
@@ -1553,7 +1553,7 @@ namespace Parsek.Tests
 
         private static RaceExportSource Source()
         {
-            return new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree);
+            return new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, () => false);
         }
 
         /// <summary>What tells playing on from a look (design 7.5).</summary>
@@ -1653,7 +1653,7 @@ namespace Parsek.Tests
         public void TheLargestCareer_CostsLittle()
         {
             LoadCareer(false);
-            var source = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree);
+            var source = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, () => false);
             PublicState state = source.Snapshot(null).Shared;
             var watch = Stopwatch.StartNew();
             const int Rounds = 5;

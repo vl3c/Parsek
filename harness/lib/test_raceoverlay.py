@@ -187,6 +187,40 @@ class StageTests(unittest.TestCase):
                 self._write(chained, "persistent.sfs", text)
                 self.assertFalse(self._stage()[0])
 
+    def test_a_refused_load_is_told_from_one_that_changed_the_save(self):
+        os.remove(os.path.join(self.template, "Parsek", "Recordings", "a.prec"))
+        spec = {"fixture": {"saveTemplate": self.template, "race": {"sharedFolder": "empty"},
+                            "raceOverlay": FIXTURE["raceOverlay"]}}
+        step = {"harness": "raceSave", "args": {"op": "unchanged", "save": "${runSave}"}}
+
+        def check():
+            return run.run_harness_step(step, 3, "0004", self.instance, self.logger, spec=spec)
+
+        _, save = self._stage()
+        self.assertTrue(check()["met"], check())
+        # Stock's Load button writes the rest of the save anew, with its own line ends.
+        own = self._read(save, "persistent.sfs")
+        self._write(save, "persistent.sfs", "\ufeff" + own.replace("GAME\n{\n", "GAME\n{\n\tseed = 1\n", 1)
+                    .replace("\n", "\r\n"))
+        self.assertTrue(check()["met"], check())
+        for rel, text, named in (
+                ("persistent.sfs", own.replace("siteSlot = 1", "siteSlot = 2"), "ParsekRaceScenario"),
+                ("persistent.sfs", SAVE, "ParsekRaceScenario"),
+                ("Parsek/Race/race.cfg", "raceId = r2\n", "Parsek/Race/race.cfg"),
+                ("Parsek/Race/local.cfg", None, "Parsek/Race/local.cfg"),
+                ("Parsek/Race/own/mirror.cfg", "x\n", "Parsek/Race/own/mirror.cfg"),
+                ("Parsek/Recordings/b.prec", "x\n", "Parsek/Recordings/b.prec")):
+            with self.subTest(rel=rel, named=named):
+                _, save = self._stage()
+                if text is None:
+                    os.remove(os.path.join(save, *rel.split("/")))
+                else:
+                    self._write(save, rel, text)
+                row = check()
+                self.assertEqual((False, hlib.HARNESS_STEP_INVALID_SUBKIND), (row["met"], row["subkind"]))
+                self.assertIn("the game changed", row["reason"])
+                self.assertIn(named, row["reason"])
+
     def test_a_plain_lane_is_untouched(self):
         for race in (False, True):
             ok, save = self._stage(overlay=False, race=race)
@@ -233,8 +267,11 @@ class CommittedCorpusTests(unittest.TestCase):
             declared = ro.declared_race_overlay(committed.get("fixture"))
             if declared is not None:
                 with self.subTest(spec=committed.get("id")):
-                    self.assertTrue(os.path.isdir(os.path.join(
-                        run.RACE_OVERLAYS_DIR, declared[0], "slot%d" % declared[1])))
+                    folder = os.path.join(run.RACE_OVERLAYS_DIR, declared[0], "slot%d" % declared[1])
+                    with open(os.path.join(folder, ro.RACE_OVERLAY_NODE_FILE), encoding="utf-8") as fh:
+                        self.assertTrue(ro.read_race_node(fh.read(), declared[1]))
+                    with open(os.path.join(folder, "Race", ro.RACE_LOCAL_FILE), encoding="utf-8") as fh:
+                        self.assertEqual(1, ro.resolve_shared_folder(fh.read(), "D:/x/rs/0")[1])
 
 
 if __name__ == "__main__":

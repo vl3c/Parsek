@@ -86,10 +86,14 @@ namespace Parsek.Tests.Logistics
             }
         }
 
+        /// <summary>A whole run whose every stop has room for all of its cargo.</summary>
+        private static RouteRunForecast WithRoomEverywhere(Route route) =>
+            RouteRunCargo.NewRun(route).Forecast(0, null);
+
         private static RoutePickupSourceGate.GateResult Run(Route route, FakeResolver resolver)
         {
             bool built = RoutePickupSourceGate.TryBuildSourceGroups(
-                route, resolver.Resolve, out var groups, out string unresolved);
+                route, WithRoomEverywhere(route), resolver.Resolve, out var groups, out string unresolved);
             Assert.True(built, "expected all pickup endpoints to resolve; unresolved=" + unresolved);
             return RoutePickupSourceGate.Evaluate(groups);
         }
@@ -224,7 +228,7 @@ namespace Parsek.Tests.Logistics
             resolver.Resolved[30u] = (30u, "Station", new Dictionary<string, double> { { "Ore", 999.0 } }, null);
 
             bool built = RoutePickupSourceGate.TryBuildSourceGroups(
-                route, resolver.Resolve, out var groups, out _);
+                route, WithRoomEverywhere(route), resolver.Resolve, out var groups, out _);
 
             Assert.True(built);
             Assert.Single(groups);
@@ -278,7 +282,7 @@ namespace Parsek.Tests.Logistics
             // No pickup endpoints registered at all.
 
             bool built = RoutePickupSourceGate.TryBuildSourceGroups(
-                route, resolver.Resolve, out var groups, out string unresolved);
+                route, WithRoomEverywhere(route), resolver.Resolve, out var groups, out string unresolved);
 
             Assert.True(built);
             Assert.Empty(groups);
@@ -293,12 +297,12 @@ namespace Parsek.Tests.Logistics
             var resolver = new FakeResolver();
 
             bool builtNull = RoutePickupSourceGate.TryBuildSourceGroups(
-                new Route { Stops = null }, resolver.Resolve, out var gNull, out _);
+                new Route { Stops = null }, WithRoomEverywhere(new Route { Stops = null }), resolver.Resolve, out var gNull, out _);
             Assert.True(builtNull);
             Assert.Empty(gNull);
 
             bool builtEmpty = RoutePickupSourceGate.TryBuildSourceGroups(
-                RouteWithStops(), resolver.Resolve, out var gEmpty, out _);
+                RouteWithStops(), WithRoomEverywhere(RouteWithStops()), resolver.Resolve, out var gEmpty, out _);
             Assert.True(builtEmpty);
             Assert.Empty(gEmpty);
         }
@@ -315,7 +319,7 @@ namespace Parsek.Tests.Logistics
             var resolver = new FakeResolver(); // pid 99 not registered -> miss
 
             bool built = RoutePickupSourceGate.TryBuildSourceGroups(
-                route, resolver.Resolve, out _, out string unresolved);
+                route, WithRoomEverywhere(route), resolver.Resolve, out _, out string unresolved);
 
             Assert.False(built);
             Assert.Equal("pid-miss", unresolved);
@@ -371,112 +375,31 @@ namespace Parsek.Tests.Logistics
             Assert.True(Run(route, resolver).Covered);
         }
 
-        // ---- B3 escrow reservation builder ----------------------------------
+        // ---- the later stops' room -------------------------------------------
 
-        // catches (B3): the reservation builder NOT keying on the same resolved pid
-        // the gate nets on, or NOT summing same-pid windows. The reserve list must
-        // carry one entry per resolved pid with the SUMMED per-resource amount, so
-        // reserve(pid) == sum-of-per-window-releases(pid).
-        [Fact]
-        public void Reservations_KeyOnResolvedPid_SumSamePidWindows()
-        {
-            // Source A (pid 10) one window 100 Ore; source B (pid 20) two same-pid
-            // windows 200 + 50 Ore -> summed 250 against pid 20.
-            var route = RouteWithStops(
-                PickupStop(10u, 100.0, new Dictionary<string, double> { { "Ore", 100.0 } }),
-                PickupStop(20u, 200.0, new Dictionary<string, double> { { "Ore", 200.0 } }),
-                PickupStop(20u, 300.0, new Dictionary<string, double> { { "Ore", 50.0 } }));
-            var resolver = new FakeResolver();
-            resolver.Resolved[10u] = (10u, "Depot A", new Dictionary<string, double>(), null);
-            resolver.Resolved[20u] = (20u, "Depot B", new Dictionary<string, double>(), null);
-
-            bool built = RoutePickupSourceGate.TryBuildReservations(
-                route, resolver.Resolve, out var reservations, out string unresolved);
-
-            Assert.True(built, "unresolved=" + unresolved);
-            Assert.Equal(2, reservations.Count);
-
-            var a = reservations.Find(r => r.ResolvedPid == 10u);
-            Assert.NotNull(a);
-            Assert.Equal(100.0, a.SummedResourceManifest["Ore"], 6);
-
-            var b = reservations.Find(r => r.ResolvedPid == 20u);
-            Assert.NotNull(b);
-            Assert.Equal(250.0, b.SummedResourceManifest["Ore"], 6); // 200 + 50 summed
-        }
-
-        // catches (B3): an inventory-only / delivery-only route building a spurious
-        // resource reservation. The resource escrow is the primary B3 deliverable;
-        // an inventory-only pickup window contributes NO resource reservation (the
-        // inventory escrow is the deferred B3 seam, not wired).
-        [Fact]
-        public void Reservations_InventoryOnlyAndDeliveryOnly_ReserveNothing()
-        {
-            var inv = new List<InventoryPayloadItem> { new InventoryPayloadItem { IdentityHash = "hashA", Quantity = 1 } };
-            var route = RouteWithStops(
-                PickupStop(70u, 100.0, null, inv),                 // inventory-only pickup
-                DeliveryStop(80u, 200.0, new Dictionary<string, double> { { "Ore", 50.0 } })); // delivery-only
-            var resolver = new FakeResolver();
-            resolver.Resolved[70u] = (70u, "Bay", null, new Dictionary<string, int> { { "hashA", 1 } });
-
-            bool built = RoutePickupSourceGate.TryBuildReservations(
-                route, resolver.Resolve, out var reservations, out _);
-
-            Assert.True(built);
-            Assert.Empty(reservations); // no resource reservation
-        }
-
-        // catches (B3): an unresolved pickup source NOT short-circuiting the reserve
-        // build - a partial reservation set (some sources reserved, one missing)
-        // would leak. The builder must return false on the first unresolved source so
-        // the caller reserves NOTHING.
-        [Fact]
-        public void Reservations_UnresolvedSource_ReturnsFalse_NoPartialSet()
+        // catches: a pickup source held to the whole recorded load when the stops the
+        // cargo is for have less room (owner ruling 2026-12-23): the source holds 30, the
+        // recorded pickup is 100, the station has room for 30 more, so the route may fly.
+        // With room for 40 the source is 10 short.
+        [Theory]
+        [InlineData(30.0, true)]
+        [InlineData(40.0, false)]
+        public void SourceNeedsOnlyWhatTheLaterStopHasRoomFor(double stationRoom, bool covered)
         {
             var route = RouteWithStops(
                 PickupStop(10u, 100.0, new Dictionary<string, double> { { "Ore", 100.0 } }),
-                PickupStop(99u, 200.0, new Dictionary<string, double> { { "Ore", 200.0 } })); // 99 not in resolver
+                DeliveryStop(50u, 200.0, new Dictionary<string, double> { { "Ore", 100.0 } }));
             var resolver = new FakeResolver();
-            resolver.Resolved[10u] = (10u, "Depot A", new Dictionary<string, double>(), null);
+            resolver.Resolved[10u] = (10u, "Mine", new Dictionary<string, double> { { "Ore", 30.0 } }, null);
 
-            bool built = RoutePickupSourceGate.TryBuildReservations(
-                route, resolver.Resolve, out var reservations, out string unresolved);
+            RouteRunCargo cargo = RouteRunCargo.NewRun(route);
+            var room = new RouteRunRoom(
+                new[] { new[] { double.PositiveInfinity, stationRoom } }, new[] { 1, 2 }, 0);
+            Assert.True(RoutePickupSourceGate.TryBuildSourceGroups(
+                route, cargo.Forecast(0, room), resolver.Resolve, out var groups, out _));
 
-            Assert.False(built);
-            Assert.Equal("pid-miss", unresolved);
-        }
-
-        // catches (B3 C1): the un-fired-window filter NOT excluding an already-fired
-        // window. The re-establish-on-resume path builds reservations over ONLY the
-        // windows whose LastFiredCycleIndex < the resumed cycle index; a window that
-        // already debited+released this cycle must be EXCLUDED (re-reserving it would
-        // double the hold).
-        [Fact]
-        public void Reservations_UnfiredWindowFilter_ExcludesAlreadyFiredWindow()
-        {
-            // Two sources for cycle index 0; window A (pid 10) already fired this
-            // cycle (LastFiredCycleIndex == 0), window B (pid 20) has NOT (-1).
-            var stopA = PickupStop(10u, 100.0, new Dictionary<string, double> { { "Ore", 100.0 } });
-            stopA.LastFiredCycleIndex = 0;
-            var stopB = PickupStop(20u, 200.0, new Dictionary<string, double> { { "Ore", 200.0 } });
-            stopB.LastFiredCycleIndex = -1;
-            var route = RouteWithStops(stopA, stopB);
-            var resolver = new FakeResolver();
-            resolver.Resolved[10u] = (10u, "Depot A", new Dictionary<string, double>(), null);
-            resolver.Resolved[20u] = (20u, "Depot B", new Dictionary<string, double>(), null);
-
-            // Filter to un-fired windows of cycle 0 (LastFiredCycleIndex < 0).
-            bool built = RoutePickupSourceGate.TryBuildReservations(
-                route, resolver.Resolve,
-                stop => stop != null && stop.LastFiredCycleIndex < 0L,
-                out var reservations, out string unresolved);
-
-            Assert.True(built, "unresolved=" + unresolved);
-            // Only window B's source is rebuilt - window A (already fired) is excluded.
-            Assert.Single(reservations);
-            Assert.Equal(20u, reservations[0].ResolvedPid);
-            Assert.Equal(200.0, reservations[0].SummedResourceManifest["Ore"], 6);
-            Assert.Null(reservations.Find(r => r.ResolvedPid == 10u));
+            Assert.Equal(stationRoom, groups[0].SummedResourceManifest["Ore"], 9);
+            Assert.Equal(covered, RoutePickupSourceGate.Evaluate(groups).Covered);
         }
 
         // ---- M6 escrow-hold legibility: physical vs escrow short cause --------
@@ -515,7 +438,7 @@ namespace Parsek.Tests.Logistics
             Route route, EscrowFakeResolver resolver)
         {
             bool built = RoutePickupSourceGate.TryBuildSourceGroups(
-                route, resolver.Resolve, out var groups, out string unresolved);
+                route, WithRoomEverywhere(route), resolver.Resolve, out var groups, out string unresolved);
             Assert.True(built, "expected all pickup endpoints to resolve; unresolved=" + unresolved);
             return RoutePickupSourceGate.Evaluate(groups);
         }

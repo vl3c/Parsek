@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 namespace Parsek
 {
@@ -25,6 +27,59 @@ namespace Parsek
         internal static RaceSharedFolder Open(string path)
         {
             return RacePathRules.CheckRoot(path) ? new RaceSharedFolder(path) : null;
+        }
+
+        /// <summary>
+        /// Whether the folder stands, answered at once. Null for one on a network: Windows can hold that
+        /// question for many seconds when the other PC does not answer, and Parsek has no thread to ask it
+        /// on (design 15.9). A drive letter of a network folder is known from Windows' own table.
+        /// </summary>
+        internal static bool? IsThere(string path)
+        {
+            return IsThere(path, KindOfDrive);
+        }
+
+        /// <param name="kindOfDrive"><see cref="KindOfDrive"/>, or a test's own.</param>
+        internal static bool? IsThere(string path, Func<char, uint> kindOfDrive)
+        {
+            if (!RacePathRules.CheckRoot(path))
+                return false;
+            if (IsSeparator(path[0]) && path.Length > 1 && IsSeparator(path[1]))
+                return null;
+            if (!IsSeparator(path[0]))
+            {
+                switch (kindOfDrive(path[0]))
+                {
+                    case DriveNoRoot:
+                        return false;
+                    case DriveUnknown:
+                    case DriveRemote:
+                        return null;
+                }
+            }
+            return Directory.Exists(path);
+        }
+
+        // GetDriveTypeW's answers.
+        internal const uint DriveUnknown = 0, DriveNoRoot = 1, DriveFixed = 3, DriveRemote = 4;
+
+        /// <summary>
+        /// What Windows says this one letter is; <see cref="DriveNoRoot"/> for a letter nothing has. Not
+        /// <c>DriveInfo</c>: Mono's asks every drive of the PC for its format first, also those of a PC that
+        /// is off, and throws for a letter nothing has. Outside Windows no path has a letter.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static uint KindOfDrive(char letter)
+        {
+            return Environment.OSVersion.Platform == PlatformID.Win32NT ? GetDriveTypeW(letter + ":\\") : DriveFixed;
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern uint GetDriveTypeW(string root);
+
+        private static bool IsSeparator(char c)
+        {
+            return c == '/' || c == '\\';
         }
 
         public bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason)

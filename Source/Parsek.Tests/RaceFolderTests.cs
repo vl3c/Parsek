@@ -222,6 +222,49 @@ namespace Parsek.Tests
             new RaceFolder(null).RepairReplace("local.cfg");
         }
 
+        [Theory]
+        [InlineData("\\\\pc\\race", null)]
+        [InlineData("//pc/race", null)]
+        [InlineData("race", false)]
+        [InlineData("", false)]
+        [InlineData(null, false)]
+        public void AFolderOnANetworkIsNotAskedFor(string path, bool? expected)
+        {
+            Assert.Equal(expected, RaceSharedFolder.IsThere(path));
+        }
+
+        // GetDriveTypeW's numbers: 0 unknown, 1 no such drive, 2 a stick, 3 a disk, 4 a network folder.
+        [Theory]
+        [InlineData(0u, null)]
+        [InlineData(1u, false)]
+        [InlineData(2u, false)]
+        [InlineData(3u, false)]
+        [InlineData(4u, null)]
+        public void TheKindOfADriveIsAskedForItsLetterOnly(uint kind, bool? expected)
+        {
+            var asked = new List<char>();
+            Assert.Equal(expected, RaceSharedFolder.IsThere("Q:\\" + Path.GetFileName(root), letter =>
+            {
+                asked.Add(letter);
+                return kind;
+            }));
+            Assert.Equal(new[] { 'Q' }, asked);
+        }
+
+        [Fact]
+        public void NothingOfTheRaceAsksForEveryDrive()
+        {
+            foreach (string file in Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek", "RaceWorld"), "*.cs"))
+                Assert.False(SourceTextCache.ReadAllText(file).Contains("new DriveInfo"), Path.GetFileName(file));
+        }
+
+        [Fact]
+        public void AFolderOfThisPcIsAskedFor()
+        {
+            Assert.Equal(true, RaceSharedFolder.IsThere(root));
+            Assert.Equal(false, RaceSharedFolder.IsThere(Path.Combine(root, "gone")));
+        }
+
         private static byte[] InMemoryBytes(ConfigNode node)
         {
             return System.Text.Encoding.UTF8.GetBytes(Parsek.Tests.Generators.InMemoryRaceFolder.CfgText(node));

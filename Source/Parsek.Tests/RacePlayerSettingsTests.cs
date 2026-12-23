@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Parsek.Tests.Generators;
+using Parsek.Tests.Race.Sim;
 using Xunit;
 using static Parsek.Tests.Generators.InMemoryRaceFolder;
 
@@ -75,6 +76,28 @@ namespace Parsek.Tests
             Assert.True(next.Local.FirstImportDone);
         }
 
+        // catches: the line and Sync now going on about the folder that the scene began with.
+        [Fact]
+        public void ANewFolder_IsSharedInFromTheNextScene_AndSyncNowSaysSo()
+        {
+            var memory = new SyncMemory();
+            Action<RaceSession> start = s => s.StartSync(new FakePublicState(memory.Files),
+                new FakeRaceTransport(new FakeSyncedStore(SimSchedule.FromSeed(1)), "pc", own), memory, null, default(StandingGame), false, false);
+            Assert.False(session.FolderWaitsForNextScene);
+            start(session);
+            Assert.False(session.FolderWaitsForNextScene);
+            Assert.Null(SettingsRaceSection.WhyGreyed(session, SettingsRaceButton.SyncNow));
+            Assert.Null(Set("C:\\Sync\\Race"));
+            Assert.False(session.FolderWaitsForNextScene);
+            Assert.Null(Set(NewPath));
+            Assert.True(session.FolderWaitsForNextScene);
+            Assert.Equal(RaceSettingsText.NextScene, SettingsRaceSection.WhyGreyed(session, SettingsRaceButton.SyncNow));
+            Assert.Null(SettingsRaceSection.WhyGreyed(session, SettingsRaceButton.Check));
+            RaceSession next = RaceSession.Open(RaceSessionTests.Link(), own);
+            start(next);
+            Assert.False(next.FolderWaitsForNextScene);
+        }
+
         [Fact]
         public void TheSamePathAgain_IsNoChange()
         {
@@ -97,6 +120,8 @@ namespace Parsek.Tests
             RaceSession next = RaceSession.Open(RaceSessionTests.Link(), own);
             Assert.Equal("Vera", next.Local.DisplayName);
             Assert.Equal(1, next.Local.Look);
+            // They may have shared before: an own mirror that is empty waits for the folder.
+            Assert.Equal(RaceSync.DigestNotKnown, next.Local.LastStandingDigest);
         }
 
         [Fact]
@@ -184,6 +209,7 @@ namespace Parsek.Tests
             local.AddNode("SHOW").AddValue("flags", "True");
             ConfigNode told = local.AddNode("TOLD");
             told.AddNode("ROW").AddValue("id", "Mun/Landing");
+            local.AddNode("MOVED").AddValue("siteSlot", "3");
             own.With("local.cfg", local);
             // The exchange notes this after the session has read the file.
             local.AddValue("lastStandingDigest", "abc");
@@ -203,7 +229,8 @@ namespace Parsek.Tests
             Assert.Equal("7", back.GetValue("somethingNew"));
             Assert.Equal("Mun/Landing", back.GetNode("TOLD").GetNode("ROW").GetValue("id"));
             Assert.Equal(6, back.values.Count);
-            Assert.Equal(2, back.nodes.Count);
+            Assert.Equal("3", back.GetNode("MOVED").GetValue("siteSlot"));
+            Assert.Equal(3, back.nodes.Count);
         }
 
         [Fact]
@@ -414,6 +441,22 @@ namespace Parsek.Tests
             Assert.Empty(own.Writes);
         }
 
+        /// <summary>A name from before it was reserved: shown as it stands, and no reason to refuse a color.</summary>
+        [Fact]
+        public void APlayerCalledGhost_KeepsHisName_UntilHeChangesIt()
+        {
+            ConfigNode local = LocalCfg();
+            local.SetValue("displayName", "Ghost");
+            own.With("local.cfg", local);
+            RaceSession open = RaceSession.Open(RaceSessionTests.Link(), own);
+            Assert.Equal("Ghost", open.DisplayName);
+            Assert.Null(SetPlayer("Ghost", 3, open));
+            Assert.Equal(3, open.Look);
+            Assert.Equal("display-name-reserved", SetPlayer("ghost", 3, open));
+            Assert.Null(SetPlayer("Vera", 3, open));
+            Assert.Equal("display-name-reserved", SetPlayer("Ghost", 3, open));
+        }
+
         [Fact]
         public void NameAndLookRefusals()
         {
@@ -421,6 +464,8 @@ namespace Parsek.Tests
             // Ana had look 0 first, so Bob is drawn in the first free one: his own Settings say so too.
             shared.WithPlayer(PlayerCfg(PlayerId('b'), "Bob", 0, 1, "2026-12-22T18:40:00Z"));
             Assert.Equal("display-name-empty", SetPlayer(" ", 1));
+            Assert.Equal("display-name-too-long", SetPlayer("Anastasia", 1));
+            Assert.Equal("display-name-reserved", SetPlayer("Ghost", 1));
             Assert.Equal("look-invalid", SetPlayer("Vera", 4));
             Assert.Equal("look-invalid", SetPlayer("Vera", -1));
             Assert.Equal("display-name-taken", SetPlayer("ANA", 1));

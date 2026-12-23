@@ -3,14 +3,6 @@ using System.Collections.Generic;
 
 namespace Parsek
 {
-    /// <summary>A standing that was in effect until one of its files stayed wrong.</summary>
-    internal struct WithdrawnStanding
-    {
-        /// <summary>Of its own bytes: others under the number are judged anew.</summary>
-        internal string Proof;
-        internal RivalFile File;
-    }
-
     /// <summary>What <see cref="RivalImport"/> knows of one rival for as long as the game stays in the save.</summary>
     internal sealed class RivalState
     {
@@ -39,19 +31,33 @@ namespace Parsek
         internal readonly HashSet<int> Cached = new HashSet<int>();
         /// <summary>The flights' and tree files in the cache. A file gets its name there only with the right bytes.</summary>
         internal readonly HashSet<string> Here = new HashSet<string>(StringComparer.Ordinal);
-        /// <summary>Those whose bytes were found right in this visit: a disk or another program can have damaged one since it was copied.</summary>
-        internal readonly HashSet<string> Proven = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>
+        /// Those whose bytes were found right in this visit, and by which proof: a disk or another program can have damaged one
+        /// since it was copied.
+        /// </summary>
+        internal readonly Dictionary<string, string> Proven = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>Standings older than <see cref="Shared"/> that are stamped after the end too.</summary>
         internal readonly HashSet<int> AfterEnd = new HashSet<int>();
-        /// <summary>The proof of the bytes that were refused, by the standing's number.</summary>
-        internal readonly Dictionary<int, string> Refused = new Dictionary<int, string>();
-        /// <summary>Standings that are not in effect because of a file they name, until that file proves right.</summary>
-        internal readonly Dictionary<int, WithdrawnStanding> Withdrawn = new Dictionary<int, WithdrawnStanding>();
+        /// <summary>What was seen and refused of him, on this PC and in every visit. Null until the cache was read.</summary>
+        internal WitnessLog Witness;
+        /// <summary>What <c>witness.cfg</c> says; null when there is none, or not all of it was read.</summary>
+        internal string WitnessText;
+        /// <summary>It is there and could not be read now, so nobody knows what was refused before.</summary>
+        internal bool IsWitnessUnread;
+        /// <summary>Standings that came into effect since the receipts of the others were last looked at.</summary>
+        internal readonly HashSet<int> Fresh = new HashSet<int>();
+        /// <summary>Standings whose shared file was found as it should be in this visit.</summary>
+        internal readonly HashSet<int> Right = new HashSet<int>();
+        /// <summary>Refused standings that had their turn to be looked at again; it begins anew when all that the walk comes by had.</summary>
+        internal readonly HashSet<int> HadTurn = new HashSet<int>();
+        /// <summary>What <see cref="Shared"/> says of others, and this PC knows otherwise.</summary>
+        internal readonly List<string> Disagreements = new List<string>();
 
         /// <summary>What the opened tree files prove, by the name of the flight's file.</summary>
         internal readonly Dictionary<string, string> Proofs = new Dictionary<string, string>(StringComparer.Ordinal);
-        internal readonly HashSet<string> OpenedTrees = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>The tree files that were opened, and by which proof each was right then.</summary>
+        internal readonly Dictionary<string, string> OpenedTrees = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>Every file <see cref="Shared"/> names, which are the first <see cref="SharedFiles"/>, and then <see cref="BeforeEnd"/>.</summary>
         internal readonly List<RivalFile> Named = new List<RivalFile>();
         internal int SharedFiles;
@@ -71,6 +77,12 @@ namespace Parsek
         /// <summary>Polls in a row in which something of this rival could not be read for a reason that is not in its files.</summary>
         internal int FailedPolls;
 
+        /// <summary>The standings of the cache that were read beside the two above, by number; null for one that does not read.</summary>
+        internal readonly Dictionary<int, Standing> Older = new Dictionary<int, Standing>();
+        /// <summary>Which files of the cache are kept, and the standings that this was worked out from.</summary>
+        internal KeepRule Kept;
+        internal string KeptOf;
+
         // ----- of one poll
 
         /// <summary>The first answers that are not in yet.</summary>
@@ -78,6 +90,10 @@ namespace Parsek
         internal bool Failed;
         /// <summary>A folder of this rival could not be listed.</summary>
         internal bool Unlisted;
+        /// <summary>One of them is there and still could not be.</summary>
+        internal bool ListFailed;
+        /// <summary>The rival has standings, and the file that says whose they are is not here yet.</summary>
+        internal bool IsWithoutRecord;
         /// <summary>The standings were gone through, as far as they could be read.</summary>
         internal bool Walked;
         /// <summary>As <see cref="Walked"/>, and what could not be read had its polls. Nothing more is waited for.</summary>
@@ -87,6 +103,13 @@ namespace Parsek
         internal readonly HashSet<string> Listed = new HashSet<string>(StringComparer.Ordinal);
         internal readonly HashSet<int> Tried = new HashSet<int>();
         internal readonly HashSet<string> Asked = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>The player has a folder.</summary>
+        internal bool IsThere;
+        /// <summary>How many refused standings were looked at again.</summary>
+        internal int Turns;
+        /// <summary>The standings of the cache whose shared file was read again.</summary>
+        internal readonly HashSet<int> Checked = new HashSet<int>();
+        internal bool IsChecking;
 
         internal RivalState(string playerId, string cacheDir)
         {
@@ -99,7 +122,9 @@ namespace Parsek
         internal void BeginPoll()
         {
             Unanswered = 0;
-            Failed = Unlisted = Walked = Settled = false;
+            Failed = Unlisted = ListFailed = IsWithoutRecord = Walked = Settled = IsThere = IsChecking = false;
+            Turns = 0;
+            Checked.Clear();
             Seqs = new List<int>();
             Listed.Clear();
             Tried.Clear();

@@ -18,11 +18,13 @@ namespace Parsek
         /// </summary>
         internal const int MaxOpenFiles = 64;
 
-        /// <summary>A file of a rival that did not have the right bytes, and in how many polls it had the same wrong ones.</summary>
+        /// <summary>A file of a rival that did not have the right bytes, and how often it had the same wrong ones.</summary>
         private sealed class WrongFile
         {
             internal string Bytes;
-            internal int Polls;
+            internal int Times;
+            /// <summary>The poll in which it was last counted.</summary>
+            internal DateTime CountedAt;
         }
 
         private readonly Dictionary<string, WrongFile> wrongFiles = new Dictionary<string, WrongFile>(StringComparer.Ordinal);
@@ -35,11 +37,12 @@ namespace Parsek
         private void PlanFiles(RivalState rival)
         {
             NameFiles(rival);
+            ForgetOtherTrees(rival);
             rival.StopAsking();
             foreach (RivalFile file in rival.Named)
             {
                 bool isHere = rival.Here.Contains(file.Name);
-                if (rival.Asked.Contains(file.Name) || (isHere ? rival.Proven.Contains(file.Name) : !rival.Listed.Contains(file.Name)))
+                if (rival.Asked.Contains(file.Name) || (isHere ? rival.Proven.ContainsKey(file.Name) : !rival.Listed.Contains(file.Name)))
                     continue;
                 if (isHere && !file.IsTree)
                     rival.Unproven.Add(file);
@@ -47,6 +50,30 @@ namespace Parsek
                     rival.Wanted.Add(file);
             }
             mayAsk = isChanged = isIndexDue = true;
+        }
+
+        /// <summary>
+        /// A standing that was refused since can have wanted other bytes of a tree file than the one in effect does. What
+        /// was found right by that file is not right by this one.
+        /// </summary>
+        private static void ForgetOtherTrees(RivalState rival)
+        {
+            foreach (RivalFile tree in rival.Named)
+            {
+                string proof;
+                if (tree.IsTree && rival.Proven.TryGetValue(tree.Name, out proof) && proof != tree.Proof)
+                    rival.Proven.Remove(tree.Name);
+                if (!tree.IsTree || !rival.OpenedTrees.TryGetValue(tree.Name, out proof) || proof == tree.Proof)
+                    continue;
+                rival.OpenedTrees.Remove(tree.Name);
+                foreach (RivalFile flight in rival.Named)
+                {
+                    if (flight.TreeName != tree.Name)
+                        continue;
+                    rival.Proven.Remove(flight.Name);
+                    rival.Proofs.Remove(flight.Name);
+                }
+            }
         }
 
         private static void NameFiles(RivalState rival)
@@ -93,7 +120,7 @@ namespace Parsek
                 // When all that is open is kept online, what is on this PC does not wait for it.
                 bool isFull = openFiles >= MaxOpenFiles && ports.Transport.HasWork;
                 bool needsTree = !file.IsTree && file.TreeName != null && rival.Here.Contains(file.TreeName)
-                    && rival.Proven.Contains(file.TreeName) && !rival.OpenedTrees.Contains(file.TreeName);
+                    && rival.Proven.ContainsKey(file.TreeName) && !rival.OpenedTrees.ContainsKey(file.TreeName);
                 if (isFull || needsTree && openedTree)
                 {
                     mayAsk = true;
@@ -105,7 +132,7 @@ namespace Parsek
                     OpenTree(rival, file.TreeName);
                     openedTree = true;
                 }
-                if (file.IsTree || file.TreeName != null && rival.OpenedTrees.Contains(file.TreeName))
+                if (file.IsTree || file.TreeName != null && rival.OpenedTrees.ContainsKey(file.TreeName))
                     AskProven(rival, file);
                 else if (file.TreeName != null)
                     left.Add(file);
@@ -126,7 +153,7 @@ namespace Parsek
             byte[] bytes;
             string reason;
             Dictionary<string, string> proofs = null;
-            rival.OpenedTrees.Add(name);
+            rival.OpenedTrees[name] = rival.Proven[name];
             if (ports.Local.TryRead(RacePaths.RivalTrees(rival.CacheDir) + "/" + name, StandingCodec.MaxBytes, out bytes, out reason))
                 proofs = RivalFile.ReadProofs(bytes, rival.Named, name, out reason);
             if (proofs == null)
@@ -160,7 +187,7 @@ namespace Parsek
                 if (arrival.Reason == null)
                 {
                     rival.Here.Add(file.Name);
-                    rival.Proven.Add(file.Name);
+                    rival.Proven[file.Name] = file.Proof;
                 }
                 else if (arrival.Reason == RaceReadReasons.OtherBytes || arrival.Reason == RaceReadReasons.TooLarge)
                     NoteWrong(rival, file, arrival);
@@ -172,44 +199,34 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A sync program can still be writing a file under its own name. Only the same wrong bytes in a row
-        /// of polls are a changed file (design 7.15): then no standing that names it is in effect.
+        /// A sync program can still be writing a file under its own name. Only the same wrong bytes for a while
+        /// (<see cref="IsWrongForGood"/>) are a changed file (design 7.15): then no standing that names it is in effect.
         /// </summary>
         private void NoteWrong(RivalState rival, RivalFile file, RaceArrival arrival)
         {
-            string bytes = arrival.Proof ?? arrival.Reason;
-            WrongFile wrong;
-            if (!wrongFiles.TryGetValue(arrival.SharedPath, out wrong) || wrong.Bytes != bytes)
-                wrongFiles[arrival.SharedPath] = wrong = new WrongFile { Bytes = bytes };
-            wrong.Polls++;
             Warn("rival's file is wrong: player=" + rival.PlayerId + " file=" + file.Name + " reason=" + arrival.Reason);
-            if (wrong.Polls < PatientPolls)
+            if (!IsWrongForGood(arrival.SharedPath, arrival.Proof ?? arrival.Reason))
                 return;
             bool any = false;
             Standing standing;
-            while ((standing = Names(rival.Shared, file) ? rival.Shared : Names(rival.BeforeEnd, file) ? rival.BeforeEnd : null) != null)
+            while ((standing = Names(rival, rival.Shared, file) ? rival.Shared : Names(rival, rival.BeforeEnd, file) ? rival.BeforeEnd : null) != null)
             {
                 any = true;
-                string path = RacePaths.RivalStandings(rival.CacheDir) + "/" + RaceFileNames.Standing(standing.Seq);
-                byte[] kept;
-                ports.Local.TryRead(path, StandingCodec.MaxBytes, out kept, out _);
-                rival.Withdrawn[standing.Seq] = new WithdrawnStanding { File = file, Proof = kept != null ? RaceHash.Proof256(kept) : null };
-                string reason = Discard(path);
-                ParsekLog.Warn("RaceSync", string.Format(CultureInfo.InvariantCulture, "rival's standing withdrawn: player={0} seq={1} file={2} reason={3}",
-                    rival.PlayerId, standing.Seq, file.Name, reason ?? "changed"));
-                rival.CacheRead = false;
-                ReadCache(rival);
+                Withdraw(rival, standing, file.Name, file.Proof, WitnessLog.WordChanged);
             }
-            if (!any || !rival.Walked)
-                return;
-            // An older one that nobody asked for while this one was in effect.
-            rival.Walked = rival.Settled = isConcluded = false;
-            Next(rival);
+            // There can be an older one that nobody asked for while this one was in effect.
+            if (any)
+                WalkAgain(rival);
         }
 
-        private static bool Names(Standing standing, RivalFile file)
+        /// <summary>Whether the standing wants these bytes of the file; one that wants others is not at fault for them.</summary>
+        private bool Names(RivalState rival, Standing standing, RivalFile file)
         {
-            return standing != null && RivalFile.Of(standing).Exists(f => f.Name == file.Name);
+            if (standing == null)
+                return false;
+            List<RivalFile> files = RivalFile.Of(standing);
+            RivalFile named = files.Find(f => f.Name == file.Name), open;
+            return named != null && (ProofIn(rival, files, named, out open) == file.Proof || open != null);
         }
     }
 }

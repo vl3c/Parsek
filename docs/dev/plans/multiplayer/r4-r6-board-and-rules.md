@@ -1,7 +1,7 @@
 # The board and the rules (R4, R6) - implementation plan
 
-Status: PLAN (2026-11-14, reviewed 2026-12-22). R4-08 is merged; R4-01 with R4-02 is being built;
-the rest waits for the export. Design sections covered: 6.5, 6.6, 7.8, 7.9, 7.10, 7.11, 7.12 (the scoring and display
+Status: IN PROGRESS (2026-11-14, reviewed 2026-12-22). By 2026-12-23 phase R4 is merged but for R4-07,
+Sync now of R4-09 and the camera half of R4-11 (deferred); of R6, R6-01 and R6-05 are in review (#3541). Design sections covered: 6.5, 6.6, 7.8, 7.9, 7.10, 7.11, 7.12 (the scoring and display
 half), 7.13, 7.14, section 8 cases 7, 10, 11, 12, 14, 19, 20, 21, 28, section 11 (board,
 verification, no retakes, end date, two dates), 15.10 (checks pipeline, house rules as functions),
 15.12, 15.14 (the GUI gates and the uncalled ratchet), addition A6, and the 2026-11-15 rulings on
@@ -87,9 +87,8 @@ which writes `local.cfg` through the `RaceLocal` codec (read side R1-08, write s
   Parsek's table chrome, drawn with a skin copied from stock (R4-09).
 - **Spikes:** S6 is done (2026-12-22): the skin copy of R4-09 works. S3 (the four look colors) before R4-10
   draws final colors (final since 2026-12-23, R5-07's table); S8a, S8b before R6-10 (all
-  three run last, after the end-to-end race T-28); S9 before R6-01 is final (it fixes the tool list
-  A3 captures and which debug completions R3E-09 can observe; the check itself does not depend on
-  the list).
+  three run last, after the end-to-end race T-28); S9 is done (2026-12-23): R3E-09 has the tool
+  list, and every debug completion can be observed.
 
 ## 3. What the code looks like today
 
@@ -670,8 +669,10 @@ date scores or not. Parsek's other windows keep the plain skin.
     (decompiled `DialogGUIToggle.Create`), not from `UISkin.toggle`, which holds only the hover and
     pressed swaps. `StockSkin` puts one picture per state together from those two.
   - `RaceRuntime.Board` was there already (R4-04); no `CurrentBoard`.
-  - The `Sync now` button and the status text are NOT in it: they need R3E-16 and R3E-17 and follow
-    as a change of their own.
+  - `Sync now` and the status text came later, on branch `mp/r6-04-notes`: `RaceSyncReport` is what `RaceSyncDriver`
+    tells of its last run, `RaceSettingsText.Sync` the line. `RequestSyncNow` begins a poll when nothing is at work;
+    there is no `TickKind.SyncNow`. R3E-20's two pauses get their rows in `RaceSettingsText.Waits`, and end by a hook on
+    `RequestSyncNow`.
   - A race without a board says why in one line: its ladder or file cannot be read, or no scene has
     worked one out yet.
   - The board is `SyncMemory.Board`, kept by the host for as long as the game stays in the save
@@ -699,7 +700,7 @@ date scores or not. Parsek's other windows keep the plain skin.
   with a one-character mark (`?` unverified, `!` tool, `s` seen first, `~` not checked here) and
   `+N` for more dates, every meaning in the hover; the points column; the header with the race
   name (followed by "Test game" in a test game, "<name> - Test game", R4-09) and the player
-  blocks (the site line reads "site 2, 520 m"; the time left or "final" and the disclosure marks
+  blocks (the site line reads "space center 3, 520 m"; the time left or "final" and the disclosure marks
   join the header in R6-07); a two-button view switch `By milestone` / `By date`. Colors come from
   R5-07's `RaceLookTable` (look index to UI color, OV-41).
   The line with the view switch ends "41 firsts open": the ladder rows nobody holds, so a player who
@@ -767,7 +768,7 @@ date scores or not. Parsek's other windows keep the plain skin.
     starts, because that is where a rewind has to go.
   - The hover strip holds 248 characters. The date, the points and the marks are always said; the way
     to see the flight, the other dates and the length of a race day follow in that order as far as
-    they fit. So the length of the day is now the last sentence, "A race day is 6 hours."
+    they fit. So the length of the day is now the last sentence, "A game day is 6 hours."
   - The words are made anew once a second while the window is open. The cells are in
     `RaceBoardPresentationTests`.
 
@@ -836,8 +837,11 @@ Dropped: replaced by T-28 and T-32 (OV-07).
   (R3E-09's save-level debug-completion fact, wire form `DISCLOSURE` rows
   `DEBUG_COMPLETION`, persisted through R3E-15's race facts child) is dropped from the
   board, so it holds nothing and blocks nothing, and the player is marked (a per-player
-  `DebugCompleted` mark with the count, shown with the disclosure marks, R6-05). A
-  completion S9 shows a mod cannot observe is out of reach (design 7.12). A mark lasts as long as
+  `DebugCompleted` mark with the count, shown with the disclosure marks, R6-05). Every
+  way to complete a milestone from the debug menu is seen (S9), so none is out of reach. The match is
+  by id and UT alone: a cheated milestone's events do not tell it from a real one (a right click on
+  Max Progression and the console's `b4d455` fire no Achieved event, a left click does), and one left
+  click brings 392 rows. A mark lasts as long as
   what it marks: a rewind that keeps a cheat keeps its mark (R3E-09, R3E-15), so the board needs
   no rule of its own for it. What can still make a tool mark (2026-12-22): Parsek refuses stock's
   hack gravity switch, and the stock teleport buttons lead into the teleport test mode, which
@@ -861,7 +865,7 @@ Dropped: replaced by T-28 and T-32 (OV-07).
   too, as an edit to R3E's codec file, since this check is its first production caller
   (A1); its codec cells (two uses, none) move with it.
 - **Size:** S. **Depends on:** R4-05, R3E-07, R3E-09, R3E-10, R1-23 (the test game key,
-  read through R1-08's manifest codec). **PC:** no. **Spikes:** S9.
+  read through R1-08's manifest codec). **PC:** no. **Spikes:** S9 (done).
   **Risk:** low.
 
 - **As built** (2026-12-23, branch `mp/r6-01-tool-marks`, with R3E-10; todo id `MP-TOOL-MARKS`):
@@ -903,6 +907,20 @@ Dropped: replaced by T-28 and T-32 (OV-07).
   **Risk:** medium; it decides points from receipts, so its truth table is the review
   focus.
 
+- **As built** (2026-12-23, branch `mp/r6-02-no-retakes`, with R6-03; todo id `MP-NO-RETAKES`):
+  - `NoRetakes.Apply(players, rows)` runs inside `RaceBoard.Compute`, between the marks of the single
+    dates and the award. `HistoryIncomplete` is set only where a rival has a scoring date for the milestone:
+    without one there is nothing to check.
+  - The proof on a blocked entry is `SeenFirst` (the rival's entry, whose own `since` is the rival's number)
+    and `SeenFirstOf` (the rival's place). The player's number is the entry's own `since`.
+  - `RacePlayerRecord.StandingOf(seq)` looks in the newest standing, in the one before the end and then asks
+    `Kept`. The own ones are read from `own/standings`, each once in a visit of the save.
+  - `Standing.Seen` (player id to highest number) comes from R3E-19's receipts. T-31's made-up races carry
+    them, so the rule is proven through the driver and the import on every PC.
+  - Row T12 waits for the recorded opponents.
+  - The counts are part of the line `Board computed: ... seenFirst=N historyIncomplete=M`, in a race
+    with the rule. Marks in the window: `s` seen first, `#` cannot be checked, `>` after the end.
+
 ### R6-03 The end date and the final board
 
 Carries R6-04, so the pull request waits for R3E-19 too (2026-12-22).
@@ -930,6 +948,18 @@ Carries R6-04, so the pull request waits for R3E-19 too (2026-12-22).
   **PC:** no. **Risk:** medium; correctness rests on the importers keeping the pre-end
   standing, which R3E-21's keep rule tests.
 
+- **As built** (2026-12-23, branch `mp/r6-02-no-retakes`):
+  - `RaceFinal.Compute` is called by `RaceSync.Run` beside the present board, not by `RaceBoard.Compute`: it
+    is the same `RaceBoard.Compute` over the players with a standing from before the end, each with that
+    standing as the newest one. `SyncResult.Final` is null while the race goes on; `NoteAfterTheEnd` marks
+    the present board.
+  - `KeepRule.IsAfterEnd` says for both, and for the files that are kept, that the end itself is after the end.
+  - The rivals' `BeforeEnd` and `Kept` come from the rival cache (`RivalImport.VerdictOf`). R6-04 is not in it: it needs
+    R3E-19's first-seen times.
+  - Log: `[RaceBoard] Final board: winners=p_a cutoffs=p_a:7,p_b:9 held Mun/Orbit=p_a@..`, when it changes.
+  - The own standing counts only once it is in the shared folder (`RaceSync.LastCounted`), as the rivals see it; until
+    then the one before it does.
+
 ### R6-04 Arrived late
 
 Lands in R6-03's pull request.
@@ -943,6 +973,13 @@ Lands in R6-03's pull request.
   runs inside `RaceFinal`'s stage, so it has R6-03's caller.
 - **Size:** S. **Depends on:** R6-03, R3E-19 (the witness first-seen times). **PC:** no.
   **Risk:** low.
+
+  **As built (2026-12-23, branch `mp/r6-04-notes`, todo id `MP-RACE-NOTES`):**
+  - Per date, not per player: `RaceFinal.NoteShares` marks a date `ArrivedLate` when the first of the player's shares from
+    before the end that hold it (from `Claim.Since` on) came more than the hour late. `WitnessLog.FirstSeen(from, to)` is that time.
+    Without one there is no mark.
+  - It marks both boards, the final and the present one. The mark is `<`, `arrived-late` on the command seam.
+  - It depends on when a PC looked, so it is the one mark in which two boards from the same files may differ.
 
 ### R6-05 Disclosure facts
 
@@ -998,6 +1035,13 @@ Lands in R6-05's pull request.
   members by the board build; both calls land in this pull request (A1).
 - **Size:** S. **Depends on:** R4-10, R1-08, R3E-18, R3W-21. **PC:** no. **Risk:** low.
 
+  **As built (2026-12-23, branch `mp/r6-04-notes`, todo id `MP-RACE-NOTES`):**
+  - `RaceCore/RacePlayerNotes.cs`, made of the player's record, with two that the task did not name: the sentence for changed
+    files and the one for a disagreement (R3E-19, design 7.15).
+  - `RaceRuntime.MissingPartsOf` gathers in `SyncMemory` over the scenes of a visit: a scene without rivals still knows them. The window asks
+    each second, since flights open one after the other.
+  - No bodies: a game with other planets is refused when it joins (R1-20), and a cell already has `cannot-watch`.
+
 ### R6-07 The window at the end and its header
 
 Carries R6-08 (2026-12-22).
@@ -1015,6 +1059,13 @@ Carries R6-08 (2026-12-22).
 - **Registers:** design-gui-inventory window section; tooltip budget assertions.
 - **Size:** M. **Depends on:** R6-03, R6-05, R6-06. **PC:** through T-40; the look is on the
   owner list. **Risk:** low.
+
+- **As built** (2026-12-23, branch `mp/r6-07-final-board`, with R6-08; todo id `MP-RACE-END`):
+  - The view carries `End`, `Winners` (blocks of the final board; null while there is none) and `IsFinal`. The window
+    opens on the final board; `Now` is not kept over scenes.
+  - The time stands at the right of the game's name; the hover is the Join page's `Ends ..., your time.` It reads
+    `Ended` from the end date until a run of the exchange has worked out the final board: a flight has none.
+  - Open: R6-06's notes and the folder note of 7.15.
 
 ### R6-08 End-of-race messages
 
@@ -1035,6 +1086,12 @@ Lands in R6-07's pull request.
 - **Registers:** appended to `SyncResult.Messages` like R4-07's; the driver's (R3E-22)
   one producer site posts them (no new site, OV-38).
 - **Size:** S. **Depends on:** R6-03, R4-07. **PC:** no. **Risk:** low.
+
+- **As built** (2026-12-23): `RaceMessages.Since` takes the final board. What was told is the child `END { winners
+  players held }` of `TOLD`, not a key of its own; the end date is not in it, for it never changes. `held` is
+  the hash of who holds what: a late standing that changes nothing there is not told. A player who was on
+  the final board and is missing from it now is no news. The words say "a late share", for a player does not know what
+  a standing is.
 
 ### R6-09 The no-retakes preview for the Join dialog
 

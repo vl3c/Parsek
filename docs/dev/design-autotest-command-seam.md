@@ -809,7 +809,7 @@ the updates below record how each verb arrived.
 > Update (RaceCommand, 2026-12-22): one ADDITIVE verb, `RaceCommand action=status`, taking the
 > table to **77 implemented / 4 reserved**: what Parsek knows of the multiplayer race of the loaded
 > save, and the seats of its shared folder (multiplayer R1-08, R1-09). Full contract below
-> (`#### RaceCommand`).
+> (`#### RaceCommand`). T-12 adds `action=set-folder` and T-19 (2026-12-23) `action=sync`, no verb.
 
 > Update (RaceSetup, 2026-12-22): one ADDITIVE verb, `RaceSetup action=create`, taking the table
 > to **78 implemented / 4 reserved**: a multiplayer race made in a shared folder, with the save it
@@ -2132,8 +2132,10 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   nothing. Players are in player id order, this PC's own among them; `seq` is the share whose dates
   they are listed with. A row is a ladder milestone that some player has a date for, in ladder order;
   `held` counts the rows that have a holder. The marks today: `bad-date`, `unverified:<why>`
-  (`no-flight`, `flight-not-listed`, `not-covered`) and `tool:<kind>` (a `ToolKind` name; R6-01), which
-  take the score from that date, and `test-tools` (the test tools in a test game), `not-checked-here`
+  (`no-flight`, `flight-not-listed`, `not-covered`), `tool:<kind>` (a `ToolKind` name; R6-01) and
+  `seen-first:<rival's player id>@<the rival's ut>` (no retakes; R6-02), which
+  take the score from that date, and `test-tools` (the test tools in a test game), `history-incomplete`
+  (no retakes cannot be checked), `after-the-end` (R6-03), `arrived-late` (R6-04), `not-checked-here`
   and `cannot-watch-here`, which do not; T-40 adds the rest. Outside a race, before
   the first run and for an unknown ladder the answer is `ladder=none` with no players and no rows.
   Any scene, no defer. The summary line gains ` ladder=.. testGame=.. players=.. held=..`, and the
@@ -3772,8 +3774,8 @@ remedy - an `op=tab` step first - is readable from the answer. Reported as a REF
 not as an applied-then-disagreeing ERROR because the game is not failing to follow: the
 lane asked for a state that tab does not have.
 
-`window=settings` HAS THREE READ-ONLY KEYS (2026-12-23, multiplayer T-43): what the Multiplayer
-section drew last. `raceFolder` is `set` or `none` (never the path), `raceStatus` the line under it,
+`window=settings` HAS FOUR READ-ONLY KEYS (2026-12-23, multiplayer T-43 and R4-09): what the Multiplayer
+section drew last. `raceFolder` is `set` or `none` (never the path), `raceStatus` the line under it, `raceSync` the line beside `Sync now` (empty without a folder),
 `racePlayer` the player's line (`You: <name>`). `value=` is the text the lane expects to stand there
 after one drawn frame; another one, or no section, is ERROR `state-not-applied want= after=`. The
 section's buttons are pressed by `op=setup`. `settings` also takes `scrollY` (2026-12-23): its
@@ -4208,7 +4210,7 @@ position: the whole text, or a part of it that fits only one control.
 
 | `setupAct=` | reads | does |
 |---|---|---|
-| `open` | `setupFrom=startNew\|settingsCheck\|settingsFolder\|settingsPlayer` | presses Start New once Parsek has the button and the menu answers, or a button of the Settings section (greyed there: `setup-greyed`) |
+| `open` | `setupFrom=startNew\|settingsCheck\|settingsFolder\|settingsPlayer\|settingsSync` | presses Start New once Parsek has the button and the menu answers, or a button of the Settings section (greyed there: `setup-greyed`) |
 | `read` | | nothing |
 | `type` | `setupLabel=` `setupText=` | writes into the field of the row with this label |
 | `pick` | `setupLabel=` | turns a switch, a suit or a save on |
@@ -6356,10 +6358,10 @@ are driver-gate, the arg reasons driver-arg. Pure half `TestCommandSetVesselOrbi
 **Why.** A race lane has to read what Parsek made of the save's race mark, this PC's race settings
 and the shared folder without a window to look at.
 
-**Grammar.** `cmd=RaceCommand action=status`, or `cmd=RaceCommand action=set-folder path=<absolute
-path>`. `action=` required (`missing-arg`), exact and case-sensitive (`unknown-action`); both are
-driver-arg, and so is `missing-arg path`. `sync`, `offline` and `online` are planned (T-19).
-SINGLE-PHASE, `RequiresGameLoaded`, default 60 s budget. World-mutating tail role, because
+**Grammar.** `cmd=RaceCommand action=status`, `cmd=RaceCommand action=set-folder path=<absolute
+path>`, or `cmd=RaceCommand action=sync`. `action=` required (`missing-arg`), exact and case-sensitive (`unknown-action`); both are
+driver-arg, and so is `missing-arg path`. `offline` and `online` are planned (T-19).
+SINGLE-PHASE but for `sync`, `RequiresGameLoaded`, default 60 s budget. World-mutating tail role, because
 `set-folder` writes; `recording` post-mission role.
 
 **`set-folder`.** In a running race it names the shared folder again, as the player does in Settings
@@ -6375,6 +6377,20 @@ runs), `other-race`, and `RaceSetup`'s words for the rest (`folder-path-unsafe`,
 `folder-unreadable`, `folder-no-race`, `folder-has-players`, `race-unreadable`, `race-format-newer`,
 `file-not-readable`, `race-frozen`), `own-files-unreadable <file>` (the save lost the copy the
 folder needs) and `local-format-newer` (a newer Parsek wrote `local.cfg`). ERROR: `local-not-written <why>`, `folder-not-written <why>`. In a spec `path` takes `${raceShared}` only.
+
+**`sync` (TWO-PHASE).** Waits until the exchange of this scene (`RaceSyncDriver`) has nothing left to
+do. It starts no poll and shares nothing by itself: a scene begins with a poll, and one second after
+the player did something the exchange sees it, so a lane issues `sync` after a load and after each such
+step. It answers when all of this holds: `local.cfg` has another `lastSyncRealTime` than the scene
+began with (the scene's first poll reached the folder and is over), 1.5 s have passed since the verb
+began (one more look was taken), and the driver has no work. OK payload, all read from this PC's race
+directory: `action`, `lastSync`, `ownSeq` and `ownFlights` (the newest own standing; 0 with none),
+`rivals`, and `rival1`.. as `<player id>,<share number in effect>,<its flights>,<files here>/<files it
+names>`. The log line is `racecommand sync:` with the same fields. REJECTED: `racecommand-no-race`,
+`folder-missing` (none named), `racecommand-in-flight` (a flight leaves the shared folder alone) and
+`race-frozen <why>` (a Mission Rewatch, or a race that is not active). ERROR: `racecommand-sync-timeout` after 60 s, which is also
+what a folder that is away gives, and `racecommand-no-race` when the race ended meanwhile. In a
+scene in which `set-folder` was used it waits for the next poll, up to a minute.
 
 **`status`.** Read-only. It reads the
 shared folder's `race.cfg` and each `players/<player id>/player.cfg` once, on the main thread, and
@@ -6402,7 +6418,7 @@ OK payload, in this order; a field with nothing to say reads `none`:
 | `refused` `firstRefused` | folder | player folders whose record does not read, and the first one's `<player id>:<why>` |
 | `freeSlot` `freeLooks` | folder | the site (1 to 3; 0 is the creator's) and the looks a joiner would get (-1, `none`: the race is full, refused folders counted) |
 | `seated` | folder | whether this player has a seat |
-| `sameSiteAs` `laterAtSite` `moveToSlot` | seated | the player on the same site, whether this one joined later, and the site he moves to before his first launch (-1: he stays) |
+| `sameSiteAs` `laterAtSite` `moveToSlot` | seated | the player on the same site, whether this one joined later, and the site he moves to before his first launch (-1: he stays). The move is made at the next sync and shows in `slot` from the next scene on |
 | `settledLook` `lookChanged` | seated | this player's look once clashes are settled, and whether it is not the chosen one |
 | `nameTaken` | folder | whether another seat has this display name |
 
@@ -6483,7 +6499,7 @@ when the name is taken).
 **Reasons.** `RaceSetupReasons.All`, one token, a cause after a space where one is known:
 
 - REJECTED, nothing happened: `race-name-empty|too-long|characters|invisible`,
-  `display-name-empty|too-long|characters|invisible`, `look-invalid`, `mode-unsupported`, `end-date-past`,
+  `display-name-empty|too-long|characters|invisible|reserved`, `look-invalid`, `mode-unsupported`, `end-date-past`,
   `part-set-unknown`, `making-history-missing`, `date-unit-not-second`, `calendar-unknown`,
   `file-not-readable`,
   `folder-path-unsafe`, `folder-characters`, `folder-path-too-long`, `folder-missing`,

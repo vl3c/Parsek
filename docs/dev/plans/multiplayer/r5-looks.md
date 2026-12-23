@@ -1,7 +1,7 @@
 # Looks: suits, ghost kerbals and player colors - implementation plan
 
-Status line: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). Done: R5-01 (#2712), R5-02
-(#3405), R5-03 (#3434, with main merged in), R5-07 (#3441). In review: R5-04 with R5-05. Design sections covered: 7.4 in full;
+Status line: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). By 2026-12-23
+every task is merged but R5-09 (in review, #3548) and R5-06 (deferred with the Watch camera). Design sections covered: 7.4 in full;
 7.2 and 7.3 where a look is picked, changed or moved by the clash rule; edge cases 4, 6, 7a and 29
 of section 8; the look rows of section 12; additions A4 and the style half of A5 (15.11); spike S3.
 Phase R5 (with the A4 and A5 seams landing earlier, see section 5).
@@ -366,7 +366,7 @@ change it.
   `PlaybackTrajectoryStyle` (a sealed class; null means no style) and the engine arguments; R5-04
   and R5-05 own the sites. R3W-15 only supplies the rival lane's style source through this type,
   with a neutral placeholder color until R5-07 (OV-43). `LabelPrefix` has one format, `"<display
-  name> - "` (OV-45); the type stores the string and does not build it.
+  name>: "` (OV-45); the type stores the string and does not build it.
 - **Proof:** xUnit `PlaybackTrajectoryStyleTests` (immutability, null style resolves to the
   existing `ghostColor`, through an `internal static ResolveSphereColor`); a build under way
   keeps the options it began with, and one begun after a dropped build asks again; the engine suites
@@ -554,7 +554,7 @@ Lands only with R3W-26 (watching a live rival ghost).
   composition (R3W-20): build one `RaceLookDresser` per look in use and hand the rival engine an
   `IGhostBuildOptionsSource` that maps a flight to its player's look (from the rival store, which
   holds each rival's manifest from the cache, R3W-05); R3W-15's rival style source returns the
-  look's color (from `RaceLookTable`, R5-07) and `LabelPrefix = "<display name> - "` (OV-45) in
+  look's color (from `RaceLookTable`, R5-07) and `LabelPrefix = "<display name>: "` (OV-45) in
   place of the neutral placeholder. `RivalMapPresence` (R3W-18) already composes the map name
   through `GhostMapPresence.ComposeGhostVesselName` and sets the orbit color through R5-04's helper
   from its tick (OV-44), so the map and Tracking Station show `Ana: Kerbal X` and R3W-16's
@@ -652,7 +652,7 @@ light color stay the player's (owner, 2026-11-15).
   while Parsek is off in the save). The Astronaut Complex and the VAB and SPH crew dialog open and
   fill that one window, so the four cover every place.
   - `SetupSuitTypeButtons`, after stock: every suit, color and arrow button is greyed. These buttons
-    carry no tooltip, so the reason "Set by your race look" goes on the window's own
+    carry no tooltip, so the reason "Your suit in this game" goes on the window's own
     suit label (`UpdateDisplayName`), which stock rewrites after each helmet or light click.
   - `OnComboSelected`, before stock: any suit but the one he wears is refused. The worn one has to pass,
     because the helmet and the light button of its panel send it too.
@@ -849,5 +849,5 @@ light color stay the player's (owner, 2026-11-15).
    only. Recommendation: (a): colors are hard to tell apart for some players, and the
    Tracking Station list has no color.
    Answered (owner, 2026-11-15): (a), merged with r3w's label question (OV-45, OV-58): one
-   prefix format `LabelPrefix = "<display name> - "`; map and Tracking Station name
+   prefix format `LabelPrefix = "<display name>: "`; map and Tracking Station name
    `Ghost: Ana - Kerbal X`; floating label in flight `Ana - Kerbal X`, in the rival's color. Since 2026-12-23 both read `Ana: Kerbal X`.

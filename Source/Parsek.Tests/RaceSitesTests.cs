@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using Parsek.Tests.Generators;
 using Xunit;
 
 namespace Parsek.Tests
@@ -256,9 +257,9 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("link-newer", "It was made with a newer version of Parsek.")]
         [InlineData("unknown-site-table", "It was made with a newer version of Parsek.")]
-        [InlineData("kerbin-changed mod:Kopernicus", "A race needs the stock Kerbin, and a mod changes it in this game.")]
+        [InlineData("kerbin-changed mod:Kopernicus", "A mod changes Kerbin in this KSP. A multiplayer game needs KSP's own Kerbin.")]
         [InlineData("site-setup-failed move-home: no-space-center", "Its space centers could not be set up.")]
-        [InlineData("link-invalid:raceId", "Its race data cannot be read.")]
+        [InlineData("link-invalid:raceId", "Its multiplayer data cannot be read.")]
         [InlineData("content-table-unknown", "It was made with a newer version of Parsek.")]
         [InlineData("content-differs Mun is made of cheese.", "This KSP is not the one this game was made for: "
             + "Mun is made of cheese.")]
@@ -266,7 +267,7 @@ namespace Parsek.Tests
             + "Open it from the main menu to choose.")]
         public void TheMessage_SaysWhy(string reason, string why)
         {
-            Assert.Equal("This Space Race save was not loaded, and nothing in it was changed. " + why,
+            Assert.Equal("This multiplayer save was not loaded, and nothing in it was changed. " + why,
                 RaceLoadRefusal.MessageFor(reason));
         }
 
@@ -330,6 +331,63 @@ namespace Parsek.Tests
             Assert.Equal(AllSaves.Length * AllSaves.Length * WaysBetweenSaves.Count * WaysInsideASave.Count, checks);
             // No scene was ever built for a game other than the one it then loaded.
             Assert.DoesNotContain(logLines, l => l.Contains("Loaded game wants other sites"));
+        }
+
+        /// <summary>
+        /// Whoever has a craft in the world keeps his space center (R1-27). Without a planetarium, as in the
+        /// editor, there are no live vessels and the saved ones count; when neither is there he keeps it too.
+        /// </summary>
+        [Theory]
+        [InlineData("Ship", null, true)]
+        [InlineData("SpaceObject", null, false)]
+        [InlineData("", null, false)]
+        [InlineData("", "Ship", false)]
+        [InlineData(null, "Ship", true)]
+        [InlineData(null, "SpaceObject,Unknown", false)]
+        [InlineData(null, "SpaceObject,EVA", true)]
+        [InlineData(null, "", false)]
+        [InlineData(null, null, true)]
+        public void ACraftInTheWorld_IsLookedForWhereTheSceneHasThem(string live, string saved, bool own)
+        {
+            IEnumerable<KeyValuePair<uint, VesselType>> Read(string types) => types?.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+                .Select(t => new KeyValuePair<uint, VesselType>(4000000001, (VesselType)Enum.Parse(typeof(VesselType), t)));
+            Assert.Equal(own, ParsekRaceBoot.AnyOwnCraft(Read(live), Read(saved)));
+        }
+
+        /// <summary>
+        /// The later of two on one site moves (multiplayer R1-27). The scene that stands stays as it was built.
+        /// After it every way into a save of this folder leads to the new site, though the save itself still has
+        /// the old one: a quickload to before the move is such a save.
+        /// </summary>
+        [Fact]
+        public void AfterAMove_EveryWayIn_LeadsToTheNewSite()
+        {
+            foreach (KeyValuePair<string, Action<Session>> inside in WaysInsideASave)
+            {
+                BackToStock();
+                Save save = Race("moves", "race_a", "2");
+                save.Files = new InMemoryRaceFolder().With("local.cfg", InMemoryRaceFolder.LocalCfg());
+                var game = new Session();
+                game.Resume(save);
+                game.Launch();
+                game.Go(GameScenes.SPACECENTER);
+                ConfigNode local = InMemoryRaceFolder.LocalCfg();
+                local.AddNode(RaceManifestCodec.WriteMoved(RaceGate.CurrentLink.PlayerId, 3));
+                save.Files.With("local.cfg", local);
+                AssertSites(save, "the scene it moved in");
+
+                save.Slot = 3;
+                logLines.Clear();
+                inside.Value(game);
+                AssertSites(save, inside.Key);
+                Assert.Equal("2", save.Mark.GetValue(RaceLinkCodec.KeySiteSlot));
+                Assert.Single(logLines, l => l.Contains("Gate: transition switched"));
+                Assert.DoesNotContain(logLines, l => l.Contains("corrected after load from=race") && l.Contains("/2"));
+                game.MainMenu();
+                BackToStock();
+                Assert.Null(RefuseStart(save));
+                AssertSites(save, "the start of " + inside.Key);
+            }
         }
 
         /// <summary>
@@ -439,7 +497,10 @@ namespace Parsek.Tests
             /// <summary>The home slot its sites belong to; -1 for stock Kerbin.</summary>
             internal int Slot = -1;
 
-            internal ParsekRaceBoot.GameFacts Facts() => ParsekRaceBoot.FactsOf(Mark, Mode);
+            /// <summary>Its race directory; null: it has none.</summary>
+            internal InMemoryRaceFolder Files;
+
+            internal ParsekRaceBoot.GameFacts Facts() => ParsekRaceBoot.FactsOf(Mark, Mode, Files);
 
             internal ConfigNode GameNode()
             {
@@ -556,7 +617,7 @@ namespace Parsek.Tests
                 Save read = ParsekRaceBoot.EntersFlightCache(scene, startup) ? flightCache ?? Current : Current;
                 boot.DecideAtRequest(scene, scene == GameScenes.MAINMENU
                     ? default(ParsekRaceBoot.GameFacts)
-                    : ParsekRaceBoot.Entered(scene, announced, announcedFrame == frame, read.Facts()));
+                    : ParsekRaceBoot.Entered(scene, announced, announcedFrame == frame, read.Facts(), entered.Files));
                 announced = default(ParsekRaceBoot.AnnouncedGame);
                 frame++;
                 Current = entered;
@@ -662,7 +723,7 @@ namespace Parsek.Tests
             internal void WithParsekOff(Action<Session> play)
             {
                 Save on = Current;
-                Current = new Save { Name = on.Name, Mark = on.Mark, Mode = on.Mode, Slot = on.Slot, Inert = true };
+                Current = new Save { Name = on.Name, Mark = on.Mark, Mode = on.Mode, Slot = on.Slot, Inert = true, Files = on.Files };
                 play(this);
                 Current = on;
             }

@@ -102,8 +102,8 @@ namespace Parsek.Tests.Race
             Assert.Equal("day 19", Text(view, "Mun/Flyby", Ana));
             Assert.Equal("", Text(view, "Mun/Flyby", Carol));
             Assert.Equal("", Hover(view, "Mun/Flyby", Carol));
-            Assert.Equal("Ana, day 20, 1:00:00. First: 2.00 points. A race day is 6 hours.", Hover(view, "Mun/Orbit", Ana));
-            Assert.Equal("Bogdan, day 20, 1:01:00. A race day is 6 hours.", Hover(view, "Mun/Orbit", Bogdan));
+            Assert.Equal("Ana, day 20, 1:00:00. First: 2.00 points. A game day is 6 hours.", Hover(view, "Mun/Orbit", Ana));
+            Assert.Equal("Bogdan, day 20, 1:01:00. A game day is 6 hours.", Hover(view, "Mun/Orbit", Bogdan));
         }
 
         [Fact]
@@ -111,7 +111,7 @@ namespace Parsek.Tests.Race
         {
             SpaceRaceView view = View(new BoardFixture().Reached(Ana, "ReachedSpace", 500).Reached(Bogdan, "ReachedSpace", 500.5)
                 .Reached(Carol, "ReachedSpace", 500.9));
-            Assert.Equal("Bogdan, day 1, 0:08:20. First in the same second as Ana and Carol: 0.33 points each. A race day is 6 hours.",
+            Assert.Equal("Bogdan, day 1, 0:08:20. First in the same second as Ana and Carol: 0.33 points each. A game day is 6 hours.",
                 Hover(view, "ReachedSpace", Bogdan));
             Assert.All(new[] { Ana, Bogdan, Carol }, p => Assert.True(CellOf(view, "ReachedSpace", p).Date.Holds));
         }
@@ -173,7 +173,7 @@ namespace Parsek.Tests.Race
             RivalFlightSight seen = WatchCellDecision.Decide(date, view.Players[date.Player], inFlight, Day(day));
             Assert.Equal((RivalFlightSight)sight, seen);
             Assert.Equal(sentence, SpaceRaceText.SightSentence(seen, date.FlightDay));
-            Assert.EndsWith("points. " + sentence + " A race day is 6 hours.", SpaceRaceText.DateHover(view, date, seen));
+            Assert.EndsWith("points. " + sentence + " A game day is 6 hours.", SpaceRaceText.DateHover(view, date, seen));
         }
 
         [Fact]
@@ -218,7 +218,7 @@ namespace Parsek.Tests.Race
             RacePlayerBlock ana = view.Players[Place(view, Ana)], own = view.Players[Place(view, Bogdan)];
             Assert.Equal("1.00 points, 1 first", SpaceRaceText.Score(ana));
             Assert.Equal("at day 61", SpaceRaceText.Frontier(ana));
-            Assert.Equal("site 2, 520 m", SpaceRaceText.Site(ana));
+            Assert.Equal("space center 3, 520 m", SpaceRaceText.Site(ana));
             Assert.Equal(3, ana.Look);
             Assert.False(ana.FlightsShown);
             Assert.StartsWith("KSC, ", SpaceRaceText.Site(own));
@@ -288,7 +288,7 @@ namespace Parsek.Tests.Race
                 players.Of(Ana).Look.SiteSlot = 2;
                 SpaceRaceView view = View(players);
                 Assert.Equal("1.00 points, 1 first", SpaceRaceText.Score(view.Players[0]));
-                Assert.Equal("site 2, 520 m", SpaceRaceText.Site(view.Players[0]));
+                Assert.Equal("space center 3, 520 m", SpaceRaceText.Site(view.Players[0]));
                 Assert.Contains("1.00 points each.", Hover(view, "Mun/Orbit", Ana));
             }
             finally
@@ -359,6 +359,67 @@ namespace Parsek.Tests.Race
             Assert.Equal("1", again.GetNode("OTHER").GetValue("x"));
             again.GetNode("RIVAL").SetValue("show", "maybe");
             Assert.Empty(RaceManifestCodec.ReadHiddenRivals(again));
+        }
+
+        // --- the end (R6-07) ---
+
+        private static readonly DateTime End = new DateTime(2027, 1, 10, 20, 0, 0, DateTimeKind.Utc);
+
+        [Theory]
+        [InlineData(12 * 1440 + 4 * 60 + 59, "12d 4h left")]
+        [InlineData(1440, "1d 0h left")]
+        [InlineData(1439, "23h 59m left")]
+        [InlineData(59.9, "59m left")]
+        [InlineData(0.5, "less than 1m left")]
+        [InlineData(0, "Ended")]
+        [InlineData(-999999, "Ended")]
+        public void TheTimeLeft_IsRealTime(double minutes, string text)
+        {
+            Assert.Equal(text, SpaceRaceText.TimeLeft(new SpaceRaceView { End = End }, End.AddMinutes(-minutes)));
+            Assert.Equal("", SpaceRaceText.TimeLeft(new SpaceRaceView(), End.AddMinutes(-minutes)));
+        }
+
+        [Fact]
+        public void AfterTheEnd_TheWindowShowsTheFinalBoard_OrTheOneOfNow()
+        {
+            BoardFixture then = new BoardFixture().Reached(Ana, "Mun/Landing", Day(42));
+            then.Of(Bogdan).Seq = 1;
+            List<RacePlayerRecord> players = then.Board().Players.ToList();
+            foreach (RacePlayerRecord player in players)
+                player.BeforeEnd = player.Applied;
+            var race = new RaceManifest
+            {
+                LadderId = RaceFormat.LadderStandard1, EndRealTime = End, Calendar = RaceCalendar.Write(GameCalendar.StockKerbin),
+                SiteTableId = RaceFormat.SiteTableKerbinEquator1,
+            };
+            RaceFinal final = RaceFinal.Compute(race, players, null, End);
+            RaceBoard now = new BoardFixture().Reached(Ana, "Mun/Landing", Day(42)).Reached(Bogdan, "Mun/Landing", Day(20)).Board();
+
+            SpaceRaceView shown = RaceBoardPresentation.Build(now, race, Ana, _ => true, final, true);
+            Assert.True(shown.IsFinal);
+            Assert.Equal("day 42", Text(shown, "Mun/Landing", Ana));
+            Assert.Equal("", Text(shown, "Mun/Landing", Bogdan));
+            Assert.Equal("Final", SpaceRaceText.TimeLeft(shown, End));
+            Assert.Equal("Ana wins with 3.00 points.", SpaceRaceText.Winner(shown));
+
+            shown = RaceBoardPresentation.Build(now, race, Ana, _ => true, final);
+            Assert.False(shown.IsFinal);
+            Assert.Equal("day 20", Text(shown, "Mun/Landing", Bogdan));
+            Assert.Equal("Ana wins with 3.00 points.", SpaceRaceText.Winner(shown));
+
+            shown = RaceBoardPresentation.Build(now, race, Ana, _ => true, null, true);
+            Assert.False(shown.IsFinal);
+            Assert.Null(shown.Winners);
+        }
+
+        [Fact]
+        public void TheWinners_AreNamed()
+        {
+            var view = new SpaceRaceView { Winners = new List<RacePlayerBlock>() };
+            Assert.Equal("Nobody holds a first.", SpaceRaceText.Winner(view));
+            foreach (string name in new[] { "Ana", "Carol", "Dan <3" })
+                view.Winners.Add(new RacePlayerBlock { DisplayName = name, Points = RacePoints.FromWhole(19).Share(2) });
+            Assert.Equal("Joint winners: Ana, Carol and Dan <3, 9.50 points each.", SpaceRaceText.Winner(view));
         }
     }
 }

@@ -11,13 +11,12 @@ namespace Parsek.InGameTests.Helpers
     /// <see cref="FlightGlobals.ActiveVessel"/>, the pad rocket).
     ///
     /// <para><b>The defect this exists to prevent.</b>
-    /// <see cref="LiveRouteRuntimeEnvironment.DestinationHasCapacity"/> is an
-    /// ALL-OR-NOTHING eligibility gate: a cycle only fires when the FULL delivery
-    /// manifest fits the destination. A pad rocket whose LiquidFuel tank is full
-    /// (720/720 on the committed logistics fixture) has ZERO free capacity, so the
-    /// gate CORRECTLY holds every synthetic cycle in <c>DestinationFull</c> and the
-    /// cell reds on a route-state or ledger assertion that is really about
-    /// something else. Nine cells across three suites hit exactly that on the H40
+    /// A run delivers what fits and is held as <c>DestinationFull</c> when nothing
+    /// does (<see cref="LiveRouteRuntimeEnvironment.DestinationHasCapacity"/>). A pad
+    /// rocket whose LiquidFuel tank is full (720/720 on the committed logistics
+    /// fixture) has ZERO free capacity, so every synthetic cycle is CORRECTLY held,
+    /// and a nearly full one takes less than the cell expects: the cell reds on a
+    /// route-state or ledger assertion that is really about something else. Nine cells across three suites hit exactly that on the H40
     /// reading run; the cells that passed all happened to carry their own inline
     /// drain. This helper is that precondition, once, so the cells state their
     /// requirement instead of accidentally depending on a save's fuel level.</para>
@@ -178,7 +177,7 @@ namespace Parsek.InGameTests.Helpers
             ParsekLog.Info(Tag,
                 $"TryEnsureDestinationHeadroom: drained {(needed - free).ToString("R", IC)} {resourceName} " +
                 $"from {drainedTanks.ToString(IC)} tank(s) on '{dest.vesselName}' " +
-                $"pid={dest.persistentId.ToString(IC)} so the all-or-nothing delivery gate can pass " +
+                $"pid={dest.persistentId.ToString(IC)} so the whole delivery fits " +
                 $"(freeBefore={free.ToString("R", IC)} needed={needed.ToString("R", IC)} " +
                 $"capacity={capacity.ToString("R", IC)} residualDeficit={deficit.ToString("R", IC)})");
 

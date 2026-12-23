@@ -7,8 +7,11 @@ namespace Parsek
     /// <summary>
     /// Which shared file each version of a recording became, with the file's proof
     /// (<c>own/index.cfg</c>, design 6.3), so that nothing is derived or hashed twice. It only ever
-    /// speaks of files that are there (<see cref="KeepOnly"/>), and losing it costs time and nothing
+    /// speaks of files that are there (<see cref="KeepOnly"/>), and losing that costs time and nothing
     /// else: a file derived again has the same name.
+    ///
+    /// <para>It also holds what the deleted standings said (<see cref="History"/>). Without it an older save
+    /// from their time would look like one that was played on.</para>
     /// </summary>
     internal sealed class OwnMirrorIndex
     {
@@ -22,6 +25,8 @@ namespace Parsek
         private const string NodeFile = "FILE";
         private const string KeyFrom = "from";
         private const string KeyCopiedOut = "copiedOut";
+        private const string KeyUnkept = "unkeptSince";
+        private const string KeyAwaited = "historyAwaitedSince";
         internal const string ReasonOtherVersion = "other-version";
 
         private sealed class Entry
@@ -41,6 +46,18 @@ namespace Parsek
         /// </summary>
         private readonly HashSet<string> copiedOut = new HashSet<string>(StringComparer.Ordinal);
 
+        /// <summary>
+        /// The files that <see cref="KeepRule"/> does not keep, here or in the shared folder, each with when that
+        /// was first seen.
+        /// </summary>
+        private Dictionary<string, DateTime> unkeptSince = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+
+        /// <summary>Since when the shared folder answers without own standings that were in it; null when none is missing.</summary>
+        private DateTime? awaitedSince;
+
+        /// <summary>Empty until a standing is deleted: before that the standings say it themselves.</summary>
+        internal readonly OwnHistory History = new OwnHistory();
+
         internal int Count => byName.Count;
 
         internal bool IsCopiedOut(string name)
@@ -52,6 +69,71 @@ namespace Parsek
         internal bool NoteCopiedOut(string name)
         {
             return RaceFileNames.TryParse(name, out _, out _) && copiedOut.Add(name);
+        }
+
+        /// <summary>The file is deleted, here and there.</summary>
+        internal void Forget(string name)
+        {
+            Remove(name);
+            copiedOut.Remove(name);
+            unkeptSince.Remove(name);
+        }
+
+        /// <summary>
+        /// Notes the files that are not kept now, and forgets every other: one that is of use again gets its whole
+        /// time anew. True when that changed anything.
+        /// </summary>
+        internal bool NoteUnkept(IEnumerable<string> names, DateTime now)
+        {
+            var noted = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+            bool changed = false;
+            foreach (string name in names)
+            {
+                DateTime since;
+                // Later than now: the clock was ahead then.
+                bool known = unkeptSince.TryGetValue(name, out since) && since <= now;
+                noted[name] = known ? since : now;
+                changed |= !known;
+            }
+            changed |= noted.Count != unkeptSince.Count;
+            unkeptSince = noted;
+            return changed;
+        }
+
+        /// <summary>The files that were not kept for so long, in the order of their names.</summary>
+        internal List<string> UnkeptFor(TimeSpan time, DateTime now)
+        {
+            var names = new List<string>();
+            foreach (KeyValuePair<string, DateTime> file in unkeptSince)
+            {
+                if (now - file.Value >= time)
+                    names.Add(file.Key);
+            }
+            names.Sort(StringComparer.Ordinal);
+            return names;
+        }
+
+        /// <summary>Notes that own standings are missing. True when the time begins now.</summary>
+        internal bool BeginAwaiting(DateTime now)
+        {
+            // Later than now: the clock was ahead then.
+            if (awaitedSince.HasValue && awaitedSince.Value <= now)
+                return false;
+            awaitedSince = now;
+            return true;
+        }
+
+        internal bool HasAwaitedFor(TimeSpan time, DateTime now)
+        {
+            return awaitedSince.HasValue && now - awaitedSince.Value >= time;
+        }
+
+        /// <summary>True when it was waited for them.</summary>
+        internal bool EndAwaiting()
+        {
+            bool waited = awaitedSince.HasValue;
+            awaitedSince = null;
+            return waited;
         }
 
         /// <summary>The proof of one of the flights' files; null when it is not known.</summary>
@@ -113,6 +195,11 @@ namespace Parsek
             if (!RaceCfgText.TryParse(bytes, StandingCodec.MaxLines, out node, out reason)
                 || !RaceLinkCodec.TryReadInt(node, KeyVersion, out version, out reason))
                 return false;
+            // These two do not depend on how files are derived.
+            History.Read(node);
+            DateTime awaited;
+            if (RaceTimestamp.TryParse(node.GetValue(KeyAwaited) ?? "", out awaited))
+                awaitedSince = awaited;
             if (version != Version)
             {
                 reason = ReasonOtherVersion;
@@ -122,6 +209,13 @@ namespace Parsek
                 Add(row.GetValue(StandingCodec.KeyName) ?? "", row.GetValue(StandingCodec.KeyProof), row.GetValue(KeyFrom));
             foreach (string name in node.GetValues(KeyCopiedOut))
                 NoteCopiedOut(name);
+            foreach (string line in node.GetValues(KeyUnkept))
+            {
+                string[] words = line.Split(' ');
+                DateTime since;
+                if (words.Length == 2 && RaceTimestamp.TryParse(words[0], out since) && KeepRule.IsOurs(words[1], out _))
+                    unkeptSince[words[1]] = since;
+            }
             return true;
         }
 
@@ -133,6 +227,13 @@ namespace Parsek
             names.Sort(StringComparer.Ordinal);
             foreach (string name in names)
                 node.AddValue(KeyCopiedOut, name);
+            names = new List<string>(unkeptSince.Keys);
+            names.Sort(StringComparer.Ordinal);
+            foreach (string name in names)
+                node.AddValue(KeyUnkept, RaceTimestamp.Format(unkeptSince[name]) + " " + name);
+            if (awaitedSince.HasValue)
+                node.AddValue(KeyAwaited, RaceTimestamp.Format(awaitedSince.Value));
+            History.Write(node);
             names = new List<string>(byName.Keys);
             names.Sort(StringComparer.Ordinal);
             foreach (string name in names)

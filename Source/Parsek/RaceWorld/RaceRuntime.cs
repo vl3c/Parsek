@@ -94,6 +94,47 @@ namespace Parsek
             return RivalCache.ReadVerdicts(folder);
         }
 
+        /// <summary>
+        /// When the shared folder was last asked, as <c>local.cfg</c> has it now and not as the session was
+        /// opened with it; null when it never was or the file does not read. For the automation seam.
+        /// </summary>
+        internal string ReadLastSync()
+        {
+            ConfigNode node;
+            RaceLocal local;
+            return RaceSession.TryReadNode(folder, RaceManifestCodec.LocalFileName, out node, out _)
+                && RaceManifestCodec.TryReadLocal(node, out local, out _) ? local.LastSyncRealTime : null;
+        }
+
+        /// <summary>This player's newest standing on this PC, read from the disk now; null with none. For the automation seam.</summary>
+        internal Standing ReadOwnStanding()
+        {
+            return OwnMirror.Scan(folder, Session.Link.PlayerId).Latest;
+        }
+
+        /// <summary>
+        /// The parts of a rival's ships that this install lacks, each once, as far as it is known
+        /// (<see cref="SyncMemory.MissingParts"/>). The list grows as flights are opened.
+        /// </summary>
+        internal IReadOnlyList<string> MissingPartsOf(string playerId)
+        {
+            Dictionary<string, SortedSet<string>> known = Session.Sync.MissingParts;
+            if (known == null)
+                return new string[0];
+            SortedSet<string> found;
+            if (!known.TryGetValue(playerId, out found))
+                known[playerId] = found = new SortedSet<string>(StringComparer.Ordinal);
+            if (Rivals != null)
+            {
+                foreach (RivalFlight flight in Rivals.Flights)
+                {
+                    if (flight.MissingParts.Count > 0 && flight.Header.PlayerId == playerId)
+                        found.UnionWith(flight.MissingParts);
+                }
+            }
+            return new List<string>(found);
+        }
+
         /// <summary>The scene that asked for the rivals ends.</summary>
         internal void SceneExit()
         {
@@ -101,6 +142,9 @@ namespace Parsek
                 return;
             ParsekLog.Verbose(RivalFlightLoader.StoreLogTag, string.Format(CultureInfo.InvariantCulture,
                 "scene exit, dropped flights={0}", Rivals.Flights.Count));
+            // Keeps what this store found.
+            foreach (string playerId in Rivals.Looks.Keys)
+                MissingPartsOf(playerId);
             Rivals = null;
         }
 
@@ -115,6 +159,9 @@ namespace Parsek
 
         /// <summary>As the last run of the exchange worked it out, in this scene or an earlier one of this save.</summary>
         internal RaceBoard Board => Session.Sync.Board;
+
+        /// <summary>The board at the race's end, worked out with <see cref="Board"/>; null while the race goes on.</summary>
+        internal RaceFinal Final => Session.Sync.Final;
 
         /// <summary>
         /// Reads the shared folder now, on the calling thread. For the automation seam only: a folder
@@ -169,7 +216,7 @@ namespace Parsek
         {
             return record.AsNow(Session.DisplayName ?? record.DisplayName,
                 Session.Look >= 0 ? Session.Look : record.Look,
-                Session.Link.SiteSlot, record.HasShared);
+                Session.Link.SiteSlot, record.HasShared, record.HasFlown);
         }
 
         /// <summary>What <see cref="RaceStatus.Folder"/> says of a folder that has a usable location.</summary>

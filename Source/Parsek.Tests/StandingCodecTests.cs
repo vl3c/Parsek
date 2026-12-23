@@ -66,7 +66,7 @@ namespace Parsek.Tests
             StandingTree tree = Assert.Single(s.Trees);
             Assert.Equal(TreeId + Name + Proof, tree.Id + tree.Hash + tree.Proof);
             StandingLeftover left = Assert.Single(s.Leftovers);
-            Assert.Equal(RecId(1) + " 1234.5  Lander", string.Join(" ", left.RecordingId, left.FromUT, left.UntilUT, left.TypeName));
+            Assert.Equal(RecId(1) + " 1234.5  Lander", FormattableString.Invariant($"{left.RecordingId} {left.FromUT} {left.UntilUT} {left.TypeName}"));
             StandingFlag flag = Assert.Single(s.Flags);
             Assert.Equal(new[] { RecId(1), "Landing site", "Bill Kerman", "Two lines\nof text", "Squad/Flags/default", "Mun" },
                 new[] { flag.RecordingId, flag.SiteName, flag.PlacedBy, flag.Plaque, flag.FlagUrl, flag.BodyName });
@@ -210,6 +210,46 @@ namespace Parsek.Tests
             file = Node();
             AddFlag(file.GetNode("STANDING").GetNode("FLAGS"), RecId(1), "");
             Assert.Equal(new double?[] { 1300, null }, Read(Bytes(file)).Flags.Select(f => f.PickupUT));
+            file = Node();
+            ConfigNode seen = file.GetNode("STANDING").AddNode("SEEN");
+            for (int i = 1; i <= 2; i++)
+            {
+                ConfigNode row = seen.AddNode("RIVAL");
+                row.AddValue("playerId", InMemoryRaceFolder.PlayerId('2'));
+                row.AddValue("seq", i.ToString(CultureInfo.InvariantCulture));
+                row.AddValue("hash", Proof);
+            }
+            Assert.Equal("duplicate:RIVAL", Refusal(Bytes(file)));
+        }
+
+        /// <summary>A receipt is refused with its file, like every other row (R3E-19).</summary>
+        [Theory]
+        [InlineData("playerId", null, "missing:playerId")]
+        [InlineData("playerId", "p_1", "unsafe-id:playerId")]
+        [InlineData("playerId", InMemoryRaceFolder.LocalPlayerId, "unsafe-id:playerId")]
+        [InlineData("seq", null, "missing:seq")]
+        [InlineData("seq", "0", "bad-value:seq")]
+        [InlineData("seq", "-4", "bad-value:seq")]
+        [InlineData("seq", "1000000000", "bad-value:seq")]
+        [InlineData("hash", null, "missing:hash")]
+        [InlineData("hash", "00", "bad-value:hash")]
+        [InlineData("hash", "aaaaaaaaaaaaaaaa", "bad-value:hash")]
+        public void OneWrongReceipt_RefusesTheFile(string key, string value, string why)
+        {
+            ConfigNode file = Node(), seen = file.GetNode("STANDING").AddNode("SEEN");
+            foreach (char player in "23")
+            {
+                ConfigNode row = seen.AddNode("RIVAL");
+                row.AddValue("playerId", InMemoryRaceFolder.PlayerId(player));
+                row.AddValue("seq", "4");
+                row.AddValue("hash", Proof);
+            }
+            Assert.Equal(2, Read(Bytes(file)).Seen.Count);
+            ConfigNode second = seen.GetNodes("RIVAL")[1];
+            second.RemoveValue(key);
+            if (value != null)
+                second.AddValue(key, value);
+            Assert.Equal(why, Refusal(Bytes(file)));
         }
 
         [Fact]

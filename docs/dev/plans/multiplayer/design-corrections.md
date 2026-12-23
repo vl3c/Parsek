@@ -499,8 +499,8 @@ widgets.
 
 **DC-076 WRONG, partly checked.** Design 7.12 (line 1392): debug actions include "fill
 resources". Found: r0-spikes.md:925-926; no such action among the 1.12.5 cheat types. Check: no
-type or string named for it in ksp-refs (one `refillTank` literal elsewhere); S9 confirms in
-game. Edit: drop it unless S9 finds it.
+type or string named for it in ksp-refs (one `refillTank` literal elsewhere). S9
+(2026-12-23) pressed no such tool. Edit: drop it.
 
 **DC-077 WRONG, checked.** Design 7.12 (lines 1388-1394): the tool list. Found:
 r0-spikes.md:927-931. Missing: `IgnoreEVAConstructionMassLimit`, `IgnoreKerbalInventoryLimits`,
@@ -1196,5 +1196,5 @@ race (a) drop those completions from the board and mark the player as having use
 - Source: r0-spikes.md:978-981; correction DC-078. Waits: R3E-09, R6-01. Spike first: S9
   (which of these completions a mod can see).
 - Class: ANSWERED by design 0 (lines 102-103) and 13.A D3 (line 1825): a debug tool means no
-  score, so only (a) fits. What remains is S9's finding; a completion S9 cannot observe is
-  listed as out of reach (7.12, line 1393).
+  score, so only (a) fits. S9 (2026-12-23) saw every such completion, so none is out of
+  reach (7.12).

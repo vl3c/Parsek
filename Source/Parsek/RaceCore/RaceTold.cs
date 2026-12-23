@@ -12,6 +12,17 @@ namespace Parsek
         internal string[] Holders;
     }
 
+    /// <summary>The final board as the player was last told of it.</summary>
+    internal sealed class RaceToldEnd
+    {
+        /// <summary>Player ids, in their order; empty when nobody won.</summary>
+        internal string[] Winners;
+        /// <summary>Every player on it.</summary>
+        internal string[] Players;
+        /// <summary>The hash of who holds what.</summary>
+        internal string Held;
+    }
+
     /// <summary>
     /// Who held each first when this player last heard of it (<c>local.cfg</c>, <c>TOLD</c>): what
     /// changes while the game is closed is told against this, once. It is a note of one PC, so a row that
@@ -23,9 +34,16 @@ namespace Parsek
         private const string KeyId = "id";
         private const string KeyUT = "ut";
         private const string KeyHolders = "holders";
+        private const string NodeEnd = "END";
+        private const string KeyWinners = "winners";
+        private const string KeyPlayers = "players";
+        private const string KeyHeld = "held";
 
         /// <summary>By the ladder row's id. Only the held rows.</summary>
         internal readonly Dictionary<string, RaceToldRow> Rows = new Dictionary<string, RaceToldRow>(StringComparer.Ordinal);
+
+        /// <summary>Null before the player was told that the race is over.</summary>
+        internal RaceToldEnd End;
 
         internal RaceToldRow Of(string milestoneId)
         {
@@ -48,6 +66,9 @@ namespace Parsek
                     && RaceCalendar.IsValidDate(ut))
                     told.Rows[id] = new RaceToldRow { UT = ut, Holders = holders.Split(',') };
             }
+            ConfigNode end = node.GetNode(NodeEnd);
+            if (end != null)
+                told.End = new RaceToldEnd { Winners = List(end, KeyWinners), Players = List(end, KeyPlayers), Held = end.GetValue(KeyHeld) };
             return told;
         }
 
@@ -61,7 +82,20 @@ namespace Parsek
                 row.AddValue(KeyUT, told.Value.UT.ToString("R", CultureInfo.InvariantCulture));
                 row.AddValue(KeyHolders, string.Join(",", told.Value.Holders));
             }
+            if (End != null)
+            {
+                ConfigNode end = node.AddNode(NodeEnd);
+                end.AddValue(KeyWinners, string.Join(",", End.Winners));
+                end.AddValue(KeyPlayers, string.Join(",", End.Players));
+                end.AddValue(KeyHeld, End.Held);
+            }
             return node;
+        }
+
+        private static string[] List(ConfigNode node, string key)
+        {
+            string value = node.GetValue(key);
+            return string.IsNullOrEmpty(value) ? new string[0] : value.Split(',');
         }
     }
 }

@@ -343,6 +343,7 @@ namespace Parsek.TestCommands
                 return string.Empty;
             return (key == TestCommandUiWindowState.RaceStatusKey ? section.StatusShown
                 : key == TestCommandUiWindowState.RacePlayerKey ? section.PlayerShown
+                : key == TestCommandUiWindowState.RaceSyncKey ? section.SyncShown
                 : section.FolderShown ? TestCommandUiWindowState.FolderSetToken
                     : TestCommandUiWindowState.FolderNoneToken) ?? string.Empty;
         }

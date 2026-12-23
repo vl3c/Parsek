@@ -53,25 +53,11 @@ namespace Parsek.Logistics
     internal static class RouteOriginDebitPlanner
     {
         /// <summary>
-        /// M1 origin-debit entry point: plan a debit from the route's
-        /// <see cref="Route.CostManifest"/> over <paramref name="probe"/>.
-        /// Byte-behaviour-identical to the pre-M3 implementation; delegates to
-        /// the general manifest overload (design D5: the M1 call site stays
-        /// unchanged when the planner becomes manifest-agnostic).
-        /// </summary>
-        internal static OriginDebitPlan PrepareDebit(Route route, IOriginCargoProbe probe)
-        {
-            if (route == null) return OriginDebitPlan.Empty();
-            return PrepareDebit(route.CostManifest, probe);
-        }
-
-        /// <summary>
         /// General resource-removal planner (M3 design D5): plan a debit from
         /// an arbitrary <paramref name="requiredAmounts"/> manifest over
-        /// <paramref name="probe"/>. The M1 origin path passes
-        /// <see cref="Route.CostManifest"/> (via the <see cref="Route"/>
-        /// overload) and the M3 per-window pickup path passes a stop's pickup
-        /// manifest; the clamp (<c>available = min(required, stored)</c>),
+        /// <paramref name="probe"/>. The origin path passes what is due at the
+        /// stop and the M3 per-window pickup path what the stop's source gives;
+        /// the clamp (<c>available = min(required, stored)</c>),
         /// the non-positive skip, the negative-stored floor, and the
         /// deterministic ordinal ordering are identical for both.
         /// </summary>

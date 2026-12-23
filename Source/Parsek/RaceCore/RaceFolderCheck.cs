@@ -45,7 +45,7 @@ namespace Parsek
             if (reason != RaceReadReasons.NotFound)
                 return RaceSetupReasons.With(RaceSetupReasons.FolderUnreadable, reason);
             string[] names;
-            if (shared.TryList(RacePlayerFolders.DirectoryName, RacePlayerFolders.MaxEntries, out names, out reason))
+            if (shared.TryList(RacePaths.SharedPlayers, RacePlayerFolders.MaxEntries, out names, out reason))
                 return System.Array.Exists(names, RaceIds.IsPlayerId) ? RaceSetupReasons.FolderHasPlayers : null;
             return reason == RaceReadReasons.NotFound
                 ? null

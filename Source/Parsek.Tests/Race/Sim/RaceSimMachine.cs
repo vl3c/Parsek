@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using Parsek.Tests.Generators;
 
 namespace Parsek.Tests.Race.Sim
@@ -128,6 +130,11 @@ namespace Parsek.Tests.Race.Sim
             return own.HasPendingFlight();
         }
 
+        public bool HasVessel()
+        {
+            return own.HasVessel();
+        }
+
         public int DiscardsByPlayer()
         {
             return own.DiscardsByPlayer();
@@ -183,6 +190,10 @@ namespace Parsek.Tests.Race.Sim
         internal readonly FakeClock Clock;
         internal readonly InMemoryRaceFolder Files = new InMemoryRaceFolder().With(RaceManifestCodec.LocalFileName, InMemoryRaceFolder.LocalCfg());
         private readonly FakeSyncedStore store;
+        /// <summary>The race as this PC reads it; without an end, unless a test says another one.</summary>
+        internal RaceManifest Race;
+        /// <summary>The bodies of this PC's game; null: not known.</summary>
+        internal ICollection<string> KnownBodies;
 
         // The save.
         internal List<FakePublicState.Flight> Flights = new List<FakePublicState.Flight>();
@@ -205,6 +216,10 @@ namespace Parsek.Tests.Race.Sim
         internal int Discards;
         /// <summary>What the player did beside flying.</summary>
         internal int Booked;
+        /// <summary>A craft of the player is in the world.</summary>
+        internal bool Vessel;
+        /// <summary>The race mark in the save. An older save can have an older one.</summary>
+        internal ConfigNode Mark;
 
         // The PC.
         internal bool Joined;
@@ -219,9 +234,13 @@ namespace Parsek.Tests.Race.Sim
 
         // The game that runs.
         private SyncMemory memory;
+        /// <summary>What the save's SHARED node says: every save has what the game knew then or earlier.</summary>
+        internal int SharedThrough;
         private FakePublicState own;
         private SimPublicState source;
         private RaceSyncDriver driver;
+        /// <summary>By player id, as the game last had them. The next game has them from the cache.</summary>
+        private readonly Dictionary<string, RivalStandingVerdict> rivals = new Dictionary<string, RivalStandingVerdict>(StringComparer.Ordinal);
         internal SimDisk Disk { get; private set; }
         internal FakeRaceTransport Transport { get; private set; }
 
@@ -231,13 +250,42 @@ namespace Parsek.Tests.Race.Sim
             Name = name;
             PlayerId = playerId;
             Clock = new FakeClock(now);
+            RaceManifestCodec.TryReadRace(InMemoryRaceFolder.RaceCfg(), out Race, out _);
+            Race.EndRealTime = null;
+            Mark = RaceLinkCodecTests.BuildLinkNode();
+            Mark.SetValue(RaceLinkCodec.KeyPlayerId, playerId);
+            Mark = RaceLinkCodec.WithSlot(Mark, Seat);
             NewGame();
+        }
+
+        /// <summary>The space center the last scene was entered at.</summary>
+        internal int Site => int.Parse(Mark.GetValue(RaceLinkCodec.KeySiteSlot), CultureInfo.InvariantCulture);
+
+        /// <summary>A look and a space center of the player's own: one of each to every player, so no two share one.</summary>
+        private int Seat => Math.Max(0, "1234".IndexOf(PlayerId[PlayerId.Length - 1]));
+
+        /// <summary>He joined where others are, in the look they all wear, and what is settled holds.</summary>
+        internal bool Settles;
+
+        /// <summary>Joins in the first look, as everybody does who joins at that moment, on site
+        /// <paramref name="slot"/>; without one on his own <see cref="Seat"/>.</summary>
+        internal void Join(int? slot = null)
+        {
+            Settles = slot != null;
+            Mark = RaceLinkCodec.WithSlot(Mark, slot ?? Seat);
+            byte[] record = System.Text.Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(
+                InMemoryRaceFolder.PlayerCfg(PlayerId, Name, Settles ? 1 : Seat, slot ?? Seat)));
+            store.Write(Name, RacePaths.SharedPlayer(PlayerId) + "/" + RaceManifestCodec.PlayerFileName, record);
+            Files.Files[RacePaths.OwnPlayer] = record;
+            Joined = true;
         }
 
         internal bool InScene => driver != null;
         internal bool InFlight { get; private set; }
         /// <summary>The save is loaded, and its scenes follow each other.</summary>
         internal bool IsLoaded { get; private set; }
+        /// <summary>What the scene's last run of the exchange came to; null outside a scene.</summary>
+        internal SyncResult Result => driver != null ? ResultOf(driver) : null;
         /// <summary>How the copy to the shared folder stands, as the game last said it.</summary>
         internal string Share => memory.LoggedShare;
 
@@ -292,14 +340,44 @@ namespace Parsek.Tests.Race.Sim
             IRaceTransport transport = Transport;
             if (Plant == SimPlant.StandingBeforeItsFiles || Plant == SimPlant.StandingKeptBack)
                 transport = new PlantedTransport(Transport, Plant);
+            Mark = RaceSession.MarkNow(Mark, Files);
             driver = new RaceSyncDriver(Disk);
             // As RaceSession.StartSync does.
             driver.OnSessionStart(source, Clock, transport, new SyncInputs
             {
-                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
-                Look = new StandingLook { DisplayName = Name, Look = 1, SiteSlot = 2 }, LastStandingDigest = local.LastStandingDigest,
+                SharedThrough = SharedThrough,
+                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = Race, KnownBodies = KnownBodies, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
+                Look = new StandingLook { DisplayName = Name, Look = Settles ? local.Look : Seat, SiteSlot = Site }, LastStandingDigest = local.LastStandingDigest,
             });
             IsLoaded = true;
+            NoteRivals();
+        }
+
+        private static readonly FieldInfo LastResult = typeof(RaceSyncDriver).GetField("last", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        /// <summary>Of the driver's last run; null once it has let go.</summary>
+        internal static SyncResult ResultOf(RaceSyncDriver driver)
+        {
+            return (SyncResult)LastResult.GetValue(driver);
+        }
+
+        private void NoteRivals()
+        {
+            foreach (RivalStandingVerdict verdict in ResultOf(driver)?.Verdicts ?? new List<RivalStandingVerdict>())
+                rivals[verdict.PlayerId] = verdict;
+        }
+
+        /// <summary>What the import says of a rival; null before it said anything.</summary>
+        internal RivalStandingVerdict? VerdictOf(string rivalId)
+        {
+            RivalStandingVerdict verdict;
+            return rivals.TryGetValue(rivalId, out verdict) ? verdict : (RivalStandingVerdict?)null;
+        }
+
+        /// <summary>What was said of the rivals is of files that are gone.</summary>
+        internal void LoseRivals()
+        {
+            rivals.Clear();
         }
 
         private void TakeSave()
@@ -307,6 +385,7 @@ namespace Parsek.Tests.Race.Sim
             own.Flights.Clear();
             own.Flights.AddRange(Flights);
             own.Pending = Flies;
+            own.Vessel = Vessel;
             own.Discards = Discards;
             // Planted: a scene change counts as something the player did.
             own.Booked = Booked + (Plant == SimPlant.LookTakenForPlayingOn && IsLoaded ? 1 : 0);
@@ -322,7 +401,10 @@ namespace Parsek.Tests.Race.Sim
         /// <summary>False when there is no work left in this scene.</summary>
         internal bool Frame()
         {
-            return driver.Step();
+            bool goesOn = driver.Step();
+            SharedThrough = driver.SharedThrough;
+            NoteRivals();
+            return goesOn;
         }
 
         internal void LeaveScene(bool toMainMenu = false)
@@ -368,6 +450,11 @@ namespace Parsek.Tests.Race.Sim
                     lies.Add(new RaceArrival { SharedPath = request.SharedPath, Proof = request.Proof });
                 else
                     real.RequestCopy(request);
+            }
+
+            public void RequestDeletion(string sharedPath)
+            {
+                real.RequestDeletion(sharedPath);
             }
 
             public void Forget(string sharedPath)

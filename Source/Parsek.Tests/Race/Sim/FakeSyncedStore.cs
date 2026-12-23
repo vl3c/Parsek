@@ -213,6 +213,15 @@ namespace Parsek.Tests.Race.Sim
             QueueUpload(m, path, false, copy, e);
         }
 
+        /// <summary>The sync program takes the content off this PC again; the file stays online.</summary>
+        internal void MakePlaceholder(string machine, string path)
+        {
+            ViewEntry e = Get(machine).View[NormalizePath(path)];
+            e.Full = e.Full ?? e.Content;
+            e.Content = null;
+            e.Placeholder = true;
+        }
+
         public bool Delete(string machine, string path)
         {
             Machine m = Get(machine);

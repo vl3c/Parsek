@@ -4,9 +4,10 @@ namespace Parsek.TestCommands
 {
     /// <summary>
     /// The thin applier for the automation-only <c>RaceCommand</c> verb; the contract is on
-    /// <see cref="TestCommandRaceCommand"/>. SINGLE-PHASE: <c>status</c> reads the race's shared
+    /// <see cref="TestCommandRaceCommand"/>. <c>status</c> reads the race's shared
     /// folder once, inside the call, and writes nothing; <c>set-folder</c> writes this PC's
-    /// <c>local.cfg</c>.
+    /// <c>local.cfg</c>; <c>sync</c> is polled until the exchange is done, gives it its frames while
+    /// it waits, as the race's host does, and reads the save's own race directory.
     /// </summary>
     public partial class ParsekTestCommandAddon
     {
@@ -23,6 +24,11 @@ namespace Parsek.TestCommands
             if (action == TestCommandRaceCommand.ActionSetFolder)
             {
                 SetRaceFolder(ArgOrNull(cmd, TestCommandRaceCommand.PathKey));
+                return;
+            }
+            if (action == TestCommandRaceCommand.ActionSync)
+            {
+                BeginRaceSync();
                 return;
             }
             RaceRuntime race = RaceRuntime.Current;
@@ -53,18 +59,59 @@ namespace Parsek.TestCommands
             SetExecResult("OK", payload, null);
         }
 
+        private void BeginRaceSync()
+        {
+            RaceSession session = RaceSession.Current;
+            string frozen;
+            if (RaceFreeze.WritesAllowed(out frozen))
+                frozen = null;
+            string reason = TestCommandRaceCommand.DecideSyncStart(session != null, session != null && session.HasFolder,
+                HighLogic.LoadedScene == GameScenes.FLIGHT, frozen);
+            if (reason != null)
+            {
+                ParsekLog.Warn(Tag, "racecommand sync rejected reason=" + reason);
+                SetExecResult("REJECTED", null, reason);
+                return;
+            }
+            SetExecResult(PendingVerdict, null, null);
+        }
+
+        private void TryCompleteRaceSync(double now)
+        {
+            string id = completionId, verb = completionVerb;
+            long seq = completionSeq;
+            RaceSession session = RaceSession.Current;
+            string lastSync = session?.Runtime.ReadLastSync();
+            if (session != null && TestCommandRaceCommand.IsSyncDone(session.Local?.LastSyncRealTime, lastSync,
+                    now - completionStartedAt, session.Sync.Step()))
+            {
+                List<KeyValuePair<string, string>> payload = TestCommandRaceCommand.BuildSyncPayload(lastSync,
+                    session.Runtime.ReadOwnStanding(), session.Runtime.ReadRivals());
+                ClearTwoPhase();
+                ParsekLog.Info(Tag, TestCommandRaceCommand.FormatLine(payload));
+                EmitExecutedTerminal(id, seq, verb, "OK", payload, null, dequeueHead: true);
+                return;
+            }
+            string reason = session == null ? TestCommandRaceCommand.NoRaceReason
+                : DeferralBudget.ShouldTimeout(completionStartedAt, now, DeferralBudget.BudgetSeconds(verb))
+                    ? TestCommandRaceCommand.SyncTimeoutReason : null;
+            if (reason == null)
+                return;
+            ClearTwoPhase();
+            ParsekLog.Warn(Tag, "racecommand sync error reason=" + reason);
+            EmitExecutedTerminal(id, seq, verb, "ERROR", null, reason, dequeueHead: true);
+        }
+
         /// <summary>
         /// The player's first launch is behind him: a flight on the timeline, one being recorded or
-        /// waiting for its merge, or a vessel in the world. An asteroid or comet is nobody's.
+        /// waiting for its merge, or a vessel in the world.
         /// </summary>
         private static bool OwnPlayerHasLaunched()
         {
             return EffectiveState.ComputeERS().Count > 0
                 || PendingTreeSlot.HasPendingTree
                 || ParsekFlight.HasLiveRecorderForTagging()
-                || (FlightGlobals.fetch != null && FlightGlobals.Vessels.Exists(v => v != null
-                    && v.vesselType != VesselType.SpaceObject && v.vesselType != VesselType.Unknown
-                    && !GhostMapPresence.IsGhostMapVessel(v.persistentId)));
+                || ParsekRaceBoot.HasOwnVessel();
         }
     }
 }

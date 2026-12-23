@@ -67,17 +67,25 @@ namespace Parsek.InGameTests
                 CheckFits();
                 yield return Shot("r114-multiplayer");
 
-                // ---- Continue: three saves that are nobody's, one good, one without files, one too new
+                // ---- Continue: six saves that are nobody's; the good one is played longest ago
                 yield return Click("Continue a game");
-                yield return WaitFor(() => !dialog.Busy, "the saves to be read");
+                yield return WaitFor(() => !dialog.Busy && !dialog.AsksFolders, "the saves and their folders");
                 yield return Frames(5);
                 List<DialogGUIToggleButton> rows = Parts(dialog.Popup).OfType<DialogGUIToggleButton>().ToList();
-                InGameAssert.IsGreaterThan(rows.Count, 2, "the three probe saves are listed");
-                InGameAssert.IsTrue(rows.Any(r => !r.toggle.interactable), "the save of a newer Parsek is greyed");
-                InGameAssert.IsTrue(Live("Load"), "Load is live with a save picked");
+                InGameAssert.IsGreaterThan(rows.Count, Probes.Length - 1, "the probe saves are listed");
+                InGameAssert.IsTrue(!Row(rows, RaceSaveListing.NoteNewer).toggle.interactable, "the save of a newer Parsek is greyed");
+                Row(rows, RaceSaveListing.NoteFilesMissing);
+                Row(rows, RaceSaveListing.NoteFolderMissing);
+                Row(rows, "Same game and player as " + ProbePrefix + "copy. Play only one.");
+                Row(rows, "Same game and player as " + ProbePrefix + "twin. Play only one.");
+                InGameAssert.IsTrue(Row(rows, "You play as " + GoodPlayer + ".").toggle.isOn && Live("Load"),
+                    "the last played game in order is picked, not one above it with a note");
                 CheckList(rows);
                 CheckFits();
                 yield return Shot("r114-continue");
+                dialog.Popup.GetComponentInChildren<ScrollRect>().verticalNormalizedPosition = 0f;
+                yield return Frames(3);
+                yield return Shot("r114-continue-end");
 
                 // ---- Back leads all the way, Cancel wakes the menu
                 yield return Click("Back");
@@ -149,7 +157,7 @@ namespace Parsek.InGameTests
                 yield return Click("Create a game");
                 InGameAssert.AreEqual(RaceSetupPage.CreateGame, dialog.Page, "Create opens its first page");
                 Type(0, "Mun or <b>Bust</b>");
-                Type(1, "Jeb's Garage");
+                Type(1, "Jeb & Co");
                 Type(3, Path.Combine(shared, "missing"));
                 yield return Click("Next");
                 InGameAssert.AreEqual(RaceSetupPage.CreateGame, dialog.Page, "Next stays while the folder is missing");
@@ -251,15 +259,18 @@ namespace Parsek.InGameTests
                 CheckSuits(2);
                 InGameAssert.AreEqual(1, Parts(dialog.Popup).OfType<DialogGUILabel>().Count(l => l.text != null
                     && l.text.text.Contains("1 player found.")), "the players are counted once");
-                InGameAssert.IsTrue(Shows("Mun or <b>Bust</b>") && Shows("<b>Vera</b> has it"), "names stand as they were typed");
+                InGameAssert.IsTrue(Shows("Mun or <b>Bust</b>") && Shows("<b>Vera has it"), "names stand as they were typed");
                 InGameAssert.IsTrue(Live("Join"), "a seat is free");
                 CheckFits();
+                float again = Beside("Check again"), stocks = Beside(Cancel);
+                ParsekLog.Info(Tag, "beside the text of Check again " + again + ", of Cancel " + stocks);
+                InGameAssert.IsTrue(again > stocks - 1f, "Check again has " + again + " beside its text, Cancel " + stocks);
                 yield return Shot("r117-join-2");
 
                 // Other players' names never style our texts.
-                yield return Click("<b>Vera</b>");
+                yield return Click("<b>Vera");
                 InGameAssert.IsTrue(dialog.Popup != null && Live("Start over"), "starting over is asked first");
-                InGameAssert.IsTrue(dialog.Popup.GetComponentsInChildren<TMP_Text>().Any(t => !t.richText && t.text == "Start over as <b>Vera</b>?"),
+                InGameAssert.IsTrue(dialog.Popup.GetComponentsInChildren<TMP_Text>().Any(t => !t.richText && t.text == "Start over as <b>Vera?"),
                     "the question has the name as it was typed");
                 CheckButtons();
                 yield return Shot("r117-start-over");
@@ -409,6 +420,21 @@ namespace Parsek.InGameTests
         {
             DialogGUIButton button = Parts(Ours.Dialog.Popup).OfType<DialogGUIButton>().FirstOrDefault(b => b.OptionText == text);
             return button?.uiItem.GetComponent<Button>();
+        }
+
+        /// <summary>What a button leaves free beside its text, both sides together, at UI scale 1.</summary>
+        private static float Beside(string text)
+        {
+            Button button = Unity(text);
+            return button.GetComponent<RectTransform>().rect.width - button.GetComponentInChildren<TMP_Text>().preferredWidth;
+        }
+
+        /// <summary>The one row of the list that says <paramref name="text"/>.</summary>
+        private static DialogGUIToggleButton Row(List<DialogGUIToggleButton> rows, string text)
+        {
+            DialogGUIToggleButton row = rows.FirstOrDefault(r => r.uiItem.GetComponentsInChildren<TMP_Text>(true).Any(t => t.text.StartsWith(text, StringComparison.Ordinal)));
+            InGameAssert.IsNotNull(row, "a row says '" + text + "'");
+            return row;
         }
 
         private static bool Live(string text)
@@ -584,19 +610,31 @@ namespace Parsek.InGameTests
             return Path.Combine(Path.Combine(KSPUtil.ApplicationRootPath, "saves"), ProbePrefix + name);
         }
 
-        private static readonly string[] Probes = { "good", "no-files", "newer" };
+        /// <summary>The save folders, last played first. "copy" is the save "twin" under another name.</summary>
+        private static readonly string[] Probes = { "no-files", "offline", "twin", "copy", "newer", "good" };
+
+        private const string GoodPlayer = "Jeb & Co";
 
         private static void WriteProbes()
         {
             DeleteProbes();
-            RaceCreatePlan plan;
+            RaceCreatePlan plan = null;
             string reason;
-            var request = new RaceCreateRequest { RaceName = "Mun or <b>Bust</b>", DisplayName = "Jeb's Garage", SharedFolderPath = "C:\\Sync\\Race" };
             GameParameters difficulty = GameParameters.GetDefaultParameters(Game.Modes.CAREER, GameParameters.Preset.Normal);
-            InGameAssert.IsTrue(RaceCreatePlan.TryBuild(request, RaceInstallFacts.Read(Game.Modes.CAREER, difficulty, ParsekTimeFormat.Calendar), out plan, out reason),
-                "the probe race: " + reason);
+            RaceInstall install = RaceInstallFacts.Read(Game.Modes.CAREER, difficulty, ParsekTimeFormat.Calendar);
+            DateTime played = DateTime.Now;
             foreach (string name in Probes)
             {
+                if (name != "copy")
+                {
+                    string saves = Path.GetFullPath(Path.Combine(KSPUtil.ApplicationRootPath, "saves"));
+                    var request = new RaceCreateRequest
+                    {
+                        RaceName = "Mun or <b>Bust</b>", DisplayName = name == "good" ? GoodPlayer : "Bill",
+                        SharedFolderPath = name == "offline" ? GoneFolder(saves) : saves,
+                    };
+                    InGameAssert.IsTrue(RaceCreatePlan.TryBuild(request, install, out plan, out reason), "the probe race: " + reason);
+                }
                 string folder = ProbePath(name), files = Path.Combine(Path.Combine(folder, "Parsek"), "Race");
                 Directory.CreateDirectory(files);
                 var root = new ConfigNode();
@@ -606,12 +644,33 @@ namespace Parsek.InGameTests
                 RaceLinkCodec.Write(mark, plan.Link);
                 if (name == "newer")
                     mark.SetValue(RaceLinkCodec.KeyRaceLinkFormat, "99");
-                root.Save(Path.Combine(folder, "persistent.sfs"));
+                string save = Path.Combine(folder, "persistent.sfs");
+                root.Save(save);
+                File.SetLastWriteTime(save, played);
+                played = played.AddSeconds(-1);
                 if (name == "no-files")
                     continue;
                 File.WriteAllBytes(Path.Combine(files, RaceManifestCodec.RaceFileName), plan.RaceFile);
                 File.WriteAllBytes(Path.Combine(files, RaceManifestCodec.LocalFileName), plan.LocalFile);
             }
+        }
+
+        /// <summary>
+        /// A folder on a drive letter nothing has, so that the row's note also proves what Windows answers
+        /// for such a letter. A folder gone from a drive that stands is checked beside it.
+        /// </summary>
+        private static string GoneFolder(string saves)
+        {
+            string gone = Path.Combine(saves, ProbePrefix + "gone");
+            InGameAssert.AreEqual((bool?)false, RaceSharedFolder.IsThere(gone), "a folder that is gone from a drive that stands");
+            for (char letter = 'Z'; letter > 'C'; letter--)
+            {
+                if (RaceSharedFolder.KindOfDrive(letter) != RaceSharedFolder.DriveNoRoot)
+                    continue;
+                ParsekLog.Info(Tag, "no drive has the letter " + letter);
+                return letter + ":\\" + ProbePrefix + "gone";
+            }
+            return gone;
         }
 
         /// <summary>A shared folder with one race and its creator, who has the third look.</summary>
@@ -621,7 +680,7 @@ namespace Parsek.InGameTests
             string reason;
             var request = new RaceCreateRequest
             {
-                RaceName = "Mun or <b>Bust</b>", DisplayName = "<b>Vera</b>", Look = 2, SharedFolderPath = folder,
+                RaceName = "Mun or <b>Bust</b>", DisplayName = "<b>Vera", Look = 2, SharedFolderPath = folder,
                 EndRealTime = DateTime.UtcNow.AddDays(30), NoRetakes = true,
             };
             GameParameters difficulty = GameParameters.GetDefaultParameters(Game.Modes.CAREER, GameParameters.Preset.Normal);

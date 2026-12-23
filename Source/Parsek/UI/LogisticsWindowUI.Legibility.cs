@@ -464,9 +464,9 @@ namespace Parsek
             int fullStop = -1;
             if (route?.Stops != null && route.Stops.Count > 1 && stopVessels != null && stopTexts != null)
             {
-                // GUI-P20: name and probe the stop the capacity gate refuses (its
+                // GUI-P20: name and probe the full stop the capacity gate names (its
                 // requested amounts include earlier stops delivering to the same
-                // vessel, as the gate counts them); when every stop fits now, fall
+                // vessel); when some cargo fits now, fall
                 // back to the stop the Destination cell names.
                 fullStop = FindFullStopIndex(route, stopVessels);
                 capacityStop = fullStop >= 0
@@ -904,21 +904,20 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Replays the destination capacity gate over the already-resolved stop vessels
-        /// to find which stop it refuses, so the DestinationFull capacity line names the
-        /// stop that is actually full. Mirrors
+        /// Replays the destination capacity gate over the already-resolved stop vessels, so
+        /// the DestinationFull capacity line names the first full stop. Mirrors
         /// <c>LiveRouteRuntimeEnvironment.DestinationHasCapacity</c>: one
         /// <see cref="LiveDeliveryCapacityProbe"/> per resolved vessel pid and own-part scope,
         /// shared by every stop delivering there, and an unresolved stop fails open (null
         /// probe). Returns
-        /// -1 when every stop fits now (capacity freed since the hold) or none resolved.
+        /// -1 when some cargo fits now (capacity freed since the hold) or none resolved.
         /// </summary>
         private static int FindFullStopIndex(Route route, Vessel[] stopVessels)
         {
             if (route?.Stops == null || stopVessels == null)
                 return -1;
             var probes = new EndpointScopedCache<IDeliveryCapacityProbe>();
-            bool fits = RouteDestinationCapacityCheck.HasCapacityForAllStops(
+            bool fits = RouteDestinationCapacityCheck.HasRoom(
                 route,
                 stopIndex =>
                 {

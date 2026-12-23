@@ -28,6 +28,11 @@ namespace Parsek.TestCommands
         /// <summary>Followed by a colon and why.</summary>
         internal const string UnverifiedMark = "unverified";
         internal const string NotCheckedMark = "not-checked-here";
+        /// <summary>Followed by a colon and the rival's player id, <c>@</c> and the date they had.</summary>
+        internal const string SeenFirstMark = "seen-first";
+        internal const string HistoryIncompleteMark = "history-incomplete";
+        internal const string AfterTheEndMark = "after-the-end";
+        internal const string ArrivedLateMark = "arrived-late";
         internal const string CannotWatchMark = "cannot-watch-here";
         /// <summary>Followed by a colon and the tool's kind.</summary>
         internal const string ToolMark = "tool";
@@ -110,6 +115,14 @@ namespace Parsek.TestCommands
                         marks.Add(date + UnverifiedMark + ":" + entry.Unproved);
                     if (entry.Tool != null)
                         marks.Add(date + ((entry.Marks & ClaimStatus.ToolMarked) != 0 ? ToolMark + ":" + entry.Tool.Value.MarkKind : TestToolsMark));
+                    if ((entry.Marks & ClaimStatus.SeenFirst) != 0)
+                        marks.Add(date + SeenFirstMark + ":" + board.Players[entry.SeenFirstOf].PlayerId + "@" + Ut(entry.SeenFirst.Reached.UT));
+                    if ((entry.Marks & ClaimStatus.HistoryIncomplete) != 0)
+                        marks.Add(date + HistoryIncompleteMark);
+                    if ((entry.Marks & ClaimStatus.AfterTheEnd) != 0)
+                        marks.Add(date + AfterTheEndMark);
+                    if ((entry.Marks & ClaimStatus.ArrivedLate) != 0)
+                        marks.Add(date + ArrivedLateMark);
                     if ((entry.Marks & ClaimStatus.NotCheckedHere) != 0)
                         marks.Add(date + NotCheckedMark);
                     if ((entry.Marks & ClaimStatus.CannotWatchHere) != 0)

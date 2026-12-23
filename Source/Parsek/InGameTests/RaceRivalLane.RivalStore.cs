@@ -136,7 +136,7 @@ namespace Parsek.InGameTests
                 }
                 RivalFlight flight = lane.Flights[slot];
                 InGameAssert.IsFalse(flight.HasPayload, "Nothing is opened before its time");
-                double ut = 0.5 * (flight.StartUT + flight.EndUT);
+                double ut = 0.5 * (flight.StartUT + flight.FlightEndUT);
 
                 GhostPlaybackState state = null;
                 for (int frame = 0; frame < 300 && state?.ghost == null; frame++)
@@ -144,7 +144,7 @@ namespace Parsek.InGameTests
                     ParsekFlightRivalLane.Drive(ref lane, host, race, ut, null);
                     InGameAssert.IsFalse(lane.IsStopped, "The lane must not stop");
                     if (lane.VerdictOf(slot) == RivalLaneVerdict.NotDrawn)
-                        ut += 0.1 * (flight.EndUT - ut);
+                        ut += 0.1 * (flight.FlightEndUT - ut);
                     lane.Engine.TryGetGhostState(slot, out state);
                     yield return null;
                     lane.ReapplyAtLateUpdate();
@@ -375,7 +375,7 @@ namespace Parsek.InGameTests
         private static bool ShareInto(IRaceFolder folder, string playerId, int look, out string why)
         {
             var memory = new SyncMemory();
-            var source = new RaceExportSource(memory.Files, ParsekRaceBoot.GravParameterOf, ParsekRaceBoot.FlownTree);
+            var source = new RaceExportSource(memory.Files, ParsekRaceBoot.GravParameterOf, ParsekRaceBoot.FlownTree, ParsekRaceBoot.HasOwnVessel);
             var ports = new SyncPorts { Local = folder, Clock = new RaceClock(), Own = source };
             var inputs = new SyncInputs
             {

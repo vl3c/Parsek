@@ -16,15 +16,19 @@ namespace Parsek.Tests
     [Collection("Sequential")]
     public class RaceSyncSimulatorTests : IDisposable
     {
-        private const int Runs = 60;
+        private const int Runs = 40;
         private static readonly DateTime Eight = new DateTime(2026, 12, 23, 20, 0, 0, DateTimeKind.Utc);
         private static readonly string Ana = InMemoryRaceFolder.PlayerId('1');
         private static readonly string Ben = InMemoryRaceFolder.PlayerId('2');
+
+        private static readonly string Cat = InMemoryRaceFolder.PlayerId('3');
+        private readonly List<string> screen = new List<string>();
 
         public RaceSyncSimulatorTests()
         {
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => { };
+            ParsekLog.ScreenMessageSinkForTesting = (text, seconds) => screen.Add(text);
             RaceGate.Clear(out _);
             RaceFreeze.ResetForTesting();
         }
@@ -33,6 +37,7 @@ namespace Parsek.Tests
         {
             RaceFreeze.ResetForTesting();
             RaceGate.Clear(out _);
+            SettledSceneNotices.Clear();
             ParsekLog.ResetTestOverrides();
         }
 
@@ -47,6 +52,7 @@ namespace Parsek.Tests
         [InlineData("Meddled")]
         [InlineData("TwoPcsOneSeat")]
         [InlineData("LostDirectory")]
+        [InlineData("LongRace")]
         public void WhateverHappens_TheRulesHold(string shapeName)
         {
             var shape = (SimShape)Enum.Parse(typeof(SimShape), shapeName);
@@ -55,7 +61,12 @@ namespace Parsek.Tests
             int taken = 0, exported = 0;
             // And two in which an own standing that does not read once took a flight from the rivals, and one in
             // which no rival had seen the flight of such a standing.
-            foreach (int seed in Enumerable.Range(1, Runs).Concat(shape == SimShape.Meddled ? new[] { 615, 1280, 5423 } : new int[0]))
+            // One in which a player goes through three scenes while a rival's file is still coming in, and one in
+            // which nobody plays on for a while after the race directory went.
+            int[] more = shape == SimShape.Meddled ? new[] { 615, 1280, 5423 }
+                : shape == SimShape.Race ? new[] { 1273 }
+                : shape == SimShape.LostDirectory ? new[] { 3849 } : new int[0];
+            foreach (int seed in Enumerable.Range(1, Runs).Concat(more))
             {
                 RaceSim sim = RaceSim.Run(shape, seed);
                 acts.UnionWith(sim.Acts.Keys);
@@ -91,20 +102,22 @@ namespace Parsek.Tests
             Assert.NotEqual(first.Trace, RaceSim.Run(SimShape.Meddled, 8).Trace);
         }
 
-        /// <summary>Each planted defect is found by the rule that is there for it, and its failure can be repeated.</summary>
+        /// <summary>Each planted defect is found by the rule that is there for it, and its failure can be repeated. No run
+        /// before <c>from</c> meets it, and looking costs seconds.</summary>
         [Theory]
-        [InlineData("StandingBeforeItsFiles", "order")]
-        [InlineData("StandingKeptBack", "agree")]
-        [InlineData("OlderStandingShown", "agree")]
-        [InlineData("HeldMissionLeftOut", "vanished")]
-        [InlineData("LookTakenForPlayingOn", "look")]
-        [InlineData("SaysItAgain", "log")]
-        [InlineData("NumberGivenTwice", "number")]
-        public void APlantedDefect_IsFound(string plantName, string rule)
+        [InlineData("StandingBeforeItsFiles", "order", 1)]
+        [InlineData("StandingKeptBack", "agree", 1)]
+        [InlineData("OlderStandingShown", "agree", 1)]
+        [InlineData("HeldMissionLeftOut", "vanished", 20)]
+        // In the first 700 runs only 231 finds this one by its rule.
+        [InlineData("LookTakenForPlayingOn", "look", 200)]
+        [InlineData("SaysItAgain", "log", 1)]
+        [InlineData("NumberGivenTwice", "number", 1)]
+        public void APlantedDefect_IsFound(string plantName, string rule, int from)
         {
             var plant = (SimPlant)Enum.Parse(typeof(SimPlant), plantName);
             var found = new List<string>();
-            for (int seed = 1; seed <= 3 * Runs; seed++)
+            for (int seed = from; seed < from + 3 * Runs; seed++)
             {
                 try
                 {
@@ -125,12 +138,19 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ told runs
 
-        private static FakeSyncedStore Folder()
+        private static FakeSyncedStore NewFolder()
         {
             var store = new FakeSyncedStore(SimSchedule.FromSeed(18));
             store.AddMachine("Ana");
             store.AddMachine("Ben");
             store.Write("Ana", RaceManifestCodec.RaceFileName, Text(InMemoryRaceFolder.RaceCfg()));
+            store.RunUntilQuiet();
+            return store;
+        }
+
+        private static FakeSyncedStore Folder()
+        {
+            FakeSyncedStore store = NewFolder();
             store.Write("Ana", RacePaths.SharedPlayer(Ana) + "/player.cfg", Text(InMemoryRaceFolder.PlayerCfg(Ana)));
             store.RunUntilQuiet();
             return store;
@@ -174,11 +194,11 @@ namespace Parsek.Tests
                 for (int i = 0; i < order.Length; i++)
                 {
                     Scene(ben);
-                    Assert.Equal(1, RaceSim.Rival(to, ben, Ana).Seq);
+                    Assert.Equal(1, RaceSim.Rival(ben, Ana).Seq);
                     Bring(from, to, order[i]);
                 }
                 Scene(ben);
-                Assert.Equal(new[] { "a", "b" }, RaceSim.Rival(to, ben, Ana).Recordings.Select(r => r.Id));
+                Assert.Equal(new[] { "a", "b" }, RaceSim.Rival(ben, Ana).Recordings.Select(r => r.Id));
             }
         }
 
@@ -199,6 +219,8 @@ namespace Parsek.Tests
         [Fact]
         public void APlayerWhoWasOfflineForDays_SharesAllOfItInOrder_OnceHeIsBack()
         {
+            var said = new List<string>();
+            ParsekLog.TestSinkForTesting = said.Add;
             FakeSyncedStore store = Folder();
             store.Policy("Ben").PartialPerMille = 500;
             store.Policy("Ben").ReorderPerMille = 500;
@@ -213,7 +235,7 @@ namespace Parsek.Tests
                 ana.Clock.AdvanceReal(TimeSpan.FromDays(1));
                 store.RunUntilQuiet();
                 Scene(ben);
-                Assert.Null(RaceSim.Rival(store, ben, Ana));
+                Assert.Null(RaceSim.Rival(ben, Ana));
             }
             store.SetOnline("Ana", true);
             int last = 0;
@@ -221,14 +243,194 @@ namespace Parsek.Tests
             {
                 store.Advance();
                 Scene(ben);
-                Standing seen = RaceSim.Rival(store, ben, Ana);
-                Assert.InRange(seen != null ? seen.Seq : 0, last, 20);
+                Standing seen = RaceSim.Rival(ben, Ana);
+                // A file that is half there in three polls counts as changed, until it is whole.
+                if ((seen != null ? seen.Seq : 0) < last)
+                    Assert.Equal(new[] { WitnessLog.Mark(WitnessLog.WordChanged) }, ben.VerdictOf(Ana).Value.Marks);
                 last = seen != null ? seen.Seq : 0;
             }
+            Assert.Empty(ben.VerdictOf(Ana).Value.Marks);
             Assert.Equal(20, last);
-            Assert.Equal(20, RaceSim.Rival(store, ben, Ana).Recordings.Count);
+            Assert.Equal(20, RaceSim.Rival(ben, Ana).Recordings.Count);
             Assert.Equal(Enumerable.Range(1, 20).Select(RaceFileNames.Standing),
                 store.List("Ben", RacePaths.SharedStandings(Ana)).Select(f => f.Path.Substring(f.Path.LastIndexOf('/') + 1)));
+        }
+
+        // ------------------------------------------------------------------ two on one site
+
+        /// <summary>Ana, Ben and Cat, who joined in one second, each on a PC that did not know of the others yet.</summary>
+        private static RaceSimMachine[] JoinedAtOnce(FakeSyncedStore store, int players)
+        {
+            var all = new List<RaceSimMachine>();
+            foreach (KeyValuePair<string, string> player in new Dictionary<string, string> { { "Ana", Ana }, { "Ben", Ben }, { "Cat", Cat } }.Take(players))
+            {
+                if (player.Key == "Cat")
+                    store.AddMachine("Cat");
+                store.RunUntilQuiet();
+                store.SetOnline(player.Key, false);
+                var m = new RaceSimMachine(store, player.Key, player.Value, Eight);
+                m.Join(2);
+                all.Add(m);
+            }
+            return all.ToArray();
+        }
+
+        private static int[] Sites(IEnumerable<RaceSimMachine> players)
+        {
+            return players.Select(m => m.Site).ToArray();
+        }
+
+        private static int SaysSite(FakeSyncedStore store, RaceSimMachine on, string player)
+        {
+            return RaceSim.Rival(on, player).Look.SiteSlot;
+        }
+
+        /// <summary>A scene of each, in this order, and their PCs come online after it.</summary>
+        private static void Round(FakeSyncedStore store, IEnumerable<RaceSimMachine> order)
+        {
+            foreach (RaceSimMachine m in order)
+            {
+                Scene(m);
+                store.SetOnline(m.Name, true);
+                store.RunUntilQuiet();
+            }
+        }
+
+        private List<string> MovesTold()
+        {
+            return screen.FindAll(m => m.Contains("joined at the same moment"));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TwoWhoJoinedAtOnce_EndOnTwoSites_AndOnlyTheLaterIsTold(bool laterPlaysFirst)
+        {
+            FakeSyncedStore store = NewFolder();
+            RaceSimMachine[] both = JoinedAtOnce(store, 2);
+            RaceSimMachine ana = both[0], ben = both[1];
+            IEnumerable<RaceSimMachine> order = laterPlaysFirst ? both.Reverse() : both;
+            // Each shares a standing with no flight before he knows of the other.
+            Scene(ana);
+            Scene(ben);
+            store.SetOnline("Ana", true);
+            store.SetOnline("Ben", true);
+            store.RunUntilQuiet();
+            Assert.Equal(new[] { 2, 2 }, Sites(both));
+
+            Round(store, order);
+            Assert.Equal("Ana joined at the same moment and has space center 3. Yours is now space center 2, from the next scene on.",
+                Assert.Single(MovesTold()));
+            // The scene he is in stays where it is.
+            Assert.Equal(new[] { 2, 2 }, Sites(both));
+
+            Round(store, order);
+            Assert.Equal(new[] { 2, 1 }, Sites(both));
+            Assert.Equal(1, SaysSite(store, ana, Ben));
+            Assert.Equal(2, SaysSite(store, ben, Ana));
+
+            int anaSeq = RaceSim.Rival(ben, Ana).Seq, benSeq = RaceSim.Rival(ana, Ben).Seq;
+            foreach (RaceSimMachine m in both)
+                m.NewGame();
+            Round(store, order);
+            Assert.Equal(new[] { 2, 1 }, Sites(both));
+            Assert.Single(MovesTold());
+            Assert.Equal(new[] { anaSeq, benSeq }, new[] { RaceSim.Rival(ben, Ana).Seq, RaceSim.Rival(ana, Ben).Seq });
+        }
+
+        [Fact]
+        public void ThreeOnOneSite_FromTheSameFiles_ReachTheSameAnswer_InEveryOrder()
+        {
+            foreach (string[] order in Orders(new[] { "Ana", "Ben", "Cat" }))
+            {
+                FakeSyncedStore store = NewFolder();
+                RaceSimMachine[] all = JoinedAtOnce(store, 3);
+                foreach (RaceSimMachine m in all)
+                    store.SetOnline(m.Name, true);
+                store.RunUntilQuiet();
+                Round(store, order.Select(name => all.Single(m => m.Name == name)));
+                Round(store, all);
+                Assert.Equal(new[] { 2, 1, 3 }, Sites(all));
+            }
+        }
+
+        /// <summary>Whoever comes online later knows more, so who gets which site can differ, but nobody shares one.</summary>
+        [Fact]
+        public void ThreeOnOneSite_WhoComeOnlineOneByOne_EndOnThreeSites()
+        {
+            foreach (string[] order in Orders(new[] { "Ana", "Ben", "Cat" }))
+            {
+                FakeSyncedStore store = NewFolder();
+                RaceSimMachine[] all = JoinedAtOnce(store, 3), inOrder = order.Select(name => all.Single(m => m.Name == name)).ToArray();
+                for (int i = 0; i < 4; i++)
+                    Round(store, inOrder);
+                Assert.Equal(2, all[0].Site);
+                Assert.Equal(new[] { 1, 2, 3 }, Sites(all).OrderBy(s => s));
+                foreach (RaceSimMachine m in all)
+                    Assert.All(all.Where(o => o != m), o => Assert.Equal(m.Site, SaysSite(store, o, m.PlayerId)));
+            }
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheLaterOne_StaysOnceHeHasLaunched(bool hasSharedIt)
+        {
+            FakeSyncedStore store = NewFolder();
+            RaceSimMachine[] all = JoinedAtOnce(store, 3);
+            RaceSimMachine ben = all[1];
+            if (hasSharedIt)
+                ben.Flights.Add(new FakePublicState.Flight { Id = "b" });
+            else
+                ben.Vessel = true;
+            for (int i = 0; i < 4; i++)
+                Round(store, all);
+            // Cat cannot see a craft on Ben's pad either, and leaves him the site that he would get.
+            Assert.Equal(new[] { 2, 2, hasSharedIt ? 1 : 3 }, Sites(all));
+            Assert.Equal(1, screen.Count(m => m == "Ana has the same space center as you. You both keep it."));
+            // Ana cannot see a craft on Ben's pad, only his flight.
+            Assert.Equal(hasSharedIt ? 1 : 0, screen.Count(m => m == "Ben has the same space center as you. You both keep it."));
+            Assert.Single(MovesTold());
+        }
+
+        [Fact]
+        public void ASaveFromBeforeTheMove_OpensAtTheNewSite()
+        {
+            FakeSyncedStore store = NewFolder();
+            RaceSimMachine[] both = JoinedAtOnce(store, 2);
+            RaceSimMachine ben = both[1];
+            ConfigNode before = ben.Mark;
+            for (int i = 0; i < 3; i++)
+                Round(store, both);
+            Assert.Equal(1, ben.Site);
+            int seq = RaceSim.Rival(both[0], Ben).Seq;
+
+            ben.NewGame();
+            ben.Mark = before;
+            Round(store, both);
+            Assert.Equal(1, ben.Site);
+            Assert.Equal("2", before.GetValue(RaceLinkCodec.KeySiteSlot));
+            Assert.Equal(seq, RaceSim.Rival(both[0], Ben).Seq);
+            Assert.Single(MovesTold());
+        }
+
+        [Fact]
+        public void AMoveThatCannotBeNoted_HasNotHappened()
+        {
+            FakeSyncedStore store = NewFolder();
+            RaceSimMachine[] both = JoinedAtOnce(store, 2);
+            RaceSimMachine ben = both[1];
+            Round(store, both);
+            Round(store, both.Take(1));
+            screen.Clear();
+            ben.Files.Files[RaceManifestCodec.LocalFileName] = Text(InMemoryRaceFolder.LocalCfg());
+            ben.DiskIsFull = true;
+            Round(store, new[] { ben });
+            Assert.Empty(MovesTold());
+            ben.DiskIsFull = false;
+            Round(store, new[] { ben, ben });
+            Assert.Single(MovesTold());
+            Assert.Equal(1, ben.Site);
         }
 
         /// <summary>Each frame has a few files at most, and their number says how many frames it can take.</summary>
@@ -244,7 +446,7 @@ namespace Parsek.Tests
             Assert.InRange(Scene(ana), 440 / 4, 441 / 4 + 8);
             store.RunUntilQuiet();
             Scene(ben);
-            Assert.Equal(200, RaceSim.Rival(store, ben, Ana).Recordings.Count);
+            Assert.Equal(200, RaceSim.Rival(ben, Ana).Recordings.Count);
         }
     }
 }

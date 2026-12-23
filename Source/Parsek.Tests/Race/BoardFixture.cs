@@ -13,12 +13,15 @@ namespace Parsek.Tests.Race
         internal const string Ana = "ana", Bogdan = "bogdan", Carol = "carol", Dan = "dan";
 
         private readonly Dictionary<string, Standing> standings = new Dictionary<string, Standing>();
+        private readonly Dictionary<string, Dictionary<string, int>> seen = new Dictionary<string, Dictionary<string, int>>();
+        private readonly HashSet<string> missing = new HashSet<string>();
         private int flights;
 
         /// <summary>Null: the bodies are not known.</summary>
         internal string[] Bodies;
         internal string Ladder = RaceFormat.LadderStandard1;
         internal bool TestGame;
+        internal bool NoRetakes;
 
         internal static double Day(int day)
         {
@@ -46,6 +49,54 @@ namespace Parsek.Tests.Race
             return Flew(player, id, "t" + id, ut - 100, ut + 100).Claims(player, milestone, ut, id);
         }
 
+        /// <summary><see cref="Reached"/>, first shared in the player's standing of this number.</summary>
+        internal BoardFixture ReachedSince(string player, string milestone, double ut, int since)
+        {
+            Reached(player, milestone, ut);
+            List<StandingMilestone> dates = Of(player).Milestones;
+            StandingMilestone date = dates[dates.Count - 1];
+            date.Since = since;
+            dates[dates.Count - 1] = date;
+            Of(player).Seq = Math.Max(Of(player).Seq, since);
+            return this;
+        }
+
+        /// <summary>The player's standing of this number was written with the rival's of that one known.</summary>
+        internal BoardFixture Saw(string player, int seq, string rival, int rivalSeq)
+        {
+            Dictionary<string, int> known;
+            if (!seen.TryGetValue(player + seq, out known))
+                seen[player + seq] = known = new Dictionary<string, int>();
+            known[rival] = rivalSeq;
+            return this;
+        }
+
+        /// <summary>The player's standing of this number is not here.</summary>
+        internal BoardFixture Lost(string player, int seq)
+        {
+            missing.Add(player + seq);
+            return this;
+        }
+
+        private Standing Kept(string player, int seq)
+        {
+            if (missing.Contains(player + seq))
+                return null;
+            return WithSeen(player, new Standing { PlayerId = player, Seq = seq, FormatClass = RaceFormatClass.Current });
+        }
+
+        private Standing WithSeen(string player, Standing standing)
+        {
+            Dictionary<string, int> known;
+            standing.Seen.Clear();
+            if (seen.TryGetValue(player + standing.Seq, out known))
+            {
+                foreach (KeyValuePair<string, int> rival in known)
+                    standing.Seen[rival.Key] = rival.Value;
+            }
+            return standing;
+        }
+
         internal BoardFixture Flew(string player, string recording, string tree, double startUT, double endUT)
         {
             Of(player).Recordings.Add(new StandingRecording { Id = recording, TreeId = tree, StartUT = startUT, EndUT = endUT });
@@ -68,8 +119,9 @@ namespace Parsek.Tests.Race
         internal RaceBoard Board(string local = Ana)
         {
             IEnumerable<RivalStandingVerdict> rivals = standings.Where(s => s.Key != local)
-                .Select(s => new RivalStandingVerdict { PlayerId = s.Key, Shared = s.Value });
-            return RaceBoard.Compute(new RaceManifest { LadderId = Ladder, TestGame = TestGame }, RacePlayerRecords.Build(rivals, local, Of(local).Look, Of(local)), Bodies);
+                .Select(s => new RivalStandingVerdict { PlayerId = s.Key, Shared = WithSeen(s.Key, s.Value), Kept = seq => Kept(s.Key, seq) });
+            return RaceBoard.Compute(new RaceManifest { LadderId = Ladder, TestGame = TestGame, NoRetakes = NoRetakes },
+                RacePlayerRecords.Build(rivals, local, Of(local).Look, WithSeen(local, Of(local)), null, seq => Kept(local, seq)), Bodies);
         }
 
         /// <summary>The held rows: <c>Mun/Landing: Ana @32400 3.00</c>, the points being each holder's.</summary>

@@ -7,7 +7,8 @@ namespace Parsek
     /// The race mark's scenario module (design 6.2): a second, tiny scenario module whose node
     /// holds the <see cref="RaceLink"/> and the children later tasks own. It keeps the loaded node
     /// verbatim and writes it back verbatim, so keys and children this build does not know (a
-    /// newer build's) survive every save, and a handler only ever rewrites its own child.
+    /// newer build's) survive every save, and a handler only ever rewrites its own child. One value
+    /// can be another one than the save's: the space center (<see cref="RaceSession.MarkNow"/>).
     ///
     /// <para>No code path in single player creates the module: stock instantiates it only from a
     /// <c>SCENARIO</c> proto already in <c>game.scenarios</c> (a race save gets its proto before
@@ -39,6 +40,7 @@ namespace Parsek
         private bool held;
         private RaceSession session;
         private List<IRaceScenarioChild> childHandlers = new List<IRaceScenarioChild>();
+        private RaceSharedMark shared = new RaceSharedMark();
 
         /// <summary>The parsed race mark, or null when the mark is held verbatim (inert, newer, invalid).</summary>
         internal RaceLink Link => link;
@@ -46,8 +48,9 @@ namespace Parsek
         public override void OnAwake()
         {
             // The children of the race scenario node register here, one handler each with its own
-            // LoadReconcilePolicy row (R3E-15 adds RACE_FACTS). Empty until then.
-            childHandlers = new List<IRaceScenarioChild>();
+            // LoadReconcilePolicy row (R3E-15 adds RACE_FACTS).
+            shared = new RaceSharedMark();
+            childHandlers = new List<IRaceScenarioChild> { shared };
         }
 
         public override void OnLoad(ConfigNode node)
@@ -55,7 +58,8 @@ namespace Parsek
             keptNode = node != null ? node.CreateCopy() : null;
             link = null;
             bool inert = ParsekGameModeGate.CheckInert("ParsekRaceScenario.OnLoad");
-            DecideGateFromLoadedNode(inert);
+            ConfigNode mark = keptNode == null ? null : RaceSession.MarkNow(keptNode, FolderForTesting ?? RaceFolder.ForCurrentSave());
+            DecideGateFromLoadedNode(mark, inert);
             ParsekRaceLaunchHold.Hold("load");
             ParsekRaceDifficultyHold.Hold(false);
             session = ParsekRaceBoot.ReconcileSession(true);
@@ -65,6 +69,8 @@ namespace Parsek
                 LogHeld("inert");
                 return;
             }
+            // From here on the save has the space center the player moved to.
+            keptNode = mark;
             string reason;
             if (!RaceLinkCodec.TryRead(keptNode, out link, out reason))
             {
@@ -74,6 +80,8 @@ namespace Parsek
             }
             held = false;
             int handled = RaceScenarioChildren.DispatchLoad(keptNode, childHandlers);
+            if (session != null)
+                session.SharedThrough = shared.Through;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Mark loaded: raceId={0} playerId={1} slot={2} format={3} children={4} handled={5}",
                 link.RaceId, link.PlayerId, link.SiteSlot, link.RaceLinkFormat,
@@ -111,14 +119,14 @@ namespace Parsek
         /// <summary>
         /// The race gate's second decision, from the node the loaded game really carries. It parses
         /// the node itself: <see cref="Link"/> stays null while Parsek is inert, and an inert race
-        /// save still has its mark. The warning names a mark that is not the one decided at the
-        /// scene request, which only a save file from another race or seat copied into this save
-        /// folder explains.
+        /// save still has its mark, at the space center the player moved to. The warning names a mark
+        /// that is not the one decided at the scene request, which only a save file from another race
+        /// or seat copied into this save folder explains.
         /// </summary>
-        private void DecideGateFromLoadedNode(bool inert)
+        private void DecideGateFromLoadedNode(ConfigNode mark, bool inert)
         {
             RaceGateDecision loaded = RaceGate.Decide(
-                keptNode, ParsekGameModeGate.IsCurrentGameActiveMode, inert);
+                mark, ParsekGameModeGate.IsCurrentGameActiveMode, inert);
             if (loaded.Link != null && RaceGate.HasRaceMark
                 && !RaceGate.SameLink(RaceGate.CurrentLink, loaded.Link))
                 ParsekLog.Warn(Tag, "Gate: the loaded race mark is not the one of the scene request, loaded="
@@ -129,6 +137,7 @@ namespace Parsek
         public override void OnSave(ConfigNode node)
         {
             bool verbatim = ParsekGameModeGate.CheckInert("ParsekRaceScenario.OnSave") || held;
+            shared.Note(RaceSession.Current?.Sync.SharedThrough ?? 0);
             int handlerWritten;
             int written = RaceScenarioChildren.WriteBack(
                 keptNode, node, verbatim ? null : childHandlers, out handlerWritten);
@@ -146,6 +155,9 @@ namespace Parsek
                 keptNode != null ? keptNode.values.Count : 0,
                 keptNode != null ? keptNode.nodes.Count : 0));
         }
+
+        /// <summary>The save's race directory in a test, which has no save.</summary>
+        internal IRaceFolder FolderForTesting;
 
         internal void AddChildHandlerForTesting(IRaceScenarioChild handler)
         {

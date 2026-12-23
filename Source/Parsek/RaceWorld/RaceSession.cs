@@ -54,6 +54,9 @@ namespace Parsek
         /// </summary>
         internal string FolderSeen { get; private set; }
 
+        /// <summary>What the loaded save's <see cref="RaceSharedMark"/> says; set by the race scenario as it loads.</summary>
+        internal int SharedThrough;
+
         /// <summary>
         /// How this install's tech tree and parts differ from the race's: what the player accepted to
         /// play with, since no other game with a difference starts. Asked of the install in every process,
@@ -81,6 +84,15 @@ namespace Parsek
             return HasFolder && local != null ? RaceMainThreadTransport.Open(Local.SharedFolderPath, local) : null;
         }
 
+        private bool isSharing;
+        private string sharesIn;
+
+        /// <summary>
+        /// A folder was named, or another one, since this scene's exchange began. That one stays with the folder it
+        /// began with, so the new one waits for the next scene.
+        /// </summary>
+        internal bool FolderWaitsForNextScene => isSharing && HasFolder && Local.SharedFolderPath != sharesIn;
+
         /// <summary>
         /// Starts this session's exchange; <see cref="RaceSyncDriver.OnSessionStart"/> says when.
         /// </summary>
@@ -93,21 +105,23 @@ namespace Parsek
         internal void StartSync(IPublicStateSource source, IRaceTransport transport, SyncMemory memory, ICollection<string> knownBodies,
             StandingGame game, bool inFlight, bool loadedSave)
         {
+            isSharing = true;
+            sharesIn = transport != null ? Local.SharedFolderPath : null;
             Sync.OnSessionStart(source, new RaceClock(), transport, new SyncInputs
             {
                 PlayerId = Link.PlayerId,
                 RaceId = Link.RaceId,
                 InFlight = inFlight,
+                SharedThrough = SharedThrough,
                 LoadedSave = loadedSave,
                 RaceFormat = Manifest != null ? Manifest.RaceFormat : 0,
                 Race = Manifest,
                 KnownBodies = knownBodies,
                 Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot },
                 Game = game,
-                LastStandingDigest = Local?.LastStandingDigest,
+                LastStandingDigest = Local != null ? Local.LastStandingDigest : RaceSync.DigestNotKnown,
                 Told = RaceTold.Read(Local?.Told),
                 FirstImportDone = Local?.FirstImportDone,
-                EndRealTime = Manifest?.EndRealTime,
                 Memory = memory,
             });
         }
@@ -220,6 +234,33 @@ namespace Parsek
             partsWarning.Stop();
             if (Current == this)
                 Current = null;
+        }
+
+        /// <summary>
+        /// The race mark as it counts now: <paramref name="raceNode"/> itself, or a copy with the space center
+        /// the player moved to before the first launch (<see cref="RaceManifestCodec.NodeMoved"/>). The one
+        /// place that changes a mark. Every reader of a game's mark asks here, so a save from before the move
+        /// opens at the new site too. Null for null, which touches no file.
+        /// </summary>
+        internal static ConfigNode MarkNow(ConfigNode raceNode, IRaceFolder folder)
+        {
+            RaceLink link;
+            if (raceNode == null || !RaceLinkCodec.TryRead(raceNode, out link, out _))
+                return raceNode;
+            folder.RepairReplace(RaceManifestCodec.LocalFileName);
+            ConfigNode node;
+            RaceLocal local;
+            if (!TryReadNode(folder, RaceManifestCodec.LocalFileName, out node, out _)
+                || !RaceManifestCodec.TryReadLocal(node, out local, out _))
+                return raceNode;
+            int slot = RaceManifestCodec.ReadMovedSlot(local.Moved, link.PlayerId);
+            if (slot < 0 && local.Moved != null)
+                ParsekLog.Info(Tag, "Mark: " + RaceManifestCodec.NodeMoved + " not used, player=" + link.PlayerId);
+            if (slot < 0 || slot == link.SiteSlot)
+                return raceNode;
+            ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "Mark: moved before the first launch, slot={0} was={1}",
+                slot, link.SiteSlot));
+            return RaceLinkCodec.WithSlot(raceNode, slot);
         }
 
         internal static bool TryReadNode(IRaceFolder folder, string relativePath, out ConfigNode node, out string reason)

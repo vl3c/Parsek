@@ -20,29 +20,23 @@ from unittest import mock
 
 import raceparse as rp
 import saveparse
+import test_racefolder as trf
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 HARNESS = os.path.dirname(HERE)
 FIXTURE = os.path.join(HARNESS, "fixtures", "saves", "cs-career-mun4")
 
-OWN = "0f0f0f0f0f0f4f0f8f0f0f0f0f0f0f0f"
-RIVAL = "a1b2c3d4e5f64a1b8c2d3e4f5a6b7c8d"
+OWN = "p_0f0f0f0f0f0f4f0f8f0f0f0f0f0f0f0f"
+RIVAL = "p_a1b2c3d4e5f64a1b8c2d3e4f5a6b7c8d"
 RIVAL_REC = "5e5e5e5e5e5e4e5e9e5e5e5e5e5e5e5e"
 RIVAL_TREE = "7d7d7d7d7d7d4d7dad7d7d7d7d7d7d7d"
 OWN_REC = "1c1c1c1c1c1c4c1c8c1c1c1c1c1c1c1c"
+OWN_TREE = "2d2d2d2d2d2d4d2d8d2d2d2d2d2d2d2d"
 HASH = "0123456789abcdef"
 
-SHARED_LISTING = (
-    "race.cfg",
-    "players/%s/player.cfg" % OWN,
-    "players/%s/standings/000003.pstd" % OWN,
-    "players/%s/payload/%s.%s.prec" % (OWN, OWN_REC, HASH),
-    "players/%s/player.cfg" % RIVAL,
-    "players/%s/standings/000006.pstd" % RIVAL,
-    "players/%s/payload/%s.%s.prec" % (RIVAL, RIVAL_REC, HASH),
-    "players/%s/payload/%s.%s_ghost.craft" % (RIVAL, RIVAL_REC, "fedcba9876543210"),
-    "players/%s/payload/trees/%s.%s.cfg" % (RIVAL, RIVAL_TREE, HASH),
-)
+# Two players who shared one flight each, as the C# writers write it.
+SHARED_FILES = trf.folder(OWN, RIVAL, OWN_REC, OWN_TREE, RIVAL_REC, RIVAL_TREE)
+SHARED_LISTING = tuple(sorted(SHARED_FILES))
 
 BASE_SFS = """GAME
 {
@@ -172,15 +166,16 @@ class CollectRivalIdsTests(unittest.TestCase):
         short = "players/p2/payload/r.%s.prec" % HASH[:15]
         self.assertEqual(rp.collect_rival_ids([short], None).recording_ids, ())
 
-    def test_list_folder_reads_a_real_tree(self):
+    def test_walk_folder_lists_a_real_tree(self):
         with tempfile.TemporaryDirectory() as tmp:
             for rel in SHARED_LISTING:
                 path = os.path.join(tmp, *rel.split("/"))
                 os.makedirs(os.path.dirname(path), exist_ok=True)
                 with open(path, "wb") as fh:
                     fh.write(b"x")
-            self.assertEqual(rp.list_folder(tmp), sorted(SHARED_LISTING))
-            self.assertEqual(rp.collect_rival_ids(rp.list_folder(tmp), OWN), _ids())
+            files, problems = rp.walk_folder(tmp)
+            self.assertEqual((sorted(SHARED_LISTING), []), (files, problems))
+            self.assertEqual(rp.collect_rival_ids(files, OWN), _ids())
 
 
 class LeakScanTests(unittest.TestCase):
@@ -395,17 +390,24 @@ class ReaderCompletenessTests(unittest.TestCase):
         self.assertEqual(res.status, rp.STATUS_ERROR, res)
         self.assertEqual(sum("cannot list" in e for e in res.errors), 2)
 
-    def test_list_folder_raises_rather_than_return_a_partial_listing(self):
+    def test_a_partial_listing_names_its_problem(self):
         with self.unlistable("Recordings"):
-            with self.assertRaises(rp.FolderReadError) as ctx:
-                rp.list_folder(self.save)
-        self.assertTrue(ctx.exception.problems)
+            self.assertTrue(rp.walk_folder(self.save)[1])
+
+    def test_a_shared_folder_is_read_with_its_bytes(self):
+        # skip_race is about a save's own Parsek/Race/; a race folder is read whole.
+        root = os.path.join(self.tmp, "shared")
+        for rel, data in SHARED_FILES.items():
+            path = os.path.join(root, *rel.split("/"))
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "wb") as fh:
+                fh.write(data)
+        self.assertEqual((SHARED_FILES, ()), rp.read_save_tree(root, skip_race=False))
 
     def test_a_missing_save_folder_is_an_error(self):
         res = rp.leak_scan(os.path.join(self.tmp, "nowhere"), _ids())
         self.assertEqual(res.status, rp.STATUS_ERROR)
-        with self.assertRaises(rp.FolderReadError):
-            rp.list_folder(os.path.join(self.tmp, "nowhere"))
+        self.assertTrue(rp.walk_folder(os.path.join(self.tmp, "nowhere"))[1])
 
     def test_a_file_that_cannot_be_read_is_an_error(self):
         real_open = open
@@ -718,10 +720,11 @@ class RaceParseRowTests(unittest.TestCase):
 
     ARMED = {"race": {"gating": True}}
 
-    def evaluate(self, *saves, listing=SHARED_LISTING, expectations=None):
+    def evaluate(self, *saves, folder=None, expectations=None, machine=()):
         inputs = [rp.RaceSaveInput(label, files) for label, files in saves]
         return rp.evaluate_race_parse(self.ARMED if expectations is None else expectations,
-                                      listing, (), inputs)
+                                      SHARED_FILES if folder is None else folder, (), inputs,
+                                      machine)
 
     def test_the_block_validates_and_arms_only_on_the_literal_true(self):
         self.assertEqual([], rp.validate_race_expectations({}))
@@ -801,15 +804,17 @@ class RaceParseRowTests(unittest.TestCase):
         self.assertEqual(1, res.saves[0].files_skipped_harness)
 
     def test_a_scan_that_cannot_prove_anything_is_unevaluable(self):
-        own_only = tuple(p for p in SHARED_LISTING if RIVAL not in p)
+        own_only = {p: d for p, d in SHARED_FILES.items() if RIVAL not in p}
+        torn = dict(SHARED_FILES, **{"players/%s/player.cfg" % OWN: b"DIFFICULTY\n{\n"})
         cases = {
             "folder": rp.evaluate_race_parse(self.ARMED, None, ("cannot list x",),
                                              [rp.RaceSaveInput("a", _marked(_base_save(), OWN))]),
             "no-save": self.evaluate(("a", None)),
             "no-sfs": self.evaluate(("a", {"Parsek/x.txt": b"x"})),
             "two-ids": self.evaluate(("a", _marked(_marked(_base_save(), OWN), RIVAL))),
-            "vacuous": self.evaluate(("a", _marked(_base_save(), OWN)), listing=own_only),
-            "nothing": rp.evaluate_race_parse(self.ARMED, SHARED_LISTING, (), []),
+            "vacuous": self.evaluate(("a", _marked(_base_save(), OWN)), folder=own_only),
+            "torn-folder-file": self.evaluate(("a", _marked(_base_save(), OWN)), folder=torn),
+            "nothing": rp.evaluate_race_parse(self.ARMED, SHARED_FILES, (), []),
         }
         for name, res in cases.items():
             with self.subTest(case=name):
@@ -819,11 +824,36 @@ class RaceParseRowTests(unittest.TestCase):
                 self.assertTrue(res.mismatches)
         self.assertEqual(rp.STATUS_VACUOUS, cases["vacuous"].status)
 
+    def test_a_folder_without_the_standing_a_save_says_it_shared_proves_nothing(self):
+        # The folder of a lane whose Parsek wrote race.cfg and nothing else, or into another place.
+        files = _marked(_base_save(), OWN)
+        files["Parsek/Race/own/index.cfg"] = b"indexVersion = 1\ncopiedOut = 000001.pstd\n"
+        self.assertEqual(rp.STATUS_PASS, self.evaluate(("a", files)).status)
+        bare = {p: d for p, d in SHARED_FILES.items() if OWN not in p or "standings" not in p}
+        res = self.evaluate(("a", files), folder=bare)
+        self.assertEqual(rp.STATUS_ERROR, res.status)
+        self.assertTrue(rp.verdict_flags(res)[rp.FLAG_UNEVALUABLE])
+        self.assertIn("are shared, and the folder has none", " ".join(res.mismatches))
+
+    def test_a_sync_programs_files_name_no_rival(self):
+        ids = rp.collect_rival_ids(["players/desktop.ini", "players/.stfolder/x",
+                                    "players/%s/desktop.ini" % RIVAL,
+                                    "players/%s/player (1).cfg" % RIVAL], OWN)
+        self.assertEqual((RIVAL,), ids.player_ids)
+        self.assertEqual((4, ()), (len(ids.ignored), ids.unrecognised))
+
+    def test_an_unrecognised_path_is_shown_without_private_names(self):
+        files = dict(SHARED_FILES, **{"players/%s/payload/of somebody3.txt" % RIVAL: b"x"})
+        res = rp.evaluate_race_parse(self.ARMED, files, (), [
+            rp.RaceSaveInput("a", _marked(_base_save(), OWN))], ("somebody3",))
+        self.assertEqual(1, len(res.unrecognised))
+        self.assertNotIn("somebody3", repr(res.unrecognised) + repr(res.mismatches))
+
     def test_a_read_problem_beside_readable_files_makes_the_save_unevaluable(self):
         # A save that was read in part: every file that read is clean, but one could
         # not be read, so a leak may sit in what was missed. The row must not PASS.
         res = rp.evaluate_race_parse(
-            self.ARMED, SHARED_LISTING, (),
+            self.ARMED, SHARED_FILES, (),
             [rp.RaceSaveInput("a", _marked(_base_save(), OWN),
                               ("cannot read Parsek/Recordings/x.prec: denied",))])
         self.assertEqual(rp.STATUS_ERROR, res.status, res.mismatches)
@@ -840,6 +870,94 @@ class RaceParseRowTests(unittest.TestCase):
         self.assertTrue(res.leaked)
         self.assertFalse(res.unevaluable)
 
+    def _with_joined_time(self, value):
+        path = "players/%s/player.cfg" % OWN
+        whole = SHARED_FILES[path]
+        planted = whole.replace(b"2026-12-22T18:30:05Z", value.encode("utf-8"))
+        self.assertNotEqual(whole, planted)
+        return dict(SHARED_FILES, **{path: planted})
+
+    def test_private_data_in_the_race_folder_reds_the_row(self):
+        save = _marked(_base_save(), OWN)
+        with_open_flight = dict(save)
+        with_open_flight["persistent.sfs"] = save["persistent.sfs"].replace(
+            b"RECORDING_TREE\n\t\t{\n", b"RECORDING_TREE\n\t\t{\n\t\t\tisActive = True\n")
+        roster = dict(save)
+        roster["persistent.sfs"] = save["persistent.sfs"].replace(
+            b"\tFLIGHTSTATE\n", b"\tROSTER\n\t{\n\t\tKERBAL\n\t\t{\n\t\t\tname = Verhat Kerman\n"
+            b"\t\t}\n\t}\n\tFLIGHTSTATE\n")
+        cases = {
+            # What only the save, or only the PC, can say is private.
+            "recording": self.evaluate(("a", with_open_flight)),
+            "name": self.evaluate(("a", roster), folder=self._with_joined_time("Verhat Kerman")),
+            "save-name": self.evaluate(("my-career", save),
+                                       folder=self._with_joined_time("my-career")),
+            "path": self.evaluate(("a", save), folder=self._with_joined_time("C:\\Users\\x")),
+            "machine": self.evaluate(("a", save), folder=self._with_joined_time("DESKTOP-Q7"),
+                                     machine=("DESKTOP-Q7",)),
+        }
+        for leak, res in cases.items():
+            with self.subTest(leak=leak):
+                self.assertEqual(rp.STATUS_FAIL, res.status, res.mismatches)
+                self.assertEqual((False, True, False),
+                                 (res.leaked, res.folder_leaked, res.unevaluable))
+                self.assertEqual({"name" if leak == "machine" else leak},
+                                 {f.leak for f in res.folder.findings})
+                self.assertTrue(any("private in the race folder" in m for m in res.mismatches))
+                self.assertEqual({rp.FLAG_LEAK: False, rp.FLAG_FOLDER_LEAK: True,
+                                  rp.FLAG_UNEVALUABLE: False,
+                                  rp.FLAG_STRUCTURE: False}, rp.verdict_flags(res))
+
+    def test_an_unarmed_folder_leak_raises_no_flag(self):
+        res = self.evaluate(("a", _marked(_base_save(), OWN)), expectations={},
+                            folder=self._with_joined_time("C:\\Users\\x"))
+        self.assertTrue(res.folder_leaked)
+        self.assertFalse(any(rp.verdict_flags(res).values()))
+
+    def test_a_folder_leak_wins_over_an_unreadable_save(self):
+        res = self.evaluate(("a", None), folder=self._with_joined_time("C:\\Users\\x"))
+        self.assertEqual(rp.STATUS_FAIL, res.status)
+        self.assertFalse(res.unevaluable)
+
+    def test_the_structure_facets_have_a_key_a_status_and_a_flag_of_their_own(self):
+        golden = os.path.join(os.path.dirname(os.path.dirname(HERE)), "Source", "Parsek.Tests",
+                              "Fixtures", "FormatGolden", "v5")
+        folder, _ = rp.read_save_tree(os.path.join(golden, "shared"), skip_race=False)
+        save, _ = rp.read_save_tree(golden)
+        # A rival cache is listed and not read; the own mirror is read.
+        self.assertTrue(save["Parsek/Race/own/player.cfg"])
+        (own, _) = rp.own_player_id(save["persistent.sfs"].decode("utf-8"))
+        torn = {p: d[:-9] if p.endswith("000002.pstd") else d for p, d in folder.items()}
+        row = {"slot": 0, "latestComplete": 2, "mirrorDiffs": 0}
+        for leak_armed in (True, False):
+            for armed in (True, False):
+                with self.subTest(leak_armed=leak_armed, armed=armed):
+                    block = {"race": {"gating": leak_armed,
+                                      "structure": {"gating": armed, "player": [row]}}}
+                    self.assertEqual([], rp.validate_race_expectations(block["race"]))
+                    self.assertEqual((leak_armed, armed), (rp.race_gating_armed(block),
+                                                           rp.race_structure_armed(block)))
+                    clean = self.evaluate(("a", save), folder=folder, expectations=block)
+                    self.assertEqual((), clean.structure.mismatches)
+                    self.assertFalse(rp.verdict_flags(clean)[rp.FLAG_STRUCTURE])
+                    self.assertEqual(own, clean.structure.players[0].player)
+                    bad = self.evaluate(("a", save), folder=torn, expectations=block)
+                    self.assertEqual(2, len(bad.structure.mismatches), bad.structure.mismatches)
+                    self.assertEqual(armed, rp.verdict_flags(bad)[rp.FLAG_STRUCTURE])
+                    # A save that does not read leaves the armed half that needs it unproved.
+                    lost = self.evaluate(("a", None), folder=folder, expectations=block)
+                    self.assertEqual({rp.FLAG_LEAK: False, rp.FLAG_FOLDER_LEAK: False,
+                                      rp.FLAG_UNEVALUABLE: leak_armed or armed,
+                                      rp.FLAG_STRUCTURE: False}, rp.verdict_flags(lost))
+        self.assertTrue(any("gap" in e for e in rp.validate_race_expectations(
+            {"structure": {"player": [{"slot": 0, "gap": 0}]}})))
+
+    def test_an_unread_folder_is_no_structure_either(self):
+        res = rp.evaluate_race_parse({"race": {"structure": {"gating": True, "players": 1}}},
+                                     None, ("cannot read x",), [])
+        self.assertTrue(rp.verdict_flags(res)[rp.FLAG_UNEVALUABLE])
+        self.assertEqual(("race folder: cannot read x",), res.structure.errors)
+
     def test_the_row_dict_caps_findings_but_keeps_the_count(self):
         files = _marked(_base_save(), OWN)
         for i in range(rp.ROW_FINDINGS_CAP + 5):
@@ -847,6 +965,85 @@ class RaceParseRowTests(unittest.TestCase):
         row = self.evaluate(("a", files)).saves[0].to_dict()
         self.assertEqual(rp.ROW_FINDINGS_CAP + 5, row["findingCount"])
         self.assertEqual(rp.ROW_FINDINGS_CAP, len(row["findings"]))
+
+
+class WitnessFacetTests(unittest.TestCase):
+    """R3E-19: what a save noted and refused of its rivals. It reports and moves no status."""
+
+    SHORT = "p_rival"
+    WITNESS = "Parsek/Race/rivals/%s/witness.cfg" % SHORT
+    INDEX = "Parsek/Race/rivals/index.cfg"
+    LISTING = SHARED_LISTING + ("players/%s/standings/000007.pstd" % RIVAL,
+                                "players/%s/standings/000009 (1).pstd" % RIVAL,
+                                "players/%s/standings/000012.pstd" % OWN)
+
+    @staticmethod
+    def row(node, seq, proof="a" * 64, **more):
+        lines = "".join("\t%s = %s\n" % pair for pair in more.items())
+        return "%s\n{\n\tseq = %s\n\tproof = %s\n%s}\n" % (node, seq, proof, lines)
+
+    def files(self, witness, player=RIVAL):
+        files = _marked(_base_save(), OWN)
+        files[self.INDEX] = ("indexVersion = 1\nRIVAL\n{\n\tplayerId = %s\n\tfolder = %s\n}\n"
+                             % (player, self.SHORT)).encode("utf-8")
+        files[self.WITNESS] = witness.encode("utf-8")
+        return files
+
+    def read(self, witness):
+        (report,) = rp.read_witness(self.files(witness), self.LISTING)
+        return report
+
+    def test_what_was_seen_and_refused_is_told_with_the_marks(self):
+        text = (self.row("SEEN_STANDING", 5) + self.row("SEEN_STANDING", 6)
+                + self.row("REFUSED", 5, reason="files-changed:two-versions")
+                + self.row("REFUSED", 7, reason="files-changed:changed", file="t1.%s.cfg" % ("0" * 16))
+                + self.row("REFUSED", 8, reason="files-changed:changed"))
+        report = self.read(text)
+        self.assertEqual((RIVAL, 2, 6, 7), (report.player, report.seen, report.highest_seen,
+                                            report.newest_in_folder))
+        self.assertEqual(("files-changed:two-versions", "files-changed:changed"), report.marks)
+        self.assertEqual((7, "files-changed:changed", "t1.%s.cfg" % ("0" * 16)), report.refused[1])
+        self.assertEqual((), report.problems)
+        self.assertEqual((), self.read(self.row("SEEN_STANDING", 7)).marks)
+
+    def test_a_file_that_says_nothing_sound_is_a_problem(self):
+        seen = self.row("SEEN_STANDING", 5)
+        for text, needle in (("SEEN_STANDING\n{\n", "does not parse"), (seen + seen, "one per number"),
+                             (self.row("SEEN_STANDING", 6) + seen, "one per number"),
+                             (self.row("SEEN_STANDING", 0), "SEEN_STANDING row 1"),
+                             (self.row("REFUSED", 5, "no", reason="files-changed:x"), "REFUSED row 1"),
+                             (self.row("REFUSED", 5, reason="cheated"), "'cheated'"),
+                             (self.row("REFUSED", 5), "REFUSED seq=5")):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, " ".join(self.read(text).problems))
+        files = self.files(seen)
+        del files[self.INDEX]
+        (report,) = rp.read_witness(files, self.LISTING)
+        self.assertIsNone(report.player)
+        self.assertIn("index.cfg", report.problems[0])
+
+    def test_it_is_in_the_row_and_moves_no_status(self):
+        files = self.files(self.row("REFUSED", 5, reason="cheated"))
+        res = rp.evaluate_race_parse(RaceParseRowTests.ARMED, SHARED_FILES, (),
+                                     [rp.RaceSaveInput("a", files)])
+        self.assertEqual(rp.STATUS_PASS, res.status, res.mismatches)
+        self.assertEqual([], res.mismatches)
+        (row,) = res.saves[0].to_dict()["witness"]
+        self.assertEqual((RIVAL, ["cheated"], 1), (row["player"], row["marks"], row["refusedCount"]))
+
+    def test_the_reader_brings_these_files_and_nothing_else_of_the_race_folder(self):
+        with tempfile.TemporaryDirectory() as root:
+            other = "Parsek/Race/rivals/%s/player.cfg" % self.SHORT
+            for rel in (self.INDEX, self.WITNESS, other, "Parsek/Race/witness.cfg", "persistent.sfs"):
+                path = os.path.join(root, *rel.split("/"))
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "wb") as fh:
+                    fh.write(b"x = 1\n")
+            files, problems = rp.read_save_tree(root)
+        self.assertEqual((), problems)
+        self.assertEqual({self.INDEX, self.WITNESS, "persistent.sfs"},
+                         {p for p, data in files.items() if data})
+        self.assertEqual(5, len(files))
 
 
 class RaceMarkSourceSyncTests(unittest.TestCase):
@@ -874,6 +1071,23 @@ class RaceMarkSourceSyncTests(unittest.TestCase):
 
     def test_the_player_key_is_the_c_sharp_constant(self):
         self.assertEqual(self._const("RaceLink.cs", "KeyPlayerId"), rp.RACE_MARK_PLAYER_KEY)
+
+    def test_the_witness_facets_names_are_the_c_sharp_constants(self):
+        for file_name, const_name, mirrored in (
+                ("WitnessLog.cs", "NodeSeen", rp.WITNESS_SEEN_NODE),
+                ("WitnessLog.cs", "NodeRefused", rp.WITNESS_REFUSED_NODE),
+                ("WitnessLog.cs", "KeyReason", rp.WITNESS_REASON_KEY),
+                ("WitnessLog.cs", "KeyFile", rp.WITNESS_FILE_KEY),
+                ("WitnessLog.cs", "MarkPrefix", rp.WITNESS_MARK_PREFIX),
+                ("RivalCache.cs", "NodeRival", rp.RIVAL_INDEX_NODE),
+                ("RivalCache.cs", "KeyFolder", rp.RIVAL_INDEX_FOLDER_KEY),
+                ("StandingCodec.cs", "KeySeq", rp.WITNESS_SEQ_KEY),
+                ("StandingCodec.cs", "KeyProof", rp.WITNESS_PROOF_KEY),
+                ("RacePaths.cs", "WitnessFileName", rp.WITNESS_FILE)):
+            with self.subTest(const=const_name):
+                self.assertEqual(self._const(file_name, const_name), mirrored)
+        self.assertEqual(rp.RACE_DIR + self._const("RacePaths.cs", "RivalIndex"),
+                         rp.RIVALS_DIR + rp.RIVAL_INDEX_FILE)
 
 
 if __name__ == "__main__":

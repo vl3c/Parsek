@@ -47,7 +47,7 @@ namespace Parsek.Tests.Logistics
         public void DescribeHold_OriginShortResource()
         {
             Assert.Equal(
-                "origin is out of LiquidFuel - delivers when the origin has the full amount",
+                "origin is out of LiquidFuel - delivers when the origin has enough",
                 LogisticsHoldPresentation.DescribeHold(OriginLacksCargo, "LiquidFuel", 0.0));
         }
 
@@ -117,7 +117,7 @@ namespace Parsek.Tests.Logistics
         {
             string token = RoutePickupSourceGate.BuildHoldToken(40u, "Depot A", "Ore");
             Assert.Equal(
-                "Depot A is out of Ore - delivers when it has the full amount",
+                "Depot A is out of Ore - delivers when it has enough",
                 LogisticsHoldPresentation.DescribeHold(OriginLacksCargo, token, 0.0));
         }
 
@@ -136,7 +136,7 @@ namespace Parsek.Tests.Logistics
                 OriginLacksCargo, token, 108.79999999999706);
 
             Assert.Equal(
-                "B is short 108.8 LiquidFuel - delivers when it has the full amount",
+                "B is short 108.8 LiquidFuel - delivers when it has enough",
                 text);
             Assert.DoesNotContain("out of", text);
         }
@@ -159,7 +159,7 @@ namespace Parsek.Tests.Logistics
         public void DescribeHold_OriginPartialShort_NamesTheMissingAmount()
         {
             Assert.Equal(
-                "origin is short 60.0 LiquidFuel - delivers when the origin has the full amount",
+                "origin is short 60.0 LiquidFuel - delivers when the origin has enough",
                 LogisticsHoldPresentation.DescribeHold(OriginLacksCargo, "LiquidFuel", 60.0));
             Assert.Equal("Held: origin short 60.0 LiquidFuel",
                 LogisticsHoldPresentation.StatusCellText(
@@ -178,7 +178,7 @@ namespace Parsek.Tests.Logistics
                 LogisticsHoldPresentation.DescribeHold(OriginLacksCargo, inventory, 3.0));
             // Zero shortfall keeps the "out of" text on every resource branch.
             Assert.Equal(
-                "B is out of LiquidFuel - delivers when it has the full amount",
+                "B is out of LiquidFuel - delivers when it has enough",
                 LogisticsHoldPresentation.DescribeHold(
                     OriginLacksCargo,
                     RoutePickupSourceGate.BuildHoldToken(90564594u, "B", "LiquidFuel"), 0.0));
@@ -292,7 +292,7 @@ namespace Parsek.Tests.Logistics
         {
             string token = RoutePickupSourceGate.BuildHoldToken(60u, null, "MonoPropellant");
             Assert.Equal(
-                "<unnamed> is out of MonoPropellant - delivers when it has the full amount",
+                "<unnamed> is out of MonoPropellant - delivers when it has enough",
                 LogisticsHoldPresentation.DescribeHold(OriginLacksCargo, token, 0.0));
         }
 
@@ -315,7 +315,7 @@ namespace Parsek.Tests.Logistics
         public void DescribeHold_DestinationFull_Named()
         {
             Assert.Equal(
-                "destination has no room for Ore - delivers when it has room for the full load",
+                "destination has no room for Ore - delivers when it has room",
                 LogisticsHoldPresentation.DescribeHold(DestinationFull, "Ore", 0.0));
         }
 
@@ -326,7 +326,7 @@ namespace Parsek.Tests.Logistics
         public void DescribeHold_DestinationFull_StoredPart()
         {
             Assert.Equal(
-                "destination has no free inventory slot for stored part 'evaJetpack' - delivers when it has room for the full load",
+                "destination has no free inventory slot for stored part 'evaJetpack' - delivers when it has room",
                 LogisticsHoldPresentation.DescribeHold(DestinationFull, "stored-part:evaJetpack", 0.0));
             // Legacy-wrapped shape lands on the same text.
             Assert.Equal(
@@ -334,7 +334,7 @@ namespace Parsek.Tests.Logistics
                 LogisticsHoldPresentation.DescribeHold(DestinationFull, "destination-full-stored-part:evaJetpack", 0.0));
             // Empty part tail: category text, never a broken quote.
             Assert.Equal(
-                "destination has no free inventory slot for a stored part - delivers when it has room for the full load",
+                "destination has no free inventory slot for a stored part - delivers when it has room",
                 LogisticsHoldPresentation.DescribeHold(DestinationFull, "stored-part:", 0.0));
         }
 
@@ -343,10 +343,10 @@ namespace Parsek.Tests.Logistics
         public void DescribeHold_DestinationFull_Unnamed()
         {
             Assert.Equal(
-                "destination has no room for the delivery - delivers when it has room for the full load",
+                "destination has no room for the delivery - delivers when it has room",
                 LogisticsHoldPresentation.DescribeHold(DestinationFull, "", 0.0));
             Assert.Equal(
-                "destination has no room for the delivery - delivers when it has room for the full load",
+                "destination has no room for the delivery - delivers when it has room",
                 LogisticsHoldPresentation.DescribeHold(DestinationFull, null, 0.0));
         }
 

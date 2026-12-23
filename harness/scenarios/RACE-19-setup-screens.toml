@@ -4,8 +4,8 @@ tier = "operator"
 # =====================================================================================
 # THE MULTIPLAYER SETUP SCREENS, WALKED AS A PLAYER WALKS THEM (multiplayer T-43,
 # docs/dev/plans/multiplayer/test-and-harness.md; R1-14, R1-15, R1-17, R1-18, R1-26).
-# LIVE-PROVEN 2026-12-23 at b583515ce (`2026-12-23_0802`, PASS, 113 s), before it took pictures; the
-# 14 picture steps have not flown.
+# LIVE-PROVEN 2026-12-23 at 422c41a58b (`2026-12-23_1007`, PASS, 65 s, 14 pictures). Checked since,
+# and not flown yet: Continue opens with Rita's save picked.
 #
 # WHAT IT PROVES. Every page is opened, read, filled in and left through its own controls
 # (`UiAction op=setup`), never through the code behind them. RACE-1 proves what a setup writes,
@@ -17,8 +17,10 @@ tier = "operator"
 #   join        A second player joins it. The page says the house rule and greys the suit the
 #               first one has.
 #   continue    Three saves: Rita's is good, Sam's lost its race files and still opens, the
-#               third was made by a newer Parsek, says so and cannot be picked.
-#   settings    The section says the folder, what a look at it found, and the player. Sam, whose
+#               third was made by a newer Parsek, says so and cannot be picked. Sam's was played
+#               last, and the page opens with Rita's picked, the last one in order.
+#   settings    The section says the folder, what a look at it found, and the player. Sync now looks
+#               again, and the line beside it says that everything is shared. Sam, whose
 #               save forgot the folder, names it again there.
 #   lock        Every step that names a page checks the lock too: held while a page stands, gone
 #               after Cancel, Escape, stock's window and a started game, and Start New answers.
@@ -52,8 +54,8 @@ tier = "operator"
 #     line names the page.
 #   - `setup-timeout` with `setupThen=Game`: the game did not start; the `[Race]` line before says why.
 #
-# TIME. One boot, five loads of the Space Center and four trips to the main menu: 113 s
-# flown, 83 s in a copy with 41 pictures. One flight, because Continue needs the saves that
+# TIME. One boot, five loads of the Space Center and four trips to the main menu: 65 s
+# flown. One flight, because Continue needs the saves that
 # Create and Join made.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other lane walks the pages, and all
@@ -126,6 +128,7 @@ steps = [
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "racePlayer", value = "You: Rita" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "settingsCheck", setupThen = "Closed" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceStatus", value = "The folder can be reached and holds this game." }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "settingsSync", setupThen = "Closed" }, expect = "OK" },
   # Pictures only: where the window fits the screen, scrollY reads back 0 and the two are alike.
   { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "racePlayer", value = "You: Rita" }, expect = "OK" },
@@ -140,6 +143,8 @@ steps = [
   { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "settingsPlayer", setupThen = "ChangePlayer" }, expect = "OK" },
   { cmd = "CaptureScreenshot", args = { label = "r19-change-player" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Cancel", setupThen = "Closed" }, expect = "OK" },
+  # Seconds after Sync now, whose look at the folder takes some frames; the next one of its own is a minute after it.
+  { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceSync", value = "Up to date, looked just now." }, expect = "OK" },
   { cmd = "RaceCommand", args = { action = "status" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "race19-rita" }, expect = "OK" },
   { cmd = "ExitToMainMenu", expect = "OK", budget = 120 },
@@ -226,6 +231,9 @@ required = [
   # ---- Settings in it ----
   "uiaction state window=settings key=raceStatus want=Not checked yet\\. after=Not checked yet\\. [\\s\\S]*?\\[Race\\] Folder checked: ok[\\s\\S]*?uiaction setup ok act=open on=\\[settingsCheck\\] then=Closed page=Closed lock=false [\\s\\S]*?uiaction state window=settings key=raceStatus want=The folder can be reached and holds this game\\. [\\s\\S]*?uiaction setup ok act=open on=\\[settingsPlayer\\] then=ChangePlayer page=ChangePlayer lock=true [^\\n]*Your name:Rita[\\s\\S]*?MISSIONMARK label=race19-rita ut=",
 
+  # ---- Sync now: one press, and all that is to be shared is there ----
+  "uiaction setup ok act=open on=\\[settingsCheck\\] [\\s\\S]*?\\[RaceSync\\] Sync now requested[\\s\\S]*?uiaction setup ok act=open on=\\[settingsSync\\] then=Closed page=Closed lock=false [\\s\\S]*?uiaction state window=settings key=raceSync want=Up to date, looked just now\\. after=Up to date, looked just now\\. [\\s\\S]*?MISSIONMARK label=race19-rita ut=",
+
   # ---- Join: the game as Rita made it, her suit greyed, the second seat ----
   "uiaction setup ok act=press on=\\[Check\\] then=JoinFolder page=JoinFolder [^\\n]*1 player found",
   "uiaction setup ok act=press on=\\[Next\\] then=JoinSeat page=JoinSeat [^\\n]*greyed=\\[[^\\]\\n]*Rita has it[^\\n]*says=\\[[^\\n]*fresh-career[^\\n]*No retakes\\.[\\s\\S]*?uiaction setup rejected reason=setup-greyed act=pick on=\\[Rita has it\\] page=JoinSeat",
@@ -234,7 +242,7 @@ required = [
   # ---- Continue: what is said of each save, and the same game again ----
   "MISSIONMARK label=race19-sam ut=[\\s\\S]*?\\[Race\\] Continue: save=fresh-career loads=False note=\\[Made by a newer Parsek\\. Update Parsek to play it\\.\\] ",
   "MISSIONMARK label=race19-sam ut=[\\s\\S]*?\\[Race\\] Continue: save=fresh-career - Sam loads=True note=\\[Some of its multiplayer files are missing\\.\\] race\\.cfg=not-found local\\.cfg=not-found",
-  "uiaction setup ok act=press on=\\[Continue a game\\] then=Continue page=Continue [^\\n]*greyed=\\[[^\\]\\n]*fresh-career / Made by a newer Parsek\\.[\\s\\S]*?uiaction setup rejected reason=setup-greyed act=pick on=\\[Made by a newer Parsek\\.\\] page=Continue",
+  "uiaction setup ok act=press on=\\[Continue a game\\] then=Continue page=Continue [^\\n]*greyed=\\[[^\\]\\n]*fresh-career / Made by a newer Parsek\\.[^\\n]*picked=\\[[^\\]\\n]*You play as Rita\\.[\\s\\S]*?uiaction setup rejected reason=setup-greyed act=pick on=\\[Made by a newer Parsek\\.\\] page=Continue",
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=race19-sam ut=[\\s\\S]*?\\[Race\\] Continue: save=fresh-career - Rita raceId=\\1[\\s\\S]*?Gate: race save raceId=\\1 playerId=\\2 slot=0 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?racecommand status: [^\\n]* playerId=\\2 slot=0 session=true race=fresh-career testGame=false name=Rita look=0 [^\\n]* seats=2 [\\s\\S]*?MISSIONMARK label=race19-rita-again ut=",
 
   # ---- Sam without his files: he plays, and Settings takes the folder ----

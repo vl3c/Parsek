@@ -3,6 +3,30 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-23, looped replays (owner, todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN): the
+Tracking Station ghost popup's `Warp to Spawn` is greyed on a looped mission's, supply route's or
+looped recording's replay, and its line reads `Recording: looped replay`; Real Spawn Control does not
+list one. No window, dialog, overlay, message or control joins.
+
+SURFACE CHANGE 2026-12-23, notes on the Continue page (multiplayer R1-26, todo MP-START-NEW-WINDOW): no
+producer, window, dialog or control joins, and nothing changes in single player. A row says
+`Shared folder not found. Sharing pauses until it is back.` or `Same game and player as <save>. Play only
+one.` in place of the player and game type, and the page opens with the last played save without a note
+picked, or none. Every player text about a multiplayer game itself says `game`, no longer `race`:
+the messages of 3.14 below, the tooltips on stock's progression and launch site controls, the label in
+stock's suit window and the length of a day in the Space Race window's hover.
+
+SURFACE CHANGE 2026-12-23, how sharing stands (multiplayer R4-09, R6-04 and R6-06, todo MP-SETTINGS-SECTION and
+MP-RACE-NOTES): the Multiplayer section of Settings (3.8) gains a line and the button `Sync now`; the hover of a
+player's name in the Space Race window (3.7d) says what is wrong with their shared files, and dates get the mark `<`.
+All of it in a running multiplayer game only. No window, dialog, overlay or message.
+
+SURFACE CHANGE 2026-12-23, a rival's flag can be read (owner ruling 2026-11-15, multiplayer plan R3W-24 and
+R3W-25, todo MP-RIVAL-FLAGS): in a running multiplayer game, a click within 50 m on a rival's flag opens STOCK's own
+plaque dialog (`KSP.UI.Screens.Flight.Dialogs.FlagPlaqueDialog`) with the rival's site name, plaque text and a last
+line `Planted by <kerbal> (<player>)`. The flag is an object in the world, not an overlay. No Parsek window, dialog,
+message or control.
+
 SURFACE CHANGE 2026-12-23, a first changed hands (owner ruling 2026-11-15, multiplayer plan R4-07, todo
 MP-RACE-MESSAGES): one screen message producer joins (3.14, **118** producers, was 117), in a running
 multiplayer game only. No window, dialog, overlay or control.
@@ -13,6 +37,11 @@ flown.` on a switch to one in flight, and the same with `renamed` when stock's r
 one; the Tracking Station's Fly, Delete and Recover refusals use this text for a rival's ghost in place of
 theirs. The map ghost menu has no Watch entry on it. Nothing changes in single player.
 
+SURFACE CHANGE 2026-12-23, the end of a race (owner rulings 2026-11-15, multiplayer R6-02, R6-03, R6-07
+and R6-08, todo MP-NO-RETAKES and MP-RACE-END): the Space Race window (3.7d) gains the time left beside the
+game's name, after the end a line with the winner and the buttons `Final board` and `Now`, and three marks.
+The race's one message site says the result once, and no more changes of hands after it.
+
 STRUCTURAL CHANGE 2026-12-23, the Space Race window (owner rulings 2026-11-14 and 2026-12-22,
 multiplayer plan R4-09 and R4-10, todo MP-SPACE-RACE-WINDOW): one new window (3.7d) with a launcher in
 the main window (3.1), both only in a running multiplayer game, in both modes and both scenes. So
@@ -21,7 +50,7 @@ own dialogs (`UI/StockSkin.cs`). A single-player save shows none of it.
 
 SURFACE CHANGE 2026-12-23, race suits are locked (multiplayer R5-14, todo MP-SUIT-CHOICE-BLOCKED): no
 producer, window, dialog or control joins, and nothing changes in single player. In a race save stock's
-suit window greys its suit, color and arrow buttons and adds `Set by your race look`
+suit window greys its suit, color and arrow buttons and adds `Your suit in this game`
 under stock's own suit name; the helmet, neck ring and suit light stay live.
 
 SURFACE CHANGE 2026-12-23, Settings scrolls on a screen it does not fit (todo MP-SETTINGS-HEIGHT): with
@@ -30,6 +59,11 @@ taller than the screen, at any UI scale and in single player too, its sections s
 (3.8); when it fits, it is drawn as before, with no scroll bar. The section's line for a missing folder
 now also says that the name and color cannot be changed, and a message on a setup page goes when its
 text fields are typed in. No new window, dialog or screen message.
+
+SURFACE CHANGE 2026-12-23, a player's name has at most 8 characters (owner ruling 2026-12-23, todo
+MP-PLAYER-NAME-LENGTH): the name field of Create, Join and Settings takes no more. An empty one shows
+`8 characters at most`, the Settings page says it under the suits, and a longer name of before is cut
+everywhere it shows. The game's name keeps 64. No new surface.
 
 SURFACE CHANGE 2026-12-23, the Multiplayer section in Settings (owner rulings 2026-11-14 and 2026-12-22,
 multiplayer plan R1-18, todo MP-SETTINGS-SECTION): in a running multiplayer game the Settings window
@@ -1898,9 +1932,10 @@ Top to bottom:
 
 | part | what it shows |
 |---|---|
-| title line | the game's name, `<name> - Test game` for a test game; like the players' names it stands as typed, `<` and `>` included, for this window reads no rich text |
+| title line | the game's name, `<name> - Test game` for a test game; like the players' names it stands as typed, `<` and `>` included, for this window reads no rich text. At the right the real time left, `12d 4h left`, for a game with an end date; then `Ended`, and `Final` once the final board is worked out. Its hover gives the end in this PC's time: `Ends 10 Jan 2027, 22:00, your time.` |
+| the result (only with a final board) | `Ana wins with 14.00 points.`, `Joint winners: Ana and Carol, 9.50 points each.` or `Nobody holds a first.`, and two buttons: `Final board` (the window opens on it) and `Now`, which show the one or the other board below |
 | first column of the header | `By milestone` above `By date` (the chosen one stays pressed), and how many firsts nobody holds (`41 firsts open`) |
-| one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held), after a `!` when that player's game has other mods or difficulty settings than the multiplayer game was made with; `12.50 points, 5 firsts`; `at day 61`; `site 2, 520 m` (the stock site reads `KSC`) |
+| one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held), after a `!` when that player's game has other mods or difficulty settings than the multiplayer game was made with, or when there is something to say about their shared files; `12.50 points, 5 firsts`; `at day 61`; `site 2, 520 m` (the stock site reads `KSC`) |
 | by milestone | every first of the ladder under its body's name, one cell per player, and what the first is worth |
 | by date | every date of every player in the order of game time: date, player, milestone, points; `No milestone reached yet.` when there is none |
 | hover strip | two lines (`TooltipEchoBox`), then `Close` |
@@ -1915,12 +1950,19 @@ A cell reads `day 31`, with the time of day (`day 31, 2:14:05`) when another pla
 is on the same day, and `+2` when the player has two more dates there. The date that holds the first
 stands in black on the player's color, and in white on a pale one when the first is shared. A date that does not count is grey. Marks:
 `?` nothing shared proves it, `!` flown with a cheat, debug or test tool, `~` written by a newer Parsek and
-not checked here, `*` cannot be watched here because this game lacks the body. (SURFACE CHANGE 2026-12-23:
+not checked here, `*` cannot be watched here because this game lacks the body; in a game with "No
+retakes" `s` flown after the player's game had seen a rival's (0 points) and `#` cannot be checked for that; after
+the end `>` first shared after it, and `<` shared before it but here more than an hour after it (it counts). (SURFACE CHANGE 2026-12-23:
 `!`, with the hover `0 points: flown with changed gravity.` and the like, multiplayer R6-01.)
 
 The hover of a player's name says when they shared last and names what differs (SURFACE CHANGE
 2026-12-23, multiplayer R6-05): `Other settings: reentry heat, CommNet. Other mods: MechJeb2 added, FAR
-missing, Parsek other version.`, and a count for what does not fit.
+missing, Parsek other version.`, and a count for what does not fit. Before that it says what is known of their
+shared files (multiplayer R6-06): `Files in Ana's folder were changed: a file is not what it was. The last good share
+counts.` (or `one share has two versions, as from two computers`, `the newest share is gone`, `two shares do not fit
+together`), `Saw another version of Bogdan's share 5 than you.` and `Plays with a newer Parsek: update yours to see
+everything.`; and last `Parts you do not have: ...`, up to ten names. A player whose shares are all refused reads
+`Nothing that can be used yet.`
 
 The hover of a date says all of it in words, with the time of day to the second and why a date counts or not. For
 a rival's date it adds how to see that flight: `It flies on day 30.`, `Flying now: look for it on the
@@ -1930,12 +1972,12 @@ not a button. What does not fit the strip's 248 characters is left out, the leas
 
 A name too long for its column ends in dots. (SURFACE CHANGE 2026-12-23, after the first pictures: 900
 instead of 760 wide, the table's columns under their headers, black on the holder's color, a solid
-background, a title in stock's own color.) `RACE-9` checks on the five sample boards that no text is cut
+background, a title in stock's own color.) `RACE-9` checks on the seven sample boards that no text is cut
 and no column is off its header.
 
 The words are `UI/SpaceRaceText.cs`, the numbers `RaceCore/RaceBoardPresentation.cs`, the show or hide
 choice `RaceCore/RaceShow.cs` (kept in this PC's `local.cfg`). Only rows in view are drawn: a rival's
-file can hold thousands of dates. Pictures: none yet; GUI-4 takes `mock-spacerace-*-advanced`, five
+file can hold thousands of dates. Pictures: none yet; GUI-4 takes `mock-spacerace-*-advanced`, seven
 sample boards from the state gallery (`UI/Gallery/GuiMockSpaceRaceStates.cs`), at its next flight.
 
 ### 3.8 Parsek - Settings
@@ -1960,7 +2002,7 @@ Layout passes only). A mode switch draws one frame without it, to measure the ot
 |---|---|---|---|
 | 1 | Interface | always | `Basic` / `Advanced` pressed toggles of one fixed equal width (`SettingsWindowPresentation.OptionCellWidth`) plus the hint `Basic hides power-user windows. Advanced is the full UI.`; neither option is ever greyed |
 | 2 | Ghosts | always | `Ghost audio` label (85 px), a 0..1 slider and a 35 px percent label |
-| 3 | Multiplayer (since 2026-12-23) | `RaceGate.IsRaceActive`, no `UiSurface` key; both modes (`UI/SettingsRaceSection.cs`) | `Shared folder` with `Check` (greyed without a folder) and `Change`; the end of its path, with up to 71 characters of it in the hover; a status line (`Not checked yet.` in each new scene, `The folder can be reached and holds this game.`, or why not; without a folder, what the player misses, the greyed `Change` beside his name included; `RaceSettingsText`); `You: <name>` with `Change` (greyed without a folder); a swatch of the player color and the suit's name. While a rewatch runs all three buttons are greyed with `Not available while rewatching`. The folder is read when a button is pressed, never while drawing |
+| 3 | Multiplayer (since 2026-12-23) | `RaceGate.IsRaceActive`, no `UiSurface` key; both modes (`UI/SettingsRaceSection.cs`) | `Shared folder` with `Check` (greyed without a folder) and `Change`; with a folder, one line on the sharing (`Up to date, looked 3 minutes ago.`, `Receiving: 120 of 900 files are here.`, `The folder is not there now. Everything goes out when it is back.`, `Sharing begins in the next scene.` after another folder was named, or what else it waits for: `RaceSettingsText.Sync`) and `Sync now` (since 2026-12-23), which looks at the folder at once; the end of its path, with up to 71 characters of it in the hover; a status line (`Not checked yet.` in each new scene, `The folder can be reached and holds this game.`, or why not; without a folder, what the player misses, the greyed `Change` beside his name included; `RaceSettingsText`); `You: <name>` with `Change` (greyed without a folder); a swatch of the player color and the suit's name. While a rewatch runs all four buttons are greyed with `Not available while rewatching`. The folder is read when a button is pressed, never while drawing |
 | 4 | Looping | `SettingsSectionLooping` | `Auto-launch every` label, a 45 px value field, a 40 px unit button |
 | 5 | Recorder Sample Density | `SettingsSectionSampleDensity` | `Low` / `Medium` / `High` pressed toggles of one fixed equal width, plus a summary label |
 | 6 | Diagnostics | `SettingsSectionDiagnostics` | six toggles (` Verbose logging`, ` Ghost render tracing (Warning: huge logs)`, ` Map/TS render tracing (Warning: huge logs)`, ` Ledger apply tracing (Warning: huge logs)`, ` Render probe` (since 2026-12-03, `docs/dev/design-render-probe.md`), ` Write readable .txt recording copies`), `In-Game Test Runner`, `Run Diagnostics Report`, and the `Rewind points on disk: <size> (<n> files)` readout whose hover carries the live / crashed / stable / concluded counts |
@@ -2146,7 +2188,7 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Confirm: Re-Fly` | `ParsekRewindInvoke` | `RewindInvoker` | the Recordings-table, Missions-tab and Timeline `Fly` buttons | 2: `Fly`, `Cancel` |
 | `Save failed` | `ParsekSceneExitSaveFailed` | `SceneExitInterceptor` | a throwing `SaveGame` on a flight -> main-menu exit | 1: `OK` |
 | ghost icon context menu (title = vessel name) | `ParsekGhostIconMenu` | `Patches/GhostVesselLoadPatch.cs` | left-click on a ghost orbit node in map view | 3: `Focus`, `Set As Target`, one dynamic third (2 while the camera drone is the active vessel, in a far watch or a Mission Rewatch flight: no `Set As Target`; 2 on a rival's ghost: no `Watch`) |
-| `Ghost` (Tracking Station popup) | `ParsekTrackingStationGhostMenu` | `ParsekTrackingStation` (spawned through `GhostMarkerPopup.Show`) | TS ghost selection (`UpdateSelectedGhostPopup`) | 1: `Warp to Spawn` or a duration-suffixed label |
+| `Ghost` (Tracking Station popup) | `ParsekTrackingStationGhostMenu` | `ParsekTrackingStation` (spawned through `GhostMarkerPopup.Show`) | TS ghost selection (`UpdateSelectedGhostPopup`) | 1: `Warp to Spawn` or a duration-suffixed label, greyed when nothing can spawn (a looped replay always) |
 | flight map ghost marker menu (title = ghost name; owner ruling 2026-11-29) | `ParsekFlightGhostMarkerMenu` | `ParsekFlightMapMarkers.GhostMenu.cs` (spawned through `GhostMarkerPopup.Show`) | left-click on a Parsek-drawn ghost marker (no map ProtoVessel) in map view; closes on an outside press, Escape, the pause menu, the map closing, a scene change, the marker going away or its committed slot shifting | 1: the map Watch entry (`Watch`, `Stop Watching`, `Watch (Inactive)`, `Refresh Watch`), greyed with the far-watch reason as its hover |
 | `Confirm: Seal Unfinished Flight` | - | `UnfinishedFlightSealHandler` | any `Seal` button | 2: `Seal Permanently`, `Cancel` |
 | `Confirm: Warp to Time` | `ParsekWarpToTimeConfirm` | `WarpToTimeController` | the Timeline `Warp to time` button | 2: `Warp`, `Cancel` |
@@ -2160,7 +2202,7 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Confirm: Delete Dormant Route` | `ParsekLogisticsDeleteDormantRouteConfirm` | `LogisticsWindowUI` | Delete in the Dormant disclosure | 2: `Delete`, `Cancel` |
 | `Confirm: Update depot configuration` (owner request 2026-12-12) | `ParsekLogisticsUpdatePartsConfirm` | `LogisticsWindowUI.SpawnUpdatePartsConfirmation` | `Add docked modules` on a route (3.6); the body lists what the press would change from a dry run that stores nothing | 2: `Update` (refused in a rewatch; re-reads the route and its in-flight gate, then presses again), `Cancel`; 1: `Close` when nothing would change or be stored |
 | `Start New Game` (stock's own title; owner ruling 2026-12-22) | `ParsekRaceSetupStartNew` | `RaceSetupDialog.Show` (host `Controllers/ParsekRaceMenu.cs`) | Start New in the main menu | the choice Singleplayer / Multiplayer with a picture box, then `Cancel`, `Next`; Escape cancels |
-| the race setup dialog: `Multiplayer`, `New Multiplayer Game (1/2)` and `(2/2)`, `Join a Multiplayer Game (1/2)` and `(2/2)`, `Continue a Multiplayer Game` (owner rulings 2026-11-14, 2026-12-22) | `ParsekRaceSetupMultiplayer`, `ParsekRaceSetupCreateGame`, `ParsekRaceSetupCreateRules`, `ParsekRaceSetupJoinFolder`, `ParsekRaceSetupJoinSeat`, `ParsekRaceSetupContinue` | the same `RaceSetupDialog.Show` | `Next` with Multiplayer picked; `Create a game`, `Join a game` and the `Next` of each; `Continue a game` | `Create a game`, `Join a game`, `Continue a game`, `Back`, `Cancel`; new game 1/2: names, type of game with stock's icons and texts, end date, shared folder with `Check`, stock's difficulty panel in the page's place, `Back`, `Cancel`, `Next`; 2/2: `Your color and suit:` (four tiles: stock's crew list picture of the suit, the player color, the suit's name; a color block where the install has no picture), the part sets, other launch sites, `No retakes`, `Allow play without scoring`, `Back`, `Cancel`, `Create`; join 1/2: shared folder with `Check` and how many players it found, `Back`, `Cancel`, `Next`; 2/2: the game's rules, your name, the same suit row (a taken tile is greyed and says `<name> has it`), the space center you will get, `Check again`, `Join anyway` while files are still arriving, notes on part sets, retakes and mods, `Lost your save? Start over as:` with a button per player, `Back`, `Cancel`, `Join`; the list of multiplayer saves (name, player and game type, last played; a save that cannot be opened is greyed with its reason), `Back`, `Cancel`, `Load` |
+| the race setup dialog: `Multiplayer`, `New Multiplayer Game (1/2)` and `(2/2)`, `Join a Multiplayer Game (1/2)` and `(2/2)`, `Continue a Multiplayer Game` (owner rulings 2026-11-14, 2026-12-22) | `ParsekRaceSetupMultiplayer`, `ParsekRaceSetupCreateGame`, `ParsekRaceSetupCreateRules`, `ParsekRaceSetupJoinFolder`, `ParsekRaceSetupJoinSeat`, `ParsekRaceSetupContinue` | the same `RaceSetupDialog.Show` | `Next` with Multiplayer picked; `Create a game`, `Join a game` and the `Next` of each; `Continue a game` | `Create a game`, `Join a game`, `Continue a game`, `Back`, `Cancel`; new game 1/2: names, type of game with stock's icons and texts, end date, shared folder with `Check`, stock's difficulty panel in the page's place, `Back`, `Cancel`, `Next`; 2/2: `Your color and suit:` (four tiles: stock's crew list picture of the suit, the player color, the suit's name; a color block where the install has no picture), the part sets, other launch sites, `No retakes`, `Allow play without scoring`, `Back`, `Cancel`, `Create`; join 1/2: shared folder with `Check` and how many players it found, `Back`, `Cancel`, `Next`; 2/2: the game's rules, your name, the same suit row (a taken tile is greyed and says `<name> has it`), the space center you will get, `Check again`, `Join anyway` while files are still arriving, notes on part sets, retakes and mods, `Lost your save? Start over as:` with a button per player, `Back`, `Cancel`, `Join`; the list of multiplayer saves (name, player and game type or one note, last played and last shared; a save that cannot be opened is greyed with its reason; opens with the last played one that has no note picked), `Back`, `Cancel`, `Load` |
 | `Start over as <name>?` (design 7.2; stock's confirmation dialog, in the Join page's place) | `ParsekRaceSetupStartOver` | `RaceSetupDialog.AskStartOver` | a player's button under `Lost your save? Start over as:` on the second Join page | 2: `Start over` (makes the new save in that seat), `Cancel`; Escape and `Cancel` come back to the page |
 | `Play without scoring?` (design 7.2, since 2026-12-23; stock's confirmation dialog, 500 wide) | `ParsekRaceSetupUnscored` in the page's place, `ParsekRaceContentWarning` at the main menu | `RaceSetupDialog.AskUnscored`; `ParsekRaceContentGate.ShowDialog` | `Create` or `Join` in, or the load from the main menu of, a multiplayer game that allows play without scoring, while this KSP's tech tree, counted parts, physics settings or planets are not the game's; also the load of any multiplayer save that could not be compared because something could not be read | `This KSP is not the one this game was made for:` (`Parsek could not compare this KSP with the one this game was made for:` when nothing was found but something could not be read), the first three differences and how many more, what will not score; 2: `Continue` (makes, joins or loads it; not asked again until the next load from the main menu), `Cancel`; Escape and `Cancel` come back to the page or stay at the main menu, with nothing written |
 | the race setup dialog in a running multiplayer game: `Shared Folder`, `Your Name, Color and Suit` (since 2026-12-23; two more pages of the dialog above, not one more dialog) | `ParsekRaceSetupChangeFolder`, `ParsekRaceSetupChangePlayer` | the same `RaceSetupDialog.Show`, in the skin stock's save list wears there | `Change` in the Multiplayer section of Settings (3.8) | the shared folder with `Check`, `Cancel`, `Save`; your name, the suit row of Join (a taken tile is greyed and says `<name> has it`), a note when files are still arriving, `Cancel`, `Save`. Everything else in the game is locked meanwhile |
@@ -2310,15 +2352,15 @@ One has joined (110, 2026-12-22, owner ruling): a rewind refused because another
 save file (`RewindLauncher.AnnounceSaveFileInUse`), one per click. One has left (109, 2026-12-23,
 todo DESIGN-REVIEW-2026-12-23): the revert's `Recording unstashed (revert)`. One has joined (110,
 2026-12-23, S14-G1): a saved ship waits for parts that are not installed, once per ship and game start. One has joined (111, 2026-12-23,
-multiplayer R2-02): `This Space Race save was not loaded, and nothing in it was changed. <why>`
+multiplayer R2-02): `This multiplayer save was not loaded, and nothing in it was changed. <why>`
 (`ParsekRaceBoot.AllowsStart`), one per refused load, for a race save only. `<why>` is one of: `It was
-made with a newer version of Parsek.`, `A race needs the stock Kerbin, and a mod changes it in this
-game.`, `Its space centers could not be set up.`, `Its race data cannot be read.`, and since multiplayer R1-20
+made with a newer version of Parsek.`, `A mod changes Kerbin in this KSP. A multiplayer game
+needs KSP's own Kerbin.`, `Its space centers could not be set up.`, `Its multiplayer data cannot be read.`, and since multiplayer R1-20
 `This KSP is not the one this game was made for: <the first three differences>` and, for a load from
 inside another game, `Your KSP is not like the stock one, so your flights would not score. Open it from the main menu to choose.` One has joined (112,
-2026-12-23, multiplayer R2-08): `Not launched: this race does not use that launch site`
+2026-12-23, multiplayer R2-08): `Not launched: this game does not use that launch site`
 (`Patches/RaceLaunchGuardPatch.cs`), one per refused launch, in a race save only. Three have joined (115,
-2026-12-23): multiplayer R1-21's `Progression settings stay as this race was created`
+2026-12-23): multiplayer R1-21's `Progression settings stay as this game was created`
 (`ParsekRaceDifficultyHold.SetBack`), one per close of stock's difficulty window that had changed one, in
 a race save only; R1-22's `This flight will not score: <up to three part titles> and <n> more`
 (`RaceWorld/UncountedPartsWarning.cs`), once per part in a flight scene, as the vessel leaves the launch site
@@ -2343,8 +2385,10 @@ message; its texts are in the table.
 | Looped station dock | 4 (`Missions/StationLoopCancel.cs`: `Observe` 2, `ObserveRouteHold` 2) | `Loop stopped: ...` when the loop of a mission that docks with a station outside it stops because the station left the recorded orbit (naming the cause and the fix, 2026-12-12), `Loop resumed: ...` when it is back; one per transition, at most one per mission every 10 s (a transition inside it is not posted, then or later), none on the first reading after a load (2026-12-11). `Supply route <route> paused: ...` / `resumed: ...` the same for a loop route held for its station, one per route every 10 s, none on the first tick after a load or a pause (2026-12-12) |
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
 | Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
+| Multiplayer, the race is over | the same 1 | once, at the first look after the end date that could see the rivals: `The race is over: Bogdan wins`, `you win`, `you and Bogdan are joint winners`, `nobody holds a first`; later only when a share from before the end that came late changes who holds what: `A late share changed the final board: Carol wins now` (owner, 2026-11-15). No change of hands is told after the end. Never in flight |
 | Multiplayer, a first changed hands | 1 (`RaceWorld/RaceSyncDriver.cs`) | only for a first that is or was the player's and a rival's (owner, 2026-11-15): `Bogdan took Mun Landing: day 30 beats your day 42`, `Mun Landing is yours: day 31 beats Bogdan's day 40`, `Mun Landing is yours now: day 42`, `Bogdan now holds Mun Landing: day 50`, `Bogdan matched your day 42 on Mun Landing: you share its points`, `You share Mun Landing with Bogdan: day 42`, `Bogdan no longer shares Mun Landing with you`; at most two at once, else `Space Race: 5 firsts changed hands - see the Space Race window` (`While you were away 5 firsts ...` after a load). The time of day joins when both dates are on one day. Never in flight |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
+| Multiplayer, who joined and with what | 0 (the same site) | `<name> joined the game`, `This game already has four players.`, `<name> already has your look. Yours changes at the next load.`; of two who joined at the same moment on one space center the later one reads `<name> joined at the same moment and has space center 3. Yours is now space center 2, from the next scene on.` (R1-27), and once he has launched each reads `<name> has the same space center as you. You both keep it.`, once. All race messages wait for the next settled scene when one ends as they come. Never in flight |
 | Refused race load | 2 (`ParsekRaceBoot.AllowsStart`, `ParsekRaceContentGate.Show`) | a race save that cannot have its space centers here, or whose game this tech tree and these parts keep out; the player stays at, or goes to, the main menu; the second says that flights will not score, when the dialog for it cannot be built |
 | Race launch rules | 1 (`Patches/RaceLaunchGuardPatch.cs`) | a launch from a site the race does not use; no stock window offers one, so it takes another mod |
 | Race progression settings | 1 (`ParsekRaceDifficultyHold`) | set back when the difficulty window closes with one changed; its controls are grey, so it takes another mod or a control that was not found |

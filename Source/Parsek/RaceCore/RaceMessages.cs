@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text;
 
 namespace Parsek
 {
@@ -18,7 +19,8 @@ namespace Parsek
 
     /// <summary>
     /// The messages when a first changes hands (design 7.13). Only a first that is or was this
-    /// player's, and is or was a rival's, is worth one; the board shows the rest.
+    /// player's, and is or was a rival's, is worth one; the board shows the rest. After the race's end
+    /// only the final board is.
     /// </summary>
     internal static class RaceMessages
     {
@@ -27,10 +29,12 @@ namespace Parsek
 
         /// <param name="told">Null: the player was never told anything here, so nothing counts as a change.</param>
         /// <param name="away">The changes came while the game was closed.</param>
-        internal static RaceNews Since(RaceTold told, RaceBoard board, string localPlayerId, GameCalendar calendar, bool away)
+        /// <param name="final">Null while the race goes on.</param>
+        internal static RaceNews Since(RaceTold told, RaceBoard board, string localPlayerId, GameCalendar calendar, bool away,
+            RaceFinal final = null)
         {
             var news = new RaceNews();
-            var now = new RaceTold();
+            var now = new RaceTold { End = told?.End };
             int me = PlaceOf(board, localPlayerId);
             foreach (BoardRow row in board.Rows)
             {
@@ -62,7 +66,14 @@ namespace Parsek
                 if (text != null)
                     news.Messages.Add(text);
             }
-            news.Told = told != null && news.Changes.Count == 0 ? told : now;
+            if (final != null)
+            {
+                news.Messages.Clear();
+                string end = AtTheEnd(now, final, localPlayerId);
+                if (end != null)
+                    news.Messages.Add(end);
+            }
+            news.Told = told != null && news.Changes.Count == 0 && now.End == told.End ? told : now;
             if (news.Messages.Count > MostAtOnce)
             {
                 string all = news.Messages.Count.ToString(Ic) + " firsts changed hands - see the Space Race window";
@@ -70,6 +81,32 @@ namespace Parsek
                 news.Messages.Add((away ? "While you were away " : "Space Race: ") + all);
             }
             return news;
+        }
+
+        /// <summary>
+        /// Once, at the first run after the end that could see the rivals, however late that is. Then only when a
+        /// share from before the end that came later changes who holds what. Null when there is nothing to say.
+        /// </summary>
+        private static string AtTheEnd(RaceTold now, RaceFinal final, string localPlayerId)
+        {
+            RaceToldEnd before = now.End;
+            string[] players = final.Board.Players.Select(p => p.PlayerId).ToArray();
+            string[] winners = final.Winners.Select(p => players[p]).ToArray();
+            string held = RaceHash.Name64(Encoding.UTF8.GetBytes(final.Board.HoldersText()));
+            // A player whose counting standing cannot be read now has not lost what it held.
+            if (before != null && (before.Held == held || before.Players.Except(players).Any()))
+                return null;
+            now.End = new RaceToldEnd { Winners = winners, Players = players, Held = held };
+            bool mine = winners.Contains(localPlayerId);
+            var names = new List<string>();
+            if (mine)
+                names.Add("you");
+            names.AddRange(final.Winners.Where(p => players[p] != localPlayerId).Select(p => Name(final.Board, p)));
+            string all = names.Count == 0 ? "nobody holds a first" : RaceText.Listed(names);
+            if (before == null)
+                return "The race is over: " + all + (names.Count == 0 ? "" : names.Count > 1 ? " are joint winners" : mine ? " win" : " wins");
+            return "A late share changed the final board" + (before.Winners.SequenceEqual(winners) ? ""
+                : ": " + all + (names.Count == 0 ? "" : names.Count > 1 ? " are joint winners now" : mine ? " win now" : " wins now"));
         }
 
         /// <summary>Null for a change that is not between this player and a rival.</summary>
@@ -155,7 +192,7 @@ namespace Parsek
 
         private static string Name(RaceBoard board, int player)
         {
-            return RaceText.ShortName(board.Players[player].DisplayName);
+            return RaceText.CleanName(board.Players[player].DisplayName);
         }
 
         private static string Names(RaceBoard board, List<int> players)

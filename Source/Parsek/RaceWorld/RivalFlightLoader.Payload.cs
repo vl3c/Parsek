@@ -503,7 +503,7 @@ namespace Parsek
                 OrbitSegments = decoded.OrbitSegments,
                 TrackSections = decoded.TrackSections
             };
-            var edges = new List<double> { flight.StartUT, flight.EndUT };
+            var edges = new List<double> { flight.StartUT, flight.FlightEndUT };
             long perQuestion = decoded.OrbitSegments.Count * SegmentUnitsPerQuestion
                 + decoded.TrackSections.Count * SectionUnitsPerQuestion;
             AddEnds(edges, decoded.Points);
@@ -639,7 +639,8 @@ namespace Parsek
             {
                 for (int i = node.values.Count - 1; i >= 0; i--)
                 {
-                    if (node.values[i].name != "name" && RacePayloadLimits.HoldsBadNumber(node.values[i].value))
+                    if (node.values[i].name != "name"
+                        && RacePayloadLimits.HoldsBadShapeNumber(node.values[i].name, node.values[i].value))
                         node.values.Remove(node.values[i]);
                 }
             }

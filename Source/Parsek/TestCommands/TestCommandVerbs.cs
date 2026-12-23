@@ -527,8 +527,9 @@ namespace Parsek.TestCommands
             // RaceCommand. ADDITIVE (76 -> 77 implemented, reserved unchanged at 4): the
             // multiplayer race of the loaded save (plan R1-08, R1-09). action=status reads the
             // race gate, the race session and the shared folder's seats; action=set-folder (T-12)
-            // names the shared folder again. Contract on TestCommandRaceCommand; single-phase,
-            // RequiresGameLoaded, 60 s, world-mutating (set-folder writes the save's local.cfg).
+            // names the shared folder again; action=sync (T-19) waits for the exchange. Contract on
+            // TestCommandRaceCommand; single-phase but for sync (two-phase), RequiresGameLoaded, 60 s,
+            // world-mutating (set-folder writes the save's local.cfg).
             "RaceCommand",
             // RaceSetup. ADDITIVE (77 -> 78 implemented, reserved unchanged at 4): action=create
             // makes a multiplayer race and the save it is played in (plan R1-10). Contract on

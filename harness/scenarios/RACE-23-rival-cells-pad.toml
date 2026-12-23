@@ -1,0 +1,110 @@
+schema = 1
+id = "RACE-23-rival-cells-pad"
+tier = "operator"
+# =====================================================================================
+# A RIVAL'S FLIGHTS, LEFTOVERS AND FLAGS ON THE PAD, AND WHAT THEY MUST NOT TOUCH (multiplayer T-35)
+#
+# WHAT IT IS. The first of the two hosts of the in-game category RaceRivalLane, and the host of
+# RaceRivalIsolation. The cells make their own rivals: some from what this save shares (the injected
+# recordings), some with a flight made in the cell. So the save needs no race mark; a race save is
+# RACE-10's part, for the categories that need one.
+#
+# WHY TWO HOSTS. A ghost has a mesh only within 50 km. The cells of a leftover in orbit and of an
+# unrecorded coast need the player in orbit, those of a landed leftover, a flag, a plaque, a stage under
+# parachutes and both isolation flights a player on the ground. RACE-24 is the orbit half.
+#
+# WHY A CAREER. The isolation cells compare the player's records, contracts and money before and after a
+# rival changes planet and lands. In a sandbox there is none to compare, so their own line must read
+# records=True contracts=True.
+#
+# LIVE-PROVEN `2026-12-23_1743` (231 s): RaceRivalLane 18 passed 2 skipped of 20 (LeftoverStaysInOrbit,
+# RivalCoastIsBridged need an orbit), RaceRivalIsolation 3 of 3, pinned whole.
+#
+# FIRST FLIGHT `2026-12-23_1629` (259 s): PARSEK-FAIL. RaceRivalLane 18 / 0 / 2 as predicted, RaceRivalIsolation
+# 2 / 1: RivalSoiCrossingChangesNothing plays its flight at dates of its own, and the icon placement put the
+# vessel where the flight is at the game's date. The cell's fault, corrected there; the landing cell had the
+# same gap and now checks the whole way.
+#
+# PRE-REGISTERED READINGS:
+#   - failed above 0: the cell's FAILED line names it. A product defect until shown otherwise.
+#   - "The player's own game, line N": a rival moved something of the player's game. A product defect,
+#     unless the line is a contract the running game changed by itself in these seconds.
+#   - a skip that names a shared mission: the injected recordings are not in the save.
+#
+# TIME. 231 s: the scene makes ghosts of the
+# injected recordings meanwhile.
+# =====================================================================================
+description = "The rival cells of the flight scene with the player on the pad (multiplayer T-35): RaceRivalLane and RaceRivalIsolation as one batch on a career save with injected recordings; the own line of every cell that runs there is required."
+instanceProfile = "stock-minimal"
+tags = ["race", "RACE-23", "ingame-batch", "multi-category", "career"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow-career"
+injectedRecordings = "all-synthetic"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent" },              expect = "OK", budget = 300 },
+  { cmd = "SetSetting",   args = { name = "autoRecordOnLaunch", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",   args = { name = "verboseLogging", value = "true" },               expect = "OK" },
+  { cmd = "RunTests",     args = { category = "RaceRivalLane,RaceRivalIsolation" },            expect = "OK", budget = 540 },
+  { cmd = "FlushAndQuit",                                                                   expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-flight"]
+D19 = ["ingame"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 400 }
+
+[expectations.logContracts]
+required = [
+  # ---- the batch ----
+  "runtests start category=RaceRivalLane,RaceRivalIsolation isolated=false strict=false multi=2",
+  "BATCH_COMPLETE v1 total=20 passed=18 failed=0 skipped=2 category=RaceRivalLane scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=RaceRivalIsolation scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=23 passed=21 failed=0 skipped=2 category=multi:2 scene=FLIGHT",
+
+  # ---- each cell writes its line after its last check, so a skipped one has none ----
+  "RaceRivalLane rival headers OK: ",
+  "RaceRivalLane rival flight OK: ",
+  "RaceRivalLane rival payload OK: ",
+  "RaceRivalLane rival store OK: flights=[1-9]",
+  "RaceRivalLane scene calls OK: flights=[1-9]",
+  "RaceRivalLane rival policy OK: ",
+  "RaceRivalLane rival frame OK: ",
+  "RaceRivalLane flight plays OK: ",
+  "RaceRivalLane lazy open OK: ",
+  "RaceRivalLane map vessel OK: ",
+  "RaceRivalLane landed map vessel OK: ",
+  "RaceRivalLane rival suits OK: ",
+  "RaceRivalLane frame cost OK: ",
+  "RaceRivalLane leftover OK: rec=leftover-ground type=Lander ",
+  "RaceRivalLane flag records OK: flags=2",
+  "RaceRivalLane flag OK: ",
+  "RaceRivalLane plaque OK: ",
+  "RaceRivalLane ends OK: ",
+
+  # ---- the player's own game, a career's, is as it was ----
+  "RaceRivalIsolation soi OK: went=Kerbin>Mun Orbit compared=[1-9][0-9]* lines, records=True contracts=True",
+  "RaceRivalIsolation landing OK: went=Kerbin>Mun Orbit>Sample>Leftover compared=[1-9][0-9]* lines, records=True contracts=True",
+  "RaceRivalIsolation frozen OK: ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[RivalFlight\\]",
+]
+
+[runtime]
+budgetSeconds = 1080
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

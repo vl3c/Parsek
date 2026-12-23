@@ -78,7 +78,7 @@ namespace Parsek
 
         private const float RowHeight = 20f;
         private const int HeaderLines = 4;
-        private const float ViewButtonWidth = 130f;
+        private const float ViewButtonWidth = 130f, BoardButtonWidth = 100f;
         private const float CellInset = 4f, StepIndent = 12f;
         private const float HeldAlpha = 0.9f, SharedAlpha = 0.22f;
         /// <summary>Of black over the window's grey, on which half of the players' colors cannot be read.</summary>
@@ -104,6 +104,9 @@ namespace Parsek
         private float textsSince;
         private const float TextsLast = 1f;
         private RaceBoard viewOf;
+        /// <summary>After the race's end: the board of now in the place of the final one.</summary>
+        private bool showNow;
+        private GUIContent timeLeft = GUIContent.none;
         private string gameName;
         /// <summary>A synthetic board (<c>UiAction op=mock</c>); null in every player's game.</summary>
         private SpaceRaceView galleryView;
@@ -173,6 +176,7 @@ namespace Parsek
             viewOf = null;
             gameName = name;
             texts.Clear();
+            timeLeft = null;
             DatesDrawnForTesting = -1;
             scroll = Vector2.zero;
             isOpen = isOpen || mocked != null;
@@ -249,22 +253,36 @@ namespace Parsek
             // Between two passes of one frame the window must hold the same controls.
             if (Event.current.type == EventType.Layout)
             {
+                SpaceRaceView before = view;
                 if (race != null)
                     Refresh(race);
-                if (Time.realtimeSinceStartup - textsSince > TextsLast)
+                if (view != before || Time.realtimeSinceStartup - textsSince > TextsLast)
                 {
                     textsSince = Time.realtimeSinceStartup;
                     texts.Clear();
+                    timeLeft = null;
+                    if (race != null && view != null)
+                        foreach (RacePlayerBlock player in view.Players)
+                            player.Notes.MissingParts = race.MissingPartsOf(player.PlayerId);
                 }
+                if (timeLeft == null)
+                    timeLeft = view?.End == null ? GUIContent.none
+                        : new GUIContent(SpaceRaceText.TimeLeft(view, DateTime.UtcNow), RaceSetupText.Ends(view.End));
             }
 
+            GUILayout.BeginHorizontal();
             GUILayout.Label(gameName ?? "", title);
+            GUILayout.FlexibleSpace();
+            GUILayout.Label(timeLeft ?? GUIContent.none, cell);
+            GUILayout.EndHorizontal();
             if (view == null)
             {
                 GUILayout.Label(SpaceRaceText.WhyNoBoard(race?.Session.Manifest), cell);
                 GUILayout.FlexibleSpace();
                 return;
             }
+            if (view.Winners != null)
+                DrawEnd();
             Color background = GUI.backgroundColor;
             GUI.backgroundColor = new Color(0f, 0f, 0f, PanelAlpha);
             GUILayout.BeginVertical(panel, GUILayout.ExpandHeight(true));
@@ -281,6 +299,28 @@ namespace Parsek
             GUILayout.EndVertical();
         }
 
+        private void DrawEnd()
+        {
+            Rect line = GUILayoutUtility.GetRect(0f, RowHeight, GUILayout.ExpandWidth(true));
+            float buttons = line.xMax - 2f * BoardButtonWidth;
+            Text(new Rect(line.x, line.y, Mathf.Max(0f, buttons - line.x), line.height), WinnerText(buttons - line.x), bold);
+            DrawBoardButton(new Rect(buttons, line.y, BoardButtonWidth, line.height), true, SpaceRaceText.FinalBoard, SpaceRaceText.FinalBoardHover);
+            DrawBoardButton(new Rect(buttons + BoardButtonWidth, line.y, BoardButtonWidth, line.height), false,
+                SpaceRaceText.BoardNow, SpaceRaceText.BoardNowHover);
+        }
+
+        private void DrawBoardButton(Rect at, bool final, string text, string hover)
+        {
+            NoteIfCut(at, new GUIContent(text), GUI.skin.button);
+            if (!GUI.Toggle(at, view.IsFinal == final, new GUIContent(text, hover), GUI.skin.button) || view.IsFinal == final || showNow == !final)
+                return;
+            // The next layout pass builds it.
+            showNow = !final;
+            viewOf = null;
+            scroll = Vector2.zero;
+            ParsekLog.Verbose("UI", "Space Race board: " + (final ? "final" : "now"));
+        }
+
         private void Refresh(RaceRuntime race)
         {
             RaceBoard board = race.Board;
@@ -290,8 +330,9 @@ namespace Parsek
             if (rules == null || board == viewOf)
                 return;
             texts.Clear();
+            timeLeft = null;
             view = board == null ? null
-                : RaceBoardPresentation.Build(board, rules, race.Session.Link.PlayerId, race.IsRivalShown);
+                : RaceBoardPresentation.Build(board, rules, race.Session.Link.PlayerId, race.IsRivalShown, race.Final, !showNow);
             // Last, so that a fault in it is seen in every frame and not as a race without a board.
             viewOf = board;
         }
@@ -299,7 +340,7 @@ namespace Parsek
         /// <param name="rules">Null when the race's file did not read.</param>
         internal static string GameName(RaceManifest rules)
         {
-            return rules == null ? "" : rules.TitleOf(RaceText.TypedName(rules.Name));
+            return rules == null ? "" : rules.TitleOf(RaceText.TypedGameName(rules.Name));
         }
 
         private float ScrollbarWidth()
@@ -488,6 +529,20 @@ namespace Parsek
                 texts[player] = text = new GUIContent(
                     Shortened(SpaceRaceText.HeaderName(player), width - CellInset, player.IsLocal ? nameLine : nameSwitch),
                     SpaceRaceText.NameHover(player, DateTime.UtcNow));
+            return text;
+        }
+
+        private GUIContent WinnerText(float width)
+        {
+            // As in TextOf of a player.
+            if (Event.current.type == EventType.Layout)
+                return GUIContent.none;
+            GUIContent text;
+            if (!texts.TryGetValue(view.Winners, out text))
+            {
+                string all = SpaceRaceText.Winner(view), shown = Shortened(all, width - CellInset, bold);
+                texts[view.Winners] = text = new GUIContent(shown, shown == all ? "" : all);
+            }
             return text;
         }
 

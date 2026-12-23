@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace Parsek
@@ -24,7 +25,17 @@ namespace Parsek
         /// while every mission can be read.
         /// </summary>
         internal const string OwnNewestPrefix = "own-newest:";
+        /// <summary>Followed by why <c>own/index.cfg</c> could not be opened (<see cref="SyncMemory.FilesReason"/>).</summary>
+        internal const string OwnIndexPrefix = "own-index:";
+        /// <summary>
+        /// A new PC's sync program can take that long to bring the player's own files. What is not there by then is lost.
+        /// </summary>
+        internal static readonly TimeSpan HistoryArrivesIn = TimeSpan.FromDays(3);
 
+        /// <summary>A Re-Fly is under way: its attempt is not decided yet, so what the save holds is no state to share.</summary>
+        internal const string ReasonReFly = "re-fly";
+        /// <summary>A flight's files are not written yet: the game does that when it saves.</summary>
+        internal const string ReasonFilesDirty = "files-dirty";
         internal const string HoldInFlight = "in-flight";
         internal const string HoldLeaving = "leaving";
         internal const string HoldAsking = "asking";
@@ -95,10 +106,16 @@ namespace Parsek
                 return seat;
             SharedOwnFiles shared = inputs.Memory.Shared;
             OwnMirrorState mirror = inputs.Mirror;
+            if (inputs.Memory.FilesReason != null)
+                return OwnIndexPrefix + inputs.Memory.FilesReason;
             if (shared != null && shared.HighestSeq > mirror.HighestSeq)
                 return SharedNewerPrefix + RaceFileNames.Standing(shared.HighestSeq);
             if (inputs.InFlight && ports.Transport != null && (shared == null || !shared.Answered))
                 return ReasonNotAsked;
+            if (IsHistoryAwaited(ports, inputs))
+                return ReasonOwnHistory;
+            if (mirror.HighestSeq == 0 && inputs.LastStandingDigest != null && (shared == null || !shared.Answered || shared.Stop != null))
+                return ReasonOwnHistory;
             bool isAsLoaded = inputs.Memory.LoadedContent.HasValue;
             if (mirror.NewestIsUnread && CanBeOut(ports, inputs) && (isAsLoaded || state.NotReadyTrees.Count > 0))
                 return OwnNewestPrefix + RaceFileNames.Standing(mirror.HighestSeq);
@@ -114,6 +131,33 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether standings of this player that were in the shared folder are missing here, which the sync program
+        /// may still bring. A number given out twice would hold this seat for good, and a date in a missing
+        /// one would be shared as new.
+        /// </summary>
+        private static bool IsHistoryAwaited(SyncPorts ports, SyncInputs inputs)
+        {
+            SyncMemory memory = inputs.Memory;
+            SharedOwnFiles shared = memory.Shared;
+            if (memory.SharedThrough <= inputs.Mirror.HighestSeq)
+            {
+                memory.UnsavedFiles += memory.Files.EndAwaiting() ? 1 : 0;
+                return false;
+            }
+            // The time counts from when the folder answered.
+            if (shared == null || !shared.Answered || shared.Stop != null)
+                return true;
+            DateTime now = ports.Clock.UtcNow;
+            memory.UnsavedFiles += memory.Files.BeginAwaiting(now) ? 1 : 0;
+            if (!memory.Files.HasAwaitedFor(HistoryArrivesIn, now))
+                return true;
+            if (memory.Warned.Add(ReasonOwnHistory))
+                ParsekLog.Warn("RaceSync", string.Format(CultureInfo.InvariantCulture,
+                    "own history does not come any more: through={0} here={1}", memory.SharedThrough, inputs.Mirror.HighestSeq));
+            return false;
+        }
+
+        /// <summary>
         /// Whether the shared folder may hold the standing with the highest own number. Not only by the own
         /// notes: a game that ends right after a copy has not written them. While the folder does not answer
         /// nobody knows, and nothing could go there anyway.
@@ -124,6 +168,26 @@ namespace Parsek
             SharedOwnFiles shared = inputs.Memory.Shared;
             return inputs.Memory.Files.IsCopiedOut(name)
                 || ports.Transport != null && (shared == null || shared.Stop != null || shared.Names.Contains(name));
+        }
+
+        /// <summary><see cref="SyncResult.NeverOut"/>.</summary>
+        private static int CountNeverOut(SyncInputs inputs, PublicState state)
+        {
+            int count = 0;
+            if (state == null)
+                return count;
+            Standing latest = inputs.Mirror.Latest;
+            Dictionary<string, double> newest = EndsOf(latest);
+            foreach (PublicTreeNotReady held in state.NotReadyTrees)
+            {
+                if (held.CanPass)
+                    continue;
+                bool isNotOut = held.Recordings == null ? latest == null || !latest.Recordings.Exists(r => r.TreeId == held.TreeId)
+                    : new List<PublicRecording>(held.Recordings).Exists(r => IsNotOut(r.Id, r.EndUT, newest, inputs.Mirror));
+                if (isNotOut)
+                    count++;
+            }
+            return count;
         }
 
         /// <summary>

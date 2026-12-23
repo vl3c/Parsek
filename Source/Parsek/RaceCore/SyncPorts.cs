@@ -30,6 +30,12 @@ namespace Parsek
         internal readonly OwnMirrorIndex Files = new OwnMirrorIndex();
         /// <summary><see cref="Files"/> holds what <c>own/index.cfg</c> says.</summary>
         internal bool FilesRead;
+        /// <summary>
+        /// Why <c>own/index.cfg</c> could not be opened; null once it was, or when there is none. It is asked again at
+        /// every run. Until then it is not written, or what the deleted standings said would be lost, and
+        /// nothing new is shared: a date they had would seem to be new.
+        /// </summary>
+        internal string FilesReason;
         /// <summary>Files that <c>own/index.cfg</c> does not name yet.</summary>
         internal int UnsavedFiles;
         /// <summary>When each difference to the newest own standing was first seen, by the PC's clock.</summary>
@@ -38,10 +44,23 @@ namespace Parsek
         /// As the last run worked it out, in this scene or an earlier one. Null before the first run, and when the race's rules are not known.
         /// </summary>
         internal RaceBoard Board;
+        /// <summary>The board at the race's end, as the last run worked it out; null while the race goes on.</summary>
+        internal RaceFinal Final;
         /// <summary>What the player was told in this visit of the save; null before the first time.</summary>
         internal RaceTold Told;
         /// <summary>What the shared folder holds of this player. Null: the next run asks it, which every tick but one after a commit does once.</summary>
         internal SharedOwnFiles Shared;
+        /// <summary>
+        /// The own mirror held everything that the shared folder has of this player, once in this visit of the save.
+        /// </summary>
+        internal bool HistoryIsHere;
+        /// <summary>The highest number of this player's standings that were in the shared folder, by the save (<see cref="RaceSharedMark"/>) and by this visit of it.</summary>
+        internal int SharedThrough;
+        /// <summary>The older own standings that were asked for, by number. A standing never changes.</summary>
+        internal readonly Dictionary<int, Standing> OwnStandings = new Dictionary<int, Standing>();
+        /// <summary>Which own files are kept, and the standings that this was worked out from.</summary>
+        internal KeepRule Kept;
+        internal string KeptOf;
         /// <summary>What was warned of in this visit of the save, each once.</summary>
         internal readonly HashSet<string> Warned = new HashSet<string>(StringComparer.Ordinal);
         /// <summary>The state of the copy to the shared folder as it was last logged.</summary>
@@ -62,6 +81,11 @@ namespace Parsek
         /// <summary><see cref="IPublicStateSource.DiscardsByPlayer"/> as the save was loaded.</summary>
         internal int LoadedDiscards;
         internal readonly RivalImport Rivals = new RivalImport();
+        /// <summary>
+        /// By rival, the parts of their ships that this install lacks: of the flights that were opened in this visit
+        /// of the save, so that a scene that draws no rivals knows what the ones before it found.
+        /// </summary>
+        internal readonly Dictionary<string, SortedSet<string>> MissingParts = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
     }
 
     /// <summary>What one session of the exchange starts from.</summary>
@@ -69,6 +93,8 @@ namespace Parsek
     {
         internal string PlayerId;
         internal string RaceId;
+        /// <summary><see cref="SyncMemory.SharedThrough"/> as the save has it.</summary>
+        internal int SharedThrough;
         /// <summary>This scene came from loading a save, not from another scene of the game.</summary>
         internal bool LoadedSave;
         /// <summary>
@@ -87,16 +113,14 @@ namespace Parsek
         internal StandingLook Look;
         internal StandingGame Game;
         /// <summary>
-        /// The digest of the last standing this PC wrote. Asked only when that one is not in the own mirror
-        /// or does not read: otherwise it says for itself what was shared.
+        /// The digest of the last standing this PC wrote. Asked only when that one does not read, else it says for
+        /// itself what was shared. Null: this player never shared (<see cref="RaceSync.DigestNotKnown"/>).
         /// </summary>
         internal string LastStandingDigest;
         /// <summary>What the player was told before this visit of the save; null when nothing ever was on this PC.</summary>
         internal RaceTold Told;
         /// <summary>False: this game joined and does not know yet what its rivals shared. Null for a race's creator.</summary>
         internal bool? FirstImportDone;
-        /// <summary>Null: the race has no end date.</summary>
-        internal DateTime? EndRealTime;
         /// <summary>The scan of the own mirror; <see cref="RaceSync.Run"/> keeps it true to what it writes.</summary>
         internal OwnMirrorState Mirror;
         internal SyncMemory Memory;
@@ -157,10 +181,23 @@ namespace Parsek
         /// <summary>Of the rivals' files: how many are here, and how many there are with those still to come ("receiving n of m").</summary>
         internal int FilesDone;
         internal int FilesTotal;
+        /// <summary>
+        /// A rival's newest share is not in effect because it is not all there, or a file of the one that is lacks here.
+        /// What was refused, or written by a newer Parsek, is no part of it: nothing more comes of it.
+        /// </summary>
+        internal bool IsArriving;
+        /// <summary>The player's missions with a flight that is in no share and will not be: its files are missing or cannot be used.</summary>
+        internal int NeverOut;
         /// <summary>The look this player gets from the next load on, because an earlier joiner has the chosen one; -1 when it stays.</summary>
         internal int NewLook = -1;
+        /// <summary>The space center this player moves to, as the later joiner at his own who has not launched; -1 when he stays.</summary>
+        internal int NewSlot = -1;
+        /// <summary>What he is told once the move is noted.</summary>
+        internal string NewSlotMessage;
         /// <summary>Null when the race's file did not read or names a ladder of a newer build.</summary>
         internal RaceBoard Board;
+        /// <summary>The board at the race's end; null while the race goes on.</summary>
+        internal RaceFinal Final;
         /// <summary>The race's screen messages, for one poster to say.</summary>
         internal readonly List<string> Messages = new List<string>();
         /// <summary>What the player knows once <see cref="Messages"/> are said; null when this run could not tell.</summary>

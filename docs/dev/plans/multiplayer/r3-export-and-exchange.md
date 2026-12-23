@@ -1,8 +1,9 @@
 # Race export and exchange - implementation plan
 
 Status: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main, see section 9 items 23
-to 37). Done: R3E-07 (#2661), R3E-12 (#2671), R3E-30 (#3440). In review: R3E-01 with
-R3E-02. Being built: R3E-03 and R3E-26. The line numbers of section 3 are from 2026-11-14 and main has moved since: find a site by the name beside it. Design sections
+to 37). By 2026-12-23 merged: R3E-01 to R3E-04, R3E-06, R3E-07,
+R3E-12, R3E-26, R3E-28, R3E-30. In review: R3E-08, R3E-10, R3E-11, R3E-15, R3E-16, R3E-27. Built on
+branches: R3E-13, R3E-17, R3E-18 with R3E-22. The line numbers of section 3 are from 2026-11-14 and main has moved since: find a site by the name beside it. Design sections
 covered: 4 (4.1 to 4.4), 6.1 (the standing, `RaceLocal`, the own mirror and the rival cache files),
 6.2 (the two new facts), 6.3, 6.5, 7.5, 7.15 (the simple version), 9, 15.3, 15.9, and additions A1,
 A2 and A3 of 15.11; 7.12's counted parts and save marks (R3E-25, owner rulings of 2026-11-15). Phase
@@ -26,7 +27,7 @@ Built by this plan:
   oldest first, copy-in of rival standings and their
   payload, completeness, the witness log, the chain and receipt checks, the neutral mark,
   self-heal of the own subfolder, the own history rebuilt from the folder, the keep rule and
-  pruning, the "flights left the race"
+  pruning, the "flights left the game"
   message, and the just-joined exception.
 - **`RaceExport`**: `RaceExportSource` over ERS and ELS through `EffectiveState`, the tree
   projection, the public ghost snapshot, the derived public trajectory, the own payload reader, the
@@ -78,7 +79,7 @@ Explicitly not built here:
 | R3W-05 (the verdict consumer) | R3E-18 hands verdicts to it; until it lands the driver only logs them | none (soft) |
 | R3W-03 (the tree loader) | agrees the tree key list in R3E-02's pull request (OV-35) | none (soft) |
 | Spikes S8a, S8b (stall of a first open on sync clients; they run last, after T-28) and the owner's yes on the worker | the copy worker | R3E-23 (runs last) |
-| Spike S9 (which stock debug actions a mod can observe) | the debug-action list of A3 and the debug-completion fact | R3E-09 |
+| Spike S9 (which stock debug actions a mod can observe; done 2026-12-23) | the debug-action list of A3 and the debug-completion fact | none any more; its answers are in R3E-09 |
 
 No other spike gates this plan. No task needs a flight before R3E-08.
 
@@ -862,14 +863,55 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 
 ### R3E-09 Stock cheat switches and debug actions (A3)
 
-- **Change:** `FlightRecorder.CheatOptions.cs`: reads the stock `CheatOptions` switches of
-  the 7.12 list (exact field names from a decompile) at record start and once per second of
-  real time while recording; notes the first "on" of each as `CheatOption` with the field
-  name as detail. A tool marks everything its flight reaches after it was first used, also
-  after it is switched off (owner, 2026-11-15), so only the first "on" is kept and a later
-  "off" is not recorded. The debug actions S9 finds observable become `DebugAction` sites; the
-  ones it finds unobservable are named in the design's 7.12 out-of-reach list in the same
-    change.
+S9 flew on 2026-12-23 (`r0-spikes.md`, "As flown"); this text is written to its answers.
+
+- **Change:** `FlightRecorder.CheatOptions.cs`: reads the stock `CheatOptions` switches of the table
+  below at record start and once per second of real time while recording; notes the first "on" of each
+  as `CheatOption` with the field name as detail. A tool marks everything its flight reaches after it
+  was first used, also after it is switched off (owner, 2026-11-15), so only the first "on" is kept and
+  a later "off" is not recorded. The debug actions become `DebugAction` sites, each a hook on the
+  CONTROL's own handler, by the table.
+  - **Key on the debug button, never on what it calls or on an event** (S9). The Mission Builder calls
+    `ResearchAndDevelopment.CheatTechnology` too; Max Tech and Max XP fire no event of their own; the
+    debug menu's contract accept and complete fire the normal ones.
+  - **The tools and the rule of each.** Page classes are those of stock's debug toolbar. "Mark" is a
+    `DebugAction` on the recording that runs, with the detail given.
+
+    | Tool | Entry point | Rule |
+    | --- | --- | --- |
+    | Infinite propellant and electricity, no crash damage, unbreakable joints, ignore max temperature, ignore EVA construction mass, ignore kerbal inventory, middle click set position | the `CheatOptions` field, in the look once a second | `CheatOption`, detail = the field |
+    | Ignore agency mindset (Difficulty page) | `CheatOptions.IgnoreAgencyMindsetOnContracts`, the same look; the page has no entry point | `CheatOption`, detail = the field |
+    | Part clipping, non-strict attachment, biomes visible | - | no mark (design 7.12) |
+    | Pause on unpack | - | no mark: it only pauses the game (the lead, 2026-12-23) |
+    | Difficulty page: stock vessels, crews respawn, revert to launch, revert to editor, quicksave, quickload | the six game parameters, in the same look; no entry point | mark `difficulty-<setting>`, see below |
+    | Object thrower | `CheatsObjectThrower.OnArmedToggle` | mark `object-thrower` when armed, and from the start of a recording that starts while it is armed; the throw itself is not seen |
+    | Heat generation (a tool: the lead, 2026-12-23) | `ScreenResources.OnHeatGenerationToggle` | mark `heat-generation` when a press switches it off, and from the start of a recording that starts while a press left it off |
+    | Hack gravity: switch, slider, reset | `HackGravity.OnToggleChanged`, `OnSliderChanged`, `OnResetClick` | no mark: Parsek refuses the first two (R3E-08) |
+    | Set orbit, set position, rendezvous, console `rendezvous` | `SetOrbit.OnSetOrbitClick`, `SetPosition.OnSetPositionClick`, `SetOrbit.OnRendezvousClick`, `ConsoleCommands.OnRendezvousCommand` | no mark: they lead into the teleport test mode. A teleport no button started passes `FlightGlobals.PostOrbitSet` once: R3E-08's `CheatTeleport` |
+    | Repair | `CheatsCareer.FixRepairableParts` | mark `repair` |
+    | Funds, science, reputation: 12 buttons, console `funds`, `science`, `reputation` | none needed: the ledger row with the reason `Cheating` | R3E-08's `CheatCurrency`; the save mark comes from the row |
+    | Max Tech | `CheatsCareer.OnMaxTechClick` | mark `max-tech`; outside a recording a save mark |
+    | Max Facilities, Max XP | `CheatsCareer.OnMaxFacilityClick`, `OnMaxXPClick` | mark `max-facilities`, `max-xp`; outside a recording a save mark (see below) |
+    | Max Progression, right and left click | `MaxProgression.OnPointerClick`, then `ProgressNode.CheatComplete` per milestone | the debug-completion fact; mark `max-progression`; outside a recording a save mark |
+    | Console `b4d455` | `ConsoleCommands.OnBadassCommand` | all of it in one command: the currency rows, technology, facilities, experience and four milestones; one mark `console-b4d455` |
+    | Contracts: accept, complete, cancel, decline, remove | `ScreenContractExistingItem.OnLeftButtonClicked` (accept or complete, by the row's state), `OnRightButtonClicked` (the other three) | mark `contract-<what>`; what it pays is a ledger row with the reason `Cheating` |
+    | Contracts: generate; reset weights, regenerate, clear current, clear finished | `ScreenContractNewItem.GenerateContract`; the four handlers of `ScreenContractTools` | mark `contract-<what>` |
+    | Create kerbal | `ScreenKerbalCreate.OnSubmitClicked` | mark `create-kerbal` |
+    | Physics page | `ScreenPhysics.OnLoadClicked`; the sliders by value | mark `physics-load`; the 43 numbers of `RaceWorldValues.Settings` are read again at the start and the end of a recording. Save only writes a file: no mark |
+    | Comets: ten spawn buttons, kill | the handlers of `CheatsComets` (`OnRandomClick` and the like, `OnKillClick`) | mark `comet-<what>`, NOT MEASURED, see below |
+
+  - **Comet tools.** S9's copy had no comet page, so no press was seen; its hooks did fit the handlers.
+    They get the same rule and the same hooks on the decompile's word. Their in-game cell skips, with that
+    reason, where the page is missing. Until one has been pressed in a game they count as not proven,
+    not as out of reach.
+  - **The Difficulty page is seen only once a second, and that counts as observed** (the lead,
+    2026-12-23). Five of its six game parameters (all but quicksave) are also in stock's own settings
+    window (decompiled, `DifficultyOptionsMenu`), where a player may change them freely: that is a
+    difficulty difference (7.12), no tool. So a change is a mark only when it happens while that window is
+    closed: take the values again at `GameEvents.OnDifficultySettingsShown` and
+    `OnDifficultySettingsDismiss` (`ParsekRaceBoot` listens to both).
+  - **Labels:** stock books a transmission at full value as `VesselRecovery`, so no rule here may tell a
+    transmission from a recovery by the reason of its science row.
   - The switches are plain static fields that no load resets (decompiled, KSP 1.12.5: every
     writer of `CheatOptions` is a toggle of the debug menu), so a switch turned on inside the
     teleport test mode would still be on after the return and mark an honest flight. The task
@@ -878,20 +920,28 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     `GravityHackDetector.RestoreActiveHack` in `ParsekScenario.OffTimeline.cs`, with one Info
     line when a value changed. A switch used on the timeline still marks from its date.
   - The save-level debug-completion fact (OV-34; owner decision D3, design 13.A: a debug
-    tool means no score). For every milestone completion S9 shows a mod can observe
-    (`MaxProgression`, the console, the legacy cheat window reaching
-    `ProgressNode.CheatComplete`), in or out of a flight, `FactCapture.NoteDebugCompletion(
-    milestoneId, ut, action)` records `{ milestoneId, ut }` while armed, with one Info line
-    each naming the action. The list is persisted in R3E-15's race facts child (R1-03's
+    tool means no score). The hook is `ProgressNode.CheatComplete`: S9 saw every completion made
+    outside a flight there, from Max Progression (either click) and from the console's `b4d455`, and
+    nothing in ordinary play. In or out of a flight, `FactCapture.NoteDebugCompletion(milestoneId, ut,
+    action)` records `{ milestoneId, ut }` while armed; the action is the button or command that is
+    running. Two rules:
+    - Only a node that was not complete yet: stock calls `CheatComplete` for a finished one too and
+      returns (decompiled), and that one may have been reached honestly.
+    - Not by the events: a right click and `b4d455` fire no `OnProgressAchieved`, a left click fires
+      thousands.
+
+    The id is the ledger's (`GameStateRecorder.QualifyMilestoneId`). One Info line per press with the
+    action, the count and the first ids, not one per milestone: a left click completes 392. The list is
+    persisted in R3E-15's race facts child (R1-03's
     `IRaceScenarioChild` hook). The standing carries it (A4): wire form `DISCLOSURE` rows
     `DEBUG_COMPLETION { id ut }` (the milestone id and its UT), written by
     `RaceExportSource.Disclosure.cs` and read by the codec into the codec member
     `Standing.DebugCompletions` (a list of `{ MilestoneId, UT }`, R4's input shape). R6-01
     drops the milestone rows that match one by id and UT from the board and gives the player
-    the mark `DebugCompleted`. A completion S9 cannot observe is listed as out of reach in
-    design 7.12. Every member here is reached from a capture site or the export (A1).
-  - The save marks (design 7.12, owner, 2026-11-15). Each debug action S9 shows a mod can
-    observe that adds science, funds or reputation or unlocks technology, used while no
+    the mark `DebugCompleted`. No completion is out of reach. Every member here is reached from a
+    capture site or the export (A1).
+  - The save marks (design 7.12, owner, 2026-11-15). Each debug action that adds science, funds or
+    reputation or unlocks technology, used while no
     flight is being recorded (Space Center, Tracking Station, editor), calls
     `FactCapture.NoteSaveMark(kind, detail, ut)` with kind `debug-progression` and the
     action as detail; one Info line each. The list is kept in the same race facts child and
@@ -903,17 +953,25 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     day 10 the money is back, and so is the mark. The kept list holds only what has no such row
     (technology unlocked, progress completed). R3E-25 adds the second kind,
     `research-under-other-tree`. A use during a recording stays a `DebugAction` tool use on
-    that recording (R3E-08's sites).
+    that recording (R3E-08's sites). Max Facilities and Max XP are pressed in the Space Center, where no
+    flight runs, so each marks the save there (the lead, 2026-12-23), since a debug tool means no
+    score (D3).
 - **Proof:** a pure `CheatOptionsWatch.Diff(previous, current)` test; codec round trip of
   `DEBUG_COMPLETION` and `SAVE_MARK` rows into `Standing.DebugCompletions` and
   `Standing.SaveMarks`; a debug action outside a recording writes a save mark and one inside writes
-  a tool use; the list survives a save and a load through the race facts child; a cheat row before
+  a tool use; the technology unlocked without the button (the Mission Builder's way) writes nothing; a
+  difficulty setting changed in stock's window marks nothing, one changed while it is closed does; a
+  milestone already complete adds no fact; the list survives a save and a load through the race facts
+  child; a cheat row before
   and after a rewind gives the mark with the row's UT, and a save loaded from before the cheat has
   neither; the switch values of before the test mode are back after the return; a disarmed save
   records none; in-game test in `RaceFacts` that switches one option on during a recording, and one
-  that completes a milestone through an observable debug action and reads the fact.
-- **Registers:** design doc 7.12 wording (the out-of-reach list); log tags.
-- **Size:** S-M. **Depends on:** R3E-08, R3E-15, S9. **PC:** yes. **Risk:** low.
+  that completes milestones with a RIGHT click on Max Progression and reads the fact. A lane may
+  left-click it only after a flight shows that it is fast in that save: its 392 milestones once made
+  Parsek queue 1176 full recalculations of 4 to 5 s each (S9). Since #3569 one burst shares its
+  recalculations (`CHEAT-4`, 2026-12-23: 392 milestones, two walks, 80 ms at most).
+- **Registers:** log tags. The design's 7.12 already has the out-of-reach list (S9's report).
+- **Size:** S-M. **Depends on:** R3E-08, R3E-15 (S9 is done). **PC:** yes. **Risk:** low.
 
 ### R3E-10 Tools in the standing
 
@@ -1638,9 +1696,9 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     `RaceSlots.ResolveClashes` over the player manifests read in this tick and hands the
     result to R1-08's `RaceSession`; a "same site" or changed-look outcome becomes one
     message in `SyncResult.Messages`, posted by R3E-22's driver site.
-  - Joined (design 7.2, "Dan joined the race"): when this tick applies the first standing of
+  - Joined (design 7.2, "Dan joined the game"): when this tick applies the first standing of
     a rival whose cache has no `rivals/<short>/player.cfg` yet, one message "<display name>
-    joined the race" in `SyncResult.Messages`, posted by R3E-22's site. Not on the player's
+    joined the game" in `SyncResult.Messages`, posted by R3E-22's site. Not on the player's
     own first import (`firstImportDone` false: every rival is new to a newcomer, and the
     board shows them). A rival is involved, so the message fits the ruling that messages
     come only when a rival is involved (Q-14, owner, 2026-11-15).
@@ -1657,7 +1715,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   it never seen (fetched), a `player.cfg` that does not parse (the cached one stays), late
   joiner, export
   before import, a later joiner taking a seen look gets the clash outcome once, a joiner
-  seen by an older player gives one "joined the race" message and the next tick none, and
+  seen by an older player gives one "joined the game" message and the next tick none, and
   a newcomer's own first import gives none; a rival named `<size=80><color=red>Ana` with a line
   break reads as one plain short line in the verdict; a `player.cfg` that arrives late with an
   earlier join time than four players who have shared: they keep their seats and its owner is the
@@ -1731,7 +1789,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   - **Clashes:** a look is changed in `local.cfg` and in the next standing, dressed at the next load
     (`<name> already has your look. Yours changes at the next load.`). A shared site is only told, and
     only when nobody will move (`<name> has the same space center as you. You both keep it.`): the move
-    and its message are **R1-27**'s; `RaceClash.MoveToSlot` is in the log line.
+    and its message are **R1-27**'s (built 2026-12-23); `RaceClash.MoveToSlot` is in the log line.
   - **"receiving n of m"** is `SyncResult.FilesDone` and `FilesTotal`, for all rivals; per rival it is in
     the verdict. The driver's last `SyncResult` has no reader yet: R4-09 adds it.
   - **T-16** has 18 more faults, one for every reason of `RaceCfgText`, `RaceLinkCodec` and
@@ -1789,6 +1847,59 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   (T-21 no longer waits for it), and T-37 (the changed-file scenario) follows it.
 - **Registers:** none. **Size:** M. **Depends on:** R3E-18, T-18. **PC:** no.
   **Risk:** medium.
+- **As built** (branch `mp/r3e-19-witness`; todo id `MP-WITNESS`), where the text above is wrong or the
+  next tasks need to know more:
+  - **Files:** `WitnessLog.cs` is what was seen and refused of one rival, with the one reader and writer of
+    `witness.cfg` (`RivalCache` reads its `REFUSED` rows through it). The work is part of the import
+    (`RivalImport.Witness.cs`), not of `RaceSync`: whether a standing is good depends on what the poll found.
+  - **`REFUSED` has no `length` and no `writeUtc`.** A listing gives names only (R3E-16), and widening the port for
+    it would make every listing open every file. A file at fault is copied again instead, one copy per row, and
+    judged by its SHA-256: `fileProof` is the one it must have. So a file that is written again with the same bytes
+    is still refused without a rule of its own. At most four rows of a rival have their turn in a poll, and at most four taken
+    standings are read again (`MaxRereads`). `RequestProof` stays R3E-20's; it can take the place of these copies.
+  - **A standing that was taken is read again once in a visit of the save**: the newest, the one before it and the last
+    before the end date. So an edit made while a player sits in one save is noticed when he loads it next, or in that
+    session if it was there before the check. While something is open about one, it is read in every poll.
+  - **Three polls** (`PatientPolls`) have to find the same wrong bytes, the newest one gone, or an unseen standing
+    before the newest that does not connect. Until then nothing is marked and the last good one stays. For wrong bytes and
+    the chain polls less than 45 seconds apart count as one (`CountsAfter`): each scene begins with a poll, and a player goes through
+    three scenes in less time than a file needs to arrive. **What is left:** a sync program that writes under the
+    file's own name and loses its connection for minutes in the middle of it looks the same as an edit; the mark goes when the rest
+    arrives (simulator `LostDirectory` 1631). A folder that is missing
+    or not listed is never evidence, and neither is a missing newest one while a higher one is on its way.
+  - **The chain.** One that contradicts a standing that was SEEN here is refused at once. When the one before it was never seen here, the
+    newest applies at once (the older file can be kept online for minutes) and is withdrawn after three polls if
+    they do not connect; then neither of the two is used, since nobody can tell which was changed, and the one before them is in effect.
+  - **The marks** are `files-changed:` and a word: `changed`, `two-versions` (two whole standings under one number; the
+    log adds that the player may be playing on two computers, edge case 3), `chain`, `backwards`, or the reader's reason
+    for a fault in the standing's own bytes. **No task shows them yet:** the design's sentence in the window (7.15) is in none of
+    R4's or R6's texts, so whoever next edits the board's rows (R4-10, R6-05, R6-06) has to take it, with the disagreements.
+  - **A row goes** when the file is right again (with every other row for that file), when the file is gone and was not the
+    newest seen, and when a later standing comes into effect. A standing file that still differs then is marked again as long as it is the one
+    before the newest, since that one is read. A row that a kill left behind goes when the cache is read (`ClearSettled`).
+  - **A later standing that names the file at fault is refused for it too** (`NamesFileAtFault`): every standing names all the
+    flights, so taking it would undo the withdrawal while the file is as bad as before. The file is asked for once more in that poll,
+    so a standing that comes together with the repair is taken at once. Only one that gives the file the SAME proof is refused:
+    an edit can also have put a wrong proof into a standing or a tree file, and then the file is right and the others are too. A flight's
+    proof is in its tree file, so when that is not here the standing waits for the tree file first (`ProofIn`). What was proven or opened by
+    another proof is proven again (`ForgetOtherTrees`).
+  - **`SEEN_STANDING` has `otherProof`**, which the plan has not. Without it the case of 7.15 where the writer's heal makes
+    the boards agree cannot end: who took the changed file first would refuse the real one as a change for ever. It is
+    set only while a standing is new here and a receipt in effect names other bytes, and it never moves who saw the real one.
+    **Left open:** in a race of two, nobody else has a receipt. A game that joined on the changed file then keeps it until the
+    writer has shared one or two standings more.
+  - **Receipts** are `Standing.Seen` (player id to number) and `Standing.SeenProofs`; the block is optional, sorted by id, refused like every other block, and no
+    part of the digest. An export runs before the import of its tick, so what is in effect when it writes is what was there before. A disagreement is
+    `"<teller> <of> <number>"` in `RivalStandingVerdict.Disagreements`, in the import's verdicts only: `RivalCache.ReadVerdicts` has
+    none, since it knows no own standings. A number that this PC does not know contradicts nothing, so a pruned file or a
+    rebuilt cache makes none.
+  - **`witness.cfg`** holds at most 2000 rows of each kind (the lowest numbers go first), and is written only when its text changed: once a
+    poll and when the scene ends. One that another program holds is waited for, and the rival's folder is left alone in
+    that poll; a damaged one is begun anew from the cache. One failed write is tried again at the next poll.
+  - **`rivals/index.cfg`** lists a rival with nothing but a mark too, so his verdict can have no `Manifest`.
+  - **`raceparse.py`** has the facet as `witness` in each save's entry of the `raceParse` row: seen, highest seen beside the
+    newest in the folder, marks, what is not sound. T-21 is not built, so it is report-only and has no window to arm yet.
+  - **For T-37:** its two mutations can be planted at `RivalImport.WriteWitness` and `CheckAgain`.
 
 ### R3E-20 Self-heal of the own subfolder
 
@@ -1849,23 +1960,55 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   pruned only on import ticks outside FLIGHT.
 - **Proof:** `KeepRuleTests`; prune tests with T-02's `FakeClock`; `endRealTime` from
   R1-08's `RaceManifest`.
+- **As built, the own files (2026-12-23):**
+  - **When:** once per poll, only while the share reads `UpToDate` (everything is out and nothing is held), never
+    in a flight, on the way to the main menu, or while `race.cfg` does not read (it says whether there is an end).
+  - **What is not known is kept.** When one of the 3 newest standings or the last before the end does not
+    read, or one above that last one does not (it may be it), nothing is deleted.
+  - **Order:** the file in the shared folder first (`IRaceTransport.RequestDeletion`), the own one when that is
+    answered. So a file that is still there is always found again by the next poll, and a mark in
+    `own/index.cfg` (`copiedOut`) goes with the last of the two. At most 100 files a poll.
+  - **What a deleted standing said** stays in `own/index.cfg` (`OwnHistory`): every flight's id with its ends, which
+    tells a look at an older save from playing on, and the number each date was first shared under. That is
+    written before the first file goes; when it cannot be, nothing goes. It survives another `indexVersion`.
+  - A file that is of use again (an older version of a flight came back) gets its three days anew, and a mark
+    later than the clock counts from now.
+  - `.parsek-part` files in the own shared subfolder go the same way. Other names there are left alone.
+  - **For R3E-20:** a kept standing older than the 3 newest has no files here any more, so
+    `TakeNext` passes it over where the shared folder lost it. To put it back it must go out without them.
+- **As built, what this PC keeps of the rivals (2026-12-23, `RivalImport.Prune.cs`):**
+  - **When:** once per poll, after the import has concluded for every rival, never in a flight and never while
+    `RaceFreeze` holds the writes or `race.cfg` does not read (it says whether there is an end). No three days here: nobody is on the way to a file of the own cache. At most
+    100 files a poll, for all rivals together.
+  - **The same `KeepRule`**, over the standings up to the one in effect. The standing that counts at the end stays
+    with its files, also when it is much older than the 3 newest.
+  - **Nothing of a rival is deleted** while a standing that decides does not read, or while a newer standing is
+    withdrawn for a wrong file: it still names the right ones.
+  - Standings of a newer race format are kept for the update that reads them. A name that is not one of the
+    exchange's is left alone; a `.parsek-part` file goes with the whole name it stands for.
+  - A deleted standing is not fetched again in the same visit (`RivalState.AfterEnd`). In a later one it is not
+    asked for either: the import asks for the newest one and, after the end, for the last one before it.
+  - **The import also fetches what "no retakes" asks for:** in a race with that rule, every standing that a date
+    of the rival's newest or counting one names as `since`, when this PC never had it (`IsFirstOfADate`). Its
+    flights' files may be gone; only one that could count at the end waits for them.
+  - `RivalStandingVerdict.BeforeEnd` and `.Kept` are filled from the same standings, each read once in a visit.
 - **Registers:** none. **Size:** M. **Depends on:** R3E-11, R3E-18. **PC:** no.
 - **Risk:** low.
 
-### R3E-22 "N shared flights left the race"
+### R3E-22 "N shared flights left the game"
 
 Lands in R3E-18's pull request.
 
 - **Change:** at a successful export, count tree ids present in the previous own standing
   and absent from the new one (a Re-Fly inside a tree is not counted, and neither is a tree
   R3E-27 carried forward because it could not be read); when above
-  zero, one message ("2 shared flights left the race") in `SyncResult.Messages`.
+  zero, one message ("2 shared flights left the game") in `SyncResult.Messages`.
   - The driver's one screen-message site lands here, in the first task with a message to
     post (OV-38): after each sync tick the driver posts every entry of
     `SyncResult.Messages` with `ParsekLog.ScreenMessage` and logs one Info line per message,
     `[RaceSync] Message posted: <text>` (a screen message writes no log line of its own;
     T-32's `logContract` reads this one). Every later race message
-    (R3E-18's clash note and "<name> joined the race", R3E-20's heal and two-computers
+    (R3E-18's clash note and "<name> joined the game", R3E-20's heal and two-computers
     messages, R4-07's holder changes, R6-08's end-of-race messages) is appended to that list
     and uses this site; no other task adds one.
 - **Proof:** tests for quickload-shaped, Re-Fly-shaped and unreadable-sidecar differences (the
@@ -1877,7 +2020,7 @@ Lands in R3E-18's pull request.
 - **Size:** S. **Depends on:** R3E-04, R3E-27. **PC:** no. **Risk:** low.
 - **As built** (branch `mp/r3e-18-import`): counted in the export, so it is told when the new standing is
   written into the own mirror and not when it is out. It counts missions: one of three recordings that
-  is gone is `1 shared flight left the race`. A mission that is not ready is not counted, also when none of
+  is gone is `1 shared flight left the game`. A mission that is not ready is not counted, also when none of
   its last shared flights is left to carry: it was flown again and waits for its files. If it is deleted
   before they are ready, nothing is said. The driver posts
   after the export and after each part of the import (`RaceSyncDriver.Post`), 10 s each. R4-07's news of
@@ -2165,6 +2308,37 @@ share every date as new, and in a "no retakes" race lose each first a rival has 
   is exported until it is back; a changed standing in the middle: the good ones before it are taken;
   a folder pruned by R3E-21 (kept: some old `since` standings and the last 20): every one is taken;
   R6-11 gains the "no retakes" row (a new PC loses no first).
+- **As built (2026-12-23):**
+  - **When:** it belongs to the first questions of a poll (`RaceSync.IsAsking`), so a run says `asking` until it is
+    done, and the export sees the whole mirror. It ends for this visit of the save (`SyncMemory.HistoryIsHere`)
+    once the mirror held all that the folder has. What comes after that is from another PC that plays the same save
+    now: `shared-newer:` holds this one until the save is loaded again, or R3E-20 decides.
+  - **A save from an older backup** goes the same way: only the standings that the mirror lacks are asked for.
+  - **Judged before it counts:** a standing arrives in `incoming/own/`, and goes to `own/standings/` when it is whole, this
+    player's and does not contradict the one before it. The oldest first, so a cut leaves a mirror to go on
+    from. `prevSeq = 0` contradicts nothing: its writer could read none of the older ones. The first that does not
+    come or fit ends it for this poll (`own mirror not rebuilt past:`, once), and the next poll tries again.
+  - **The files of flights and missions** that `KeepRule` keeps are then asked for where the own mirror lacks them, at
+    the first poll of every visit, so it also mends a mirror that lost one. They hold nothing up: what does not
+    come is derived again. The index's notes of what they were derived from are not brought back.
+  - **`race.cfg`** is put back from the shared copy when the save's own does not read. The session holds the
+    race's settings from the next scene on.
+  - **The hold is `own-history`:** the mirror is empty, this player shared before, and the folder does not answer.
+    "Shared before" is the digest in `local.cfg`; `not-known` stands there when `local.cfg` was lost, also after Settings made
+    it anew. An empty mirror no longer reads as "nothing new" by that digest.
+  - **It also holds while the folder may still be arriving** (added after the review). A new PC's sync program
+    brings the files one by one, and a standing written in between would take a number that is given out. So
+    the save itself remembers the highest own number that was in the shared folder: `SHARED { through }` in the
+    race scenario node (`RaceSharedMark`, the first `IRaceScenarioChild`, with its `LoadReconcilePolicy` row). While
+    the mirror ends below it nothing is exported, and every poll asks again. A save that is older than the last
+    share catches up from the folder: a number that is there and in the own mirror too was shared. One that is
+    only in the folder can be anybody's file and raises nothing. Three days after the folder first
+    answered without them (`RaceSync.HistoryArrivesIn`, `historyAwaitedSince` in `own/index.cfg`) it goes on with what is
+    there, with one WARN: nobody has the rest. Not noticed: a standing that went out after the last save was
+    written, or before this build. Its number may then be given out twice, which R3E-20 has to solve.
+  - **The own join record** (`own/player.cfg`) comes back with the first look too, if it is this player's: the import reads it.
+  - **An `own/index.cfg` that another program holds open** is asked for again at every run and not written until
+    then (`own-index:`): it alone knows the dates of deleted standings.
 - **Registers:** log tags; `RaceSyncDriver.cs` order of steps.
 - **Size:** S. **Depends on:** R3E-11, R3E-16, R3E-18. **PC:** no.
 - **Risk:** medium; it writes what the player's history is, so it accepts only a whole chain.
@@ -2194,7 +2368,7 @@ so a small file that declares little can unpack to gigabytes and take the game d
 |-------|-------|-------|
 | Any time | R3E-30 | one Recording file, no race code |
 | Core export | R3E-01 with 02 (after R1-10) -> 03 and 26 side by side -> 04 with 28 -> 27 | they share `RaceSync.cs`, `PublicState.cs`, `RaceExportSource.cs`; R3E-04's golden `v5` may follow as its second pull request |
-| Base facts | R3E-07 and R3E-12 at once (no dependency); R3E-06 when R1-04 and R1-08 land; then R3E-08 (needs 06, 07), R3E-13 (needs 06, 12), R3E-09 (needs 08, 15, S9) | run beside the core track from day one; 07 and 12 are merged |
+| Base facts | R3E-07 and R3E-12 at once (no dependency); R3E-06 when R1-04 and R1-08 land; then R3E-08 (needs 06, 07), R3E-13 (needs 06, 12), R3E-09 (needs 08, 15) | run beside the core track from day one; 07 and 12 are merged |
 | Blocks | after 04: R3E-10, 11, 14, 15, 22 together | each adds a `RaceExportSource.<Block>.cs` partial and one codec block (R3E-14 two: `LEFTOVERS` and `FLAGS`); they touch `PublicState.cs`, `Standing.cs` and `StandingCodec.cs` with small additive edits, so merge them one at a time |
 | Exchange | after 04 (with T-02 and R1-10): R3E-16 -> 17 (also after 27 and R1-25); 16 -> 18 with 22 (with T-16, after 27) -> 19 (with T-18) and 29 -> 20; 21 after 11 and 18; 23 after 16; 24 after 20 | R3E-17 and R3E-18 can run together |
 | Counted parts | R3E-25 after 09, 10, 15, 19 and R1-20, R1-22 | edits `FactCapture.cs`, `FlightRecorder.ToolUse.cs`, `GameStateRecorder.Handlers.cs`, the standing codec, `RaceExportSource.Disclosure.cs` and `RaceSync.Import.cs`; lands after the block tasks and R3E-19 |
@@ -2296,7 +2470,7 @@ and the reset allowlist (R3E-06); the threads allowlist (R3E-23).
   `LoadReconcilePolicy` row for the race facts child (OV-28).
 - **GUI gates:** no new surface. Screen messages: one site, the driver's (R3E-22), the one
   producer of race messages (OV-38); the heal and two-computers messages (R3E-20), the "left
-  the race" message (R3E-22), the clash note and the "joined the race" message (R3E-18),
+  the game" message (R3E-22), the clash note and the "joined the game" message (R3E-18),
   R4-07's holder changes and R6-08's end-of-race messages are listed under it in
   `design-gui-inventory.md` (README, "Race screen messages", lists every race message).
 - **Logs:** tags entered in R1-06's tag list (OV-57); `scripts/arch/log_tags.json` refreshed

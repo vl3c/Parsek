@@ -241,6 +241,25 @@ namespace Parsek.Tests
             Assert.False(other.IsNotDrawnAt(T0 + 20));
         }
 
+        [Fact]
+        public void ADecoupledPiece_ThatStillStands_IsDrawnAfterItsLastSample()
+        {
+            Recording rec = Recorded(1, Beside(T0, T0 + 10), Beside(T0 + 30, T0 + 40));
+            RivalFlight flown = Loaded(rec, parentAnchored: true);
+            RivalFlightHeader header = flown.Header;
+            TrajectoryPoint last = flown.Points[flown.Points.Count - 1];
+            header.TerminalStateValue = TerminalState.Landed;
+            header.TerminalPosition = new SurfacePosition
+            {
+                body = last.bodyName, latitude = last.latitude, longitude = last.longitude, altitude = last.altitude,
+            };
+            header.LeftoverUntilUT = T0 + 10000;
+            var piece = new RivalFlight(header);
+            Assert.True(Load(piece, out string reason), reason);
+            Assert.True(piece.IsNotDrawnAt(T0 + 20));
+            Assert.False(piece.IsNotDrawnAt(T0 + 5000));
+        }
+
         // A real orbit, because a bridge is laid only where the recorded state coasts across.
         [Fact]
         public void AHoleBesideAFlattenedStretch_IsBridgedAsTheSameHoleOfAnOwnFlight()
@@ -1228,6 +1247,18 @@ namespace Parsek.Tests
         [InlineData("ProceduralShapeCylinder", "diameter", "NaN", false)]
         [InlineData("WingProcedural", "sharedBaseLength", "1e20", false)]
         [InlineData("ProceduralFairingSide", "curve", "0,1e999,0,0,0", false)]
+        [InlineData("ProceduralFairingSide", "numSegs", "10000000", false)]
+        [InlineData("ProceduralFairingSide", "numSegs", "0", false)]
+        [InlineData("ProceduralFairingSide", "numSideParts", "101", false)]
+        [InlineData("ProceduralFairingSide", "baseConeSegments", "1e9", false)]
+        [InlineData("ProceduralFairingSide", "noseConeSegments", "10000000", false)]
+        [InlineData("ProceduralShapePolygon", "cornerCount", "1000000", false)]
+        [InlineData("ProceduralShapeHollowTruss", "nbRods", "1000000", false)]
+        [InlineData("ProceduralShapeHollowCylinder", "outerDiameter", "1e17", false)]
+        [InlineData("ProceduralShapeHollowCylinder", "outerDiameter", "-1e17", false)]
+        [InlineData("ProceduralFairingSide", "numSegs", "12", true)]
+        [InlineData("ProceduralShapePolygon", "cornerCount", "24", true)]
+        [InlineData("ProceduralSRB", "thrust", "25000", true)]
         [InlineData("ProceduralShapeCylinder", "diameter", "2.5", true)]
         [InlineData("ModuleTest", "diameter", "NaN", true)]
         public void ABadSizeOfAProceduralPart_IsLeftOut(string module, string key, string value, bool stays)

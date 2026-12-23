@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using KSP.Localization;
 using KSP.UI;
 using TMPro;
@@ -53,8 +54,8 @@ namespace Parsek
             StartCreateForm();
             var parts = new List<DialogGUIBase>
             {
-                FieldRow("Name of the game:", create.RaceName, null, RaceText.MaxNameLength, text => create.RaceName = text),
-                FieldRow("Your name:", create.DisplayName, null, RaceText.MaxNameLength, text => create.DisplayName = text),
+                FieldRow("Name of the game:", create.RaceName, null, RaceText.MaxGameNameLength, text => create.RaceName = text),
+                PlayerNameRow(create.DisplayName, text => create.DisplayName = text),
                 Row(Localizer.Format("#autoLOC_190702"), new DialogGUIVerticalLayout(false, true, 0f, new RectOffset(), TextAnchor.UpperLeft,
                     new DialogGUIToggleGroup(ModeToggle(Game.Modes.SANDBOX), ModeToggle(Game.Modes.SCIENCE_SANDBOX), ModeToggle(Game.Modes.CAREER)))),
                 PictureBox(() => mode == Game.Modes.SANDBOX, art.Sandbox,
@@ -320,6 +321,12 @@ namespace Parsek
             return Row(label, field);
         }
 
+        private DialogGUIBase PlayerNameRow(string name, Action<string> store)
+        {
+            return FieldRow("Your name:", name, RaceSetupText.PlayerNameLimit, RaceText.MaxPlayerNameLength,
+                text => store(RaceNames.WithoutHalf(text)));
+        }
+
         /// <summary>A button that reads the fields first and may leave the page open.</summary>
         private DialogGUIButton CallButton(string text, Action call)
         {
@@ -356,8 +363,15 @@ namespace Parsek
             foreach (KeyValuePair<DialogGUITextInput, Action<string>> field in fields)
             {
                 if (field.Key.uiItem != null)
-                    field.Value(field.Key.uiItem.GetComponent<TMP_InputField>().text);
+                    field.Value(TextIn(field.Key.uiItem));
             }
+        }
+
+        /// <summary>Apart from <see cref="ReadFields"/>, which a unit test runs without a window: Windows .NET compiles no Unity call there.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static string TextIn(GameObject field)
+        {
+            return field.GetComponent<TMP_InputField>().text;
         }
 
         /// <summary>

@@ -46,13 +46,33 @@ namespace Parsek
             return poll != null && Poll == poll && isConcluded;
         }
 
+        /// <summary>How far the look at the rivals' folders is. <see cref="SyncResult.IsArriving"/> says whether all of it was there.</summary>
+        /// <param name="isWorking">Something is still being asked or taken in.</param>
+        internal RivalsLook LookAt(SharedOwnFiles poll, bool isWorking)
+        {
+            if (offline && Poll != null && Poll == poll)
+                return RivalsLook.Offline;
+            if (!IsConcludedAt(poll))
+                return isWorking ? RivalsLook.UnderWay : RivalsLook.Failed;
+            // After a few polls the import no longer waits for a folder that does not read. It is not looked at for that.
+            bool isUnread = failedLists > 0;
+            foreach (RivalState rival in rivals.Values)
+                isUnread |= HasPart(rival) && (rival.Failed || rival.ListFailed);
+            return isUnread ? RivalsLook.Failed : RivalsLook.Done;
+        }
+
+        private bool HasPart(RivalState rival)
+        {
+            return !unseated.Contains(rival.PlayerId) && (rival.Record == null || IsOfThisRace(rival));
+        }
+
         /// <summary>
         /// Says in the result of a new run where the rivals stand: from the first one on, by what the cache of
         /// this PC says.
         /// </summary>
         internal void Report(SyncPorts syncPorts, ImportingPlayer player, SyncResult result)
         {
-            if (ports == null)
+            if (ports == null || self.EndRealTime != player.EndRealTime)
                 ReadKnown(syncPorts, player);
             Fill(result);
         }
@@ -69,8 +89,16 @@ namespace Parsek
                 isConcluded = true;
                 Settle(result);
             }
-            if (isIndexDue && (isConcluded || !HasWork && !ports.Transport.HasWork))
+            if (isConcluded && !isPruned)
+                Prune();
+            bool isIdle = !HasWork && !ports.Transport.HasWork;
+            if (isIndexDue && (isConcluded || isIdle))
                 WriteIndex();
+            if (isIdle && !wroteWitness)
+            {
+                wroteWitness = true;
+                WriteWitness();
+            }
             if (isChanged)
                 Fill(result);
         }
@@ -113,19 +141,20 @@ namespace Parsek
                 if (!rival.IsNew || unseated.Contains(rival.PlayerId))
                     continue;
                 rival.IsNew = false;
-                result.Messages.Add(NameOf(AsNow(rival)) + " joined the race");
+                result.Messages.Add(NameOf(AsNow(rival)) + " joined the game");
             }
             if (own != null && seated.Contains(own))
                 NoteClashes(seated, own, result);
+            CompareReceipts();
+            foreach (RivalState rival in rivals.Values)
+                rival.Fresh.Clear();
             hadIndex = isIndexDue = isChanged = true;
         }
 
         /// <summary>The record brought up to date with the standing in effect, as <see cref="RaceSlots"/> wants it.</summary>
         private static PlayerManifest AsNow(RivalState rival)
         {
-            PlayerManifest record = rival.Record;
-            return rival.Shared == null ? record
-                : record.AsNow(rival.Shared.Look.DisplayName, rival.Shared.Look.Look, rival.Shared.Look.SiteSlot, true);
+            return rival.Shared == null ? rival.Record : rival.Record.AsIn(rival.Shared);
         }
 
         private PlayerManifest ReadOwn()
@@ -137,8 +166,11 @@ namespace Parsek
                 own = ReadRecord(bytes, self.PlayerId, out reason);
             if (own == null)
                 Warn("own join record not used, reason=" + reason);
-            return own?.AsNow(self.Look.DisplayName, self.Look.Look, self.Look.SiteSlot, Poll.HighestSeq > 0 || !Poll.StandingsListed && self.HadShared);
+            return own?.AsNow(self.Look.DisplayName, self.Look.Look, self.Look.SiteSlot, Poll.HighestSeq > 0 || !Poll.StandingsListed && self.HadShared,
+                HasSharedAFlight);
         }
+
+        private bool HasSharedAFlight => self.Mirror.Latest != null && self.Mirror.Latest.Recordings.Count > 0;
 
         /// <summary>
         /// The join record goes beside the rival's first standing, so the cache alone can name him. Until it is
@@ -167,7 +199,7 @@ namespace Parsek
         private void NoteClashes(List<PlayerManifest> seated, PlayerManifest own, SyncResult result)
         {
             bool hasLaunched = result.PublicState != null && result.PublicState.Recordings.Count + result.PublicState.NotReadyTrees.Count > 0
-                || self.Mirror.Latest != null && self.Mirror.Latest.Recordings.Count > 0;
+                || HasSharedAFlight || ports.Own.HasVessel();
             RaceClash clash = RaceSlots.ResolveClashes(seated, own.PlayerId, hasLaunched);
             if (clash.LookChanged)
             {
@@ -175,14 +207,23 @@ namespace Parsek
                 result.NewLook = clash.Look;
                 result.Messages.Add(NameOf(other) + " already has your look. Yours changes at the next load.");
             }
-            if (clash.SameSiteAs == null)
+            // With more in the shared folder than this save knows of (he started over), it cannot tell whether he
+            // has launched, and nothing it says would go out.
+            if (clash.SameSiteAs == null || Poll.HighestSeq > self.Mirror.HighestSeq)
                 return;
-            // Who has not launched moves away, which is no clash that stays.
             PlayerManifest neighbour = seated.Find(p => p.PlayerId == clash.SameSiteAs);
             Warn(string.Format(CultureInfo.InvariantCulture, "same space center: player={0} later={1} moveTo={2}",
                 neighbour.PlayerId, clash.LaterAtSite, clash.MoveToSlot));
+            if (clash.MoveToSlot >= 0)
+            {
+                result.NewSlot = clash.MoveToSlot;
+                result.NewSlotMessage = NameOf(neighbour) + " joined at the same moment and has " + RaceSetupText.NumberOfSlot(own.SiteSlot)
+                    + ". Yours is now " + RaceSetupText.NumberOfSlot(clash.MoveToSlot) + ", from the next scene on.";
+                return;
+            }
+            // A later joiner who has not launched moves away, which is no clash that stays.
             string key = ToldSameSitePrefix + neighbour.PlayerId;
-            if ((clash.LaterAtSite ? hasLaunched : neighbour.HasShared) && !told.ContainsKey(key))
+            if ((clash.LaterAtSite || neighbour.HasFlown) && !told.ContainsKey(key))
                 Tell(result, key, NameOf(neighbour) + " has the same space center as you. You both keep it.");
         }
 
@@ -222,7 +263,7 @@ namespace Parsek
                 ParsekLog.Info("RaceSync", "rivals' index not used, reason=" + (reason ?? OwnMirrorIndex.ReasonOtherVersion));
         }
 
-        /// <summary>Names the rivals that a scene load reads from the cache: those with a standing there, and a seat.</summary>
+        /// <summary>Names the rivals that a scene load reads from the cache: those with a seat, and a standing or a mark.</summary>
         private void WriteIndex()
         {
             var node = new ConfigNode();
@@ -231,7 +272,7 @@ namespace Parsek
                 node.AddValue(KeyTold, key);
             foreach (RivalState rival in rivals.Values)
             {
-                if (rival.Cached.Count == 0 || unseated.Contains(rival.PlayerId))
+                if (rival.Cached.Count + rival.Witness.Refused.Count == 0 || unseated.Contains(rival.PlayerId))
                     continue;
                 ConfigNode row = node.AddNode(NodeRival);
                 row.AddValue(RaceLinkCodec.KeyPlayerId, rival.PlayerId);
@@ -255,15 +296,19 @@ namespace Parsek
             isChanged = false;
             result.Verdicts.Clear();
             result.FilesDone = 0;
+            result.IsArriving = false;
             int left = openFiles - openChecks;
             foreach (RivalState rival in rivals.Values)
             {
-                if (unseated.Contains(rival.PlayerId) || rival.Record != null && !IsOfThisRace(rival))
+                if (!HasPart(rival))
                     continue;
                 RivalStandingVerdict verdict = VerdictOf(rival);
                 result.Verdicts.Add(verdict);
                 result.FilesDone += rival.Named.FindAll(f => rival.Here.Contains(f.Name)).Count;
                 left += rival.Wanted.FindAll(f => !rival.Here.Contains(f.Name)).Count;
+                // The mark of an older share says nothing about the newest.
+                result.IsArriving |= verdict.FilesDone < verdict.FilesTotal || rival.IsWithoutRecord
+                    || rival.NewestSeq > rival.AppliedSeq && rival.NewerSeq <= rival.AppliedSeq && rival.Witness.RefusalOf(rival.NewestSeq) == null;
                 Log(verdict);
             }
             result.FilesTotal = result.FilesDone + left;
@@ -275,17 +320,19 @@ namespace Parsek
 
         private RivalStandingVerdict VerdictOf(RivalState rival)
         {
+            Standing beforeEnd = LastBeforeEnd(rival);
             var verdict = new RivalStandingVerdict
             {
                 PlayerId = rival.PlayerId, CacheDir = rival.CacheDir, AppliedSeq = rival.AppliedSeq, Shared = rival.Shared,
-                Manifest = rival.Record, Marks = new List<string>(), Disagreements = new List<string>(),
+                BeforeEnd = beforeEnd, Kept = seq => KeptOf(rival, seq), Manifest = rival.Record, Marks = rival.Witness.Marks(),
+                SeenFrom = seq => rival.Witness.FirstSeen(seq, beforeEnd?.Seq ?? 0), Disagreements = new List<string>(rival.Disagreements),
             };
             if (rival.NewerSeq > rival.AppliedSeq)
                 verdict.Outcome = RivalStandingOutcome.NewerFormat;
             else if (rival.Shared == null)
-                verdict.Outcome = rival.Refused.Count + rival.Withdrawn.Count > 0 ? RivalStandingOutcome.Refused : RivalStandingOutcome.KeptPrevious;
+                verdict.Outcome = verdict.Marks.Count > 0 ? RivalStandingOutcome.Refused : RivalStandingOutcome.KeptPrevious;
             else
-                verdict.Outcome = rival.NewestSeq <= rival.AppliedSeq ? RivalStandingOutcome.Applied : RivalStandingOutcome.KeptPrevious;
+                verdict.Outcome = verdict.Marks.Count == 0 && rival.NewestSeq <= rival.AppliedSeq ? RivalStandingOutcome.Applied : RivalStandingOutcome.KeptPrevious;
             if (rival.NamedBy != rival.Shared)
                 NameFiles(rival);
             verdict.FilesTotal = rival.SharedFiles;
@@ -299,8 +346,9 @@ namespace Parsek
 
         private void Log(RivalStandingVerdict verdict)
         {
-            string line = string.Format(CultureInfo.InvariantCulture, "rival: player={0} outcome={1} seq={2} flights={3}",
-                verdict.PlayerId, verdict.Outcome, verdict.AppliedSeq, verdict.Shared?.Recordings.Count ?? 0), logged;
+            string line = string.Format(CultureInfo.InvariantCulture, "rival: player={0} outcome={1} seq={2} flights={3}{4}",
+                verdict.PlayerId, verdict.Outcome, verdict.AppliedSeq, verdict.Shared?.Recordings.Count ?? 0,
+                verdict.Marks.Count > 0 ? " marks=" + string.Join(",", verdict.Marks.ToArray()) : ""), logged;
             if (loggedVerdicts.TryGetValue(verdict.PlayerId, out logged) && logged == line)
                 return;
             loggedVerdicts[verdict.PlayerId] = line;

@@ -127,6 +127,9 @@ namespace Parsek
         /// <c>ParsekRaceScenario.OnLoad</c> from the race scenario module's own node in the loaded
         /// save, never from the PARSEK node. Absent from every single-player save.</summary>
         RaceLink,
+        /// <summary><c>RaceSharedMark</c>: how many of this player's standings were in the shared folder,
+        /// in the race scenario module's own node. Absent from every single-player save.</summary>
+        RaceSharedMark,
         /// <summary><c>Recording.TerminalSpawnSupersededByRecordingId</c>: the mark a docking puts on
         /// the committed ship it absorbs, so no replay spawns that ship again; saved on the
         /// recording's row (todo DOCK-MARK-SURVIVES-UNDONE-DOCK).</summary>
@@ -595,6 +598,7 @@ namespace Parsek
                 case LoadStateCategory.RemovedReplayFlags:
                 case LoadStateCategory.RescueAcceptDeferrals:
                 case LoadStateCategory.RaceLink:
+                case LoadStateCategory.RaceSharedMark:
                     return true;
                 case LoadStateCategory.UntaggedLedgerRowsAfterCutoff:
                 case LoadStateCategory.PendingScience:
@@ -674,6 +678,7 @@ namespace Parsek
                 case LoadStateCategory.LiveOnlyLedgerRows: return DecideLiveOnlyLedgerRows(kind);
                 case LoadStateCategory.UninstallGapDetection: return DecideUninstallGapDetection(kind);
                 case LoadStateCategory.RaceLink: return DecideRaceLink(kind);
+                case LoadStateCategory.RaceSharedMark: return DecideRaceSharedMark(kind);
                 case LoadStateCategory.DockSupersedeMarks: return DecideDockSupersedeMarks(kind);
                 case LoadStateCategory.VesselEndedRows: return DecideVesselEndedRows(kind);
             }
@@ -1671,7 +1676,29 @@ namespace Parsek
         internal const string RaceLinkFromSave =
             "ParsekRaceScenario.OnLoad reads the mark from the loaded save's race scenario node "
             + "(RaceLinkCodec.TryRead): identity that never changes after creation; every load takes "
-            + "the loaded save's copy (design 15.7)";
+            + "the loaded save's copy (design 15.7), with the space center that local.cfg, which no load "
+            + "takes back, says the player moved to (RaceSession.MarkNow)";
+
+        internal const string RaceSharedMarkFromSave =
+            "ParsekRaceScenario.OnLoad reads it from the loaded save's race scenario node "
+            + "(RaceSharedMark.Load), and RaceSyncDriver.OnSessionStart keeps the higher one of it and what "
+            + "this visit of the save has shared: what was shared stays shared, whatever is loaded";
+
+        private static LoadReconcileDecision DecideRaceSharedMark(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                case LoadKind.PlainRewind:
+                case LoadKind.ReFlyStart:
+                case LoadKind.DiscardReFly:
+                case LoadKind.StockRevert:
+                case LoadKind.QuickloadFlight:
+                case LoadKind.InSessionOther:
+                    return Today(LoadReconcileAction.Save, RaceSharedMarkFromSave);
+            }
+            throw UnknownKind(kind);
+        }
 
         // Design 15.7: the mark holds only the race's identity and choices, fixed when the save
         // is created, so no load kind needs memory's copy, a carry or a reconcile. The race

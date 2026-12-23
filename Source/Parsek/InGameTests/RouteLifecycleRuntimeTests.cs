@@ -153,22 +153,19 @@ namespace Parsek.InGameTests
             RouteDispatchEvaluator.EligibilityFailureKind.DestinationFull;
 
         /// <summary>
-        /// The single resource the resolution cells' delivery manifest carries. The
-        /// gate's <c>fullToken</c> is the bare name of the first short resource line
-        /// (<c>RouteDestinationCapacityCheck.FirstShortToken</c>), and a one-entry
-        /// manifest makes that token deterministic.
+        /// The single resource the resolution cells' delivery manifest carries: a name no
+        /// part has a tank for, so nothing of the cargo fits on ANY vessel. A run flies as
+        /// soon as some of its cargo fits, so a real resource would be delivered into the
+        /// real vessel's tanks. The gate's <c>fullToken</c> is the bare name of the first
+        /// cargo item, and a one-entry manifest makes it deterministic.
         /// </summary>
-        private const string ResolutionBlockResource = "LiquidFuel";
+        private const string ResolutionBlockResource = "ParsekTestCargoWithoutTank";
 
         /// <summary>
-        /// The amount that makes the block a property of arithmetic rather than of
-        /// the host: 1e9 units of LiquidFuel is ~5e9 kg, orders of magnitude beyond
-        /// any craft KSP can hold, so <c>ProbeResourceFreeCapacity</c> cannot cover
-        /// it on ANY destination - including one with empty tanks. The planner
-        /// clamps available to free capacity and reports the plan PARTIAL, which is
-        /// exactly the all-or-nothing hold.
+        /// How much of it the synthetic run would deliver. Any positive amount is held,
+        /// because no vessel has room for the resource.
         /// </summary>
-        private const double ResolutionBlockAmount = 1e9;
+        private const double ResolutionBlockAmount = 100.0;
 
         /// <summary>
         /// Destination pid every synthetic stop carries: near <c>uint.MaxValue</c>,
@@ -971,7 +968,7 @@ namespace Parsek.InGameTests
                     $"pid={(destination != null ? destination.persistentId.ToString(IC) : "<none>")} - " +
                     "refusing to tick, because the cycle would debit and deliver against live " +
                     $"world state. {ResolutionBlockAmount.ToString("R", IC)} units of " +
-                    $"{ResolutionBlockResource} were expected to exceed every destination's capacity");
+                    $"{ResolutionBlockResource} were expected to fit in no vessel");
             }
             if (elig.Kind != ResolutionBlockKind)
             {
@@ -1217,9 +1214,9 @@ namespace Parsek.InGameTests
         ///     <c>PickupManifest</c>, so the per-pickup-source gate groups zero
         ///     sources and passes.</item>
         ///   <item>(7) destination capacity - <see cref="ResolutionBlockAmount"/>
-        ///     units of <see cref="ResolutionBlockResource"/> fit in no craft, so
-        ///     the plan is partial and the gate holds all-or-nothing. THIS is the
-        ///     verdict the cells measure.</item>
+        ///     units of <see cref="ResolutionBlockResource"/> fit in no craft, not even
+        ///     in part, so the gate holds the run. THIS is the verdict the cells
+        ///     measure.</item>
         ///   <item>(8) partner - unreached; <c>LinkedRouteId</c> is null anyway.</item>
         /// </list>
         /// <c>CostManifest</c> is deliberately EMPTY (a harvest origin's is, by

@@ -283,7 +283,7 @@ As filed: HIGH if confirmed; `[read]`, not run, and
 adjacent to A7 rather than caused by it. `RouteBuilder.cs:1047-1052` builds the origin debit from
 `analysis.ResourceDeliveryManifest`, which is the FIRST stop's delivery
 (`RouteAnalysisEngine.BuildEligibleResult`); the supply-deficit cap counts shortfalls only
-(`RouteOrchestrator.SupplyDeficit.cs`). On a default-start route from a depot with two delivering
+(then `RouteOrchestrator.SupplyDeficit.cs`, since 2026-12-23 `RouteRunCargo.cs`). On a default-start route from a depot with two delivering
 stops (50 + 50), the depot loses 50 and the stations gain 100 per run. Worst with repeated
 loading: load 60, re-dock, load 40, deliver 100: the first stop is the pickup at the origin, has no
 delivery, the debit is empty; the depot loses only the 40 the pickup takes and the station gains

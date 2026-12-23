@@ -19,6 +19,8 @@ namespace Parsek.Tests.Generators
 
         /// <summary>A reason every read and listing answers with; null to serve the files.</summary>
         internal string FailWith;
+        /// <summary>The one file that another program holds open; null for none.</summary>
+        internal string FailReadOf;
 
         internal InMemoryRaceFolder With(string path, string text)
         {
@@ -40,7 +42,7 @@ namespace Parsek.Tests.Generators
         {
             Reads.Add(relativePath);
             bytes = null;
-            reason = FailWith
+            reason = FailWith ?? (relativePath == FailReadOf ? "io:IOException" : null)
                 ?? (!RacePathRules.CheckRelative(relativePath) ? RaceReadReasons.UnsafePath
                     : !Files.ContainsKey(relativePath) ? RaceReadReasons.NotFound
                     : Files[relativePath].Length > maxBytes ? RaceReadReasons.TooLarge : null);

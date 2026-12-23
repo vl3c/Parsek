@@ -10,8 +10,8 @@ Not released yet.
 
 - **Start New now asks Singleplayer or Multiplayer.** In Multiplayer you create, join or
   continue a game that friends share through a synced folder. (MP-CREATE-JOIN-PAGES)
-- **In a multiplayer game, Settings has a Multiplayer section** for the shared folder, your name,
-  your color and your suit. (MP-SETTINGS-SECTION)
+- **In a multiplayer game, Settings has a Multiplayer section** for the folder, how sharing stands,
+  a Sync now button, your name (up to 8 characters), color and suit. (MP-SETTINGS-SECTION)
 - **Settings scrolls when it is taller than your screen,** so Defaults and Close stay in reach.
   (MP-SETTINGS-HEIGHT)
 - **In a multiplayer game the reward and other progression settings stay as it was created:** their
@@ -24,8 +24,14 @@ Not released yet.
   player got there, and the points. (MP-SPACE-RACE-WINDOW)
 - **In a multiplayer game, a message tells you when a rival takes a first from you,** or you take
   one from them, also after you were away. (MP-RACE-MESSAGES)
+- **When a multiplayer game's end date has passed, the Space Race window and a message name the
+  winner.** You can play on, and see both the final board and the present one. (MP-RACE-END)
 - **Your rivals' flights play as ghosts in flight, on the map and in the Tracking Station,**
-  at the date they were flown, each in its owner's name, color and suit. (MP-RIVALS-IN-FLIGHT)
+  in each owner's name, color and suit, and the ships they left stay there. (MP-RIVALS-IN-FLIGHT)
+- **Your rivals' flags stand where they were planted, and a click opens the plaque.**
+  (MP-RIVAL-FLAGS)
+- **If two friends join at the same moment and get the same space center, the later one moves** to
+  a free one before their first launch, and a message says so. (MP-LATER-JOINER-MOVES)
 
 ## 1.0.6
 
@@ -67,6 +73,8 @@ Not released yet.
   orbit's curve between recorded positions. (GHOST-COAST-CHORD-BOB)
 - **When a ship's next recorded part starts, its old ghost now goes in the same frame** in most
   cases, also under time warp, instead of staying beside the new one. (SEAM-DOUBLE-GHOST)
+- **A looped replay no longer offers to become a real ship:** Warp to Spawn is greyed for it and
+  Real Spawn Control leaves it out. (LOOP-REPLAY-OFFERS-WARP-TO-SPAWN)
 - **Ships of a looped mission that overlap no longer all follow one ship's orbit** in map view
   and the Tracking Station. (OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP)
 - **Watching a recorded flight no longer stutters where one part of it ends and the next starts:**
@@ -495,6 +503,9 @@ Not released yet.
 
 ### Supply routes
 
+- **A supply run now fills a station until it is full, even when only part of the cargo fits,** and
+  its depot pays at each stop only for what that stop takes. (S7-G1)
+- **Pausing a supply route between two stops now lets the run finish first.** (S7-G1)
 - **Supply routes and looped missions wait about 10s per dock at a ground stop,** not as long as
   you did. A mission's loop period must fit the shorter run. (ROUTE-DOCKED-TIME-IN-RUN)
 - **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,
@@ -588,6 +599,8 @@ Not released yet.
   experiment's result costs half the hitch. (LEDGER-RECOVERY-RECALC-PER-SUBJECT)
 - **No more freezes of 10 seconds or more when time warp ends** after you researched several
   techs in one sitting. (TECH-TREE-REFRESH-CONTRACT-FREEZE)
+- **Max Progression in the Alt+F12 cheat menu no longer freezes a career for over an hour,** and
+  several world-firsts at once cost one short pause. (MAX-PROGRESSION-RECALC-STORM)
 
 ---
 

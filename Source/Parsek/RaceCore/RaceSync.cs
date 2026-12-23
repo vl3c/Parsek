@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace Parsek
 {
@@ -30,6 +32,7 @@ namespace Parsek
             if (result.ImportHold != null)
                 inputs.Memory.Rivals.Pause();
             inputs.Memory.Rivals.Report(ports, PlayerOf(inputs), result);
+            result.NeverOut = CountNeverOut(inputs, result.PublicState);
             FillBoard(ports, inputs, result);
             return result;
         }
@@ -37,18 +40,33 @@ namespace Parsek
         /// <summary>
         /// The board over the verdicts of <paramref name="result"/>, and what is news in it: only once the
         /// rivals' results were taken in after the last look at the shared folder, or there is no folder.
-        /// Before that a rival's newer result would make old news.
+        /// Before that a rival's newer result would make old news, and one of their older ones a wrong one.
         /// </summary>
         private static void FillBoard(SyncPorts ports, SyncInputs inputs, SyncResult result)
         {
             if (inputs.Race == null)
                 return;
-            result.Board = RaceBoard.Compute(inputs.Race,
-                RacePlayerRecords.Build(result.Verdicts, inputs.PlayerId, inputs.Look, inputs.Mirror.Latest),
-                inputs.KnownBodies);
+            List<RacePlayerRecord> players = RacePlayerRecords.Build(result.Verdicts, inputs.PlayerId, inputs.Look, inputs.Mirror.Latest,
+                KeptOwn(ports, inputs, LastCounted(inputs)), seq => KeptOwn(ports, inputs, seq));
+            result.Board = RaceBoard.Compute(inputs.Race, players, inputs.KnownBodies);
+            result.Final = RaceFinal.Compute(inputs.Race, players, inputs.KnownBodies, ports.Clock.UtcNow);
+            if (result.Final != null)
+                RaceFinal.NoteShares(result.Board, inputs.Race.EndRealTime);
             if (result.Board != null && result.ImportHold == null
-                && (ports.Transport == null || inputs.Memory.Rivals.IsConcludedAt(inputs.Memory.Shared)))
+                && (ports.Transport == null || inputs.Memory.Rivals.IsConcludedAt(inputs.Memory.Shared) && !inputs.Memory.Rivals.AwaitsFirstOnes
+                    && !IsOwnEndOnItsWay(inputs, result)))
                 Tell(inputs, result);
+        }
+
+        /// <summary>
+        /// The race is over, and a standing of this player from before the end is still to go out: the final board
+        /// will be another one in a moment. Not while something stops it from going out, which can be for good.
+        /// </summary>
+        private static bool IsOwnEndOnItsWay(SyncInputs inputs, SyncResult result)
+        {
+            int counted = LastCounted(inputs);
+            return result.Final != null && inputs.Memory.Shared.Stop == null && inputs.Mirror.Stamps.Any(s => s.Key > counted
+                && !KeepRule.IsAfterEnd(s.Value, inputs.Race.EndRealTime) && !inputs.Memory.Shared.PassedOver.Contains(s.Key));
         }
 
         private static void Tell(SyncInputs inputs, SyncResult result)
@@ -56,7 +74,7 @@ namespace Parsek
             GameCalendar calendar;
             RaceCalendar.TryRead(inputs.Race.Calendar, out calendar);
             RaceNews news = RaceMessages.Since(inputs.Memory.Told ?? inputs.Told, result.Board, inputs.PlayerId, calendar,
-                away: inputs.Memory.Told == null);
+                inputs.Memory.Told == null, result.Final);
             result.Told = news.Told;
             result.Messages.AddRange(news.Messages);
             for (int i = 0; i < Math.Min(news.Changes.Count, MostChangesLogged); i++)

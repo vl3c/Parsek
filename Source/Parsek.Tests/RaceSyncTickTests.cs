@@ -53,6 +53,7 @@ namespace Parsek.Tests
         {
             RaceFreeze.ResetForTesting();
             RaceGate.Clear(out _);
+            SettledSceneNotices.Clear();
             ParsekLog.ResetTestOverrides();
         }
 
@@ -189,6 +190,85 @@ namespace Parsek.Tests
             for (int minute = 0; minute < 3; minute++)
                 After(driver, 60);
             Assert.Empty(logLines);
+        }
+
+        [Fact]
+        public void SyncNow_LooksAtTheFolderAtOnce_AndOnceForEveryPress()
+        {
+            RaceSyncDriver driver = Begin();
+            driver.RequestSyncNow();
+            driver.RequestSyncNow();
+            // The first look is under way: it ends before the one that was asked for begins.
+            Finish(driver);
+            Assert.Equal(1, transport.Polls);
+            Finish(driver);
+            Assert.Equal(2, transport.Polls);
+            Finish(driver);
+            Assert.Equal(2, transport.Polls);
+            transport.Missing = true;
+            driver.RequestSyncNow();
+            Assert.True(Said("Sync now requested"));
+            Finish(driver);
+            Assert.Equal(3, transport.Polls);
+            Assert.Equal(ShareState.Offline, driver.Report.Share);
+            transport.Missing = false;
+            driver.RequestSyncNow();
+            Finish(driver);
+            Assert.Equal(ShareState.UpToDate, driver.Report.Share);
+            // The minute counts from it.
+            After(driver, 59);
+            Assert.Equal(4, transport.Polls);
+            After(driver, 1);
+            Assert.Equal(5, transport.Polls);
+        }
+
+        [Fact]
+        public void SyncNow_InAFlight_LeavesTheFolderAlone()
+        {
+            Scene();
+            int polls = transport.Polls;
+            RaceSyncDriver driver = Begin(inFlight: true);
+            Finish(driver);
+            driver.RequestSyncNow();
+            Finish(driver);
+            Assert.Equal(polls, transport.Polls);
+            Assert.True(driver.Report.InFlight);
+            Assert.False(driver.Step());
+        }
+
+        // catches: "up to date" while a mission of the player's stays behind for good.
+        [Fact]
+        public void AMissionWhoseFilesAreGone_IsSaidInSettings_OnceItIsInNoShare()
+        {
+            source.AlsoHeld.Add(new PublicTreeNotReady { TreeId = "t9", Reason = "file-missing", FlightIds = new[] { "z" }, Recordings = new[]
+                { new PublicRecording("z", "t9", 1, 200, "Z", false, "0", "z.pprec", "0", false, "z.pghost", 2, 4, null) } });
+            source.AlsoHeld.Add(new PublicTreeNotReady { TreeId = "t8", Reason = "inert" });
+            RaceSyncDriver driver = Begin();
+            Finish(driver);
+            Assert.Equal(2, driver.Report.NeverOut);
+            Assert.StartsWith("2 of your missions cannot be shared", RaceSettingsText.Sync(driver.Report, clock.UtcNow));
+            driver.Stop();
+            source.AlsoHeld.Clear();
+            Scene();
+            // One that was shared before its files went stays in the shares.
+            string shared = Own().Latest.Recordings[0].TreeId;
+            source.Held[shared] = "file-missing";
+            driver = Begin();
+            Finish(driver);
+            Assert.Equal(0, driver.Report.NeverOut);
+        }
+
+        [Fact]
+        public void TheReport_SaysNothingBeforeTheFirstLook_AndThatItIsPaused()
+        {
+            Assert.Null(new RaceSyncDriver(folder).Report.LookedAt);
+            RaceSyncDriver driver = Begin();
+            Assert.Equal(SyncOutcome.Asking, driver.Report.Outcome);
+            Finish(driver);
+            Assert.Equal(Eight, driver.Report.LookedAt);
+            Assert.Null(driver.Report.Freeze);
+            rewatching = true;
+            Assert.Equal(RaceFreeze.ReasonRewatch, driver.Report.Freeze);
         }
 
         [Theory]
@@ -508,6 +588,22 @@ namespace Parsek.Tests
             Assert.Single(Local().GetNodes("TOLD"));
             Assert.Empty(Local().GetNode("TOLD").GetNodes("ROW"));
             Assert.Equal(2, screen.Count);
+        }
+
+        [Fact]
+        public void AMessage_ThatStockDrops_WaitsForTheNextScene_ButNotForTheMainMenu()
+        {
+            // Without a sink the screen takes nothing, as while a scene loads.
+            RaceSyncDriver driver = Begin();
+            Finish(driver);
+            var result = new SyncResult();
+            result.Messages.Add("One thing");
+            driver.Post(result);
+            SettledSceneNotice waits = Assert.Single(SettledSceneNotices.TakePending());
+            Assert.Equal("One thing", waits.Text);
+            Assert.True(waits.StillWanted(GameScenes.SPACECENTER));
+            Assert.True(waits.StillWanted(GameScenes.FLIGHT));
+            Assert.False(waits.StillWanted(GameScenes.MAINMENU));
         }
 
         // ------------------------------------------------------------------ a look at an older save

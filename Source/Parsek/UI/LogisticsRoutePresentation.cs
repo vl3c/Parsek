@@ -372,9 +372,9 @@ namespace Parsek
                     switch (status)
                     {
                         case RouteStatus.DestinationFull:
-                            return "Held: the destination has no room for the delivery. Runs again once it fits.";
+                            return "Held: the destination has no room for the delivery. Runs again when it has room.";
                         default:
-                            return "Held: the origin is short of the cargo for a run. Runs again once it has the full amount.";
+                            return "Held: the origin is short of the cargo for a run. Runs again once it has enough.";
                     }
                 case StatusWord.Broken:
                 default:

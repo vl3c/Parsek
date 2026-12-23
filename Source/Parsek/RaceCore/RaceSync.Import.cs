@@ -34,15 +34,15 @@ namespace Parsek
             return new ImportingPlayer
             {
                 PlayerId = inputs.PlayerId, RaceId = inputs.RaceId, Look = inputs.Look, IsNewcomer = inputs.FirstImportDone == false,
-                EndRealTime = inputs.EndRealTime, Mirror = inputs.Mirror,
+                HasRules = inputs.Race != null, NoRetakes = inputs.Race?.NoRetakes == true, EndRealTime = inputs.Race?.EndRealTime, Mirror = inputs.Mirror,
                 HadShared = new List<int>(inputs.Mirror.Standings.Keys).Exists(seq => inputs.Memory.Files.IsCopiedOut(RaceFileNames.Standing(seq))),
             };
         }
 
         /// <summary>
         /// A frame's part of the import, after the transport's; nothing while <see cref="SyncResult.ImportHold"/>
-        /// says no. True once per look at the shared folder, when every rival's newest results are in: the
-        /// result has a new board then, and what is news in it.
+        /// says no. True when the result has a new board, and what is news in it: once per look at the shared
+        /// folder, when every rival's newest results are in, and again for each older one that comes later.
         /// </summary>
         internal static bool ImportSome(SyncPorts ports, SyncInputs inputs, SyncResult result)
         {
@@ -53,7 +53,7 @@ namespace Parsek
                 rivals.Begin(ports, inputs.Memory.Shared, PlayerOf(inputs));
             bool wasConcluded = rivals.IsConcludedAt(inputs.Memory.Shared);
             rivals.Step(result);
-            if (wasConcluded || !rivals.IsConcludedAt(inputs.Memory.Shared))
+            if (!rivals.IsConcludedAt(inputs.Memory.Shared) || !rivals.TakeFirstOnesAnswered() && wasConcluded)
                 return false;
             FillBoard(ports, inputs, result);
             return true;

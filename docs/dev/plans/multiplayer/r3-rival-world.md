@@ -1,9 +1,9 @@
 # The rival world (rival store and rival ghost lane) - implementation plan
 
 Status line: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main: see section 9
-items 14 to 20 and R3W-33). Done: R3W-17 (#2698; R3W-33 replaced its build and its cell), R3W-02
-(#3406), R3W-01 (#3412), R3W-33 (#3413), R3W-06 with R3W-07 (#3446). In review: R3W-04. Being built:
-R3W-03. Anchors without a note are from 2026-11-14; find a site by the name beside it. Design sections covered: 6.4, 7.6 (rival store
+items 14 to 20 and R3W-33). R3W-33 replaced the build and the cell of
+R3W-17. By 2026-12-23 every task is merged but R3W-32 (in review, #3548), R3W-11, R3W-12, R3W-22 to
+R3W-26, R3W-29 and R3W-30. Anchors without a note are from 2026-11-14; find a site by the name beside it. Design sections covered: 6.4, 7.6 (rival store
 side), 7.7, 15.5, 15.6, 15.7 (rival store row), 15.13 (scene load and per frame), addition
 A5. Phase R3, the "see your rivals" half (import of the payload into memory, display,
 isolation gates).
@@ -429,7 +429,7 @@ cells and stay their own pull requests; the one member that waits for a later ta
     the glow a nozzle carries over, a placed ground part before its first sample.
   - `scripts/race-loader-files-allowlist.txt` exists with this file's line. The in-game cell passed
     on 2026-12-22 (`RaceRivalLane`, 2 of 2). The recording it used had no orbit segments, so a coast
-    bridge on a rival's flight is still unproven in the game (T-47 brings the flight for it).
+    bridge on a rival's flight has a cell of its own, `RaceRivalLane.RivalCoastIsBridged` (T-47).
 
 ### R3W-03 Header loader from the tree file
 
@@ -941,6 +941,27 @@ cells and stay their own pull requests; the one member that waits for a later ta
 - **Size:** M. **Depends on:** R3W-09, R3E-14 (`LEFTOVERS`). **PC:** yes.
 - **Risk:** medium; the in-range dispatch past the last point with a widened end has to
   behave as the two static helpers say; the in-game tests are the proof.
+- **As built** (branch `mp/r3w-11-leftovers`, with R3W-12), where the text above is wrong or silent:
+  - The header gets `LeftoverUntilUT` (nullable) and `LeftoverType`, both set by `RivalLeftover.TryAdd`
+    from `RivalStore.Build`; the loader is not touched. `fromUT` is not read: a row's vessel stands from its
+    flight's end. The open end is `RivalLeftover.OpenEndUT` (1e12 s).
+  - `RivalFlight.FlightEndUT` is the flight's own end, `EndUT` the leftover's. Whoever asks "is the flight
+    under way" asks the first: the scan for uncovered spans of a decoupled piece ran to `EndUT` and would have
+    hidden its leftover for good.
+  - The map takes the place from the header (`RivalMapPresence.LeftoverPlace`), so no file is opened for it. The flight
+    scene opens a leftover's files within 80 km of the active vessel (`RivalLeftoverRange`, asked twice a second;
+    verdict `far` until then). The camera drone IS the active vessel during a far watch, so nothing resolves it.
+  - The orbit tail starts at the last point or at the end of the last recorded orbit and keeps that orbit's
+    attitude. It ends where the orbit leaves the body's sphere of influence, worked out from the elements
+    (`RivalLeftover.LeavesBodyUT`), because a ghost has one body per segment.
+  - On the ground the header's place decides. A flight whose points stop more than 1 km from it gets a not-drawn
+    window for the leftover, so the ghost is missing instead of standing in the air.
+  - `RivalGhostRoom` keeps eight of its 24 places from leftovers.
+  - The `built` line says what was left out: `leftovers=N notLeft[ending|no-place|orbit|launch-area|over|too-many]=N`.
+  - Each leftover is a stock vessel on the map with no file opened, so the cap of opened files no longer bounds them:
+    300 a rival (`RivalStore.MaxLeftoversPerRival`). While many are being built the Tracking Station's list is made
+    again every three seconds, not after each two.
+  - Not followed, and written in the todo: past the edge of a sphere of influence, and encounters with a moon.
 
 ### R3W-12 Launch areas kept clear
 
@@ -962,6 +983,12 @@ cells and stay their own pull requests; the one member that waits for a later ta
   (`LaunchAreaGeometry.Contains`).
   **PC:** no.
 - **Risk:** low; a pure predicate owned elsewhere.
+- **As built** (same branch as R3W-11): `SiteTable.IsInLaunchArea`, asked by `RivalLeftover.TryAdd` for a craft on
+  the ground; a count in the `built` line, no line per leftover. **Decided:** stock's other launch sites are in,
+  as `SiteTable.OtherLaunchAreas`, in every race alike. Their places are `LaunchSiteExclusionZones`' measured
+  ones; a test holds the two together. The pads get the 100 m circle. The strips of the two airfields
+  are not measured, so each gets a circle of 2 km. The cases are in `RivalLeftoverTests` and
+  `RivalStoreBuildTests`.
 
 ### R3W-13 Show or hide a rival (reader side)
 
@@ -1010,8 +1037,8 @@ cells and stay their own pull requests; the one member that waits for a later ta
   throttle, and null on the player's own engine, which is never refused by construction. The rival lane
   answers it from `RaceWorld/RivalGhostRoom.cs`: a new rival ghost is built while the ghosts that stand
   or are being built, own and rivals' together (`CountBuiltGhosts`), are fewer than `MaxGhosts`. One that
-  stands stays, also when the own ghosts fill the scene behind it. "Leftovers after flights" comes with
-  R3W-11, which makes the first leftover. The cap is 24, from spike S11 (`r0-spikes.md`): a scene that full
+  stands stays, also when the own ghosts fill the scene behind it. "Leftovers after flights" came with
+  R3W-11: a leftover's ghost is built only while eight places stay free. The cap is 24, from spike S11 (`r0-spikes.md`): a scene that full
   still runs at about 60 frames a second on the owner's PC.
   - Most rivals are far away, and a far ghost stops being built halfway. Under a limit the engine drops such a
     build when it hides the ghost, or it would hold a place until its flight ends; the player's own engine keeps
@@ -1024,7 +1051,7 @@ cells and stay their own pull requests; the one member that waits for a later ta
   and the engine's optional constructor argument; R5-03, R5-04 and R5-05 own the sites (the
   fallback sphere, the map vessel name and orbit color, the Parsek-drawn overlays). This
   task adds `RaceWorld/RivalStyleSource.cs : IPlaybackStyleSource`, which maps a flight to
-  its player and returns one style per player: `LabelPrefix = "<display name> - "` (the one
+  its player and returns one style per player: `LabelPrefix = "<display name>: "` (the one
   prefix format, a designer choice, OV-45; display name from the rival store, which holds
   it from the verdict's manifest, R3W-05) and the color of that rival's look, a neutral
   grey placeholder until R5-07's `RaceLookTable` provides the colors. It is handed to the rival
@@ -1295,6 +1322,10 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
 - **Size:** S. **Depends on:** R3W-09, R3E-18 (the live import). **PC:** no.
 - **Risk:** low.
 
+- **As built:** no code, as expected: a store never changes and a scene keeps the one it took. The proof is
+  `RaceRuntimeTests.ANewerStandingWithoutAFlight_ReplacesTheStoreAtTheNextScene`. No line of its own is logged: the import
+  says `rival's standing applied`, and the next scene's `built` line says what is there.
+
 ### R3W-23 Rival flag records
 
 - **Change:** new `RaceWorld/RivalFlags.cs` data half: a `RivalFlagRecord` (player id,
@@ -1317,6 +1348,11 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
 - **Size:** S. **Depends on:** R3W-05, R3W-12, R3E-14 (`FLAGS`). **PC:** yes (one run of the
   cell).
 - **Risk:** low; the block and its pick-up UT are R3E-14's (9.1).
+- **As built** (branch `mp/r3w-23-rival-flags`, one pull request with R3W-11, R3W-12, R3W-24 and R3W-25):
+  `RaceWorld/RivalFlag.cs`, read in `RivalStore.Add` into `RivalStore.Flags`. Also dropped: a body this install lacks and an
+  impossible latitude, each counted in the `built` line. 300 a rival. The texts are cleaned by `RaceText.Clean` at stock's own
+  lengths (name 64, plaque 1000), and the plaque ends with `Planted by <kerbal> (<player>)`: stock's dialog has no
+  place for the planter. The picture is looked up when the flag is drawn, not here.
 
 ### R3W-24 Plaque replicas in flight
 
@@ -1341,6 +1377,8 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
 - **Registers:** `design-gui-inventory.md` (world object, not a window); CHANGELOG entry.
 - **Size:** M. **Depends on:** R3W-23, spike S7. **PC:** yes.
 - **Risk:** low to medium; a clone of a stock prefab, stripped of its modules like every ghost.
+- **As built:** `RaceWorld/RivalFlags.cs`, driven by `ParsekFlightRivalLane.TickPlaques`. Drawn from 2.5 km, dropped at 2.7 km,
+  one built per tick, at most 40 at once. The planets outlive the scene, so `Dispose` takes their children away.
 
 ### R3W-25 Reading a rival plaque
 
@@ -1364,6 +1402,9 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
   `AGENTS.md`.
 - **Size:** S (S to M with the popup). **Depends on:** R3W-24, spike S7. **PC:** yes.
 - **Risk:** medium; S7 decides which of the two is built.
+- **As built:** a left or a right click (stock's own plaque is behind a right click), released within 5 pixels of
+  where it was pressed, with nothing solid before the flag, no window under the pointer, and not on the map or in
+  the pause menu. The dialog and its lock end with the lane.
 
 ### R3W-26 Watching a live rival ghost (optional)
 
@@ -1465,6 +1506,12 @@ Tracking Station and as ghosts nearby, without the Watch camera.
 - **Size:** M. **Depends on:** R3W-08, R3W-11, R3W-23, T-01, T-16. **PC:** no.
 - **Risk:** low; it can only see what a headless run reaches, which is why R3W-30 and
   T-27's RACE-4 exist.
+- **As built** (branch `mp/r3w-23-rival-flags`): `Race/RivalIsolationByteIdentityTests`, over `SaveWriterDriver`'s state, with the
+  rivals of the committed folders `rival-station` and `three-rivals`. Every file of every rival is opened and played
+  over at the start, middle and end of each flight before the walk and the save. Compared: the save's node, every file of the
+  save folder, the pools and the ids of the effective recordings and rows; the rivals' own files stay as they were too. A second
+  case is a rival whose flights carry the ids of the player's own (a copied save), and the last one puts a rival's
+  flight among the own ones and must be seen. The flags' case is inside the first: the seam that plants a flag is never called.
 
 ### R3W-30 In-game isolation category
 
@@ -1492,6 +1539,14 @@ Tracking Station and as ghosts nearby, without the Watch camera.
 - **Size:** M. **Depends on:** R3W-18, R3W-20 (the TS cells), R3W-24. **PC:** yes.
 - **Risk:** medium; stock progress events can lag a frame, so each test waits a fixed
   settle window and says so.
+- **As built** (branch `mp/r3w-23-rival-flags`): category `RaceRivalIsolation` with `RivalSoiCrossingChangesNothing`,
+  `RivalLandingChangesNothing` (both also ask at every date that the map vessel is no node of the network) and
+  `FrozenRaceShowsRivals`. The others are not written twice; the cells that hold them already:
+  - `RivalFlagIsNotAVessel` is in `RaceRivalLane` (R3W-24);
+  - no working collider under a rival's ghost: `RaceRivalLane.RivalFlightPlaysAsGhost`;
+  - not in the save: `RaceRivalLane.RivalMapVesselIsGuarded`, and in the Tracking Station
+    `RaceRivalLaneTrackingStation.TrackingStationListsARival`, so there is no `RaceRivalIsolationTrackingStation`;
+  - the icon sits on its pose: `RaceRivalLane.LandedMapVesselIsInert` and the two leftover cells.
 
 ### R3W-31 Whole-save harness lane
 
@@ -1823,7 +1878,7 @@ Changed by the review of 2026-12-22 (the merged main read against this plan):
    only chain ghosts have one. Options: (a) yes, within the existing label range; (b) no
    label until R5. Recommendation: (a), so a player can tell whose ghost is beside them.
    Assumed until the owner says otherwise: (a) yes, with one prefix format (a designer
-   choice, to be listed in design 13.B): `LabelPrefix = "<display name> - "`, so the
+   choice, to be listed in design 13.B): `LabelPrefix = "<display name>: "`, so the
    floating label in flight reads `Ana - Kerbal X` and the map and Tracking Station name
    `Ghost: Ana - Kerbal X`. Merged with r5's label question (OV-45, OV-58).
    Answered (owner, 2026-11-15): (a), the owner's name and color on the label and the

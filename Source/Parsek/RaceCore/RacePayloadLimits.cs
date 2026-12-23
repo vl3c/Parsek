@@ -20,6 +20,16 @@ namespace Parsek
         /// whose square is not a finite float becomes an infinite length there.
         /// </summary>
         internal const double MaxAbsNumber = 1e18;
+        /// <summary>
+        /// The same for what a procedural part is shaped by, metres or a booster's kilonewtons. Procedural
+        /// Parts 2.8.0 gives a hollow tank one collider per side, and more sides the wider it is.
+        /// </summary>
+        internal const double MaxShapeNumber = 100000;
+        /// <summary>
+        /// The most pieces such a part is made of. The mods use their editor's limits (12 segments of a cone)
+        /// on the slider only and build whatever number is saved, in one call.
+        /// </summary>
+        internal const double MaxShapeCount = 100;
         /// <summary>Most track sections and orbit segments together. Playback walks the lists of a flight
         /// in every frame it is drawn; the largest recording of the committed fixture saves holds 376.</summary>
         internal const int MaxSpans = 5000;
@@ -58,6 +68,29 @@ namespace Parsek
         /// </summary>
         internal static bool HoldsBadNumber(string text)
         {
+            return HoldsBadNumber(text, 0, MaxAbsNumber);
+        }
+
+        /// <summary>The same for a value of a module <see cref="IsProceduralShapeModule"/> names.</summary>
+        internal static bool HoldsBadShapeNumber(string key, string text)
+        {
+            switch (key)
+            {
+                // Procedural Fairings' side, then the polygon and the truss of Procedural Parts.
+                case "numSegs":
+                case "numSideParts":
+                case "baseConeSegments":
+                case "noseConeSegments":
+                case "cornerCount":
+                case "nbRods":
+                    return HoldsBadNumber(text, 1, MaxShapeCount);
+                default:
+                    return HoldsBadNumber(text, 0, MaxShapeNumber);
+            }
+        }
+
+        private static bool HoldsBadNumber(string text, double min, double max)
+        {
             if (string.IsNullOrEmpty(text))
                 return false;
             foreach (string token in text.Split(','))
@@ -68,7 +101,7 @@ namespace Parsek
                     continue;
                 double value;
                 if (double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
-                        ? IsBad(value)
+                        ? !(Math.Abs(value) >= min && Math.Abs(value) <= max)
                         : IsOverflow(number))
                     return true;
             }

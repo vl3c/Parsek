@@ -265,7 +265,10 @@ namespace Parsek.Tests
                          ClaimStatus.NotCheckedHere, ClaimStatus.CannotWatchHere, ClaimStatus.Unverified | ClaimStatus.CannotWatchHere,
                          ClaimStatus.ToolMarked, ClaimStatus.ToolMarked | ClaimStatus.NotCheckedHere,
                          ClaimStatus.Unverified | ClaimStatus.ToolMarked | ClaimStatus.CannotWatchHere,
-                         ClaimStatus.ToolMarked | ClaimStatus.NotCheckedHere | ClaimStatus.CannotWatchHere })
+                         ClaimStatus.ToolMarked | ClaimStatus.NotCheckedHere | ClaimStatus.CannotWatchHere,
+                         ClaimStatus.SeenFirst | ClaimStatus.AfterTheEnd | ClaimStatus.CannotWatchHere,
+                         ClaimStatus.SeenFirst | ClaimStatus.ArrivedLate | ClaimStatus.CannotWatchHere, ClaimStatus.ArrivedLate,
+                         ClaimStatus.SeenFirst | ClaimStatus.NotCheckedHere | ClaimStatus.CannotWatchHere })
             {
                 foreach (string why in new[] { FlightCover.NoFlight, FlightCover.NotCovered, FlightCover.FlightNotListed })
                 {
@@ -282,7 +285,8 @@ namespace Parsek.Tests
                                 Player = 0, Row = row, When = late, FlightDay = late, Holds = holds,
                                 Entry = new BoardEntry(new StandingMilestone())
                                 {
-                                    Marks = marks, Unproved = why,
+                                    Marks = marks, Unproved = why, SeenFirstOf = 1,
+                                    SeenFirst = new BoardEntry(new StandingMilestone { UT = 123456789 }),
                                     Tool = (marks & ClaimStatus.ToolMarked) != 0 || marks == ClaimStatus.None
                                         ? new StandingMark { MarkKind = marks == ClaimStatus.None ? FlightTools.TestTooling : nameof(ToolKind.CheatCurrency) } : (StandingMark?)null,
                                 },

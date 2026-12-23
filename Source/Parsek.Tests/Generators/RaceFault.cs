@@ -134,7 +134,7 @@ namespace Parsek.Tests.Generators
     /// </summary>
     internal sealed class RaceDamage
     {
-        private const string Standings = RacePlayerFolders.StandingsDirectoryName + "/";
+        private const string Standings = RacePaths.SharedStandingsFolder + "/";
         private const string Payload = "payload/";
         private const string Trees = Payload + "trees/";
 
@@ -251,7 +251,7 @@ namespace Parsek.Tests.Generators
                     Edit(newest, s => NewestFlight(s).EndUT = double.PositiveInfinity);
                     break;
                 case RaceFault.NameWithTags:
-                    const string tagged = "<size=80><color=red>Ana\u2028<b>First</b>";
+                    const string tagged = "<b>\u2028Ana<size=80><color=red>First";
                     Edit(newest, s =>
                     {
                         s.Look.DisplayName = tagged;
@@ -259,7 +259,7 @@ namespace Parsek.Tests.Generators
                     });
                     PlayerManifest joined = ReadJoinRecord();
                     Files[RaceManifestCodec.PlayerFileName] = RaceFolderBuilder.Cfg(RaceManifestCodec.WritePlayer(
-                        joined.AsNow(tagged, joined.Look, joined.SiteSlot, joined.HasShared)));
+                        joined.AsNow(tagged, joined.Look, joined.SiteSlot, joined.HasShared, joined.HasFlown)));
                     break;
                 case RaceFault.NameWithLineFeed:
                     // The writer makes a blank of a line feed, so this is a file that no Parsek wrote.

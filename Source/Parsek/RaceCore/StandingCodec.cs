@@ -42,6 +42,8 @@ namespace Parsek
         internal const string NodeMissionName = "MISSION";
         internal const string NodeDisclosure = "DISCLOSURE";
         internal const string NodeSaveMark = "SAVE_MARK";
+        internal const string NodeSeen = "SEEN";
+        internal const string NodeSeenRival = "RIVAL";
         internal const string KeyId = "id";
         internal const string KeyTree = "tree";
         internal const string KeyStartUT = "startUT";
@@ -99,7 +101,8 @@ namespace Parsek
                 || !TryReadFlags(node, read, out reason)
                 || !TryReadNames(node, NodeVesselName, read.VesselNames, out reason)
                 || !TryReadNames(node, NodeMissionName, read.MissionNames, out reason)
-                || !TryReadMarks(node.GetNode(NodeDisclosure), NodeSaveMark, KeyKind, KeyDetail, read.SaveMarks, out reason))
+                || !TryReadMarks(node.GetNode(NodeDisclosure), NodeSaveMark, KeyKind, KeyDetail, read.SaveMarks, out reason)
+                || !TryReadSeen(node, read, out reason))
             {
                 // What a newer format may hold is not known here, so a value is not bad for it.
                 if (read.FormatClass == RaceFormatClass.Newer)
@@ -162,7 +165,7 @@ namespace Parsek
             ConfigNode look = node.GetNode(NodeLook);
             if (look == null)
                 return Refuse(RaceLinkCodec.MissingPrefix + NodeLook, out reason);
-            return RaceManifestCodec.TryReadName(look, RaceManifestCodec.KeyDisplayName, out s.Look.DisplayName, out reason)
+            return RaceManifestCodec.TryReadPlayerName(look, out s.Look.DisplayName, out reason)
                 && RaceManifestCodec.TryReadIndex(look, RaceManifestCodec.KeyLook, RaceSlots.LookCount, out s.Look.Look, out reason)
                 && RaceManifestCodec.TryReadIndex(look, RaceLinkCodec.KeySiteSlot, RaceSlots.SeatCount, out s.Look.SiteSlot, out reason);
         }
@@ -217,12 +220,8 @@ namespace Parsek
             var dates = new HashSet<string>(StringComparer.Ordinal);
             foreach (ConfigNode row in Rows(node.GetNode(NodeMilestones), NodeMilestone))
             {
-                var milestone = new StandingMilestone { RecordingId = "" };
-                if (!RaceLinkCodec.TryReadString(row, KeyId, out milestone.MilestoneId, out reason)
-                    || !TryReadNumber(row, KeyUT, out milestone.UT, out reason)
-                    || !RaceLinkCodec.TryReadInt(row, KeySince, out milestone.Since, out reason)
-                    || (Optional(row, KeyRecordingId) != null
-                        && !TryReadId(row, KeyRecordingId, out milestone.RecordingId, out reason)))
+                StandingMilestone milestone;
+                if (!TryReadMilestone(row, out milestone, out reason))
                     return false;
                 if (milestone.Since < 1 || milestone.Since > s.Seq)
                     return Bad(KeySince, out reason);
@@ -231,6 +230,15 @@ namespace Parsek
                 s.Milestones.Add(milestone);
             }
             return true;
+        }
+
+        internal static bool TryReadMilestone(ConfigNode row, out StandingMilestone milestone, out string reason)
+        {
+            milestone = new StandingMilestone { RecordingId = "" };
+            return RaceLinkCodec.TryReadString(row, KeyId, out milestone.MilestoneId, out reason)
+                && TryReadNumber(row, KeyUT, out milestone.UT, out reason)
+                && RaceLinkCodec.TryReadInt(row, KeySince, out milestone.Since, out reason)
+                && (Optional(row, KeyRecordingId) == null || TryReadId(row, KeyRecordingId, out milestone.RecordingId, out reason));
         }
 
         private static bool TryReadNames(ConfigNode node, string rowName, Dictionary<string, string> names, out string reason)
@@ -257,6 +265,30 @@ namespace Parsek
                     || !TryReadNumber(row, KeyUT, out mark.UT, out reason))
                     return false;
                 marks.Add(mark);
+            }
+            return true;
+        }
+
+        private static bool TryReadSeen(ConfigNode node, Standing s, out string reason)
+        {
+            reason = null;
+            foreach (ConfigNode row in Rows(node.GetNode(NodeSeen), NodeSeenRival))
+            {
+                string id, proof;
+                int seq;
+                if (!RaceLinkCodec.TryReadString(row, RaceLinkCodec.KeyPlayerId, out id, out reason)
+                    || !RaceLinkCodec.TryReadInt(row, KeySeq, out seq, out reason)
+                    || !TryReadHash(row, KeyHash, RaceHash.IsProof256, out proof, out reason))
+                    return false;
+                // Nobody is his own rival.
+                if (!RaceIds.IsPlayerId(id) || id == s.PlayerId)
+                    return Refuse(UnsafeIdPrefix + RaceLinkCodec.KeyPlayerId, out reason);
+                if (seq < 1 || seq > RaceFileNames.MaxSeq)
+                    return Bad(KeySeq, out reason);
+                if (s.Seen.ContainsKey(id))
+                    return Refuse(DuplicatePrefix + NodeSeenRival, out reason);
+                s.Seen.Add(id, seq);
+                s.SeenProofs.Add(id, proof);
             }
             return true;
         }

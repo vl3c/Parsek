@@ -25,6 +25,10 @@ namespace Parsek
         /// <summary>The local player sees this rival's flights.</summary>
         internal bool FlightsShown;
         internal RaceDisclosure Disclosure = new RaceDisclosure();
+        internal RacePlayerNotes Notes = new RacePlayerNotes();
+        /// <summary>The name of <see cref="RacePlayerNotes.DisagreesOnPlayer"/>; null when it is the local player, or nobody of the board.</summary>
+        internal string DisagreesOnName;
+        internal bool DisagreesOnLocal;
     }
 
     /// <summary>One date of one player.</summary>
@@ -79,19 +83,31 @@ namespace Parsek
         internal readonly List<RaceDateView> Dates = new List<RaceDateView>();
         /// <summary>The firsts nobody holds.</summary>
         internal int OpenFirsts;
+        /// <summary>UTC; null for a race without an end.</summary>
+        internal DateTime? End;
+        /// <summary>The players with the most points on the final board; null while there is none.</summary>
+        internal List<RacePlayerBlock> Winners;
+        /// <summary>What is shown is the final board.</summary>
+        internal bool IsFinal;
     }
 
     internal static class RaceBoardPresentation
     {
         /// <param name="race">The race of <paramref name="board"/>.</param>
         /// <param name="isShown">Whether the local player sees a rival's flights, by player id.</param>
-        internal static SpaceRaceView Build(RaceBoard board, RaceManifest race, string ownPlayerId, Func<string, bool> isShown)
+        /// <param name="final">Null while the race goes on.</param>
+        /// <param name="showFinal">Show it in the place of <paramref name="board"/>, when there is one.</param>
+        internal static SpaceRaceView Build(RaceBoard board, RaceManifest race, string ownPlayerId, Func<string, bool> isShown,
+            RaceFinal final = null, bool showFinal = false)
         {
-            var view = new SpaceRaceView();
+            var view = new SpaceRaceView { End = race.EndRealTime, IsFinal = final != null && showFinal };
+            if (view.IsFinal)
+                board = final.Board;
             RaceCalendar.TryRead(race.Calendar, out view.Calendar);
             IReadOnlyList<SiteRow> sites = SiteTable.Get(race.SiteTableId);
             for (int player = 0; player < board.Players.Count; player++)
                 view.Players.Add(BlockOf(board, player, sites, race, view.Calendar, ownPlayerId, isShown));
+            view.Winners = final?.Winners.ConvertAll(p => BlockOf(final.Board, p, sites, race, view.Calendar, ownPlayerId, isShown));
             var flights = new Dictionary<string, StandingRecording>[board.Players.Count];
             for (int player = 0; player < flights.Length; player++)
             {
@@ -129,7 +145,11 @@ namespace Parsek
                 IsLocal = local,
                 FlightsShown = local || isShown(record.PlayerId),
                 Disclosure = RaceDisclosure.Of(record.Applied, race),
+                Notes = RacePlayerNotes.Of(record),
             };
+            block.DisagreesOnLocal = block.Notes.DisagreesOnPlayer == ownPlayerId;
+            block.DisagreesOnName = block.DisagreesOnLocal ? null
+                : board.Players.FirstOrDefault(p => p.PlayerId == block.Notes.DisagreesOnPlayer)?.DisplayName;
             if (record.Applied != null)
             {
                 block.Frontier = RaceDate.Of(record.Applied.FrontierUT, calendar);

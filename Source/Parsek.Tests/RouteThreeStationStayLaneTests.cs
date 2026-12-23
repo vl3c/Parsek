@@ -126,10 +126,10 @@ namespace Parsek.Tests
         {
             ResetStores();
             RouteOrchestrator.LoopUnitBodyInfoForTesting = f.Source;
-            RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, env) =>
+            RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, env, owed) =>
                 new RouteOrchestrator.OriginDebitOutcome
                 {
-                    ActualDebited = new Dictionary<string, double>(route.CostManifest ?? new Dictionary<string, double>()),
+                    ActualDebited = new Dictionary<string, double>(owed.Resources),
                     OriginVesselPid = route.Origin.VesselPersistentId
                 };
             RouteOrchestrator.DeliveryRowEmitterForTesting = (route, ut, env, cycleId, stop, completes) =>

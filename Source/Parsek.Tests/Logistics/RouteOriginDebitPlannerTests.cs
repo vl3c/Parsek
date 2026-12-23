@@ -58,7 +58,7 @@ namespace Parsek.Tests.Logistics
                 },
             };
 
-            var plan = RouteOriginDebitPlanner.PrepareDebit(route, probe);
+            var plan = RouteOriginDebitPlanner.PrepareDebit(route.CostManifest, probe);
 
             Assert.Equal(2, plan.Resources.Count);
             foreach (var line in plan.Resources)
@@ -87,7 +87,7 @@ namespace Parsek.Tests.Logistics
                 },
             };
 
-            var plan = RouteOriginDebitPlanner.PrepareDebit(route, probe);
+            var plan = RouteOriginDebitPlanner.PrepareDebit(route.CostManifest, probe);
 
             Assert.Equal(2, plan.Resources.Count);
             Assert.True(plan.IsShort);
@@ -120,7 +120,7 @@ namespace Parsek.Tests.Logistics
                 },
             };
 
-            var plan = RouteOriginDebitPlanner.PrepareDebit(route, probe);
+            var plan = RouteOriginDebitPlanner.PrepareDebit(route.CostManifest, probe);
 
             Assert.Equal(3, plan.Resources.Count);
             Assert.Equal("LiquidFuel", plan.Resources[0].Name);
@@ -144,7 +144,7 @@ namespace Parsek.Tests.Logistics
                 Stored = new Dictionary<string, double> { { "LiquidFuel", 60.0 } },
             };
 
-            var plan = RouteOriginDebitPlanner.PrepareDebit(route, probe);
+            var plan = RouteOriginDebitPlanner.PrepareDebit(route.CostManifest, probe);
 
             Assert.Single(plan.Resources);
             Assert.Equal("LiquidFuel", plan.Resources[0].Name);
@@ -162,33 +162,30 @@ namespace Parsek.Tests.Logistics
                 Stored = new Dictionary<string, double> { { "LiquidFuel", -10.0 } },
             };
 
-            var plan = RouteOriginDebitPlanner.PrepareDebit(route, probe);
+            var plan = RouteOriginDebitPlanner.PrepareDebit(route.CostManifest, probe);
 
             Assert.Single(plan.Resources);
             Assert.Equal(0.0, plan.Resources[0].Available);
             Assert.True(plan.IsShort);
         }
 
-        // catches: degenerate inputs (null route / probe / empty manifest)
+        // catches: degenerate inputs (null manifest / probe / empty manifest)
         // throwing instead of returning the empty plan.
         [Fact]
         public void NullOrEmptyInputs_EmptyPlan()
         {
             var probe = new FakeOriginCargoProbe();
 
-            var nullRoute = RouteOriginDebitPlanner.PrepareDebit((Route)null, probe);
-            Assert.Empty(nullRoute.Resources);
-            Assert.False(nullRoute.IsShort);
+            var nullManifest = RouteOriginDebitPlanner.PrepareDebit(null, probe);
+            Assert.Empty(nullManifest.Resources);
+            Assert.False(nullManifest.IsShort);
 
             var nullProbe = RouteOriginDebitPlanner.PrepareDebit(
-                MakeRoute(new Dictionary<string, double> { { "LiquidFuel", 1.0 } }), null);
+                new Dictionary<string, double> { { "LiquidFuel", 1.0 } }, null);
             Assert.Empty(nullProbe.Resources);
 
-            var nullManifest = RouteOriginDebitPlanner.PrepareDebit(MakeRoute(null), probe);
-            Assert.Empty(nullManifest.Resources);
-
             var emptyManifest = RouteOriginDebitPlanner.PrepareDebit(
-                MakeRoute(new Dictionary<string, double>()), probe);
+                new Dictionary<string, double>(), probe);
             Assert.Empty(emptyManifest.Resources);
         }
 
@@ -289,7 +286,7 @@ namespace Parsek.Tests.Logistics
                 },
             };
 
-            var viaRoute = RouteOriginDebitPlanner.PrepareDebit(route, probe);
+            var viaRoute = RouteOriginDebitPlanner.PrepareDebit(route.CostManifest, probe);
             var viaManifest = RouteOriginDebitPlanner.PrepareDebit(costManifest, probe2);
 
             Assert.Equal(viaManifest.Resources.Count, viaRoute.Resources.Count);
