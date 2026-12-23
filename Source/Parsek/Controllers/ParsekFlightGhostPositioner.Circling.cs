@@ -68,7 +68,7 @@ namespace Parsek
             if (traj == null || units == null || units.OwnerByIndex.Count == 0 || Planetarium.fetch == null)
                 return null;
             double nowUT = Planetarium.GetUniversalTime();
-            shadowSections = GhostPlaybackLogic.HasCircledAwayFromStart(index, traj, nowUT, playbackUT, units);
+            shadowSections = GhostPlaybackLogic.HasCircledAwayFromStation(index, traj, nowUT, playbackUT, units);
             return shadowSections && GhostPlaybackLogic.TryGetCirclingOrbit(
                     index, traj, nowUT, playbackUT, units, out LoopCircling circling, CoastLeadClock.Flight)
                 ? circling : null;

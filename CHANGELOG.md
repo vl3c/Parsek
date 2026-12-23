@@ -10,6 +10,8 @@ Not released yet.
 
 ### Ghosts
 
+- **Looping one piece of a flight no longer shows a second ghost of the ship** beside the real one
+  while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
 - **One broken recording no longer stops the other ghosts and their ships from appearing,** and
   a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
 - **A looped flight to another planet no longer jumps where it leaves home:** it lifts off up to a
