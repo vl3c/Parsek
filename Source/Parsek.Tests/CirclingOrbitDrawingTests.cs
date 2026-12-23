@@ -273,7 +273,7 @@ namespace Parsek.Tests
             {
                 Assert.False(GhostPlaybackLogic.MayCircleNow(1, t, units));
                 Assert.False(Circles(ship, t, out _, units: units));
-                Assert.False(GhostPlaybackLogic.HasCircledAwayFromStart(1, ship, t, LoopUT(t), units));
+                Assert.False(GhostPlaybackLogic.HasCircledAwayFromStation(1, ship, t, LoopUT(t), units));
                 Assert.False(GhostPlaybackLogic.IsStartStationPieceHiddenByCircling(Unit(Schedule(plain)), 0, t, LoopUT(t)));
                 Assert.Same(ship.OrbitSegments, GhostMapPresence.ResolveEffectiveMapOrbitSegments(1, ship, t, units));
             }
@@ -616,8 +616,31 @@ namespace Parsek.Tests
                 RampStartUT = 2100.0, MeetingUT = D.MeetingUT, DockUT = D.DockUT, SectionStartUT = 2300.0,
             };
             GhostPlaybackLogic.LoopUnit unit = Unit(plan: plan);
-            Assert.True(GhostPlaybackLogic.HasCircledAwayFromStart(unit, end + 600.0, 2299.0));
-            Assert.False(GhostPlaybackLogic.HasCircledAwayFromStart(unit, end + 600.0, 2300.0));
+            Assert.True(GhostPlaybackLogic.HasCircledAwayFromStation(unit, end + 600.0, 2299.0));
+            Assert.False(GhostPlaybackLogic.HasCircledAwayFromStation(unit, end + 600.0, 2300.0));
+        }
+
+        // Each leg answers for itself: the way there says nothing about sections beside Station B after
+        // the dock, until the ship circles on its way on.
+        [Fact]
+        public void EachLeg_AsksItsOwnCircling()
+        {
+            LoopStationApproachPlan Plan(double sectionUT, double dockUT, LoopStationApproachPlan next = null) => new LoopStationApproachPlan
+            {
+                Mode = StationApproachMode.TimingOnly, StationPid = 200u, CarrierIndex = 1,
+                RampStartUT = sectionUT - 100.0, MeetingUT = sectionUT, DockUT = dockUT, SectionStartUT = sectionUT, Next = next,
+            };
+            double dockB = P - 200.0;
+            // The wait at P lies after the first dock: only the way on circles.
+            GhostPlaybackLogic.LoopUnit unit = Unit(plan: Plan(dockB - 50.0, dockB, Plan(P + 800.0, P + 900.0)));
+            Assert.False(GhostPlaybackLogic.HasCircledAwayFromStation(unit, begin - 10.0, P - 10.0));
+            Assert.True(GhostPlaybackLogic.HasCircledAwayFromStation(unit, begin + 10.0, P));
+            Assert.True(GhostPlaybackLogic.HasCircledAwayFromStation(unit, end + 700.0, P + 700.0));
+            Assert.False(GhostPlaybackLogic.HasCircledAwayFromStation(unit, end + 850.0, P + 850.0));
+            // The wait at P lies before the first dock: nothing of it on the way on.
+            unit = Unit(plan: Plan(P + 50.0, P + 100.0, Plan(P + 800.0, P + 900.0)));
+            Assert.True(GhostPlaybackLogic.HasCircledAwayFromStation(unit, end + 20.0, P + 20.0));
+            Assert.False(GhostPlaybackLogic.HasCircledAwayFromStation(unit, end + 300.0, P + 300.0));
         }
 
         // ---------------- the map ----------------

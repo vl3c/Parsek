@@ -4605,13 +4605,13 @@ class RealTreeSmokeTests(unittest.TestCase):
         # The Route Trim window (see above) puts the route third (419 -> 399) and the
         # scenario module fourth (399 -> 380).
         self.assertEqual(third["sink"], "ParsekScenario")
-        self.assertEqual(third["sizeBefore"], 443)
-        self.assertEqual(third["sizeAfter"], 420)
+        self.assertEqual(third["sizeBefore"], 444)
+        self.assertEqual(third["sizeAfter"], 421)
         self.assertIn("CommittedListOptimizer", third["droppedReferences"])
         fourth = self.model["knots"][0]["cuts"][3]
         self.assertEqual(fourth["sink"], "Route")
-        self.assertEqual(fourth["sizeBefore"], 420)
-        self.assertEqual(fourth["sizeAfter"], 398)
+        self.assertEqual(fourth["sizeBefore"], 421)
+        self.assertEqual(fourth["sizeAfter"], 399)
         self.assertEqual(
             fourth["droppedReferences"], ["RouteCodec", "RouteDispatchEvaluator", "RouteIds"])
 

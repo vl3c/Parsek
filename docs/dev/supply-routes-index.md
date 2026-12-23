@@ -34,7 +34,8 @@ outside git).
   merged (#3323, #3349, #3351, #3353, #3356; lanes LSD-7, LSD-8, LSD-10 green 2026-12-20); the owner
   ruled the station timing a per-run fallback ladder on 2026-12-19 (as recorded when both stations
   line up, else free extra laps, then a solver near-copy, past about 2 Kerbin days timed to the
-  destination only); Q1 (A to B to C) ruled 2026-12-20: wait docked at B until C lines up. Step 4 (extra laps of a flown coast) built 2026-12-21, lane LSD-11. Every
+  destination only); on 2026-12-23 he replaced it by one method, circling until the station is in place
+  (section on rulings below; built, switched off); Q1 (A to B to C) ruled 2026-12-20: wait docked at B until C lines up. Step 4 (extra laps of a flown coast) built 2026-12-21, lane LSD-11. Every
   remaining step is in 1.0.6 (owner, 2026-12-20); the order is
   `plans/plan-1-0-6-loops-and-routes-sequence.md`. Section B: B1 (LSD-5) green `2026-12-19_1702`, B2
   (LSD-5, LSD-6) and B6 (LSD-10) green 2026-12-20, half of B4 (RVR-26) green 2026-12-22; the other B
@@ -265,6 +266,14 @@ Trim (plan `plan-route-loop-start-choice.md` section 1, R1 to R15):
   orbits, later perhaps a mining wait shrunk to its drill time), which is largely A4 by another
   name; the todo's A4 and C5 point at each other.
 - C6 every item of section B gets a test lane.
+
+Two stations, how the ship is timed (design doc 8.3 and 8.4, plan `plan-route-catch-up-hop.md`):
+
+- 2026-12-23 11:31Z: every route between two stations round one body circles whole laps after it left the real start
+  station until the destination is in place, at most 2% extra fuel. Replaces "lookahead, fly at once" and "+10% or 5 m/s"
+  of 2026-12-19.
+- 2026-12-23 14:00Z: the same rule for routes between planets and moons, built after the same-planet routes.
+- 2026-12-23 13:50Z: one ship at a time per route, except a trip longer than the wait for its window (2026-12-20).
 
 Instant docks (plan `plan-route-instant-docks.md` section 1, O1 to O11):
 
