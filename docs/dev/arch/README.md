@@ -859,7 +859,7 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 433 | 1% | 0% | 1% | 21,899 | 1% | 0% | 0 |
+| RaceCore * | 435 | 1% | 0% | 1% | 22,199 | 1% | 0% | 0 |
 | Core * | 315 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
 | LogIO | 317 | 9% | 5% | 3% | 12,849 | 12% | 8% |  |
 | RaceExport | 103 | 8% | 1% | 7% | 6,288 | 16% | 0% |  |
@@ -867,7 +867,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Missions * | 1,385 | 10% | 4% | 6% | 125,019 | 20% | 4% | 174 |
 | Timeline * | 127 | 9% | 0% | 9% | 9,587 | 25% | 0% | 5 |
 | GameActions | 2,748 | 19% | 9% | 10% | 195,919 | 30% | 16% |  |
-| RaceWorld | 319 | 24% | 17% | 7% | 16,439 | 30% | 20% |  |
+| RaceWorld | 322 | 24% | 16% | 7% | 16,537 | 30% | 20% |  |
 | Logistics | 1,538 | 17% | 6% | 11% | 139,901 | 31% | 10% |  |
 | Recording | 4,584 | 21% | 14% | 7% | 360,688 | 31% | 19% |  |
 | Reaim * | 400 | 9% | 4% | 6% | 27,560 | 32% | 15% | 42 |

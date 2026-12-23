@@ -2903,13 +2903,13 @@
     "ERROR": 1,
     "INFO": 20,
     "VERBOSE": 3,
-    "WARN": 8
+    "WARN": 9
    },
    "modules": {
     "RaceCore": 13,
-    "RaceWorld": 19
+    "RaceWorld": 20
    },
-   "sites": 32
+   "sites": 33
   },
   "ReFlySession": {
    "levels": {
@@ -4370,7 +4370,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12924,
+  "sites": 12925,
   "tags": 372
  }
 }
