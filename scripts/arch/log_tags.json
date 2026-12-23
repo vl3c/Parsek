@@ -1198,6 +1198,15 @@
    },
    "sites": 7
   },
+  "FactCapture": {
+   "levels": {
+    "INFO": 1
+   },
+   "modules": {
+    "Config": 1
+   },
+   "sites": 1
+  },
   "FairingGhostVisual": {
    "helperSites": 5,
    "levels": {
@@ -2796,26 +2805,6 @@
    },
    "sites": 24
   },
-  "RaceExchangeInGame": {
-   "levels": {
-    "INFO": 2
-   },
-   "modules": {
-    "InGameTests": 2
-   },
-   "sites": 2
-  },
-  "RaceExport": {
-   "levels": {
-    "ERROR": 1,
-    "INFO": 2,
-    "VERBOSE": 1
-   },
-   "modules": {
-    "RaceWorld": 4
-   },
-   "sites": 4
-  },
   "RaceLooks": {
    "levels": {
     "WARN": 1
@@ -2838,17 +2827,6 @@
    "levels": {
     "INFO": 2,
     "WARN": 2
-   },
-   "modules": {
-    "RaceWorld": 4
-   },
-   "sites": 4
-  },
-  "RaceSync": {
-   "levels": {
-    "INFO": 1,
-    "VERBOSE": 2,
-    "WARN": 1
    },
    "modules": {
     "RaceWorld": 4
@@ -4304,7 +4282,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12830,
-  "tags": 366
+  "sites": 12821,
+  "tags": 364
  }
 }

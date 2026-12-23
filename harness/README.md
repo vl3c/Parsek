@@ -3618,6 +3618,34 @@ the rest of this section's staging rules do not apply.
 - What KSP left in the folder is snapshotted at KSP exit: see "The race
   shared-folder snapshot" under the produced-save snapshot section.
 
+#### The race overlay (`[fixture.raceOverlay]`, multiplayer T-48)
+
+A campaign fixture carries no race. This block turns the STAGED copy of one into a
+player's race save, so one fixture serves single player and every seat of a race:
+
+```toml
+[fixture.raceOverlay]
+from = "fixtures/race-overlay/<name>"
+slot = 0                                # the seat, 0 to 3
+```
+
+- `stage_fixture` (step 3c, after the injector and the save patches) adds the one
+  `SCENARIO` node of `<name>/slot<N>/race-scenario.cfg` after the save's last scenario
+  and copies `<name>/slot<N>/Race/` to `<save>/Parsek/Race/`. Every other line and file
+  of the save stays as it was, and neither the template nor the overlay is written.
+- The block needs `[fixture.race]`. Any lane with `[fixture.race]` whose staged save has a
+  `Parsek/Race/local.cfg` gets the absolute path of its own `rs/0` over the
+  `${raceShared}` token there, so a save harvested with `--race-folder` needs no overlay.
+- Refused before the game starts (`INVALID(staging)`): a missing overlay or seat, a link
+  in it, a node of another seat or another name, a `local.cfg` without the token or, in a
+  race save staged without an overlay, one that names any other folder, and a template that
+  already is a race save.
+- A chained stage (see "Campaign chains") starts from the race save the previous stage
+  wrote: the overlay is not laid again, and that save must be the declared seat's.
+
+Code: `harness/lib/raceoverlay.py` (pure), `run.stage_race_overlay`. Layout and rules of
+the overlay files: `fixtures/race-overlay/README.md`.
+
 #### Harvesting a race fixture (`--race-folder`, multiplayer T-59)
 
 A flown race lane's folder becomes a committed race fixture through the same
