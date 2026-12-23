@@ -26,3 +26,6 @@
 # The last four pins (split rule version 4 sweeps, one pinned again on 2026-12-22 at 11 s on
 # a GitHub hosted runner) went the same day: the encounter test and the snapshot copies
 # got cheaper (todo SPLIT-RULE-V4-ENCOUNTER-COST).
+# 2026-12-23: over 10 s on GitHub's hosted runner only (11.4 s in the suite, 10.1 s on its own; 3 s on
+# the PC runner): it loads every fixture three times and the fixtures have grown.
+Parsek.Tests.SplitRuleV4Phase0Tests.Phase0_R9_NoRowBoundaryInsideAPredictedTail	11.4
