@@ -54,8 +54,10 @@ namespace Parsek
                 string targetBody = null,
                 IReadOnlyList<string> turnedRiderIds = null,
                 Func<long, double> launchTurnDegreesForWindow = null,
-                bool unturnedLaunchIsAligned = false)
+                bool unturnedLaunchIsAligned = false,
+                double turnedLaunchHoldUT = double.NaN)
             {
+                TurnedLaunchHoldUT = turnedLaunchHoldUT;
                 this.launchTurnDegreesForWindow = launchTurnDegreesForWindow;
                 UnturnedLaunchIsAligned = unturnedLaunchIsAligned;
                 MemberId = memberId;
@@ -80,6 +82,11 @@ namespace Parsek
             /// EXACTLY 0. The formula cannot say so: the displacement's remainder rounds to either
             /// side of a whole day, and a hair under one reads as a launch a day early.</summary>
             internal bool UnturnedLaunchIsAligned { get; }
+
+            /// <summary>The recorded UT a window with a launch turn waits its early launch out at
+            /// (<see cref="Parsek.Reaim.OrbitDepartureTurn.LaunchHoldUT"/>); read only by
+            /// <see cref="LaunchHoldPhasePos"/>. NaN: at the sphere exit.</summary>
+            internal double TurnedLaunchHoldUT { get; }
 
             /// <summary>The landing's target body (the body a turned rider's orbit pieces are
             /// turned on); null when the source names none.</summary>

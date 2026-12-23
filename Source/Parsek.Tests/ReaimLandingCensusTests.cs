@@ -44,6 +44,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            Parsek.Reaim.OrbitDepartureTurn.SwitchOffForTesting = false;
             OptimizerRepeatPassSweepTests.Reset();
             MissionLoopUnitBuilder.SuppressLogging = false;
             RecordingStore.SuppressLogging = false;
@@ -202,11 +203,14 @@ namespace Parsek.Tests
         /// delivery clock, the Tracking Station sample, the loop falls, the Missions T- and the first
         /// launch instant) reads the same bits it read before the source was plumbed through. The
         /// pinned digest was computed by this cell, less its two reads of the source, on the parent
-        /// commit (origin/main 98a302537), with every reading rounded to the millisecond.
+        /// commit (origin/main 98a302537), with every reading rounded to the millisecond. The
+        /// departure turn, which gives its own units a source, is off here: DepartureTurnClockTests
+        /// holds those units against the same readings.
         /// </summary>
         [Fact]
         public void EveryCommittedLoopUnit_ClockReadings_AreByteIdenticalWithTheTurnPlumbing()
         {
+            Parsek.Reaim.OrbitDepartureTurn.SwitchOffForTesting = true;
             // Bank 0: every other unit. Bank 1: the flights that start at a moon, so a change made for
             // them (plan-reaim-moon-launch.md) shows on its own and cannot hide one to the rest.
             var digests = new[] { 14695981039346656037UL, 14695981039346656037UL };

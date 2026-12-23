@@ -59,6 +59,7 @@ namespace Parsek.Tests
         {
             internal string Name;
             internal double IncDeg, Soi, Mu;
+            internal OrbitSegment Elements;
             internal BallisticExtrapolator.TwoBodyOrbit Orbit;
 
             internal Planet(string name, double sma, double ecc, double incDeg, double lanDeg,
@@ -71,6 +72,7 @@ namespace Parsek.Tests
                     longitudeOfAscendingNode = lanDeg, argumentOfPeriapsis = argPeDeg,
                     meanAnomalyAtEpoch = mna, epoch = 0.0,
                 };
+                Elements = seg;
                 Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(seg, SunMu, out Orbit));
             }
 
@@ -115,7 +117,20 @@ namespace Parsek.Tests
                 { "Dres", 34800.0 }, { "Jool", 36000.0 }, { "Eeloo", 19460.0 },
             };
             public double RotationPeriod(string b) => Rot.TryGetValue(b ?? "", out double p) ? p : inner.RotationPeriod(b);
-            public double OrbitPeriod(string b) => inner.OrbitPeriod(b);
+            // The planets' years as Orbit.period has them, 2 pi sqrt(a^3 / GM). The inner table rounds Kerbin's
+            // to 9203545 s, which puts a loop anchor 1 to 2 s after the one the game logs; a test that holds a
+            // lane's own numbers asks for these.
+            private static readonly Dictionary<string, double> GameYears = new Dictionary<string, double>
+            {
+                { "Moho", 2215754.219684322 }, { "Eve", 5657995.146483038 }, { "Kerbin", 9203544.617501417 },
+                { "Duna", 17315400.142569777 }, { "Dres", 47893063.1385932 }, { "Jool", 104661432.10798863 },
+                { "Eeloo", 156992048.3973586 },
+            };
+            private readonly bool gameYears;
+            internal RotatingStockBodies(bool gameYears = false) { this.gameYears = gameYears; }
+
+            public double OrbitPeriod(string b)
+                => gameYears && GameYears.TryGetValue(b ?? "", out double p) ? p : inner.OrbitPeriod(b);
             public string ReferenceBodyName(string b) => inner.ReferenceBodyName(b);
             public double SoiRadius(string b) => inner.SoiRadius(b);
             public double OrbitalVelocity(string b) => inner.OrbitalVelocity(b);
@@ -141,11 +156,15 @@ namespace Parsek.Tests
         /// <paramref name="mutate"/>, when given, edits the committed list the builder reads
         /// before the build. <paramref name="bodies"/>, when given, replaces the stock rotating
         /// bodies (a test that needs a live station passes one that answers its vessel orbit).</summary>
+        // optimized: through the save's own optimizer pass, as the game loads it. A flight it cuts plays its
+        // transfer from a new row with a new id, which a pin on the stored id would never match.
         internal static LoadedUnit BuildUnit(string fixture, Action<List<Recording>> mutate = null,
-            IBodyInfo bodies = null)
+            IBodyInfo bodies = null, bool optimized = false)
         {
             OptimizerRepeatPassSweepTests.Reset();
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
+            if (optimized)
+                CommittedListOptimizer.RunOptimizationPass();
             List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
             Assert.NotEmpty(trees);
             var committed = RecordingStore.CommittedRecordings.ToList();
@@ -185,7 +204,7 @@ namespace Parsek.Tests
             internal OrbitArrivalTurn.ShellResult Shell;
             internal double ArrivalGapMeters = double.NaN;
             internal string CentreTilt;
-            internal BallisticExtrapolator.TwoBodyOrbit Conic; // the turned window's shell conic
+            internal BallisticExtrapolator.TwoBodyOrbit Conic; // the turned window's shell conic, its second arc when folded
         }
 
         // Candidate 0 of the centre synthesis: the synthesizer's guard chain on the centre conic.
@@ -240,8 +259,12 @@ namespace Parsek.Tests
             return false;
         }
 
+        /// <summary>One window through the product's own solve. <paramref name="fold"/> defaults to one
+        /// arc, today's look; a test of what playback draws passes
+        /// <see cref="OrbitArrivalTurn.ShippedFoldPolicy"/>.</summary>
         internal static WindowOutcome SolveWindow(ReaimMissionPlan plan, Planet k, Planet t,
-            long window, double dep, double tof, bool requireCentreCandidate = true)
+            long window, double dep, double tof, bool requireCentreCandidate = true,
+            TransferFoldPolicy fold = TransferFoldPolicy.Never)
         {
             var o = new WindowOutcome { Window = window, DepartureUT = dep, ArrivalUT = dep + tof };
             bool prograde = !(plan.HeliocentricLeg.inclination > 90.0);
@@ -253,6 +276,8 @@ namespace Parsek.Tests
             OrbitSegment leg = plan.ArrivalLeg;
             Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(leg, t.Mu, out var legOrbit));
             legOrbit.GetStateAtUT(plan.RecordedArrivalUT, out Vector3d ep, out Vector3d ev);
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(plan.ParkingOrbit, k.Mu, out var escape));
+            escape.GetStateAtUT(plan.RecordedSoiExitUT, out _, out Vector3d xv);
             double arr = dep + tof;
             k.State(dep, out Vector3d r1, out Vector3d vK);
             t.State(arr, out Vector3d rT, out Vector3d vT);
@@ -264,6 +289,7 @@ namespace Parsek.Tests
                 EntryPos = ep.xzy, EntryVel = ev.xzy,
                 TargetPositionAtUT = t.Pos, Solver = UvLambertTransferSolver.Default,
                 CentreTiltRepinned = o.CentreTilt == "Fire",
+                ExitVel = xv.xzy, Fold = fold,
             };
             o.Shell = OrbitArrivalTurn.SolveShell(inputs);
             o.Reason = o.Shell.Turned ? null : o.Shell.Reason;
@@ -274,6 +300,13 @@ namespace Parsek.Tests
                 Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(turned, t.Mu, out var tOrbit));
                 Vector3d chainStart = rT + tOrbit.GetPositionAtUT(plan.RecordedArrivalUT).xzy;
                 Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(r1.xzy, o.Shell.V1.xzy, SunMu, dep, out var conic));
+                if (o.Shell.Folded)
+                {
+                    // The first arc ends where the second starts.
+                    Assert.True((conic.GetPositionAtUT(o.Shell.FoldUT).xzy - o.Shell.HingePos).magnitude < 1.0e4);
+                    Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreate(
+                        o.Shell.HingePos.xzy, o.Shell.HingeVelOut.xzy, SunMu, o.Shell.FoldUT, out conic));
+                }
                 o.Conic = conic;
                 o.ArrivalGapMeters = (conic.GetPositionAtUT(arr).xzy - chainStart).magnitude;
             }

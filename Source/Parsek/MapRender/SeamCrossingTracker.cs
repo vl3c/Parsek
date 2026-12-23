@@ -62,6 +62,13 @@ namespace Parsek.MapRender
         internal const string WhyNoGeometry = "no-geometry";
         internal const string WhyOrbitClock = "orbit-clock-unknown";
 
+        /// <summary>How far apart (metres) the two arcs of a re-aimed transfer may be at the instant one
+        /// hands over to the other: they are solved to meet there, within some 13 m on the stock planets.
+        /// Under a thousandth of the map's icon-jump floor.</summary>
+        internal const double JoinToleranceMeters = 1000.0;
+
+        internal const string VerdictGap = "gap";
+
         /// <summary>One ghost on one frame.</summary>
         internal struct Sample
         {
@@ -117,6 +124,20 @@ namespace Parsek.MapRender
             /// <summary>The recording the ghost was last drawn in on its own leg, when it is another
             /// one than <see cref="RecId"/>.</summary>
             internal string FromRecId;
+        }
+
+        /// <summary>One hand-over between two built arcs around the same body (the mid-course bend of a
+        /// re-aimed transfer). Not a body change, so it is in none of the crossing counts.</summary>
+        internal struct Join
+        {
+            internal uint Pid;
+            internal string RecId;
+            internal string Cycle;
+            internal string Body;
+            internal string Verdict;
+            internal double GapMeters;
+            internal double RecordedUT;
+            internal double Shift;
         }
 
         internal interface IGeometry
@@ -177,6 +198,7 @@ namespace Parsek.MapRender
         // the vessel's next recording, may go on with one.
         private readonly List<GhostTrack> gone = new List<GhostTrack>();
         private readonly List<uint> pidScratch = new List<uint>();
+        private Join? join;
         private readonly SortedDictionary<string, int> unmeasuredByWhy =
             new SortedDictionary<string, int>(StringComparer.Ordinal);
 
@@ -218,6 +240,7 @@ namespace Parsek.MapRender
         /// <paramref name="output"/>.</summary>
         internal void Observe(in Sample sample, List<Crossing> output)
         {
+            join = null;
             if (!IsFinite(sample.HeadUT) || !IsFinite(sample.Shift))
                 return;
             Sample s = sample;
@@ -416,6 +439,8 @@ namespace Parsek.MapRender
             bool readable = s.Seed.HasValue
                 ? TryReadShift(s.Seed.Value, s, out s.ReadShift)
                 : TryReadShift(st.Legs, s, out s.ReadShift);
+            if (readable)
+                MeasureJoin(st, s);
             int at = st.Leg;
             while (at >= 0 && at < st.Legs.Count && !SameName(st.Legs[at].bodyName, s.Conic.bodyName))
                 at++;
@@ -436,6 +461,47 @@ namespace Parsek.MapRender
                 CountUnmeasured(st, s, at, WhySeveralSeams, output);
             }
             Arrive(st, s, at, readable);
+        }
+
+        // The orbit went on from one built arc to the next around the same body: how far apart are the two
+        // DRAWN orbits at the instant one ends and the other starts? Both are read inside their own arc, so
+        // a clock jump over that instant measures it as well as a flight through it. A recorded piece on
+        // either side is not one: the recording's own seams are not solved to meet.
+        private void MeasureJoin(GhostTrack st, in Sample s)
+        {
+            if (st.DrawnLeg < 0 || !st.Drawn.Seed.HasValue || !s.Seed.HasValue)
+                return;
+            OrbitSegment from = st.Drawn.Seed.Value, to = s.Seed.Value;
+            if (!SameName(from.bodyName, to.bodyName) || Math.Abs(from.endUT - to.startUT) > 1e-3
+                || SameOrbit(from, to) || IsRecordedLeg(st.Legs, from) || IsRecordedLeg(st.Legs, to))
+                return;
+            var j = new Join
+            {
+                Pid = st.Pid, RecId = st.RecId, Cycle = s.Cycle, Body = to.bodyName,
+                RecordedUT = to.startUT, Shift = s.Shift, GapMeters = double.NaN, Verdict = VerdictUnmeasured,
+            };
+            if (geometry.TryGapMeters(st.Drawn.Conic, to.startUT + st.Drawn.ReadShift,
+                    s.Conic, to.startUT + s.ReadShift, to.startUT + s.Shift, out double gap) && IsFinite(gap))
+            {
+                j.GapMeters = gap;
+                j.Verdict = gap <= JoinToleranceMeters ? VerdictClean : VerdictGap;
+            }
+            join = j;
+        }
+
+        private static bool IsRecordedLeg(List<OrbitSegment> legs, in OrbitSegment orbit)
+        {
+            for (int i = 0; i < legs.Count; i++)
+                if (SameOrbit(legs[i], orbit))
+                    return true;
+            return false;
+        }
+
+        /// <summary>The arc hand-over the last <see cref="Observe"/> saw, if any.</summary>
+        internal bool TryGetJoin(out Join seen)
+        {
+            seen = join.GetValueOrDefault();
+            return join.HasValue;
         }
 
         private static void Arrive(GhostTrack st, in Sample s, int at, bool onOwnLeg)
@@ -477,9 +543,15 @@ namespace Parsek.MapRender
             bool useFrom = Usable(fromSoi) && (!Usable(toSoi) || fromSoi <= toSoi);
             c.SoiBody = useFrom ? c.FromBody : c.ToBody;
             c.SoiMeters = useFrom ? fromSoi : toSoi;
+            // One live instant for both sides. They differ where the clock waited between the two frames
+            // (a landing waits on the first instant of its planet's leg while the planet moves on). The orbit
+            // around the outer body is a place in space at the live instant of its own frame; the other one
+            // rides with its body, so that body is taken where it was then. A ship that waits on the outer
+            // orbit has been left behind by then, and reads the jump it is about to make.
+            c.Shift = useFrom ? s.Shift : st.Drawn.Shift;
             if (!Usable(c.SoiMeters)
                 || !geometry.TryGapMeters(st.Drawn.Conic, recordedUT + st.Drawn.ReadShift,
-                    s.Conic, recordedUT + s.ReadShift, recordedUT + s.Shift, out c.GapMeters)
+                    s.Conic, recordedUT + s.ReadShift, recordedUT + c.Shift, out c.GapMeters)
                 || !IsFinite(c.GapMeters))
             {
                 c.Verdict = VerdictUnmeasured;
@@ -654,6 +726,14 @@ namespace Parsek.MapRender
                 sb.Append(" fromRecId=").Append(c.FromRecId);
             return sb.ToString();
         }
+
+        /// <summary>One line per hand-over between two built arcs.</summary>
+        internal static string FormatJoin(in Join j) =>
+            "seam-join pid=" + j.Pid.ToString(CultureInfo.InvariantCulture)
+            + " recId=" + (j.RecId ?? "(null)") + " cycle=" + (j.Cycle ?? "(null)")
+            + " body=" + (j.Body ?? "(null)") + " verdict=" + j.Verdict
+            + " gap=" + Num(j.GapMeters, "F0") + "m tol=" + Num(JoinToleranceMeters, "F0")
+            + "m recordedUT=" + Num(j.RecordedUT, "F1") + " liveUT=" + Num(j.RecordedUT + j.Shift, "F1");
 
         /// <summary>The running count since the scene was entered.</summary>
         internal string FormatCensus()

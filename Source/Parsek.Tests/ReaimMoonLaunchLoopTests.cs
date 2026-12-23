@@ -89,7 +89,7 @@ namespace Parsek.Tests
                 AssertClock(unit, launchUT + compressedSpan - 1.0, unit.SpanEndUT - 1.0, k);
                 // And the transfer drawn all the way is this window's.
                 foreach (double ut in new[] { launchUT + 1e-3, exitUT, departureUT, launchUT + compressedSpan - 1.0 })
-                    Assert.Equal(k, GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, ut));
+                    Assert.Equal(k, GhostPlaybackLogic.ResolveReaimWindow(unit, ut));
 
                 // One launch per window: parked at the end from the arrival until the next launch.
                 double nextUT = unit.PhaseAnchorForCycle(k + 1) + (k + 1) * unit.CadenceSeconds;

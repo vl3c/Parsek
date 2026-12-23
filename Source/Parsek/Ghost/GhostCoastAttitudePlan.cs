@@ -203,7 +203,7 @@ namespace Parsek
             if (traj == null)
                 return plan;
 
-            List<TrackSection> sections = traj.TrackSections;
+            List<TrackSection> sections = Reaim.ReaimedTrajectory.SampledSectionsOf(traj);
             if (sections != null && sections.Count > 0)
             {
                 for (int i = 0; i < sections.Count; i++)

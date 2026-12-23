@@ -209,6 +209,57 @@ namespace Parsek.Tests
             Row(null, c => c.Probe.TrackSections.Insert(0, Frames(ReferenceFrame.Absolute, "Kerbin", 440.0, 450.0)));
         }
 
+        // catches: a wait with something the planet carries still to play after it, and a unit admitted with
+        // no orbit left to wait on. Times are before the exit.
+        [Fact]
+        public void DataInTheLastMinute_MovesTheWaitAfterIt_OrDeclines()
+        {
+            void Waits(double before, Action<Case> change)
+            {
+                var c = new Case();
+                change(c);
+                Assert.Null(c.Decide());
+                Assert.Equal(Exit - before, OrbitDepartureTurn.LaunchHoldUT(c.In, out _), 6);
+            }
+            void Burn(Case c, double from, double to)
+            {
+                OrbitSegment after = Seg("Kerbin", Exit - to, Exit);
+                after.semiMajorAxis += 50000.0; // another orbit, so the samples between are drawn
+                c.Transfer.OrbitSegments[1] = Seg("Kerbin", 420.0, Exit - from);
+                c.Transfer.OrbitSegments.Insert(2, after);
+                c.Transfer.TrackSections[2] = Checkpoint("Kerbin", 420.0, Exit - from);
+                c.Transfer.TrackSections.Insert(3, Frames(ReferenceFrame.Absolute, "Kerbin", Exit - from, Exit - to));
+                c.Transfer.TrackSections.Insert(4, Checkpoint("Kerbin", Exit - to, Exit));
+            }
+            Waits(60.0, c => { });
+            Waits(60.0, c => Burn(c, 200.0, 61.0));
+            Waits(34.0, c => Burn(c, 50.0, 35.0));
+            Waits(19.0, c => Burn(c, 31.8, 20.0));
+            Waits(1.0, c => Burn(c, 31.8, 2.0));
+            Row("no-coast-before-exit", c => Burn(c, 31.8, 1.9), "tm");
+            // The same samples between two pieces of ONE orbit are never drawn: the orbit covers them.
+            Waits(60.0, c =>
+            {
+                Burn(c, 31.8, 30.0);
+                c.Transfer.OrbitSegments[2] = Seg("Kerbin", Exit - 30.0, Exit);
+            });
+            // Two touching orbits leave no hole.
+            Waits(60.0, c => Burn(c, 20.0, 20.0));
+            // Any vessel's data counts: a probe down on the ground, a stage hitting it, points alone.
+            Waits(9.0, c => c.Probe.TrackSections.Insert(0, Frames(ReferenceFrame.Absolute, "Kerbin", 440.0, Exit - 10.0)));
+            Waits(4.0, c => c.Stage.OrbitSegments[1] = Seg("Kerbin", 80.0, Exit - 5.0, predicted: true));
+            Waits(7.0, c =>
+            {
+                c.Probe.TrackSections.Clear();
+                c.Probe.OrbitSegments.Clear();
+                c.Probe.Points.Add(Pt("Kerbin", Exit - 8.0));
+            });
+            Row("no-coast-before-exit", c => c.Probe.TrackSections.Insert(0,
+                Frames(ReferenceFrame.Absolute, "Kerbin", 440.0, Exit)), "probe");
+            // Not at the launch planet.
+            Waits(60.0, c => c.Probe.TrackSections.Insert(0, Frames(ReferenceFrame.Absolute, "Duna", 440.0, Exit - 10.0)));
+        }
+
         [Fact]
         public void DockUndockOrStationAtTheLaunchPlanet_DeclinesLaunchStation()
         {
@@ -277,7 +328,9 @@ namespace Parsek.Tests
             c.In.HasLaunchStation = true;
             c.Probe.LoopAnchorVesselId = 42u;
             c.In.LaunchDaySeconds = 0.0;
+            c.In.LaunchOrbitOnly = true;
             c.In.RecordedSoiExitUT = double.NaN;
+            c.Probe.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Kerbin", 990.0, Exit));
             c.Probe.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Kerbin", 2000.0, 2100.0));
             c.Transfer.TrackSections.Add(Frames(ReferenceFrame.Relative, "Kerbin", 460.0, 500.0, "probe"));
             c.Stage.LoopSyncParentIdx = -1;
@@ -291,8 +344,10 @@ namespace Parsek.Tests
                 ("launch-station", () => c.In.HasLaunchStation = false),
                 ("loop-anchor", () => c.Probe.LoopAnchorVesselId = 0u),
                 ("launch-day", () => c.In.LaunchDaySeconds = KerbinDay),
+                ("launch-orbit-only", () => c.In.LaunchOrbitOnly = false),
                 ("exit-state", () => c.In.RecordedSoiExitUT = Exit),
-                ("launch-data-after-exit", () => c.Probe.TrackSections.RemoveAt(1)),
+                ("launch-data-after-exit", () => c.Probe.TrackSections.RemoveAt(2)),
+                ("no-coast-before-exit", () => c.Probe.TrackSections.RemoveAt(1)),
                 ("piece-not-turnable", () => c.Transfer.TrackSections.RemoveAt(4)),
                 ("debris-not-turnable", () => c.Stage.LoopSyncParentIdx = 0),
                 ("fall-past-span", () => c.In.FallsPastSpan = false),
@@ -319,7 +374,9 @@ namespace Parsek.Tests
             plan.DepartureTurnDecline = null;
             plan.DepartureTurnEligible = true;
             ulong eligible = ReaimWindowDigest.Compute(null, plan, sched);
-            Assert.Equal(3, new HashSet<ulong> { none, declined, eligible }.Count);
+            plan.DepartureTurnHoldUT = 940.0;
+            ulong waits = ReaimWindowDigest.Compute(null, plan, sched);
+            Assert.Equal(4, new HashSet<ulong> { none, declined, eligible, waits }.Count);
         }
 
         private static readonly string[] Census =
@@ -351,6 +408,10 @@ namespace Parsek.Tests
             "moho-orbit-recorded da917056 ELIGIBLE",
             "mun-duna-recorded 8ce4f418 launch-moon", // straight from the Mun
         };
+
+        /// <summary>The committed fixtures with a mission whose departures may turn.</summary>
+        internal static IEnumerable<string> EligibleFixtures()
+            => Census.Where(r => r.EndsWith(" ELIGIBLE", StringComparison.Ordinal)).Select(r => r.Split(' ')[0]).Distinct();
 
         /// <summary>
         /// Every re-aimed unit the committed fixtures build, with its departure turn decision and the

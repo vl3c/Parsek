@@ -427,11 +427,11 @@ namespace Parsek.Tests
             // The member's hide and render paths spare the fall copies while they live (the
             // out-of-window hide, the station approach hide and the pre-activation hide).
             string member = Body(src, "void UpdateUnitMemberKsc(", "void UpdateUnitMemberFallScheduleKsc(");
-            Assert.Equal(3, CountOf(member, "DestroyUnitMemberKscGhostIfActive(i, rec, keepFallCopies)"));
-            Assert.Contains("if (!keepFallCopies)\n                DestroyAllKscOverlapGhosts(i);",
+            Assert.Equal(3, CountOf(member, "DestroyUnitMemberKscGhostIfActive(i, rec, keepOverlapCopies)"));
+            Assert.Contains("if (!keepOverlapCopies)\n                DestroyAllKscOverlapGhosts(i);",
                 member.Replace("\r\n", "\n"));
             string hide = Body(src, "void DestroyUnitMemberKscGhostIfActive(", "void LogUnitTransitionKscIfChanged(");
-            Assert.Contains("if (!keepFallCopies)", hide);
+            Assert.Contains("if (!keepOverlapCopies)", hide);
 
             // Every KSC overlap copy reads the flight engine's copy clock (fall clock included).
             string copies = Body(src, "void UpdateKscOverlapCopies(", "bool PositionGhostAtLoopEndpoint(");

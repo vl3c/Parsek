@@ -165,6 +165,44 @@ namespace Parsek.Tests.MapRender
             Assert.Equal((200.0 + 1049, 200.0 + 1050), Assert.Single(geometry.ReadAt));
         }
 
+        // A wait next to a change: the inner body is taken at the live instant of the frame on the outer orbit,
+        // the only side with a place of its own in space.
+        [Fact]
+        public void AWaitOnThePlanetAfterTheEntry_ReadsThePlanetAtTheEntry()
+        {
+            List<OrbitSegment> legs = FlyBy();
+            See(At(449, legs[1], legs, shift: 1000));
+            See(At(450, legs[2], legs, shift: 1400)); // 400 s into the wait on the first frame of it
+
+            Crossing c = Assert.Single(found);
+            Assert.Equal(1450.0, geometry.BodiesAt);
+            Assert.Equal((450.0 + 1000, 450.0 + 1400), Assert.Single(geometry.ReadAt));
+            Assert.Contains(" recordedUT=450.0 liveUT=1450.0 ", SeamCrossingTracker.FormatCrossing(c));
+        }
+
+        [Fact]
+        public void AWaitOnTheSunSideOfTheEntry_ReadsThePlanetAtTheEndOfTheWait()
+        {
+            List<OrbitSegment> legs = FlyBy();
+            foreach (double shift in new[] { 1000.0, 1200, 1399 })
+                See(At(449.9, legs[1], legs, shift: shift));
+            See(At(451, legs[2], legs, shift: 1400));
+
+            Assert.Single(found);
+            Assert.Equal(450.0 + 1399, geometry.BodiesAt);
+        }
+
+        [Fact]
+        public void AWaitBeforeTheExit_ReadsThePlanetWhereTheShipLeavesIt()
+        {
+            List<OrbitSegment> legs = FlyBy();
+            See(At(199, legs[0], legs, shift: 1000));
+            See(At(201, legs[1], legs, shift: 1400));
+
+            Assert.Single(found);
+            Assert.Equal(200.0 + 1400, geometry.BodiesAt);
+        }
+
         [Fact]
         public void APhaseLockedResidual_IsNeitherCleanNorAJump()
         {
