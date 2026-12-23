@@ -123,10 +123,18 @@ namespace Parsek
             new SaveFormatInfo("mission-selection", "MISSION/selectionSchemaGeneration", 1,
                 Mission.CurrentSelectionSchemaGeneration);
 
+        // The race formats' constants live in RaceFormat, which this module may not name, so the
+        // values are repeated here; RaceFormatPinTests holds them equal.
+        internal static readonly SaveFormatInfo RaceMarkFormat =
+            new SaveFormatInfo("race-link", "ParsekRaceScenario/raceLinkFormat", 1, 1);
+        internal static readonly SaveFormatInfo RaceExchangeFormat =
+            new SaveFormatInfo("race-exchange", "race.cfg and player.cfg raceFormat", 1, 1);
+
         internal static readonly IReadOnlyList<SaveFormatInfo> All = new[]
         {
             Save, RecordingFormat, RecordingSchemaGeneration, TreeFormat, TrajectoryBinary, Snapshot,
             Ledger, GameStateStoreFormat, Milestones, MissionSelection,
+            RaceMarkFormat, RaceExchangeFormat,
         };
 
         // Upgrade steps per format name, ordered by From; a format bump adds its step here in

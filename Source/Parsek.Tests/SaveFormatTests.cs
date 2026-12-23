@@ -111,7 +111,10 @@ namespace Parsek.Tests
             Assert.Equal(1, baselines["game-state-store"]);
             Assert.Equal(1, baselines["milestones"]);
             Assert.Equal(1, baselines["mission-selection"]);
-            Assert.Equal(10, SaveFormat.All.Count);
+            // The race formats began after 1.0; RaceFormatPinTests pins their Current.
+            Assert.Equal(1, baselines["race-link"]);
+            Assert.Equal(1, baselines["race-exchange"]);
+            Assert.Equal(12, SaveFormat.All.Count);
             Assert.Equal(SaveFormat.All.Count, SaveFormat.All.Select(f => f.Name).Distinct().Count());
         }
 

@@ -64,8 +64,13 @@ namespace Parsek.Logistics
         /// <summary>Ordered stops along the route (v1: exactly one).</summary>
         public List<RouteStop> Stops = new List<RouteStop>();
 
-        /// <summary>True = the cargo comes from the Space Center (free, no origin vessel to debit).</summary>
+        /// <summary>True = the cargo comes from the Space Center or another launch site, on any
+        /// body (free, no origin vessel to debit).</summary>
         public bool IsKscOrigin;
+
+        /// <summary>The launch site's name when <see cref="IsKscOrigin"/> is true and the site is
+        /// not on the home world; null otherwise, and the origin then reads "KSC".</summary>
+        public string OriginSiteName;
 
         /// <summary>
         /// True = the route's cargo was HARVESTED en route (M2, plan D7): the
@@ -373,19 +378,6 @@ namespace Parsek.Logistics
         public HashSet<string> ExcludedIntervalKeys = new HashSet<string>();
 
         /// <summary>
-        /// (M-MIS-9-R1) Recording ids of EVERY recording in the source tree at
-        /// route creation, captured by <c>RouteBuilder.BuildRoute</c> and
-        /// persisted by <see cref="RouteCodec"/>. This is the creation-time
-        /// known-recording union: it contains the post-undock legs while
-        /// post-creation branches (re-fly forks, switch-fly continuations)
-        /// mint NEW ids outside it. It is a creation-time fact that cannot be
-        /// re-derived from the tree later; nothing reads it at runtime today.
-        /// Empty set = no snapshot (degenerate or pre-field route).
-        /// </summary>
-        public HashSet<string> CreationTreeRecordingIds =
-            new HashSet<string>(StringComparer.Ordinal);
-
-        /// <summary>
         /// Runtime-only cache (M-MIS-9; NOT serialized, <see cref="RouteCodec"/>
         /// untouched) of composition-interval keys auto-excluded by
         /// <see cref="RouteBackingMission.BuildMission"/> against post-creation
@@ -645,6 +637,13 @@ namespace Parsek.Logistics
         internal bool HasBackingClock =>
             !double.IsNaN(BackingCadenceSeconds) && BackingCadenceSeconds > 0.0
             && !double.IsNaN(BackingPhaseAnchorUT);
+
+        /// <summary>True once a scheduled tick looked for cursors parked at the old launch cap
+        /// (<c>RouteOrchestrator.ReleaseCursorsParkedAtOldLaunchCap</c>). Never saved: only a save
+        /// can bring a parked cursor in, so a load starts it false and
+        /// <c>RouteLoadReconcile.RestoreLoopPositionFromSave</c> clears it with the cursors it
+        /// copies.</summary>
+        internal bool OldLaunchCapChecked;
 
         /// <summary>Forgets the stored cursor clock (the cursors were reset and count no clock).</summary>
         internal void ClearBackingClock()

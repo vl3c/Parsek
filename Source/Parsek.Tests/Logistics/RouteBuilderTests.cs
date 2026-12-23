@@ -286,6 +286,7 @@ namespace Parsek.Tests.Logistics
             Assert.True(outcome.Route.IsKscOrigin);
             Assert.Equal("Kerbin", outcome.Route.Origin.BodyName);
             Assert.Equal(0u, outcome.Route.Origin.VesselPersistentId);
+            Assert.Null(outcome.Route.OriginSiteName);
         }
 
         [Fact]
@@ -306,6 +307,33 @@ namespace Parsek.Tests.Logistics
             Assert.True(outcome.Route.IsKscOrigin);
             Assert.Equal("Gael", outcome.Route.Origin.BodyName);
             Assert.Equal(0u, outcome.Route.Origin.VesselPersistentId);
+        }
+
+        [Theory]
+        [InlineData("Mun Pad", true)]
+        // The KSC pad's name on a Mun start is a leftover of an earlier launch: no free source.
+        [InlineData("LaunchPad", false)]
+        public void Build_LaunchFromASiteOnAnotherWorld_IsAFreeOrigin_NamedByTheSite(string site, bool accepted)
+        {
+            // Owner ruling 2026-12-16: a launch site on another world is a free source of cargo.
+            Recording source = MakeKscSource();
+            source.StartBodyName = "Mun";
+            source.LaunchSiteName = site;
+            RouteAnalysisResult analysis = EligibleAnalysisFromSource(source);
+
+            RouteBuilder.RouteBuildOutcome outcome =
+                RouteBuilder.BuildRoute(analysis, null, Inputs(), Game.Modes.CAREER);
+
+            if (!accepted)
+            {
+                Assert.Null(outcome.Route);
+                Assert.Equal("endpoint-missing", outcome.RejectReason);
+                return;
+            }
+            Assert.True(outcome.Route.IsKscOrigin);
+            Assert.Equal("Mun", outcome.Route.Origin.BodyName);
+            Assert.Equal(0u, outcome.Route.Origin.VesselPersistentId);
+            Assert.Equal(site, outcome.Route.OriginSiteName);
         }
 
         [Fact]
@@ -1648,51 +1676,6 @@ namespace Parsek.Tests.Logistics
                 ChildRecordingIds = new List<string> { "survivor" }
             });
             return tree;
-        }
-
-        // (M-MIS-9-R1) The creation-time tree snapshot scoping the recovery
-        // credit. It must capture the WHOLE tree, including the post-undock
-        // survivor leg that is NOT a route member (gotcha G1: that leg carries
-        // the fly-home-and-recover rows).
-        [Fact]
-        public void BuildRoute_CapturesCreationTreeSnapshot_WholeTree_IncludingPostUndockLeg()
-        {
-            RecordingTree tree = MakeMultiLegTree(out Recording windowChild);
-            RouteAnalysisResult analysis = EligibleAnalysisFromSource(windowChild);
-
-            RouteBuilder.RouteBuildOutcome outcome = RouteBuilder.BuildRoute(
-                analysis, tree, Inputs(interval: 2000.0), Game.Modes.SANDBOX);
-
-            Assert.NotNull(outcome.Route);
-            Assert.Equal(3, outcome.Route.CreationTreeRecordingIds.Count);
-            Assert.Contains("launch-root", outcome.Route.CreationTreeRecordingIds);
-            Assert.Contains("docked-child", outcome.Route.CreationTreeRecordingIds);
-            // The post-undock leg is NOT in RecordingIds but MUST be in the snapshot.
-            Assert.Contains("survivor", outcome.Route.CreationTreeRecordingIds);
-            Assert.DoesNotContain("survivor", outcome.Route.RecordingIds);
-            Assert.Contains(logLines, l => l.Contains("[Route]")
-                && l.Contains("Built route") && l.Contains("creationTreeRecordings=3"));
-        }
-
-        // (M-MIS-9-R1) The defensive null-tree path (production dialog and
-        // candidate sources always pass a committed tree) must leave the
-        // snapshot EMPTY so the run-cost resolver fails open to the whole
-        // current tree. A member-id fallback would exclude the post-undock
-        // recover leg if the route's tree id resolved later (the G1
-        // silent-zero regression this fix exists to avoid).
-        [Fact]
-        public void BuildRoute_NullTree_CreationSnapshotStaysEmpty_FailOpen()
-        {
-            Recording source = MakeKscSource();
-            RouteAnalysisResult analysis = EligibleAnalysisFromSource(source);
-
-            RouteBuilder.RouteBuildOutcome outcome = RouteBuilder.BuildRoute(
-                analysis, null, Inputs(), Game.Modes.SANDBOX);
-
-            Assert.NotNull(outcome.Route);
-            Assert.Empty(outcome.Route.CreationTreeRecordingIds);
-            Assert.Contains(logLines, l => l.Contains("[Route]")
-                && l.Contains("Built route") && l.Contains("creationTreeRecordings=0"));
         }
 
         [Fact]

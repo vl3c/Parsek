@@ -1,7 +1,8 @@
 # Plan: which popular part mods to support next (todo PART-MOD-SUPPORT-PRIORITY)
 
 Status: PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later").
-RESUMED by the owner 2026-12-21 for ranks 1, 4 (DMagic) and 5. Rank 3 (RealChute) built
+RESUMED by the owner 2026-12-21 for ranks 1, 4 (DMagic) and 5, and 2026-12-22 for rank 7,
+built that day (todo KPBS-BASE-MODULES). Rank 3 (RealChute) built
 2026-12-20; ranks 1 and 5 built 2026-12-22 with the test install of section 6 (`modded-parts`) and its
 parity lanes, and DMagic of rank 4 the same day, none flown; the rest not built. The ranking below is the owner's order of 2026-12-16 (13:46Z to 13:56Z);
 the per-mod gaps are read from Parsek's code and notes plus the mods' public pages, and are
@@ -61,12 +62,15 @@ Downloads are CKAN lifetime totals (section 6).
 | 4 | DMagic Orbital Science, Station Science | 0.76M / 0.19M + 0.14M | DMagic built and flown green 2026-12-22; Station Science deploys not replayed, its science pay path unchecked | Small to medium |
 | 5 | Near Future family and Nertea's other packs (Kerbal Atomics, Cryo Engines and Tanks, Station Parts Expansion Redux, SystemHeat) | 0.46M to 1.51M each | Built 2026-12-22 (habitats, centrifuges, curved panels, radiator glow, engine shrouds, propellers, reactor panels, cabin light) and flown green; gaps in the compatibility notes | Medium |
 | 6 | Spaceplane and rocket part packs (Mk2 and Mk3 Expansion, OPT, AirplanePlus, Mk IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra) | 0.23M to 0.51M each | Probably fine: stock modules plus B9 and Waterfall; to measure | Small, measure only |
-| 7 | Kerbal Planetary Base Systems | 0.95M | Base modules replay folded or as the wrong variant; matters for supply route depots | Medium |
+| 7 | Kerbal Planetary Base Systems | 0.95M | Built 2026-12-22 (modules fold out and light up, garage models and doors, corridor arms) | Medium |
 | 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | A replayed engine shows its original particle plume, not the Waterfall plume the real engine shows | Large; covers every Waterfall user |
 | 9 | SCANsat | 1.45M | Scanners never deploy on replays; map coverage does not follow rewinds | Small for the scanners; large for maps, needs an owner ruling |
 | 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Servos stand still on replays; low because stock robotics already replay | Medium |
 | 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | Replays draw the default colour or model variant | Small for B9, medium each for the rest, large for Textures Unlimited |
 | 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | Replays draw the part's default shape, not the tank, fairing or wing the player built | Medium to hard each; only if players ask |
+
+Not ranked, candidates only (parked 2026-12-22): the career mods Contract Configurator (contracts
+across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown) and Strategia.
 
 ## 4. What each one needs
 
@@ -105,7 +109,9 @@ Downloads are CKAN lifetime totals (section 6).
    beyond what ranks 5 and 11 cover.
 7. Kerbal Planetary Base Systems. Inflatable and folding modules and model switches use their
    own modules. Worth doing alongside the 1.0.6 supply route depot work, since bases are where
-   depots live.
+   depots live. Built 2026-12-22 (todo KPBS-BASE-MODULES): two rows of `ModPartModuleTable`, the
+   saved model choice, and the corridor arms from the attach nodes (`Ghost/GhostAttachedMeshes.cs`).
+   Supply routes needed nothing.
 8. Waterfall plumes on replays. Replays draw Waterfall lamp flares only
    (`GhostVisualBuilder.WaterfallLightFx.cs`); engines fall back to their original particle
    plume. Matching the real Waterfall look means building Waterfall's engine effects on

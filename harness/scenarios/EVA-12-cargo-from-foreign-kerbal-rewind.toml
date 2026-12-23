@@ -30,8 +30,8 @@ id = "EVA-12-cargo-from-foreign-kerbal-rewind"
 # clears Bob (RC-6's walk-away lesson).
 #
 # ACT 3 is RC-6's flight reload: Rewind-to-Launch, SaveGame + LoadGame lands FLIGHT on
-# Kerbal X, and 1x flight time to UT 120 crosses both recordings' ends (about UT 60-80 on
-# this host: fixture UT 25.4 plus the setup).
+# Kerbal X, and 1x flight time to UT 50 crosses both recordings' ends (the second commit is at
+# about UT 39 on this host: fixture UT 25.4 plus the setup).
 #
 # THE CREW: the member's own snapshot seats Bob, so the cargo flight writes a KerbalAssignment
 # row for him (`CreateKerbalAssignmentActions: 1 crew members from '<member>'`) and holds him
@@ -91,7 +91,8 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnEva",    value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
   { cmd = "ListHandles", args = { kind = "chains" },    label = "ch", expect = "OK" },
-  { cmd = "WarpToUT",   args = { ut = "120", maxRate = "1" },                expect = "OK", budget = 240 },
+  # 1x past both recordings' ends: neither can end after its commit at about UT 39.
+  { cmd = "WarpToUT",   args = { ut = "50", maxRate = "1" },                expect = "OK", budget = 240 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c2", expect = "OK" },
   { cmd = "MissionMark", args = { label = "eva12-spawned-a-${c2.rec0}-${c2.rec0spawned}-${c2.rec0spawnedPid}-b-${c2.rec1}-${c2.rec1spawned}-${c2.rec1spawnedPid}-end" }, expect = "OK" },
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },

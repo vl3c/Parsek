@@ -729,7 +729,7 @@ namespace Parsek.Tests
             int nf = near.IndexOf("FlightGlobals.ForceSetActiveVessel(v);", StringComparison.Ordinal);
             Assert.True(nd >= 0 && nm > nd && ng > nm && nf > ng, "decide, announce, then switch only as the fallback");
             string finish = Body(main, "private void FinishTeardown()");
-            Assert.Contains("if (!endSpawnSwitched)", finish);
+            Assert.Contains("if (!endSpawnSwitched && !held)", finish);
             Assert.Contains("Vessel tv = endSpawnSwitched ? endSpawnTarget : ship;", Body(main, "private void TickTeardown()"));
 
             string policy = Read("Controllers/ParsekPlaybackPolicy.cs");

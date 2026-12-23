@@ -195,7 +195,7 @@ namespace Parsek.Tests
             Assert.True(descriptor.FlyEnabled);
             Assert.Equal("Re-fly from the separation moment.", descriptor.FlyTooltip);
             Assert.True(descriptor.SealEnabled);
-            Assert.Equal("Close this slot without changing the recording.", descriptor.SealTooltip);
+            Assert.Equal("Close this flight for good: it can no longer be flown again. The recording stays.", descriptor.SealTooltip);
         }
 
         [Fact]
@@ -207,19 +207,19 @@ namespace Parsek.Tests
             Assert.False(descriptor.FlyEnabled);
             Assert.Equal("Rewind point save missing.", descriptor.FlyTooltip);
             Assert.True(descriptor.SealEnabled);
-            Assert.Equal("Close this slot without changing the recording.", descriptor.SealTooltip);
+            Assert.Equal("Close this flight for good: it can no longer be flown again. The recording stays.", descriptor.SealTooltip);
         }
 
         [Fact]
         public void BuildFlySealButtonDescriptor_UnresolvedSlot_DisablesBothActions()
         {
             var descriptor = TimelineWindowUI.BuildFlySealButtonDescriptor(
-                resolvable: false, canInvoke: false, unavailableReason: "Rewind point slot not found.");
+                resolvable: false, canInvoke: false, unavailableReason: RewindInvoker.SeparationGoneReason);
 
             Assert.False(descriptor.FlyEnabled);
-            Assert.Equal("Rewind point slot not found.", descriptor.FlyTooltip);
+            Assert.Equal(RewindInvoker.SeparationGoneReason, descriptor.FlyTooltip);
             Assert.False(descriptor.SealEnabled);
-            Assert.Equal("Rewind point slot not found.", descriptor.SealTooltip);
+            Assert.Equal(RewindInvoker.SeparationGoneReason, descriptor.SealTooltip);
         }
 
         [Fact]
@@ -229,9 +229,9 @@ namespace Parsek.Tests
                 resolvable: false, canInvoke: false, unavailableReason: null);
 
             Assert.False(descriptor.FlyEnabled);
-            Assert.Equal("Action unavailable.", descriptor.FlyTooltip);
+            Assert.Equal("This flight cannot be flown again right now.", descriptor.FlyTooltip);
             Assert.False(descriptor.SealEnabled);
-            Assert.Equal("Action unavailable.", descriptor.SealTooltip);
+            Assert.Equal("This flight cannot be flown again right now.", descriptor.SealTooltip);
         }
 
         [Fact]

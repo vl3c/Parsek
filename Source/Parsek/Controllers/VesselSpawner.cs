@@ -420,6 +420,8 @@ namespace Parsek
 
                 // Remove crew that already exist on a loaded vessel (prevents duplication)
                 RemoveDuplicateCrewFromSnapshot(spawnNode);
+                if (TryRefuseCrewlessEvaSpawn(spawnNode, nameSource, "SpawnAtPosition"))
+                    return 0;
 
                 if (!preserveIdentity)
                 {
@@ -480,6 +482,9 @@ namespace Parsek
                 if (HighLogic.LoadedSceneIsFlight)
                     SpawnedHarvesterRestore.Arm(pv.vesselRef, runningHarvesters, "SpawnAtPosition");
 
+                AssignSpawnedCrew(spawnNode, "SpawnAtPosition");
+                CrewFlightLogSnapshot.RestoreForSpawnLive(spawnNode, "SpawnAtPosition");
+
                 GameEvents.onNewVesselCreated.Fire(pv.vesselRef);
 
                 // #615 P1 review (fourth pass): now that pv.vesselRef has a
@@ -521,52 +526,51 @@ namespace Parsek
         internal const double UndergroundSafetyFloorMeters = 2.0;
 
         /// <summary>
-        /// Trigger threshold for walkback-to-surface snapping. If a walkback trajectory
-        /// candidate is more than this many metres above the raycast-detected surface at
-        /// its (lat, lon), we snap it down to surface + clearance — otherwise trust the
-        /// recorded altitude. Guards against spawning a diagonally-descending vessel in
-        /// mid-air.
+        /// How far above the least height the ground allows it a ship keeps its recorded altitude
+        /// at a walkback spot; above that it was still coming down and is put on the ground
+        /// (<see cref="ResolveLandedWalkbackSpot"/>).
         /// </summary>
         internal const double WalkbackSurfaceSnapThresholdMeters = 5.0;
 
         /// <summary>
-        /// Clearance above the raycast-detected surface when snapping a walkback candidate
-        /// down to the ground. KSP's Vessel.CheckGroundCollision will fire on load and
-        /// further adjust via getLowestPoint(), so we only need a small breathing-room.
+        /// The least height of a walked-back ship's root part above the ground, and the air left
+        /// under its lowest part when no recorded clearance is usable. Stock does not seat the
+        /// ship afterwards: a landed one of two or more parts can skip
+        /// <c>Vessel.CheckGroundCollision</c> (see <see cref="ResolveSpawnPosition"/>), so the
+        /// height must be right here (<see cref="ResolveStandingRootHeight"/>).
         /// </summary>
         internal const double WalkbackSurfaceClearanceMeters = 1.0;
 
+        /// <summary>Air left over the recorded clearance: the ground at the spot is rougher or
+        /// steeper than the ground it was recorded on.</summary>
+        internal const double WalkbackRecordedClearanceMarginMeters = 0.5;
+
+        /// <summary>How far over the ship's lowest part position the recorded clearance may lie:
+        /// room for a long tank standing on its end, whose position is its middle.</summary>
+        internal const double WalkbackClearanceAboveShapeMeters = 4.0;
+
         /// <summary>
-        /// Part-collider layer mask used by the walkback raycast. Matches KSP's
-        /// Vessel.GetHeightFromSurface: <c>LayerUtil.DefaultEquivalent | 0x8000 | 0x80000</c>
-        /// — default layers + terrain (layer 15) + buildings (layer 19). Hits BOTH raw PQS
-        /// terrain AND placed mesh objects (Island Airfield, launchpad, KSC facilities),
-        /// unlike body.TerrainAltitude() which is PQS-only.
+        /// The mask of KSP's Vessel.GetHeightFromSurface: ship parts and kerbals
+        /// (<c>LayerUtil.DefaultEquivalent</c>), the terrain with the buildings on it (layer 15)
+        /// and loose objects (layer 19). Unlike body.TerrainAltitude(), which is PQS-only, it
+        /// sees placed mesh objects. Read by <see cref="TryFindSurfaceAltitudeViaRaycast"/> only.
         /// </summary>
-        private static int WalkbackSurfaceLayerMask
+        private static int SurfaceRaycastLayerMask
         {
             get { return LayerUtil.DefaultEquivalent | 0x8000 | 0x80000; }
         }
 
         /// <summary>
-        /// Starting height above expected surface for the walkback raycast origin. We
+        /// Starting height above the expected surface for that raycast. We
         /// cast downward from (startAltAboveSurface + this) to ensure the ray origin is
         /// above any collider at the query point.
         /// </summary>
-        private const double WalkbackRaycastOriginOffsetMeters = 1000.0;
+        private const double SurfaceRaycastOriginOffsetMeters = 1000.0;
 
         /// <summary>
-        /// Maximum raycast distance. Covers the offset + a margin for deep valleys.
-        /// Combined with <see cref="WalkbackRaycastOriginOffsetMeters"/> this gives a
-        /// practical altitude ceiling of ~1500 m above surface for walkback candidates
-        /// (above that, the ray won't reach the surface and <see cref="TryFindSurfaceAltitudeViaRaycast"/>
-        /// returns NaN, falling back to the PQS safety floor via
-        /// <see cref="ClampAltitudeForLanded"/>). This is fine for the walkback's target
-        /// use case — LANDED terminal trajectories where the final descent happens in
-        /// the last few hundred meters. Higher-altitude sub-orbital walkback candidates
-        /// degrade gracefully to PQS-based clamping.
+        /// Maximum raycast distance: the ray reaches 1500 m below the altitude it is started for.
         /// </summary>
-        private const float WalkbackRaycastMaxDistanceMeters = 2500f;
+        private const float SurfaceRaycastMaxDistanceMeters = 2500f;
 
         /// <summary>
         /// NaN-fallback clearance for ghost playback of Landed/Splashed recordings.

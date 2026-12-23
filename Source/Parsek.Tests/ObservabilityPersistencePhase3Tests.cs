@@ -399,13 +399,13 @@ namespace Parsek.Tests
 
             rp.Corrupted = true;
             Assert.False(RewindInvoker.CanInvoke(rp, out reason));
-            Assert.Equal("Rewind point is marked corrupted", reason);
+            Assert.Equal("The save for this separation is damaged.", reason);
             Assert.False(RewindInvoker.CanInvoke(rp, out reason));
 
             canInvokeLines = LogLinesContaining("CanInvoke:");
             Assert.Equal(2, canInvokeLines.Count);
             Assert.Contains("disabled rp=rp_caninvoke", canInvokeLines[1]);
-            Assert.Contains("reason='Rewind point is marked corrupted'", canInvokeLines[1]);
+            Assert.Contains("reason='The save for this separation is damaged.'", canInvokeLines[1]);
         }
 
         [Fact]
@@ -424,7 +424,7 @@ namespace Parsek.Tests
             Assert.False(RewindInvoker.CanInvoke(rp, out string reason));
 
             Assert.Contains("Missing parts: missingPart", reason);
-            Assert.True(rp.Corrupted);
+            Assert.False(rp.Corrupted);
             Assert.Contains(logLines, line =>
                 line.Contains("[WARN][Rewind]") &&
                 line.Contains("Precondition failed") &&
@@ -454,7 +454,7 @@ namespace Parsek.Tests
             };
 
             Assert.False(RecordingsTableUI.CanInvokeRewindPointSlot(rp, 0, out string reason));
-            Assert.Equal("rewind slot disabled: no-live-vessel", reason);
+            Assert.Equal("This craft was not found when the separation was saved.", reason);
             Assert.False(RecordingsTableUI.CanInvokeRewindPointSlot(rp, 0, out reason));
 
             var slotLines = LogLinesContaining("CanInvokeSlot:");
@@ -462,7 +462,7 @@ namespace Parsek.Tests
             Assert.Contains("slot-disabled rp=rp_slot", slotLines[0]);
             Assert.Contains("slot=3", slotLines[0]);
             Assert.Contains("origin=rec_child", slotLines[0]);
-            Assert.Contains("reason='rewind slot disabled: no-live-vessel'", slotLines[0]);
+            Assert.Contains("reason='This craft was not found when the separation was saved.' disabledReason=no-live-vessel", slotLines[0]);
         }
 
         [Fact]
@@ -515,7 +515,7 @@ namespace Parsek.Tests
 
             rp.Corrupted = true;
             Assert.False(RecordingsTableUI.CanInvokeRewindPointSlot(rp, 0, out reason));
-            Assert.Equal("Rewind point is marked corrupted", reason);
+            Assert.Equal("The save for this separation is damaged.", reason);
 
             var slotLines = LogLinesContaining("CanInvokeSlot:");
             Assert.Equal(2, slotLines.Count);
@@ -524,7 +524,7 @@ namespace Parsek.Tests
             Assert.Contains("origin=rec_child", slotLines[0]);
             Assert.Contains("global-blocked rp=rp_slot_ok", slotLines[1]);
             Assert.Contains("listIndex=0", slotLines[1]);
-            Assert.Contains("reason='Rewind point is marked corrupted'", slotLines[1]);
+            Assert.Contains("reason='The save for this separation is damaged.'", slotLines[1]);
         }
 
         // Regression: production log 2026-04-26_1025 showed 1389 identical

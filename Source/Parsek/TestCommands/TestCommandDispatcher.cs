@@ -360,6 +360,9 @@ namespace Parsek.TestCommands
         void SetVesselOrbit(ParsedCommand cmd);
         // ----- RaceCommand (the multiplayer race of the loaded save: status; read-only) -----
         void RaceCommand(ParsedCommand cmd);
+        // ----- RaceSetup (create a multiplayer race and the save it is played in, through the
+        // Space Center's quit to the main menu and stock's own new-game calls) -----
+        void RaceSetup(ParsedCommand cmd);
         // ----- The map-geometry pair: DumpMapGeometry (the geometry the map drew in one
         // frame, written as <label>.map.json) and MapCamera (the map camera framed by
         // value) -----
@@ -859,6 +862,8 @@ namespace Parsek.TestCommands
                 // RaceCommand: RequiresGameLoaded, so a status waits out a scene still loading
                 // the save whose race it reports. Default 60 s budget (single-phase).
                 ["RaceCommand"] = VerbSceneRequirement.RequiresGameLoaded,
+                // RaceSetup: the NewGame row, wrong scene included; its own budget (two scene loads).
+                ["RaceSetup"] = VerbSceneRequirement.RequiresGameLoaded,
                 // The map-geometry pair: a map scene (FLIGHT or the Tracking Station); the
                 // executor refuses FLIGHT with the map closed (map-view-closed). Default
                 // budget: the dump waits one frame for its end-of-frame capture, and the
@@ -1263,7 +1268,8 @@ namespace Parsek.TestCommands
                     break;
 
                 case "NewGame":
-                    // The new game replaces the loaded save, so it must not overlap a load
+                case "RaceSetup":
+                    // The new game replaces the loaded one, so it must not overlap a load
                     // still settling (the LoadGame guard, same token).
                     if (state.LoadInFlight)
                         return DispatchResult.Reject("load-in-flight");
@@ -1533,6 +1539,10 @@ namespace Parsek.TestCommands
         /// scene loads and a save written then parsed: the LoadGame size (300 s).</summary>
         internal const double NewGameSeconds = 300.0;
 
+        /// <summary>RaceSetup: <see cref="NewGameSeconds"/>' path, with the race's few small files
+        /// and a second save write.</summary>
+        internal const double RaceSetupSeconds = 300.0;
+
         /// <summary>PartParitySweep: one sweep step. The runner time-boxes itself to the
         /// step's <c>maxSeconds</c> (at most 480 s) and only starts a wave it expects to
         /// finish inside the box, so the step ends before this; the 60 s over the largest
@@ -1625,6 +1635,8 @@ namespace Parsek.TestCommands
                     return RevertToLaunchSeconds;
                 case "NewGame":
                     return NewGameSeconds;
+                case "RaceSetup":
+                    return RaceSetupSeconds;
                 case "PartParitySweep":
                     return PartParitySweepSeconds;
                 case "SimulateStockSwitchClick":

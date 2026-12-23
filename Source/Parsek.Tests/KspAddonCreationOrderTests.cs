@@ -39,7 +39,7 @@ namespace Parsek.Tests
             // The predicted-crash reconciler host subscribes to no GameEvents and acts only
             // seconds after FlightGlobals is ready, so its place after the scene controllers
             // cannot matter (it reads ParsekFlight.Instance in Update, after its Awake). FLIGHT
-            // only: FlightGlobals.ready (and stock's CheckKill) needs an active vessel.
+            // only: FlightGlobals.ready needs an active vessel.
             "Flight Parsek.PredictedCrashReconcilerFlight",
             // Mission Rewatch's recovery (design-mission-rewatch.md 6.4): it does all its work
             // in Awake, so its place against the other MainMenu addon cannot matter.
@@ -61,6 +61,9 @@ namespace Parsek.Tests
             "Instantly once Parsek.ParsekToolbarRegistration",
             "SpaceCentre Parsek.StockUiOverlayController",
             "Instantly once Parsek.TestCommands.ParsekTestCommandAddon",
+            // The clock jump's held-ship rule and lost-ship note: two static assignments in
+            // Awake, read only by a jump, so its place cannot matter.
+            "Instantly once Parsek.Patches.ClaimedVesselJumpHoldInstaller",
             "Editor Parsek.Patches.EditorLaunchMark",
             "Instantly once Parsek.MapRender.RenderCompositionRecorder",
             "Instantly once Parsek.InGameTests.TestRunnerShortcut",

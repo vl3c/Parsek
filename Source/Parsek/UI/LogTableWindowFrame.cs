@@ -51,7 +51,11 @@ namespace Parsek
         internal void Draw(ParsekUI parentUI, Rect defaultRect, string title, GUI.WindowFunction drawBody)
         {
             if (NeedsFirstOpenPlacement(WindowRect))
+            {
+                defaultRect.height = WideWindowLayout.CapFirstOpenHeight(defaultRect.height,
+                    defaultRect.y, ParsekUiScale.ScaledScreenHeight, minHeight);
                 WindowRect = defaultRect;
+            }
 
             ParsekUI.HandleResizeDrag(ref WindowRect, ref isResizing, minWidth, minHeight, logName);
 

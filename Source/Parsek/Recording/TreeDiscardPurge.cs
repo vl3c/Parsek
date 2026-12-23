@@ -352,8 +352,7 @@ namespace Parsek
                 ReleaseQuicksaveFile(rp);
 
                 // Remove scenario entry.
-                scenario.RewindPoints.RemoveAt(i);
-                RecordingsTableUI.ClearRewindSlotCanInvokeLogState(rp.RewindPointId);
+                RewindPointReaper.RemoveRewindPointAt(scenario.RewindPoints, i);
 
                 // Clear back-ref on the owning BranchPoint (the BP stays in
                 // the tree and will be removed when the tree is discarded

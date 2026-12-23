@@ -183,7 +183,10 @@ id = "CS-7-career-mun-landing"
 # the lane stays on `[retry] once`. Earlier cuts: `2026-10-27_2326` ran out of charge on
 # the ascent coast (hence the host, the power and the wheel release), and the three-legged
 # solar cut fell over or lost a tank at liftoff (`2026-10-28_0432_a2`, `_0626`, `_0649_a2`).
-tier = "operator"
+# LONG-HAUL TIER (2026-12-22): its passing runs take about 2,500 s (2,414 to 2,546 s since
+# 2026-11-06) and about 2,065 s is expected after the December wait cuts, over the 1,800 s
+# bar (hlib.LONGHAUL_MIN_P50_SECONDS). `longhaul` is on request exactly as `operator` is.
+tier = "longhaul"
 description = "Scripted campaign stage 7 (Career): on CS-6c's produced save (Astronaut Complex level 1; Advanced Rocketry, Basic Science and Electrics researched), launch the CS Mun Solar Lander (an FL-T400 on a Terrier with three coned FL-T400 outriggers, an LT-05 on each, the Thumpers on TT-38Ks on the core, a Z-200 on the pod) from the VAB, fly B5's ascent on a lofted MechJeb classic path (the reaction wheels released on the in-atmosphere coast) and Mun transfer, B11's capture and park and B13's landing, step out onto the Mun, plant a flag and board through the seam from inside the flight, fly a Mun ascent to orbit, depart on MechJeb's moon-return planner, trim the Kerbin return periapsis, reenter on the heat shield and splash down, recover, auto-commit, then run the ledger ground truth against KSP's own career save."
 instanceProfile = "stock-tree"
 tags = ["campaign", "CS-7", "career", "editor", "mechjeb", "electric-charge",
@@ -305,7 +308,7 @@ landingProgressMinDropMeters = 5000
 landedSituations           = ["LANDED", "SPLASHED"]
 landedMaxVerticalSpeedMps  = 1.0
 landedMaxHorizontalSpeedMps = 0.5
-# The touchdown only has to be proven settled (B13 holds 120 s as its recorded coverage).
+# The touchdown only has to be proven settled, as on B13 / B14.
 landedDwellSeconds         = 30
 landedDebounceFrames       = 3
 landedTimeoutSeconds       = 600
@@ -367,6 +370,11 @@ departPlanRetrySeconds     = 10
 # Up to one Mun orbit period of executor autowarp, MechJeb's 600 s pre-ignition hold
 # and the burn, with slack.
 departBurnTimeoutSeconds   = 20000
+# NODE WAIT (rails only, README "The mission warp policy"): the departure idled 605 s at 1x
+# waiting for MechJeb's executor to call the craft settled (2026-11-23_2306), so the machine
+# rails-warps to 120 s before the ignition first (10x at ~20 km over the Mun).
+# ARMED 2026-12-21, kept only after a check flight inside the gates.
+returnNodeWaitWarpPhases   = ["DEPART-BURN"]
 departCoastTimeoutSeconds  = 100000
 departSoiLeadSeconds       = 30
 # --- the return tail (CS-5's / CS-6's values) ---

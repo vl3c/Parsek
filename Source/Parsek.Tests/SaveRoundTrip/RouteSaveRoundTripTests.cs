@@ -49,6 +49,8 @@ namespace Parsek.Tests.SaveRoundTrip
                         "IntermediateStopRenderCache", "IntermediateStopRenderSignature",
                         "CachedLoopUnit", "LoopUnitBuilderSignature", "LoopUnitTopologySignature",
                         "LoopUnitStationReadingsEpoch")
+                    .NotPersisted("looked at once per loaded route: a load must look again",
+                        "OldLaunchCapChecked")
                     // The codec keeps a station ladder point only with a known rung (1, 2, 4;
                     // 0 for a virtual base), so the filler writes known rungs.
                     .Fill("LadderBaseRung", () => (byte)2)
@@ -148,7 +150,6 @@ namespace Parsek.Tests.SaveRoundTrip
             Assert.NotEmpty(r.Stops[0].InventoryDeliveryManifest);
             Assert.NotEmpty(r.Stops[0].InventoryPickupManifest);
             Assert.NotEmpty(r.ExcludedIntervalKeys);
-            Assert.NotEmpty(r.CreationTreeRecordingIds);
             Assert.NotEqual(0u, r.Origin.VesselPersistentId);
             Assert.NotEqual(0u, r.Origin.RootPartUId);
         }

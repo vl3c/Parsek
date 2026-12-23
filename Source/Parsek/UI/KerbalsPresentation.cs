@@ -57,6 +57,10 @@ namespace Parsek
             /// assigned form would name the kerbal himself; the status reads
             /// <c>On EVA</c> instead.</summary>
             public bool AssignedVesselIsEva;
+            /// <summary>True when stock itself lists the kerbal as lost (roster status Dead or
+            /// Missing). The ledger knows only the losses its recorded flights hold, and a
+            /// kerbal can be lost without one (before Parsek, or in a flight not kept).</summary>
+            public bool LostInStock;
         }
 
         /// <summary>
@@ -612,6 +616,7 @@ namespace Parsek
             var traitOf = new Dictionary<string, string>(StringComparer.Ordinal);
             var assignedVesselOf = new Dictionary<string, string>(StringComparer.Ordinal);
             var onEva = new HashSet<string>(StringComparer.Ordinal);
+            var lostInStock = new HashSet<string>(StringComparer.Ordinal);
             if (roster != null)
             {
                 for (int i = 0; i < roster.Count; i++)
@@ -621,6 +626,7 @@ namespace Parsek
                     names.Add(k.Name);
                     inRoster.Add(k.Name);
                     traitOf[k.Name] = k.Trait ?? "";
+                    if (k.LostInStock) lostInStock.Add(k.Name);
                     if (!string.IsNullOrEmpty(k.AssignedVesselName))
                     {
                         assignedVesselOf[k.Name] = k.AssignedVesselName;
@@ -722,6 +728,7 @@ namespace Parsek
                 TraitOf = traitOf,
                 AssignedVesselOf = assignedVesselOf,
                 OnEva = onEva,
+                LostInStock = lostInStock,
                 MemberOwnerOf = memberOwnerOf,
                 MemberStatusOf = memberStatusOf,
                 MembersOf = membersOf,
@@ -760,6 +767,7 @@ namespace Parsek
             public Dictionary<string, string> TraitOf;
             public Dictionary<string, string> AssignedVesselOf;
             public HashSet<string> OnEva;
+            public HashSet<string> LostInStock;
             public Dictionary<string, string> MemberOwnerOf;
             public Dictionary<string, KerbalsWindowUI.ChainMemberStatus> MemberStatusOf;
             public Dictionary<string, List<string>> MembersOf;
@@ -832,7 +840,8 @@ namespace Parsek
                 retired: ctx.RetiredSet.Contains(name),
                 reservation: reservation,
                 memberStatus: memberStatus,
-                assignedVesselName: assignedVessel);
+                assignedVesselName: assignedVessel,
+                lostInStock: ctx.LostInStock.Contains(name));
 
             FlightGroup group;
             FlightGroup? ownGroup = ctx.GroupOf.TryGetValue(name, out group)
@@ -869,6 +878,8 @@ namespace Parsek
                     assignedVessel, eva, releaseDateText),
                 StatusTooltipText = FormatStatusTooltip(status, name, slotOwner, hold,
                     death, assignedVessel, eva, releaseDateText,
+                    lossOnTimeline: KerbalsModule.IsLossHold(reservation)
+                        || (ownSlot != null && ownSlot.OwnerPermanentlyGone),
                     offerReFlyRemedy: status == RosterStatus.Lost
                         && ShouldOfferLostReFlyRemedy(
                             death.HasValue ? death.Value.RecordingId : null,
@@ -945,18 +956,22 @@ namespace Parsek
         /// </summary>
         /// <param name="memberStatus">This kerbal's status inside the chain of SOMEONE
         /// ELSE's slot, or null when the kerbal is listed under no owner.</param>
+        /// <param name="lostInStock">Stock lists the kerbal as dead or missing.</param>
         internal static RosterStatus ClassifyStatus(
             string name,
             bool ownerPermanentlyGone,
             bool retired,
             KerbalsModule.KerbalReservation reservation,
             KerbalsWindowUI.ChainMemberStatus? memberStatus,
-            string assignedVesselName)
+            string assignedVesselName,
+            bool lostInStock = false)
         {
             if (ownerPermanentlyGone) return RosterStatus.Lost;
             if (KerbalsModule.IsLossHold(reservation)) return RosterStatus.Lost;
             if (retired) return RosterStatus.Retired;
             if (reservation != null) return RosterStatus.Reserved;
+            // After the ledger's own answers, which say more: a hold names its flight.
+            if (lostInStock) return RosterStatus.Lost;
             if (memberStatus.HasValue
                 && memberStatus.Value == KerbalsWindowUI.ChainMemberStatus.Active)
             {
@@ -1192,6 +1207,10 @@ namespace Parsek
             return "Stock respawn returns this kerbal on " + releaseDateText + ".";
         }
 
+        /// <summary>The Lost hover when only stock knows of the loss.</summary>
+        internal const string LostOutsideTimelineText =
+            "Listed as lost in the Astronaut Complex; no flight on timeline caused it.";
+
         /// <summary>
         /// The "Status now" cell's hover text, or null when the cell says everything
         /// already.
@@ -1216,7 +1235,8 @@ namespace Parsek
             string assignedVesselName,
             bool assignedVesselIsEva,
             string releaseDateText = null,
-            bool offerReFlyRemedy = false)
+            bool offerReFlyRemedy = false,
+            bool lossOnTimeline = true)
         {
             string rule = string.IsNullOrEmpty(releaseDateText)
                 ? ReservationHoldRule
@@ -1228,7 +1248,9 @@ namespace Parsek
                     string lost = death.HasValue
                         ? "Lost on " + death.Value.MissionText + " (launched "
                           + death.Value.DateText + ")."
-                        : "Lost on a flight on timeline.";
+                        : lossOnTimeline
+                            ? "Lost on a flight on timeline."
+                            : LostOutsideTimelineText;
                     if (!string.IsNullOrEmpty(releaseDateText))
                         lost += " " + FormatLostRespawnRule(releaseDateText);
                     // The way back is offered only when an open Re-Fly would reach this

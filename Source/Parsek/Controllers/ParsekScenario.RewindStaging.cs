@@ -124,6 +124,48 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Drops the corrupted mark of loaded rewind points the invoke gate can judge again.
+        /// Versions before 1.0.6 marked a point for good when a part mod was missing once (todo
+        /// MISSING-MOD-DISABLES-REWIND-POINT) and saved no reason, so the mark alone cannot tell
+        /// a missing mod from a damaged file. The gate reads the file on its next question and
+        /// marks a damaged one again. Returns how many marks were dropped.
+        /// </summary>
+        internal static int DropRecheckableCorruptedMarks(IReadOnlyList<RewindPoint> points)
+        {
+            if (points == null)
+                return 0;
+            int dropped = 0;
+            for (int i = 0; i < points.Count; i++)
+            {
+                RewindPoint rp = points[i];
+                if (!IsRecheckableCorruptedMark(rp))
+                    continue;
+                rp.Corrupted = false;
+                dropped++;
+                ParsekLog.Info("Rewind",
+                    $"Corrupted mark dropped for a new check: rp={rp.RewindPointId ?? "<no-id>"} " +
+                    $"file='{rp.QuicksaveFilename}'");
+            }
+            return dropped;
+        }
+
+        /// <summary>
+        /// Pure: a corrupted mark the invoke gate sets again when it still holds. Not the author's
+        /// (every slot disabled at the split) and not the missing-file one (its file name is
+        /// cleared): nothing re-checks those.
+        /// </summary>
+        internal static bool IsRecheckableCorruptedMark(RewindPoint rp)
+        {
+            if (rp == null || !rp.Corrupted || string.IsNullOrEmpty(rp.QuicksaveFilename)
+                || rp.ChildSlots == null)
+                return false;
+            for (int i = 0; i < rp.ChildSlots.Count; i++)
+                if (rp.ChildSlots[i] != null && !rp.ChildSlots[i].Disabled)
+                    return true;
+            return false;
+        }
+
+        /// <summary>
         /// Restores the Rewind-to-Staging Phase 1 collections and singletons.
         /// Missing parent nodes yield empty lists and null singletons so
         /// pre-feature saves round-trip cleanly (design section 9).
@@ -150,6 +192,7 @@ namespace Parsek
             activeSwitchSegmentSession = null;
 
             LoadStagingList(node, "REWIND_POINTS", "POINT", RewindPoints, RewindPoint.LoadFrom);
+            DropRecheckableCorruptedMarks(RewindPoints);
             RecordingsTableUI.ClearAllRewindSlotCanInvokeLogState();
 
             LoadStagingList(node, "RECORDING_SUPERSEDES", "ENTRY", RecordingSupersedes, RecordingSupersedeRelation.LoadFrom);
@@ -194,11 +237,13 @@ namespace Parsek
                 ActiveMergeJournal = MergeJournal.LoadFrom(journalNode);
 
             // Switch-segment auto-record markers (Phase A.3 wiring; consume
-            // sites land in Phase C). The intent marker carries TTL + UT +
-            // ProcessSessionId so we validate freshness here at load time and
-            // clear stale-on-OnLoad rather than at consume site — that way
-            // the player isn't surprised by a delayed auto-start after they
-            // click around in TS.
+            // sites land in Phase C). The intent marker is validated here at
+            // load time and cleared stale-on-OnLoad rather than at the consume
+            // site, so the player isn't surprised by a delayed
+            // auto-start after they click around in TS. A Fly marker counts
+            // only in the FLIGHT load its own click started, whatever that
+            // load took.
+            StockActionIntentLoadTie.NoteScenarioLoaded();
             ConfigNode intentNode = node.GetNode(StockActionIntentMarker.NodeName);
             StockActionIntentMarker loadedIntent;
             if (intentNode != null && StockActionIntentMarker.TryLoadFrom(intentNode, out loadedIntent))

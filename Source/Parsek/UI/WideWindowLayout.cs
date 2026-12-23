@@ -24,6 +24,27 @@ namespace Parsek
         /// noise in a resolved GUILayout rect never flips the scroll decision.</summary>
         internal const float FitTolerancePx = 0.5f;
 
+        /// <summary>Gap kept between the bottom of a first-open window and the bottom of the
+        /// screen.</summary>
+        internal const float FirstOpenBottomMargin = 10f;
+
+        /// <summary>
+        /// The height a window first opens at: <paramref name="height"/>, cut to the room between
+        /// the window's top and the bottom of the screen (scaled-root units, so a large UI Scale
+        /// leaves less room), and never below <paramref name="minHeight"/>. A screen height of
+        /// zero or less means no screen is known and skips the cut.
+        /// </summary>
+        internal static float CapFirstOpenHeight(float height, float windowY, float screenHeight,
+            float minHeight)
+        {
+            if (screenHeight > 0f)
+            {
+                float room = screenHeight - windowY - FirstOpenBottomMargin;
+                if (height > room) height = room;
+            }
+            return height < minHeight ? minHeight : height;
+        }
+
         /// <summary>
         /// The resize floor a window can actually have on this screen: its own minimum, or
         /// the screen width when the screen is narrower than that minimum. A screen size of

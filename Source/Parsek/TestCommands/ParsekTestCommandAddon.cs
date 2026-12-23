@@ -1207,8 +1207,8 @@ namespace Parsek.TestCommands
                 return;
             }
             // NewGame, in the .NewGame.cs partial: the main menu settles (create the game),
-            // then the Space Center settles on it.
-            if (completionVerb == TestCommandNewGame.Verb)
+            // then the Space Center settles on it. RaceSetup creates a race's game there instead.
+            if (completionVerb == TestCommandNewGame.Verb || completionVerb == TestCommandRaceSetup.Verb)
             {
                 TryCompleteNewGame(now);
                 return;
@@ -1933,6 +1933,8 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.SetVesselOrbit(ParsedCommand cmd) => SetVesselOrbitImpl(cmd);
         // RaceCommand: body in ParsekTestCommandAddon.RaceCommand.cs (single-phase).
         void ITestCommandExecutor.RaceCommand(ParsedCommand cmd) => RaceCommandImpl(cmd);
+        // RaceSetup: body in ParsekTestCommandAddon.RaceSetup.cs, two-phase completion NewGame's.
+        void ITestCommandExecutor.RaceSetup(ParsedCommand cmd) => RaceSetupImpl(cmd);
 
         private void InvokeExecutor(ParsedCommand cmd)
         {
@@ -2027,6 +2029,7 @@ namespace Parsek.TestCommands
                 case "MenusKey": exec.MenusKey(cmd); break;
                 case "SetVesselOrbit": exec.SetVesselOrbit(cmd); break;
                 case "RaceCommand": exec.RaceCommand(cmd); break;
+                case "RaceSetup": exec.RaceSetup(cmd); break;
                 case "DumpMapGeometry": exec.DumpMapGeometry(cmd); break;
                 case "MapCamera": exec.MapCamera(cmd); break;
                 case "PartParitySweep": exec.PartParitySweep(cmd); break;
@@ -2469,6 +2472,9 @@ namespace Parsek.TestCommands
             // never the signal.
             ParsekLog.Info(Tag,
                 $"loadgame start save={save ?? string.Empty} name={name ?? string.Empty} scene={HighLogic.LoadedScene} requestedScene={requestedScene} allowLiveRecorder={ArgOrNull(cmd, "allowLiveRecorder") ?? "(none)"} recorderLive={(ParsekFlight.HasLiveRecorderForTagging() ? "true" : "false")} playerLoad={(playerLoad ? "true" : "false")}");
+
+            if (TryPressStockLoadOfAWaitingSave(save, name))
+                return;
 
             // A fixture load (no playerLoad=true) reads a save in-session on purpose; announce it
             // so the saveStamp canary does not report it as an unannounced load.

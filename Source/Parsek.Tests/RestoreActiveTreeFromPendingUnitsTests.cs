@@ -172,7 +172,7 @@ namespace Parsek.Tests
         {
             RewindInvokeContext.Pending = true;
 
-            ParsekFlight.LogRewindInvokeContextWaitOutcome(300, 300);
+            ParsekFlight.LogRewindInvokeContextWaitOutcome(300);
 
             Assert.Contains(logLines, l => l.Contains("[WARN][Flight]")
                 && l.Contains("RestoreActiveTreeFromPending: timed out waiting for RewindInvokeContext "
@@ -185,11 +185,40 @@ namespace Parsek.Tests
         {
             RewindInvokeContext.Pending = false;
 
-            ParsekFlight.LogRewindInvokeContextWaitOutcome(7, 300);
+            ParsekFlight.LogRewindInvokeContextWaitOutcome(7);
 
             Assert.Contains(logLines, l => l.Contains("[VERBOSE][Flight]")
                 && l.Contains("RestoreActiveTreeFromPending: waited 7 frame(s) for RewindInvokeContext to clear"));
             Assert.Equal(0, Count("timed out waiting"));
+        }
+
+        // The invocation waits 300 frames and 10 s for the flight; the restore waits as long.
+        [Theory]
+        [InlineData(1.0 / 120, 1200)]
+        [InlineData(1.0, 300)]
+        public void TheWaitForTheInvocation_LastsAsLongAsTheInvocationsOwn(double secondsPerFrame, int expected)
+        {
+            int frames = 0;
+            RewindInvokeContext.Pending = true;
+            RewindInvoker.RealtimeSecondsForTesting = () => 100.0 + frames * secondsPerFrame;
+            try
+            {
+                System.Collections.IEnumerator wait = ParsekFlight.WaitForRewindInvokeContext();
+                while (wait.MoveNext()) frames++;
+                Assert.InRange(frames, expected, expected + 1);
+                Assert.Equal(1, Count("timed out waiting for RewindInvokeContext"));
+
+                frames = 0;
+                wait = ParsekFlight.WaitForRewindInvokeContext();
+                while (wait.MoveNext())
+                    if (++frames == 5) RewindInvokeContext.Pending = false;
+                Assert.Equal(5, frames);
+            }
+            finally
+            {
+                RewindInvoker.RealtimeSecondsForTesting = null;
+                RewindInvokeContext.Pending = false;
+            }
         }
 
         // ---- ApplyInPlaceContinuationMarkerSwap -----------------------------------------

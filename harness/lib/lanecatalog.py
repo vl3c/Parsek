@@ -76,6 +76,7 @@ VERB_TIMELINE_OPS: Dict[str, Tuple[str, ...]] = {
     "CycleVessel": ("vessel-switch",),
     "AlarmJump": ("vessel-switch",),
     "NewGame": ("new-game",),
+    "RaceSetup": ("new-game",),
 }
 
 TIERS: Tuple[str, ...] = ("daily", "nightly", "operator", "longhaul")
@@ -625,7 +626,7 @@ def _render_timeline(lanes) -> List[str]:
            "a non-boot `LoadGame`; save `SaveGame`; warp `WarpToUT` (physics-warp with "
            "`ladder`); time-jump `TimeJump`; scene-change `ExitToSpaceCenter` / "
            "`GoToEditor` / `LaunchFromEditor` / a reload with `scene`; vessel-switch "
-           "`SimulateStockSwitchClick` / `CycleVessel` / `AlarmJump`; new-game `NewGame`.",
+           "`SimulateStockSwitchClick` / `CycleVessel` / `AlarmJump`; new-game `NewGame` / `RaceSetup`.",
            ""]
     out.extend(_table(("operation", "lanes", "families"), rows))
     return out

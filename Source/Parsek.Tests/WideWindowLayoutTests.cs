@@ -320,6 +320,15 @@ namespace Parsek.Tests
             Assert.Equal(0f, applied.X);
         }
 
+        [Theory]
+        [InlineData(1080f, 600f)]      // UI Scale 1: fits
+        [InlineData(568f, 458f)]       // 1080p at UI Scale 1.9: 568 - 100 - 10
+        [InlineData(200f, 150f)]       // never below the window's minimum
+        [InlineData(0f, 600f)]         // no screen known
+        public void FirstOpenHeight_IsCutToTheRoomBelowTheWindowTop(float screenHeight, float expected)
+            => Assert.Equal(expected,
+                WideWindowLayout.CapFirstOpenHeight(600f, 100f, screenHeight, 150f));
+
         [Fact]
         public void SeamRectFit_LeavesAWindowThatFitsAlone()
         {

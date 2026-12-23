@@ -137,7 +137,7 @@ namespace Parsek
         /// <summary>
         /// Renames capture keys through <paramref name="resolveNewName"/> (a null or
         /// identical result keeps the key). Used by the stand-in reverse map at capture
-        /// time and by the KSC stand-in swap, so the inventory follows the seat's name.
+        /// time and by its inverse at the Space Center spawn, so the inventory follows the seat's name.
         /// Returns the number of keys renamed.
         /// </summary>
         internal static int RenameKerbals(ConfigNode snapshot, Func<string, string> resolveNewName)
@@ -372,7 +372,7 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static int CaptureFromLiveVesselCore(Vessel vessel, ConfigNode snapshot)
         {
-            List<ProtoCrewMember> crew = vessel.GetVesselCrew();
+            List<ProtoCrewMember> crew = VesselUnloadState.ReadCrew(vessel);
             var entries = new List<KeyValuePair<string, ConfigNode>>();
             int fromLiveModule = 0;
             if (crew != null)

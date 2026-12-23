@@ -627,12 +627,15 @@ namespace Parsek
         /// the rows stayed on the first segment, where a later re-fly of the second
         /// segment cannot reach them (outside its closure). Row CONTENT is left to the
         /// next load's <c>MigrateKerbalAssignments</c>, which re-derives it under the same
-        /// ids. Returns the number of rows moved; <paramref name="deathIntervalsByEndUT"/>
+        /// ids. <paramref name="deathLossesFollowCrew"/> is the row side of
+        /// <see cref="GameStateStore.RetagEventsForSplitSecondHalf"/>'s: an earlier death's
+        /// penalty moves with its captured event, or a later commit would file it twice.
+        /// Returns the number of rows moved; <paramref name="deathIntervalsByEndUT"/>
         /// counts the moved rows whose own UT is before the cut.
         /// </summary>
         internal static int RetagActionsForSplitSecondHalf(
             string firstRecordingId, string secondRecordingId, double splitUT,
-            out int deathIntervalsByEndUT)
+            out int deathIntervalsByEndUT, bool deathLossesFollowCrew = false)
         {
             deathIntervalsByEndUT = 0;
             if (string.IsNullOrEmpty(firstRecordingId) || string.IsNullOrEmpty(secondRecordingId))
@@ -648,7 +651,7 @@ namespace Parsek
             int deathPenaltiesByDeath;
             var toSecond = RecordingTreeSplitter.SelectLedgerActionsForSecondHalf(
                 actions, firstRecordingId, splitUT,
-                out deathIntervalsByEndUT, out deathPenaltiesByDeath);
+                out deathIntervalsByEndUT, out deathPenaltiesByDeath, deathLossesFollowCrew);
             int retagged = 0;
             for (int i = 0; i < toSecond.Count; i++)
             {
