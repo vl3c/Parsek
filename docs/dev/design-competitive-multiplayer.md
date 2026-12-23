@@ -1545,10 +1545,9 @@ footprint; the same latitude as the KSC, so every player launches into the same 
 with the same rotation speed; room for the full footprint at the KSC's orientation (pad to
 the east); and the same terrain patch data in every game. The survey alone cannot give the
 exact spots: its fine grid does not cover them all, its fine step is about 262 m, and none of
-its rows lies on the KSC's latitude (-0.074). Spike S1b scans that row at about 40 m around
-each spot and checks that the whole footprint is dry. Spike S4b has already stood the space center
-on all three spots at the KSC's latitude (2026-12-22): the 3 x 3 km under the buildings is dry and
-within 30, 15 and 2 m of the level the buildings stand at.
+its rows lies on the KSC's latitude (-0.074). Spike S1b's scan read that row at about 40 m around
+each spot and picked the places above: the whole footprint is dry at each. The space center has stood
+at all three spots at the KSC's latitude (spike S4b, 2026-12-22; site 3 then still at 162.3 W).
 
 **Slot assignment.** A human player takes the first free slot in the order 0, 1, 2, 3: two
 players are opposite each
@@ -1661,7 +1660,7 @@ in every game.
 pad (a circle around the pad's spawn point) and the runway (the whole strip, not only its
 threshold), and for each stock alternate site its pad or airstrip, each with a margin.
 Proposed sizes: 100 m around a pad; the strip's own length and width plus 50 m around a
-runway. The exact numbers come with the sites' final coordinates (spike S1b). Because they are in
+runway. Because they are in
 the site table, every game agrees on them. (The table built first, 2026-12-22, holds the four sites'
 areas only; the task that keeps launch areas clear, R3W-12, decides how the stock alternate sites'
 areas join it.) They are the exclusion areas of section 7.7.
