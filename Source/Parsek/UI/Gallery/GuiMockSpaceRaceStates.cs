@@ -187,7 +187,7 @@ namespace Parsek.UI.Gallery
             internal RaceInputs SaveMarked(string player, int day)
             {
                 Of(player).SaveMarks.Add(new StandingMark
-                    { MarkKind = FactCapture.ResearchUnderOtherTree, Detail = "node", UT = (day - 1) * DaySeconds });
+                    { MarkKind = SpaceRaceText.ResearchMark, Detail = "node", UT = (day - 1) * DaySeconds });
                 return this;
             }
 

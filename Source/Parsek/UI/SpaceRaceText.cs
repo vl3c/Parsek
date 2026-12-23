@@ -263,9 +263,12 @@ namespace Parsek
             }
         }
 
+        /// <summary>The mark of research under another tech tree, for the pictures: they may not name what keeps it.</summary>
+        internal const string ResearchMark = FactCapture.ResearchUnderOtherTree;
+
         private static string SaveMarkWords(StandingMark mark)
         {
-            return mark.MarkKind == FactCapture.ResearchUnderOtherTree ? "research under another tech tree"
+            return mark.MarkKind == ResearchMark ? "research under another tech tree"
                 : "a debug action outside a flight";
         }
 

@@ -1681,7 +1681,7 @@ namespace Parsek.Tests
             GiveSnapshots();
             RaceExportSource source = Source(SyntheticRaceContent.Table());
             PublicState state = source.Snapshot(null).Shared;
-            Assert.All(state.Recordings, r => Assert.True(r.Uncounted.Count >= SnapshotParts, r.Id));
+            Assert.All(state.Recordings, r => Assert.Equal(UncountedPathWalk.MostListed, r.Uncounted.Count));
             var watch = Stopwatch.StartNew();
             const int Rounds = 5;
             for (int i = 0; i < Rounds; i++)
