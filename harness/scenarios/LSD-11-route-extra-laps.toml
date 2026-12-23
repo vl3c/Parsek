@@ -9,7 +9,7 @@ tier = "operator"
 # Authored 2026-12-21 for rung 2 (extra laps of the recorded coast, Station B moved 78 degrees
 # back) and flown green on it, `2026-12-22_0045` (PASS attempt 1, 303 s). RE-DRIVEN 2026-12-23 for
 # the circling rule: Station B 60 degrees back, where no whole number of coast laps meets it.
-# RE-FLIGHT OWED. LSD-12 still flies an extra lap (rung 2).
+# LSD-12 still flies an extra lap (rung 2).
 #
 # THE FIXTURE: `station-phasing-recorded` (lane PHC-0). A tug left Station A (pid 2710512000)
 # at UT 2952.55 with 75 Ore, coasted 2.45 laps of a 1925.43 s orbit on rails (3067.13 to

@@ -1166,6 +1166,11 @@ Handles cross-system routes: Mun→Laythe walks up to Kerbin/Jool orbiting Sun, 
 - **Player interval override:** Player can increase the minimum spacing between dispatches, but v1 does not shift the transfer-window phase. A later advanced override may allow phase shifting explicitly.
 - **Gravity assist routes:** Two-body synodic approximation (intermediate flybys not tracked). Player can fine-tune by increasing minimum spacing, not by changing the phase anchor in v1.
 
+### 8.2a How timing rules are decided (owner, 2026-12-23)
+
+- The supply route simulator (https://vl3c.github.io/Parsek/, `tools/route-simulator/`) shows what the game does today and what is planned. A rule is decided there first, then written here, then built.
+- "loops and route should always use the same rules by default, because routes are built on loops". A rule of 8.3 or 8.4 is also the rule of looped missions; a loop pays no fuel for it. Loops follow each step after the route version is proven.
+
 ### 8.3 Two stations round one body: the ship circles until the station is in place
 
 **OWNER RULING 2026-12-23 11:31Z (card "Yes, extra fuel up to 2%"). This is the method for every such route, whatever the two orbits are: high or low, stretched, tilted, or almost the same.** It replaces the rulings of 2026-12-19 "lookahead, fly at once" and "at most +10% or 5 m/s", and the two older ideas for rung 3 (a small hop, a bent transfer).

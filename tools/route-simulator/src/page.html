@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>Supply route simulator</title>
+    <meta
+      name="description"
+      content="Builds supply routes in the stock Kerbal system and shows every flight phase, every wait and the time between deliveries."
+    />
+    <style>
+      /*STYLE*/
+    </style>
+  </head>
+  <body>
+    <section class="band sea" style="padding-bottom: 0">
+      <h1>Supply route simulator</h1>
+      <div class="seg" id="tabs" role="group" aria-label="What to show"></div>
+    </section>
+    <div id="vR">
+      <section class="band sea">
+        <p>
+          <span
+            >Build a route: where the ship starts, every place it stops and where it ends, on the ground or in orbit.
+            The page flies it again and again and shows every wait.</span
+          >
+        </p>
+        <p class="l" style="margin-top: 14px">Examples</p>
+        <div id="rex"></div>
+        <ol id="rst"></ol>
+      </section>
+      <section class="band">
+        <div class="ctl">
+          <fieldset>
+            <legend>How the ships are timed</legend>
+            <div class="seg" id="rmo"></div>
+          </fieldset>
+        </div>
+        <div class="fig" id="rfig"></div>
+        <p style="margin-top: 18px; font-size: 19px; font-weight: 600"><span id="rbad"></span></p>
+        <div class="stage" style="margin-top: 26px">
+          <div>
+            <svg
+              id="rorb"
+              viewBox="0 0 560 520"
+              role="img"
+              aria-label="Map of the route with the stops and the ship"
+            ></svg>
+            <div id="rvw" role="group" aria-label="What the map follows"></div>
+          </div>
+          <div>
+            <div class="ctl" style="margin: 0">
+              <button class="play" id="rplay" type="button">Play</button>
+              <div style="flex: 1 1 200px">
+                <label class="l" for="rt">Time: <output id="rto"></output></label
+                ><input type="range" id="rt" min="0" max="1000" step="any" value="0" style="width: 100%" />
+              </div>
+            </div>
+            <p class="say" id="rsay" aria-live="off"></p>
+            <p class="l" id="ronet" style="margin: 0 0 6px"></p>
+            <svg id="rone" role="img" aria-label="The parts of this flight in order"></svg>
+            <div class="scroll"><table id="rtab"></table></div>
+          </div>
+        </div>
+        <h2 style="margin-top: 44px">Launch after launch</h2>
+        <div class="key sq" style="margin: 0 auto 12px">
+          <span><i style="background: var(--ship)"></i>Flying</span
+          ><span><i style="background: var(--ship); opacity: 0.32"></i>Circling</span
+          ><span><i style="background: var(--ink)"></i>Loading</span
+          ><span><i style="background: var(--soft); opacity: 0.55"></i>Waiting docked or on the ground</span
+          ><span><i style="background: var(--soft)"></i>Flying, but misses a stop</span>
+        </div>
+        <svg id="rtl" role="img" aria-label="Timeline of the launches under both ways of timing"></svg>
+        <p class="note" style="margin-top: 8px">Click a timeline to jump to that moment.</p>
+      </section>
+      <section class="band sea">
+        <h2>The two ways to time a route</h2>
+        <div class="two">
+          <p>
+            <span
+              ><b>Planned rules.</b> How Parsek 1.0.6 is meant to time a route. Two stations round one body: the ship
+              circles until the next stop is in place, and may use up to 2% extra fuel for it. A planet and its own
+              moon: the whole path is turned round the planet to where the moon is now, so the ship leaves whenever both
+              ends stand to each other as in the recorded flight. A trip with an end on the ground of the same body is
+              turned in the same way, so every takeoff and landing stays on its recorded ground. This works for the Mun,
+              Laythe, Vall and Tylo. Moons with a tilted or stretched orbit, such as Minmus, have to come back to their
+              recorded place first.</span
+            >
+          </p>
+          <p>
+            <span
+              ><b>Today's game.</b> What the current build of Parsek 1.0.6 does. Between two stations round one body
+              the ship circles as in the planned rules, and again on the way to a third station. On every other route
+              the first station, or the moon or planet the ship flies to, is timed. Everything after it is flown as
+              recorded, so later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared with ten recorded test flights of the game: all launch and dock
+              times agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here.
+              Not compared: a landing on Minmus, and a start from a station to another body. The laps between two stations
+              can differ from the game by a few, because real station orbits are never quite round.</span
+            >
+          </p>
+          <p>
+            <span
+              ><b>Stops are short.</b> As in the game, a ship does not stay docked for as long as you did. It leaves
+              after 10 seconds, unless it has to wait for the next stop to be in place. In orbit the game can keep up to
+              one lap of your own docked time, which is not counted here.</span
+            >
+          </p>
+          <p>
+            <span
+              ><b>What is simplified.</b> All paths lie in one plane and all orbits here are round. Latitude moves the
+              takeoff and landing place on the map, but not the tilt of the orbit. Each trip is the cheapest one.
+              Takeoff and landing take a quarter of a low orbit, and every landing starts from a low orbit. Entering and
+              leaving a planet's area is not counted.</span
+            >
+          </p>
+        </div>
+      </section>
+    </div>
+    <div id="vS" hidden>
+      <section class="band sea">
+        <p>
+          <span
+            >Pick a body and a height for both stations. The ship flies from Station A to Station B again and again, one
+            ship at a time. See when it leaves, how long it circles and when it docks. With both stations around one
+            body, you can also stretch, tilt and turn the orbits.</span
+          >
+        </p>
+        <div class="pk">
+          <div id="pA"></div>
+          <div id="pZ"></div>
+        </div>
+        <p class="l" style="margin-top: 22px">Examples</p>
+        <div id="ex"></div>
+      </section>
+      <section class="band" id="stagesec">
+        <h2 id="ttl"></h2>
+        <p><span id="why"></span></p>
+        <div class="ctl">
+          <fieldset>
+            <legend>How the ship is timed</legend>
+            <div class="seg" id="mode"></div>
+          </fieldset>
+          <div>
+            <label class="l" for="ph" id="phw">At the start, B is off by: <output id="pho"></output></label
+            ><input type="range" id="ph" min="-180" max="180" step="5" value="180" />
+          </div>
+        </div>
+        <div class="stage">
+          <div>
+            <svg id="orb" viewBox="0 0 560 520" role="img" aria-label="Orbits of both stations and the ship"></svg>
+            <div class="key">
+              <span><i style="background: var(--a)"></i>Station A</span
+              ><span><i style="background: var(--b)"></i>Station B</span
+              ><span><i style="background: var(--ship)"></i>Ship</span>
+            </div>
+          </div>
+          <div>
+            <div class="ctl" style="margin: 0">
+              <button class="play" id="play" type="button">Play</button>
+              <div style="flex: 1 1 200px">
+                <label class="l" for="t">Time: <output id="to"></output></label
+                ><input type="range" id="t" min="0" max="1000" step="any" value="0" style="width: 100%" />
+              </div>
+            </div>
+            <p class="say" id="say" aria-live="off"></p>
+            <div class="scroll"><table id="runs"></table></div>
+          </div>
+        </div>
+        <div class="tw">
+          <svg id="tl" viewBox="0 0 1160 190" role="img" aria-label="Timeline of the launches under each rule"></svg>
+        </div>
+        <p class="note">
+          Pale: the ship circles. Full colour: the trip. Grey: a ship that starts where Station A is not. All rows have
+          the same length of time, up to the third exact window where one comes soon enough. Click the timeline to jump
+          to a moment.
+        </p>
+      </section>
+      <section class="band sea">
+        <h2 id="manyh"></h2>
+        <p>
+          <span
+            >Each timeline has its own length of time. The number at the end of a row is how many deliveries arrive in
+            it. Click a name to see that flight above.</span
+          >
+        </p>
+        <div id="many"></div>
+      </section>
+      <section class="band">
+        <h2>Every pair of bodies: time per delivery</h2>
+        <p>
+          <span
+            >Low orbits at both ends; within one body, from a low to a middle orbit. h = hours, d = Kerbin days of 6
+            hours, y = Kerbin years of 426 days. Click a number to see that flight above.</span
+          >
+        </p>
+        <div class="ctl">
+          <fieldset>
+            <legend>Rule</legend>
+            <div class="seg" id="mm"></div>
+          </fieldset>
+        </div>
+        <div class="scroll"><table id="mx"></table></div>
+      </section>
+      <section class="band sea">
+        <h2>What decides how often a ship can fly</h2>
+        <div class="two">
+          <p>
+            <span
+              ><b>Around one body.</b> Only the two stations matter. The ship circles between the two orbits until B is
+              in place. That takes hours or a few days, unless both orbits are almost equally high.</span
+            >
+          </p>
+          <p>
+            <span
+              ><b>Between a planet and its moon.</b> The recorded flight meets the moon at one place in space, so there
+              is one departure per lap of the moon: 6.4 days for the Mun, 50 days for Minmus.</span
+            >
+          </p>
+          <p>
+            <span
+              ><b>Between two moons, or two planets.</b> The whole flight is turned to follow the bodies, as the game
+              does for planets today. There is one departure each time the two bodies are in the right position to each
+              other.</span
+            >
+          </p>
+          <p>
+            <span
+              ><b>To or from a moon of another planet.</b> The moon must also be in its place. The ship leaves a little
+              early or late for that, and this is where the 2% extra fuel is used. If no moment within 2% exists, it
+              waits for the next window.</span
+            >
+          </p>
+        </div>
+        <p>
+          <span
+            >At both ends the stations hardly matter any more: from a low orbit one waiting lap around A's body and one
+            around B's body fit any position of the stations, from very high orbits a few. The two halves of a split
+            burn cost the same fuel as the whole burn.</span
+          >
+        </p>
+      </section>
+      <section class="band">
+        <h2>What is built, and what is assumed</h2>
+        <ul class="steps">
+          <li>
+            <b>Turned paths are not shown here:</b> trips between a planet and its own moon wait in this view until the
+            moon is back in its place. "Whole routes" shows them with the planned rules.
+          </li>
+          <li>
+            <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used"
+            is what it does today, for one body.
+          </li>
+          <li>
+            <b>One ship at a time:</b> the next ship leaves after the previous one has docked. Flights to Dres, Jool and
+            Eeloo therefore skip windows. Launching at every window is planned for this version, but not built.
+          </li>
+          <li>
+            <b>Simplified:</b> between bodies all orbits are round and lie in one plane, and each trip is the cheapest
+            one between them. Moho, Dres and Eeloo have stretched and tilted orbits, so their real numbers will differ.
+            The time a ship needs to leave or enter a planet's area is not counted.
+          </li>
+          <li>
+            <b>Exact window:</b> everything is in place by itself, with 3 degrees to spare for each body and for B.
+            "None" means that none was found in thousands of launch windows.
+          </li>
+          <li>
+            <b>2% of what:</b> around one body, 2% of the speed of Station A. Between bodies, 2% of the fuel of the
+            trip.
+          </li>
+          <li>Everything here is calculated, not flown.</li>
+        </ul>
+      </section>
+    </div>
+    <script>
+      /*SCRIPT*/
+    </script>
+  </body>
+</html>

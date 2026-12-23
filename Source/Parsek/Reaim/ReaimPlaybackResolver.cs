@@ -53,6 +53,8 @@ namespace Parsek.Reaim
             // orbits are drawn turned by and its launch moves for. 0 when the window keeps today's
             // departure.
             public double DepartureTurnDeg;
+            // KeptFirstLeg.ThrustTurn of a flight aimed from its burn (the default on every other window).
+            public UnityEngine.Quaternion ThrustTurn;
             // A later piece's entry (ReaimPlaybackResolver.Pieces.cs): its turned surface for the
             // window and the body-fixed turn it took. Unset on a member's entry.
             public OrbitArrivalTurn.TurnedPieceSurface PieceSurface;
@@ -421,8 +423,13 @@ namespace Parsek.Reaim
                 // REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS).
                 return new ReaimedTrajectory(inner, resolved.Segments, retimedPartEvents,
                     resolved.OrbitArrivalTurnDeg, plan.TargetBody,
-                    LandingTurnSectionsBody(plan, resolved.OrbitArrivalTurnDeg, resolved.CaptureShiftSeconds),
-                    resolved.RecordedArrivalUT, plan.RecordedSoiExitUT, resolved.DepartureTurnDeg);
+                    // A flight aimed from its burn runs on the recorded clock all the way, so where the arrival
+                    // hold lines the target's rotation up its samples there stand on the drawn orbits, whether
+                    // the arrival turned or not.
+                    LandingTurnSectionsBody(plan, resolved.OrbitArrivalTurnDeg, resolved.CaptureShiftSeconds)
+                        ?? (plan.KeptLeg != null ? plan.TargetBody : null),
+                    resolved.RecordedArrivalUT, plan.RecordedSoiExitUT, resolved.DepartureTurnDeg,
+                    plan.KeptLeg != null ? plan.RecordedDepartureUT : double.NaN, resolved.ThrustTurn);
             }
             return inner;
         }
@@ -536,6 +543,7 @@ namespace Parsek.Reaim
             double arrivalRestitchRotationDeg = 0.0;
             double orbitArrivalTurnDeg = 0.0;
             double departureTurnDeg = 0.0;
+            var thrustTurn = default(UnityEngine.Quaternion);
             List<OrbitSegment> built;
             try
             {
@@ -559,7 +567,8 @@ namespace Parsek.Reaim
                     {
                         built = BuildWindowSegments(
                             memberId, memberSegments, plan, schedule, window, out captureShiftSeconds,
-                            out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg, out _);
+                            out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg, out _,
+                            out thrustTurn);
                     }
                 }
             }
@@ -587,6 +596,7 @@ namespace Parsek.Reaim
                 ArrivalRestitchRotationDeg = arrivalRestitchRotationDeg,
                 OrbitArrivalTurnDeg = orbitArrivalTurnDeg,
                 DepartureTurnDeg = departureTurnDeg,
+                ThrustTurn = thrustTurn,
                 LastUse = ++useClock
             };
             cacheByKey[key] = entry;
@@ -687,8 +697,10 @@ namespace Parsek.Reaim
             string memberId, IReadOnlyList<OrbitSegment> memberSegments, ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule, long windowIndex,
             out double captureShiftSeconds, out double arrivalRestitchRotationDeg,
-            out double orbitArrivalTurnDeg, out double departureTurnDeg, out string departureDecline)
+            out double orbitArrivalTurnDeg, out double departureTurnDeg, out string departureDecline,
+            out UnityEngine.Quaternion thrustTurn)
         {
+            thrustTurn = default(UnityEngine.Quaternion);
             var ic = CultureInfo.InvariantCulture;
             // Default 0 for every fail/decline/miss return below (definite-assignment-safe); set on the
             // success path so ResolveForFrame can re-time the in-capture PartEvents by the SAME shift the
@@ -710,6 +722,10 @@ namespace Parsek.Reaim
                 throw new InvalidOperationException(
                     $"cannot resolve bodies launch='{plan.LaunchBody}' target='{plan.TargetBody}'");
             }
+
+            if (plan.KeptLeg != null)
+                return BuildKeptLegWindow(memberId, memberSegments, plan, schedule, windowIndex,
+                    launchBody, targetBody, out orbitArrivalTurnDeg, out departureTurnDeg, out thrustTurn);
 
             // Adapt to the RECORDED transfer's direction (handedness) instead of forcing prograde: find the
             // recorded heliocentric leg's inclination (> 90 deg => the recorded transfer was retrograde) and
@@ -1119,7 +1135,7 @@ namespace Parsek.Reaim
             double renderStartUT, double renderEndUT, double parkDeltaLonDeg, double captureShift,
             bool hasDepartureOverride, bool arrivalTurned, double arrivalTurnDeg, double restitchDeg,
             double departureTurnDeg = 0.0, OrbitSegment? secondArc = null, double foldUT = double.NaN,
-            string launchMoon = null)
+            string launchMoon = null, IReadOnlyList<OrbitSegment> keptFirstLeg = null)
             => ReaimSegmentAssembler.ReplaceHeliocentricLeg(
                 memberSegments, transferSeg, plan.CommonAncestor,
                 plan.RecordedDepartureUT, plan.RecordedArrivalUT,
@@ -1129,7 +1145,8 @@ namespace Parsek.Reaim
                 includePredictedArrivalSegments: arrivalTurned,
                 launchBody: plan.LaunchBody, departureTurnDeg: departureTurnDeg,
                 secondArc: secondArc, foldUT: foldUT, launchMoon: launchMoon,
-                launchTurnAxis: plan.MoonTurnEligible ? plan.MoonTurnAxis : null);
+                launchTurnAxis: plan.MoonTurnEligible ? plan.MoonTurnAxis : null,
+                keptFirstLeg: keptFirstLeg);
 
         /// <summary>
         /// The flight times a window tries, in order. DIRECT transfer: the recorded time and its band
@@ -1272,10 +1289,12 @@ namespace Parsek.Reaim
         // entryPos / entryVel are the recorded arrival's target-relative state at its SOI entry,
         // exitVel the recorded escape's launch-body-relative velocity at its SOI exit (.xzy). Null on
         // a turned window, else the first failing reason; live.Shell is the answer either way.
+        // fromBurn starts the leg at a ship already round the Sun (its position and velocity, .xzy) and not
+        // at the launch body's centre; toCentre ends it at the target's centre, for an arrival that may not turn.
         internal static string SolveShellLive(
             CelestialBody launchBody, CelestialBody targetBody, double departureUT, double tofSeconds,
             bool prograde, Vector3d entryPos, Vector3d entryVel, Vector3d exitVel, bool centreTiltRepinned,
-            TransferFoldPolicy fold, out LiveShell live)
+            TransferFoldPolicy fold, out LiveShell live, (Vector3d Pos, Vector3d Vel)? fromBurn = null, bool toCentre = false)
         {
             var ic = CultureInfo.InvariantCulture;
             live = default(LiveShell);
@@ -1292,8 +1311,8 @@ namespace Parsek.Reaim
                 var inputs = new OrbitArrivalTurn.ShellInputs
                 {
                     Mu = parent.gravParameter,
-                    R1 = launchBody.orbit.getRelativePositionAtUT(departureUT).xzy,
-                    LaunchVelocity = launchBody.orbit.getOrbitalVelocityAtUT(departureUT).xzy,
+                    R1 = fromBurn?.Pos ?? launchBody.orbit.getRelativePositionAtUT(departureUT).xzy,
+                    LaunchVelocity = fromBurn?.Vel ?? launchBody.orbit.getOrbitalVelocityAtUT(departureUT).xzy,
                     DepartureUT = departureUT,
                     TofSeconds = tofSeconds,
                     Prograde = prograde,
@@ -1308,6 +1327,7 @@ namespace Parsek.Reaim
                     CentreTiltRepinned = centreTiltRepinned,
                     ExitVel = exitVel,
                     Fold = fold,
+                    ToCentre = toCentre,
                 };
                 double soi = targetBody.sphereOfInfluence;
                 OrbitArrivalTurn.ShellResult shell = OrbitArrivalTurn.SolveShell(inputs);

@@ -8,8 +8,8 @@ tier = "operator"
 #
 # Authored 2026-12-20 for rung 4 (timed to its destination only, 30 degrees out of step) and
 # flown green on it, last `2026-12-20_1537` (PR #3368, `ghostToStation=0.67m`). RE-DRIVEN
-# 2026-12-23 for the circling rule: 10 degrees out of step, so the wait is two laps. RE-FLIGHT
-# OWED. What the older flights proved and this one keeps: the start station is read where the
+# 2026-12-23 for the circling rule: 10 degrees out of step, so the wait is two laps (green
+# `2026-12-23_1636`). What the older flights proved and this one keeps: the start station is read where the
 # recording had it (todo ROUTE-LADDER-START-STATION-LIVE-PHASE), the approach is re-anchored onto
 # B (todo ROUTE-APPROACH-ANCHORED-TO-START-STATION), and the player waits at B, because a ship
 # docking there is out of range from A.

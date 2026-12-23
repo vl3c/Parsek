@@ -584,7 +584,7 @@ namespace Parsek
         bool TryResolveTrajectoryPointWorldPosition(TrajectoryPoint point, out Vector3d worldPos)
         {
             worldPos = Vector3d.zero;
-            CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, point.bodyName);
+            CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), point.bodyName);
             if (body == null)
                 return false;
 

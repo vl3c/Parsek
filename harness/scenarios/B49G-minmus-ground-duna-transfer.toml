@@ -1,0 +1,270 @@
+# =====================================================================================
+# B49G: Minmus's GROUND -> Minmus orbit -> low Kerbin periapsis -> Duna orbit, one ship.
+# LIVE-PROVEN 2026-12-23 (`2026-12-23_0726`, attempt 2, mission 2082 s; attempt 1 `_0712` tipped
+# over at the landing, 96.5 degrees off the vertical, and ended by name). The recording lane of
+# plan-reaim-moon-launch.md section 11, "a flight from Minmus's ground" (todo REAIM-MOON-LAUNCH).
+#
+# WHAT IT IS FOR. A loop of a flight that starts on the ground of a turning moon waits in its
+# own recorded parking orbit until the moon is back in place (Reaim/MoonLaunchTiming.cs). This
+# lane records the one flight that starts there, `minmus-ground-duna-recorded`; V49G loops it.
+#
+# WHAT IT DOES. The mission b49g_moon_ground_planet, one script because hlib allows a spec one
+# mission step; it sends the TimeJump and the StartRecording itself (mlib's MKG note):
+#   1. park gate, B14's landing on Minmus, nothing recorded        about UT 277,220-278,620
+#   2. on the ground: TimeJump                                                  5,280,000
+#   3. the ship settled and upright, StartRecording, 15 s standing       5,280,005-5,280,040
+#   4. MechJeb climb into a 38 km orbit                                  about 5,280,560
+#   5. ONE warp on rails, 1.88 revolutions of 4,620 s                    to 5,289,250
+#   6. B49 unchanged: MechJeb's moon return planned at 1x, burn 157.8 m/s   about 5,291,570
+#      Minmus exit 5,301,280; Kerbin periapsis burn 152 m/s 5,485,560; Kerbin exit 5,566,890;
+#      first correction about 38 m/s near 7,608,000, then about 17 m/s in two; Duna SOI about
+#      11,690,500; capture 553 m/s near 11,737,400 into 300 x 1,500 km; commit there.
+#
+# WHY THE JUMP IS TO 5,280,000 and not the 5,270,000 the plan first wrote. Minmus turns once in
+# 40,400 s, and the ship climbs due east from about 5.7 N, so the date of the climb sets which
+# way its orbit is tilted. From 5,270,000 the fall to Kerbin is inclined 57 degrees and the
+# first correction costs about 67 m/s; from 5,280,000 to 5,285,000 the plane is close to B49's
+# (Kerbin leg inclined 8 degrees). The burn is then 10,400 s later than B49's 5,281,193: the
+# climb and the coast have to fit after the jump.
+#
+# WHY ONE WARP, AND ITS GATE. The loop repeats the last whole revolution at Minmus recorded on
+# rails all the way (FindParkingRevolution); a drop to 1x inside it leaves sampled points and
+# the loop keeps the old look, `no-parking-revolution-at-the-moon-flown-on-rails-all-the-way`.
+# MechJeb plans, turns and burns at 1x, so the revolution must lie BEFORE the departure is
+# planned: the warp ends at parkCoastEndUt, about half a revolution before the burn, and the
+# unbroken stretch on rails must read 1.05 revolutions or more there. A drop out of warp ends
+# the attempt by name unless 1.3 revolutions are still ahead (then the count starts again).
+#
+# THE SHIP. `minmus-park-kerbalx`: Kerbal X upper stage, 14.286 t with 7.227 t of propellant
+# on a Poodle (350 s): 2,421 m/s; 3 landing legs (landingLeg1-2), two fixed panels (solarPanels5),
+# crewed pod. It is the stage B14 lands with: the save was taken 5 s after B14's flight 1 began
+# its descent, from the same orbit, so this landing repeats that one (1,381 s, settled at 0.05
+# m/s) near lat 5.7 N, lon 17 E. Thrust to weight on Minmus is about 36.
+#   delta-v: landing about 230, climb about 285 (210 on paper), return 158, escape 152,
+#   corrections 55, capture 553: about 1,430 of 2,421 m/s. Two full 450 m/s corrections on top
+#   of the rest would still leave about 130.
+# autostageLimit = 2 is the ship's own stage: at a lower limit MechJeb's autostage drops the pod
+# (CS-7 2026-10-28_0223).
+#
+# COMPUTED headless 2026-12-23 with the model that gives B49's flown Duna entry to 1,000 s
+# (patched conics, stock elements, the whole return burn searched, a Lambert solve to Duna).
+# Site lat 5.0 to 6.2 and lon 11 to 24, a climb 400 to 1,700 s long, 33 to 43 km, an escape at
+# 941.0 to 941.8 m/s: the arrival moves by up to 25,000 s and Ike stays 2.7 to 3.7 of its SOI
+# radii off the way in (3.6 as planned). The Mun stays 4.5 off on the way in and 4.7 out.
+#   departNodeUt window 5,289,900 to 5,293,200: the span over which Ike stays clear.
+#
+# AS FLOWN: climb into 45.8 x 30.2 km, burn 159.7 m/s at 5,291,966, Minmus exit 5,301,702, Kerbin
+# exit 5,571,786, Duna entry 11,731,180. PINNED from it: three rows, ground, climb and space
+# (`Organized: rows=3`, `cuts placed=0`: that counts orbit cuts only), and three recordings.
+#
+# FAIL FAST (all by name): park off the gate; the landing's own (autopilot off, no progress,
+# never settled); over 30 degrees off the vertical; jump refused or short; not settled after
+# it; StartRecording refused; ascent not enabled, not lifted, not in orbit; the coast's three
+# (`park-coast-warp-stalled`, `-dropped-out-of-warp`, `-under-one-revolution-on-rails`); node
+# off its date or over 220 m/s; then all of B49's.
+#
+# WALL TIME, estimated: B49's 1,261 s plus landing 300 to 500 (its coast warps), ground 60,
+# climb 200, coast 60: about 2,000 s.
+#
+# CHECKLIST (harness/README.md "Authoring a fast lane"): no host lands and leaves for a planet;
+# the waits are explicit-UT warps; dwells are 30 s settled, 15 s standing, 60 s parked.
+#
+# HARVEST after a green flight, from the run's own snapshot, never `--force`:
+#   python tools/harvest_bdock_station.py --save-dir results/<runId>_save
+#       --target-name minmus-ground-duna-recorded --expect-situation ORBITING --keep-parsek
+# done 2026-12-23. A new harvest replaces the pins of test_saveparse.RECORDED_FIXTURES and the C#
+# fixture sweeps. It is the right fixture when MoonGroundLoopFixtureTests is green on it, which
+# also gives V49G its stops.
+# =====================================================================================
+schema = 1
+id = "B49G-minmus-ground-duna-transfer"
+tier = "operator"
+description = "LIVE-PROVEN 2026-12-23 (2026-12-23_0726, attempt 2). A crewed Kerbal X parked at Minmus lands with nothing recorded, jumps the clock on the ground, then records one flight: standing on Minmus, a climb to 38 km, 1.9 revolutions on rails, B49's burn at a 150 km Kerbin periapsis and a 300 x 1,500 km orbit at Duna. Produces `minmus-ground-duna-recorded`, the first recording that starts on Minmus's ground (REAIM-MOON-LAUNCH step 5)."
+instanceProfile = "stock-minimal"
+tags = ["B49G", "minmus", "kerbin", "duna", "moon-launch", "ground-start", "landing", "interplanetary", "kerbin-moon", "orbit", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "orbit-start", "crewed", "flown"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/minmus-park-kerbalx"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b49g_moon_ground_planet"
+# No TimeJump and no StartRecording step: both fall between the landing and the climb, inside
+# the mission. Both auto-record settings are off, so the landing cannot start a recording.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" },   expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                     expect = "OK" },
+  { cmd = "DiscardTree",                                                       expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  { phase = "mission",  expect = "MISSION-OK", budget = 6000 },
+  { cmd = "FlushAndQuit",                                                      expect = "OK" },
+]
+
+[driver.missionParams]
+# --- the landing: B14's values --------------------------------------------------------
+descentTimeoutSeconds           = 2200
+landingTouchdownSpeedMps        = 0.5
+landingDeployGears              = true
+landingDeployChutes             = false
+landingRcsAdjustment            = false
+landingProgressWindowSeconds    = 900
+landingProgressMinDropMeters    = 5000
+landedSituations                = ["LANDED", "SPLASHED"]
+landedMaxVerticalSpeedMps       = 1.0
+landedMaxHorizontalSpeedMps     = 0.5
+landedDwellSeconds              = 30
+landedDebounceFrames            = 3
+landedTimeoutSeconds            = 600
+parkMaxAngularVelocityRadPerSec = 0.05
+# --- on the ground --------------------------------------------------------------------
+groundJumpUt                    = 5280000
+groundMaxTiltDeg                = 30
+groundSettleFrames              = 5
+groundTimeoutSeconds            = 300
+groundRecordDwellSeconds        = 15
+# --- the climb and the coast ----------------------------------------------------------
+ascentAltitudeMeters            = 38000
+ascentMinPeriapsisMeters        = 20000
+ascentEngageConfirmFrames       = 20
+ascentLiftoffWindowSeconds      = 60
+moonAscentTimeoutSeconds        = 2400
+moonCircularizeTimeoutSeconds   = 2400
+autostageLimit                  = 2
+parkCoastEndUt                  = 5289250
+parkCoastRevolutions            = 1.3
+parkCoastMinRevolutions         = 1.05
+# --- the departure: B49's values, the burn's date moved -------------------------------
+departBodyName               = "Minmus"
+parentBodyName               = "Kerbin"
+departParkMinPeriapsisMeters = 20000
+departParkMaxApoapsisMeters  = 100000
+# The climb from the ground ends at 45.7 x 30.2 km (e 0.079, both attempts of 2026-12-23_0506);
+# MechJeb's return planner refuses only above e 0.2.
+departParkMaxEccentricity    = 0.10
+departPeriapsisMeters        = 150000
+departPeriapsisMinMeters     = 90000
+departPeriapsisMaxMeters     = 350000
+departNodeUtMin              = 5289900
+departNodeUtMax              = 5293200
+departMaxDvMps               = 220
+departPlanTimeoutSeconds     = 300
+departPlanRetrySeconds       = 10
+departBurnTimeoutSeconds     = 8000
+departCoastTimeoutSeconds    = 40000
+departSoiLeadSeconds         = 30
+
+# B49's planet leg, value for value (test_b49g_moon_ground_planet holds the two together).
+[[driver.missionParams.legs]]
+startInOrbit                      = true
+startInOrbitMinPeriapsisMeters    = 80000
+startInOrbitMaxApoapsisMeters     = 60000000
+startInOrbitMaxEccentricity       = 0.985
+startInOrbitSituations            = ["ORBITING", "ESCAPING"]
+startInOrbitDebounceFrames        = 3
+startInOrbitSettleSeconds         = 120
+homeBodyName                      = "Kerbin"
+targetBodyName                    = "Duna"
+interplanetaryTransfer            = true
+parentRelayTransfer               = true
+relayParkAtParent                 = true
+escapeSoiSpeedMps                 = 941.4
+escapeMaxDeltaVMps                = 230
+escapeNodeMinLeadSeconds          = 300
+escapeTimeoutSeconds              = 8000
+returnBodyName                    = "Sun"
+viaBodyNames                      = ["Sun"]
+ejectionEccFloor                  = 0
+transferMinApoapsisMeters         = 0
+transferBurnTimeoutSeconds        = 260000
+courseCorrectPeriapsisMeters      = 300000
+maxCorrectionDvMps                = 450
+correctionTriggerAltsMeters       = []
+correctionTriggerTimeToSoiSeconds = [20000000, 500000, 20000]
+planTimeoutSeconds                = 300
+planRetrySeconds                  = 10
+planWarpFactor                    = 2
+coastTimeoutSeconds               = 9500000
+flybyTimeoutSeconds               = 600000
+coastWarpFactor                   = 7
+flybyWarpFactor                   = 5
+flybyMaxWarpFactor                = 6
+nodeArrivalMarginSeconds          = 15
+soiLeadSeconds                    = 30
+flipPhysicsWarpFactor             = 1
+targetPeriapsisFloorMeters        = 55000
+captureEnabled                    = true
+captureEllipticalApoapsisMeters   = 1500000
+capturePlanTimeoutSeconds         = 300
+captureBurnTimeoutSeconds         = 400000
+parkMinPeriapsisMeters            = 120000
+parkMaxApoapsisMeters             = 1700000
+parkMaxEccentricity               = 0.65
+parkMaxAngularVelocityRadPerSec   = 0.05
+parkSituations                    = ["ORBITING"]
+parkDwellSeconds                  = 60
+parkDebounceFrames                = 3
+parkTimeoutSeconds                = 600
+commitTimeoutSeconds              = 300
+burnStagnantSeconds               = 120
+burnNoStartSeconds                = 600
+correctionThrottle                = 0.25
+correctionCutDvMps                = 2.0
+correctionSettleSeconds           = 10
+maxAttitudeErrorDeg               = 30
+frozenTelemetrySamples            = 10
+
+[dimensionsCovered]
+D1  = ["commit-in-foreign-soi"]
+D14 = ["minmus", "kerbin", "duna", "warp-rails", "warp-high", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required  = [
+  "Epoch shift skipped \\(surface\\): pid=\\d+ name=.+ situation=LANDED",
+  "Recording started",
+  "Recording stopped",
+  "SOI change boundary suppressed in tree mode: Minmus to Kerbin",
+  "SOI change boundary suppressed in tree mode: Kerbin to Sun",
+  "SOI change boundary suppressed in tree mode: Sun to Duna",
+  "CommitTreeFlight: starting tree commit at UT=",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Duna",
+  "Split rules v4: judged lines=[1-9]",
+  "Organized: rows=3 \\(judged=3 eva-or-debris=0\\) still-pending=0 cuts placed=0",
+]
+# A second visit to a moon, or a pass through Ike, makes the recording another shape than
+# the one this lane is for.
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "SOI change boundary suppressed in tree mode: \\w+ to Minmus",
+  "SOI change boundary suppressed in tree mode: \\w+ to Mun",
+  "SOI change boundary suppressed in tree mode: Mun to \\w+",
+  "SOI change boundary suppressed in tree mode: \\w+ to Ike",
+  "SOI change boundary suppressed in tree mode: Ike to \\w+",
+  "SOI change boundary suppressed in tree mode: Duna to \\w+",
+]
+
+[expectations.rewind]
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[expectations.recordings.structure]
+committedTrees = { min = 1, max = 1 }
+
+[runtime]
+budgetSeconds = 6800
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

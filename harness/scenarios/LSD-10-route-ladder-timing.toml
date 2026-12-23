@@ -25,7 +25,7 @@ tier = "operator"
 # at 0b86cec9d9), three docks `mode=LiveApproach` at 0.68 / 0.76 / 0.67 m (was 336.81 / 367.99 /
 # 406.93 m), 45 Ore each. RE-PINNED 2026-12-23 for the circling rule (rung 3 on,
 # plan-route-catch-up-hop.md): moved out of step, cycle 2 keeps its launch and circles; put back,
-# it flies as recorded. Until then it flew on rung 4 (8137.16, then 8300.26). RE-FLIGHT OWED.
+# it flies as recorded. Until then it flew on rung 4 (8137.16, then 8300.26).
 #
 # THE FIXTURE: `bdock-redock-transfer-recorded` (LSD-6's host): Station A (pid 2710512000) 150
 # Ore, Station B (pid 2710513000) 45 Ore, save UT 3900.37; the route from A to B (RDK-1's

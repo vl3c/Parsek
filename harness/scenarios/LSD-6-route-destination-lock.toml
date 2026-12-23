@@ -19,7 +19,7 @@ tier = "operator"
 # catch-up (ut 8000.02), 0.3 s BEFORE the `lsd6-held` mark, so its window now opens at
 # `lsd6-move`; (2) cycle 24 flew on rung 4 at 8300.26, not rung 1 at 8298.90: the flight read
 # Station A out of step with B (see THE NUMBERS), so the pin takes either rung in a 20 s band.
-# Re-pinned on the same branch, RE-FLIGHT OWED. The ladder patterns are dry-checked against
+# Re-pinned on the same branch, The ladder patterns are dry-checked against
 # the flight's own lines and the headless cells
 # `RouteStationLadderFixtureTests.Lsd6Restore_StampedCursorRunInFlight_RealBaseAtTheOldClocksLaunch`
 # (rung 1, the save's reading) and `Lsd6Restore_StartStationOutOfStep_Cycle24FliesOnRung4AtOnce`
@@ -27,7 +27,7 @@ tier = "operator"
 # RE-DRIVEN 2026-12-23 for the circling rule (rung 3 on, plan-route-catch-up-hop.md): the jumps
 # had left Station A 138 s out of step, which the older rungs hid by flying on B's grid. Now
 # that run would circle, so the first jump is a warp and the other two are whole Station A laps:
-# the stations stay in step and every run is as recorded. RE-FLIGHT OWED (headless cell
+# the stations stay in step and every run is as recorded. flown green 2026-12-23_1648 (headless cell
 # `RouteStationLadderFixtureTests.LaneLsd6_RestoredAfterTwoStartLaps_FliesAsRecorded`).
 #
 # THE TIMING HALF still owed here (lock plan rev 4 step 3: `station approach plan:
@@ -140,7 +140,7 @@ tier = "operator"
 #   8 tier operator until the first green flight (expected wall about 2 to 3 min).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "LSD-6 hold half (todo ROUTES-FINISH-1-0-6 C3, lock plan steps 1a and 2b), re-driven for the circling rule, re-flight owed: on bdock-redock-transfer-recorded the route from Station A to Station B is locked to its destination B (BuildMission names it, the lock reads it Locked from the B dock by its UT); the seam moves Station B 20 km up and the route pauses (reading Moved, a BLOCKED crossing with stop-0-endpoint-station-off-orbit, one RouteHeld row, the paused message, no Ore moved); the seam puts B back and the route resumes on the station ladder (a real base at the old clock's cycle-23 launch, the resumed message, three FIRED runs, A 15, B 180)."
+description = "LSD-6 hold half (todo ROUTES-FINISH-1-0-6 C3, lock plan steps 1a and 2b), re-driven for the circling rule and flown green 2026-12-23_1648: on bdock-redock-transfer-recorded the route from Station A to Station B is locked to its destination B (BuildMission names it, the lock reads it Locked from the B dock by its UT); the seam moves Station B 20 km up and the route pauses (reading Moved, a BLOCKED crossing with stop-0-endpoint-station-off-orbit, one RouteHeld row, the paused message, no Ore moved); the seam puts B back and the route resumes on the station ladder (a real base at the old clock's cycle-23 launch, the resumed message, three FIRED runs, A 15, B 180)."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-hold", "destination-station", "dock", "LSD-6",
         "pending-flight"]

@@ -1,0 +1,901 @@
+// ---- state
+const $ = (i) => document.getElementById(i),
+  MX = PAIRS;
+let A = { b: "Kerbin", h: 100, hi: 100 },
+  Z = { b: "Mun", h: 20, hi: 20, tilt: 0, turn: 0 },
+  cur,
+  mode = "new",
+  t = 0,
+  playing = false,
+  last = 0,
+  RN,
+  RO,
+  RE,
+  END,
+  NOTE;
+const RS = () => (mode == "new" ? RN : mode == "ex" ? RE : RO);
+const nf = (v, d = 0) => v.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+function clk(s) {
+  s = Math.max(0, Math.round(s / 60) * 60);
+  const y = Math.floor(s / KY);
+  s -= y * KY;
+  const d = Math.floor(s / KD),
+    h = Math.floor((s % KD) / 3600),
+    m = Math.floor((s % 3600) / 60);
+  return (y ? `year ${y + 1}, ` : "") + `day ${d + 1}, ${h}:${String(m).padStart(2, "0")}`;
+}
+function dur(s) {
+  if (s > 0 && s < 59.5) return Math.round(s) + " s";
+  const m = Math.round(s / 60);
+  if (m < 60) return m + " min";
+  if (m < 720) return Math.floor(m / 60) + " h " + String(m % 60).padStart(2, "0");
+  return s < KY ? nf(s / KD, s < 100 * KD ? 1 : 0) + " days" : nf(s / KY, 1) + " years";
+}
+const km = (h) => (h >= 1e6 ? nf(h / 1e6, h < 1e7 ? 1 : 0) + " million km" : nf(h) + " km");
+// ---- drawing helpers
+function kep(M, e) {
+  let E = M;
+  for (let i = 0; i < 14; i++) E -= (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+  return E;
+}
+function pos(mu, r1, r2, s) {
+  const a = (r1 + r2) / 2,
+    e = Math.abs(r1 - r2) / (r1 + r2),
+    out = r1 <= r2;
+  let M = TAU * (s / per(mu, a));
+  if (!out) M += Math.PI;
+  const E = kep(mod(M, TAU), e),
+    x = a * (Math.cos(E) - e),
+    y = a * Math.sqrt(1 - e * e) * Math.sin(E);
+  return out ? [x, y] : [-x, -y];
+}
+function path(r1, r2, from, to, pr) {
+  const a = (r1 + r2) / 2,
+    e = Math.abs(r1 - r2) / (r1 + r2),
+    s = r1 <= r2 ? 1 : -1,
+    o = s > 0 ? 0 : Math.PI,
+    b = Math.sqrt(1 - e * e);
+  let d = "";
+  const N = 120;
+  for (let i = 0; i <= N; i++) {
+    const E = from + ((to - from) * i) / N + o,
+      p = pr([s * a * (Math.cos(E) - e), s * a * b * Math.sin(E)]);
+    d += (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1);
+  }
+  return d;
+}
+const COL = {
+  Sun: "#e8b32c",
+  Moho: "#8a6f63",
+  Eve: "#8d62c4",
+  Gilly: "#a08b74",
+  Kerbin: "#3f86c9",
+  Mun: "#8f9298",
+  Minmus: "#7cc4ad",
+  Duna: "#c4552f",
+  Ike: "#7d7f86",
+  Dres: "#a79f97",
+  Jool: "#6fa83c",
+  Laythe: "#4d76b8",
+  Vall: "#8fb3c4",
+  Tylo: "#b3aa9a",
+  Bop: "#8a705c",
+  Pol: "#c2b06a",
+  Eeloo: "#a9b4bd",
+};
+const dot = (id, col, l, r = 8) =>
+  `<g id="${id}"><circle r="${r}" fill="${col}" stroke="var(--bg)" stroke-width="2"/><text y="${-r - 5}" text-anchor="middle" class="tg">${l}</text></g>`;
+let V, PL, PR, LA, LB;
+const ring = (f, n = 160) => {
+  let d = "";
+  for (let i = 0; i <= n; i++) {
+    const p = f(i / n);
+    d += (i ? "L" : "M") + p[0].toFixed(1) + " " + p[1].toFixed(1);
+  }
+  return d;
+};
+function drawSame() {
+  const c = cur,
+    W = 560,
+    H = 520,
+    pad = 40,
+    til = c.tilt > 0,
+    sv = til ? Math.sin(0.42) : 1,
+    cv = til ? Math.cos(0.42) : 0,
+    fl = (p, i) => [p[0], p[1] * Math.cos(i || 0) * sv + p[1] * Math.sin(i || 0) * cv],
+    rA2 = 2 * c.aA - c.rD,
+    bA = Math.sqrt(c.rD * rA2) * sv;
+  let x0 = Math.min(-rA2, -c.R),
+    x1 = Math.max(c.rD, c.R),
+    y0 = -Math.max(bA, c.R),
+    y1 = -y0;
+  for (let i = 0; i < 240; i++) {
+    const q = fl(posB(c, (c.TB * i) / 240), c.tilt);
+    x0 = Math.min(x0, q[0]);
+    x1 = Math.max(x1, q[0]);
+    y0 = Math.min(y0, q[1]);
+    y1 = Math.max(y1, q[1]);
+  }
+  const k = Math.min((W - 2 * pad) / (x1 - x0), (H - 2 * pad) / (y1 - y0)),
+    cx = W / 2 - (k * (x0 + x1)) / 2,
+    cy = H / 2 + (k * (y0 + y1)) / 2;
+  V = {
+    k,
+    pr: (p, i) => {
+      const q = fl(p, i);
+      return [cx + k * q[0], cy - k * q[1]];
+    },
+  };
+  const D = V.pr([c.rD, 0]),
+    M = V.pr([-c.rM, 0]);
+  let s = `<circle cx="${cx}" cy="${cy}" r="${Math.max(4, k * c.R)}" fill="${COL[c.body]}"/><path d="${ring((u) => V.pr(posB(c, c.TB * u), c.tilt))}" class="ob"/><path d="${path(c.rD, 2 * c.aA - c.rD, 0, TAU, (p) => V.pr(p))}" class="oa"/><path d="${path(c.rD, c.rM, 0, Math.PI, (p) => V.pr(p))}" class="plan"/><path id="cir" class="cir"/>`;
+  s += `<g stroke="var(--ink)" stroke-width="2"><path d="M${D[0] - 7} ${D[1]}h14M${M[0] - 7} ${M[1]}h14"/></g><text x="${D[0] + 10}" y="${D[1] + 17}" class="pt">D</text><text x="${M[0] - 10}" y="${M[1] + 17}" text-anchor="end" class="pt">M</text>`;
+  if (Math.abs(c.rD - c.rM) * k < 14 && !til)
+    s += `<text x="280" y="514" text-anchor="middle">At true scale both orbits fall on almost one line</text>`;
+  s +=
+    dot("ga", "var(--a)", "A") +
+    dot("gb", "var(--b)", "B") +
+    dot("gs", "var(--ship)", "Ship", 6) +
+    '<g id="gw"><circle r="14" fill="none" stroke="var(--b)" stroke-width="2.5" stroke-dasharray="4 3"/></g>';
+  $("orb").setAttribute("viewBox", "0 0 560 520");
+  $("orb").innerHTML = s;
+}
+function drawCross() {
+  const c = cur,
+    R = Math.max(c.r1, c.r2),
+    H = 336;
+  const k = (H / 2 - 26) / R,
+    cx = 280,
+    cy = H / 2 + 4;
+  V = { k, cx, cy };
+  let s = `<text x="4" y="18" class="hd">The trip, around ${the(c.anc)}</text><circle cx="${cx}" cy="${cy}" r="${Math.max(c.anc == "Sun" ? 6 : 4, k * O[c.anc].R)}" fill="${COL[c.anc]}"/>`;
+  s += `<circle cx="${cx}" cy="${cy}" r="${k * c.r1}" fill="none" stroke="${c.k1 ? "var(--soft)" : "var(--a)"}" stroke-width="1.5"/><circle cx="${cx}" cy="${cy}" r="${k * c.r2}" fill="none" stroke="${c.k2 ? "var(--soft)" : "var(--b)"}" stroke-width="1.5"/><path id="arc" class="plan"/><path id="done" class="cir" style="stroke-width:4"/>`;
+  s +=
+    dot("g1", c.k1 ? COL[c.k1] : "var(--a)", c.k1 || "A", c.k1 || k * c.r1 > 30 ? 7 : 4.5) +
+    dot("g2", c.k2 ? COL[c.k2] : "var(--b)", c.k2 || "B", c.k2 || k * c.r2 > 30 ? 7 : 4.5) +
+    dot("gt", "var(--ship)", "Ship", 6);
+  const pane = (x, b, l, g) =>
+    `<g transform="translate(${x} 346)"><rect width="272" height="250" fill="var(--sea)" opacity=".35"/><text x="8" y="18" class="hd">${l}, around ${the(b)}</text><g id="${g}"></g></g>`;
+  s += pane(0, c.b1, "Leaving A", "pa") + pane(288, c.b2, "Arriving at B", "pb");
+  $("orb").setAttribute("viewBox", "0 0 560 600");
+  $("orb").innerHTML = s;
+}
+// one close-up: station at angle 0 every lap; the ship on its waiting orbit
+function pane(g, b, r, T, Tp, st, ship, col, l, hold) {
+  const q = O[b],
+    a = Tp ? Math.cbrt(q.mu * (Tp / TAU) ** 2) : r,
+    r2 = 2 * a - r,
+    mx = Math.max(r, r2, q.R),
+    mn = Math.min(Math.max(r, q.R), mx),
+    k = Math.min(
+      236 / (mx + (Tp ? Math.max(r, Math.min(r2, r)) : mx)),
+      96 / Math.max(r, q.R, Math.sqrt(r * Math.max(r2, 1))),
+    ),
+    R = Math.max(r, r2),
+    cx = Tp && r2 > r ? 136 + ((r2 - r) / 2) * k : Tp && r2 < r ? 136 - ((r - r2) / 2) * k * 0 : 136,
+    cy = 136,
+    pr = (p) => [cx + k * p[0], cy - k * p[1]];
+  let s = `<circle cx="${cx}" cy="${cy}" r="${Math.max(3, k * q.R)}" fill="${COL[b]}"/><circle cx="${cx}" cy="${cy}" r="${k * r}" fill="none" stroke="${col}" stroke-width="2"/>`;
+  if (Tp) s += `<path d="${path(r, r2, 0, TAU, pr)}" class="cir"/>`;
+  const P = (p, cl, n, rr) =>
+    `<g transform="translate(${p[0].toFixed(1)} ${p[1].toFixed(1)})"><circle r="${rr}" fill="${cl}" stroke="var(--bg)" stroke-width="2"/><text y="${n == "Ship" ? 19 : -12}" text-anchor="middle" class="tg">${n}</text></g>`;
+  s += P(pr(pos(q.mu, r, r, hold ? 0 : st)), col, l, 8);
+  if (ship != null) s += P(pr(pos(q.mu, r, r2, ship)), "var(--ship)", "Ship", 6);
+  if (hold) s += `<text x="136" y="244" text-anchor="middle" class="sm">${l} goes round many times here</text>`;
+  $(g).innerHTML = s;
+}
+// ---- plan: one time scale, up to the third exact window
+function ph0(c = cur) {
+  const d = (+$("ph").value / 360) * c.TB;
+  return c.kind == "same" ? c.tau + d : mod(d, c.TB);
+}
+function plan(c, p) {
+  const f = (q) => gen(c, q, p),
+    ex = [];
+  let end = 0,
+    note = "";
+  if (c.kind == "same") {
+    let d = 0;
+    while (ex.length < 600) {
+      const r = exact(c, d, p);
+      if (!r) break;
+      ex.push(r);
+      d = r.dock;
+    }
+    let g = 0;
+    for (let i = 1; i < ex.length; i++) g = Math.max(g, ex[i].L - ex[i - 1].L);
+    let w = 0;
+    for (let i = 0; i < ex.length && w < 3; i++)
+      if (!i || ex[i].L - ex[i - 1].L > 0.25 * g) {
+        w++;
+        end = ex[i].dock;
+      }
+    const n = chain(f, 3);
+    if (n.length) end = Math.max(end, n[n.length - 1].dock);
+  } else {
+    const cap = chain(f, c.M1 || c.M2 ? 40 : 200);
+    let d = 0,
+      lim = cap.length ? cap[cap.length - 1].dock : 0;
+    for (let i = 0; i < 3; i++) {
+      const r = exact(c, d, p);
+      if (!r) break;
+      ex.push(r);
+      d = r.dock;
+      if (d > lim) break;
+    }
+    if (ex.length == 3 && d <= lim) end = Math.max(d, cap[Math.min(3, cap.length) - 1].dock);
+    else {
+      end = cap[Math.min(12, cap.length) - 1].dock;
+      for (const r of ex) if (r.dock < lim && r.dock > end) end = r.dock;
+      if (!ex.length) note = "No exact window found in hundreds of years";
+      else if (ex[0].L > end) note = "First exact window after " + dur(ex[0].L);
+    }
+    const all = (f) => {
+      const o = chain(f, 6000, end * 1.03);
+      return o;
+    };
+    return {
+      RN: cap.filter((r, i) => i < 5 || r.L < end * 1.03),
+      RE: ex.length && ex[ex.length - 1].dock < end * 1.03 ? all((q) => exact(c, q, p)) : ex,
+      RO: null,
+      END: end * 1.03,
+      note,
+    };
+  }
+  end *= 1.03;
+  const all = (f, l) => {
+    const o = chain(f, 6000, end);
+    while (o.length && o.length < l) {
+      const r = f(o[o.length - 1].dock);
+      if (!r) break;
+      o.push(r);
+    }
+    return o;
+  };
+  if (!ex.length) note = "The exact window never comes: both laps are equally long";
+  return { RN: all(f, 5), RO: all((q) => now(c, q, p), 5), RE: all((q) => exact(c, q, p), 5), END: end, note };
+}
+const sh2 = (q) => (q[0] == q[1] ? km(q[0]) : `${nf(q[0])} x ${km(q[1])}`),
+  ttl = (c) =>
+    c.kind == "same"
+      ? `${The(c.body)}, ${sh2(c.A0)} to ${sh2(c.B0)}${c.tiltD ? `, tilted ${c.tiltD} degrees` : ""}${c.turn && c.eB ? `, turned ${c.turn}` : ""}`
+      : `${The(c.b1)} ${km(c.h1)} to ${the(c.b2)} ${km(c.h2)}`;
+function use(c) {
+  cur = c;
+  const s = c.kind == "same";
+  A = { b: c.b1, h: c.h1, hi: s ? c.A0[1] : c.h1 };
+  Z = { b: c.b2, h: s ? c.B0[0] : c.h2, hi: s ? c.B0[1] : c.h2, tilt: s ? c.tiltD : 0, turn: s ? c.turn : 0 };
+  sync();
+  calc();
+  lists();
+}
+function calc() {
+  const c = cur,
+    p = ph0();
+  if (c.kind != "same" && mode == "old") mode = "new";
+  segs();
+  ({ RN, RO, RE, END, note: NOTE } = plan(c, p));
+  $("ttl").textContent = ttl(c);
+  const d = +$("ph").value;
+  $("pho").textContent =
+    d == 0 ? "nothing" : Math.abs(d) == 180 ? "half a lap" : `${Math.abs(d)} degrees ${d > 0 ? "behind" : "ahead"}`;
+  $("phw").firstChild.textContent = c.kind == "same" ? "At the start, B is off by: " : "Start position of B: ";
+  if (c.kind != "same") $("pho").textContent = mod(d, 360) + " degrees";
+  stop();
+  t = 0;
+  c.kind == "same" ? drawSame() : drawCross();
+  why();
+  tline();
+  runs();
+  frame();
+}
+function why() {
+  const c = cur;
+  let s;
+  if (c.kind == "same")
+    s = `The ship circles between the two orbits until B is in place. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
+  else {
+    const w = c.turn
+      ? `${c.k1 ? The(c.k1) : "A"} and ${c.k2 ? the(c.k2) : "B"} are in the right position to each other once every <b>${dur(c.syn)}</b>.`
+      : `${The(c.k1 || c.k2)} is back at its recorded place once every <b>${dur(c.P)}</b>.`;
+    s =
+      w +
+      ` The trip takes ${dur(c.tau)}.` +
+      (c.m1 || c.m2
+        ? ` The ship also has to ${[c.m1 && "leave when " + the(c.m1) + " is in its place", c.m2 && "arrive when " + the(c.m2) + " is in its place"].filter(Boolean).join(" and ")}. For that it may leave a little early or late, for up to ${nf(c.max)} m/s extra (2% of the ${nf(c.dv)} m/s of the trip).`
+        : " No extra fuel is needed.");
+  }
+  $("why").innerHTML = s;
+}
+function segAt() {
+  const R = RS();
+  if (!R || !R.length) return null;
+  let i = R.findIndex((r) => t <= r.dock);
+  if (i < 0) i = R.length - 1;
+  const r = R[i],
+    p = i ? R[i - 1].dock : 0;
+  const s =
+    t < r.L
+      ? ["w", p, r.L]
+      : t < r.G - 1
+        ? ["c", r.L, r.G]
+        : t <= r.E || r.E >= r.dock - 1
+          ? ["t", r.G, r.E]
+          : ["b", r.E, r.dock];
+  return { i, r, s };
+}
+function frame() {
+  const c = cur,
+    q = segAt();
+  $("to").textContent = clk(t);
+  $("t").value = (t / END) * 1000;
+  const X = $("ph1");
+  X && X.setAttribute("transform", `translate(${TX(t)} 0)`);
+  if (!q) {
+    $("say").textContent = NOTE || "";
+    return;
+  }
+  (c.kind == "same" ? frSame : frCross)(c, q);
+}
+const put = (g, q) => {
+  const e = $(g);
+  if (!q) {
+    e.style.display = "none";
+    return;
+  }
+  e.style.display = "";
+  e.setAttribute("transform", `translate(${q[0].toFixed(1)} ${q[1].toFixed(1)})`);
+};
+function frSame(c, { i, r, s }) {
+  const p = ph0(),
+    real = t,
+    hop = mode == "ex" && r.L - t > c.TA;
+  if (hop) t = Math.floor(t / c.TA) * c.TA;
+  const PA = V.pr(pos(c.mu, c.rD, 2 * c.aA - c.rD, t)),
+    PB = V.pr(posB(c, t - p), c.tilt);
+  let S = null,
+    say,
+    cir = "";
+  if (s[0] == "w")
+    say =
+      mode == "ex"
+        ? `Ship ${i + 1} waits docked at A for ${dur(r.L - t)}, until B passes the empty circle while A is at D.${hop ? " Shown once per lap of A." : ""}`
+        : `Ship ${i + 1} waits docked at A. It leaves in ${dur(r.L - t)}.`;
+  else if (s[0] == "c") {
+    const r2 = 2 * smaOf(c, r.Tp) - c.rD,
+      k = Math.min(r.n, Math.floor((t - r.L) / r.Tp) + 1);
+    S = pos(c.mu, c.rD, r2, t - r.L);
+    cir = path(c.rD, r2, 0, TAU, (q) => V.pr(q));
+    say = `Ship ${i + 1} circles, lap ${k} of ${r.n}, ${dur(r.Tp)} each, while B moves into place.`;
+  } else {
+    S = pos(c.mu, c.rD, c.rM, Math.max(0, t - (r.dock - c.tau)));
+    say = r.ok
+      ? `Ship ${i + 1} flies to B and docks at M.`
+      : `Ship ${i + 1} flies to B, but it started at D while A was somewhere else.`;
+  }
+  $("cir").setAttribute("d", cir);
+  put("ga", PA);
+  put("gb", PB);
+  put("gs", S && V.pr(S));
+  put("gw", mode == "ex" && V.pr(posB(c, -c.tau), c.tilt));
+  t = real;
+  $("say").textContent = say;
+}
+let SP = 0;
+function frCross(c, { i, r, s }) {
+  const G = r.G,
+    E = r.E,
+    a1 = (u) => (c.k1 ? c.a1 + c.w1 * u : c.turn ? c.w1 * u : c.a2 + c.w2 * (E || 0) - Math.PI),
+    a2 = (u) => (c.k2 ? c.a2 + c.w2 * u : c.turn ? c.a2 + c.w2 * u : c.a1 + c.w1 * G + Math.PI);
+  const P = (rr, th) => [V.cx + V.k * rr * Math.cos(th), V.cy - V.k * rr * Math.sin(th)];
+  const g1 = a1(G),
+    sweep = c.turn ? mod(a2(E) - g1, TAU) : Math.PI,
+    at = (c.r1 + c.r2) / 2,
+    out = c.r1 < c.r2,
+    e = Math.abs(c.r1 - c.r2) / (c.r1 + c.r2);
+  const tr = (f) => {
+    const M = Math.PI * f + (out ? 0 : Math.PI),
+      Ek = kep(M, e),
+      nu = 2 * Math.atan2(Math.sqrt(1 + e) * Math.sin(Ek / 2), Math.sqrt(1 - e) * Math.cos(Ek / 2)),
+      u = mod(nu - (out ? 0 : Math.PI), TAU) || 0,
+      rr = at * (1 - e * Math.cos(Ek));
+    return P(rr, g1 + ((f >= 1 ? Math.PI : u) * sweep) / Math.PI);
+  };
+  const arc = (m) => {
+    let d = "";
+    for (let j = 0; j <= 60; j++) {
+      const q = tr((m * j) / 60);
+      d += (j ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1);
+    }
+    return d;
+  };
+  $("arc").setAttribute("d", arc(1));
+  const fr = (t - G) / (E - G);
+  $("done").setAttribute("d", s[0] == "t" && fr > 0.01 ? arc(Math.min(1, fr)) : "");
+  put("g1", P(c.r1, a1(t)));
+  put("g2", P(c.r2, a2(t)));
+  put("gt", s[0] == "t" ? tr(Math.min(1, Math.max(0, fr))) : null);
+  const hA = (s[0] == "w" && s[2] - s[1] > 4 * c.TA) || s[0] == "t" || s[0] == "b",
+    hB = s[0] != "b";
+  pane("pa", c.b1, c.rA, c.TA, s[0] == "c" ? r.Tp : 0, t - r.L, s[0] == "c" ? t - r.L : null, "var(--a)", "A", hA);
+  pane(
+    "pb",
+    c.b2,
+    c.rB,
+    c.TB,
+    s[0] == "b" ? r.Tb : 0,
+    t - r.dock,
+    s[0] == "b" ? t - r.E : null,
+    "var(--b)",
+    "B",
+    hB && s[2] - s[1] > 4 * c.TB,
+  );
+  const n1 = c.k1 ? the(c.k1) : "A",
+    n2 = c.k2 ? the(c.k2) : "B";
+  let y;
+  if (s[0] == "w")
+    y = `Ship ${i + 1} waits docked at A for ${dur(r.L - t)}. ${mode == "ex" ? "A, B and the bodies must all be in place at once." : c.turn ? `${n1 == "A" ? "A" : The(c.k1)} and ${n2} are not in position yet.` : `${The(c.k1 || c.k2)} is not in place yet.`}`;
+  else if (s[0] == "c")
+    y = `Ship ${i + 1} circles ${the(c.b1)}, lap ${Math.min(r.n, Math.floor((t - r.L) / r.Tp) + 1)} of ${r.n}, ${dur(r.Tp)} each, so it departs at the right moment.`;
+  else if (s[0] == "t")
+    y = `Ship ${i + 1} is on the way to ${n2}, ${dur(E - t)} left.${r.x >= 0.5 ? ` It left a little early or late: ${nf(r.x)} m/s extra.` : ""}`;
+  else
+    y = `Ship ${i + 1} circles ${the(c.b2)}, lap ${Math.min(r.nb, Math.floor((t - E) / r.Tb) + 1)} of ${r.nb}, ${dur(r.Tb)} each, until B is in place. Then it docks.`;
+  $("say").textContent = y;
+}
+// ---- timelines
+let X0 = 150,
+  X1 = 1150;
+const TX = (s) => X0 + (X1 - X0) * Math.min(1, s / END);
+function strip(R, y, h, x0, x1, end) {
+  const X = (q) => x0 + (x1 - x0) * Math.min(1, q / end);
+  let s = `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="${h}" fill="var(--sea)" opacity=".45"/>`,
+    n = 0,
+    pale = "",
+    full = "",
+    off = "";
+  const seen = (R || []).filter((r) => r.L < end),
+    min = Math.min(2, Math.max(0.6, ((x1 - x0) / Math.max(1, seen.length)) * 0.45)),
+    box = (a, b) => `M${a.toFixed(1)} ${y}H${b.toFixed(1)}V${y + h}H${a.toFixed(1)}Z`;
+  for (const r of seen) {
+    const a = X(r.L),
+      b = X(r.dock);
+    let g = X(r.G),
+      e = X(r.E);
+    if (e - g < min) ((g = Math.max(a, e - min)), (e = Math.max(e, g + min)));
+    if (r.dock <= end) n++;
+    if (!r.ok) {
+      off += box(Math.min(a, b - min), b);
+      continue;
+    }
+    if (g - a > 0.3) pale += box(a, g);
+    if (b - e > 0.3) pale += box(e, b);
+    full += box(g, e);
+  }
+  return {
+    s:
+      s +
+      `<path d="${pale}" fill="var(--ship)" opacity=".3"/><path d="${full}" fill="var(--ship)"/><path d="${off}" fill="var(--soft)" opacity=".75"/>`,
+    n,
+  };
+}
+const STEP = [
+  3600,
+  7200,
+  10800,
+  KD,
+  2 * KD,
+  5 * KD,
+  10 * KD,
+  20 * KD,
+  50 * KD,
+  100 * KD,
+  200 * KD,
+  KY,
+  2 * KY,
+  5 * KY,
+  10 * KY,
+  20 * KY,
+  50 * KY,
+  100 * KY,
+  200 * KY,
+  500 * KY,
+];
+function axis(x0, x1, y, end, max, fs) {
+  const st = STEP.find((z) => end / z <= max) || 1e3 * KY;
+  let s = "";
+  for (let z = 0; z <= end; z += st) {
+    const x = x0 + ((x1 - x0) * z) / end,
+      u = st >= KY ? [KY, " year"] : st >= KD ? [KD, " day"] : [3600, " h"],
+      v = Math.round(z / u[0]);
+    s += `<path d="M${x} ${y}v6" stroke="var(--ink)"/><text x="${x}" y="${y + 22}" text-anchor="${z ? (x > x1 - 26 ? "end" : "middle") : "start"}" style="fill:var(--soft);font-size:${fs}px">${z ? v + u[1] + (v > 1 && u[1] != " h" ? "s" : "") : "start"}</text>`;
+  }
+  return s;
+}
+const rows = (c) =>
+  c.kind == "same"
+    ? [
+        ["Before", "RO"],
+        ["Exact window", "RE"],
+        ["Fuel Used", "RN"],
+      ]
+    : [
+        ["Exact window", "RE"],
+        ["Fuel Used", "RN"],
+      ];
+function tline() {
+  const c = cur,
+    W = $("tl").clientWidth || 1160,
+    sm = W < 700,
+    q = rows(c),
+    H = 24 + q.length * 48 + (sm ? 44 : 40);
+  $("tl").setAttribute("viewBox", `0 0 ${W} ${H}`);
+  X0 = sm ? 100 : 150;
+  X1 = W - (sm ? 44 : 96);
+  const o = { RN, RO, RE };
+  let s = `<text x="${W}" y="14" text-anchor="end" style="font-size:13px;fill:var(--soft)">${sm ? "Docks" : "Deliveries"}</text>`;
+  q.forEach(([l, k], i) => {
+    const y = 24 + i * 48,
+      v = strip(o[k], y, 38, X0, X1, END);
+    s += `<text x="0" y="${y + 25}" style="font-size:${sm ? 14 : 17}px;font-weight:800">${l}</text>${v.s}<text x="${W}" y="${y + 25}" text-anchor="end" style="font-size:17px;font-weight:800">${v.n}</text>`;
+    if (k == "RE" && NOTE && !v.n)
+      s += `<text x="${X0 + 10}" y="${y + 24}" style="font-size:${sm ? 13 : 15}px">${NOTE}</text>`;
+  });
+  const y = 22 + q.length * 48;
+  s +=
+    axis(X0, X1, y, END, sm ? 4 : 9, 14) +
+    `<g id="ph1"><path d="M0 18V${y}" stroke="var(--ink)" stroke-width="2.5"/></g>`;
+  $("tl").innerHTML = s;
+}
+$("tl").onclick = (e) => {
+  const b = $("tl").getBoundingClientRect(),
+    x = e.clientX - b.left;
+  if (x < X0 - 6 || x > X1 + 6) return;
+  stop();
+  t = Math.max(0, Math.min(1, (x - X0) / (X1 - X0))) * END;
+  frame();
+};
+let job = 0;
+function lists() {
+  const me = ++job,
+    box = $("many"),
+    h = A.h,
+    b1 = A.b,
+    W = Math.max(300, Math.min(560, box.clientWidth > 760 ? (box.clientWidth - 40) / 2 : box.clientWidth));
+  $("manyh").textContent =
+    `From Station A at ${The(b1) == "The Mun" || b1 == "Sun" ? the(b1) : b1}, ${km(h)}, to every other place`;
+  const lo = O[b1].lo,
+    sameH = [O[b1].mid, Math.round(hmax(b1) * 0.9)].filter((x) => Math.abs(x - h) > 1),
+    L = [...sameH.slice(0, 2).map((x) => [b1, x]), ...NAMES.filter((n) => n != b1).map((n) => [n, O[n].lo])];
+  box.innerHTML = L.map(
+    ([n, x], i) =>
+      `<figure><button type="button" class="go" data-b="${n}" data-h="${x}">${The(n)}, ${km(x)}</button><svg id="mm${i}" role="img" aria-label="Timeline to ${n}"></svg></figure>`,
+  ).join("");
+  let i = 0;
+  const one = () => {
+    if (me != job || i >= L.length) return;
+    const c = make(b1, h, ...L[i]),
+      o = plan(c, ph0(c)),
+      q = rows(c),
+      x0 = 108,
+      x1 = W - 50;
+    let s = "";
+    q.forEach(([l, k], j) => {
+      const y = 4 + j * 27,
+        v = strip(o[k], y, 21, x0, x1, o.END);
+      s += `<text x="0" y="${y + 16}" style="font-size:14px;font-weight:700">${l}</text>${v.s}<text x="${W}" y="${y + 16}" text-anchor="end" style="font-size:15px;font-weight:800">${v.n}</text>`;
+      if (k == "RE" && o.note && !v.n)
+        s += `<text x="${x0 + 8}" y="${y + 15}" style="font-size:13px">${o.note.replace(" in hundreds of years", "")}</text>`;
+    });
+    const y = 4 + q.length * 27;
+    s += axis(x0, x1, y, o.END, 4, 13);
+    const v = $("mm" + i);
+    v.setAttribute("viewBox", `0 0 ${W} ${y + 27}`);
+    v.innerHTML = s;
+    i++;
+    setTimeout(one, 0);
+  };
+  clearTimeout(lists.h);
+  lists.h = setTimeout(one, 150);
+}
+$("many").onclick = (e) => {
+  const b = e.target.closest(".go");
+  if (b) pick(b.dataset.b, +b.dataset.h);
+};
+const top_ = () =>
+  $("stagesec").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+function pick(b, h) {
+  use(make(A.b, A.h, b, h));
+  top_();
+}
+const ck = (s) => (s < KY ? clk(s) : clk(s).replace(/, [^,]*$/, ""));
+function runs() {
+  const R = RS() || [],
+    x = cur.kind != "same";
+  $("runs").innerHTML =
+    `<thead><tr><th class="l">Ship</th><th>Leaves A</th><th>${x ? "Laps at A" : "Circles"}</th>${x ? "<th>Laps at B</th>" : ""}<th>Docks</th><th>Extra fuel</th></tr></thead><tbody>` +
+    R.slice(0, 5)
+      .map(
+        (r, i) =>
+          `<tr><td class="l">${i + 1}</td><td>${r.ok ? ck(r.L) : "A is not there"}</td><td>${r.n}${x ? "" : r.n == 1 ? " lap" : " laps"}</td>${x ? `<td>${r.nb}</td>` : ""}<td>${ck(r.dock)}</td><td>${r.x >= 0.05 ? nf(r.x, r.x < 10 ? 1 : 0) + " m/s" : "none"}</td></tr>`,
+      )
+      .join("") +
+    "</tbody>";
+}
+// ---- every pair
+let mk = "g";
+function sh(s) {
+  if (s == null) return "none";
+  return s < KD
+    ? nf(s / 3600, 1) + " h"
+    : s < KY
+      ? nf(s / KD, s < 10 * KD ? 1 : 0) + " d"
+      : nf(s / KY, s < 10 * KY ? 1 : 0) + " y";
+}
+function matrix() {
+  const G = MX[mk];
+  let h = `<thead><tr><th class="l">From \\ to</th>${NAMES.map((n) => `<th>${n}</th>`).join("")}</tr></thead><tbody>`;
+  NAMES.forEach((a, i) => {
+    h +=
+      `<tr><th class="l" scope="row">${a}</th>` +
+      NAMES.map((b, j) => {
+        const v = G[i][j],
+          p = v == null ? 0 : Math.max(4, Math.min(60, ((Math.log10(v) - 3.6) / 5.6) * 60));
+        return `<td style="background:color-mix(in srgb,var(--seq) ${p.toFixed(0)}%,var(--bg))"><button type="button" data-i="${a}" data-j="${b}" title="${a} to ${b}">${sh(v)}</button></td>`;
+      }).join("") +
+      "</tr>";
+  });
+  $("mx").innerHTML = h + "</tbody>";
+}
+$("mx").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const { i, j } = b.dataset;
+  use(make(i, O[i].lo, j, i == j ? O[j].mid : O[j].lo));
+  top_();
+};
+// ---- choosing
+const GR = [
+  ["Sun"],
+  ["Moho"],
+  ["Eve", "Gilly"],
+  ["Kerbin", "Mun", "Minmus"],
+  ["Duna", "Ike"],
+  ["Dres"],
+  ["Jool", "Laythe", "Vall", "Tylo", "Bop", "Pol"],
+  ["Eeloo"],
+];
+const s2h = (b, v) => {
+    const a = hmin(b),
+      z = hmax(b),
+      R = (O[b].R / 1e3) * 0.25,
+      h = (a + R) * ((z + R) / (a + R)) ** (v / 1000) - R,
+      p = 10 ** Math.max(0, Math.floor(Math.log10(Math.max(1, h))) - 1);
+    return Math.min(z, Math.max(a, Math.round(h / p) * p));
+  },
+  h2s = (b, h) => {
+    const a = hmin(b),
+      z = hmax(b),
+      R = (O[b].R / 1e3) * 0.25;
+    return (1000 * Math.log((h + R) / (a + R))) / Math.log((z + R) / (a + R));
+  };
+for (const [k, l] of [
+  ["A", "Station A: the ship starts here"],
+  ["Z", "Station B: the ship delivers here"],
+]) {
+  $("p" + k).innerHTML =
+    `<h3><i style="background:var(--${k == "A" ? "a" : "b"})"></i>${l}</h3><div class="chips" role="group" aria-label="${l}">${GR.map((g) => `<span>${g.map((n) => `<button type="button" data-n="${n}"><i style="background:${COL[n]}"></i>${n}</button>`).join("")}</span>`).join("")}</div>${[
+      ["h", "Height"],
+      ["g", "Highest point"],
+      ...(k == "Z"
+        ? [
+            ["i", "Tilt against the orbit of A"],
+            ["u", "Highest point turned away from the meeting point by"],
+          ]
+        : []),
+    ]
+      .map(
+        ([p, l]) =>
+          `<div id="f${p + k}"><label class="l" for="${p + k}"><span>${l}</span>: <output id="o${p + k}"></output></label><input type="range" id="${p + k}" ${p == "i" ? 'min="0" max="180" step="1"' : p == "u" ? 'min="0" max="355" step="5"' : 'min="0" max="1000" step="any"'}></div>`,
+      )
+      .join("")}`;
+  const S = () => (k == "A" ? A : Z);
+  $("p" + k).onclick = (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    const s = S(),
+      n = b.dataset.n;
+    s.b = n;
+    s.h = s.hi = O[n].lo;
+    if (A.b == Z.b && A.h == Z.h) Z.h = Z.hi = O[n].mid;
+    use(now2());
+  };
+  for (const p of k == "Z" ? ["h", "g", "i", "u"] : ["h", "g"])
+    $(p + k).oninput = (e) => {
+      const s = S(),
+        v = +e.target.value;
+      if (p == "i") s.tilt = v;
+      else if (p == "u") s.turn = v;
+      else {
+        const x = s2h(s.b, v),
+          c = s.h == s.hi;
+        if (p == "h") {
+          s.h = x;
+          s.hi = c ? x : Math.max(x, s.hi);
+        } else {
+          s.hi = x;
+          s.h = Math.min(x, s.h);
+        }
+      }
+      cur = now2();
+      sync(p + k);
+      calc();
+      clearTimeout(calc.h);
+      calc.h = setTimeout(lists, 400);
+    };
+}
+function sync(skip) {
+  for (const [k, s] of [
+    ["A", A],
+    ["Z", Z],
+  ]) {
+    document.querySelectorAll(`#p${k} button`).forEach((b) => b.setAttribute("aria-pressed", b.dataset.n == s.b));
+    const m = A.b == Z.b;
+    $("fh" + k).querySelector("span").textContent = m ? "Lowest point" : "Height";
+    for (const p of k == "Z" ? ["g", "i", "u"] : ["g"]) $("f" + p + k).hidden = !m || (p == "u" && s.h == s.hi);
+    $("oh" + k).textContent = km(s.h);
+    $("og" + k).textContent = s.h == s.hi ? km(s.hi) + " (a circle)" : km(s.hi);
+    if ("h" + k != skip) $("h" + k).value = h2s(s.b, s.h);
+    if ("g" + k != skip) $("g" + k).value = h2s(s.b, s.hi);
+    if (k == "Z") {
+      $("oiZ").textContent = s.tilt + " degrees";
+      $("ouZ").textContent = s.turn + " degrees";
+      if (skip != "iZ") $("iZ").value = s.tilt;
+      if (skip != "uZ") $("uZ").value = s.turn;
+    }
+  }
+  $("ex")
+    .querySelectorAll("button")
+    .forEach((b, i) => b.setAttribute("aria-pressed", ttl(EX[i]()) == ttl(cur)));
+}
+const now2 = () => (A.b == Z.b ? same(A.b, [A.h, A.hi], [Z.h, Z.hi], Z.tilt, Z.turn) : make(A.b, A.h, Z.b, Z.h)),
+  EX = [
+    () => make("Kerbin", 100, "Mun", 20),
+    () => make("Mun", 20, "Minmus", 15),
+    () => make("Kerbin", 100, "Duna", 60),
+    () => make("Kerbin", 100, "Laythe", 70),
+    () => make("Kerbin", 100, "Kerbin", 250),
+    () => same("Kerbin", [2863.33, 2863.33], [2873.33, 2873.33]),
+    () => same("Kerbin", [100, 100], [150, 3000]),
+    () => same("Kerbin", [100, 100], [250, 250], 30),
+    () => same("Kerbin", [100, 1500], [300, 4000], 45, 120),
+    () => same("Kerbin", [100, 100], [103, 103]),
+    () => make("Jool", 250, "Jool", 15000),
+  ];
+$("ex").innerHTML = [
+  "Kerbin to the Mun",
+  "Mun to Minmus",
+  "Kerbin to Duna",
+  "Kerbin to Laythe",
+  "Kerbin, 100 to 250 km",
+  "Both on one-day orbits",
+  "Stretched orbit",
+  "Tilted orbit",
+  "Both stretched, tilted and turned",
+  "Almost the same orbit",
+  "Jool, 250 to 15,000 km",
+]
+  .map((n, i) => `<button type="button" data-i="${i}">${n}</button>`)
+  .join("");
+$("ex").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (b) {
+    use(EX[b.dataset.i]());
+    top_();
+  }
+};
+function seg(id, opts, val, cb) {
+  $(id).innerHTML = opts
+    .map(
+      ([v, l]) =>
+        `<label><input type="radio" name="${id}" value="${v}" ${v == val ? "checked" : ""}><span>${l}</span></label>`,
+    )
+    .join("");
+  $(id).onchange = (e) => cb(e.target.value);
+}
+function segs() {
+  seg(
+    "mode",
+    [...(cur.kind == "same" ? [["old", "Before"]] : []), ["ex", "Exact window"], ["new", "Fuel Used"]],
+    mode,
+    (v) => {
+      mode = v;
+      stop();
+      t = 0;
+      tline();
+      runs();
+      frame();
+    },
+  );
+}
+seg(
+  "mm",
+  [
+    ["g", "Fuel Used"],
+    ["e", "Exact window"],
+  ],
+  "g",
+  (v) => {
+    mk = v;
+    matrix();
+  },
+);
+$("ph").oninput = () => {
+  calc();
+  clearTimeout(calc.h);
+  calc.h = setTimeout(lists, 400);
+};
+$("t").oninput = (e) => {
+  t = (e.target.value / 1000) * END;
+  stop();
+  frame();
+};
+function stop() {
+  playing = false;
+  $("play").textContent = "Play";
+}
+$("play").onclick = () => {
+  if (playing) return stop();
+  if (t >= END * 0.999) t = 0;
+  playing = true;
+  $("play").textContent = "Pause";
+  last = performance.now();
+  requestAnimationFrame(tick);
+};
+function speed() {
+  const c = cur,
+    q = segAt();
+  if (!q) return END / 20;
+  const { r, s } = q,
+    d = Math.max(1, s[2] - s[1]);
+  if (c.kind == "same") {
+    if (mode == "ex" && r.L - t > c.TA) return d / Math.min(22, Math.max(3, (d / c.TA) * 0.35));
+    return Math.max(
+      RN.length
+        ? RN[Math.min(2, RN.length - 1)].dock /
+            Math.min(70, Math.max(18, (RN[Math.min(2, RN.length - 1)].dock / c.TA) * 1.3))
+        : 1,
+      1,
+    );
+  }
+  return (
+    d / (s[0] == "w" ? (d < 1.5 * c.TA ? 2.5 : 4.5) : s[0] == "t" ? 6 : Math.min(9, 2.8 * (s[0] == "c" ? r.n : r.nb)))
+  );
+}
+function tick(n) {
+  if (!playing) return;
+  const q = segAt(),
+    e = q && q.s[2];
+  let x = t + Math.min(0.1, (n - last) / 1000) * speed();
+  if (cur.kind != "same" && t < e && x > e) x = e + 1;
+  t = x;
+  last = n;
+  if (t >= END) {
+    t = END;
+    stop();
+  }
+  frame();
+  if (playing) requestAnimationFrame(tick);
+}
+matrix();
+use(EX[0]());
+let rw = innerWidth;
+addEventListener("resize", () => {
+  if (innerWidth == rw) return;
+  rw = innerWidth;
+  tline();
+  frame();
+  lists();
+});
+t = RN[0].G + 0.45 * (RN[0].E - RN[0].G);
+frame();

@@ -890,7 +890,8 @@ at all; it also lacks the destination loiter the re-timer needs. Admitting it is
 separate, larger classifier change deferred past this phase.
 CORRECTED 2026-12-22 (`ReaimMoonLaunchTests`): an approach hyperbola flown on rails IS a target-body
 OrbitSegment, so an aerocapture or a direct entry classifies Supported and takes the rotation hold.
-Only a ship that was never on rails inside the target's SOI is Unsupported.
+Only a ship that was never on rails inside the target's SOI is Unsupported. Since 2026-12-23 an
+aerocapture that stays in orbit also takes the landing turn (todo REAIM-AEROCAPTURE-ARRIVAL-JUMP).
 
 **Decision: validate orbit-only / orbital-arrival FIRST** (risk reducer). Prove the
 arrival-UT control on ORBIT-ONLY cross-parent arrival (where the SOI seam is far from

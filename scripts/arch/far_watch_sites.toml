@@ -194,6 +194,7 @@ members = [
 "Parsek.WatchModeController::TryResolveWatchEntryState(int32,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,Parsek.Recording&,Parsek.GhostPlaybackState&)" = { count = 2, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:1833,1839" }
 
 [sites.IsGhostMapVessel]
+"Parsek.GhostMapPresence::RefillVesselIdTableCore()" = { count = 1, codes = ["DRONE-NA"], audit = "todo TS-GHOST-MISSING-FROM-ID-TABLE: puts ghost map vessels back into the id table in the Tracking Station, where no drone exists" }
 "Parsek.WatchModeController::DescribeScreenMarker(UnityEngine.UI.Graphic,UnityEngine.Canvas,float32,float32,float32,float32)" = { count = 1, codes = ["DRONE-NA"], audit = "todo REWATCH-MARKER-OVER-KERBAL: the same log line says whether the labelled vessel is a ghost map vessel; the drone is named by its own vessel name" }
 "Parsek.ParsekScenario::ReadLiveVesselCrewForOccupancyAuditCore()" = { count = 1, codes = ["DRONE-NA"], audit = "todo REWIND-RESTORED-WORLD-PHASE-3: the report-only crew audit after a restored-world load skips a ghost map vessel (crewless); the camera drone is crewless too and adds no name" }
 "Parsek.RewindLauncher::ReadPreRewindSpawnLineage()" = { count = 1, codes = ["DRONE-NA"], audit = "todo REWIND-RESTORED-WORLD-PHASE-3: the pre-rewind spawn lineage pairs only live vessels a Parsek spawn made with their recording; a ghost map vessel is skipped and the drone is never a spawned recording's vessel" }
@@ -302,6 +303,7 @@ members = [
 "Parsek.VesselSpawner::ProtoVesselExists(uint32,string&)" = { count = 1, codes = ["DRONE-NA"], audit = "C Controllers/VesselSpawner.SourceIdentity.cs:408" }
 
 [sites.ghostMapVesselPids]
+"Parsek.GhostMapPresence::RefillVesselIdTableCore()" = { count = 1, codes = ["DRONE-NA"], audit = "todo TS-GHOST-MISSING-FROM-ID-TABLE: puts ghost map vessels back into the id table in the Tracking Station, where no drone exists" }
 "Parsek.Patches.GhostListHiddenTrackingListPatch::Prefix(System.Collections.Generic.List`1<Vessel>)" = { count = 1, codes = ["DRONE-NA"], audit = "map icons step 10: the Tracking Station list filter stands down when there is no ghost map vessel; the drone is not one" }
 "Parsek.Patches.GhostListHiddenFilterCountPatch::Postfix(MapViewFiltering,System.Collections.Generic.Dictionary`2<MapViewFiltering/VesselTypeFilter,MapViewFiltering/FilterButton>)" = { count = 1, codes = ["DRONE-NA"], audit = "map icons step 10: the map filter count correction stands down when there is no ghost map vessel; the drone is not one" }
 "Parsek.Patches.GhostListHiddenFilterCountPatch::SubtractListHiddenGhosts(System.Collections.Generic.Dictionary`2<MapViewFiltering/VesselTypeFilter,MapViewFiltering/FilterButton>)" = { count = 1, codes = ["DRONE-NA"], audit = "map icons step 10: walks the ghost map vessels kept Hidden on purpose and takes each out of its filter bucket; the drone is not a ghost map vessel and stays counted" }
