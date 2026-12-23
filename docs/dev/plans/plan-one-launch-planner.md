@@ -59,7 +59,7 @@ The replay, the unit builder's member work and the path mathematics are not rewr
 | Step | Work | What the player sees | State |
 |---|---|---|---|
 | 0 | PR 3584, ground launches of routes leave when the station passes over the launch site | route launches from the ground | MERGED 2026-12-23 |
-| 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | written, not merged: commit b34e85cfe in the history of branch `claude/project-thread-axllsw`, findings of 5.1 open |
+| 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | BUILT |
 | 1b | the station fields of `Mission.Route*` are replaced by the trip | nothing | open |
 | 2 | the planner and its table; as flown trips get the line-up of two stations and, if the owner confirms it, the turned ground launch | newly switched on loops launch from the right place | open |
 | 3 | if the owner confirms it, routes fly the true transfer windows (`trueWindowsFromUT`, absent = old clock) and moon launches | new routes stop drifting off the window | open |
@@ -84,42 +84,39 @@ not be read. Nothing is saved.
 
 - Every recording is given its contents: the mission's own ships, stations, or both while docked.
   The tree's root is the mission's own. A dock joins the contents of both sides.
-- An undock divides them by vessel identity (pid and launch guid). When no half has the station's
-  identity, the half that flew as the mission's ship before the dock is the ship; the other is the
-  station under a new identity, and stays the same station from then on.
+- An undock divides them by the parts in the recorded snapshots: the ship's parts are those its
+  recordings had while it flew alone, the rest of the stack is the station's. The half with most of
+  the station's parts is the station; another craft that leaves it is another vessel.
+- Without the snapshots it divides them by vessel identity (pid and launch guid). When no half has
+  the station's identity, the half that flew as the mission's ship before the dock is the ship; the
+  other is the station under a new identity, and stays the same station from then on.
+- A Re-Fly's recording names its branch point without being in the branch point's list, and counts
+  as the half it replaces.
 - Docks in a row with one station are one stop. A dock counts only when the ship that flew into it
   is drawn at that time.
 - The first stop in space that is not the start station is the destination, the next one at a third
   station is the next station, and a later dock at the start station is the return dock. These are
   the route's own rules.
 
-State: written, not on main yet. On all 21 committed flights a route can be made from, the trip
-names the same stations and times as the route, which knows them from its cargo.
+State: built, and read only by the `Mission trip:` log line. On all 21 committed flights a route can
+be made from, the trip names the same stations and times as the route, which knows them from its
+cargo, with the snapshots and without them.
 
 A trip with a `Problem` must not decide a launch: step 2 falls back to today's rules for it. The
-problems are an undock whose halves cannot be told apart, an undock in a flight that began in space
-with no recorded dock, a dock that names no vessel, a dock with the mission's own debris, and
-recordings that name each other as parents.
+problems are an undock whose halves cannot be told apart (two stations in one stack, or a second
+craft leaving with no snapshots), an undock with no recorded dock in a flight not known to begin on
+the ground, a start in a stack with several stations, a dock that names no vessel, a dock with the
+mission's own debris, a vessel recorded twice at once that held different things (a flight and the
+Re-Fly that replaced it), and recordings that name each other as parents.
 
 Known limits:
 
 - A station is known by its docks. A flight that starts docked to a station and has no recorded
-  dock with it does not start at the station: the undock is a problem when the flight began in
-  space, and an undock of an own ship otherwise.
+  dock with it does not start at the station: the undock is an undock of an own ship when the flight
+  began on the ground, and a problem otherwise.
 - A stop without a Dock branch point (an old recording, or a claw) is no stop.
 - A dock between two ships the mission itself launched is no stop, also when the player thinks of
   one of them as a station.
-
-### 5.1 What the review of 2026-12-23 found, to fix before it merges
-
-Shapes where the trip was wrong without a problem:
-
-- A lander or another craft undocks while the ship stays docked to the station: the craft was taken
-  for the ship, or for the station. The same with two stations in one stack.
-- A dock is lost when the station's recorded side also holds something of the mission's own, for
-  example a kerbal who boarded it or an own lander docked to it.
-- A Re-Fly fork is not in its branch point's child list, and a superseded recording can still be
-  read as the ship's earlier piece.
 
 ## 6. Open
 
