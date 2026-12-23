@@ -1277,8 +1277,11 @@ namespace Parsek
             // cloned transforms it moves, turns and scales.
             List<B9ModuleSelection> b9Selections = ResolveB9Subtypes(
                 partConfig, partNode, modelRoot, partName, persistentId, out HashSet<string> b9HiddenNames);
+            AdjustableFairingPlan fairingPlan = GhostAdjustableFairing.Resolve(partConfig, partNode, b9Selections);
             if (b9HiddenNames != null)
             {
+                // The fairing's pieces are switched off as modelled and copied into its walls below.
+                if (fairingPlan != null) b9HiddenNames.ExceptWith(fairingPlan.PieceNames());
                 if (damagedFilterNames != null)
                     b9HiddenNames.UnionWith(damagedFilterNames);
                 damagedFilterNames = b9HiddenNames;
@@ -1356,6 +1359,7 @@ namespace Parsek
 
             ApplyB9TransformModifiers(b9Selections, modelRoot, cloneMap, partName, persistentId);
             ApplyB9MaterialRules(b9Selections, modelRoot, cloneMap, partName, persistentId);
+            ApplyMeshSwitches(partConfig, partNode, modelRoot, cloneMap, partName, persistentId);
 
             LogPartCloneSummary(meshCount, skinnedCloned, partName, persistentId,
                 nullMeshSkipped, damagedSkipped, depthMaskSkipped);
@@ -1408,6 +1412,8 @@ namespace Parsek
             // Detect jettison parts (shrouds/fairings) via cloneMap.
             jettisonInfo = ResolveJettisonTransforms(
                 prefab, cloneMap, persistentId, partName, partNode);
+            BuildAdjustableFairing(fairingPlan, modelRoot, modelNode.transform, cloneMap,
+                persistentId, partName, ref jettisonInfo);
 
             // Engine plates show only the selected mount pattern.
             ApplyDynamicNodeMeshVisibility(
@@ -1600,6 +1606,9 @@ namespace Parsek
             if (hasModPartModules)
                 BuildModPartClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, deployableInfo, heatInfo, lightInfo, colorChangerInfos, ref synthesizedMotionInfos);
+            if (hasModPartModules)
+                PoseFillClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId, partName,
+                    heatInfo, lightInfo, colorChangerInfos);
             if (hasModPartModules)
                 BuildAttachedMeshes(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, ref synthesizedMotionInfos);

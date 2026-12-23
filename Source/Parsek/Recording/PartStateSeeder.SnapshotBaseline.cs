@@ -490,6 +490,8 @@ namespace Parsek
                 : read == ModPartStateRead.Off ? false : (bool?)null;
             if (row.family == ModPartStateFamily.Light)
                 baseline.colorChangerOn = state;
+            if (row.family == ModPartStateFamily.Spin)
+                baseline.modSpinning = state;
             if (row.family != ModPartStateFamily.Deploy) return;
 
             // The first one stands for the part; with a second, each is also kept by its index.

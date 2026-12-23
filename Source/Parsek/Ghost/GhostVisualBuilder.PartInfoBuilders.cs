@@ -630,7 +630,7 @@ namespace Parsek
 
             // A mod's engine shroud or mode clip, which follows the recorded engine events.
             if (deployableInfo == null && !hasStandaloneAnimateGenericDeploy)
-                deployableInfo = TryBuildModEngineClip(prefab, modelRoot, modelNodeTransform, persistentId, partName);
+                deployableInfo = TryBuildModEngineClip(prefab, partNode, modelRoot, modelNodeTransform, persistentId, partName);
 
             // Detect ModuleAeroSurface visual transforms (airbrakes/control surfaces).
             if (deployableInfo == null && hasAeroSurfaceDeploy)

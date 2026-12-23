@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Reflection;
 
 namespace Parsek
@@ -17,6 +18,8 @@ namespace Parsek
         Light,
         /// <summary>A 0..1 glow read through stock's IScalarModule: ThermalAnimationHot / Medium / Cold.</summary>
         HeatGlow,
+        /// <summary>An engine of the mod's own that turns a rotor: ModuleSpinStarted / ModuleSpinStopped.</summary>
+        Spin,
     }
 
     /// <summary>One reading of a row's state.</summary>
@@ -46,10 +49,15 @@ namespace Parsek
         /// property) and in the saved MODULE node. Unused by <see cref="ModPartStateFamily.HeatGlow"/>.
         /// </summary>
         internal string stateField;
-        /// <summary>The state text of the on end (deployed, jettisoned, lit); case is ignored.</summary>
+        /// <summary>The state texts of the on end (deployed, jettisoned, lit), '|' between two; case is ignored.</summary>
         internal string onValue = "True";
-        /// <summary>The state text of the off end. Any other text is no opinion.</summary>
+        /// <summary>The state texts of the off end, '|' between two. Any other text is no opinion.</summary>
         internal string offValue = "False";
+        /// <summary>The state is a number: above 0 is on, 0 is off.</summary>
+        internal bool numericState;
+        /// <summary>A second flag that turns the on state off while it is True. Read live only: null for
+        /// none, and a saved module without it keeps its state.</summary>
+        internal string vetoField;
 
         /// <summary>Shroud rows: a second flag that, when False, means the shroud is not there. Null for none.</summary>
         internal string presentField;
@@ -106,9 +114,13 @@ namespace Parsek
         /// <summary>The row applies only to a part that also carries this module. Null for any part.</summary>
         internal string requiresModule;
 
-        /// <summary>Light rows: the shader property lit and the transform whose renderers carry it.</summary>
+        /// <summary>Light rows: the shader property lit and the transform whose renderers carry it.
+        /// Shroud rows: the panels' transform.</summary>
         internal string shaderProperty;
         internal string transformName;
+        /// <summary>Shroud rows: the config field naming the panels' transform instead of
+        /// <see cref="transformName"/>. Null for none.</summary>
+        internal string transformField;
         /// <summary>Light rows with lamps of their own instead of one lit transform.</summary>
         internal ModLampRow[] lamps;
 
@@ -120,9 +132,21 @@ namespace Parsek
             if (string.IsNullOrEmpty(raw)) return ModPartStateRead.Unreadable;
             string text = raw.Trim();
             if (text.Length == 0) return ModPartStateRead.Unreadable;
-            if (string.Equals(text, onValue, StringComparison.OrdinalIgnoreCase)) return ModPartStateRead.On;
-            if (string.Equals(text, offValue, StringComparison.OrdinalIgnoreCase)) return ModPartStateRead.Off;
+            if (numericState)
+                return !float.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out float number)
+                    || float.IsNaN(number) ? ModPartStateRead.NoOpinion
+                    : number > 0f ? ModPartStateRead.On : ModPartStateRead.Off;
+            if (IsOneOf(text, onValue)) return ModPartStateRead.On;
+            if (IsOneOf(text, offValue)) return ModPartStateRead.Off;
             return ModPartStateRead.NoOpinion;
+        }
+
+        private static bool IsOneOf(string text, string values)
+        {
+            if (values.IndexOf('|') < 0) return string.Equals(text, values, StringComparison.OrdinalIgnoreCase);
+            foreach (string value in values.Split('|'))
+                if (string.Equals(text, value, StringComparison.OrdinalIgnoreCase)) return true;
+            return false;
         }
 
         /// <summary>
@@ -141,9 +165,16 @@ namespace Parsek
         internal ModPartStateRead ReadSaved(ConfigNode module)
         {
             if (module == null || string.IsNullOrEmpty(stateField)) return ModPartStateRead.Unreadable;
-            return WithPresence(Classify(module.GetValue(stateField)),
-                presentField != null ? module.GetValue(presentField) : null);
+            return WithVeto(WithPresence(Classify(module.GetValue(stateField)),
+                presentField != null ? module.GetValue(presentField) : null),
+                vetoField != null ? module.GetValue(vetoField) : null);
         }
+
+        /// <summary>Pure: folds the veto flag into a state.</summary>
+        internal ModPartStateRead WithVeto(ModPartStateRead state, string vetoRaw)
+            => vetoField != null && state == ModPartStateRead.On && vetoRaw != null
+                && string.Equals(vetoRaw.Trim(), "True", StringComparison.OrdinalIgnoreCase)
+                ? ModPartStateRead.Off : state;
 
         /// <summary>Pure: folds the presence flag into a shroud's state.</summary>
         internal ModPartStateRead WithPresence(ModPartStateRead state, string presentRaw)
@@ -161,6 +192,9 @@ namespace Parsek
     internal sealed class ModEngineClipRow
     {
         internal string moduleName;
+        /// <summary>The config field naming the clip. Null for none; an empty one leaves
+        /// <see cref="clipNames"/>.</summary>
+        internal string clipField;
         /// <summary>The clip names the module uses; the first one the model holds is played.
         /// Normalized time 0 is the rest end.</summary>
         internal string[] clipNames;
@@ -253,6 +287,11 @@ namespace Parsek
         internal const string SigintModuleName = "DMSIGINT";
         internal const string PlanetaryModuleName = "PlanetaryModule";
         internal const string PlanetaryLightModuleName = "ModuleKPBSDependentLight";
+        /// <summary>The engine shroud and nozzle extension module of Nertea's mods and Bluedog.</summary>
+        internal const string DeployableEngineModuleName = "ModuleDeployableEngine";
+        internal const string AdjustableFairingModuleName = "ModuleSimpleAdjustableFairing";
+        internal const string FirespitterEngineModuleName = "FSengine";
+        internal const string FirespitterRotorModuleName = "FSengineBladed";
 
         internal static readonly ModPartModuleRow[] Rows =
         {
@@ -381,6 +420,44 @@ namespace Parsek
                 moduleName = SystemHeatColorAnimatorModuleName, family = ModPartStateFamily.HeatGlow,
                 requiresModule = SystemHeatRadiatorModuleName,
             },
+            // Bluedog Design Bureau. Its science parts carry DMagic's stand-alone class, whose sample
+            // counters have other names; its own clips start from a saved position above 0.
+            new ModPartModuleRow
+            {
+                moduleName = "DMModuleScienceAnimateGeneric", family = ModPartStateFamily.Deploy,
+                stateField = "IsDeployed", clipField = "animationName", startMarked = true,
+                speedField = "animSpeed", oneWayField = "oneWayAnimation", clips = GenericScienceClips(),
+            },
+            BluedogClipRow("ModuleBdbDecouplerAnimation", "animPosition", numeric: true, layerField: "layer"),
+            BluedogClipRow("ModuleBdbMercuryLandingBag", "animPosition", numeric: true, layerField: "layer"),
+            BluedogClipRow("ModuleBdbAnimatedEngine", "deployed", numeric: false, layerField: "Layer"),
+            // The fairing goes before the scuppers: Bluedog's one part with both jettisons its fairing.
+            new ModPartModuleRow
+            {
+                moduleName = AdjustableFairingModuleName, family = ModPartStateFamily.Shroud, stateField = "deployed",
+            },
+            NamedShroudRow("ModuleBdbJettison"),
+            NamedShroudRow("ModuleBdbScuppers"),
+            // Tundra Exploration.
+            TundraDecouplerRow("ModuleTundraDecoupler"),
+            TundraDecouplerRow("ModuleTundraAnchoredDecoupler"),
+            // Firespitter. A wheel's clip is the retraction; an animation counts as deployed when it
+            // was last sent to its far end.
+            new ModPartModuleRow
+            {
+                moduleName = "FSwheel", family = ModPartStateFamily.Deploy, stateField = "deploymentState",
+                onValue = "Deployed|Deploying", offValue = "Retracted|Retracting",
+                clipField = "animationName", clipName = "Retract", deployedTime = 0f,
+                layerField = "animationLayer", startMarked = true, ownClip = true,
+            },
+            new ModPartModuleRow
+            {
+                moduleName = "FSanimateGeneric", family = ModPartStateFamily.Deploy, stateField = "reverseAnimation",
+                clipField = "animationName", layerField = "layer", speedField = "customAnimationSpeed",
+                startMarked = true, ownClip = true,
+            },
+            FirespitterEngineRow(FirespitterEngineModuleName),
+            FirespitterEngineRow(FirespitterRotorModuleName),
         };
 
         private static readonly ModPartModuleRow[] NoRows = new ModPartModuleRow[0];
@@ -402,6 +479,9 @@ namespace Parsek
         // Near Future Aeronautics and Launch Vehicles.
         internal const string MultiStateEngineModuleName = "ModuleMultiStateEngine";
         internal const string PropSpinnerModuleName = "WBIPropSpinner";
+        internal const string FirespitterPropellerModuleName = "FSplanePropellerSpinner";
+        /// <summary>Interstellar Fuel Switch's tanks whose clip shows how full they are.</summary>
+        internal static readonly string[] FillClipModuleNames = { "AnimatedContainerContent", "InflatableStorageTank" };
         /// <summary>Station Parts Expansion Redux's adjustable base legs, posed from the snapshot.</summary>
         internal const string AdjustableLegModuleName = "ModuleAdjustableLeg";
         /// <summary>The emissive alpha of a HeatGlow row's Medium state (its events fire at 0.4 and 0.8).</summary>
@@ -411,7 +491,11 @@ namespace Parsek
 
         internal static readonly ModEngineClipRow[] EngineClipRows =
         {
-            new ModEngineClipRow { moduleName = "ModuleDeployableEngine", clipNames = new[] { "ShroudOpen" } },
+            new ModEngineClipRow
+            {
+                moduleName = DeployableEngineModuleName, clipField = "EngineAnimationName",
+                clipNames = new[] { "ShroudOpen" },
+            },
             new ModEngineClipRow
             {
                 moduleName = MultiStateEngineModuleName, clipNames = new[] { "OpenJet", "ReverseThrust" },
@@ -465,6 +549,46 @@ namespace Parsek
         {
             kind = ModClipKind.Held, clipField = field, speedField = "animSpeed",
             levelField = "experimentNumber", limitField = "experimentLimit",
+        };
+
+        private static ModClipRow[] GenericScienceClips() => new[]
+        {
+            new ModClipRow
+            {
+                kind = ModClipKind.PlayOnce, clipField = "animationName", speedField = "animSpeed", oneWayOnly = true,
+            },
+            new ModClipRow
+            {
+                kind = ModClipKind.Held, clipField = "sampleAnim", speedField = "animSpeed",
+                levelField = "experimentsNumber", limitField = "experimentsLimit",
+            },
+        };
+
+        private static ModPartModuleRow BluedogClipRow(
+            string moduleName, string stateField, bool numeric, string layerField) => new ModPartModuleRow
+        {
+            moduleName = moduleName, family = ModPartStateFamily.Deploy, stateField = stateField,
+            numericState = numeric, clipField = "animationName", layerField = layerField,
+            startMarked = true, ownClip = true,
+        };
+
+        private static ModPartModuleRow NamedShroudRow(string moduleName) => new ModPartModuleRow
+        {
+            moduleName = moduleName, family = ModPartStateFamily.Shroud, stateField = "isJettisoned",
+            transformField = "jettisonName",
+        };
+
+        private static ModPartModuleRow TundraDecouplerRow(string moduleName) => new ModPartModuleRow
+        {
+            moduleName = moduleName, family = ModPartStateFamily.Deploy, stateField = "deployState",
+            onValue = "EXTENDING|EXTENDED", offValue = "RETRACTED",
+            clipField = "animationName", speedField = "animSpeed", startMarked = true, ownClip = true,
+        };
+
+        private static ModPartModuleRow FirespitterEngineRow(string moduleName) => new ModPartModuleRow
+        {
+            moduleName = moduleName, family = ModPartStateFamily.Spin, stateField = "EngineIgnited",
+            vetoField = "flameout",
         };
 
         // The rover Goo and Materials bays bring their samples out behind the doors.
@@ -573,7 +697,7 @@ namespace Parsek
         /// reader and the ghost builder share: a family is a stock module's where the part has one.
         /// Every deploy module owns its row, since each clip has its own pose on the ghost; of the
         /// other families only the first does, because a part's ghost has one shroud state, one
-        /// lamp and one glow. Several DMagic modules (<see cref="SharesDeployClip"/>) on one
+        /// lamp, one glow and one spin. Several DMagic modules (<see cref="SharesDeployClip"/>) on one
         /// part all play the same clip, so the first owns it and answers for the others
         /// (<see cref="ModPartModuleRow.SharedClipState"/>).
         /// </summary>

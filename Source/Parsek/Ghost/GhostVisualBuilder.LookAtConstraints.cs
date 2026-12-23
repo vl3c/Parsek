@@ -6,6 +6,7 @@ namespace Parsek
     internal static partial class GhostVisualBuilder
     {
         internal const string ReStockConstraintsModuleName = "ModuleRestockConstraints";
+        internal const string AdvancedLookAtModuleName = "ModuleAdvancedLookAtConstraint";
 
         /// <summary>One transform constraint as a part config declares it.</summary>
         internal struct TransformConstraintSpec
@@ -28,6 +29,8 @@ namespace Parsek
         /// COPYROTATIONCONSTRAINT (rotatorsName, targetName, isLocal), COPYPOSITIONCONSTRAINT
         /// (moversName, targetName, isLocal); a node missing a name is dropped (ReStock's
         /// look-at throws and is never added, a copy with a missing transform never moves).
+        /// ModuleAdvancedLookAtConstraint (Bluedog's engine actuators): a look-at per CONSTRAINLOOKFX; its
+        /// axisConstrained form, which no part uses, is not modelled and is dropped.
         /// </summary>
         internal static List<TransformConstraintSpec> ParseTransformConstraints(ConfigNode partConfig)
         {
@@ -47,6 +50,14 @@ namespace Parsek
                             constraints[c]?.GetValue("rotatorsName"),
                             constraints[c]?.GetValue("targetName"), false, true);
                     }
+                    continue;
+                }
+                if (moduleName == AdvancedLookAtModuleName)
+                {
+                    foreach (ConfigNode constraint in modules[m].GetNodes("CONSTRAINLOOKFX"))
+                        if (!IsTrueText(constraint.GetValue("axisConstrained")))
+                            AddConstraintSpec(specs, GhostTransformConstraintKind.LookAtTargetUp,
+                                constraint.GetValue("rotatorsName"), constraint.GetValue("targetName"), false, false);
                     continue;
                 }
                 if (moduleName != ReStockConstraintsModuleName) continue;

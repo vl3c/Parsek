@@ -621,6 +621,8 @@ namespace Parsek
         CopyRotation = 2,
         /// <summary>ReStock CopyPositionConstraint: the mover takes the target's position.</summary>
         CopyPosition = 3,
+        /// <summary>Bluedog's ModuleAdvancedLookAtConstraint: rotation = LookRotation(target - mover, target.up).</summary>
+        LookAtTargetUp = 4,
     }
 
     /// <summary>

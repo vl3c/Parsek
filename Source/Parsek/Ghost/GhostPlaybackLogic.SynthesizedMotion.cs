@@ -1049,6 +1049,8 @@ namespace Parsek
         /// <c>LookAtConstraint.Update</c> sets <c>rotation = LookRotation(target.position -
         /// mover.position, mover.up)</c>; <c>CopyRotationConstraint</c> / <c>CopyPositionConstraint</c>
         /// copy the target's rotation / position, local when <c>isLocal</c>, else world.
+        /// <c>ModuleAdvancedLookAtConstraint</c> (DeployableEngines.dll, decompiled) is ReStock's
+        /// look-at with the target's own up.
         /// </summary>
         internal static void ApplyLookAtConstraints(List<LookAtConstraintGhostInfo> constraints)
         {
@@ -1071,13 +1073,15 @@ namespace Parsek
                         break;
                     }
                     case GhostTransformConstraintKind.LookAtSelfUp:
+                    case GhostTransformConstraintKind.LookAtTargetUp:
                         for (int m = 0; m < c.movers.Count; m++)
                         {
                             Transform mover = c.movers[m];
                             if (mover == null) continue;
                             Vector3 forward = c.target.position - mover.position;
                             if (!IsUsableLookDirection(forward)) continue;
-                            mover.rotation = Quaternion.LookRotation(forward, mover.up);
+                            mover.rotation = Quaternion.LookRotation(forward,
+                                c.kind == GhostTransformConstraintKind.LookAtTargetUp ? c.target.up : mover.up);
                         }
                         break;
                     case GhostTransformConstraintKind.CopyRotation:

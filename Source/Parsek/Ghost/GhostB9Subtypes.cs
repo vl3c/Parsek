@@ -63,6 +63,28 @@ namespace Parsek
         }
     }
 
+    /// <summary>One <c>MODULE</c> node of a SUBTYPE: the part module it names and what it does to it.</summary>
+    internal sealed class B9ModuleRule
+    {
+        internal ConfigNode Identifier;
+        /// <summary>The values loaded over the module's own; null for none.</summary>
+        internal ConfigNode Data;
+        /// <summary>False when the shown subtype switches the module off (<c>moduleActive</c>).</summary>
+        internal bool Active = true;
+
+        /// <summary>Pure: whether the rule is about this module, by its name and every other value of the
+        /// IDENTIFIER. <paramref name="read"/> gives the module's own config value of a field.</summary>
+        internal bool Matches(string moduleName, Func<string, string> read)
+        {
+            B9NameMatcher name = B9NameMatcher.Parse(Identifier.GetValue("name")?.Trim());
+            if (name == null || !name.Match(moduleName)) return false;
+            foreach (ConfigNode.Value value in Identifier.values)
+                if (value.name != "name"
+                    && !string.Equals(value.value?.Trim(), read(value.name)?.Trim(), StringComparison.Ordinal)) return false;
+            return true;
+        }
+    }
+
     /// <summary>
     /// The subtype one <c>ModuleB9PartSwitch</c> module of a part shows, and what the ghost
     /// takes from it: its <c>TRANSFORM</c> offsets and the <c>transform</c> enable lists of
@@ -81,9 +103,10 @@ namespace Parsek
         /// snapshot names a subtype the config does not have; the default is shown).</summary>
         internal string ResolutionPath;
         /// <summary>False when the shown subtype also carries rules the ghost does not model
-        /// (<c>MODULE</c>, a <c>COLOR</c> of a <c>MATERIAL</c>).</summary>
+        /// (a <c>MODULE</c> that changes a look, a <c>COLOR</c> of a <c>MATERIAL</c>).</summary>
         internal bool Modelled;
         internal readonly List<B9MaterialRule> MaterialRules = new List<B9MaterialRule>();
+        internal readonly List<B9ModuleRule> ModuleRules = new List<B9ModuleRule>();
         internal readonly List<B9TransformModifier> TransformModifiers = new List<B9TransformModifier>();
         /// <summary>The <c>transform</c> names the shown subtype enables.</summary>
         internal readonly List<B9NameMatcher> CurrentTransforms = new List<B9NameMatcher>();
@@ -168,8 +191,9 @@ namespace Parsek
     /// matched to a config module by <c>moduleID</c> (B9's <c>CustomPartModule</c> routing), and a
     /// module without one takes the snapshot's B9 node at its own position. The shown subtype's
     /// textures and material floats go on the first material of the renderers they pick
-    /// (<c>TextureSwitchInfo</c>, <c>MaterialModifierInfo</c>). Module-data rules and material colours
-    /// are not modelled: a subtype carrying any is reported unmodelled.
+    /// (<c>TextureSwitchInfo</c>, <c>MaterialModifierInfo</c>). A <c>MODULE</c> rule is given to the
+    /// builders of the modules in <see cref="ModelledModules"/>; one on any other module that could
+    /// change a look, and a material colour, is not modelled: such a subtype is reported unmodelled.
     /// </summary>
     internal static class GhostB9Subtypes
     {
@@ -183,6 +207,18 @@ namespace Parsek
         internal const string PathSnapshotUnknown = "snapshot-unknown";
 
         private static readonly char[] ScaleSplit = { ',', '\t', ' ' };
+
+        /// <summary>Modules whose ghost builders read the shown subtype's MODULE rules.</summary>
+        internal static readonly string[] ModelledModules =
+            { ModPartModuleTable.AdjustableFairingModuleName, ModPartModuleTable.DeployableEngineModuleName };
+
+        /// <summary>Modules a MODULE rule changes no look of, unless it names an effect or a transform.</summary>
+        internal static readonly string[] LooklessModules =
+        {
+            "ModuleEngines", "ModuleEnginesFX", "ModuleRCSFX", "ModuleGimbal", "ModuleResourceConverter",
+            "ModuleScienceExperiment", "ModuleResourceScanner", "ModuleEngineIgnitor", "ModuleDecouple", "ModuleCargoBay",
+            "ModuleReactionWheel", "ModuleCommand", "ModuleGenerator", "ModuleCrossFeed", "ModuleToggleCrossfeed",
+        };
 
         /// <summary>The shown subtype of every B9 module of the part config, in config order.
         /// Empty when the config has no B9 module.</summary>
@@ -225,6 +261,14 @@ namespace Parsek
                     if (mod != null) sel.TransformModifiers.Add(mod);
                 }
                 AddMaterialRules(current, sel.MaterialRules);
+                foreach (ConfigNode m in current.GetNodes("MODULE"))
+                    if (m.HasNode("IDENTIFIER"))
+                        sel.ModuleRules.Add(new B9ModuleRule
+                        {
+                            Identifier = m.GetNode("IDENTIFIER"), Data = m.GetNode("DATA"),
+                            Active = !string.Equals(
+                                Trimmed(m.GetValue("moduleActive")), "false", StringComparison.OrdinalIgnoreCase),
+                        });
                 for (int s = 0; s < subtypes.Length; s++)
                 {
                     foreach (ConfigNode t in subtypes[s].GetNodes("TRANSFORM"))
@@ -242,6 +286,17 @@ namespace Parsek
                 result.Add(sel);
             }
             return result;
+        }
+
+        /// <summary>The shown subtypes' rules for one module of the part, in B9's order.
+        /// <paramref name="read"/> gives the module's own config value of a field.</summary>
+        internal static List<B9ModuleRule> ModuleRulesFor(
+            List<B9ModuleSelection> modules, string moduleName, Func<string, string> read)
+        {
+            var rules = new List<B9ModuleRule>();
+            for (int i = 0; modules != null && i < modules.Count; i++)
+                rules.AddRange(modules[i].ModuleRules.FindAll(r => r.Matches(moduleName, read)));
+            return rules;
         }
 
         /// <summary>The transforms, out of <paramref name="candidateNames"/> (the names below the
@@ -395,11 +450,28 @@ namespace Parsek
 
         private static bool HasUnmodelledRules(ConfigNode subtype)
         {
-            if (subtype.HasNode("MODULE")) return true;
+            foreach (ConfigNode m in subtype.GetNodes("MODULE"))
+                if (!IsModelledModuleRule(m)) return true;
             foreach (ConfigNode m in subtype.GetNodes("MATERIAL"))
                 if (m.HasNode("COLOR")) return true;
             return false;
         }
+
+        private static bool IsModelledModuleRule(ConfigNode rule)
+        {
+            string name = Trimmed(rule.GetNode("IDENTIFIER")?.GetValue("name"));
+            if (name == null) return false;
+            if (Array.IndexOf(ModelledModules, name) >= 0) return true;
+            if (Array.IndexOf(LooklessModules, name) < 0) return false;
+            ConfigNode data = rule.GetNode("DATA");
+            for (int i = 0; data != null && i < data.values.Count; i++)
+                if (NamesALook(data.values[i].name)) return false;
+            return true;
+        }
+
+        private static bool NamesALook(string field)
+            => field.IndexOf("effect", StringComparison.OrdinalIgnoreCase) >= 0
+                || field.IndexOf("transform", StringComparison.OrdinalIgnoreCase) >= 0;
 
         /// <summary>The subtype's material changes in B9's order: its TEXTURE nodes, then each
         /// MATERIAL's FLOATs and TEXTUREs. A node without what it must name is left out.</summary>

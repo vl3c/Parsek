@@ -18,6 +18,7 @@ namespace Parsek
         internal ModPartMember present;
         internal ModPartMember spin;
         internal ModPartMember broken;
+        internal ModPartMember veto;
         /// <summary>The module's recorded clips (<see cref="ModPartModuleRow.clips"/>), or null.</summary>
         internal List<ModPartClipEntry> clips;
         /// <summary>The part's other modules playing this module's deploy clip, each with its state
@@ -38,8 +39,8 @@ namespace Parsek
                     any = row.Classify(sharers[i].Value.ReadText(sharers[i].Key)) == ModPartStateRead.On;
                 return ModPartModuleRow.SharedClipState(any, sharedClipSpeed?.Invoke());
             }
-            return row.WithPresence(row.Classify(state.ReadText(module)),
-                present != null ? present.ReadText(module) : null);
+            return row.WithVeto(row.WithPresence(row.Classify(state.ReadText(module)),
+                present != null ? present.ReadText(module) : null), veto?.ReadText(module));
         }
 
         /// <summary>Whether the part's spin parts are commanded to turn; null when not readable.</summary>
@@ -292,6 +293,7 @@ namespace Parsek
             entry.present = ModPartMember.Resolve(module, row.presentField);
             entry.spin = ModPartMember.Resolve(module, row.spinField);
             entry.broken = ModPartMember.Resolve(module, row.brokenField);
+            entry.veto = ModPartMember.Resolve(module, row.vetoField);
             entry.clips = BuildClipEntries(module, row);
             return entry;
         }
@@ -408,6 +410,7 @@ namespace Parsek
 
         internal static bool HasSpinModule(Part p)
         {
+            if (OwnsFamily(p, ModPartStateFamily.Spin)) return true;
             List<ModPartModuleEntry> entries = FindDeployEntries(p);
             for (int i = 0; entries != null && i < entries.Count; i++)
                 if (entries[i].spin != null) return true;
@@ -591,6 +594,8 @@ namespace Parsek
                 case ModPartStateFamily.Light:
                     if (on ? !sets.lightsOn.Add(pid) : !sets.lightsOn.Remove(pid)) return null;
                     return Event(on ? PartEventType.LightOn : PartEventType.LightOff, pid, partName, 0f, ut);
+                case ModPartStateFamily.Spin:
+                    return CheckSpinTransition(pid, partName, on, sets.spinningParts, ut);
                 default:
                     return null;
             }
