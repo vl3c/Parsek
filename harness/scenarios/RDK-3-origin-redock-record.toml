@@ -7,10 +7,11 @@ tier = "operator"
 # T6.1). RDK-0 recorded two docks in a row at the DESTINATION; no recorded flight has them at
 # the origin, so the fold of the route's own start is proven by xUnit only.
 #
-# NEVER FLOWN (authored 2026-12-22, tag `pending-flight`).
+# LIVE-PROVEN 2026-12-22 on its first flight: `2026-12-22_2125` PASS attempt 1 (45e5b38f1c); harvested into
+# `bdock-origin-redock-recorded`. Tag `flown`.
 #
 # DRY CHECK: every log pattern was run (`re.search`) against lines built from the C# format
-# strings with the values derived here. None has met a real log yet.
+# strings with the values derived here. The green flight met them all.
 #
 # THE HOST: `station-pair-lko`, RDK-0's (harness/tools/build_station_pair_lko.py is the
 # authority), save UT 355.83, all three vessels on one orbit:
@@ -53,7 +54,7 @@ tier = "operator"
 # then pin the fixture in the SAME commit: `test_saveparse` RECORDED_FIXTURES,
 # `RecordingLayoutFixtureSweepTests`, the split-rule pins (PARSEK_SPLIT_PINS_WRITE=1, new
 # rows only), `ReaimLandingCensusTests`' unit count and digest, `fixtures/saves/README.md`,
-# and flip this lane's tag from "pending-flight" to "flown".
+# (done 2026-12-23).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse: RDK-0's host and mission. Its flight cannot carry this claim: it docks with the
@@ -67,10 +68,10 @@ tier = "operator"
 #   8 tier operator until the first green flight.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NEVER FLOWN (authored 2026-12-22). RDK-3 (todo ROUTES-FINISH-1-0-6, plan-routes-1-0-6 T6.1): records the fixture bdock-origin-redock-recorded. A tug docks with Station A and takes 50 Ore, undocks, docks with Station A again and takes 25 more, undocks, docks with Station B and gives it the 75 Ore, undocks; the tree is committed unsealed."
+description = "LIVE-PROVEN 2026-12-22. RDK-3 (todo ROUTES-FINISH-1-0-6, plan-routes-1-0-6 T6.1): records the fixture bdock-origin-redock-recorded. A tug docks with Station A and takes 50 Ore, undocks, docks with Station A again and takes 25 more, undocks, docks with Station B and gives it the 75 Ore, undocks; the tree is committed unsealed."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "repeated-dock", "dock", "undock", "mechjeb", "rcs",
-        "fixture-producer", "harvest", "RDK-3", "pending-flight"]
+        "fixture-producer", "harvest", "RDK-3", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/station-pair-lko"

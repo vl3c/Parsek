@@ -257,9 +257,9 @@ namespace Parsek.Tests
             Assert.True(more.LaunchRetimesCoast(0));
             Assert.True(more.TryGetLaunchTiming(0, out LaunchTimingEntry t));
             Assert.Equal(14, t.KeptRevs);
-            Assert.Equal(10 * Lap, t.ExtensionSeconds, 6);
-            Assert.Equal(coast.EndUT - Lap, t.ExtensionWrapStartUT, 6);
-            Assert.Equal(Lap, t.ExtensionWrapPeriod);
+            Assert.Equal(10 * Lap, GhostPlaybackLogic.TotalInsertLength(t.Inserts), 6);
+            Assert.Equal(coast.EndUT - Lap, t.Inserts[0].AtUT, 6);
+            Assert.Equal(Lap, t.Inserts[0].LapSeconds);
             Assert.Equal(12000.0 + 10 * Lap, t.EffectiveSpanSeconds, 6);
             Assert.True(t.WithinTolerance);
 
@@ -268,7 +268,7 @@ namespace Parsek.Tests
             GhostPlaybackLogic.LoopCut cut = Assert.Single(f.Cuts);
             Assert.Equal(CoastStart, cut.StartUT);
             Assert.Equal(2 * Lap, cut.LengthSeconds, 6);
-            Assert.Equal(0.0, f.ExtensionSeconds);
+            Assert.Equal(0.0, GhostPlaybackLogic.TotalInsertLength(f.Inserts));
             Assert.Equal(12000.0 - 2 * Lap, f.EffectiveSpanSeconds, 6);
 
             foreach (double biasD in new[] { 0.0, 310.0 }) // rungs 1 and 4
@@ -312,7 +312,7 @@ namespace Parsek.Tests
             Assert.Equal(LadderLaunchSource.Base, Get(kept, 0).Source);
             Assert.Equal(9, Get(kept, 0).Laps);
             Assert.True(kept.TryGetLaunchTiming(0, out LaunchTimingEntry baseTiming));
-            Assert.Equal(9 * Lap, baseTiming.ExtensionSeconds, 6);
+            Assert.Equal(9 * Lap, GhostPlaybackLogic.TotalInsertLength(baseTiming.Inserts), 6);
             LadderLaunch k = Get(kept, 1);
             Assert.Equal(LadderLaunchSource.Commitment, k.Source);
             Assert.Equal(2, k.Rung);

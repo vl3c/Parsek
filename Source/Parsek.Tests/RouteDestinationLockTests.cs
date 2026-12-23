@@ -1293,6 +1293,31 @@ namespace Parsek.Tests
             return m;
         }
 
+        // catches: a loop timed to one station spaced for the run without its docked waits while it
+        // plays the recorded one, so a launch cuts the flight before it off.
+        [Fact]
+        public void ALoneStationLoop_WithDockedWaits_IsSpacedForTheRunItPlays()
+        {
+            Loaded f = Load();
+            Mission q6 = Q6Mission(f);
+            q6.DockedStayCuts = new List<GhostPlaybackLogic.LoopCut>
+            {
+                new GhostPlaybackLogic.LoopCut { StartUT = 650.0, LengthSeconds = 50.0 }
+            };
+            q6.DockedStayLeadCuts = 1;
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            MissionLoopUnitBuilder.SuppressLogging = false;
+
+            GhostPlaybackLogic.LoopUnit unit = Assert.Single(MissionLoopUnitBuilder.Build(
+                new List<Mission> { q6 }, new[] { f.Tree }, f.Committed, 30.0, f.Source).UnitsByOwner.Values);
+            Assert.True(unit.RelaunchSchedule.IsLoneStation);
+            Assert.False(unit.RelaunchSchedule.CarriesStayCuts);
+            Assert.Null(unit.LoiterCuts);
+            Assert.Equal(unit.SpanEndUT - unit.SpanStartUT, unit.RelaunchSchedule.MinSpacingSeconds, 6);
+            Assert.Contains(lines, l => l.Contains("stay cuts refused: " + MissionLoopUnitBuilder.StayCutRefusalScheduled));
+        }
+
         // catches: the Q6 shape (a looped player mission that starts in orbit and meets one
         // station) not taking the lone station schedule, or a supply route's backing mission
         // taking it in step 2a. The fixture's tug leg 640.41 .. 958.55 (undock from Station B,

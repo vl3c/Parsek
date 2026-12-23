@@ -778,11 +778,17 @@ namespace Parsek
             /// The station approach of a station-locked mission (looped station dock step 5,
             /// <see cref="LoopStationAnchor"/>): which member docks with the station outside the
             /// mission, its lead / hand-over / dock instants, and the members left undrawn after
-            /// the dock while the live station exists. Null on every other unit. Only the flight
-            /// engine reads it: the map, Tracking Station and Space Center draw the unit exactly as
-            /// before. Runtime-only, never persisted.
+            /// the dock while the live station exists. Null on every other unit. A run that docks
+            /// at two live-read stations links the later approach to it
+            /// (<see cref="LoopStationApproachPlan.Next"/>). Runtime-only, never persisted.
             /// </summary>
             internal LoopStationApproachPlan StationApproach { get; }
+
+            /// <summary>The station approach in force for <paramref name="memberIndex"/>: the one it
+            /// flies as the carrier, else null
+            /// (<see cref="LoopStationApproachPlan.ForCarrier"/>). Pure.</summary>
+            internal LoopStationApproachPlan StationApproachOf(int memberIndex)
+                => LoopStationApproachPlan.ForCarrier(StationApproach, memberIndex);
 
             /// <summary>True only when this unit carries a fully-resolved descent trigger (a re-aim looped
             /// arrival with a non-empty descent member set, an early arrival, and valid periods).</summary>
@@ -843,7 +849,7 @@ namespace Parsek
 
             /// <summary>
             /// The seconds of a direct hop's extra laps flown while <see cref="LoopUT"/> waits
-            /// at the held instant (<see cref="LaunchTimingEntry.HoldUT"/>): 0 to n laps, 0 at
+            /// at the held instant (<see cref="LoopInsert.Holds"/>): 0 to n laps, 0 at
             /// every other time. A member in an orbit segment stands on that orbit at
             /// <c>LoopUT + CoastLeadSeconds</c>; which segment, section, event or window applies is
             /// still asked at <see cref="LoopUT"/>.
@@ -1613,19 +1619,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Where a launch's extension sits on the phase axis: the wrapped lap's start, or the
-        /// held instant (<paramref name="holds"/>); NaN without an extension. Pure.
-        /// </summary>
-        internal static double ExtensionInsertPhase(
-            in LaunchTimingEntry timing, double spanStartUT, out bool holds)
-        {
-            holds = timing.ExtensionSeconds > 0.0 && !double.IsNaN(timing.HoldUT);
-            if (!(timing.ExtensionSeconds > 0.0))
-                return double.NaN;
-            return CompressSpanUT(holds ? timing.HoldUT : timing.ExtensionWrapStartUT, timing.Cuts) - spanStartUT;
-        }
-
-        /// <summary>
         /// The recorded UT of a phase the arrival hold has been applied to: the ship waits ON
         /// <paramref name="arrivalHoldAtUT"/>, the first instant of the target planet's leg, and never
         /// before it. Legs are half-open, so a clock standing one rounding step short reads as the Sun leg
@@ -1710,6 +1703,17 @@ namespace Parsek
             return (currentUT - launchUT) - (loopUT - spanStartUT);
         }
 
+        /// <summary>The same for a launch of <paramref name="schedule"/>, whose docked time left out
+        /// before <paramref name="loopUT"/> is no shift: before the flight it is what the run starts
+        /// later by, so the flight stands against the body as recorded, and the ground legs are
+        /// fixed to the body anyway. Pure.</summary>
+        internal static double ComputeScheduledBodyFixedShiftSeconds(
+            MissionRelaunchSchedule schedule, double currentUT, double launchUT, double loopUT, double spanStartUT)
+        {
+            return ComputeScheduledBodyFixedShiftSeconds(currentUT, launchUT, loopUT, spanStartUT)
+                + schedule.StayCutSecondsBefore(loopUT);
+        }
+
         /// <summary>
         /// Resolves the body-fixed time shift for committed member <paramref name="committedIndex"/>
         /// at the current frame: 0 unless the member belongs to a loop unit whose schedule carries
@@ -1733,12 +1737,11 @@ namespace Parsek
             bool retimed = sched.LaunchRetimesCoast(launchCycle);
             // A station approach's carrier is sampled on its skewed clock (ResolveStationApproachMapUT),
             // so its body-fixed samples turn back by the skew on a launch flown as recorded too.
-            bool approachCarrier = unit.StationApproach != null
-                && unit.StationApproach.CarrierIndex == committedIndex;
+            bool approachCarrier = unit.StationApproachOf(committedIndex) != null;
             if (!retimed && !approachCarrier)
                 return 0.0;
             double shift = ComputeScheduledBodyFixedShiftSeconds(
-                currentUT, launchUT, loopUT, unit.SpanStartUT);
+                sched, currentUT, launchUT, loopUT, unit.SpanStartUT);
             return retimed || LoopTurnBack.IsUsableOffset(shift) ? shift : 0.0;
         }
 
@@ -2477,25 +2480,7 @@ namespace Parsek
             // pairing (a schedule with the static LoopUnit.LoiterCuts list / arrival hold).
             if (schedule.TryGetLaunchTiming(sIdx, out LaunchTimingEntry timing))
             {
-                double effSpan = span - TotalCutLength(timing.Cuts) + timing.ExtensionSeconds;
-                if (effSpan <= 0.0)
-                    effSpan = span; // defensive: a degenerate entry never bricks the clock
-                isInInterCycleTail = (scheduledPhase >= effSpan);
-                double clamped = scheduledPhase >= effSpan ? effSpan : scheduledPhase;
-                double insertPos = ExtensionInsertPhase(timing, spanStartUT, out bool holds);
-                double wrapped = holds
-                    ? ApplyArrivalHoldToPhase(clamped, insertPos, timing.ExtensionSeconds)
-                    : ApplyLoiterExtensionToPhase(
-                        clamped, insertPos, timing.ExtensionSeconds, timing.ExtensionWrapPeriod);
-                // The tail parks at the span end itself: (span + extension) - extension can round one
-                // step below it, and a route whose recorded dock IS the span end would never dock.
-                loopUT = isInInterCycleTail
-                    ? spanStartUT + span
-                    : DecompressSpanUT(spanStartUT + wrapped, timing.Cuts);
-                double coastLead = holds && !isInInterCycleTail
-                    ? CoastLeadAtPhase(clamped, insertPos, timing.ExtensionSeconds) : 0.0;
-                return new SpanLoopFrame(true, loopUT, cycleIndex, isInInterCycleTail, false, secondaryLoopUT, secondaryCycleIndex,
-                    coastLead);
+                return ComputeLaunchTimingFrame(timing, scheduledPhase, spanStartUT, span, sIdx);
             }
 
             isInInterCycleTail = (scheduledPhase >= span);
@@ -2520,17 +2505,13 @@ namespace Parsek
 
             internal LoopApproachTimeline(
                 double spanStartUT, double nowUT, IReadOnlyList<LoopCut> cuts,
-                double insertPhaseSeconds, double extensionSeconds, double wrapPeriodSeconds,
-                bool holds = false)
+                IReadOnlyList<LoopInsert> inserts)
             {
                 Active = true;
                 SpanStartUT = spanStartUT;
                 NowUT = nowUT;
                 Cuts = cuts;
-                InsertPhaseSeconds = insertPhaseSeconds;
-                ExtensionSeconds = extensionSeconds;
-                WrapPeriodSeconds = wrapPeriodSeconds;
-                Holds = holds;
+                Inserts = inserts;
             }
 
             internal bool Active { get; }
@@ -2538,16 +2519,18 @@ namespace Parsek
             /// <summary>This frame's instant on the timeline: span start + the launch's clamped phase.</summary>
             internal double NowUT { get; }
             internal IReadOnlyList<LoopCut> Cuts { get; }
-            /// <summary>Where the extension starts (phase seconds; NaN without one).</summary>
-            internal double InsertPhaseSeconds { get; }
-            internal double ExtensionSeconds { get; }
-            internal double WrapPeriodSeconds { get; }
-            /// <summary>True when the extension holds the clock at its start instead of repeating
-            /// a recorded lap (<see cref="LaunchTimingEntry.HoldUT"/>).</summary>
-            internal bool Holds { get; }
-
-            private bool HasExtension => ExtensionSeconds > 0.0 && !double.IsNaN(InsertPhaseSeconds)
-                && WrapPeriodSeconds > 0.0;
+            /// <summary>The waits the launch adds (<see cref="LaunchTimingEntry.Inserts"/>).</summary>
+            internal IReadOnlyList<LoopInsert> Inserts { get; }
+            /// <summary>True when a wait that holds the clock (<see cref="LoopInsert.Holds"/>) lies
+            /// between two recorded instants. Pure.</summary>
+            internal bool HoldsBetween(double fromUT, double toUT)
+            {
+                for (int i = 0; Active && Inserts != null && i < Inserts.Count; i++)
+                    if (Inserts[i].Holds && Inserts[i].Applies
+                        && Inserts[i].AtUT >= fromUT && Inserts[i].AtUT <= toUT)
+                        return true;
+                return false;
+            }
 
             /// <summary>A recorded instant on the timeline: its last pass. NaN stays NaN. Pure.</summary>
             internal double ToTimelineUT(double recordedUT)
@@ -2555,31 +2538,28 @@ namespace Parsek
                 if (!Active || double.IsNaN(recordedUT))
                     return recordedUT;
                 double phase = CompressSpanUT(recordedUT, Cuts) - SpanStartUT;
-                if (HasExtension && phase >= InsertPhaseSeconds)
-                    phase += ExtensionSeconds;
-                return SpanStartUT + phase;
+                return SpanStartUT + AddInsertsToPhase(phase, SpanStartUT, Inserts, Cuts);
             }
 
             /// <summary>A timeline instant back to the recorded UT the clock plays there (the
-            /// clock's own extension wrap and cut decompression). Pure.</summary>
+            /// clock's own waits and cut decompression). Pure.</summary>
             internal double ToRecordedUT(double timelineUT)
             {
                 if (!Active || double.IsNaN(timelineUT))
                     return timelineUT;
-                double phase = timelineUT - SpanStartUT;
-                double wrapped = Holds
-                    ? ApplyArrivalHoldToPhase(phase, InsertPhaseSeconds, ExtensionSeconds)
-                    : ApplyLoiterExtensionToPhase(
-                        phase, InsertPhaseSeconds, ExtensionSeconds, WrapPeriodSeconds);
-                return DecompressSpanUT(SpanStartUT + wrapped, Cuts);
+                return DecompressSpanUT(
+                    SpanStartUT + RemoveInsertsFromPhase(
+                        timelineUT - SpanStartUT, SpanStartUT, Inserts, Cuts, out _), Cuts);
             }
 
             /// <summary>The coast lead at a timeline instant
             /// (<see cref="SpanLoopFrame.CoastLeadSeconds"/>). Pure.</summary>
             internal double CoastLeadAt(double timelineUT)
             {
-                return Active && Holds
-                    ? CoastLeadAtPhase(timelineUT - SpanStartUT, InsertPhaseSeconds, ExtensionSeconds) : 0.0;
+                if (!Active)
+                    return 0.0;
+                RemoveInsertsFromPhase(timelineUT - SpanStartUT, SpanStartUT, Inserts, Cuts, out double lead);
+                return lead;
             }
         }
 
@@ -2604,7 +2584,7 @@ namespace Parsek
                 return LoopStationAnchor.ComputeFrame(plan, loopUT, leftoverSeconds);
             double rampStartUT = timeline.ToTimelineUT(plan.RampStartUT);
             double meetingUT = timeline.ToTimelineUT(plan.MeetingUT);
-            if (timeline.Holds)
+            if (timeline.HoldsBetween(plan.RampStartUT, plan.MeetingUT))
                 rampStartUT = Math.Max(rampStartUT, meetingUT - (plan.MeetingUT - plan.RampStartUT));
             LoopStationApproachFrame frame = LoopStationAnchor.ComputeFrameOnAxis(
                 plan, timeline.NowUT, leftoverSeconds,
@@ -2643,18 +2623,14 @@ namespace Parsek
             double span = spanEndUT - spanStartUT;
             if (!(span > 0.0) || double.IsNaN(currentUT) || double.IsNaN(launchUT))
                 return LoopApproachTimeline.Recorded;
-            double effSpan = span - TotalCutLength(timing.Cuts) + timing.ExtensionSeconds;
-            if (effSpan <= 0.0)
-                effSpan = span; // the clock's own defensive fallback
+            double effSpan = EffectiveLaunchSpanSeconds(timing, span);
             double phase = currentUT - launchUT;
             if (phase < 0.0)
                 phase = 0.0;
             if (phase > effSpan)
                 phase = effSpan;
-            double insertPos = ExtensionInsertPhase(timing, spanStartUT, out bool holds);
             var timeline = new LoopApproachTimeline(
-                spanStartUT, spanStartUT + phase, timing.Cuts,
-                insertPos, timing.ExtensionSeconds, timing.ExtensionWrapPeriod, holds);
+                spanStartUT, spanStartUT + phase, timing.Cuts, timing.Inserts);
             double played = timeline.ToRecordedUT(timeline.NowUT);
             if (double.IsNaN(played) || Math.Abs(played - loopUT) > LaunchApproachTimelineAgreeSeconds
                 || Math.Abs(timeline.CoastLeadAt(timeline.NowUT) - coastLeadSeconds) > LaunchApproachTimelineAgreeSeconds)
@@ -3159,23 +3135,24 @@ namespace Parsek
             if (decision == UnitMemberRenderDecision.Render
                 && unit.StationApproach != null
                 && IsUnitMemberHiddenByStationApproach(
-                    unit, i, liveUT, loopUT, SceneStationApproachLiveQuery))
+                    unit, i, liveUT, loopUT, SceneStationApproachLiveQuery,
+                    out LoopStationApproachPlan hidingApproach))
             {
-                LogSceneStationApproachHide(i, unit.StationApproach, unitCycle, loopUT);
+                LogSceneStationApproachHide(i, hidingApproach, unitCycle, loopUT);
                 renderHidden = true;
                 return liveUT;
             }
 
             // The docking ship itself is drawn on the approach clock, where the flight ghost meets the
             // live station (ResolveStationApproachMapUT). Inert on a unit with no plan.
-            if (decision == UnitMemberRenderDecision.Render
-                && unit.StationApproach != null && unit.StationApproach.CarrierIndex == i)
+            LoopStationApproachPlan carriedApproach = unit.StationApproachOf(i);
+            if (decision == UnitMemberRenderDecision.Render && carriedApproach != null)
             {
                 double approachUT = ResolveStationApproachMapUT(
                     unit, i, liveUT, loopUT, SceneStationApproachLiveQuery, out bool docked, out _);
                 if (docked)
                 {
-                    LogSceneStationApproachHide(i, unit.StationApproach, unitCycle, loopUT);
+                    LogSceneStationApproachHide(i, carriedApproach, unitCycle, loopUT);
                     renderHidden = true;
                     return liveUT;
                 }

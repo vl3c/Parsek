@@ -26,8 +26,9 @@ The recording lanes of todo ROUTES-FINISH-1-0-6 turn on one other third leg each
 `redockFirstTarget` (RDK-3: two docks with the first station before the second one),
 `returnToFirstTarget` with `stayLaps` (STY-0: laps docked at the second station on rails,
 then a one-lap phasing return to the first, flown to the front of its port under RCS before
-the docking autopilot takes over) and `redockFromStation` (RDK-4: the second
-station flies onto the tug). STY-0's stay and return lap are the only other rails warps.
+the docking autopilot takes over; `thirdTargetName` sends that return to a third station
+instead, STY-1) and `redockFromStation` (RDK-4: the second
+station flies onto the tug). The stay and the return lap are the only other rails warps.
 
 A THIN shell: every decision is the pure ``mlib.spair_decide`` (which delegates both
 DOCK legs to ``mlib.bdock_decide``) and ``mlib.evaluate_spair_assertions``; the connect

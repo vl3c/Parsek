@@ -1402,9 +1402,10 @@ namespace Parsek
             if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.Render
                 && unit.StationApproach != null
                 && GhostPlaybackLogic.IsUnitMemberHiddenByStationApproach(
-                    unit, i, currentUT, spanLoopUT, GhostPlaybackLogic.SceneStationApproachLiveQuery))
+                    unit, i, currentUT, spanLoopUT, GhostPlaybackLogic.SceneStationApproachLiveQuery,
+                    out LoopStationApproachPlan hidingApproach))
             {
-                GhostPlaybackLogic.LogSceneStationApproachHide(i, unit.StationApproach, unitCycle, spanLoopUT);
+                GhostPlaybackLogic.LogSceneStationApproachHide(i, hidingApproach, unitCycle, spanLoopUT);
                 DestroyUnitMemberKscGhostIfActive(i, rec, keepOverlapCopies);
                 return;
             }
