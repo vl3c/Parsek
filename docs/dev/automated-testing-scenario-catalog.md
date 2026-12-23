@@ -139,7 +139,8 @@ report; headline values only here.
   claims `create` (a race made in a shared folder with its own save), `join` (three
   players take its other seats, and one starts over in his) and `refusal` (what the
   setup turns away: a second race, a folder with none, a taken name or look, a fifth
-  player).
+  player). RACE-9 (T-29) claims `ingame` (the Space Center's race categories run in a
+  race save it makes, at slot 1).
 
 The existing 68 in-game test categories are the canary layer over these
 dimensions; the full list is in the mining report and in

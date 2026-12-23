@@ -84,7 +84,7 @@ namespace Parsek.InGameTests
         /// </summary>
         private static void CheckLiveModuleIfRaceSave()
         {
-            ProtoScenarioModule proto = FindRaceProto(HighLogic.CurrentGame);
+            ProtoScenarioModule proto = RaceTestContext.FindRaceProto(HighLogic.CurrentGame);
             if (proto == null)
             {
                 ParsekLog.Info(Tag, "MarkSurvivesSaveLoad: no race mark in the loaded game; live half not run");
@@ -216,7 +216,7 @@ namespace Parsek.InGameTests
             RemoveRaceScenarioNodes(gameNode);
             gameNode.AddNode(BuildProbeNode());
             var cached = new Game(root);
-            ProtoScenarioModule own = FindRaceProto(HighLogic.CurrentGame);
+            ProtoScenarioModule own = RaceTestContext.FindRaceProto(HighLogic.CurrentGame);
             string ownNode = own != null ? own.GetData().ToString() : null;
 
             // F9 onto a Space Center save: stock announces the new game while CurrentGame is the old one.
@@ -317,17 +317,9 @@ namespace Parsek.InGameTests
                 what + " must read the loaded game's own race mark");
         }
 
-        /// <summary>The live race scenario of a race save Parsek runs in, or null after a Skip.</summary>
         private static ParsekRaceScenario RequireRunningRace()
         {
-            ProtoScenarioModule proto = FindRaceProto(HighLogic.CurrentGame);
-            var module = proto != null ? proto.moduleRef as ParsekRaceScenario : null;
-            if (module == null || module.Link == null || ParsekGameModeGate.IsInertForCurrentGame)
-            {
-                InGameAssert.Skip("requires a loaded race save (RACE-9) with Parsek running in it");
-                return null;
-            }
-            return module;
+            return RaceTestContext.RequireRace();
         }
 
         private static ConfigNode BuildProbeNode()
@@ -354,23 +346,10 @@ namespace Parsek.InGameTests
 
         private static void AssertProtoEquals(Game game, string expected, string stage)
         {
-            ProtoScenarioModule proto = FindRaceProto(game);
+            ProtoScenarioModule proto = RaceTestContext.FindRaceProto(game);
             InGameAssert.IsNotNull(proto, "the race mark proto must be in game.scenarios " + stage);
             InGameAssert.AreEqual(expected, proto.GetData().ToString(),
                 "the race mark proto must equal the probe byte for byte " + stage);
-        }
-
-        private static ProtoScenarioModule FindRaceProto(Game game)
-        {
-            if (game == null || game.scenarios == null)
-                return null;
-            for (int i = 0; i < game.scenarios.Count; i++)
-            {
-                ProtoScenarioModule p = game.scenarios[i];
-                if (p != null && p.moduleName == RaceFormat.ScenarioModuleName)
-                    return p;
-            }
-            return null;
         }
 
         private static List<ConfigNode> FindRaceScenarioNodes(ConfigNode gameNode)

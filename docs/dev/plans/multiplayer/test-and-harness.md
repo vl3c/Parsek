@@ -932,9 +932,11 @@ does, instead of joining a staged rival folder, so RACE-9 flies at wave 8 instea
 RACE-10 and RACE-11 at wave 9 instead of 15; the rival categories move their host onto a
 staged race in their own pull requests (R3W-09, R3W-20).
 
-- **Change:** `Source/Parsek/InGameTests/RaceTestContext.cs` (tooling module): `RequireRace
-  (out RaceGate)` which `InGameAssert.Skip`s with the required context named, accessors for
-  the rival store and the applied site. One host lane per scene, each one `RunTests` with a
+- **Change:** `Source/Parsek/InGameTests/RaceTestContext.cs`: `RequireRace()` returns the
+  loaded save's race scenario, or `InGameAssert.Skip`s with the required context named, and
+  `RequireSession()` returns its race session. Both ask the save's own mark and not `RaceGate`, so
+  a gate that misses a race fails a cell instead of skipping it. The accessors for the applied site
+  and the rival store land with their first reader (R2's cells, R3W-05). One host lane per scene, each one `RunTests` with a
   comma list of the categories of the table in section 6 (A2; one scene per category,
   OV-09). This task adds the first:
   - **RACE-9-sc-batch**, SPACECENTER, 5 categories:
@@ -952,8 +954,10 @@ staged race in their own pull requests (R3W-09, R3W-20).
   a vessel on the home pad. When a category needs rivals (R3W-09's `RaceRivalLane`, R3W-20's
   Tracking Station cells), that task's pull request moves its host onto a race staged from
   T-17's fixtures (T-48's overlay); R3W-05's pull request adds the rival-store accessor to
-  `RaceTestContext`. RACE-9's `logContract` pins R1-07's `[TestBatch] kept Parsek/Race/` line
-  (the batch revert keeps the race directory). These three are the hosts in a RACE save.
+  `RaceTestContext`. RACE-10 and RACE-11 pin R1-07's `[TestBatch] kept Parsek/Race/` line (the
+  batch revert keeps the race directory). RACE-9 cannot: at the Space Center a batch puts back
+  `persistent.sfs` alone (`InGameTestRunner.ClassifyBatchIsolationMode`, `DiskOnly`) and never
+  touches the `Parsek/` folder, so the line is not written there. These three are the hosts in a RACE save.
   RACE-20 (T-44) hosts `RaceLooks`, `RaceFacts` and `RaceFactsTrackingStation` in a
   SINGLE-PLAYER save, one `RunTests` step per category and scene (the cells that need a race
   save skip there, the single-player halves run), so it pins those three too and is
@@ -965,10 +969,27 @@ staged race in their own pull requests (R3W-09, R3W-20).
   lands; a category whose first test lands later joins its host's comma list in that pull
   request, and after a host lands every new test in a category it hosts re-pins that host
   in its own pull request (section 6).
+- **As built (2026-12-23, not flown).** RACE-9 hosts the three categories that have a cell:
+  `RaceMode` 5, `RaceExchange` 2, `SpaceRace` 1, `multi:3` 8, all predicted to pass. The split is
+  interim until the first flight, and each cell's own line is required meanwhile, so a skipped
+  cell is red. xUnit `Race9LaneLogTests` matches every pattern before a flight.
+- **To join RACE-9, a pull request edits:** the lane's `RunTests` list and its `runtests start`
+  line with `multi=`; the category's `BATCH_COMPLETE` line and the aggregate's; the cell's own
+  line; the row in `MultiCategoryBatchWiringGroupTests.GROUP`; `Race9LaneLogTests` (its list, its
+  tallies, the new line); the category's row in the inventory; the regenerated
+  `flight-profiles.md`. A cell in a category it already hosts moves that total and the aggregate's.
+  Measured on the open branches of 2026-12-23:
+
+  | Joins with | Category | What moves |
+  |---|---|---|
+  | R1-18 | `RaceMode` | 5 -> 6: `SettingsPagesOpenAndClose: folder=ok`. Its second page opens only with a shared folder that can be reached, which this lane has |
+  | R3E-03 | `RaceExchange` | 2 -> 3: `SharedFilesAreDerivedInSteps`, which skips here, because the lane's save has no committed flight |
+  | R2-03 and on | `RaceSites` | new in the list: 1 cell with R2-03, 2 with R2-04, 3 with R2-07 |
+  | R5-11, R5-14 | `RaceLooks` | new in the list: 1 cell, then 2; both run in any save |
 - **Proof:** the lane; pinned through `INTERIM_PIN_IDS` until its first flight, then whole.
 - **Registers:** `MultiCategoryBatchWiringGroupTests.GROUP` (test_hlib.py:7807), catalog,
   autotest-status, D19 `ingame`.
-- **Size:** M. **Depends on:** T-03, R1-10, R1-11; soft: R1-07 (the `logContract`), T-17,
+- **Size:** M. **Depends on:** T-03, R1-10, R1-11; soft: T-17,
   T-19, R2-03, R2-05, R5-11, R3W-05 (the rival-store accessor) and the first test of each
   other Space Center category (R1-03, R2-11, R3E-01, R3E-24, R4-02 (the ladder-against-stock
   cell of `SpaceRace`), R4-13: each joins RACE-9 when it lands). **PC:** yes.

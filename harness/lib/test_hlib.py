@@ -8213,6 +8213,13 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "ClockJumpCrewLoss": 1,
             "ClockJumpOtherShips": 6,
         }),
+        # The Space Center host of the race categories, in a race save it makes itself
+        # (multiplayer T-29). A cell or category added to it: the spec's header says what moves.
+        "RACE-9-sc-batch": ("SPACECENTER", {
+            "RaceMode": 5,
+            "RaceExchange": 2,
+            "SpaceRace": 1,
+        }),
         "ST-1-storage-timeline-ingame": ("FLIGHT", {
             "Timeline": 1,
             "Storage": 4,
@@ -8239,7 +8246,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # every appended cell with zero skips and both specs pinned every line whole.
     # SOI-4 ENTERED on 2026-12-22 (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI; flown that day, red
     # on its crew cell's expectation alone) and LEFT the same day on its green flight, pinned whole.
-    INTERIM_PIN_IDS: set = set()
+    # RACE-9 ENTERED 2026-12-23 (multiplayer T-29), authored and never flown: every constituent.
+    INTERIM_PIN_IDS: set = {"RACE-9-sc-batch"}
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
@@ -11337,6 +11345,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "RACE-20-single-player-hosts.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `b1-pad-craft`: a save with no race mark from the pad to the Space Center to the Tracking Station logs the race gate's idle line per scene and no other race line (multiplayer T-44). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
         "RACE-22-content-dump.toml": "tier=operator by PURPOSE, NOT debt: a dev tool run as a lane (multiplayer R1-19): at the main menu of stock-tree the in-game category RaceDev writes race-content-dump.cfg, the input of scripts/race/build_content_table.py; flown when a race content table is made, once each on stock, with ReStock and with ReStock+. AUTHORED 2026-12-22, NEVER FLOWN; owed: those three flights",
         "RACE-1-setup-create-join.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined by three players, refused for five reasons, B starting over, then the career save and the creator's race save loaded again (multiplayer T-13, with R1-23 and T-12). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
+        "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight, which pins the split",
         "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). AUTHORED 2026-12-22, first flight (the window's cell alone) red on the cell's own lock count (fixed); owed: its first green flight",
         "GFR-1-ghost-fire-reach-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (the full ghost reentry fire at the old 300 m reach and at trial reaches up to the near ghost range, 1 and 4 burning ghosts, todo REENTRY-FIRE-300M-REACH); it lifts the frame cap and wants the PC quiet. AUTHORED 2026-12-16, LIVE-PROVEN on its first flight 2026-12-17_1943 (102 s wall, 1 / 0 pinned whole); owed: nothing, it is flown when the reach is weighed again",
         "GWF-1-ghost-plume-under-warp.toml": "tier=operator by the calibration discipline, NOT debt: WL-1's loop setup on refly-a-recorded, the new GhostWarpFx cell watching the Kerbal X ascent ghost through its burn at 1x, 50x and 100x rails warp with one picture per rate (owner ruling 2026-12-02, steady ghost FX at every warp). AUTHORED 2026-12-02, LIVE-PROVEN on its first flight `2026-12-02_2147` (PASS attempt 1); the operator -> nightly promotion is a cadence call, not a debt.",
@@ -33249,7 +33258,7 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
         self.assertIn("seam step args only", errs[0])
 
     # The committed race lanes on a race folder of their own (`[fixture.race]`).
-    RACE_FOLDER_SPECS = {"RACE-1-setup-create-join.toml"}
+    RACE_FOLDER_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml"}
 
     def test_only_the_race_lanes_declare_the_block_or_name_the_token(self):
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
@@ -33482,7 +33491,7 @@ class SnapshotSavesSpecTests(unittest.TestCase):
         self.assertEqual(hlib.VERDICT_PASS, hlib.classify_verdict({}, {}, {}, 1, "once").verdict)
 
     # The committed specs that name second saves, with how many.
-    SNAPSHOT_SAVES_SPECS = {"RACE-1-setup-create-join.toml": 5}
+    SNAPSHOT_SAVES_SPECS = {"RACE-1-setup-create-join.toml": 5, "RACE-9-sc-batch.toml": 2}
 
     def test_the_committed_specs_that_declare_snapshot_saves(self):
         found = {}
@@ -33704,7 +33713,8 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # NAMING: the roster is deliberately NOT called `*ARMED_ALLOWLIST` (another cell
     # reads that roster out of this file's source by name).
     # RACE-1 (T-13): authored 2026-12-22, never flown.
-    RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml"}
+    # RACE-9 (T-29): authored 2026-12-23, never flown.
+    RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml"}
 
     def _spec(self, race_exp=None, race_fixture=True):
         spec = {
