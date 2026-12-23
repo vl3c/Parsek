@@ -54,7 +54,7 @@ Every weakness below is 1.0.6 work by the owner's word of 2026-12-20; the order 
   Same plan, todo REAIM-TRANSFER-PLANE-KINK.
 - W8: open (S9). W9: the supply route station ladder (routes track).
 - W10: the route warp catch-up (routes step R5). W11: done, 2026-12-22 (S10).
-- W12: measured and designed, not built (S10). W13: open (S11).
+- W12: built 2026-12-23 for new loops (S10); supply routes and older loops still drift. W13: open (S11).
 
 ---
 
@@ -363,6 +363,9 @@ fallback.
 - Measured 2026-12-22 (step S10): 13.5 degrees at Duna, 23.7 at Eve and 113 at Moho after 100
   windows; every window still solves. The launch hold that flies Dres, Jool and Eeloo already
   has no drift, so no per-window launch times are needed. Todo `REAIM-PAD-ALIGNED-WINDOWS-DRIFT`.
+- Built 2026-12-23 that way for loops switched on from that build. With the turn and the fold, a
+  Moho loop on whole days reaches about twice its first transfer speed by window 50 and six times
+  by 150; on the true windows it stays within about a fifth.
 
 ### W13. What is proven only in a model, or not at all
 

@@ -548,7 +548,7 @@ namespace Parsek
             {
                 loopUnits.TryGetUnitForMember(recIdx, out unit);
                 overlapCadence = unit.OverlapCadenceSeconds;
-                span = unit.SpanEndUT - unit.SpanStartUT;
+                span = GhostPlaybackLogic.PlayedSpanSeconds(unit);
                 unitOverlaps = GhostPlaybackLogic.UnitMemberOverlaps(unit);
             }
 

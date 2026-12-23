@@ -77,7 +77,10 @@ steps = [
   { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                           expect = "OK" },
   { cmd = "DiscardTree",                                                             expect = "OK" },
+  # The flight-ready setup watches a ship no saved flight owns and records from its first
+  # change (S1-G1). This lane works on that ship and needs it unrecorded, so both are off.
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
   { cmd = "PartAction",     args = { button = "inspect", part = "Large.Crewed.Lab" }, expect = "OK" },
   # 1. The four experiments into the lab (50 data), no recording.
@@ -115,6 +118,7 @@ steps = [
   { cmd = "MissionMark",    args = { label = "lab5-leaving" },                       expect = "OK" },
   { cmd = "ExitToSpaceCenter",                                                       expect = "OK", budget = 120 },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "GoToEditor",     args = { facility = "VAB", craft = "Settings Probe" },   expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor",                                                        expect = "OK", budget = 180 },
   # THE UNLOADED JUMP, about 21,980 s, from the pad.
@@ -127,6 +131,7 @@ steps = [
   { cmd = "StopRecording",                                                           expect = "OK" },
   { cmd = "DiscardTree",                                                             expect = "OK" },
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
   { cmd = "WarpToUT",       args = { ut = "48010", maxRate = "1" },                  expect = "OK", budget = 120 },
   { cmd = "MissionMark",    args = { label = "lab5-back" },                          expect = "OK" },

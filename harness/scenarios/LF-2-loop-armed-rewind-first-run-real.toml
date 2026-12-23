@@ -35,18 +35,15 @@ id = "LF-2-loop-armed-rewind-first-run-real"
 # chain target's vessel stays blocked after a rewind; a looped chain phase itself no longer
 # blocks the tip, LOOPING-CHAIN-FIRST-RUN-TIP-NEVER-SPAWNS, fixed 2026-09-27).
 #
-# SUBJECT MOVED OFF THE PAD 2026-09-23 (KSC end-of-flight retirement ruling), exactly as
-# LF-1: the pad probe of `logi-cargo-pad` ends its flight inside the KSC exclusion zone and
-# is now RETIRED, never spawned. The subject is `pad-runway-pair`'s `rover fuel 0`
-# (VESSEL index 0, crewless Probe, PRELAUNCH 59.7 m from the runway threshold, outside
-# the 50 m circle), focused by ACT 0: the boot focuses the pad Rig, ExitToSpaceCenter, and
-# a Space Center SaveGame + LoadGame lands in FLIGHT on index 0 (`activeVessel = 0`,
-# measured on this fixture by EX-1). LIVE-PROVEN ON THIS SUBJECT: reading
-# `2026-09-23_1814` PASS attempt 1 (DLL sha256 `3970c939...`, commit `0fea2d1df`) measured
-# the ACT 0 road, the flight-seam SPAWN below (`lf2-flightseam-count-1-pid-1735226144-
-# spawned-true`), the per-leg guards and the two-vessel census; zero `Spawn RETIRED`,
-# exactly one `Vessel spawned for` (the rover). Not re-flown on the review fix-up DLL
-# (`746e6c48e`), whose changes do not touch a subject outside the zone.
+# SUBJECT MOVED TWICE, exactly as LF-1's, NEVER RE-FLOWN ON THE PRESENT ONE: the subject must
+# end its flight outside the circles that retire a parked flight. After `logi-cargo-pad`'s pad
+# probe and `pad-runway-pair`'s runway rover (LIVE-PROVEN `2026-09-23_1814`, `2026-09-25_1727`,
+# `2026-10-07_2100`), the owner ruled on 2026-12-22 that a flight parked on the runway's start
+# spot is put away too (todo KSC-RUNWAY-CIRCLE-MISSES-SPAWN-POINT). The subject is now
+# `miner-rover-landed`'s `Mining Rover RC` (VESSEL index 0, crewless Probe, LANDED on open
+# ground 820 m from that spot, the save's active vessel); `Observer Probe` (index 1, in orbit)
+# is the other ship of the census. The fixture's clock is 30, 5 s later than the old host's, and
+# every game time in the steps moved with it; UTs quoted from flights below are the old host's.
 #
 # TWO REWINDS, ONE PER SCENE SEAM. The fix adds the first-run spawn to BOTH loop
 # dispatchers, and each rewind drives one of them:
@@ -54,7 +51,7 @@ id = "LF-2-loop-armed-rewind-first-run-real"
 #     reloaded into FLIGHT, where a TimeJump carries UT past EndUT: the flight engine's
 #     `TryQueueLoopFirstRunSpawn` fires ([Engine] `Loop first-run spawn:`) and the policy
 #     takes it with `needsSpawn=True`. On the pad subject the KSC exclusion zone refused
-#     that spawn (measured `2026-09-23_1545` / `_1551`); the runway rover parks outside it,
+#     that spawn (measured `2026-09-23_1545` / `_1551`); the rover stands outside it,
 #     so this leg now MATERIALIZES the first run in flight (`Vessel respawned`, the pid
 #     folded into the flight-seam mark) - a stronger witness than the refused spawn,
 #     measured by `2026-09-23_1814`.
@@ -68,8 +65,8 @@ id = "LF-2-loop-armed-rewind-first-run-real"
 # floored at the span end, here the phase-locked ~37.6 against the ~[27.6, 31.8] span) is
 # left out, so its member plays the first run as an ORDINARY recording. That moves both
 # rewinds' spawns off the loop seams above:
-#   rewind #1 now plays ~34 s of 1x FLIGHT time (WarpToUT maxRate=1 to UT 45; 110 inert
-#     marks before 2026-10-07) before the TimeJump, so the
+#   rewind #1 now plays ~35 s of 1x FLIGHT time (WarpToUT maxRate=1 to UT 52) before the
+#     TimeJump, so the
 #     first run's ghost is drawn (ghostlife `MeshSpawned` with playbackUT == currentUT), its
 #     ordinary past-end completion (`ghostWasActive=True ... loopFirstRun=False`) re-spawns
 #     the rover, and the first loop COPY is drawn once the unit goes live at the anchor;
@@ -90,25 +87,46 @@ id = "LF-2-loop-armed-rewind-first-run-real"
 # (`2026-09-25_1731`).
 # Each rewind strips the vessel (`pid-0 spawned-false`) and re-arms exactly one attempt;
 # rewind #2's save predates both spawns, so the census reads exactly ONE rover at the end
-# (plus the untouched pad Rig of the fixture). The single-spawn guard is per leg: none
+# (plus the fixture's untouched `Observer Probe`). The single-spawn guard is per leg: none
 # before rewind #1, at most one between the rewinds, at most one after rewind #2.
 # Five loop cycles in all: three before rewind #1 and two after the KSC re-spawn, where
 # the pid is pinned unchanged.
 #
+# LOOP START DATE MOVED BACK, 2026-12-23, FLOWN `2026-12-23_0441` PASS on the old host
+# (pad-runway-pair), `2026-12-23_0707` PASS on this one (todo DESIGN-REVIEW-2026-12-23, S9-G4: a loop stayed silent after a rewind until the date its box had been ticked on). A load that
+# puts the clock back before that date now moves it to the loaded clock
+# (MissionStore.RestampLoopsAheadOfClock), so both rewinds here start the loop earlier. ONE
+# TOKEN ADDED: `loop start date moved back for 'Mining Rover RC' ... reason=onload:plain-rewind`
+# between the third cycle's mark and the first rewind's mark. ON THE OLD CODE the line does
+# not exist and `[MissionLoopFirstRun]` prints an anchor after the span end (measured 37.94
+# against a span ending at 32.12).
+# WHAT ELSE MOVES, and why four pins are cut differently. The unit's anchor is the start date
+# floored at the span end (MissionLoopUnitBuilder step 7b-i). The start date is now about UT
+# 11, so the anchor IS the span end: the unit goes live in the very frame the first run ends,
+# and that frame's end is taken by the loop seams (`Loop first-run spawn:`, the completion's
+# `loopFirstRun=True`; GhostPlaybackEngine.TryQueueLoopFirstRunSpawn and
+# ParsekKSC.TryLoopFirstRunSpawnKsc run ahead of the unit's own playback) instead of the
+# ordinary past-end completion. Either way it is the one real spawn of the first run, which is
+# this lane's claim. So the two required tokens take `loopFirstRun=` either way, the two
+# forbids that kept the loop seams off the rewinds are gone, and the first-run ghost is pinned
+# harder instead: its mesh must be built while the published set still reads
+# `live=0 beforeFirstInstance=1` and before the completion, which the pre-2026-09-25 engine
+# (nothing drawn until the first copy) fails as before. The per-leg single-spawn forbids and
+# the three-firings forbid are unchanged.
+#
 # SCOPE STATED. A Space Center save carries `activeVessel = 0`, so every reload after a
-# strip focuses whatever sits at index 0 (the host asteroid on the pad subject; not
-# measured on this fixture): the claim needs the spawn decision, not a drawn ghost. The Missions window is opened before
+# strip focuses whatever sits at index 0 (here most likely `Observer Probe`, not measured): the claim needs the spawn decision, not a drawn ghost. The Missions window is opened before
 # MissionConfig because its draw seeds the default mission of a tree committed
 # mid-session (MISSIONCONFIG-UNKNOWN-TREE-AFTER-MID-SESSION-COMMIT; GUI-17's sequence).
 # -------------------------------------------------------------------------------------
 tier = "nightly"
-description = "D18 loop-first-run-is-real, full scope: the mission loop armed BEFORE the rewind. In-run subject on pad-runway-pair's runway rover (rover fuel 0, 59.7 m from the runway threshold, outside the KSC exclusion zone that now retires a flight ending there), focused through a Space Center save + reload (StartRecording, StopRecording, CommitTree), arm the loop through the Missions window, three StartLoopPlayback cycles, loop-armed Rewind-to-Launch #1 reloaded into FLIGHT before EndUT, where 1x time plays the first run as an ordinary ghost (the loop unit is not live before its anchor), its ordinary completion re-spawns the rover and the first loop copy follows at the anchor, loop-armed Rewind-to-Launch #2 re-spawns the vessel once at the Space Center through the ordinary spawn, then a reload and two more cycles; the produced save must hold exactly one real rover behind the spawn. MOVED off the logi-cargo-pad pad probe 2026-09-23 by the KSC retirement ruling; LIVE-PROVEN on the rover by reading 2026-09-23_1814."
+description = "D18 loop-first-run-is-real, full scope: the mission loop armed BEFORE the rewind. In-run subject on miner-rover-landed's rover (Mining Rover RC, landed on open ground 820 m from the runway's start spot, outside every circle that retires a parked flight; StartRecording, StopRecording, CommitTree), arm the loop through the Missions window, three StartLoopPlayback cycles, loop-armed Rewind-to-Launch #1 reloaded into FLIGHT before EndUT, where 1x time plays the first run as an ordinary ghost (the loop unit is not live before its anchor), its ordinary completion re-spawns the rover and the first loop copy follows at the anchor, loop-armed Rewind-to-Launch #2 re-spawns the vessel once at the Space Center through the ordinary spawn, then a reload and two more cycles; the produced save must hold exactly one real rover behind the spawn. LIVE-PROVEN on pad-runway-pair's runway rover (last 2026-10-07_2100); RE-HOSTED 2026-12-22 by the runway start spot ruling, NOT RE-FLOWN."
 instanceProfile = "stock-minimal"
 tags = ["LF-2", "D18", "loop-playback", "rewind-to-launch", "spawn", "first-run-is-real",
         "R10", "runtime-handles"]
 
 [fixture]
-saveTemplate       = "fixtures/saves/pad-runway-pair"
+saveTemplate       = "fixtures/saves/miner-rover-landed"
 injectedRecordings = "none"
 craft              = []
 
@@ -121,20 +139,11 @@ steps = [
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
-  # ACT 0 (2026-09-23, measured `_1814`): focus the runway rover. The boot focuses the pad Rig
-  # (activeVessel = 2); a Space Center save carries activeVessel = 0 = `rover fuel 0`.
-  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
-  { cmd = "SaveGame", args = { name = "lf2-rover-focus" }, expect = "OK", budget = 120 },
-  { cmd = "LoadGame", args = { save = "${runSave}", name = "lf2-rover-focus" }, expect = "OK", budget = 300 },
-  { cmd = "StopRecording", expect = "OK" },
-  { cmd = "DiscardTree", expect = "OK" },
-  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
-  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # The save's active vessel is the subject, so the boot focuses it.
   { cmd = "StartRecording", expect = "OK", budget = 180 },
-  # A few seconds of pad time so the loop unit's span clears MinLoopDurationSeconds: 1x
-  # FLIGHT time to UT 31 from a start at ~26-28 (the fixture's clock is 25.26; the 16 inert
-  # steps this replaced spanned 4.2 s at the 0.25 s poll and 0.58 s on `2026-10-07_1929`).
-  { cmd = "WarpToUT", args = { ut = "31", maxRate = "1" }, expect = "OK", budget = 120 },
+  # A few seconds so the loop unit's span clears MinLoopDurationSeconds: 1x FLIGHT time to
+  # UT 38 from a start at ~31-33 (the fixture's clock is 30).
+  { cmd = "WarpToUT", args = { ut = "38", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "CommitTree", expect = "OK", budget = 120 },
   # CommitTree auto-resumes a recorder on the still-active vessel (H58 flight 1).
@@ -172,11 +181,10 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
   # ghostlife v2 (MeshSpawned / LoopCycle) is tracing-gated.
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
-  # 1x FLIGHT time from the rewind UT (~11) past the first run [~26, ~31] and the loop
-  # anchor (EndUT plus at most ~6 s) to UT 45, where the 110 marks this replaced reached ~43
-  # at the 0.25 s poll. maxRate=1 keeps every second of it at 1x in FLIGHT; the post-load
-  # physics hold before it is the verb's own defer (`warp-physics-hold`).
-  { cmd = "WarpToUT", args = { ut = "45", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 1x FLIGHT time from the rewind UT (~17) past the first run [~32, ~38] and the loop anchor
+  # (EndUT plus at most ~6 s) to UT 52. maxRate=1 keeps every second of it at 1x in FLIGHT; the
+  # post-load physics hold before it is the verb's own defer (`warp-physics-hold`).
+  { cmd = "WarpToUT", args = { ut = "52", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "f1", expect = "OK" },
   { cmd = "MissionMark", args = { label = "lf2-firstrun-count-${f1.count}-pid-${f1.rec0spawnedPid}-spawned-${f1.rec0spawned}" }, expect = "OK" },
   { cmd = "TimeJump", args = { deltaSeconds = "60" }, expect = "OK", budget = 300 },
@@ -186,10 +194,9 @@ steps = [
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" }, expect = "OK", budget = 300 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c3", expect = "OK" },
   { cmd = "MissionMark", args = { label = "lf2-rewound2-count-${c3.count}-pid-${c3.rec0spawnedPid}-spawned-${c3.rec0spawned}" }, expect = "OK" },
-  # 1x Space Center time from the rewind UT (~11) past EndUT (~31) to UT 45 (the 120 marks
-  # this replaced reached ~45 at the 0.25 s poll), deterministic since TC-1 made WarpToUT
-  # scene-agnostic: maxRate=1 holds the KSC clock at 1x, so EndUT is re-crossed at 1x here.
-  { cmd = "WarpToUT", args = { ut = "45", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 1x Space Center time from the rewind UT (~17) past EndUT (~38) to UT 52: maxRate=1 holds
+  # the KSC clock at 1x, so EndUT is re-crossed at 1x here.
+  { cmd = "WarpToUT", args = { ut = "52", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c4", expect = "OK" },
   { cmd = "MissionMark", args = { label = "lf2-kscspawn-count-${c4.count}-pid-${c4.rec0spawnedPid}-spawned-${c4.rec0spawned}" }, expect = "OK" },
   # --- ACT 5: reload into FLIGHT, two more cycles over the re-spawned rover ---------
@@ -225,8 +232,9 @@ count = { min = 1, max = 1 }
 # ARMED 2026-09-23 off reading run `2026-09-23_1551` (PASS attempt 1, every facet below
 # measured exactly): trees 1, committedTrees 1, recordings 1, Landed 1, spawnedVessels 1,
 # vesselNames {Logi Cargo Rig: 1}. The pre-fix measurement `2026-09-23_1536` read
-# spawnedVessels 0 and vesselNames {} on the same subject. SUBJECT MOVED 2026-09-23: the
-# census now expects the re-spawned rover plus the untouched pad Rig (`_1814`).
+# spawnedVessels 0 and vesselNames {} on the same subject; `2026-09-23_1814` read the same shape
+# on the runway rover. RE-HOSTED 2026-12-22, not re-flown: the re-spawned rover plus the
+# fixture's own `Observer Probe`.
 [expectations.recordings.structure]
 gating         = true
 trees          = { min = 1, max = 1 }
@@ -234,48 +242,51 @@ committedTrees = { min = 1, max = 1 }
 recordings     = { min = 1, max = 1 }
 terminalStates = { Landed = { min = 1, max = 1 } }
 spawnedVessels = 1
-vesselNames    = { "rover fuel 0" = 1, "Logi Cargo Rig" = 1 }
+vesselNames    = { "Mining Rover RC" = 1, "Observer Probe" = 1 }
 
 # Read off `2026-09-23_1551` on the pad subject; the vessel name, the flight-seam spawn,
-# the respawn situation (regexed) and the per-leg spawn guards held on the rover in
-# `2026-09-23_1814`.
+# the respawn situation (regexed) and the per-leg spawn guards held on the runway rover in
+# `2026-09-23_1814`; only the vessel name changed with the present host.
 [expectations.logContracts]
 required  = [
   "Recording started",
-  "missionconfig applied: mission='rover fuel 0' tree=\\S+ loop=True .*unitBuilt=True",
+  "missionconfig applied: mission='Mining Rover RC' tree=\\S+ loop=True .*unitBuilt=True",
   # The commit adopts the live rover, and three cycles run over it with the pid unchanged.
   "MISSIONMARK label=lf2-commit-count-1-pid-([1-9][0-9]*)-spawned-true [\\s\\S]*MISSIONMARK label=lf2-loop1-count-1-pid-\\1-spawned-true [\\s\\S]*MISSIONMARK label=lf2-loop2-count-1-pid-\\1-spawned-true [\\s\\S]*MISSIONMARK label=lf2-loop3-count-1-pid-\\1-spawned-true ",
+  # S9-G4 (2026-12-23): the first rewind puts the clock back before the loop was ticked, so the
+  # loop's start date moves with it.
+  "MISSIONMARK label=lf2-loop3-count[\\s\\S]*?\\[Mission\\] loop start date moved back for 'Mining Rover RC' \\(tree=[^)\\r\\n]+\\): [0-9.]+ -> [0-9.]+, the clock went back before the loop was switched on reason=onload:plain-rewind[\\s\\S]*?MISSIONMARK label=lf2-rewound-count",
   # Rewind #1 with the loop armed strips the vessel.
   "MISSIONMARK label=lf2-rewound-count-1-pid-0-spawned-false ",
-  "same-recording spawn suppression lifted for standalone rewind target rec=\\S+ vessel=\"rover fuel 0\"",
+  "same-recording spawn suppression lifted for standalone rewind target rec=\\S+ vessel=\"Mining Rover RC\"",
   # THE FIRST RUN PLAYS AS A NORMAL GHOST (operator ruling 2026-09-24, todo
   # LOOP-ARMED-REWIND-FIRST-RUN-NOT-RENDERED). After rewind #1 the loop unit is left out of
   # the published set until its anchor (`[MissionLoopFirstRun] ... live=0
   # beforeFirstInstance=1`), so 1x FLIGHT time plays the first run as an ORDINARY ghost: the
   # engine builds it on the first run's own clock (ghostlife MeshSpawned, measured at
   # UT 27.96 inside the [27.94, 32.12] span on `2026-09-25_1710`), and its ordinary past-end
-  # completion (`loopFirstRun=False`, never the loop seam) re-spawns the rover. At the anchor
-  # (37.94) the unit goes live (`live=1 beforeFirstInstance=0`) and the first loop COPY is
-  # built. The pid holds through the TimeJump.
-  # SCOPE: after the strip, this fixture's reload focuses `Ast. VPA-167` (index 0), ~6.15e9 m
-  # from Kerbin, so distance LOD hides every Kerbin ghost the frame it is built (`Zone
-  # transition ... Physics->Beyond dist=6151340002m`) - the first run AND every loop copy, the
-  # same on the pre-change `_1814`. That is why the completion reads `ghostWasActive=False`.
+  # completion re-spawns the rover (`loopFirstRun=False` when the anchor lies after the span
+  # end, `True` since the S9-G4 fix put the anchor on it, see the header). At the anchor the
+  # unit goes live (`live=1 beforeFirstInstance=0`). The pid holds through the TimeJump.
+  # SCOPE: after the strip, the reload focuses the ship at index 0, here a probe in orbit, so
+  # distance LOD may hide every ghost on the ground the frame it is built (the old host's was an
+  # asteroid 6.15e9 m away: `Physics->Beyond`, and the completion read `ghostWasActive=False`).
   # The claim is the ENGINE's: the first run is built and placed as an ordinary ghost, which
   # the pre-fix engine never did (it skipped the member as `unit-span-clock-unresolved`).
-  "MISSIONMARK label=lf2-rewound-count-1-pid-0-spawned-false [\\s\\S]*\\[MissionLoopFirstRun\\] Loop units live at UT=[0-9.]+ scene=Flight: live=0 beforeFirstInstance=1 \\[owner=#0 members=1 [\\s\\S]*phase=MeshSpawned [^\\r\\n]*ghostIndex=0 [^\\r\\n]*vessel=rover fuel 0 reason=ghost-created[\\s\\S]*PlaybackCompleted index=0 vessel=rover fuel 0 ghostWasActive=(?:True|False) pastEffectiveEnd=True needsSpawn=True [^\\r\\n]*loopFirstRun=False[\\s\\S]*Vessel respawned \\(sit=[A-Z]+, pid=([0-9]+)\\)[\\s\\S]*\\[MissionLoopFirstRun\\] Loop units live at UT=[0-9.]+ scene=Flight: live=1 beforeFirstInstance=0[\\s\\S]*phase=MeshSpawned [^\\r\\n]*ghostIndex=0 [^\\r\\n]*vessel=rover fuel 0 reason=ghost-created[\\s\\S]*MISSIONMARK label=lf2-firstrun-count-1-pid-\\1-spawned-true [\\s\\S]*MISSIONMARK label=lf2-flightseam-count-1-pid-\\1-spawned-true ",
+  "MISSIONMARK label=lf2-rewound-count-1-pid-0-spawned-false [\\s\\S]*?\\[MissionLoopFirstRun\\] Loop units live at UT=[0-9.]+ scene=Flight: live=0 beforeFirstInstance=1 \\[owner=#0 members=1 (?:(?!Loop units live at UT=)[\\s\\S])*?phase=MeshSpawned [^\\r\\n]*ghostIndex=0 [^\\r\\n]*vessel=Mining Rover RC reason=ghost-created[\\s\\S]*?PlaybackCompleted index=0 vessel=Mining Rover RC ghostWasActive=(?:True|False) pastEffectiveEnd=True needsSpawn=True [^\\r\\n]*loopFirstRun=(?:True|False)[\\s\\S]*?Vessel respawned \\(sit=[A-Z]+, pid=([0-9]+)\\)[\\s\\S]*?MISSIONMARK label=lf2-firstrun-count-1-pid-\\1-spawned-true [\\s\\S]*?MISSIONMARK label=lf2-flightseam-count-1-pid-\\1-spawned-true ",
+  # The loop itself goes on after the first run: the unit is live before the first-run mark.
+  "MISSIONMARK label=lf2-rewound-count-1-pid-0-spawned-false [\\s\\S]*?scene=Flight: live=0 beforeFirstInstance=1 [\\s\\S]*?\\[MissionLoopFirstRun\\] Loop units live at UT=[0-9.]+ scene=Flight: live=1 beforeFirstInstance=0(?:(?!MISSIONMARK label=lf2-flightseam)[\\s\\S])*?MISSIONMARK label=lf2-firstrun-count",
   # The render witness on its own, independent of the new log line: after the rewind the
   # first-run ghost is built BEFORE its ordinary completion (the pre-fix engine built nothing
-  # until the loop's first copy, and completed the first run only through the loop seam's
-  # `loopFirstRun=True` event).
-  "MISSIONMARK label=lf2-rewound-count-1-pid-0-spawned-false [\\s\\S]*phase=MeshSpawned [^\\r\\n]*ghostIndex=0 [^\\r\\n]*vessel=rover fuel 0 reason=ghost-created[\\s\\S]*PlaybackCompleted index=0 vessel=rover fuel 0 [^\\r\\n]*loopFirstRun=False[\\s\\S]*MISSIONMARK label=lf2-firstrun-count",
+  # until the loop's first copy, after the first run's completion).
+  "MISSIONMARK label=lf2-rewound-count-1-pid-0-spawned-false [\\s\\S]*phase=MeshSpawned [^\\r\\n]*ghostIndex=0 [^\\r\\n]*vessel=Mining Rover RC reason=ghost-created[\\s\\S]*PlaybackCompleted index=0 vessel=Mining Rover RC [^\\r\\n]*loopFirstRun=(?:True|False)[\\s\\S]*MISSIONMARK label=lf2-firstrun-count",
   # Rewind #2 with the loop armed strips it again.
   "MISSIONMARK label=lf2-rewound2-count-1-pid-0-spawned-false ",
-  # THE CLAIM: 1x Space Center time re-spawns the first run exactly once, through the
-  # ORDINARY timeline-complete spawn (the unit is not live before its anchor), and the
+  # THE CLAIM: 1x Space Center time re-spawns the first run exactly once (through the ordinary
+  # timeline-complete spawn or, with the anchor on the span end, the KSC loop seam), and the
   # recording keeps that vessel's pid through the reload and two more cycles.
-  "MISSIONMARK label=lf2-rewound2-count[\\s\\S]*\\[KSCSpawn\\] Attempting spawn for #0 \"rover fuel 0\"[\\s\\S]*Vessel respawned \\(sit=[A-Z]+, pid=([0-9]+)\\)[\\s\\S]*MISSIONMARK label=lf2-kscspawn-count-1-pid-\\1-spawned-true [\\s\\S]*MISSIONMARK label=lf2-reload-count-1-pid-\\1-spawned-true [\\s\\S]*MISSIONMARK label=lf2-loop4-count-1-pid-\\1-spawned-true [\\s\\S]*MISSIONMARK label=lf2-loop5-count-1-pid-\\1-spawned-true ",
-  "Vessel spawned for #[0-9]+ \"rover fuel 0\" pid=",
+  "MISSIONMARK label=lf2-rewound2-count[\\s\\S]*\\[KSCSpawn\\] Attempting spawn for #0 \"Mining Rover RC\"[\\s\\S]*Vessel respawned \\(sit=[A-Z]+, pid=([0-9]+)\\)[\\s\\S]*MISSIONMARK label=lf2-kscspawn-count-1-pid-\\1-spawned-true [\\s\\S]*MISSIONMARK label=lf2-reload-count-1-pid-\\1-spawned-true [\\s\\S]*MISSIONMARK label=lf2-loop4-count-1-pid-\\1-spawned-true [\\s\\S]*MISSIONMARK label=lf2-loop5-count-1-pid-\\1-spawned-true ",
+  "Vessel spawned for #[0-9]+ \"Mining Rover RC\" pid=",
   "startloopplayback complete:[\\s\\S]*startloopplayback complete:[\\s\\S]*startloopplayback complete:[\\s\\S]*startloopplayback complete:[\\s\\S]*startloopplayback complete:",
   # After the re-spawn a cycle frame meets the already-spawned guard (rate-limited summary).
   "MISSIONMARK label=lf2-kscspawn-count[\\s\\S]*Spawn suppressed: 1 recording\\(s\\) \\| already spawned \\(VesselSpawned=true\\)=1",
@@ -290,12 +301,8 @@ forbidden = [
   "MISSIONMARK label=lf2-rewound2-count[\\s\\S]*(?:Vessel respawned|SpawnAtPosition: vessel spawned)[\\s\\S]*(?:Vessel respawned|SpawnAtPosition: vessel spawned)",
   # The first-run seam fires once per rewind: a third firing is a per-cycle spawn.
   "Loop first-run spawn[\\s\\S]*Loop first-run spawn[\\s\\S]*Loop first-run spawn",
-  # Before the anchor the first run is ordinary in BOTH scenes: the loop seams (the fallback
-  # for a clock that jumps past the anchor) must not own either rewind's spawn.
-  "MISSIONMARK label=lf2-rewound-count[\\s\\S]*\\[Engine\\] Loop first-run spawn[\\s\\S]*MISSIONMARK label=lf2-firstrun-count",
-  "MISSIONMARK label=lf2-rewound2-count[\\s\\S]*\\[KSCSpawn\\] Loop first-run spawn",
   "Spawn ABANDONED",
-  # The subject parks outside the KSC exclusion zone, so it must never be retired.
+  # The subject stands outside every launch-site circle, so it must never be retired.
   "Spawn RETIRED",
   "missionconfig error",
   "startloopplayback rejected",

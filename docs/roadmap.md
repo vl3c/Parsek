@@ -716,13 +716,18 @@ Done:
 - **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects; from 1.0.6 the
   replayed engines draw the Waterfall plume itself), ReStock and
   ReStock+, Firefly reentry flames, B9PartSwitch subtypes, KSPCommunityFixes.
+- **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
+  docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
+  nothing.
 - **Stages** - a stage StageRecovery recovers ends recovered; a RealChute stage is seen under its
   chutes (unit tests only so far, one in-game check owed).
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns
   CommNet off, ghost CommNet stands down.
 - **Part packs and part looks** (1.0.6) - TweakScale sizes, RealChute canopies, Station Parts
-  Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital Science and Kerbal Planetary
-  Base Systems. Each part was compared with its ghost; no whole flight with them is recorded yet.
+  Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital Science, Kerbal Planetary
+  Base Systems, the aircraft packs (Mk2 and Mk3 Expansion, OPT, Airplane Plus, Mark IV), the rocket
+  packs (Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability
+  Expansion), and the looks picked with B9PartSwitch, Firespitter or Interstellar Fuel Switch. Each part was compared with its ghost; no whole flight with them is recorded yet.
 - **Planets and launch sites** (1.0.6) - Outer Planets Mod, Kronometer's calendar, Kerbal Konstructs
   launch sites, KSC Switcher.
 - **Career** - rewards a mod pays are kept once across a rewind.
@@ -732,11 +737,8 @@ Done:
   replays find none, and the mod's money is counted once (1.0.6).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
 - **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
-  `modded-planets`, `modded-sites`, `modded-discovery`, and `steam-mirror`, a copy of
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, and `steam-mirror`, a copy of
   the owner's own modded game.
-
-Next (owner's go, 2026-12-22): KAS, Station Science, Infernal Robotics, Waterfall engine plumes on
-replays, more part packs, B9PartSwitch textures, Firespitter and Interstellar Fuel Switch looks.
 
 Later, no date: Extraplanetary Launchpads and Simple Construction, colony mods, other planet packs
 and star systems, Textures Unlimited, procedural parts, interstellar engines.

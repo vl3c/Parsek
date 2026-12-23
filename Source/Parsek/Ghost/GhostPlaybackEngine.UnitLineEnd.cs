@@ -33,8 +33,12 @@ namespace Parsek
 
         /// <summary>True while the line-end hold of this member was asked and not yet ended (watch mode
         /// reads it when the member is its unit's own through-line root, so the post-hold step does not
-        /// fall back onto the ended member's own ghost).</summary>
-        internal bool IsUnitLineEndHeld(int memberIndex) => unitLineEndHolds.ContainsKey(memberIndex);
+        /// fall back onto the ended member's own ghost). False once the member's next copy has taken the
+        /// slot: the mission relaunched during the hold, and the ghost there is the one to follow.</summary>
+        internal bool IsUnitLineEndHeld(int memberIndex) =>
+            unitLineEndHolds.TryGetValue(memberIndex, out UnitLineEndHold hold)
+            && (!ghostStates.TryGetValue(memberIndex, out GhostPlaybackState inSlot) || inSlot == null
+                || inSlot.loopCycleIndex == hold.Cycle);
 
         /// <summary>True while that hold draws its ghost coasting on the orbit it ended on, false while it
         /// keeps the ghost at its end spot.</summary>

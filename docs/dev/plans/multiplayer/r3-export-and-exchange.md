@@ -987,6 +987,11 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     Station's delete in every save (`LedgerOrchestrator.OnRealVesselTerminated`, called from
     `ParsekScenario.OnVesselTerminated`), so this task records only destroyed vessels;
     `VesselEndCause.Deleted` stays unwritten.
+  - Already on main (2026-12-23, #3513): `GameActionType.VesselDestroyed` (47) is filed in every
+    save when a flight destroys a ship another committed recording left in the world. Its
+    `RecordingId` is the flight that did it; the lost ship is `LostRecordingId`. The facts read
+    that row too, and this task writes no `VesselEnded` row for a loss that already has one, so
+    what is left here is a loss main does not file.
   - Destroyed: `Patches/VesselEndCapturePatch.cs`, a Prefix on stock `Vessel.Die()` (the
     path that fires `onVesselDestroy` synchronously, `GhostMapPresence.cs:203`), because the
     destroy event also fires on scene unload and quit

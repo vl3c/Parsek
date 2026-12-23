@@ -140,7 +140,7 @@ namespace Parsek
                 IsReflown = line.Reflown,
                 IsClipped = line.ExcludedSpans.Count > 0,
             };
-            SetRecorded(header, plan.SpentRecorded, plan.LeftAtEnd);
+            SetRecorded(header, plan.SpentRecorded, plan.LeftAtEnd, plan.SpentUnknown);
             if (lone != null)
             {
                 // What the dropped phase row said that the header does not: its Spent / Left
@@ -199,7 +199,7 @@ namespace Parsek
                 IsInferred = p.LastOrbit.Tier == ProfileEvidenceTier.Inferred,
                 IsUnclassified = p.Kind == ProfilePhaseKind.Unclassified,
             };
-            SetRecorded(row, p.SpentRecorded, p.LeftAtEnd);
+            SetRecorded(row, p.SpentRecorded, p.LeftAtEnd, p.SpentUnknown);
             row.Hover = PhaseHover(ctx, p, label, row.Result);
             ctx.Profile.Rows.Add(row);
             EmitChildren(ctx, line, p, depth + 1, key);
@@ -616,13 +616,16 @@ namespace Parsek
             return string.Equals(where, PhaseLocation(phase), StringComparison.Ordinal) ? "" : where;
         }
 
-        private static void SetRecorded(MissionProfileRow row, double spent, double left)
+        // spentUnknown: an engine burned and its Spent is not known (8.1), which reads `-`; an
+        // empty cell means nothing was spent.
+        private static void SetRecorded(MissionProfileRow row, double spent, double left, bool spentUnknown = false)
         {
             if (!double.IsNaN(spent))
             {
                 row.Spent = ProfileLabels.DeltaV(spent);
                 row.HasSpent = true;
             }
+            else if (spentUnknown) row.Spent = ProfileLabels.Missing;
             if (!double.IsNaN(left)) row.Left = ProfileLabels.DeltaV(left);
         }
 

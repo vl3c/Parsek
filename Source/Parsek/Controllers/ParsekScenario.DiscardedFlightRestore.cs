@@ -42,13 +42,16 @@ namespace Parsek
 
         /// <summary>
         /// The one-shot request <see cref="TryRestoreActiveTreeNode"/> leaves for the next
-        /// <c>ParsekFlight.OnFlightReady</c> when it declines a discarded tree.
+        /// <c>ParsekFlight.OnFlightReady</c> when it declines a discarded tree, or holds a flight
+        /// whose root could not be read (<see cref="TryHoldFlightWithUnreadableRoot"/>).
         /// </summary>
         private sealed class FreshRecordingAfterDiscardRequest
         {
             internal string TreeId;
             internal string TreeName;
             internal string ActiveRecordingId;
+            /// <summary>The tree was held for an unreadable root, not discarded.</summary>
+            internal bool HeldFlight;
         }
 
         private static FreshRecordingAfterDiscardRequest pendingFreshRecordingAfterDiscard;
@@ -276,12 +279,13 @@ namespace Parsek
             if (decision == FreshRecordingAfterDiscardStartDecision.NotArmed)
                 return false;
 
-            string discarded = $"discarded tree '{request.TreeName}' id={request.TreeId} " +
+            string cause = request.HeldFlight ? "held flight" : "discarded restore";
+            string discarded = $"{(request.HeldFlight ? "held" : "discarded")} tree '{request.TreeName}' id={request.TreeId} " +
                 $"activeRecId={request.ActiveRecordingId ?? "<null>"}";
             if (decision != FreshRecordingAfterDiscardStartDecision.Start)
             {
                 ParsekLog.Info("Scenario",
-                    $"Fresh recording after discarded restore skipped: decision={decision} ({discarded})");
+                    $"Fresh recording after {cause} skipped: decision={decision} ({discarded})");
                 return false;
             }
 
@@ -289,13 +293,13 @@ namespace Parsek
             if (started)
             {
                 ParsekLog.Info("Scenario",
-                    $"Fresh recording after discarded restore started: the flight records again as a new " +
-                    $"tree ({discarded} stays discarded)");
+                    $"Fresh recording after {cause} started: the flight records again as a new " +
+                    $"tree ({discarded} stays {(request.HeldFlight ? "held" : "discarded")})");
             }
             else
             {
                 ParsekLog.Warn("Scenario",
-                    $"Fresh recording after discarded restore: StartRecording left no recorder running " +
+                    $"Fresh recording after {cause}: StartRecording left no recorder running " +
                     $"({discarded}); the flight is not recorded until an auto-record trigger fires");
             }
             return started;

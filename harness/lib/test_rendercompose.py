@@ -1524,6 +1524,21 @@ class RuleViolationTests(unittest.TestCase):
              "maxUtStep = 4000.0\n\t\t\topenBody = Kerbin")))
         self.assertEqual([], fails(findings, rc.RULE_COVER))
 
+    def test_a_clock_jump_widens_the_resolution_but_is_not_the_reported_frame_step(self):
+        # The same gap in a dwell the clock was SET across: the recorder stamps the jump on
+        # its own key, so the frame step stays the 5 s it was while the window the jump
+        # explains is still unresolvable.
+        manifest = variant(
+            ("openUT = 12000.0", "openUT = 13000.0"),
+            ("maxUtStep = 5.0\n\t\t\topenBody = Kerbin",
+             "maxUtStep = 5.0\n\t\t\tjumpUtStep = 6846984.0\n\t\t\topenBody = Kerbin"))
+        snapshot, (findings, _u, _m) = rules_for(manifest)
+        self.assertEqual([], fails(findings, rc.RULE_COVER))
+        quality = rc.observed_composition_facets(snapshot)[
+            rc.RENDER_COMPOSITION_BLOCK]["quality"]
+        self.assertEqual(8.0, quality["maxUtStepSeconds"])
+        self.assertEqual(6846984.0, quality["maxClockJumpSeconds"])
+
     def test_rc_cut_reds_on_a_non_whole_multiple(self):
         _s, (findings, _u, _m) = rules_for(
             variant(("lengthSeconds = 300.0", "lengthSeconds = 320.0")))

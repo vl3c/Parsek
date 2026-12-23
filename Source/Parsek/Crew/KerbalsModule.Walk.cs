@@ -114,6 +114,9 @@ namespace Parsek
                     rawCrewRecordings++;
                     rawCrewMembers += rawCrew.Count;
                 }
+                List<string> seatedStandIns = ReadSeatedStandIns(rec.GhostVisualSnapshot, rec.VesselSnapshot);
+                if (seatedStandIns != null)
+                    seatedStandInsByRecording[rec.RecordingId] = seatedStandIns;
 
                 // Count chains that contain a looping segment (diagnostic only)
                 if (isLoop && isChain && !string.IsNullOrEmpty(chainId))
@@ -214,9 +217,16 @@ namespace Parsek
 
             NoteUntaggedRecoveryFunds(action);
 
+            if (action.Type == GameActionType.KerbalDismissal)
+            {
+                NoteReachedRosterRow(action);
+                return;
+            }
+
             string rosterKerbalName;
             if (TryGetRosterCreatedKerbalName(action, out rosterKerbalName))
             {
+                NoteReachedRosterRow(action);
                 ledgerCreatedKerbals.Add(rosterKerbalName);
                 // The latest roster-creating row decides whether the name is a rescued
                 // kerbal (stock reuses names: a later hire or stand-in is somebody else).
@@ -279,8 +289,8 @@ namespace Parsek
                 foreach (var rawName in rawCrew)
                     allRecordingCrew.Add(rawName);
             }
-
             KerbalEndState endState = action.KerbalEndStateField;
+            NoteSeatedStandIns(recordingId, meta.EndUT, endState);
 
             // Map end states to reservation parameters:
             //   Dead      -> stock respawn on at the death (stamped on the recording):
@@ -437,6 +447,23 @@ namespace Parsek
             double openEndedStartUT = (!dead && double.IsPositiveInfinity(endUT))
                 ? meta.StartUT : double.NaN;
 
+            MergeHold(name, meta, recordingId, endState, permanent, endUT, deathRespawnUT,
+                openEndedStartUT, touristRow);
+
+            // A death row already names the kerbal who sat there, so the owner's end is not his.
+            if (!dead)
+                NoteSeatHolds(name, meta, recordingId, endState, endUT, openEndedStartUT);
+        }
+
+        /// <summary>
+        /// Files one flight's resolved hold under <paramref name="name"/>: a new reservation, or
+        /// the merge into the one he has (latest end, permanent wins, latest respawn instant,
+        /// earliest open-ended co-row start).
+        /// </summary>
+        private void MergeHold(string name, RecordingMeta meta, string recordingId, KerbalEndState endState,
+            bool permanent, double endUT, double deathRespawnUT, double openEndedStartUT, bool touristRow)
+        {
+            bool dead = endState == KerbalEndState.Dead;
             KerbalReservation existing;
             if (reservations.TryGetValue(name, out existing))
             {
@@ -800,6 +827,9 @@ namespace Parsek
         /// </summary>
         public void PostWalk()
         {
+            // The exits come first: a stand-in who left the chain has no seat to be held for.
+            ResolveChainExits();
+            int standInHolds = ApplySeatHolds();
             LogExtendedReservations();
 
             // Permanent-loss state is derived from the current reservation walk, not
@@ -907,6 +937,11 @@ namespace Parsek
                     }
                 }
 
+                // A held stand-in is replaced in the seat he covers: the owner's own chain
+                // demands the next name, so he opens no slot and no chain of his own.
+                if (FindChainOwner(kvp.Key) != null)
+                    continue;
+
                 // Ensure slot exists
                 KerbalSlot slot;
                 if (!slots.TryGetValue(kvp.Key, out slot))
@@ -955,6 +990,9 @@ namespace Parsek
                     : "")
                 + (rescueHolds > 0
                     ? " rescueHolds=" + rescueHolds.ToString(CultureInfo.InvariantCulture)
+                    : "")
+                + (standInHolds > 0
+                    ? " standInHolds=" + standInHolds.ToString(CultureInfo.InvariantCulture)
                     : "")
                 + (provisional ? " provisional=True" : "")
                 + " walkClockUT=" + FormatClockUT(walkClockUT)

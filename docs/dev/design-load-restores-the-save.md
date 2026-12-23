@@ -462,7 +462,10 @@ node the same save also holds is not set aside either (`ResolveUnreadableSidecar
 Warn): such a save was written during a committed-tree restore attempt or a resumed Re-Fly
 session, whose clone restores against the committed original (the attempt re-arm of 4.3, the
 Re-Fly keep-beside), and an inert node would be skipped on save once the clone commits under
-the same id. That tree keeps the per-recording drop (an unreadable root drops the whole tree).
+the same id. That tree keeps the per-recording drop. A root unreadable in BOTH nodes is the
+exception: both trees would be dropped whole, so the committed one is set aside and its parked clone
+is not restored. A clone whose root loads carries the mission on (the committed root can fail alone,
+on the older epoch the clone's own write replaced).
 
 **An unreadable file never drops a recording of a flight in progress** (todo
 LOAD-UNREADABLE-FILE-DROPS-RECORDING). The active and pending tree restores
@@ -497,9 +500,146 @@ still held at the commit is settled that way by a later save, from the committed
 set aside. Each part taken from the committed copy brings its hash, so a save whose write then fails
 names bytes that exist. A copy still held at the commit holds only the new flying, so the version-4
 append does not cut it: it replaces the row until it is settled. Else it keeps only what was recorded since, else (nothing
-recorded since, not the root) leaves the tree, which is what every load did with it before. Not kept, as before: the tree's root
-(still drops the whole tree, an open owner decision) and active recording, a never-committed
-Re-Fly provisional, and a schema or format mismatch.
+recorded since, not the root) leaves the tree, which is what every load did with it before. Not kept: the active
+recording, a never-committed Re-Fly provisional, and a schema or format mismatch (they leave the
+tree as before), and the tree's root, without which no flight can resume: the whole flight is then
+held (below).
+
+**A flight whose root recording cannot be read is held, not dropped** (owner ruling 2026-12-22, "set
+the old part aside"; todo LOAD-UNREADABLE-FILE-DROPS-RECORDING; `ParsekScenario.HeldFlights.cs`). The rules, as the player
+meets them:
+
+1. *Nothing is lost.* When a cold load cannot read the first recording of the flight in progress
+   (or of a finished flight waiting for its merge), Parsek sets that whole flight aside and writes
+   it back unchanged on every save. It never writes over the flight's files.
+2. *The ship flies on.* If the load lands in flight and the ship was being recorded, a fresh
+   recording starts for it at once, as a new flight.
+3. *What the flight earned stays earned.* The science, contracts, milestones and building damage
+   KSP already paid or applied stay in the career while the flight is set aside, and are not paid
+   again when it comes back.
+4. *It comes back by itself.* The next time the game loads the save outside flight and can read the
+   file, the flight is in the timeline as a mission of its own. The fresh recording stays a separate
+   mission: nothing is joined, nothing already committed changes.
+5. *No second ship.* A ship of the flight that is in the world is that mission's ship. A ship that
+   is no longer there (recovered, crashed, docked into another) does not come back, and none of its
+   kerbals is held for it. When a later mission flew the same ship on, that mission has the ship's
+   end. Only when the career was taken back to before the end of the flight does a ship still appear
+   at that end, as for any mission ahead of the clock.
+   Where a ship of a flight in progress was is read when the flight is set aside (below, "A flight
+   the end of the game cut short").
+6. *Damaged for good.* The flight stays set aside. The career, the ship and the fresh recording are
+   not affected, and a restored file (a backup) brings the flight back.
+
+How. The hold runs in the cold active and pending restores after hydration and salvage, before the
+drop, when the root failed on a problem with the file itself (`IsUnreadableSidecarFailureReason`;
+not a missing trajectory, not a schema or format mismatch, not a never-committed Re-Fly
+provisional) and no committed tree has the same id. `InertRecordingTrees` keeps a copy of the saved
+node in which the `isActive` / `isPending` marker is replaced by `heldFlight = active|pending`
+(additive: an older build reads such a node as a committed tree, sets it aside while the file is
+unreadable and loads it once it is not). While held it is treated as every inert tree is: ids
+known to the ledger reconcile, sweeps, reaper and collector, nothing played, no crew held, no
+notice. The career rows are filed with
+`LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard`, the path of a flight discarded
+without a rewind, before the load's ledger walk; the commit at the return finds those rows by
+their capture number, also where a row's key names the recording (`IsUntaggedRowOfSameCapture`), and
+files nothing twice.
+
+The return (`OnLoad` phase `held-flight-return`, `ReturnHeldFlights`) runs in a cold load only, after
+the outside-flight commit, and only for a flight an earlier load held. It waits (the flight stays
+held, one Info line with the reason) when the load lands in FLIGHT or at the main menu, during a
+Mission Rewatch, with a Re-Fly session or merge journal live, with a pending tree in the slot, in
+the load that takes over an uninstall gap, when the save's time or vessel list is not known, or
+when the root or the active recording still cannot be read. The time is the loaded save's own
+(`flightState.universalTime`): in the first load after the game starts the Planetarium still reads 0
+at the Space Center. Otherwise it commits the flight through `MergeDialog.MergeCommit`. The end of each ship is
+settled per end recording (`SettleHeldFlightEnds`), before the commit:
+
+| Ship (launch identity: pid + launch guid) | End |
+|---|---|
+| a later committed recording of another mission flew the same launch on (it starts at or after this one's end, less 1 s) | that recording has the end (`TerminalSpawnSupersededByRecordingId`): no spawn here |
+| else in the loaded world | adopted by its recording after the commit (`TryAdoptExistingSourceVesselForSpawn`): no spawn |
+| not there, the clock is before the recording's end | the ordinary end spawn |
+| not there, the clock is at or past the end | history only: the end snapshot is given up, debris is settled as gone, and an open crew hold ends at the recording's end (the kerbals follow the live game) |
+
+Traced step by step:
+
+- *Locked for one load.* Load in flight: root unreadable after the 250 ms wait, flight held, rows
+  filed, fresh recording armed and started at flight ready. Every save writes the held node. The
+  player leaves for the Space Center; the fresh flight is merged as its own mission (that is an
+  in-session load: the flight waits in memory). Next start of the game at the Space Center: root
+  read, ship found or not, flight committed, node written as an ordinary mission.
+- *Damaged for good.* Every cold load tries again, logs that the flight stays held, and writes the
+  same node. The damaged file is never replaced or collected: the held node names it.
+- *F9 while held, to a save from before.* That save still has the flight as `isActive`; the load
+  replaces everything held, reads the root if it can and resumes the flight normally, or holds it
+  again. Its ledger is the save's, so the rows filed at the hold are gone with the rest and are
+  filed again only by a new hold.
+- *F9 while held, to a save made since.* Lands in flight: the flight stays held (a recorder is
+  live), the fresh recording resumes. The rows are in that save's ledger and are not filed again.
+- *Revert.* In-session: committed trees, ledger and held flights stay in memory, the fresh flight
+  goes its usual way. The held flight was flown before the launch being reverted.
+- *Rewind to before the flight.* In-session: the flight stays held in memory and in the save. While
+  it is held neither its ghost nor its ship appears. A later cold load that lands with the clock
+  before its end brings it back as a mission ahead of the clock (third row of the table).
+- *A second unreadable flight.* The fresh flight, or any later one, can meet the same fault: each is
+  an entry of its own, with its own marker, and each returns when its own root can be read.
+- *Mission Rewatch.* The visit's saves and the return point's copy carry the node like any other
+  tree; the return never runs during a visit.
+- *Merge of the fresh flight.* It is committed under its own id. At the return the same launch links
+  the two: the later one has the ship's end and the crew.
+- *Discard of the fresh flight.* Touches only the fresh tree. The held flight returns; its ship, if
+  it is still there, is adopted.
+
+Not covered: a *committed* mission being flown on, whose save holds the committed tree and its live
+copy under one id. The committed mission is kept (set aside when neither copy's root can be read), but the
+live copy's new flying is dropped as before: one id never means two trees. In flight a fresh
+recording starts for the ship, as for a held flight. An in-session load keeps
+its old handling too; it takes the root from the live flight in memory.
+
+**A flight the end of the game cut short ends with its ship in the save** (todo
+FLIGHT-CUT-SHORT-HAS-NO-SHIP-AT-ITS-END; `ParsekScenario.FlightCutShort.cs`). KSP crashes or is
+closed by the system in the middle of a recorded flight, and the player goes on at the Space Center.
+What the player sees:
+
+1. The flight is in the timeline as a mission that ends at the last save, with the ship as that save
+   has it: the same ending as leaving for the Space Center at that moment. The ship in the world is
+   that mission's ship; there is no second one.
+2. After a rewind to before the flight, the ship appears at the end of the flight, like the ship of
+   any other mission. A booster or other piece left in orbit or on the ground does too.
+3. A ship that was falling when the game was last saved has no landing to go to: the mission ends in
+   the air ("Sub-orbital") and no ship appears there. An ordinary exit computes the rest of the fall
+   from the live ship, which this load does not have.
+4. A ship that was no longer in the save (destroyed, docked into another, recovered) gives no ending,
+   and the mission has no ship at its end, as before.
+
+How. An ending is taken when a recording stops, so a save made in flight writes its running
+recording with no terminal state and no end snapshot, and a background one with the snapshot of its
+separation. The loaded save is the moment they were last written, so their ships in it
+(`HighLogic.CurrentGame.flightState.protoVessels`; no live vessel exists inside `OnLoad`) are the
+ships at their ends. Before the outside-flight commit of a cold load decides which ships come back
+(`AutoCommitPendingTreeOutsideFlight`, its Limbo route only), each last recording of a vessel line
+with no ending (`CollectRecordingsWithoutEnding`, debris included) takes what the exit to the Space
+Center stamps, from the ship of the same launch (pid and launch guid): exit situation, terminal
+state, terminal orbit or place with the ground height under it, end snapshot with the crew's
+inventories and logs and the kerbals' own names, and the endpoint decision; a wreck that lost every
+recorded controller ends Destroyed. Start and end resources are not written, as the exit does not
+write them either. Refused, with the reason logged: the ship is not in the save, or the recording
+ends more than 60 s before the save (a background one on rails moves its end every 30 s; a ship that
+spins through time warp under PersistentRotation has no data past the warp's start, so the end of its
+last, empty rails section is read instead) or more than 1 s after it. A recording that ends a little before the save is carried to it. No committed
+recording is changed: a recording the committed copy of the tree already holds is passed over unless
+it is the one being flown.
+
+Unchanged: a flight resumed in flight (its recorder goes on), a finished flight waiting for its
+merge (it has its endings), a flight recorded before an uninstall gap (its ships flew on without
+Parsek) and a Re-Fly attempt (committed ghost only).
+
+A held flight in progress takes the same endings, but its ships are read when it is set aside: at
+the return the world can be days later. They are kept in one optional child of the held node,
+`HELD_SHIP_ENDS` (`saveUT`, and one `SHIP_END` per recording: `recordingId` and the `VESSEL` node),
+which an older build passes over. The return gives them to the recordings before it settles the ends
+by the table above, which decides as for any other flight; the child is gone once the flight is
+committed. A flight held by a build before this one has no such child and returns with no ending.
 
 **A file another program holds is waited for** (`SidecarLockRetry`). A load reads a recording
 again when its read failed on such a file problem and one of its files is held (an open with the

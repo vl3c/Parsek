@@ -515,6 +515,7 @@ namespace Parsek
                 dn.AddValue("rootUid", row.RootPartUId.ToString(CultureInfo.InvariantCulture));
                 dn.AddValue("guid", row.Guid);
             }
+            SpawnIdentityMap.Encode(node);
         }
 
         private static void DecodeLinks(ConfigNode node, ref int skipped)
@@ -551,12 +552,14 @@ namespace Parsek
                 }
                 dockAbsorbs[uid] = new DockAbsorbRow { RootPartUId = uid, Guid = g };
             }
+            SpawnIdentityMap.Decode(node, ref skipped);
         }
 
         private static void ClearLinkState()
         {
             links.Clear();
             dockAbsorbs.Clear();
+            SpawnIdentityMap.Clear();
             linkApplyDue = false;
             VesselLaunchIdentity.NoteLinkRowsChanged(links.Count);
         }

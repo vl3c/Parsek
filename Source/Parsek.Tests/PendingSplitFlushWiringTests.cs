@@ -145,6 +145,33 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// Todo LEAVING-RIGHT-AT-A-DECOUPLE: a split waiting its one frame parks the recorder and
+        /// owns the decouple captures, so the flush feeds nothing. Every such split registers its
+        /// second half, and both scene exits finish it before the flush.
+        /// </summary>
+        [Fact]
+        public void SceneExitFinishesADeferredSplitBeforeTheFlush()
+        {
+            string onScene = MethodBody("Controllers/ParsekFlight.cs", "void OnSceneChangeRequested(");
+            Assert.True(IndexOrFail(onScene, "SplitBrancher.CompleteDeferredSplitBeforeSceneExit(")
+                < IndexOrFail(onScene, Flush));
+
+            string forCallback = MethodBody("Controllers/ParsekFlightMergeFlow.cs",
+                "void FinalizeTreeOnSceneChangeForCallback(");
+            Assert.True(IndexOrFail(forCallback, "host.CompleteDeferredSplitBeforeSceneExit(")
+                < IndexOrFail(forCallback, "host.FlushPendingSplits("));
+
+            string brancher = SourceScanText.StripCommentsAndMaskLiterals(SourceTextCache.ReadAllText(
+                Path.Combine(ParsekSourceRoot(), "Controllers", "ParsekFlightSplitBrancher.cs")));
+            foreach (string half in new[] { "DeferredJointBreakCheck", "DeferredUndockBranch",
+                "DeferredEvaBranch", "DeferredEvaBranchFromBackgroundParent" })
+            {
+                Assert.Contains("StartDeferredSplit(host." + half + "(", brancher);
+                Assert.DoesNotContain("StartCoroutine(host." + half + "(", brancher);
+            }
+        }
+
+        /// <summary>
         /// Todo RP-QUICKSAVE-LOST-ON-IMMEDIATE-SCENE-EXIT: a rewind point authored in the frame
         /// of a scene exit gets its quicksave written by the exit handler, after the split
         /// flush that may author it and before the finalize commits the tree the quicksave

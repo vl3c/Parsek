@@ -214,6 +214,9 @@ namespace Parsek.Tests
             // IsSupersedeTombstoneEligible, like the recovery above. The strict gate does not
             // block; the value gate seals.
             yield return new object[] { GameActionType.VesselEnded, true, false };
+            // VesselDestroyed (S2-G1): a ship the flight destroyed, a loss row (design
+            // section 2.12); the merge retires it, so neither gate blocks.
+            yield return new object[] { GameActionType.VesselDestroyed, false, false };
             // ResourceScanUnlocked (RESOURCE-SCAN-UNLOCKS-NOT-LEDGERED): a record of a scan
             // stock already applied; the merge retires it via IsSupersedeTombstoneEligible
             // and the rewind quicksave predates the scan. The strict gate does not block; the value gate seals.

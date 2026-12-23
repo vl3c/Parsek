@@ -1058,6 +1058,10 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # carries the same node.
         "career-gs1-leadership-pad": True,
         "gs2-orbital-stack": True,
+        # gs2-orbital-stack-career-station is gs2-orbital-stack converted to CAREER plus one
+        # Offered StationContract (harness/tools/build_gs2_orbital_stack_career_station.py), so
+        # it carries gs2's inert node.
+        "gs2-orbital-stack-career-station": True,
         # mun-escape-probe-stack is gs2-orbital-stack with the Kerbal X stack moved onto a
         # Mun escape hyperbola (harness/tools/build_mun_escape_probe_stack.py), so it
         # carries gs2's inert node.
@@ -1106,6 +1110,9 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         # two stations; harness/tools/build_station_pair_lko.py, the LSD-5 host), so it
         # carries the base's node.
         "station-pair-lko": True,
+        # station-pair-rcs-lko is the same builder's variant with an RCS ring on Station B
+        # and Station A's Ore in one tank (the STY-0 / RDK-4 host).
+        "station-pair-rcs-lko": True,
         # The three dkn-* hosts are lab-lko-sandbox with every vessel replaced
         # (harness/tools/build_dock_neighbours_fixtures.py, the DKN-1 / 2 / 3 hosts), so they
         # carry the base's node.
@@ -2957,6 +2964,20 @@ class CommittedFixtureSweepTests(unittest.TestCase):
         "career-earned-ksc-retired-milestone": {
             "trees": 1, "committedTrees": 1, "recordings": 2,
             "supersedes": 0, "tombstones": 1, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Landed": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 8,
+            "recordingIds": ["1d611e7533a64508ae6f3b305a51615e",
+                             "5436a7e8840b4c5885afcbaedc9dc037"],
+            "schemaGeneration": 4,
+        },
+        # career-earned-ksc-jeb-home is career-earned-ksc plus ONE KerbalRecovered ledger row
+        # (harness/tools/build_career_earned_ksc_jeb_home.py, the RW-29 host); the save file
+        # is the base's.
+        "career-earned-ksc-jeb-home": {
+            "trees": 1, "committedTrees": 1, "recordings": 2,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
             "rewind_retirements": 0,
             "terminalStates": {"Landed": 1},
             "branchPoints": {},

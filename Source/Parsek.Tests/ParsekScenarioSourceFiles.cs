@@ -60,6 +60,8 @@ namespace Parsek.Tests
         {
             "ParsekScenario.ChainHeadRepair.cs",
             "ParsekScenario.DiscardedFlightRestore.cs",
+            "ParsekScenario.FlightCutShort.cs",
+            "ParsekScenario.HeldFlights.cs",
             "ParsekScenario.HydrationRepair.cs",
             "ParsekScenario.InSessionHandoff.cs",
             "ParsekScenario.LoadDroppedRecordings.cs",

@@ -153,7 +153,7 @@ Click: `ParsekLog.Info("UI", "Mission Profile button: tree=... mission=... name=
 | Element | expands | The tree: indent + caret (phases and vessel headers) + the element label (section 3). |
 | Location | 150 | Where it happens, never a repeat of the label; on an event only when it differs from its phase's location or names a site or biome (owner decision 2026-11-22): `Kerbin, Launch Pad`, `Kerbin`, `Mun`, `Kerbin, Shores`, `Kerbin -> Mun` for a transfer (the Log's `StructureLocationFormatter` words). An orbit phase is labelled `Kerbin orbit` and located `Kerbin`. |
 | Duration | 80 | Phases and burns: `3m 52s`, `2h 26m`, `4d 2h`, `2y 371d` (the top two units, same calendar as Time). Instant events: empty. |
-| Spent (header `Spent \u0394v`, the Greek capital delta) | 80 | Drawn in the house orange, a new palette entry `ParsekUI.StatusColorKind.Orange` = (1, 0.6, 0.25), #ff9940, between the countdown amber #ffcc66 and the error red (owner decision 2026-11-22: "use an orange color for the spent deltav values"); the `~` of an estimate in the same orange. Delta-v spent: per burn, per phase (the sum of its burns, ascent and landing included) and per vessel line, from the game's own delta-v recorded at each step (section 8.1). Flights recorded before that: burns only, `~` estimate (4.6) or `-`. |
+| Spent (header `Spent \u0394v`, the Greek capital delta) | 80 | Drawn in the house orange, a new palette entry `ParsekUI.StatusColorKind.Orange` = (1, 0.6, 0.25), #ff9940, between the countdown amber #ffcc66 and the error red (owner decision 2026-11-22: "use an orange color for the spent deltav values"); the `~` of an estimate in the same orange. Delta-v spent: per burn, per phase (the sum of its burns, ascent and landing included) and per vessel line, from the game's own delta-v recorded at each step (section 8.1). A phase or a vessel with an engine burn whose Spent was not recorded reads `-`, never the sum of the rest. Flights recorded before that: burns only, `~` estimate (4.6) or `-`. |
 | Left (header `Left \u0394v`) | 80 | Delta-v left after the burn, at the phase end, at a staging that dropped fuel, and at the line's end (8.1). Empty for flights recorded before that. |
 
 There is no `Orbit / result` column any more (owner report 2026-12-21: "I'm not sure if the last
@@ -295,7 +295,7 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
 
 | Kind | Label | Starts | Ends |
 |---|---|---|---|
-| Prelaunch | (folded into Launch) | recording start on a launch site | liftoff |
+| Prelaunch | (folded into Launch) | recording start on a launch site; a launch that drove (a Drive below) and docked or ended without taking off, a rover, is a Surface stay instead, and so is what follows an undock | liftoff, or a dock |
 | Ascent | `Ascent` | liftoff | atmosphere exit (atmosphere body); on an airless body the low-band exit, or the burn that reaches orbit when it ends inside the band |
 | Circularization | `Circularization` | the ascent's end with the orbit still falling | end of the burn that reaches orbit |
 | Injection | `Injection` | the ascent's end | end of the burn that leaves the SOI or makes an encounter with no parking orbit (v3 role `injection`) |
@@ -310,8 +310,8 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
 | Aerocapture | `Aerocapture` | first atmosphere entry on an escaping orbit | end of the raise burn that lifts Pe out of the atmosphere (or the next phase) |
 | Aerobraking | `Aerobraking` (one event per pass) | start of the `Periapsis lowering` maneuver out of a clear orbit (4.8.4); else the first braking pass from a bound orbit with Pe in the atmosphere | end of the raise burn, or the final pass's entry (then Reentry) |
 | Atmosphere pass | `Atmospheric flyby` / `Atmosphere pass` | a pass that exits still escaping, or whose orbit after nothing decides | atmosphere exit |
-| Surface stay | `On the surface` | touchdown | liftoff, or the line's end |
-| Drive (sub-phase) | `Drive` | surface motion over 30 s and 50 m inside a Surface stay, with Surface on both sides (a takeoff or landing roll is not a drive); stop-go runs within 60 s merge | stop |
+| Surface stay | `On the surface` | touchdown, or a recording start or an undock on the ground | liftoff, a dock, or the line's end |
+| Drive (sub-phase) | `Drive` | surface motion over 30 s and 50 m inside a Surface stay; a roll that touches the landing before the stay or the takeoff after it is not a drive, one that starts at the launch or an undock or ends at a dock is; stop-go runs within 60 s merge | stop |
 | Flight | `Flight` | takeoff on an atmosphere body that never reaches space | landing |
 | Suborbital hop | `Suborbital flight` | liftoff that reaches space (or, airless, leaves the low band) but never an orbit, with no injection | landing or entry |
 | EVA | `EVA`, `On the surface (EVA)`, `Jetpack flight` | the EVA kerbal line's start | boarding, or the line's end (EVA lines use their own small rule set, 4.3) |
@@ -426,7 +426,13 @@ de-duplicated by UT, the later piece winning. Facts:
   `OrbitalCheckpoint` section is always a coast (a packed vessel cannot thrust), and its Air / Coast
   split comes from its conic against the atmosphere top, never from its environment label, because a
   background on-rails span carries one fixed label (`packedInsideAtmosphere`, CLAUDE.md "On-rails BG
-  vessels").
+  vessels"). A bounce is ground (`ReadGroundHops`): stock calls a vessel flying as soon as nothing
+  of it touches the ground, so an `Air` or `Low` stretch of at most 3 s between two `Surface` ones,
+  or at the line's start before one, is read as `Surface` (a wheel over a bump, the jolt of an
+  undock). The recorder's landing debounce is taken off a stretch that opens a recording. A stretch
+  with no sample at all counts up to 10 s, because nothing in it shows a flight. A longer hop is a
+  Flight, a vessel lost in the air keeps its liftoff, and a kerbal's jump keeps the EVA rules. Only
+  the Profile's reading changes, never the recorded section or where a row is cut.
 - Body: from the section's first checkpoint (`checkpoints[0].bodyName`) or first frame point
   (`frames[0].bodyName`), the optimizer's own rule (`RecordingOptimizer.cs:2954`); `TrackSection` has
   no body field.
@@ -724,6 +730,10 @@ with no behaviour change, because the Recording module may not call up into Reai
   measurement serves both. With two pairs, one under 60 s is dropped and the other is still
   tried (supervisor decision 2026-12-04); when only one slot is measured it serves both, as one
   checkpoint does on a stored coast.
+- A firing inside the coast (an RCS burn never leaves the coast label) can make two orbits of it, so
+  it cuts the measurement (todo MEASURED-COAST-HOLDS-A-FIRING, the rules in 10.4): the start orbit
+  is read before the first firing and the end orbit after the last one, and a side that cannot be
+  read is unknown, never the other side's.
 - The solver's velocity at the first point, with that point, gives the semi-major axis, the
   eccentricity and the inclination.
 
@@ -1268,7 +1278,8 @@ for debris and ids no line holds, `partner-leg`, `collapsed-to-event`, `merged-i
 `hidden-line`, `no-plan`, `line-has-no-section`, `tree-not-committed`, `build-failed`). A
 `RecordingSection` carries its line id, index, start and end UT, the Profile window's label
 (`ProfileLabels.PhaseLabel`), kind, body and target body; a Prelaunch phase folds into the section
-after it, as the window folds it into Launch. A recording that is a piece of several drawn lines (a
+after it, as the window folds it into Launch (a rover's drive off its launch site is a Surface stay,
+3.1, and so its own section). A recording that is a piece of several drawn lines (a
 docked leg) reads the line whose pieces share its vessel pid most. A tree is built on its first
 question after an invalidation and every later question is a dictionary read; every tree is
 dropped together when the key moves: `RecordingStore.StateVersion`, the supersede version
@@ -1583,8 +1594,12 @@ game's own delta-v readout (the stock Delta-V app, `Vessel.VesselDeltaV`) as sna
   complete pair (flights recorded before the pre-staging read, an Unknown or late settled read, a
   separation fired outside staging) has an unknown drop, and every Spent across it is unknown (`-`,
   gap `delta-v unknown (no reading just before a staging)`) rather than a split of the fall in Left
-  between burned and dropped fuel (not met today by a vessel's total, nor by a phase that adds up
-  its burns: both leave such a burn out, see todo DESIGN-REVIEW-2026-12-23); a burn then falls back to the estimate of 4.6. The stock Delta-V app can be switched off in
+  between burned and dropped fuel; a burn then falls back to the estimate of 4.6. A total is never
+  the sum of the readable parts alone: a phase with an engine burn whose Spent is unknown (or an
+  ascent, a flight or a suborbital hop that fired an engine and has no reading at one of its ends)
+  is `-`, and so is the vessel's total. Estimates are not added into either. A phase that fired no
+  engine spent nothing: its cell stays empty and it never makes the total unknown (RCS alone counts
+  as no engine, because the game's figures leave RCS out). The stock Delta-V app can be switched off in
   the game settings; then no figures exist and the Profile falls back to the estimate of 4.6.
   Known limit: an engine with two modes (the RAPIER) changes the game's vacuum figure when it
   switches mode, with no fuel used and no reading taken at the switch, so the change counts as Spent.
@@ -1611,11 +1626,13 @@ section 10): every flight flown after it ships carries real figures.
   4.8.6 the maneuver and measured-orbit counts (10.3, 10.4), `mergedPiecesLeft=N` (section 5), and
   `quietParts=N lonePhasesDropped=N evaFolded=N` (section 3, R1, R3 and R4), and
   `measureBurnPoints=N` (4.8.1: points left out of a measured coast only because they lie in a
-  firing span).
+  firing span) and `measureCutCoasts=N` (coasts with a firing inside, each side read apart).
 - `[Profile]` Verbose per merged piece a line leaves to the run that reached it first (section 5):
   `Profile line stops at a merge: line= owner= piece= origin= pieceStart= rowEnd=`.
 - `[Profile]` Verbose per line (bounded by the line count, under 20 in practice): line id, pieces,
-  first and last UT, phase kinds in order with the rule that named each, gaps by reason.
+  first and last UT, phase kinds in order with the rule that named each, gaps by reason, and the
+  recorded Spent total (`spent=<m/s>`, `none`, or `unknown(<phases>)` naming what has the hole),
+  and the bounces read as ground (`groundHops=N`, 4.3).
 - `[Profile]` InfoRateLimited when a line has an `In space` phase, keyed by line id and reason.
 - Recorder: one `[DeltaV]` Verbose line per snapshot (recording id, trigger, UT, vacuum total,
   stage count, ready or timed out) and one Info summary per recording at commit (snapshots, unknowns).
@@ -1917,8 +1934,18 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   (`SplitRuleV4.Measured.cs`), which does not read spans. In a recording from 1.0.0 to 1.0.3 (the
   toggle-based RCS recorder) an `RCSActivated` with power whose firing faded under the 0.05 step
   stays open to the module's next throttle or stop event: points are dropped and a measurement may
-  be refused, never misread. A part that leaves while firing and docks back later can do the same. Not changed: a coast that holds a firing is still one coast, and a pair may
-  straddle a short firing (todo MEASURED-COAST-HOLDS-A-FIRING).
+  be refused, never misread. A part that leaves while firing and docks back later can do the same.
+- A firing inside the coast (2026-12-22, todo MEASURED-COAST-HOLDS-A-FIRING;
+  `CoastMeasurement.CutByFiring`, `TryMeasureSide`). Each side is read (1) from the firing-free
+  stretch at that end, a firing under way at the end itself belonging to the maneuver beside it;
+  else (2) from a pair of the coast read as a whole, when no more than
+  `MaxTapSecondsBesidePair` (2 s at full power, each firing at its peak power) of RCS and no engine
+  fired between that end and the pair. Rule 2 keeps the orbit of a docking approach with taps all
+  along it (`bdock-redock-transfer-recorded`, the tug's coast from UT 640 to 958); a firing inside
+  such a pair is judged by the pair's half-arc check. Otherwise the side is refused
+  (`across-a-firing`) and falls to the held altitude and the structural tier. The analyzer keeps a
+  flag per side (`Item.HasMeasuredFirst` / `HasMeasuredLast`); without a firing one measured slot
+  still serves both. Split rule version 4 is unchanged (its frozen copy reads no spans).
 - Tier: `ProfileEvidenceTier.Measured` sits between `Inferred` and `Stored` (a burn's tier is the
   weaker side). `ProfileOrbit` carries `HasMeasured` / `Measured` (no node, argument of periapsis
   or anomaly, so it never stands in for `Elements`), `HasShape` (stored or measured: the row prints

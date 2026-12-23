@@ -1703,7 +1703,7 @@ namespace Parsek.Tests
             int frame = text.IndexOf("private void ApplyFrameVisuals(", StringComparison.Ordinal);
             Assert.True(frame > 0);
             int write = text.IndexOf("state.visualFxSuppressed = suppressVisualFx;", frame, StringComparison.Ordinal);
-            int walk = text.IndexOf("ApplyPartStateForFrame(index, traj, state, ut, allowTransientEffects);", frame, StringComparison.Ordinal);
+            int walk = text.IndexOf("ApplyPartStateForFrame(index, traj, state, ut, allowTransientEffects && !partsChange);", frame, StringComparison.Ordinal);
             Assert.True(write > 0 && walk > 0 && write < walk, "write=" + write + " walk=" + walk);
 
             int prime = text.IndexOf("internal static int PrimeHiddenPartStateAtUT(", StringComparison.Ordinal);
