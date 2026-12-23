@@ -626,7 +626,7 @@ namespace Parsek.Tests
             Assert.Contains("FarWatchCameraCarry.TryResolveHeldAutoMode(true, true, true, currentCameraMode, nearFreeNearGround, out held);", frame);
 
             string watch = FarWatchSource.Strip(FarWatchSource.Read("Controllers", "WatchModeController.cs"));
-            Assert.Contains("PlaceNearWatchViewAfterModeChange(remembered, hasViewOffset, viewOffset, previousMode, byPlayer ? \"toggle\" : \"orbit\", carryView);", watch);
+            Assert.Contains("PlaceNearWatchViewAfterModeChange(remembered, hasViewOffset, viewOffset, previousMode, byPlayer ? \"toggle\" : \"orbit\", carryView, cut);", watch);
             Assert.Contains("UpdateHorizonProxy(state);\n            TickNearWatchFrameCarry();\n            TickNearModeEase();", watch.Replace("\r\n", "\n"));
         }
 
