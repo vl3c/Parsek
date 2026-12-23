@@ -12,6 +12,8 @@ Not released yet.
   continue a game that friends share through a synced folder. (MP-CREATE-JOIN-PAGES)
 - **In a multiplayer game, Settings has a Multiplayer section** for the shared folder, your name,
   your color and your suit. (MP-SETTINGS-SECTION)
+- **Settings scrolls when it is taller than your screen,** so Defaults and Close stay in reach.
+  (MP-SETTINGS-HEIGHT)
 - **In a multiplayer game the reward and other progression settings stay as it was created:** their
   controls in the difficulty window are grey. (MP-PROGRESSION-HELD)
 - **A multiplayer game says when your mods keep you from scoring,** and names what differs from

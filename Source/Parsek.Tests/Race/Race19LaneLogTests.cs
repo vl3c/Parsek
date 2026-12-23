@@ -100,6 +100,9 @@ namespace Parsek.Tests.Race
             internal readonly ParsekRaceBoot Boot = new ParsekRaceBoot();
             internal string Page = TestCommandUiSetup.PageClosed, Save, Answer = "", NewerIn, NewFolder = "";
             internal bool Multiplayer, Runs;
+            /// <summary>Each picture and what stands when it is taken.</summary>
+            internal readonly List<KeyValuePair<string, string>> Pictures = new List<KeyValuePair<string, string>>();
+            internal string Mode = "";
             /// <summary>Parsek's windows that are open; a scene starts with none (<c>ParsekKSC.showUI</c> is false in each).</summary>
             internal readonly HashSet<string> Windows = new HashSet<string>();
             internal RaceSetupForm Create;
@@ -374,9 +377,14 @@ namespace Parsek.Tests.Race
         /// <summary>The whole lane, step by step as the spec has it.</summary>
         private string Fly(IEnumerable<Step> steps = null)
         {
+            return Fly(steps, out _);
+        }
+
+        private string Fly(IEnumerable<Step> steps, out Game19 game)
+        {
             log.Clear();
             shared.Files.Clear();
-            var game = new Game19();
+            game = new Game19();
             ToMenu(game);
             foreach (Step step in steps ?? Steps())
             {
@@ -405,9 +413,23 @@ namespace Parsek.Tests.Race
                     case "MissionMark":
                         ParsekLog.Info(Seam, TestCommandMissionMark.FormatMarkMessage(step.Arg("label"), 12.5));
                         break;
+                    case "CaptureScreenshot":
+                        Assert.True(TestCommandCaptureScreenshot.IsValidLabel(step.Arg("label")), step.Arg("label"));
+                        game.Pictures.Add(new KeyValuePair<string, string>(step.Arg("label"),
+                            game.Page != TestCommandUiSetup.PageClosed ? game.Page
+                                : game.Windows.Contains(TestCommandUiAction.SettingsWindow) ? "Settings " + game.Mode : "nothing"));
+                        break;
                     case "UiAction":
                         if (step.Arg("op") == "setup")
                             SetupStep(game, step);
+                        else if (step.Arg("op") == "complexity")
+                            game.Mode = step.Arg("mode");
+                        else if (step.Arg("op") == "state" && !TestCommandUiWindowState.IsReadOnlyKey(step.Arg("key")))
+                        {
+                            Assert.True(game.Windows.Contains(step.Arg("window")), step.Arg("window") + " is not open");
+                            Assert.True(TestCommandUiWindowState.TryResolveKey(step.Arg("window"), step.Arg("key"), out _, out string refused), refused);
+                            Assert.True(TestCommandUiWindowState.TryParseScrollOffset(step.Arg("value"), out _, out refused), refused);
+                        }
                         else if (step.Arg("op") == "state")
                         {
                             Assert.True(game.Windows.Contains(step.Arg("window")), step.Arg("window") + " is not open");
@@ -467,6 +489,20 @@ namespace Parsek.Tests.Race
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(forbidden, p => Assert.DoesNotMatch(p, text));
             Assert.DoesNotContain(SharedPath, text);
+        }
+
+        /// <summary>The pictures are for a person and prove nothing here, but each page is on one, and no two share a name.</summary>
+        [Fact]
+        public void EveryPageAndBothModesOfSettings_AreOnAPicture()
+        {
+            Fly(null, out Game19 game);
+            Assert.Equal(game.Pictures.Count, game.Pictures.Select(p => p.Key).Distinct().Count());
+            string[] seen = game.Pictures.Select(p => p.Value).Distinct().ToArray();
+            foreach (string page in new[] { "StartNew", "Multiplayer", "CreateGame", "CreateRules", "JoinFolder", "JoinSeat", "Continue",
+                "ChangeFolder", "ChangePlayer", "Settings advanced", "Settings basic" })
+                Assert.Contains(page, seen);
+            Assert.DoesNotContain("nothing", seen);
+            Assert.DoesNotContain(Patterns("required").Concat(Patterns("forbidden")), p => p.Contains("r19-") || p.Contains("capturescreenshot"));
         }
 
         /// <summary>Settings opens in two loads of the Space Center, and each needs Parsek's main window first.</summary>
