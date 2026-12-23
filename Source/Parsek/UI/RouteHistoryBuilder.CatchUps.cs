@@ -289,7 +289,7 @@ namespace Parsek
                             if (!requested.ContainsKey(kv.Key))
                                 asked[kv.Key] = (asked.TryGetValue(kv.Key, out double had) ? had : 0.0) + kv.Value * count;
                 }
-                parts += (long)PartUnits(inventory) * count;
+                parts += (long)InventoryPayloadItem.CountUnits(inventory) * count;
             }
 
             private static void Sum(IDictionary<string, double> into, IReadOnlyDictionary<string, double> from, int count)

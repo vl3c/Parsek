@@ -227,8 +227,11 @@ namespace Parsek.Logistics
                     if (requested <= 0.0) continue;
                     double available = RouteRunCargo.AmountThatFits(
                         requested, probe.ProbeResourceFreeCapacity(name), isPart: false);
-                    if (aboard != null)
-                        available = Math.Min(available, Math.Max(0.0, aboard(name, false)));
+                    // The amount aboard is a sum of what each tank gave, so a full load can read a
+                    // hair under what it is.
+                    double loaded = aboard?.Invoke(name, false) ?? double.PositiveInfinity;
+                    if (loaded < available - RouteRunCargo.Epsilon)
+                        available = Math.Max(0.0, loaded);
                     resources.Add(new ResourceDeliveryLine(name, requested, available));
                     if (available < requested) anyResourcePartial = true;
                     if (available > 0.0) anyResourceDelivered = true;

@@ -34,6 +34,11 @@ namespace Parsek.Tests.Logistics
             ParsekLog.SuppressLogging = false;
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            StartClean();
+        }
+
+        private static void StartClean()
+        {
             Reset();
             RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => new GhostPlaybackLogic.LoopUnit(
                 ownerIndex: 0, memberIndices: new[] { 0 },
@@ -444,6 +449,55 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(1000.0 - roomC + moved, world[C], 6);
             Assert.Equal(1000.0 - moved, world[P], 6);
             Assert.Equal(1, route.CompletedCycles);
+        }
+
+        // catches: a run held because the first source lacks cargo a later source brings: P has
+        // 40 and B has room for 30, the ship then loads 50 at C to take home.
+        [Fact]
+        public void LaterSourcesCargo_IsNotAskedOfTheFirst()
+        {
+            world.Place(P, 40.0, 1000.0);
+            world.Place(B, 970.0, 1000.0);
+            world.Place(C, 500.0, 1000.0);
+            Route route = AddRoute(null, Stop(P, AtFirst, load: 100.0), Stop(B, AtFirst + 50.0, drop: 100.0),
+                Stop(C, AtSecond, load: 50.0));
+
+            Tick(AtFirst);
+            Tick(AtFirst + 50.0);
+            Tick(AtSecond);
+
+            Assert.Equal(1, route.CompletedCycles);
+            Assert.Equal(10.0, world[P], 6);
+            Assert.Equal(1000.0, world[B], 6);
+            Assert.Equal(450.0, world[C], 6);
+        }
+
+        // catches: a full delivery reported as partial because the amount aboard, a sum, lands a
+        // hair under the recorded one (B, then a load at P, then C).
+        [Fact]
+        public void FullDeliveries_AreNeverReportedPartial()
+        {
+            var rng = new Random(1);
+            for (int i = 0; i < 60; i++)
+            {
+                StartClean();
+                double toB = rng.NextDouble() * 400.0, load = rng.NextDouble() * 300.0;
+                double toC = load + rng.NextDouble() * 200.0;
+                world.Place(S, 2000.0, 2000.0);
+                world.Place(P, 1000.0, 1000.0);
+                world.Place(B, 0.0, 1000.0);
+                world.Place(C, 0.0, 1000.0);
+                Route route = AddRoute(toB + toC - load, Stop(B, AtFirst, drop: toB),
+                    Stop(P, AtFirst + 50.0, load: load), Stop(C, AtSecond, drop: toC));
+
+                Tick(AtFirst);
+                Tick(AtFirst + 50.0);
+                Tick(AtSecond);
+
+                Assert.Equal(1, route.CompletedCycles);
+                Assert.Null(route.LastPartialDeliverySummary);
+                Assert.All(Rows(RouteEventType.RouteCargoDelivered), r => Assert.Null(r.RouteRequestedResourceManifest));
+            }
         }
 
         // ------------------------------------------------------------------

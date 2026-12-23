@@ -306,6 +306,65 @@ namespace Parsek.Tests.Logistics
                 .PickupAt(0).Resources[LF], 9);
         }
 
+        // catches: the first source giving what a later one brings, so that the wrong depot is
+        // emptied and a run is held for cargo it does not need: 100 from A to B, then 50 loaded
+        // at C, taken home or dropped at D. B has room for 30.
+        [Theory]
+        [InlineData(0.0, 30.0, 30.0, 50.0)]
+        [InlineData(50.0, 30.0, 30.0, 50.0)]
+        [InlineData(0.0, 0.0, 0.0, 50.0)]
+        [InlineData(50.0, 1000.0, 100.0, 50.0)]
+        public void EachSource_BringsItsOwnShare(double dropD, double roomB, double fromA, double fromC)
+        {
+            Route route = VesselRoute(M(), Load((LF, 100.0)), Drop((LF, 100.0)), Load((LF, 50.0)), Drop((LF, dropD)));
+            var flight = new Flight(route);
+            Assert.Equal(fromA, Forecast(route, Full, roomB, Full, Full).PickupAt(0).Resources
+                .TryGetValue(LF, out double asked) ? asked : 0.0, 9);
+
+            for (int i = 0; i < 4; i++)
+                flight.Arrive(i, Full, roomB, Full, Full);
+
+            Assert.Equal(new[] { fromA, 0.0, fromC, 0.0 }, flight.Given);
+            Assert.Equal(new[] { 0.0, Math.Min(100.0, roomB), 0.0, dropD }, flight.Received);
+        }
+
+        // catches: a pickup source giving the surplus the depot's own cargo took home: 100 left
+        // S and 50 came aboard at A, B got 120, so the 30 that came home are S's.
+        [Fact]
+        public void SurplusOfTheOrigin_IsNotAskedOfThePickup()
+        {
+            var flight = new Flight(VesselRoute(M((LF, 100.0)), Load((LF, 50.0)), Drop((LF, 120.0))));
+            flight.Arrive(0, Full, 10.0);
+            flight.Arrive(1, Full, 10.0);
+
+            Assert.Equal(new[] { 10.0, 0.0 }, flight.Given);
+            Assert.Equal(new[] { 0.0, 10.0 }, flight.Received);
+            Assert.Equal(30.0, flight.Paid[1], 9);
+        }
+
+        // catches: S's surplus, aboard since the last delivery, counted as the cargo a later
+        // source gives for the way home.
+        [Fact]
+        public void PickupAfterTheLastDelivery_IsTakenBesideTheOriginsSurplus()
+        {
+            var flight = new Flight(VesselRoute(M((LF, 100.0)), Drop((LF, 70.0)), Load((LF, 50.0))));
+            flight.Arrive(0, Full, Full);
+            flight.Arrive(1, Full, Full);
+
+            Assert.Equal(100.0, flight.Paid[0], 9);
+            Assert.Equal(50.0, flight.Given[1], 9);
+        }
+
+        // catches: a tank with room for the whole load, give or take float noise, read as partly
+        // full.
+        [Fact]
+        public void RoomForTheWholeLoad_IgnoresFloatNoise()
+        {
+            Assert.Equal(97.6, RouteRunCargo.AmountThatFits(97.6, 400.0 - 302.4, false));
+            Assert.Equal(97.6, RouteRunCargo.AmountThatFits(97.6, 97.6 - 1e-12, false));
+            Assert.Equal(97.5, RouteRunCargo.AmountThatFits(97.6, 97.5, false));
+        }
+
         // catches: a pickup that came up short delivered in full (cargo created), and the
         // origin asked to make up a pickup source's shortfall.
         [Fact]
@@ -504,6 +563,9 @@ namespace Parsek.Tests.Logistics
                 }
                 Assert.True(flight.Paid.Sum() <= cost + 1e-6, ctx + " paid past the recorded total");
                 Assert.True(aboard + free >= -1e-4, ctx + " delivered cargo it never took on");
+                if (stocked && free <= 0.0 && RouteRunCargo.NewRun(route).Lines[0].LastDelivery >= 0)
+                    Assert.True(Math.Abs(aboard - Math.Max(0.0, net + cost)) < 1e-4,
+                        ctx + " came home with other cargo than recorded");
                 Assert.True(Math.Abs(stockBefore - flight.OriginStock - flight.SourceStock
                     - flight.Paid.Sum() - flight.Given.Sum()) < 1e-3, ctx + " stock and rows disagree");
                 if (!stocked)

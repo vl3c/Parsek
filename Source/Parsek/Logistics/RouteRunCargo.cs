@@ -44,6 +44,9 @@ namespace Parsek.Logistics
             internal double[] Delivery;
             /// <summary>Cargo that came aboard for free before each stop's delivery.</summary>
             internal double[] Free;
+            /// <summary>The part of each stop's <see cref="Delivery"/> that recorded pickups covered,
+            /// the cargo loaded first going out first.</summary>
+            internal double[] FromPickups;
             /// <summary>What the origin vessel pays for the whole recorded run.</summary>
             internal double Cost;
             /// <summary>The part of <see cref="Cost"/> no stop needed (paid at the last delivery).</summary>
@@ -311,9 +314,10 @@ namespace Parsek.Logistics
         /// <summary>
         /// How the rest of the run goes from <paramref name="fromStop"/> on with the room every
         /// stop has now: what each source gives and each stop receives. A pickup source gives no
-        /// more than its own stop and the later ones still need beyond what is aboard and what
-        /// comes aboard for free, plus what the recorded run took home of it; the origin pays last. Cargo the run
-        /// takes out of a vessel makes room on that same vessel (a route back to its own origin).
+        /// more than its own stop and the later ones still need beyond what is aboard, what comes
+        /// aboard for free and what a later source brings, plus what the recorded run took home of
+        /// it; the origin pays last. Cargo the run takes out of a vessel makes room on that same
+        /// vessel (a route back to its own origin).
         /// </summary>
         internal RouteRunForecast Forecast(int fromStop, RouteRunRoom room)
         {
@@ -407,18 +411,29 @@ namespace Parsek.Logistics
         }
 
         // What has to be aboard at a stop's pickup for that stop and the later ones to receive
-        // their share and the recorded cargo to come home. Free cargo helps only from the stop
-        // where it comes aboard, so each later stop is looked at on its own.
+        // their share and for what the recorded run took home of the cargo loaded by then. What a
+        // later stop received from a pickup after this one is that pickup's to bring, so one
+        // source is never emptied, or a run held, for another's cargo. Free cargo helps only from
+        // the stop where it comes aboard, so each later stop is looked at on its own.
         private double NeededFrom(CargoLine line, double[] delivered, int stop)
         {
+            double loaded = Sum(line.Pickup, 0, stop + 1);
+            double givenOut = Sum(line.FromPickups, 0, stop);
             double most = 0.0;
             double running = 0.0;
             for (int k = stop; k < StopCount; k++)
             {
-                running += delivered[k] - line.Free[k];
+                double loadedByNow = Math.Min(line.FromPickups[k], Math.Max(0.0, loaded - givenOut));
+                double loadedLater = line.FromPickups[k] - loadedByNow;
+                givenOut += line.FromPickups[k];
+                running += Math.Min(delivered[k], line.Delivery[k] - loadedLater) - line.Free[k];
                 most = Math.Max(most, running);
             }
-            return Math.Max(most, running + line.TakenHome);
+            double home = Math.Max(0.0, loaded - givenOut);
+            // The origin's surplus came aboard at the last delivery and goes home as well.
+            if (stop > line.LastDelivery)
+                home += line.Surplus;
+            return Math.Max(most, running + home);
         }
 
         /// <summary>
@@ -429,7 +444,7 @@ namespace Parsek.Logistics
         {
             if (!(wanted > 0.0) || !(room > 0.0))
                 return 0.0;
-            if (room >= wanted)
+            if (room >= wanted - Epsilon)
                 return wanted;
             if (isPart)
                 return Math.Floor(room + 1e-9);
@@ -445,12 +460,14 @@ namespace Parsek.Logistics
         {
             int n = line.Pickup.Length;
             var share = new double[n];
+            line.FromPickups = new double[n];
             double aboard = 0.0;
             double shares = 0.0;
             for (int i = 0; i < n; i++)
             {
                 aboard += line.Pickup[i];
                 double need = line.Delivery[i] - aboard;
+                line.FromPickups[i] = Math.Min(line.Delivery[i], aboard);
                 if (need > Epsilon)
                 {
                     share[i] = need;

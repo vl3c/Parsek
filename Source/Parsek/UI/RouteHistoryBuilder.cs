@@ -231,16 +231,6 @@ namespace Parsek
             return sum;
         }
 
-        /// <summary>The stored parts of <paramref name="inventory"/>, counted one by one (a
-        /// manifest names equal parts once, with their quantity).</summary>
-        internal static int PartUnits(List<InventoryPayloadItem> inventory)
-        {
-            int units = 0;
-            for (int i = 0; inventory != null && i < inventory.Count; i++)
-                units += Math.Max(1, inventory[i]?.Quantity ?? 0);
-            return units;
-        }
-
         /// <summary>
         /// What a run took from its origin vessel, from its RouteCargoDebited rows:
         /// ", cost 257.8 LiquidFuel, 315.1 Oxidizer", or "" when it took nothing. Cargo is
@@ -270,7 +260,7 @@ namespace Parsek
                         taken.Add(kv.Value.ToString("F1", IC) + " " + kv.Key);
                 }
             }
-            int parts = PartUnits(inventory);
+            int parts = InventoryPayloadItem.CountUnits(inventory);
             if (parts > 0)
                 taken.Add(parts.ToString(IC) + (parts == 1 ? " stored part" : " stored parts"));
             return taken.Count == 0 ? null : string.Join(", ", taken.ToArray());
@@ -472,7 +462,7 @@ namespace Parsek
             {
                 text = null;
             }
-            int parts = PartUnits(inventory);
+            int parts = InventoryPayloadItem.CountUnits(inventory);
             if (parts > 0)
             {
                 string partsText = parts.ToString(IC) + (parts == 1 ? " stored part" : " stored parts");
