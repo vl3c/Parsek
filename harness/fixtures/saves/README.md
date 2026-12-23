@@ -1989,6 +1989,21 @@ warp changes are Absolute points. Each save writes its tree a second time as the
 No `Ships/` folder: nothing launches from these saves. Payload pinned in
 `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
 
+## minmus-ground-duna-recorded (GAME Mode = SANDBOX, 1 VESSEL, 3 recordings in 1 committed tree)
+
+PROVENANCE: `B49G-minmus-ground-duna-transfer`, run `2026-12-23_0726`, MISSION-OK on attempt 2
+(2082 s; attempt 1, `_0712`, tipped over while landing), head 27d2ae2e12, automation DLL sha256
+prefix b8f0fc407206081e, harvested `--keep-parsek --expect-situation ORBITING` from attempt 2's own
+`_save` snapshot. The Kerbal X upper stage of `minmus-park-kerbalx` lands on Minmus with nothing
+recorded, then one flight is recorded from standing there to a Duna orbit (tree
+`6a3e28e5dca84a378e7f79ce864be820`): `79330180` on the ground (5,280,003.6 to 5,280,025.8),
+`845b89ee` the climb (to 5,280,624.8), `ca5992f5` space (to 11,778,075.3: Minmus exit 5,301,702,
+Kerbin exit 5,571,786, Duna entry 11,731,180). It is the only recording that starts on the ground
+of Minmus. Its loop (lane V49G) repeats the last whole revolution round Minmus flown on rails
+(4,587.2 s, ending at 5,285,597.2) until Minmus is back in place. The save writes its tree a second
+time as the `isActive = True` in-flight copy. No `Ships/` folder: nothing launches from it. Payload
+pinned in `harness/lib/test_saveparse.py` `RECORDED_FIXTURES`.
+
 ## eve3-landing-stock / duna3-landing-stock (GAME Mode = SANDBOX, 0 VESSELS, 1 committed tree each)
 
 PROVENANCE: stock copies of the operator's own "Eve 3 - PL" (9 recordings, tree

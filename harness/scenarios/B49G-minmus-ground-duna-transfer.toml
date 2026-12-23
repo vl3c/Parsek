@@ -1,12 +1,12 @@
 # =====================================================================================
 # B49G: Minmus's GROUND -> Minmus orbit -> low Kerbin periapsis -> Duna orbit, one ship.
-# AUTHORED 2026-12-23, NEVER FLOWN. The recording lane of plan-reaim-moon-launch.md section
-# 11, "a flight from Minmus's ground" (todo REAIM-MOON-LAUNCH).
+# LIVE-PROVEN 2026-12-23 (`2026-12-23_0726`, attempt 2, mission 2082 s; attempt 1 `_0712` tipped
+# over at the landing, 96.5 degrees off the vertical, and ended by name). The recording lane of
+# plan-reaim-moon-launch.md section 11, "a flight from Minmus's ground" (todo REAIM-MOON-LAUNCH).
 #
 # WHAT IT IS FOR. A loop of a flight that starts on the ground of a turning moon waits in its
-# own recorded parking orbit until the moon is back in place. That is built and switched off
-# (MoonLaunchPlanner.GroundWaitSwitch) because no recording starts there. This lane makes
-# one, `minmus-ground-duna-recorded`; its loop lane V49G is written from the harvest.
+# own recorded parking orbit until the moon is back in place (Reaim/MoonLaunchTiming.cs). This
+# lane records the one flight that starts there, `minmus-ground-duna-recorded`; V49G loops it.
 #
 # WHAT IT DOES. The mission b49g_moon_ground_planet, one script because hlib allows a spec one
 # mission step; it sends the TimeJump and the StartRecording itself (mlib's MKG note):
@@ -53,13 +53,9 @@
 # radii off the way in (3.6 as planned). The Mun stays 4.5 off on the way in and 4.7 out.
 #   departNodeUt window 5,289,900 to 5,293,200: the span over which Ike stays clear.
 #
-# NOT CHECKED, first read on the flight:
-#   - TimeJump with a ship LANDED on Minmus. The code leaves surface ships where they are
-#     (`Epoch shift skipped (surface)`), and pad-align does it on Kerbin's pad; never flown here.
-#   - MechJeb's climb from Minmus: its time and shape are a model, bounded by the range above.
-#   - The number of rows the commit makes of the flight. A start on open ground is cut where it
-#     leaves the ground, so it is not B49's one row. Pin `Organized: rows=`, `cuts placed=` and
-#     the recording count from the first green flight.
+# AS FLOWN: climb into 45.8 x 30.2 km, burn 159.7 m/s at 5,291,966, Minmus exit 5,301,702, Kerbin
+# exit 5,571,786, Duna entry 11,731,180. PINNED from it: three rows, ground, climb and space
+# (`Organized: rows=3`, no cut placed at the commit), and three recordings.
 #
 # FAIL FAST (all by name): park off the gate; the landing's own (autopilot off, no progress,
 # never settled); over 30 degrees off the vertical; jump refused or short; not settled after
@@ -76,16 +72,16 @@
 # HARVEST after a green flight, from the run's own snapshot, never `--force`:
 #   python tools/harvest_bdock_station.py --save-dir results/<runId>_save
 #       --target-name minmus-ground-duna-recorded --expect-situation ORBITING --keep-parsek
-# then register it in test_saveparse.RECORDED_FIXTURES and the C# fixture sweeps. It is the
-# right fixture when the loop builder, run headless with GroundWaitOnForTesting, says `TIMED to
-# the moon` on it. With the switch off the builder does not look at the coast.
+# done 2026-12-23. A new harvest replaces the pins of test_saveparse.RECORDED_FIXTURES and the C#
+# fixture sweeps. It is the right fixture when MoonGroundLoopFixtureTests is green on it, which
+# also gives V49G its stops.
 # =====================================================================================
 schema = 1
 id = "B49G-minmus-ground-duna-transfer"
 tier = "operator"
-description = "NEVER FLOWN (authored 2026-12-23). A crewed Kerbal X parked at Minmus lands with nothing recorded, jumps the clock on the ground, then records one flight: standing on Minmus, a climb to 38 km, 1.9 revolutions on rails, B49's burn at a 150 km Kerbin periapsis and a 300 x 1,500 km orbit at Duna. Produces `minmus-ground-duna-recorded`, the first recording that starts on Minmus's ground (REAIM-MOON-LAUNCH step 5)."
+description = "LIVE-PROVEN 2026-12-23 (2026-12-23_0726, attempt 2). A crewed Kerbal X parked at Minmus lands with nothing recorded, jumps the clock on the ground, then records one flight: standing on Minmus, a climb to 38 km, 1.9 revolutions on rails, B49's burn at a 150 km Kerbin periapsis and a 300 x 1,500 km orbit at Duna. Produces `minmus-ground-duna-recorded`, the first recording that starts on Minmus's ground (REAIM-MOON-LAUNCH step 5)."
 instanceProfile = "stock-minimal"
-tags = ["B49G", "minmus", "kerbin", "duna", "moon-launch", "ground-start", "landing", "interplanetary", "kerbin-moon", "orbit", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "orbit-start", "crewed", "pending-flight"]
+tags = ["B49G", "minmus", "kerbin", "duna", "moon-launch", "ground-start", "landing", "interplanetary", "kerbin-moon", "orbit", "mechjeb", "cross-soi", "capture", "commit-in-foreign-soi", "orbit-start", "crewed", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/minmus-park-kerbalx"
@@ -228,9 +224,8 @@ D14 = ["minmus", "kerbin", "duna", "warp-rails", "warp-high", "scene-flight", "s
 [expectations]
 allowedAnomalies = []
 
-# One committed flight; the row count is pinned from the first green flight (header).
 [expectations.recordings]
-count = { min = 1, max = 9 }
+count = { min = 3, max = 3 }
 
 [expectations.logContracts]
 required  = [
@@ -243,7 +238,7 @@ required  = [
   "CommitTreeFlight: starting tree commit at UT=",
   "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Duna",
   "Split rules v4: judged lines=[1-9]",
-  "Organized: rows=[1-9] \\(judged=[1-9] eva-or-debris=0\\) still-pending=0",
+  "Organized: rows=3 \\(judged=3 eva-or-debris=0\\) still-pending=0 cuts placed=0",
 ]
 # A second visit to a moon, or a pass through Ike, makes the recording another shape than
 # the one this lane is for.

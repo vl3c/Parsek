@@ -75,9 +75,10 @@ namespace Parsek.Reaim
     /// The per-window launches of a moon launch. Window k launches at
     /// <c>anchor + k * cadence + LaunchOffsetSeconds(k)</c>; the offset moves the moon exit onto a whole
     /// number of moon orbits from the recorded one. From the ground of a moon that turns under its pad
-    /// the launch itself is on a whole number of that moon's days, the last one early enough, and the
-    /// time left before the moon is in place is spent in whole revolutions of the recorded parking orbit
-    /// (<see cref="Pad"/>); the exit then misses the whole moon orbit by at most half a revolution.
+    /// the launch itself is on a whole number of that moon's days, and the time left before the moon
+    /// is in place is spent in whole revolutions of the recorded parking orbit (<see cref="Pad"/>). The last
+    /// day early enough is taken, an earlier one when the exit would miss the whole moon orbit by more than
+    /// <see cref="MoonPadWait.MaxExitMissSeconds"/>; the miss is at most half a revolution.
     /// <see cref="WindowAt"/> is the one answer every reader takes. Immutable; null on every other unit
     /// and schedule, which keeps their arithmetic bit-identical.
     /// </summary>

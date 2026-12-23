@@ -1312,6 +1312,26 @@ class CommittedFixtureSweepTests(unittest.TestCase):
             "recordingIds": ["8b69e55795574189baf7b11636cbf412"],
             "schemaGeneration": 4,
         },
+        # PROVENANCE: minmus-ground-duna-recorded <- B49G-minmus-ground-duna-transfer,
+        # run 2026-12-23_0726, MISSION-OK attempt 2 (2082 s; attempt 1, _0712, tipped
+        # over landing), head 27d2ae2e12, automation DLL sha256 prefix b8f0fc407206081e,
+        # --keep-parsek --expect-situation ORBITING from attempt 2's own `_save`
+        # snapshot. The same ship, recorded from standing on the ground of Minmus: ground,
+        # climb, then one row Minmus orbit > Kerbin > Sun > Duna orbit. Its one whole
+        # revolution round Minmus on rails before the burn is what the loop repeats
+        # until Minmus is back in place.
+        "minmus-ground-duna-recorded": {
+            "trees": 1, "committedTrees": 1, "recordings": 3,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Orbiting": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 11,
+            "recordingIds": ["79330180febb4ca182aebc1562e2607e",
+                             "845b89eec5944c059fa29715edc0e9ef",
+                             "ca5992f5b331415b9e306ac49ce7a5a4"],
+            "schemaGeneration": 4,
+        },
         # --- THE LONE-MOON ARRIVAL HOLD SUBJECT: DUNA + IKE IN ONE TREE --
         # PROVENANCE: duna-ike-recorded <- B36-duna-ike-continuation, run
         # 2026-12-01_1917, PASS attempt 1 (wall 326 s, main 1dddb9ef2, automation

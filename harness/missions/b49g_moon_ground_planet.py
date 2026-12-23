@@ -3,9 +3,9 @@ record one flight from its ground to orbit round another planet (lane B49G).
 
 THE POINT (the Parsek surface, not the rocketry). A loop of a flight that starts on the
 ground of a turning moon waits in its own recorded parking orbit until the moon is back in
-place (MoonLaunchPlanner.GroundWaitSwitch, built and switched off; todo
-REAIM-MOON-LAUNCH, plan docs/dev/plans/plan-reaim-moon-launch.md section 11). No committed
-recording starts there, so this mission flies one.
+place (Reaim/MoonLaunchTiming.cs; todo REAIM-MOON-LAUNCH, plan
+docs/dev/plans/plan-reaim-moon-launch.md section 11). This mission flies the one committed
+recording that starts there.
 
 THE SHAPE: the host save's ship parked at the moon -> B14's landing -> a clock jump on the
 ground -> StartRecording while it stands -> a MechJeb climb to a low orbit -> a coast on
