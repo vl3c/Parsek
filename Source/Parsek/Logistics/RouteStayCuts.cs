@@ -35,8 +35,9 @@ namespace Parsek.Logistics
 
         public readonly List<RouteKeptStay> Kept = new List<RouteKeptStay>();
 
-        /// <summary>The run waits at a station in orbit and then goes back to its start station
-        /// (<see cref="RouteDockedStay.ReturnsToStart"/>): every launch picks its own waits.</summary>
+        /// <summary>The run waits at the station it is timed to and then goes back to its start
+        /// station (<see cref="RouteDockedStay.ReturnsToStart"/>): every launch picks its own
+        /// waits.</summary>
         public bool ReturnsToStart;
 
         /// <summary>The stay of those with the most whole laps on rails, null when none has one.</summary>
@@ -75,6 +76,9 @@ namespace Parsek.Logistics
         // to the bit.
         private const double MinCutSeconds = 1e-3;
 
+        // A window and a stop name the same dock.
+        private const double SameDockSeconds = 1.0;
+
         /// <summary>A docked pair that got farther than this from where it docked, in metres, was
         /// driven while docked, and its stay is kept as recorded: the drive is part of the run, and
         /// the ghost would jump over it. A parked pair settles up to half a metre
@@ -94,11 +98,15 @@ namespace Parsek.Logistics
         internal const string KeptMoved = "moved-while-docked";
         internal const string KeptMovementUnread = "movement-unread";
         internal const string KeptPerLaunch = "timed-per-launch";
+        internal const string KeptOtherStation = "not-the-timed-station";
 
         /// <summary>The cuts and the kept stays of a run [<paramref name="spanStartUT"/>,
-        /// <paramref name="spanEndUT"/>] with these docked stays. Never null.</summary>
+        /// <paramref name="spanEndUT"/>] with these docked stays. <paramref name="timedDockUT"/> is
+        /// the recorded dock at the station the run is timed to, not a number for none. Never
+        /// null.</summary>
         internal static RouteStayCutPlan Plan(
-            IReadOnlyList<RouteDockedStay> stays, double spanStartUT, double spanEndUT)
+            IReadOnlyList<RouteDockedStay> stays, double spanStartUT, double spanEndUT,
+            double timedDockUT = double.NaN)
         {
             var plan = new RouteStayCutPlan();
             if (stays == null)
@@ -111,16 +119,20 @@ namespace Parsek.Logistics
             }
             ordered.Sort((a, b) => a.DockUT.CompareTo(b.DockUT));
             double freeFromUT = spanStartUT;
+            uint timedStation = 0; // by its recorded pid, from its first dock on
             for (int i = 0; i < ordered.Count; i++)
             {
                 RouteDockedStay stay = ordered[i];
-                if (stay.ReturnsToStart)
+                if (Math.Abs(stay.DockUT - timedDockUT) <= SameDockSeconds)
+                    timedStation = stay.StationPid;
+                bool timed = stay.ReturnsToStart && timedStation != 0 && stay.StationPid == timedStation;
+                if (timed)
                 {
                     plan.ReturnsToStart = true;
                     if (stay.WholeLaps > (plan.ReturnStay?.WholeLaps ?? 0))
                         plan.ReturnStay = stay;
                 }
-                string kept = Decide(stay, spanStartUT, spanEndUT, freeFromUT, out RouteStayCut cut);
+                string kept = Decide(stay, spanStartUT, spanEndUT, freeFromUT, timed, out RouteStayCut cut);
                 if (kept == null)
                 {
                     plan.Cuts.Add(cut);
@@ -137,13 +149,14 @@ namespace Parsek.Logistics
 
         // Null with the cut set, or the reason the stay is kept.
         private static string Decide(
-            RouteDockedStay stay, double spanStartUT, double spanEndUT, double freeFromUT, out RouteStayCut cut)
+            RouteDockedStay stay, double spanStartUT, double spanEndUT, double freeFromUT, bool timed,
+            out RouteStayCut cut)
         {
             cut = default(RouteStayCut);
             if (!stay.IsTold)
                 return stay.Reason;
             if (stay.ReturnsToStart)
-                return KeptPerLaunch;
+                return timed ? KeptPerLaunch : KeptOtherStation;
             if (!string.Equals(stay.Row, RouteDockedStays.RowLandedGround, StringComparison.Ordinal))
                 return KeptRowNotCut;
             double start = stay.DockUT + HalfPauseSeconds;

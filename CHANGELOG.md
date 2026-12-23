@@ -370,7 +370,7 @@ Not released yet.
 - **A supply route between orbiting stations waits for the line-up that docks soonest,** as flown or
   with extra laps of any coast; with none in 2 days it leaves at once. (ROUTES-FINISH-1-0-6)
 - **A route that flies from one station to another and back picks its wait there for each trip,** so
-  both docks line up, instead of repeating yours. (ROUTE-DOCKED-TIME-IN-RUN)
+  both docks line up when they can, not repeating yours. (ROUTE-DOCKED-TIME-IN-RUN)
 - **A route's ship is drawn again after it leaves a station on the way,** not hidden for the rest of
   its trip. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
 - **Changing how often a route between orbiting stations runs no longer delivers at once:** the

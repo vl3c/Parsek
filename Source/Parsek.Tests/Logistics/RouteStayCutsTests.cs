@@ -37,26 +37,39 @@ namespace Parsek.Tests.Logistics
         }
 
         // catches: a docked wait before the way back cut by a fixed length (every launch picks its
-        // own), or the wait with the fewer laps handed over.
+        // own), the wait with the fewer laps handed over, or one at a station the route is not
+        // timed to (A to C to B to A is timed to C), or from before the timed dock.
         [Fact]
         public void StayBeforeTheWayBack_IsKept_AndTheLongestIsHandedOver()
         {
-            RouteDockedStay Wait(string id, double dock, double laps) => new RouteDockedStay
+            RouteDockedStay Wait(string id, double dock, double laps, uint station = 2) => new RouteDockedStay
             {
                 WindowId = id, DockUT = dock, UndockUT = dock + 200.0, StaySeconds = 200.0, KeptSeconds = 0.0,
-                Row = RouteDockedStays.RowStationReturn, ReturnsToStart = true,
+                Row = RouteDockedStays.RowStationReturn, ReturnsToStart = true, StationPid = station,
                 OnRailsStartUT = dock, OnRailsEndUT = dock + laps * 10.0, OnRailsLapSeconds = 10.0,
             };
 
-            RouteStayCutPlan plan = Plan(Wait("a", 100.0, 0.5), Wait("b", 300.0, 7.0), Wait("c", 600.0, 2.0));
+            RouteStayCutPlan Timed(double dock, params RouteDockedStay[] stays) => RouteStayCuts.Plan(stays, 0.0, 1000.0, dock);
+
+            RouteStayCutPlan plan = Timed(100.0, Wait("a", 100.0, 0.5), Wait("b", 300.0, 7.0), Wait("c", 600.0, 2.0));
 
             Assert.Empty(plan.Cuts);
             Assert.All(plan.Kept, k => Assert.Equal("timed-per-launch", k.Reason));
             Assert.True(plan.ReturnsToStart);
             Assert.Equal("b", plan.ReturnStay.WindowId);
-            plan = Plan(Wait("a", 100.0, 0.5));
+            plan = Timed(100.0, Wait("a", 100.0, 0.5));
             Assert.True(plan.ReturnsToStart);
             Assert.Null(plan.ReturnStay);
+
+            Assert.Equal("c", Timed(600.0, Wait("b", 300.0, 7.0), Wait("c", 600.0, 2.0)).ReturnStay.WindowId);
+            foreach (RouteStayCutPlan other in new[]
+                { Timed(100.0, Wait("b", 300.0, 7.0)), Timed(double.NaN, Wait("b", 300.0, 7.0)),
+                  Timed(300.0, Wait("b", 300.0, 7.0, station: 0)) })
+            {
+                Assert.False(other.ReturnsToStart);
+                Assert.Null(other.ReturnStay);
+                Assert.Equal("not-the-timed-station", Assert.Single(other.Kept).Reason);
+            }
             Assert.False(Plan(Ground("g", 100.0, 200.0)).ReturnsToStart);
         }
 

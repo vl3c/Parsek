@@ -942,7 +942,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 A route whose schedule is timed to a middle station (A to B to A) drew no ghost from the dock at B on: `CollectAfterDockMembers` hides every member after the timed dock while the live station stands there. That is the owner's rule for a looped mission, where the flight after the dock is flown with the station; a route's ship undocks and flies on alone.
 
-Fix: for a route the hidden stretch is the docked one only (`StationApproachPlanBuilder.CollectAfterDockMembers`, `dockedStretchOnly`). xUnit `StationApproachPlanTests`. Left as it is: the docked ship itself is not drawn on the live station (nor on a looped mission); it reappears at the recorded undock place, off by what the launch missed the station by (inside the ladder's tolerance); the return dock at A has no live approach of its own until R8.
+Fix: for a route only the docked stretch is hidden, and the later pieces that kept the station's own identity (its leg between two docks) (`StationApproachPlanBuilder.CollectAfterDockMembers`, `shipFliesOn`). xUnit `StationApproachPlanTests`. Left as it is: the docked ship itself is not drawn on the live station (nor on a looped mission); it reappears at the recorded undock place, off by what the launch missed the station by (inside the ladder's tolerance); the return dock at A has no live approach of its own until R8.
 
 ---
 

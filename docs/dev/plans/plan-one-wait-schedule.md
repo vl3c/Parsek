@@ -200,7 +200,8 @@ Not in the core: reading places from a recording, the clock, the save, the annou
   its stretch on rails and its lap. A later stop at the stay's own station (a re-dock) may stand before the return;
   any other station, a surface stop, another body or a landing after the stay breaks it, and it reads as before.
 - `RouteStayCuts` keeps such a stay on a scheduled route (`timed-per-launch`) and hands the longest one on
-  (`Mission.RouteLadderStay`, `RouteGoesBack`). Its laps are no fixed cut: every launch picks its own.
+  (`Mission.RouteLadderStay`, `RouteGoesBack`). Only stays at the station the run is timed to count, from its timed
+  dock on: A to C to B to A is timed to C, so its wait at B is kept as recorded (`not-the-timed-station`). Its laps are no fixed cut: every launch picks its own.
 - `MissionLoopUnitBuilder.WayBack.cs` reads the way back: the last run of whole laps between the last undock and the
   return, only when laps there move the return, else a coast of under one lap (`StationLadderCoast.FromDirect`), else
   none, with the reason in the ladder's line (`stay=[..] coastBack=[..]`). Recording data only, so a drifting station
