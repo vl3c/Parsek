@@ -2522,6 +2522,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Files progress in another mod's own data that the flight being recorded made
+        /// (<see cref="ModProgressKeeper"/>): a <see cref="GameStateEventType.ModProgressMade"/>
+        /// event tagged to it, converted when it commits; with no flight being recorded the row
+        /// is written at once, untagged. The keeper checked every text
+        /// (<see cref="ModProgress.IsSafeText"/>).
+        /// </summary>
+        internal static void OnModProgressMade(double ut, string modId, string subject, string payload, string label)
+        {
+            var evt = new GameStateEvent
+            {
+                ut = ut,
+                eventType = GameStateEventType.ModProgressMade,
+                key = modId + "/" + subject,
+                detail = "payload=" + payload + (string.IsNullOrEmpty(label) ? "" : ";label=" + label)
+            };
+            Emit(ref evt, "ModProgressMade");
+            if (ShouldForwardDirectLedgerEvent(evt.recordingId, HasClaimingLiveRecorder()))
+                LedgerOrchestrator.OnKscSpending(evt);
+        }
+
+        /// <summary>
         /// Pure: the <see cref="GameStateEventType.ScienceLabCredited"/> event for one science
         /// lab payout. <paramref name="reasonKey"/> is the stock reason the lab passed to
         /// <c>AddScience</c> (<c>ScienceTransmission</c> or <c>VesselRecovery</c>).

@@ -345,6 +345,12 @@ namespace Parsek.Tests
                     action.MilestoneId = "RecordsDepth";
                     action.MilestoneRecordReach = 0.5 + (iteration % 3);
                     break;
+                case GameActionType.ModProgress:
+                    action.ModId = "SCANsat";
+                    action.ModSubject = iteration % 2 == 0 ? "Mun" : "Minmus";
+                    action.ModPayload = "p" + iteration;
+                    action.ModProgressClear = iteration % 5 == 0;
+                    break;
                 case GameActionType.MilestoneKindAchieved:
                     action.MilestoneId = "Mun/Flyby";
                     action.MilestoneKind = iteration % 2 == 0 ? "manned" : "unmanned";

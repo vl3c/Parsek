@@ -463,3 +463,14 @@ version = "1.13.0"
 downloadUrl = "https://github.com/JPLRepo/ResearchBodies/releases/download/V1.13.0/ResearchBodies_V1.13.0.0.zip"
 sha256 = "164484b41e61ed4e1451a696e677c41b25c0eab52bb97bbf071f317d965b633c"
 gamedataFolders = ["REPOSoftTech"]
+
+[scansat]
+# SCANsat 22.3 (KSPModStewards): surface scanners and maps (todo SCANSAT-SCANNERS-AND-MAPS). Its
+# licence is restricted, so its files are never committed here. It needs ModuleManager and
+# KSPTextureLoader, both from the dev install. 20958330 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "22.3"
+downloadUrl = "https://github.com/KSPModStewards/SCANsat/releases/download/v22.3/SCANsat-22.3.zip"
+sha256 = "103b4f4d2a9dc3a4840cf685d366a69440509caa78ab54a00194edde6efad1ca"
+gamedataFolders = ["SCANsat"]
