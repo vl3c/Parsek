@@ -76,12 +76,13 @@ Downloads are CKAN lifetime totals (section 5).
 1. Packs that add planets. Pin Outer Planets Mod on a copy of the `modded-compat` profile
    (`harness/provision/pins.toml`). Fly a few existing daily lanes there to show Kerbin flights
    are unchanged, and add one lane that injects synthetic recordings around Sarnus and Urlum and
-   checks flight, map, Tracking Station and Rewatch drawing. One user guide line: adding or
+   checks flight, map, Tracking Station and Rewatch drawing. (Done for Outer Planets Mod
+   2026-12-22, lane OPM-1; the other packs are left.) The user guide says that adding or
    removing a planet pack mid-save is not supported, as in stock KSP.
 2. Calendar mods. BUILT 2026-12-21: `ParsekTimeFormat.Calendar` reads the minute, hour, day and
    year from `KSPUtil.dateTimeFormatter`, stock values when it is stock or unusable; every Parsek
    time text, typed interval and Warp to time follow it (todo PLANET-MOD-SUPPORT-PRIORITY has the
-   detail). Left: one look in game with Kronometer, and with RSS DateTimeFormatter, whose printed
+   detail). Flown with Kronometer 2026-12-22 (OPM-1). Left: one look in game with RSS DateTimeFormatter, whose printed
    date form was not read; if it prints months, Warp to time counts Year and Day from the game's start.
 3. Real Solar System on its own. A test install with RSS and KSC Switcher, without RP-1 or
    Principia. Check launch to orbit, a Moon flight replay, and that the launch-site safety zones
@@ -121,8 +122,8 @@ Downloads are CKAN lifetime totals (section 5).
 | Mod | CKAN downloads | Decision |
 | --- | --- | --- |
 | Principia | not on CKAN | Recommended unsupported: n-body gravity moves every ship off a fixed orbit, and Parsek records and replays fixed orbits. |
-| Realism Overhaul, RP-1 | 0.99M / 0.58M | Recommended unsupported: whole-game overhaul with its own career (as in the part mod list). |
-| KSP Interstellar Extended | 1.01M | Recommended unsupported (part mod list): its own power, heat and resource physics, plus the engines of rank 9. |
+| Realism Overhaul, RP-1 | 0.99M / 0.58M | Left out (owner, 2026-12-16): whole-game overhaul with its own career (as in the part mod list). |
+| KSP Interstellar Extended | 1.01M | Left out (owner, 2026-12-16; part mod list): its own power, heat and resource physics, plus the engines of rank 9. |
 | Kerbal Konstructs | 0.68M | Launch sites and bases anywhere: a separate thread (owner, 2026-12-16) together with the roadmap's launch-site mods. |
 | Kopernicus | 1.41M | Works already with the stock system (README). |
 | Scatterer, EVE, Parallax, Distant Object | 2.71M / 4.47M / 2.09M / 0.89M | Works already: README and the `steam-mirror` install. |

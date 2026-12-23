@@ -129,6 +129,10 @@ namespace Parsek
                 // The default would PRESERVE it and the replay would restore a record the
                 // merge deleted (REPLAY-RECORD-UNPAID-REACH-LOST).
                 case GameActionType.MilestoneRecordReached:
+                // ModProgress: another mod's progress a superseded flight made. The default
+                // would PRESERVE it and the keeper would give back a find the merge deleted.
+                // A row no flight made is untagged and in no retire set.
+                case GameActionType.ModProgress:
                 // ScienceLabEarning: lab science a superseded flight transmitted or
                 // recovered. Like a ScienceEarning, it goes with the flight; the default
                 // would PRESERVE it and keep crediting science the merge deleted.

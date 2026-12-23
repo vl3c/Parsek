@@ -23324,13 +23324,17 @@ namespace Parsek.InGameTests
             var cameraPivotObj = new GameObject("cameraPivot");
             cameraPivotObj.transform.SetParent(ghostRoot.transform, false);
 
-            // Two visible child "parts" — one will be deactivated to simulate
-            // a prior-cycle decouple, which the reuse path must reactivate.
+            // Two "parts" under the visuals container a built ghost has. One is deactivated to
+            // simulate a prior-cycle decouple, which the reuse path must reactivate. The dust
+            // object hangs on the root itself, as the built launch dust and jetpack puff do.
+            Transform visualsRoot = GhostVisualBuilder.EnsureGhostVisualsRoot(ghostRoot.transform);
             var part1 = new GameObject("part1");
-            part1.transform.SetParent(ghostRoot.transform, false);
+            part1.transform.SetParent(visualsRoot, false);
             var part2 = new GameObject("part2");
-            part2.transform.SetParent(ghostRoot.transform, false);
+            part2.transform.SetParent(visualsRoot, false);
             part2.SetActive(false);  // simulate decoupled
+            var dust = new GameObject("dust");
+            dust.transform.SetParent(ghostRoot.transform, false);
 
             // Pre-built reentryFxInfo stand-in so the reuse path's preservation
             // invariant is observable. The field is preserved by reference;
@@ -23351,6 +23355,12 @@ namespace Parsek.InGameTests
                 reentryFxPendingBuild = false,
                 heatInfos = new System.Collections.Generic.Dictionary<uint, HeatGhostInfo>(),
             };
+
+            // The pass ended hidden, as a crash or a pause window ends it (todo
+            // LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END).
+            GhostPlaybackLogic.HideAllGhostParts(state);
+            InGameAssert.IsFalse(visualsRoot.gameObject.activeSelf,
+                "premise: hiding the parts switches the visuals container off");
 
             var engine = new GhostPlaybackEngine(positioner: null);
             int spawnsBefore = DiagnosticsState.health.ghostBuildsThisSession;
@@ -23430,6 +23440,10 @@ namespace Parsek.InGameTests
             InGameAssert.IsTrue(part1.activeSelf, "part1 was active; must remain active after reuse");
             InGameAssert.IsTrue(part2.activeSelf,
                 "part2 was deactivated to simulate prior-cycle decouple; reuse must re-activate it");
+            InGameAssert.IsTrue(visualsRoot.gameObject.activeSelf,
+                "the visuals container was hidden with the last pass; reuse must switch it back on, or the ghost has no visible part");
+            InGameAssert.IsTrue(dust.activeSelf,
+                "an effect object on the ghost root was hidden with the last pass; reuse must switch it back on");
 
             // State invariants: iterators rewound, per-cycle flags reset,
             // new cycle index applied.

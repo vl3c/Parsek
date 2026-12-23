@@ -188,7 +188,7 @@ cross-body marker cells), `SplitRuleV4JudgmentTests.Teleport.cs` (the teleport f
 and no adjustment, the Hack Gravity widget leaves gravity alone, the Regenerate decision over the
 live index, Rendezvous with a ghost refused in flight), flown by lane `CHEAT-1-cheat-menu-blocks`.
 The re-apply after a Rewind to Launch (owner ruling 2026-12-11): lane
-`RW-28-cheat-rows-kept-on-rewind` (authored 2026-12-12, never flown; `KscAction cheat-currency` and
+`RW-28-cheat-rows-kept-on-rewind` (live-proven 2026-12-12, `2026-12-12_0210` PASS; `KscAction cheat-currency` and
 `debug-complete-contract` drive the menu's own calls) gates the kept line, the pool after the
 rewind, a VAB upgrade only both cheats fund, and the warp past them re-applying both once.
 In game, category `CheatMenuFollowUps` (SPACECENTER): a home-body `GeeASL` changed outside Hack
@@ -201,7 +201,7 @@ CHEAT-DATABASE-RELOAD-KSC-GHOSTS closed). The Infinite propellant / electricity
 route refusal has no lane yet: it needs a harvest flight (a MINE-5a / MINE-5b or H38 host) flown
 with the cheat on, then a route analysis that reads `harvest-free-inputs-cheat`.
 The recorded cross-body teleport (rule 9, the `CrossBodyTeleport` marker): lane
-`CHEAT-3-crossbody-teleport-marker` (authored 2026-12-09, never flown) moves the recorded vessel
+`CHEAT-3-crossbody-teleport-marker` (live-proven 2026-12-09, `2026-12-09_2209` PASS) moves the recorded vessel
 from Kerbin orbit to a Mun orbit with `CheatTeleport op=orbit-direct` and gates the marker on the
 active tree recording and the commit pass's `Teleport fence:` line.
 
