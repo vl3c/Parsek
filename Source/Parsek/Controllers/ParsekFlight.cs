@@ -294,7 +294,7 @@ namespace Parsek
             "flight",
             recalculate: RecalculateLedgerAtFlightClockCrossing,
             afterRecalculate: ApplyCrossedBuildingRowsAtFlightClockCrossing,
-            passesWithoutRecalculation: LedgerOrchestrator.ClockPassesCrewRowsOnly);
+            passesWithoutRecalculation: FlightClockPassesWithoutRecalculation);
         // Pid of the active vessel the M-A2 DiscardTree seam verb asked to leave idle
         // (0 = none). While it matches the active vessel, TryRestoreCommittedTreeForSpawnedActiveVessel
         // refuses to re-adopt that vessel's committed tree; otherwise the 1 Hz Update

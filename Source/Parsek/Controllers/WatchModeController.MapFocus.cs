@@ -36,6 +36,48 @@ namespace Parsek
         private uint lastSeenMapFocusActivePid;
         private int lastSeenAutomaticMapFocusMoves;
 
+        /// <summary>
+        /// How long, in real seconds, the watched ghost's map icon may be hidden before the map
+        /// focus leaves it. The gaps seen at a burn's end last one frame (up to 0.12 s in a slow
+        /// one); each moved the focus to the camera drone and back, with stock's focus message
+        /// both times (todo WATCH-MAP-ZOOMS-OUT-AT-SOI).
+        /// </summary>
+        internal const float HiddenIconGapSeconds = 0.25f;
+
+        /// <summary>The ghost whose icon is hidden now and since when; pid 0 while it shows.</summary>
+        internal struct HiddenIconGap
+        {
+            internal uint GhostPid;
+            internal float SinceRealtime;
+        }
+
+        private HiddenIconGap hiddenIconGap;
+
+        /// <summary>
+        /// Whether the icon of <paramref name="ghostPid"/> has been hidden, on every look, for
+        /// <see cref="HiddenIconGapSeconds"/>. The first hidden look only starts the time, so one
+        /// long frame is never enough.
+        /// </summary>
+        internal static bool HiddenIconOutlastsGap(
+            ref HiddenIconGap gap, uint ghostPid, bool hidden, float realtime)
+        {
+            if (!hidden)
+            {
+                gap = default(HiddenIconGap);
+                return false;
+            }
+            if (gap.GhostPid != ghostPid)
+            {
+                gap = new HiddenIconGap { GhostPid = ghostPid, SinceRealtime = realtime };
+                return false;
+            }
+            if (realtime - gap.SinceRealtime < HiddenIconGapSeconds)
+                return false;
+            // The focus leaves now; a later gap is timed on its own.
+            gap = default(HiddenIconGap);
+            return true;
+        }
+
         /// <summary>Who moved the map focus. A move nothing else explains is the player's.</summary>
         internal static WatchMapFocusMove ClassifyMapFocusMove(
             bool seenBefore, bool focusChanged, bool playerHolds, bool lastFocusGone,

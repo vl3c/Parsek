@@ -22,6 +22,26 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~WATCH-MAP-ZOOMS-OUT-AT-SOI~~: the map camera jumped far out while a watched ship left for another planet [FILED and FIXED 2026-12-23, owner report on his Steam rewatch of Duna 4 from the map; branch `claude/project-thread-15tdhl` (1.0.6); xUnit `MapCameraZoomTests`, `WatchModeControllerTests`; its flight owed; map, watch, medium]
+
+- What the owner saw: "when vessel goes on a trajectory which exits the SOI, in map view there's an automatic zoom out which I think is too sudden and also the stock game does not do auto zoom out/in during map view events" (2026-12-23; `logs/2026-12-23_1658_steam-map-rewatch` on his PC).
+- Cause: `PlanetariumCamera.SetTarget(MapObject)` (decompiled 1.12.5) raises the distance to at least half the target vessel's semi-major axis. Stock calls it for a focus the player picks and for a vessel switch, never at a sphere of influence change. A watch called it 17 times in that rewatch, by itself: at a burn's end the ghost's icon is missing for one frame, the watch moved the focus to the camera drone and back 26 to 120 ms later, and by then the orbit was the transfer's (76,000 km at Kerbin, 69,000 km at Duna). Each pair also printed stock's focus message twice.
+- Fix: every focus move of Parsek's own (hand-over, restore, retarget off a dying ghost, drone switch, Tab in a rewatch) writes the player's distance back (`MapCameraZoom`), and the focus leaves a hidden icon only after 0.25 s of it (`WatchModeController.HiddenIconOutlastsGap`). A focus the player clicks keeps stock's behaviour.
+
+---
+
+## GHOST-ICON-OUT-ONE-FRAME-AT-BURN-END: a ghost's map icon and line are missing for one frame where a burn ends and the orbit begins [FILED 2026-12-23 from the log of WATCH-MAP-ZOOMS-OUT-AT-SOI; read in the log, not looked at in the game; map, visual, low]
+
+In the first frame past a burn's end the clock already lies in the orbit segment, while the frame is still decided as the traced path (`director-traced-path-suppress`): the path has no leg there, and the fallback marker is refused (`checkpoint-section`), so nothing draws the ghost for that frame. 17 times in an 11 minute rewatch, 26 to 120 ms each. The map focus no longer reacts to it. Next step: a test on the decision at the exact boundary UT, then let the orbit own the frame its segment starts in.
+
+---
+
+## REWATCH-UNEXPLAINED-SHORT-STALLS: 63 stalls of 0.1 to 0.35 s in an 11 minute rewatch that no log line explains [FILED 2026-12-23 from the same log; cause unknown, no Parsek line at them; performance, low]
+
+All 63 fell while a test copy of KSP also ran on the PC: 12 a minute with it, 2.2 a minute without. No garbage collection line stands at them. So the likely cause is the busy machine, not proven. Next step: count them again in a rewatch log with no test copy running; if they stay near 2 a minute, close this. The long freezes of that rewatch belong to other mods: Parallax at Duna 3.1 s, EVE at Kerbin 1.9 s and at Duna 0.8 s, Scatterer at Duna 1.0 s.
+
+---
+
 ## SPLIT-OFF-OPEN-FLAP-WRONG-SIDE: a flap already open on a ship that splits off and is flown at once may replay opened to the other side [taken over 2026-12-23 from PART-PACK-SUPPORT, "still open" there; code reading, not reproduced; ghosts, low]
 
 The start, rails-span and promotion events carry the signed deploy angle of an open flap or airbrake; the start of a split-off ship's own recording writes no such event, so its replay keeps the side the part's config names. Reproduce it first with a failing test. History: `done/todo-and-known-bugs-v13.md`, PART-PACK-SUPPORT.
@@ -530,10 +550,11 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## LEDGER-CLOCK-CROSSING-STALL: a slow frame each time the flight clock reaches a committed ledger row [OPEN: the walks that are left, and their bursts in a rewatch jump]
+## LEDGER-CLOCK-CROSSING-STALL: a slow frame each time the flight clock reaches a committed ledger row [the bursts in a rewatch FIXED 2026-12-23 (branch `claude/project-thread-15tdhl`, its flight owed); OPEN: the walks outside a rewatch]
 
 - What is built: crew names are read once and kept, crew assignment rows are passed without a walk, and the per-row lines are summed. A calm walk now takes 26 to 30 ms in the owner's 2026-12-19 play log (median 76 ms before).
-- Left, bursts: a rewatch jump or fast warp crosses many committed rows, 15 to 20 walks within seconds, worst frame 227 ms (REWATCH-ATMO-ENTRY-RECALC and REWATCH-LEDGER-RECALC-PER-SITUATION-SAMPLE hand this here). Option: at most one walk per 0.5 to 1 real second inside a rewatch jump, with a last walk at its end.
+- Bursts in a rewatch, fixed: the owner's rewatch of 2026-12-23 (`logs/2026-12-23_1658_steam-map-rewatch` on his PC) ran 49 walks in 11 minutes, 2947 ms together, 40 ms typical and 219 ms at most, about one a second at Duna, and 5 more for results of a deployed station (0.00009 science each, 60 to 212 ms). At least 44 of the 49 crossed only crew assignments and rows that move a pool or record a world-first. In a visit such rows now wait for the next walk that something else needs (`LedgerOrchestrator.ClockPassesCrewAndPoolRows`, `TryRecordKscScienceSubject`; game actions design, "Ledger walks in a Mission Rewatch visit"). xUnit `CrewRowCrossingTests`: the career after the next walk is the one that walked at each row.
+- Left: a fast warp outside a rewatch still walks at each such row, 15 to 20 within seconds, worst frame 227 ms. That career is kept, so a pass there needs its own proof.
 - Left, small: the silent projection walk, about 5 ms per crossing; its result cannot be kept as is because it writes onto shared rows. The second walk per deployed-experiment result is gone since 2026-12-22 (LEDGER-RECOVERY-RECALC-PER-SUBJECT).
 
 Full history: `done/todo-and-known-bugs-v13.md`.

@@ -51,12 +51,11 @@ namespace Parsek.Tests
             Assert.True(start >= 0 && read > start && force > read && put > force);
         }
 
-        // catches: a new automatic focus move that calls stock's SetTarget directly. What is left
-        // of direct calls in these files is the player's own: Tab in a rewatch.
+        // catches: a new focus move of Parsek's own that calls stock's SetTarget directly.
         [Theory]
         [InlineData("Controllers", "WatchModeController.cs", 0)]
         [InlineData("Controllers", "WatchModeController.MapFocus.cs", 0)]
-        [InlineData("Controllers", "WatchModeController.RewatchTab.cs", 1)]
+        [InlineData("Controllers", "WatchModeController.RewatchTab.cs", 0)]
         [InlineData("Controllers", "ParsekFlight.cs", 0)]
         [InlineData("Ghost", "GhostMapPresence.CameraRetarget.cs", 0)]
         [InlineData("Ghost", "GhostMapPresence.TargetingAndSelection.cs", 0)]

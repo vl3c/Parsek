@@ -4121,6 +4121,8 @@ namespace Parsek
             {
                 if (lastMapViewEnabled)
                     HandMapFocusOffHiddenGhostIcon();
+                else
+                    hiddenIconGap = default(HiddenIconGap);
                 return;
             }
 
@@ -4186,23 +4188,27 @@ namespace Parsek
         /// The map camera already sits on the watched ghost's map vessel (restored while its icon
         /// showed, or picked by the player) and the ghost's leg has since passed to the polyline or the
         /// icon floor: that map vessel is no longer where the ghost is, so the camera goes back to the
-        /// active vessel and the restore re-arms for when the icon returns.
+        /// active vessel and the restore re-arms for when the icon returns. A hand-over between two
+        /// kinds of trajectory can leave the icon out for a frame or two; the focus stays through
+        /// such a gap (<see cref="HiddenIconGapSeconds"/>).
         /// </summary>
         private void HandMapFocusOffHiddenGhostIcon()
         {
             uint ghostPid = GhostMapPresence.GetGhostVesselPidForRecording(watchedRecordingIndex);
-            if (ghostPid == 0)
-                return;
-            Vessel ghostVessel = GhostMapPresence.FindGhostMapVesselByPid(ghostPid);
+            Vessel ghostVessel = ghostPid != 0 ? GhostMapPresence.FindGhostMapVesselByPid(ghostPid) : null;
             if (ghostVessel == null || ghostVessel.mapObject == null)
+            {
+                hiddenIconGap = default(HiddenIconGap);
                 return;
+            }
             PlanetariumCamera planetariumCamera = PlanetariumCamera.fetch;
             bool cameraOnGhost = planetariumCamera != null
                 && ReferenceEquals(planetariumCamera.target, ghostVessel.mapObject);
-            if (!ShouldHandMapFocusOffHiddenGhost(
-                    MapView.MapIsEnabled,
-                    cameraOnGhost,
-                    cameraOnGhost && GhostMapPresence.ShouldDrawNonProtoMarkerForGhost(ghostPid)))
+            bool hidden = ShouldHandMapFocusOffHiddenGhost(
+                MapView.MapIsEnabled,
+                cameraOnGhost,
+                cameraOnGhost && GhostMapPresence.ShouldDrawNonProtoMarkerForGhost(ghostPid));
+            if (!HiddenIconOutlastsGap(ref hiddenIconGap, ghostPid, hidden, Time.unscaledTime))
                 return;
 
             GhostMapPresence.RetargetPlanetariumCameraOffDyingGhosts(
