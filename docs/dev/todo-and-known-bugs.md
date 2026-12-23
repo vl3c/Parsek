@@ -5574,6 +5574,13 @@ open queue to the flights behind it.
 
 Gate: `RivalLaneFrameTests`. In-game cell `RaceRivalLane.RivalFrameFlagsAndOpens`, never flown.
 
+## RACE-OVERLAY-WRITER: the race overlay's files have no writer yet, so no lane can use `[fixture.raceOverlay]` [FILED 2026-12-23 by multiplayer T-48's first half, branch `mp/t-48-race-overlay`; harness, M]
+
+Staging reads `fixtures/race-overlay/<name>/slot<N>/` (`harness/lib/raceoverlay.py`). Owed: an env-gated
+xUnit writer that builds each seat through the mod's own create and join code with
+`RaceCreateRequest.TestGame` set, a currency test that compares every committed overlay with a fresh
+write, and the first overlay (slots 0 and 1 for T-53). It waits for R1-12 and R1-23.
+
 ## MP-RIVAL-PAYLOAD-LOADER: reads a rival's files into a `RivalFlight` and makes its relative stretches body-fixed, `RivalFlightLoader.TryLoadPayload` [BUILT 2026-12-22, branch `mp/r3w-04-rival-payload`; multiplayer R3W-04, design 7.7; no player-visible change, nothing loads one in play until R3W-10]
 
 `RaceWorld/RivalFlightLoader.Payload.cs`: decode the `.prec`, check every number, flatten, read the ghost,
