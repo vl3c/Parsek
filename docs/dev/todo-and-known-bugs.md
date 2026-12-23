@@ -1734,8 +1734,10 @@ Decided in it:
   the grass colour apart from the paving's, so each site's row carries a factor for it, measured on daylight
   pictures as ground over plate, divided by the same ratio at the stock KSC. It is laid over the material per
   renderer and material slot, never written into a stock material; the plates of a building stock loads or
-  upgrades later get it when stock says so (`OnUpgradeableObjLevelChange`). Site 3's factors were measured at
-  its old place.
+  upgrades later get it when stock says so (`OnUpgradeableObjLevelChange`). Flown at the three
+  sites on 2026-12-23: ground over plate reads within 0.02 of the stock KSC's own ratio at each. Left as it is:
+  stock's glow under the mouse skips a coloured plate, because a slot's own property block replaces the
+  renderer's (decompiled `SpaceCenterBuilding.HighLightBuilding`); the buildings themselves glow.
 
 **Flown 2026-12-23** by a throwaway spec per site (race, single player, race again): the in-game categories
 `RaceSites`, `RaceSitesFlight`, `RaceSitesTrackingStation` and `RaceSitesStock` pass at sites 1, 2 and 3, with
@@ -1743,7 +1745,8 @@ pictures of the space center, both launch areas and every copy; a race save with
 turned back at the main menu. Lanes that will host them: RACE-9, RACE-10, RACE-11, SITES-2.
 
 S1b's scan of the same day moved site 3 from 162.3 W to 166.56 W, 716 m, after those flights; sites 1 and 2
-stay. Owed: site 3's round at its new place.
+stay. The whole round passes at the new place too (2026-12-23), and the pictures show no step at the edge of
+the levelled ground.
 
 ## MP-SNAPSHOT-UNPACK-LIMIT: a snapshot file cannot unpack to more than its header says [DONE 2026-12-22, multiplayer R3E-30, branch `mp/r3e-30-unpack-limit`; no player-visible change]
 

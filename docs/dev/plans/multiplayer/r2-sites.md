@@ -1061,7 +1061,13 @@ Logging (tag `RaceSites`, design section 10):
     ratio at the stock KSC (1.02 / 1.03 / 0.91), so the faint difference stock has stays.
   - Tests: `SiteTableTests.GrassTint_DarkensEverySiteButStocks`; in-game `RaceSites.GrassPlates` and
     `RaceSitesStock.GrassPlatesWhenStock`.
-  - Open: site 3's factors were measured at its old place.
+  - Flown 2026-12-23 (ground over plate, red / green / blue): stock KSC 1.019 / 1.025 / 0.911, site 1
+    1.018 / 1.024 / 0.918, site 2 1.028 / 1.033 / 0.922, site 3 at its new place 1.017 / 1.030 / 0.913. No
+    factor needs a correction. In single player afterwards the plates have stock's colour again.
+  - Known difference from stock: the glow under the mouse (`SpaceCenterBuilding.HighLightBuilding` sets a
+    block on the whole renderer) does not reach a coloured plate, since a block on a material slot replaces
+    the renderer's. The buildings glow as before. A block on the whole renderer is no way out: the first
+    hover would wipe the colour.
 
 ### 4.2 Order
 

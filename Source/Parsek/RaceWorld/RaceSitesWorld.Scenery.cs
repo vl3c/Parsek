@@ -23,7 +23,7 @@ namespace Parsek
                 GameObject copy = RaceScenery.Build(found, home, site);
                 copies.Add(copy);
                 // Unity copies no tint along, so the copy of a tinted space center starts without one.
-                TintGrass(copy, site);
+                LogTinted(copy, site, TintGrass(copy, site));
             }
             return null;
         }
