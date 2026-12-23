@@ -244,10 +244,11 @@ namespace Parsek
                 gameName = GameName(rules);
             if (rules == null || board == viewOf)
                 return;
-            viewOf = board;
             texts.Clear();
             view = board == null ? null
                 : RaceBoardPresentation.Build(board, rules, race.Session.Link.PlayerId, race.IsRivalShown);
+            // Last, so that a fault in it is seen in every frame and not as a race without a board.
+            viewOf = board;
         }
 
         /// <param name="rules">Null when the race's file did not read.</param>
