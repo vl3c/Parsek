@@ -507,7 +507,7 @@ Example: a committed flight recovers goo at UT 1000 (cap 3.9, stock paid 3). Aft
 | Strategy setup | strategy + activation | once per activation; a one-time exchanger is never switched on again (3.14) |
 | Strategy conversion leg | its cause row | follows its cause (step 7) |
 | Reputation | rides its source row | nominal stored, stock's curve re-run in the walk (section 8) |
-| Science lab payout | none; the lab's own data bounds it, on one timeline only | as recorded (known gap: a rewind restores the lab's data, so a payout of a visit that was not committed is paid again, see todo DESIGN-REVIEW-2026-12-23) |
+| Science lab payout | none; the lab's own data bounds it, on one timeline only | as recorded. A visit in which a lab paid science is never dropped as "nothing changed" (`SwitchSegmentNoOpClassifier`), so the payout has a saved flight behind it: a rewind holds the lab's ship until that flight's date and gives it back with the lab already emptied (known gap: a rewind restores the lab's data, so a payout made in a flight the player discarded, or with nothing recording, is paid again, see todo DESIGN-REVIEW-2026-12-23) |
 | Income with no ledger channel | reason + event UT | live-only (item 9): Parsek's own time travel keeps it; mission and mod income is counted once per reason and currency |
 | Seeds (`*Initial`) | not events | starting value |
 
