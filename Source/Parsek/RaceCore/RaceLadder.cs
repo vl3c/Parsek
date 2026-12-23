@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Parsek
@@ -20,21 +21,57 @@ namespace Parsek
         internal LadderMilestone(int points, params string[] stockIds)
         {
             Id = stockIds[0];
-            StockIds = System.Array.AsReadOnly(stockIds);
+            StockIds = Array.AsReadOnly(stockIds);
             Points = points;
         }
     }
 
     /// <summary>
-    /// The ladders this build can score a race by (design 7.9). A race keeps the ladder it was created
+    /// A ladder this build can score a race by (design 7.9). A race keeps the ladder it was created
     /// with, so a retune ships as a new table under a new id and never as an edit of a shipped one.
     /// </summary>
-    internal static class RaceLadder
+    internal sealed class RaceLadder
     {
+        private static readonly RaceLadder Standard1 = new RaceLadder(LadderStandard1.Rows);
+
+        /// <summary>In the order a board lists them.</summary>
+        internal readonly IReadOnlyList<LadderMilestone> Rows;
+
+        private readonly Dictionary<string, int> rowOf = new Dictionary<string, int>(StringComparer.Ordinal);
+
+        private RaceLadder(IReadOnlyList<LadderMilestone> rows)
+        {
+            Rows = rows;
+            for (int row = 0; row < rows.Count; row++)
+            {
+                foreach (string stockId in rows[row].StockIds)
+                    rowOf.Add(stockId, row);
+            }
+        }
+
         /// <summary>False for a race whose ladder a newer build brought.</summary>
         internal static bool IsKnown(string ladderId)
         {
-            return ladderId == RaceFormat.LadderStandard1;
+            return TryGet(ladderId, out _);
+        }
+
+        internal static bool TryGet(string ladderId, out RaceLadder ladder)
+        {
+            ladder = ladderId == RaceFormat.LadderStandard1 ? Standard1 : null;
+            return ladder != null;
+        }
+
+        /// <summary>The place in <see cref="Rows"/> of the row a stock milestone reaches; false for one outside the ladder.</summary>
+        internal bool TryGetRow(string stockId, out int row)
+        {
+            return rowOf.TryGetValue(stockId, out row);
+        }
+
+        /// <summary>The body in a stock milestone id; null for one that names none (<c>ReachedSpace</c>).</summary>
+        internal static string BodyOf(string stockId)
+        {
+            int end = stockId.IndexOf('/');
+            return end < 0 ? null : stockId.Substring(0, end);
         }
     }
 }

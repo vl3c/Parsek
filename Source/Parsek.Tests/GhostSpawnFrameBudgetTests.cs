@@ -168,7 +168,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void CountBuiltGhosts_LeavesOutTheStatesWithoutAMesh()
+        public void CountBuiltGhosts_LeavesOutTheStatesWithoutABuild()
         {
             var engine = new GhostPlaybackEngine(positioner: null);
             engine.ghostStates[0] = new GhostPlaybackState();
@@ -177,7 +177,8 @@ namespace Parsek.Tests
             {
                 new GhostPlaybackState { pendingVisualBuild = new PendingGhostVisualBuild() }, new GhostPlaybackState(),
             };
-            Assert.Equal(2, engine.CountBuiltGhosts());
+            Assert.Equal(2, engine.CountBuiltGhosts(andBuilding: true));
+            Assert.Equal(0, engine.CountBuiltGhosts(andBuilding: false));
         }
 
         [Fact]

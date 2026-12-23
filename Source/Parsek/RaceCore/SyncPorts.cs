@@ -32,6 +32,11 @@ namespace Parsek
         internal int UnsavedFiles;
         /// <summary>When each difference to the newest own standing was first seen, by the PC's clock.</summary>
         internal Dictionary<string, DateTime> FirstSeenUtc = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+        /// <summary>
+        /// As the last run worked it out: a flight runs no exchange and shows this one. Null before the
+        /// first run, and when the race's rules are not known.
+        /// </summary>
+        internal RaceBoard Board;
     }
 
     /// <summary>What one session of the exchange starts from.</summary>
@@ -40,6 +45,10 @@ namespace Parsek
         internal string PlayerId;
         /// <summary>The race's own format (its <c>race.cfg</c>), which it keeps for life; 0 when that file did not read.</summary>
         internal int RaceFormat;
+        /// <summary>The race's own file, which has its rules; null when it did not read. Without it there is no board.</summary>
+        internal RaceManifest Race;
+        /// <summary>The names of the bodies of the running game; null when they could not be read.</summary>
+        internal ICollection<string> KnownBodies;
         internal StandingLook Look;
         /// <summary>
         /// The digest of the last standing this PC wrote. Asked only when the own mirror holds no
@@ -74,6 +83,8 @@ namespace Parsek
         internal string Digest;
         /// <summary>One per rival. Empty until the import (R3E-18) fills it.</summary>
         internal readonly List<RivalStandingVerdict> Verdicts = new List<RivalStandingVerdict>();
+        /// <summary>Null when the race's file did not read or names a ladder of a newer build.</summary>
+        internal RaceBoard Board;
         /// <summary>The race's screen messages, for one poster to say.</summary>
         internal readonly List<string> Messages = new List<string>();
     }

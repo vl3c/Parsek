@@ -69,7 +69,7 @@ namespace Parsek.Tests
         /// <summary>The race log tags (plan OV-57): one plain tag per subsystem, never a nested
         /// form. A task that first logs under a new tag adds it here. In-game test files
         /// (<c>InGameTests/</c>) are tooling, not race files, and keep their own tags.</summary>
-        internal static readonly string[] RaceLogTags = { "Race", "RaceExport", "RaceLooks", "RaceSites", "RaceSync", "RivalLane", "RivalStore" };
+        internal static readonly string[] RaceLogTags = { "Race", "RaceBoard", "RaceExport", "RaceLooks", "RaceSites", "RaceSync", "RivalLane", "RivalStore" };
 
         /// <summary>The tag of the main menu window every session passes, a single-player one too. Not
         /// a race tag: a single-player log may hold it.</summary>
@@ -1845,6 +1845,8 @@ namespace Parsek.Tests
                 "the other half of the same reason; alone it would also freeze the main menu, where a race is created"),
             new RaceGateReader("Source/Parsek/UI/SettingsWindowUI.cs", "IsRaceActive",
                 "the Multiplayer section is there while the race is active; an inert save has nothing to set"),
+            new RaceGateReader("Source/Parsek/UI/SpaceRaceWindowUI.cs", "IsRaceActive",
+                "the Space Race window and its button are there while the race is active; an inert save has no board"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceLaunchHold.cs", "HasRaceMark",
                 "the held launch site option: the race fixed it, so it stays while Parsek is inert"),
             new RaceGateReader("Source/Parsek/Patches/RaceLaunchGuardPatch.cs", "HasRaceMark",

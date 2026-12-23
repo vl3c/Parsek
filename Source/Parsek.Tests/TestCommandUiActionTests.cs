@@ -221,7 +221,7 @@ namespace Parsek.Tests
             // for at all.
             Assert.Equal(
                 new[] { "main", "missions", "timeline", "kerbals", "logistics",
-                        "structure", "routehistory", "profile", "routetrim", "settings",
+                        "structure", "routehistory", "profile", "routetrim", "spacerace", "settings",
                         "spawncontrol",
                         "testrunner", "testrunnerglobal" },
                 TestCommandUiAction.Windows.Select(w => w.Name).ToArray());
@@ -317,6 +317,7 @@ namespace Parsek.Tests
                                  "contracts", "strategies", "facilities", "milestones", "tech" },
                 TabsOf("timeline"));
             Assert.Equal(new[] { "roster", "outcomes" }, TabsOf("kerbals"));
+            Assert.Equal(new[] { "milestones", "dates" }, TabsOf("spacerace"));
         }
 
         [Fact]

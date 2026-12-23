@@ -18,7 +18,7 @@ namespace Parsek
 
     /// <summary>
     /// What a player may change in a running race (multiplayer plan R1-18; design 7.2): where its shared
-    /// folder is, his name and his look. The Settings window and the automation seam come through here,
+    /// folder is, his name, his look and whose flights he sees. The Settings window and the automation seam come through here,
     /// so both are refused for the same reasons.
     ///
     /// <para>All of it is this PC's <c>local.cfg</c>. The shared folder gets a file only where one is
@@ -247,6 +247,27 @@ namespace Parsek
             else
                 ParsekLog.Info(Tag, "Look changed: name=" + (name == wasName ? "same" : "changed") + " look="
                     + wasLook.ToString(CultureInfo.InvariantCulture) + " to " + look.ToString(CultureInfo.InvariantCulture));
+            return reason == null;
+        }
+
+        /// <summary>Whether the local player sees a rival's flights. False with a reason, and nothing changed.</summary>
+        internal static bool TrySetShown(RaceSession session, string rivalId, bool shown, IRaceFolder own, out string reason)
+        {
+            if (!RaceFreeze.WritesAllowed(out reason))
+                reason = RaceSetupReasons.With(RaceSetupReasons.Frozen, reason);
+            else
+            {
+                RaceLocal local;
+                ConfigNode held;
+                reason = ReadLocal(session, own, out local, out held);
+                if (reason == null)
+                {
+                    local.Show = RaceShow.With(local.Show, rivalId, shown);
+                    reason = Store(session, own, local, held);
+                }
+            }
+            ParsekLog.Info(Tag, "Rival shown: player=" + rivalId + " shown=" + (shown ? "True" : "False")
+                + (reason != null ? " refused, reason=" + reason : ""));
             return reason == null;
         }
 

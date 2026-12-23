@@ -156,8 +156,8 @@ namespace Parsek
                 double lead = RivalLaneFrame.OpenLeadSeconds(TimeWarp.CurrentRate);
                 opens.Tick(store.Flights, ut, lead, isShown);
                 RivalLaneFrame.ComputeFlags(store.Flights, ut, lead, isShown, flags, verdicts);
-                int own = host.Engine != null ? host.Engine.CountBuiltGhosts() : 0;
-                int rivals = engine.CountBuiltGhosts();
+                int own = host.Engine != null ? host.Engine.CountBuiltGhosts(andBuilding: false) : 0;
+                int rivals = engine.CountBuiltGhosts(andBuilding: true);
                 room.Begin(own + rivals);
                 engine.UpdatePlayback(store.Flights, flags, new FrameContext
                 {

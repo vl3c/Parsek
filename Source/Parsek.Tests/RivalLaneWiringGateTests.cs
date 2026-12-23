@@ -78,6 +78,15 @@ namespace Parsek.Tests
             Assert.Contains("engine.IsGhostHeld = null;", Read(PolicyFile));
         }
 
+        [Fact]
+        public void TheRivalLane_AsksTheRoomBeforeAGhostIsBuilt()
+        {
+            string lane = Read(LaneFile);
+            Assert.Contains("engine.MayBuildGhost = slot => room.Take(", lane);
+            int begin = lane.IndexOf("room.Begin(own + rivals);", StringComparison.Ordinal);
+            Assert.True(begin >= 0 && begin < lane.IndexOf("engine.UpdatePlayback(", StringComparison.Ordinal));
+        }
+
         /// <summary>A file of the lane that the list does not know is found by its name.</summary>
         [Fact]
         public void EveryFileOfTheLane_IsInTheList()
