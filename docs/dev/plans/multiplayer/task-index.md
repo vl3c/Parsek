@@ -306,7 +306,7 @@ went.
 |---|---|---|---|---|---|---|---|---|---|
 | R3W-01 | Neutral skip reason for host-filtered entries | S | P2c-03 | - | - | - | no | - | merged #3412 |
 | R3W-02 | `RivalFlight` value type | S | P2c-01, P12-01 | - | - | - | in-game | - | merged #3406 |
-| R3W-03 | Header loader from the tree file | S | R3W-02, R3E-01 | - | - | - | in-game | - | 2 (being built) |
+| R3W-03 | Header loader from the tree file | S | R3W-02, R3E-01 | - | - | - | in-game | - | 0 (in review) |
 | R3W-04 | Payload loader and the flattening of relati... | M | R3W-02, P6-05, R3E-30 | - | S10a, S10b (measure the drift bound; built without them) | - | in-game | - | merged #3470 |
 | R3W-05 | `RivalStore` | M | R3W-03, R3E-04, T-16 | - | - | - | in-game | - | 5 |
 | R3W-06 | `RivalPlaybackPolicy` | S | P2c-03, R3W-02 | - | - | - | in-game | - | merged #3446 |
@@ -714,7 +714,7 @@ the third step of the chain is being built already. One agent per track, tasks i
 | Gate and setup (the critical chain) | R1-10, R1-11, R1-12 (in review); R1-14 (being built) | R1-23, then T-13; R1-19, R1-15, R1-17 | R1-08, R1-10 and R1-11 ride T-13 | `RaceCore/`, `ParsekRaceScenario.cs`, `ParsekRaceBoot.cs`, `RaceGate.cs` |
 | Export (the critical chain) | R3E-01 with R3E-02 (in review); R3E-03, R3E-26 (being built) | R3E-04 | no | `RaceSync.cs`, the standing codec |
 | Exchange facts | - | R3E-06, then R3E-08, R3E-13 | R3E-08 and R3E-13 one batch each | `Config/FactCapture.cs`, `FlightRecorder.ToolUse.cs` |
-| Rival lane | R3W-03 (being built) | - | `RaceRivalLane`, owed for R3W-06 and R3W-07 too | `RaceWorld/` |
+| Rival lane | R3W-03 (being built) | - | no | `RaceWorld/` |
 | Engine and lane | P2b-09 with P2b-10 (in review) | - | the eleven lanes owed after P2b-08, then the 18 and three | the engine constructor, the positioner, `ParsekFlight.cs` |
 | Board | R4-01 with R4-02 (being built) | R4-04 after R3E-18 | no | `RaceCore/RaceCalendar.cs`, the ladder table |
 | Sites | R2-01 (in review) | R2-03, then R2-04, R2-02, R2-08 | each on RACE-9 once it exists, by hand before | `ParsekRaceBoot.cs`, `RaceWorld/` sites |
@@ -777,7 +777,7 @@ single-player half on RACE-20 (T-44).
 
 | Wave | Tasks |
 |---|---|
-| owed by merged tasks | R3W-06, R3W-07 (`RaceRivalLane`) |
+| owed by merged tasks | none |
 | 0 | R2-01, R3W-04 |
 | 1 | R1-19, R2-02, R2-03, R2-08, R3E-08, R3E-13, R3W-21 |
 | 2 | R1-20, R1-21, R2-04, R3W-03 |
@@ -1185,7 +1185,7 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | P2b-09 | The catalog moves onto the lane | 0 |
 | P2b-10 | The lane owns its resets | 0 |
 | R3W-04 | Payload loader and the flattening of relati... | merged #3470 |
-| R3W-03 | Header loader from the tree file | 2 |
+| R3W-03 | Header loader from the tree file | 0 (in review) |
 | T-12 | Seam action `RaceCommand action=set-folder`... | 2 |
 | T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | 3 |
 | T-21 | Race evaluator, part 2: structure facets an... | 4 |
