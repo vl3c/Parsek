@@ -80,6 +80,8 @@ Not released yet.
   the look you picked, fairings, propellers, wheels and nozzles. (PART-PACK-SUPPORT)
 - **Airbrakes and flaps already open when a recording starts open the right way in replays,**
   and a part with two flaps moves both. (PART-PACK-SUPPORT)
+- **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
+  a map comes back on the date you scanned it. (SCANSAT-SCANNERS-AND-MAPS)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
 - **A ship you undocked next to yours no longer jumps about near sea level in the replay** after

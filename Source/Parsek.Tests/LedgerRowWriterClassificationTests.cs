@@ -41,6 +41,8 @@ namespace Parsek.Tests
                 ["GameActions/LedgerOrchestrator.Commit.cs::FileRecordingCommitRows"] = new[] { Stock },
                 // KSC spending (part purchase, facility, hire): stock already charged it.
                 ["GameActions/LedgerOrchestrator.LiveEvents.cs::TryAddKscSpendingAction"] = new[] { Stock },
+                // Another mod's own progress (moves no pool); the mod already holds it.
+                ["GameActions/LedgerOrchestrator.LiveEvents.cs::AddUnownedModProgressRow"] = new[] { Stock },
                 // A strategy currency exchange stock already made.
                 ["GameActions/LedgerOrchestrator.LiveEvents.cs::OnStrategyCurrencyConversion"] = new[] { Stock },
                 // Income under a reason no channel converts (cheat menu, a mission, a mod's own

@@ -200,6 +200,11 @@ namespace Parsek
                             ? "unknown"
                             : action.MilestoneRecordReach.ToString("R", System.Globalization.CultureInfo.InvariantCulture));
 
+                case GameActionType.ModProgress:
+                    return string.IsNullOrEmpty(action.ModLabel)
+                        ? "Mod progress: " + (action.ModId ?? "unknown") + " " + (action.ModSubject ?? "unknown")
+                        : action.ModLabel;
+
                 case GameActionType.ResourceScanUnlocked:
                     return string.IsNullOrEmpty(action.ScanBiomeName)
                         ? "Resource scan: " + (action.ScanBodyName ?? "unknown")
@@ -549,6 +554,7 @@ namespace Parsek
                 case GameActionType.ReputationEarning:
                 case GameActionType.MilestoneAchievement:
                 case GameActionType.ResourceScanUnlocked:
+                case GameActionType.ModProgress:
                 case GameActionType.ContractComplete:
                 case GameActionType.ContractParameterComplete:
                 case GameActionType.KerbalRescue:

@@ -33,7 +33,9 @@ ClickThroughBlocker or ToolbarControl keeps `Parsek.dll` from loading at all, so
 report it.
 
 ## Any mod with its own saved state (rewind scope)
-A rewind or Re-Fly restores stock state only. Four limits follow from that, stated for the
+A rewind or Re-Fly restores stock state only, except for a mod with an adapter: SCANsat's maps come
+back on their dates (`ModProgressKeeper`, `IModProgressAdapter`; design
+`docs/parsek-game-actions-and-resources-recorder-design.md` 3.16). For every other mod four limits follow from that, stated for the
 player in the user guide ("Other Mods and Rewinds"); none is fixable inside Parsek (replay-theory
 audit 2026-11-04, tensions T3-T5, `docs/dev/research/replay-theory-audit-2026-11-04.md`):
 
@@ -363,6 +365,28 @@ Surfaces. Each `ModuleAeroSurface` / `ModuleControlSurface` of a part has its ow
 Known gaps. The lamps of OPT's reactors light with the reactor but do not pulse while it runs (`activeAnimationName`). A part has one shroud state, so of the two heat shields of `bluedog_Pioneer_Probe` only the first leaves. On a part whose stock panel does have a clip only the panel is recorded (`bluedog_LTV`: not its drill, doors and lamps). A recording of the two Mariner 3 cameras made before this support shows the aperture open. A repaint, a mesh change or a tank that fills during a recording is not followed: the snapshot's look stays. A windmilling propeller, one driven by thrust (`thrustRPM`) and the drag of a bladed rotor on its run-down are not modelled. A part with an adjustable fairing and scuppers (`VanguardFairing_SAF`) records the fairing only. Bluedog's data-removal clip, `ModuleBdbAccelAnimation` (2 parts), `ModuleTundraSoot` (5) and Firespitter's rotor tilt, air brakes, turning parts and the moving surfaces of its own wings (`FSwing`; the slats of `FS_fighterJetWing` come out below 90 m/s) are not followed.
 
 **Status:** xUnit-proven (`PartPackModuleTests`, both recorders over stand-in modules). In-game cells `PartPacks` (8, FLIGHT, each over every loaded part that carries its modules) and lanes PP-30 to PP-35 on the installs `modded-planes`, `modded-rockets` and `modded-bluedog`: STATUS-PENDING.
+
+## SCANsat - scanners that unfold and maps that follow the timeline
+Todos SCANSAT-SCANNERS-AND-MAPS and MOD-PROGRESS-RETURNS-ON-ITS-DATE, version 22.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. It needs ModuleManager and KSPTextureLoader 1.0.36 or newer; with an older one KSP does not load SCANsat at all. CKAN lists its licence as restricted and some models are all rights reserved: nothing of it is committed here.
+
+**Scanners.** Sixteen parts carry the module `SCANsat` with a clip (13 play one named `Deploy`, three older ones their own). The row in `ModPartModuleTable` is `startMarked` and `clipSpeedIsState`: the state is the direction the clip was last sent, falling back to `scanning` before anything played. `scanning` alone is wrong, because SCANsat clears it when the power runs out, leaves the dish out and tries again 30 physics frames later. A module without a clip is skipped. The resource scanners (`ModuleSCANresourceScanner`) do not move.
+
+**Maps.** SCANsat keeps, per body, a 360 x 180 grid with one bit per scanner type (1 to 256); scanning only sets bits, its reset button clears them. `ScanSatProgressAdapter` reads the grids by reflection and files the new cells of one type on one body as one `ModProgress` row, packed.
+- A row waits until a type gained 4 % of a body, so an active scan does not write a row per poll. A save, a scene change and a rewind file what is left at once.
+- Writing is add-only and marks the map for a redraw. A row can arrive one poll late, never early.
+- A reset with SCANsat's own button is filed too, dated: the map stays empty after it, and a rewind to before the reset shows the map again until the clock reaches it.
+- Maps a save already holds when Parsek first reads them are filed at that moment.
+- Rows are never joined together. A full map of one type on one body is at most 25 rows.
+- Discarding a flight at the merge question keeps its map, because the world is kept too; an undone Re-Fly that loads its rewind point loses it.
+- A row belongs to no flight: a satellite scans while the player is elsewhere, and SCANsat does not say which vessel found a cell. A Re-Fly of the scanner's launch therefore keeps the map.
+
+**A satellite Parsek spawns.** SCANsat learns of a scanner when its vessel loads. A recorded satellite that spawns at the end of its recording away from the player never does, so Parsek registers its running scanners (`RegisterRunningScanners`), and it goes on mapping. A replaying ghost never scans.
+
+**Looks.** 27 stowed cases photographed 2026-12-23 (`2026-12-23_0116`): shapes are exact on all; the altimetry sensor (`SCANsat.Scanner`) shades its small folded arm slightly differently on the replay, as does the bottom of `SCANsat.Scanner2`. No action (owner ruling 2026-11-30: similar is enough).
+
+If a new SCANsat version renames what Parsek reads, Parsek says so once in the log and leaves the maps alone.
+
+**Status:** xUnit-proven (`ScanSatTests`, `ModProgressTests`). In-game cells `ScanSatParts` (3, FLIGHT) and `ScanSatMaps` (1), each skips without the mod; lanes PP-46 and SCN-1 on the `modded-parts` install (green 2026-12-23: `2026-12-23_0134`, `2026-12-23_0138`).
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.

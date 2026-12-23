@@ -85,6 +85,10 @@ namespace Parsek
         /// <summary>Start-marked rows: the module plays a clip no other module of the part plays, so it
         /// owns its row. False: every such module of the part plays one shared clip.</summary>
         internal bool ownClip;
+        /// <summary>Own-clip rows: where the clip was last sent is the state, not the flag, which the
+        /// module also clears without moving anything (<see cref="SentClipState"/>). A module of
+        /// the row that names no clip has no deploy state at all.</summary>
+        internal bool clipSpeedIsState;
         /// <summary>Deploy rows: the config field with the clip's animation layer. Null for layer 0.</summary>
         internal string layerField;
         /// <summary>Deploy rows: the config field with the clip's playing speed. Null for 1.</summary>
@@ -157,6 +161,13 @@ namespace Parsek
         /// </summary>
         internal static ModPartStateRead SharedClipState(bool anyFlagOn, float? clipSpeed)
             => anyFlagOn && !(clipSpeed < 0f) ? ModPartStateRead.On : ModPartStateRead.Off;
+
+        /// <summary>
+        /// Pure: the state of a clip whose module sends it out and back at a speed of its own sign
+        /// and parks it at speed 0 when it loads stowed. An unreadable speed leaves the flag.
+        /// </summary>
+        internal static ModPartStateRead SentClipState(ModPartStateRead flag, float? clipSpeed)
+            => !clipSpeed.HasValue ? flag : clipSpeed > 0f ? ModPartStateRead.On : ModPartStateRead.Off;
 
         /// <summary>
         /// Pure: the state of a saved MODULE node of this module. A shroud whose
@@ -292,6 +303,7 @@ namespace Parsek
         internal const string AdjustableFairingModuleName = "ModuleSimpleAdjustableFairing";
         internal const string FirespitterEngineModuleName = "FSengine";
         internal const string FirespitterRotorModuleName = "FSengineBladed";
+        internal const string ScanSatModuleName = "SCANsat";
 
         internal static readonly ModPartModuleRow[] Rows =
         {
@@ -413,6 +425,15 @@ namespace Parsek
             // at the press. The light goes out by itself when the module folds.
             PlanetaryBaseRow(PlanetaryModuleName),
             PlanetaryBaseRow(PlanetaryLightModuleName),
+            // SCANsat's scanners. A scanner that runs out of charge clears "scanning" with its dish
+            // still out, and sets it again a few ticks later (SCANsat 22.3, SCANsat.OnFixedUpdate),
+            // so the dish goes by its clip. SCANsat's resource scanner module has no
+            // clip and is no concern of this row.
+            new ModPartModuleRow
+            {
+                moduleName = ScanSatModuleName, family = ModPartStateFamily.Deploy, stateField = "scanning",
+                clipField = "animationName", startMarked = true, ownClip = true, clipSpeedIsState = true,
+            },
             // SystemHeat's radiator glow. The same animator paints fuel lights on other parts,
             // hence the required module.
             new ModPartModuleRow

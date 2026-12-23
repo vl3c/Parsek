@@ -1078,7 +1078,21 @@ namespace Parsek
             return seed != null && seed.Captured ? seed.RecordPaidCounts : null;
         }
 
-        private static ICollection<string> ResolveSuppressedRecordingIds()
+        /// <summary>The live clock while it can be trusted (<see cref="ResolveClockUT"/>), else NaN.</summary>
+        internal static double ResolveTrustedLiveClockUT(Func<double> liveClockUT)
+        {
+            return ResolveClockUT(null, ParsekScenario.IsOnLoadInProgress,
+                RecordingStore.RewindUTAdjustmentPending, liveClockUT);
+        }
+
+        /// <summary>The id of the Re-Fly session being flown; null outside one.</summary>
+        internal static string ActiveReFlySessionId()
+        {
+            var scenario = ParsekScenario.Instance;
+            return ReferenceEquals(null, scenario) ? null : scenario.ActiveReFlySessionMarker?.SessionId;
+        }
+
+        internal static ICollection<string> ResolveSuppressedRecordingIds()
         {
             var seam = SuppressedRecordingIdsProviderForTesting;
             if (seam != null)

@@ -66,7 +66,7 @@ Downloads are CKAN lifetime totals (section 6).
 | 6 | Spaceplane and rocket part packs (Mk2 and Mk3 Expansion, OPT, AirplanePlus, Mk IV, Bluedog Design Bureau, Tantares, SpaceY, Tundra) | 0.23M to 0.51M each | Probably fine: stock modules plus B9 and Waterfall; to measure | Small, measure only |
 | 7 | Kerbal Planetary Base Systems | 0.95M | DONE, flown 2026-12-22, lanes PP-28 and PP-29 (modules fold out and light up, garage models and doors, corridor arms) | Medium |
 | 8 | Waterfall-style engine plumes on replays | Waterfall 1.36M, Stock Waterfall Effects 0.44M | A replayed engine shows its original particle plume, not the Waterfall plume the real engine shows | Large; covers every Waterfall user |
-| 9 | SCANsat | 1.45M | Scanners never deploy on replays; map coverage does not follow rewinds | Small for the scanners; large for maps, needs an owner ruling |
+| 9 | SCANsat | 1.45M | Built and flown green 2026-12-23 (scanners unfold on replays; after a rewind each part of a map returns on the date it was scanned) | Small for the scanners; large for the maps |
 | 10 | Infernal Robotics Next | 0.52M (+0.37M legacy) | Servos stand still on replays; low because stock robotics already replay | Medium |
 | 11 | Skin, mesh and recolour switchers: Textures Unlimited, Firespitter switches, Interstellar Fuel Switch meshes, B9 texture subtypes | 0.94M / 1.77M / 1.34M / - (mostly as dependencies) | Replays draw the default colour or model variant | Small for B9, medium each for the rest, large for Textures Unlimited |
 | 12 | Procedural Parts, Procedural Fairings, B9 Procedural Wings | 1.09M / 1.20M / 0.49M | Replays draw the part's default shape, not the tank, fairing or wing the player built | Medium to hard each; only if players ask |
@@ -120,9 +120,11 @@ across a rewind; `ContractConfiguratorPatches.cs` has the hooks, never flown) an
    plume. Matching the real Waterfall look means building Waterfall's engine effects on
    replays, driven by the recorded throttle. It helps every Waterfall install, stock engines
    with Stock Waterfall Effects included, not only Near Future.
-9. SCANsat. The scanner deploy animations are small. SCANsat keeps its maps in its own save
-   data, which a rewind brings back to the rewind point, and replays do not scan; keeping maps
-   in step with the timeline needs an owner ruling before any build.
+9. SCANsat. Built 2026-12-23 (todos SCANSAT-SCANNERS-AND-MAPS, MOD-PROGRESS-RETURNS-ON-ITS-DATE).
+   The scanners are one row of `ModPartModuleTable`. SCANsat keeps its maps in its own save data,
+   which a rewind brings back to the rewind point; Parsek files what a scan adds as timeline rows
+   and gives each back on its date (`GameActions/ScanSatProgress.cs`). The rule is the owner's
+   resource scan rule of 2026-10-06 applied to maps; his word on it is still owed.
 10. Infernal Robotics Next. A new recorded state for its servos, mirroring the stock robotics
     recording (`PartStatePoller.PollRobotics`), so replayed arms and hinges move.
 11. Skin, mesh and recolour switchers. The parity sweep already tags these modules as not
