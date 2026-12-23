@@ -64,6 +64,7 @@ namespace Parsek.Tests
             Assert.Equal(new[]
             {
                 "GhostVisualBuilder::AddPartVisuals",
+                "GhostVisualBuilder::CloneEvaPack",
                 "GhostVisualBuilder::CloneSkinnedMeshRenderers",
                 "GhostVisualBuilder::MirrorRealChuteLibraryRenderers",
                 "GhostVisualBuilder::TryBuildParachuteInfo",

@@ -33,7 +33,7 @@ namespace Parsek
         /// <summary>Stock's difficulty panel did not open once: its four presets stand on the page instead.</summary>
         private bool presetsOnly;
         /// <summary>What a check or a create said last; an empty line keeps its place on the page.</summary>
-        private string createAnswer = " ";
+        internal string createAnswer = " ";
 
         private void StartCreateForm()
         {
@@ -107,7 +107,7 @@ namespace Parsek
                 WhiteLabel(RaceSetupText.UnscoredPlay),
                 WhiteLabel(RaceSetupText.DaysOf(calendar) + ", as your KSP is set. Only your own name, color and suit can change after you press Create."),
                 WhiteLabel(() => createAnswer),
-                BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Create", CreateNow)),
+                BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Create", () => CreateNow(null))),
             };
         }
 
@@ -133,20 +133,29 @@ namespace Parsek
             Press(RaceSetupAct.Next);
         }
 
-        private void CreateNow()
+        /// <param name="accepted">The warning the player has answered with Continue; null from the page.</param>
+        private void CreateNow(string accepted)
         {
             RaceCreateRequest request;
-            string problem, reason;
+            string problem, reason, warning = null;
             if (create.TryRequest(out request, out problem))
             {
-                if (host.Create(request, mode, difficulty, out reason))
+                if (host.Create(request, mode, difficulty, text => (warning = text) == accepted, out reason))
                 {
                     Press(RaceSetupAct.Started);
+                    return;
+                }
+                if (reason == RaceSetupReasons.ContentNotConfirmed)
+                {
+                    createAnswer = " ";
+                    AskUnscored(warning, () => CreateNow(warning));
                     return;
                 }
                 problem = RaceSetupText.ForReason(reason);
             }
             createAnswer = Problem(problem);
+            if (accepted != null)
+                ShowOrStock(Popup);
         }
 
         private DialogGUIToggle ModeToggle(Game.Modes choice)
@@ -329,7 +338,17 @@ namespace Parsek
                 // Names show as they are typed, and Escape closes the page without taking them back.
                 input.richText = false;
                 input.restoreOriginalTextOnEscape = false;
+                input.onValueChanged.AddListener(typed => ForgetAnswers());
             }
+        }
+
+        /// <summary>
+        /// An answer is about what stood in the fields when it was given, so it goes with the first
+        /// letter typed; the empty line keeps its place on the page.
+        /// </summary>
+        internal void ForgetAnswers()
+        {
+            createAnswer = joinAnswer = changeAnswer = " ";
         }
 
         private void ReadFields()

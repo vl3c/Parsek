@@ -49,7 +49,7 @@ namespace Parsek.InGameTests
             return r;
         }
 
-        [InGameTest(Category = "Periodicity", Scene = GameScenes.FLIGHT,
+        [InGameTest(Category = "LoopTailTurn", Scene = GameScenes.FLIGHT,
             Description = "A dropped stage of a turned looped landing is placed turned with the planet by the real flight positioner: over its recorded ground in Kerbin's live frame, attitude turned, distance query on the drawn place (REAIM-LANDING-DROPPED-STAGE-TURN)")]
         public void Reaim_LandingRider_PlacedTurnedWithThePlanet_OnKerbin()
         {

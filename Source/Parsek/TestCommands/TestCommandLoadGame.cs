@@ -103,17 +103,39 @@ namespace Parsek.TestCommands
         TrackingStation,
     }
 
+    /// <summary>The optional <c>allowLiveRecorder=</c> opt-in on <c>LoadGame</c>: which
+    /// running-recorder state the load means to abandon.</summary>
+    internal enum LiveRecorderOptIn
+    {
+        /// <summary>No arg: a running recorder refuses the load.</summary>
+        None,
+
+        /// <summary><c>refly</c>: a quickload during a live re-fly.</summary>
+        ReFly,
+
+        /// <summary><c>quickload</c>: the player's F9 during an ordinary recording.</summary>
+        Quickload,
+    }
+
     internal static class TestCommandLoadGame
     {
         /// <summary>Reject reason for a <c>scene</c> arg that is not one of the two
         /// accepted wire values.</summary>
         internal const string SceneArgInvalidReason = "scene-arg-invalid";
 
-        /// <summary>The ONE accepted <c>allowLiveRecorder=</c> wire value (RF-3/A1).</summary>
+        /// <summary><c>allowLiveRecorder=refly</c> (RF-3/A1): <see cref="LiveRecorderOptIn.ReFly"/>.</summary>
         internal const string AllowLiveRecorderReFlyValue = "refly";
 
-        /// <summary>Reject reason for an <c>allowLiveRecorder</c> arg that is not the one
-        /// accepted wire value.</summary>
+        /// <summary><c>allowLiveRecorder=quickload</c>: <see cref="LiveRecorderOptIn.Quickload"/>.</summary>
+        internal const string AllowLiveRecorderQuickloadValue = "quickload";
+
+        /// <summary>Reject reason for an <c>allowLiveRecorder=quickload</c> without
+        /// <c>playerLoad=true</c>: only the player's own load abandons a running recording.</summary>
+        internal const string AllowLiveRecorderNeedsPlayerLoadReason =
+            "allow-live-recorder-needs-player-load";
+
+        /// <summary>Reject reason for an <c>allowLiveRecorder</c> arg that is not one of the two
+        /// accepted wire values.</summary>
         internal const string AllowLiveRecorderArgInvalidReason = "allow-live-recorder-arg-invalid";
 
         /// <summary>
@@ -207,18 +229,37 @@ namespace Parsek.TestCommands
             return null;
         }
 
-        internal static bool TryParseAllowLiveRecorder(string raw, out bool allowReFly)
+        internal static bool TryParseAllowLiveRecorder(string raw, out LiveRecorderOptIn optIn)
         {
-            allowReFly = false;
+            optIn = LiveRecorderOptIn.None;
             if (raw == null)
                 return true;
             if (raw == AllowLiveRecorderReFlyValue)
             {
-                allowReFly = true;
+                optIn = LiveRecorderOptIn.ReFly;
+                return true;
+            }
+            if (raw == AllowLiveRecorderQuickloadValue)
+            {
+                optIn = LiveRecorderOptIn.Quickload;
                 return true;
             }
             return false;
         }
+
+        /// <summary>The refusal of a <c>quickload</c> opt-in on a load that is not the player's
+        /// (<see cref="AllowLiveRecorderNeedsPlayerLoadReason"/>), or null to proceed.</summary>
+        internal static string DecideLiveRecorderOptIn(LiveRecorderOptIn optIn, bool playerLoad) =>
+            optIn == LiveRecorderOptIn.Quickload && !playerLoad
+                ? AllowLiveRecorderNeedsPlayerLoadReason
+                : null;
+
+        /// <summary>Whether the opt-in admits a load over a running recorder. Each value names the
+        /// state it excuses, so neither admits the other's: <c>refly</c> only while a re-fly
+        /// session marker is live, <c>quickload</c> only while none is.</summary>
+        internal static bool AdmitsLiveRecorder(LiveRecorderOptIn optIn, bool reFlyMarkerLive) =>
+            optIn == LiveRecorderOptIn.ReFly ? reFlyMarkerLive
+                : optIn == LiveRecorderOptIn.Quickload && !reFlyMarkerLive;
 
         /// <summary>The optional <c>playerLoad=</c> arg (design-load-restores-the-save.md 4.1):
         /// the load is the PLAYER's load of a save file (F9, the pause-menu Load, the main-menu
@@ -288,6 +329,14 @@ namespace Parsek.TestCommands
             }
             return false;
         }
+
+        /// <summary>
+        /// Reject reason for a <c>unscoredConfirm=</c> that <see cref="TestCommandRaceSetup.TryParseUnscoredConfirm"/>
+        /// does not read: the answer to a race save's warning that its flights will not score. Only the
+        /// Space Center and Tracking Station routes ask it; the FLIGHT route does not go through
+        /// <c>Game.Start</c>, like stock's own quickload.
+        /// </summary>
+        internal const string UnscoredConfirmArgInvalidReason = "unscored-confirm-arg-invalid";
 
         /// <summary>Reject reason for a main-menu load of a save that a crashed rewatch left and that
         /// is not put back yet (design-mission-rewatch.md 6.4): the player's own Load is refused too.</summary>

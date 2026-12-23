@@ -1020,6 +1020,11 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     Station's delete in every save (`LedgerOrchestrator.OnRealVesselTerminated`, called from
     `ParsekScenario.OnVesselTerminated`), so this task records only destroyed vessels;
     `VesselEndCause.Deleted` stays unwritten.
+  - Already on main (2026-12-23, #3513): `GameActionType.VesselDestroyed` (47) is filed in every
+    save when a flight destroys a ship another committed recording left in the world. Its
+    `RecordingId` is the flight that did it; the lost ship is `LostRecordingId`. The facts read
+    that row too, and this task writes no `VesselEnded` row for a loss that already has one, so
+    what is left here is a loss main does not file.
   - Destroyed: `Patches/VesselEndCapturePatch.cs`, a Prefix on stock `Vessel.Die()` (the
     path that fires `onVesselDestroy` synchronously, `GhostMapPresence.cs:203`), because the
     destroy event also fires on scene unload and quit
@@ -1543,14 +1548,18 @@ made while it differs; a node bought while it differs marks the save from its da
 
 - **Change:**
   - Base capture (neutral names, 15.4). `FactCapture` gains `ContentTreeDiffers` and
-    `ChangedPartNames` (private setters) and `NoteContentDiffers(bool treeDiffers,
+    `ChangedPartNames` (private setters), `ContentPhysicsDiffers` and `ContentPlanetsDiffer`, and
+    `NoteContentDiffers(bool treeDiffers, bool physicsDiffers, bool planetsDiffer,
     IEnumerable<string> changedNames)`, which R1-08's race session build calls after R1-20's
     check, from `RaceSession.ContentDiff` (an edit to R1-08's file; empty in a race that
     refuses differences, since such a save never loads). R3E-07's `ToolKind` gains
     `ContentDiffers = 7` (additive; an older build keeps the unknown kind number and writes it
     back, R3E-07).
     `FlightRecorder.ToolUse.cs`: at record start, when `ContentTreeDiffers`,
-    `NoteToolUse(ContentDiffers, "tree", startUT)`; at record start and at each
+    `NoteToolUse(ContentDiffers, "tree", startUT)`, and the same with the detail `physics` or `planets`
+    when `RaceContentDiff.PhysicsDiffers` or `PlanetsDiffer` (R1-20) was noted: such a flight scores 0
+    like one under another tree, but research bought meanwhile is stock research, so neither ever
+    writes a save mark. At record start and at each
     `GameEvents.onVesselWasModified` of the recorded vessel, one
     `NoteToolUse(ContentDiffers, "part:<name>", ut)` per vessel part named in
     `ChangedPartNames` (the dot form, R1-22's rule). `GameStateRecorder.OnTechResearched`

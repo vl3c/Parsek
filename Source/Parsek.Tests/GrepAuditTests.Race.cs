@@ -1827,6 +1827,8 @@ namespace Parsek.Tests
                 "the log line of each scene request, and the space center sites the entered game wants: both hold while Parsek is inert"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceBoot.cs", "IsRaceActive",
                 "the same log line, which prints both answers; and the race session and the race-only facts, which live while the race is active"),
+            new RaceGateReader("Source/Parsek/Controllers/ParsekRaceContentGate.cs", "HasRaceMark",
+                "a load of the race that is loaded has been asked; what Parsek does in it is no matter"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekFlight.cs", "IsRaceActive",
                 "the frame's ghost spawn budget is shared with the rivals only while a race runs; the rivals themselves follow RaceRuntime.Current"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceScenario.cs", "HasRaceMark",
@@ -1849,6 +1851,8 @@ namespace Parsek.Tests
                 "the Space Race window and its button are there while the race is active; an inert save has no board"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceLaunchHold.cs", "HasRaceMark",
                 "the held launch site option: the race fixed it, so it stays while Parsek is inert"),
+            new RaceGateReader("Source/Parsek/Controllers/ParsekRaceDifficultyHold.cs", "HasRaceMark",
+                "the nine held progression settings, for the same reason"),
             new RaceGateReader("Source/Parsek/Patches/RaceLaunchGuardPatch.cs", "HasRaceMark",
                 "the launch rules, for the same reason"),
         };

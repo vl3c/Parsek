@@ -6,8 +6,8 @@ using KSP.UI.Screens;
 namespace Parsek.Patches
 {
     /// <summary>
-    /// Prevents dismissal of Parsek-managed kerbals (reserved, stand-ins, retired)
-    /// from the Astronaut Complex. Uses TargetMethod to resolve the ambiguous
+    /// Prevents dismissal of Parsek-managed kerbals (reserved, stand-ins) from the
+    /// Astronaut Complex; a retired stand-in whose flights are over may go. Uses TargetMethod to resolve the ambiguous
     /// KerbalRoster.Remove overloads (same pattern as GhostVesselSwitchPatch).
     /// </summary>
     [HarmonyPatch]
@@ -143,9 +143,11 @@ namespace Parsek.Patches
             // then, once, and a second firing before then would book a second row. An
             // applicant is not fired (stock's applicant expiry reaches KerbalRoster.Remove
             // for him, and a rewind to before his hire leaves him one), so it does not apply.
+            // Nor to an active stand-in, who fills his seat until then: he reads as one below.
             var index = CommittedFutureIndexCache.Current;
             if (index != null && index.AllEntries(CommittedFutureKind.KerbalDismissal, kerbalName).Count > 0
-                && !IsLiveApplicant(kerbalName))
+                && !IsLiveApplicant(kerbalName)
+                && kerbals?.FindActiveStandInOwner(kerbalName) == null)
             {
                 string pending = DescribePendingDismissal(index, kerbalName,
                     CommittedFutureIndexCache.CurrentUT(), ReservationExplanation.DefaultDateFormatter);
@@ -195,7 +197,8 @@ namespace Parsek.Patches
         {
             var index = CommittedFutureIndexCache.Current;
             if (index == null || index.AllEntries(CommittedFutureKind.KerbalDismissal, kerbalName).Count == 0
-                || IsLiveApplicant(kerbalName))
+                || IsLiveApplicant(kerbalName)
+                || LedgerOrchestrator.Kerbals?.FindActiveStandInOwner(kerbalName) != null)
                 return double.NaN;
             var entry = index.FirstFuture(CommittedFutureKind.KerbalDismissal, kerbalName,
                 CommittedFutureIndexCache.CurrentUT());
@@ -270,7 +273,8 @@ namespace Parsek.Patches
         /// the participle-first wording, naming the flight and its date when known.
         /// <c>ShouldBlockDismissal</c> refuses four kinds: a RESERVED kerbal (a committed
         /// flight holds him; normally <see cref="DescribeHeldKerbal"/> answers first), a
-        /// RETIRED stand-in (he flew a committed flight and his seat went back to its owner),
+        /// RETIRED stand-in one of whose committed flights still lies ahead, whose ship has
+        /// still to appear (his owner is lost, so his seat is closed), or who is aboard one,
         /// a chain STAND-IN (active, or displaced by an earlier one), and a returned owner a
         /// committed flight still names.
         /// </summary>
@@ -280,7 +284,9 @@ namespace Parsek.Patches
         {
             // A returned owner (his hold ended with his recovery) is no longer reserved,
             // retired or a stand-in, but a flight on timeline still names him.
-            if (kind == KerbalReservationKind.NotManaged && namedByCommittedFlight)
+            // The active stand-in is not one: the seat he covers answers, also when he flew.
+            if (kind == KerbalReservationKind.NotManaged && namedByCommittedFlight
+                && string.IsNullOrEmpty(facts.StandInOwner))
                 return ReservationExplanation.FlownDismissal(facts.FlightName, facts.FlightEndUT, formatDate);
             switch (kind)
             {
@@ -368,6 +374,15 @@ namespace Parsek.Patches
             if (ParsekGameModeGate.CheckInert("KerbalSackPatch.Prefix")) return true; // S9 game-mode gate
             if (ap == null) return true;
             return KerbalDismissalPatch.ShouldAllowDismissal(ap.name, "KerbalRoster.SackAvailable");
+        }
+
+        /// <summary>A stand-in the player dismisses leaves for good (design 9.4). Here every
+        /// listener has seen the dismissal, and the Astronaut Complex refills its applicant list
+        /// from the roster right after this call.</summary>
+        static void Postfix(KerbalRoster __instance, ProtoCrewMember ap)
+        {
+            if (ParsekGameModeGate.CheckInert("KerbalSackPatch.Postfix")) return; // S9 game-mode gate
+            LedgerOrchestrator.Kerbals?.RemoveIfDismissedStandIn(__instance, ap);
         }
     }
 

@@ -551,7 +551,7 @@ namespace Parsek.Tests.Generators
             return sb.ToString();
         }
 
-        private void WriteNode(StringBuilder sb, ConfigNode node, string nodeName, int indent)
+        internal static void WriteNode(StringBuilder sb, ConfigNode node, string nodeName, int indent)
         {
             string tabs = new string('\t', indent);
             sb.AppendLine($"{tabs}{nodeName}");

@@ -86,7 +86,7 @@ namespace Parsek.Tests
         #region RegeneratePartIdentities (#234)
 
         [Fact]
-        public void RegeneratePartIdentities_SinglePart_AllFieldsChanged()
+        public void RegeneratePartIdentities_SinglePart_AllFieldsChangedButTheLaunchNumber()
         {
             var snapshot = new ConfigNode("VESSEL");
             var part = snapshot.AddNode("PART");
@@ -101,13 +101,12 @@ namespace Parsek.Tests
                 snapshot,
                 generatePersistentId: () => nextPid++,
                 generateFlightId: () => nextUid++,
-                missionId: 9999,
-                launchId: 42);
+                missionId: 9999);
 
             Assert.Equal("5000", part.GetValue("persistentId"));
             Assert.Equal("6000", part.GetValue("uid"));
             Assert.Equal("9999", part.GetValue("mid"));
-            Assert.Equal("42", part.GetValue("launchID"));
+            Assert.Equal("1", part.GetValue("launchID"));
             Assert.Single(pidMap);
             Assert.Equal(5000u, pidMap[100u]);
         }
@@ -124,8 +123,7 @@ namespace Parsek.Tests
                 snapshot,
                 generatePersistentId: () => nextPid++,
                 generateFlightId: () => nextUid++,
-                missionId: 1111,
-                launchId: 5);
+                missionId: 1111);
 
             Assert.Equal(3, pidMap.Count);
 
@@ -137,11 +135,10 @@ namespace Parsek.Tests
             Assert.Equal("8001", parts[1].GetValue("uid"));
             Assert.Equal("8002", parts[2].GetValue("uid"));
 
-            // All parts share the same missionId and launchID
+            // All parts share the same missionId
             for (int i = 0; i < 3; i++)
             {
                 Assert.Equal("1111", parts[i].GetValue("mid"));
-                Assert.Equal("5", parts[i].GetValue("launchID"));
             }
         }
 
@@ -150,7 +147,7 @@ namespace Parsek.Tests
         {
             var snapshot = new ConfigNode("VESSEL");
             var pidMap = VesselSnapshotOps.RegeneratePartIdentities(
-                snapshot, () => 1u, () => 1u, 0, 0);
+                snapshot, () => 1u, () => 1u, 0);
             Assert.Empty(pidMap);
         }
 
@@ -158,7 +155,7 @@ namespace Parsek.Tests
         public void RegeneratePartIdentities_NullNode_EmptyDictionary()
         {
             var pidMap = VesselSnapshotOps.RegeneratePartIdentities(
-                null, () => 1u, () => 1u, 0, 0);
+                null, () => 1u, () => 1u, 0);
             Assert.Empty(pidMap);
         }
 
@@ -172,7 +169,7 @@ namespace Parsek.Tests
 
             uint nextPid = 9000;
             var pidMap = VesselSnapshotOps.RegeneratePartIdentities(
-                snapshot, () => nextPid++, () => 1u, 0, 0);
+                snapshot, () => nextPid++, () => 1u, 0);
 
             // Should still assign a new persistentId
             Assert.Equal("9000", part.GetValue("persistentId"));
@@ -193,7 +190,7 @@ namespace Parsek.Tests
 
             uint nextPid = 5000;
             var pidMap = VesselSnapshotOps.RegeneratePartIdentities(
-                snapshot, () => nextPid++, () => 1u, 0, 0);
+                snapshot, () => nextPid++, () => 1u, 0);
 
             Assert.Equal(2, pidMap.Count);
             Assert.Equal(5000u, pidMap[1000u]);

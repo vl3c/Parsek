@@ -480,6 +480,17 @@ namespace Parsek.Tests
             Assert.Equal(TestCommandLoadGame.PlayerLoadArgInvalidReason, r.Reason);
         }
 
+        [Theory]
+        [InlineData("unscoredConfirm=Continue")]
+        [InlineData("unscoredConfirm=yes")]
+        [InlineData("unscoredConfirm=")]
+        public void LoadGame_UnscoredConfirm_BadValue_Rejects_ArgInvalid(string argToken)
+        {
+            var r = TestCommandDispatcher.DecideDispatch(CmdArgs("LoadGame", argToken), MainMenu());
+            Assert.Equal(DispatchDecision.Reject, r.Decision);
+            Assert.Equal(TestCommandLoadGame.UnscoredConfirmArgInvalidReason, r.Reason);
+        }
+
         // ----- S4.4: RecordingState awaitRecorderLive=refly -----
         //
         // A named-condition wait: defer until a recorder AND a re-fly marker are live.
@@ -578,6 +589,58 @@ namespace Parsek.Tests
                 CmdArgs("RecordingState", "awaitRecorderLive=refly"), st);
             Assert.Equal(DispatchDecision.Defer, r.Decision);
             Assert.Equal(TestCommandRecordingState.ReFlyRecorderNotLiveDeferReason, r.Reason);
+        }
+
+        // ----- LoadGame allowLiveRecorder=quickload: the player's own F9 while a recording runs -----
+        //
+        // Each value names the state it excuses: `quickload` an ordinary recording and only on a
+        // player load, `refly` a live re-fly. Neither stands in for the other.
+
+        [Fact]
+        public void LoadGame_LiveRecorder_QuickloadOptIn_PlayerLoad_Executes()
+        {
+            var st = Flight();
+            st.Recording = true;
+            var r = TestCommandDispatcher.DecideDispatch(
+                CmdArgs("LoadGame", "allowLiveRecorder=quickload", "playerLoad=true"), st);
+            Assert.Equal(DispatchDecision.Execute, r.Decision);
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void LoadGame_QuickloadOptIn_WithoutPlayerLoad_RejectsInAnyState(bool recording)
+        {
+            var st = Flight();
+            st.Recording = recording;
+            var r = TestCommandDispatcher.DecideDispatch(
+                CmdArgs("LoadGame", "allowLiveRecorder=quickload"), st);
+            Assert.Equal(DispatchDecision.Reject, r.Decision);
+            Assert.Equal("allow-live-recorder-needs-player-load", r.Reason);
+        }
+
+        [Fact]
+        public void LoadGame_QuickloadOptIn_LiveReFly_StillRejects_RecordingActive()
+        {
+            var st = Flight();
+            st.Recording = true;
+            st.ActiveReFlyMarker = true;
+            var r = TestCommandDispatcher.DecideDispatch(
+                CmdArgs("LoadGame", "allowLiveRecorder=quickload", "playerLoad=true"), st);
+            Assert.Equal(DispatchDecision.Reject, r.Decision);
+            Assert.Equal("recording-active", r.Reason);
+        }
+
+        [Fact]
+        public void LoadGame_QuickloadOptIn_DoesNotRelaxLoadInFlight()
+        {
+            var st = Flight();
+            st.Recording = true;
+            st.LoadInFlight = true;
+            var r = TestCommandDispatcher.DecideDispatch(
+                CmdArgs("LoadGame", "allowLiveRecorder=quickload", "playerLoad=true"), st);
+            Assert.Equal(DispatchDecision.Reject, r.Decision);
+            Assert.Equal("load-in-flight", r.Reason);
         }
 
         [Fact]

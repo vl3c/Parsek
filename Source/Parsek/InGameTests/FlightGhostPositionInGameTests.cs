@@ -198,47 +198,20 @@ namespace Parsek.InGameTests
                     c.Unsupported++;
                     continue;
                 }
-                CelestialBody body = FindBody(sample.Body);
-                if (body == null)
+                switch (CompareRendered(state.ghost.transform.position, sample,
+                    state.bodyFixedShiftSeconds, frameSeconds, out RouteGhostPlacement.Verdict v))
                 {
-                    c.Unsupported++;
-                    continue;
+                    case SampleResult.NoBody: c.Unsupported++; continue;
+                    case SampleResult.Unresolved: c.Unresolved++; continue;
                 }
-
-                double expectedLon = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                    sample.Longitude, state.bodyFixedShiftSeconds, body);
-                Vector3d ghostWorld = state.ghost.transform.position;
-                double ghostLat = body.GetLatitude(ghostWorld);
-                double ghostLon = body.GetLongitude(ghostWorld);
-                double ghostAlt = body.GetAltitude(ghostWorld);
-                double horizontal = RouteGhostPlacement.GreatCircleMeters(
-                    sample.Latitude, expectedLon, ghostLat, ghostLon, body.Radius + sample.Altitude);
-                double maxAxis = System.Math.Max(System.Math.Abs(ghostWorld.x),
-                    System.Math.Max(System.Math.Abs(ghostWorld.y), System.Math.Abs(ghostWorld.z)));
-                double tol = RouteGhostPlacement.HorizontalToleranceMeters(
-                    InGameFixtureMath.SceneFloatGridToleranceMeters(maxAxis), sample.SpeedMps, frameSeconds);
-                if (!FlightGhostPosition.ToleranceResolves(tol, sample.SpeedMps))
-                {
-                    c.Unresolved++;
-                    continue;
-                }
-                double terrain = body.pqsController != null
-                    ? body.TerrainAltitude(sample.Latitude, expectedLon, true) : double.NaN;
-                RouteGhostPlacement.VerticalWindow(sample.Altitude, terrain, sample.Clearance,
-                    out double vMin, out double vMax);
-                double motion = FlightGhostPosition.FrameMotionMeters(sample.SpeedMps, frameSeconds);
-                vMin -= motion;
-                vMax += motion;
-                RouteGhostPlacement.Verdict v = RouteGhostPlacement.Compare(horizontal, tol, ghostAlt,
-                    vMin, vMax, sample.Altitude, 0.0);
 
                 c.Compared++;
-                bodies.Add(body.name);
+                bodies.Add(sample.Body);
                 string line = FlightGhostPosition.FormatSampleLine(kind, idx, rec.RecordingId,
-                    rec.VesselName, body.name, source, clock, ut, playbackUT, v);
-                if (!worstMetersByGhost.TryGetValue(idx, out double prevWorst) || horizontal > prevWorst)
+                    rec.VesselName, sample.Body, source, clock, ut, playbackUT, v);
+                if (!worstMetersByGhost.TryGetValue(idx, out double prevWorst) || v.HorizontalMeters > prevWorst)
                 {
-                    worstMetersByGhost[idx] = horizontal;
+                    worstMetersByGhost[idx] = v.HorizontalMeters;
                     worstByGhost[idx] = line;
                 }
                 if (v.Ok)
@@ -263,6 +236,47 @@ namespace Parsek.InGameTests
                 }
             }
             return ghosts.Count;
+        }
+
+        internal enum SampleResult
+        {
+            Compared = 0,
+            NoBody,
+            /// <summary>The float grid at that distance swallows a wrong placement.</summary>
+            Unresolved,
+        }
+
+        /// <summary>One rendered ghost root against its recorded body-fixed place (shared with
+        /// the Space Center cell, <see cref="KscGhostPositionInGameTests"/>).</summary>
+        internal static SampleResult CompareRendered(Vector3d ghostWorld,
+            RouteGhostPlacement.BodyFixedSample sample, double bodyFixedShiftSeconds,
+            double frameSeconds, out RouteGhostPlacement.Verdict v)
+        {
+            v = default(RouteGhostPlacement.Verdict);
+            CelestialBody body = FindBody(sample.Body);
+            if (body == null) return SampleResult.NoBody;
+
+            double expectedLon = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
+                sample.Longitude, bodyFixedShiftSeconds, body);
+            double ghostLat = body.GetLatitude(ghostWorld);
+            double ghostLon = body.GetLongitude(ghostWorld);
+            double ghostAlt = body.GetAltitude(ghostWorld);
+            double horizontal = RouteGhostPlacement.GreatCircleMeters(
+                sample.Latitude, expectedLon, ghostLat, ghostLon, body.Radius + sample.Altitude);
+            double maxAxis = System.Math.Max(System.Math.Abs(ghostWorld.x),
+                System.Math.Max(System.Math.Abs(ghostWorld.y), System.Math.Abs(ghostWorld.z)));
+            double tol = RouteGhostPlacement.HorizontalToleranceMeters(
+                InGameFixtureMath.SceneFloatGridToleranceMeters(maxAxis), sample.SpeedMps, frameSeconds);
+            if (!FlightGhostPosition.ToleranceResolves(tol, sample.SpeedMps))
+                return SampleResult.Unresolved;
+            double terrain = body.pqsController != null
+                ? body.TerrainAltitude(sample.Latitude, expectedLon, true) : double.NaN;
+            RouteGhostPlacement.VerticalWindow(sample.Altitude, terrain, sample.Clearance,
+                out double vMin, out double vMax);
+            double motion = FlightGhostPosition.FrameMotionMeters(sample.SpeedMps, frameSeconds);
+            v = RouteGhostPlacement.Compare(horizontal, tol, ghostAlt,
+                vMin - motion, vMax + motion, sample.Altitude, 0.0);
+            return SampleResult.Compared;
         }
 
         /// <summary>

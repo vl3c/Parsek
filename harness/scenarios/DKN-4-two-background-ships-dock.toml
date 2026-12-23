@@ -1,0 +1,134 @@
+schema = 1
+id = "DKN-4-two-background-ships-dock"
+tier = "operator"
+# =====================================================================================
+# DKN-4: TWO SHIPS OF ONE FLIGHT DOCK WITH EACH OTHER WHILE THE PLAYER FLIES A THIRD (todo
+# BACKGROUND-SHIP-ABSORBED-KEEPS-NO-ENDING). Flown 2026-12-23_0051 without the fix: the one
+# missing line was the Docked ending. PASS with the fix 2026-12-23 (`_0633`).
+#
+# WHAT IT GUARDS: at a dock stock removes the absorbed ship with `DestroyImmediate`, which no
+# Parsek handler hears. `BackgroundRecorder.NoteMemberDock` notes the couple before the merge
+# and the next Update ends both ships' recordings Docked, with a Dock branch point and one
+# merged child recorded on in the background.
+#
+# HOST: `dkn-drift-dock-lko`, DKN-2's, save UT 355.83. `DKN Tug` (2710524000, a Probe) drifts
+# onto `DKN Station` (2710523000, a Ship) and the ports meet at about UT 405, so stock keeps
+# the station and absorbs the tug. `DKN Watcher` (2710522000) is active, 100 m off.
+#
+# WHAT DKN-2 DOES NOT DO: there the station and the tug are outside the flight. Here the
+# mission (`dkn4_background_dock`) switches to each as `]` does and rolls it a little; the
+# post-switch watch takes each into the live tree as a `Launch` child of the ship the player
+# left. The ports lie on the roll axis, so the roll leaves the approach alone. Then it goes
+# back to the watcher, checks through the seam that both are background members, and waits.
+# The tug goes last: it is then the leaf of the tree, the piece whose ending is guessed.
+#
+# READING A RED.
+#   - MISSION-ASSERT-FAIL "docked too early": the setup took longer than the drift. Nothing
+#     about Parsek; read the marks and shorten the seam steps before the mission.
+#   - No `Background tree merge created`: `Member dock not branched` names the reason.
+#   - Not flown here: the same dock at a scene exit or a save in its frame, a ship outside the
+#     flight on one side, and the rewind after which no second tug may appear (an ended Docked
+#     parent never spawns). `BackgroundMemberDockTests` covers all four.
+#
+# FAST-LANE CHECKLIST: (1) DKN-2's host, another flight: DKN-2 must keep both ships outside
+# the tree; (2) no idle waits but the drift itself; (3) about 60 s of 1x, all of it the
+# drift; (4) to (5) no burn, no coast; (6) the mission fails at once when the dock comes
+# before the setup is done, and there is no retry (deterministic); (7) count 4..5 until a
+# flight measures it (watcher, station, tug and the merged ship); (8) about 3 min of wall
+# expected; (9) flight_efficiency.py owed.
+# =====================================================================================
+description = "DKN-4: the player records a watcher, takes a station and a drifting tug into the same flight by switching to each, returns to the watcher, and the two background ships dock with nobody flying them; both recordings must end Docked and one recording of the joined ship must go on."
+instanceProfile = "stock-minimal"
+tags = ["dock", "background-dock", "bg-member", "DKN-4"]
+
+[fixture]
+saveTemplate = "fixtures/saves/dkn-drift-dock-lko"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "autopilot"
+mission = "dkn4_background_dock"
+
+# `steps` MUST stay in the [driver] table, ABOVE the [driver.missionParams] header.
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                          expect = "OK", budget = 180 },
+  { cmd = "MissionMark",    args = { label = "dkn4-watcher" },                       expect = "OK" },
+  { phase = "mission",      expect = "MISSION-OK", budget = 300 },
+  { cmd = "MissionMark",    args = { label = "dkn4-joined" },                        expect = "OK" },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "CommitTree",                                                              expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop it (RC-6).
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "dkn4-committed-${c0.count}" },         expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[driver.missionParams]
+watcherVesselName    = "DKN Watcher"
+memberVesselNames    = "DKN Station|DKN Tug"
+# An OKTO's wheels turn these ships fast: 0.05 for a second is tens of degrees, well past
+# the watch's 3 degrees.
+rollInput            = 0.05
+rollSeconds          = 1.0
+settleSeconds        = 1.5
+switchTimeoutSeconds = 10
+dockTimeoutSeconds   = 90
+afterDockSeconds     = 5
+
+[dimensionsCovered]
+# auto-record-first-mod-switch <- the two `Post-switch trigger accepted` lines below
+D1  = ["auto-record-first-mod-switch"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 4, max = 5 }
+
+[expectations.recordings.structure]
+# REPORT-ONLY until the windows are read off a flight. The tug is part of the station.
+gating         = false
+trees          = { min = 1, max = 1 }
+vesselNames    = { "DKN Tug" = { min = 0, max = 0 }, "DKN Station" = { min = 1, max = 1 }, "DKN Watcher" = { min = 1, max = 1 } }
+recordingNames = { "DKN Watcher" = { min = 1, max = 2 }, "DKN Station" = { min = 2, max = 3 }, "DKN Tug" = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  # THE CASE: both ships were taken into the watcher's flight, both were background members
+  # with the watcher in focus, and only then did they dock.
+  "MISSIONMARK label=dkn4-watcher [\\s\\S]*Post-switch trigger accepted: vessel='DKN Station' pid=2710523000 trigger=[A-Za-z]+ decision=StartFreshRecording[\\s\\S]*Post-switch trigger accepted: vessel='DKN Tug' pid=2710524000 trigger=[A-Za-z]+ decision=StartFreshRecording[\\s\\S]*listhandles kind=active count=[23] truncated=false[\\s\\S]*OnPartCouple producer classified: kind=[A-Za-z]+ fromPart=dockingPort3 toPart=dockingPort3 involvesEva=False[\\s\\S]*MISSIONMARK label=dkn4-joined ",
+  "committree committed=true",
+  # THE FIX: one Dock branch point with the station and the tug as parents, both of which end
+  # Docked, and the joined ship's recording, still in orbit at the commit.
+  "Member dock noted: kind=BothMembers absorbedPid=2710524000 rec=[0-9a-f]+ survivorPid=2710523000 rec=[0-9a-f]+ partnerStamp=2710524000 ",
+  "(?s)Background tree merge created: type=Dock kind=BothMembers bp=[0-9a-f]+ parents=\\[([0-9a-f]+),[0-9a-f]+\\] child=[0-9a-f]+ pid=2710523000 name='DKN Station' target=2710524000 .*?CommitTreeFlight terminal: rec=\\1 terminalState=Docked ",
+  "(?s)Background tree merge created: type=Dock kind=BothMembers bp=[0-9a-f]+ parents=\\[[0-9a-f]+,([0-9a-f]+)\\] .*?CommitTreeFlight terminal: rec=\\1 terminalState=Docked ",
+  "(?s)Background tree merge created: type=Dock kind=BothMembers .*? child=([0-9a-f]+) .*?CommitTreeFlight terminal: rec=\\1 terminalState=Orbiting ",
+  "MISSIONMARK label=dkn4-committed-[45] ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The recorded ship is part of neither side.
+  "dock merge pending ",
+  "Member dock not branched",
+]
+
+[runtime]
+# LoadGame 300, the start 180, the mission 300, the commit and the save 120 each, and the
+# synchronous steps' own allowance.
+budgetSeconds = 3000
+
+[retry]
+policy = "none"

@@ -304,6 +304,7 @@ namespace Parsek.Tests
             "Parsek.Patches.DockingNodeUndockIntentPatch.Prefix",
             "Parsek.Patches.KerbalDismissalPatch.Prefix",
             "Parsek.Patches.KerbalHirePatch.Prefix",
+            "Parsek.Patches.KerbalSackPatch.Postfix",
             "Parsek.Patches.KerbalSackPatch.Prefix",
             "Parsek.Patches.KscVesselMarkerFlyPatch.Prefix",
             "Parsek.Patches.MapFocusObjectOnSelectPatch.Prefix",

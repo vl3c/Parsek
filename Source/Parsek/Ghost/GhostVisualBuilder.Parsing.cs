@@ -430,9 +430,9 @@ namespace Parsek
                 {
                     continue;
                 }
-                string maskName = modules[i].GetValue("maskTransform");
-                if (!string.IsNullOrEmpty(maskName))
-                    names.Add(maskName);
+                // One module may name several masks: repeated keys, or a comma separated list.
+                foreach (string masks in modules[i].GetValues("maskTransform"))
+                    names.UnionWith(SplitTransformNames(masks));
             }
             return names;
         }

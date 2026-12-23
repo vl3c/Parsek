@@ -2542,7 +2542,7 @@ def _pinned_mod_unpacked_bytes(ctx: ProvisionContext, key: str) -> Optional[int]
     except (OSError, zipfile.BadZipFile):
         return None
     return sum(sizes[e] for e, _dest in provlib.plan_pinned_mod_install(
-        list(sizes), pin.get("gamedataFolders") or []))
+        list(sizes), pin.get("gamedataFolders") or [], pin.get("gamedataRoot")))
 
 
 def _clone_mutable_surface(ctx: ProvisionContext) -> None:
@@ -3119,7 +3119,7 @@ def _install_pinned_mods(ctx: ProvisionContext) -> None:
         gd_instance = os.path.join(ctx.instance_dir, "GameData")
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             names = zf.namelist()
-        plan = provlib.plan_pinned_mod_install(names, folders)
+        plan = provlib.plan_pinned_mod_install(names, folders, pin.get("gamedataRoot"))
         missing = provlib.pinned_mod_missing_entries(plan, folders)
         if missing:
             abort(ctx, "Install", "EC-3", "pinned mod %s: zip carries nothing for the declared %s "
@@ -3151,7 +3151,7 @@ def _install_pinned_mods(ctx: ProvisionContext) -> None:
                               "treeHash": tree}
             log(ctx, "Info", "Install", "pinned mod %s installed GameData/%s tree-hash=%s (files=%d)"
                 % (name, folder, tree,
-                   sum(1 for w in written if w.split("/")[1] == folder)))
+                   sum(1 for w in written if provlib.pinned_mod_dest_in_entry(w, folder))))
     if dry_run_bytes:
         log(ctx, "Info", "Install", "pinned mods unpacked bytes=%d over %d cached zip(s)"
             % (sum(dry_run_bytes), len(dry_run_bytes)))

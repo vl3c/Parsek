@@ -1284,8 +1284,8 @@ must know stands on the page.
   an installed one the creator unticks says "installed, will not score", because the choice is
   final;
 - "allow play without scoring" (below), ticked by default (owner, 2026-11-15): whether a
-  game whose tech tree or counted parts differ from the race content table may still play,
-  without scoring;
+  game whose tech tree, counted parts, physics settings or planets differ from the race content
+  table may still play, without scoring;
 - an optional end date: a real-world date and time; without one the race never ends (7.10). It
   is typed in the creator's local time, stored in UTC, and shown to each player in their own
   local time;
@@ -1352,7 +1352,11 @@ nodes, so there's no cheating". It holds:
 - every stock resource's density, unit cost, specific heat, and how it flows and is pumped, because
   they are part of every tank and engine without standing in one;
 - the science value of every experiment (base value, cap, data scale) and each body's
-  science multipliers, because they set how fast science buys the tree (13.B).
+  science multipliers, because they set how fast science buys the tree (13.B);
+- KSP's own physics settings that decide how a craft flies (43 numbers and 23 curves: drag, lift, heat,
+  what breaks, the crew's mass) and nine numbers of every planet and moon (size, gravity, rotation, air,
+  orbit), because they change every flight and stand in no part. Two values count as the same within
+  0.1 percent. The list, and what is left out, is in plan R1-19.
 
 A dev tool generates the table on the owner's PC from three clean 1.12.5 installs with both
 expansions and no mod that changes the tech tree (so the stock tree loads): without ReStock, with
@@ -1399,34 +1403,39 @@ and engine is another one; a resource a mod adds is no difference.
 one tech tree. In the first build it is always the stock tree of the content table: "for the
 first implementation lets go with the stock tree, but later we can add support for other
 trees". A tree the creator defines, captured at creation as everyone's reference, is later
-(14). Sandbox has no tree, so only the parts are checked there (13.B). At Create, at every
+(14). Sandbox has no tree, so none is compared there; everything else is (13.B). At Create, at every
 join and at every load of a race save, before its first scene (the same check point as a
-modified Kerbin, 7.3), Parsek compares the game's loaded tree, and the gameplay values of its
-counted parts (the base set and the ticked sets), with the table. Not a difference: an extra
+modified Kerbin, 7.3), Parsek compares the game's loaded tree, the gameplay values of its
+counted parts (the base set and the ticked sets), the resources, the physics settings and the planets
+with the table. The physics settings and the planets are read as they are at that moment, because
+stock's debug menu can move them while the game runs. Not a difference: an extra
 node that holds no counted part and no upgrade of one and that no node of the table needs (a
-mod's extra branch), and a counted part this install lacks (13.B). What a difference does is
-the creator's setting "Allow play without scoring" (owner, 2026-11-15: "we should have an
-option 'allow play without scoring'"):
+mod's extra branch), a counted part this install lacks (13.B), and a planet the table does not
+have. What a difference does is the creator's setting "Allow play without scoring" (owner,
+2026-11-15: "we should have an option 'allow play without scoring'"):
 
 - **Off:** no race is created from the game, the game does not join, and the race save does not
   load. One message names what differs, the first three differences and a count ("Stayputnik unlocks
   in Basic Science here, in Start in the race's tree; 4 more differences"); the save is untouched,
-  and the player fixes their mods and plays on.
+  and the player fixes their mods and plays on. A check that found no difference but could not read
+  everything refuses a create or a join only: a save the player has loads after the warning below, which
+  then says that the game could not be compared.
 - **On**, the default (owner, 2026-11-15): nothing is blocked ("without scoring, i think everyone
   can use whatever they want, right?"). Before the create, the join or the load one warning says
   what differs, and that from now on this game's flights do not score while it differs and a tech
   node bought meanwhile stops the save scoring for good; Continue or Cancel, and Cancel leaves the
   save untouched. While the tree differs, every flight the game records carries a mark like a tool's
-  (7.12), so none scores. A flight carrying a counted part with changed values scores 0, like a
+  (7.12), so none scores; so it is while the physics settings or a planet differ, but research bought
+  then is stock research and marks no save. A flight carrying a counted part with changed values scores 0, like a
   flight with an uncounted part (7.12). A tech node bought while the tree differs marks the save
   from that game date on, for good, even if the mod is removed later, because the research stays
   bought (the dated save mark of 7.12; dates before it keep their scores). The Space Race window
   shows the player as "not scoring", with the reason in the hover (7.13).
 
 In both states a part outside the ticked sets may always be installed and flown, and its
-flights score 0 by what flew (7.12). The setting governs only the tree and the changed values
-of counted parts. In the first build no launch, research or other stock button is blocked in
-either state: Off refuses only the create, the join and the load.
+flights score 0 by what flew (7.12). The setting governs only the tree, the changed values
+of counted parts, the physics settings and the planets. In the first build no launch, research or
+other stock button is blocked in either state: Off refuses only the create, the join and the load.
 
 **Joining later** (owner ruling 2026-11-14). A race always has four seats and there is no
 player count to set. Join works at any time while a seat is free: an hour after the race was
@@ -1475,8 +1484,8 @@ Refusals, each with its exact reason: the folder is missing or not writable; the
 race (Join) or already has one (Create); the race is full; the race's `raceFormat` is newer
 than the build; the display name is taken; the race uses the shared launch sites and this
 install lacks the expansion they need (7.3); Kerbin is modified (edge case 24); the tech
-tree or a counted part's values differ from the race content table and the race does not
-allow play without scoring (above; edge case 32); the build does not know the race's ladder
+tree, a counted part's values, the physics settings or a planet differ from the race content
+table and the race does not allow play without scoring (above; edge case 32); the build does not know the race's ladder
 or content table.
 
 **Who may join.** Anyone who can write to the shared folder can take a free seat. Sharing the
@@ -2112,9 +2121,9 @@ Rival ghosts play at the game dates they were recorded, against the local player
   on.
 
   This extends a rule single player already has: a flight that ends parked on the KSC pad or
-  runway threshold, or on a stock alternate site, is retired and never becomes a real vessel
+  runway start spot, or on a stock alternate site, is retired and never becomes a real vessel
   (`SpawnCollisionDetector.DecideLaunchSiteEndOfFlightRetirement`, 50 m circles: the KSC
-  pad and the runway's west threshold come from `LiveHomeSpaceCenter`, the other launch sites from
+  pad and the runway's start spot come from `LiveHomeSpaceCenter`, the other launch sites from
   `LaunchSiteExclusionZones`). The race rule is wider (whole runways, all four sites, flags) and applies
   to what is SHOWN. Both use one pure shape test over plain coordinates (a
   circle or a strip, longitude wrapped), each with its own areas: single player keeps its
@@ -2449,9 +2458,11 @@ when they differ from the race's:
   `ResourceAbundance`), the two part upgrade switches of `AdvancedParams` (`PartUpgradesInSandbox`,
   `PartUpgradesInCareer`) and its two kerbal experience settings (`EnableKerbalExperience`,
   `ImmediateLevelUp`). They are held the way "allow other launch sites" is (7.3): set back to the
-  race's values at every load and whenever the stock difficulty window applies, greyed in that
-  window with the reason (the stock-control annotation exception), and, if a toggle cannot be
-  reached after the window is built, set back with one screen message that says why. The other
+  race's values at every load and when the stock difficulty window closes, greyed in that window
+  with the reason (the stock-control annotation exception), and, if one is found changed when the
+  window closes, set back with one screen message that says why. Three of the nine (the entry
+  purchase bypass, resource abundance, kerbal experience) have a control in stock's new game window
+  only, so there is nothing to grey for them in a running game. The other
   thirty-four stay free and are shown by the mark, apart from "allow other launch sites", which is
   held the same way in a race created without the shared launch sites (7.3). The starting funds,
   science and reputation act only when a save is created, so they need no lock.
@@ -2502,7 +2513,9 @@ when they differ from the race's:
     these actions a mod can observe is spike S9's, as for the rest of the list;
   - a tech tree that differs from the race content table, in a race that allows play
     without scoring (7.2): every recording made while it differs carries it like a tool
-    used from the recording's start.
+    used from the recording's start;
+  - physics settings, or a planet, that differ from the table (7.2): the same, each named by itself. No
+    save mark comes of them.
   Not on the list, because they change nothing a rival could not also do: part clipping,
   non-strict part attachment, and the biome overlay.
   A flight flown with a listed tool **does not score** (owner ruling 2026-11-14): its
@@ -2823,15 +2836,17 @@ and progression rules have their own known limits, each a candidate for later ha
 - a module of a kind the part does not have at all, added by another mod (an autopilot module, a plume
   module, but also a reaction wheel on a fuel tank), is not in the part's gameplay values; the mod list
   shows the mod (7.2, 7.12). One more of a kind the part has is a change;
-- what no part says about itself is not compared, such as the density of a fuel;
+- the drag shape of a part is not compared: KSP keeps it in a file it writes itself
+  (`PartDatabase.cfg`), different with ReStock's models, and a player can edit it there;
+- of a planet the terrain, the oceans and the shape of its air above sea level are not compared;
+- a slider of the debug menu's physics screen moved during a flight is seen at the next load only, until
+  the record of tools used covers it (7.12, spike S9);
 - a player with ReStock builds with slightly other attach points and a few more side-mounted engines
   than one without; the owner accepted it (2026-12-22, 7.2);
 - a counted part's changed values are found by the writer's own game, against the shipped
   table; the payload does not carry them, so other games cannot check that finding;
 - facility costs and limits, contract packs and strategy mods are not in the race content
   table;
-- a planet pack that changes a ladder body other than Kerbin is not caught (only Kerbin is
-  checked, 7.3);
 - science earned by a flight that does not score still buys research in that player's game.
 
 Against all of those the answer is the same as at a table of friends: the board shows every
@@ -3396,7 +3411,7 @@ running game.
 | Create a save from code | `GamePersistence.CreateNewGame(name, mode, parameters, flag, scene, facility)` is public and is what the stock New Game dialog calls | PROVEN 2026-12-22 (S6): a game is created from the dialog with the edited difficulty, a bad folder is refused and leaves no save, and Continue returns to the game. The stock difficulty panel opens from the dialog and hands back every change; the object it hands back is the one to use, because a preset or Cancel replaces the one it was given |
 | Milestones in every mode | `ProgressTracking` is added to every new game, Sandbox included; Parsek's recorder writes a milestone event in every mode | None |
 | Readable rival flags | `FlagSite` exposes Read Plaque, Take Down and Pick Up as separate part events, but a real flag is a saved vessel whose placed state re-enables taking it down, and the plaque is readable only from within 2 m on EVA. A replica (flag model, click target, the stock plaque dialog) avoids all of that. The stock `flag` part has a prefab with its model, which stock's `FlagSite.CreateFlag` instantiates, so the replica is an ordinary ghost clone; the dialog's entry `FlagPlaqueDialog.Spawn(string, string, Callback)` is public, static and shows the text it is given (decompiled, 2026-12-22) | S7: look at the clone; open the stock plaque dialog with supplied text (if it cannot, one small Parsek popup, owner 2026-11-15, 7.7); decide the click range |
-| Launch areas stay clear | Parsek already retires a flight that ends parked on the KSC pad, the runway threshold or a stock alternate site (50 m circles: the KSC pad and runway threshold are read from the live space center by `LiveHomeSpaceCenter`, the other launch sites are read from `PSystemSetup` by `LaunchSiteExclusionZones`); a rival end state is only a ghost, so not showing it is a filter at the rival store | None: the pads and runways move with the space center (S4b), whose places are settled (S1b) |
+| Launch areas stay clear | Parsek already retires a flight that ends parked on the KSC pad, the runway start spot or a stock alternate site (50 m circles: the KSC pad and runway start spot are read from the live space center by `LiveHomeSpaceCenter`, the other launch sites are read from `PSystemSetup` by `LaunchSiteExclusionZones`); a rival end state is only a ghost, so not showing it is a filter at the rival store | None: the pads and runways move with the space center (S4b), whose places are settled (S1b) |
 | Cheat disclosure | `CheatOptions` holds the stock cheat switches as public static fields; hack gravity is not one of them but the state of the `HackGravity` debug widget, whose switch Parsek refuses. The stock teleport buttons lead into teleport test mode, which marks nothing (7.12). The debug menu's ACTIONS (set orbit, set position, add science, unlock technology, max tech, max facilities, the console's currency sets) are not switches, no "fill resources" action is among the 1.12.5 cheat types (S9 confirms it in game), and Max Progression and the console complete milestones through `ProgressNode.CheatComplete()` | S9: which of those actions and completions a mod can observe |
 | One tree and one set of part values in every game | `GameParameters.CareerParams.TechTreeUrl` names the tree file (default `GameData/Squad/Resources/TechTree.cfg`), but stock's `RDTechTree.LoadTechTree(path, list, loadFromDatabase)` reads the game database's `TechTree` nodes first (`GetTechNodesFromDB`, which takes every such node) and the file only when there are none, so a tree mod that patches the database wins. A node's keys are `id`, `cost`, `anyToUnlock`, `hideEmpty` and `Parent { parentID }`; a part's are `AvailablePart.TechRequired` and its entry cost (`entryCost`, through the public static `AvailablePart.EntryCostGetter`). Part upgrades are `PARTUPGRADE` nodes (`PartUpgradeHandler.Upgrade`: `techRequired`, `entryCost`), named from a part module's `UPGRADES`. Experiments are `EXPERIMENT_DEFINITION` nodes (`ScienceExperiment.baseValue`, `scienceCap`, `dataScale`); a body's multipliers are `CelestialBody.scienceValues` (`CelestialBodyScienceParams`). `PartLoader.LoadedPartsList` is public and holds every part at the main menu, its name already in dot form and its `partUrl` naming its folder (`SquadExpansion/MakingHistory`, `SquadExpansion/Serenity`) | PROVEN 2026-12-22 (S6): the tree read at the main menu equals the R&D building's (63 nodes), and the check there found a planted tree change and a planted part change and nothing else. ReStock leaves cost, mass and thrust alone but moves the attach points of four stock parts and changes a few modules, and both versions count (owner, 2026-12-22, Q-27, 13.A). ReStock+ adds 124 parts and also changes three stock ones (one tank's cost and fuel, one engine's gimbal range, a decoupler on the escape tower), so the table keeps every known version of a part. 36 stock parts have variants that change values, 61 with ReStock+. BUILT 2026-12-22 (plan task R1-19) and proven on a made-up game; left: the three dumps on the owner's PC that make the first table |
 | Joining later | Nothing game-side: a join writes one new subfolder; all four sites exist in every game from the start | None |
@@ -4156,7 +4171,7 @@ with no behavior change, proven by the existing suites and lanes.
 
 | Id | Change | Size | Why |
 |----|--------|------|-----|
-| P1 | One source for "where is the working space center": a `HomeSpaceCenter` value in `Source/Parsek/Core/HomeSpaceCenter.cs` (pad, runway threshold, and a version for caches to key on) that returns the stock numbers, read by the KSC circles in place of the four constants in `SpawnCollisionDetector` (the constants stay as aliases of the stock numbers); one pure launch-area shape test (`LaunchAreaGeometry.Contains` in `Source/Parsek/Core/LaunchArea.cs`: circle or strip, longitude wrapped, taking over the wrapped distance base Parsek already computes) that single player's 50 m rule calls; the launch-site circles `LaunchSiteExclusionZones` caches for the process (the stock launch sites other than the KSC's own pad and runway) are dropped when the home version changes and at the main menu. The runway end, the strip half-width, the method a race sets the value through, and the version key of `LaunchSiteOnlyGhost`'s cache (today keyed on the store's version only) come with the sites phase and the measured numbers of S4, because a member with no production caller may not land (15.14). As built no race sets the value: `LiveHomeSpaceCenter` (#3463, for KSC Switcher) reads the live space center and gives a new version when it moves, `LaunchSiteOnlyGhost` keys on that version, and the runway end and half-width are in `SiteTable.cs` | M | The home site moves in a race save; launch areas (7.3, 7.7) |
+| P1 | One source for "where is the working space center": a `HomeSpaceCenter` value in `Source/Parsek/Core/HomeSpaceCenter.cs` (pad, runway start spot, and a version for caches to key on) that returns the stock numbers, read by the KSC circles in place of the four constants in `SpawnCollisionDetector` (the constants stay as aliases of the stock numbers); one pure launch-area shape test (`LaunchAreaGeometry.Contains` in `Source/Parsek/Core/LaunchArea.cs`: circle or strip, longitude wrapped, taking over the wrapped distance base Parsek already computes) that single player's 50 m rule calls; the launch-site circles `LaunchSiteExclusionZones` caches for the process (the stock launch sites other than the KSC's own pad and runway) are dropped when the home version changes and at the main menu. The runway end, the strip half-width, the method a race sets the value through, and the version key of `LaunchSiteOnlyGhost`'s cache (today keyed on the store's version only) come with the sites phase and the measured numbers of S4, because a member with no production caller may not land (15.14). As built no race sets the value: `LiveHomeSpaceCenter` (#3463, for KSC Switcher) reads the live space center and gives a new version when it moves, `LaunchSiteOnlyGhost` keys on that version, and the runway end and half-width are in `SiteTable.cs` | M | The home site moves in a race save; launch areas (7.3, 7.7) |
 | P2a | The catalog port: `IPlaybackCatalog` in the `Recording` module (`Source/Parsek/Recording/IPlaybackCatalog.cs`, with the own-lane `RecordingPlaybackCatalog` beside it): find a recording by id, find the tree holding an id, the pending tree, each lookup a named variant. The variants of the tree lookup and the by-id lookups in the engine, the positioner, the anchor resolvers, the flight anchor context builder and the map state vectors call it, each keeping its search order. The empty catalog `RecordingPlaybackCatalog.None` lands with the rival lane, its first caller | M | The rival lane (15.6) |
 | P2b | Lane state: the orbit cache, the ghost position entries, the log-once sets, the watch query and the loop-unit lookup move from `ParsekFlight` fields into one per-lane object (`Source/Parsek/Controllers/ParsekFlightPlaybackLane.cs`) handed to the positioner (about 60 references to 14 members) and to the late-update helpers of `ParsekFlightPlaybackHost`. Three pull requests, merged one after the other with nothing between | M | Two lanes in one flight scene (15.6). The largest one |
 | P2c | `LoopSyncParentIdx` loses its setter on `IPlaybackTrajectory` (the getter stays; `Recording` keeps its setter for the optimizer); the engine gets its own diagnostics sink (`Source/Parsek/Ghost/GhostPlaybackDiagnosticsSink.cs`) and a per-frame spawn budget, `GhostSpawnFrameBudget` (`Source/Parsek/Ghost/GhostSpawnFrameBudget.cs`), that two engines can share; an engine resets only a budget it owns | S | An immutable `RivalFlight` (15.5); two engines in one scene |

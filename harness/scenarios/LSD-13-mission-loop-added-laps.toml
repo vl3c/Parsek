@@ -1,0 +1,189 @@
+schema = 1
+id = "LSD-13-mission-loop-added-laps"
+tier = "operator"
+# =====================================================================================
+# LSD-13: A LOOPED MISSION FLIES TWO ADDED LAPS, AND ITS MAP LINE, MAP ICON AND SPACE CENTER
+# GHOST STAY WITH THE 3D GHOST (todos LOOP-MAP-POLYLINE-PHASING-KNOB,
+# LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED, LOOP-KNOB-CHECKPOINT-CONIC-UNSHIFTED; plan
+# docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md, step L2).
+#
+# Authored 2026-12-22. First flight `2026-12-23_0003`: every number below as computed, one red on a
+# pin of the lane: it wanted a `Marker pos:` line, which is written only when Parsek draws its own
+# label marker, and at all three looks the game's own map icon was shown (`nativeIcon=2`). The
+# line is no longer required; the forbidden list still limits it where it is written.
+#
+# WHY A NEW LANE. When a loop's launch adds laps, everything recorded body-fixed after them is
+# drawn turned round the planet by the laps' length. The other lanes that fly added laps cannot
+# show it: LSD-1 and LSD-2 hide every recording after the dock while the station lives, and
+# LSD-11 / LSD-12 fly routes between stations, whose set counts Kerbin as orbit-only (turned by
+# the whole replay offset instead).
+#
+# THE FIXTURE: `depot-route-recorded`, tree c9ef80ee (7 looped recordings, span 1420.25 to
+# 17623.33). Kerbal X leaves the pad, parks for three laps of 2790.94 s, closes in on the Depot
+# and docks at 17478.25; the Depot joins the recording at 17265.72 and is stored relative to the
+# ship. The dock is the mission's own (no station approach), so nothing is hidden after it.
+# Save UT 36138.11, the live Depot (pid 3620499050) is the active vessel.
+#
+# THE DRIVE:
+#   1. LoadGame, StopRecording + DiscardTree; delete the fixture's route (it loops the same
+#      recordings on its own clock).
+#   2. Loop the mission and jump to its next launch, 44519.10 (StartLoopPlayback; every orbit
+#      moves on naturally).
+#   3. TimeJump by 8 whole Depot orbits (19470.249 s). A seam TimeJump freezes every vessel, so
+#      only whole orbits keep the Depot's phase the launch is timed to (V18T's rule).
+#   4. Three looks in the flight map, each a picture and a map-geometry dump under one label:
+#      burn (the ship alone), approach (the ship and its Depot), docked.
+#   5. Space Center, 1x to launch + 21680: the docked pair is placed there too.
+#
+# THE NUMBERS, computed from the fixture by
+# `MissionLoopAddedLapsLaneTests.LaneLsd13_FirstRunFliesTwoAddedLaps_AndEverySurfaceTurnsByThem`.
+# None measured in flight:
+#   The run: launch 44519.10 keeps 5 laps (3 recorded + 2), 5581.89 s more, flown by
+#        repeating the last lap (12215.11 to 15006.05) twice; the laps are over at launch + 19167.69.
+#        The Depot is met 5.13 s from its place then, about 11 km along the orbit.
+#   The turn after them: 5581.9 s of Kerbin's spin (93.2 degrees, about 1,180 km at that
+#        height) on every surface: `surface=polyline`, `surface=flight-anchor` (the Depot against
+#        the ship) and `surface=ksc` write it. The flight ghost writes no turn line for a plain
+#        body-fixed stretch, so its place is read from the Depot drawn against it.
+#   The looks (launch + / recorded UT / stretch):
+#        21375 / 17213.36 / burn, 17208.72 to 17252.48;
+#        21500 / 17338.36 / ship 17294.30 to 17366.72, Depot against it 17283.08 to 17368.60;
+#        21645 / 17483.36 / docked, 17478.27 to 17569.93; 21680 / 17518.36 the same.
+#   The slack: the launch stays 44519.10 with the Depot 10 s off its phase either way.
+#   Recordings: the fixture's 22; this lane records nothing.
+#
+# WATCH ITEMS on the first flight:
+#   - the dumps hold what no log line says: in `lsd13-approach` and `lsd13-docked` the ship's and
+#     the Depot's `icon.pos` and the ends of their drawn lines (`tools/map_mirror.py` pairs them
+#     with the pictures);
+#   - whether the ship's 3D ghost is shown at the burn look (`meshActive`): the gap is read there
+#     or in the approach.
+#   - no look is taken in the Tracking Station: it draws the lines and icons with the flight
+#     map's own code, and its boot would cost more than the rest of the lane.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: V18T and TP-7 load the same save but loop the route, whose launches add no laps.
+#   2 explicit-UT waits only (WarpToUT, the launch from StartLoopPlayback).
+#   3 minimal dwells: MapCamera's 4.5 s hold per look (stock's orbit-line fade), about 25 s at 1x
+#     at the Space Center (the turn line is written at most every 5 s).
+#   4 no burn is flown. 1,920 game s of rails warp at 50x and 270 at 10x (map open): about 70 s.
+#   5 no coast lead needed.
+#   6 fail fast: a seam lane; retry once.
+#   7 tight windows: recordings 22..22, the turn exact to 0.1 s.
+#   8 tier operator.
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+description = "LSD-13 mission loop added laps (todo LOOP-MAP-POLYLINE-PHASING-KNOB, sequence step L2): on depot-route-recorded the pad-launched docking mission is looped, its first launch at 44519.10 flies two laps more than recorded (5581.89 s), and after them the flight map's line and icon, the Depot beside the ship and the Space Center ghost are all turned by the same 5581.9 s as the 3D ghost: three looks (closing burn, approach, docked) with a picture and a map-geometry dump each, then the docked pair at the Space Center."
+instanceProfile = "stock-minimal"
+tags = ["LSD-13", "missions", "loop-playback", "docking", "station", "added-laps", "map-render",
+        "map-geometry", "screenshots", "scene-ksc", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/depot-route-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },       expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" },   expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },        expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "ghostRenderTracing", value = "true" },    expect = "OK" },
+  # `Marker pos:` is written under this one only.
+  { cmd = "SetSetting",        args = { name = "mapRenderTracing", value = "true" },      expect = "OK" },
+  # 1: the route loops the same recordings.
+  { cmd = "RouteCommand",      args = { action = "delete", route = "5420f805fcbb453b8d5928b71393f14b" }, expect = "OK", budget = 120 },
+  # 2: the loop and its next launch.
+  { cmd = "MissionConfig",     args = { tree = "c9ef80ee91b34de2b3717a4fb8bd1226", loop = "true" }, expect = "OK" },
+  { cmd = "StartLoopPlayback", args = { tree = "c9ef80ee91b34de2b3717a4fb8bd1226" }, label = "slp", expect = "OK", budget = 300 },
+  # 3: past the added laps, the Depot at the same phase.
+  { cmd = "TimeJump",          args = { deltaSeconds = "19470.249" },                     expect = "OK", budget = 300 },
+  # 4a: the ship alone on its closing burn.
+  { cmd = "WarpToUT",          args = { ut = "${slp.relaunchUt+21375}", maxRate = "50" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark",       args = { label = "lsd13-burn" },                           expect = "OK" },
+  { cmd = "EnterMapView",                                                                 expect = "OK", budget = 60 },
+  { cmd = "MapCamera",         args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "1800000", hold = "4.5" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "lsd13-burn" },                           expect = "OK" },
+  { cmd = "DumpMapGeometry",   args = { label = "lsd13-burn" },                           expect = "OK" },
+  # 4b: the ship and its Depot, 140 s before the dock.
+  { cmd = "WarpToUT",          args = { ut = "${slp.relaunchUt+21500}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "lsd13-approach" },                       expect = "OK" },
+  { cmd = "MapCamera",         args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "1800000", hold = "4.5" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "lsd13-approach" },                       expect = "OK" },
+  { cmd = "DumpMapGeometry",   args = { label = "lsd13-approach" },                       expect = "OK" },
+  # 4c: docked.
+  { cmd = "WarpToUT",          args = { ut = "${slp.relaunchUt+21645}", maxRate = "10" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "lsd13-docked" },                         expect = "OK" },
+  { cmd = "MapCamera",         args = { focus = "Kerbin", pitch = "90", heading = "0", distance = "1800000", hold = "4.5" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "lsd13-docked" },                         expect = "OK" },
+  { cmd = "DumpMapGeometry",   args = { label = "lsd13-docked" },                         expect = "OK" },
+  # 5: the same docked stretch at the Space Center.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                            expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "lsd13-ksc" },                            expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "${slp.relaunchUt+21680}", maxRate = "1" },  expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "lsd13-end" },                            expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D11 = ["whole-mission-loop", "phase-lock", "zero-drift-schedule", "station-phase-lock"]
+D14 = ["kerbin", "sandbox", "scene-flight", "scene-map", "scene-ksc", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's two committed trees; this lane records nothing.
+count = { min = 22, max = 22 }
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=delete route=5420f805fcbb453b8d5928b71393f14b [^\\r\\n]* remaining=0",
+  # 2. THE LAUNCH: timed to the pad and the live Depot, two laps added.
+  "PhaseLock APPLIED: mission='[^'\\r\\n]*' tree=c9ef80ee91b34de2b3717a4fb8bd1226 anchor [0-9.]+->44519\\.09[0-9]* [^\\r\\n]*method=joint-best-fit [^\\r\\n]*zeroDrift=yes firstLaunch=44519\\.09",
+  "station lock window: launch#0 k=2 d=2 residual=",
+  "MissionLoopUnit: mission='[^'\\r\\n]*' tree=c9ef80ee91b34de2b3717a4fb8bd1226 no station approach: no Dock branch point with station pid=3620499050",
+  "startloopplayback complete: mission='[^'\\r\\n]*' tree=c9ef80ee91b34de2b3717a4fb8bd1226 relaunchUt=44519\\.09",
+  "timejump complete reachedUT=639[78][0-9]\\.",
+  # 4a. THE MAP LINE of the ship's closing burn is turned by the added laps.
+  "(?s)MISSIONMARK label=lsd13-burn (?:(?!MISSIONMARK label=lsd13-approach ).)*?Loop turn-back: rec=a85a7ae00da043c28e13fe221630ce85 body=Kerbin surface=polyline shiftSeconds=5581\\.9 deg=93\\.2 ",
+  # 4b. THE DEPOT beside it: its map line, and its 3D ghost against the turned ship.
+  "(?s)MISSIONMARK label=lsd13-approach (?:(?!MISSIONMARK label=lsd13-docked ).)*?Loop turn-back: rec=0c8ec58d618246e38eafedc116a262c8 body=Kerbin surface=flight-anchor shiftSeconds=5581\\.9 ",
+  "(?s)MISSIONMARK label=lsd13-approach (?:(?!MISSIONMARK label=lsd13-docked ).)*?Loop turn-back: rec=0c8ec58d618246e38eafedc116a262c8 body=Kerbin surface=polyline shiftSeconds=5581\\.9 ",
+  # 4c. DOCKED.
+  "(?s)MISSIONMARK label=lsd13-docked (?:(?!MISSIONMARK label=lsd13-ksc ).)*?Loop turn-back: rec=70667ab4a1d34ef0bc05ce9911bfcd30 body=Kerbin surface=polyline shiftSeconds=5581\\.9 ",
+  "dumpmapgeometry ok label=lsd13-burn scene=FLIGHT [^\\r\\n]* ghosts=[1-9][0-9]* lines=[1-9]",
+  "dumpmapgeometry ok label=lsd13-approach scene=FLIGHT [^\\r\\n]* ghosts=[1-9][0-9]* lines=[1-9]",
+  "dumpmapgeometry ok label=lsd13-docked scene=FLIGHT [^\\r\\n]* ghosts=[1-9][0-9]* lines=[1-9]",
+  # 5. THE SPACE CENTER places the docked pair by the same turn.
+  "(?s)MISSIONMARK label=lsd13-ksc (?:(?!MISSIONMARK label=lsd13-end ).)*?Loop turn-back: rec=70667ab4a1d34ef0bc05ce9911bfcd30 body=Kerbin surface=ksc shiftSeconds=5581\\.9 deg=93\\.2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand (?:rejected|refused)",
+  "missionconfig (?:rejected|error)",
+  "startloopplayback (?:rejected|error|timeout)",
+  "timejump refused",
+  "warptout refused",
+  "mapcamera (?:rejected|not settled|scene lost)",
+  "capturescreenshot (?:rejected|not written|threw)",
+  "dumpmapgeometry (?:rejected|failed|timed out|capture threw)",
+  "already owned by another looping unit",
+  # After the added laps no surface turns a ghost of this mission by anything else, and no 3D
+  # ghost stands 10 km or more from its place on the map.
+  "(?s)MISSIONMARK label=lsd13-burn .*?Loop turn-back: [^\\r\\n]* shiftSeconds=(?!5581\\.9 )",
+  "(?s)MISSIONMARK label=lsd13-burn .*?meshVsTraj=[0-9]{5}",
+]
+
+[runtime]
+# A LoadGame (300 s), a loop fast-forward, a jump, about 70 s of warp, three looks of about 8 s,
+# a scene change and about 25 s at 1x.
+budgetSeconds = 1200
+
+[retry]
+policy = "once"

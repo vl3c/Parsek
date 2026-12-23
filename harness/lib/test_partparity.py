@@ -2570,6 +2570,19 @@ class NoiseCapTests(unittest.TestCase):
         self.assertIn("event:" + pp.REASON_SPIN_PHASE, cv.reasons)
         self.assertEqual(pp.VERDICT_PASS, cv.routes[0].verdict)
 
+    def test_the_stock_scanner_spins_under_its_own_name(self):
+        # PP-3 2026-12-11: the stock M4435 turns `model/scanner/scanner`; its still parent
+        # carries the same name, so only the inner one may excuse a picture.
+        spin = {"key": "model/scanner/scanner", "positionDeltaM": 0.0,
+                "rotationDeltaDeg": 40.8, "scaleDeltaPct": 0.0}
+        cv = pp.judge_case(self._scanner(entries=[spin]))
+        self.assertEqual(pp.VERDICT_PASS, cv.verdict)
+        self.assertIn("event:" + pp.REASON_SPIN_PHASE, cv.reasons)
+        for key in ("model/scanner", "model/scanner/base"):
+            with self.subTest(key=key):
+                cv = pp.judge_case(self._scanner(entries=[spin, dict(spin, key=key)]))
+                self.assertEqual(pp.VERDICT_FAIL, cv.verdict)
+
     def test_the_rest_of_a_spinning_part_is_still_judged(self):
         spin = {"key": "model/Scanner_Body", "positionDeltaM": 0.0, "rotationDeltaDeg": 90.0,
                 "scaleDeltaPct": 0.0}

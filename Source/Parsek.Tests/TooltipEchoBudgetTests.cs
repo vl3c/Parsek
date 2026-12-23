@@ -313,6 +313,10 @@ namespace Parsek.Tests
                 // A docked row's hover with a 20-character stop name and a two-part duration.
                 "Docked at Kerbin Fuel Depot Two for 12m 30s. " + RouteTrimPresentation.DockedHoverRule
                     + " " + RouteTrimPresentation.DockedHoverStillWaits,
+                "Docked at Kerbin Fuel Depot Two for 12m 30s. " + RouteTrimPresentation.DockedHoverRule
+                    + " " + RouteTrimPresentation.DockedHoverKept,
+                "Docked at Kerbin Fuel Depot Two for 12m 30s. " + RouteTrimPresentation.DockedHoverRule
+                    + " The route waits 1m 20s here.",
                 RouteTrimPresentation.SameAsNowReason,
                 RouteTrimPresentation.NoTargetReason, RouteTrimRefusals.UnknownSentence,
             };

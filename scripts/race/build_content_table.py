@@ -14,7 +14,7 @@ the three dumps to Source/Parsek.Tests/Fixtures/RaceContent/<id>/, which the tes
 computes no value: the hashes were made in the game by GameplayFingerprint.cs.
 
 It refuses, naming each cause, a dump that is not what its option says, a changed tech tree, a mod
-that is not on its list, dumps that disagree about the tree or the resources, and an id whose table exists: a table
+that is not on its list, dumps that disagree about the tree, the resources, the physics settings or the planets, and an id whose table exists: a table
 is frozen once a game can name it, so new values are a new id. Stdlib only.
 """
 
@@ -27,7 +27,7 @@ ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)),
 TABLES = os.path.join(ROOT, "Source", "Parsek", "RaceCore", "ContentTables")
 DUMPS = os.path.join(ROOT, "Source", "Parsek.Tests", "Fixtures", "RaceContent")
 
-FORMAT = "2"
+FORMAT = "3"
 ID_RE = re.compile(r"^race-content-[1-9][0-9]*$")
 SOURCES = ("stock", "restock", "restock-plus")
 # What each install adds to the stock game.
@@ -41,7 +41,7 @@ TREE_MODS = {"CommunityTechTree", "ProbesBeforeCrew"}
 SETS = (("Squad/", "base"), ("SquadExpansion/MakingHistory/", "making-history"),
         ("SquadExpansion/Serenity/", "breaking-ground"), ("ReStockPlus/", "restock-plus"))
 SET_ORDER = [name for _prefix, name in SETS]
-TREE_KEYS = ("node", "upgrade", "experiment", "body", "resource")
+TREE_KEYS = ("node", "upgrade", "experiment", "body", "resource", "physics", "world")
 PART_KEYS = ("value", "module", "moduleValue", "variant", "variantValue")
 # Every line the dump tool writes. The dumps are committed to a public repository, so a line of
 # another kind is refused, not copied.
@@ -141,6 +141,9 @@ def check_dump(source, dump):
         twice = {n for n in names if names.count(n) > 1}
         if twice:
             bad.append("%s twice: %s" % (key, few(twice)))
+    apart = {line.split("|")[0] for line in dump.get("body")} ^ {line.split("|")[0] for line in dump.get("world")}
+    if apart:
+        bad.append("not both a body and a world line for " + few(apart))
     names = [p.name for p in dump.parts]
     twice = {n for n in names if names.count(n) > 1}
     if twice:
@@ -212,6 +215,10 @@ def summary(table_id, text, dumps):
     out = ["%s: %d nodes, %d resources, %d parts (%s), %d versions" % (
         table_id, len(nodes), sum(line.startswith("resource = ") for line in lines), len(parts), ", ".join("%s %d" % (s, sum(p[1] == s for p in parts)) for s in SET_ORDER),
         sum(line.startswith("values = ") for line in lines))]
+    first = {key: dict(line.split("|", 1) for line in dumps[SOURCES[0]].get(key)) for key in ("physics", "world")}
+    out.append("%d physics lines, %d world lines, DragMultiplier %s, Kerbin %s" % (
+        len(first["physics"]), len(first["world"]), first["physics"].get("DragMultiplier"),
+        first["world"].get("Kerbin", "").split("|")[0]))
     names = {source: {p.name: p for p in dumps[source].parts} for source in SOURCES}
     for source in SOURCES[1:]:
         changed = [n for n, p in names["stock"].items() if n in names[source] and names[source][n].version() != p.version()]

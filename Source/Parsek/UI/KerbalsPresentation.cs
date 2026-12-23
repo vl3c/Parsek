@@ -582,7 +582,7 @@ namespace Parsek
         /// </summary>
         /// <param name="roster">The stock roster as gathered (see
         /// <see cref="RosterKerbal"/>). Kerbals Parsek created that the stock list no
-        /// longer carries are added from the slots / retired set below.</param>
+        /// longer carries are added from the slots below.</param>
         /// <param name="flights">The Flights tab's groups, for the "Last flight" cell and
         /// the flight a Lost / Reserved status names. May be null.</param>
         internal static RosterRowSet BuildRosterRows(
@@ -660,8 +660,7 @@ namespace Parsek
                         string member = chain[c].Name;
                         if (string.Equals(member, owner, StringComparison.Ordinal)) continue;
                         bool reserved = reservations != null && reservations.ContainsKey(member);
-                        if (IsDeletedStandIn(chain[c].Status, inRoster.Contains(member),
-                                retiredSet.Contains(member), reserved))
+                        if (IsDeletedStandIn(chain[c].Status, inRoster.Contains(member), reserved))
                         {
                             set.OmittedStandIns++;
                             continue;
@@ -677,14 +676,12 @@ namespace Parsek
                 }
             }
 
-            // Every name that needs a row: the gathered roster, plus every slot owner,
-            // kept chain member and retiree the roster does not carry.
+            // Every name that needs a row: the gathered roster, plus every slot owner and
+            // kept chain member the roster does not carry.
             for (int i = 0; i < owners.Count; i++)
                 if (seen.Add(owners[i])) names.Add(owners[i]);
             foreach (var pair in memberOwnerOf)
                 if (seen.Add(pair.Key)) names.Add(pair.Key);
-            foreach (string name in retiredSet)
-                if (seen.Add(name)) names.Add(name);
             names.Sort(StringComparer.Ordinal);
 
             // Per-kerbal flight facts.
@@ -898,10 +895,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A saved chain member who no longer exists as a kerbal: his chain position is
-        /// displaced, the stock roster does not carry him, and he is neither retired nor
-        /// reserved. That is exactly the set <c>KerbalsModule.ApplyToRoster</c> deletes
-        /// ("Stand-in '...' displaced -> deleted (unused)"): the slot keeps the NAME so a
+        /// A saved chain member who no longer exists as a kerbal: he is not the seat's active
+        /// stand-in, the stock roster does not carry him, and he is not reserved. That is the
+        /// set <c>KerbalsModule.ApplyToRoster</c> deletes
+        /// ("Stand-in '...' displaced -> deleted (unused)") and a stand-in who flew and was
+        /// deleted by an older build, who stays gone (owner ruling 2026-12-22): the slot keeps the NAME so a
         /// later rewind can reuse it, and the window used to re-add it as an
         /// <c>Available</c> row - telling the player a kerbal was available who is in no
         /// stock list (the c1 capture: Lars Kerman, Jebediah's stand-in after Jebediah
@@ -911,12 +909,10 @@ namespace Parsek
         internal static bool IsDeletedStandIn(
             KerbalsWindowUI.ChainMemberStatus memberStatus,
             bool inStockRoster,
-            bool retired,
             bool reserved)
         {
-            return memberStatus == KerbalsWindowUI.ChainMemberStatus.Displaced
+            return memberStatus != KerbalsWindowUI.ChainMemberStatus.Active
                    && !inStockRoster
-                   && !retired
                    && !reserved;
         }
 

@@ -93,6 +93,7 @@ namespace Parsek.Tests
         [InlineData("requiresFuel = True", "requiresFuel = False")]
         [InlineData("ignoreForIsp = True", "ignoreForIsp = False")]
         [InlineData("ignoreForThrustCurve = True", "ignoreForThrustCurve = False")]
+        [InlineData("ratio = 6", "ratio = 6; minResToLeave = 5")]
         [InlineData("STACK_PRIORITY_SEARCH", "ALL_VESSEL")]
         [InlineData("useGimbalResponseSpeed = True", "useGimbalResponseSpeed = False")]
         [InlineData("; gimbalResponseSpeed = 10", "; gimbalResponseSpeed = 1")]
@@ -178,11 +179,19 @@ namespace Parsek.Tests
         // A rate says which tanks it draws from under one of two names.
         [InlineData("rate = 0.75", "rate = 0.75; resourceFlowMode = ALL_VESSEL")]
         [InlineData("Ratio = 0.55", "Ratio = 0.55; FlowMode = ALL_VESSEL")]
+        // Whether a converter goes on when the tanks are full; nobody asks it of what goes in.
+        [InlineData("Ratio = 0.55", "Ratio = 0.55; DumpExcess = True")]
         // The part as it comes is a variant as well.
         [InlineData("name = ModulePartVariants;", "name = ModulePartVariants; baseMass = -1;")]
         [InlineData("name = ModulePartVariants;", "name = ModulePartVariants; baseName = Plain; baseCost = -50;")]
-        // A patch that forgot the @: stock takes the last line of a field and the last node of a curve.
-        [InlineData("maxThrust = 215", "maxThrust = 215; maxThrust = 900")]
+        // A patch that forgot the @: stock takes the last line of a field and the last node of a curve, but
+        // the first line of what it asks for by name (an engine's thrust, a panel's type).
+        [InlineData("heatProduction = 100", "heatProduction = 100; heatProduction = 900")]
+        [InlineData("maxThrust = 215", "maxThrust = 900; maxThrust = 215")]
+        [InlineData("minThrust = 0", "minThrust = 9; minThrust = 0")]
+        // The model takes the size of the first line, the part's own field that of the last.
+        [InlineData("rescaleFactor = 1", "rescaleFactor = 1; rescaleFactor = 2")]
+        [InlineData("rescaleFactor = 1", "rescaleFactor = 2; rescaleFactor = 1")]
         [InlineData("key = 1 270 }", "key = 1 270 } atmosphereCurve { key = 0 900 }")]
         public void EachListedValueCounts(string from, string to)
         {
@@ -193,6 +202,8 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("title = A", "title = B")]
         [InlineData("model = a/b", "model = c/d")]
+        // How the editor prints a rate (decompiled ModuleResource.PrintRate).
+        [InlineData("rate = 0.75", "rate = 0.75; varyTime = False")]
         [InlineData("{ y = 1 }", "{ y = 2 }")]
         [InlineData("; amount = 90", "; amount = 10")]
         [InlineData("node_stack_top = 0, 1, 0, 0, 1, 0", "node_stack_top = 0, 2, 0, 0, 1, 0")]
@@ -220,17 +231,40 @@ namespace Parsek.Tests
         [InlineData("mass = 1.5", "mass = 1.50")]
         [InlineData("key = 1 270", "key =  1\t270.0")]
         [InlineData("useVelCurve = True", "useVelCurve = true")]
-        [InlineData("maxThrust = 215", "maxThrust = 1; maxThrust = 215")]
+        [InlineData("heatProduction = 100", "heatProduction = 900; heatProduction = 100")]
+        [InlineData("maxThrust = 215", "maxThrust = 215; maxThrust = 900")]
+        [InlineData("minThrust = 0", "minThrust = 0; minThrust = 9")]
         [InlineData("atmosphereCurve { key = 0 320", "atmosphereCurve { key = 0 900 } atmosphereCurve { key = 0 320")]
         // Inside a resource or a variant stock takes the first line.
         [InlineData("maxAmount = 90", "maxAmount = 90; maxAmount = 900")]
         [InlineData("Ratio = 0.5 ", "Ratio = 0.5; Ratio = 9 ")]
         [InlineData("ratio = 1.1", "ratio = 1.1; ratio = 9")]
         [InlineData("cost = -100", "cost = -100; cost = -900")]
+        // A rate's key under the name another module has for it, and a node without a resource, are read by nobody.
+        [InlineData("rate = 0.75", "rate = 0.75; amount = 9; Ratio = 9; FlowMode = ALL_VESSEL")]
+        [InlineData("Ratio = 0.5 ", "Ratio = 0.5; DumpExcess = True ")]
+        [InlineData("rate = 0.75", "rate = 0.75; DumpExcess = True")]
+        [InlineData("Ratio = 0.55", "Ratio = 0.55; rate = 9; name = Water; resourceFlowMode = ALL_VESSEL")]
+        [InlineData("name = ModuleGenerator;", "name = ModuleGenerator; OUTPUT_RESOURCE { ResourceName = Ore; rate = 9 }")]
         public void NothingElseDoes(string from, string to)
         {
             Assert.Contains(from, Part);
             Assert.Equal(Print(Part), Print(Part.Replace(from, to)));
+        }
+
+        /// <summary>Of a panel's two second keys, which are no fields, the first line holds; of its fields the last.</summary>
+        [Theory]
+        [InlineData("type", "FLAT", "CYLINDRICAL", true)]
+        [InlineData("sunTracking", "False", "True", true)]
+        [InlineData("panelType", "FLAT", "CYLINDRICAL", false)]
+        [InlineData("isTracking", "False", "True", false)]
+        public void OfAPanelsTwoLinesOneHolds(string key, string first, string last, bool firstHolds)
+        {
+            string of = "MODULE { name = ModuleDeployableSolarPanel; chargeRate = 1.64; " + key + " = ";
+            string both = Print(of + first + "; " + key + " = " + last + " }");
+            string onlyFirst = Print(of + first + " }"), onlyLast = Print(of + last + " }");
+            Assert.NotEqual(onlyFirst, onlyLast);
+            Assert.Equal(firstHolds ? onlyFirst : onlyLast, both);
         }
 
         // An unlocked upgrade sets the module's values in play, so an edited one is an edited part.
@@ -249,6 +283,13 @@ namespace Parsek.Tests
         [InlineData("mass = -0.2", "mass = -2")]
         [InlineData("maxTemp = 2100", "maxTemp = 9000")]
         [InlineData("costAdd = 50", "costAdd = -500")]
+        // Which of two lines: the first of what stock asks for by name. An exclusive upgrade is copied as it
+        // is, so its thrust is the first line too; any other keeps the last line of a key and the last node of a name.
+        [InlineData("techRequired__ = heavy", "techRequired__ = start; techRequired__ = heavy")]
+        [InlineData("name__ = moreThrust; techRequired__", "name__ = free; name__ = moreThrust; techRequired__")]
+        [InlineData("maxThrust = 80", "maxThrust = 800; maxThrust = 80")]
+        [InlineData("maxThrust = 70", "maxThrust = 70; maxThrust = 700")]
+        [InlineData("PROPELLANT { name = LiquidFuel; ratio = 0.9 }", "PROPELLANT { name = LiquidFuel; ratio = 0.9 } PROPELLANT { name = Ore; ratio = 9 }")]
         public void AnUpgradesListedValuesCount(string from, string to)
         {
             Assert.Contains(from, Upgradable);
@@ -261,6 +302,10 @@ namespace Parsek.Tests
         [InlineData("title = A", "title = B")]
         [InlineData("BETTER {", "UPGRADE {")]
         [InlineData("acquireRange = 0", "acquireRange = 1")]
+        [InlineData("techRequired__ = heavy", "techRequired__ = heavy; techRequired__ = start")]
+        [InlineData("maxThrust = 80", "maxThrust = 80; maxThrust = 800")]
+        [InlineData("maxThrust = 70", "maxThrust = 700; maxThrust = 70")]
+        [InlineData("PROPELLANT { name = LiquidFuel; ratio = 0.9 }", "PROPELLANT { name = Ore; ratio = 9 } PROPELLANT { name = LiquidFuel; ratio = 0.9 }")]
         public void AnUpgradesOtherValuesDoNot(string from, string to)
         {
             Assert.Contains(from, Upgradable);
@@ -295,8 +340,8 @@ namespace Parsek.Tests
             + " breakingTorque gTolerance maxPressure fuelCrossFeed NoCrossFeedNodeKey")]
         [InlineData("ModuleCommand", "minimumCrew requiresPilot remoteControl requiresTelemetry")]
         [InlineData("ModuleProbeControlPoint", "minimumCrew multiHop")]
-        [InlineData("ModuleSAS", "SASServiceLevel standalone")]
-        [InlineData("ModuleDeployableSolarPanel", "efficiencyMult resourceName useCurve type panelType isTracking isBreakable windResistance")]
+        [InlineData("ModuleSAS", "SASServiceLevel standalone RequireCrew")]
+        [InlineData("ModuleDeployableSolarPanel", "efficiencyMult resourceName useCurve type panelType sunTracking isTracking isBreakable windResistance")]
         [InlineData("ModuleResourceIntake", "resourceName area intakeSpeed unitScalar kPaThreshold checkForOxygen disableUnderwater underwaterOnly")]
         [InlineData("ModuleActiveRadiator", "maxEnergyTransfer overcoolFactor energyTransferScale isCoreRadiator parentCoolingOnly")]
         [InlineData("ModuleDragModifier", "dragCubeName dragModifier")]
@@ -313,7 +358,7 @@ namespace Parsek.Tests
         [InlineData("ModuleWheelMotor", "wheelSpeedMax driveResponse idleDrain")]
         [InlineData("ModuleWheelMotorSteering", "wheelSpeedMax")]
         [InlineData("KerbalEVA", "linPower rotPower PropellantConsumption propellantResourceName propellantResourceDefaultAmount massMultiplier")]
-        [InlineData("ModuleScienceExperiment", "experimentID xmitDataScalar rerunnable dataIsCollectable")]
+        [InlineData("ModuleScienceExperiment", "experimentID xmitDataScalar scienceValueRatio rerunnable dataIsCollectable")]
         [InlineData("ModuleScienceLab", "crewsRequired SurfaceBonus ContextBonus homeworldMultiplier dataStorage")]
         [InlineData("ModuleResourceConverter", "ConvertByMass EfficiencyBonus UseSpecialistBonus SpecialistBonusBase SpecialistEfficiencyFactor"
             + " FillAmount TakeAmount GeneratesHeat")]
@@ -345,16 +390,18 @@ namespace Parsek.Tests
         }
 
         [Theory]
-        [InlineData("ModuleReactionWheel", "RESOURCE")]
-        [InlineData("ModuleCommand", "INPUT_RESOURCE")]
-        [InlineData("ModuleActiveRadiator", "RESOURCE")]
-        [InlineData("ModuleRoboticServoRotor", "RESOURCE")]
-        [InlineData("ModuleWheelMotor", "RESOURCE")]
-        [InlineData("ModuleScienceLab", "RESOURCE_PROCESS")]
-        [InlineData("ModuleResourceHarvester", "REQUIRED_RESOURCE")]
-        public void WhatTheOtherModulesUseCounts(string module, string node)
+        [InlineData("ModuleReactionWheel", "RESOURCE", "name", "rate")]
+        [InlineData("ModuleSAS", "RESOURCE", "name", "rate")]
+        [InlineData("ModuleCommand", "INPUT_RESOURCE", "name", "rate")]
+        [InlineData("ModuleActiveRadiator", "RESOURCE", "name", "rate")]
+        [InlineData("ModuleRoboticServoRotor", "RESOURCE", "name", "rate")]
+        [InlineData("ModuleWheelMotor", "RESOURCE", "name", "rate")]
+        [InlineData("ModuleScienceLab", "RESOURCE_PROCESS", "name", "amount")]
+        [InlineData("ModuleResourceHarvester", "REQUIRED_RESOURCE", "ResourceName", "Ratio")]
+        [InlineData("ModuleCometDrill", "OUTPUT_RESOURCE", "ResourceName", "Ratio")]
+        public void WhatTheOtherModulesUseCounts(string module, string node, string name, string amount)
         {
-            string of = "MODULE {{ name = " + module + "; " + node + " {{ name = Fuel; amount = {0} }} }}";
+            string of = "MODULE {{ name = " + module + "; " + node + " {{ " + name + " = Fuel; " + amount + " = {0} }} }}";
             Assert.NotEqual(Print(string.Format(of, 1)), Print(string.Format(of, 2)));
             Assert.Equal(new[] { "Fuel" }, GameplayFingerprint.Read(SyntheticRaceContent.Cfg(string.Format(of, 1)), 1).Resources);
         }

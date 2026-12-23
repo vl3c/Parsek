@@ -97,9 +97,10 @@ namespace Parsek
             return ParsekRaceSetup.TryPrepare(request, mode, parameters, out _, out _, out reason);
         }
 
-        bool IRaceSetupHost.Create(RaceCreateRequest request, Game.Modes mode, GameParameters parameters, out string reason)
+        bool IRaceSetupHost.Create(RaceCreateRequest request, Game.Modes mode, GameParameters parameters,
+            Func<string, bool> confirmUnscored, out string reason)
         {
-            return ParsekRaceSetup.Create(request, mode, parameters, menu.DefaultFlagURL, out _, out reason);
+            return ParsekRaceSetup.Create(request, mode, parameters, menu.DefaultFlagURL, confirmUnscored, out _, out reason);
         }
 
         bool IRaceSetupHost.ReadRace(string folder, out RaceJoinView view, out RaceInstall install, out string reason)
@@ -107,9 +108,9 @@ namespace Parsek
             return ParsekRaceSetup.TryReadRace(folder, out view, out install, out reason);
         }
 
-        bool IRaceSetupHost.Join(RaceJoinRequest request, out string reason)
+        bool IRaceSetupHost.Join(RaceJoinRequest request, Func<string, bool> confirmUnscored, out string reason)
         {
-            return ParsekRaceSetup.Join(request, menu.DefaultFlagURL, out _, out reason);
+            return ParsekRaceSetup.Join(request, menu.DefaultFlagURL, confirmUnscored, out _, out reason);
         }
 
         void IRaceSetupHost.OpenStockNewGame()

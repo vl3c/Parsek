@@ -1351,8 +1351,12 @@ def pinned_release_artifacts(pins: Dict) -> List[PinnedArtifact]:
 # and extracted into the instance GameData at INSTALL. The pins table carries
 # ``kind = "gamedata-mod"`` and the ``gamedataFolders`` the zip installs: folder names,
 # plus the name of a bare ``.dll`` that sits directly in GameData
-# (``999_Scale_Redist.dll``). A zip's other content (a bundled copy of a mod the profile
-# gets elsewhere) stays in the zip.
+# (``999_Scale_Redist.dll``). An entry may also be ONE level deeper
+# (``SpaceY/SpaceYExpanded``), for two releases that share a GameData folder: each pin then
+# owns its own subfolder. A zip whose GameData folder is not at its root, or is spelled
+# another way, names it in the optional ``gamedataRoot``
+# (``Mk2Expansion-1.9.1.4/GameData``, ``Gamedata``). A zip's other content (a bundled copy
+# of a mod the profile gets elsewhere) stays in the zip.
 # ---------------------------------------------------------------------------
 
 PINNED_MOD_KIND = "gamedata-mod"
@@ -1420,10 +1424,23 @@ def validate_pinned_mod_pin(key: str, pin: Optional[Dict]) -> Optional[str]:
         return "[%s] kind=%r, expected %r" % (key, pin.get("kind"), PINNED_MOD_KIND)
     folders = pin.get("gamedataFolders")
     if not isinstance(folders, list) or not folders or not all(
-            isinstance(f, str) and f and "/" not in f and "\\" not in f and f not in (".", "..")
-            for f in folders):
-        return "[%s] gamedataFolders must be a non-empty list of plain folder names" % key
+            _is_plain_relative_path(f, 2) for f in folders):
+        return ("[%s] gamedataFolders must be a non-empty list of plain folder names "
+                "(or Folder/Subfolder)" % key)
+    if "gamedataRoot" in pin and not _is_plain_relative_path(pin["gamedataRoot"], None):
+        return "[%s] gamedataRoot must be a plain relative path inside the zip" % key
     return None
+
+
+def _is_plain_relative_path(value: object, max_segments: Optional[int]) -> bool:
+    """True for a forward-slash relative path with no empty, ``.`` or ``..`` segment and no
+    drive letter, at most ``max_segments`` deep (None == any depth)."""
+    if not isinstance(value, str) or not value or "\\" in value or ":" in value:
+        return False
+    segments = value.split("/")
+    if max_segments is not None and len(segments) > max_segments:
+        return False
+    return not any(seg in ("", ".", "..") for seg in segments)
 
 
 def is_bare_gamedata_file(name: str) -> bool:
@@ -1438,7 +1455,9 @@ def pinned_mod_conflicts(pins: Dict, profile: Dict) -> List[str]:
     clash (empty == fine). Every GameData entry has ONE owner: a name two pins declare
     would be extracted twice (the second deleting the first), and a name the profile also
     copies from the dev install, or that the stack / stock payload owns, would be
-    overwritten. Case-insensitive, as the instance's file system is."""
+    overwritten. Two entries side by side in one folder (``SpaceY/SpaceYLifters`` and
+    ``SpaceY/SpaceYExpanded``) do not clash; a folder and an entry inside it do.
+    Case-insensitive, as the instance's file system is."""
     owners: Dict[str, str] = {}
     for name in (profile or {}).get("devSourcedMods", []) or []:
         owners[name.lower()] = "devSourcedMods"
@@ -1450,7 +1469,10 @@ def pinned_mod_conflicts(pins: Dict, profile: Dict) -> List[str]:
         folders = ((pins or {}).get(key) or {}).get("gamedataFolders")
         for folder in folders if isinstance(folders, list) else []:
             low = str(folder).lower()
-            owner = base_gamedata_exclusion_reason(str(folder)) or owners.get(low)
+            owner = (base_gamedata_exclusion_reason(str(folder).split("/")[0])
+                     or owners.get(low)
+                     or next((who for name, who in owners.items()
+                              if name.startswith(low + "/") or low.startswith(name + "/")), None))
             if owner is not None:
                 out.append("GameData/%s of pin [%s] is already owned by %s" % (folder, key, owner))
             else:
@@ -1463,8 +1485,16 @@ def pinned_mod_missing_entries(plan: Sequence[Tuple[str, str]],
     """The declared entries an install plan (``plan_pinned_mod_install``) writes nothing
     for: a wrong name in the pin, which must abort rather than leave a part of the mod
     (a bare DLL the rest needs) silently uninstalled."""
-    present = {dest.split("/")[1] for _entry, dest in plan}
-    return [f for f in (gamedata_folders or ()) if f not in present]
+    dests = [dest for _entry, dest in plan]
+    return [f for f in (gamedata_folders or ())
+            if not any(pinned_mod_dest_in_entry(d, f) for d in dests)]
+
+
+def pinned_mod_dest_in_entry(dest_rel: str, entry: str) -> bool:
+    """True when an install destination (``GameData/...``) belongs to one declared
+    ``gamedataFolders`` entry: the bare DLL itself, or a file under that folder."""
+    path = GAMEDATA_DIR + "/" + entry
+    return dest_rel == path or dest_rel.startswith(path + "/")
 
 
 def pinned_mod_artifacts(pins: Dict, profile: Dict) -> List[PinnedArtifact]:
@@ -1490,21 +1520,28 @@ def all_pinned_artifacts(pins: Dict) -> List[PinnedArtifact]:
     return out
 
 
-def plan_pinned_mod_install(names: Sequence[str], gamedata_folders: Sequence[str]
-                            ) -> List[Tuple[str, str]]:
+def plan_pinned_mod_install(names: Sequence[str], gamedata_folders: Sequence[str],
+                            gamedata_root: Optional[str] = None) -> List[Tuple[str, str]]:
     """``(zip_entry, dest_relpath)`` for a pinned mod's zip: entries under
     ``GameData/<folder>/`` land as-is and a bare-rooted ``<folder>/...`` is wrapped
     under ``GameData/``, for each declared folder only; a declared bare DLL
     (``is_bare_gamedata_file``) lands directly in GameData. Directory entries and anything
     outside the declared names (a README at the zip root, a second mod bundled in)
-    are skipped. The orchestrator still runs ``gamedata_dest_escapes`` on each dest."""
+    are skipped. ``gamedata_root`` (the pin's ``gamedataRoot``) names the zip's GameData
+    folder when it is nested or spelled another way; only entries under it are then read.
+    The orchestrator still runs ``gamedata_dest_escapes`` on each dest."""
     folders = tuple(gamedata_folders or ())
     out: List[Tuple[str, str]] = []
     for n in names:
         if n.endswith("/"):
             continue
         e = n.replace("\\", "/")
-        rel = e[len(GAMEDATA_DIR) + 1:] if e.startswith(GAMEDATA_DIR + "/") else e
+        if gamedata_root:
+            if not e.startswith(gamedata_root + "/"):
+                continue
+            rel = e[len(gamedata_root) + 1:]
+        else:
+            rel = e[len(GAMEDATA_DIR) + 1:] if e.startswith(GAMEDATA_DIR + "/") else e
         if not pinned_mod_entry_stays_in_folder(rel, folders):
             continue
         out.append((n, GAMEDATA_DIR + "/" + rel))
@@ -1523,14 +1560,14 @@ def pinned_mod_entry_stays_in_folder(rel: str, gamedata_folders: Sequence[str]) 
     segments = rel.split("/")
     if any(seg in ("", ".", "..") for seg in segments):
         return False
-    if segments[0] not in tuple(gamedata_folders or ()):
-        return False
-    if is_bare_gamedata_file(segments[0]):
-        return len(segments) == 1
-    if len(segments) < 2:
-        return False
     norm = posixpath.normpath(rel)
-    return norm.startswith(segments[0] + "/")
+    for folder in gamedata_folders or ():
+        if is_bare_gamedata_file(folder):
+            if rel == folder:
+                return True
+        elif norm.startswith(folder + "/"):
+            return True
+    return False
 
 
 def artifact_cache_key(sha256: Optional[str]) -> Optional[str]:
