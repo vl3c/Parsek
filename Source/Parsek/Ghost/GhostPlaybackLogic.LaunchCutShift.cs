@@ -132,27 +132,33 @@ namespace Parsek
         /// <summary>
         /// The shift clocks of a re-aimed loop whose windows end in orbit round the target and turn that
         /// orbit (todo REAIM-MAP-LEG-TURN-LEFTOVERS): the launch side's clock with the window's
-        /// <see cref="LaunchCutClock.ArrivalTurn"/>. A window that does not turn keeps the launch side's
-        /// own clock, and is asked again each time: only a turned answer is kept.
+        /// <see cref="LaunchCutClock.ArrivalTurn"/>, and, on a loop that turns its launch where it stands
+        /// (<c>KeptFirstLeg.TurnsInPlace</c>), its <see cref="LaunchCutClock.Turn"/>. A window that does
+        /// not turn keeps the launch side's own clock, and is asked again each time: only a turned answer is
+        /// kept.
         /// </summary>
         internal sealed class ArrivalTurnClocks
         {
-            private readonly Func<long, LaunchSideTurn> turnOf;
+            private readonly Func<long, LaunchSideTurn> turnOf, launchTurnOf;
             private readonly Dictionary<long, LaunchCutClock> byCycle = new Dictionary<long, LaunchCutClock>();
 
-            internal ArrivalTurnClocks(Func<long, LaunchSideTurn> turnOf)
+            internal ArrivalTurnClocks(Func<long, LaunchSideTurn> turnOf, Func<long, LaunchSideTurn> launchTurnOf = null)
             {
                 this.turnOf = turnOf;
+                this.launchTurnOf = launchTurnOf;
             }
 
             internal LaunchCutClock ForCycle(long cycle, LaunchCutClock launchSide)
             {
                 if (byCycle.TryGetValue(cycle, out LaunchCutClock clock))
                     return clock;
-                LaunchSideTurn turn = cycle >= 0 ? turnOf(cycle) : null;
-                if (turn == null)
+                LaunchSideTurn turn = cycle >= 0 ? turnOf?.Invoke(cycle) : null;
+                LaunchSideTurn launchTurn = cycle >= 0 ? launchTurnOf?.Invoke(cycle) : null;
+                if (turn == null && launchTurn == null)
                     return launchSide;
                 clock = LaunchCutClock.WithArrivalTurn(launchSide, turn);
+                if (launchTurn != null)
+                    clock.Turn = launchTurn;
                 byCycle[cycle] = clock;
                 return clock;
             }

@@ -59,6 +59,17 @@ namespace Parsek.Reaim
             h = Mix(h, plan.DepartureTurnLaunchOffsetSeconds);
             h = Mix(h, plan.DepartureTurnHoldUT);
 
+            // Only a flight aimed from a burn round the Sun carries these, so every other digest is unchanged.
+            if (plan.KeptLeg != null)
+            {
+                h = Mix(h, plan.KeptLeg.ExitUT);
+                h = Mix(h, plan.KeptLeg.BurnUT);
+                h = Mix(h, plan.KeptLeg.TurnsInPlace);
+                h = Mix(h, plan.KeptLeg.Orbits.Count);
+                for (int i = 0; i < plan.KeptLeg.Orbits.Count; i++)
+                    h = MixSegment(h, plan.KeptLeg.Orbits[i]);
+            }
+
             h = Mix(h, schedule.Valid);
             h = Mix(h, schedule.Reason);
             h = Mix(h, schedule.FirstDepartureUT);

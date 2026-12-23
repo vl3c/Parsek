@@ -1,0 +1,194 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek.Reaim
+{
+    // The live half of a flight aimed from its burn round the Sun (KeptFirstLeg, plan
+    // docs/dev/plans/plan-reaim-two-arc-trips.md section 4): the Sun orbits before the burn are flown on
+    // from the live launch planet, turned with its direction of travel, and only the arc after the burn is
+    // solved, by the same shell solve an orbit arrival uses. BuildWindowSegments hands every window of such
+    // a unit to BuildKeptLegWindow and nothing else.
+    internal sealed partial class ReaimPlaybackResolver
+    {
+        /// <summary>One launch's first leg on stock conics.</summary>
+        internal struct KeptLegFlight
+        {
+            /// <summary>One conic per <see cref="KeptFirstLeg.Orbits"/> entry, live time.</summary>
+            public Orbit[] Orbits;
+            /// <summary>The ship at the burn, just before it (Sun-relative, .xzy).</summary>
+            public Vector3d BurnPos, BurnVel;
+            public double PsiDeg;
+            /// <summary>The recorded burn's own bend.</summary>
+            public double RecordedBurnTurnDeg;
+        }
+
+        // The window's segments, or null with the reason on its line: the recorded ones are drawn then, bit
+        // for bit. The plan's RecordedDepartureUT is the burn, so the window's departure is the live burn.
+        private static List<OrbitSegment> BuildKeptLegWindow(
+            string memberId, IReadOnlyList<OrbitSegment> memberSegments, ReaimMissionPlan plan,
+            ReaimWindowPlanner.ReaimWindowSchedule schedule, long window,
+            CelestialBody launchBody, CelestialBody targetBody,
+            out double orbitArrivalTurnDeg, out double departureTurnDeg)
+        {
+            orbitArrivalTurnDeg = 0.0;
+            departureTurnDeg = 0.0;
+            double burnUT = schedule.DepartureUTForWindow(window);
+            double burnTurn = double.NaN, burnDv = double.NaN;
+            LiveShell shell = default(LiveShell);
+            string detail = null;
+            List<OrbitSegment> assembled = null;
+            var flight = new KeptLegFlight { PsiDeg = double.NaN };
+
+            string reason = OrbitDepartureTurn.DeclineWindowBeforeSolve(plan, window);
+            if (reason == null && !TryFlyKeptLeg(plan, launchBody, burnUT, out flight, out detail))
+                reason = KeptFirstLeg.ReasonKeptState;
+            if (reason == null)
+            {
+                reason = SolveFromBurn(memberSegments, plan, schedule.TofSeconds, launchBody, targetBody, burnUT, flight, out shell);
+                detail = shell.Detail;
+                if (shell.Shell.Turned)
+                {
+                    burnTurn = KeptFirstLeg.BendDegrees(flight.BurnVel, shell.Shell.V1);
+                    burnDv = (shell.Shell.V1 - flight.BurnVel).magnitude;
+                }
+            }
+            if (reason == null && KeptFirstLeg.BendsTooFar(burnTurn, flight.RecordedBurnTurnDeg))
+                reason = KeptFirstLeg.ReasonBurnTurn;
+            if (reason == null)
+            {
+                assembled = AssembleKeptLeg(memberSegments, plan, burnUT, flight, shell);
+                if (assembled == null || assembled.Count == 0)
+                    reason = KeptFirstLeg.ReasonAssemble;
+            }
+
+            if (detail != null)
+                ParsekLog.Verbose("ReaimPlayback",
+                    $"member={memberId} window={window.ToString(CultureInfo.InvariantCulture)} solved from the burn: {detail}");
+            ParsekLog.Info("Reaim", OrbitArrivalTurn.FormatTransferPlaneLine(memberId, window, shell.Shell, reason));
+            ParsekLog.Info("Reaim", KeptFirstLeg.FormatLaunchLine(
+                memberId, window, reason, flight.PsiDeg, burnUT, burnTurn, burnDv));
+            if (reason != null)
+                return null;
+            orbitArrivalTurnDeg = shell.Shell.PsiDeg;
+            departureTurnDeg = flight.PsiDeg;
+            return assembled;
+        }
+
+        /// <summary>
+        /// Flies the recorded first leg on from the live launch planet: the planet's own state at the live
+        /// exit plus the recorded exit state turned by psi, then every recorded burn inside the leg with its
+        /// recorded strength, turned the same way. All states are read in one pass of the moving Planetarium
+        /// frame, which cancels out of psi. False (with why) when a state cannot be read.
+        /// </summary>
+        internal static bool TryFlyKeptLeg(
+            in ReaimMissionPlan plan, CelestialBody launchBody, double liveBurnUT, out KeptLegFlight flight, out string detail)
+        {
+            flight = new KeptLegFlight { PsiDeg = double.NaN };
+            KeptFirstLeg leg = plan.KeptLeg;
+            CelestialBody sun = launchBody.referenceBody;
+            if (sun == null || launchBody.orbit == null)
+            {
+                detail = "no common parent";
+                return false;
+            }
+            if (!TryRecordedState(plan.ParkingOrbit, plan.LaunchBody, launchBody, leg.ExitUT,
+                    out Vector3d exitPos, out Vector3d exitVel, out detail))
+                return false;
+            double toLive = liveBurnUT - leg.BurnUT;
+            double exitUT = leg.ExitUT + toLive;
+            Vector3d planetPos = launchBody.orbit.getRelativePositionAtUT(exitUT).xzy;
+            Vector3d planetVel = launchBody.orbit.getOrbitalVelocityAtUT(exitUT).xzy;
+            if (!KeptFirstLeg.TurnDegrees(
+                    planetVel, launchBody.orbit.getOrbitalVelocityAtUT(leg.ExitUT).xzy, out double psi))
+            {
+                detail = "no heading at the exit";
+                return false;
+            }
+            Vector3d pos = planetPos + OrbitArrivalTurn.RotateAboutPole(exitPos, psi);
+            Vector3d vel = planetVel + OrbitArrivalTurn.RotateAboutPole(exitVel, psi);
+            var orbits = new Orbit[leg.Orbits.Count];
+            for (int i = 0; i < orbits.Length; i++)
+            {
+                double at = leg.Orbits[i].startUT;
+                if (i > 0)
+                {
+                    if (!TryRecordedBurn(leg.Orbits[i - 1], leg.Orbits[i], plan.CommonAncestor, sun, at,
+                            out Vector3d kickBefore, out Vector3d kickAfter, out detail))
+                        return false;
+                    vel += OrbitArrivalTurn.RotateAboutPole(kickAfter - kickBefore, psi);
+                }
+                orbits[i] = StockConic(pos, vel, sun, at + toLive);
+                double until = leg.Orbits[i].endUT + toLive;
+                pos = orbits[i].getRelativePositionAtUT(until).xzy;
+                vel = orbits[i].getOrbitalVelocityAtUT(until).xzy;
+            }
+            if (!TryRecordedBurn(leg.Orbits[orbits.Length - 1], plan.HeliocentricLeg, plan.CommonAncestor, sun,
+                    leg.BurnUT, out Vector3d before, out Vector3d after, out detail))
+                return false;
+            if (double.IsNaN(pos.x + pos.y + pos.z + vel.x + vel.y + vel.z))
+            {
+                detail = "not a number";
+                return false;
+            }
+            flight.Orbits = orbits;
+            flight.BurnPos = pos;
+            flight.BurnVel = vel;
+            flight.PsiDeg = psi;
+            flight.RecordedBurnTurnDeg = KeptFirstLeg.BendDegrees(before, after);
+            return true;
+        }
+
+        // The recorded velocities either side of a burn taken at one instant.
+        private static bool TryRecordedBurn(OrbitSegment from, OrbitSegment to, string sunName, CelestialBody sun,
+            double ut, out Vector3d before, out Vector3d after, out string detail)
+        {
+            after = Vector3d.zero;
+            return TryRecordedState(from, sunName, sun, ut, out _, out before, out detail)
+                && TryRecordedState(to, sunName, sun, ut, out _, out after, out detail);
+        }
+
+        // The arc from the burn to the target's sphere edge, with the recorded arrival turned to meet it.
+        private static string SolveFromBurn(
+            IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, double tofSeconds,
+            CelestialBody launchBody, CelestialBody targetBody, double burnUT, in KeptLegFlight flight, out LiveShell shell)
+        {
+            shell = default(LiveShell);
+            if (!TryRecordedState(plan.ArrivalLeg, plan.TargetBody, targetBody, plan.RecordedArrivalUT,
+                    out Vector3d entryPos, out Vector3d entryVel, out string detail))
+            {
+                shell.Detail = detail;
+                return OrbitArrivalTurn.ReasonEntryState;
+            }
+            bool prograde = !ReaimTransferSynthesizer.IsRetrogradeTransfer(RecordedHeliocentricInclination(
+                memberSegments, plan.CommonAncestor, plan.RecordedDepartureUT, plan.RecordedArrivalUT));
+            return SolveShellLive(launchBody, targetBody, burnUT, tofSeconds, prograde, entryPos, entryVel,
+                Vector3d.zero, false, FoldPolicyOf(plan), out shell, (flight.BurnPos, flight.BurnVel));
+        }
+
+        // The window's list in recorded time: the launch side turned by psi, the first leg, the solved arc
+        // (or two), the arrival turned to meet it.
+        private static List<OrbitSegment> AssembleKeptLeg(
+            IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan, double liveBurnUT,
+            in KeptLegFlight flight, in LiveShell shell)
+        {
+            double shift = plan.KeptLeg.BurnUT - liveBurnUT;
+            var kept = new List<OrbitSegment>(flight.Orbits.Length);
+            for (int i = 0; i < flight.Orbits.Length; i++)
+            {
+                OrbitSegment s = ReaimSegmentAssembler.ShiftInTime(
+                    ReaimOrbitSegmentConverter.ToSegment(flight.Orbits[i], plan.CommonAncestor), shift);
+                s.startUT = plan.KeptLeg.Orbits[i].startUT;
+                s.endUT = plan.KeptLeg.Orbits[i].endUT;
+                kept.Add(s);
+            }
+            return AssembleWindowArrival(
+                memberSegments,
+                ReaimSegmentAssembler.ShiftInTime(
+                    ReaimOrbitSegmentConverter.ToSegment(shell.First, plan.CommonAncestor), shift),
+                plan, double.NaN, double.NaN, 0.0, 0.0, false, true, shell.Shell.PsiDeg, 0.0, flight.PsiDeg,
+                SecondArcSegment(shell, plan.CommonAncestor, shift), shell.Shell.FoldUT + shift,
+                keptFirstLeg: kept);
+        }
+    }
+}

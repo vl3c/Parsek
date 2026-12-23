@@ -399,7 +399,7 @@ namespace Parsek.Reaim
             bool includePredictedArrivalSegments = false,
             string launchBody = null, double departureTurnDeg = 0.0,
             OrbitSegment? secondArc = null, double foldUT = double.NaN, string launchMoon = null,
-            LaunchTurnAxis launchTurnAxis = null)
+            LaunchTurnAxis launchTurnAxis = null, IReadOnlyList<OrbitSegment> keptFirstLeg = null)
         {
             if (memberSegments == null || string.IsNullOrEmpty(commonAncestor))
                 return null;
@@ -424,9 +424,15 @@ namespace Parsek.Reaim
 
             var result = new List<OrbitSegment>(memberSegments.Count + 1);
             bool replaced = false;
+            if (keptFirstLeg != null)
+                result.AddRange(keptFirstLeg);
             for (int i = 0; i < memberSegments.Count; i++)
             {
                 OrbitSegment s = memberSegments[i];
+                // The kept first leg stands in for every recorded Sun orbit before the burn.
+                if (keptFirstLeg != null && !s.isPredicted && s.bodyName == commonAncestor
+                    && s.endUT <= recordedDepartureUT)
+                    continue;
                 bool isHelioInWindow = !s.isPredicted && s.bodyName == commonAncestor
                     && s.startUT < recordedArrivalUT && s.endUT > recordedDepartureUT;
                 if (isHelioInWindow)

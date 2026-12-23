@@ -195,7 +195,8 @@ namespace Parsek
                 IReadOnlyList<OrbitSegment> laterPieceTransferSegments = null,
                 double launchCutShiftEndUT = double.NaN,
                 Func<double, LaunchSideTurn> launchSideTurnOf = null,
-                Func<long, LaunchSideTurn> arrivalOrbitTurnOf = null)
+                Func<long, LaunchSideTurn> arrivalOrbitTurnOf = null,
+                Func<long, LaunchSideTurn> launchOrbitTurnOf = null)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -250,7 +251,8 @@ namespace Parsek
                 moonTurnClocks = moonWaitClocks == null && MoonLaunch?.Turns != null && launchSideTurnOf != null
                     ? new MoonTurnClocks(MoonLaunch, launchSideTurnOf, loiterCuts, launchCutShiftEndUT, LaunchCut)
                     : null;
-                arrivalTurnClocks = arrivalOrbitTurnOf != null ? new ArrivalTurnClocks(arrivalOrbitTurnOf) : null;
+                arrivalTurnClocks = arrivalOrbitTurnOf != null || launchOrbitTurnOf != null
+                    ? new ArrivalTurnClocks(arrivalOrbitTurnOf, launchOrbitTurnOf) : null;
             }
 
             private readonly MoonWaitClocks moonWaitClocks;

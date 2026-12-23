@@ -711,6 +711,10 @@ namespace Parsek.Reaim
                     $"cannot resolve bodies launch='{plan.LaunchBody}' target='{plan.TargetBody}'");
             }
 
+            if (plan.KeptLeg != null)
+                return BuildKeptLegWindow(memberId, memberSegments, plan, schedule, windowIndex,
+                    launchBody, targetBody, out orbitArrivalTurnDeg, out departureTurnDeg);
+
             // Adapt to the RECORDED transfer's direction (handedness) instead of forcing prograde: find the
             // recorded heliocentric leg's inclination (> 90 deg => the recorded transfer was retrograde) and
             // require the synthesized transfer to match it. With the synth's ecliptic plane constraint the
@@ -1127,7 +1131,7 @@ namespace Parsek.Reaim
             double renderStartUT, double renderEndUT, double parkDeltaLonDeg, double captureShift,
             bool hasDepartureOverride, bool arrivalTurned, double arrivalTurnDeg, double restitchDeg,
             double departureTurnDeg = 0.0, OrbitSegment? secondArc = null, double foldUT = double.NaN,
-            string launchMoon = null)
+            string launchMoon = null, IReadOnlyList<OrbitSegment> keptFirstLeg = null)
             => ReaimSegmentAssembler.ReplaceHeliocentricLeg(
                 memberSegments, transferSeg, plan.CommonAncestor,
                 plan.RecordedDepartureUT, plan.RecordedArrivalUT,
@@ -1137,7 +1141,8 @@ namespace Parsek.Reaim
                 includePredictedArrivalSegments: arrivalTurned,
                 launchBody: plan.LaunchBody, departureTurnDeg: departureTurnDeg,
                 secondArc: secondArc, foldUT: foldUT, launchMoon: launchMoon,
-                launchTurnAxis: plan.MoonTurnEligible ? plan.MoonTurnAxis : null);
+                launchTurnAxis: plan.MoonTurnEligible ? plan.MoonTurnAxis : null,
+                keptFirstLeg: keptFirstLeg);
 
         /// <summary>One solved window on stock conics. <see cref="Second"/> is null on a one-arc
         /// leg; else the leg is <see cref="First"/> up to <c>Shell.FoldUT</c> (live time at this
@@ -1252,10 +1257,12 @@ namespace Parsek.Reaim
         // entryPos / entryVel are the recorded arrival's target-relative state at its SOI entry,
         // exitVel the recorded escape's launch-body-relative velocity at its SOI exit (.xzy). Null on
         // a turned window, else the first failing reason; live.Shell is the answer either way.
+        // fromBurn starts the leg at a ship already round the Sun (its position and velocity, .xzy) and not
+        // at the launch body's centre.
         internal static string SolveShellLive(
             CelestialBody launchBody, CelestialBody targetBody, double departureUT, double tofSeconds,
             bool prograde, Vector3d entryPos, Vector3d entryVel, Vector3d exitVel, bool centreTiltRepinned,
-            TransferFoldPolicy fold, out LiveShell live)
+            TransferFoldPolicy fold, out LiveShell live, (Vector3d Pos, Vector3d Vel)? fromBurn = null)
         {
             var ic = CultureInfo.InvariantCulture;
             live = default(LiveShell);
@@ -1272,8 +1279,8 @@ namespace Parsek.Reaim
                 var inputs = new OrbitArrivalTurn.ShellInputs
                 {
                     Mu = parent.gravParameter,
-                    R1 = launchBody.orbit.getRelativePositionAtUT(departureUT).xzy,
-                    LaunchVelocity = launchBody.orbit.getOrbitalVelocityAtUT(departureUT).xzy,
+                    R1 = fromBurn?.Pos ?? launchBody.orbit.getRelativePositionAtUT(departureUT).xzy,
+                    LaunchVelocity = fromBurn?.Vel ?? launchBody.orbit.getOrbitalVelocityAtUT(departureUT).xzy,
                     DepartureUT = departureUT,
                     TofSeconds = tofSeconds,
                     Prograde = prograde,
