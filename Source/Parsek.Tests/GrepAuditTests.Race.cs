@@ -1843,6 +1843,8 @@ namespace Parsek.Tests
                 "the Multiplayer section is there while the race is active; an inert save has nothing to set"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceLaunchHold.cs", "HasRaceMark",
                 "the held launch site option: the race fixed it, so it stays while Parsek is inert"),
+            new RaceGateReader("Source/Parsek/Controllers/ParsekRaceDifficultyHold.cs", "HasRaceMark",
+                "the nine held progression settings, for the same reason"),
             new RaceGateReader("Source/Parsek/Patches/RaceLaunchGuardPatch.cs", "HasRaceMark",
                 "the launch rules, for the same reason"),
         };

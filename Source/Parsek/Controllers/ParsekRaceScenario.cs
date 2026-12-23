@@ -57,6 +57,7 @@ namespace Parsek
             bool inert = ParsekGameModeGate.CheckInert("ParsekRaceScenario.OnLoad");
             DecideGateFromLoadedNode(inert);
             ParsekRaceLaunchHold.Hold("load");
+            ParsekRaceDifficultyHold.Hold(false);
             session = ParsekRaceBoot.ReconcileSession(true);
             if (inert)
             {

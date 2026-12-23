@@ -2431,9 +2431,11 @@ when they differ from the race's:
   `ResourceAbundance`), the two part upgrade switches of `AdvancedParams` (`PartUpgradesInSandbox`,
   `PartUpgradesInCareer`) and its two kerbal experience settings (`EnableKerbalExperience`,
   `ImmediateLevelUp`). They are held the way "allow other launch sites" is (7.3): set back to the
-  race's values at every load and whenever the stock difficulty window applies, greyed in that
-  window with the reason (the stock-control annotation exception), and, if a toggle cannot be
-  reached after the window is built, set back with one screen message that says why. The other
+  race's values at every load and when the stock difficulty window closes, greyed in that window
+  with the reason (the stock-control annotation exception), and, if one is found changed when the
+  window closes, set back with one screen message that says why. Three of the nine (the entry
+  purchase bypass, resource abundance, kerbal experience) have a control in stock's new game window
+  only, so there is nothing to grey for them in a running game. The other
   thirty-four stay free and are shown by the mark, apart from "allow other launch sites", which is
   held the same way in a race created without the shared launch sites (7.3). The starting funds,
   science and reputation act only when a save is created, so they need no lock.

@@ -273,6 +273,10 @@ namespace Parsek.Tests.Race
             bool held = RaceGate.HasRaceMark && !RaceGate.CurrentLink.AlternateSites;
             Assert.Equal(held, ParsekRaceLaunchHold.Hold(difficulty, "test"));
             Assert.Equal(!held, difficulty.AllowOtherLaunchSites);
+            // So do the nine: the race file is read in a race save only.
+            var folder = new InMemoryRaceFolder();
+            Assert.Null(ParsekRaceDifficultyHold.ReadRace(folder, "test"));
+            Assert.Equal(RaceGate.HasRaceMark ? 1 : 0, folder.Reads.Count);
         }
 
         private static object RunPatch(Type patch, string method, params object[] arguments)

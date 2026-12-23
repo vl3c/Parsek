@@ -22,6 +22,7 @@ namespace Parsek
 
         internal const string ReasonOtherRace = "other-race";
         internal const string ReasonOtherPlayer = "other-player";
+        internal const string ReasonOtherDifficulty = "other-difficulty";
 
         /// <summary>The attached session, or null. Written by <see cref="Attach"/> and <see cref="Detach"/> only.</summary>
         internal static RaceSession Current { get; private set; }
@@ -187,6 +188,23 @@ namespace Parsek
         {
             if (reason != null)
                 ParsekLog.Info(Tag, "Session: " + what + " not used, reason=" + reason);
+        }
+
+        /// <summary>
+        /// The difficulty settings the race was created with, from the local copy of <c>race.cfg</c>. Null
+        /// with a reason when it does not read or is not what the race mark stands for: an edited copy must
+        /// not unlock a setting. Needs no open session, so it answers while Parsek is inert too.
+        /// </summary>
+        internal static ConfigNode ReadDifficulty(RaceLink link, IRaceFolder folder, out string reason)
+        {
+            ConfigNode node;
+            RaceManifest race;
+            if (!TryReadNode(folder, RaceManifestCodec.RaceFileName, out node, out reason)
+                || !RaceManifestCodec.TryReadRace(node, out race, out reason))
+                return null;
+            reason = race.RaceId != link.RaceId ? ReasonOtherRace
+                : RaceDifficulty.Digest(race.Difficulty) != link.DifficultyDigest ? ReasonOtherDifficulty : null;
+            return reason == null ? race.Difficulty : null;
         }
     }
 }

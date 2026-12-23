@@ -1950,6 +1950,23 @@ not have it). The rule goes by the race mark, so it holds while Parsek is off in
 The in-game category `RaceLaunch` (two Space Center cells, one editor cell) passed by hand on the PC on
 2026-12-23; lane SITES-3 (R2-14) will host it.
 
+## MP-PROGRESSION-HELD: the nine progression settings of a race stay as it was created [BUILT 2026-12-23, branch `mp/r1-21-progression-held`; multiplayer R1-21, design 7.12; in-game cell never flown]
+
+The three reward multipliers, the entry purchase bypass, resource abundance, the two part upgrade
+switches, kerbal experience and immediate level-up are set back to the race's values at every load of a
+race save and when stock's difficulty window closes. The ones that window shows in a running game are
+grey there, with the reason after their stock tooltip; one that still changed is set back with one
+message. The rule goes by the race mark, so it holds while Parsek is off in the save. The other
+settings stay the player's own. `RaceCore/RaceDifficultyHold.cs` names them,
+`Controllers/ParsekRaceDifficultyHold.cs` holds and greys, `RaceSession.ReadDifficulty` reads the values
+from the save's `race.cfg` and refuses a copy that does not match the mark's difficulty digest; then
+nothing is set back (`[Race] Difficulty not held` line) and the controls are grey all the same. Proof:
+xUnit `RaceDifficultyHoldTests`. Owed on the PC: in-game `RaceMode` at the Space Center of a race save
+(`ProgressionSettingsHeld`), in a career for the sliders, and `RaceLaunch`, whose switch now goes grey
+through the same helper.
+
+Open: Alt+F12 can change a setting between two scene loads; the next load sets it back.
+
 ## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466), R2-03 (#3473), R2-04 (#3474), R2-06 (#3479), R2-07 (#3482), R2-05 (branch `mp/r2-05-home-position`), R2-09 and R2-11 (#3506) and R2-02 (#3507), design 7.3; open for the items at the end]
 
 What: at every scene request `ParsekRaceBoot` compares the sites that stand with the ones the game
