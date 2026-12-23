@@ -74,7 +74,7 @@ Edge cases, by what the recording shows at each end:
 | Arrives in orbit, then docks | Laps in that orbit, the rest at the edge of the target's space. Decided. | Laps until the station comes round. Decided. |
 | Arrives in orbit, then lands | The same. | Laps until the landing place has turned under the ship. Decided (example 8). |
 | Arrives and lands directly, with no orbit | Aims the new path for the landing place, as a route does; the edge only for Moho and windows that cost too much. Decided, 12-23 20:29. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: an orbit before the landing. Decided, 12-23 20:23. See "What aiming costs" below. |
-| Lands on a body that always shows its planet the same side (Mun, Minmus, Ike) | Nothing to wait for on arrival from that planet. | The same. |
+| Lands on a body that always shows its planet the same side (Mun, Ike; not Minmus, which turns once in 11.2 hours) | Nothing to wait for on arrival from that planet. | The same. |
 | Arrives at a moon of another planet | The edge, until the moon is there. | Laps cannot bring the moon into place. Open. The simulator takes the cheapest path of each window that has the moon in place. |
 | Stays round one planet (its stations, its ground, its moons) | Never the edge: it waits before it leaves. | Never the edge: turn, wait docked, or circle. |
 | Two ends that never fit within the search | Takes the closest launch, as today. | The same, open. |
