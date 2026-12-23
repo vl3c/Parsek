@@ -231,6 +231,126 @@ namespace Parsek.Tests
             Assert.False(DebrisRelativePlaybackPolicy.IsOnAuthoredSectionSeam(sections, double.NaN));
         }
 
+        // The Duna return craft of the owner's Steam rewatch 2026-12-23 (recording 966ee34d), UTs
+        // less 111948000: it has no parent anchor, and the lander its Relative sections name ended
+        // 56 s before it began, so only the body-fixed samples draw it. Sections 1 and 3 (2 and 4 in
+        // the row) end 0.16 s and 0.10 s after their last sample.
+        private static List<TrackSection> ReturnCraftSections()
+        {
+            return new List<TrackSection>
+            {
+                Absolute(464.962, 465.002),
+                Relative(473.922, 485.082, 484.922),
+                Absolute(485.082, 485.122),
+                Relative(485.122, 512.282, 512.182),
+                Relative(512.282, 588.582, 588.402),
+                new TrackSection
+                {
+                    referenceFrame = ReferenceFrame.OrbitalCheckpoint,
+                    startUT = 588.582, endUT = 9000.0,
+                },
+            };
+        }
+
+        [Theory]
+        [InlineData(1, 485.0, true)]
+        [InlineData(1, 485.082, true)]
+        [InlineData(3, 512.25, true)]
+        // Inside the samples the ordinary body-fixed draw answers.
+        [InlineData(1, 480.0, false)]
+        [InlineData(1, 484.922, false)]
+        // The next section is orbit-only: there is no sample to draw towards.
+        [InlineData(4, 588.5, false)]
+        // Outside the section, or not a Relative one.
+        [InlineData(1, 485.1, false)]
+        [InlineData(2, 485.1, false)]
+        [InlineData(-1, 485.0, false)]
+        [InlineData(9, 485.0, false)]
+        public void IsOnRelativeSectionEdgeSeam_ReturnCraft(int sectionIndex, double ut, bool seam)
+        {
+            Assert.Equal(seam, DebrisRelativePlaybackPolicy.IsOnRelativeSectionEdgeSeam(
+                ReturnCraftSections(), sectionIndex, ut));
+        }
+
+        [Theory]
+        [InlineData(0.5, true)]
+        [InlineData(0.52, false)]
+        [InlineData(3.0, false)]
+        public void IsOnRelativeSectionEdgeSeam_GapBound_TailAndHead(double gap, bool seam)
+        {
+            var tail = new List<TrackSection>
+            {
+                Relative(100.0, 110.0 + gap, 110.0),
+                Absolute(110.0 + gap, 150.0),
+            };
+            Assert.Equal(seam, DebrisRelativePlaybackPolicy.IsOnRelativeSectionEdgeSeam(
+                tail, 0, 110.0 + gap / 2.0));
+
+            TrackSection late = Relative(110.0, 150.0, 150.0);
+            late.bodyFixedFrames = new List<TrajectoryPoint> { Pt(110.0 + gap), Pt(150.0) };
+            var head = new List<TrackSection> { Absolute(100.0, 110.0), late };
+            Assert.Equal(seam, DebrisRelativePlaybackPolicy.IsOnRelativeSectionEdgeSeam(
+                head, 1, 110.0 + gap / 2.0));
+        }
+
+        [Fact]
+        public void IsOnRelativeSectionEdgeSeam_NoSurfaceToDrawBetween_IsNotASeam()
+        {
+            TrackSection oneSample = Relative(100.0, 110.2, 110.0);
+            oneSample.bodyFixedFrames = new List<TrajectoryPoint> { Pt(110.0) };
+            Assert.False(DebrisRelativePlaybackPolicy.IsOnRelativeSectionEdgeSeam(
+                new List<TrackSection> { oneSample, Absolute(110.2, 150.0) }, 0, 110.1));
+
+            // The last section, and a neighbour with no shadow.
+            TrackSection last = Relative(100.0, 110.2, 110.0);
+            Assert.False(DebrisRelativePlaybackPolicy.IsOnRelativeSectionEdgeSeam(
+                new List<TrackSection> { last }, 0, 110.1));
+            TrackSection noShadow = Relative(110.2, 150.0, 150.0);
+            noShadow.bodyFixedFrames = null;
+            Assert.False(DebrisRelativePlaybackPolicy.IsOnRelativeSectionEdgeSeam(
+                new List<TrackSection> { last, noShadow }, 0, 110.1));
+            Assert.False(DebrisRelativePlaybackPolicy.IsOnRelativeSectionEdgeSeam(null, 0, 110.1));
+            Assert.False(DebrisRelativePlaybackPolicy.IsOnRelativeSectionEdgeSeam(
+                ReturnCraftSections(), 1, double.NaN));
+        }
+
+        [Fact]
+        public void RelativeSectionEdgeSeam_TheFlatPointsBetweenTheSamplesAreDrawable()
+        {
+            List<TrackSection> sections = ReturnCraftSections();
+            // Tail of section 3: both flat points are metre offsets, both have a shadow.
+            TrajectoryPoint before = Offset(512.182);
+            TrajectoryPoint after = Offset(512.282);
+            Assert.True(FlatPointFrameDispatch.TryDispatchEndpoints(
+                sections, ref before, ref after, out int substituted, out int beforeIdx, out int afterIdx));
+            Assert.Equal(2, substituted);
+            Assert.Equal(3, beforeIdx);
+            Assert.Equal(4, afterIdx);
+            Assert.Equal(1.0, before.latitude);
+            Assert.Equal(1.0, after.latitude);
+        }
+
+        [Fact]
+        public void RelativeSectionEdgeSeam_IsDrawnBeforeTheGhostIsRetired()
+        {
+            string source = ParsekFlightGhostPositionerSourceFiles.ReadAll(
+                System.IO.Path.GetFullPath(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory,
+                    "..", "..", "..", "..", "..", "Source", "Parsek")));
+            int fallback = source.IndexOf(
+                "private bool TryUseRelativeBodyFixedPrimaryFallback(", StringComparison.Ordinal);
+            Assert.True(fallback > 0);
+            int end = source.IndexOf("int absolutePlaybackIdx", fallback, StringComparison.Ordinal);
+            Assert.Contains("return TryDrawRelativeSectionEdgeSeam(",
+                source.Substring(fallback, end - fallback));
+            int seam = source.IndexOf(
+                "private bool TryDrawRelativeSectionEdgeSeam(", StringComparison.Ordinal);
+            int seamEnd = source.IndexOf(
+                "private void RetireUnresolvedRecordedRelative(", seam, StringComparison.Ordinal);
+            string body = source.Substring(seam, seamEnd - seam);
+            Assert.Contains("trajectory.ParentAnchorRecordingId != null", body);
+            Assert.Contains("flatPointSections: trajectory.TrackSections", body);
+        }
+
         // The Duna lander of the owner's Steam rewatch 2026-12-21 (recording 1203a855): the last
         // section closes at the lander's last sample, the row at Bob's EVA two ticks later, where
         // the next recording (533f4e84) starts.

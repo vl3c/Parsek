@@ -642,7 +642,8 @@ namespace Parsek
                     out firstBodyFixedUT,
                     out lastBodyFixedUT))
             {
-                return false;
+                return TryDrawRelativeSectionEdgeSeam(
+                    trajectory, state, target, targetUT, out interpResult);
             }
 
             int absolutePlaybackIdx = playbackIdx;
@@ -708,6 +709,58 @@ namespace Parsek
                         $"sectionUT=[{target.Section.startUT:F1},{target.Section.endUT:F1}]");
                 }
             }
+            return true;
+        }
+
+        /// <summary>
+        /// Draws a Relative section whose anchor has no pose across the short stretch between its
+        /// last body-fixed sample and the next section's first one (or the mirror at its start),
+        /// from the flat points: Relative endpoints through their body-fixed shadow. A
+        /// parent-anchored recording keeps its own coverage contract and never comes here.
+        /// </summary>
+        private bool TryDrawRelativeSectionEdgeSeam(
+            IPlaybackTrajectory trajectory,
+            GhostPlaybackState state,
+            RelativeSectionPlaybackTarget target,
+            double targetUT,
+            out InterpolationResult interpResult)
+        {
+            interpResult = InterpolationResult.Zero;
+            if (state?.ghost == null
+                || trajectory?.Points == null
+                || trajectory.ParentAnchorRecordingId != null
+                || !DebrisRelativePlaybackPolicy.IsOnRelativeSectionEdgeSeam(
+                    trajectory.TrackSections, target.SectionIndex, targetUT))
+            {
+                return false;
+            }
+
+            // The cached index belongs to the section's own frames, so the flat list gets its own.
+            int flatIdx = 0;
+            bool ghostWasActive = state.ghost.activeSelf;
+            InterpolateAndPosition(
+                state.ghost,
+                trajectory.Points,
+                ref flatIdx,
+                targetUT,
+                ParsekFlight.ShouldAutoActivateGhost(state),
+                out interpResult,
+                recordingId: target.RecordingId,
+                pointFrameSource: "relative-section-edge-seam",
+                flatPointSections: trajectory.TrackSections);
+            if (!GhostPlaybackEngine.IsInterpolationResultValid(interpResult))
+            {
+                if (state.ghost != null && state.ghost.activeSelf != ghostWasActive)
+                    state.ghost.SetActive(ghostWasActive);
+                return false;
+            }
+
+            ParsekLog.VerboseRateLimited(
+                "Playback",
+                "relative-section-edge-seam|" + (target.RecordingId ?? "(none)"),
+                CultureInfo.InvariantCulture,
+                $"RELATIVE section edge drawn across the seam: recordingId={ShortRecordingId(target.RecordingId)} sectionIndex={target.SectionIndex} anchorRec={ShortRecordingId(target.AnchorRecordingId)} playbackUT={targetUT:F3} sectionUT=[{target.Section.startUT:F3},{target.Section.endUT:F3}]",
+                5.0);
             return true;
         }
 

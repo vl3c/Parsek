@@ -42,9 +42,18 @@ In the first frame past a burn's end the clock already lies in the orbit segment
 
 ---
 
+## GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL: a ghost disappeared for one frame at the end of a Relative section whose anchor recording had already ended [FILED and FIXED 2026-12-23 from the log of the owner's Steam rewatch of the Duna landing in flight view (`logs/2026-12-23_1747_steam-duna-landing-rewatch` on his PC); xUnit `ParentAnchoredSectionSeamTests.IsOnRelativeSectionEdgeSeam_*`; its flight owed; ghosts, watch, low]
+
+- Seen: the watched return craft 966ee34d blinked out twice for one frame (23 and 26 ms, KSP.log lines 161210 and 161584) at 10x, after the kerbal boarded it in Duna orbit. The owner did not notice it.
+- Cause: its Relative sections are anchored to the lander stage d53dae04, whose recording ends 56 s before this one starts, so the anchor has no pose and the section's body-fixed samples draw the ghost. Two of the sections close 0.16 s and 0.10 s after their last sample; a frame in that stretch found no surface and retired the ghost. Parent-anchored recordings got their seam rule in DEBRIS-GHOST-BLINKS-AT-SECTION-SEAM (v12 archive); a ship with no parent anchor had none.
+- Fix (playback only): `DebrisRelativePlaybackPolicy.IsOnRelativeSectionEdgeSeam` names the stretch when the neighbouring section's nearest sample is at most 0.5 s from the last (or first) own one, and `ParsekFlightGhostPositioner.TryDrawRelativeSectionEdgeSeam` draws the flat points across it, Relative endpoints through their body-fixed shadow. A longer hole still retires.
+- Left as it is: a section followed by an orbit-only one (966ee34d's last, 0.18 s) has no sample to draw towards and can still blink for a frame; the map icon has the same stretch (`GhostMapPlacementResolver`, refusal RelativeNotCovered).
+
+---
+
 ## REWATCH-UNEXPLAINED-SHORT-STALLS: 63 stalls of 0.1 to 0.35 s in an 11 minute rewatch that no log line explains [FILED 2026-12-23 from the same log; cause unknown, no Parsek line at them; performance, low]
 
-All 63 fell while a test copy of KSP also ran on the PC: 12 a minute with it, 2.2 a minute without. No garbage collection line stands at them. So the likely cause is the busy machine, not proven. Next step: count them again in a rewatch log with no test copy running; if they stay near 2 a minute, close this. The long freezes of that rewatch belong to other mods: Parallax at Duna 3.1 s, EVE at Kerbin 1.9 s and at Duna 0.8 s, Scatterer at Duna 1.0 s.
+All 63 fell while a test copy of KSP also ran on the PC: 12 a minute with it, 2.2 a minute without. No garbage collection line stands at them. So the likely cause is the busy machine, not proven. Next step: count them again in a rewatch log with no test copy running; if they stay near 2 a minute, close this. Counted 2026-12-23 in the rewatch of the Duna landing (`logs/2026-12-23_1747_steam-duna-landing-rewatch` on his PC): 4.6 a minute with no test copy running and 4.2 with one, so the test copy is not the cause. GitHub's test jobs ran on the PC for most of that time; the 2.5 minutes with neither had no frame over 89 ms, in a calm part of the mission. Next: a rewatch with the PC's job runner idle. The long freezes of that rewatch belong to other mods: Parallax at Duna 3.1 s, EVE at Kerbin 1.9 s and at Duna 0.8 s, Scatterer at Duna 1.0 s.
 
 ---
 
