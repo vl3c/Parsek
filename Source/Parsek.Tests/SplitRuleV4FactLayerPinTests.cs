@@ -257,6 +257,12 @@ namespace Parsek.Tests
                 | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
             var src = source.GetFields(all).Where(f => f.IsLiteral).ToDictionary(f => f.Name, f => f.GetRawConstantValue());
             var cpy = copy.GetFields(all).Where(f => f.IsLiteral).ToDictionary(f => f.Name, f => f.GetRawConstantValue());
+            // Live-only, 2026-12-22 (todo MEASURED-COAST-HOLDS-A-FIRING): version 4 reads no firing spans.
+            if (source == typeof(MeasuredOrbit))
+            {
+                Assert.True(src.Remove(nameof(MeasuredOrbit.MaxTapSecondsBesidePair)));
+                Assert.True(src.Remove(nameof(MeasuredOrbit.RefuseAcrossFiring)));
+            }
             Assert.True(src.Count >= 2, source.Name + " constants " + src.Count);
             Assert.Equal(src.Keys.OrderBy(k => k, StringComparer.Ordinal), cpy.Keys.OrderBy(k => k, StringComparer.Ordinal));
             foreach (var kv in src) Assert.Equal(kv.Value, cpy[kv.Key]);

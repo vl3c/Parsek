@@ -58,8 +58,9 @@ namespace Parsek
 
         /// <summary>
         /// Notes a ship no recording covers that a jump lost outside flight (ship, source), so a
-        /// later rewind removes it or holds it until then, as in flight, where ParsekFlight's own
-        /// <c>onVesselWillDestroy</c> handler writes the note. Installed with
+        /// later rewind removes it or holds it until then. The <c>onVesselWillDestroy</c> handlers
+        /// (ParsekFlight's, ParsekScenario's outside flight) write the same note, so this one is a
+        /// second report of it that also stands when a handler before them threw. Installed with
         /// <see cref="ShipHeldRule"/>.
         /// </summary>
         internal static Action<Vessel, string> ShipLostNote;
@@ -283,7 +284,7 @@ namespace Parsek
             bool gone = v == null || v.state == Vessel.State.DEAD;
             if (gone || threw)
                 lost.Add(loss);
-            // In flight ParsekFlight's onVesselWillDestroy handler has just noted it.
+            // A repeat when the onVesselWillDestroy handler has noted it already.
             if (gone && HighLogic.LoadedScene != GameScenes.FLIGHT)
                 ShipLostNote?.Invoke(v, "lost-in-clock-jump");
             if (log)

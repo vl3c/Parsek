@@ -553,6 +553,62 @@ namespace Parsek.Tests
             }
         }
 
+        // catches (3.8, todo MAP-HEAD-LEG-END-BEFORE-ORBIT): a launch whose line, seen from the pad,
+        // ends a planet turn away from the orbit its group draws after it. The end of the climb is
+        // compared with the stored conic's start in the stored inertial frame, both computed here
+        // from Kerbin's rotation, for a head on the climb's first sample.
+        [Theory]
+        [InlineData("depot-route-recorded", "56298d83", "ed43b6fb", 60000.0)]
+        [InlineData("eve3-landing-stock", "4a6e08ca", "bde90954", 60000.0)]
+        [InlineData("jool-bop-recorded", "ddcc6d00", "ddcc6d00", 30000.0)]
+        public void Climb_SeenFromThePad_EndsOnTheOrbitAfterIt(string fixture, string pad, string last, double gluedAtLeast)
+        {
+            RecordingTree tree = StructureListBdockFixtureTests.LoadFixtureTrees(fixture, -1)
+                .First(t => t.Recordings.Keys.Any(k => k.StartsWith(pad, StringComparison.Ordinal)));
+            FixtureTree f = LoadTree(fixture, tree.Id);
+            Recording Rec(string prefix) => f.Tree.Recordings.Values.Single(
+                r => r.RecordingId.StartsWith(prefix, StringComparison.Ordinal));
+            Recording lastRec = Rec(last);
+            double head = GhostTrajectoryPolylineRenderer.BuildLegsForRecording(Rec(pad))[0].startUT + 0.5;
+            MapLineGroup group = GroupsOf(LineOf(f.Map, lastRec.RecordingId)).Single(g => g.StartUT <= head && head < g.EndUT);
+            Assert.Equal(MapGroupRule.Launch, group.Rule);
+            var win = new GhostTrajectoryPolylineRenderer.ForwardRunWindow { Draw = true, Group = group };
+            OrbitSegment next = group.Conics[0];
+            GhostTrajectoryPolylineRenderer.LegPolyline leg = GhostTrajectoryPolylineRenderer.BuildLegsForRecording(lastRec)
+                .Last(l => l.endUT <= next.startUT + 1.0);
+            Assert.InRange(next.startUT - leg.endUT, 0.0, 0.3);
+
+            var kerbin = new TrajectoryMath.BoundaryFrame.BodyRotation
+            {
+                BodyName = "Kerbin", Radius = 600000.0, GravParameter = 3.5316e12,
+                RotationPeriod = 21549.425, InitialRotationDeg = 90.0, Rotates = true,
+            };
+            Vector3d Place(double lat, double lon, double alt, double rotationUT)
+            {
+                double phi = lat * Math.PI / 180.0, r = kerbin.Radius + alt;
+                double lam = (lon + 90.0 + 360.0 * rotationUT / kerbin.RotationPeriod) * Math.PI / 180.0;
+                return new Vector3d(r * Math.Cos(phi) * Math.Cos(lam), r * Math.Cos(phi) * Math.Sin(lam), r * Math.Sin(phi));
+            }
+            Assert.True(TrajectoryMath.BoundaryFrame.TryOrbitSegmentBodyFixedAtUT(
+                new List<OrbitSegment> { next }, next.startUT, _ => kerbin, out string _, out double cLat, out double cLon, out double cAlt));
+            Vector3d conicStart = Place(cLat, cLon, cAlt, next.startUT);
+
+            // Drawn as the leg draw does it: at the head's rotation, the sample turned by its spin.
+            double GapTo(double inSpaceHead)
+            {
+                int i = leg.PointCount - 1;
+                double spin = GhostTrajectoryPolylineRenderer.LegPointSpinSeconds(leg, i, 0.0, inSpaceHead);
+                double lon = GhostTrajectoryPolylineRenderer.SeamTurnedLongitude(leg.lons[i], spin, kerbin.RotationPeriod);
+                return (Place(leg.lats[i], lon, leg.alts[i], head) - conicStart).magnitude;
+            }
+            bool inSpace = GhostTrajectoryPolylineRenderer.DecideLegInSpace(
+                win, lastRec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);
+            double drawn = GapTo(inSpace ? head : double.NaN);
+            output.WriteLine(fixture + " drawn=" + F(drawn) + " m, glued=" + F(GapTo(double.NaN)) + " m");
+            Assert.True(GapTo(double.NaN) > gluedAtLeast);
+            Assert.True(drawn < 1200.0, "the climb ends " + F(drawn) + " m from its orbit");
+        }
+
         // catches (4.5, shape E): bdock-recorded's Orbit -> Rendezvous edge read as a cut, the
         // phasing and approach maneuvers not cutting at their ends, the dock edges moved.
         [Fact]

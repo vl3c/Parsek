@@ -267,7 +267,7 @@ Not added, with reasons:
 - No `startresearch` / `stopresearch`: `startconverter` / `stopconverter` already press
   stock's Start / Stop Research.
 - No `allowLiveRecorder=quickload`: LAB-9a takes QL-2's route. A true in-flight F9 with a
-  live recorder is an owner decision (Q6).
+  live recorder is an owner decision (Q6). (Added later, see Q6.)
 - EVA data buttons (`evacollect` from an experiment, `evastore` into the lab's
   `ModuleScienceContainer`) are deferred. The events are `externalToEVAOnly` /
   `guiActiveUnfocused`, which the candidate filter (`ev.guiActive`,
@@ -792,7 +792,8 @@ Each lane is flown one at a time on V's PC, unflown specs pinned per the INTERIM
   (`ParsekFlight.cs:21452`). Its tagged credit then relies on the discard rehome. Should a lab
   payout veto idle-on-pad the way a converter toggle does?
 - Q6 Should the seam grow `allowLiveRecorder=quickload`, so a lane can F9 in flight with a
-  live recorder as a player does, rather than QL-2's leave-then-F9 route?
+  live recorder as a player does, rather than QL-2's leave-then-F9 route? Answered
+  2026-12-22: added, with `playerLoad=true` required (lane QL-22).
 - Q7 A stock transmit refused with no link (or `storedScience < 1`) still answers PartAction
   OK. Should `labtransmit` read the outcome (`transmitting=1` right after the press) and
   answer `partaction-lab-transmit-refused`? This plan reads S2 instead, with no change to the
