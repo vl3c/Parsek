@@ -11,7 +11,10 @@ namespace Parsek.InGameTests
     /// launch planet itself), a looped trip that arrives at the planet and goes on to that one moon
     /// (no landing on the planet) must take the moon hold, and the per-loop hold must put the moon
     /// back where the recording had it at every replayed encounter, within the moon's live SOI
-    /// crossing time. A landing on a tidally locked moon must take the same hold.
+    /// crossing time. A landing on a tidally locked moon must take the same hold. The same live
+    /// bodies must also read a flight from any moon of the launch planet to that planet as a launch
+    /// from a moon (todo REAIM-MOON-LAUNCH): stock names the Sun as its own parent, which the headless
+    /// body tables do not.
     ///
     /// <para><b>Why in-game.</b> The xUnit fixtures (<c>LoneMoonArrivalHoldTests</c>) pin stock
     /// Duna/Ike constants; only a live run reads every shipped moon's period, SOI and orbital
@@ -38,7 +41,8 @@ namespace Parsek.InGameTests
                 + "Kerbin, a looped trip that arrives at the planet and goes on to that one moon engages "
                 + "the moon hold on the moon's live orbital period, and the per-loop hold puts the moon "
                 + "back within its live SOI crossing time at every replayed encounter; a landing on a "
-                + "tidally locked moon takes the same hold")]
+                + "tidally locked moon takes the same hold; the root body reads as having no parent, and a "
+                + "flight from any moon of Kerbin to each planet reads as a launch from that moon")]
         public void EveryPlanetMoon_LoneMoonTrip_EngagesMoonHold_AgainstLiveBodies()
         {
             var bi = FlightGlobalsBodyInfo.Instance;
@@ -46,11 +50,13 @@ namespace Parsek.InGameTests
             if (kerbin == null || kerbin.referenceBody == null)
                 InGameAssert.Skip("Kerbin or its parent is not in FlightGlobals.Bodies - cannot form the trips");
             string sun = kerbin.referenceBody.bodyName;
+            InGameAssert.IsNull(bi.ReferenceBodyName(sun),
+                sun + " is the root body: the reader must answer no parent, not its own name");
             double pKerbin = bi.OrbitPeriod(LaunchBody);
             if (double.IsNaN(pKerbin) || pKerbin <= 0.0)
                 InGameAssert.Skip("Kerbin has degenerate live orbit data");
 
-            int planets = 0, moons = 0, lockedLandings = 0;
+            int planets = 0, moons = 0, lockedLandings = 0, moonLaunches = 0;
             var summary = new List<string>();
             bool prevLogSuppress = ParsekLog.SuppressLogging;
             bool prevMpSuppress = MissionPeriodicity.SuppressLogging;
@@ -68,6 +74,7 @@ namespace Parsek.InGameTests
                     double pPlanet = bi.OrbitPeriod(planet.bodyName);
                     if (double.IsNaN(pPlanet) || pPlanet <= 0.0 || Math.Abs(pPlanet - pKerbin) < 1.0)
                         continue;
+                    moonLaunches += AssertMoonLaunchesRead(bi, sun, planet.bodyName);
                     double synodic = 1.0 / Math.Abs(1.0 / pKerbin - 1.0 / pPlanet);
                     bool planetCounted = false;
 
@@ -114,8 +121,8 @@ namespace Parsek.InGameTests
                     InGameAssert.Skip("no planet reachable from Kerbin has a moon in this pack");
 
                 ParsekLog.Info(Tag, string.Format(IC,
-                    "LoneMoonHold PASS (LIVE): planets={0} moons={1} lockedLandings={2} trips=[{3}]",
-                    planets, moons, lockedLandings, string.Join(",", summary.ToArray())));
+                    "LoneMoonHold PASS (LIVE): planets={0} moons={1} lockedLandings={2} moonLaunches={3} trips=[{4}]",
+                    planets, moons, lockedLandings, moonLaunches, string.Join(",", summary.ToArray())));
             }
             finally
             {
@@ -123,6 +130,36 @@ namespace Parsek.InGameTests
                 MissionPeriodicity.SuppressLogging = prevMpSuppress;
             }
         }
+
+        // A flight moon -> launch planet -> star -> planet, for every live moon of the launch planet.
+        private static int AssertMoonLaunchesRead(FlightGlobalsBodyInfo bi, string sun, string planet)
+        {
+            int read = 0;
+            for (int i = 0; i < FlightGlobals.Bodies.Count; i++)
+            {
+                CelestialBody moon = FlightGlobals.Bodies[i];
+                if (moon == null || bi.ReferenceBodyName(moon.bodyName) != LaunchBody)
+                    continue;
+                string label = moon.bodyName + "->" + LaunchBody + "->" + planet;
+                MoonLaunchShape shape = ReaimClassifier.ClassifyMoonLaunch(new List<OrbitSegment>
+                {
+                    Leg(moon.bodyName, 0.0, 1000.0, 1.0e6), Leg(LaunchBody, 1000.0, 2000.0, 1.0e7),
+                    Leg(sun, 2000.0, 3000.0, 1.5e10), Leg(planet, 3000.0, 4000.0, 1.0e7),
+                }, bi);
+                InGameAssert.IsTrue(shape.Found,
+                    label + ": must read as a moon launch (reason='" + (shape.Reason ?? "none") + "')");
+                InGameAssert.AreEqual(moon.bodyName, shape.LaunchMoon, label + ": launch moon");
+                InGameAssert.AreEqual(planet, shape.Plan.TargetBody, label + ": target");
+                read++;
+            }
+            return read;
+        }
+
+        private static OrbitSegment Leg(string body, double startUT, double endUT, double sma) => new OrbitSegment
+        {
+            bodyName = body, startUT = startUT, endUT = endUT,
+            semiMajorAxis = sma, eccentricity = 0.1,
+        };
 
         private static void AssertMoonHold(
             FlightGlobalsBodyInfo bi, string planet, string moon, List<PhaseConstraint> trip,

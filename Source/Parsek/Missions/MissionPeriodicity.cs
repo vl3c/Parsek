@@ -303,7 +303,9 @@ namespace Parsek
         /// or a body with no orbit).</summary>
         double OrbitPeriod(string bodyName);
 
-        /// <summary>The parent (reference) body's name, or null for the root (Sun) / unknown.</summary>
+        /// <summary>The parent (reference) body's name, or null for the root (Sun) / unknown. An
+        /// implementation over stock bodies has to make that null itself: the live root's
+        /// <c>referenceBody</c> is the root.</summary>
         string ReferenceBodyName(string bodyName);
 
         /// <summary>Sphere-of-influence radius in metres (for the Phase 2 tolerance formula).</summary>
@@ -4341,8 +4343,20 @@ namespace Parsek
         public string ReferenceBodyName(string bodyName)
         {
             CelestialBody b = Find(bodyName);
-            return b != null && b.referenceBody != null ? b.referenceBody.bodyName : null;
+            return b != null && b.referenceBody != null
+                ? ParentNameOrNull(b.bodyName, b.referenceBody.bodyName) : null;
         }
+
+        /// <summary>
+        /// The parent name of a live body by the <see cref="IBodyInfo.ReferenceBodyName"/> contract:
+        /// null for the root. Stock has no null there. <c>CelestialBody.referenceBody</c> (1.12.5 IL)
+        /// returns <c>this</c> for a body with no OrbitDriver, so the Sun names itself, and a caller
+        /// that walks up by "has a parent" takes every moon for a moon of a moon. Pure.
+        /// </summary>
+        internal static string ParentNameOrNull(string bodyName, string referenceBodyName)
+            => string.IsNullOrEmpty(referenceBodyName)
+                || string.Equals(referenceBodyName, bodyName, StringComparison.Ordinal)
+                ? null : referenceBodyName;
 
         public double SoiRadius(string bodyName)
         {

@@ -53,6 +53,9 @@ namespace Parsek.Reaim
             public double PhaseAnchorUT;       // absolute UT mapping to spanStartUT for window 0
             public double CadenceSeconds;      // relaunch cadence = smallest synodic multiple >= span
             public bool Prograde;              // Lambert short-way direction (prograde planets => true)
+            // The per-window launch offsets of a flight that starts at a moon (MoonLaunchPlanner.Plan);
+            // null on every other schedule, whose two clocks below stay the even step.
+            public MoonLaunchTiming MoonLaunch;
 
             internal static ReaimWindowSchedule Invalid_(string reason)
             {
@@ -71,7 +74,9 @@ namespace Parsek.Reaim
             /// this is byte-identical to the old D0 + k*synodic. Pure.</summary>
             internal double DepartureUTForWindow(long k)
             {
-                return FirstDepartureUT + k * CadenceSeconds;
+                return MoonLaunch == null
+                    ? FirstDepartureUT + k * CadenceSeconds
+                    : FirstDepartureUT + k * CadenceSeconds + MoonLaunch.DepartureOffsetSeconds(k);
             }
 
             /// <summary>The absolute UT at which the loop ENGINE actually relaunches the ghost for window
@@ -87,7 +92,9 @@ namespace Parsek.Reaim
             /// aimed at the SAME UT, it also reaches the target's live position. Pure.</summary>
             internal double RelaunchUTForWindow(long k)
             {
-                return FirstDepartureUT + k * CadenceSeconds;
+                return MoonLaunch == null
+                    ? FirstDepartureUT + k * CadenceSeconds
+                    : FirstDepartureUT + k * CadenceSeconds + MoonLaunch.DepartureOffsetSeconds(k);
             }
         }
 
@@ -365,7 +372,8 @@ namespace Parsek.Reaim
                 return $"invalid({s.Reason})";
             return $"D0={s.FirstDepartureUT.ToString("R", ic)} synodic={s.SynodicPeriodSeconds.ToString("R", ic)} " +
                    $"tof={s.TofSeconds.ToString("R", ic)} anchor={s.PhaseAnchorUT.ToString("R", ic)} " +
-                   $"cadence={s.CadenceSeconds.ToString("R", ic)}";
+                   $"cadence={s.CadenceSeconds.ToString("R", ic)}" +
+                   (s.MoonLaunch == null ? string.Empty : " " + s.MoonLaunch.Describe());
         }
 
         /// <summary>

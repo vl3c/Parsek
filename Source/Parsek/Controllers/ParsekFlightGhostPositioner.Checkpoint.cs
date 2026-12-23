@@ -80,7 +80,8 @@ namespace Parsek
         /// body, one value for a whole launch before, in and after its added laps. Also 0
         /// on the body whose conics the trajectory already hands out turned with the arrival (a
         /// turned later piece, <see cref="LoopTurnBack.TurnedConicBody"/>): that turn IS the planet's
-        /// over the held clock, so the loop turn on top would place the ghost at twice it. Pure.
+        /// over the held clock, so the loop turn on top would place the ghost at twice it; and on the
+        /// moon a ground launch waits round, whose launches are whole days of it apart. Pure.
         /// </summary>
         internal static double ResolveCheckpointOrbitTurnSeconds(LoopTurnBack turnBack, string bodyName)
         {
