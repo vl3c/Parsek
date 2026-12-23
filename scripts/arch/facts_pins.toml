@@ -543,6 +543,7 @@ keys = [
     "Parsek.RevertInterceptor::DiscardReFlyHandler",
     "Parsek.RewatchRecoveryAddon::FinishFolderCore",
     "Parsek.RewatchReturnPoint::Restore",
+    "Parsek.RouteHistoryBuilder::Build",
     "Parsek.RouteProofCapture::TryBindStartDockedOriginAtUndock",
     "Parsek.ScienceHoldings::Diff",
     "Parsek.SplitRuleV4::AddFences",

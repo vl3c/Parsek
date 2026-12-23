@@ -2587,13 +2587,13 @@ namespace Parsek
                     // The re-timer lines the planet up from its cut on. A flight that goes through the air and
                     // back to space is drawn over the ground on both sides of any cut
                     // (OrbitArrivalTurn.AirPass.cs), so every parking orbit there stays whole where the cadence
-                    // has room for it.
+                    // has room for it (one that stays in orbit after a low pass: only where the turn takes it).
                     if (KeepLoiterAfterAirPassWhole(
-                            mission.Name, committed, memberIndices, transferMemberIndex, extraction, plan, destTrim,
+                            mission, structure, committed, memberIndices, transferMemberIndex, extraction, plan, destTrim,
                             loiterCuts, launchSideCuts, transitedBodyRotationMode, phaseAnchorUT, spanStartUT,
-                            bodyInfo, effectiveCadence, span,
+                            spanEndUT, bodyInfo, effectiveCadence, span,
                             launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
-                            parkingTriggerTimesArrival,
+                            descDirectPath, descentDecision.Engage,
                             out ArrivalHoldPlanner.ArrivalHoldResult wholeHold,
                             out IReadOnlyList<GhostPlaybackLogic.LoopCut> wholeCuts))
                     {
@@ -3080,38 +3080,14 @@ namespace Parsek
                         // says why here, once per build.
                         if (!plan.OrbitArrivalTurnEligible)
                         {
-                            double turnCompressedSpan =
-                                GhostPlaybackLogic.CompressSpanUT(spanEndUT, loiterCuts)
-                                - GhostPlaybackLogic.CompressSpanUT(spanStartUT, loiterCuts);
-                            var landingInputs = new Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs
-                            {
-                                TargetBody = plan.TargetBody,
-                                CommonAncestor = plan.CommonAncestor,
-                                RecordedArrivalUT = plan.RecordedArrivalUT,
-                                DepartedFromHeliocentricPark = plan.DepartedFromHeliocentricPark,
-                                DescentTriggerEngaged = descentEngage || plan.ArrivalRestitchEligible,
-                                HasStation = turnDestSet.HasStation,
-                                ConstrainedMoonCount = turnDestSet.ConstrainedMoonCount,
-                                DropMode = transitedBodyRotationMode == TransitedBodyRotationMode.Drop,
-                                HoldApplied = arrivalHold.Applied,
-                                HoldIsPlainRotation = !arrivalHold.IsStationHold && !arrivalHold.IsJointHold
-                                    && !arrivalHold.IsConfigHold,
-                                HoldSeconds = arrivalHold.HoldSeconds,
-                                HoldAlignPeriodSeconds = arrivalHold.AlignPeriodSeconds,
-                                HoldAtUT = arrivalHold.HoldAtUT,
-                                TargetRotationPeriodSeconds = bodyInfo.RotationPeriod(plan.TargetBody),
-                                CompressedSpanSeconds = turnCompressedSpan,
-                                CadenceSeconds = effectiveCadence,
-                                LaunchHoldPeriodSeconds = launchHoldEngaged
-                                    ? Math.Abs(launchHoldRotationPeriod) : double.NaN,
-                                TransferMember = turnInputs.TransferMember,
-                                Members = turnMembers,
-                                LoopRiders = turnRiders,
-                                MemberIndices = memberIndices,
-                                ReferenceBodyOf = turnInputs.ReferenceBodyOf,
-                                LoiterCutEndUTs = LoiterCutEndUTs(loiterCuts),
-                                TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed),
-                            };
+                            Parsek.Reaim.OrbitArrivalTurn.LandingEligibilityInputs landingInputs =
+                                LandingTurnInputs(
+                                    plan, turnDestSet, transitedBodyRotationMode, bodyInfo, arrivalHold, loiterCuts,
+                                    spanStartUT, spanEndUT, effectiveCadence,
+                                    launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
+                                    descentEngage || plan.ArrivalRestitchEligible,
+                                    memberIndices, turnInputs.TransferMember, turnMembers, turnRiders);
+                            landingInputs.TurnedLinePieces = LandingTurnLinePieces(pieceSet, committed);
                             var riderOutcome = new Parsek.Reaim.OrbitArrivalTurn.LandingRiderOutcome();
                             string landingDecline =
                                 Parsek.Reaim.OrbitArrivalTurn.DecideLandingEligibility(landingInputs, riderOutcome);
@@ -3133,7 +3109,7 @@ namespace Parsek
                                           $"{plan.TargetBody} SOI shell and the arrival hold waits the turn " +
                                           $"(hold={arrivalHold.HoldSeconds.ToString("R", lic)}s " +
                                           $"Trot={landingInputs.TargetRotationPeriodSeconds.ToString("R", lic)}s " +
-                                          $"room={(effectiveCadence - turnCompressedSpan).ToString("R", lic)}s " +
+                                          $"room={(effectiveCadence - landingInputs.CompressedSpanSeconds).ToString("R", lic)}s " +
                                           $"turnedRiders={riderOutcome.TurnedRiderIds.Count.ToString(lic)}" +
                                           (riderOutcome.TurnedRiderIds.Count > 0
                                               ? $" [{string.Join(",", riderOutcome.TurnedRiderIds)}]"

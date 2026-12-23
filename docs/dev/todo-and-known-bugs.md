@@ -133,11 +133,26 @@ Fix: a switch to another ship eases nothing, in the near and the far watch: a ru
 
 ---
 
-## REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP: a looped ship that brakes low over a planet with no air and stays in orbit jumps at the edge of that planet's space [FILED 2026-12-23, found beside REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK; missions, re-aim, medium; not built]
+## ~~REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP: a looped ship that brakes low over a planet with no air and stays in orbit jumps at the edge of that planet's space~~ FIXED 2026-12-23, lane LCO-1 green [FILED 2026-12-23, found beside REAIM-AIRLESS-CAPTURE-SETS-LANDING-CLOCK; missions, re-aim, medium]
 
-- What happens: the low burn is stored as `Approach`, so the orbit turn declines the flight (`orbit-arrival turn not eligible reason=landing`) and, as it ends in orbit, so does the landing turn (`reason=not-landing`). The ship and its map line jump one SOI radius at the edge in every window.
-- Measured on the synthetic Dres flight with its landing relabelled as a burn in orbit: 32,833 km in each of windows 0 to 5. No recorded flight: the Moho, Dres and Eeloo orbit fixtures all take the orbit turn.
-- Fix to try: an `Approach` part that goes back to space is not a landing for the orbit turn's gate, the same reading the shift now uses.
+- Was: the low burn is stored as `Approach` until the ship is in orbit, so the orbit turn declined the flight (`orbit-arrival turn not eligible reason=landing`) and, as it ends in orbit, so did the landing turn (`reason=not-landing`). The ship and its map line jumped one SOI radius at the edge in every window: 32,833 km on a synthetic Kerbin to Dres flight (capture at 10 km, 6.5 revolutions, a burn high up, orbit), windows 0 to 5.
+- Fix: a low pass over a target with no air that goes back to space counts as an air pass that does (`OrbitArrivalTurn.LineEndsInOrbitAfterAirPass`), so the landing turn takes the flight: the ship waits at the edge until the planet stands under the burn as it was flown, and every orbit there turns with it. Its parking orbit is played whole where the loop has room (`KeepLoiterAfterAirPassWhole`), so a burn later on stays on it too. After: 0 to 2 m at the edge and at most 5 m from there to the end, in flight and on the map, for a burn that ends as the orbit closes and for one that runs on.
+- Not chosen: the orbit turn, which waits for nothing, so the burn would be drawn over other ground than its orbits.
+- Keeps the old look: no room for a whole parking orbit in the loop (`cut-at-target`), a flight that lands and lifts off again, and one whose recording never leaves the low pass. A ship whose lander or kerbal comes down while it stays in orbit, and any other flight the landing turn declines, keeps its cut parking orbit too, timed for what lands (`destination loiter stays cut after a low pass over <planet>: ... reason=`).
+- A ship flown on later as a second row, and a trip slower than the cheapest one (whose descent trigger is left to the arrival hold), join too: the question asked ahead of the landing turn reads the later rows and the trigger's fence as the turn itself will.
+- Tests: `ReaimTurnedArrivalBurnTests.CaptureBurn` (one row, cut by the real commit, flown on later, a slow trip, a lander that comes down) and `.AirPass`.
+- Lane LCO-1 loops a computed flight (preset `low-capture-orbit`): no committed transfer stage can brake that low, a 0.34 g stage burns about 480 s. Green `2026-12-23_1831`: both edges within 6 m, beside the ship through both burns. Red on its first flight from a fault of the preset (samples in the air with ground clearance 0 are drawn on the terrain), fixed.
+- Every loop of this shape gets it, whenever it was switched on. The recorded Moho, Dres and Eeloo orbits braked high up and keep the orbit turn. Log: the `landing turn ELIGIBLE` line ends in `airPassUT=<start of the low pass>`.
+
+---
+
+## LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING: a looped mission that flies extra laps before it docks, then lands on the same planet, comes down beside its recorded place [FILED 2026-12-23, found by the supply route work, read from code; mission loops, medium; not built]
+
+- What happens: the launch is timed to the pad, the dock to the station with laps added or left out of the parking orbit (`PhasingKnobInput`). Everything recorded against the ground after those laps is turned with them (`ComputeScheduledBodyFixedShiftSeconds`), a landing included, and `MissionPeriodicity.ExtractConstraints` makes one Rotation constraint per body, from its earliest ground part, so nothing asks for the landing place.
+- Size: the added time over the planet's day. On lane LSD-13's run (5,582 s, two laps) 93 degrees of Kerbin; that recording does not land.
+- Owner ruling 2026-12-23 17:10Z: the start and the end of a flight on the ground stay exact in every replay.
+- Fix: a round station over the equator needs no added laps once a loop is launched when the station passes over the pad, path turned (the routes' rule, for loops too since 2026-12-23): pad, station and landing turn together. For any other station: a wait after the dock, docked or in the last orbit, that brings the landing place back (plan-one-wait-schedule.md, `WaitPlanSolver`).
+- Wanted: a recorded flight of the shape (launch, dock, undock, land at home) and its loop.
 
 ---
 

@@ -103,12 +103,13 @@ namespace Parsek.Tests
             }
         }
 
-        /// <summary>With no landing after the cut, or a stage that fell to the ground in the burn, the clock stays
-        /// on the burn and nothing is shifted: the look of before.</summary>
+        /// <summary>With a stage that fell to the ground in the burn the clock stays on the burn and nothing is
+        /// shifted, the look of before; with no landing after the parking orbit nothing is cut
+        /// (REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP).</summary>
         [Theory]
-        [InlineData(false, "no-ground-part-after-cut")]
-        [InlineData(true, "ground-before-cut rec=crashed env=Approach at=")]
-        public void ALowCaptureBurn_KeepsItsClock_WhereTheLandingCannotBeServed(bool crash, string reason)
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ALowCaptureBurn_KeepsItsClock_WhereTheLandingCannotBeServed(bool crash)
         {
             Fly(AirFlight.AirlessParkThenLands, false, mutate: c =>
             {
@@ -127,12 +128,72 @@ namespace Parsek.Tests
                 }
                 c[0].TerminalStateValue = TerminalState.Orbiting;
             });
+            Assert.Null(unit.LaunchCut?.ArrivalCut);
+            Assert.Equal(0.0, OffAt(0, CaptureUT), 3);
+            if (!crash)
+            {
+                AssertNothingIsCutAtTheTarget();
+                Assert.Contains(logLines, l => l.Contains("landing turn ELIGIBLE") && l.Contains(" airPassUT="));
+                return;
+            }
             CutAtTheTarget();
             Assert.Contains(logLines, l => l.Contains("destination loiter re-timed for the first part over the ground of Dres")
-                && l.Contains(" reason=" + reason) && l.EndsWith(": today's look"));
-            Assert.Null(unit.LaunchCut.ArrivalCut);
-            double turn = 360.0 * ((LiveAt(0, CaptureUT) - CaptureUT) / stock["Dres"].rotationPeriod % 1.0);
-            Assert.Equal(0.0, OrbitArrivalTurn.Wrap180(turn - (crash ? Decision(0).OrbitArrivalTurnDeg : 0.0)), 3);
+                && l.Contains(" reason=ground-before-cut rec=crashed env=Approach at=") && l.EndsWith(": today's look"));
+        }
+
+        /// <summary>The ship stays in orbit after its low burn, but its lander comes down: the landing turn does not
+        /// take the unit, so the parking orbit stays cut for the landing, as before.</summary>
+        [Fact]
+        public void ALowCaptureInOrbit_KeepsItsCut_WhereALanderComesDown()
+        {
+            Fly(AirFlight.AirlessPark, false, mutate: c =>
+            {
+                Recording ship = c[0];
+                double down = chain.TargetArcs[2].FromUT;
+                Recording lander = Beside(c, "lander", false, SegmentEnvironment.Approach, "Dres", down, down + 600.0);
+                lander.TerminalStateValue = TerminalState.Landed;
+                RecordingTree tree = RecordingStore.CommittedTrees.FirstOrDefault(t => t.Id == ship.TreeId) ?? builtTree;
+                tree.AddOrReplaceRecording(lander);
+                var undock = new BranchPoint { Id = "bp-lander", UT = down, Type = BranchPointType.Undock };
+                undock.ParentRecordingIds.Add(ship.RecordingId);
+                undock.ChildRecordingIds.Add(lander.RecordingId);
+                tree.BranchPoints.Add(undock);
+                lander.ParentBranchPointId = undock.Id;
+            });
+            Assert.Contains(unit.MemberIndices, i => u.Committed[i].RecordingId == "lander");
+            Assert.Contains(logLines, l => l.Contains("destination loiter stays cut after a low pass over Dres")
+                && l.EndsWith("reason=member-at-target"));
+            CutAtTheTarget();
+            Assert.Equal(0.0, OffAt(0, chain.TargetArcs[2].FromUT), 3);
+        }
+
+        /// <summary>
+        /// A low capture that stays in orbit still joins at the edge when the ship was flown on later as a second
+        /// row (split 600 s before or after the burn that ends the low park), and when its trip took longer than
+        /// the cheapest one, where the descent trigger is left to the arrival hold.
+        /// </summary>
+        [Theory]
+        [InlineData((int)AirFlight.AirlessPark, -600.0, double.NaN)]
+        [InlineData((int)AirFlight.AirlessPark, 600.0, double.NaN)]
+        [InlineData((int)AirFlight.AirlessBurnOnPark, -600.0, double.NaN)]
+        [InlineData((int)AirFlight.AirlessPark, 0.0, 1.02)]
+        [InlineData((int)AirFlight.AirlessPark, -600.0, 1.02)]
+        public void ALowCaptureInOrbit_FlownOnLater_OrOnASlowTrip_JoinsAtTheEdge(int flight, double split, double slow)
+        {
+            Fly((AirFlight)flight, false, flightTimeOfHohmann: slow, mutate: c =>
+            {
+                if (split == 0.0) return;
+                Recording second = CommittedListOptimizer.SplitLaterFlightOffLiveCopy(
+                    builtTree, c[0], chain.TargetArcs[2].FromUT + split);
+                Assert.NotNull(second);
+                builtTree.AddOrReplaceRecording(second);
+                c.Add(second);
+                RecordingOptimizer.ReindexChain(c, c[0].ChainId);
+            });
+            Assert.True(u.Plan.LandingTurnEligible, u.Plan.LandingTurnDecline);
+            AssertNothingIsCutAtTheTarget();
+            for (int k = 0; k <= 5; k++)
+                Assert.InRange(GapAtTheEdge(k), 0.0, 100.0);
         }
 
         private Recording Beside(List<Recording> committed, string id, bool debris, SegmentEnvironment env, string body,

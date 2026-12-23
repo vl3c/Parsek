@@ -192,6 +192,8 @@ RP_SIDECAR_BY_PRESET = {
     "standalone-loop-map": None,
     # SLE-1's two standalone loops (a crash, a wait): two committed trees, no RP.
     "standalone-loop-ends": None,
+    # LCO-1's flight to Dres that brakes low and stays in orbit: one committed tree, no RP.
+    "low-capture-orbit": None,
     # RB-1 / RB-3's resurrection RP: the two-slot tree under rp_rb_root, whose
     # quicksave re-admits the host's own Jumping Flea.
     "rewind-readback": "rp_rb_root",

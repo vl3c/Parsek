@@ -18,7 +18,7 @@ namespace Parsek.Tests
     /// every log pattern is run over the lines the code writes.
     /// </summary>
     [Collection("Sequential")]
-    public class ReaimKeptFirstLegLaneSpecTests : IDisposable
+    public partial class ReaimKeptFirstLegLaneSpecTests : IDisposable
     {
         private const string Fixture = "kerbin-return-recorded";
         private const string Tree = "6c0002fea2134f688e2c3e9252026543";

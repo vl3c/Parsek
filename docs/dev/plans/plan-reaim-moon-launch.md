@@ -297,7 +297,7 @@ so no plain orbit arrival; an end in orbit, so no landing.
 | A pass of a moon of the target | `moon-pass`, today's look (owner ruling) |
 | Burned up, docked, or left the planet again after the pass | `not-landing`, today's look |
 | Landed, then lifted off to orbit | `not-landing`, today's look; not covered here |
-| Low pass over an airless planet (no air section) | not covered for a flight that ends in orbit: still between the two rules when its samples read as a landing (a low capture burn too, todo REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP); a flight that lands after it is timed for the landing |
+| Low pass over an airless planet (no air section) | as an air pass since 2026-12-23, for a flight that ends in orbit (todo REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP); a flight that lands after it is timed for the landing |
 | Straight from the Mun or Minmus with no Kerbin parking orbit | not aimed at all, as a landing there is not (`surface-part-at-<target>`, section 12) |
 
 **The parking orbit beside a pass.** The re-timer (`DestinationLoiterTrim`) lines the clock up on the first
