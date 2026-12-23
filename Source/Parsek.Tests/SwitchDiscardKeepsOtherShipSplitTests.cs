@@ -296,6 +296,23 @@ namespace Parsek.Tests
             Assert.Contains(tree.BranchPoints, b => b.Id == "bpSplitM" && b.RewindPointId == "rpM");
         }
 
+        // Degenerate: the segment recording already left the tree, so the subtree walk owns nothing.
+        // The switch branch point still names it and must go with its parent's link; the other
+        // ship's separation stays.
+        [Fact]
+        public void SegmentRecordingAlreadyGone_ItsSwitchBranchPointStillGoes_TheOtherShipsSplitStays()
+        {
+            RecordingTree tree = FlightWithOtherShipSplit(Guid.NewGuid(), out _);
+            tree.Recordings.Remove("segT");
+            PendingTreeSlot.StashPendingTree(tree);
+
+            Discard();
+
+            Assert.DoesNotContain(tree.BranchPoints, b => b.Id == "bpSwitch");
+            Assert.Null(tree.Recordings["shipT"].ChildBranchPointId);
+            AssertOtherShipSplitIntact(tree);
+        }
+
         [Fact]
         public void Narrow_KeepsOnlyTheSessionBranchPointsNamingARemovedRecording()
         {

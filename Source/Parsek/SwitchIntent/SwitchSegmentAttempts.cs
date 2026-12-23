@@ -285,8 +285,19 @@ namespace Parsek
 
             // Read before the removal scrubs the endpoint lists: only a branch point that
             // named a removed recording may be dropped for an empty side afterwards.
+            // The segment recording itself is named too, so a branch point that still names it
+            // after the recording left the tree (the walk found nothing to own) goes as well.
+            HashSet<string> namedForRemoval = ownedIds;
+            if (!string.IsNullOrEmpty(session.ActiveSegmentRecordingId)
+                && !ownedIds.Contains(session.ActiveSegmentRecordingId))
+            {
+                namedForRemoval = new HashSet<string>(ownedIds, StringComparer.Ordinal)
+                {
+                    session.ActiveSegmentRecordingId,
+                };
+            }
             HashSet<string> bpIdsNamingRemoved = CollectBranchPointIdsNamingRecordings(
-                segmentTree, ownedIds);
+                segmentTree, namedForRemoval);
             // A branch point new since the switch that names no removed recording belongs to
             // another ship of the flight (a member that broke up while the segment was open):
             // it, its links and its rewind point stay.
