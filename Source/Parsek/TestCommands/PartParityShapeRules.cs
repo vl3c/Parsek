@@ -1,0 +1,189 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek.TestCommands
+{
+    /// <summary>One shape of a procedural part: what a player's own edits would have saved on it.</summary>
+    internal sealed class PartParityShapeCase
+    {
+        /// <summary>The skin label after <c>shape=</c>.</summary>
+        internal string Label;
+
+        internal ProceduralPartKind Kind;
+
+        /// <summary>The module the part config must also have (a tank's shape module, the booster's bell
+        /// module); null when the kind's own module is enough.</summary>
+        internal string NeedsModule;
+
+        /// <summary><c>module.field=value</c> per authored field.</summary>
+        internal string[] Fields;
+
+        /// <summary>The shape's largest dimension in metres, for the spacing of a wave.</summary>
+        internal double SizeMeters;
+    }
+
+    /// <summary>
+    /// The pure rules of the <c>skins=shaped</c> cases: which shapes of a procedural part
+    /// (<see cref="ProceduralPartShape"/>) the sweep photographs, how one is written into the authored PART
+    /// node, and how it is read back from the live part and from the snapshot. No shape here is a part's
+    /// default, so a ghost drawn from the plain prefab cannot match.
+    /// </summary>
+    internal static class PartParityShapeRules
+    {
+        internal const string SkinLabel = "shape";
+
+        private const string Tank = ProceduralPartShape.PartModuleName;
+        private const string Booster = ProceduralPartShape.BoosterModuleName;
+        private const string Shield = ProceduralPartShape.HeatShieldModuleName;
+        private const string Base = ProceduralPartShape.FairingBaseModuleName;
+        private const string Side = ProceduralPartShape.FairingSideModuleName;
+        private const string Wing = ProceduralPartShape.WingModuleName;
+        private const string Prefix = ProceduralPartShape.ShapeModulePrefix;
+
+        internal static readonly PartParityShapeCase[] All =
+        {
+            TankCase("cylinder", "Cylinder", 4.5, Tank + ".textureSet=Saturn", "diameter=2", "length=4.5"),
+            TankCase("cone", "Cone", 3.0, Tank + ".capTextureIndex=1", "topDiameter=0.8", "bottomDiameter=2.2", "length=3"),
+            TankCase("pill", "Pill", 2.5, null, "diameter=2", "length=2.5", "fillet=0.8"),
+            TankCase("smooth-cone", "BezierCone", 2.5, null, "selectedShape=Round2", "topDiameter=0.7", "bottomDiameter=2.2", "length=2.5"),
+            TankCase("polygon", "Polygon", 2.5, null, "cornerCount=6", "diameter=2", "length=2.5"),
+            TankCase("hollow-cylinder", "HollowCylinder", 2.5, null, "innerDiameter=1.4", "outerDiameter=2.4", "length=2"),
+            TankCase("hollow-cone", "HollowCone", 2.5, null, "topInnerDiameter=0.6", "topOuterDiameter=1.2",
+                "bottomInnerDiameter=1.6", "bottomOuterDiameter=2.4", "length=2"),
+            TankCase("hollow-pill", "HollowPill", 2.5, null, "innerDiameter=1.2", "outerDiameter=2.4", "length=2", "fillet=0.3"),
+            TankCase("truss", "HollowTruss", 3.0, null, "topDiameter=1.2", "bottomDiameter=2.2", "length=3", "rodDiameter=0.1", "nbRods=8"),
+            Case("vacuum-bell", ProceduralPartKind.ProceduralPart, Booster, 6.0,
+                Prefix + "Cylinder.diameter=1.5", Prefix + "Cylinder.length=5",
+                Booster + ".selectedBellName=Vacuum", Booster + ".bellScale=1.4", Booster + ".thrustDeflection=8"),
+            Case("shield", ProceduralPartKind.ProceduralPart, Shield, 3.0,
+                Prefix + "BezierCone.topDiameter=3", Prefix + "BezierCone.length=0.4"),
+            Case("wide", ProceduralPartKind.FairingBase, null, 6.0, Base + ".baseSize=3"),
+            Case("narrow", ProceduralPartKind.FairingBase, null, 2.0, Base + ".baseSize=0.7"),
+            Case("half-shell", ProceduralPartKind.FairingSide, null, 9.0,
+                Side + ".usePreset=False", Side + ".numSideParts=2", Side + ".numSegs=12", Side + ".baseRad=1.25",
+                Side + ".maxRad=2", Side + ".cylStart=1.5", Side + ".cylEnd=4", Side + ".inlineHeight=0"),
+            Case("third-interstage", ProceduralPartKind.FairingSide, null, 6.0,
+                Side + ".usePreset=False", Side + ".numSideParts=3", Side + ".numSegs=8", Side + ".baseRad=1.25",
+                Side + ".maxRad=1.6", Side + ".topRad=0.6", Side + ".cylStart=1", Side + ".cylEnd=3", Side + ".inlineHeight=4.5"),
+            WingCase("swept", 7.0, "isMirrored=False", "sharedBaseLength=6", "sharedBaseWidthRoot=4", "sharedBaseWidthTip=1.5",
+                "sharedBaseOffsetTip=2", "sharedBaseThicknessRoot=0.4", "sharedBaseThicknessTip=0.15",
+                "sharedEdgeTypeLeading=2", "sharedEdgeTypeTrailing=3"),
+            WingCase("mirrored-coloured", 4.0, "isMirrored=True", "sharedBaseLength=3", "sharedBaseWidthRoot=1.2", "sharedBaseWidthTip=0.8",
+                "sharedEdgeTypeLeading=3", "sharedEdgeTypeTrailing=2", "sharedEdgeWidthTrailingRoot=0.6",
+                "sharedMaterialST=2", "sharedColorSTOpacity=1", "sharedColorSTHue=0.6"),
+        };
+
+        private static PartParityShapeCase Case(string label, ProceduralPartKind kind, string needs, double size, params string[] fields)
+            => new PartParityShapeCase { Label = label, Kind = kind, NeedsModule = needs, SizeMeters = size, Fields = fields };
+
+        private static PartParityShapeCase TankCase(string label, string shape, double size, string tankField, params string[] fields)
+        {
+            var all = new List<string>();
+            if (tankField != null) all.Add(tankField);
+            foreach (string f in fields) all.Add(Prefix + shape + "." + f);
+            return Case(label, ProceduralPartKind.ProceduralPart, Prefix + shape, size, all.ToArray());
+        }
+
+        // Without isSetToDefaultValues the wing's first start writes its defaults over the saved fields.
+        private static PartParityShapeCase WingCase(string label, double size, params string[] fields)
+        {
+            var all = new List<string> { Wing + ".isSetToDefaultValues=True" };
+            foreach (string f in fields) all.Add(Wing + "." + f);
+            return Case(label, ProceduralPartKind.Wing, null, size, all.ToArray());
+        }
+
+        /// <summary>The shapes a part offers, by its config's modules. The heat shield and the booster each
+        /// take their own case and leave out the tank ones that would only repeat it.</summary>
+        internal static List<PartParityShapeCase> CasesOf(ConfigNode partConfig)
+        {
+            var cases = new List<PartParityShapeCase>();
+            ProceduralPartKind kind = ProceduralPartShape.KindOf(partConfig);
+            if (kind == ProceduralPartKind.None) return cases;
+            bool shield = GhostPartScale.FindModule(partConfig, Shield) != null;
+            foreach (PartParityShapeCase c in All)
+            {
+                if (c.Kind != kind) continue;
+                if (shield && c.NeedsModule != Shield) continue;
+                if (c.NeedsModule == null || GhostPartScale.FindModule(partConfig, c.NeedsModule) != null) cases.Add(c);
+            }
+            return cases;
+        }
+
+        internal static List<PartParitySkinOption> EnumerateOptions(ConfigNode partConfig, int firstOrdinal)
+        {
+            var options = new List<PartParitySkinOption>();
+            foreach (PartParityShapeCase c in CasesOf(partConfig))
+                options.Add(new PartParitySkinOption
+                {
+                    Module = ModuleOf(c.Kind), Value = c.Label, Shape = c,
+                    Skin = SkinLabel + PartParitySkinRules.B9SkinSeparator + c.Label, Ordinal = firstOrdinal + options.Count,
+                });
+            return options;
+        }
+
+        internal static string ModuleOf(ProceduralPartKind kind)
+            => kind == ProceduralPartKind.ProceduralPart ? Tank
+                : kind == ProceduralPartKind.FairingBase ? Base
+                : kind == ProceduralPartKind.FairingSide ? Side
+                : kind == ProceduralPartKind.Wing ? Wing : null;
+
+        /// <summary>
+        /// Writes a shape option into the authored PART node, and for a tank the name its shape goes by in
+        /// <paramref name="partConfig"/>. False, with nothing written, for any other option and when the node
+        /// lacks a module the shape names.
+        /// </summary>
+        internal static bool Author(ConfigNode partNode, ConfigNode partConfig, PartParitySkinOption option)
+        {
+            if (partNode == null || option?.Shape == null) return false;
+            foreach (string f in option.Shape.Fields)
+            {
+                Split(f, out string module, out _, out _);
+                if (GhostPartScale.FindModule(partNode, module) == null) return false;
+            }
+            foreach (string f in option.Shape.Fields)
+            {
+                Split(f, out string module, out string key, out string value);
+                GhostPartScale.FindModule(partNode, module).SetValue(key, value, true);
+                if (!module.StartsWith(Prefix, StringComparison.Ordinal)) continue;
+                string name = GhostPartScale.FindModule(partConfig, module)?.GetValue("displayName");
+                if (!string.IsNullOrEmpty(name))
+                    GhostPartScale.FindModule(partNode, Tank).SetValue(ProceduralPartShape.ShapeNameKey, name, true);
+            }
+            return true;
+        }
+
+        /// <summary>The proof's value: the requested label when every field of that shape reads back as
+        /// authored through <paramref name="read"/> (module, field), else the first one that differs.</summary>
+        internal static string ReadBack(string module, string label, Func<string, string, string> read)
+        {
+            foreach (PartParityShapeCase c in All)
+            {
+                if (c.Label != label || ModuleOf(c.Kind) != module) continue;
+                foreach (string f in c.Fields)
+                {
+                    Split(f, out string m, out string key, out string value);
+                    string got = read(m, key);
+                    if (!Same(value, got)) return m + "." + key + "=" + (got ?? "null");
+                }
+                return label;
+            }
+            return null;
+        }
+
+        private static bool Same(string a, string b)
+        {
+            if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase)) return true;
+            return double.TryParse(a, NumberStyles.Float, CultureInfo.InvariantCulture, out double x)
+                && double.TryParse(b, NumberStyles.Float, CultureInfo.InvariantCulture, out double y) && Math.Abs(x - y) < 1e-3;
+        }
+
+        private static void Split(string field, out string module, out string key, out string value)
+        {
+            int dot = field.IndexOf('.'), eq = field.IndexOf('=');
+            module = field.Substring(0, dot);
+            key = field.Substring(dot + 1, eq - dot - 1);
+            value = field.Substring(eq + 1);
+        }
+    }
+}

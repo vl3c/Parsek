@@ -7162,7 +7162,7 @@ PARTPARITY_ARG_KEYS: Tuple[str, ...] = (
     "views", "tile", "shard", "limit", "controls", "maxSeconds",
 )
 PARTPARITY_OP_VALUES: Tuple[str, ...] = ("reset", "run")
-PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all", "scaled")
+PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all", "scaled", "shaped")
 PARTPARITY_CONTROLS_VALUES: Tuple[str, ...] = ("true", "false")
 PARTPARITY_VIEWS_TOKENS: Tuple[str, ...] = ("required", "all")
 # states= / contexts= (design-part-ghost-parity.md D.2; TryParseStates / TryParseContexts
@@ -7482,7 +7482,7 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
     delegates to); every other arg is optional and, when present, must parse exactly as
     ``TestCommandPartParitySweep.TryParseArgs`` parses it: ``op`` reset|run, ``filter`` a
     1..128-char glob of ``[A-Za-z0-9._-*?]``, ``source`` a csv of ``[A-Za-z0-9._-]`` names,
-    ``skins`` default|all|scaled, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
+    ``skins`` default|all|scaled|shaped, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
     of contexts (``air`` alone), ``fx`` none|all|a csv of FX words (no ``states`` and at most
     ``contexts=air`` beside it; a burst csv with exactly ``contexts=air`` and ``fx=dust`` with
     exactly ``contexts=ground``, the one context only a dust run names; a well-formed burst or

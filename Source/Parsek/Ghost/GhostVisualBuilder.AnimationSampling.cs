@@ -69,7 +69,7 @@ namespace Parsek
         /// </summary>
         private static CanopySample SampleCanopyStates(Part prefab, ModuleParachute chute)
         {
-            string key = prefab.partInfo?.name ?? prefab.name;
+            string key = ProceduralPartCopy.CacheName(prefab);
             string semiAnim = chute.semiDeployedAnimation;
             string fullAnim = chute.fullyDeployedAnimation;
 
@@ -91,7 +91,7 @@ namespace Parsek
         private static CanopySample SampleRealChuteCanopyStates(
             Part prefab, int canopyIndex, RealChuteCanopyNames names)
         {
-            string key = (prefab.partInfo?.name ?? prefab.name) + "|realchute|"
+            string key = (ProceduralPartCopy.CacheName(prefab)) + "|realchute|"
                 + canopyIndex.ToString(CultureInfo.InvariantCulture) + "|" + names.canopyName + "|"
                 + names.preDeploymentAnimation + "|" + names.deploymentAnimation;
             string deployedAnimName = !string.IsNullOrEmpty(names.deploymentAnimation) ? names.deploymentAnimation
@@ -609,7 +609,7 @@ namespace Parsek
             AnimLookup lookupMode, string lookupTransformName,
             float stowedTime, float deployedTime, bool useScoring)
         {
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             Transform modelRoot = FindModelRoot(prefab);
             GameObject tempClone = Object.Instantiate(modelRoot.gameObject);
             List<(string, Vector3, Quaternion, Vector3, Vector3, Quaternion, Vector3)> result = null;
@@ -772,7 +772,7 @@ namespace Parsek
             clipSeconds = GhostPlaybackLogic.ClampDeployableClipSeconds(0f);
             if (prefab == null || string.IsNullOrEmpty(animName)) return null;
 
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             string cacheKey = partKey + "|" + animName;
             if (converterLoopSampleCache.TryGetValue(cacheKey, out var cached))
             {
@@ -942,7 +942,7 @@ namespace Parsek
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleGearStates(
             Part prefab, string animationStateName, string animationTrfName, float deployedPosition)
         {
-            string key = prefab.partInfo?.name ?? prefab.name;
+            string key = ProceduralPartCopy.CacheName(prefab);
             if (animationSampleCache.TryGetValue(key, out var cached))
                 return cached;
 
@@ -1054,7 +1054,7 @@ namespace Parsek
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleRetractableLadderStates(
             Part prefab, string animationName, string animationRootName)
         {
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             string cacheKey = partKey + "|retractableLadder|" + (animationName ?? string.Empty)
                 + "|" + (animationRootName ?? string.Empty);
             if (animationSampleCache.TryGetValue(cacheKey, out var cached))
@@ -1101,7 +1101,7 @@ namespace Parsek
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleStandaloneAnimateGenericStates(
             Part prefab, string animationName)
         {
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             string cacheKey = partKey + "|animateGeneric|" + (animationName ?? string.Empty);
             if (animationSampleCache.TryGetValue(cacheKey, out var cached))
                 return cached;
@@ -1131,7 +1131,7 @@ namespace Parsek
             Part prefab, string animationName, float stowedTime, float deployedTime)
         {
             if (string.IsNullOrEmpty(animationName)) return null;
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             string cacheKey = partKey + "|modPart|" + animationName;
             if (animationSampleCache.TryGetValue(cacheKey, out var cached))
                 return cached;
@@ -1149,7 +1149,7 @@ namespace Parsek
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleLadderStates(
             Part prefab, string animationName, string animationRootName)
         {
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             string cacheKey = partKey + "|" + (animationName ?? string.Empty) + "|" + (animationRootName ?? string.Empty);
             if (animationSampleCache.TryGetValue(cacheKey, out var cached))
                 return cached;
@@ -1171,7 +1171,7 @@ namespace Parsek
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleCargoBayStates(
             Part prefab, string animationName, float closedPosition, float? deployLimitStop)
         {
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             // A deploy-limited instance samples a different open pose from the same part at
             // full deploy, so its cache key carries the stop. '#' never appears in a part
             // name, and the ladder's compound keys use '|', so no collision either way.
@@ -1215,7 +1215,7 @@ namespace Parsek
             Vector3 dPos, Quaternion dRot, Vector3 dScale)> SampleDeployableStates(
             Part prefab, ModuleDeployablePart deployable)
         {
-            string key = prefab.partInfo?.name ?? prefab.name;
+            string key = ProceduralPartCopy.CacheName(prefab);
             if (animationSampleCache.TryGetValue(key, out var cached))
                 return cached;
 

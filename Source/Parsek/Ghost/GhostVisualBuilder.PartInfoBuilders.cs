@@ -704,7 +704,7 @@ namespace Parsek
                         if (deployableInfo != null)
                         {
                             deployableInfo.clipLengthSeconds = ResolveDeployableClipSeconds(
-                                ClipLengthKey(prefab.partInfo?.name ?? prefab.name, animModule.animationName));
+                                ClipLengthKey(ProceduralPartCopy.CacheName(prefab), animModule.animationName));
                             StampEndMarkedDeployMotion(deployableInfo, partName, persistentId, "CargoBay", 1f, 1f,
                                 CargoBayMotionTravel(cargoBay.closedPosition, deployLimitStop));
                         }

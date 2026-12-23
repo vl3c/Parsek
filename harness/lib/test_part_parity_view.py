@@ -305,6 +305,10 @@ class GroupTests(unittest.TestCase):
         self.assertEqual(ppv.SKIN_SCALED, ppv.skin_kind(row, True))
         self.assertEqual(ppv.SKIN_SCALED, ppv.skin_kind(row, False))
         self.assertIn(ppv.SKIN_SCALED, ppv._SKIN_KIND_ORDER)
+        for module in ppv.PART_SHAPE_MODULES:
+            row = {"skinProof": {"module": module, "requested": "cone"}}
+            self.assertEqual(ppv.SKIN_SHAPED, ppv.skin_kind(row, True))
+        self.assertIn(ppv.SKIN_SHAPED, ppv._SKIN_KIND_ORDER)
 
     def test_group_verdict_is_the_worst_skin_and_its_trigger_names_the_skin(self):
         tank = self.groups["Tank"]

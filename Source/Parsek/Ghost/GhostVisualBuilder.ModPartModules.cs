@@ -82,7 +82,7 @@ namespace Parsek
                 {
                     partPersistentId = persistentId, transforms = new List<DeployableTransformState>(),
                     clipLengthSeconds = ResolveDeployableClipSeconds(
-                        ClipLengthKey(prefab.partInfo?.name ?? prefab.name, clip)),
+                        ClipLengthKey(ProceduralPartCopy.CacheName(prefab), clip)),
                 };
             if (info != null && row.startMarked)
                 StampStartMarkedDeploy(info, row, module);

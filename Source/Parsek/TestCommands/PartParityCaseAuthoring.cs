@@ -330,6 +330,7 @@ namespace Parsek.TestCommands
             e.SkinOptions = PartParitySkinRules.EnumerateSkinOptions(info.partConfig, e.BaseVariant);
             e.SkinOptions.AddRange(PartParitySkinRules.EnumerateScaleOptions(
                 info.partConfig, e.SkinOptions.Count + 1));
+            e.SkinOptions.AddRange(PartParityShapeRules.EnumerateOptions(info.partConfig, e.SkinOptions.Count + 1));
             e.SizeMeters = PrefabSizeMeters(prefab);
             return e;
         }
@@ -368,7 +369,7 @@ namespace Parsek.TestCommands
         /// <summary>The one-part vessel node of a case: every prefab module in prefab order,
         /// the variant written in both keys KSP reads and a B9 option's subtype into its
         /// module's MODULE node (design 3.2), on a placeholder orbit (the co-orbital spawn
-        /// replaces it). <paramref name="optionAuthored"/> is false when a B9 or scale option found no
+        /// replaces it). <paramref name="optionAuthored"/> is false when a B9, scale or shape option found no
         /// MODULE node to write into (the skin proof then reads it as not applied).</summary>
         internal static ConfigNode AuthorVesselNode(AvailablePart info, string variantName, PartParitySkinOption skin,
             string caseId, Vessel anchor, out bool optionAuthored)
@@ -376,7 +377,8 @@ namespace Parsek.TestCommands
             uint flightId = GhostCoOrbitalRig.UniqueFlightIds(1)[0];
             ConfigNode part = GhostCoOrbitalRig.AuthorPartNode(info, flightId, 0, Vector3.zero, null, variantName, null);
             optionAuthored = PartParitySkinRules.AuthorB9Subtype(part, skin)
-                || AuthorScale(part, info.partPrefab, skin, caseId);
+                || AuthorScale(part, info.partPrefab, skin, caseId)
+                || PartParityShapeRules.Author(part, info.partConfig, skin);
             List<string> pose = AuthorStowedPose(part, info.partPrefab, -1);
             if (pose.Count > 0)
                 ParsekLog.Verbose(PartParitySweepRunner.Tag, $"case {caseId}: authored stowed pose {string.Join("; ", pose.ToArray())}");
@@ -482,6 +484,12 @@ namespace Parsek.TestCommands
                 member = "model.localScale over the prefab's";
                 return LiveModelScale(part);
             }
+            if (ProceduralPartShape.KindOfModule(proof.Module) != ProceduralPartKind.None)
+            {
+                member = "the shape's saved fields on the live modules";
+                return PartParityShapeRules.ReadBack(proof.Module, proof.Requested,
+                    (module, key) => LiveField(part, module, key));
+            }
             member = "no-module";
             if (proof.Module != PartParityCaseRules.B9ModuleName) return null;
             foreach (PartModule m in part.Modules)
@@ -491,6 +499,13 @@ namespace Parsek.TestCommands
                 if (!string.IsNullOrEmpty(proof.ModuleId) && id != proof.ModuleId) continue;
                 return PartParitySkinRules.ReadB9Subtype(m, out member);
             }
+            return null;
+        }
+
+        private static string LiveField(Part part, string module, string key)
+        {
+            foreach (PartModule m in part.Modules)
+                if (m != null && m.moduleName == module) return Convert.ToString(m.Fields[key]?.GetValue(m), Ic);
             return null;
         }
 

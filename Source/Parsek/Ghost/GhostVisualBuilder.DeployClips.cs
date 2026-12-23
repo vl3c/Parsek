@@ -99,7 +99,7 @@ namespace Parsek
         {
             string secondClip = ModPartModulePoll.ResolveSecondClip(row, module);
             if (secondClip == null) return info;
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             // The part's own length key holds whichever clip was sampled last.
             float firstSeconds = ResolveDeployableClipSeconds(ClipLengthKey(partKey, firstClip));
             DeployableGhostInfo second = ResolveSampledStatesToDeployableInfo(
@@ -271,7 +271,7 @@ namespace Parsek
             clip.clipLayer = module.layer;
             // The part's own key holds the length of whichever clip was sampled last.
             clip.clipLengthSeconds = ResolveDeployableClipSeconds(
-                ClipLengthKey(prefab.partInfo?.name ?? prefab.name, module.animationName));
+                ClipLengthKey(ProceduralPartCopy.CacheName(prefab), module.animationName));
             clips.Add(clip);
         }
 
