@@ -322,8 +322,8 @@ namespace Parsek.Tests
             {
                 Wait x = Load(stock, fixture, anchor);
                 double entry = x.Entry(0), leaves = entry + x.Seconds(0);
-                foreach (int refresh in new[] { 2, 7, 28, 60 })
-                    foreach (double step in new[] { 1.0, 30.0 })
+                // The offset is registered at least every 30 s of game time.
+                foreach ((int refresh, double step) in new[] { (2, 1.0), (7, 1.0), (28, 1.0), (3, 10.0), (2, 29.0) })
                     {
                         var lives = new List<double>();
                         for (double t = entry - 300.0; t < Math.Min(leaves + 600.0, entry + 3000.0 * step); t += step)

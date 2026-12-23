@@ -50,6 +50,8 @@ id = "MRW-14-rewatch-camera-mun-return"
 #      under 3 degrees of a large roll (todo WATCH-MODE-EASE-SNAPS-ROLL, 2026-12-16).
 #   6. The watch warp cap reads the lander's descent start from the path recorded beside the
 #      ship (added 2026-12-15, flown green `2026-12-15_2253`; before it the line had no `firstUT=`).
+#   7. No stock map node is left on screen when a placed science part turns real before its
+#      station (added 2026-12-22, todo REWATCH-MARKER-OVER-KERBAL; `2026-12-22_0235` shows two).
 #
 # RE-PINNED 2026-12-14 for the stock rule (owner ruling 21:24Z: the automatic switch follows
 # stock's FlightCamera.GetAutoModeForVessel and eases like stock's; the altitude-boundary
@@ -134,6 +136,10 @@ required = [
   "\\[WatchWarpCap\\] watch warp cap stretches built rec=fbd7f2ff1283454b8f1574114072f843 [^\\n]* firstUT=33993[78][0-9]\\.[0-9]",
   # In order, inside the second jump.
   "(?s)\\[Rewatch\\] Jump follow start row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:.*?to=Free class=(?:Unknown|Surface)>Orbital [^\\n]*body=Mun.*?far watch camera SOI turn: from=Mun to=Kerbin.*?to=HorizonLocked class=(?:Unknown|Orbital)>Surface [^\\n]*body=Kerbin.*?\\[Rewatch\\] Jump arrived row=event:3cabd17eb6f04a53bf878bb902e88e16:ParachutesDeployed:",
+  # 7. A placed science part that turns real before its station shows no map node on screen
+  # (todo REWATCH-MARKER-OVER-KERBAL). The probe has to run after that for the forbidden line to count.
+  "\\[MapNodes\\] Map nodes made in the flight view hidden: [^\\n]* type=DeployedScienceController hidden=[1-9]",
+  "(?s)\\[MapNodes\\] Map nodes made in the flight view hidden: .*?\\[CameraFollow\\] Screen marker probe: watched=#[0-9]+ [^\\n]*near=0 ",
   "\\[Rewatch\\] Leave reason=Seam",
   "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
   "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
@@ -162,6 +168,8 @@ forbidden = [
   # 1. Never the ship's pre-dock piece (the switch the owner saw, before the dock).
   "\\[Rewatch\\] Jump follow switch to=7675375cb66d4f3b822e10f936393575 ",
   "\\[Rewatch\\] Jump follow gave up",
+  # 7. The defect: a map node on screen in the flight view (flight 2026-12-22_0235 has the line).
+  "Screen marker probe: [^\\n]*owner=map-node:",
 ]
 
 [runtime]

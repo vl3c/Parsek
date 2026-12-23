@@ -143,6 +143,23 @@ namespace Parsek.Tests.MapRender
             Assert.Equal(new[] { "u0", "u0", "u1", "u1" }, found.Select(c => c.Cycle));
         }
 
+        // catches: a restart joined to the flight before it, whose changes would then not be counted at all. The
+        // loop's name follows the live clock each frame, the shift only each half second; a loop switched off and
+        // on starts again under the same name.
+        [Theory]
+        [InlineData("u1", 5)]
+        [InlineData("u0", 0)]
+        public void ARestart_IsCountedAgain_WhenTheNameComesEarlyOrStaysTheSame(string next, int framesOnTheOldShift)
+        {
+            List<OrbitSegment> legs = FlyBy();
+            Fly(legs, Steps(150, 550, 7), Displaced, "u0", 1000);
+            Fly(legs, Steps(551, 550 + framesOnTheOldShift, 1), Displaced, next, 1000);
+            Fly(legs, Steps(150, 550, 7), Displaced, next, 1500);
+
+            Assert.Equal(4, tracker.Jumps);
+            Assert.Equal(4, tracker.Crossings);
+        }
+
         [Fact]
         public void CopiesAreCountedOneByOne()
         {
