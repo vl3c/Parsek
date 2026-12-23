@@ -179,7 +179,9 @@ namespace Parsek
             {
                 ApplyAfterLoad(DecideFor(game), scene.ToString());
                 RaceSites.CheckLoadedGame(WantedSites(), scene.ToString());
-                ReconcileSession(false);
+                RaceSession session = ReconcileSession(false);
+                if (session != null)
+                    session.Sync.OnSessionStart(new RaceExportSource(), session.PublicLook);
             }
             // A rewatch's return ends in ParsekScenario.OnLoad, which has run by now.
             RaceFreeze.ForgetReturnPoint();

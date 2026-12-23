@@ -269,8 +269,8 @@ went.
 
 | id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
 |---|---|---|---|---|---|---|---|---|---|
-| R3E-01 | Exchange vocabulary and the own-mirror scan | M | P7-01, P12-01, R1-03, R1-06, R1-07, R1-08, R1-10 | - | - | - | no | - | 1 (in review) |
-| R3E-02 | Public state from the own model | M | R3E-01 | - | R3W-03 (key list) | - | no | R3E-01 | 1 (in review) |
+| R3E-01 | Exchange vocabulary and the own-mirror scan | M | P7-01, P12-01, R1-03, R1-06, R1-07, R1-08, R1-10 | - | - | - | no | - | 1 (in review, #3485) |
+| R3E-02 | Public state from the own model | M | R3E-01 | - | R3W-03 (key list) | - | no | R3E-01 | 1 (in review, #3485) |
 | R3E-03 | The public ghost snapshot | M | R3E-02 | - | - | - | no | - | 2 (being built) |
 | R3E-04 | Write a standing to the own mirror; golden v5 | M (golden may be a 2nd PR) | R3E-03, R1-03, R1-08, R1-12, T-01, R3E-26 | - | - | - | no | - | 3 |
 | R3E-05 | Synthetic shared-folder builder (test only) | - | dropped: work moved to T-16, R1-08, T-02, R3E-16 tests | - | - | - | - | - | - |

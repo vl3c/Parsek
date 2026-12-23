@@ -4481,8 +4481,8 @@ class RealTreeSmokeTests(unittest.TestCase):
 
     def test_production_module_count(self):
         production = [module for module in self.model["modules"] if not module["tooling"]]
-        # 22 since RaceCore and RaceWorld registered with their first files.
-        self.assertEqual(len(production), 22)
+        # 23 since RaceCore, RaceWorld and RaceExport registered with their first files.
+        self.assertEqual(len(production), 23)
 
     def test_first_cut_matches_the_documented_tree(self):
         # Re-derived 2026-11-06 on the refactor branch: Recording and GameAction
@@ -4777,7 +4777,7 @@ class RealTreeSmokeTests(unittest.TestCase):
     def test_module_pairs_are_symmetric_free(self):
         if not self.has_history:
             self.skipTest("no git history available in this checkout")
-        self.assertEqual(len(self.history["modulePairs"]), 231)
+        self.assertEqual(len(self.history["modulePairs"]), 253)
         self.assertTrue(self.history["filePairs"])
         seen = set()
         for row in self.history["modulePairs"]:

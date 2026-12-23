@@ -360,7 +360,7 @@ namespace Parsek
                 && (isId(id) || Bad(key, out reason));
         }
 
-        private static bool TryReadName(ConfigNode node, string key, out string name, out string reason)
+        internal static bool TryReadName(ConfigNode node, string key, out string name, out string reason)
         {
             if (!RaceLinkCodec.TryReadString(node, key, out name, out reason))
                 return false;
@@ -368,7 +368,7 @@ namespace Parsek
             return name.Length <= MaxNameLength || Bad(key, out reason);
         }
 
-        private static bool TryReadIndex(ConfigNode node, string key, int count, out int value, out string reason)
+        internal static bool TryReadIndex(ConfigNode node, string key, int count, out int value, out string reason)
         {
             return RaceLinkCodec.TryReadInt(node, key, out value, out reason)
                 && ((value >= 0 && value < count) || Bad(key, out reason));
