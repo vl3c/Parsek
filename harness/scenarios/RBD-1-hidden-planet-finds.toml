@@ -2,7 +2,9 @@ schema = 1
 id = "RBD-1-hidden-planet-finds"
 # =====================================================================================
 # RBD-1: RESEARCHBODIES (PLANETS HIDDEN UNTIL FOUND) WITH PARSEK'S LEDGER. Todo
-# RESEARCHBODIES-SUPPORT (owner go 2026-12-22). NEVER FLOWN.
+# RESEARCHBODIES-SUPPORT (owner go 2026-12-22). Flown once on the wrong host, not yet green:
+# `2026-12-23_0151` INVALID (driver-career), plain `fresh-career` has no Observatory node, stock then
+# puts the building at its top level and the upgrade step was refused before any cell ran.
 #
 # WHAT ONLY THE REAL MOD CAN PROVE. The xUnit layer runs the rules on stand-ins; here the hooks
 # bind to the released mod's methods and every cell calls the mod's own code:
@@ -18,8 +20,9 @@ id = "RBD-1-hidden-planet-finds"
 #   * the Observatory, upgraded by the step before the batch, is on the ledger at its own level 2
 #     and a recalculation does not upgrade it again (stock's three-level reading made it 3).
 #
-# THE HOST is `fresh-career` (HV-2's) on `modded-discovery`: 500,000 funds, 100 science, no vessel.
-# The save has no ResearchBodies node, so the mod starts it as a new game with its planets hidden.
+# THE HOST is `career-observatory` on `modded-discovery`: `fresh-career` (500,000 funds, 100 science,
+# no vessel) plus the mod's Observatory at level 0, as stock writes it for a career started with the
+# mod. The save has no ResearchBodies node, so the mod starts it as a new game, its planets hidden.
 #
 # FAST-LANE CHECKLIST (harness/README.md): one boot, no flight, one short rails warp off UT 0.
 # =====================================================================================
@@ -29,7 +32,7 @@ instanceProfile = "modded-discovery"
 tags = ["RBD-1", "research-bodies", "modded-discovery", "ingame-batch", "ledger", "career"]
 
 [fixture]
-saveTemplate = "fixtures/saves/fresh-career"
+saveTemplate = "fixtures/saves/career-observatory"
 injectedRecordings = "none"
 craft = []
 

@@ -113,7 +113,9 @@ icons. No GameEvent announces a change.
 - **Never set a hidden planet above 10%.** `SetIndividualBodyDiscoveryLevel` calls itself without end
   for a body with `isResearched` false and `researchState` above 10, which kills the game
   (`ResearchBodiesProgress.Of` marks any researched planet found).
-- **The Observatory has two levels**, not three (`StockFacilityLevels.LevelCountOf`).
+- **The Observatory has two levels**, not three (`StockFacilityLevels.LevelCountOf`). A career the mod
+  is added to later gets it at the top level for free: stock does that for a facility the save does not
+  name. Parsek leaves the level alone while its timeline has no upgrade of it.
 - **The telescope needs no part work**: its mesh has no moving part.
 - **Not Parsek's**: the mod reads `lastTimeCheckedSOIs` from another node than it writes, so its weekly
   check starts again at each load.

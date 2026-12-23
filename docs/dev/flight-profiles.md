@@ -221,7 +221,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 ## Lanes per host save
 
-The host is the leaf of `fixture.saveTemplate`. 186 hosts serve 919 lanes.
+The host is the leaf of `fixture.saveTemplate`. 187 hosts serve 919 lanes.
 
 | host save | lanes | families |
 |---|---|---|
@@ -236,8 +236,8 @@ The host is the leaf of `fixture.saveTemplate`. 186 hosts serve 919 lanes.
 | bdock-recorded | 21 | RF 6, GUI 4, CI 3, H 2, BDOCK 1, LSD 1, MS 1, RC 1, ST 1, WDK 1 |
 | career-pad-craft | 20 | QL 6, PADX 3, CL 2, L 2, CT 1, FFC 1, H 1, KD 1, R 1, RW 1, STR 1 |
 | rover-relay-c-recorded | 19 | RVR 12, GUI 3, IR 1, RCN 1, RS 1, RSF 1 |
-| fresh-career | 17 | L 5, AH 1, B 1, CHEAT 1, CS 1, GUI 1, H 1, HV 1, LAB 1, R 1, RBD 1 +2 |
 | refly-a-recorded | 17 | FW 9, RF 2, GUI 1, GWF 1, LDL 1, PVS 1, VN 1, WL 1 |
+| fresh-career | 16 | L 5, AH 1, B 1, CHEAT 1, CS 1, GUI 1, H 1, HV 1, LAB 1, R 1, SN 1 +1 |
 | gs2-orbital-stack | 14 | QL 3, GS 2, H 2, RF 2, SURV 2, LGT 1, PAD 1, ST 1 |
 | fresh-sandbox | 13 | RLH 5, M 2, GUI 1, KKS 1, L 1, LT 1, S 1, WTT 1 |
 | pad-runway-pair | 11 | SLM 3, LF 2, LS 2, EX 1, OC 1, RL 1, SLE 1 |
@@ -337,6 +337,7 @@ The host is the leaf of `fixture.saveTemplate`. 186 hosts serve 919 lanes.
 | career-earned-pad-oldgen | 1 | GC 1 |
 | career-idless-same-name-pad | 1 | L 1 |
 | career-new-goal-twin | 1 | CTW 1 |
+| career-observatory | 1 | RBD 1 |
 | career-pad-craft-zero-funds | 1 | ZF 1 |
 | career-requirements-loss-pad | 1 | L 1 |
 | career-science-pad-hard | 1 | HC 1 |
@@ -2245,7 +2246,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| RBD-1-hidden-planet-finds | operator | fresh-career | seam | Kerbin | warp | ResearchBodies | AUTHORED 2026-12-23, NEVER FLOWN |
+| RBD-1-hidden-planet-finds | operator | career-observatory | seam | Kerbin | warp | ResearchBodies | AUTHORED 2026-12-23, NOT YET GREEN |
 
 ### RC (3)
 
