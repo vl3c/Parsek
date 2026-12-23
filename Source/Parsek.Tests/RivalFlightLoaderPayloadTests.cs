@@ -379,6 +379,33 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ALoadInSteps_AttachesNothingBeforeItsLast_AndParsesABigGhostInSeveral()
+        {
+            Recording rec = Recorded(2, Flown(T0, T0 + 10));
+            var craft = new ConfigNode("VESSEL");
+            for (int i = 0; i < 40; i++)
+            {
+                ConfigNode part = craft.AddNode("PART");
+                part.AddValue("name", "part" + i);
+                for (int k = 0; k < 200; k++)
+                    part.AddNode("MODULE").AddValue("name", "some module that is written at some length");
+            }
+            Write(rec, craft);
+            RivalFlight flight = FlightFor(rec);
+            var load = new RivalFlightLoader.PayloadLoad(flight, Paths, RivalFlightFlattenTests.Body, name => true);
+            int steps = 1;
+            for (; load.Step(); steps++)
+                Assert.False(flight.HasPayload);
+
+            Assert.Null(load.Reason);
+            Assert.True(flight.HasPayload);
+            Assert.True(steps > 10, "steps=" + steps);
+            Assert.Equal(craft.GetNodes("PART").Select(p => p.ToString()), flight.GhostVisualSnapshot.GetNodes("PART").Select(p => p.ToString()));
+            Assert.Contains(logLines, l => l.Contains("Payload loaded: player=ana") && l.Contains(" steps=" + steps + " longestStepMs="));
+            Assert.False(load.Step());
+        }
+
+        [Fact]
         public void AFailedLoad_LeavesTheOpenQueueToTheOthers()
         {
             Recording rec = Recorded(1, Flown(T0, T0 + 10));
@@ -1032,6 +1059,75 @@ namespace Parsek.Tests
             Assert.Contains(expected, SnapshotSidecarCodec.DescribeUnsafeText(text));
         }
 
+        /// <summary>A ghost file read as the loader reads it, in pieces of at least that size.</summary>
+        internal static ConfigNode GhostInPieces(string path, int pieceBytes)
+        {
+            Assert.True(SnapshotSidecarCodec.TryReadUntrusted(path, out byte[] text, out SnapshotSidecarProbe probe),
+                path + ": " + probe.FailureReason);
+            return Parsed(SnapshotPieces.Cut(text, pieceBytes));
+        }
+
+        // Null when the craft is refused.
+        private static ConfigNode Parsed(List<string> pieces)
+        {
+            var probe = default(SnapshotSidecarProbe);
+            if (!SnapshotSidecarCodec.TryParseUntrusted(pieces[0], out ConfigNode craft, ref probe))
+                return null;
+            foreach (string piece in pieces.Skip(1))
+                SnapshotSidecarCodec.AddPiece(craft, piece);
+            return craft;
+        }
+
+        [Fact]
+        public void AGhostParsedInPieces_IsTheGhostParsedWhole_WhateverTheText()
+        {
+            var lines = new List<string>
+            {
+                "", "{", "\tVESSEL", "\t{", "\t\tname = Ana's ship", "\t\tCoM = 0,1,0",
+                "\t\tPART", "\t\t{", "\t\t\tname = mk1pod.v2", "\t\t\tMODULE", "\t\t\t{", "\t\t\t\turl = http://a/b", "\t\t\t}", "\t\t}",
+                "\t\tPART", "\t\t{", "\t\t\tname = fuelTank", "\t\t}",
+                "\t\tACTIONGROUPS", "\t\t{", "\t\t}", "\t}", "}", "",
+            };
+            // The wrapper's name is the codec's own business: take it from what it writes.
+            string file = Path.Combine(folder, "wrapper.craft");
+            File.WriteAllBytes(file, SnapshotSidecarCodec.Encode(new ConfigNode("VESSEL")));
+            Assert.True(SnapshotSidecarCodec.TryReadUntrusted(file, out byte[] written, out _));
+            lines[0] = Encoding.UTF8.GetString(written).Split('\r', '\n')[0];
+            string[] odd =
+            {
+                "", " ", "x", "{", "}", "PART", "a = b", "= b", "PART = {", "// note", "PART // note", "PART {", "} PART", "{ }",
+                "\u00a0", "\u00a0PART", "\ufeff", "\u00e9t\u00e9", "\v", "PART\r", "{ // }", "a = b // c", "/", "PART (x)", "MODULE(y) z", "a (b) = c", "a =", "\t \t",
+            };
+            var random = new System.Random(20261223);
+            int cut = 0;
+            int refused = 0;
+            for (int n = 0; n < 6000; n++)
+            {
+                var changed = new List<string>(lines);
+                for (int edits = random.Next(4); edits > 0; edits--)
+                {
+                    int at = random.Next(changed.Count);
+                    switch (random.Next(4))
+                    {
+                        case 0: changed.RemoveAt(at); break;
+                        case 1: changed.Insert(at, odd[random.Next(odd.Length)]); break;
+                        case 2: changed[at] = odd[random.Next(odd.Length)]; break;
+                        default: changed.Insert(random.Next(changed.Count), changed[at]); break;
+                    }
+                }
+                byte[] text = Encoding.UTF8.GetBytes(string.Join(random.Next(2) == 0 ? "\n" : "\r\n", changed));
+                if (SnapshotSidecarCodec.DescribeUnsafeText(text) != null)
+                    continue;
+                List<string> pieces = SnapshotPieces.Cut(text, random.Next(2) == 0 ? 1 : 60);
+                string whole = Parsed(new List<string> { Encoding.UTF8.GetString(text) })?.ToString();
+                Assert.True(whole == Parsed(pieces)?.ToString(), "differs for:\n" + Encoding.UTF8.GetString(text)
+                    + "\nwhole:\n" + whole + "\npieces:\n" + Parsed(pieces));
+                cut += pieces.Count > 1 ? 1 : 0;
+                refused += whole == null ? 1 : 0;
+            }
+            Assert.True(cut > 1500 && refused > 500, "cut=" + cut + " refused=" + refused);
+        }
+
         [Fact]
         public void EveryCommittedGhost_PassesTheLimitsOfAnUntrustedOne()
         {
@@ -1040,8 +1136,10 @@ namespace Parsek.Tests
                 foreach (string path in Directory.GetFiles(
                     Path.Combine(FixtureCorpus.HarnessSavesRoot(), save, "Parsek", "Recordings"), "*_ghost.craft"))
                 {
-                    Assert.True(SnapshotSidecarCodec.TryLoadUntrusted(path, out ConfigNode node, out SnapshotSidecarProbe probe),
-                        path + ": " + probe.FailureReason);
+                    ConfigNode node = GhostInPieces(path, 1);
+                    Assert.Equal(GhostInPieces(path, int.MaxValue).ToString(), node.ToString());
+                    Assert.True(SnapshotSidecarCodec.TryLoad(path, out ConfigNode own, out _), path);
+                    Assert.Equal(own.ToString(), node.ToString());
                     Assert.True(RivalFlightLoader.DropBadPlaces(node), path);
                     read++;
                 }

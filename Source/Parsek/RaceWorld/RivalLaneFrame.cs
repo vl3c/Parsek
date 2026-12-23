@@ -32,6 +32,18 @@ namespace Parsek
     internal static class RivalLaneFrame
     {
         /// <summary>
+        /// How long before its start a flight is opened, in game seconds, and how much real time that
+        /// leaves at the current warp: a flight's files are read over some frames, and the ghost is built
+        /// after that.
+        /// </summary>
+        internal const double OpenLeadGameSeconds = 60.0;
+        internal const double OpenLeadRealSeconds = 5.0;
+
+        /// <summary>The lead for <see cref="ComputeFlags"/> and <see cref="SelectOpens"/> alike.</summary>
+        internal static double OpenLeadSeconds(double warpRate)
+            => OpenLeadGameSeconds + OpenLeadRealSeconds * Math.Max(1.0, warpRate);
+
+        /// <summary>
         /// Writes the engine flags of every flight. <paramref name="flags"/> and
         /// <paramref name="verdicts"/> have one entry per flight and are kept by the caller from frame
         /// to frame: <paramref name="verdicts"/> holds the frame before on entry, which is how a
@@ -110,35 +122,6 @@ namespace Parsek
             }
         }
 
-        /// <summary>
-        /// Opens the most urgent flight, if one is wanted. One whose <paramref name="open"/> fails or
-        /// throws is unplayable afterwards, so it never stands in the way of the flight behind it.
-        /// </summary>
-        /// <param name="scratch">Kept by the caller from frame to frame.</param>
-        internal static void OpenNext(
-            IReadOnlyList<RivalFlight> flights, double ut, double leadSeconds, Func<string, bool> isShown,
-            List<RivalFlight> scratch, Func<RivalFlight, bool> open)
-        {
-            SelectOpens(flights, ut, leadSeconds, isShown, 1, scratch);
-            if (scratch.Count == 0)
-                return;
-            RivalFlight flight = scratch[0];
-            string failure = null;
-            try
-            {
-                if (!open(flight))
-                    failure = "payload";
-            }
-            catch (Exception ex)
-            {
-                ParsekLog.Warn(RivalFlight.LogTag, "open threw player=" + flight.Header.PlayerId
-                    + " rec=" + flight.Header.RecordingId + " " + ParsekLog.DescribeException(ex));
-                failure = "payload";
-            }
-            if (failure != null)
-                flight.MarkUnplayable(failure);
-        }
-
         private static double SecondsUntilStart(RivalFlight flight, double ut)
             => Math.Max(0.0, flight.StartUT - ut);
 
@@ -188,6 +171,83 @@ namespace Parsek
             for (RivalLaneVerdict v = RivalLaneVerdict.Play; v <= RivalLaneVerdict.NotDrawn; v++)
                 line += " " + Token(v) + "=" + counts[(int)v].ToString(CultureInfo.InvariantCulture);
             ParsekLog.Verbose(RivalFlight.LogTag, line + " ut=" + ut.ToString("F2", CultureInfo.InvariantCulture));
+        }
+    }
+
+    /// <summary>
+    /// Opens the flights of a scene one after the other, one step of one flight a frame. A flight that is
+    /// being opened is finished before the next is chosen, also when the clock or the player has made it
+    /// less urgent since. What is half done goes with the queue.
+    /// </summary>
+    internal sealed class RivalOpenQueue
+    {
+        /// <summary>
+        /// The most flights one scene opens. A payload stays until the scene ends, so a made-up rival with
+        /// thousands of flights at one date could fill the memory.
+        /// </summary>
+        internal const int MaxOpensPerScene = 300;
+
+        private readonly Func<RivalFlight, Func<bool>> begin;
+        private readonly List<RivalFlight> next = new List<RivalFlight>(1);
+        private RivalFlight opening;
+        private Func<bool> step;
+        private int opened;
+        private bool capLogged;
+
+        /// <param name="begin">Starts to open a flight and returns its steps, one per call, which answer
+        /// whether there is another. The last one leaves the flight with its payload or unplayable.</param>
+        internal RivalOpenQueue(Func<RivalFlight, Func<bool>> begin)
+        {
+            this.begin = begin;
+        }
+
+        /// <summary>
+        /// One frame. A flight whose opening throws, or ends with the flight still wanted, is unplayable
+        /// afterwards, so it never stands in the way of the flight behind it.
+        /// </summary>
+        internal void Tick(IReadOnlyList<RivalFlight> flights, double ut, double leadSeconds, Func<string, bool> isShown)
+        {
+            if (opening == null && !Choose(flights, ut, leadSeconds, isShown))
+                return;
+            bool more = false;
+            try
+            {
+                if (step == null)
+                    step = begin(opening);
+                more = step();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(RivalFlight.LogTag, "open threw player=" + opening.Header.PlayerId
+                    + " rec=" + opening.Header.RecordingId + " " + ParsekLog.DescribeException(ex));
+            }
+            if (more)
+                return;
+            // Nothing for one that has its payload or a reason of its own.
+            opening.MarkUnplayable("payload");
+            opening = null;
+            step = null;
+        }
+
+        private bool Choose(IReadOnlyList<RivalFlight> flights, double ut, double leadSeconds, Func<string, bool> isShown)
+        {
+            RivalLaneFrame.SelectOpens(flights, ut, leadSeconds, isShown, 1, next);
+            if (next.Count == 0)
+                return false;
+            if (opened == MaxOpensPerScene)
+            {
+                if (!capLogged)
+                    ParsekLog.Warn(RivalFlight.LogTag, "no more flights are opened in this scene: opened="
+                        + opened.ToString(CultureInfo.InvariantCulture));
+                capLogged = true;
+                return false;
+            }
+            opened++;
+            opening = next[0];
+            ParsekLog.Verbose(RivalFlight.LogTag, string.Format(CultureInfo.InvariantCulture,
+                "opening player={0} rec={1} startUT={2:F2} ut={3:F2} lead={4:F0} opened={5}", opening.Header.PlayerId,
+                opening.Header.RecordingId, opening.StartUT, ut, leadSeconds, opened));
+            return true;
         }
     }
 }

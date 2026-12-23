@@ -209,32 +209,87 @@ namespace Parsek.Tests
             Assert.Equal("", Opens(0));
         }
 
+        private static readonly RivalFlightPayload AnyPayload = new RivalFlightPayload();
+
+        private static bool Attach(RivalFlight flight)
+        {
+            Assert.True(flight.AttachPayload(AnyPayload, name => null, out string reason), reason);
+            return false;
+        }
+
+        [Fact]
+        public void TheLeadGrowsWithTheWarp()
+        {
+            Assert.Equal(65.0, RivalLaneFrame.OpenLeadSeconds(1));
+            Assert.Equal(65.0, RivalLaneFrame.OpenLeadSeconds(0));
+            Assert.Equal(5060.0, RivalLaneFrame.OpenLeadSeconds(1000));
+        }
+
+        [Fact]
+        public void OneFlightIsOpenedAtATime_AndIsFinishedBeforeAMoreUrgentOne()
+        {
+            var flights = new[] { Closed("soon", 1020, 2000), Closed("later", 1025, 2000), Closed("now", 1000.5, 2000) };
+            var log = new List<string>();
+            var queue = new RivalOpenQueue(f =>
+            {
+                int left = 3;
+                return () =>
+                {
+                    log.Add(f.Header.RecordingId + left);
+                    return --left > 0 || Attach(f);
+                };
+            });
+            queue.Tick(flights, 970, Lead, AllShown);
+            Assert.Empty(log);
+            queue.Tick(flights.Take(2).ToArray(), 1000, Lead, AllShown);
+            // The clock has reached another flight, and the one being opened has been hidden.
+            for (int frame = 0; frame < 9; frame++)
+                queue.Tick(flights, 1001, Lead, p => frame > 1);
+
+            Assert.Equal("soon3 soon2 soon1 now3 now2 now1 later3 later2 later1", string.Join(" ", log));
+            Assert.All(flights, f => Assert.True(f.HasPayload));
+            Assert.Equal(3, logLines.Count(l => l.Contains("[RivalLane] opening player=ana rec=")));
+        }
+
         [Theory]
-        [InlineData(false)]
-        [InlineData(true)]
-        public void AnOpenThatFails_IsOfferedOnceAndTheNextFlightFollows(bool throws)
+        [InlineData("begin throws")]
+        [InlineData("step throws")]
+        [InlineData("ends with nothing")]
+        public void AnOpenThatFails_IsOfferedOnceAndTheNextFlightFollows(string how)
         {
             var flights = new[] { Closed("bad", 100, 200), Closed("good", 110, 200) };
             var asked = new List<string>();
-            var scratch = new List<RivalFlight>();
-            for (int frame = 0; frame < 3; frame++)
-                RivalLaneFrame.OpenNext(flights, 120, Lead, AllShown, scratch, f =>
-                {
-                    asked.Add(f.Header.RecordingId);
-                    if (f == flights[1])
-                        return true;
-                    if (throws)
-                        throw new InvalidOperationException("no such file");
-                    return false;
-                });
+            var queue = new RivalOpenQueue(f =>
+            {
+                asked.Add(f.Header.RecordingId);
+                if (f == flights[1])
+                    return () => Attach(f);
+                if (how == "begin throws")
+                    throw new InvalidOperationException("no such file");
+                return () => how == "step throws" ? throw new InvalidOperationException("no such file") : false;
+            });
+            for (int frame = 0; frame < 4; frame++)
+                queue.Tick(flights, 120, Lead, AllShown);
 
-            // An open that says it worked and attached nothing is not this method's to judge.
-            Assert.Equal(new[] { "bad", "good", "good" }, asked);
-            Assert.False(flights[0].Playable);
+            Assert.Equal(new[] { "bad", "good" }, asked);
             Assert.Equal("payload", flights[0].UnplayableReason);
-            Assert.True(flights[1].Playable);
-            Assert.Equal(throws ? 1 : 0, logLines.Count(l => l.Contains("[RivalLane] open threw player=ana rec=bad")
-                && l.Contains("no such file")));
+            Assert.True(flights[1].HasPayload);
+            Assert.Equal(how == "ends with nothing" ? 0 : 1, logLines.Count(l =>
+                l.Contains("[RivalLane] open threw player=ana rec=bad") && l.Contains("no such file")));
+        }
+
+        [Fact]
+        public void ASceneOpensNoMoreThanItsCap_AndSaysSoOnce()
+        {
+            RivalFlight[] flights = Enumerable.Range(0, RivalOpenQueue.MaxOpensPerScene + 2)
+                .Select(i => Closed("c" + i, 100, 200)).ToArray();
+            var queue = new RivalOpenQueue(f => () => Attach(f));
+            for (int frame = 0; frame < flights.Length + 3; frame++)
+                queue.Tick(flights, 120, Lead, AllShown);
+
+            Assert.Equal(RivalOpenQueue.MaxOpensPerScene, flights.Count(f => f.HasPayload));
+            Assert.All(flights, f => Assert.True(f.Playable));
+            Assert.Single(logLines, l => l.Contains("no more flights are opened in this scene"));
         }
 
         [Fact]

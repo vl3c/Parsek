@@ -17,9 +17,6 @@ namespace Parsek
     /// </summary>
     internal sealed class ParsekFlightRivalLane : IGhostLaneWatch, IGhostWorldLookup
     {
-        /// <summary>How long before its start a flight's payload is opened, in game seconds.</summary>
-        internal const double OpenLeadSeconds = 60.0;
-
         private readonly ParsekFlight host;
         private readonly RaceRuntime race;
         private readonly RivalStore store;
@@ -31,9 +28,8 @@ namespace Parsek
         // One entry per flight, reused from frame to frame.
         private readonly TrajectoryPlaybackFlags[] flags;
         private readonly RivalLaneVerdict[] verdicts;
-        private readonly List<RivalFlight> openScratch = new List<RivalFlight>(1);
         private readonly Func<string, bool> isShown;
-        private readonly Func<RivalFlight, bool> open;
+        private readonly RivalOpenQueue opens;
         private readonly ParsekLog.Lane log = new ParsekLog.Lane("rival");
         private bool stopped;
 
@@ -72,7 +68,7 @@ namespace Parsek
             this.host = host;
             this.race = race;
             isShown = race.IsRivalShown;
-            open = Open;
+            opens = new RivalOpenQueue(Open);
 
             ParsekLog.Lane before = ParsekLog.EnterLane(log);
             try
@@ -129,8 +125,9 @@ namespace Parsek
                 // As the player's own playback: the clock is not the one the scene will go on with.
                 if (GhostPlaybackLogic.ShouldSkipTimelinePlaybackForPendingReFlyInvoke(RewindInvokeContext.Pending))
                     return;
-                RivalLaneFrame.OpenNext(store.Flights, ut, OpenLeadSeconds, isShown, openScratch, open);
-                RivalLaneFrame.ComputeFlags(store.Flights, ut, OpenLeadSeconds, isShown, flags, verdicts);
+                double lead = RivalLaneFrame.OpenLeadSeconds(TimeWarp.CurrentRate);
+                opens.Tick(store.Flights, ut, lead, isShown);
+                RivalLaneFrame.ComputeFlags(store.Flights, ut, lead, isShown, flags, verdicts);
                 engine.UpdatePlayback(store.Flights, flags, new FrameContext
                 {
                     currentUT = ut,
@@ -157,10 +154,10 @@ namespace Parsek
             }
         }
 
-        private bool Open(RivalFlight flight)
+        private Func<bool> Open(RivalFlight flight)
         {
-            return RivalFlightLoader.TryLoadPayload(flight, store.PathsOf(flight),
-                CoastBridgePlayback.LiveBodies, GhostVisualBuilder.IsPartInstalled, out _);
+            return new RivalFlightLoader.PayloadLoad(flight, store.PathsOf(flight),
+                CoastBridgePlayback.LiveBodies, GhostVisualBuilder.IsPartInstalled).Step;
         }
 
         /// <summary>After the player's own ghosts are placed again (<c>LateUpdate</c>).</summary>

@@ -1784,7 +1784,9 @@ the game; multiplayer T-47 brings a flown flight with one.
 ## MP-RIVALS-IN-FLIGHT: a rival's flight plays as a ghost in the flight scene [BUILT 2026-12-23, branch `mp/r3w-09-flight-rival-lane`; multiplayer R3W-09 and T-20, design 7.7, 15.6]
 
 What: `ParsekFlightRivalLane` runs a second ghost engine beside the player's own, over the flights of the
-race's `RivalStore`. A flight's files are opened 60 s of game time before it starts, one flight per frame.
+race's `RivalStore`. A flight's files are opened before it starts (60 s of game time plus 5 s of real time at the
+current warp), one flight at a time and one small step a frame (R3W-10, branch `mp/r3w-10-lazy-open`), so that
+a big craft makes no visible stall; a scene opens at most 300.
 The two engines share the frame and, in a race, the spawn budget.
 
 Decided in it:
@@ -1795,10 +1797,11 @@ Decided in it:
 - **Nothing of a rival is watched, spawned or counted** in the player's diagnostics.
 
 Log: `[RivalLane] lane built flights=N`, `lane verdict player=P rec=R a->b`, `ghost created player=P rec=R`,
-`stopped for this scene: ...` (error). Seam: `ListHandles kind=rivals`. Gate: `RivalLaneFrameTests`,
+`stopped for this scene: ...` (error), `opening player=P rec=R`, `Payload loaded: ... steps=N longestStepMs=X`,
+`no more flights are opened in this scene` (warning). Seam: `ListHandles kind=rivals`. Gate: `RivalLaneFrameTests`,
 `ParsekLogTests.Lane_*`, `RecordingPlaybackCatalogTests.None_*`, `TestCommandRivalsReadbackTests`. In-game cell
-`RaceRivalLane.RivalFlightPlaysAsGhost`, not flown. Owed: suits and colors on the ghosts (R5-09), the open budget
-under warp (R3W-10), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).
+`RaceRivalLane.RivalFlightPlaysAsGhost` and `LazyOpenAtWindow` (R3W-10), not flown. Owed: suits and colors on the
+ghosts (R5-09), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).
 
 ## MP-RIVAL-SEAM-BLANK: a rival's next ghost appears a moment late at a chain seam and after a kerbal leaves a seat [OPEN, minor; found building multiplayer R3W-07, R3W-09]
 
@@ -1957,7 +1960,7 @@ blank the parts this install lacks, attach. `RaceWorld/RivalRelativeSections.cs`
   (`DropBadPlaces`), so a ship named Infinity or 1e20 plays.
 - **Text limits.** Stock's `ConfigNode` parser overflows the stack on deep nesting and takes minutes over a
   few hundred kilobytes of blank lines, shared brace lines or values in one node.
-  `SnapshotSidecarCodec.TryLoadUntrusted` measures the text first; an own file is read as before.
+  `SnapshotSidecarCodec.TryReadUntrusted` measures the text first; an own file is read as before.
 - **Missing parts** keep their place in the list (the others name their parent by position) and lose name
   and modules. A kerbal on EVA always stays. The flight keeps their names (`RivalFlight.MissingParts`, R3W-21) and
   one `[RivalLane] Missing parts:` line lists them.

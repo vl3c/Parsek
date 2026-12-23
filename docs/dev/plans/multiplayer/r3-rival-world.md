@@ -546,11 +546,11 @@ cells and stay their own pull requests; the one member that waits for a later ta
     `bad-number`, `missing-body`, `empty`, `no-parts`, `too-much-work`. Each writes one line and calls
     `RivalFlight.MarkUnplayable(reason)`, so a failed open leaves the queue at once; none throws.
   - A hostile ghost file is measured as text before stock parses it
-    (`SnapshotSidecarCodec.TryLoadUntrusted`): deep nesting would end the game, and long runs of blank
+    (`SnapshotSidecarCodec.TryReadUntrusted`): deep nesting would end the game, and long runs of blank
     lines would hang it.
   - **Cost:** 40 to 60 ms for the largest committed flight (92 parts, 171 sections), about 30 of them
     stock's own parse of the ghost file; 14 to 20 ms for a craft of 14 parts. A trajectory file inside
-    every limit costs about a third of a second at the worst. R3W-10 spreads the work.
+    every limit costs about a third of a second at the worst. R3W-10 spread the work over frames.
   - **One work budget per load** (`RivalWorkBudget`, 3 million units): a file that would need more is
     refused before the work is done. The first build could be frozen for half a minute by a 340 KB file.
     Four steps of a search count as one unit (R3E-26), so a flight of an hour and a half at 20 samples
@@ -851,8 +851,7 @@ cells and stay their own pull requests; the one member that waits for a later ta
     and its positioner; both lanes call them. `ApplyZoneRenderingImpl` has a `watchable` argument.
   - The pause menu silences the rivals' ghosts too, and nothing of the rivals is drawn while a Re-Fly's
     load is pending, as for the own ghosts.
-  - The lead is 60 s of game time (`OpenLeadSeconds`), one open per frame; R3W-10 owns both.
-  - `RivalLaneFrame.OpenNext` marks a flight whose open fails or throws.
+  - The lead was 60 s of game time and a flight was opened in one frame; R3W-10 replaced both.
   - The rival engine has a silent diagnostics sink of its own: the ghost counters and the playback budget
     of the Diagnostics tab stay those of the player's engine.
   - **The two short blanks are said out loud, not closed** (design 7.7, todo MP-RIVAL-SEAM-BLANK).
@@ -885,6 +884,25 @@ cells and stay their own pull requests; the one member that waits for a later ta
 - **Size:** M (was S; the spreading is added). **Depends on:** R3W-09. **PC:** yes (in-game check).
 - **Risk:** medium; a load cut into steps must refuse a bad file as the one-piece load does. Worst
   case a ghost appears a few frames late.
+- **As built** (branch `mp/r3w-10-lazy-open`; todo MP-RIVALS-IN-FLIGHT), where the text above is wrong or
+  silent:
+  - **The lead** is `RivalLaneFrame.OpenLeadSeconds`: 60 s of game time plus 5 s of real time at the
+    current warp (65 s at 1x, 5060 s at 1000x). `SelectOpens` and `ComputeFlags` get the same one.
+  - **`RivalOpenQueue`** (in `RivalLaneFrame.cs`) opens one flight at a time, one step a frame. A flight
+    under way is finished also when another became more urgent or the player hid it: its work is nearly
+    done and no second half-done load is ever held. A throw, or an end with the flight still wanted, marks
+    it unplayable. The cap is 300 opens a scene (`MaxOpensPerScene`), said once.
+  - **`RivalFlightLoader.PayloadLoad`** is the one load there is: `TryLoadPayload` runs its steps to the
+    end, so the one-piece load and the spread one cannot differ, and every refusal test covers both. A
+    flight has no payload before the last step.
+  - **The ghost text is cut at the craft's nodes** (`SnapshotPieces`), pieces of at least 64 KB of text.
+    A text not laid out as the codec writes it stays in one piece, so it reads as before; a test compares
+    the two over 6000 damaged texts, and over every committed ghost with a piece per node.
+  - **Cost** in the cloud test run (mono): 8 to 15 steps for a big flight, 2 to 8 ms the longest, where one
+    load was 40 to 60 ms. Decoding a long trajectory is one step (up to 7 ms at 140 KB). The
+    `Payload loaded` line ends in `steps=N longestStepMs=X`, which the PC run reads.
+  - An exception to the target stays: a hostile trajectory inside every limit still costs up to a third of a second
+    in its flatten step.
 
 ### R3W-11 Leftovers held at their last moment
 

@@ -313,7 +313,7 @@ went.
 | R3W-07 | Rival frame: flags and the open queue (pure) | S | R3W-01, R3W-02 | - | - | - | in-game | - | merged #3446 |
 | R3W-08 | `RaceRuntime` scene calls | S | R1-08, R3W-05, R3W-06 | - | - | - | in-game | - | 6 (in review) |
 | R3W-09 | Flight composition (milestone MS-1d) | M | R3W-04, R3W-05, R3W-06, R3W-07, R3W-08, P2a-02, P2a-05, P2a-06, P2a-07, P2b-09, P2b-10, P2c-04, R1-10, R3E-04, T-17, T-19, T-48 | - | - | - | in-game | - | 7 (in review) |
-| R3W-10 | Lazy open budget and payload lifetime | M | R3W-09 | - | - | - | in-game | - | 8 |
+| R3W-10 | Lazy open budget and payload lifetime | M | R3W-09 | - | - | - | in-game | - | 8 (in review) |
 | R3W-11 | Leftovers held at their last moment | M | R3W-09, R3E-14 | - | - | - | in-game | - | 8 |
 | R3W-12 | Launch areas kept clear | S | R3W-11, R2-01, P1-02 | - | - | - | no | - | 9 |
 | R3W-13 | Show or hide a rival (reader side) | S | R3W-09, R1-08 | - | - | - | no | - | 8 |
@@ -1323,7 +1323,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | T-47 | Rival fixture content for hosted cells | 5 |
 | R3W-27 | Grep gates: rival store names and the loade... | 6 (in review) |
 | T-27 | Lane RACE-4-isolation-whole-save | 7 |
-| R3W-10 | Lazy open budget and payload lifetime | 8 |
+| R3W-10 | Lazy open budget and payload lifetime | 8 (in review) |
 | R3W-11 | Leftovers held at their last moment | 8 |
 | R3W-13 | Show or hide a rival (reader side) | 8 |
 | R3W-14 | A5: one ghost budget for both engines | 8 |

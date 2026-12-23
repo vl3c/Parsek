@@ -177,6 +177,79 @@ namespace Parsek.InGameTests
             }
         }
 
+        [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
+            Description = "A rival's flight is opened when its time nears, over some frames: long before every flight and just outside the lead the rival lane opens nothing, inside the lead it opens the flight before its start, in several frames and never two flights in one")]
+        public IEnumerator LazyOpenAtWindow()
+        {
+            string scratch = Path.Combine(Path.GetTempPath(), "parsek-rival-open-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(scratch);
+            ParsekFlightRivalLane lane = null;
+            try
+            {
+                var folder = new RaceFolder(scratch);
+                if (!MakeRivalCache(scratch, folder, out string playerId, out _, out string why))
+                {
+                    InGameAssert.Skip(NeedsSharedMission + why);
+                    yield break;
+                }
+                var link = new RaceLink(1, RaceIds.NewRaceId(), RaceIds.NewPlayerId(), 0, "", "", "", "", false, "SANDBOX", "", new string[0]);
+                RaceRuntime race = RaceSession.Open(link, folder).Runtime;
+                ParsekFlight host = ParsekFlight.Instance;
+
+                ParsekFlightRivalLane.Drive(ref lane, host, race, -1e9, null);
+                InGameAssert.IsFalse(lane.IsStopped, "The lane must be built");
+                // The flight that starts first: before it there is no other to open.
+                RivalFlight first = null;
+                foreach (RivalFlight flight in lane.Flights)
+                    if (flight.Playable && (first == null || flight.StartUT < first.StartUT))
+                        first = flight;
+                if (first == null)
+                {
+                    InGameAssert.Skip("Needs a shared flight that this install can play");
+                    yield break;
+                }
+                double lead = RivalLaneFrame.OpenLeadSeconds(TimeWarp.CurrentRate);
+                for (int frame = 0; frame < 40; frame++)
+                {
+                    ParsekFlightRivalLane.Drive(ref lane, host, race, frame < 20 ? -1e9 : first.StartUT - lead - 1.0, null);
+                    InGameAssert.AreEqual(0, OpenFlights(lane), "Nothing is opened before its time");
+                    yield return null;
+                }
+
+                int frames = 0;
+                int open = 0;
+                while (first.Playable && !first.HasPayload && frames < 600)
+                {
+                    ParsekFlightRivalLane.Drive(ref lane, host, race, first.StartUT - 0.5 * lead, null);
+                    InGameAssert.IsFalse(lane.IsStopped, "The lane must not stop");
+                    int now = OpenFlights(lane);
+                    InGameAssert.IsTrue(now - open <= 1, "One flight a frame, got " + (now - open));
+                    open = now;
+                    frames++;
+                    yield return null;
+                }
+                InGameAssert.IsTrue(first.HasPayload, "The flight is open before it starts, frames=" + frames + " " + first.UnplayableReason);
+                InGameAssert.IsTrue(frames > 5, "Its opening is spread over frames, got " + frames);
+
+                ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture,
+                    "RaceRivalLane lazy open OK: player={0} rec={1} lead={2:F0} frames={3} open={4} of {5}", playerId,
+                    first.Header.RecordingId, lead, frames, open, lane.Flights.Count));
+            }
+            finally
+            {
+                lane?.Dispose();
+                Directory.Delete(scratch, true);
+            }
+        }
+
+        private static int OpenFlights(ParsekFlightRivalLane lane)
+        {
+            int open = 0;
+            foreach (RivalFlight flight in lane.Flights)
+                open += flight.HasPayload ? 1 : 0;
+            return open;
+        }
+
         private const string NeedsSharedMission =
             "Needs a committed mission that can be shared (a flown and merged flight, saved since, and no open Re-Fly); the share said: ";
 
