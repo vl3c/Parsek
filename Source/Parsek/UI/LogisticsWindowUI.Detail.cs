@@ -583,6 +583,20 @@ namespace Parsek
             routeWatchCache.Remove(route.Id ?? string.Empty);
         }
 
+        /// <summary>The Watch press for the command seam: refused with the greyed reason where
+        /// the row draws the button greyed; <paramref name="watching"/> is read back after it.</summary>
+        internal bool TryPressRouteWatch(Route route, out bool watching, out string greyedReason)
+        {
+            RouteWatchView view = ReadRouteWatchView(route);
+            watching = view.Watching;
+            greyedReason = view.Reason ?? string.Empty;
+            if (!view.Enabled)
+                return false;
+            PressRouteWatch(route);
+            watching = ReadRouteWatchView(route).Watching;
+            return true;
+        }
+
         /// <summary>
         /// The deferred-commit name field, drawn as the first line of the detail block
         /// while this route is renamed (the RecordingsTableUI idiom). Enter commits here, a
