@@ -2689,6 +2689,13 @@ and the five dates of the largest one that name no flight stay without one.
 
 Owed: a mission shared as it was last shared (R3E-27) has to bring its dates along.
 
+Open (MP-MILESTONE-UNREADABLE-FLIGHT): the mark is not set when a mission is dropped at a cold load
+because the file of its first or active flight cannot be read while the save names the mission twice
+(committed and active). `KeepRowsOfRecordingsThatFailedToLoad` clears the flight from the rows while the
+race-only facts are still off (`FactCapture`, armed after `ParsekScenario.OnLoad`), so another flight that
+covers the date can take it. Rare, and it needs a damaged file. A fix has to know during `OnLoad` that
+the save is a running race, which `RaceGate` does.
+
 Gates: `MilestoneTableTests`, `RaceSyncExportTests`, `RaceExportSourceTests`, `StandingCodecTests`,
 `GameActionSaveRoundTripTests`, `StandingCodecRoundTripTests`, `StandingDigestTests`.
 
