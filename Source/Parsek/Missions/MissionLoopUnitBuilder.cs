@@ -380,6 +380,8 @@ namespace Parsek
             ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule = null;
             IReadOnlyList<GhostPlaybackLogic.LoopCut> loiterCuts = null;
             ArrivalHoldPlanner.ArrivalHoldResult arrivalHold = ArrivalHoldPlanner.ArrivalHoldResult.None;
+            // The recorded instant a re-timed destination loiter lines the planet up with; NaN without one.
+            double retimedForUT = double.NaN;
             // Per-loop launch alignment (docs/dev/design-reaim-launch-hold-seam.md, borrow-at-launch /
             // repay-at-SOI-exit): launch delta_N EARLIER so the in-SOI replay runs at the recorded launch-body
             // rotation (the launch->escape seam closes), and repay delta_N as a coast hold at the SOI-exit
@@ -663,7 +665,7 @@ namespace Parsek
                         spanStartUT, spanEndUT, referenceUT, extraction, span, tree, fallMembers,
                         ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence,
                         ref relaunchSchedule, ref reaimPlan, ref reaimSchedule, ref loiterCuts,
-                        ref arrivalHold, ref launchHoldEngaged, ref launchHoldRotationPeriod,
+                        ref arrivalHold, ref retimedForUT, ref launchHoldEngaged, ref launchHoldRotationPeriod,
                         ref launchHoldSoiExitUT, ref descentMemberIndices, ref descentRecordedDeorbitUT,
                         ref descentEndUT, ref descentRotationPeriod, ref descentLoiterPeriod,
                         ref descentCaptureShift, ref descentParkingConicEndUT, ref transferMemberIndex,
@@ -817,7 +819,7 @@ namespace Parsek
                     committed, memberIndices, descentMemberIndices, reaimPlan, bodyInfo),
                 arrivalCutShift: ResolveArrivalCutShift(
                     mission, committed, memberIndices, reaimPlan, loiterCuts, arrivalHold,
-                    descentMemberIndices != null, bodyInfo));
+                    descentMemberIndices != null, bodyInfo, retimedForUT));
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -902,7 +904,8 @@ namespace Parsek
         private static ArrivalCutShift ResolveArrivalCutShift(
             Mission mission, IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices,
             ReaimMissionPlan? plan, IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts,
-            in ArrivalHoldPlanner.ArrivalHoldResult hold, bool descentTrigger, IBodyInfo bodyInfo)
+            in ArrivalHoldPlanner.ArrivalHoldResult hold, bool descentTrigger, IBodyInfo bodyInfo,
+            double retimedForUT)
         {
             if (!plan.HasValue || bodyInfo == null)
                 return null;
@@ -911,7 +914,7 @@ namespace Parsek
                 && hold.AlignPeriodSeconds == bodyInfo.RotationPeriod(target);
             ArrivalCutShift shift = GhostPlaybackLogic.DecideArrivalCutShift(
                 cuts, plan.Value.RecordedArrivalUT, target, descentTrigger, holdsForTheGround, committed,
-                memberIndices, bodyInfo.ReferenceBodyName, out double removed, out string reason);
+                memberIndices, bodyInfo.ReferenceBodyName, out double removed, out string reason, retimedForUT);
             if (removed > 0.0 && !SuppressLogging)
                 ParsekLog.Info("Reaim",
                     $"MissionLoopUnit: mission='{mission.Name}' target parking orbit cut by " +
@@ -2070,7 +2073,7 @@ namespace Parsek
             ref ReaimMissionPlan? reaimPlan,
             ref ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule,
             ref IReadOnlyList<GhostPlaybackLogic.LoopCut> loiterCuts,
-            ref ArrivalHoldPlanner.ArrivalHoldResult arrivalHold,
+            ref ArrivalHoldPlanner.ArrivalHoldResult arrivalHold, ref double retimedForUT,
             ref bool launchHoldEngaged,
             ref double launchHoldRotationPeriod,
             ref double launchHoldSoiExitUT,
@@ -2599,6 +2602,12 @@ namespace Parsek
                     }
                     else if (destTrim.Applied)
                     {
+                        destTrim = ServeTheLanding(
+                            mission.Name, destTrim, committed, memberIndices, memberWindowByIndex, extraction, plan,
+                            loiterRuns, launchSideCuts, phaseAnchorUT, spanStartUT, span, transitedBodyRotationMode,
+                            bodyInfo, effectiveCadence, launchHoldEngaged ? launchHoldRotationPeriod : double.NaN,
+                            parkingTriggerTimesArrival);
+                        retimedForUT = destTrim.ServedUT;
                         // Reassigning loiterCuts here is consistent with the cutBeforeDeparture
                         // phase-anchor shift already computed from the full `cuts`: every cut that
                         // differs between `cuts` and `p4Cuts` (the dropped post-arrival keepRevs=1
@@ -4142,13 +4151,14 @@ namespace Parsek
         // Resolves the destination rotation constraint (its phase offset carries the recorded deorbit
         // anchor) and the destination constraint set, then defers to the pure DestinationLoiterTrim
         // solver. Returns None (the caller falls through to the shipped ComputeArrivalHold) when the
-        // target has no landing rotation constraint or the solver declines.
+        // target has no landing rotation constraint or the solver declines. surfaceUT: the recorded instant
+        // to line up with; NaN for the constraint's own, the first part over the target's ground.
         private static DestinationLoiterTrim.DestinationLoiterTrimResult TrySolveDestinationLoiterTrim(
             ConstraintExtraction extraction, ReaimMissionPlan plan,
             IReadOnlyList<ReaimLoiterCompressor.LoiterRun> loiterRuns,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> launchSideCuts,
             double phaseAnchorUT, double spanStartUT, double spanSeconds,
-            TransitedBodyRotationMode mode, IBodyInfo bodyInfo)
+            TransitedBodyRotationMode mode, IBodyInfo bodyInfo, double surfaceUT = double.NaN)
         {
             if (bodyInfo == null || string.IsNullOrEmpty(plan.TargetBody))
                 return DestinationLoiterTrim.DestinationLoiterTrimResult.None;
@@ -4163,7 +4173,8 @@ namespace Parsek
             // derive from the same ComputeTrimmedMemberWindows span (extraction.UT0 is hard-asserted
             // within 1s of spanStartUT in BuildPhasingKnobInput rule 5), so adding spanStartUT recovers
             // the recorded surface UT.
-            double recordedDestSurfaceUT = spanStartUT + destRotation.PhaseOffsetSeconds;
+            double recordedDestSurfaceUT = double.IsNaN(surfaceUT)
+                ? spanStartUT + destRotation.PhaseOffsetSeconds : surfaceUT;
             return DestinationLoiterTrim.SolveTrimAndHold(
                 loiterRuns, launchSideCuts, destSet, destRotation, extraction.LaunchBodyName,
                 plan.TargetBody, plan.RecordedArrivalUT, recordedDestSurfaceUT,

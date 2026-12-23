@@ -68,6 +68,10 @@ namespace Parsek.Reaim
             /// <summary>False when keepRevs == WholeRevs (the full loiter is kept, no excision).</summary>
             public bool HasDestinationCut;
 
+            /// <summary>The recorded instant over the target's ground the re-timing lines the planet up
+            /// with (the caller's <c>recordedDestSurfaceUT</c>).</summary>
+            public double ServedUT;
+
             /// <summary>The arrival hold W_0 (seconds, in [0, T_rot)) at the chosen keepRevs, anchored
             /// at the deorbit. 0 means already aligned by the trim alone.</summary>
             public double HoldSeconds;
@@ -87,6 +91,7 @@ namespace Parsek.Reaim
                     DestinationWholeRevs = 0,
                     DestinationCut = default(GhostPlaybackLogic.LoopCut),
                     HasDestinationCut = false,
+                    ServedUT = double.NaN,
                     HoldSeconds = 0.0,
                     HoldAtUT = double.NaN,
                     AlignPeriodSeconds = double.NaN,
@@ -244,6 +249,7 @@ namespace Parsek.Reaim
                     }
                     : default(GhostPlaybackLogic.LoopCut),
                 HasDestinationCut = keepHasCut,
+                ServedUT = recordedDestSurfaceUT,
                 // An aligned window 0 stores one whole period so later windows stay aligned.
                 HoldSeconds = ArrivalHoldPlanner.WholePeriodWhenAligned(bestW, rotationPeriod),
                 HoldAtUT = recordedArrivalUT,

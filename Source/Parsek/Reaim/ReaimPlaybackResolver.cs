@@ -423,8 +423,9 @@ namespace Parsek.Reaim
                 // REAIM-SUBSTITUTED-MEMBER-FLIGHT-GHOST-STALLS).
                 return new ReaimedTrajectory(inner, resolved.Segments, retimedPartEvents,
                     resolved.OrbitArrivalTurnDeg, plan.TargetBody,
-                    // A flight aimed from its burn runs on the recorded clock all the way, so its samples at
-                    // the target stand on the drawn orbits there whether the arrival turned or not.
+                    // A flight aimed from its burn runs on the recorded clock all the way, so where the arrival
+                    // hold lines the target's rotation up its samples there stand on the drawn orbits, whether
+                    // the arrival turned or not.
                     LandingTurnSectionsBody(plan, resolved.OrbitArrivalTurnDeg, resolved.CaptureShiftSeconds)
                         ?? (plan.KeptLeg != null ? plan.TargetBody : null),
                     resolved.RecordedArrivalUT, plan.RecordedSoiExitUT, resolved.DepartureTurnDeg,

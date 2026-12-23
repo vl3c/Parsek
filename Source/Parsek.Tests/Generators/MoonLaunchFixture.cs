@@ -19,6 +19,9 @@ namespace Parsek.Tests.Generators
         internal const double PadDwellSeconds = 60.0;
         internal const double AscentSeconds = 300.0;
         internal const double BurnHalfSeconds = 20.0;
+        /// <summary>Below this a flight over a body with no air that is not in orbit is recorded as Approach
+        /// (Dres: 15% of its radius).</summary>
+        internal const double ApproachAltitude = 20000.0;
         internal const double KerbinParkRadius = 700000.0;
         internal const double SunMu = 1.1723328e18;
 
@@ -42,7 +45,7 @@ namespace Parsek.Tests.Generators
             /// <see cref="ParkFirstRevs"/> and <see cref="LandInTheEnd"/>: it lands from its parking orbit.</summary>
             internal int AirPasses = 1;
             /// <summary>Aerocapture: above zero, the ship brakes into orbit with its engine first (periapsis
-            /// 80 km at Duna), goes round this many times, and lowers its periapsis into the air at an
+            /// 80 km at Duna, 10 km at a body with no air), goes round this many times, and lowers its periapsis into the air at an
             /// apoapsis for the first pass.</summary>
             internal double ParkFirstRevs;
             /// <summary>Aerocapture: above zero, the periapsis is raised out of the air at the first apoapsis
@@ -50,6 +53,9 @@ namespace Parsek.Tests.Generators
             internal double RaisedParkRevs;
             /// <summary>Aerocapture with a raised orbit (or no air pass): come down in the end and land.</summary>
             internal bool LandInTheEnd;
+            /// <summary>A capture burn low over a body with no air: the engine still runs when the ship is in
+            /// orbit, so the second half of the burn is not Approach.</summary>
+            internal bool BurnsOnInOrbit;
             /// <summary>Stock's rotation angle of the target at UT 0, which puts the air samples over the
             /// ground they were flown over.</summary>
             internal double TargetGroundAtZeroDeg = 90.0;
@@ -304,7 +310,8 @@ namespace Parsek.Tests.Generators
             double moonParkR = mb.Radius + 15000.0;
             double targetPe = opt.ArriveBy == Arrival.Orbit ? tb.Radius + tb.AtmosphereDepth + 50000.0
                 : opt.ArriveBy != Arrival.Aerocapture ? tb.Radius - 20000.0
-                : opt.ParkFirstRevs > 0.0 ? tb.Radius + tb.AtmosphereDepth + 30000.0 : AirPassRadius(tb);
+                : opt.ParkFirstRevs > 0.0 ? tb.Radius + tb.AtmosphereDepth + (tb.AtmosphereDepth > 0.0 ? 30000.0 : 10000.0)
+                : AirPassRadius(tb);
             for (int pass = 0; pass < 12; pass++)
             {
                 if (!Lambert(rK + exitPos, vK, rT + entryPos, tof, out v1, out Vector3d v2))
@@ -409,7 +416,7 @@ namespace Parsek.Tests.Generators
             else
             {
                 // On rails to the top of the air, then flown.
-                double topR = tb.Radius + tb.AtmosphereDepth;
+                double topR = tb.Radius + (tb.AtmosphereDepth > 0.0 ? tb.AtmosphereDepth : ApproachAltitude);
                 if (opt.ArriveBy == Arrival.Aerocapture)
                     c.TargetArcs = new List<Arc> { new Arc { Orbit = arrival, FromUT = arr } };
                 if (opt.ArriveBy == Arrival.Aerocapture && opt.ParkFirstRevs > 0.0)
@@ -509,7 +516,7 @@ namespace Parsek.Tests.Generators
         {
             string target = c.Opt.Target;
             orbit.GetStateAtUT(leave, out Vector3d dr, out Vector3d dv);
-            double r0 = Len(dr), low = topR - SplitRuleV4.BodyOf(target).AtmosphereDepth - 20000.0;
+            double r0 = Len(dr), low = SplitRuleV4.BodyOf(target).Radius - 20000.0;
             var fall = Conic(dr, Unit(dv) * Math.Sqrt(mu * (2.0 / r0 - 2.0 / (r0 + low))), mu, leave);
             double halfFall = Math.PI * Math.Sqrt(Math.Pow(0.5 * (r0 + low), 3) / mu);
             double air = leave + InboundOffset(fall, leave, halfFall, topR);
@@ -560,6 +567,7 @@ namespace Parsek.Tests.Generators
         internal static Recording BuildRecording(Chain c, string id)
         {
             string moon = c.Opt.Moon, target = c.Opt.Target;
+            bool airless = !(SplitRuleV4.BodyOf(target).AtmosphereDepth > 0.0);
             var b = new RecordingBuilder("Moon Launch " + moon + " " + target)
                 .WithRecordingId(id)
                 .WithSegmentBodyName(c.StartBody)
@@ -583,8 +591,18 @@ namespace Parsek.Tests.Generators
                 if (BurnBetween(c, i - 1))
                 {
                     if (c.TargetArcs != null && s.bodyName == target)
-                        Flown(b, SegmentEnvironment.ExoPropulsive, c, s.startUT - BurnHalfSeconds,
-                            s.startUT + BurnHalfSeconds, 5.0);
+                    {
+                        // A capture burn low over a body with no air is Approach until the ship is in orbit.
+                        double burnEnd = s.startUT + BurnHalfSeconds, from = s.startUT - BurnHalfSeconds;
+                        if (airless && OverTheGround(c, s.startUT).altitude < ApproachAltitude)
+                        {
+                            double inOrbit = c.Opt.BurnsOnInOrbit ? s.startUT : burnEnd;
+                            Flown(b, SegmentEnvironment.Approach, c, from, inOrbit, 5.0);
+                            from = inOrbit;
+                        }
+                        if (from < burnEnd)
+                            Flown(b, SegmentEnvironment.ExoPropulsive, c, from, burnEnd, 5.0);
+                    }
                     else
                         Fixed(b, SegmentEnvironment.ExoPropulsive, s.bodyName, s.startUT - BurnHalfSeconds,
                             s.startUT + BurnHalfSeconds, 100000.0);
@@ -603,7 +621,7 @@ namespace Parsek.Tests.Generators
             }
             if (c.Opt.LandInTheEnd)
             {
-                Flown(b, SegmentEnvironment.Atmospheric, c, lastEnd, c.EndUT - 30.0, 5.0);
+                Flown(b, airless ? SegmentEnvironment.Approach : SegmentEnvironment.Atmospheric, c, lastEnd, c.EndUT - 30.0, 5.0);
                 TrajectoryPoint down = OverTheGround(c, c.EndUT - 30.0), still = down;
                 still.ut = c.EndUT;
                 b.AddTrackSection(SegmentEnvironment.SurfaceStationary, ReferenceFrame.Absolute, TrackSectionSource.Active,

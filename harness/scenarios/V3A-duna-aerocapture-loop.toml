@@ -1,5 +1,5 @@
 # V3A-duna-aerocapture-loop - the looped flight B17A recorded: Kerbin to Duna, slowed down by Duna's air on
-# one pass, then parked in orbit (fixture `duna-aerocapture-recorded`). AUTHORED 2026-12-23, NOT YET FLOWN.
+# one pass, then parked in orbit (fixture `duna-aerocapture-recorded`). FLOWN ONCE 2026-12-23, NOT YET GREEN.
 # todo REAIM-AEROCAPTURE-ARRIVAL-JUMP, docs/dev/plans/plan-reaim-moon-launch.md section 9.
 #
 # WHAT IT PROVES:
@@ -90,7 +90,7 @@ allowedAnomalies = []
 [expectations.recordings]
 # 5 in the fixture; the load commits the point the save's in-flight copy holds past the last row as a sixth
 # (2026-12-23_1511), turned with the pass it follows (so `turned=2`, one without it).
-count = 6
+count = { min = 6, max = 6 }
 
 [expectations.logContracts]
 required = [

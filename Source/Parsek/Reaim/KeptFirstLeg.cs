@@ -147,10 +147,11 @@ namespace Parsek.Reaim
 
         /// <summary>
         /// Why the arrival refuses the whole loop, null when it does not, from the plan's answers: whether it may
-        /// turn, and why the orbit turn and the landing turn do not take it. An arrival that may turn does not, nor does a landing that may not: it is flown to the target's centre and
-        /// stands at its edge as recorded, the step of one sphere every aimed landing has whose arrival is
-        /// refused, and <paramref name="keepsPlace"/> names why it does not turn (null: it turns). A landing the
-        /// descent trigger times is refused, since the trigger would play it before the ship is there. Pure.
+        /// turn, and why the orbit turn and the landing turn do not take it. An arrival that may turn does not refuse
+        /// the loop. Neither does a landing that may not turn: it is aimed at the target's centre, its arrival stands
+        /// as recorded, one sphere radius off at the edge like every aimed landing whose arrival is refused, and
+        /// <paramref name="keepsPlace"/> names why it does not turn (null: it turns). A landing the descent
+        /// trigger times does refuse it, since the trigger would play it before the ship is there. Pure.
         /// </summary>
         internal static string ArrivalRefusal(
             bool mayTurn, string orbitTurnDecline, string landingTurnDecline, bool descentTrigger, out string keepsPlace)

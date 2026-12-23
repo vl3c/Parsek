@@ -41,7 +41,7 @@ namespace Parsek
             IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = null;
             ArrivalHoldPlanner.ArrivalHoldResult hold = ArrivalHoldPlanner.ArrivalHoldResult.None;
             bool launchHold = false;
-            double holdPeriod = double.NaN, holdUT = double.NaN;
+            double holdPeriod = double.NaN, holdUT = double.NaN, retimedForUT = double.NaN;
             int[] descent = null;
             double deorbitUT = double.NaN, descentEnd = double.NaN, descentDay = double.NaN, descentLoiter = double.NaN,
                 descentShift = double.NaN, conicEnd = double.NaN, firstDeorbitLeg = double.NaN,
@@ -54,7 +54,7 @@ namespace Parsek
                     mission, structure, committed, bodyInfo, memberIndices, memberWindowByIndex, rotationMode,
                     false, true, spanStartUT, spanEndUT, referenceUT, extraction, span, tree, fallMembers,
                     ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence, ref relaunch, ref plan,
-                    ref schedule, ref cuts, ref hold, ref launchHold, ref holdPeriod, ref holdUT, ref descent,
+                    ref schedule, ref cuts, ref hold, ref retimedForUT, ref launchHold, ref holdPeriod, ref holdUT, ref descent,
                     ref deorbitUT, ref descentEnd, ref descentDay, ref descentLoiter, ref descentShift, ref conicEnd,
                     ref transferMember, ref firstDeorbitLeg, ref transferId, ref unreservedCadence, ref unreservedAnchor);
                 if (plan.HasValue)

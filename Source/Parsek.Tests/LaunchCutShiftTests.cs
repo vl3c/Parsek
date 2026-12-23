@@ -264,10 +264,10 @@ namespace Parsek.Tests
             }
             Recording ship = With(On("Kerbin", SegmentEnvironment.Atmospheric, 0, 80), On("Duna", SegmentEnvironment.ExoPropulsive, 660, 690),
                 On("Duna", SegmentEnvironment.Atmospheric, 900, 1000));
-            string Why(Recording other, out ArrivalCutShift shift, IReadOnlyList<LoopCut> c = null, bool trigger = false, bool holds = true)
+            string Why(Recording other, out ArrivalCutShift shift, IReadOnlyList<LoopCut> c = null, bool trigger = false, bool holds = true, double clockSetFor = double.NaN)
             {
                 shift = GhostPlaybackLogic.DecideArrivalCutShift(c ?? cuts, 650.0, "Duna", trigger, holds,
-                    new[] { ship, other }, new[] { 0, 1 }, b => b == "Ike" ? "Duna" : "Sun", out _, out string why);
+                    new[] { ship, other }, new[] { 0, 1 }, b => b == "Ike" ? "Duna" : "Sun", out _, out string why, clockSetFor);
                 Assert.Equal(why == null, shift != null);
                 return why;
             }
@@ -278,7 +278,20 @@ namespace Parsek.Tests
             Assert.Equal("no-rotation-hold", Why(null, out _, holds: false));
             foreach (SegmentEnvironment env in new[] { SegmentEnvironment.Atmospheric, SegmentEnvironment.SurfaceStationary, SegmentEnvironment.Approach })
                 foreach (string body in new[] { "Duna", "Ike" })
-                    Assert.Equal("ground-before-cut rec=x env=" + env + " at=660", Why(With(On(body, env, 660, 680)), out _));
+                    Assert.Equal(env == SegmentEnvironment.Approach && body == "Duna" ? null : "ground-before-cut rec=x env=" + env + " at=660",
+                        Why(With(On(body, env, 660, 680)), out _));
+            // Low over a target with no air the ship goes with its orbit, unless it comes down there before the cut ends.
+            foreach (TerminalState end in new[] { TerminalState.Destroyed, TerminalState.Landed })
+                foreach (double until in new[] { 680.0, 800.0 })
+                {
+                    Recording falls = With(On("Duna", SegmentEnvironment.Approach, 660, until));
+                    falls.TerminalStateValue = end;
+                    falls.ExplicitEndUT = until;
+                    Assert.Equal(until > 790.0 ? null : "ground-before-cut rec=x env=Approach at=660", Why(falls, out _));
+                }
+            // The clock has to stand the planet right after the cut.
+            Assert.Null(Why(null, out _, clockSetFor: 790.0));
+            Assert.Equal("clock-set-before-cut at=670", Why(null, out _, clockSetFor: 670.0));
             // Before the arrival and after the cut the ground is where it should be.
             Assert.Null(Why(With(On("Duna", SegmentEnvironment.SurfaceStationary, 600, 650), On("Duna", SegmentEnvironment.SurfaceStationary, 790, 800)), out _));
             // A ship at Kerbin, which the mission lifted off from, is left alone; one round the Sun or a moon is not.

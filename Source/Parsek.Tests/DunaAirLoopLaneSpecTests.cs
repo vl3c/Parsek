@@ -43,7 +43,7 @@ namespace Parsek.Tests
 
         // Every stop of a lane, read back as the recorded instant it stands at: the lane's own script against the
         // unit's clock, so a moved clock or a mistyped stop fails here and not in a flight.
-        private void Check(string specName, string fixture, long windowEnd, params (double Rec, double By, int MaxRate)[] want)
+        private void Check(string specName, string fixture, long windowEnd, (double Rec, double By, int MaxRate)[] want, int onNextLaunch = 0)
         {
             string spec = DepartureTurnLaneSyncTests.ReadSpec(specName);
             Assert.Contains("fixtures/saves/" + fixture + "\"", spec);
@@ -57,7 +57,7 @@ namespace Parsek.Tests
                 Assert.InRange(stops[0].Ut, unit.ReaimSchedule.Value.DepartureUTForWindow(0) + 100000.0, stops[1].Ut);
                 for (int i = 0; i < want.Length; i++)
                 {
-                    double live = Live(0, want[i].Rec) + want[i].By;
+                    double live = Live(i < want.Length - onNextLaunch ? 0 : 1, want[i].Rec) + want[i].By;
                     output.WriteLine(stops[i + 2].Ut.ToString("F0", IC) + " wanted " + live.ToString("F1", IC));
                     Assert.InRange(stops[i + 2].Ut - live, -1.0, 1.0);
                     Assert.Equal(want[i].MaxRate, stops[i + 2].Rate);
@@ -106,13 +106,13 @@ namespace Parsek.Tests
         {
             const string spec = "V3A-duna-aerocapture-loop.toml";
             const double leaves = 9127699.4885;
-            Check(spec, "duna-aerocapture-recorded", 9175849,
+            Check(spec, "duna-aerocapture-recorded", 9175849, new[] {
                 (leaves, -300.0 - 12253.1, 10000), (leaves, 300.0 - 12253.1, 50), (leaves, -300.0, 10000), (leaves, 300.0, 50),
                 (9142923.51, -60.0, 10000), (9143199.13, 60.0, 50),    // the burn at the edge and the orbit inside it
                 (9161231.71, -60.0, 10000), (9161234.41, 60.0, 50),    // the first trim
                 (9167973.03, -60.0, 10000),                            // the watch starts before the last trim
                 (9169283.67, -13.0, 50), (9169774.67, 36.0, 10),       // 150 km down to 73 km up
-                (9175771.71, -60.0, 100), (9175787.93, 49.0, 10));     // the burn that parks it
+                (9175771.71, -60.0, 100), (9175787.93, 49.0, 10) });     // the burn that parks it
             CheckPiece(spec, "bcfd8682d34f48baade1a27e60f068ef");
         }
 
@@ -121,11 +121,13 @@ namespace Parsek.Tests
         {
             const string spec = "V3P-duna-long-park-landing-loop.toml";
             const double leaves = 9127624.9235;
-            Check(spec, "duna-long-park-landing-recorded", 9523349,
+            Check(spec, "duna-long-park-landing-recorded", 9523349, new[] {
                 (leaves, -300.0 - 11171.2, 10000), (leaves, 300.0 - 11171.2, 50), (leaves, -300.0, 10000), (leaves, 300.0, 50),
                 (9159540.94, -598.0, 10000), (9159540.94, -60.0, 50), (9159728.09, 120.0, 10), // trim, capture burn, the cut
                 (9519708.08, -60.0, 10000),
-                (9523008.72, 0.0, 50), (9523347.86, -10.0, 10));
+                (9523008.72, 0.0, 50), (9523347.86, -10.0, 10),
+                // Launch 1 waiting beside Duna: above 50x the flight view draws no ghost, so nothing shifts it.
+                (leaves, -300.0, 100000), (leaves, -240.0, 50) }, onNextLaunch: 2);
             CheckPiece(spec, "74a0cbecbf614cf99cfa3f3ee5e5589c");
             GhostPlaybackLogic.LoopCut cut = Assert.Single(unit.LoiterCuts);
             Assert.InRange(cut.StartUT, 9159728.0, 9159729.0);

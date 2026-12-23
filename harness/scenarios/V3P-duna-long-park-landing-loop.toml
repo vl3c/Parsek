@@ -1,5 +1,5 @@
 # V3P-duna-long-park-landing-loop - the looped flight B17P recorded: Kerbin to Duna, 24 turns round Duna in a
-# high orbit, then the landing (fixture `duna-long-park-landing-recorded`). AUTHORED 2026-12-23, NOT YET FLOWN.
+# high orbit, then the landing (fixture `duna-long-park-landing-recorded`). FLOWN ONCE 2026-12-23, NOT YET GREEN.
 # todo REAIM-LANDING-CAPTURE-BURN-STEP, docs/dev/plans/plan-reaim-moon-launch.md section 9.
 #
 # WHAT IT PROVES:
@@ -81,6 +81,9 @@ steps = [
   # Off before launch 1 leaves Kerbin; launch 1 is read by its log lines alone.
   { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "false" }, expect = "OK" },
+  # Launch 1 waiting beside Duna: above 50x the flight view draws no ghost and writes no shift line.
+  { cmd = "WarpToUT", args = { ut = "48457419", maxRate = "100000" }, expect = "OK", budget = 540 },
+  { cmd = "WarpToUT", args = { ut = "48457479", maxRate = "50" }, expect = "OK", budget = 120 },
   { cmd = "WarpToUT", args = { ut = "48527300", maxRate = "100000" }, expect = "OK", budget = 540 },
   { cmd = "RecordingState", expect = "OK" },
   { cmd = "FlushAndQuit", expect = "OK" },
@@ -93,9 +96,9 @@ steps = [
 allowedAnomalies = []
 
 [expectations.recordings]
-# 7 in the fixture; the load commits the in-flight copy's surface row as an eighth where it holds a point past the
-# last row (V3L2's does). Pin the count from the first flight.
-count = { min = 7, max = 8 }
+# 7 in the fixture; the load commits the point the save's in-flight copy holds past the last row as an eighth
+# (2026-12-23_1524, as V3L2's).
+count = { min = 8, max = 8 }
 
 [expectations.logContracts]
 required = [
