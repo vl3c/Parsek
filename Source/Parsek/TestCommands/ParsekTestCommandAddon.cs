@@ -2369,16 +2369,6 @@ namespace Parsek.TestCommands
         // programmatically before), and `spacecenter` forces the KSC resume on a save that
         // would otherwise fly. It is parsed and validated BEFORE the save is touched so a
         // mis-spelled scene is a REJECTED arg error, never a load-failed save error.
-        // False when the load was turned back (a race save this install cannot play), with the answer given.
-        private bool StartLoadedGame(Game game)
-        {
-            game.Start();
-            if (HighLogic.CurrentGame != null)
-                return true;
-            SetExecResult("ERROR", null, "load-refused");
-            return false;
-        }
-
         private void LoadGameImpl(ParsedCommand cmd)
         {
             // GUI state gallery, LANE HYGIENE and nothing more - the same rule SaveGame
@@ -2703,6 +2693,16 @@ namespace Parsek.TestCommands
             loadExpectedScene = TestCommandLoadGame.ExpectedSceneFor(route);
             loadGameSave = save;
             SetExecResult(PendingVerdict, null, null);
+        }
+
+        // False when the load was turned back (a race save this install cannot play), with the answer given.
+        private bool StartLoadedGame(Game game)
+        {
+            game.Start();
+            if (HighLogic.CurrentGame != null)
+                return true;
+            SetExecResult("ERROR", null, "load-refused");
+            return false;
         }
 
         // ----- RunTests (P5.6, two-phase; R5 isolated) -----
