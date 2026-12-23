@@ -232,7 +232,7 @@ class ModdedPartsProfileTests(unittest.TestCase):
              "nearfutureelectrical", "nearfuturesolar", "nearfuturepropulsion",
              "nearfuturespacecraft", "nearfutureconstruction", "nearfuturelaunchvehicles",
              "nearfutureaeronautics", "nearfutureexploration", "dmagicorbitalscience",
-             "kerbalplanetarybasesystems", "scansat"]
+             "kerbalplanetarybasesystems", "ksptextureloader", "scansat"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -258,7 +258,11 @@ class ModdedPartsProfileTests(unittest.TestCase):
         for key in set(mr) | set(mp):
             if key in ("name", "instanceDir", "optionalMods"):
                 continue
-            self.assertEqual(mr.get(key), mp.get(key),
+            want = mr.get(key)
+            if key == "devSourcedMods":
+                # Pinned here: SCANsat needs a newer one than the dev install has.
+                want = [m for m in want if m != "KSPTextureLoader"]
+            self.assertEqual(want, mp.get(key),
                              "modded-parts differs from modded-restock at %r" % key)
 
 
