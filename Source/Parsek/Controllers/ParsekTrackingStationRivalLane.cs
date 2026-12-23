@@ -49,7 +49,7 @@ namespace Parsek
         {
             this.race = race;
             isShown = race.IsRivalShown;
-            opens = new RivalOpenQueue(flight => ParsekFlightRivalLane.Open(store, flight));
+            opens = new RivalOpenQueue(Open);
             ParsekLog.Lane before = ParsekLog.EnterLane(log);
             try
             {
@@ -95,6 +95,12 @@ namespace Parsek
             {
                 ParsekLog.ExitLane(before);
             }
+        }
+
+        private Func<bool> Open(RivalFlight flight)
+        {
+            return new RivalFlightLoader.PayloadLoad(flight, store.PathsOf(flight),
+                CoastBridgePlayback.LiveBodies, GhostVisualBuilder.IsPartInstalled).Step;
         }
 
         private void Stop(string where, Exception ex)
