@@ -778,9 +778,9 @@ namespace Parsek
                 float.TryParse(costStr, NumberStyles.Float, IC, out cost);
 
             // KSP facility levels are normalized 0-1 for stock's three tiers:
-            // 0.0 = tier 1, 0.5 = tier 2, 1.0 = tier 3. GameAction.ToLevel is
-            // stored as the same 1-based tier number FacilitiesModule uses.
-            int toLevel = (int)Math.Round(evt.valueAfter * 2) + 1;
+            // 0.0 = tier 1, 0.5 = tier 2, 1.0 = tier 3 (a mod's facility may have two).
+            // GameAction.ToLevel is stored as the same 1-based tier number FacilitiesModule uses.
+            int toLevel = StockFacilityLevels.LevelFromNormalized(evt.key, evt.valueAfter);
             bool clamped = false;
             if (toLevel < 1)
             {
@@ -830,7 +830,7 @@ namespace Parsek
 
             float cost = 0f;
             float.TryParse(costStr, NumberStyles.Float, IC, out cost);
-            int toLevel = (int)Math.Round(evt.valueAfter * 2) + 1;
+            int toLevel = StockFacilityLevels.LevelFromNormalized(evt.key, evt.valueAfter);
             if (toLevel < 1)
                 toLevel = 1;
 

@@ -51,7 +51,7 @@ namespace Parsek
             internal double NextRowUT = double.PositiveInfinity;
         }
 
-        private static readonly IModProgressAdapter[] adapters = { ScanSatProgressAdapter.Instance };
+        private static readonly IModProgressAdapter[] adapters = { ScanSatProgressAdapter.Instance, ResearchBodiesProgressAdapter.Instance };
         internal static IModProgressAdapter[] AdaptersForTesting;
 
         private static readonly Dictionary<string, Track> tracks = new Dictionary<string, Track>(StringComparer.Ordinal);
@@ -167,9 +167,10 @@ namespace Parsek
                 tracks[adapter.ModId] = track = new Track();
             }
 
+            bool first = !track.Seeded;
             if (ApplyDueRows(adapter, track, clockUT, why) && !adapter.TryReadLive(out live))
                 return;
-            Capture(adapter, track, live, clockUT, everything, why);
+            Capture(adapter, track, live, clockUT, everything, first, why);
         }
 
         /// <summary>Merges the rows the clock passed since the last step into the mod. True when
@@ -213,14 +214,18 @@ namespace Parsek
             return changed > 0;
         }
 
+        /// <summary><paramref name="first"/>: the first look after a load. What it finds was not
+        /// made now, only not on the timeline yet, so its rows get no Timeline text and no
+        /// flight; it looks at every subject, so a later look finds new progress alone.</summary>
         private static void Capture(IModProgressAdapter adapter, Track track, Dictionary<string, object> live,
-            double clockUT, bool everything, string why)
+            double clockUT, bool everything, bool first, string why)
         {
             if (live.Count == 0)
                 return;
             var subjects = new List<string>(live.Keys);
-            int start = everything ? 0 : track.NextSubject % subjects.Count;
-            Stopwatch budget = everything ? null : Stopwatch.StartNew();
+            bool all = everything || first;
+            int start = all ? 0 : track.NextSubject % subjects.Count;
+            Stopwatch budget = all ? null : Stopwatch.StartNew();
             int looked = 0;
             int written = 0;
             for (; looked < subjects.Count; looked++)
@@ -228,7 +233,7 @@ namespace Parsek
                 if (looked > 0 && budget != null && budget.Elapsed.TotalMilliseconds >= PollBudgetMs)
                     break;
                 string subject = subjects[(start + looked) % subjects.Count];
-                if (live[subject] != null && CaptureSubject(adapter, track, subject, live[subject], clockUT, everything, why))
+                if (live[subject] != null && CaptureSubject(adapter, track, subject, live[subject], clockUT, everything, first, why))
                     written++;
             }
             track.NextSubject = (start + looked) % subjects.Count;
@@ -238,7 +243,7 @@ namespace Parsek
         }
 
         private static bool CaptureSubject(IModProgressAdapter adapter, Track track, string subject, object live,
-            double clockUT, bool everything, string why)
+            double clockUT, bool everything, bool first, string why)
         {
             object known;
             track.Known.TryGetValue(subject, out known);
@@ -256,7 +261,7 @@ namespace Parsek
                 Absorb(adapter, track, subject, part);
 
             string payload = adapter.Encode(part);
-            string label = cleared ? null : adapter.Label(subject, part);
+            string label = cleared || first ? null : adapter.Label(subject, part);
             if (!ModProgressRows.IsSafeText(payload) || !ModProgressRows.IsSafeText(subject)
                 || (label != null && !ModProgressRows.IsSafeText(label)))
             {
@@ -265,7 +270,7 @@ namespace Parsek
                 return false;
             }
 
-            ModProgressOwner owner = cleared ? ModProgressOwner.NoFlight : adapter.Owner(subject, part);
+            ModProgressOwner owner = cleared || first ? ModProgressOwner.NoFlight : adapter.Owner(subject, part);
             ParsekLog.Info(ModProgressRows.Tag,
                 $"{adapter.ModId}: {(cleared ? "reset" : "progress")} subject='{subject}' owner={owner} " +
                 $"ut={clockUT.ToString("F1", IC)} chars={payload.Length.ToString(IC)} label='{label ?? ""}' ({why})");
