@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -648,6 +649,47 @@ namespace Parsek
             internal static string ReadFailedQuicksaveReason(string message)
                 => $"Quicksave file could not be read ({message})";
 
+            /// <summary>
+            /// The part names of <paramref name="vesselNode"/> (a saved ship) this install does
+            /// not have, each once; true when there is at least one. False for a null node, and
+            /// while the game's part list cannot be asked: an answer read from an empty list
+            /// would call every ship broken. The list only changes with a game restart.
+            /// </summary>
+            internal static bool TryFindMissingParts(ConfigNode vesselNode, out List<string> missing)
+            {
+                missing = null;
+                if (vesselNode == null || !IsPartListReady())
+                    return false;
+                var found = new List<string>();
+                CollectMissingParts(vesselNode, found);
+                if (found.Count == 0)
+                    return false;
+                missing = found;
+                return true;
+            }
+
+            private static bool IsPartListReady()
+            {
+                if (PartExistsOverrideForTesting != null)
+                    return true;
+                try
+                {
+                    return ReadLoadedPartCountCore() > 0;
+                }
+                catch (Exception)
+                {
+                    return false; // headless: the part list is a Unity type
+                }
+            }
+
+            [MethodImpl(MethodImplOptions.NoInlining)]
+            private static int ReadLoadedPartCountCore()
+            {
+                return PartLoader.Instance != null && PartLoader.LoadedPartsList != null
+                    ? PartLoader.LoadedPartsList.Count
+                    : 0;
+            }
+
             private static void CollectMissingParts(ConfigNode node, List<string> missing)
             {
                 if (node == null) return;
@@ -676,7 +718,10 @@ namespace Parsek
                     return PartExistsOverrideForTesting(partName);
                 try
                 {
-                    return PartLoader.getPartInfoByName(partName) != null;
+                    // Both halves of stock's own test (ProtoVessel.Load): a part whose prefab did
+                    // not compile cannot be loaded either.
+                    AvailablePart info = PartLoader.getPartInfoByName(partName);
+                    return info != null && info.partPrefab != null;
                 }
                 catch
                 {

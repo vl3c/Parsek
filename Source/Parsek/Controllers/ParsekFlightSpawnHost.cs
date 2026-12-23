@@ -911,6 +911,9 @@ namespace Parsek
                     continue;
                 }
 
+                if (VesselSpawner.TryHoldEndSpawnForMissingParts(leaf, -1, "FLIGHT tree leaf"))
+                    continue;
+
                 // Before spawning, recover any timeline-spawned copy of the SAME vessel
                 // (by launch identity, never by name) to prevent overlap collisions (e.g. an
                 // older committed recording of this vessel already spawned it on the pad).
@@ -1308,6 +1311,11 @@ namespace Parsek
             // spawn. No-op when already loaded.
             RecordingSidecarStore.TryHydrateVesselSnapshotFromSidecar(rec);
 
+            // Before the chain tip and the stale-vessel replacement below: neither may touch the
+            // live world for a ship this install cannot build.
+            if (VesselSpawner.TryHoldEndSpawnForMissingParts(rec, index, "FLIGHT"))
+                return;
+
             // Existing source-vessel adoption is enforced by VesselSpawner. The #226
             // replay/revert path remains an explicit duplicate-spawn exception for the
             // scene-entry/current active vessel only.
@@ -1474,15 +1482,8 @@ namespace Parsek
                 GameObject ghostGO = host.vesselGhoster.GetGhostGO(chain.OriginalVesselPid);
                 if (ghostGO == null) continue;
 
-                // Convert ghost world position to screen position
-                Vector3 screenPos = cam.WorldToScreenPoint(ghostGO.transform.position);
-
-                // Behind camera check
-                if (screenPos.z < 0) continue;
-
-                // Off-screen check
-                if (screenPos.x < 0 || screenPos.x > Screen.width ||
-                    screenPos.y < 0 || screenPos.y > Screen.height)
+                if (!SpawnWarningUI.TryPlaceGhostLabel(cam.WorldToScreenPoint(ghostGO.transform.position),
+                        Screen.width, Screen.height, out Rect labelRect))
                     continue;
 
                 // Get vessel name from ghosted info
@@ -1492,16 +1493,6 @@ namespace Parsek
                 string labelText = SpawnWarningUI.ComputeGhostLabelText(
                     vesselName, chain.SpawnUT, chain.IsTerminated, chain.SpawnBlocked,
                     chain.WalkbackExhausted);
-
-                // Unity screen coordinates have Y=0 at bottom; GUI has Y=0 at top
-                float guiY = Screen.height - screenPos.y;
-                float labelWidth = 250f;
-                float labelHeight = 40f;
-                Rect labelRect = new Rect(
-                    screenPos.x - labelWidth / 2f,
-                    guiY - labelHeight,
-                    labelWidth,
-                    labelHeight);
 
                 GUI.Label(labelRect, labelText, ghostLabelStyle);
             }
@@ -2091,6 +2082,14 @@ namespace Parsek
         {
             if (RefuseWhileFarWatch("FastForwardToEventUT"))
                 return;
+            // The click-block of the greyed Warp to button (the kerbal can grab the ladder
+            // while its confirm dialog stands).
+            if (ForwardJumpLadderGate.KerbalOnLadderNow())
+            {
+                ParsekLog.Info("Flight", "FastForwardToEventUT: refused while a kerbal is on a ladder ("
+                    + (label ?? "") + ")");
+                return;
+            }
             double currentUT = Planetarium.GetUniversalTime();
             // Land RewindToLaunchLeadTimeSeconds before the event, matching the Forward button's lead.
             double targetUT = TimeJumpManager.ApplyJumpLead(eventUT, currentUT);

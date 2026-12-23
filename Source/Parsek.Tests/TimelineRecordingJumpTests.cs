@@ -266,5 +266,74 @@ namespace Parsek.Tests
             Assert.Equal((float)(50 * Day), lo);
             Assert.Equal((float)(60 * Day), hi);
         }
+
+        // ------------------------------------------- the Custom sliders reach every row
+
+        // One flight on day 50 to 51, now day 60, and Space Center rows around it.
+        private static TimelineWindowUI WithRows(TimeRangeFilterState filter,
+            List<Recording> recs, params double[] rowUTs)
+        {
+            var window = new TimelineWindowUI(null);
+            window.RefreshSliderBounds(filter, recs,
+                rowUTs.Select(ut => new TimelineEntry { UT = ut }).ToList(), 60 * Day);
+            return window;
+        }
+
+        private static float Thumb(TimelineWindowUI window, string field)
+            => (float)typeof(TimelineWindowUI).GetField(field, F).GetValue(window);
+
+        [Fact]
+        public void Custom_DraggingOnlyTo_KeepsTheRowsBeforeTheFirstFlight()
+        {
+            // 40000.0137 is a value whose float is ABOVE it: the bound itself must be stored.
+            double early = 40000.0137;
+            Assert.True((float)early > early);
+            var filter = new TimeRangeFilterState();
+            var window = WithRows(filter, OneFlight(), early, 50 * Day);
+            window.ApplyTimeRangePreset(filter, "This Year", 60 * Day);
+            window.SetCustomRangeSelected(filter, true);
+
+            window.ApplyCustomSliderRange(filter, Thumb(window, "sliderMin"), (float)(55 * Day));
+
+            Assert.True(TimeRangeFilterLogic.IsUTInRange(early, filter.MinUT, filter.MaxUT));
+        }
+
+        [Fact]
+        public void Custom_DraggingOnlyFrom_KeepsTheRowsAfterNow()
+        {
+            double late = 80 * Day; // a committed action still ahead
+            var filter = new TimeRangeFilterState();
+            var window = WithRows(filter, OneFlight(), 50 * Day, late);
+            window.ApplyTimeRangePreset(filter, "This Year", 60 * Day);
+            window.SetCustomRangeSelected(filter, true);
+
+            window.ApplyCustomSliderRange(filter, (float)(45 * Day), Thumb(window, "sliderMax"));
+
+            Assert.True(TimeRangeFilterLogic.IsUTInRange(late, filter.MinUT, filter.MaxUT));
+        }
+
+        [Fact]
+        public void Custom_ACareerWithNoFlight_HasARangeToSlideOver()
+        {
+            var window = WithRows(null, new List<Recording>(), 5 * Day, double.NaN, 9 * Day);
+            Assert.Equal((float)(5 * Day), Thumb(window, "sliderMin"));
+            Assert.Equal((float)(60 * Day), Thumb(window, "sliderMax"));
+        }
+
+        [Fact]
+        public void NewRows_MoveTheThumbsToTheEnds_OnlyWithNoRangeInForce()
+        {
+            var filter = new TimeRangeFilterState();
+            var window = WithRows(filter, OneFlight());
+            Assert.Equal((float)(50 * Day), Thumb(window, "sliderMin"));
+            var rows = new List<TimelineEntry> { new TimelineEntry { UT = 2 * Day } };
+            window.RefreshSliderBounds(filter, OneFlight(), rows, 60 * Day);
+            Assert.Equal((float)(2 * Day), Thumb(window, "sliderMin"));
+
+            window.ApplyCustomSliderRange(filter, (float)(52 * Day), (float)(55 * Day));
+            window.RefreshSliderBounds(filter, OneFlight(), rows, 61 * Day);
+            Assert.Equal((float)(52 * Day), Thumb(window, "sliderMin"));
+            Assert.Equal((float)(55 * Day), Thumb(window, "sliderMax"));
+        }
     }
 }

@@ -453,24 +453,26 @@ namespace Parsek.Tests
 
         // --- whose flights are shown ---
 
+        private static readonly string Rival = InMemoryRaceFolder.PlayerId('7');
+
         [Fact]
         public void HidingARival_IsKeptForTheNextScene()
         {
             string reason;
-            Assert.True(session.Runtime.IsRivalShown("rival-1"));
-            Assert.True(RacePlayerSettings.TrySetShown(session, "rival-1", false, own, out reason));
+            Assert.True(session.Runtime.IsRivalShown(Rival));
+            Assert.True(RacePlayerSettings.TrySetShown(session, Rival, false, own, out reason));
             Assert.Null(reason);
-            Assert.False(session.Runtime.IsRivalShown("rival-1"));
-            Assert.True(session.Runtime.IsRivalShown("rival-2"));
+            Assert.False(session.Runtime.IsRivalShown(Rival));
+            Assert.True(session.Runtime.IsRivalShown(InMemoryRaceFolder.PlayerId('8')));
             Assert.Equal(new[] { "local.cfg" }, own.Writes);
-            Assert.Contains(log, l => l.Contains("[Race] Rival shown: player=rival-1 shown=False"));
+            Assert.Contains(log, l => l.Contains("[Race] Rival shown: player=" + Rival + " shown=False"));
 
             RaceSession next = RaceSession.Open(RaceSessionTests.Link(), own);
-            Assert.False(next.Runtime.IsRivalShown("rival-1"));
+            Assert.False(next.Runtime.IsRivalShown(Rival));
             Assert.Equal("Vera", next.DisplayName);
             Assert.Equal("2026-12-22T19:00:00Z", next.Local.LastSyncRealTime);
-            Assert.True(RacePlayerSettings.TrySetShown(next, "rival-1", true, own, out reason));
-            Assert.True(RaceSession.Open(RaceSessionTests.Link(), own).Runtime.IsRivalShown("rival-1"));
+            Assert.True(RacePlayerSettings.TrySetShown(next, Rival, true, own, out reason));
+            Assert.True(RaceSession.Open(RaceSessionTests.Link(), own).Runtime.IsRivalShown(Rival));
         }
 
         [Fact]
@@ -478,9 +480,9 @@ namespace Parsek.Tests
         {
             RaceFreeze.Install(() => true);
             string reason;
-            Assert.False(RacePlayerSettings.TrySetShown(session, "rival-1", false, own, out reason));
+            Assert.False(RacePlayerSettings.TrySetShown(session, Rival, false, own, out reason));
             Assert.StartsWith(RaceSetupReasons.Frozen, reason);
-            Assert.True(session.Runtime.IsRivalShown("rival-1"));
+            Assert.True(session.Runtime.IsRivalShown(Rival));
             Assert.Same(before, own.Files["local.cfg"]);
         }
 
@@ -510,8 +512,9 @@ namespace Parsek.Tests
         [Fact]
         public void TheWindowNamesTheGame_AndSaysWhenItIsATestGame()
         {
+            session.Manifest.Name = "<b>Mun</b>";
             string plain = SpaceRaceWindowUI.GameName(session.Manifest);
-            Assert.Equal(RaceText.CleanName(session.Manifest.Name), plain);
+            Assert.Equal("<b>Mun</b>", plain);
             session.Manifest.TestGame = !session.Manifest.TestGame;
             Assert.Equal(plain + " - Test game", SpaceRaceWindowUI.GameName(session.Manifest));
             Assert.Equal("", SpaceRaceWindowUI.GameName(null));

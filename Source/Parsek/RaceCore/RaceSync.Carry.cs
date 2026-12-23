@@ -21,6 +21,8 @@ namespace Parsek
         {
             internal readonly List<StandingTree> Trees = new List<StandingTree>();
             internal readonly List<StandingRecording> Recordings = new List<StandingRecording>();
+            /// <summary>The dates these flights show.</summary>
+            internal readonly List<StandingMilestone> Milestones = new List<StandingMilestone>();
             /// <summary>One for each of <see cref="Trees"/>.</summary>
             internal readonly List<string> Reasons = new List<string>();
         }
@@ -49,12 +51,13 @@ namespace Parsek
                     continue;
                 carried.Trees.Add(latest.Trees[row]);
                 carried.Recordings.AddRange(flights);
+                carried.Milestones.AddRange(latest.Milestones.FindAll(m => flights.Exists(r => r.Id == m.RecordingId)));
                 carried.Reasons.Add(held.Reason);
             }
             return carried;
         }
 
-        /// <summary>Adds the rows as they are, in the order a standing has them in: an unchanged state keeps its digest.</summary>
+        /// <summary>Adds the rows of the flights and missions as they are, in the order a standing has them in: an unchanged state keeps its digest.</summary>
         private static void AddCarried(Standing next, CarriedRows carried, Standing latest)
         {
             foreach (StandingRecording rec in carried.Recordings)

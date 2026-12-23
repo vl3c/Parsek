@@ -113,6 +113,8 @@ namespace Parsek.Tests
         // VesselTerminated (SPAWNED-VESSEL-TERMINATED-RESPAWNS): spawn evidence for a
         // terminated recording; moves no pool.
         [InlineData(GameActionType.VesselTerminated,     false)]
+        // VesselDestroyed (S2-G1): spawn evidence for a ship another flight destroyed; no pool moves.
+        [InlineData(GameActionType.VesselDestroyed,      false)]
         // MilestoneKindAchieved (REPLAY-MANNED-UPGRADE-LOST): a progress node's crew kind; no pool moves.
         [InlineData(GameActionType.MilestoneKindAchieved, false)]
         // MilestoneRecordReached (REPLAY-RECORD-UNPAID-REACH-LOST): an unpaid world record; no pool moves.

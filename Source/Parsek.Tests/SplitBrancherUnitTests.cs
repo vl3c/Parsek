@@ -176,6 +176,43 @@ namespace Parsek.Tests
             Assert.Null(flight.pendingSplitRecorder);
         }
 
+        private static System.Collections.IEnumerator SplitHalf(ParsekFlight flight, List<string> ran)
+        {
+            yield return null;
+            try { ran.Add("body"); }
+            finally { flight.pendingSplitInProgress = false; }
+        }
+
+        [Fact]
+        public void SceneExitInsideTheDeferral_RunsTheSecondHalfOnce()
+        {
+            var flight = Flight(null);
+            var ran = new List<string>();
+            var step = SplitHalf(flight, ran);
+            Assert.True(step.MoveNext()); // what StartCoroutine runs in the split's own frame
+            flight.pendingSplitInProgress = true;
+            flight.SplitBrancher.deferredSplitStep = step;
+
+            Assert.True(flight.SplitBrancher.CompleteDeferredSplitBeforeSceneExit("unit"));
+            Assert.Equal(new[] { "body" }, ran.ToArray());
+            Assert.False(flight.pendingSplitInProgress);
+            Assert.Contains(logLines, l => l.Contains("[INFO]") && l.Contains("finishing the split now"));
+
+            Assert.False(flight.SplitBrancher.CompleteDeferredSplitBeforeSceneExit("second exit handler"));
+            Assert.False(step.MoveNext()); // Unity's own next tick
+            Assert.Single(ran);
+        }
+
+        [Fact]
+        public void SceneExitWithNoSplitDeferred_RunsNothing()
+        {
+            var flight = Flight(null);
+            var ran = new List<string>();
+            flight.SplitBrancher.deferredSplitStep = SplitHalf(flight, ran);
+            Assert.False(flight.SplitBrancher.CompleteDeferredSplitBeforeSceneExit("unit"));
+            Assert.Empty(ran);
+        }
+
         [Fact]
         public void FallbackDecoupleEvents_NoRecorderOrNoPids_AddNothing()
         {

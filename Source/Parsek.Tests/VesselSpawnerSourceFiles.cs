@@ -8,7 +8,8 @@ namespace Parsek.Tests
     /// <c>VesselSpawner</c> is one partial class. The text that was <c>VesselSpawner.cs</c>
     /// before it was split by <c>scripts/refactor/split_vesselspawner.py</c> is now
     /// <c>VesselSpawner.cs</c> (every field, constant and property, plus the shared spawn core)
-    /// and the eight <c>VesselSpawner.&lt;Area&gt;.cs</c> files that script writes. A source gate
+    /// and the eight <c>VesselSpawner.&lt;Area&gt;.cs</c> files that script writes, plus the later
+    /// <c>VesselSpawner.MissingParts.cs</c>. A source gate
     /// that read "VesselSpawner.cs" as a whole reads exactly that set as one text: the main file
     /// first, then the area files in ordinal file-name order, each file whole, so a member's body
     /// is never split across the join. Every <c>VesselSpawner.*.cs</c> on disk must be named in
@@ -25,6 +26,7 @@ namespace Parsek.Tests
             "VesselSpawner.CrewRoster.cs",
             "VesselSpawner.EndOfRecording.cs",
             "VesselSpawner.KscRetirement.cs",
+            "VesselSpawner.MissingParts.cs",
             "VesselSpawner.Respawn.cs",
             "VesselSpawner.SourceIdentity.cs",
             "VesselSpawner.SpawnRotation.cs",

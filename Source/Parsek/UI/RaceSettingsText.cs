@@ -18,6 +18,9 @@ namespace Parsek
         internal const string PutBackFirst = "A rewatch was cut off. Restart KSP to put this save back first.";
 
         internal const string NoFolder = "No shared folder is set.";
+        /// <summary>The line under it also says why Change beside the player's name is greyed.</summary>
+        internal const string NoFolderStatus = "Set the folder your game is shared in. Without it nobody sees what you fly, "
+            + "and you cannot change your name or color.";
         internal const string NotChecked = "Not checked yet.";
         internal const string Reached = "The folder can be reached and holds this game.";
 
@@ -62,7 +65,7 @@ namespace Parsek
         /// <summary>The section's line under the folder.</summary>
         internal static string Status(bool hasFolder, string seen)
         {
-            return !hasFolder ? "Set the folder your game is shared in. Without it nobody sees what you fly."
+            return !hasFolder ? NoFolderStatus
                 : seen == null ? NotChecked : seen == RaceStatus.FolderOk ? Reached : ForReason(seen);
         }
     }

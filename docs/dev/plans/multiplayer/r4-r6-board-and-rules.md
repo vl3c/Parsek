@@ -765,7 +765,7 @@ date scores or not. Parsek's other windows keep the plain skin.
   - Now, later and before are read from the flight's own start and end in the shared standing, not
     from a live ghost: the board needs no rival flight loaded. The day named is the day the flight
     starts, because that is where a rewind has to go.
-  - The hover strip holds 208 characters. The date, the points and the marks are always said; the way
+  - The hover strip holds 248 characters. The date, the points and the marks are always said; the way
     to see the flight, the other dates and the length of a race day follow in that order as far as
     they fit. So the length of the day is now the last sentence, "A race day is 6 hours."
   - The words are made anew once a second while the window is open. The cells are in
@@ -864,6 +864,16 @@ Dropped: replaced by T-28 and T-32 (OV-07).
   read through R1-08's manifest codec). **PC:** no. **Spikes:** S9.
   **Risk:** low.
 
+- **As built** (2026-12-23, branch `mp/r6-01-tool-marks`, with R3E-10; todo id `MP-TOOL-MARKS`):
+  - `RaceCore/FlightTools.cs` keeps two first uses per mission, the test tools' and any other tool's,
+    and `RaceBoard.CheckClaims` asks it; there is no `ClaimChecks.cs`. Two, because in a test game the
+    test tools must never hide a cheat used beside them.
+  - The date's `BoardEntry.Tool` is the use that marks it, for the hover and `ListHandles kind=board`.
+    In a test game a date flown with the test tools alone carries it without `ToolMarked`.
+  - `RaceBoard.Compute` takes the race's `RaceManifest` in place of the ladder id.
+  - **Owed with R3E-09:** the debug completions. No fact, no `DEBUG_COMPLETION` row and no
+    `Standing.DebugCompletions` exists yet, so `DebugCompletionTests` and the drop go with it.
+
 ### R6-02 No retakes
 
 - **Change:** `RaceCore/HouseRules.cs`: `NoRetakes.Apply(board, players)` when
@@ -959,6 +969,14 @@ Carries R6-06 (2026-12-22).
   (`GKerbalLimits`: a mark naming it).
 - **Registers:** called by `RaceBoardPresentation.Build` (the call lands in this pull
   request).
+- **As built, mods and settings (2026-12-23, with R3E-15's first half):** `RaceDisclosure.Of(standing,
+  race)` compares the standing's `MOD_LIST` and `DIFFICULTY` with the manifest's, value by value; what
+  one of them does not say is no difference. The player's block carries it, the header shows `! ` before
+  the name (before, because a long name is cut at its end), and the hover of the name adds `Other
+  settings: reentry heat, CommNet.` and `Other mods: MechJeb2 added, FAR missing, Parsek other
+  version.` within the strip's 248 characters, the rest as a count. The names of the settings are
+  `UI/RaceSettingNames.cs`. Test tooling, the debug completions and R6-06 are open: they wait for
+  R3E-08, R3E-09 and R3E-18.
 - **Size:** S. **Depends on:** R4-10, R6-01, R3E-15 (the `DISCLOSURE` block). **PC:** no.
   **Risk:** low.
 

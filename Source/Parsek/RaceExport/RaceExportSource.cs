@@ -4,8 +4,8 @@ using System.Collections.Generic;
 namespace Parsek
 {
     /// <summary>
-    /// Reads what this player shares from the own model (design 7.5): the flights that count now and
-    /// their missions. It changes nothing in the model and writes no file.
+    /// Reads what this player shares from the own model (design 7.5): the flights that count now,
+    /// their missions and the dates they reached milestones at. It changes nothing in the model and writes no file.
     ///
     /// <para>Only an open Re-Fly holds everything back. Any other flight that is not settled holds
     /// back its own mission alone, whole, because half a mission would show rivals a flight that
@@ -15,7 +15,7 @@ namespace Parsek
     /// (<see cref="PublicPayloadPass"/>). A snapshot after such a pass says the names of the files that
     /// were kept, and holds back a mission with a flight whose files could not be made or kept.</para>
     /// </summary>
-    internal sealed class RaceExportSource : IPublicStateSource
+    internal sealed partial class RaceExportSource : IPublicStateSource
     {
         internal const string ReasonReFly = "re-fly";
         /// <summary>This build could not read the mission at load and holds it as it is.</summary>
@@ -171,7 +171,7 @@ namespace Parsek
                 if (!trees.Exists(t => t.Id == waiting.Id) && !notReady.Exists(t => t.TreeId == waiting.Id))
                     notReady.Add(new PublicTreeNotReady { TreeId = waiting.Id, Reason = ReasonNotMerged, CanPass = true });
             }
-            return new PublicStateResult { Shared = new PublicState(recordings, trees, notReady) };
+            return new PublicStateResult { Shared = new PublicState(recordings, trees, notReady, Milestones()) };
         }
 
         public bool HasPendingFlight()
@@ -251,7 +251,17 @@ namespace Parsek
             return new PublicRecording(rec.RecordingId, tree.Id, rec.StartUT, rec.EndUT,
                 names.OfVessel(rec, rec.VesselName), rec.ParentAnchorRecordingId != null,
                 rec.PrecHash, precName, ghostHash, ghostFromVessel, ghostName,
-                RaceFormat.RecordingLayout, RecordingSchema.CurrentRecordingSchemaGeneration);
+                RaceFormat.RecordingLayout, RecordingSchema.CurrentRecordingSchemaGeneration, Tools(rec));
+        }
+
+        /// <summary>
+        /// By the name of the kind. One this build does not know goes by its number: it marks the flight
+        /// all the same.
+        /// </summary>
+        private static StandingMark[] Tools(Recording rec)
+        {
+            return rec.ToolUses == null ? new StandingMark[0] : rec.ToolUses.ConvertAll(use => new StandingMark
+                { MarkKind = use.Kind.ToString(), Detail = string.IsNullOrEmpty(use.Detail) ? null : use.Detail, UT = use.FirstUT }).ToArray();
         }
 
         /// <summary>

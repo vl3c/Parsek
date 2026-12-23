@@ -243,9 +243,10 @@ namespace Parsek.Tests.Race
         [Fact]
         public void NothingSharedYet()
         {
-            RaceBoard board = RaceBoard.Compute(RaceFormat.LadderStandard1, RacePlayerRecords.Build(new RivalStandingVerdict[0], Ana,
+            var race = new RaceManifest { LadderId = RaceFormat.LadderStandard1, Calendar = RaceCalendar.Write(GameCalendar.StockKerbin),
+                SiteTableId = RaceFormat.SiteTableKerbinEquator1 };
+            RaceBoard board = RaceBoard.Compute(race, RacePlayerRecords.Build(new RivalStandingVerdict[0], Ana,
                 new StandingLook { DisplayName = "Ana", SiteSlot = 1 }, null), null);
-            var race = new RaceManifest { Calendar = RaceCalendar.Write(GameCalendar.StockKerbin), SiteTableId = RaceFormat.SiteTableKerbinEquator1 };
             SpaceRaceView view = RaceBoardPresentation.Build(board, race, Ana, _ => true);
             Assert.Empty(view.Dates);
             Assert.Equal("", SpaceRaceText.Frontier(view.Players[0]));
@@ -317,8 +318,8 @@ namespace Parsek.Tests.Race
         }
 
         [Theory]
-        [InlineData(720f, 1)]
-        [InlineData(720f, 4)]
+        [InlineData(860f, 1)]
+        [InlineData(860f, 4)]
         [InlineData(440f, 4)] // the narrowest window
         [InlineData(720f, 0)]
         public void TheColumnsFillTheWidth_AndDoNotOverlap(float width, int players)
@@ -329,25 +330,35 @@ namespace Parsek.Tests.Race
             Assert.Equal(width, columns.PointsX + SpaceRaceColumns.PointsWidth);
         }
 
+        [Theory]
+        [InlineData("Bill", 50f, "Bill")]
+        [InlineData("Jebediah the Third", 130f, "Jebediah t...")]
+        [InlineData("Jebediah the Third", 120f, "Jebediah...")] // no space before the dots
+        [InlineData("Jebediah", 10f, "...")]
+        public void ANameTooLongForItsColumn_EndsInDots(string name, float width, string shown)
+        {
+            Assert.Equal(shown, SpaceRaceColumns.Shortened(name, width, t => t.Length * 10f));
+        }
+
         // --- whose flights are shown ---
 
         [Fact]
         public void ARivalIsShown_UntilThePlayerSaysOtherwise()
         {
-            Assert.True(RaceShow.IsShown(null, "a"));
-            ConfigNode show = RaceShow.With(null, "a", false);
-            Assert.False(RaceShow.IsShown(show, "a"));
-            Assert.True(RaceShow.IsShown(show, "b"));
+            string a = InMemoryRaceFolder.PlayerId('a');
+            Assert.Empty(RaceManifestCodec.ReadHiddenRivals(null));
+            ConfigNode show = RaceShow.With(null, a, false);
+            Assert.Equal(new[] { a }, RaceManifestCodec.ReadHiddenRivals(show));
             show.AddValue("later", "kept");
             show.AddNode("OTHER").AddValue("x", "1");
-            ConfigNode again = RaceShow.With(show, "a", true);
-            Assert.True(RaceShow.IsShown(again, "a"));
-            Assert.False(RaceShow.IsShown(show, "a")); // a copy
+            ConfigNode again = RaceShow.With(show, a, true);
+            Assert.Empty(RaceManifestCodec.ReadHiddenRivals(again));
+            Assert.Equal(new[] { a }, RaceManifestCodec.ReadHiddenRivals(show)); // a copy
             Assert.Single(again.GetNodes("RIVAL"));
             Assert.Equal("kept", again.GetValue("later"));
             Assert.Equal("1", again.GetNode("OTHER").GetValue("x"));
             again.GetNode("RIVAL").SetValue("show", "maybe");
-            Assert.True(RaceShow.IsShown(again, "a"));
+            Assert.Empty(RaceManifestCodec.ReadHiddenRivals(again));
         }
     }
 }

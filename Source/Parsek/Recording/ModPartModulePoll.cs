@@ -18,6 +18,12 @@ namespace Parsek
         internal ModPartMember present;
         internal ModPartMember spin;
         internal ModPartMember broken;
+        internal ModPartMember veto;
+        /// <summary>A named shroud's panels on the live model; null for every other row.</summary>
+        internal Transform[] panels;
+        /// <summary>Deploy rows: the clip the module poses the part with, and the second one with it.</summary>
+        internal string deployClip;
+        internal string secondClip;
         /// <summary>The module's recorded clips (<see cref="ModPartModuleRow.clips"/>), or null.</summary>
         internal List<ModPartClipEntry> clips;
         /// <summary>The part's other modules playing this module's deploy clip, each with its state
@@ -41,8 +47,29 @@ namespace Parsek
             }
             if (row.clipSpeedIsState)
                 return ModPartModuleRow.SentClipState(row.Classify(state.ReadText(module)), sharedClipSpeed?.Invoke());
-            return row.WithPresence(row.Classify(state.ReadText(module)),
-                present != null ? present.ReadText(module) : null);
+            ModPartStateRead read = row.WithVeto(row.WithPresence(row.Classify(state.ReadText(module)),
+                present != null ? present.ReadText(module) : null), veto?.ReadText(module));
+            return read == ModPartStateRead.On && panels != null && AnyPanelKept(part, panels)
+                ? ModPartStateRead.Off : read;
+        }
+
+        /// <summary>Whether one of the panels is still in sight on the part. The module unparents a
+        /// panel it throws and switches off the ones of a part that starts without them.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool AnyPanelKept(Part p, Transform[] panels)
+        {
+            for (int i = 0; panels != null && i < panels.Length; i++)
+                if (panels[i] != null && panels[i].gameObject.activeSelf && panels[i].IsChildOf(p.transform)) return true;
+            return false;
+        }
+
+        /// <summary>Whether one of the module's clips is this one.</summary>
+        internal bool Plays(string clip)
+        {
+            if (string.IsNullOrEmpty(clip)) return false;
+            bool plays = clip == deployClip || clip == secondClip;
+            for (int c = 0; !plays && clips != null && c < clips.Count; c++) plays = clips[c].clipName == clip;
+            return plays;
         }
 
         /// <summary>Whether the part's spin parts are commanded to turn; null when not readable.</summary>
@@ -143,7 +170,8 @@ namespace Parsek
         private static void CollectPart(Part p, string logTag, ref List<ModPartModuleEntry> result)
         {
             List<string> names = ModuleNames(p);
-            bool stockDeploy = FlightRecorder.HasDedicatedAnimateHandler(p);
+            List<string> deployClips = DeployClips(p, names);
+            bool stockDeploy = FlightRecorder.StockPosesDeploy(p);
             bool spinFound = false;
             for (int m = 0; m < p.Modules.Count; m++)
             {
@@ -153,7 +181,7 @@ namespace Parsek
                 for (int r = 0; r < rows.Length; r++)
                 {
                     if (!ModPartModuleTable.TryGetOwningRow(
-                        names, m, rows[r].family, stockDeploy, out ModPartModuleRow row)) continue;
+                        names, m, rows[r].family, stockDeploy, out ModPartModuleRow row, deployClips)) continue;
                     if (row.clipSpeedIsState && IsOneWay(row, module)) continue;
                     ModPartModuleEntry entry = BuildEntry(module, row, out string failure);
                     if (entry == null)
@@ -167,9 +195,15 @@ namespace Parsek
                     entry.part = p;
                     entry.module = module;
                     entry.moduleIndex = m;
+                    if (row.family == ModPartStateFamily.Deploy)
+                    {
+                        entry.deployClip = deployClips[m];
+                        entry.secondClip = ResolveSecondClip(row, module);
+                    }
                     // The spin is one state per part, so one module reports it.
                     if (spinFound) entry.spin = null;
                     spinFound |= entry.spin != null;
+                    if (row.transformField != null) entry.panels = FindPanels(p, module, row);
                     BindClipAnimations(p, entry.clips);
                     BindSharers(p, names, entry, logTag);
                     if (result == null) result = new List<ModPartModuleEntry>();
@@ -178,19 +212,69 @@ namespace Parsek
             }
         }
 
+        /// <summary>The transforms the named shroud's config names, on the live model; null for a
+        /// part without one.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static Transform[] FindPanels(Part p, PartModule module, ModPartModuleRow row)
+            => p.partTransform != null ? p.FindModelTransforms(ModPartMember.ReadText(module, row.transformField)) : null;
+
+        /// <summary>Marks, in a snapshot of the live vessel, the named shrouds flagged as jettisoned
+        /// whose panel is still on (<see cref="ModPartModuleRow.PanelKeptKey"/>). Never throws.</summary>
+        internal static void StampKeptPanels(Vessel v, ConfigNode vesselNode)
+        {
+            for (int i = 0; v != null && v.parts != null && i < v.parts.Count; i++)
+            {
+                Part p = v.parts[i];
+                if (p == null || !HasTableModule(p)) continue;
+                try
+                {
+                    List<string> names = ModuleNames(p);
+                    for (int m = 0; m < names.Count; m++)
+                    {
+                        ModPartModuleRow row = Array.Find(ModPartModuleTable.RowsOf(names[m]), r => r.transformField != null);
+                        if (row == null || row.Classify(ModPartMember.ReadText(p.Modules[m], row.stateField)) != ModPartStateRead.On
+                            || !ModPartModuleEntry.AnyPanelKept(p, FindPanels(p, p.Modules[m], row))) continue;
+                        bool stamped = ApplyPanelStamp(vesselNode, p.persistentId, m, names[m]);
+                        ParsekLog.Verbose("Snapshot", $"Named shroud still on: '{p.partInfo?.name ?? "unknown"}' " +
+                            $"pid={p.persistentId} midx={m.ToString(CultureInfo.InvariantCulture)} module={names[m]} " +
+                            $"says jettisoned, its panel is in sight, stamped={stamped}");
+                    }
+                }
+                catch (Exception ex)
+                {
+                    ParsekLog.Warn("Snapshot", $"Named shroud stamp failed for part pid={p.persistentId}: " +
+                        $"{ex.GetType().Name}: {ex.Message}");
+                }
+            }
+        }
+
+        /// <summary>Pure: writes the stamp on the part's MODULE at the index; false when the snapshot
+        /// has no such module.</summary>
+        internal static bool ApplyPanelStamp(ConfigNode vesselNode, uint partPid, int moduleIndex, string moduleName)
+        {
+            string pid = partPid.ToString(CultureInfo.InvariantCulture);
+            ConfigNode part = vesselNode == null ? null
+                : Array.Find(vesselNode.GetNodes("PART"), n => n.GetValue("persistentId")?.Trim() == pid);
+            ConfigNode[] modules = part?.GetNodes("MODULE");
+            if (modules == null || moduleIndex >= modules.Length || modules[moduleIndex].GetValue("name") != moduleName)
+                return false;
+            modules[moduleIndex].SetValue(ModPartModuleRow.PanelKeptKey, "True", true);
+            return true;
+        }
+
         /// <summary>
         /// Gives the owner of a clip several start-marked modules play the others' state members.
-        /// One that names another clip, or whose state cannot be read, is left out with a line.
+        /// One that names another clip (it owns a row itself), or whose state cannot be read, is left
+        /// out with a line.
         /// </summary>
         private static void BindSharers(Part p, List<string> names, ModPartModuleEntry entry, string logTag)
         {
             if (!entry.row.startMarked || entry.row.ownClip)
             {
-                if (entry.row.clipSpeedIsState)
-                    entry.sharedClipSpeed = BindClipSpeed(p, ModPartMember.ReadText(entry.module, entry.row.clipField));
+                if (entry.row.clipSpeedIsState) entry.sharedClipSpeed = BindClipSpeed(p, entry.deployClip);
                 return;
             }
-            string clip = ModPartMember.ReadText(entry.module, entry.row.clipField);
+            string clip = entry.deployClip;
             int left = 0;
             for (int m = entry.moduleIndex + 1; m < names.Count; m++)
             {
@@ -200,7 +284,7 @@ namespace Parsek
                 PartModule module = p.Modules[m];
                 ModPartMember state = ModPartMember.Resolve(module, row.stateField);
                 if (state == null
-                    || !string.Equals(clip, ModPartMember.ReadText(module, row.clipField), StringComparison.Ordinal))
+                    || !string.Equals(clip, DeployClipOf(row, module), StringComparison.Ordinal))
                 {
                     left++;
                     continue;
@@ -267,6 +351,23 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>The clip a deploy row plays: the module's own config field, else the row's name.</summary>
+        internal static string DeployClipOf(ModPartModuleRow row, object module)
+        {
+            string fromField = row.clipField != null ? ModPartMember.ReadText(module, row.clipField) : null;
+            return string.IsNullOrEmpty(fromField) ? row.clipName : fromField;
+        }
+
+        /// <summary>The deploy clip of each module of the part; null for a module without a Deploy row.</summary>
+        internal static List<string> DeployClips(Part p, List<string> names)
+        {
+            var clips = new List<string>(names.Count);
+            for (int m = 0; m < names.Count; m++)
+                clips.Add(ModPartModuleTable.TryGetRow(names[m], ModPartStateFamily.Deploy, out ModPartModuleRow row)
+                    ? DeployClipOf(row, p.Modules[m]) : null);
+            return clips;
+        }
+
         /// <summary>The part's module names in order; an empty name stands for a missing module.</summary>
         internal static List<string> ModuleNames(Part p)
         {
@@ -301,6 +402,7 @@ namespace Parsek
             entry.present = ModPartMember.Resolve(module, row.presentField);
             entry.spin = ModPartMember.Resolve(module, row.spinField);
             entry.broken = ModPartMember.Resolve(module, row.brokenField);
+            entry.veto = ModPartMember.Resolve(module, row.vetoField);
             entry.clips = BuildClipEntries(module, row);
             return entry;
         }
@@ -385,8 +487,8 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether a covered deploy module poses the part, so its standalone ModuleAnimateGeneric
-        /// is not recorded as a second deploy. A null list (stock) answers at once.
+        /// Whether a covered deploy module poses the part, so its stock ModuleDeployablePart, which
+        /// then has no clip, records no state. A null list (stock) answers at once.
         /// </summary>
         internal static bool OwnsDeploy(List<ModPartModuleEntry> cached, Part p)
         {
@@ -400,6 +502,29 @@ namespace Parsek
         /// <summary>The <see cref="OwnsDeploy(List{ModPartModuleEntry}, Part)"/> answer for a part
         /// read outside a poll (seeds, promotion): walks the part's modules.</summary>
         internal static bool OwnsDeploy(Part p) => FindDeployEntries(p) != null;
+
+        /// <summary>
+        /// Whether a covered deploy module of the part plays this clip, so a ModuleAnimateGeneric that
+        /// names it too is not recorded as a second deploy. One with a clip of its own (a launch
+        /// tower's lean beside its release, a lamp) is.
+        /// </summary>
+        internal static bool OwnsClip(List<ModPartModuleEntry> cached, Part p, string clip)
+        {
+            for (int i = 0; cached != null && i < cached.Count; i++)
+                if (cached[i].row.family == ModPartStateFamily.Deploy && ReferenceEquals(cached[i].part, p)
+                    && cached[i].Plays(clip)) return true;
+            return false;
+        }
+
+        /// <summary>The <see cref="OwnsClip(List{ModPartModuleEntry}, Part, string)"/> answer for a
+        /// part read outside a poll, or a prefab.</summary>
+        internal static bool OwnsClip(Part p, string clip) => OwnsClip(FindDeployEntries(p), p, clip);
+
+        /// <summary>Whether the part's covered modules pose it although it has a stock deploy
+        /// handler (<see cref="FlightRecorder.StockPosesDeploy"/>), whose saved state then says nothing.</summary>
+        internal static bool PosesInStockPlace(Part p)
+            => OwnsFamily(p, ModPartStateFamily.Deploy) && FlightRecorder.HasDedicatedAnimateHandler(p)
+                && !FlightRecorder.StockPosesDeploy(p);
 
         /// <summary>The part's covered deploy modules, each with whether its state is at an end now;
         /// null when it has none.</summary>
@@ -419,6 +544,7 @@ namespace Parsek
 
         internal static bool HasSpinModule(Part p)
         {
+            if (OwnsFamily(p, ModPartStateFamily.Spin)) return true;
             List<ModPartModuleEntry> entries = FindDeployEntries(p);
             for (int i = 0; entries != null && i < entries.Count; i++)
                 if (entries[i].spin != null) return true;
@@ -602,6 +728,8 @@ namespace Parsek
                 case ModPartStateFamily.Light:
                     if (on ? !sets.lightsOn.Add(pid) : !sets.lightsOn.Remove(pid)) return null;
                     return Event(on ? PartEventType.LightOn : PartEventType.LightOff, pid, partName, 0f, ut);
+                case ModPartStateFamily.Spin:
+                    return CheckSpinTransition(pid, partName, on, sets.spinningParts, ut);
                 default:
                     return null;
             }

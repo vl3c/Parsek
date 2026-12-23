@@ -52,7 +52,11 @@ namespace Parsek.InGameTests
                 yield return StartNew();
                 InGameAssert.IsNull(Find(StockWindow), "stock's window must not open beside ours");
                 InGameAssert.IsTrue(Holds(RaceSetupDialog.LockId), "the menu behind must sleep");
+                // The window remembers the last choice, and another cell of this visit can have picked Multiplayer.
+                Toggle("Singleplayer").toggle.isOn = true;
+                yield return Frames(3);
                 CheckFits();
+                float choices = LeftOf(dialog.Popup, Toggle("Singleplayer"));
                 yield return Shot("r114-start-new-singleplayer");
                 Toggle("Multiplayer").toggle.isOn = true;
                 yield return Frames(3);
@@ -107,6 +111,9 @@ namespace Parsek.InGameTests
                 PopupDialog stock = Find(StockWindow);
                 InGameAssert.IsNotNull(stock, "stock's new game window opens");
                 InGameAssert.IsTrue(Holds(StockLock) && !Holds(RaceSetupDialog.LockId), "stock's lock and not ours");
+                float stocks = LeftOf(stock, Parts(stock).OfType<DialogGUIToggle>().First());
+                ParsekLog.Info(Tag, "choices start at " + choices + ", stock's at " + stocks);
+                InGameAssert.IsTrue(Mathf.Abs(choices - stocks) < 5f, "our choices start at " + choices + ", stock's at " + stocks);
                 yield return Shot("r114-stock-new-game");
                 stock.OnDismiss();
                 stock.Dismiss();
@@ -153,6 +160,7 @@ namespace Parsek.InGameTests
                 // ---- stock's difficulty panel in the page's place, left by Escape
                 Type(3, empty);
                 yield return Frames(2);
+                InGameAssert.IsFalse(Shows(RaceSetupText.Reasons[RaceSetupReasons.FolderMissing]), "the refusal goes when the path is typed anew");
                 // The one button whose text follows a value.
                 Parts(dialog.Popup).OfType<DialogGUIButton>().First(b => b.GetString != null)
                     .uiItem.GetComponent<Button>().onClick.Invoke();
@@ -193,6 +201,8 @@ namespace Parsek.InGameTests
                     yield return Frames(5);
                     yield return ToMultiplayer();
                     yield return Click("Create a game");
+                    yield return Click("Check");
+                    InGameAssert.IsTrue(Shows(RaceSetupText.FolderReady), "the answer stands beside Check");
                     CheckFits();
                     yield return Shot("r115-create-1" + Suffix(scale));
                     yield return Click("Next");
@@ -239,13 +249,19 @@ namespace Parsek.InGameTests
                 yield return Click("Next");
                 InGameAssert.AreEqual(RaceSetupPage.JoinSeat, dialog.Page, "Next with a game found");
                 CheckSuits(2);
+                InGameAssert.AreEqual(1, Parts(dialog.Popup).OfType<DialogGUILabel>().Count(l => l.text != null
+                    && l.text.text.Contains("1 player found.")), "the players are counted once");
+                InGameAssert.IsTrue(Shows("Mun or <b>Bust</b>") && Shows("<b>Vera</b> has it"), "names stand as they were typed");
                 InGameAssert.IsTrue(Live("Join"), "a seat is free");
                 CheckFits();
                 yield return Shot("r117-join-2");
 
-                // The creator's name is <b>Vera</b>: other players' names never style our texts.
-                yield return Click("bVera/b");
+                // Other players' names never style our texts.
+                yield return Click("<b>Vera</b>");
                 InGameAssert.IsTrue(dialog.Popup != null && Live("Start over"), "starting over is asked first");
+                InGameAssert.IsTrue(dialog.Popup.GetComponentsInChildren<TMP_Text>().Any(t => !t.richText && t.text == "Start over as <b>Vera</b>?"),
+                    "the question has the name as it was typed");
+                CheckButtons();
                 yield return Shot("r117-start-over");
                 yield return Click(Cancel);
                 InGameAssert.IsTrue(dialog.Page == RaceSetupPage.JoinSeat && Live("Join"), "No comes back to the page");
@@ -261,6 +277,8 @@ namespace Parsek.InGameTests
                     yield return Frames(5);
                     yield return ToMultiplayer();
                     yield return Click("Join a game");
+                    yield return Click("Check");
+                    InGameAssert.IsTrue(Shows("1 player found."), "the answer stands beside Check");
                     CheckFits();
                     yield return Shot("r117-join-1" + Suffix(scale));
                     yield return Click("Next");
@@ -514,6 +532,26 @@ namespace Parsek.InGameTests
                 float hidden = (Corner(list.content.gameObject, 1).y - top) / (top - Corner(frame, 0).y);
                 InGameAssert.IsTrue(hidden < 0.02f, "the page opens at its top, hidden=" + hidden + ": " + measured);
             }
+            CheckButtons();
+        }
+
+        /// <summary>Every button of the window keeps stock's margin beside its text, in any language and at any scale.</summary>
+        private static void CheckButtons()
+        {
+            foreach (DialogGUIButton button in Parts(Ours.Dialog.Popup).OfType<DialogGUIButton>())
+            {
+                TMP_Text label = button.uiItem.GetComponentInChildren<TMP_Text>();
+                float room = button.uiItem.GetComponent<RectTransform>().rect.width - RaceSetupDialog.ButtonMargin;
+                float text = label.overflowMode == TextOverflowModes.Ellipsis ? label.textBounds.size.x : label.preferredWidth;
+                InGameAssert.IsTrue(text <= room + 0.5f, "the button '" + label.text + "' has room for " + room + ", its text is " + text);
+            }
+        }
+
+        /// <summary>How far from the left edge of its window a control starts, at UI scale 1.</summary>
+        private static float LeftOf(PopupDialog window, DialogGUIBase part)
+        {
+            RectTransform frame = window.popupWindow.GetComponent<RectTransform>();
+            return frame.InverseTransformPoint(Corner(part.uiItem, 0)).x - frame.rect.xMin;
         }
 
         internal static IEnumerator Shot(string label)

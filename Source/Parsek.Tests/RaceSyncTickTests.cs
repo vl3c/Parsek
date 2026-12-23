@@ -698,7 +698,7 @@ namespace Parsek.Tests
             session.Attach();
             try
             {
-                session.StartSync(source, transport, memory, null, true, false);
+                session.StartSync(source, transport, memory, null, new StandingGame(), true, false);
                 Finish(session.Sync);
                 source.Flights.Add(b);
                 var scenario = (ParsekRaceScenario)System.Runtime.Serialization.FormatterServices.GetUninitializedObject(typeof(ParsekRaceScenario));

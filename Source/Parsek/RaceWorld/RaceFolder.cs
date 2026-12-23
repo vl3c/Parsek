@@ -94,6 +94,12 @@ namespace Parsek
             return TryListNames(root, relativeDirectory, maxEntries, out names, out reason);
         }
 
+        public string PathOf(string relativePath)
+        {
+            string path;
+            return TryResolve(root, relativePath, out path, out _) ? path : null;
+        }
+
         public bool Exists(string relativePath)
         {
             string path;

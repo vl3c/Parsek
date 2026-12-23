@@ -119,8 +119,13 @@ namespace Parsek.Tests
                 RaceSetupText.Reasons.Keys.OrderBy(r => r, StringComparer.Ordinal));
             foreach (string reason in RaceSetupReasons.All)
             {
-                string line = RaceSetupText.ForReason(reason + " io:IOException");
+                // The one detail that is the player's to read.
+                string detail = reason == RaceSetupReasons.ContentDiffers ? "" : " io:IOException";
+                string line = RaceSetupText.ForReason(reason + detail);
                 Assert.Equal(RaceSetupText.Reasons[reason], line);
+                // The differences follow this one.
+                Assert.Equal(reason == RaceSetupReasons.ContentDiffers, line.EndsWith(":", StringComparison.Ordinal));
+                line = line.TrimEnd(':') + (reason == RaceSetupReasons.ContentDiffers ? "." : "");
                 Assert.True(line.EndsWith(".", StringComparison.Ordinal) || line.EndsWith("game", StringComparison.Ordinal), line);
                 // A sentence, never the token of the log.
                 Assert.DoesNotContain(reason, line);
@@ -270,7 +275,7 @@ namespace Parsek.Tests
             Assert.Equal(1, form.Look);
             Shown(RaceJoinPlanTests.Shared().WithPlayer(RaceJoinPlanTests.Player('b', "<b>Ana", 1, 1)), form);
             Assert.Equal(0, form.Look);
-            Assert.Equal("bAna", form.WhoHasLook(1));
+            Assert.Equal("<b>Ana", form.WhoHasLook(1));
         }
 
         [Fact]

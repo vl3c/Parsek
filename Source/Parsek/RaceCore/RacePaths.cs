@@ -11,6 +11,15 @@ namespace Parsek
         internal const string OwnTrees = OwnPayload + "/trees";
         internal const string OwnIndex = "own/index.cfg";
 
+        /// <summary>Which folder under <c>rivals/</c> is whose (design 6.3).</summary>
+        internal const string RivalIndex = "rivals/index.cfg";
+        /// <summary>In a rival's folder: what this PC has seen and refused of them (design 7.15).</summary>
+        internal const string WitnessFileName = "witness.cfg";
+        // A rival's folder has the layout of the own one.
+        private const string StandingsFolder = "/standings";
+        private const string PayloadFolder = "/payload";
+        private const string TreesFolder = PayloadFolder + "/trees";
+
         /// <summary>The shared <c>race.cfg</c> as it was last read, to tell whose folder it is.</summary>
         internal const string SharedRaceCopy = "incoming/" + RaceManifestCodec.RaceFileName;
 
@@ -38,12 +47,34 @@ namespace Parsek
 
         internal static string SharedPayload(string playerId)
         {
-            return SharedPlayer(playerId) + "/payload";
+            return SharedPlayer(playerId) + PayloadFolder;
         }
 
         internal static string SharedTrees(string playerId)
         {
-            return SharedPayload(playerId) + "/trees";
+            return SharedPlayer(playerId) + TreesFolder;
+        }
+
+        /// <param name="shortId"><see cref="RaceIds.ShortId"/>.</param>
+        internal static string RivalFolder(string shortId)
+        {
+            return "rivals/" + shortId;
+        }
+
+        /// <param name="rival">The rival's folder, as <see cref="RivalFolder"/> gives it.</param>
+        internal static string RivalStandings(string rival)
+        {
+            return rival + StandingsFolder;
+        }
+
+        internal static string RivalPayload(string rival)
+        {
+            return rival + PayloadFolder;
+        }
+
+        internal static string RivalTrees(string rival)
+        {
+            return rival + TreesFolder;
         }
 
         /// <summary>

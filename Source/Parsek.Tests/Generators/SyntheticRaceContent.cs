@@ -101,6 +101,56 @@ namespace Parsek.Tests.Generators
             };
         }
 
+        /// <summary>Made-up physics, but for the names, and two planets.</summary>
+        internal static RaceWorldReading World()
+        {
+            var world = new RaceWorldReading();
+            foreach (KeyValuePair<string, int> name in RaceWorldValues.PhysicsNames)
+                world.Physics.Add(name.Key, Enumerable.Range(0, name.Value).Select(i => name.Value == 1 ? 1 : 0.5 + i / 8.0).ToArray());
+            world.Physics["DragMultiplier"][0] = 8;
+            world.Physics["KerbalCrewMass"][0] = 0.045;
+            world.Planets.Add("Kerbin", new[] { 600000, 1.0012, 21549.42518309, 70000, 1.2, 1, 13500000000, 0, 0 });
+            world.Planets.Add("Mun", new[] { 200000, 0.166, 138984.4, 0, 0, 0, 12000000, 0.01, 0.2 });
+            return world;
+        }
+
+        /// <summary>The table the script made of the three installs.</summary>
+        internal static RaceContentTable Table()
+        {
+            RaceContentTable table;
+            string reason;
+            if (!RaceContentTable.TryParse(File.ReadAllBytes(Path.Combine(Folder, "synthetic", "table.cfg")), out table, out reason))
+                throw new InvalidDataException(reason);
+            return table;
+        }
+
+        /// <summary>One of the three installs as the live probe reads it, titled as a player knows it.</summary>
+        internal static RaceContentSeen Seen(string source = "stock")
+        {
+            RaceContentTable table = Table();
+            var seen = new RaceContentSeen { Resources = Resources() };
+            seen.Nodes.AddRange(table.Nodes.Values);
+            foreach (KeyValuePair<string, string> upgrade in table.Upgrades)
+                seen.Upgrades.Add(upgrade.Key, upgrade.Value);
+            foreach (KeyValuePair<string, string> experiment in table.Experiments)
+                seen.Experiments.Add(experiment.Key, experiment.Value);
+            foreach (KeyValuePair<string, string> body in table.Bodies)
+                seen.Bodies.Add(body.Key, body.Value);
+            foreach (string[] title in new[]
+            {
+                new[] { "node/start", "Start" }, new[] { "node/general", "General Rocketry" }, new[] { "node/heavy", "Heavy Rocketry" },
+                new[] { "upgrade/moreThrust", "More Thrust" }, new[] { "experiment/look", "Look Around" }, new[] { "resource/LiquidFuel", "Liquid Fuel" },
+            })
+                seen.Titles.Add(title[0], title[1]);
+            foreach (Part part in Parts(source))
+                seen.Parts.Add(new RaceSeenPart
+                {
+                    Name = part.Name, Title = "The " + part.Name, Node = part.Node, EntryCost = part.EntryCost,
+                    Values = GameplayFingerprint.Read(part.Config, part.Cost),
+                });
+            return seen;
+        }
+
         internal static string Dump(string source)
         {
             var dump = new RaceContentDump();
@@ -117,10 +167,11 @@ namespace Parsek.Tests.Generators
                 });
             dump.AddUpgrade(Cfg("name = moreThrust; techRequired = heavy; entryCost = 500"));
             dump.AddExperiment(Cfg("id = look; baseValue = 3; scienceCap = 6; dataScale = 1; situationMask = 7"));
-            dump.AddBody("Kerbin", 0.3f, 0.4f, 0.7f, 0.9f, 1f, 1.5f, 1f);
-            dump.AddBody("Mun", 4f, 1f, 1f, 1f, 3f, 2f, 2f);
+            dump.AddBody("Kerbin", RaceContentTable.BodyValues(0.3f, 0.4f, 0.7f, 0.9f, 1f, 1.5f, 1f));
+            dump.AddBody("Mun", RaceContentTable.BodyValues(4f, 1f, 1f, 1f, 3f, 2f, 2f));
             foreach (KeyValuePair<string, string> resource in Resources())
                 dump.AddResource(resource.Key, resource.Value);
+            dump.AddWorld(World());
             foreach (Part part in Parts(source))
                 dump.AddPart(part.Name, part.Url, part.Node, part.EntryCost, part.Values);
             return string.Join("\n", dump.Lines) + "\n";

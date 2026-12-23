@@ -1827,6 +1827,10 @@ namespace Parsek.Tests
                 "the log line of each scene request, and the space center sites the entered game wants: both hold while Parsek is inert"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceBoot.cs", "IsRaceActive",
                 "the same log line, which prints both answers; and the race session and the race-only facts, which live while the race is active"),
+            new RaceGateReader("Source/Parsek/Controllers/ParsekRaceContentGate.cs", "HasRaceMark",
+                "a load of the race that is loaded has been asked; what Parsek does in it is no matter"),
+            new RaceGateReader("Source/Parsek/Controllers/ParsekFlight.cs", "IsRaceActive",
+                "the frame's ghost spawn budget is shared with the rivals only while a race runs; the rivals themselves follow RaceRuntime.Current"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceScenario.cs", "HasRaceMark",
                 "compares the loaded mark with the one decided at the scene request; identity, not activity"),
             new RaceGateReader("Source/Parsek/TestCommands/ParsekTestCommandAddon.RaceCommand.cs", "HasRaceMark",
@@ -1835,6 +1839,8 @@ namespace Parsek.Tests
                 "the same payload"),
             new RaceGateReader("Source/Parsek/TestCommands/ParsekTestCommandAddon.RaceSetup.cs", "IsRaceActive",
                 "RaceSetup answers OK only when the race it made a save for is the one running"),
+            new RaceGateReader("Source/Parsek/Patches/RaceSuitPickerPatches.cs", "HasRaceMark",
+                "the suit choice stays locked while Parsek is inert: nobody would dress the kerbal back until it runs again"),
             new RaceGateReader("Source/Parsek/RaceCore/RaceFreeze.cs", "HasRaceMark",
                 "the freeze's inert reason is a race save whose race is not active, so it needs both answers"),
             new RaceGateReader("Source/Parsek/RaceCore/RaceFreeze.cs", "IsRaceActive",
@@ -1845,6 +1851,8 @@ namespace Parsek.Tests
                 "the Space Race window and its button are there while the race is active; an inert save has no board"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceLaunchHold.cs", "HasRaceMark",
                 "the held launch site option: the race fixed it, so it stays while Parsek is inert"),
+            new RaceGateReader("Source/Parsek/Controllers/ParsekRaceDifficultyHold.cs", "HasRaceMark",
+                "the nine held progression settings, for the same reason"),
             new RaceGateReader("Source/Parsek/Patches/RaceLaunchGuardPatch.cs", "HasRaceMark",
                 "the launch rules, for the same reason"),
         };
@@ -1877,8 +1885,8 @@ namespace Parsek.Tests
             return violations;
         }
 
-        /// <summary>Every production source file (the in-game tests are tooling, not readers).</summary>
-        private static List<KeyValuePair<string, string>> RaceProductionSources()
+        /// <summary>Every production source file; the in-game tests, which are tooling, only on request.</summary>
+        private static List<KeyValuePair<string, string>> RaceProductionSources(bool withInGameTests = false)
         {
             string repoRoot = ResolveRepoRoot();
             string sourceRoot = Path.Combine(repoRoot, "Source", "Parsek");
@@ -1886,7 +1894,7 @@ namespace Parsek.Tests
             foreach (string dir in Directory.EnumerateDirectories(sourceRoot))
             {
                 string name = Path.GetFileName(dir);
-                if (name == "InGameTests" || name == "bin" || name == "obj") continue;
+                if ((name == "InGameTests" && !withInGameTests) || name == "bin" || name == "obj") continue;
                 foreach (string p in Directory.EnumerateFiles(dir, "*.cs", SearchOption.AllDirectories))
                     files.Add(new KeyValuePair<string, string>(
                         "Source/Parsek/" + p.Substring(sourceRoot.Length + 1).Replace('\\', '/'),
@@ -1932,6 +1940,115 @@ namespace Parsek.Tests
                 new RaceGateReader("Source/Parsek/UI/E.cs", "HasRaceMark", " "),
                 new RaceGateReader("Source/Parsek/UI/Gone.cs", "HasRaceMark", "gone"),
             }).ToArray());
+        }
+
+        // ------------------------------------------------------------------ the rival store gate (R3W-27)
+
+        private const string RivalStoreAllowlist = "rival-store-allowlist.txt";
+
+        /// <summary>The files whose types the gate guards; a new one goes here.</summary>
+        private static readonly string[] RivalStoreFiles =
+        {
+            "Source/Parsek/RaceWorld/RivalStore.cs",
+            "Source/Parsek/RaceWorld/RivalFlight.cs",
+            "Source/Parsek/RaceWorld/RivalLaneFrame.cs",
+        };
+
+        private static readonly Regex TypeDeclaration = new Regex(
+            @"(?<![A-Za-z0-9_])(?:class|struct|enum|interface)\s+([A-Za-z_]\w*)", RegexOptions.CultureInvariant);
+
+        /// <summary>
+        /// A rival's flight is drawn and nothing else (design 15.5), so no file but the listed ones names
+        /// a type of <see cref="RivalStoreFiles"/>: <c>[unlisted]</c> for one that does, <c>[stale]</c>
+        /// for a line no file needs, <c>[bad-line]</c> for one without a reason. The names are read
+        /// from those files, so a new type of theirs is guarded at once. A listed path that ends in
+        /// <c>*</c> stands for every file that begins like it.
+        /// </summary>
+        internal static List<string> RivalStoreViolations(IList<KeyValuePair<string, string>> files, IEnumerable<string> allowlist)
+        {
+            var guarded = new List<string>();
+            foreach (string declaring in RivalStoreFiles)
+                foreach (Match m in TypeDeclaration.Matches(RaceLexFile(declaring, "", files.Single(f => f.Key == declaring).Value).MaskedText))
+                    guarded.Add(m.Groups[1].Value);
+            var name = new Regex("(?<![A-Za-z0-9_])(" + string.Join("|", guarded) + ")(?![A-Za-z0-9_])", RegexOptions.CultureInvariant);
+
+            var violations = new List<string>();
+            var allowed = new List<string>();
+            foreach (string line in allowlist.Select(l => l.Trim()).Where(l => l.Length > 0 && l[0] != '#'))
+            {
+                string[] parts = line.Split(new[] { ' ' }, 2);
+                allowed.Add(parts[0]);
+                if (parts.Length < 2)
+                    violations.Add("[bad-line] " + line);
+            }
+            var used = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var file in files.Where(f => name.IsMatch(f.Value)))
+            {
+                Match hit = name.Match(RaceLexFile(file.Key, "", file.Value).MaskedText);
+                if (!hit.Success) continue;
+                string entry = allowed.Find(a => a.EndsWith("*", StringComparison.Ordinal)
+                    ? file.Key.StartsWith(a.TrimEnd('*'), StringComparison.Ordinal) : a == file.Key);
+                if (entry == null)
+                    violations.Add("[unlisted] " + file.Key + ": " + hit.Value);
+                else
+                    used.Add(entry);
+            }
+            violations.AddRange(allowed.Where(a => !used.Contains(a)).Select(a => "[stale] " + a));
+            violations.Sort(StringComparer.Ordinal);
+            return violations;
+        }
+
+        private static string[] RivalStoreAllowed()
+        {
+            return File.ReadAllLines(Path.Combine(ResolveRepoRoot(), "scripts", RivalStoreAllowlist));
+        }
+
+        [Fact]
+        public void RivalStore_ItsTypesAreNamedInTheListedFilesOnly()
+        {
+            List<string> violations = RivalStoreViolations(RaceProductionSources(true), RivalStoreAllowed());
+            Assert.True(violations.Count == 0,
+                "a rival's flight must never reach the player's own save, ledger, vessels or recordings (design 15.5), so its "
+                + "types stay in the files that draw it. A file that belongs to them gets a line with its reason in scripts/"
+                + RivalStoreAllowlist + ":\n" + string.Join("\n", violations));
+        }
+
+        [Fact]
+        public void RivalStore_PlantedNamesAndLines_AreRed()
+        {
+            List<KeyValuePair<string, string>> files = RaceProductionSources(true);
+            void Plant(string file, string text) => files.Add(new KeyValuePair<string, string>(file, text));
+            Plant("Source/Parsek/GameActions/A.cs", "// RivalStore in a comment\nclass A { string s = \"RivalFlight\"; }\n");
+            Plant("Source/Parsek/GameActions/B.cs", "class B { object x = (Parsek.RivalFlightHeader)null; }\n");
+            Plant("Source/Parsek/Controllers/C.cs", "class C { NewRivalType x; }\n");
+            int store = files.FindIndex(f => f.Key == RivalStoreFiles[0]);
+            files[store] = new KeyValuePair<string, string>(RivalStoreFiles[0], files[store].Value + "\ninternal struct NewRivalType { }\n");
+
+            Assert.Equal(new[]
+            {
+                "[bad-line] Source/Parsek/RaceWorld/Gone.cs",
+                "[stale] Source/Parsek/RaceWorld/Gone.cs",
+                "[unlisted] Source/Parsek/Controllers/C.cs: NewRivalType",
+                "[unlisted] Source/Parsek/GameActions/B.cs: RivalFlightHeader",
+            }, RivalStoreViolations(files, RivalStoreAllowed().Concat(new[] { "Source/Parsek/RaceWorld/Gone.cs" })).ToArray());
+        }
+
+        /// <summary>
+        /// The rival world's own share of the loader rule (RaceLoaderFilesTests in
+        /// <c>scripts/arch/test_archview.py</c>): these three files name recording types, and a fourth
+        /// is a decision, not a side effect.
+        /// </summary>
+        [Fact]
+        public void RivalLoaderFiles_AreTheseThree()
+        {
+            Assert.Equal(new[]
+            {
+                "Source/Parsek/RaceWorld/RivalFlight.cs",
+                "Source/Parsek/RaceWorld/RivalFlightLoader.Payload.cs",
+                "Source/Parsek/RaceWorld/RivalFlightLoader.cs",
+            }, File.ReadAllLines(Path.Combine(ResolveRepoRoot(), "scripts", "race-loader-files-allowlist.txt"))
+                .Where(l => l.StartsWith("Source/", StringComparison.Ordinal)).Select(l => l.Split(' ')[0])
+                .OrderBy(f => f, StringComparer.Ordinal).ToArray());
         }
 
         // ------------------------------------------------------------------ the test game key (R1-23)

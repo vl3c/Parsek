@@ -311,10 +311,10 @@ namespace Parsek
         }
 
         /// <param name="liveSameLaunchVesselPresent">
-        /// True when a live (non-ghost) vessel of the recording's craft is currently
-        /// in the scene. Only the flight-scene caller can evaluate this, so it defaults
-        /// to true (the conservative value that keeps the #573 same-recording block
-        /// absolute) for every other caller. It gates the standalone Rewind-to-Launch
+        /// True when the ship this recording captured is itself in the world
+        /// (<see cref="ResolveRewindSuppressionLiveLaunchPresence"/>). It defaults to true
+        /// (the conservative value that keeps the #573 same-recording block absolute) for a
+        /// caller that does not ask. It gates the standalone Rewind-to-Launch
         /// target lift in <see cref="ShouldBlockSpawnForRewindSuppression"/>.
         /// </param>
         internal static (bool needsSpawn, string reason) ShouldSpawnAtRecordingEnd(
@@ -360,12 +360,11 @@ namespace Parsek
             }
 
             // Plain Rewind-to-Launch source protection (#573). The same-recording
-            // marker blocks the rewound target so its old vessel cannot respawn next
-            // to a live re-flight of that launch. The block now lifts for a STANDALONE
-            // target when no live same-craft vessel is present (the player rewound to
-            // launch and then did NOT re-fly it) so the recorded vessel still
-            // materializes at its terminal. Future same-tree recordings are never
-            // marked (#589); chain targets and active re-flights stay blocked.
+            // marker blocks the rewound target so its ship is never in the world twice.
+            // The block lifts for a STANDALONE target when that ship is not live, so the
+            // recorded vessel still materializes at its terminal, a relaunch of the same
+            // craft or not. Future same-tree recordings are never marked (#589); chain
+            // targets stay blocked.
             if (ShouldBlockSpawnForRewindSuppression(
                     rec, liveSameLaunchVesselPresent, out string rewindSuppressionReason))
             {
@@ -596,8 +595,9 @@ namespace Parsek
             }
 
             // Terminated after commit: the player removed the vessel this recording left in
-            // the world (Tracking Station Terminate / Delete, a VesselTerminated ledger row).
-            // Like a recovery, it is never spawned back.
+            // the world (Tracking Station Terminate / Delete, a VesselTerminated ledger row), or
+            // another flight destroyed it (a VesselDestroyed row). Like a recovery, it is never
+            // spawned back.
             if (EffectiveState.IsTerminatedByLedgerRowLive(rec))
             {
                 reason = SpawnRejectReasonText.TerminatedAfterCommit(rec.TerminalStateValue);
@@ -830,15 +830,14 @@ namespace Parsek
         /// <see cref="ParsekScenario.RewindSpawnSuppressionReasonSameRecording"/>
         /// (the rewind-target recording stripped during rewind).
         ///
-        /// The block exists so the rewound vessel cannot respawn next to a live
-        /// re-flight of the same launch (#573). It is NOT unconditional: it lifts for
-        /// a STANDALONE target (<see cref="Recording.ChainId"/> empty) when
-        /// <paramref name="liveSameLaunchVesselPresent"/> is false — i.e. the player
-        /// rewound to launch and then flew something else, so there is no re-flight to
-        /// collide with and the recorded vessel should still materialize at its
-        /// terminal. Chain targets stay blocked (a continuation tip can resurrect via
-        /// the chain-tip spawn path, which is the #573 phantom class) and any target
-        /// stays blocked while a live same-craft vessel is present (a genuine re-fly).
+        /// The block exists so the rewound ship is never in the world twice (#573). It is
+        /// NOT unconditional: it lifts for a STANDALONE target
+        /// (<see cref="Recording.ChainId"/> empty) when
+        /// <paramref name="liveSameLaunchVesselPresent"/> is false: the recorded ship itself
+        /// is not in the world, so it materializes at its terminal, also beside a relaunch of
+        /// the same craft, which is another ship. Chain targets stay blocked (a continuation
+        /// tip can resurrect via the chain-tip spawn path, which is the #573 phantom class),
+        /// and so does any target whose own ship is live.
         /// Other clearing paths remain: the explicit watch-entry lift
         /// (<see cref="ParsekScenario.TryClearSpawnSuppressionOnWatchEntry"/>) and the
         /// next rewind/revert reset. This is a query: it does not mutate the recording
@@ -857,9 +856,9 @@ namespace Parsek
                     ParsekScenario.RewindSpawnSuppressionReasonSameRecording,
                     StringComparison.Ordinal))
             {
-                // Lift for a standalone rewind target the player did not re-fly: no
-                // live same-craft vessel exists, so spawning the recorded terminal
-                // cannot duplicate a re-flight. Fall through to the normal spawn gates.
+                // Lift for a standalone rewind target whose ship is not in the world:
+                // spawning the recorded terminal cannot duplicate it. Fall through to the
+                // normal spawn gates.
                 bool standalone = string.IsNullOrEmpty(rec.ChainId);
                 if (standalone && !liveSameLaunchVesselPresent)
                     return false;
@@ -871,72 +870,74 @@ namespace Parsek
             return false;
         }
 
-        internal static void SetLiveSameCraftOverrideForTesting(Func<Recording, bool> finder)
+        internal static void SetLiveVesselsOverrideForTesting(
+            Func<IReadOnlyList<(uint pid, string guid)>> liveVessels)
         {
-            liveSameCraftOverride = finder;
+            liveVesselsOverride = liveVessels;
         }
 
-        internal static void ResetLiveSameCraftOverrideForTesting()
+        internal static void ResetLiveVesselsOverrideForTesting()
         {
-            liveSameCraftOverride = null;
+            liveVesselsOverride = null;
         }
 
         /// <summary>
-        /// True when a live, non-ghost vessel of the recording's craft is currently in the
-        /// scene. Uses the craft-baked persistentId deliberately: this is a "would a spawn
-        /// collide with a live re-flight of this craft" check, not a same-launch identity
-        /// claim, so it must also catch a relaunch of the same craft (which carries the
-        /// baked pid but a fresh launch Guid — do NOT route this through
-        /// <see cref="VesselLaunchIdentity"/>, which is guid-gated and would wrongly lift
-        /// during an active re-fly). Parsek's own map-presence ghosts are excluded via
-        /// <see cref="GhostMapPresence.IsGhostMapVessel"/>. Scene-agnostic: it scans
-        /// <c>FlightGlobals.Vessels</c>, which lists live vessels in Flight and the
-        /// Tracking Station; at the Space Center that list may be empty or null, and the
-        /// null guard then reports no live craft (the correct outcome there, since a
-        /// genuine re-flight only exists in the flight scene and can never collide at KSC).
-        /// Deliberately an uncached fresh scan (unlike <see cref="RealVesselExists"/>); it
+        /// True when the ship the recording captured is itself in the world: a live, non-ghost
+        /// vessel with the recording's craft-baked persistentId whose launch Guid does not name
+        /// another launch (<see cref="VesselLaunchIdentity.LiveGuidIsRecordedLaunchOrLinked"/>:
+        /// equal, unknown on either side, or continuing it through an identity link). The end
+        /// spawn would put a second copy of that ship beside it. A relaunch of the same craft
+        /// file carries the same persistentId (stock <c>ShipConstruction.AssembleForLaunch</c>)
+        /// and a fresh Guid: it is another ship, counted in
+        /// <paramref name="otherLaunchesOfCraft"/> and never a reason to hold the recorded one
+        /// (the timeline is append-only: a relaunch adds a flight, it replaces none; todo
+        /// DESIGN-REVIEW-2026-12-23, S12-G1). Scans <c>FlightGlobals.Vessels</c>, uncached; it
         /// runs at most once per frame because
         /// <see cref="ResolveRewindSuppressionLiveLaunchPresence"/> short-circuits before
-        /// calling it for every non-marked recording.
-        ///
-        /// <para>
-        /// RE-CONFIRMED as pid-only against the preserved-fleet world (#16 triage): now that
-        /// Re-Fly preserves unrelated vessels, a same-craft STRANGER can hold the block closed
-        /// and a standalone Rewind-to-Launch target then never materializes. That is the
-        /// accepted side, not a bug to gate away, because the live re-flight this block exists
-        /// for IS a same-craft stranger by construction — a fresh launch of the rewound craft
-        /// carries the baked pid and a NEW Guid, so a Guid gate here would lift the block during
-        /// exactly the re-fly it must hold for and resurrect the #573 duplicate. The narrower
-        /// failure (one un-materialized terminal while a same-craft vessel is loaded) is
-        /// recoverable through the watch-entry lift and the next rewind/revert reset; the
-        /// duplicate is not. The block-kept case is logged (see
-        /// <see cref="ResolveRewindSuppressionLiveLaunchPresence"/>) so it is diagnosable in
-        /// KSP.log rather than silent.
-        /// </para>
+        /// calling it for every non-marked recording. A null list reports no such ship.
         /// </summary>
-        internal static bool AnyLiveRealVesselSharesRecordedCraft(Recording rec)
+        internal static bool AnyLiveRealVesselIsRecordedShip(Recording rec, out int otherLaunchesOfCraft)
         {
-            if (rec == null)
+            otherLaunchesOfCraft = 0;
+            if (rec == null || rec.VesselPersistentId == 0)
                 return false;
-            // Consult the test seam before the pid / FlightGlobals guards so a test can
-            // assert any recording's outcome without a live Unity vessel list.
-            if (liveSameCraftOverride != null)
-                return liveSameCraftOverride(rec);
-            if (rec.VesselPersistentId == 0)
-                return false;
+            if (liveVesselsOverride == null)
+                return ScanLiveVesselsForRecordedShip(rec, ref otherLaunchesOfCraft);
+            IReadOnlyList<(uint pid, string guid)> vessels = liveVesselsOverride();
+            for (int i = 0; i < vessels.Count; i++)
+                if (vessels[i].pid == rec.VesselPersistentId
+                    && IsRecordedShipNotAnotherLaunch(rec, vessels[i].guid, ref otherLaunchesOfCraft))
+                    return true;
+            return false;
+        }
+
+        // Its own method: mono runs FlightGlobals' failing initializer when it compiles the caller.
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        private static bool ScanLiveVesselsForRecordedShip(Recording rec, ref int otherLaunchesOfCraft)
+        {
             var vessels = FlightGlobals.Vessels;
             if (vessels == null)
                 return false;
             for (int i = 0; i < vessels.Count; i++)
             {
                 Vessel v = vessels[i];
-                if (v == null)
+                if (v == null || v.persistentId != rec.VesselPersistentId)
                     continue;
                 if (GhostMapPresence.IsGhostMapVessel(v.persistentId))
                     continue;
-                if (v.persistentId == rec.VesselPersistentId)
+                if (IsRecordedShipNotAnotherLaunch(
+                        rec, v.id != Guid.Empty ? v.id.ToString("N") : null, ref otherLaunchesOfCraft))
                     return true;
             }
+            return false;
+        }
+
+        private static bool IsRecordedShipNotAnotherLaunch(
+            Recording rec, string liveGuid, ref int otherLaunchesOfCraft)
+        {
+            if (VesselLaunchIdentity.LiveGuidIsRecordedLaunchOrLinked(rec.RecordedVesselGuid, liveGuid))
+                return true;
+            otherLaunchesOfCraft++;
             return false;
         }
 
@@ -944,14 +945,15 @@ namespace Parsek
         /// Scene-agnostic resolver for whether the #573 same-recording spawn-suppression
         /// block should stay absolute for <paramref name="rec"/>. Returns true
         /// (conservative: keep blocking) for everything except a standalone
-        /// Rewind-to-Launch target with no live same-craft vessel in the scene; for that
+        /// Rewind-to-Launch target whose recorded ship is not in the world; for that
         /// case it returns false to authorize the lift in
         /// <see cref="ShouldSpawnAtRecordingEnd"/> so the recorded vessel materializes at
-        /// its terminal. The Flight, Tracking Station and Space Center spawn-at-end paths
+        /// its terminal, also while a relaunch of the same craft is flying. The Flight,
+        /// Tracking Station and Space Center spawn-at-end paths
         /// all route through this so they behave identically (the original fix was
         /// flight-only). The marker rides at most one recording, so the FlightGlobals scan
         /// runs only for that recording. Never mutates the recording; emits one
-        /// VerboseRateLimited line on a lift so it is observable in every scene's KSP.log.
+        /// VerboseRateLimited line per answer so it is observable in every scene's KSP.log.
         /// </summary>
         internal static bool ResolveRewindSuppressionLiveLaunchPresence(Recording rec)
         {
@@ -969,32 +971,28 @@ namespace Parsek
                 return true;
             }
 
-            bool present = AnyLiveRealVesselSharesRecordedCraft(rec);
+            bool present = AnyLiveRealVesselIsRecordedShip(rec, out int otherLaunchesOfCraft);
             if (!present)
             {
+                string others = otherLaunchesOfCraft.ToString(CultureInfo.InvariantCulture);
                 ParsekLog.VerboseRateLimited(
                     "Rewind",
-                    rec.RecordingId,
+                    "suppression-lifted|" + (rec.RecordingId ?? "(none)") + "|" + others,
                     $"same-recording spawn suppression lifted for standalone rewind target " +
                     $"rec={rec.RecordingId} vessel=\"{rec.VesselName}\" pid={rec.VesselPersistentId} — " +
-                    $"no live same-craft vessel present (plain Rewind-to-Launch not re-flown); " +
-                    $"recorded terminal will materialize (#573/#589)");
+                    $"the recorded ship is not in the world (otherLaunchesOfCraft={others}); " +
+                    "recorded terminal will materialize (#573/#589)");
             }
             else
             {
-                // The block stays closed. Deliberately pid-only (see
-                // AnyLiveRealVesselSharesRecordedCraft): the live same-craft vessel may be the
-                // genuine re-flight this block exists for, OR — since Re-Fly preserves the
-                // fleet — an unrelated launch of the same craft that merely reuses the baked
-                // pid. Both keep the block; this line is what makes the second case
-                // diagnosable when a player reports "my rewound vessel never came back".
                 ParsekLog.VerboseRateLimited(
                     "Rewind",
                     "suppression-held|" + (rec.RecordingId ?? "(none)"),
                     $"same-recording spawn suppression HELD for standalone rewind target " +
                     $"rec={rec.RecordingId} vessel=\"{rec.VesselName}\" pid={rec.VesselPersistentId} — " +
-                    "a live vessel shares this craft's persistentId (re-flight, or a preserved " +
-                    "same-craft launch); recorded terminal stays unspawned (#573)",
+                    $"a live vessel is this recording's own ship (same number, " +
+                    $"recordedGuid={rec.RecordedVesselGuid ?? "(none)"} not another launch); " +
+                    "recorded terminal stays unspawned so the ship is never there twice (#573)",
                     5.0);
             }
             return present;
@@ -1005,7 +1003,7 @@ namespace Parsek
         /// recording has not ended yet, it would spawn at its end, and no ghost chain
         /// suppresses it. The #573 rewind lift is resolved the same way as the playback
         /// spawn (<see cref="ResolveRewindSuppressionLiveLaunchPresence"/>), so a standalone
-        /// Rewind-to-Launch target the player did not re-fly is listed, not only spawned
+        /// Rewind-to-Launch target whose ship is not in the world is listed, not only spawned
         /// once its ghost runs out. Debris (<see cref="Recording.IsDebris"/>, no controller
         /// part) is never listed: the window is for controllable vessels only (owner,
         /// 2026-12-05, DEBRIS-APPEAR-NO-TOAST); debris still spawns at its end as before.
@@ -1025,6 +1023,9 @@ namespace Parsek
                 rec, isActiveChainMember: false, treeContext: null,
                 ResolveRewindSuppressionLiveLaunchPresence(rec));
             if (!needsSpawn)
+                return false;
+            // Held for missing parts (VesselSpawner.TryHoldEndSpawnForMissingParts): same reason.
+            if (RewindInvoker.PartLoaderPrecondition.TryFindMissingParts(rec.VesselSnapshot, out _))
                 return false;
             var (suppressed, _) = ShouldSuppressSpawnForChain(chains, rec);
             return !suppressed;

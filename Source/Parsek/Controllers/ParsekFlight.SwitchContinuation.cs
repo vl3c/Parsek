@@ -54,6 +54,9 @@ namespace Parsek
         internal void OnVesselSwitchingToUnloaded(Vessel from, Vessel to)
         {
             GhostMapPresence.RemoveAllGhostVesselsBeforeFarSwitch(to);
+            // As there: a switch to a ghost is refused elsewhere, and none dies under stock's feet.
+            if (to != null && !GhostMapPresence.IsGhostMapVessel(to.persistentId))
+                rivalLane?.ClearMapForFarSwitch();
         }
 
         /// <summary>
@@ -125,6 +128,9 @@ namespace Parsek
             // A piece that came off a background vessel less than a coalescing window ago is
             // not a background member yet: emit its window so the switch finds its recording.
             backgroundRecorder?.EmitSeparationWindowHoldingChild(newVessel.persistentId, "switch-to-held-piece");
+            // Stock moves the focus onto the merged ship in the same call as the dock: its
+            // recording is the one the dock starts.
+            backgroundRecorder?.CompletePendingMemberDocks("vessel-switch");
 
             string freshStartParentRecordingId = activeTree != null
                 ? activeTree.ActiveRecordingId

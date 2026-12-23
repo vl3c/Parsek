@@ -52,6 +52,8 @@ namespace Parsek.Tests
             GroupHierarchyStore.ResetForTesting();
             ParsekScenario.ResetInstanceForTesting();
             EffectiveState.ResetCachesForTesting();
+            GameStateStore.ResetForTesting();
+            FactCapture.ArmForLoadedSave(false, "test");
         }
 
         // ------------------------------------------------------------------ a small model
@@ -162,6 +164,68 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "later", "new" }, read.Recordings.Keys.OrderBy(k => k, StringComparer.Ordinal));
             // The root is not shared: the first flight that is takes its place, or the reader drops the tree.
             Assert.Equal("new", read.RootRecordingId);
+        }
+
+        /// <summary>Both dates of a milestone reached again by an earlier flight after a rewind, and no row that is out of effect.</summary>
+        [Fact]
+        public void TheDates_AreTheOnceEverMilestonesInEffect()
+        {
+            AddTree("t1", Rec("a"));
+            Func<string, double, string, GameAction> reach = (id, ut, flight) => new GameAction
+                { Type = GameActionType.MilestoneAchievement, ActionId = id + ut, MilestoneId = id, UT = ut, RecordingId = flight };
+            GameAction later = reach("Mun/Landing", 900, "a"), withoutParsek = reach("Mun/Flyby", 15, null), gone = reach("Mun/Orbit", 700, "a");
+            later.Effective = false;
+            withoutParsek.TakeoverId = "takeover";
+            Ledger.AddActions(new[] { later, reach("Mun/Landing", 300, "b"), withoutParsek, gone, reach("RecordsSpeed", 11, "a"),
+                new GameAction { Type = GameActionType.FundsEarning, ActionId = "f", UT = 12, RecordingId = "a" } });
+            ParsekScenario scenario = Scenario(null);
+            scenario.LedgerTombstones.Add(new LedgerTombstone { TombstoneId = "x", ActionId = gone.ActionId });
+            scenario.BumpTombstoneStateVersion();
+            Assert.Equal(new[] { "Mun/Flyby 15  True", "Mun/Landing 300 b False", "Mun/Landing 900 a False" },
+                Snapshot().Milestones.Select(m => m.MilestoneId + " " + m.UT + " " + m.RecordingId + " " + m.NeverShown).OrderBy(x => x, StringComparer.Ordinal));
+        }
+
+        /// <summary>
+        /// A discarded flight's milestone stays in the ledger, because KSP paid it, and names no flight. The
+        /// flight that was under way at that date did not reach it, so it may not prove it.
+        /// </summary>
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        [InlineData(false, false)]
+        public void AMilestoneOfADiscardedFlight_IsNotTheOneOfAFlightThatCoversIt(bool race, bool retired)
+        {
+            FactCapture.ArmForLoadedSave(race, "test");
+            AddTree("t1", Rec("x", 10, 800));
+            if (retired)
+            {
+                Ledger.AddAction(new GameAction { Type = GameActionType.MilestoneAchievement, MilestoneId = "Mun/Landing", UT = 300, RecordingId = "y" });
+                Ledger.ClearRecordingTagForRecording("y");
+            }
+            else
+            {
+                var landing = new GameStateEvent { ut = 300, eventType = GameStateEventType.MilestoneAchieved, key = "Mun/Landing",
+                    detail = GameStateRecorder.BuildMilestoneDetail(1, 1, 1), recordingId = "y" };
+                GameStateStore.AddEvent(ref landing);
+                LedgerOrchestrator.PreserveIrreversibleLiveGameplayOnDiscard(new HashSet<string> { "y" }, "test");
+            }
+            var saved = new ConfigNode();
+            Ledger.Actions.Single().SerializeInto(saved);
+            Assert.Equal(race ? "True" : null, saved.GetNode("GAME_ACTION").GetValue("flightGone"));
+            StandingMilestone date = Assert.Single(MilestoneTable.Build(Snapshot(), new List<StandingMilestone>(), new Dictionary<string, int>(), 1).Rows);
+            Assert.Equal(race ? "" : "x", date.RecordingId);
+        }
+
+        /// <summary>A kind of a newer Parsek is kept by its number, so it marks the flight there and here.</summary>
+        [Fact]
+        public void TheToolsOfAFlight_AreSharedByTheirNames()
+        {
+            Recording flown = Rec("a");
+            flown.ToolUses = new List<ToolUse> { new ToolUse { Kind = ToolKind.CheatOption, Detail = "InfinitePropellant", FirstUT = 12.5 },
+                new ToolUse { Kind = (ToolKind)77, Detail = "", FirstUT = 13 } };
+            AddTree("t1", flown, Rec("b"));
+            Assert.Equal(new[] { "a: CheatOption InfinitePropellant 12.5, 77 - 13", "b: " }, Snapshot().Recordings.Select(
+                r => r.Id + ": " + string.Join(", ", r.Tools.Select(t => t.MarkKind + " " + (t.Detail ?? "-") + " " + t.UT.ToString(CultureInfo.InvariantCulture)))));
         }
 
         [Fact]

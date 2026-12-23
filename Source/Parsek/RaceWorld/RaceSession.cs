@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
@@ -23,6 +24,7 @@ namespace Parsek
 
         internal const string ReasonOtherRace = "other-race";
         internal const string ReasonOtherPlayer = "other-player";
+        internal const string ReasonOtherDifficulty = "other-difficulty";
 
         /// <summary>The attached session, or null. Written by <see cref="Attach"/> and <see cref="Detach"/> only.</summary>
         internal static RaceSession Current { get; private set; }
@@ -52,9 +54,24 @@ namespace Parsek
         /// </summary>
         internal string FolderSeen { get; private set; }
 
+        /// <summary>
+        /// How this install's tech tree and parts differ from the race's: what the player accepted to
+        /// play with, since no other game with a difference starts. Asked of the install in every process,
+        /// so no save holds it.
+        /// </summary>
+        internal RaceContentDiff ContentDiff => ContentProbe.DiffFor(Link, EntryPurchaseBypassed());
+
+        // A race's settings are its creator's, but the save's own are what this game goes by.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool EntryPurchaseBypassed()
+        {
+            return HighLogic.CurrentGame.Parameters.Difficulty.BypassEntryPurchaseAfterResearch;
+        }
+
         /// <summary>Set once, by <see cref="Open"/>.</summary>
         internal RaceLooks Looks { get; private set; }
 
+        private readonly UncountedPartsWarning partsWarning;
         private readonly IRaceFolder folder;
 
         /// <summary>The way to the shared folder; null when there is none to go to. Touches no file.</summary>
@@ -70,10 +87,11 @@ namespace Parsek
         /// <param name="transport">Null: nothing leaves this PC.</param>
         /// <param name="memory">Of this save and player.</param>
         /// <param name="knownBodies"><see cref="SyncInputs.KnownBodies"/>.</param>
+        /// <param name="game"><see cref="SyncInputs.Game"/>.</param>
         /// <param name="inFlight">The scene is a flight.</param>
         /// <param name="loadedSave"><see cref="SyncInputs.LoadedSave"/>.</param>
         internal void StartSync(IPublicStateSource source, IRaceTransport transport, SyncMemory memory, ICollection<string> knownBodies,
-            bool inFlight, bool loadedSave)
+            StandingGame game, bool inFlight, bool loadedSave)
         {
             Sync.OnSessionStart(source, new RaceClock(), transport, new SyncInputs
             {
@@ -85,6 +103,7 @@ namespace Parsek
                 Race = Manifest,
                 KnownBodies = knownBodies,
                 Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot },
+                Game = game,
                 LastStandingDigest = Local?.LastStandingDigest,
                 Told = RaceTold.Read(Local?.Told),
                 Memory = memory,
@@ -95,8 +114,9 @@ namespace Parsek
         {
             Link = link;
             this.folder = folder;
-            Runtime = new RaceRuntime(this);
+            Runtime = new RaceRuntime(this, folder);
             Sync = new RaceSyncDriver(folder);
+            partsWarning = new UncountedPartsWarning(link, () => ContentDiff);
 
             RaceLocal local = null;
             RaceManifest manifest = null;
@@ -185,14 +205,17 @@ namespace Parsek
         internal void Attach()
         {
             Current?.Looks.Stop();
+            Current?.partsWarning.Stop();
             Current = this;
             Looks.Start();
+            partsWarning.Start();
         }
 
         /// <summary>Drops this session if it is still the attached one; a later one stays.</summary>
         internal void Detach()
         {
             Looks.Stop();
+            partsWarning.Stop();
             if (Current == this)
                 Current = null;
         }
@@ -209,6 +232,23 @@ namespace Parsek
         {
             if (reason != null)
                 ParsekLog.Info(Tag, "Session: " + what + " not used, reason=" + reason);
+        }
+
+        /// <summary>
+        /// The difficulty settings the race was created with, from the local copy of <c>race.cfg</c>. Null
+        /// with a reason when it does not read or is not what the race mark stands for: an edited copy must
+        /// not unlock a setting. Needs no open session, so it answers while Parsek is inert too.
+        /// </summary>
+        internal static ConfigNode ReadDifficulty(RaceLink link, IRaceFolder folder, out string reason)
+        {
+            ConfigNode node;
+            RaceManifest race;
+            if (!TryReadNode(folder, RaceManifestCodec.RaceFileName, out node, out reason)
+                || !RaceManifestCodec.TryReadRace(node, out race, out reason))
+                return null;
+            reason = race.RaceId != link.RaceId ? ReasonOtherRace
+                : RaceDifficulty.Digest(race.Difficulty) != link.DifficultyDigest ? ReasonOtherDifficulty : null;
+            return reason == null ? race.Difficulty : null;
         }
     }
 }

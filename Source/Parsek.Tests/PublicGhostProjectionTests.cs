@@ -176,6 +176,13 @@ namespace Parsek.Tests
 
         private const string Part = "PART\n{\nname = mk1pod\n}";
 
+        private ConfigNode Craft(string shared)
+        {
+            string path = Path.Combine(temp, "shared.txt");
+            File.WriteAllText(path, shared);
+            return FixtureCorpus.LoadTextNode(path).GetNode("SNAPSHOT_SIDECAR").GetNode("VESSEL");
+        }
+
         private PublicGhostJob Job(string id, bool fromVessel, ConfigNode snapshot)
         {
             string path = Path.Combine(temp, "Parsek", "Recordings", id + (fromVessel ? "_vessel.craft" : "_ghost.craft"));
@@ -232,6 +239,72 @@ namespace Parsek.Tests
                 sharedPart.GetNodes("MODULE").Select(m => m.GetValue("name")));
             ConfigNode lamp = sharedPart.GetNodes("MODULE").Last(m => m.GetValue("name") == "ModuleLight");
             Assert.Equal("True 0.5", lamp.GetValue("isOn") + " " + lamp.GetValue("lightR"));
+        }
+
+        /// <summary>A kerbal's packs are drawn by the parts he carries; what a craft carries is its own business.</summary>
+        [Fact]
+        public void AKerbalsPacksComeOut_AndACraftsCargoDoesNot()
+        {
+            const string inventory = "MODULE\n{\nname = ModuleInventoryPart\nSTOREDPARTS\n{\nSTOREDPART\n{\nslotIndex = 0\n"
+                + "partName = evaJetpack\nquantity = 1\nPART\n{\nname = evaJetpack\ncrew = secret\n}\n}\n"
+                + "STOREDPART\n{\npartName = evaChute\n}\n}\n}\n}\n";
+            string reason;
+            string shared = Project(Snapshot("PART\n{\nname = kerbalEVA\ncrew = secret\n" + inventory
+                + "PART\n{\nname = cargoContainer\n" + inventory), out reason);
+            Assert.Null(reason);
+            Assert.DoesNotContain("secret", shared);
+            ConfigNode[] parts = Craft(shared).GetNodes("PART");
+            Assert.Equal(new[] { "evaJetpack", "evaChute" }, GhostVisualBuilder.ReadEvaStoredPartNames(parts[0]));
+            Assert.Empty(GhostVisualBuilder.ReadEvaStoredPartNames(parts[1]));
+        }
+
+        /// <summary>An Infernal Robotics joint and a resized part of it stand for a rival as at home.</summary>
+        [Fact]
+        public void AnInfernalRoboticsJoint_ReadsTheSame()
+        {
+            string reason;
+            string shared = Project(Snapshot("PART\n{\nname = IR.Rotatron\nMODULE\n{\nname = ModuleIRServo_v3\nswap = True\n"
+                + "commandedPosition = 12.5\ncorrection_0 = 3\ncorrection_1 = -4\nservoName = secret\n}\n"
+                + "MODULE\n{\nname = ModuleIRVariant\ncurrentFactor = 1.5\n}\n}\n"), out reason);
+            Assert.Null(reason);
+            Assert.DoesNotContain("secret", shared);
+            ConfigNode part = Craft(shared).GetNodes("PART")[0];
+            InfernalRoboticsServoState joint;
+            Assert.True(InfernalRoboticsServo.TryReadSaved(part.GetNodes("MODULE")[0], out joint));
+            Assert.Equal(-19.5f, joint.JointValue);
+            Assert.Equal(1.5f, GhostPartScale.Resolve(part).Factor);
+        }
+
+        /// <summary>The choices the part packs save stand for a rival as at home: a look's choice left out
+        /// would show the config's own.</summary>
+        [Fact]
+        public void ThePartPacksChoices_ReadTheSame()
+        {
+            string reason;
+            string shared = Project(Snapshot("PART\n{\nname = pack\n"
+                + "MODULE\n{\nname = FSmeshSwitch\nselectedObject = 2\nother = secret\n}\n"
+                + "MODULE\n{\nname = InterstellarTextureSwitch2\nselectedTexture = 1\n}\n"
+                + "MODULE\n{\nname = ModuleBdbSymmetricalPart\nisSideA = False\n}\n"
+                + "MODULE\n{\nname = " + GhostMeshSwitches.TundraSoot + "\nselectedIndex = 3\ntoggleSoot = True\nFlag1Active = True\n"
+                + "Flag1TexturePath = Tundra/logo\nFlagNote = secret\n}\n"
+                + "MODULE\n{\nname = ModuleSimpleAdjustableFairing\ndeployed = True\nnumSegments = 4\n}\n"
+                + "MODULE\n{\nname = FSpropellerTweak\nbladeNumber = 5\nbladeLengthSlider = 1.5\nengineLengthSlider = 0.5\n}\n"
+                + "MODULE\n{\nname = ModuleKPBSModelSwitch\nnumModel = 2\n}\n"
+                + "MODULE\n{\nname = ModuleKPBSMeshToggle\ntransformsVisible = False\n}\n"
+                + "MODULE\n{\nname = FSanimateManually\ninvertMotion = True\n}\n"
+                + "MODULE\n{\nname = FSengine\nEngineIgnited = True\nflameout = True\n}\n"
+                + "MODULE\n{\nname = ModuleBdbJettison\nisJettisoned = True\nparsekPanelKept = True\n}\n}\n"), out reason);
+            Assert.Null(reason);
+            Assert.DoesNotContain("secret", shared);
+            foreach (string kept in new[]
+            {
+                "selectedObject = 2", "selectedTexture = 1", "isSideA = False", "selectedIndex = 3", "toggleSoot = True",
+                "Flag1Active = True", "Flag1TexturePath = Tundra/logo", "deployed = True", "numSegments = 4",
+                "bladeNumber = 5", "bladeLengthSlider = 1.5", "engineLengthSlider = 0.5", "invertMotion = True",
+                "numModel = 2", "transformsVisible = False",
+                "EngineIgnited = True", "flameout = True", "isJettisoned = True", "parsekPanelKept = True",
+            })
+                Assert.Contains("\t" + kept + "\n", shared);
         }
 
         /// <summary>
@@ -340,6 +413,90 @@ namespace Parsek.Tests
             }
             Assert.Equal(KeptInFixtures, string.Join("\n", kept.Select(m => m.Key + " " + string.Join(" ", m.Value))));
             Assert.Equal(string.Join(" ", NamedButCut.Keys.OrderBy(k => k, StringComparer.Ordinal)), string.Join(" ", cutButNamed));
+        }
+
+        /// <summary>Files of the ghost's sources that read other things than a craft: Waterfall's templates,
+        /// the replay state kept in the save.</summary>
+        private static readonly string[] NoCraftRead =
+            { "Waterfall", "RemovedReplayFlags", "PlaybackScopeTracker", "GhostRenderTrace", "GhostMapVessels", "VesselGhoster" };
+
+        // How the ghost's sources call what they read a saved craft from. The second row are names that also
+        // stand for a part's config, so what is read from the config through them is listed below.
+        private const string CraftVariables = @"(?:\w*[sS]nap\w*|saved\w*|partNode|partNodes|partData|stored|moduleValues|canopy|canopies|inventory|resource\w*"
+            + "|module|modules|moduleNode|moduleNodes|node|nodes|engineModuleNode|fairingModule|variantModule|n|m)";
+
+        /// <summary>
+        /// Read from a part's config, or not for the ghost's look. A new name goes here only when no saved craft
+        /// has it; else it goes into <see cref="PublicGhostProjection"/>'s list, or a rival's craft shows the
+        /// part's first look where the owner chose another. The one exception is <c>crew</c>, a kerbal's name: a
+        /// rival kerbal's chute pack shows as if the kerbal may use it.
+        /// </summary>
+        private static readonly string[] NotOfASavedCraft = (
+            "BaseTransformName CANOPY_MODEL CANOPY_TEXTURE CAP CASE_TEXTURE CModuleLinkedMesh COLOR CONE "
+            + "CONSTRAINLOOKFX DATA DangerousFuel ExtenderMax ExtenderMin ExtenderTransformName FLOAT FeetPointOutwards "
+            + "FootTransformName IDENTIFIER PARAMETERS ResourceName SUBTYPE SafeFuel ScalarModuleID TEXTURE WALL "
+            + "WALL_BASE allowInvert alphaCurve alphaOnly animRate animationExponent animationName axis baseTransform "
+            + "blueColor blueCurve blurredRotorName blurredRotorRPM brakeDeployInvert count crew ctrlSurfaceRange "
+            + "deployAltitude deploymentAlt diameter displaceVelocity duplicatedBlades emission enabled energy "
+            + "excludedRenderer fixedMesh fuelModuleID greenColor greenCurve includedRenderer isLocal maskTransform "
+            + "materialsNames maximumRatio moduleActive moversName movingMesh numSlices positionOffset propellerName "
+            + "redColor redCurve resourceName responseSpeed rootOffset rotationOffset rotatorsName rotorDiscFadeInStart "
+            + "rotorDiscName rotorDiscSpeed rotorRPM rotorRotationAxis rotorTransformName runningEffectName scale "
+            + "scaleOffset segmentLength shaderProperty sit snapshot speed standardBladesName stretchAxis "
+            + "stretchTextures targetName targetObject templateName textureURL toggleInFlight transform transformName "
+            + "transformNames types useMaterialsList useRate useRotorDiscSwap wasteModuleID").Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+
+        /// <summary>
+        /// The fixtures hold no part pack, so <see cref="EveryModuleKeyOfTheFixtures_IsKeptOrCutOnPurpose"/>
+        /// cannot see a key that only a pack saves. This one reads the sources: every name asked of a node that
+        /// can be a saved craft's is shared or listed above. It does not see a name kept in an array or a table row
+        /// (<see cref="TheFieldsOfAModModule_ComeFromItsTable"/> has the mod modules' table).
+        /// </summary>
+        [Fact]
+        public void EveryNameTheGhostReadsFromACraft_IsSharedOrListed()
+        {
+            string source = Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek");
+            string Code(string file) => Regex.Replace(SourceTextCache.ReadAllText(file), "//[^\n]*", "");
+            string[] recording = Directory.GetFiles(Path.Combine(source, "Recording"), "*.cs");
+            string[] ghost = Directory.GetFiles(Path.Combine(source, "Ghost"), "*.cs");
+            var constants = ghost.Concat(recording)
+                .SelectMany(f => Regex.Matches(Code(f), "const string (\\w+)\\s*=\\s*\"(\\w+)\"").Cast<Match>())
+                .ToLookup(m => m.Groups[1].Value, m => m.Groups[2].Value);
+
+            const string name = "(?:\"(?<key>\\w+)\"|(?:\\w+\\.)*(?<constant>[A-Z]\\w*(?:Key|Name|Field)))";
+            string variable = "(?<![\\w.])" + CraftVariables + "(?:\\[\\w+\\])?";
+            var reads = new[]
+            {
+                // saved?.GetValue("key")
+                new Regex(variable + "\\??\\s*\\.\\s*(?:GetValues?|HasValue|GetNodes?|HasNode)\\(\\s*" + name),
+                // ReadFloat(saved, "key"), Number(config, saved, "key"), ReadPersistedBool(saved, config, "key") and
+                // ReadIndex("key", config, saved), but not FindModuleNode(partNode, "ModuleX")
+                new Regex("\\b(?!Add|Set|\\w*Log|\\w*Module)[A-Z]\\w*\\(\\s*(?:\\w+\\s*,\\s*)?" + variable + "(?:\\s*,\\s*\\w+)*\\s*,\\s*" + name + "\\s*[,)]"),
+                new Regex("\\b(?!Add|Set|\\w*Log|\\w*Module)[A-Z]\\w*\\(\\s*" + name + "(?:\\s*,\\s*\\w+)*\\s*,\\s*" + variable + "\\s*[,)]"),
+            };
+            var asked = new SortedSet<string>(StringComparer.Ordinal);
+            foreach (string file in ghost.Where(f => !NoCraftRead.Any(n => Path.GetFileName(f).StartsWith(n, StringComparison.Ordinal)))
+                .Concat(recording.Where(f => Regex.IsMatch(Path.GetFileName(f), "^(PartStateSeeder|ParachuteProto|InfernalRobotics)"))))
+                foreach (Match read in reads.SelectMany(r => r.Matches(Code(file)).Cast<Match>()))
+                    asked.UnionWith(read.Groups["key"].Success ? new[] { read.Groups["key"].Value } : constants[read.Groups["constant"].Value]);
+            Assert.Contains("selectedObject", asked);
+
+            var shared = new HashSet<string>(StringComparer.Ordinal);
+            void Collect(PublicGhostProjection.PublicKeys keys)
+            {
+                shared.UnionWith(keys.Values);
+                foreach (KeyValuePair<string, PublicGhostProjection.PublicKeys> node in keys.Nodes)
+                {
+                    shared.Add(node.Key);
+                    Collect(node.Value);
+                }
+            }
+            Collect(PublicGhostProjection.Vessel);
+            asked.ExceptWith(shared);
+            string undecided = string.Join(" ", asked.Except(NotOfASavedCraft));
+            Assert.True(undecided == "", "Read by the ghost, neither shared nor listed: " + undecided);
+            string gone = string.Join(" ", NotOfASavedCraft.Except(asked));
+            Assert.True(gone == "", "Listed and no longer read, or shared now: " + gone);
         }
 
         /// <summary>The readers of the ghost's first state see the same craft in both.</summary>

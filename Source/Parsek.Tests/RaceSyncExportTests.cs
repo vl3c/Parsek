@@ -25,6 +25,7 @@ namespace Parsek.Tests
         private readonly FakePublicState.Flight a = new FakePublicState.Flight { Id = "a" };
         private readonly FakePublicState.Flight b = new FakePublicState.Flight { Id = "b", Tree = "t2" };
         private StandingLook look = new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 2 };
+        private StandingGame game;
         private int raceFormat = 1;
         private RaceManifest race;
         private SyncMemory memory;
@@ -68,7 +69,7 @@ namespace Parsek.Tests
             var driver = new RaceSyncDriver(folder);
             driver.OnSessionStart(source, clock, null, new SyncInputs
             {
-                PlayerId = Me, RaceFormat = raceFormat, Race = race, Look = look, Memory = memory, LastStandingDigest = local?.LastStandingDigest,
+                PlayerId = Me, RaceFormat = raceFormat, Race = race, Look = look, Game = game, Memory = memory, LastStandingDigest = local?.LastStandingDigest,
             });
             return driver;
         }
@@ -582,6 +583,168 @@ namespace Parsek.Tests
             StartGame();
             Session();
             Assert.Equal(Encoding.UTF8.GetString(folder.Files["own/standings/000001.pstd"]), Encoding.UTF8.GetString(odd));
+        }
+
+        // ------------------------------------------------------------------ the dates
+
+        private void Reach(string id, double ut, string flight = "")
+        {
+            source.Milestones.Add(new PublicMilestone { MilestoneId = id, UT = ut, RecordingId = flight });
+        }
+
+        private string Dates()
+        {
+            return string.Join(" ", Newest().Milestones.Select(m => m.MilestoneId + "@" + m.UT + ":" + m.RecordingId + "/" + m.Since));
+        }
+
+        [Fact]
+        public void ADate_IsSharedOnce_AndKeepsItsNumberWhileAnOlderSaveIsOpen()
+        {
+            Session();
+            Reach("Mun/Landing", 50, "a");
+            Session();
+            Assert.Equal("Mun/Landing@50:a/2", Dates());
+            Assert.Contains(logLines, l => l.Contains(" milestones=1 withoutFlight=0 leftOut=0"));
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+
+            // A save of before the landing, then of before the flight.
+            PublicMilestone[] all = source.Milestones.ToArray();
+            source.Milestones.Clear();
+            Session();
+            Assert.Equal("", Dates());
+            source.Flights.Remove(a);
+            Session();
+            Assert.Equal(4, Newest().Seq);
+            StartGame();
+            source.Flights.Add(a);
+            source.Milestones.AddRange(all);
+            Reach("Mun/Orbit", 40, "a");
+            Session();
+            Assert.Equal("Mun/Landing@50:a/2 Mun/Orbit@40:a/5", Dates());
+        }
+
+        [Fact]
+        public void ADateThatComesWithItsFlight_IsAsOldAsTheFlight()
+        {
+            SessionAt(At(19, 0));
+            source.Flights.Add(b);
+            source.Held["t2"] = "files-dirty";
+            Reach("Mun/Landing", 50, "b");
+            SessionAt(At(19, 58));
+            source.Held.Clear();
+            Assert.Equal(At(19, 58), SessionAt(At(20, 3)).ExportedRealTime);
+            Assert.Equal("Mun/Landing@50:b/2", Dates());
+
+        }
+
+        /// <summary>A share is never dated before something it holds.</summary>
+        [Fact]
+        public void ADateOfAFlightThatWasThere_HasTheTimeItWasSeen()
+        {
+            SessionAt(At(18, 0));
+            source.Flights.Add(b);
+            source.Held["t2"] = "files-dirty";
+            SessionAt(At(19, 58));
+            source.Held.Clear();
+            Reach("Mun/Orbit", 40, "a");
+            Assert.Equal(At(20, 3), SessionAt(At(20, 3)).ExportedRealTime);
+        }
+
+        [Fact]
+        public void DatesThatWereAwayWithTheirMission_DateNothing()
+        {
+            Reach("Mun/Orbit", 40, "a");
+            SessionAt(At(18, 0));
+            source.Held["t1"] = "files-dirty";
+            SessionAt(At(19, 0));
+            source.Held.Clear();
+            Reach("Mun/Landing", 50, "a");
+            Assert.Equal(At(20, 3), SessionAt(At(20, 3)).ExportedRealTime);
+        }
+
+        [Theory]
+        [InlineData("files-dirty")]
+        [InlineData("inert")]
+        [InlineData("not-merged")]
+        public void DatesOfAMissionThatStaysAsItWas_StayWithTheirNumbers(string reason)
+        {
+            source.Flights.Add(b);
+            Reach("Mun/Orbit", 40, "a");
+            Session();
+            source.Held["t1"] = reason;
+            Reach("Mun/Flyby", 30, "b");
+            Session();
+            Assert.Equal("Mun/Flyby@30:b/2 Mun/Orbit@40:a/1", Dates());
+            Assert.Contains(logLines, l => l.Contains("carried trees=1 reasons=" + reason));
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+            source.Held.Clear();
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+        }
+
+        [Fact]
+        public void TheBoard_HasThePlayersOwnDates()
+        {
+            race = new RaceManifest { LadderId = RaceFormat.LadderStandard1 };
+            Reach("Mun/Landing", 50, "a");
+            Reach("Mun/Flyby", 500);
+            RaceSyncDriver driver = Begin();
+            while (driver.Step()) { }
+            Assert.Equal(1, driver.Board.HeldCounts[0]);
+        }
+
+        // --- the tools ---
+
+        [Fact]
+        public void ATool_IsSharedWithItsFlight_AndOneNotedLaterIsAChangeOfItsOwn()
+        {
+            SessionAt(At(18, 0));
+            source.Flights.Add(b);
+            source.Held["t2"] = "files-dirty";
+            SessionAt(At(19, 58));
+            source.Held.Clear();
+            a.Tools = new[] { new StandingMark { MarkKind = "CheatOption", Detail = "InfinitePropellant", UT = 30.25 } };
+            Standing shared = SessionAt(At(20, 3));
+            Assert.Equal(At(20, 3), shared.ExportedRealTime);
+            Assert.Equal(a.Tools, shared.Recordings.Single(r => r.Id == a.Id).Tools);
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+        }
+
+        // --- what the game runs with ---
+
+        [Fact]
+        public void TheModsAndTheDifficulty_AreShared_AndAChangeOfEitherIsShared()
+        {
+            ConfigNode difficulty = new ConfigNode("DIFFICULTY"), mods = Race.RaceDisclosureTests.Mods("FAR 0.16", "Parsek 1.1.0");
+            difficulty.AddValue("ReentryHeatScale", "0.9");
+            game = new StandingGame { Mods = mods, Difficulty = difficulty };
+            SessionAt(At(18, 0));
+            Assert.Contains(logLines, l => l.Contains(" mods=2"));
+            Assert.Equal(mods.ToString(), Newest().Game.Mods.ToString());
+            Assert.Equal(difficulty.ToString(), Newest().Game.Difficulty.ToString());
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+
+            // Held flights of an hour before give the standing no earlier time than the change has.
+            source.Flights.Add(b);
+            source.Held["t2"] = "files-dirty";
+            SessionAt(At(19, 0));
+            source.Held.Clear();
+            game.Difficulty = difficulty.CreateCopy();
+            game.Difficulty.SetValue("ReentryHeatScale", "0.5");
+            Standing changed = SessionAt(At(20, 0));
+            Assert.Equal(At(20, 0), changed.ExportedRealTime);
+            Assert.Equal("0.5", changed.Game.Difficulty.GetValue("ReentryHeatScale"));
+            source.Flights.Add(new FakePublicState.Flight { Id = "c", Tree = "t3" });
+            source.Held["t3"] = "files-dirty";
+            SessionAt(At(20, 1));
+            source.Held.Clear();
+            game.Mods = Race.RaceDisclosureTests.Mods("Parsek 1.1.0");
+            Assert.Equal(At(20, 5), SessionAt(At(20, 5)).ExportedRealTime);
+            Assert.Single(Newest().Game.Mods.GetNodes("MOD"));
         }
 
         // --- the board ---

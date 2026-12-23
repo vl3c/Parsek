@@ -17,7 +17,9 @@ namespace Parsek
 
             reading.RadiusMeters = world.Radius;
             reading.RotationSeconds = world.rotationPeriod;
-            reading.GravParameter = world.gravParameter;
+            // As stock makes gravParameter of them in CBUpdate (decompiled KSP 1.12.5). Its own value is still
+            // the one of a Hack Gravity just put back, until the planets move on.
+            reading.GravParameter = world.Radius * world.Radius * (world.GeeASL * PhysicsGlobals.GravitationalAcceleration);
             PQSCity center = FindCity(sphere);
             if (center != null)
             {

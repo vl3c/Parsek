@@ -487,6 +487,18 @@ Common to every spike task below:
 - **Registers:** report folder only.
 - **Size:** M. **Depends on:** S0 (both instances). **PC:** yes.
 - **Risk:** low; looks are cosmetic and every failure has a working fallback.
+- **Result (2026-12-23, branch `mp/spike-s3`, never merged):**
+  - All four suits show outside, on ghosts and in the Astronaut Complex; texture sets load. Colors were
+    chosen by hand (design 7.4): sampling a suit's texture finds its trim, not what a player sees.
+  - A suit whose expansion is missing loads as the base suit, the same every time; stock writes that back
+    with the old suit name kept. The kerbal parts of the missing expansions are listed but never set
+    up, which broke the ghost builder (fixed with R5-08).
+  - The dresser's texture swap takes 0.03 ms per kerbal, leaves the shared materials alone and leaks none.
+  - Stand-ins without the expansions: stock's orange base suit reads as the Future look, front and back.
+    Its blue one is clearly blue from behind (large blue helmet panels), but from the front a white
+    suit with blue stripes. The pale blue one is taken for white.
+  - Inside the cabin and on the portraits stock's suits do not match the outside, expansions or not: the
+    Vintage kerbal has orange sleeves there, the Future one a white-gray suit.
 
 ### S4a Probe: where the KSC is and what reads it
 
@@ -1015,6 +1027,9 @@ difficulty panel is up, and step (g) proves the skin copy the Space Race window 
   `Standing.DebugCompletions`), and R6-01 drops those rows from the board and gives the
   player the `DebugCompleted` mark. A completion S9 cannot observe is listed as out of
   reach in design 7.12.
+- **The physics screen needs no event:** R1-20 reads the 43 numbers of `RaceWorldValues.Settings` at every
+  load, and R3E-09 can read them again at record start and record end. Nothing in stock play writes them,
+  so a difference is the debug menu (or a mod).
 - **Change:** `Source/Parsek/InGameTests/Spikes/S9/SpikeS9Cheats.cs`: hand-applied postfixes, one
   log line each (`[Spike.S9] observed: <entry> args=...`), on `ResearchAndDevelopment.
   CheatTechnology`, `CheatAddScience`, `ScenarioUpgradeableFacilities.CheatFacilities`,
@@ -1143,6 +1158,23 @@ difficulty panel is up, and step (g) proves the skin copy the Space Race window 
 - **Proof:** report.
 - **Registers:** report folder only.
 - **Size:** S. **Depends on:** S0. **PC:** yes. **Risk:** low.
+- **Result (2026-12-23, branch `mp/spike-s11`, never merged):** copies of a 73-part Kerbal X 80 m apart beside the
+  player, 600 frames a step, 1280x720 at the lowest quality preset, Ryzen 7 9800X3D and RTX 5080. One or two
+  other games ran meanwhile (the two empty steps read 2.4 and 4.5 ms).
+
+  | Ghosts | Frame in flight, ms (mean / p99) | Frame in the map | Parsek's own step |
+  | --- | --- | --- | --- |
+  | 0 | 2.4 / 4.9 | 3.3 | 0.0 |
+  | 8 | 5.3 / 10.1 | 6.2 | 2.1 |
+  | 16 | 9.8 / 16.6 | 11.0 | 4.8 |
+  | 32 | 21.2 / 30.3 | 20.1 | 12.6 |
+  | 64 | 42.9 / 54.9 | 41.2 | 28.1 |
+
+  - About 0.6 ms a ghost, the map no cheaper than the flight view. 60 frames a second end at about 24 to 26
+    ghosts near the player: R3W-14's cap is 24. A slower PC or higher settings end sooner.
+  - The step per ghost grows with their number (0.26 ms at 8, 0.44 at 64); the cause is not looked for
+    (todo MP-GHOST-STEP-GROWS).
+  - The first open of a file is one small step a frame since R3W-10, the longest 4.2 ms.
 
 ### S12 Hashing and signing inside KSP's Mono (new, optional)
 

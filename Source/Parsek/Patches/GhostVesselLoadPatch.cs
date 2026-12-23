@@ -300,17 +300,16 @@ namespace Parsek.Patches
 
 
     /// <summary>
-    /// The neutral "whose ghost is this" branch of the three ghost click patch sites
-    /// (<see cref="GhostIconClickPatch"/>, <see cref="GhostVesselSwitchPatch"/>,
-    /// <see cref="GhostTrackingStationSelection.SelectGhost"/>). A ghost map vessel a foreign
-    /// lane owns has no entry in the own timeline's stores, so each site refuses it before its
-    /// own-store resolution and logs one line naming the site and the owner. Never taken in
-    /// single player, where every ghost map vessel is the own timeline's. Pure: a dictionary
-    /// lookup and a log line, so the Harmony Prefixes stay free of Unity calls here.
+    /// The neutral "whose ghost is this" branch of the ghost click patch sites
+    /// (<see cref="GhostVesselSwitchPatch"/>, <see cref="GhostTrackingStationSelection.SelectGhost"/>).
+    /// A ghost map vessel a foreign lane owns has no entry in the own timeline's stores, so each
+    /// site refuses it before its own-store resolution and logs one line naming the site and the
+    /// owner. Never taken in single player, where every ghost map vessel is the own timeline's.
+    /// Pure: a dictionary lookup and a log line, so the Harmony Prefixes stay free of Unity calls
+    /// here.
     /// </summary>
     internal static class ForeignLaneGhostRefusal
     {
-        internal const string SiteIconClick = "icon-click";
         internal const string SiteVesselSwitch = "vessel-switch";
         internal const string SiteTrackingStationSelect = "ts-select";
 
@@ -332,12 +331,25 @@ namespace Parsek.Patches
                     owner.RecordingId ?? "(none)"));
             return true;
         }
+
+        /// <summary>
+        /// What the screen says when a stock action on a ghost is refused. The own timeline's text
+        /// promises that the ghost will materialize or go with its chain; a rival's does neither.
+        /// Its name begins with the rival's, so the text need not.
+        /// </summary>
+        /// <param name="action">What it cannot be: "flown", "deleted", "recovered", "renamed".</param>
+        internal static string RefusedText(uint pid, string ghostName, string action, string ownText)
+        {
+            return GhostMapVessels.TryGetForeignOwner(pid, out _)
+                ? "<b>" + GhostMarkerPopup.FormatVesselName(ghostName) + "</b> is a rival's ghost and cannot be " + action + "."
+                : ownText;
+        }
     }
 
     /// <summary>
     /// Ghost vessel icon click handling in map view.
     /// Left-click opens the custom ghost menu (Focus / Set Target / Watch; no Set Target in a
-    /// Mission Rewatch flight).
+    /// Mission Rewatch flight, no Watch on a ghost a foreign lane owns).
     /// Right-click (and any non-left click) is passed through to KSP's default
     /// handler so stock label-pinning still works. Changed from Postfix to Prefix
     /// so we can return false for ghost vessels, preventing KSP's default context
@@ -385,15 +397,6 @@ namespace Parsek.Patches
             return true;
         }
 
-        /// <summary>
-        /// The site's foreign-lane decision: true for a ghost a foreign lane owns, which gets
-        /// no Parsek menu and no stock menu (the click is consumed).
-        /// </summary>
-        internal static bool ShouldRefuseForeignLaneGhost(uint pid)
-        {
-            return ForeignLaneGhostRefusal.TryRefuse(pid, ForeignLaneGhostRefusal.SiteIconClick);
-        }
-
         // Bind by original-argument index so the patch does not depend on KSP's
         // external parameter-name metadata staying exactly "btns".
         static bool Prefix(OrbitRendererBase __instance, [HarmonyArgument(1)] Mouse.Buttons btns)
@@ -408,9 +411,6 @@ namespace Parsek.Patches
             if (TryPassThroughNonLeftClick(btns))
                 return true;
 
-            if (ShouldRefuseForeignLaneGhost(__instance.vessel.persistentId))
-                return false;
-
             OpenGhostIconMenu(__instance.vessel, "icon click");
             return false; // skip original — prevent KSP's default context menu
         }
@@ -420,13 +420,13 @@ namespace Parsek.Patches
 
         /// <summary>
         /// Whether the menu offers Set As Target. Not in a Mission Rewatch flight
-        /// (docs/dev/design-mission-rewatch.md 12 item 6): there is no player ship there, the
-        /// active vessel is the camera drone, so a target would be the drone's and nothing
-        /// reads it.
+        /// (docs/dev/design-mission-rewatch.md 12 item 6) and not while a far watch's camera drone
+        /// flies: the active vessel is the drone then, stock's <c>SetVesselTarget</c> gives the
+        /// target to it, and the hand-back brings the ship back with the target it had.
         /// </summary>
-        internal static bool ShowsSetAsTarget(bool rewatchFlight)
+        internal static bool ShowsSetAsTarget(bool rewatchFlight, bool cameraDroneFlies)
         {
-            return !rewatchFlight;
+            return !rewatchFlight && !cameraDroneFlies;
         }
 
         /// <summary>
@@ -437,7 +437,7 @@ namespace Parsek.Patches
         {
             int recIndex = GhostMapPresence.FindRecordingIndexByVesselPid(v.persistentId);
             string vesselName = v.vesselName ?? "Ghost";
-            bool showSetAsTarget = ShowsSetAsTarget(CameraDroneIdentity.RewatchNoShip);
+            bool showSetAsTarget = ShowsSetAsTarget(CameraDroneIdentity.RewatchNoShip, CameraDroneIdentity.Exists);
             string currentWatchReason = string.Empty;
             System.Func<GhostMapWatchAction> resolveCurrentWatchAction = () =>
             {
@@ -484,26 +484,28 @@ namespace Parsek.Patches
                     GhostMapPresence.SetGhostMapNavigationTarget(v, recIndex, "icon click");
                 }, dismissOnSelect: true));
             }
-            options.Add(
-                watchButton = new DialogGUIButton(() =>
-                {
-                    string label = GhostMapWatchHelper.GetWatchButtonLabel(resolveCurrentWatchAction());
-                    // The greyed entry's reason as its stock tooltip (D1), refreshed with the
-                    // label: DialogGUIBase.Update copies tooltipText to the tooltip each frame.
-                    if (watchButton != null)
-                        watchButton.tooltipText = currentWatchReason;
-                    return label;
-                }, () =>
-                {
-                    currentGhostMenu = null;
-                    GhostMapWatchHelper.HandleWatchRequest(
-                        v,
-                        recIndex,
-                        source: "icon menu",
-                        toggleIfAlreadyWatching: true);
-                }, () => GhostMapWatchHelper.IsWatchActionEnabled(resolveCurrentWatchAction()),
-                GhostMapWatchHelper.StockMenuButtonFitSize, GhostMapWatchHelper.StockMenuButtonFitSize,
-                true, (DialogGUIBase[])null));
+            // The watch reads the own timeline's flights.
+            if (!GhostMapVessels.TryGetForeignOwner(v.persistentId, out _))
+                options.Add(
+                    watchButton = new DialogGUIButton(() =>
+                    {
+                        string label = GhostMapWatchHelper.GetWatchButtonLabel(resolveCurrentWatchAction());
+                        // The greyed entry's reason as its stock tooltip (D1), refreshed with the
+                        // label: DialogGUIBase.Update copies tooltipText to the tooltip each frame.
+                        if (watchButton != null)
+                            watchButton.tooltipText = currentWatchReason;
+                        return label;
+                    }, () =>
+                    {
+                        currentGhostMenu = null;
+                        GhostMapWatchHelper.HandleWatchRequest(
+                            v,
+                            recIndex,
+                            source: "icon menu",
+                            toggleIfAlreadyWatching: true);
+                    }, () => GhostMapWatchHelper.IsWatchActionEnabled(resolveCurrentWatchAction()),
+                    GhostMapWatchHelper.StockMenuButtonFitSize, GhostMapWatchHelper.StockMenuButtonFitSize,
+                    true, (DialogGUIBase[])null));
             DialogGUIBase[] entries = options.ToArray();
             currentGhostMenuRecordingIndex = recIndex;
             currentGhostMenuWatchButton = watchButton;
@@ -536,7 +538,10 @@ namespace Parsek.Patches
                 $"Ghost icon clicked: '{vesselName}' pid={v.persistentId} recIndex={recIndex} via={source}");
             if (!showSetAsTarget)
                 ParsekLog.Verbose("GhostMap",
-                    $"Ghost icon menu: Set As Target hidden for '{vesselName}' recIndex={recIndex}: a Mission Rewatch flight has no ship to target from");
+                    $"Ghost icon menu: Set As Target hidden for '{vesselName}' recIndex={recIndex}: " +
+                    (CameraDroneIdentity.RewatchNoShip
+                        ? "a Mission Rewatch flight has no ship to target from"
+                        : "the far watch's camera drone is the active vessel"));
 
             return entries;
         }
@@ -742,8 +747,7 @@ namespace Parsek.Patches
 
         /// <summary>
         /// The site's foreign-lane decision: true for a ghost a foreign lane owns, whose switch
-        /// is blocked with no screen message (the "will materialize" text is an own-timeline
-        /// promise) and no watch request.
+        /// is blocked with a text of its own and no watch request.
         /// </summary>
         internal static bool ShouldRefuseForeignLaneGhost(uint pid)
         {
@@ -756,7 +760,12 @@ namespace Parsek.Patches
                 return true;
 
             if (ShouldRefuseForeignLaneGhost(v.persistentId))
+            {
+                ScreenMessages.PostScreenMessage(
+                    ForeignLaneGhostRefusal.RefusedText(v.persistentId, v.vesselName, "flown", null),
+                    5f, ScreenMessageStyle.UPPER_CENTER);
                 return false;
+            }
 
             int recIndex = GhostMapPresence.FindRecordingIndexByVesselPid(v.persistentId);
             if (recIndex < 0)

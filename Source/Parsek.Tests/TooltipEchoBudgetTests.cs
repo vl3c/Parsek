@@ -169,7 +169,7 @@ namespace Parsek.Tests
             // strip; floor 0 - its hovers are RouteTrimPresentation consts and runtime row
             // hovers; RouteTrimHovers_FitTheirStrips pins the consts.
             yield return new object[] { "UI/RouteTrimWindowUI.cs", RouteTrimWindowUI.DefaultWindowWidth, 0, TooltipEchoBox.SingleLine };
-            // Space Race (SpaceRaceWindowUI): first-open DefaultWindowWidth = 760. Two-line strip;
+            // Space Race (SpaceRaceWindowUI): first-open DefaultWindowWidth = 900. Two-line strip;
             // floor 0 - its words are SpaceRaceText's; SpaceRaceHovers_FitTheirStrips pins them.
             yield return new object[] { "UI/SpaceRaceWindowUI.cs", SpaceRaceWindowUI.DefaultWindowWidth, 0, TooltipEchoBox.DoubleLine };
             // Test runner (Settings-launched) and the global Ctrl+Shift+T twin: 440.
@@ -262,7 +262,10 @@ namespace Parsek.Tests
             Assert.Equal(budget, SpaceRaceText.HoverMost);
             RaceDate late = RaceDate.Of(123456789, view.Calendar);
             foreach (ClaimStatus marks in new[] { ClaimStatus.None, ClaimStatus.BadDate, ClaimStatus.Unverified,
-                         ClaimStatus.NotCheckedHere, ClaimStatus.CannotWatchHere, ClaimStatus.Unverified | ClaimStatus.CannotWatchHere })
+                         ClaimStatus.NotCheckedHere, ClaimStatus.CannotWatchHere, ClaimStatus.Unverified | ClaimStatus.CannotWatchHere,
+                         ClaimStatus.ToolMarked, ClaimStatus.ToolMarked | ClaimStatus.NotCheckedHere,
+                         ClaimStatus.Unverified | ClaimStatus.ToolMarked | ClaimStatus.CannotWatchHere,
+                         ClaimStatus.ToolMarked | ClaimStatus.NotCheckedHere | ClaimStatus.CannotWatchHere })
             {
                 foreach (string why in new[] { FlightCover.NoFlight, FlightCover.NotCovered, FlightCover.FlightNotListed })
                 {
@@ -277,7 +280,12 @@ namespace Parsek.Tests
                             Date = new RaceDateView
                             {
                                 Player = 0, Row = row, When = late, FlightDay = late, Holds = holds,
-                                Entry = new BoardEntry(new StandingMilestone()) { Marks = marks, Unproved = why },
+                                Entry = new BoardEntry(new StandingMilestone())
+                                {
+                                    Marks = marks, Unproved = why,
+                                    Tool = (marks & ClaimStatus.ToolMarked) != 0 || marks == ClaimStatus.None
+                                        ? new StandingMark { MarkKind = marks == ClaimStatus.None ? FlightTools.TestTooling : nameof(ToolKind.CheatCurrency) } : (StandingMark?)null,
+                                },
                             },
                         };
                         for (int i = 0; i < 12; i++)
@@ -305,6 +313,10 @@ namespace Parsek.Tests
                 // A docked row's hover with a 20-character stop name and a two-part duration.
                 "Docked at Kerbin Fuel Depot Two for 12m 30s. " + RouteTrimPresentation.DockedHoverRule
                     + " " + RouteTrimPresentation.DockedHoverStillWaits,
+                "Docked at Kerbin Fuel Depot Two for 12m 30s. " + RouteTrimPresentation.DockedHoverRule
+                    + " " + RouteTrimPresentation.DockedHoverKept,
+                "Docked at Kerbin Fuel Depot Two for 12m 30s. " + RouteTrimPresentation.DockedHoverRule
+                    + " The route waits 1m 20s here.",
                 RouteTrimPresentation.SameAsNowReason,
                 RouteTrimPresentation.NoTargetReason, RouteTrimRefusals.UnknownSentence,
             };

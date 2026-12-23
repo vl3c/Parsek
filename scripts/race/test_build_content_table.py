@@ -105,18 +105,29 @@ class BuildTests(unittest.TestCase):
         self.assertIn("restock: resource lines differ from the stock install's: LiquidFuel",
                       self.refused({"restock": [("\nresource = LiquidFuel|", "\nresource = LiquidFuel|1")]}))
 
+    def test_other_physics_or_planets_in_one_install_are_refused(self):
+        why = self.refused({"restock": [("\nphysics = DragMultiplier|8", "\nphysics = DragMultiplier|4")],
+                            "restock-plus": [("\nworld = Mun|200000|", "\nworld = Mun|200001|")]})
+        self.assertIn("restock: physics lines differ from the stock install's: DragMultiplier", why)
+        self.assertIn("restock-plus: world lines differ from the stock install's: Mun", why)
+
+    def test_a_body_needs_its_world_line(self):
+        self.assertIn("stock: not both a body and a world line for Moon, Mun",
+                      self.refused({"stock": [("\nworld = Mun|", "\nworld = Moon|")]}))
+
     def test_a_kind_of_line_missing_or_unknown_is_refused(self):
-        why = self.refused({s: [("\nresource = ", "\ntitle = "), ("\nbody = ", "\ntitle = ")] for s in bct.SOURCES})
-        self.assertIn("stock: no resource line", why)
-        self.assertIn("stock: no body line", why)
+        why = self.refused({s: [("\n%s = " % key, "\ntitle = ") for key in ("resource", "body", "physics", "world")]
+                            for s in bct.SOURCES})
+        for key in ("resource", "body", "physics", "world"):
+            self.assertIn("stock: no %s line" % key, why)
         self.assertIn("restock-plus: lines the dump tool does not write: title", why)
 
     def test_other_formats_and_ids_are_refused(self):
-        self.assertIn("stock: dumpFormat is ['1'], this script reads 2", self.refused({"stock": [("dumpFormat = 2", "dumpFormat = 1")]}))
+        self.assertIn("stock: dumpFormat is ['2'], this script reads 3", self.refused({"stock": [("dumpFormat = 3", "dumpFormat = 2")]}))
         self.assertIn("is no table id", self.refused({}, "race-content-01"))
 
     def test_a_damaged_dump_is_refused(self):
-        for text in ("dumpFormat = 2\npart = a|b", "nonsense\n", "value = mass=1\n", "part = a|b\n"):
+        for text in ("dumpFormat = 3\npart = a|b", "nonsense\n", "value = mass=1\n", "part = a|b\n"):
             with self.assertRaises(bct.Refused):
                 bct.Dump(text)
 
@@ -132,6 +143,7 @@ class BuildTests(unittest.TestCase):
             self.assertEqual(read(SYNTHETIC, "table.cfg"), read(root, "t", SYNTHETIC_ID + ".cfg"))
             for source in bct.SOURCES:
                 self.assertEqual(read(SYNTHETIC, source + ".dump.cfg"), read(root, "d", SYNTHETIC_ID, source + ".dump.cfg"))
+            self.assertIn("66 physics lines, 2 world lines, DragMultiplier 8, Kerbin 600000", out.getvalue())
             self.assertIn("restock-plus has its own version of 6 stock parts", out.getvalue())
             out = io.StringIO()
             with contextlib.redirect_stdout(out):

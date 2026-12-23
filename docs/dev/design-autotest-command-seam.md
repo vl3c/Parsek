@@ -693,6 +693,11 @@ the updates below record how each verb arrived.
 > `load-fault-arg-invalid` and `load-fault-not-from-main-menu`. Contract below
 > (`#### LoadGame loadFault=<phase>`).
 
+> Update (`unscoredConfirm=continue|cancel`, 2026-12-23): no new verb. `LoadGame` and `RaceSetup`
+> gain the answer to a race's warning that its flights would not score in this install (multiplayer
+> R1-20), `cancel` when left out. New refusals `unscored-confirm-arg-invalid`, `content-differs` and
+> `content-not-confirmed`. Contract below (`#### LoadGame and RaceSetup unscoredConfirm=`).
+
 > Update (CycleVessel, 2026-10-22): one ADDITIVE verb, taking the table to **54 implemented / 4
 > reserved**, to live-prove GC-4 (PR #2156: inside physics range a ghost map marker is a LOADED
 > vessel, and stock's `[` / `]` vessel cycle switched to it with `ForceSetActiveVessel`).
@@ -1938,7 +1943,7 @@ No side effects, so every refusal is `REJECTED` and there is no `ERROR` terminal
 
 | arg | values | meaning |
 |---|---|---|
-| `kind` | `rewindpoints` \| `committed` \| `active` \| `chains` \| `routes` \| `timeline` \| `sites` \| `board` | REQUIRED. Which handle family to enumerate. Fail-closed, case-sensitive (the `LoadGame scene=` rule): absent is `REJECTED kind-arg-missing`, anything else is `REJECTED kind-arg-invalid kind=<raw>`. Mirrored in `hlib.VERB_SCOPED_CLOSED_ARGS` so a typo is INVALID(spec-invalid) before a boot. |
+| `kind` | `rewindpoints` \| `committed` \| `active` \| `chains` \| `routes` \| `timeline` \| `sites` \| `rivals` \| `board` | REQUIRED. Which handle family to enumerate. Fail-closed, case-sensitive (the `LoadGame scene=` rule): absent is `REJECTED kind-arg-missing`, anything else is `REJECTED kind-arg-invalid kind=<raw>`. Mirrored in `hlib.VERB_SCOPED_CLOSED_ARGS` so a typo is INVALID(spec-invalid) before a boot. |
 | `expectDigest` | eight lowercase hex digits | OPTIONAL, `kind=chains` only. The digest of an earlier chains capture, normally `${<label>.digest}`; the answer then carries `expected=` and `match=`. On any other family `REJECTED expect-digest-kind-mismatch`; any other shape (including an unsubstituted `${...}`) `REJECTED expect-digest-invalid`. Checked pre-launch by `hlib.validate_list_handles_expect_digest`. |
 
 **Payload grammar.** Every value is `InvariantCulture` and percent-encoded on the wire
@@ -2088,6 +2093,25 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   like every non-chains family (T-46 adds a tolerance comparator). First consumer:
   RACE-0-stock-sites-baseline.
 
+- `kind=rivals count=<n> truncated=<b> lane=<no-race|none|on|stopped> rival<i>=<first 8 of the player
+  id> rival<i>slot=<site slot> rival<i>look=<look> rival<i>seq=<share number> rival<i>recs=<recordings>
+  rival<i>files=<here>/<all> rival<i>ghosts=<m> ghosts=<total> ghost<j>=<recording id>
+  ghost<j>player=<first 8> ghost<j>body=<body> ghost<j>alt=<m> ghost<j>verdict=<verdict>
+  ghost<j>mesh=<b> ghost<j>vessel=<b> ghost<j>colliders=<n> ghost<j>commNet=<b>`
+  (`TestCommandListHandlesRivals.cs`, pure `TestCommandRivalsReadback`; multiplayer T-20). The rivals
+  this PC knows, read from its own files now (never the shared folder), by player id, at most 8, and the
+  rival flights that have a ghost in the flight scene, by player id then recording id, at most 16.
+  `slot` and `look` come from the standing in effect, else the join record, else `none`; `seq` is 0 with
+  no standing in effect. `lane` is `no-race` in a save with no running race, `none` in a scene that
+  draws no rivals, `stopped` after a fault. `verdict` is what the lane decided about the flight this
+  frame (`play`, `not-drawn`, ...); `body` and `alt` are `none` until the ghost is placed. What a rival's
+  ghost must never be: `vessel` (a vessel hangs on it, or one that is no map marker stands exactly where
+  it is), `colliders` (enabled ones), `commNet` (it relays). Any scene. The summary line gains
+  ` lane=<token> ghosts=<n>`, and the read writes `listhandles rival index=<i> player=.. slot=..
+  look=.. seq=.. recs=.. files=.. ghosts=..` per listed rival and `listhandles rivalGhost index=<j>
+  rec=.. player=.. body=.. alt=.. verdict=.. mesh=.. vessel=.. colliders=.. commNet=..` per listed ghost,
+  mirrored in `hlib.LISTHANDLES_RIVALS_*` (`ListHandlesSourceSyncTests`). First consumer: RACE-3 (T-26).
+
 - `kind=board count=<rows> truncated=false ladder=<ladder id or none> testGame=<b> players=<p>
   held=<h> player<i>id=<player id> player<i>name=<display name> player<i>seq=<share number or 0>
   player<i>points=<total, two decimals> player<i>held=<n> row<j>id=<ladder milestone id>
@@ -2098,9 +2122,10 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   the session's last run of the exchange worked it out (`RaceRuntime.Board`); the read computes
   nothing. Players are in player id order, this PC's own among them; `seq` is the share whose dates
   they are listed with. A row is a ladder milestone that some player has a date for, in ladder order;
-  `held` counts the rows that have a holder. The marks today: `bad-date` and `unverified:<why>`
-  (`no-flight`, `flight-not-listed`, `not-covered`), which take the score from that date, and
-  `not-checked-here` and `cannot-watch-here`, which do not; T-40 adds the rest. Outside a race, before
+  `held` counts the rows that have a holder. The marks today: `bad-date`, `unverified:<why>`
+  (`no-flight`, `flight-not-listed`, `not-covered`) and `tool:<kind>` (a `ToolKind` name; R6-01), which
+  take the score from that date, and `test-tools` (the test tools in a test game), `not-checked-here`
+  and `cannot-watch-here`, which do not; T-40 adds the rest. Outside a race, before
   the first run and for an unknown ladder the answer is `ladder=none` with no players and no rows.
   Any scene, no defer. The summary line gains ` ladder=.. testGame=.. players=.. held=..`, and the
   read writes one Info line per player, `listhandles board player index=<i> id=.. name='..' seq=..
@@ -2111,7 +2136,7 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
 **Observability.** One Info line per call, `listhandles kind=<k> count=<n>
 truncated=<b>`, with the chains family appending ` evaluated=<b> digest=<hex8>` and, when
 compared, ` expected=<hex8> match=<b>`, the routes family ` dormant=<n>` and the sites
-family ` body=<b> samples=<m>`, the board ` ladder=<id> testGame=<b> players=<p> held=<h>` (a refusal logs `listhandles rejected reason=<r> kind=<raw>` at Warn,
+family ` body=<b> samples=<m>`, the rivals family ` lane=<token> ghosts=<n>`, the board ` ladder=<id> testGame=<b> players=<p> held=<h>` (a refusal logs `listhandles rejected reason=<r> kind=<raw>` at Warn,
 with ` expectDigest=<raw>` appended when the refusal is of that arg, the
 way every other verb's refusal does). The enumerated ids themselves are NOT in
 KSP.log (the pump's `exec id=<id> verdict=OK` line carries no payload): they live in
@@ -2374,6 +2399,15 @@ also carries a live re-fly session marker (`DispatchState.ActiveReFlyMarker`, th
 refuses `recording-active`, unchanged and with the same token: the argument buys nothing
 on its own. `load-in-flight` is untouched on every path.
 
+**The second value, `quickload` (2026-12-22, todo item 426.1).** The player's F9 during an
+ordinary recording: nothing stops the recorder first in play, and every quickload lane had to,
+so that load was never flown. `allowLiveRecorder=quickload` admits the load past
+`recording-active` only when the same step says `playerLoad=true` (without it the step is
+`REJECTED allow-live-recorder-needs-player-load` in any state, and `run.py` refuses the spec
+before a boot) and only when NO re-fly session marker is live: a re-fly's F9 stays `refly`'s,
+so a lane always names the state it means to abandon. The pure decision is
+`TestCommandLoadGame.AdmitsLiveRecorder`. First lane: `QL-22-quickload-with-recorder-running`.
+
 **Why the guard needed an opening at all.** A quickload taken while a re-fly session is
 live is a state ORDINARY PLAY reaches - CLAUDE.md's `ReFlyProvisionalBinding` entry lists
 it explicitly ("reachable from ordinary play (rewind, F5/F9, conclude without flying)"),
@@ -2459,7 +2493,7 @@ next `OnLoad` classifies `Cold` with `coldReason=save-file`
 **Why an argument.** Most mid-run `LoadGame` steps stage a fixture, pick a scene or focus a
 vessel, and their log contracts encode the in-session load; only the lanes that mean "the
 player pressed F9 / Load" opt in (the `QL-*` lanes and the other F9 lanes). It relaxes no
-guard: a live recorder still refuses `recording-active` unless `allowLiveRecorder=refly`
+guard: a live recorder still refuses `recording-active` unless `allowLiveRecorder=`
 admits it, and `load-in-flight` is untouched.
 
 **Parse** (`TestCommandLoadGame.TryParsePlayerLoad`) is fail-closed and case-sensitive like
@@ -3701,7 +3735,7 @@ table, and a fourth such state is one row rather than a fourth op.
 
 THE GRAMMAR IS TWO-SHAPED AND EACH HALF REFUSES THE OTHER. A BOOL key takes
 `state=true|false` and answers `state-value-arg-not-for-key` to a `value=`; a VALUE key
-(`preset`, `scrollY`, `scrollX`, and the three of `settings` below) takes `value=` and answers `state-bool-arg-not-for-key` to a
+(`preset`, `scrollY`, `scrollX`, and the three race keys of `settings` below) takes `value=` and answers `state-bool-arg-not-for-key` to a
 `state=`. Refused rather than resolved by precedence, the `expand-state-with-bulk-key`
 rule: a step carrying the wrong half has misunderstood the key, and silently applying the
 other half would report OK over a state nobody asked for. Neither half has a default
@@ -3733,7 +3767,8 @@ lane asked for a state that tab does not have.
 section drew last. `raceFolder` is `set` or `none` (never the path), `raceStatus` the line under it,
 `racePlayer` the player's line (`You: <name>`). `value=` is the text the lane expects to stand there
 after one drawn frame; another one, or no section, is ERROR `state-not-applied want= after=`. The
-section's buttons are pressed by `op=setup`.
+section's buttons are pressed by `op=setup`. `settings` also takes `scrollY` (2026-12-23): its
+sections scroll only while the window is taller than the screen, and elsewhere it reads back 0.
 
 `scrollY` AND `scrollX` ARE THE TWO KEYS WHOSE `after=` MAY DIFFER FROM `want=`. A scroll
 view clamps its offset to its own content during the draw, so `want=9000 after=412` is the
@@ -6368,6 +6403,32 @@ half `TestCommandRaceCommand`, applier `ParsekTestCommandAddon.RaceCommand.cs`, 
 `TestCommandRaceCommandTests`, `RaceSessionTests` and `RacePlayerSettingsTests`, mirrored by `RaceCommandSourceSyncTests`
 (`RACECOMMAND_*`, `validate_race_command_step`).
 
+#### LoadGame and RaceSetup unscoredConfirm=
+
+**Contract.** A race save, or a race about to be made or joined, whose content table differs from
+this install's tech tree or parts asks the player before it goes on, when the race allows play
+without scoring. While the seam is armed no dialog opens: `unscoredConfirm=continue` goes on and
+`unscoredConfirm=cancel`, also when the argument is left out, stops, so a lane that did not expect
+the warning fails at once instead of waiting for a click. Each answer logs
+`[Race] Content warning: choice=<continue|cancel> source=seam`, after
+`[Race] Content check: result=warn table=<id> differences=<n> first=<up to three> tree=<same|differs>
+changedParts=<n>`. The result is `pass` when nothing differs and `refuse` in a race that does not
+allow it, which no argument changes.
+
+- `RaceSetup` asks before it leaves the loaded game (REJECTED `content-differs <what differs, in the
+  player's words>` or `content-not-confirmed`) and again at the main menu (the same words as ERROR),
+  so a `continue` logs twice. Nothing is written before the answer, and the game it starts is not
+  asked about once more.
+- `LoadGame` answers ERROR `load-refused` for a refusal and for a cancel. Only the Space Center and
+  Tracking Station routes ask: the FLIGHT route is `FlightDriver.StartAndFocusVessel`, which like
+  stock's own quickload does not go through `Game.Start`. A load of the race that is running asks
+  nothing, whatever the argument says.
+
+**Parse** (`TestCommandRaceSetup.TryParseUnscoredConfirm`) is fail-closed and case-sensitive:
+REJECTED `unscored-confirm-arg-invalid` from `LoadGame`, `racesetup-arg-invalid unscoredConfirm=<v>`
+from `RaceSetup`. Mirror `hlib.UNSCORED_CONFIRM_KEY` / `_VALUES` (`RaceSetupSourceSyncTests`), xUnit
+`TestCommandRaceSetupTests` and `RaceContentGateTests`.
+
 #### RaceSetup (additive; a multiplayer race created or joined with its save)
 
 **Why.** A race lane has to make a race the way the setup dialog does, and to drive each refusal the
@@ -6379,7 +6440,8 @@ mode=<M> preset=<P>`, all required (`missing-arg <key>`; another action is `unkn
 sites, off), `noRetakes=on|off` (off), `parts=` (a comma list of `mh`, `bg`, `rsp`, or `installed`
 for the sets this install has, the dialog's first offer; left out means none, so a lane never
 depends on the install by accident), `unscored=on|off` (on: a game that differs from the race content
-table may play without scoring), `endDate=yyyy-MM-ddTHH:mm:ssZ` (never ends), `as=<save folder>` (`<race> - <name>`). A bad value is `racesetup-arg-invalid <key>=<value>`.
+table may play without scoring), `endDate=yyyy-MM-ddTHH:mm:ssZ` (never ends), `as=<save folder>` (`<race> - <name>`). Both actions
+take `unscoredConfirm=continue|cancel` (above). A bad value is `racesetup-arg-invalid <key>=<value>`.
 
 **Grammar, join.** `cmd=RaceSetup action=join folder=<absolute path> name=<display name>`, both
 required. Optional: `look=0..3` (the first free one), `anyway=on|off` (off: `players-arriving`
@@ -6417,7 +6479,7 @@ when the name is taken).
   `file-not-readable`,
   `folder-path-unsafe`, `folder-characters`, `folder-path-too-long`, `folder-missing`,
   `folder-not-writable`, `folder-unreadable`, `folder-has-race`, `folder-has-players`,
-  `install-unreadable`, `save-path-too-long`, `save-name-unusable`, `save-exists`, `race-frozen`.
+  `content-differs <what differs>`, `content-not-confirmed`, `install-unreadable`, `save-path-too-long`, `save-name-unusable`, `save-exists`, `race-frozen`.
 - REJECTED, of a join: `folder-no-race`, `race-unreadable <why>` (still arriving, or damaged),
   `race-format-newer`, `difficulty-unreadable <key or digest>`, `ladder-unknown`,
   `site-table-unknown`, `content-table-unknown`, `players-arriving [<player id>:<why>]` (a player folder that does not read,
@@ -7129,7 +7191,7 @@ parsed, N deferred), with bounded per-command Info lines (command counts are sma
 | `DiscardTree` | FLIGHT; if no active tree -> OK `nothing=true` | stop recorder if live, then `ParsekFlight.AutoDiscardActiveTreeWithMessage(reason, screenMessage, ledgerRecalcReason)` (the wrong-context-caller entry point) with test-command-specific strings | `discarded` bool |
 | `RecordingState` | any scene (read-only); with the optional `awaitRecorderLive=refly`, Defer `refly-recorder-not-live` until a recorder AND a re-fly session marker are live (S4.4; a bad value Rejects `await-recorder-live-arg-invalid`) | snapshot recorder/tree state (reuses `RecorderStateLog.FormatRecState` inputs) | `recording`, `tree` (the `RecordingTree.Id` of the active tree, empty when none - adjudication B), `points`, `scene` |
 | `RunTests` | any scene the runner supports; else Defer | `InGameTestRunner.RunAll()` (no `category`) or `RunCategory(category)`; with `isolated=true` (R5) the `*IncludingFlightRestore` variant instead, which also admits `RestoreBatchFlightBaselineAfterExecution` tests and restores a flight baseline after each. An `isolated` value other than the exact lowercase `true`/`false` is REJECTED `isolated-arg-invalid` (fail-closed: a silent fallback would run the ordinary filter and print an all-skipped tally that reads like a Parsek defect). Response deferred until `IsRunning` goes true->false and `ExportResultsFile` ran | `passed`, `failed`, `skipped`, `results=parsek-test-results.txt` |
-| `LoadGame` | any scene incl. MAINMENU (the BOOT CHANNEL); Reject if a recorder is live (`msg=recording-active`, unless `allowLiveRecorder=refly` is passed AND a re-fly session marker is live - RF-3/A1) or a load is already in flight (`msg=load-in-flight`) | long-running two-phase (like `RunTests`): journal `CLAIMED` -> initiate load (`HighLogic.SaveFolder = dir`; `GamePersistence.LoadGame(...)`; `FlightDriver.StartAndFocusVessel(...)` - the same Assembly-CSharp-only sequence as v0.5.4 `TestingTools.LoadSave`, no kRPC types); response deferred until the new scene settles (pure `TestCommandLoadGame.DecideLoadCompletion`): a settled FLIGHT scene with `HighLogic.CurrentGame != null`, Parsek's `onFlightReady` observed by the NEW scene's `ParsekFlight` and the active vessel unpacked -> journal `EXECUTED` + terminal `OK` (the waited frames / seconds logged as `loadgame flight-ready wait:`); a FLIGHT scene that does not become flight-ready and unpacked within 60 s (`TestCommandLoadGame.FlightReadyWaitMaxSeconds`) or the load budget -> `ERROR msg=load-flight-ready-timeout`; a settle-back to MAINMENU -> `ERROR msg=load-failed-returned-to-menu` (a failed flight boot, e.g. an NRE in `FlightDriver.Start` on an incompatible save); the LoadGame budget expiring -> `ERROR msg=load-timeout`. A null / incompatible game detected up front (before two-phase) is still `ERROR msg=load-failed`; a race save turned back at the main menu (`ParsekRaceBoot.AllowsStart`, multiplayer R2-02; not on the flight route) is `ERROR msg=load-refused` | `scene`, `save`, `allowLiveRecorder`, `focusPid`, `playerLoad`, `backupFault`, `loadFault` |
+| `LoadGame` | any scene incl. MAINMENU (the BOOT CHANNEL); Reject if a recorder is live (`msg=recording-active`, unless `allowLiveRecorder=refly` is passed AND a re-fly session marker is live, or `allowLiveRecorder=quickload playerLoad=true` is passed and none is - RF-3/A1) or a load is already in flight (`msg=load-in-flight`) | long-running two-phase (like `RunTests`): journal `CLAIMED` -> initiate load (`HighLogic.SaveFolder = dir`; `GamePersistence.LoadGame(...)`; `FlightDriver.StartAndFocusVessel(...)` - the same Assembly-CSharp-only sequence as v0.5.4 `TestingTools.LoadSave`, no kRPC types); response deferred until the new scene settles (pure `TestCommandLoadGame.DecideLoadCompletion`): a settled FLIGHT scene with `HighLogic.CurrentGame != null`, Parsek's `onFlightReady` observed by the NEW scene's `ParsekFlight` and the active vessel unpacked -> journal `EXECUTED` + terminal `OK` (the waited frames / seconds logged as `loadgame flight-ready wait:`); a FLIGHT scene that does not become flight-ready and unpacked within 60 s (`TestCommandLoadGame.FlightReadyWaitMaxSeconds`) or the load budget -> `ERROR msg=load-flight-ready-timeout`; a settle-back to MAINMENU -> `ERROR msg=load-failed-returned-to-menu` (a failed flight boot, e.g. an NRE in `FlightDriver.Start` on an incompatible save); the LoadGame budget expiring -> `ERROR msg=load-timeout`. A null / incompatible game detected up front (before two-phase) is still `ERROR msg=load-failed`; a race save turned back at the main menu (`ParsekRaceBoot.AllowsStart`, multiplayer R2-02; not on the flight route) is `ERROR msg=load-refused` | `scene`, `save`, `allowLiveRecorder`, `focusPid`, `playerLoad`, `backupFault`, `loadFault`, `unscoredConfirm` |
 | `MissionMark` | any scene | emit a stable `[Parsek][Info][TestCommands] MISSIONMARK label=<label> ut=<ut>` log line (H3-style correlation) | `label` echoed |
 | `CaptureScreenshot` | any scene (the `ExportRenderManifest` row; the safe-point gate already excludes LOADING / a transition / the settle window, which is when a capture would photograph a black frame) | pre-delete a colliding target, then the reflectively-resolved `UnityEngine.ScreenCapture.CaptureScreenshot(<KSP root>/Screenshots/<label>.png, superSize)`; TWO-PHASE, holding the head until the file reports the same non-zero size on two consecutive polls | `label`, `path` (relative), `bytes` (settled), `superSize`, `overwrote` |
 | `UiAction` | game loaded, any scene that HOSTS the Parsek UI (FLIGHT / SPACECENTER); a scene with no host is `REJECTED ui-host-unavailable`, never a defer | per `op`: write a window's `IsOpen`, write a tab selector, `ParsekUI.SetUiComplexityMode` + the production `Update` latch, write a window rect (CLAMPED to that window's own resize floor), walk the window table read-only, move the OS cursor (`user32!SetCursorPos` after `ClientToScreen`), capture one in-memory GUI tree and locate a control by text, drive a window's set-of-expanded-keys, call `StructureListWindowUI.OpenForMission`, open the Logistics link picker the way a row's button does, or report the live `PopupDialog`. Every op read-back-verified - and every op that changes drawn state TWO-PHASE, holding the head for one DRAWN frame (or, for `find`, for one CAPTURE) so the read-back describes what the game did rather than the value just written | per op: `op window open already` / `op window tab index already` / `op mode already` / `op window rect clamped minW minH` / the describe inventory (`scene complexity count` + seven keys per window) / `op x y park sx sy via` / `op window text ctrl match matches x y w h cx cy` / `op window key state changed expanded total` / `op window target id title steps open` / `op window picker target open` / `op open count name title buttons nbuttons` |
@@ -7164,8 +7226,9 @@ Notes:
   survives the scene load). Mid-flight, `LoadGame` is Rejected while a recorder is live
   (`recording-active`); the orchestrator must `CommitTree` / `DiscardTree` first, so the
   verb never silently discards an in-flight recording. THE ONE EXCEPTION is RF-3/A1's
-  `allowLiveRecorder=refly`, which admits the load while a re-fly session marker is live
-  so the seam can drive an F9 mid re-fly; without the marker the reject is unchanged.
+  `allowLiveRecorder=`: `refly` admits the load while a re-fly session marker is live, and
+  `quickload` admits a `playerLoad=true` load while none is, so the seam can drive the
+  player's F9 with the recorder running; in any other state the reject is unchanged.
 - `FlushAndQuit` does NOT auto-commit an in-flight recording. Committing is done only by
   explicit `CommitTree` or a real scene-exit; a bare quit from flight has never persisted
   a live uncommitted recorder, and the command preserves that. To keep an in-flight

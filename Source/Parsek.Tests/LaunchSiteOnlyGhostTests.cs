@@ -122,6 +122,36 @@ namespace Parsek.Tests
                 && l.Contains("vesselsHidden=1 recordingsHidden=2"));
         }
 
+        // catches: Rewatch offered for a mission whose ship has no ghost by this rule, a visit to
+        // an empty pad (or refused with this reason for one that did fly).
+        [Theory]
+        [InlineData(0.0, RewatchDecisions.TokenNeverLaunched)]
+        [InlineData(2000.0, RewatchDecisions.TokenNoLaunchSave)]
+        public void RewatchOfThePadRocketsMission_IsGreyedForItsOwnReason(double eastMeters, string token)
+        {
+            RecordingTree tree = PadEvaTree(Rec("rocket-after-eva", 1111u, null, TerminalState.Landed,
+                160.0, 3700.0, eastMetersAtEnd: eastMeters));
+            tree.RootRecordingId = "rocket-root";
+            RecordingStore.AddCommittedTreeForTesting(tree);
+            foreach (Recording rec in tree.Recordings.Values)
+                RecordingStore.AddRecordingWithTreeForTesting(rec);
+            GameScenes scene = HighLogic.LoadedScene;
+            string folder = HighLogic.SaveFolder;
+            try
+            {
+                HighLogic.LoadedScene = GameScenes.SPACECENTER;
+                HighLogic.SaveFolder = "";
+                RewatchEntryVerdict v = RewatchSession.EvaluateEntryForTree("tree-pad", out Recording root);
+                Assert.Equal("rocket-root", root.RecordingId);
+                Assert.Equal(token, v.Token);
+            }
+            finally
+            {
+                HighLogic.LoadedScene = scene;
+                HighLogic.SaveFolder = folder;
+            }
+        }
+
         [Fact]
         public void KerbalStandingOnThePad_KeepsHisGhost()
         {

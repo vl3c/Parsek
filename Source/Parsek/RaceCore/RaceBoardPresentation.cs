@@ -24,6 +24,7 @@ namespace Parsek
         internal bool IsLocal;
         /// <summary>The local player sees this rival's flights.</summary>
         internal bool FlightsShown;
+        internal RaceDisclosure Disclosure = new RaceDisclosure();
     }
 
     /// <summary>One date of one player.</summary>
@@ -90,7 +91,7 @@ namespace Parsek
             RaceCalendar.TryRead(race.Calendar, out view.Calendar);
             IReadOnlyList<SiteRow> sites = SiteTable.Get(race.SiteTableId);
             for (int player = 0; player < board.Players.Count; player++)
-                view.Players.Add(BlockOf(board, player, sites, view.Calendar, ownPlayerId, isShown));
+                view.Players.Add(BlockOf(board, player, sites, race, view.Calendar, ownPlayerId, isShown));
             var flights = new Dictionary<string, StandingRecording>[board.Players.Count];
             for (int player = 0; player < flights.Length; player++)
             {
@@ -114,7 +115,7 @@ namespace Parsek
         }
 
         private static RacePlayerBlock BlockOf(RaceBoard board, int player, IReadOnlyList<SiteRow> sites,
-            GameCalendar calendar, string ownPlayerId, Func<string, bool> isShown)
+            RaceManifest race, GameCalendar calendar, string ownPlayerId, Func<string, bool> isShown)
         {
             RacePlayerRecord record = board.Players[player];
             bool local = record.PlayerId == ownPlayerId;
@@ -127,6 +128,7 @@ namespace Parsek
                 Held = board.HeldCounts[player],
                 IsLocal = local,
                 FlightsShown = local || isShown(record.PlayerId),
+                Disclosure = RaceDisclosure.Of(record.Applied, race),
             };
             if (record.Applied != null)
             {

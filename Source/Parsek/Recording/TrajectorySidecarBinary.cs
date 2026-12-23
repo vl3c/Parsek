@@ -166,7 +166,7 @@ namespace Parsek
         // past the header still satisfies that. Run the full Decode into a
         // scratch payload and surface any reader throw as a structured
         // failure reason. No Recording is involved, so the only line this
-        // writes is the non-monotonic drop Warn, under the probe's id (the
+        // writes is the non-monotonic drop line, under the probe's id (the
         // save gate matched it to the caller's recording before calling).
         // The binary trajectory codec has no payload checksum, so the only
         // signal that the payload is corrupt is the reader throwing, and
@@ -370,16 +370,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The Warn for flat points a decode dropped as non-monotonic; nothing when none
-        /// were. Written whatever <see cref="RecordingStore.SuppressLogging"/> says.
+        /// Notes the flat points a decode dropped as non-monotonic for the load's summary line
+        /// (<see cref="BackwardPointRepair"/>); nothing when none were, or while
+        /// <see cref="RecordingStore.SuppressLogging"/> is set.
         /// </summary>
         internal static void LogDroppedNonMonotonic(string recordingId, int droppedPoints)
         {
-            if (droppedPoints <= 0)
-                return;
-            ParsekLog.Warn("RecordingStore",
-                $"ReadBinaryTrajectoryFile: recording={recordingId} dropped {droppedPoints} " +
-                "non-monotonic flat trajectory point(s) on load (#419-class)");
+            if (droppedPoints > 0 && !RecordingStore.SuppressLogging)
+                BackwardPointRepair.Note(recordingId, "ReadBinaryTrajectoryFile", droppedPoints);
         }
 
         /// <summary>

@@ -1175,7 +1175,10 @@ namespace Parsek
             int beforeDedup = rehomed.Count;
             List<GameAction> kept = DeduplicateAgainstLedger(rehomed);
             for (int i = 0; i < kept.Count; i++)
+            {
                 kept[i].Sequence = AllocateKscSequence();
+                kept[i].NoteFlightGone();
+            }
             Ledger.AddActions(kept, LedgerRowWriter.StockApplied);
 
             if (hasScience)
@@ -1496,6 +1499,9 @@ namespace Parsek
 
             Ledger.AddActions(scienceActions, LedgerRowWriter.StockApplied);
             GameStateStore.CommitScienceActions(scienceActions);
+            // The recalculation below applies them; the clock cursor must not run a second one
+            // when it finds them at the same clock.
+            LiveBookedRows.Note(scienceActions);
 
             // Verbose: paired Info "Science subject captured" already fires per subject; this row carries the direct-path detail without amplifying multi-subject recoveries.
             ParsekLog.Verbose(Tag,

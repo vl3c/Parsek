@@ -1,0 +1,126 @@
+schema = 1
+id = "QL-20b-locked-root-file-sets-flight-aside"
+tier = "nightly"
+# =====================================================================================
+# QL-20b (todo LOAD-UNREADABLE-FILE-DROPS-RECORDING, the ROOT recording). AUTHORED 2026-12-22,
+# LIVE-PROVEN 2026-12-23 (`2026-12-23_0142`). Another program (a virus scanner, a sync tool) holds the file of the flight's
+# FIRST recording while the game loads.
+#
+# THE BUG. QL-20 holds a side recording's file: the flight goes on without it. A flight whose
+# root cannot be read has nothing to hang on, so the load dropped all of it and the next save
+# forgot it. Owner ruling 2026-12-22: set the old part aside. The flight's node is held and
+# written back on every save, the ship flies on with a fresh recording, and a later start that
+# can read the file brings the held flight back as its own mission.
+#
+# THE FLIGHT (gs2-orbital-stack, QL-20's host, no decouple: one ship, one recording).
+#   boot 1. Record Kerbal X from UT 420 to 440, save `persistent`, crash.
+#   boot 2. Load it with the root's `.prec` held: the flight is held and a fresh recording
+#           starts. The player stops and throws the fresh one away, saves, and crashes. Thrown
+#           away on purpose: a committed one would have flown the ship on, the held flight
+#           would then end where it starts, and no ship would be left for it to take.
+#   boot 3. The file is free and the load goes to the Space Center: the flight is committed as
+#           its own mission and its ship, still in orbit, is the one it ends with: the ending was
+#           kept with the held flight in boot 2, from the ship in the save it was cut short in
+#           (todo FLIGHT-CUT-SHORT-HAS-NO-SHIP-AT-ITS-END).
+# Boot 3 has to be a new start: an in-session scene change never brings a held flight back.
+#
+# FAST-LANE CHECKLIST (harness/README.md). 1 a new spec, not two more boots on QL-20: QL-20's
+# last act commits its flight and keeps flying it, which is another load rule (a committed
+# mission set aside), and one red would hide the other. 2 every wait is a 1x WarpToUT with an
+# explicit UT. 3 20 s of flying in boot 1, 6 s in boot 2. 4-5 n/a. 6 deterministic: retry none.
+# 7 count pinned to 1. 8 nightly: QL-20 walls 183 s with two boots; about 220 s expected with
+# three boots and less flying. 9 flight_efficiency.py owed.
+# =====================================================================================
+description = "QL-20b (LOAD-UNREADABLE-FILE-DROPS-RECORDING, the first recording): record Kerbal X in LKO, save and crash, then load while another program holds the flight's first recording file. The flight is set aside, not lost, and the ship records again; that new piece is thrown away and the game saved. The next start, at the Space Center with the file free, brings the flight back as its own mission with its ship in the world."
+instanceProfile = "stock-minimal"
+tags = ["QL-20b", "quickload", "sidecar-lock", "held-flight", "cold-load", "three-boot", "kerbin",
+        "sandbox"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gs2-orbital-stack"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  # ---- boot 1: the flight ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # Past the LoadGame race (fixture UT 416.91) at 1x, so recording starts unpacked.
+  { cmd = "WarpToUT",       args = { ut = "420", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                          expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "440", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "a0",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql20b-root-${a0.activeRec}-tree-${a0.tree}" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120, relaunchAfter = "kill" },
+
+  # ---- boot 2: the load with the first recording's file held ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300, holdFile = "Parsek/Recordings/${a0.activeRec}.prec" },
+  { cmd = "MissionMark",    args = { label = "ql20b-held-loaded" },                  expect = "OK" },
+  { cmd = "ListHandles",    args = { kind = "active" }, label = "a1",                expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql20b-fresh-${a1.activeRec}" },        expect = "OK" },
+  { cmd = "WarpToUT",       args = { ut = "446", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                           expect = "OK" },
+  { cmd = "DiscardTree",                                                             expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120, relaunchAfter = "kill" },
+
+  # ---- boot 3: the Space Center, the file free ----
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "ListHandles",    args = { kind = "committed" }, label = "c1",             expect = "OK" },
+  { cmd = "MissionMark",    args = { label = "ql20b-returned-${c1.count}-${c1.rec0}" }, expect = "OK" },
+  { cmd = "SaveGame",       args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                            expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "scene-flight", "scene-ksc", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The flight itself. The fresh recording of boot 2 is thrown away.
+count = { min = 1, max = 1 }
+
+# REPORT-ONLY until a first flight.
+[expectations.recordings.structure]
+trees          = { min = 1, max = 1 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 1, max = 1 }
+terminalStates = { Orbiting = { min = 1, max = 1 } }
+vesselNames    = { "Kerbal X" = 1 }
+
+[expectations.logContracts]
+required = [
+  # boot 2: the flight is held and a fresh recording is armed, then started.
+  "MISSIONMARK label=ql20b-root-([0-9a-f]{32})-tree-([0-9a-f]{32}) [\\s\\S]*?\\[harness\\] ---- relaunch: boot 2 [\\s\\S]*?\\[HeldFlight\\] Flight held: its root recording could not be read tree='[^'\\r\\n]*' id=\\2 kind=active root=\\1 reason=[^\\r\\n]*? recordings=1 freshRecording=armed; [\\s\\S]*?Fresh recording after held flight started: the flight records again as a new tree \\(held tree '[^'\\r\\n]*' id=\\2 activeRecId=\\1 stays held\\)[\\s\\S]*?MISSIONMARK label=ql20b-held-loaded ",
+  "MISSIONMARK label=ql20b-root-([0-9a-f]{32})-tree-[\\s\\S]*?MISSIONMARK label=ql20b-fresh-(?!\\1)[0-9a-f]{32} ",
+  # boot 2 keeps the ship of the flight with it; boot 3 ends the flight with it.
+  "MISSIONMARK label=ql20b-root-([0-9a-f]{32})-tree-([0-9a-f]{32}) [\\s\\S]*?\\[harness\\] ---- relaunch: boot 2 [\\s\\S]*?\\[FlightCutShort\\] Ships of the held flight kept with it: tree='[^'\\r\\n]*' id=\\2 withoutEnding=1 kept=1 [\\s\\S]*?\\[harness\\] ---- relaunch: boot 3 [\\s\\S]*?\\[FlightCutShort\\] Ending taken from the ship in the save \\(held flight\\): rec=\\1 'Kerbal X' pid=3620499050 debris=False terminal=Orbiting ",
+  # boot 3: the flight comes back as its own mission and takes the ship in orbit.
+  "MISSIONMARK label=ql20b-root-([0-9a-f]{32})-tree-([0-9a-f]{32}) [\\s\\S]*?\\[harness\\] ---- relaunch: boot 3 [\\s\\S]*?\\[HeldFlight\\] Ship end settled: AdoptWorldShip rec=\\1 'Kerbal X' pid=3620499050 [\\s\\S]*?\\[HeldFlight\\] Flight returned as its own mission tree='[^'\\r\\n]*' id=\\2 kind=active recordings=1 shipsInWorld=1 [\\s\\S]*?MISSIONMARK label=ql20b-returned-1-\\1 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "dropped entire tree",
+  "dropped [0-9]+ recording\\(s\\) with incompatible sidecars",
+  "Flight not held: ",
+  "Flight stays held: ",
+  "Fresh recording after held flight skipped: ",
+  "held flight\\(s\\) stay held: ",
+]
+
+[runtime]
+# 3 x 300 LoadGame + 3 x 120 warps + 3 x 120 SaveGame + 14 default-budget steps would be 3300;
+# the measured shape is QL-20's (183 s, two boots, budget 1500) plus one boot.
+budgetSeconds = 1800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

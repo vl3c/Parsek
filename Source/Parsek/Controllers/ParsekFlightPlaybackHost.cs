@@ -88,6 +88,52 @@ namespace Parsek
         private readonly Dictionary<string, int> spawnSuppressedReasonScratch =
             new Dictionary<string, int>(StringComparer.Ordinal);
 
+        /// <summary>One engine's ghosts after the floating origin has moved: placed again, then kept above
+        /// the ground.</summary>
+        internal void ReapplyGhostsAtLateUpdate(ParsekFlightPlaybackLane lane, ParsekFlightGhostPositioner positioner)
+        {
+            ApplyGhostPosEntries(ParsekFlight.GhostPositionReapplyPhase.LateUpdate, lane, positioner);
+            ClampGhostsToTerrain(ParsekFlight.GhostPositionReapplyPhase.LateUpdate, lane);
+            lane.ghostLateUpdateReapplyFrame = Time.frameCount;
+        }
+
+        /// <summary>The same at a camera's pre-cull, once a frame; the last reader of the frame's
+        /// entries, so they are dropped here.</summary>
+        internal void ReapplyGhostsAtCameraPreCull(
+            Camera camera, ParsekFlightPlaybackLane lane, ParsekFlightGhostPositioner positioner)
+        {
+            int frame = Time.frameCount;
+            ParsekFlight.GhostCameraPreCullAction action = ParsekFlight.ResolveGhostCameraPreCullAction(
+                frame, lane.ghostLateUpdateReapplyFrame, lane.ghostPreCullReapplyFrame, lane.ghostPosEntries.Count);
+            if (action == ParsekFlight.GhostCameraPreCullAction.KeepForLateUpdate)
+            {
+                // A camera rendered between Update and LateUpdate (stock crew portraits
+                // call Camera.Render() from a coroutine every 0.10-0.15 s). The entries
+                // still carry this frame's FloatingOrigin reapply and terrain clamp, so
+                // they must survive until LateUpdate consumes them.
+                if (ParsekLog.IsVerboseEnabled)
+                {
+                    ParsekLog.VerboseRateLimited(
+                        "Playback",
+                        "ghost-camera-pre-cull-before-late-update",
+                        string.Format(
+                            CultureInfo.InvariantCulture,
+                            "Ghost camera pre-cull before LateUpdate: kept {0} reapply entries for LateUpdate (camera={1})",
+                            lane.ghostPosEntries.Count,
+                            camera != null ? camera.name : "<null>"),
+                        5.0);
+                }
+                return;
+            }
+            if (action != ParsekFlight.GhostCameraPreCullAction.RunAndConsume)
+                return;
+
+            lane.ghostPreCullReapplyFrame = frame;
+            ApplyGhostPosEntries(ParsekFlight.GhostPositionReapplyPhase.CameraPreCull, lane, positioner);
+            ClampGhostsToTerrain(ParsekFlight.GhostPositionReapplyPhase.CameraPreCull, lane);
+            lane.ghostPosEntries.Clear();
+        }
+
         /// <summary>
         /// Re-applies one engine's position entries: <paramref name="lane"/> is that engine's state and
         /// <paramref name="positioner"/> the one built on it, whose attitude seams and lane catalog the
@@ -249,7 +295,7 @@ namespace Parsek
                 // point into the predicted tail. Both corrections
                 // are applied to transform.position, not to the
                 // orbital rotation inputs.
-                Vector3d rawOrbitPos = orbit.getPositionAtUT(e.orbitUT);
+                Vector3d rawOrbitPos = orbit.getPositionAtUT(e.OrbitDrawUT);
                 Vector3d orbitContinuityOffset = ParsekFlightGhostPositioner.ResolveOrbitContinuityOffset(e, e.orbitUT);
                 Vector3d targetPos = rawOrbitPos + orbitContinuityOffset;
                 Quaternion targetRot = e.ghost.transform.rotation;
@@ -261,7 +307,7 @@ namespace Parsek
                 // block is a hand-inlined copy of that decode (LateUpdate re-apply
                 // after FloatingOrigin shifts) and MUST move with it.
                 Vector3d vel = TrajectoryMath.SwizzleZupBodyRelativeToWorld(
-                    orbit.getOrbitalVelocityAtUT(e.orbitUT));
+                    orbit.getOrbitalVelocityAtUT(e.OrbitDrawUT));
 
                 if (e.isSpinning)
                 {
@@ -280,7 +326,7 @@ namespace Parsek
                             orbFrameAtStart = Quaternion.LookRotation(velAtStart, radialAtStart);
 
                         Quaternion bwRot = orbFrameAtStart * e.orbitFrameRot;
-                        double dt = e.orbitUT - e.orbitSegmentStartUT;
+                        double dt = e.OrbitDrawUT - e.orbitSegmentStartUT;
                         Vector3 worldAxis = bwRot * e.orbitAngularVelocity;
                         float angle = (float)((double)e.orbitAngularVelocity.magnitude * dt * Mathf.Rad2Deg);
                         targetRot = Quaternion.AngleAxis(angle, worldAxis) * bwRot;
@@ -362,7 +408,7 @@ namespace Parsek
                 // lifted at the read so nothing downstream can pair it with the
                 // world radial by accident.
                 Vector3d vel = TrajectoryMath.SwizzleZupBodyRelativeToWorld(
-                    orbit.getOrbitalVelocityAtUT(e.orbitUT));
+                    orbit.getOrbitalVelocityAtUT(e.OrbitDrawUT));
 
                 if (e.isSpinning)
                 {
@@ -380,7 +426,7 @@ namespace Parsek
                             orbFrameAtStart = Quaternion.LookRotation(velAtStart, radialAtStart);
 
                         Quaternion bwRot = orbFrameAtStart * e.orbitFrameRot;
-                        double dt = e.orbitUT - e.orbitSegmentStartUT;
+                        double dt = e.OrbitDrawUT - e.orbitSegmentStartUT;
                         Vector3 worldAxis = bwRot * e.orbitAngularVelocity;
                         float angle = (float)((double)e.orbitAngularVelocity.magnitude * dt * Mathf.Rad2Deg);
                         targetRot = Quaternion.AngleAxis(angle, worldAxis) * bwRot;

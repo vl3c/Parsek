@@ -164,6 +164,18 @@ namespace Parsek
                 return;
             // Sprite.border is left, bottom, right, top; RectOffset is left, right, top, bottom.
             to.border = new RectOffset((int)sprite.border.x, (int)sprite.border.z, (int)sprite.border.w, (int)sprite.border.y);
+            if (to == Skin.window)
+            {
+                // Parsek's windows let nothing through; stock's dialogs mostly have nothing behind them.
+                Texture2D solid = CutOut(sprite, Mathf.RoundToInt(sprite.textureRect.width), Mathf.RoundToInt(sprite.textureRect.height));
+                Color[] pixels = solid.GetPixels();
+                MakeSolid(pixels, pixels[solid.height / 2 * solid.width + solid.width / 2].a);
+                solid.SetPixels(pixels);
+                solid.Apply(false, true);
+                to.normal.background = to.focused.background = to.active.background = to.hover.background
+                    = to.onNormal.background = to.onHover.background = to.onActive.background = to.onFocused.background = solid;
+                return;
+            }
             Texture2D normal = CopyOf(sprite);
             Texture2D hover = CopyOf(BackgroundOr(from.highlight, sprite));
             Texture2D pressed = CopyOf(BackgroundOr(from.active, sprite));
@@ -172,9 +184,13 @@ namespace Parsek
             // A button that is one of a choice stays pressed in while it is the chosen one.
             to.active.background = to.onNormal.background = to.onHover.background = to.onActive.background
                 = to.onFocused.background = pressed;
-            if (to == Skin.window)
-                to.active.background = to.onNormal.background = to.onHover.background = to.onActive.background
-                    = to.onFocused.background = to.hover.background = normal;
+        }
+
+        /// <summary>Makes what is as clear as the middle solid; a rounded corner stays as soft as it was. Pure.</summary>
+        internal static void MakeSolid(Color[] pixels, float middleAlpha)
+        {
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i].a = middleAlpha <= 0f ? 1f : Mathf.Min(1f, pixels[i].a / middleAlpha);
         }
 
         private static Sprite BackgroundOr(UIStyleState state, Sprite otherwise)
@@ -194,10 +210,11 @@ namespace Parsek
             to.richText = false;
             if (from.normal == null)
                 return;
-            Color color = from.normal.textColor;
-            to.normal.textColor = to.onNormal.textColor = to.focused.textColor = to.onFocused.textColor = color;
-            to.hover.textColor = to.onHover.textColor = from.highlight != null ? from.highlight.textColor : color;
-            to.active.textColor = to.onActive.textColor = from.active != null ? from.active.textColor : color;
+            // Stock's dialogs change a control's picture under the mouse and never its text (decompiled KSP
+            // 1.12.5, DialogGUIBase.SetUpTextObject); what the skin holds for the other states is black.
+            to.normal.textColor = to.hover.textColor = to.active.textColor = to.focused.textColor
+                = to.onNormal.textColor = to.onHover.textColor = to.onActive.textColor = to.onFocused.textColor
+                    = from.normal.textColor;
         }
 
         private Texture2D CopyOf(Sprite sprite)
