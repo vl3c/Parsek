@@ -129,10 +129,9 @@ namespace Parsek
         private readonly List<Reach> reaches = new List<Reach>();
         private readonly List<KeyValuePair<OrbitSegment, TwoBodyOrbit>> coasts =
             new List<KeyValuePair<OrbitSegment, TwoBodyOrbit>>();
-        private BodyRotation body;
+        private readonly BodyRotation body;
         private BodyOrbitLimits limits;
 
-        public string BodyName => body.BodyName;
         public double StartUT { get; private set; }
         public double EndUT { get; private set; }
         public double SpanSeconds { get; private set; }
@@ -143,11 +142,10 @@ namespace Parsek
         public double LongestLapSeconds { get; private set; }
         /// <summary>Physics samples left out: their recorded velocity does not fit their positions.</summary>
         public int LeftOutSamples { get; private set; }
-        public IReadOnlyList<CirclingInstant> Instants => instants;
 
         private double Mu => body.GravParameter;
 
-        private CirclingDeparture() { }
+        internal CirclingDeparture(in BodyRotation body) => this.body = body;
 
         /// <summary>Null with the reason when the leg allows no circling orbit at all. Pure.</summary>
         internal static CirclingDeparture Build(in CirclingDepartureQuery q, out CirclingRefusal refusal)
@@ -157,24 +155,20 @@ namespace Parsek
                 || q.Limits.Value.BodyName != q.Body.Value.BodyName
                 || !IsFinite(q.UndockUT) || !IsFinite(q.ApproachStartUT) || q.ApproachStartUT <= q.UndockUT)
                 return null;
-            var table = new CirclingDeparture { body = q.Body.Value };
+            var table = new CirclingDeparture(q.Body.Value);
             table.ReadPoints(q);
             table.ReadCoasts(q);
             table.instants.Sort((a, b) => a.UT.CompareTo(b.UT));
             return table.Finish(q.Limits.Value, q.OriginPeriodSeconds, q.SpanSeconds, out refusal) ? table : null;
         }
 
-        /// <summary>The same over given instants, sorted by UT. Pure.</summary>
-        internal static CirclingDeparture FromInstants(
-            IReadOnlyList<CirclingInstant> given, in BodyRotation body, in BodyOrbitLimits limits,
-            double originPeriodSeconds, double spanSeconds, out CirclingRefusal refusal)
-        {
-            var table = new CirclingDeparture { body = body };
-            table.instants.AddRange(given);
-            return table.Finish(limits, originPeriodSeconds, spanSeconds, out refusal) ? table : null;
-        }
+        /// <summary>One recorded instant; its <see cref="CirclingInstant.InverseAxis"/> is worked out
+        /// by <see cref="Finish"/>.</summary>
+        internal void Add(in CirclingInstant instant) => instants.Add(instant);
 
-        private bool Finish(
+        /// <summary>Works the table out once every instant is in, sorted by UT; false with the reason
+        /// when no instant allows a circling orbit.</summary>
+        internal bool Finish(
             in BodyOrbitLimits orbitLimits, double originPeriodSeconds, double spanSeconds, out CirclingRefusal refusal)
         {
             refusal = CirclingRefusal.UnusableInput;
@@ -268,7 +262,7 @@ namespace Parsek
                     previousKept = false;
                     continue;
                 }
-                instants.Add(new CirclingInstant
+                Add(new CirclingInstant
                 {
                     UT = ut, Position = Inertial(samples[i].BodyFixed, ut), Velocity = velocity, BodyFixed = samples[i].BodyFixed,
                     LinkedToPrevious = previousKept && ut - samples[i - 1].Point.ut <= MaxPairSeconds,
@@ -349,7 +343,7 @@ namespace Parsek
         {
             orbit.GetStateAtUT(ut, out Vector3d position, out Vector3d velocity);
             if (IsFinite(position.sqrMagnitude) && IsFinite(velocity.sqrMagnitude) && velocity.sqrMagnitude > 0.0)
-                instants.Add(new CirclingInstant { UT = ut, Position = position, Velocity = velocity });
+                Add(new CirclingInstant { UT = ut, Position = position, Velocity = velocity });
         }
 
         private Vector3d Inertial(Vector3d bodyFixed, double ut)

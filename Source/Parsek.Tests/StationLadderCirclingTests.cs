@@ -51,7 +51,7 @@ namespace Parsek.Tests
 
             public CirclingDeparture Table(double shiftUT = 0.0)
             {
-                CirclingDeparture table = CirclingDeparture.FromInstants(
+                CirclingDeparture table = D.FromInstants(
                     D.Burn(Jool ? D.Jool : StationMeetingPointTests.Kerbin, Radius, StationSpeed, TransferSpeed, BurnUT + shiftUT),
                     Jool ? D.Jool : StationMeetingPointTests.Kerbin, Jool ? D.JoolLimits : StationLadderDirectCoastTests.Kerbin(),
                     TA, Span, out CirclingRefusal why);

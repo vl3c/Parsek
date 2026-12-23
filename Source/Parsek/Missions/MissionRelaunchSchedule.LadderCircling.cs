@@ -100,13 +100,13 @@ namespace Parsek
                         LadderTryFree(k, extra, (long)Math.Round(extra / coastLap), ref free);
                 }
                 double fewest = Math.Max(1.0, Math.Ceiling(extra / table.LongestLapSeconds - 1e-12));
-                bool circlingDone = !circlingMeets || fewest > StationLadder.MaxCirclingLaps
+                bool circlingDone = !circlingMeets || fewest > LadderCircling.MaxLaps
                     || (circling.Found && circling.Cost == 0.0 && fewest >= circling.Laps);
                 if (circlingDone && freeDone)
                     break;
                 if (circlingDone || extra <= 0.0)
                     continue;
-                long most = (long)Math.Min(StationLadder.MaxCirclingLaps, Math.Floor(extra / table.ShortestLapSeconds + 1e-12));
+                long most = (long)Math.Min(LadderCircling.MaxLaps, Math.Floor(extra / table.ShortestLapSeconds + 1e-12));
                 for (long n = (long)fewest; n <= most && orbits > 0; n++)
                 {
                     if (circling.Found && circling.Cost == 0.0 && n >= circling.Laps)

@@ -9,6 +9,9 @@ namespace Parsek
     /// </summary>
     internal sealed class LadderCircling
     {
+        /// <summary>The most laps a run circles.</summary>
+        internal const long MaxLaps = 400;
+
         /// <summary>P: the recorded UT the clock waits at.</summary>
         public readonly double AtUT;
         public readonly long Laps;
@@ -32,7 +35,7 @@ namespace Parsek
 
         /// <summary>True for numbers a launch can have.</summary>
         internal static bool IsValid(double atUT, long laps, double lapSeconds)
-            => !double.IsNaN(atUT) && !double.IsInfinity(atUT) && laps >= 1 && laps <= StationLadder.MaxCirclingLaps
+            => !double.IsNaN(atUT) && !double.IsInfinity(atUT) && laps >= 1 && laps <= MaxLaps
                 && lapSeconds > 0.0 && !double.IsInfinity(lapSeconds);
 
         /// <summary>True when two launches circle alike (null = not at all). Pure.</summary>
@@ -52,9 +55,6 @@ namespace Parsek
 
     internal static partial class StationLadder
     {
-        /// <summary>The most laps a run circles.</summary>
-        internal const long MaxCirclingLaps = 400;
-
         private const bool CirclingByDefault = false;
 
         /// <summary>Test seam: overrides <see cref="CirclingEnabled"/>.</summary>

@@ -66,11 +66,21 @@ namespace Parsek.Tests
             return burn;
         }
 
+        internal static CirclingDeparture FromInstants(
+            List<CirclingInstant> given, in BodyRotation body, in BodyOrbitLimits limits,
+            double originPeriodSeconds, double spanSeconds, out CirclingRefusal refusal)
+        {
+            var table = new CirclingDeparture(body);
+            foreach (CirclingInstant instant in given)
+                table.Add(instant);
+            return table.Finish(limits, originPeriodSeconds, spanSeconds, out refusal) ? table : null;
+        }
+
         private static CirclingDeparture KerbinBurn(
             double altitude, double fromSpeed, double toSpeed, BodyOrbitLimits? limits = null, double tiltDeg = 0.0)
         {
             double radius = 600000.0 + altitude;
-            CirclingDeparture table = CirclingDeparture.FromInstants(
+            CirclingDeparture table = FromInstants(
                 Burn(StationMeetingPointTests.Kerbin, radius, fromSpeed, toSpeed, 5000.0, tiltDeg),
                 StationMeetingPointTests.Kerbin, limits ?? StationLadderDirectCoastTests.Kerbin(), Lap(radius, KerbinMu), 5000.0,
                 out CirclingRefusal why);
@@ -114,7 +124,7 @@ namespace Parsek.Tests
             BodyRotation body = jool ? Jool : StationMeetingPointTests.Kerbin;
             foreach (double tilt in new[] { 0.0, 30.0 })
             {
-                CirclingDeparture table = CirclingDeparture.FromInstants(
+                CirclingDeparture table = FromInstants(
                     Burn(body, radius, stationSpeed, transferSpeed, 5000.0, tilt), body,
                     jool ? JoolLimits : StationLadderDirectCoastTests.Kerbin(), stationLap, 5000.0, out _);
                 Assert.True(Math.Abs(table.ShortestLapSeconds - shortest) < 1e-3, table.ToString());
