@@ -603,7 +603,7 @@ Fix: the bucket is 0.00001 degree (5.6 cm on Duna, 10 cm on Kerbin), so each rec
 
 ---
 
-## ~~REWATCH-MARKER-OVER-KERBAL~~: a grey marker sat on the ghost of an EVA kerbal in the flight view [FILED 2026-12-22, found in the owner's Steam rewatch of that night (two screenshots, Bob on Duna); cause FOUND and FIXED 2026-12-22, branch `claude/project-thread-69p761` (1.0.6); xUnit `MapNodeRefreshHidePatchTests`; lane MRW-14 green `2026-12-22_2245`, MRW-21 for the type of a linked part; rewatch, UI, low]
+## ~~REWATCH-MARKER-OVER-KERBAL~~: a grey marker sat on the ghost of an EVA kerbal in the flight view [FILED 2026-12-22, found in the owner's Steam rewatch of that night (two screenshots, Bob on Duna); cause FOUND and FIXED 2026-12-22, branch `claude/project-thread-69p761` (1.0.6); xUnit `MapNodeRefreshHidePatchTests`; lanes MRW-14 green `2026-12-22_2245` and MRW-21 green `2026-12-23_0158` (the type of a linked part); rewatch, UI, low]
 
 Seen: a flat grey (182,182,182) pentagon pointing down, 19 x 19 px, no text, its tip on the ghost's origin.
 
@@ -615,7 +615,7 @@ Fix: `MapNodeRefreshHidePatch` (postfix on `RefreshMapObject`) hides the nodes i
 
 ---
 
-## ~~REWATCH-REFUSED-LONG-PATH~~: a rewatch did not start in a game with a long folder or save name [FILED and FIXED 2026-12-23, found by lane MRW-21 (`2026-12-22_2347`, INVALID) on the install copy `stock-minimal-2`, branch `claude/project-thread-69p761` (1.0.6); xUnit `ReturnPointPaths_ResolveTheGameFolder_SoTheCopyFitsWindowsPathLimit`; rewatch, medium]
+## ~~REWATCH-REFUSED-LONG-PATH~~: a rewatch did not start in a game with a long folder or save name [FILED and FIXED 2026-12-23, found by lane MRW-21 (`2026-12-22_2347`, INVALID) on the install copy `stock-minimal-2`, branch `claude/project-thread-69p761` (1.0.6); xUnit `ReturnPointPaths_ResolveTheGameFolder_SoTheCopyFitsWindowsPathLimit`; MRW-21 green on that same copy `2026-12-23_0158`; rewatch, medium]
 
 Seen: `[Rewatch] return point failed DirectoryNotFoundException: Could not find a part of the path ...`, `Aborted phase=Preparing reason=return-point-copy-failed`; the save itself is not touched. The path of the file that failed is 260 characters, and Windows takes at most 259; the same lane on `stock-minimal` (258) started. The files that reach the limit are quarantined recording versions, `_versions/_quarantine/<date>/<id>.<hash>_vessel.craft`, which the copy holds under `GameData/Parsek/PluginData/Rewatch/<save>/copy/`.
 
@@ -625,7 +625,7 @@ Fix: `RewatchReturnPoint` resolves the game folder first (`ReturnPointsRootUnder
 
 ---
 
-## ~~GROUND-SCIENCE-EXPERIMENT-AFTER-STATION-LOSES-PROGRESS~~: a placed experiment that came back beside its running station started its science from zero [FILED and FIXED 2026-12-23, found by lane MRW-21's first flight (`2026-12-22_2306`), branch `claude/project-thread-69p761` (1.0.6); xUnit `MergeStoredClusterParts_PartStockConnectedWithNoProgress_TakesTheStoredEntry`; the path flown by MRW-21 on a station with no science; career, rewind, medium]
+## ~~GROUND-SCIENCE-EXPERIMENT-AFTER-STATION-LOSES-PROGRESS~~: a placed experiment that came back beside its running station started its science from zero [FILED and FIXED 2026-12-23, found by lane MRW-21's first flight (`2026-12-22_2306`), branch `claude/project-thread-69p761` (1.0.6); xUnit `MergeStoredClusterParts_PartStockConnectedWithNoProgress_TakesTheStoredEntry`; MRW-21 green `2026-12-23_0158` on a station with no science, RLH-7 green `2026-12-23_0207` on a later part joining with the science it had made; career, rewind, medium]
 
 Seen: after a rewind, an experiment that spawns within loading range of its station, after the station, gets its own cluster pass and nothing is restored (every counter of the pass 0).
 
@@ -633,7 +633,7 @@ Cause (KSP 1.12.5, decompiled). The spawn unlinks the part. `ModuleGroundScience
 
 Fix: `GroundScienceClusterCopy.MergeStoredClusterParts` also takes the stored entry of a part whose live experiment has generated less than the stored one. Progress only rises, so a part that carries its own keeps it. The pass line gains `unchanged=`, and a pass with nothing to do logs `DeployedScience cluster already up to date`.
 
-Not changed: a station the restored save holds itself is still left alone (`leftAlone`), so an experiment placed there after the rewind point and spawned beside it keeps stock's new entry. Not measured: a career flight with progress to restore.
+Not changed: a station the restored save holds itself is still left alone (`leftAlone`), so an experiment placed there after the rewind point and spawned beside it keeps stock's new entry. Not measured: an experiment with progress that spawns loaded beside its running station (MRW-21's station has made none; RLH-7's part joins unloaded, at the Space Center).
 
 ---
 

@@ -25,8 +25,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 186 |
 | seam-only lanes | 733 |
-| LIVE-PROVEN date in status row | 801 |
-| no LIVE-PROVEN date | 118 |
+| LIVE-PROVEN date in status row | 802 |
+| no LIVE-PROVEN date | 117 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -125,7 +125,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | MFL | 1 | - | - | 1 | - | - | 1 |
 | MINE | 15 | - | 15 | - | - | - | 15 |
 | MMV | 1 | - | 1 | - | - | - | 1 |
-| MRW | 21 | - | - | 21 | - | 10 | 20 |
+| MRW | 21 | - | - | 21 | - | 10 | 21 |
 | MS | 1 | - | 1 | - | - | - | 1 |
 | MV | 1 | - | - | 1 | - | - | 1 |
 | OC | 2 | - | 1 | 1 | - | - | 2 |
@@ -458,7 +458,7 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 624 | 152 | 553 | FW 29, RF 29, B 28, PP 28, RW 28, QL 26, V 25, EVA 23 +134 |
+| Kerbin | 624 | 152 | 554 | FW 29, RF 29, B 28, PP 28, RW 28, QL 26, V 25, EVA 23 +134 |
 | Mun | 103 | 16 | 93 | RW 24, FW 8, V 8, B 6, CS 5, MRW 5, RSQ 5, SOI 5, CT 4 +26 |
 | Minmus | 18 | 7 | 14 | B 7, V 6, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
@@ -2023,7 +2023,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | MRW-19-rewatch-put-back-held-file | operator | b1-pad-craft | b1_pad_hop | - | reload, save, scene-change | - | LIVE-PROVEN 2026-12-22 |
 | MRW-2-rewatch-ends-by-itself | operator | b1-pad-craft | b1_pad_hop | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-01 |
 | MRW-20-rewatch-played-on-keeps-both | operator | b1-pad-craft | b1_pad_hop | - | reload, save, scene-change | - | LIVE-PROVEN 2026-12-22 |
-| MRW-21-rewatch-science-station-links-loaded | operator | kerbin-splashdown-recorded | seam | Kerbin | save, warp, scene-change | - | THIRD FLIGHT 2026-12-23_0042 PARSEK-FAIL... |
+| MRW-21-rewatch-science-station-links-loaded | operator | kerbin-splashdown-recorded | seam | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-23 |
 | MRW-3-rewatch-mission-only | operator | b1-pad-craft | b1_pad_hop | Kerbin | save, warp, scene-change, vessel-switch | - | LIVE-PROVEN 2026-12-01 |
 | MRW-4-rewatch-crash-recovery | operator | b1-pad-craft | b1_pad_hop | - | reload, save, scene-change | - | LIVE-PROVEN 2026-12-01 |
 | MRW-5-rewatch-jump | operator | b2-lko-craft | b4_reentry | Kerbin | save, warp, scene-change | - | LIVE-PROVEN 2026-12-02 |

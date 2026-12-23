@@ -70,12 +70,12 @@ id = "MRW-21-rewatch-science-station-links-loaded"
 # restore's or the rewatch's. (7) recordings 14 as RLH-3 measured for the same tree. (8) tier
 # operator until a p50 exists. (9) flight_efficiency.py after the first green flight.
 #
-# STATUS: RE-ORDERED 2026-12-23, NOT YET GREEN.
+# STATUS: LIVE-PROVEN 2026-12-23, FOURTH FLIGHT `2026-12-23_0158` PASS attempt 1 (370 s).
 # =====================================================================================
 tier = "operator"
 description = "Placed science station in a Mission Rewatch (todo REWATCH-MARKER-OVER-KERBAL): on kerbin-splashdown-recorded Jeb places an RTG, a Central Station and a seismometer in a recorded EVA, the scene exit commits it; Rewatch plays the mission, the three parts spawn loaded beside the camera; the restore links the RTG, which spawned before the station, and types its vessel as a station part, as stock does, and finds the seismometer, which stock linked itself, already in the cluster; no map marker is left on screen; op=stop puts the save back, careerCompare clean."
 instanceProfile = "stock-minimal"
-tags = ["MRW-21", "rewatch", "far-watch", "watch-mode", "eva", "inventory", "ground-science", "breaking-ground", "cluster", "spawn", "kerbin", "save-compare", "pending-flight"]
+tags = ["MRW-21", "rewatch", "far-watch", "watch-mode", "eva", "inventory", "ground-science", "breaking-ground", "cluster", "spawn", "kerbin", "save-compare", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/kerbin-splashdown-recorded"
