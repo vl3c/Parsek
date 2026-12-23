@@ -117,7 +117,14 @@ namespace Parsek.Logistics
                 ? defaultAnalysis
                 : RouteAnalysisEngine.AnalyzeTree(tree, logMode, choice);
             if (analysis == null || !analysis.IsEligible)
-                return Refused(preview, RouteTrimRefusals.NotEligible, RefusalOf(analysis));
+            {
+                Refused(preview, RouteTrimRefusals.NotEligible, RefusalOf(analysis));
+                // A refusal the whole flight can have too is said the way the list of refused
+                // missions says it.
+                if (analysis != null && string.IsNullOrEmpty(analysis.TrimRefusalReason))
+                    preview.Sentence = RouteCreationFormatters.FormatRejectMessage(analysis.Status, analysis.RejectDetail);
+                return preview;
+            }
 
             RouteBuilder.RouteBuildOutcome built = BuildScratch(
                 analysis, tree, isDefault ? null : choice, cadenceMultiplier, logMode, mode);
@@ -153,8 +160,9 @@ namespace Parsek.Logistics
                 });
             }
             preview.DestinationName = preview.Stops.Count > 0 ? preview.Stops[preview.Stops.Count - 1].Name : "-";
-            if (defaultAnalysis != null && defaultAnalysis.IsEligible)
-                FillNoLongerDelivered(preview, RouteBuilder.ResolveAnalysisStops(defaultAnalysis), scratch.Stops);
+            RouteAnalysisResult run = RecordedRunOf(tree, defaultAnalysis);
+            if (run != null)
+                FillNoLongerDelivered(preview, RouteBuilder.ResolveAnalysisStops(run), scratch.Stops);
             return preview;
         }
 
@@ -162,7 +170,7 @@ namespace Parsek.Logistics
             RouteAnalysisResult analysis, RecordingTree tree, RouteTrimChoice trim,
             int cadenceMultiplier, RouteAnalysisLogMode logMode, Game.Modes mode)
         {
-            double span = RouteBuilder.ResolveRunSpanSeconds(analysis, tree);
+            double span = RouteAnalysisEngine.ResolveRunSpanSeconds(analysis, tree);
             int n = Route.ClampCadenceMultiplier(cadenceMultiplier);
             double interval = span > 0.0 && !double.IsNaN(span) && !double.IsInfinity(span) ? n * span : 1.0;
             var inputs = new RouteBuilder.RouteCreationInputs { Name = ScratchId, DispatchIntervalSeconds = interval };
@@ -444,6 +452,7 @@ namespace Parsek.Logistics
             to.Origin = from.Origin;
             to.Stops = from.Stops;
             to.IsKscOrigin = from.IsKscOrigin;
+            to.OriginSiteName = from.OriginSiteName;
             to.IsHarvestOrigin = from.IsHarvestOrigin;
             to.HarvestCaps = from.HarvestCaps;
             to.CostManifest = from.CostManifest;
@@ -460,7 +469,6 @@ namespace Parsek.Logistics
             to.PendingStopIndex = from.PendingStopIndex;
             to.BackingMissionTreeId = from.BackingMissionTreeId;
             to.ExcludedIntervalKeys = from.ExcludedIntervalKeys;
-            to.CreationTreeRecordingIds = from.CreationTreeRecordingIds;
             to.RecordedDockUT = from.RecordedDockUT;
             to.RecordedOriginUndockUT = from.RecordedOriginUndockUT;
             to.SpanStartFloorUT = from.SpanStartFloorUT;

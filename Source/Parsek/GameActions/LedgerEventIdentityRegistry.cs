@@ -526,7 +526,7 @@ namespace Parsek
                 Enforced(GameActionType.ReputationPenalty, ReputationPenaltySource.ContractDecline.ToString(),
                     "contract guid (decline)", LedgerIdentityRule.AsRecorded, R + " (as captured, post-curve)"),
                 Enforced(GameActionType.ReputationPenalty, ReputationPenaltySource.KerbalDeath.ToString(),
-                    "owner recording (one death penalty per recording)", LedgerIdentityRule.AsRecorded,
+                    "owner recording + captured loss (one row per loss)", LedgerIdentityRule.AsRecorded,
                     R + " (as captured, post-curve)"),
                 Enforced(GameActionType.ReputationPenalty, ReputationPenaltySource.Strategy.ToString(),
                     "strategy + activation (the exchange pays with it)", LedgerIdentityRule.AsRecorded,

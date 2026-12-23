@@ -177,7 +177,7 @@ namespace Parsek
         /// blocking reason from the pure
         /// <see cref="LogisticsRejectPresentation.DescribeNearMiss"/>. Nothing renders
         /// when the cached near-miss list is empty. All reads are against the cached
-        /// list (built on the ~1 Hz timer in <see cref="GetNearMisses"/>), never live
+        /// list (built on the ~1 Hz timer in <see cref="GetCandidates"/>), never live
         /// on the IMGUI draw path.
         /// </summary>
         private void DrawNearMissSubsection(List<RouteNearMiss> nearMisses)

@@ -1,0 +1,27 @@
+namespace Parsek
+{
+    /// <summary>
+    /// Whether this install can play a race (design 7.2). Create runs it over the race it is about to
+    /// make and a joiner over the race they read, so both are held to one set of rules. A newer race
+    /// format never gets here: <see cref="RaceManifestCodec"/> refuses to read it.
+    /// </summary>
+    internal static class RaceInstallCheck
+    {
+        /// <summary>Null when the race can be played here, else a <see cref="RaceSetupReasons"/> token.</summary>
+        internal static string Check(RaceManifest race, bool hasMakingHistory)
+        {
+            string reason;
+            string[] sets;
+            if (!RaceCalendar.TryAcceptDateRule(race.DateUnit, out reason))
+                return reason;
+            // A newer Parsek's race: this build has no such ladder, site table or part set to play it by.
+            if (race.LadderId != RaceFormat.LadderStandard1)
+                return RaceSetupReasons.LadderUnknown;
+            if (race.SiteTableId != RaceFormat.SiteTableKerbinEquator1)
+                return RaceSetupReasons.SiteTableUnknown;
+            if (!RacePartSets.TryOrder(race.PartSets, out sets))
+                return RaceSetupReasons.PartSetUnknown;
+            return race.AlternateSites && !hasMakingHistory ? RaceSetupReasons.MakingHistoryMissing : null;
+        }
+    }
+}

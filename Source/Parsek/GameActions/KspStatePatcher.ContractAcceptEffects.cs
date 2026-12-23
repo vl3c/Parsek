@@ -748,15 +748,73 @@ namespace Parsek
             return after > before;
         }
 
-        /// <summary>A committed ContractComplete / Fail / Cancel row of this contract at any UT
+        private static FieldInfo partTestTargetPartField;
+
+        /// <summary>
+        /// The end-side twin of <see cref="AddRebuiltExperimentalPart"/>: a contract closed
+        /// silently never runs stock's <c>PartTest.OnFinished</c>, so the part its accept lent
+        /// would stay buildable. Takes one experimental count back when it is this contract's own
+        /// (<see cref="ContractAcceptWorldEffects.ShouldReturnExperimentalPart"/>). Called once the
+        /// contract is off the active list. Tourists are left alone: a rewind keeps a tour's
+        /// passenger Assigned (owner answer 2026-10-25). Returns true when a count was taken back.
+        /// </summary>
+        internal static bool ReturnExperimentalPartOfClosedContract(Contract contract, string logPrefix)
+        {
+            var test = contract as global::Contracts.Templates.PartTest;
+            if (test == null || !test.PartIsExperimental)
+                return false;
+            string id = test.ContractGuid.ToString();
+            try
+            {
+                return ReturnExperimentalPartCore(test, id, logPrefix);
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Warn(Tag,
+                    $"{logPrefix}: taking back the experimental part of ended contract '{id}' threw: {ex.Message}");
+                return false;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool ReturnExperimentalPartCore(global::Contracts.Templates.PartTest test,
+            string contractId, string logPrefix)
+        {
+            if (partTestTargetPartField == null)
+                partTestTargetPartField = typeof(global::Contracts.Templates.PartTest).GetField(
+                    "tgtPart", BindingFlags.Instance | BindingFlags.NonPublic);
+            var ap = partTestTargetPartField != null ? partTestTargetPartField.GetValue(test) as AvailablePart : null;
+            ResearchAndDevelopment rnd = ResearchAndDevelopment.Instance;
+            int before = ReadExperimentalCount(rnd, ap);
+            int others = ap != null ? CountOtherExperimentalPartTests(contractId, ap.title) : 0;
+            string partName = ap != null ? ap.name : "(unknown)";
+            if (!ContractAcceptWorldEffects.ShouldReturnExperimentalPart(test.PartIsExperimental, before, others))
+            {
+                ParsekLog.Info(Tag,
+                    $"{logPrefix}: experimental part '{partName}' of ended contract '{contractId}' left as it is: " +
+                    $"rndCount={before.ToString(IC)} otherTests={others.ToString(IC)}");
+                return false;
+            }
+            ResearchAndDevelopment.RemoveExperimentalPart(ap);
+            int after = ReadExperimentalCount(rnd, ap);
+            ParsekLog.Info(Tag,
+                $"{logPrefix}: experimental part '{partName}' of ended contract '{contractId}' taken back from R&D " +
+                $"the way PartTest.OnFinished does: count {before.ToString(IC)} -> {after.ToString(IC)} " +
+                $"otherTests={others.ToString(IC)}");
+            return after < before;
+        }
+
+        /// <summary>A committed ContractComplete / Fail / Cancel row of this contract after
+        /// <paramref name="afterUT"/>, by default at any UT
         /// (the kinds <c>StockUiReservationPredicates.CommittedContractResolution</c> reads).</summary>
-        private static bool HasCommittedContractResolution(CommittedFutureIndex index, string contractId)
+        private static bool HasCommittedContractResolution(CommittedFutureIndex index, string contractId,
+            double afterUT = double.NegativeInfinity)
         {
             if (index == null || string.IsNullOrEmpty(contractId))
                 return false;
-            return index.FirstFuture(CommittedFutureKind.ContractComplete, contractId, double.NegativeInfinity) != null
-                || index.FirstFuture(CommittedFutureKind.ContractFail, contractId, double.NegativeInfinity) != null
-                || index.FirstFuture(CommittedFutureKind.ContractCancel, contractId, double.NegativeInfinity) != null;
+            return index.FirstFuture(CommittedFutureKind.ContractComplete, contractId, afterUT) != null
+                || index.FirstFuture(CommittedFutureKind.ContractFail, contractId, afterUT) != null
+                || index.FirstFuture(CommittedFutureKind.ContractCancel, contractId, afterUT) != null;
         }
 
         /// <summary>

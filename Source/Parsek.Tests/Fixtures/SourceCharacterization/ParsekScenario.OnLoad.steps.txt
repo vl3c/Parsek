@@ -21,6 +21,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -146,6 +147,7 @@ call ParsekScenario.TakeLoadDroppedRecordingIds
 call LedgerOrchestrator.OnKspLoad
 phase routes
 call RouteStore.LoadRoutesFrom
+call RouteLoadReconcile.ReconcileColdLoadAfterDiscard
 call RouteStore.RevalidateSources
 phase route-loop-reconcile
 call RouteTreeGuard.BoundTreeIds
@@ -180,6 +182,8 @@ call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -211,6 +215,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -286,6 +291,8 @@ phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
 call DiagnosticsComputation.EmitSceneLoadSnapshot
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -317,6 +324,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -413,6 +421,7 @@ call RecorderStateLog.RecState
 phase tree-mutable-state
 call ParsekScenario.ResetTreeRecordingMutableStateForLoad
 phase tree-state-restore
+call ParsekScenario.ClearDockMarksUndoneByLoad
 phase scene-milestones
 call MilestoneStore.RestoreMutableState
 phase limbo-dispatch
@@ -421,6 +430,7 @@ phase pending-outside-flight
 phase route-load-reconcile
 call KerbalsModule.ReadLoadedSaveUT
 call RouteLoadReconcile.ResolveCutoffUT
+call RouteLoadReconcile.ResolveSavedRouteNode
 call RouteLoadReconcile.ReconcileAtInSessionLoad
 call RouteEventLog.LogWalkSummary
 phase ledger-recalculate
@@ -458,6 +468,8 @@ phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
 call ParsekScenario.RememberFlightEntryLedgerRows
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -489,6 +501,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -587,6 +600,7 @@ call RecorderStateLog.RecState
 phase tree-mutable-state
 call ParsekScenario.ResetTreeRecordingMutableStateForLoad
 phase tree-state-restore
+call ParsekScenario.ClearDockMarksUndoneByLoad
 phase discard-refly-vessel-holds
 call KerbalsModule.ReadLoadedSaveUT
 call ParsekScenario.ApplyDiscardReFlyVesselHolds
@@ -599,6 +613,7 @@ call ParsekScenario.AutoCommitPendingTreeOutsideFlight
 phase route-load-reconcile
 call KerbalsModule.ReadLoadedSaveUT
 call RouteLoadReconcile.ResolveCutoffUT
+call RouteLoadReconcile.ResolveSavedRouteNode
 call RouteLoadReconcile.ReconcileAtInSessionLoad
 call RouteEventLog.LogWalkSummary
 phase ledger-recalculate
@@ -635,6 +650,8 @@ call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -666,6 +683,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -769,6 +787,7 @@ call ParsekScenario.ResetTreeRecordingMutableStateForLoad
 phase revert-strip
 call ParsekScenario.ReleaseRevertCleanupOutsideFlight
 phase tree-state-restore
+call ParsekScenario.ClearDockMarksUndoneByLoad
 phase revert-vessel-holds
 call KerbalsModule.ReadLoadedSaveUT
 call ParsekScenario.ApplyStockRevertVesselHolds
@@ -788,6 +807,7 @@ phase pending-outside-flight
 phase route-load-reconcile
 call KerbalsModule.ReadLoadedSaveUT
 call RouteLoadReconcile.ResolveCutoffUT
+call RouteLoadReconcile.ResolveSavedRouteNode
 call RouteLoadReconcile.ReconcileAtInSessionLoad
 call RouteEventLog.LogWalkSummary
 phase ledger-recalculate
@@ -824,6 +844,8 @@ call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -855,6 +877,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -952,6 +975,7 @@ call RecorderStateLog.RecState
 phase tree-mutable-state
 call ParsekScenario.ResetTreeRecordingMutableStateForLoad
 phase tree-state-restore
+call ParsekScenario.ClearDockMarksUndoneByLoad
 phase scene-milestones
 call MilestoneStore.RestoreMutableState
 phase limbo-dispatch
@@ -960,6 +984,7 @@ phase pending-outside-flight
 phase route-load-reconcile
 call KerbalsModule.ReadLoadedSaveUT
 call RouteLoadReconcile.ResolveCutoffUT
+call RouteLoadReconcile.ResolveSavedRouteNode
 call RouteLoadReconcile.ReconcileAtInSessionLoad
 call RouteEventLog.LogWalkSummary
 phase ledger-recalculate
@@ -997,6 +1022,8 @@ phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
 call ParsekScenario.RememberFlightEntryLedgerRows
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount
@@ -1028,6 +1055,7 @@ call StationLoopCancel.ResetForLoad
 call StationLaunchCommitment.ResetForLoad
 phase entry
 call ParsekScenario.ClearFlightSceneReadyForVesselSwitchFlag
+call SidecarLockRetry.BeginScope
 phase reset-dialog
 phase settings
 call PreParsekBackup.IsPopulatedParsekScenarioNode
@@ -1123,6 +1151,7 @@ call RecorderStateLog.RecState
 phase tree-mutable-state
 call ParsekScenario.ResetTreeRecordingMutableStateForLoad
 phase tree-state-restore
+call ParsekScenario.ClearDockMarksUndoneByLoad
 phase scene-milestones
 call MilestoneStore.RestoreMutableState
 phase limbo-dispatch
@@ -1132,6 +1161,7 @@ call ParsekScenario.AutoCommitPendingTreeOutsideFlight
 phase route-load-reconcile
 call KerbalsModule.ReadLoadedSaveUT
 call RouteLoadReconcile.ResolveCutoffUT
+call RouteLoadReconcile.ResolveSavedRouteNode
 call RouteLoadReconcile.ReconcileAtInSessionLoad
 call RouteEventLog.LogWalkSummary
 phase ledger-recalculate
@@ -1168,6 +1198,8 @@ call ParsekFileCollector.RunAtLoad
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
+call SidecarLockRetry.EndScope
+call ParsekScenario.LogSidecarLockSummary
 call SidecarVersionResolution.End
 call KerbalLoadRepairDiagnostics.Reset
 call ParsekScenario.SafeCommittedRecordingCount

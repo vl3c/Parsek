@@ -41,6 +41,9 @@ namespace Parsek
         // -1 = not applied to the current ghost hierarchy. Never persisted.
         public int loopPartMaskCursor = -1;
         public int loopPartMaskGeneration = -1;
+        // The parts that mask (never a part event) hid on the current ghost hierarchy, so a changed
+        // unit set can show them again. Null = none. Never persisted.
+        internal HashSet<uint> loopPartMaskHiddenPids;
         public long loopCycleIndex = -1;
         // An own-end loop copy's own clock: the live UT at which recorded UT 0 would play for its cycle
         // under the schedule that drove it last. A cycle number means nothing once the player edits
@@ -84,6 +87,10 @@ namespace Parsek
         // Never persisted.
         internal LoopTurnBackBodies loopTurnBackBodies;
         internal double loopTurnBackLiveUT;
+        // The body whose conics this ghost's trajectory already hands out turned with the arrival
+        // (a turned later piece, ReaimedPieceTrajectory.TurnedConicBodyOf), null otherwise. Stamped
+        // with the loop turn-back: a checkpoint conic on it takes no loop planet turn on top.
+        internal string turnedConicBody;
         // Landing-turn rider stamp (todo REAIM-LANDING-DROPPED-STAGE-TURN): the target body when
         // this ghost is a dropped stage of a turned landing window (its orbit pieces on that body
         // take the planet turn), null otherwise; and the frame's live UT. Written by the engine
@@ -306,6 +313,10 @@ namespace Parsek
         internal WheelGroundContactMemo wheelGroundContact;
         public Vector3 lastValidHorizonForward; // fallback forward direction when velocity near zero
         public RenderingZone currentZone = RenderingZone.Physics; // distance-based rendering zone
+        // The last zone pass hid this ghost by distance, so the positioning path is skipped and
+        // lastInterpolatedBodyName is old. True already inside RenderingZone.Visual, past
+        // DistanceThresholds.GhostFlight.LoopSimplifiedMeters.
+        internal bool hiddenByZone;
         public double lastDistance; // meters from active vessel, updated per frame in ApplyZonePolicy
         public double lastRenderDistance = double.NaN; // meters from the active render camera/reference, updated per frame in ApplyZonePolicy
         public int flagEventIndex;               // tracks which flags have been spawned

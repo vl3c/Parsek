@@ -274,7 +274,7 @@ went.
 | R3E-03 | The public ghost snapshot | M | R3E-02 | - | - | - | no | - | 2 (being built) |
 | R3E-04 | Write a standing to the own mirror; golden v5 | M (golden may be a 2nd PR) | R3E-03, R1-03, R1-08, R1-12, T-01, R3E-26 | - | - | - | no | - | 3 |
 | R3E-05 | Synthetic shared-folder builder (test only) | - | dropped: work moved to T-16, R1-08, T-02, R3E-16 tests | - | - | - | - | - | - |
-| R3E-06 | The capture switch for race-only facts | S | R1-04, R1-08 | - | - | - | no | - | 0 |
+| R3E-06 | The capture switch for race-only facts | S | R1-04, R1-08 | - | - | - | no | - | 0 (in review, #3486) |
 | R3E-07 | The tool-use fact on a recording (A3 data) | S | go | - | - | - | no | - | merged #2661 |
 | R3E-08 | Capture the tools Parsek already detects (A3) | M | R3E-06, R3E-07 | - | - | - | in-game | - | 1 |
 | R3E-09 | Stock cheat switches and debug actions (A3) | S-M | R3E-08, R3E-15 | S9 | - | - | in-game | - | 5 |
@@ -324,7 +324,7 @@ went.
 | R3W-18 | `RivalMapPresence` | M | R3W-09, R3W-11, R3W-15, R3W-17, P3-04, P3-05, R5-04, R3W-33 | - | - | r3w Q2 (assumed a) | in-game | - | 9 |
 | R3W-19 | "Whose ghost" answers for rivals | S | R3W-18, P3-05 | - | - | - | in-game | - | 10 |
 | R3W-20 | Tracking Station composition | S | R3W-18, R3W-19, T-17, T-19, T-48 | - | adds the Tracking Station step to RACE-2 (T-24) | - | in-game | - | 11 |
-| R3W-21 | Missing parts | S | R3W-04 | - | - | - | in-game | - | 0 (in review, #3476) |
+| R3W-21 | Missing parts | S | R3W-04 | - | - | - | in-game | - | merged #3476 |
 | R3W-22 | Removal and replacement at scene load | S | R3W-09, R3E-18 | - | - | - | no | - | 8 |
 | R3W-23 | Rival flag records | S | R3W-05, R3W-12, R3E-14 | - | - | - | in-game | - | 10 |
 | R3W-24 | Plaque replicas in flight | M | R3W-23 | S7 | - | - | in-game | - | 11 |
@@ -439,7 +439,7 @@ went.
 | T-45 | Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer` | S | go | - | - | - | no | - | merged #2643 |
 | T-46 | Sites tolerance comparator (`ListHandles kind=sites ... tolerance=`) | S | T-07, R2-01 | - | - | - | no | - | 1 |
 | T-47 | Rival fixture content for hosted cells | M | T-16 | - | T-59, R3W-09 (the flown folder, a second pull request) | - | in-game (the flown folder) | - | 5 |
-| T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | M | T-03, R1-11, R1-12, R1-23 | - | - | - | no (rides T-53) | - | 2 |
+| T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | M | T-03, R1-11, R1-12, R1-23 | - | - | - | no (rides T-53) | - | 2 (staging half in review) |
 | T-49 | Campaign chain runner | M | go | - | - | - | lanes (one CS chain replay) | - | merged #2650 |
 | T-50 | Race campaign spec generator (RCA-k / RCB-k) | M | T-03, T-12, T-19, T-30, T-48 | - | - | - | no | - | 7 |
 | T-51 | Board oracle and its mutation checks | M | T-21, T-30, R4-02 | - | - | - | no | - | 7 |
@@ -714,11 +714,11 @@ the third step of the chain is being built already. One agent per track, tasks i
 | Gate and setup (the critical chain) | R1-10, R1-11, R1-12 (in review); R1-14 (being built) | R1-23, then T-13; R1-19, R1-15, R1-17 | R1-08, R1-10 and R1-11 ride T-13 | `RaceCore/`, `ParsekRaceScenario.cs`, `ParsekRaceBoot.cs`, `RaceGate.cs` |
 | Export (the critical chain) | R3E-01 with R3E-02 (in review); R3E-03, R3E-26 (being built) | R3E-04 | no | `RaceSync.cs`, the standing codec |
 | Exchange facts | - | R3E-06, then R3E-08, R3E-13 | R3E-08 and R3E-13 one batch each | `Config/FactCapture.cs`, `FlightRecorder.ToolUse.cs` |
-| Rival lane | R3W-21 (in review); R3W-03 (being built) | - | `RaceRivalLane`, owed for R3W-06 and R3W-07 too | `RaceWorld/` |
+| Rival lane | R3W-03 (being built) | - | `RaceRivalLane`, owed for R3W-06 and R3W-07 too | `RaceWorld/` |
 | Engine and lane | P2b-09 with P2b-10 (in review) | - | the eleven lanes owed after P2b-08, then the 18 and three | the engine constructor, the positioner, `ParsekFlight.cs` |
 | Board | R4-01 with R4-02 (being built) | R4-04 after R3E-18 | no | `RaceCore/RaceCalendar.cs`, the ladder table |
 | Sites | R2-01 (in review) | R2-03, then R2-04, R2-02, R2-08 | each on RACE-9 once it exists, by hand before | `ParsekRaceBoot.cs`, `RaceWorld/` sites |
-| Harness | - | T-46; T-12, T-13, T-48, T-29 when R1-11, R1-12 and R1-23 are in | T-44's lane RACE-20 is owed | the race specs, `test_hlib.py` |
+| Harness | - | T-46; T-12, T-13, T-48 (its writer), T-29 when R1-11, R1-12 and R1-23 are in | T-44's lane RACE-20 is owed | the race specs, `test_hlib.py` |
 | Looks | R5-04 with R5-05 (in review) | R5-08, R5-12 (after S3) | R5-07 on H15 (8 cells) is owed | `RaceCore/`, `GhostVisualBuilder.cs` |
 | Spikes | - | S2, S9, S3, S7, S1b, S10a, S10b, S11, S12 | the owner's PC, D.1 | none in the mod |
 
@@ -1110,7 +1110,7 @@ lanes (wave 8).
 | R1-23 | The test game key in the race manifest | 1 |
 | T-13 | Lane RACE-1-setup-create-join | 2 |
 | T-29 | In-game race context helper and the Space Center host lane RACE-9 | 2 |
-| T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | 2 |
+| T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | 2 (staging half in review) |
 
 ### F.3 MS-1c Headless skeleton: two machines, one board (22 tasks, 2 merged; left: waves 1 to 7)
 
@@ -1317,7 +1317,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | R3E-06 | The capture switch for race-only facts | 0 |
 | R5-04 | Ghost map vessels carry the style (A5) | 0 |
 | R3E-13 | Record a vessel's end outside a recording (... | 1 |
-| R3W-21 | Missing parts | 0 (in review, #3476) |
+| R3W-21 | Missing parts | merged #3476 |
 | R3E-14 | The stand query (A2) and the LEFTOVERS block | 4 |
 | T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | 5 |
 | T-47 | Rival fixture content for hosted cells | 5 |

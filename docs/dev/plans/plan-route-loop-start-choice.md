@@ -132,7 +132,7 @@ deliveries and pickups do not happen), the span ends at its dock, and it must ke
 delivery or load after the clamp (R9: the owner picked "Start and end").
 
 Creation (R10): the candidate list is unchanged (a tree is a candidate exactly when the Default
-analysis is eligible, as today; later: a tree that is only eligible when trimmed), but
+analysis is eligible; since 2026-12-22 also a tree that is only eligible when trimmed, design 6.8), but
 `RouteCreationService.CreatePausedFromCandidate` takes an optional `RouteTrimChoice` (null =
 today) so the window in create mode can create the trimmed shape directly. The seam's
 `action=create` gains the same optional `start=` / `end=` args as `action=trim`.
@@ -424,12 +424,14 @@ Lifecycle
 - L6 Docked-forever ship (R7): no route; near-miss clause names the missing undock. Check the
   existing clause text first and reword only if it does not say so.
 - L7 Round-trip link: unchanged.
-- L8 Performance: nothing new runs in the 1 Hz candidate poll. Sections are built when the Trim
+- L8 Performance: nothing new runs in the 1 Hz candidate poll (since 2026-12-22 it also looks for a
+  part of each refused flight, at most 60 choices and 4 dry builds a poll, and remembers the answer;
+  design 6.8). Sections are built when the Trim
   window opens (and on the seam call); a preview runs once per checkbox change, in Quiet log mode.
 - L9 Logging: one Diag line per option verdict; build logs the start kind and span start.
 
-Later, now in 1.0.6 (owner 2026-12-16, todo ROUTES-FINISH-1-0-6 C5, not built, no plan yet): waiting
-cuts; a candidate that is eligible only when trimmed. (Trimming at creation was built in Step D, R10 /
+Later, now in 1.0.6 (owner 2026-12-16, todo ROUTES-FINISH-1-0-6 C5): waiting cuts (not built, no plan
+yet); a candidate that is eligible only when trimmed (built 2026-12-22). (Trimming at creation was built in Step D, R10 /
 R12.) "Waiting cuts" is option D of the owner's 2026-12-12 trim analysis (decision 6, then "later"):
 docked and landed waits inside a loop collapse automatically, orbit waits are cut in whole station
 orbits, and it could later shrink a mining wait to its real drill time. That is largely the instant

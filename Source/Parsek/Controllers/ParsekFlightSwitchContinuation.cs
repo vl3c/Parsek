@@ -480,7 +480,8 @@ namespace Parsek
                 currentUT,
                 missedSwitchRecoveryActive,
                 activeSessionFocusedPid,
-                targetIsOnSurface);
+                targetIsOnSurface,
+                StockActionIntentLoadTie.Current);
 
             if (outcome != StockActionIntentConsumeDecision.Outcome.Authorized
                 && outcome != StockActionIntentConsumeDecision.Outcome.NoIntent)
@@ -1042,7 +1043,7 @@ namespace Parsek
             // ordinary background close (EndDebrisRecording, deferred destruction,
             // scene-exit finalization). A recording must not end terminal-less
             // because the player switched onto it.
-            StampTerminalOnSwitchClosedBgOrigin(bgRec, newVessel, newPid, switchUT);
+            bool endingStamped = StampTerminalOnSwitchClosedBgOrigin(bgRec, newVessel, newPid, switchUT);
 
             // 3. Resolve terminal leaf in the active tree (walks from any PID
             // match — the BG recording itself or any downstream continuation).
@@ -1116,7 +1117,8 @@ namespace Parsek
                 marker, sessionId, host.activeTree.Id, parentRecId,
                 newRecordingId, switchUT, newPid, sourcePid,
                 committedTreeId: null,
-                entryRoute: SwitchSegmentEntryRoute.StartedBgMemberContinuation);
+                entryRoute: SwitchSegmentEntryRoute.StartedBgMemberContinuation,
+                endingStampedRecordingId: endingStamped ? bgRec.RecordingId : null);
 
             scenario.ClearStockActionIntent("consumed-into-segment");
 
@@ -1153,7 +1155,8 @@ namespace Parsek
         /// authored data and refreshes the finalization cache) and BEFORE the
         /// continuation segment is attached.</para>
         /// </summary>
-        private void StampTerminalOnSwitchClosedBgOrigin(
+        /// <returns>True when this call gave the recording its ending.</returns>
+        internal bool StampTerminalOnSwitchClosedBgOrigin(
             Recording bgRec,
             Vessel focusedVessel,
             uint focusedPid,
@@ -1166,7 +1169,7 @@ namespace Parsek
                     $"origin-terminal-stamp skipped decision={decision} " +
                     $"recId={bgRec?.RecordingId ?? "<none>"} focusedPid={focusedPid} " +
                     $"terminal={bgRec?.TerminalStateValue?.ToString() ?? "<none>"}");
-                return;
+                return false;
             }
 
             string source = "live";
@@ -1243,7 +1246,7 @@ namespace Parsek
                     ParsekLog.Warn("SwitchSegment",
                         $"origin-terminal-stamp unresolved recId={bgRec.RecordingId ?? "<no-id>"} " +
                         $"focusedPid={focusedPid} reason=no-vessel-no-cache");
-                    return;
+                    return false;
                 }
             }
 
@@ -1252,6 +1255,7 @@ namespace Parsek
                 $"origin-terminal-stamped recId={bgRec.RecordingId ?? "<no-id>"} " +
                 $"terminal={bgRec.TerminalStateValue?.ToString() ?? "<none>"} source={source} " +
                 $"focusedPid={focusedPid} ut={switchUT.ToString("R", CultureInfo.InvariantCulture)}");
+            return true;
         }
 
         /// <summary>
@@ -1392,13 +1396,14 @@ namespace Parsek
             uint focusedPid,
             uint sourcePid,
             string committedTreeId,
-            SwitchSegmentEntryRoute entryRoute)
+            SwitchSegmentEntryRoute entryRoute,
+            string endingStampedRecordingId = null)
         {
             ArmSwitchSegmentSession(
                 ParsekFlight.MapIntentActionToEntryReason(marker.Action),
                 marker.IntentId,
                 sessionId, treeId, parentRecordingId, newRecordingId,
-                switchUT, focusedPid, sourcePid, committedTreeId);
+                switchUT, focusedPid, sourcePid, committedTreeId, endingStampedRecordingId);
         }
 
         /// <summary>
@@ -1415,7 +1420,8 @@ namespace Parsek
             double switchUT,
             uint focusedPid,
             uint sourcePid,
-            string committedTreeId)
+            string committedTreeId,
+            string endingStampedRecordingId = null)
         {
             var preSessionBpIds = new List<string>();
             if (host.activeTree != null && host.activeTree.BranchPoints != null)
@@ -1448,6 +1454,7 @@ namespace Parsek
                 EntryReason = entryReason,
                 IntentId = intentId,
                 CommittedTreeId = committedTreeId,
+                EndingStampedRecordingId = endingStampedRecordingId,
                 PreSessionBranchPointIds = preSessionBpIds,
             };
             ParsekScenario scenario = ParsekScenario.Instance;

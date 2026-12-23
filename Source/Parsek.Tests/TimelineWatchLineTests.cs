@@ -129,7 +129,7 @@ namespace Parsek.Tests
             var d = TimelineWindowUI.BuildWatchButtonDescriptor(pick.IsWatchingLine, pick.DisplayHasGhost,
                 pick.DisplaySameBody, pick.DisplayInRange, false, true, pick.FarRefusal);
             Assert.False(d.Enabled);
-            Assert.StartsWith("No active ghost", d.Tooltip);
+            Assert.StartsWith("This recording has no ghost", d.Tooltip);
         }
 
         [Fact]

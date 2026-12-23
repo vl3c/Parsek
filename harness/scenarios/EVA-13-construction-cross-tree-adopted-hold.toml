@@ -88,7 +88,7 @@ id = "EVA-13-construction-cross-tree-adopted-hold"
 # still carries the chute: `storedParts=4 [DeployedCentralStation x1, evaChute x1, ...]` on
 # any spawn line is a duplicate rover from tree A), two tip spawns.
 #
-# GUESSES the first flight confirms: every absolute UT (45 / 100 / 140; the only measured
+# GUESSES the first flight confirms: every absolute UT (45 / 100 / 118; the only measured
 # anchor is EVA-11's member end 34.96 from the same fixture UT); that A's recording keeps
 # exactly one recording through the in-flight commit optimizer (a stationary landed probe:
 # one Surface run, no split; the mark's `count-1` pins it); `links=1 trees=1` on the
@@ -176,7 +176,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
   { cmd = "ListHandles", args = { kind = "chains" },    label = "ch", expect = "OK" },
   # 1x past the member's end (B's take is about UT 105-110 on this timeline; see header).
-  { cmd = "WarpToUT",   args = { ut = "140", maxRate = "1" },                expect = "OK", budget = 240 },
+  { cmd = "WarpToUT",   args = { ut = "118", maxRate = "1" },                expect = "OK", budget = 240 },
   { cmd = "ListHandles", args = { kind = "committed" }, label = "c2", expect = "OK" },
   { cmd = "MissionMark", args = { label = "eva13-spawned-a-${c2.rec0}-${c2.rec0spawned}-${c2.rec0spawnedPid}-b-${c2.rec1}-${c2.rec1spawned}-${c2.rec1spawnedPid}-c-${c2.rec2}-${c2.rec2spawned}-${c2.rec2spawnedPid}-end" }, expect = "OK" },
   { cmd = "SaveGame",                                                        expect = "OK", budget = 120 },

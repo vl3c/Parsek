@@ -723,7 +723,7 @@ namespace Parsek.Tests
         [InlineData("ParsekFlightGhostPositioner.Loop.cs", "coastScope: CoastArcScope.ForSection(", 1)]
         [InlineData("ParsekFlightGhostPositioner.RecordedRelative.cs", "coastScope: CoastArcScope.ForSection(", 1)]
         [InlineData("ParsekFlightGhostPositioner.BodyFixedPrimary.cs", "coastScope: CoastArcScope.ForSection(", 1)]
-        [InlineData("ParsekFlightGhostPositioner.WorldPosition.cs", "coastScope: CoastArcScope.ForSection(", 2)]
+        [InlineData("ParsekFlightGhostPositioner.WorldPosition.cs", "coastScope: CoastArcScope.ForSection(", 3)]
         [InlineData("ParsekFlightPlaybackHost.cs", "coastScope: CoastArcScope.ForFlatPoints(", 1)]
         // The drawn ghost's own methods need a GameObject, so their hand-offs are pinned here: the
         // segment-first overload passes the scope on, the arc is drawn, and the entry the arc was

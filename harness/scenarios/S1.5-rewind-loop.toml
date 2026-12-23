@@ -139,7 +139,9 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # Floor only: the tree survives the jump + rewind + merge.
-count = { min = 1 }
+# RE-PINNED 2026-12-22 (lane review) from {1, none}: the last archived PASS
+# `2026-12-13_0051` read 4; this window holds on its last 6 PASS runs.
+count = { min = 4, max = 4 }
 
 [expectations.logContracts]
 # The re-fly milestones prove the strip-respawn cycle ran end-to-end. The TimeJump

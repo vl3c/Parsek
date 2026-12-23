@@ -523,7 +523,9 @@ D14 = ["mun", "scene-flight", "sandbox"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 1, max = 12 }
+# RE-PINNED 2026-12-22 (lane review) from {1, 12}: the last archived PASS
+# `2026-12-08_1449` read 11; this window holds on its last 6 PASS runs.
+count = { min = 11, max = 11 }
 
 [expectations.logContracts]
 # ---------------------------------------------------------------------------------
@@ -550,7 +552,7 @@ required  = [
   "PhaseLock APPLIED: mission=",
   "zeroDrift=yes",
   "scheduleWithinTol=yes",
-  "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
+  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=False",
   "phase=MeshSpawned .*reason=ghost-created",
   "phase=MeshDestroyed .*reason=chain-loop unit",
   # Map icons step 10 (todo MAP-ICON-LOOP-GROUPS), PREDICTED, NOT YET FLOWN on the fix: one

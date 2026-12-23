@@ -79,6 +79,26 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
+        /// How far (degrees of destination rotation, 0 to 180) a trigger lands the descent off the
+        /// recorded site: the distance of <c>triggerUT - recordedDeorbitUT - siteAlignOffset</c> from a
+        /// whole number of destination rotations. The offset is the S4 re-stitch's: in a window whose
+        /// arrival chain was turned by theta, the deorbit point is turned too, so the recorded site is
+        /// under it theta / 360 of a rotation later, and a trigger there reads 0. A non-finite offset is
+        /// 0, as in <see cref="ComputeRotationAlignedTriggerUT"/>. NaN for a degenerate rotation period or
+        /// non-finite UTs. Pure.
+        /// </summary>
+        internal static double SiteRotationResidualDeg(
+            double triggerUT, double recordedDeorbitUT, double rotationPeriod, double siteAlignOffsetSeconds)
+        {
+            if (double.IsNaN(rotationPeriod) || double.IsInfinity(rotationPeriod) || rotationPeriod <= 0.0)
+                return double.NaN;
+            double offset = double.IsNaN(siteAlignOffsetSeconds) || double.IsInfinity(siteAlignOffsetSeconds)
+                ? 0.0 : siteAlignOffsetSeconds;
+            double r = ((triggerUT - recordedDeorbitUT - offset) % rotationPeriod + rotationPeriod) % rotationPeriod;
+            return 360.0 * Math.Min(r, rotationPeriod - r) / rotationPeriod;
+        }
+
+        /// <summary>
         /// The descent member's RE-ANCHORED playback head at <paramref name="currentUT"/>: once the trigger
         /// has fired (<c>currentUT &gt;= triggerUT</c>), the recorded descent clip plays forward verbatim from
         /// its recorded deorbit UT at the live rate, <c>recordedDeorbitUT + (currentUT - triggerUT)</c>.
@@ -761,7 +781,8 @@ namespace Parsek.Reaim
         internal static void Note(
             string unitKey, int member, long cycle, DescentTrigger.DescentHeadPhase phase,
             double currentUT, double entryUT, double triggerUT, double recordedDeorbitUT, double descentEndUT,
-            double cadenceSeconds, double rotationPeriod, double captureShiftSeconds = double.NaN)
+            double cadenceSeconds, double rotationPeriod, double captureShiftSeconds = double.NaN,
+            double siteAlignOffsetSeconds = 0.0)
         {
             if (string.IsNullOrEmpty(unitKey))
                 return;
@@ -785,15 +806,12 @@ namespace Parsek.Reaim
             double clip = descentEndUT - recordedDeorbitUT;       // descent clip live duration
             double winEnd = triggerUT + clip;                     // render window [trigger, trigger+clip]
             double pctOfLoop = cadenceSeconds > 0.0 ? 100.0 * clip / cadenceSeconds : double.NaN;
-            // Rotation-alignment residual: the descent lands on the EXACT recorded site iff (trigger - deorbit) is
-            // a whole number of destination rotations. By construction this is ~0; a non-zero value would mean a
-            // wrong landing site (a broken trigger), so logging it makes "correct site" provable from the log.
-            double rotResidualDeg = double.NaN;
-            if (rotationPeriod > 0.0 && !double.IsInfinity(rotationPeriod))
-            {
-                double r = ((triggerUT - recordedDeorbitUT) % rotationPeriod + rotationPeriod) % rotationPeriod;
-                rotResidualDeg = 360.0 * Math.Min(r, rotationPeriod - r) / rotationPeriod;
-            }
+            // Rotation-alignment residual: the descent lands on the EXACT recorded site iff (trigger - deorbit)
+            // is a whole number of destination rotations plus the window's S4 site-align offset. By construction
+            // this is ~0; a non-zero value would mean a wrong landing site (a broken trigger), so logging it
+            // makes "correct site" provable from the log.
+            double rotResidualDeg = DescentTrigger.SiteRotationResidualDeg(
+                triggerUT, recordedDeorbitUT, rotationPeriod, siteAlignOffsetSeconds);
             // M-A7 render-composition CLOCK-EVENT capture (capture point 4, descent half): this
             // classification is already exactly-once-per-cycle-event, and rotResidualDeg is exactly
             // RC-DESCENT's trigger-congruence measurement. One guarded call; instant no-op when the
@@ -814,9 +832,11 @@ namespace Parsek.Reaim
             // (GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds): on a parking-path unit it is
             // the window's applied shift, not the plan unit's build value, so the verifier's leg-2
             // recompute reads it from the event (detailE) instead of from the plan.
+            // siteAlignOffsetSeconds rides the same way (detailF): it is the window's resolver answer,
+            // which the plan does not carry.
             Parsek.MapRender.RenderCompositionRecorder.NoteDescentPhaseEvent(
                 member, cycle, currentUT, phase.ToString(), triggerUT, entryUT, rotResidualDeg, headUT,
-                captureShiftSeconds);
+                captureShiftSeconds, siteAlignOffsetSeconds);
             switch (ev)
             {
                 case DescentTrigger.DescentRenderEvent.WindowOpened:
@@ -825,6 +845,7 @@ namespace Parsek.Reaim
                         $"[{triggerUT.ToString("R", ic)},{winEnd.ToString("R", ic)}] " +
                         $"(clip={clip.ToString("F0", ic)}s = {pctOfLoop.ToString("F4", ic)}% of the " +
                         $"{cadenceSeconds.ToString("F0", ic)}s loop; entry={entryUT.ToString("R", ic)}; " +
+                        $"siteAlignOffset={siteAlignOffsetSeconds.ToString("F1", ic)}s " +
                         $"siteRotResidual={rotResidualDeg.ToString("F4", ic)}deg = lands on the recorded site)");
                     break;
                 case DescentTrigger.DescentRenderEvent.Rendered:

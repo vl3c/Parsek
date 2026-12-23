@@ -84,3 +84,20 @@ section-authoritative) and a separated probe whose Absolute / Relative / Absolut
 rebuild its flat list from the Relative section's body-fixed frames (flat rule B). The commit's
 session merge rebuilds the probe's flat list from its frames, so the generator re-applies the
 body-fixed walk after the commit. No `career/` copy. `FormatGoldenV3Tests` load it.
+
+## v4
+
+`v4/` was written once by `FormatGoldenRaceGeneratorTests.WriteV4` (skipped unless
+`PARSEK_WRITE_FORMAT_GOLDEN=v4`): the save of a race's creator as `ParsekRaceSetup` leaves it, with
+the `race-link` and `race-exchange` formats at 1 (multiplayer R1-12). `formats.txt` names those two and
+`save` only: no flight is in it, so the recording formats are not exercised. It holds:
+
+- `persistent.sfs`: the `fresh-career` harness save with a PARSEK node of empty stores and a
+  `ParsekRaceScenario` node, the race mark.
+- `Parsek/Race/race.cfg` with every optional key (an end date, a mod list, all three part sets), no
+  retakes, the other launch sites and the full stock difficulty.
+- `Parsek/Race/own/player.cfg`, and `Parsek/Race/local.cfg`, this PC's settings, which carry no number.
+- `Parsek/GameState/`: what the save writer writes for empty stores.
+
+`FormatGoldenRaceTests` load it. The files of the shared folder are the same `race.cfg` and
+`player.cfg`, byte for byte.

@@ -482,11 +482,13 @@ namespace Parsek
             ghostLastAppliedOrbitElements.Clear();
             ghostOrbitLoopShiftedPids.Clear();
             ghostOrbitEpochShift.Clear();
+            mapLoopUnits = null;
             ghostIconDrivePropagation.Clear();
             vesselsByChainPid.Clear();
             vesselsByRecordingIndex.Clear();
-            overlapInstanceVessels.Clear();
+            ClearOverlapCopies();
             lastOverlapSweepUT = double.NaN;
+            lastOverlapSweepGameSeconds = 0.0;
             boundaryOverlapSecondaryPids.Clear(); // M1
             vesselPidToRecordingIndex.Clear();
             vesselPidToRecordingId.Clear();
@@ -804,7 +806,8 @@ namespace Parsek
                 recordingIndex,
                 protoSource);
             Vessel vessel = BuildAndLoadGhostProtoVessel(
-                traj, segment, logContext, protoSource, loopEpochShiftSeconds);
+                traj, segment, logContext, protoSource, loopEpochShiftSeconds,
+                ResolveMapConicTurnBack(recordingIndex, segment, loopEpochShiftSeconds));
             if (vessel != null)
             {
                 TrackRecordingGhostVessel(recordingIndex, traj, vessel);
@@ -1291,7 +1294,8 @@ namespace Parsek
             ApplyOrbitToVessel(vessel, segment, string.Format(ic, "recording #{0}", recordingIndex),
                 loopEpochShiftSeconds,
                 committedForTurn != null && recordingIndex >= 0 && recordingIndex < committedForTurn.Count
-                    ? committedForTurn[recordingIndex] : null);
+                    ? committedForTurn[recordingIndex] : null,
+                ResolveMapConicTurnBack(recordingIndex, segment, loopEpochShiftSeconds));
             // Diagnostic: which segment was actually applied to the map orbit (source + sma), and whether
             // the re-aimed list was threaded. A re-aim transfer should apply the synthesized sma; a
             // recorded sma here means the re-aimed segment was bypassed (e.g. a state-vector/checkpoint
@@ -1415,7 +1419,8 @@ namespace Parsek
         }
 
         private static void ApplyOrbitToVessel(Vessel vessel, OrbitSegment segment, string logContext,
-            double loopEpochShiftSeconds = 0.0, IPlaybackTrajectory traj = null)
+            double loopEpochShiftSeconds = 0.0, IPlaybackTrajectory traj = null,
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             if (vessel.orbitDriver == null)
             {
@@ -1486,7 +1491,7 @@ namespace Parsek
             // references) turn it by the same angle, so nothing is left on the old path
             // (GhostPlaybackLogic.MapTailTurn.cs, todo LOOP-FALL-KSC-TS-SINGLE-COPY).
             OrbitSegment drawn = GhostPlaybackLogic.TurnMapTailSegment(
-                traj, segment, loopEpochShiftSeconds, body, "apply-orbit");
+                traj, segment, loopEpochShiftSeconds, body, "apply-orbit", turnBack);
             Orbit orb = vessel.orbitDriver.orbit;
             orb.SetOrbit(
                 drawn.inclination,
@@ -1704,7 +1709,8 @@ namespace Parsek
             OrbitSegment segment,
             string logContext,
             string protoSource = "visible-segment",
-            double loopEpochShiftSeconds = 0.0)
+            double loopEpochShiftSeconds = 0.0,
+            LoopTurnBack turnBack = default(LoopTurnBack))
         {
             CelestialBody body = FindBodyByName(segment.bodyName);
             if (body == null)
@@ -1730,7 +1736,7 @@ namespace Parsek
             // A looped ground-ending predicted tail is built turned with the planet (R4b, the same
             // copy ApplyOrbitToVessel and the Director drive seed with).
             OrbitSegment drawn = GhostPlaybackLogic.TurnMapTailSegment(
-                traj, segment, loopEpochShiftSeconds, body, "creation-orbit");
+                traj, segment, loopEpochShiftSeconds, body, "creation-orbit", turnBack);
             Orbit orbit = new Orbit(
                 drawn.inclination,
                 drawn.eccentricity,

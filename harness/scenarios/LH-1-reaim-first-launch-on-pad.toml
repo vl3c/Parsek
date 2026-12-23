@@ -34,6 +34,16 @@ id = "LH-1-reaim-first-launch-on-pad"
 # recorded span's end) does not occur here: the anchor is decades after the span end, so
 # its Info line is forbidden too.
 #
+# THE DROPPED BOOSTER (added 2026-12-22, todo
+# TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND; flown 2026-12-22: red on the
+# old build, green on the fix). The booster 8884af4a leaves
+# the ship 14 s after the launch and its last section, the free fall to the ground, starts at
+# 21 s. Its save holds `terrainHeightAtEnd = 0.636`, its height above ground, where the ground
+# is at about 61.3 m. Riding on to relaunchUt + 25 s draws it in that section, and the first
+# draw resolves its tail lift once: before the fix `TailLift active: rec=8884af4a... delta=+62.0m`
+# (the ghost lands about 62 m up in the air), with it `TailLift inactive: ...
+# reason=stored-height-above-ground`. 20 s more of 1x on this flight instead of a new lane.
+#
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
 #   1 reuse a flight - considered: WL-1 flies the same drive on refly-a-recorded (no launch
 #     hold), and every lane already on duna-park-recorded (WL-4, TP-4, TP-9, AT-1, V25M,
@@ -72,6 +82,7 @@ steps = [
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "ced7848157674b8ea19311377c0f6fbc" }, expect = "OK", budget = 120 },
   { cmd = "CaptureScreenshot", args = { label = "lh-1-first-launch-on-pad" }, expect = "OK" },
+  { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+25}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -88,12 +99,14 @@ required = [
   "per-loop launch advance: cycleIndex=0 Tsid=21549\\.[0-9]+s cadence=[0-9.E+]+s deltaN=8172\\.4[0-9]",
   "enterwatchmode initiated:",
   "capturescreenshot ok label=lh-1-first-launch-on-pad bytes=",
+  "TailLift inactive: rec=8884af4a14f84256b73704a97a2e5476 vessel='[^']*' reason=stored-height-above-ground ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   "enterwatchmode rejected reason=no-watchable-ghost",
   "first loop launch advance floored at the recorded span end",
   "capturescreenshot rejected reason=",
+  "TailLift active: rec=8884af4a14f84256b73704a97a2e5476 ",
 ]
 
 [runtime]

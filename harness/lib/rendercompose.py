@@ -95,6 +95,10 @@ version did not move:
   the trigger's input there; RC-DESCENT leg 2 recomputes from ``detailE`` when it
   is present and from the plan unit's build shift when it is absent. Not part of
   the writer's debounce key.
+- ``CLOCK_EVENT.detailF`` - the S4 site-align offset (seconds) in a
+  ``descent-phase`` event's triggerUT and residual: a window whose arrival chain
+  was turned by theta lands on the recorded site theta / 360 of a target day later.
+  The plan does not carry it. Absent = 0. Not part of the writer's debounce key.
 - ``DWELL.openLoopUT`` / ``DWELL.closeLoopUT`` (decision 4) - the dwell's own
   interval on the RECORDED clock, which is the only clock a loiter cut lives on, so
   RC-CUT's containment clause becomes evaluable.
@@ -992,6 +996,9 @@ class ClockEvent:
     # triggerUT / entryUT were timed off (the window's APPLIED shift on a parking-path
     # unit). NaN = absent, and RC-DESCENT leg 2 then uses the plan unit's build shift.
     detail_e: float = NAN
+    # The OPTIONAL sixth numeric slot. `descent-phase` carries the S4 site-align offset
+    # (seconds) in its triggerUT. NaN = absent, which RC-DESCENT reads as 0.
+    detail_f: float = NAN
 
 
 @dataclass(frozen=True)
@@ -1375,7 +1382,8 @@ def parse_render_manifest(text: Optional[str]) -> ManifestSnapshot:
                     detail_a=_num(child, "detailA"), detail_b=_num(child, "detailB"),
                     detail_c=_num(child, "detailC"), detail_s=_text(child, "detailS"),
                     detail_d=_num(child, "detailD"),
-                    detail_e=_num(child, "detailE")))
+                    detail_e=_num(child, "detailE"),
+                    detail_f=_num(child, "detailF")))
             elif name == "LINE_BRANCH":
                 line_branches.append(LineBranch(
                     pid=_int(child, "pid"), rec_id=_text(child, "recId"),
@@ -1764,17 +1772,20 @@ def compute_descent_timing(n: int, phase_anchor_ut: float, cadence: float,
 
 def descent_site_rotation_residual_deg(trigger_ut: float,
                                        recorded_deorbit_ut: float,
-                                       t_rot: float) -> float:
-    """The congruence metric RC-DESCENT asserts is ~0 (DescentTrigger.cs:695-699).
+                                       t_rot: float,
+                                       site_align_offset: float = 0.0) -> float:
+    """The congruence metric RC-DESCENT asserts is ~0
+    (DescentTrigger.SiteRotationResidualDeg, the value on the event's ``detailC``).
 
     Zero BY CONSTRUCTION when the trigger came from ``rotation_aligned_trigger``
-    with a zero site-align offset, which is exactly why a non-zero reading is a
+    with the same site-align offset, which is exactly why a non-zero reading is a
     defect rather than a tolerance question."""
     if not _finite(trigger_ut) or not _finite(recorded_deorbit_ut):
         return NAN
     if not _finite(t_rot) or t_rot <= 0.0:
         return NAN
-    r = ((trigger_ut - recorded_deorbit_ut) % t_rot + t_rot) % t_rot
+    off = site_align_offset if _finite(site_align_offset) else 0.0
+    r = ((trigger_ut - recorded_deorbit_ut - off) % t_rot + t_rot) % t_rot
     return 360.0 * min(r, t_rot - r) / t_rot
 
 
@@ -3189,7 +3200,8 @@ def _rule_descent(ctx: _Ctx) -> None:
         _conic, entry_ut, trigger_ut = compute_descent_timing(
             int(e.cycle_index), unit.phase_anchor_ut, unit.cadence_seconds,
             unit.span_start_ut, unit.recorded_deorbit_ut, t_rot,
-            capture_shift, unit.loiter_cuts)
+            capture_shift, unit.loiter_cuts,
+            site_align_offset=e.detail_f if _finite(e.detail_f) else 0.0)
         if _finite(e.detail_a) and _finite(trigger_ut):
             if abs(e.detail_a - trigger_ut) > CLOCK_RECOMPUTE_TOLERANCE_SECONDS:
                 ctx.add(RULE_DESCENT, LEVEL_FAIL,
