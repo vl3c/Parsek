@@ -353,6 +353,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # at another UT. No RP. Consumer:
                                         # SLM-1-standalone-loop-map-position.
                                         "standalone-loop-map",
+                                        # standalone-loop-ends: TWO committed
+                                        # single-recording trees on
+                                        # pad-runway-pair, a 20 s three-part
+                                        # descent beside the pad each, looping
+                                        # on their OWN toggles: one crashes with
+                                        # no wait between runs, one lands and
+                                        # waits 10 s. `--filter
+                                        # InjectStandaloneLoopEnds`; the injector
+                                        # refuses a target save at another UT. No
+                                        # RP. Consumer:
+                                        # SLE-1-standalone-loop-shows-every-pass.
+                                        "standalone-loop-ends",
                                         # rewind-readback: a crewless two-slot
                                         # rewindable tree (both slots
                                         # Destroyed, slot 1 an open Unfinished

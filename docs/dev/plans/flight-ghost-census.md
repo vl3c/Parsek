@@ -1,7 +1,7 @@
 # Flight-scene ghost census
 
-Status: BUILT 2026-12-22 on the owner's go (same day), report-only; the reading runs of
-section 4 come next. Written 2026-11-27 with todo MISSION-LOOP-DEBRIS-DORMANT-AS-HISTORICAL.
+Status: BUILT 2026-12-22 on the owner's go (same day), read on eight lanes and ARMED
+2026-12-23 on GS-8, GS-9, GS-12, GS-13, LDL-1 and SLE-1 (section 4). Written 2026-11-27 with todo MISSION-LOOP-DEBRIS-DORMANT-AS-HISTORICAL.
 Sections 2 and 3 describe what was built, and section 7 where it differs from the plan.
 
 ## 1. Why
@@ -79,6 +79,10 @@ report-only on: GS-8, GS-9 and GS-12 (the staged Kerbal X under watch, first run
 loop copies), LDL-1 (the loaded-save loop, WL-1's own setup), and the V*M player-loop lanes that
 already loop a loaded fixture (V12, V22M, V23M, GS-13). Arm each after a reading run
 whose facets match, per the standard discipline.
+
+As flown: V12, V22M and V23M jump on or quit within moments of a ghost appearing, so the
+block was taken off them. SLE-1 (a recording looped on its own) was added; it caught the
+first real defect, a ghost invisible from its second pass on.
 
 ## 5. Cost and risk
 

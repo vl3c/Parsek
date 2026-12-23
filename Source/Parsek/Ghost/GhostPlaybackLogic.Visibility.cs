@@ -148,11 +148,13 @@ namespace Parsek
         /// a dedicated `ghost_visuals` container (see
         /// <c>GhostVisualBuilder.EnsureGhostVisualsRoot</c>); part visibility is
         /// toggled via <c>SetGhostPartActive</c> which looks up parts inside
-        /// that container. Walking `state.ghost.transform` directly would miss
-        /// every real part (it would only see the container + cameraPivot +
-        /// horizonProxy). Call site: loop-cycle-reuse path in
-        /// <c>GhostPlaybackEngine</c>. Returns the number of parts re-activated
-        /// — used by the Verbose log line at the reuse call site.
+        /// that container. The root's own children are switched on as well, the
+        /// exact inverse of <see cref="HideAllGhostParts"/>: a pass that ended in
+        /// a crash or a pause wait left the container and the launch-dust object
+        /// off, and a part under an inactive container draws nothing. The root
+        /// itself stays as it is; <c>ActivateGhostVisualsIfNeeded</c> owns it.
+        /// Returns the number of PARTS re-activated, for the log line at the
+        /// loop-cycle-reuse call site in <c>GhostPlaybackEngine</c>.
         /// </summary>
         internal static int ReactivateGhostPartHierarchyForLoopRewind(GhostPlaybackState state)
         {
@@ -171,6 +173,13 @@ namespace Parsek
                     child.gameObject.SetActive(true);
                     reactivated++;
                 }
+            }
+
+            Transform root = state.ghost.transform;
+            for (int c = 0; c < root.childCount; c++)
+            {
+                GameObject child = root.GetChild(c).gameObject;
+                if (!child.activeSelf) child.SetActive(true);
             }
             return reactivated;
         }
