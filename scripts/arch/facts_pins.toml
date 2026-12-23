@@ -72,7 +72,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 394
+bound = 395
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -167,7 +167,6 @@ keys = [
     "Parsek.GhostPlaybackLogic::SetIsGhostedOverride(System.Func`2<uint32,bool>)",
     "Parsek.GhostPlaybackLogic::TryComputeAimAngleDegrees(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,float32&)",
     "Parsek.GhostPlaybackLogic::TryComputeLoopPlaybackUT(float64,float64,float64,float64,float64&,int64&)",
-    "Parsek.GhostVisualBuilder::IsPartInstalled(string)",
     "Parsek.GhostVisualBuilder::TryParseCompoundPartData(ConfigNode,ConfigNode,bool,uint32,string,Parsek.CompoundPartData&)",
     "Parsek.GreyLedger::TryGet(!0,Parsek.GreyRecord&)",
     "Parsek.IRecordingsTableWindow::IsMouseOverOpenWindow(UnityEngine.Vector2)",
@@ -495,7 +494,6 @@ keys = [
     "Parsek.GhostPlaybackLogic::TryGetPendingWatchActivationUT",
     "Parsek.GhostVisualBuilder::AddPartVisuals",
     "Parsek.GhostVisualBuilder::ApplyAnimationRestStates",
-    "Parsek.GhostVisualBuilder::TryBuildDeployableInfo",
     "Parsek.GhostVisualBuilder::TryBuildRcsFX",
     "Parsek.HighLogic_LoadScene_Patch::Prefix",
     "Parsek.IncompleteBallisticSceneExitFinalizer::TryCompleteFinalizationFromPatchedSnapshot",
@@ -505,6 +503,7 @@ keys = [
     "Parsek.LedgerOrchestrator::GetActionKey",
     "Parsek.Logistics.RouteBackingMission::ComputeAutoExcludedNewIntervalKeys",
     "Parsek.Logistics.RouteBuilder::BuildRoute",
+    "Parsek.Logistics.RouteCodec::DeserializeFrom",
     "Parsek.Logistics.RouteCodec::SerializeInto",
     "Parsek.Logistics.RouteTrimRefusals::AnalysisSentence",
     "Parsek.MapRender.RenderCompositionManifest::WriteObserved",
@@ -517,6 +516,7 @@ keys = [
     "Parsek.ParsekFlight::FinalizeIndividualRecording",
     "Parsek.ParsekFlight::OnVesselSwitchComplete",
     "Parsek.ParsekFlightGhostPositioner::InterpolateAndPosition",
+    "Parsek.ParsekFlightGhostPositioner::TryResolvePlaybackWorldPosition",
     "Parsek.ParsekFlightMapMarkers::DrawMapMarkers",
     "Parsek.ParsekFlightSplitBrancher::OnPartCouple",
     "Parsek.ParsekFlightSplitBrancher::ProcessBreakupEvent",
