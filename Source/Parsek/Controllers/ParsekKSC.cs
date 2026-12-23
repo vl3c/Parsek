@@ -2773,10 +2773,10 @@ namespace Parsek
 
         internal bool TryLookupKscTailTurn(
             string bodyName,
-            double shiftSeconds,
+            BodyFixedTurn shift,
             out GhostPlaybackLogic.TailPlanetTurn turn)
         {
-            return GhostPlaybackLogic.TryResolveTailPlanetTurn(LookupBody(bodyName), shiftSeconds, out turn);
+            return GhostPlaybackLogic.TryResolveTailPlanetTurn(LookupBody(bodyName), shift, out turn);
         }
 
         [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
@@ -3148,6 +3148,8 @@ namespace Parsek
             StaleVesselReplacement staleReplacement = null;
             try
             {
+                if (VesselSpawner.TryHoldEndSpawnForMissingParts(rec, recIdx, "SPACECENTER"))
+                    return;
                 staleReplacement = ChainTipStaleVessel.TryReplaceStaleSourceBeforeSpawn(
                     rec, "SPACECENTER", recIdx);
                 if (KscEndSpawnBodyOverrideForTesting != null)

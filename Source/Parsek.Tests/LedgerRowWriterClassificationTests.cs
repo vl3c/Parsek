@@ -61,6 +61,9 @@ namespace Parsek.Tests
                 // A player termination: the row moves no pool; it records an action stock already
                 // carried out (the vessel is gone), like the recovery row beside it.
                 ["GameActions/LedgerOrchestrator.Recovery.cs::OnRealVesselTerminated"] = new[] { Stock },
+                // A recorded ship destroyed with no flight recording: moves no pool; stock already
+                // removed the ship.
+                ["GameActions/LedgerOrchestrator.Recovery.cs::OnUnrecordedFlightDestroyedVessel"] = new[] { Stock },
                 // A recovery stock carried out during a Re-Fly that then merged: the row the live
                 // recovery would have written (moves no pool; stock already removed the vessel).
                 ["GameActions/LedgerOrchestrator.Recovery.cs::RecordMergedSessionRecovery"] = new[] { Stock },

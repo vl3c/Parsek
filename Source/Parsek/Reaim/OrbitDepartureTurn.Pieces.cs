@@ -15,6 +15,19 @@ namespace Parsek.Reaim
     /// </summary>
     internal static partial class OrbitDepartureTurn
     {
+        /// <summary>The bodies whose recorded orbits a turned window's launch side turns: the launch
+        /// planet and, on a flight that starts at one of its moons, that moon.</summary>
+        internal struct LaunchTurnBodies
+        {
+            public string Planet;
+            public string Moon;
+
+            internal bool Covers(string bodyName)
+                => !string.IsNullOrEmpty(bodyName)
+                    && (string.Equals(bodyName, Planet, StringComparison.Ordinal)
+                        || string.Equals(bodyName, Moon, StringComparison.Ordinal));
+        }
+
         /// <summary>The mission never touches the launch planet's ground or air (a selection that
         /// starts in orbit), so the loop draws its burn points where they were in space instead of
         /// over the turned ground, psiD off the turned orbits.</summary>
@@ -33,10 +46,14 @@ namespace Parsek.Reaim
             Func<string, bool> turnedAtTarget)
         {
             var candidates = new HashSet<Recording>();
+            string planet = i.LaunchBody, moon = i.LaunchMoon;
+            double from = i.SpanStartUT;
             foreach (IReadOnlyList<Recording> list in new[] { i.Members, i.LoopRiders })
                 for (int k = 0; list != null && k < list.Count; k++)
                     if (list[k] != null && !ReferenceEquals(list[k], i.TransferMember)
-                        && HoldsLaunchConic(list[k], i.LaunchBody, i.SpanStartUT) && !hasOwnWindow(list[k]))
+                        && (HoldsLaunchConic(list[k], planet, from)
+                            || (!string.IsNullOrEmpty(moon) && HoldsLaunchConic(list[k], moon, from)))
+                        && !hasOwnWindow(list[k]))
                         candidates.Add(list[k]);
             var ids = new List<string>();
             var indices = new List<int>();

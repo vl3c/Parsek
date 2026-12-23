@@ -155,6 +155,129 @@ namespace Parsek.Tests.Logistics
             Assert.Contains(screenMessages, m => m.Contains("qualifies as a Supply Route"));
         }
 
+        // catches: the offer counted as made while the scene load drops its line, so nothing
+        // tells the player and a crash before the next scene loses it for good.
+        [Fact]
+        public void Notify_WhileASceneLoads_TheOfferWaitsAndIsNotCountedAsMade()
+        {
+            ParsekLog.ScreenMessageSinkForTesting = null;
+            StartupNotices.ResetForTesting();
+            RecordingTree tree = BuildEligibleTree("t-load");
+
+            RouteRunPrompt.NotifyTreeCommittedCore(tree, false, false);
+
+            Assert.False(RouteStore.IsCandidatePrompted("t-load"));
+            Assert.Equal(1, StartupNotices.PendingCount);
+            Assert.Equal("t-load", RouteRunPrompt.PendingPromptTreeId);
+        }
+
+        private const string OfferText =
+            "This flight qualifies as a Supply Route - open Logistics to create it";
+
+        // Raises the offer the way a scene load does (stock drops the post), as `treeId`'s.
+        private RecordingTree OfferDuringALoad(string treeId)
+        {
+            StartupNotices.ResetForTesting();
+            RecordingTree tree = BuildEligibleTree(treeId);
+            RecordingStore.AddCommittedTreeForTesting(tree);
+            var sink = ParsekLog.ScreenMessageSinkForTesting;
+            ParsekLog.ScreenMessageSinkForTesting = null;
+            RouteRunPrompt.NotifyTreeCommittedCore(tree, false, false);
+            ParsekLog.ScreenMessageSinkForTesting = sink;
+            return tree;
+        }
+
+        private static void SettleIn(GameScenes scene)
+        {
+            var poster = new StartupNoticePoster();
+            poster.Tick(scene, true, 0f, ParsekLog.TryScreenMessage);
+            poster.Tick(scene, true, 3f, ParsekLog.TryScreenMessage);
+        }
+
+        [Fact]
+        public void Notify_WhileASceneLoads_TheOfferIsShownAndCountedInTheNextScene()
+        {
+            OfferDuringALoad("t-next");
+
+            SettleIn(GameScenes.SPACECENTER);
+
+            Assert.Equal(new[] { OfferText }, screenMessages);
+            Assert.True(RouteStore.IsCandidatePrompted("t-next"));
+            Assert.Null(RouteRunPrompt.UnseenOfferTreeId);
+        }
+
+        // catches: a crash between the merge's save and the next scene losing the offer for good
+        // (the flight is committed in that save, so no later commit asks again).
+        [Fact]
+        public void UnseenOffer_SurvivesACrashThroughTheSave()
+        {
+            OfferDuringALoad("t-crash");
+            var saved = new ConfigNode("SCENARIO");
+            RouteStore.SaveRoutesTo(saved);
+
+            // The next process: nothing in memory, the save loads.
+            StartupNotices.ResetForTesting();
+            RouteRunPrompt.ResetForSaveLoad("test-cold-load");
+            RouteStore.LoadRoutesFrom(saved);
+            Assert.False(RouteStore.IsCandidatePrompted("t-crash"));
+            RouteRunPrompt.ResumeUnseenOffer(saved);
+            if (RouteRunPrompt.UnseenOfferTreeId != null)
+                SettleIn(GameScenes.SPACECENTER);
+
+            Assert.Equal(new[] { OfferText }, screenMessages);
+            Assert.True(RouteStore.IsCandidatePrompted("t-crash"));
+
+            // Once seen it is an ordinary asked-about tree: the next save carries no open offer.
+            var savedAfter = new ConfigNode("SCENARIO");
+            RouteStore.SaveRoutesTo(savedAfter);
+            ConfigNode node = savedAfter.GetNode("PROMPTED_ROUTE_CANDIDATES");
+            Assert.Equal(new[] { "t-crash" }, node.GetValues("treeId"));
+            Assert.Null(node.GetValue(RouteRunPrompt.UnseenOfferValueName));
+            screenMessages.Clear();
+            RouteRunPrompt.ResumeUnseenOffer(savedAfter);
+            Assert.Empty(screenMessages);
+        }
+
+        // catches: the offer spent at the main menu (a flight left for it), where nothing can act
+        // on it; the save keeps it for the next load.
+        [Fact]
+        public void UnseenOffer_IsNotSpentAtTheMainMenu()
+        {
+            OfferDuringALoad("t-menu");
+
+            SettleIn(GameScenes.MAINMENU);
+
+            Assert.Empty(screenMessages);
+            Assert.False(RouteStore.IsCandidatePrompted("t-menu"));
+            Assert.Equal("t-menu", RouteRunPrompt.UnseenOfferTreeId);
+        }
+
+        // catches: one save's waiting offer posted in the save the player loads next.
+        [Fact]
+        public void UnseenOffer_IsDroppedWhenAnotherSaveLoads()
+        {
+            OfferDuringALoad("t-other-save");
+
+            RouteRunPrompt.ResetForSaveLoad("test-cold-load");
+            SettleIn(GameScenes.SPACECENTER);
+
+            Assert.Empty(screenMessages);
+            Assert.False(RouteStore.IsCandidatePrompted("t-other-save"));
+        }
+
+        // catches: the message still coming after the player answered the banner.
+        [Fact]
+        public void UnseenOffer_AnsweredOnTheBannerFirst_CountsAsMadeAndSaysNothingMore()
+        {
+            OfferDuringALoad("t-banner");
+
+            RouteRunPrompt.ClearPendingPrompt("opened-logistics");
+            Assert.True(RouteStore.IsCandidatePrompted("t-banner"));
+            SettleIn(GameScenes.SPACECENTER);
+
+            Assert.Empty(screenMessages);
+        }
+
         // catches: the banner naming the raw launch TreeName after the player renamed the
         // mission (design 7.10: display readers show the mission's current name).
         [Fact]
@@ -387,7 +510,7 @@ namespace Parsek.Tests.Logistics
         // Fixture: sealed eligible tree (the RouteCandidateDismissTests shape).
         // ------------------------------------------------------------------
 
-        private static RecordingTree BuildEligibleTree(string treeId)
+        internal static RecordingTree BuildEligibleTree(string treeId)
         {
             var tree = new RecordingTree
             {

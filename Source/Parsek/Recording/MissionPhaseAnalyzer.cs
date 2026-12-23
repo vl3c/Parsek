@@ -215,6 +215,9 @@ namespace Parsek
         public bool Clipped;
         public string UnclassifiedReason;
         public double SpentRecorded = double.NaN;
+        // An engine burned in this phase and its Spent is not known (8.1): drawn as `-`. A phase
+        // with no Spent and no burn spent nothing, and its cell stays empty.
+        public bool SpentUnknown;
         public double LeftAtEnd = double.NaN;
         public int Skips;
         public int Passes;
@@ -250,11 +253,15 @@ namespace Parsek
         // there (4.9 conclusion 5); NaN when the line has no predicted tail.
         public double PredictedFromUT = double.NaN;
         public double SpentRecorded = double.NaN;
+        // A phase of the line is SpentUnknown, so no total of the rest is honest.
+        public bool SpentUnknown;
         public double LeftAtEnd = double.NaN;
         public double LeftAtStart = double.NaN;
         public bool HasSnapshots;
         public int Pieces;
         public int Sections;
+        // Stretches off the ground read as ground: a bounce, or the jolt of an undock.
+        public int GroundHops;
         public int Burns;
         // Maneuvers of two or more burns (4.8.2), and the burns they hold.
         public int Maneuvers;
@@ -311,6 +318,7 @@ namespace Parsek
 
             var ctx = new Ctx(line, plan);
             BuildSections(ctx);
+            ReadGroundHops(ctx);
             plan.Pieces = line.Pieces.Count;
             plan.Sections = ctx.Secs.Count;
             ReadLineEnds(ctx);

@@ -705,7 +705,8 @@ namespace Parsek.Tests
             // The count moves with the committed fixture saves; the property above holds for each.
             // 137 since the three flights that start at a moon (minmus-duna, minmus-kpark-duna, mun-duna), a
             // unit each, none of which may turn: the pad-snapped and the held units are as they were.
-            Assert.Equal("137 units, 10 pad-snapped (uniform 2), 10 held",
+            // 138 since career-earned-ksc-jeb-home (one pad flight).
+            Assert.Equal("138 units, 10 pad-snapped (uniform 2), 10 held",
                 string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
             // The units that launch early and may not turn: DepartureHoldSeamTests flies each.
             Assert.Equal("duna-park-recorded, eve-gilly-recorded, eve-orbit-recorded", string.Join(", ", unturned));
@@ -728,11 +729,14 @@ namespace Parsek.Tests
                 CheckCommittedUnits(solved ? null : Turns[turns]);
         }
 
+        private static readonly string[] MoonFixtures =
+            { "mun-duna-recorded", "minmus-duna-recorded", "minmus-kpark-duna-recorded" };
+
         // turns null: the windows are the resolver's own, solved.
         private static void CheckCommittedUnits(Func<long, double> turns)
         {
             var rows = new List<string>();
-            int asked = 0, turned = 0;
+            int asked = 0, turned = 0, moonTurned = 0;
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
                 if (turns != null)
@@ -746,6 +750,14 @@ namespace Parsek.Tests
                 for (int i = 0; i < on.Count; i++)
                 {
                     GhostPlaybackLogic.LoopUnit u = on[i].Unit, today = off[i].Unit;
+                    if (u.ReaimPlan.Value.MoonTurnEligible)
+                    {
+                        // Its launch time is its turn (ReaimMoonTurnTests).
+                        Assert.Contains(MoonFixtures, m => on[i].Name.StartsWith(m + " ", StringComparison.Ordinal));
+                        Assert.False(u.ReaimPlan.Value.DepartureTurnEligible);
+                        moonTurned++;
+                        continue;
+                    }
                     if (!u.ReaimPlan.Value.DepartureTurnEligible)
                     {
                         AssertSameButTheWait(off[i], Readings(off[i]).ToArray(), on[i]);
@@ -795,6 +807,7 @@ namespace Parsek.Tests
                 }
             }
             Assert.Equal(20, rows.Count);
+            Assert.Equal(turns == null ? MoonFixtures.Length : 0, moonTurned); // it needs the stock moons to turn
             if (turns == null)
             {
                 Assert.Equal(20 * ((int)Windows + 1), asked);

@@ -555,12 +555,9 @@ namespace Parsek
             }
 
             expected = body.bodyTransform.rotation
-                * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
-                    srfRel,
-                    relativeAnchorRecordingId != null
-                        ? turnBack.AnchoredShiftFor(relativeAnchorRecordingId, body.bodyName, shiftSeconds)
-                        : turnBack.ShiftFor(body.bodyName, shiftSeconds),
-                    body);
+                * (relativeAnchorRecordingId != null
+                    ? turnBack.AnchoredShiftFor(relativeAnchorRecordingId, body.bodyName, shiftSeconds)
+                    : turnBack.ShiftFor(body.bodyName, shiftSeconds)).TurnAttitude(srfRel, body);
             return true;
         }
 

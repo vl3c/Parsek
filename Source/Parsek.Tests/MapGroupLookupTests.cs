@@ -1116,7 +1116,7 @@ namespace Parsek.Tests
             // The head leg's bridge candidate is built in AddHeadLegBridgeCandidate, which
             // takes the run answer as a parameter: one pass-through argument and one parameter.
             if (Words(maskedClass, "runWindow") != 11
-                || Count(maskedClass, "DecideLegInSpace(\n                                runWindow, member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);") != 1
+                || Count(maskedClass, "DecideLegInSpace(\n                                runWindow, legAnchorSegs ?? member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);") != 1
                 || Count(maskedClass, "headUT, loopUnits, runWindow,") != 1
                 || Count(maskedClass, "GhostPlaybackLogic.LoopUnitSet loopUnits, ForwardRunWindow runWindow,") != 1
                 || Count(maskedClass, "runWindow.Draw") != 1 || Count(maskedClass, "runWindow.From") != 1

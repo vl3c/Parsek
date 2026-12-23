@@ -1546,12 +1546,12 @@ namespace Parsek.Display
                 // orbit-only body draws with its orbit in a looped replay, and any body-fixed leg of
                 // a retimed coast (the phasing knob) where the flight ghost flies it. 0 for every
                 // other leg.
-                public double turnBackSeconds;
+                public BodyFixedTurn turnBackSeconds;
                 // The same placement's turn-back inputs: a Relative-shadow sample of the leg turns
                 // iff its section's anchor is drawn turned (LoopTurnBack.AnchoredBodyFixedShiftFor).
                 public LoopTurnBack turnBack;
                 // The segment list the conic anchor and the head publish bracket the leg with: a
-                // landing-turned re-aim window's turned list for a leg on its target body (todo
+                // arrival-turned re-aim window's turned list for a leg on its target body (todo
                 // MAP-REAIM-LANDING-LEG-UNTURNED, SelectLegAnchorSegments), a departure-turned one's for
                 // a leg on its launch planet, null (the recording's own
                 // segments) for every other leg.
@@ -1567,27 +1567,27 @@ namespace Parsek.Display
                 new LoopTurnBackBodiesCache();
 
             /// <summary>
-            /// The seconds of <paramref name="bodyName"/>'s spin a leg drawn for the replay head at
+            /// The turn on <paramref name="bodyName"/> a leg drawn for the replay head at
             /// <paramref name="headUT"/> is turned back by: the replay offset (live minus head) for an
             /// orbit-only body of a looped recording's replayed set, the phasing knob's shift for any
             /// other body of a loop whose coast was retimed, 0 otherwise (a non-loop head is the live
             /// UT, so the offset is 0 and the leg draws byte-identically). Logs the turn-back once per
             /// recording and body, rate-limited.
             /// </summary>
-            private double ResolveLegTurnBackSeconds(
+            private BodyFixedTurn ResolveLegTurnBackSeconds(
                 int recordingIndex, string recordingId, string bodyName, CelestialBody body,
                 double currentUT, double headUT, IReadOnlyList<Recording> committed,
                 GhostPlaybackLogic.LoopUnitSet loopUnits)
             {
                 LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                     recordingIndex, currentUT, headUT, committed, loopUnits, loopTurnBackCache);
-                double seconds = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, bodyName);
-                if (seconds != 0.0)
+                BodyFixedTurn turn = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, bodyName);
+                if (!turn.IsNone)
                     GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, "polyline", recordingId,
-                        bodyName, seconds,
+                        bodyName, turn.Seconds,
                         GhostPlaybackLogic.LoopTurnBackDegrees(
-                            seconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
-                return seconds;
+                            turn.Seconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
+                return turn;
             }
 
             /// <summary>The loop turn-back of the replay head at <paramref name="headUT"/>
@@ -2327,7 +2327,7 @@ namespace Parsek.Display
                     bool hasReaimLegFilter = TryResolveReaimedLegFilter(
                         recordingIndex, rec, currentUT, loopUnits,
                         out List<OrbitSegment> reaimLegEffective, out string reaimLegBody);
-                    // A landing-turned window's target-body legs anchor on its turned conics (todo
+                    // An arrival-turned window's target-body legs anchor on its turned conics (todo
                     // MAP-REAIM-LANDING-LEG-UNTURNED); null for every other member and window.
                     List<OrbitSegment> landingTurnAnchorSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
                         recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
@@ -2335,7 +2335,7 @@ namespace Parsek.Display
                     // The same for the launch planet's legs of a window whose departure turned.
                     List<OrbitSegment> launchTurnAnchorSegs = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
                         recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
-                        out string launchTurnBody);
+                        out Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchTurnBody);
 
                     for (int li = 0; li < set.legs.Length; li++)
                     {
@@ -2466,7 +2466,7 @@ namespace Parsek.Display
                         // primary's: null for a window whose departure did not turn.
                         List<OrbitSegment> secLaunchTurnSegs = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
                             recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
-                            out string secLaunchTurnBody, secondaryHeadCycle);
+                            out Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies secLaunchTurnBody, secondaryHeadCycle);
                         for (int li = 0; li < set.legs.Length; li++)
                         {
                             if (li == primaryDrawnLegIndex)
@@ -4077,14 +4077,14 @@ namespace Parsek.Display
                         List<OrbitSegment> memberLandingTurnSegs = null;
                         string memberLandingTurnBody = null;
                         List<OrbitSegment> memberLaunchTurnSegs = null;
-                        string memberLaunchTurnBody = null;
+                        var memberLaunchTurnBody = default(Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies);
                         if (loopUnits != null
                             && loopUnits.TryGetUnitForMember(member.index, out GhostPlaybackLogic.LoopUnit memberUnit)
                             && memberUnit.IsReaim && memberUnit.ReaimPlan.HasValue)
                         {
                             memberReaimEffective = chainRunMemberEffectiveScratch[mi];
                             memberReaimBody = memberUnit.ReaimPlan.Value.CommonAncestor;
-                            // A landing-turned window's target-body legs anchor on its turned conics
+                            // An arrival-turned window's target-body legs anchor on its turned conics
                             // (todo MAP-REAIM-LANDING-LEG-UNTURNED).
                             memberLandingTurnSegs = GhostMapPresence.ResolveLandingTurnedMapOrbitSegments(
                                 member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT,
@@ -4125,8 +4125,12 @@ namespace Parsek.Display
                             // A coast on one orbit cut out of its own recording's conics (an EVA, a
                             // short physics spell) lies on that orbit, and a stretch that leads into
                             // an orbit ends on it (3.8): no seam turn.
+                            // Asked of the list the conic anchor brackets the leg with (ApplyHeadLegClips).
+                            List<OrbitSegment> legAnchorSegs = SelectLegAnchorSegments(
+                                memberLandingTurnSegs, memberLandingTurnBody,
+                                memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName);
                             bool legInSpace = DecideLegInSpace(
-                                runWindow, member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);
+                                runWindow, legAnchorSegs ?? member.rec.OrbitSegments, leg.bodyName, leg.startUT, leg.endUT);
                             double legSeamSpin = legInSpace ? 0.0 : ForwardLegSeamSpinSeconds(legSeamUT, headUT);
                             if (legSeamSpin != 0.0)
                                 // Per frame per turned leg: the interpolated key and message are
@@ -4159,9 +4163,7 @@ namespace Parsek.Display
                                     currentUT, headUT, committed, loopUnits),
                                 turnBack = ResolveLegLoopTurnBack(
                                     member.index, currentUT, headUT, committed, loopUnits),
-                                anchorSegments = SelectLegAnchorSegments(
-                                    memberLandingTurnSegs, memberLandingTurnBody,
-                                    memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName),
+                                anchorSegments = legAnchorSegs,
                             });
                             frameForwardLegs++;
                             // PAINTED publish (V1-REPLAY-LINE-BLINK), keyed on the MEMBER whose leg this
@@ -4451,7 +4453,9 @@ namespace Parsek.Display
                         || p.legIndex < 0 || p.legIndex >= set.legs.Length)
                         continue;
                     LegPolyline leg = set.legs[p.legIndex];
-                    List<OrbitSegment> ownSegs = p.rec != null ? p.rec.OrbitSegments : null;
+                    // The list the conic anchor brackets the leg with: a turned window's joins the pieces of
+                    // one orbit, so a stretch inside it has nothing either side to be anchored to.
+                    List<OrbitSegment> ownSegs = p.anchorSegments ?? p.rec?.OrbitSegments;
                     bool answered = runLegClips.TryGetValue(p.recordingId, out RunLegClipEntry entry)
                         && entry.HeadUT == p.clipHeadUT;
                     bool inSpace = answered

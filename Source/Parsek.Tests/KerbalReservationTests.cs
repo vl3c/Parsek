@@ -1061,7 +1061,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ApplyToRoster_DisplacedRetiredStandIn_IsStillRecreated()
+        public void ApplyToRoster_DisplacedRetiredStandIn_AlreadyGone_IsNotRecreated()
         {
             var module = new KerbalsModule();
             var parent = new ConfigNode("TEST");
@@ -1087,12 +1087,13 @@ namespace Parsek.Tests
             Assert.NotNull(allRecordingCrewField);
             allRecordingCrewField.SetValue(kerbals, new HashSet<string> { "Kirrim" });
 
-            // Kirrim is displaced but flew in a recording (retired), so ApplyToRoster
-            // must still ask the roster to recreate the missing entry.
+            // Kirrim is displaced and flew in a recording (retired), but the roster no longer
+            // has him: already gone stays gone (owner ruling 2026-12-22, which replaces the
+            // recreate this test pinned before).
             var roster = new TombstoneCleanupFakeRoster();
             kerbals.ApplyToRoster(roster);
 
-            Assert.Contains("Kirrim", roster.RecreateRequests);
+            Assert.DoesNotContain("Kirrim", roster.RecreateRequests);
             Assert.Contains("Hanley", roster.RecreateRequests);
         }
 

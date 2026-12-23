@@ -26,34 +26,15 @@ namespace Parsek
             => LoopTurnBack.IsUsableOffset(offsetSeconds);
 
         /// <summary>
-        /// The longitude shift for an Absolute body-fixed point on <paramref name="bodyName"/>
-        /// drawn by a loop: the whole replay offset <paramref name="loopReplayOffsetSeconds"/>
-        /// (live UT minus the drawn UT) when the body is orbit-only for the replay set, otherwise
-        /// the phasing knob's <paramref name="knobShiftSeconds"/> (today's rule, 0 without the
-        /// knob). The two never add: the knob shift is the part of the replay offset the knob
-        /// moved past the schedule's rotation-aligned time
-        /// (<c>knob = (live - launch) - (loopUT - spanStart)</c>, so
-        /// <c>offset = live - loopUT = knob + (launch - spanStart)</c>), and the turn-back undoes
-        /// the body's whole turn since the recorded instant, the knob's part included. Identity
-        /// (the knob shift) for a null set, an offset under <see cref="LoopTurnBackMinSeconds"/>
-        /// (every non-loop placement passes 0) or a body that is not orbit-only. Pure.
-        /// </summary>
-        internal static double ResolveLoopBodyFixedShiftSeconds(
-            string bodyName, double knobShiftSeconds, double loopReplayOffsetSeconds,
-            LoopTurnBackBodies bodies)
-            => LoopTurnBack.ResolveShiftSeconds(bodyName, knobShiftSeconds, loopReplayOffsetSeconds, bodies);
-
-        /// <summary>
         /// The state's turn-back for an Absolute point on <paramref name="bodyName"/>
-        /// (<see cref="ResolveLoopBodyFixedShiftSeconds"/> over the fields the engine stamps).
+        /// (<see cref="LoopTurnBack.BodyFixedShiftFor"/> over the fields the engine stamps).
         /// The knob shift for a null state's 0. Pure.
         /// </summary>
-        internal static double ResolveStateBodyFixedShiftSeconds(GhostPlaybackState state, string bodyName)
+        internal static BodyFixedTurn ResolveStateBodyFixedShiftSeconds(GhostPlaybackState state, string bodyName)
         {
             if (state == null)
                 return 0.0;
-            return ResolveLoopBodyFixedShiftSeconds(
-                bodyName, state.bodyFixedShiftSeconds, state.loopReplayOffsetSeconds, state.loopTurnBackBodies);
+            return StateLoopTurnBack(state).BodyFixedShiftFor(bodyName);
         }
 
         /// <summary>
@@ -77,7 +58,7 @@ namespace Parsek
                 StartStation = state.startStationPhase,
                 CoastLeadSeconds = state.coastLeadSeconds,
                 TurnedConicBody = TurnedConicBodyOf(state),
-            };
+            }.WithLaunchTurn(state.launchCut, drawnUT);
         }
 
         /// <summary>
@@ -112,7 +93,7 @@ namespace Parsek
                     StartStation = state.startStationPhase,
                     CoastLeadSeconds = state.coastLeadSeconds,
                     TurnedConicBody = TurnedConicBodyOf(state),
-                };
+                }.WithLaunchTurn(state.launchCut, state.loopTurnBackLiveUT - state.loopReplayOffsetSeconds);
         }
 
         /// <summary>
@@ -485,8 +466,14 @@ namespace Parsek
                 index, liveUT, sampleUT, trajectories, units, cache, clock);
             // No bodies: the sample is not on a loop clock, so its unit's launch says nothing of it.
             if (turnBack.Bodies != null)
+            {
+                int clockIndex = ResolveKnobClockIndex(index, trajectories, units);
                 turnBack.KnobShiftSeconds = ComputeUnitMemberBodyFixedShiftSeconds(
-                    ResolveKnobClockIndex(index, trajectories, units), liveUT, sampleUT, units);
+                    clockIndex, liveUT, sampleUT, units);
+                if (units != null && units.TryGetUnitForMember(clockIndex, out LoopUnit unit)
+                    && unit.LaunchCutVariesByCycle)
+                    turnBack = turnBack.WithLaunchTurn(unit.LaunchCutAt(liveUT), sampleUT);
+            }
             return turnBack;
         }
 

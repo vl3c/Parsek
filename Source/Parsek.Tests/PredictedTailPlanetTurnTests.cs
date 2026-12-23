@@ -230,11 +230,11 @@ namespace Parsek.Tests
         // A planet turning 1 degree per 100 s of shift.
         private static ParsekKSC.KscTailTurnLookup FakeTurn(List<double> requested)
         {
-            return (string bodyName, double shiftSeconds, out GhostPlaybackLogic.TailPlanetTurn turn) =>
+            return (string bodyName, BodyFixedTurn shiftSeconds, out GhostPlaybackLogic.TailPlanetTurn turn) =>
             {
-                requested.Add(shiftSeconds);
+                requested.Add(shiftSeconds.Seconds);
                 return GhostPlaybackLogic.TryBuildTailPlanetTurn(
-                    new Vector3d(0.0, R, 0.0), AtLongitude(0.0), AtLongitude(-shiftSeconds / 100.0), out turn);
+                    new Vector3d(0.0, R, 0.0), AtLongitude(0.0), AtLongitude(-shiftSeconds.Seconds / 100.0), out turn);
             };
         }
 

@@ -93,6 +93,20 @@ namespace Parsek.Reaim
         // it never ran). Diagnostic only.
         public string DepartureTurnDecline;
 
+        // The same turn on a flight that starts at a moon of the launch planet (MoonLaunchTurns): its
+        // launch time carries the turn, not a wait before the exit, so it is a decision of its own.
+        // Exclusive with DepartureTurnEligible, which refuses a launch moon.
+        public bool MoonTurnEligible;
+
+        // Set on an eligible unit whose moon goes round a tilted orbit: its windows then turn about that
+        // orbit's normal, not the planet's pole. Null everywhere else.
+        public LaunchTurnAxis MoonTurnAxis;
+
+        // With MoonTurnAxis, how far past its recorded place the moon stands for the departure being solved
+        // (ReaimPlaybackResolver.SolveMoonTurnAt sets it on its own copy). Never on a unit's plan, so not in
+        // the window digest.
+        public double MoonStandsDegrees;
+
         // True when an eligible unit's window 0 must keep today's departure
         // (OrbitDepartureTurn.FirstCopyHasRoom is false). Every later window is free of it.
         public bool DepartureTurnNoRoomBeforeFirst;

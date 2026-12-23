@@ -325,17 +325,18 @@ namespace Parsek.Tests
             module.ApplyToRoster(fakeRoster);
             KerbalLoadRepairDiagnostics.EmitAndReset();
 
-            Assert.True(fakeRoster.Contains("Kirrim"));
+            // Kirrim flew and is retired, but the roster lost him: already gone stays gone
+            // (owner ruling 2026-12-22).
+            Assert.False(fakeRoster.Contains("Kirrim"));
             Assert.True(fakeRoster.Contains("Leia"));
             Assert.False(fakeRoster.Contains("Padme"));
             Assert.Contains(logLines, l =>
                 l.Contains("[KerbalLoad]")
                 && l.Contains("repair summary:")
-                && l.Contains("retiredRecreated=1")
+                && l.Contains("retiredRecreated=0")
                 && l.Contains("deletedUnused=1"));
             Assert.Contains(logLines, l =>
-                l.Contains("[KerbalLoad]")
-                && l.Contains("retired-recreated Kirrim"));
+                l.Contains("Stand-in 'Kirrim' displaced, flew in a recording, not on the roster: stays gone"));
             Assert.Contains(logLines, l =>
                 l.Contains("[KerbalLoad]")
                 && l.Contains("deleted-unused Padme"));
@@ -392,7 +393,6 @@ namespace Parsek.Tests
             // on the whole counter set, so its absence alone cannot tell "nothing was
             // recorded" from "something was recorded but the gate stayed shut". A false
             // keep or recreate for a kerbal the roster never got moves these directly.
-            Assert.Equal(0, KerbalLoadRepairDiagnostics.CurrentForTesting.RetiredStandInsRecreated);
             Assert.Equal(0, KerbalLoadRepairDiagnostics.CurrentForTesting.RetiredStandInsKept);
 
             KerbalLoadRepairDiagnostics.EmitAndReset();

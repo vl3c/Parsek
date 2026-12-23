@@ -774,7 +774,7 @@ namespace Parsek.InGameTests
             string body = RewindInvoker.ComposeReFlyAdvisoryBody(siblingNames);
             InGameAssert.Contains(body, RewindInvoker.PatchedCareerFacetsSummary,
                 "the advisory body must state the carried-forward career facets");
-            InGameAssert.Contains(body, "tracked asteroids and comets, and planted flags",
+            InGameAssert.Contains(body, "asteroids, comets and planted flags stay",
                 "the advisory body must state the post-C1 preservation guarantee");
 
             // Emit through the production emitter so a session log carries what a

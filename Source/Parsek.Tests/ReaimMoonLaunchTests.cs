@@ -521,7 +521,7 @@ namespace Parsek.Tests
                     ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, loopUT), "Minmus"));
                 state.launchCut = null;
                 Assert.Equal(plain, ParsekFlightGhostPositioner.ResolveCheckpointOrbitTurnSeconds(
-                    GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, loopUT), "Minmus"), 6);
+                    GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, loopUT), "Minmus").Seconds, 6);
             }
             Assert.True(turned > 1);
             double Rev(MoonPadWait p) => p.ParkEndUT - p.RevolutionStartUT;

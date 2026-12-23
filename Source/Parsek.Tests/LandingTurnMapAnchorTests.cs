@@ -83,13 +83,17 @@ namespace Parsek.Tests
 
             string poly = ReadCode("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.cs");
             Assert.Contains("anchorSegments = SelectLegAnchorSegments( landingTurnAnchorSegs, landingTurnBody, launchTurnAnchorSegs, launchTurnBody, leg.bodyName),", poly);
-            Assert.Contains("anchorSegments = SelectLegAnchorSegments( memberLandingTurnSegs, memberLandingTurnBody, memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName),", poly);
+            Assert.Contains("List<OrbitSegment> legAnchorSegs = SelectLegAnchorSegments( memberLandingTurnSegs, memberLandingTurnBody, memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName);", poly);
+            Assert.Contains("anchorSegments = legAnchorSegs,", poly);
+            // A leg is drawn in space exactly when that same list has nothing to anchor it to.
+            Assert.Contains("DecideLegInSpace( runWindow, legAnchorSegs ?? member.rec.OrbitSegments,", poly);
+            Assert.Contains("List<OrbitSegment> ownSegs = p.anchorSegments ?? p.rec?.OrbitSegments;", poly);
             Assert.Contains("GhostMapPresence.ResolveLandingTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,", poly);
-            Assert.Contains("GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out string launchTurnBody);", poly);
+            Assert.Contains("GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchTurnBody);", poly);
             Assert.Contains("GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments( member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT, loopUnits, out memberLaunchTurnBody, runCopyCycle);", poly);
             Assert.Contains("GhostMapPresence.ResolveLandingTurnedMapOrbitSegments( member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT, loopUnits, out memberLandingTurnBody, runCopyCycle);", poly);
             // The early-launching next copy's line reads that copy's own window, in all three places.
-            Assert.Contains("GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out string secLaunchTurnBody, secondaryHeadCycle);", poly);
+            Assert.Contains("GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies secLaunchTurnBody, secondaryHeadCycle);", poly);
             Assert.Contains("anchorSegments = SelectLegAnchorSegments( secLaunchTurnSegs, secLaunchTurnBody, secLeg.bodyName),", poly);
             Assert.Contains("copyCycle: secondaryHeadCycle, boundaryOverlapSecondary: true);", poly);
             Assert.Contains("runCopyCycle = copyCycle;", poly);

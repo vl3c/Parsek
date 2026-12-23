@@ -596,6 +596,7 @@ namespace Parsek
                 action.RecordingId = newRecordingId;
                 remapped++;
             }
+            remapped += RetagLostRecordingId(oldRecordingId, newRecordingId, double.NegativeInfinity, null);
 
             if (remapped > 0)
             {
@@ -658,6 +659,7 @@ namespace Parsek
                 toSecond[i].RecordingId = secondRecordingId;
                 retagged++;
             }
+            retagged += RetagLostRecordingId(firstRecordingId, secondRecordingId, splitUT, null);
 
             if (retagged > 0)
                 BumpStateVersion();
@@ -669,6 +671,30 @@ namespace Parsek
                 $"deathPenaltiesByDeath={deathPenaltiesByDeath.ToString(CultureInfo.InvariantCulture)} " +
                 $"total={actions.Count.ToString(CultureInfo.InvariantCulture)}");
             return retagged;
+        }
+
+        /// <summary>
+        /// Moves <see cref="GameAction.LostRecordingId"/> of every loss at or after
+        /// <paramref name="fromUT"/> with the lost ship's recording, on the same merges and splits
+        /// as the owner tag: the piece that holds the ending is the one whose ship was lost.
+        /// <paramref name="onMoved"/> sees each row (the Re-Fly split's rollback list). Returns
+        /// the number moved; the caller bumps the state version.
+        /// </summary>
+        internal static int RetagLostRecordingId(
+            string oldRecordingId, string newRecordingId, double fromUT, Action<GameAction> onMoved)
+        {
+            int moved = 0;
+            for (int i = 0; i < actions.Count; i++)
+            {
+                var action = actions[i];
+                if (!RecoveredRecordingEvidence.IsVesselDestroyedRow(action, oldRecordingId)
+                    || !(action.UT >= fromUT))
+                    continue;
+                action.LostRecordingId = newRecordingId;
+                onMoved?.Invoke(action);
+                moved++;
+            }
+            return moved;
         }
 
         /// <summary>

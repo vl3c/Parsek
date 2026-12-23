@@ -723,6 +723,8 @@ namespace Parsek
                     mission, tree, committed, memberIndices, departureExtraction, bodyInfo, reaimPlan.Value,
                     transferMemberIndex, spanStartUT, spanEndUT, phaseAnchorUT, fallMembers, reaimSchedule,
                     launchHoldEngaged);
+            EngageMoonTurn(
+                mission.Name, committed, transferMemberIndex, reaimPlan, ref reaimSchedule, ref phaseAnchorUT);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the
@@ -786,7 +788,10 @@ namespace Parsek
                 laterPieceTransferRecordingId: laterPieceTransfer?.RecordingId,
                 laterPieceTransferSegments: laterPieceTransfer?.OrbitSegments,
                 launchCutShiftEndUT: ResolveLaunchCutShiftEnd(
-                    mission, committed, memberIndices, reaimPlan, relaunchSchedule, loiterCuts));
+                    mission, committed, memberIndices, reaimPlan, relaunchSchedule, loiterCuts),
+                launchSideTurnOf: LaunchSideTurnOf(reaimPlan, reaimSchedule, bodyInfo),
+                arrivalOrbitTurnOf: ArrivalOrbitTurnOf(
+                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, bodyInfo));
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -941,6 +946,8 @@ namespace Parsek
                 detail = plan.LaunchPieces.DeclinedPieceId;
             }
             plan.DepartureTurnEligible = plan.DepartureTurnDecline == null;
+            if (schedule.HasValue && schedule.Value.MoonLaunch != null)
+                StampMoonTurn(mission.Name, inputs, committed, schedule.Value, coupled, ref plan);
             return plan;
         }
 
@@ -1022,24 +1029,14 @@ namespace Parsek
             bool launch = Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn && reaimPlan.Value.DepartureTurnEligible;
             if (!landing && !launch)
                 return null;
-            if (committed == null || transferMemberIndex < 0 || transferMemberIndex >= committed.Count)
+            Func<long, Parsek.Reaim.ReaimPlaybackResolver.WindowDecision> Decision = WindowDecisionOf(
+                committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys,
+                out Parsek.Reaim.ReaimMemberKey key);
+            if (Decision == null)
                 return null;
-            Recording tm = committed[transferMemberIndex];
-            if (tm == null || string.IsNullOrEmpty(tm.RecordingId) || reaimMemberKeys == null
-                || !reaimMemberKeys.TryGetValue(tm.RecordingId, out Parsek.Reaim.ReaimMemberKey key)
-                || !key.Eligible)
-                return null;
-            string memberId = tm.RecordingId;
-            IReadOnlyList<OrbitSegment> segments = tm.OrbitSegments;
             ReaimMissionPlan plan = reaimPlan.Value;
-            ReaimWindowPlanner.ReaimWindowSchedule schedule = reaimSchedule.Value;
-            Parsek.Reaim.ReaimPlaybackResolver.WindowDecision Decision(long window)
-                => Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetWindowDecision(
-                        key, segments, plan, schedule, window,
-                        out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision)
-                    && decision.Reaimed
-                    ? decision
-                    : default(Parsek.Reaim.ReaimPlaybackResolver.WindowDecision);
+            string memberId = committed[transferMemberIndex].RecordingId;
+            IReadOnlyList<OrbitSegment> segments = committed[transferMemberIndex].OrbitSegments;
             return new GhostPlaybackLogic.ArrivalTurnSource(memberId, segments, key,
                 landing ? window => Decision(window).OrbitArrivalTurnDeg : (Func<long, double>)null,
                 targetBody: landing ? plan.TargetBody : null,
@@ -1047,6 +1044,64 @@ namespace Parsek
                 launchTurnDegreesForWindow: launch
                     ? window => Decision(window).DepartureTurnDeg : (Func<long, double>)null,
                 unturnedLaunchIsAligned: unturnedLaunchIsAligned);
+        }
+
+        /// <summary>The transfer member's window decisions, a default one for a window that is not re-aimed;
+        /// null (no such unit) without a re-aim plan or an eligible transfer member.</summary>
+        private static Func<long, Parsek.Reaim.ReaimPlaybackResolver.WindowDecision> WindowDecisionOf(
+            IReadOnlyList<Recording> committed, int transferMemberIndex,
+            ReaimMissionPlan? reaimPlan, ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule,
+            Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys, out Parsek.Reaim.ReaimMemberKey memberKey)
+        {
+            memberKey = default(Parsek.Reaim.ReaimMemberKey);
+            if (!reaimPlan.HasValue || !reaimSchedule.HasValue
+                || committed == null || transferMemberIndex < 0 || transferMemberIndex >= committed.Count)
+                return null;
+            Recording tm = committed[transferMemberIndex];
+            if (tm == null || string.IsNullOrEmpty(tm.RecordingId) || reaimMemberKeys == null
+                || !reaimMemberKeys.TryGetValue(tm.RecordingId, out Parsek.Reaim.ReaimMemberKey key)
+                || !key.Eligible)
+                return null;
+            memberKey = key;
+            IReadOnlyList<OrbitSegment> segments = tm.OrbitSegments;
+            ReaimMissionPlan plan = reaimPlan.Value;
+            ReaimWindowPlanner.ReaimWindowSchedule schedule = reaimSchedule.Value;
+            return window => Parsek.Reaim.ReaimPlaybackResolver.Shared.TryGetWindowDecision(
+                        key, segments, plan, schedule, window,
+                        out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision)
+                    && decision.Reaimed
+                    ? decision
+                    : default(Parsek.Reaim.ReaimPlaybackResolver.WindowDecision);
+        }
+
+        /// <summary>
+        /// The turn each window of a flight that ends in orbit round its target gave that orbit, for the
+        /// unit's shift clocks (todo REAIM-MAP-LEG-TURN-LEFTOVERS): null for a window that did not turn,
+        /// and null altogether on every other unit. A landing waits its turn out on the clock instead.
+        /// </summary>
+        private static Func<long, LaunchSideTurn> ArrivalOrbitTurnOf(
+            IReadOnlyList<Recording> committed, int transferMemberIndex,
+            ReaimMissionPlan? reaimPlan, ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule,
+            Dictionary<string, Parsek.Reaim.ReaimMemberKey> reaimMemberKeys, IBodyInfo bodyInfo)
+        {
+            if (!reaimPlan.HasValue || !reaimPlan.Value.OrbitArrivalTurnEligible)
+                return null;
+            var decisionOf = WindowDecisionOf(
+                committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, out _);
+            if (decisionOf == null)
+                return null;
+            ReaimMissionPlan plan = reaimPlan.Value;
+            double day = bodyInfo.RotationPeriod(plan.TargetBody);
+            if (double.IsNaN(day) || double.IsInfinity(day) || day == 0.0)
+                return null;
+            return window =>
+            {
+                Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision = decisionOf(window);
+                string target = Parsek.Reaim.ReaimPlaybackResolver.LandingTurnSectionsBody(
+                    plan, decision.OrbitArrivalTurnDeg, decision.CaptureShiftSeconds);
+                return target == null ? null : LaunchSideTurn.AtArrival(
+                    decision.OrbitArrivalTurnDeg, plan.RecordedArrivalUT, target, day);
+            };
         }
 
         /// <summary>
