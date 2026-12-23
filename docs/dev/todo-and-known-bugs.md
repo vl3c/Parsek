@@ -47,7 +47,7 @@ Each fix below is on main with unit tests, and no flight log of the 2,159 runs a
 
 ---
 
-## REAIM-PAD-ALIGNED-WINDOWS-DRIFT: a looped trip to another planet leaves further from the true transfer window every time [FILED 2026-12-22, loop solver weakness W12, step S10; BUILT 2026-12-23 for loops switched on in 1.0.6, in one commit of its own on branch `claude/s3-unturned-wait-1797984900`, 1.0.6; the owner's word is still open; supply routes and older loops still drift; re-aim, loops, low]
+## ~~REAIM-PAD-ALIGNED-WINDOWS-DRIFT~~: a looped trip to another planet leaves further from the true transfer window every time [FILED 2026-12-22, loop solver weakness W12, step S10; BUILT 2026-12-23 for loops switched on in 1.0.6, in one commit of its own on branch `claude/s3-unturned-wait-1797984900`, 1.0.6; owner ruling 2026-12-23: "Yes, for newly switched on loops"; supply routes and older loops still drift; re-aim, loops, low]
 
 Built (design A below), 2026-12-23:
 
@@ -424,7 +424,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## ~~REAIM-LAUNCH-BEFORE-LOOP-ANCHOR~~: the first looped launch of a re-aimed mission can stand before the time the loop was switched on [FILED 2026-12-23 from the review of REAIM-MOON-LAUNCH; FIXED 2026-12-23 for loops switched on in 1.0.6; lane LH-3 green; missions, re-aim]
+## ~~REAIM-LAUNCH-BEFORE-LOOP-ANCHOR~~: the first looped launch of a re-aimed mission can stand before the time the loop was switched on [FILED 2026-12-23 from the review of REAIM-MOON-LAUNCH; FIXED 2026-12-23 for loops switched on in 1.0.6; owner ruling 2026-12-23: "Nothing until the next launch"; lane LH-3 green; missions, re-aim]
 
 - Real, and common: on 25 of the 26 re-aimed units the committed fixtures build (all but `minmus-duna-recorded`) some switch-on times gave a first launch in the past. Worst per unit: 31,533 s (Moho) to 113,254 s (Eve) on ordinary flights, 279,190 s from Minmus orbit, and 13,814,385 s (160 days) on `duna-park-recorded`, whose launch stands a whole solar park before its departure.
 - Cause: `ReaimWindowPlanner.Plan` floored the departure at the anchor, not the launch, which is one recorded climb and parking orbit earlier.
@@ -535,7 +535,7 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## REAIM-UNTURNED-WAIT-LEAVES-PLANET: a looped trip that launches early but cannot turn its departure jumps off its planet hours before it leaves [FILED 2026-12-22 from REAIM-SOI-EDGE-DEPARTURE-JUMP; BUILT 2026-12-23 in one commit of its own on branch `claude/s3-unturned-wait-1797984900`, 1.0.6; the owner's word is still open; missions, re-aim, map, low]
+## ~~REAIM-UNTURNED-WAIT-LEAVES-PLANET~~: a looped trip that launches early but cannot turn its departure jumps off its planet hours before it leaves [FILED 2026-12-22 from REAIM-SOI-EDGE-DEPARTURE-JUMP; BUILT 2026-12-23 in one commit of its own on branch `claude/s3-unturned-wait-1797984900`, 1.0.6; owner ruling 2026-12-23: "Wait beside Kerbin, jump once"; missions, re-aim, map, low]
 
 - What you saw: on a looped flight that passes the Mun on its way out (eve-orbit, eve-gilly) or parks around the Sun first (duna-park), a run that lifts off early to line up with the pad waits out the spare time, up to a Kerbin day, at the edge of Kerbin's space. The ghost jumped off the planet when that wait STARTED, stood still in space while Kerbin moved on, and carried on when the window opened.
 - Why: such a unit declines the departure turn (`launch-moon`, `solar-park`, or any other reason of `OrbitDepartureTurn.DecideEligibility`), and an unturned window's wait stood on the exit instant itself, which reads as the Sun leg.

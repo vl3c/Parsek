@@ -54,7 +54,7 @@ namespace Parsek.Reaim
     // window's turn from the loop turn-back (LaunchCutClock.ArrivalTurn). No other window (declined,
     // faithful, a re-timed capture) names any.
     //
-    // ATTITUDE: such a window also names its recorded attitude (AttitudeSourceOf). The coast attitude plan
+    // ATTITUDE: such a window also names its recorded attitude (AttitudeWindowOf). The coast attitude plan
     // reads which end leads, and how the ship is held through the samples the window does not draw (the
     // burn round the Sun, a course correction), from the recording: a ship held as recorded against its
     // path is right on the turned and the solved orbits too.
@@ -75,6 +75,7 @@ namespace Parsek.Reaim
         // whether this window's launch-side conics are turned off the recorded ones.
         private readonly double launchSideEndUT = double.NaN;
         private readonly bool launchSideTurned;
+        private readonly double departureTurnDeg;
         // The end of the burn a kept first leg is aimed from (NaN: none) and KeptFirstLeg.ThrustTurn there.
         private readonly double aimedBurnUT;
         private readonly Quaternion aimedBurnTurn;
@@ -139,6 +140,7 @@ namespace Parsek.Reaim
             double recordedSoiExitUT = double.NaN, double departureTurnDeg = 0.0,
             double aimedBurnUT = double.NaN, Quaternion aimedBurnTurn = default(Quaternion))
         {
+            this.departureTurnDeg = departureTurnDeg;
             this.aimedBurnUT = aimedBurnUT;
             this.aimedBurnTurn = aimedBurnTurn;
             this.landingTurnBody = string.IsNullOrEmpty(landingTurnBody) ? null : landingTurnBody;
@@ -286,6 +288,11 @@ namespace Parsek.Reaim
         /// <summary>The target body of a landing-turned window, whose recorded post-arrival
         /// sections the window names; null on every other window.</summary>
         internal string LandingTurnBody => landingTurnBody;
+
+        /// <summary>The two turns that tell one window of a recording from another for a cache that holds
+        /// per-window attitudes: two launches in flight at once are two trajectories of one recording id.</summary>
+        internal double DepartureTurnDeg => departureTurnDeg;
+        internal double ArrivalTurnDeg => arrivalTurnDeg;
 
         /// <summary>
         /// The index, in <see cref="Inner"/>'s own <c>TrackSections</c>, of the section covering

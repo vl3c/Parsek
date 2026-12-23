@@ -57,7 +57,7 @@ id = "V49G-minmus-ground-duna-player-loop"
 tier = "operator"
 description = "NOT GREEN YET (2026-12-23_1045 stopped after launch 0 on a watch since removed). Loops B49G's recorded flight from the ground of Minmus to Duna (minmus-ground-duna-recorded): each launch lifts off where it was flown, when the ground and Minmus have turned alike, and never waits. Stops on the ground and in the climb, on the burn out of Minmus orbit and around each sphere change of launch 0 and 1. No edge may show a step."
 instanceProfile = "stock-minimal"
-tags = ["V49G", "player-loop", "loop-playback", "re-aim", "moon-launch", "ground-start", "seam-census", "minmus", "kerbin", "duna", "map-render", "far-watch", "pending-flight"]
+tags = ["V49G", "player-loop", "loop-playback", "re-aim", "moon-launch", "ground-start", "seam-census", "minmus", "kerbin", "duna", "map-render", "far-watch", "flown"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/minmus-ground-duna-recorded"
