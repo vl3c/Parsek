@@ -70,7 +70,7 @@ namespace Parsek.InGameTests
             }
             // An index of its own that knows no file yet, so every file is derived; none is written.
             var index = new OwnMirrorIndex();
-            var source = new RaceExportSource(index, ParsekRaceBoot.GravParameterOf);
+            var source = new RaceExportSource(index, ParsekRaceBoot.GravParameterOf, ParsekRaceBoot.FlownTree);
             var first = new Dictionary<string, string>();
             PublicState state = source.Snapshot().Shared;
             if (state == null || state.Recordings.Count == 0)
@@ -103,7 +103,7 @@ namespace Parsek.InGameTests
 
             // Another source knows no name yet, so it derives every file again.
             int same = 0;
-            var other = new RaceExportSource(new OwnMirrorIndex(), ParsekRaceBoot.GravParameterOf);
+            var other = new RaceExportSource(new OwnMirrorIndex(), ParsekRaceBoot.GravParameterOf, ParsekRaceBoot.FlownTree);
             Func<bool> again = other.Derive(other.Snapshot().Shared, file =>
             {
                 InGameAssert.AreEqual(first[file.Id + file.Suffix], file.Hash, "the name the second time: " + file.Id);

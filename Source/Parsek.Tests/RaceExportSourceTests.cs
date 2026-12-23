@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Runtime.Serialization;
 using System.Text;
 using Parsek.Tests.Generators;
 using Parsek.Tests.SaveRoundTrip;
@@ -44,6 +45,9 @@ namespace Parsek.Tests
             RecordingStore.SuppressLogging = false;
             RecordingStore.ResetForTesting();
             Ledger.ResetForTesting();
+            GameStateStore.ResetForTesting();
+            MilestoneStore.ResetForTesting();
+            LedgerOrchestrator.ResetForTesting();
             MissionStore.ResetForTesting();
             GroupHierarchyStore.ResetForTesting();
             ParsekScenario.ResetInstanceForTesting();
@@ -94,7 +98,7 @@ namespace Parsek.Tests
 
         private static PublicState Snapshot()
         {
-            PublicStateResult result = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf).Snapshot();
+            PublicStateResult result = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree).Snapshot();
             Assert.Null(result.NotReadyReason);
             return result.Shared;
         }
@@ -165,7 +169,7 @@ namespace Parsek.Tests
         {
             AddTree("t1", Rec("a"));
             Scenario(new ReFlySessionMarker { SessionId = "s", TreeId = "t1", ActiveReFlyRecordingId = "x", OriginChildRecordingId = "a" });
-            PublicStateResult result = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf).Snapshot();
+            PublicStateResult result = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree).Snapshot();
             Assert.Null(result.Shared);
             Assert.Equal("re-fly", result.NotReadyReason);
         }
@@ -373,22 +377,195 @@ namespace Parsek.Tests
             return node;
         }
 
-        /// <summary>The save is loaded in a game just started, and its Space Center is entered.</summary>
-        private static Standing StartAndShare(ConfigNode save, RaceFolder race)
+        /// <summary>The save is loaded in a game just started.</summary>
+        private static void Start(ConfigNode save)
         {
             RecordingStore.ResetForTesting();
             EffectiveState.ResetCachesForTesting();
+            if (save.HasNode("GAME_STATE"))
+                ParsekScenario.LoadGameStateFromNodeOrFiles(save);
             SidecarVersionResolution.BeginColdLoad(save);
             try
             {
                 ParsekScenario.LoadRecordingTrees(save, RecordingStore.CommittedRecordings);
+                ParsekScenario.TryRestoreActiveTreeNode(save, EarlyLoadKind.Cold, false);
             }
             finally
             {
                 SidecarVersionResolution.End("test-cold-load");
             }
+        }
+
+        /// <summary>Its Space Center is entered.</summary>
+        private static Standing Share(RaceFolder race)
+        {
             Scene(new ParsekRaceBoot(), race);
             return NewestOwn(race);
+        }
+
+        private static Standing StartAndShare(ConfigNode save, RaceFolder race)
+        {
+            Start(save);
+            return Share(race);
+        }
+
+        /// <summary>A save made while a mission is flown on: it holds the mission as it was and as it is flown.</summary>
+        private static ConfigNode SavedWhileFlownOn(RecordingTree committed, RecordingTree flown)
+        {
+            ConfigNode save = Saved(committed, flown);
+            save.GetNodes("RECORDING_TREE")[1].AddValue("isActive", "True");
+            ConfigNode attempt = save.AddNode("GAME_STATE").AddNode(GameStateStore.AttemptEventsNodeName);
+            attempt.AddValue(GameStateStore.AttemptTreeIdKey, committed.Id);
+            attempt.AddValue(GameStateStore.AttemptArmReasonKey, "test");
+            return save;
+        }
+
+        /// <summary>
+        /// One older file cannot be read while such a save is loaded. The load takes that flight out of the
+        /// committed copy alone, and the merge reads it again: it is never withdrawn in between.
+        /// </summary>
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AFlightLostFromTheCommittedCopyAlone_StaysShared_UntilTheMerge(bool readableAtTheMerge)
+        {
+            string save = Path.Combine(Path.GetTempPath(), "parsek-kept-" + Guid.NewGuid().ToString("N"));
+            string folder = Path.Combine(save, "Parsek", "Recordings");
+            Directory.CreateDirectory(folder);
+            RecordingPaths.SaveRootOverrideForTesting = save;
+            RaceGate.Clear(out _);
+            RaceFreeze.ResetForTesting();
+            GameScenes scene = HighLogic.LoadedScene;
+            HighLogic.LoadedScene = GameScenes.SPACECENTER;
+            try
+            {
+                Recording b = SavedFlight(folder, "b"), b2 = SavedFlight(folder, "b2"), b3 = SavedFlight(folder, "b3");
+                // The number the file has, by which it is read outside a load.
+                b2.SidecarEpoch = 1;
+                RecordingTree ta = AddTree("t-a", SavedFlight(folder, "a")), tb = AddTree("t-b", b, b2);
+                RaceFolder race = RaceFolder.ForSave(save);
+                string reason;
+                Assert.True(race.SafeWriteNew("race.cfg", Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(
+                    InMemoryRaceFolder.RaceCfg(RaceSessionTests.Link().RaceId))), out reason), reason);
+                Assert.True(race.SafeWriteNew("local.cfg", Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(InMemoryRaceFolder.LocalCfg())), out reason), reason);
+                Standing first = StartAndShare(Saved(tb), race);
+                Assert.Equal(new[] { "b", "b2" }, first.Recordings.Select(r => r.Id));
+
+                var flown = new RecordingTree { Id = "t-b", TreeName = tb.TreeName, RootRecordingId = "b", ActiveRecordingId = "b3" };
+                foreach (Recording rec in new[] { b, b2, b3 })
+                {
+                    rec.TreeId = "t-b";
+                    flown.AddOrReplaceRecording(rec);
+                }
+                ConfigNode flownOn = SavedWhileFlownOn(tb, flown);
+
+                // With healthy files the mission is shared as it was before it was flown on.
+                Assert.Equal(1, StartAndShare(flownOn, race).Seq);
+                Assert.Equal("t-b", PendingTreeSlot.PendingTree.Id);
+                Assert.DoesNotContain(logLines, l => l.Contains("carried"));
+
+                string prec = Path.Combine(folder, "b2.prec");
+                byte[] good = File.ReadAllBytes(prec);
+                File.WriteAllBytes(prec, new byte[] { 1, 2, 3 });
+                Start(flownOn);
+                Assert.Equal(new[] { "b" }, Assert.Single(RecordingStore.CommittedTrees).Recordings.Keys);
+                Assert.True(PendingTreeSlot.PendingTree.Recordings["b2"].SidecarUnreadableKept);
+                Assert.Equal(1, Share(race).Seq);
+                Assert.Contains(logLines, l => l.EndsWith("[INFO][RaceSync] carried trees=1 reasons=not-merged"));
+
+                // Another flight is shared meanwhile, and this mission stays in that standing as it was.
+                AddTree("t-a", ta.Recordings["a"]);
+                Standing second = Share(race);
+                Assert.Equal(2, second.Seq);
+                Assert.Equal(new[] { "a", "b", "b2" }, second.Recordings.Select(r => r.Id));
+                Assert.Equal(first.Trees[0].Proof, second.Trees[1].Proof);
+
+                if (readableAtTheMerge)
+                    File.WriteAllBytes(prec, good);
+                TreeCommitService.CommitPendingTree();
+                RecordingStore.FlushDirtyCommittedFiles();
+                EffectiveState.ResetCachesForTesting();
+                Standing third = Share(race);
+                Assert.Equal(3, third.Seq);
+                Assert.Equal(readableAtTheMerge ? new[] { "a", "b", "b2", "b3" } : new[] { "a", "b", "b3" },
+                    third.Recordings.Select(r => r.Id));
+            }
+            finally
+            {
+                HighLogic.LoadedScene = scene;
+                SidecarVersionResolution.ResetForTesting();
+                RaceGate.Clear(out _);
+                RaceFreeze.ResetForTesting();
+                RecordingPaths.SaveRootOverrideForTesting = null;
+                Directory.Delete(save, true);
+            }
+        }
+
+        /// <summary>Wherever the copy that is flown on is held, and only while the committed one lacks a flight it keeps.</summary>
+        [Theory]
+        [InlineData("pending")]
+        [InlineData("parked")]
+        [InlineData("active")]
+        public void AMissionWhoseOtherCopyKeepsAFlight_WaitsForItsMerge(string where)
+        {
+            PropertyInfo flight = typeof(ParsekFlight).GetProperty("Instance", BindingFlags.Static | BindingFlags.NonPublic);
+            Recording kept = Rec("kept"), damaged = Rec("damaged");
+            RecordingTree committed = AddTree("t1", Rec("a"));
+            AddTree("t2", Rec("c"));
+            var flown = new RecordingTree { Id = "t1", TreeName = "Trip", RootRecordingId = "a" };
+            foreach (Recording rec in new[] { Rec("a"), kept, Rec("new") })
+                flown.AddOrReplaceRecording(rec);
+            ParsekScenario scenario = Scenario(null);
+            try
+            {
+                if (where == "pending")
+                    PendingTreeSlot.StashPendingTree(flown);
+                else if (where == "parked")
+                    PendingTreeSlot.PreservePendingTreeFromSaveDuringActiveRestore(flown);
+                else
+                {
+                    var host = (ParsekFlight)FormatterServices.GetUninitializedObject(typeof(ParsekFlight));
+                    host.activeTree = flown;
+                    flight.SetValue(null, host);
+                }
+                Assert.Empty(Snapshot().NotReadyTrees);
+
+                kept.SidecarUnreadableKept = true;
+                PublicState state = Snapshot();
+                Assert.Equal("t1:not-merged", Held(state));
+                Assert.Null(state.NotReadyTrees[0].FlightIds);
+                Assert.Equal("t2", Assert.Single(state.Trees).Id);
+
+                // A second fault in the mission does not name the flights that are left.
+                damaged.SidecarLoadFailed = true;
+                committed.AddOrReplaceRecording(damaged);
+                damaged.TreeId = "t1";
+                RecordingStore.AddCommittedInternal(damaged);
+                EffectiveState.ResetCachesForTesting();
+                Assert.Equal("t1:not-merged", Held(Snapshot()));
+                damaged.SidecarLoadFailed = false;
+
+                // The kept flight was taken back by a rewind.
+                scenario.RecordingRewindRetirements.Add(new RecordingRewindRetirement { RecordingId = "kept" });
+                scenario.BumpSupersedeStateVersion();
+                EffectiveState.ResetCachesForTesting();
+                Assert.Empty(Snapshot().NotReadyTrees);
+                scenario.RecordingRewindRetirements.Clear();
+                scenario.BumpSupersedeStateVersion();
+                EffectiveState.ResetCachesForTesting();
+                Assert.Equal("t1:not-merged", Held(Snapshot()));
+
+                // Another mission's copy says nothing of this one.
+                flown.Id = "t3";
+                Assert.Equal("t3:not-merged", Held(Snapshot()));
+                flown.Id = "t1";
+                committed.AddOrReplaceRecording(Rec("kept"));
+                Assert.Empty(Snapshot().NotReadyTrees);
+            }
+            finally
+            {
+                flight.SetValue(null, null);
+            }
         }
 
         /// <summary>
@@ -533,7 +710,7 @@ namespace Parsek.Tests
                 File.Move(hidden, hidden + ".away");
 
                 var index = new OwnMirrorIndex();
-                var source = new RaceExportSource(index, PublicPayloadFixtures.GravParameterOf);
+                var source = new RaceExportSource(index, PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree);
                 Assert.All(source.Snapshot().Shared.Recordings, r => Assert.Null(r.PrecName ?? r.GhostName));
                 Assert.All(source.Snapshot().Shared.Trees, t => Assert.DoesNotContain("PROOFS", Text(t)));
                 var files = new List<string>();
@@ -759,7 +936,7 @@ namespace Parsek.Tests
             own.GhostVisualSnapshot = Walk("Ray Kerman");
             own.GhostVisualSnapshot.SetValue("type", "Ship");
             AddTree("t1", pod, part, own).TreeName = pod.VesselName + " #2";
-            PublicState state = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf) { Localize = (tag, args) => StockText(rescueShip, mark, tag, args) }
+            PublicState state = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree) { Localize = (tag, args) => StockText(rescueShip, mark, tag, args) }
                 .Snapshot().Shared;
             Func<string, string> nameOf = id => state.Recordings.Single(r => r.Id == id).VesselName;
             Assert.Equal(ship("Kerbal", "Shipwreck"), nameOf("pod"));
@@ -984,7 +1161,7 @@ namespace Parsek.Tests
         public void TheLargestCareer_CostsLittle()
         {
             LoadCareer(false);
-            var source = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf);
+            var source = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree);
             PublicState state = source.Snapshot().Shared;
             var watch = Stopwatch.StartNew();
             const int Rounds = 5;

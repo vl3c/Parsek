@@ -2150,13 +2150,18 @@ Owed: R3E-20 (a file of the own mirror that is gone is put back from the shared 
 unreadable mission together stop this player's sharing); R3E-11 and R3E-14 (their blocks' rows of a carried
 flight).
 
-Known limit: a save made while a mission is flown on holds that mission twice, and its load drops a flight with
-a damaged file from the committed one instead of setting the mission aside
-(`ParsekScenario.ResolveUnreadableSidecarSetAside`). The mission is then ready without that flight, and the
-flight leaves the race. The save has lost it too.
+A save made while a mission is flown on holds that mission twice, and a load that cannot read an older file drops
+the flight from the committed copy alone (`ParsekScenario.ResolveUnreadableSidecarSetAside`). While the other
+copy keeps it for the merge, which reads the file again, the mission is `not-merged` and carried whole
+(`EffectiveState.HasFlightKeptForMerge`). Before, one standing withdrew the flight and a later one added it
+back with a new date.
+
+Known limit: a flight that both copies drop leaves the race although nobody discarded it. That is one whose file is
+still damaged at the merge, and at the load the mission's first flight or the one that was being flown
+(`ParsekScenario.ShouldKeepUnreadableRecordingOnRestore`). The save has lost it too.
 
 Gates: `RaceSyncExportTests` (`RaceSyncExportTests.Carry.cs`), `RaceExportSourceTests` (a locked, a damaged and
-a missing trajectory file, from the load to the race's files).
+a missing trajectory file, from the load to the race's files, and one lost from the committed copy alone).
 
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 

@@ -31,8 +31,8 @@ namespace Parsek
         internal const string ReasonNoGhost = "no-ghost";
         /// <summary>The orbit kept for after the flight's end is none that stock can answer for.</summary>
         internal const string ReasonBadOrbit = "bad-orbit";
-        /// <summary>The mission is flown on and waits to be merged. Its flights are out of the committed
-        /// ones meanwhile, though they are not gone.</summary>
+        /// <summary>The mission is flown on and waits to be merged. Its flights, or one whose file could not
+        /// be read, are out of the committed ones meanwhile, though they are not gone.</summary>
         internal const string ReasonNotMerged = "not-merged";
 
         private const string NodeProofs = "PROOFS";
@@ -43,13 +43,16 @@ namespace Parsek
 
         private readonly OwnMirrorIndex files;
         private readonly Func<string, double> gravParameterOf;
+        private readonly Func<RecordingTree> flownTree;
 
         /// <param name="files">The shared files there are. This only asks; who keeps a file adds it.</param>
         /// <param name="gravParameterOf">Of a body by its name; 0 for one this install does not have.</param>
-        internal RaceExportSource(OwnMirrorIndex files, Func<string, double> gravParameterOf)
+        /// <param name="flownTree">The mission that is being flown, or null.</param>
+        internal RaceExportSource(OwnMirrorIndex files, Func<string, double> gravParameterOf, Func<RecordingTree> flownTree)
         {
             this.files = files;
             this.gravParameterOf = gravParameterOf;
+            this.flownTree = flownTree;
         }
 
         /// <summary>Stock's text of a tag; the tag itself where stock has no texts, as in a test, which sets its own.</summary>
@@ -78,10 +81,17 @@ namespace Parsek
             var recordings = new List<PublicRecording>();
             var trees = new List<PublicTree>();
             var notReady = new List<PublicTreeNotReady>();
+            List<RecordingTree> awaitingMerge = EffectiveState.TreesAwaitingMerge(flownTree());
             foreach (KeyValuePair<RecordingTree, List<Recording>> mission in missions)
             {
                 RecordingTree tree = mission.Key;
                 List<Recording> flights = mission.Value;
+                // Before any other reason: that one would name the flights left, without the kept one.
+                if (EffectiveState.HasFlightKeptForMerge(tree, awaitingMerge))
+                {
+                    notReady.Add(new PublicTreeNotReady { TreeId = tree.Id, Reason = ReasonNotMerged });
+                    continue;
+                }
                 List<PublicRecording> rows = flights.ConvertAll(rec => Public(rec, tree, names));
                 byte[] bytes = null;
                 string reason = NotReadyReason(tree, flights);
@@ -107,9 +117,11 @@ namespace Parsek
                 {
                     TreeId = held.TreeId, Reason = ReasonInert, FlightIds = held.RecordingIds.FindAll(id => !EffectiveState.IsReplacedOrRetired(id)),
                 });
-            string pending = EffectiveState.TreeAwaitingMerge();
-            if (pending != null && !trees.Exists(t => t.Id == pending) && !notReady.Exists(t => t.TreeId == pending))
-                notReady.Add(new PublicTreeNotReady { TreeId = pending, Reason = ReasonNotMerged });
+            foreach (RecordingTree waiting in awaitingMerge)
+            {
+                if (!trees.Exists(t => t.Id == waiting.Id) && !notReady.Exists(t => t.TreeId == waiting.Id))
+                    notReady.Add(new PublicTreeNotReady { TreeId = waiting.Id, Reason = ReasonNotMerged });
+            }
             return new PublicStateResult { Shared = new PublicState(recordings, trees, notReady) };
         }
 

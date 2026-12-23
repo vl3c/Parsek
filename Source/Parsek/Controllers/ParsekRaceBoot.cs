@@ -216,10 +216,16 @@ namespace Parsek
             if (key != syncKey)
             {
                 syncMemory = new SyncMemory();
-                exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf);
+                exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree);
                 syncKey = key;
             }
             session.StartSync(exportSource, syncMemory);
+        }
+
+        /// <summary>The mission that is being flown, or null.</summary>
+        internal static RecordingTree FlownTree()
+        {
+            return ParsekFlight.Instance?.ActiveTreeForSerialization;
         }
 
         /// <summary>Of a body of the loaded game; 0 for a name it does not have.</summary>

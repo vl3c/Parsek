@@ -662,11 +662,11 @@ Lands in R3E-01's pull request.
   - **A mission that is not ready and that the newest own standing lists** is not left out, as R3E-02 has
     it: it would read as withdrawn. Here it held the whole export back (`shared-tree:<reason>`); R3E-27
     shares it as it was. One that was never shared is left out.
-  - **A mission that waits for its merge is not ready** (`not-merged`, `EffectiveState.TreeAwaitingMerge`):
+  - **A mission that waits for its merge is not ready** (`not-merged`, `EffectiveState.TreesAwaitingMerge`):
     its committed flights are out of ERS until the merge.
   - **No export in the FLIGHT scene.** A quickload or a mission flown on takes that mission's committed
-    flights out of ERS while it is flown, and nothing marks them. R3E-17's flight ticks need an answer
-    to that first. The other scenes export once, when their load is over.
+    flights out of ERS while it is flown. R3E-17's flight ticks need an answer to that first. Since R3E-27
+    the source also asks the mission that is being flown and names it `not-merged`; no tick has tried it. The other scenes export once, when their load is over.
   - **`own/index.cfg`** holds `indexVersion` and per file its name, proof and the save's bytes it comes from
     (`Prec:<hash>`, `Ghost:<hash>`, `Vessel:<hash>`). It is written at the end of a derive round and every
     64 files; losing it costs deriving again. `copiedOut` and `unkeptSince` come with their tasks. A
@@ -1666,7 +1666,7 @@ session, or take the flight and its milestones off the board although the player
     | --- | --- | --- |
     | `inert` | set aside at the load: a file locked or damaged, or another build's | carried, without the flights a merged Re-Fly replaced or a rewind retired |
     | `files-dirty` | the next save writes it; also a mission just flown on or just re-flown | carried, without the flights that are out of ERS |
-    | `not-merged` | flown on, waiting for its merge or discard | carried whole: which flights stay is not known before the merge |
+    | `not-merged` | flown on, waiting for its merge or discard, and its committed flights are away or one of them was lost at the load (below) | carried whole: which flights stay is not known before the merge |
     | `no-trajectory`, `no-ghost`, `file-missing`, `file-unread`, `write:...` | a file is not there, is held or could not be kept; can pass | carried, without the flights that are out of ERS |
     | `trajectory-...` and `ghost-...` (unreadable, a bad number or orbit, no parts), `too-large`, `bad-time`, `bad-orbit`, `unsafe-id`, a tree file with a text or size no reader takes | damaged or unfit for good | the same, for good |
     | in no list | discarded, or not in the older save that was loaded | gone |
@@ -1680,8 +1680,19 @@ session, or take the flight and its milestones off the board although the player
     as it is: the reader takes only the flights that have a `REC` row (R3W-03). A committed row of a race
     save is never merged into another one later (split rules version 4), so an id that is missing is a
     flight that is gone. With none of its shared flights left the `TREE` row goes too.
-  - **Between a Re-Fly's merge and the next save** rivals can therefore see neither the old end of the
-    flight nor the new one. The part before the separation keeps its id and its old row until then.
+  - **A mission that a save holds twice.** A save made while a committed mission is flown on holds it as it was
+    and as it is flown. A load that cannot read an older file drops that flight from the committed copy
+    alone (`ResolveUnreadableSidecarSetAside`), while the other copy keeps it
+    (`Recording.SidecarUnreadableKept`) and the merge reads the file again. The committed copy then looks
+    ready, so the source asks the other one (`EffectiveState.HasFlightKeptForMerge`: waiting for its merge,
+    parked beside an active one, or being flown) and names the mission `not-merged` before any other reason.
+    With healthy files such a mission is shared as before. When the file is damaged for good the merge drops
+    the flight, and then it leaves. A flight that both copies drop, which is the first one of the mission
+    or the one that was being flown, leaves at once: the save has lost it.
+  - **Between a Re-Fly's merge and the next save** the mission is `files-dirty`. A flight that the Re-Fly replaced
+    whole has left, and the new one is not there yet, so rivals see neither end. When the Re-Fly splits a
+    recording that spans the rewind point, the kept first half has the original id: its carried row still
+    names the whole old trajectory, so rivals see the old end until the next save.
   - **The carried files are checked** before a standing is written: each is in the own mirror under its name
     with the bytes it is named after, the tree file by its proof. The bytes are read once a game
     (`SyncMemory.Verified`). One that is missing or other holds the whole export as before,

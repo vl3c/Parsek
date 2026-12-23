@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Parsek
 {
     public static partial class EffectiveState
@@ -27,12 +29,41 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The id of the mission that was flown on and waits for the player to merge or discard it, or
-        /// null. Its committed flights are out of ERS meanwhile, though they are not gone.
+        /// The missions that are flown on, or that wait for the player to merge or discard them. Their
+        /// committed flights can be out of ERS meanwhile, though they are not gone.
         /// </summary>
-        internal static string TreeAwaitingMerge()
+        /// <param name="flown">The one that is being flown, or null.</param>
+        internal static List<RecordingTree> TreesAwaitingMerge(RecordingTree flown)
         {
-            return PendingTreeSlot.PendingTree?.Id;
+            var trees = new List<RecordingTree>
+            {
+                PendingTreeSlot.PendingTree,
+                PendingTreeSlot.SavedPendingTreeDuringActiveRestore,
+                flown,
+            };
+            trees.RemoveAll(tree => tree == null);
+            return trees;
+        }
+
+        /// <summary>
+        /// Whether the copy of a mission that waits for its merge holds a flight that the committed one lost.
+        /// A save can hold a mission twice, and a load that cannot read a flight's file drops the flight from
+        /// the committed copy alone; the merge reads the file again and brings the flight back.
+        /// </summary>
+        internal static bool HasFlightKeptForMerge(RecordingTree committed, List<RecordingTree> awaitingMerge)
+        {
+            foreach (RecordingTree waiting in awaitingMerge)
+            {
+                if (waiting.Id != committed.Id)
+                    continue;
+                foreach (Recording rec in waiting.Recordings.Values)
+                {
+                    if (rec.SidecarUnreadableKept && !committed.Recordings.ContainsKey(rec.RecordingId)
+                        && !IsReplacedOrRetired(rec.RecordingId))
+                        return true;
+                }
+            }
+            return false;
         }
     }
 }
