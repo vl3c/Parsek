@@ -86,7 +86,7 @@ which writes `local.cfg` through the `RaceLocal` codec (read side R1-08, write s
   The setup pages are stock popups (R1-14); the Space Race window stays an IMGUI window on
   Parsek's table chrome, drawn with a skin copied from stock (R4-09).
 - **Spikes:** S6 is done (2026-12-22): the skin copy of R4-09 works. S3 (the four look colors) before R4-10
-  draws final colors (R5-07's table holds placeholder colors until S3a); S8a, S8b before R6-10 (all
+  draws final colors (final since 2026-12-23, R5-07's table); S8a, S8b before R6-10 (all
   three run last, after the end-to-end race T-28); S9 before R6-01 is final (it fixes the tool list
   A3 captures and which debug completions R3E-09 can observe; the check itself does not depend on
   the list).
@@ -657,7 +657,7 @@ date scores or not. Parsek's other windows keep the plain skin.
   name (followed by "Test game" in a test game, "<name> - Test game", R4-09) and the player
   blocks (the site line reads "site 2, 520 m"; the time left or "final" and the disclosure marks
   join the header in R6-07); a two-button view switch `By milestone` / `By date`. Colors come from
-  R5-07's `RaceLookTable` (look index to UI color, OV-41), whose colors are placeholders until S3a.
+  R5-07's `RaceLookTable` (look index to UI color, OV-41).
   The line with the view switch ends "41 firsts open": the ladder rows nobody holds, so a player who
   holds nothing sees what is left. "Shared 5 minutes ago" is in the hover of the player's name, which
   keeps the header to four lines.
