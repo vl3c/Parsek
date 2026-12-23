@@ -11,6 +11,8 @@ namespace Parsek
     /// </summary>
     internal partial class RaceSetupDialog
     {
+        private const string MoveName = "ParsekRaceSetupMove";
+
         // Null at the main menu, where the host is there instead.
         private readonly RaceSession session;
         private readonly IRaceFolder ownFiles;
@@ -138,7 +140,7 @@ namespace Parsek
         {
             var centre = new Vector2(0.5f, 0.5f);
             PopupDialog question = PopupDialog.SpawnPopupDialog(centre, centre,
-                new MultiOptionDialog(NamePrefix + "Move", RaceSettingsText.MoveWarning, "Move the game to this folder?", null,
+                new MultiOptionDialog(MoveName, RaceSettingsText.MoveWarning, "Move the game to this folder?", null,
                     new DialogGUIButton("Move it", () => SaveFolder(true), true),
                     new DialogGUIButton(CancelText, () => ShowOrStock(null), true)),
                 false, null);

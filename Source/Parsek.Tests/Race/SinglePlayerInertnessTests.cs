@@ -32,6 +32,8 @@ namespace Parsek.Tests.Race
             originalScene = HighLogic.LoadedScene;
             HighLogic.LoadedScene = GameScenes.SPACECENTER;
             SaveWriterDriver.ResetAllStores();
+            // Another class's race can have left its space center in place, and the way back is a line of the log.
+            RaceSites.Reconcile(SitesState.Stock, "test");
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekGameModeGate.ResetForTesting();
