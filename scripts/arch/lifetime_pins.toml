@@ -334,7 +334,6 @@ keys = [
     "Parsek.PreParsekBackup::automationFaultArmed",
     "Parsek.PreParsekBackup::heldSaveFolder",
     "Parsek.PristinePartFxResolver::cacheByPartName",
-    "Parsek.RaceTreeFile::Shared",
     "Parsek.ReFlyProvisionalRetirement::reason",
     "Parsek.ReFlyProvisionalRetirement::recording",
     "Parsek.ReFlyProvisionalRetirement::recordingId",

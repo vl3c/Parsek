@@ -9,7 +9,7 @@ namespace Parsek.InGameTests
             Description = "The header loader over the tree files the exporter makes of the save's own missions: one header per shared flight, playable against the live bodies, saying what the own recording says, with nothing added to the own list, and a file cut short refused with every flight unplayable")]
         public void RivalHeadersFromScratchTree()
         {
-            PublicState shared = new RaceExportSource().Snapshot().Shared;
+            PublicState shared = new RaceExportSource(ParsekRaceBoot.GravParameterOf).Snapshot().Shared;
             if (shared == null || shared.Trees.Count == 0)
             {
                 InGameAssert.Skip("Needs a committed mission that can be shared (a flown and merged flight, saved since, and no open Re-Fly)");
