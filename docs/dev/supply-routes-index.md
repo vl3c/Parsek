@@ -231,6 +231,7 @@ Nothing that stops the work. The questions asked later, when their step starts, 
 | 10-25 cargo that does not fit on arrival is lost and paid for | 12-23 the source pays for what lands |
 | 12-23 12:09 a loop switched on before 1.0.6 keeps its old clock | 12-23 21:04 new timing at once, from the next launch |
 | 11-07 no new path between two moons | 12-23 21:05 aimed like between planets |
+| 12-23 22:23 (card) a loop waits at most 10 years for a clean launch | 12-23 23:20, 23:21 at most 20 years, 30 for Eeloo |
 | 12-23 19:17 a cleaner path from space up to a station ("probably") | 12-23 21:05 the flown path is kept |
 | 09-04 a lost surface depot is matched within 500 m | 12-13 100 m |
 | slingshots out of scope | 12-23 20:41, 20:44 they loop and can be routes |
@@ -277,9 +278,10 @@ decisions behind it.
   21:22 from the opposite side the icon jumps at the edge to where the turned way in begins.
 - 12-23 20:36, 20:44 an orbit flown round a planet on the way to its moon is kept.
 - 12-23 21:05 (card) a new path may be aimed between two moons, like between planets.
-- 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight. 22:23 (card, "At most
-  10 years") a loop with a rare alignment waits at most 10 years for a clean launch, else it flies the
-  best one of those 10 years.
+- 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight. 23:15 to
+  23:21 a loop without a clean launch waits at most 20 years, 30 for Eeloo, then flies the best one of
+  those years; clean is corners of at most 10 degrees and speeds within 1,000 m/s.
+- 12-23 23:15 from a level orbit a ship lands within one lap, on the first pass over its landing place.
 - 12-23 21:33, 21:49 ("35-38 look good", examples 35 to 38) from a moon of one planet to a moon of
   another: leave when the first moon is back in place, aim so that the second is in place on arrival. A
   station or ship round the Sun is timed like a planet, with a new path for every window. Two ships of one
