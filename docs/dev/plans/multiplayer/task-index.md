@@ -1186,7 +1186,7 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | R3W-05 | `RivalStore` | merged #3533 |
 | T-17 | Committed shared-folder fixtures | 5 |
 | R3W-08 | `RaceRuntime` scene calls | merged #3533 |
-| T-19 | `RaceCommand action=sync` | 6 (`sync` built with T-39) |
+| T-19 | `RaceCommand action=sync` | 6 |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | 6 |
 | R3W-09 | Flight composition (milestone MS-1d) | merged #3533 |
 | T-20 | `ListHandles kind=rivals` | merged #3533 |
