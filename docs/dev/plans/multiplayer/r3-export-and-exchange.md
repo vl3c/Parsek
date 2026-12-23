@@ -32,7 +32,7 @@ Built by this plan:
   projection, the public ghost snapshot, the derived public trajectory, the own payload reader, the
   milestone, leftover, tool and disclosure blocks.
 - **`RaceWorld` adapters and driver**: move and exists on R1-08's `RaceFolder`, the system
-  clock, the main-thread transport (which absorbs R1-10's `IRaceSharedFolder`), the copy
+  clock, the main-thread transport, the copy
   worker (only with the owner's yes), and `RaceSyncDriver`, which runs the pipeline at the
   sync ticks of 7.5, applies its result and is the one producer of race screen messages.
 - **Base additions**, each additive, written in race saves only:
@@ -67,7 +67,7 @@ Explicitly not built here:
 | R1-03 (race mark, `RaceFormat.Current` and `Classify`, `RaceFormatPinTests`, the scenario's child Save / Load hook `IRaceScenarioChild`), R1-04 (`RaceGate`) | the format number every standing carries; the persisted facts child | R3E-01, R3E-04, R3E-06, R3E-15 |
 | R1-08 (`RaceSession` in `RaceWorld` and its Controllers composition point; `RaceLocal` codec with `lastStandingDigest`, `firstImportDone`, `lastSyncRealTime`; `RaceManifest` and `PlayerManifest` codecs; `IRaceFolder`, `RaceFolder` and the in-memory folder; `RaceTimestamp`; `RaceIds`) | the driver's owner and the place `RaceExportSource` is handed in; `sharedFolderPath`, rival ids, `endRealTime`; shared vocabulary R3E-01 extends | R3E-01, R3E-02, R3E-04, R3E-06, R3E-16, R3E-17, R3E-18, R3E-21 |
 | R1-09 (`RaceSlots.ResolveClashes`) | the clash re-check after a sync (E.1.7) | R3E-18 |
-| R1-10 (difficulty digest, `RaceFolderCheck`, `IRaceSharedFolder` and its adapter) | the disclosure digest; the shared-folder port R3E-16 folds into `IRaceTransport`; `RaceFolderCheck`'s path-length check, whose conservative constant R3E-01 replaces with `RacePaths.LongestExpected*` | R3E-01, R3E-15, R3E-16 |
+| R1-10 (difficulty digest, `RaceFolderCheck`, `IRaceSharedFolder` and its adapter) | the disclosure digest; the shared-folder port of the setup, which stays beside `IRaceTransport` (R3E-16 as built); `RaceFolderCheck`'s path-length check, whose conservative constant R3E-01 replaces with `RacePaths.LongestExpected*` | R3E-01, R3E-15, R3E-16 |
 | R1-11 (the join writes `firstImportDone = false`) | the just-joined exception | R3E-18 (soft) |
 | R1-12 (both race format rows, golden `v4`) | `v5` follows it | R3E-04 |
 | T-01 (`SaveWriterDriver`; merged) | the `v5` generator runs through it | R3E-04 |
@@ -657,17 +657,16 @@ Lands in R3E-01's pull request.
     half when it needs one.
   - **The digest is `StandingCodec.Digest(Standing)`**, of standings that were READ, over the text of
     their public part; `PublicStateDigest` is gone. The newest own standing answers what was shared last.
-    `lastStandingDigest` is asked only when the mirror holds no standing, so a game that ends between the
+    `lastStandingDigest` is asked only when that file is gone or does not read (T-18), so a game that ends between the
     standing and `local.cfg` writes no second one.
-  - **A mission that is not ready and that the newest own standing lists holds the whole export back**
-    (`shared-tree:<reason>`). Left out, as R3E-02 has it, it would read as withdrawn. One that was
-    never shared is left out. R3E-27 replaces the hold: until it lands, a shared flight whose
-    files are damaged for good stops this player's sharing.
-  - **A mission that waits for its merge is not ready** (`not-merged`, `EffectiveState.TreeAwaitingMerge`):
+  - **A mission that is not ready and that the newest own standing lists** is not left out, as R3E-02 has
+    it: it would read as withdrawn. Here it held the whole export back (`shared-tree:<reason>`); R3E-27
+    shares it as it was. One that was never shared is left out.
+  - **A mission that waits for its merge is not ready** (`not-merged`, `EffectiveState.TreesAwaitingMerge`):
     its committed flights are out of ERS until the merge.
   - **No export in the FLIGHT scene.** A quickload or a mission flown on takes that mission's committed
-    flights out of ERS while it is flown, and nothing marks them. R3E-17's flight ticks need an answer
-    to that first. The other scenes export once, when their load is over.
+    flights out of ERS while it is flown. R3E-17's flight ticks need an answer to that first. Since R3E-27
+    the source also asks the mission that is being flown and names it `not-merged`, and since R3E-17 the driver works in every scene.
   - **`own/index.cfg`** holds `indexVersion` and per file its name, proof and the save's bytes it comes from
     (`Prec:<hash>`, `Ghost:<hash>`, `Vessel:<hash>`). It is written at the end of a derive round and every
     64 files; losing it costs deriving again. `copiedOut` and `unkeptSince` come with their tasks. A
@@ -1104,7 +1103,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     proof value) is specified here and lands with R3E-20, its first caller. Requests are
     idempotent by key; the port is what the worker (R3E-23) also implements. The streaming
     hash variants and the shared-folder layout of R3E-01 land here too.
-  - The fold (OV-25): `IRaceTransport` replaces R1-10's `IRaceSharedFolder`. R1-10's adapter
+  - The fold (OV-25; not built, see below): `IRaceTransport` replaces R1-10's `IRaceSharedFolder`. R1-10's adapter
     `RaceWorld/RaceSharedFolder.cs` and its pure `RaceFolderCheck` move onto the transport in
     this pull request, and `IRaceSharedFolder` is deleted with its last caller.
   - `RaceWorld/RaceMainThreadTransport.cs`: at most one operation per frame with a byte
@@ -1173,6 +1172,80 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   R1-10 (`IRaceSharedFolder` and its adapter), T-02. **PC:** no. It proceeds without S8, which
   runs last; it builds the main-thread form with the design's default poll numbers.
   **Risk:** medium.
+- **As built** (branch `mp/r3e-16-copy-out`; todo id `MP-COPY-OUT`), where the text above is wrong or
+  the next tasks need to know more:
+  - **`IRaceSharedFolder` stays.** The setup writes a race in one step that it can undo, from bytes in
+    memory, at the main menu, where no save and no race directory exists. A port of requests that are
+    answered later and copy from file to file cannot do that, and the worker would have to carry the
+    setup's members for nothing. The two share `RaceFolder`'s path checks and listing.
+  - **The port:** `BeginPoll()`, `RequestListing(directory, maxEntries)`,
+    `RequestCopy(RaceCopyRequest)`, `HasWork`, `Step()`, `Drain()`, `Stop()`. A request carries the most
+    bytes it takes and the proof the file must have, or, where that is not known, the 64-bit hash in its
+    name (`Name64`); it is checked before the file gets its name, so a file under its name is whole and
+    right. The second is for a flight's file of an older standing after `own/index.cfg` was lost: the
+    export makes only the newest standing's files again, so nothing else has their proofs.
+    A copy to the shared folder never writes over a
+    file: with the same bytes it was done, else `already-exists`. A copy to the PC replaces what is
+    there. A folder that is not there answers everything with `offline` and is never made, not even when
+    it goes away in the middle of a copy: `RaceFolder.MakeDirectories` asks for the shared root again
+    before each level it makes. A listing has names only; R3E-18 adds
+    lengths and write times when it judges by them.
+  - **One tick:** the driver asks for `race.cfg` and the four listings of the own folder first, then
+    exports, then copies out. The export waits for that answer (its files are derived after it). So
+    the number is max(shared, own) + 1 with the own mirror alone: when the folder has a higher one, no
+    standing is written at all.
+  - **Two holds of a new standing** (`RaceSync.HoldNewStanding`), both before it enters the own
+    mirror. While the folder can be read, the mirror therefore gets no number that is taken. With the folder
+    away it can: a fresh save of a seat then writes its own 1, 2, ..., and once the folder is back
+    `shared-newer:` or `conflict:` stops it, and R3E-29 and R3E-20 have to renumber (6.3).
+    - `shared-newer:<file>`: the folder has a standing of this player above the own mirror's highest,
+      as for a seat played on in a fresh save, an older one or on another PC. Nothing is copied out
+      either. It ends by itself once the own mirror has that number: **R3E-29** copies the own history
+      back into `own/standings/`, and the next tick writes on from it. **R3E-18**'s
+      `firstImportDone` rule is one more reason in the same function; it is still needed for a player with no
+      standing anywhere, whose first one goes out at once today. **R3E-20** decides about a number that another computer
+      wrote. A number BELOW the own highest that the own mirror lacks holds nothing, or a pruned mirror
+      would wait for good.
+    - `withdrawal`: every flight in the new standing was in the last one and at least one is gone, by id.
+      A flight is new when NO own standing lists its id (`OwnMirrorState.Flights`), not when the last one
+      does not: an older save holds flights that a merged Re-Fly has replaced since.
+      **Replaced by R3E-17**, which has no `HoldWithdrawal`; what follows says why. This rule missed the
+      wanted one on both sides. It holds more: a merged Re-Fly or an optimizer merge that only takes ids
+      away waits for the next new flight too, and a change that is no flight (a milestone, a name) does not
+      release it. It holds less: a look at an older save is taken for playing on when that save has a
+      flight no own standing lists, because the flight was never shared or because R3E-21 pruned every
+      standing that listed it. R3E-21's prune has to keep the ids.
+  - **Whose folder it is** is asked at every tick: another race's `race.cfg` (`other-race`), one that
+    does not read (`shared-race:<reason>`), or neither that file nor the own `players/<id>/`
+    (`no-race`: a wrong folder, or an empty mount point) gets nothing.
+  - **What is out** is marked by name in `own/index.cfg` (`copiedOut`, one line per file; standings too),
+    and a file counts as out when it is marked AND listed. One that is listed and not marked is compared,
+    not sent, so a lost index costs reading. R3E-21 drops the marks of what it prunes.
+  - **An own standing that cannot go out whole is passed over**, when a file it names is gone from the own
+    mirror or has other bytes: the next one says more, and a gap in the numbers means nothing (6.3). An own file with
+    other bytes is deleted, so that the next export makes it again. The newest one passed over reads
+    `own-files`, never up to date.
+  - **`conflict:<file>`** stops the copy-out and is one WARN; **R3E-20** answers it.
+  - **Status:** `SyncResult.Share` (`NoFolder`, `Offline`, `Held`, `Sending`, `UpToDate`), `ShareReason`
+    (a held export's reason too) and `ShareLeft`, the standings still to go. It has no text and no reader but the log line
+    `shared folder: state=...`, one per change; R4-09 draws it. "receiving n of m" is R3E-18's, with
+    its cell of a first sync that counts up.
+  - **A file kept online** is asked for when it is wanted, not when it is seen in a listing: the own
+    payload of a year is not downloaded again for nothing. It is opened in the fourth poll that finds
+    it so. The transport counts per file and not per request, because `Stop` drops the requests at every
+    scene request, and until R3E-17 a poll is a scene. A request's first look at such a file never opens it,
+    so it comes after what is on this PC and within the 50 ms. One that is open is read to its end, over the 50 ms if need be.
+  - **When:** the driver works in every scene but FLIGHT, and `ParsekRaceBoot` stops it at each scene
+    request, so nothing of the folder is open in a flight. The transport lives as long as its folder, in
+    `ParsekRaceBoot`: it remembers what it asked to be kept, and R3E-17's poll calls `BeginPoll`.
+  - **A `.parsek-part` file** of a copy that is never asked for again stays; R3E-21 deletes such files
+    in the own folder. The name grammar ignores them.
+  - **Not proven here:** whether KSP's mono hands the pinned bit through `File.SetAttributes`, and what
+    a sync program does with it. S8a looks at both. A refusal is logged and costs the mark alone.
+  - **`own/index.cfg` that cannot be written** is one WARN per reason and visit of the save. It is tried
+    again as the scene ends and then in the next one, never in the next frame.
+  - **Repaired on the way:** R3E-04's driver noted the digest in `local.cfg` even when the standing could not be
+    written, and with an empty own mirror that player's first share would never have been made.
 
 ### R3E-17 Sync ticks
 
@@ -1239,6 +1312,86 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   The 60 s poll runs through R3E-16's transport, so its online-only files are held to the poll
   budget and the rest to the frame budget (R3E-16); every tick that imports (load, scene
   entry, the poll, Sync now) runs outside flight, so the stall of an open never hits a flight.
+- **As built** (branch `mp/r3e-17-sync-ticks`; todo id `MP-SYNC-TICKS`; `RaceSyncDriver`, `RaceSync.Holds.cs`),
+  where the text above is wrong or the next tasks need to know more:
+  - **No `TickKind` and no scene hooks.** `ParsekRaceBoot.DecideWhenLoaded` starts the driver in every scene of
+    a race save, FLIGHT and the editors included, and calls `Step()` in every frame until the scene ends. Once
+    a second `Step` looks whether there is a reason to work: `ChangeToken()` differs from the last run's (a commit: one
+    run, the folder is not asked again), or 60 s have gone by since the last poll and nothing is at work. The
+    start of a scene and the first frame after a freeze are polls too. In FLIGHT there is no poll. A clock that is
+    set back counts as time gone by. `ParsekKSC` and `ParsekTrackingStation` are not touched. R4-09 adds
+    `RequestSyncNow()` as one more caller of `RaceSyncDriver.Poll`, R6-10 replaces `PollEvery`.
+  - **The seams of the import (R3E-18).** "A poll begins" is `RaceSync.Ask`, reached when
+    `SyncMemory.Shared` is null; the driver nulls it in `Poll` and nowhere else. The import itself goes into
+    `RaceSync.Run`, after `HoldImport`, and only while `SyncResult.ImportHold` is null. Work over many frames
+    goes beside `RaceSync.CopyOut` in `RaceSyncDriver.CopySome`, which is never called in flight. The planned
+    source gate (no import step is called from a FLIGHT path) comes with the first import step: today
+    `RaceSyncTickTests` proves that a flight never touches the transport and that `ImportHold` is `in-flight`
+    there.
+  - **`ImportHold`**: `asking`, `in-flight`, `leaving`, `deriving`, `not-merged` (`HasPendingFlight()`: a mission that is
+    flown, pending or parked), the reason of a run that read no state (`re-fly`, `no-race-file`, `own-mirror:...`,
+    `frozen:...`), or `own-flight:<reason>` for a flight of the state, or of a held mission whose reason can
+    pass, that no own standing lists or that the newest lists with an earlier end. Can pass:
+    `files-dirty`, `not-merged`, `file-unread`, `write:...` (`PublicTreeNotReady.CanPass`). **Not** a malformed hash
+    (`no-trajectory`), against the text above, nor `file-missing`: neither is known to end, and the rivals would
+    be kept away for good. A change of it is one log line, `import held: reason=...` / `import free`.
+  - **The look at an older save.** `ChangeToken()` is a `ulong`: a sum of hashes over the effective recordings (id and
+    end) and ledger rows (id), so it does not depend on the order. The end is in it because a flight that is flown on in place keeps
+    its id. The rows a load books by itself are left out (the three `...Initial`, `StockPoolAdjustment`, `KerbalAssignment`,
+    `KerbalStandIn`): a cold load gives them new ids. The base is `SyncMemory.LoadedContent`, taken in
+    `OnSessionStart` after a load of kind `Cold` or `QuickloadFlight` (`ParsekScenario.LoadedAs`), before the
+    folder is asked, so what the player does until it answers is a doing. It is dropped when the token
+    differs and no mission is flown or waits for its merge: those take their flights out of ERS, which is no doing yet.
+    A mission that the save was loaded WITH (`LoadedPending`: a quicksave in flight) drops it too when it is no longer pending,
+    because a discard gives the token of the load again; the driver's look sees that end as well as the token. A
+    mission begun after the load and discarded drops nothing. While an open Re-Fly holds everything the base is left alone.
+  - **What is held while the base stands** (`withdrawal`): any difference to the newest standing in the flights or
+    their ends, when every flight of the next one was already out. So not only a standing that says less: after
+    playing on from an older save, a look at the save that was left does not put its flights back. A new name or a clock
+    correction waits with it, but in a save with the same flights they go out. A merged Re-Fly, an optimizer
+    merge or a discard in today's save is not held.
+  - **One exception:** a state with a flight that is not out is never held. The player played on in that save
+    before, and the game ended before it could be shared; without this the next start would hold it until
+    something new is done. "Out" is by id AND end (`IsNotOut`, which `HoldImport` asks too): `OwnMirrorState.Flights`
+    keeps every end a flight was shared with, so one that was flown on in place and not shared yet is not out, and one from before it was
+    flown on is. **R3E-21** must therefore keep the ids and the ends of what it prunes, or a look at an older save
+    can pass for playing on. The same misreading is left where an older save holds a flight that could never be
+    shared (its file did not read, or it was replaced before): such a look is shared. A number of the newest standing in the save
+    itself would tell the two apart, and end the case below too.
+  - **The newest own standing does not read** (found with T-18's simulator): `own-newest:<file>`. When rivals can have it, by the
+    own notes, by the folder's listing, or because the folder does not answer, the digest in `local.cfg` stands in
+    for it. If the state has that digest nothing happens, and the import is free. Else the new standing is held while the base
+    stands or any mission is not ready: `Carry` and `NoteChanges` know only the older standing, so a
+    flight that only the unread one lists would leave. `OwnMirror.ReadNewestAgain` tries the file again in every
+    run. It is not fetched from the shared folder: nothing here but `local.cfg`'s digest proves which bytes are right, so
+    the copy has to go to a file beside it and be checked first. **R3E-20** does it, and with that ends the one case that can last: this file damaged
+    for good and a mission unreadable for good.
+  - **What stays open there:** when the game ends between a doing without a new flight (a discard) and its export,
+    which is about a second, the next start takes the save for a look and waits for the next doing.
+  - **A kept flight and the save in flight.** `Recording.SidecarUnreadableKept` goes with a save in flight and
+    with every load, while the committed copy still lacks the flight. `Snapshot(sharedFlights)` therefore gets the
+    ids of the newest standing: a waiting copy that holds one of them which the committed copy lacks keeps
+    the mission `not-merged` without the mark, unless a Re-Fly replaced it or a rewind retired it.
+  - **In flight** the run is cut up: `IPublicStateSource.Prepare()` makes the tree file of one mission a call, 2 ms a frame,
+    and the next `Snapshot` takes them (measured on 110 recordings in 18 missions: 11 ms in one piece, 2.5 ms
+    prepared, the longest single mission 7 ms). What cannot be cut: one mission, one step of deriving (reading one
+    sidecar file), and the write of the standing. The transport gets no call at all. `Share` says
+    `Held reason=in-flight` while a standing waits, and the reason of the export when that is held. A run that fails with an
+    exception is tried again at the next look: no poll would do it there.
+  - **`not-asked`:** a game that begins in a flight has not asked the folder which numbers it holds. The new
+    standing waits until the next scene; the flight files are made meanwhile, and it is dated by when it was first
+    seen.
+  - **Leaving for the main menu:** `RaceSyncDriver.Leave()`, up to 2 s for the export and the copy together.
+    Called by `ParsekRaceScenario`'s own handler of `onGameSceneLoadRequested`, not by the race host: decompiled
+    KSP 1.12.5, `EventData.Fire` runs the newest handler first, and `ScenarioRunner.OnGameSceneLoadRequested`
+    destroys every scenario module. The host's handler is the oldest, so by then the session was detached: its
+    `Sync.Stop()` could miss, and the supersedes and tombstones were gone. The new handler is always newer than
+    `ScenarioRunner`'s. It is the one exception to OV-51 and decides nothing about the game being entered. The merge is done by then (`SceneExitInterceptor`, before stock fires the event). A flight that was
+    left without a decision or without saving is still pending, so nothing of it goes out.
+  - **`lastSyncRealTime`** is written at the end of a poll that found this race's folder, so not for `offline`,
+    `no-race` or `other-race`, and not after a commit tick. `RaceSession.Local` keeps the value of the scene's start.
+  - **The log** says each state once and then only when it changes, or a poll a minute would fill it. "public
+    state" and "carried trees" came in every run before.
 
 ### R3E-18 Import: copy-in, completeness and the verdict
 
@@ -1667,6 +1820,57 @@ session, or take the flight and its milestones off the board although the player
 - **Registers:** none beyond log tags. **Size:** S-M. **Depends on:** R3E-04. **PC:** no.
 - **Risk:** medium; a carried row must never outlive a real removal, so the test matrix is
   {inert, dirty, gone} x {shared before, new}.
+- **As built** (branch `mp/r3e-27-carry-shared`; todo id `MP-SHARED-STAYS`; `RaceSync.Carry.cs`), where the
+  text above is wrong or silent:
+  - **What each reason does.** "Carried" is for a mission the newest own standing lists; one that was never
+    shared is left out in every row below until it can be read.
+
+    | Reason | What it means | A shared mission |
+    | --- | --- | --- |
+    | `inert` | set aside at the load: a file locked or damaged, or another build's | carried, without the flights a merged Re-Fly replaced or a rewind retired |
+    | `files-dirty` | the next save writes it; also a mission just flown on or just re-flown | carried, without the flights that are out of ERS |
+    | `not-merged` | flown on, waiting for its merge or discard, and its committed flights are away or one of them was lost at the load (below) | carried whole: which flights stay is not known before the merge |
+    | `no-trajectory`, `no-ghost`, `file-missing`, `file-unread`, `write:...` | a file is not there, is held or could not be kept; can pass | carried, without the flights that are out of ERS |
+    | `trajectory-...` and `ghost-...` (unreadable, a bad number or orbit, no parts), `too-large`, `bad-time`, `bad-orbit`, `unsafe-id`, a tree file with a text or size no reader takes | damaged or unfit for good | the same, for good |
+    | in no list | discarded, or not in the older save that was loaded | gone |
+    | `re-fly` | an open Re-Fly; nobody knows what stays | the whole export waits (7.5), as before |
+    | `no-race-file`, `own-mirror:...`, `frozen:...` | nothing can be written now | the whole export waits, as before |
+
+  - **A flight that is gone leaves also from a mission that is held.** "Unchanged" would have kept a flight
+    that a Re-Fly replaced, or that an older save does not have, for as long as another file of its mission
+    is damaged. So the source says which flights are left (`PublicTreeNotReady.FlightIds`; null when it
+    cannot tell), and the `REC` row and the name of any other one are not repeated. The `TREE` row stays
+    as it is: the reader takes only the flights that have a `REC` row (R3W-03). A committed row of a race
+    save is never merged into another one later (split rules version 4), so an id that is missing is a
+    flight that is gone. With none of its shared flights left the `TREE` row goes too.
+  - **A mission that a save holds twice.** A save made while a committed mission is flown on holds it as it was
+    and as it is flown. A load that cannot read an older file drops that flight from the committed copy
+    alone (`ResolveUnreadableSidecarSetAside`), while the other copy keeps it
+    (`Recording.SidecarUnreadableKept`) and the merge reads the file again. The committed copy then looks
+    ready, so the source asks the other one (`EffectiveState.HasFlightKeptForMerge`: waiting for its merge,
+    parked beside an active one, or being flown) and names the mission `not-merged` before any other reason.
+    With healthy files such a mission is shared as before. When the file is damaged for good the merge drops
+    the flight, and then it leaves. A flight that both copies drop, which is the first one of the mission
+    or the one that was being flown, leaves at once: the save has lost it.
+  - **Between a Re-Fly's merge and the next save** the mission is `files-dirty`. A flight that the Re-Fly replaced
+    whole has left, and the new one is not there yet, so rivals see neither end. When the Re-Fly splits a
+    recording that spans the rewind point, the kept first half has the original id: its carried row still
+    names the whole old trajectory, so rivals see the old end until the next save.
+  - **The carried files are checked** before a standing is written: each is in the own mirror under its name
+    with the bytes it is named after, the tree file by its proof. The bytes are read once a game
+    (`SyncMemory.Verified`). One that is missing or other holds the whole export as before,
+    `shared-tree:<reason>:<file>:<fault>` with the fault `not-found`, `other-bytes` or `io:...`. R3E-20 puts
+    such a file back from the shared folder. While nothing is new, nothing is held.
+  - **A carry is no change**: it has no entry in `FirstSeenUtc`, so it dates nothing, and a state that is
+    carried whole has the digest of the standing it repeats. The waiting flight of a carried mission keeps
+    its own entry when another change goes out, and also while the mission cannot be asked for its flights
+    (`not-merged`).
+  - **The log line** comes in every run that gets as far as comparing, so also with `nothing new`: it says
+    each reason once, `[RaceSync] carried trees=2 reasons=files-dirty,inert`.
+  - **For R3E-11 and R3E-14:** a block's rows of the flights in `CarriedRows.Recordings` are taken over from
+    the newest standing in `Carry` and added in `AddCarried`, in the order the block's writer has them in.
+  - **For R3E-17:** a carried mission can hold a flight that no standing lists yet (flown on, then dirty). It
+    counts for (b) like any other; only what is carried unchanged does not.
 
 ### R3E-28 The self-proof line of a standing
 
@@ -1753,7 +1957,7 @@ Hot files that force an order: `RaceSync.cs` and `RaceSyncDriver.cs` (01, 02, 04
 that adds recording fields); `GameAction.cs` and the ledger switch files (R3E-12);
 `ParsekScenario.VesselLifecycle.cs` (R3E-13); `Fixtures/FormatGolden/` (R3E-04's `v5` after R1-12's
 `v4`); R1-08's `RacePorts.cs`, `RaceFolder.cs`, `RaceTimestamp.cs`, `RaceIds.cs` (R3E-01) and
-R1-10's `RaceSharedFolder.cs` (R3E-16), `RaceFolderCheck.cs` (R3E-01, R3E-16),
+R1-10's `RaceFolderCheck.cs` (R3E-01),
 `RaceExchangeTests.cs` (R3E-01, R3E-24), each after its R1 task; `Config/FactCapture.cs` (R3E-06,
 09, 15, 25); `RaceSync.Import.cs` (R3E-18, 25); `LoadReconcilePolicy.cs` (R3E-15); `lifetimes.toml`
 and the reset allowlist (R3E-06); the threads allowlist (R3E-23).
@@ -1914,9 +2118,8 @@ and the reset allowlist (R3E-06); the threads allowlist (R3E-23).
    seq). The plan adds `prevSeq`.
 5. **`IRaceTransport` cannot list or hash** in 15.3. Copy-out needs the folder's highest seq,
    import needs the standings list, heal needs proofs of shared files. The plan adds
-   `RequestListing` and `RequestProof`. Settled: R3E-04 declares the port in its `SyncPorts`
-   bundle and R3E-16 implements it, folding R1-10's `IRaceSharedFolder` into it (E.1.10,
-   OV-25).
+   `RequestListing` and `RequestProof`. Settled: R3E-16 declares the port with its adapter and
+   its slot in `SyncPorts`; R1-10's `IRaceSharedFolder` stays the setup's port (R3E-16 as built).
 6. **`IRacePayload`'s adapter is split.** 15.3 places it in `RaceWorld` "over the save's
    sidecar versions", but reading the save's sidecars is reading the own model, which only
    `RaceExport` may do (15.2), and `RaceWorld` may name Recording only in its loader. The own

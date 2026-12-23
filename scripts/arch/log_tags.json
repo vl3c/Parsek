@@ -2953,14 +2953,14 @@
   "RaceExport": {
    "levels": {
     "INFO": 2,
-    "VERBOSE": 3,
+    "VERBOSE": 4,
     "WARN": 1
    },
    "modules": {
-    "RaceExport": 4,
+    "RaceExport": 5,
     "RaceWorld": 2
    },
-   "sites": 6
+   "sites": 7
   },
   "RaceLaunchInGame": {
    "levels": {
@@ -3026,15 +3026,15 @@
   "RaceSync": {
    "levels": {
     "ERROR": 1,
-    "INFO": 7,
-    "VERBOSE": 2,
-    "WARN": 3
+    "INFO": 13,
+    "VERBOSE": 3,
+    "WARN": 6
    },
    "modules": {
-    "RaceCore": 1,
-    "RaceWorld": 12
+    "RaceCore": 5,
+    "RaceWorld": 18
    },
-   "sites": 13
+   "sites": 23
   },
   "ReFlySession": {
    "levels": {

@@ -1,0 +1,487 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using Parsek.Tests.Generators;
+
+namespace Parsek.Tests.Race.Sim
+{
+    /// <summary>
+    /// The rules of the exchange that hold at every moment of a <see cref="RaceSim"/>, and what is true once it
+    /// came to rest. Each has a one-word name, which its failure carries. What a person did to a file is left
+    /// out of them until it is put back (<see cref="Touch"/>).
+    /// </summary>
+    internal sealed class RaceSimChecks
+    {
+        /// <summary>Lines of one scene: its start and end, each deriving and each way the share can be held.</summary>
+        private const int LinesPerScene = 12;
+        /// <summary>For each thing the player does in it.</summary>
+        private const int LinesPerDoing = 4;
+        /// <summary>For each standing that is written or goes out.</summary>
+        private const int LinesPerStanding = 3;
+
+        /// <summary>What one PC did so far.</summary>
+        private sealed class Record
+        {
+            internal RaceSimMachine Machine;
+            /// <summary>The files in its <c>own/standings/</c>, by number, and what they say.</summary>
+            internal readonly SortedDictionary<int, KeyValuePair<byte[], Standing>> Own = new SortedDictionary<int, KeyValuePair<byte[], Standing>>();
+            /// <summary>The files it put into the shared folder.</summary>
+            internal readonly HashSet<string> Sent = new HashSet<string>(StringComparer.Ordinal);
+            internal readonly HashSet<string> Lost = new HashSet<string>(StringComparer.Ordinal);
+            internal readonly Dictionary<string, int> TakenOfRival = new Dictionary<string, int>(StringComparer.Ordinal);
+            /// <summary>The warnings since the game was started.</summary>
+            internal readonly HashSet<string> Warnings = new HashSet<string>(StringComparer.Ordinal);
+            internal int Lines, MayWrite;
+            /// <summary>The highest number its shared folder has of this player as the scene begins.</summary>
+            internal int HighestThere;
+            internal bool LostDirectory;
+            /// <summary>Why this scene shares nothing, as it said last; null: it does, or has not said.</summary>
+            internal string NotShared;
+
+            /// <summary>The newest of <see cref="Own"/> that still reads; null with none.</summary>
+            internal Standing Newest => Own.Values.LastOrDefault(o => !Lost.Contains(RacePaths.OwnStanding(o.Value.Seq))).Value;
+        }
+
+        private readonly FakeSyncedStore store;
+        private readonly Func<RaceSimMachine, string, Standing> rivalAsTaken;
+        private readonly List<Record> records = new List<Record>();
+        /// <summary>Every standing a player ever wrote, by player, number and digest.</summary>
+        private readonly HashSet<string> written = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>What a game put under each name of the shared folder.</summary>
+        private readonly SortedDictionary<string, byte[]> right = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
+        /// <summary>What the cloud had first under each name.</summary>
+        private readonly Dictionary<string, byte[]> inCloud = new Dictionary<string, byte[]>(StringComparer.Ordinal);
+        private readonly HashSet<string> touched = new HashSet<string>(StringComparer.Ordinal);
+        private readonly Queue<string> lines = new Queue<string>();
+        private readonly List<string> newLines = new List<string>();
+        private int eventsSeen;
+        private bool everTouched;
+
+        /// <summary>How often a rival's standing was taken that was not the one before.</summary>
+        internal int Taken { get; private set; }
+        internal int Exported => written.Count;
+
+        internal RaceSimChecks(FakeSyncedStore store, Func<RaceSimMachine, string, Standing> rivalAsTaken)
+        {
+            this.store = store;
+            this.rivalAsTaken = rivalAsTaken;
+        }
+
+        private Record Of(RaceSimMachine m)
+        {
+            return records.Find(r => r.Machine == m);
+        }
+
+        internal IEnumerable<string> LastLines => lines;
+
+        internal void Hear(string line)
+        {
+            newLines.Add(line);
+            lines.Enqueue(line);
+            if (lines.Count > 15)
+                lines.Dequeue();
+        }
+
+        // ------------------------------------------------------------------ what happens
+
+        internal void Add(RaceSimMachine m)
+        {
+            records.Add(new Record { Machine = m });
+        }
+
+        internal void NewGame(RaceSimMachine m)
+        {
+            Of(m).Warnings.Clear();
+        }
+
+        internal void NewScene(RaceSimMachine m, bool inFlight)
+        {
+            Record r = Of(m);
+            r.Lines = 0;
+            r.MayWrite = LinesPerScene;
+            r.NotShared = null;
+            // What the game is told when it asks, which it does not in a flight. What a person renamed or takes away does
+            // not count.
+            r.HighestThere = inFlight || m.FolderIsAway || m.SharedFileHeld != null || everTouched ? 0
+                : OwnMirror.GivenOut(store.List(m.Name, RacePaths.SharedStandings(m.PlayerId))
+                    .Select(f => f.Path.Substring(f.Path.LastIndexOf('/') + 1)).ToArray(), new List<string>()).LastOrDefault();
+        }
+
+        internal void NoteDoing(RaceSimMachine m)
+        {
+            Of(m).MayWrite += LinesPerDoing;
+        }
+
+        /// <summary>All of it once more, over the folder that a flight leaves alone.</summary>
+        internal void NoteLeaving(RaceSimMachine m)
+        {
+            Of(m).MayWrite += LinesPerScene;
+        }
+
+        internal void NoteLost(RaceSimMachine m, string ownPath)
+        {
+            Of(m).Lost.Add(ownPath);
+        }
+
+        internal void TakeOver(RaceSimMachine copy, RaceSimMachine from)
+        {
+            Record to = Of(copy), of = Of(from);
+            foreach (KeyValuePair<int, KeyValuePair<byte[], Standing>> own in of.Own)
+                to.Own.Add(own.Key, own.Value);
+        }
+
+        internal void LoseDirectory(RaceSimMachine m)
+        {
+            Record r = Of(m);
+            r.Own.Clear();
+            r.Lost.Clear();
+            r.LostDirectory = true;
+        }
+
+        /// <summary>By the own standings that still read, which is all the game can know.</summary>
+        internal bool AllWereShared(RaceSimMachine m, List<FakePublicState.Flight> flights)
+        {
+            Record r = Of(m);
+            StandingRecording[] known = r.Own.Values.Where(o => !r.Lost.Contains(RacePaths.OwnStanding(o.Value.Seq)))
+                .SelectMany(o => o.Value.Recordings).ToArray();
+            return flights.All(f => known.Any(x => x.Id == f.Id && x.EndUT >= f.EndUT));
+        }
+
+        internal bool LacksAShared(RaceSimMachine m, List<FakePublicState.Flight> flights)
+        {
+            Record r = Of(m);
+            return r.Own.Count > 0 && r.Own.Values.Last().Value.Recordings.Exists(x => !flights.Exists(f => f.Id == x.Id && f.EndUT >= x.EndUT));
+        }
+
+        private const string NotSharedLine = "[RaceSync] not shared: reason=";
+
+        /// <summary>In its last scene this PC waited for its player to do something.</summary>
+        internal bool IsHeldUntilAFlight(RaceSimMachine m)
+        {
+            string reason = Of(m).NotShared;
+            return reason != null && (reason == RaceSync.ReasonWithdrawal || reason.StartsWith(RaceSync.OwnNewestPrefix, StringComparison.Ordinal));
+        }
+
+        /// <summary>A person changes this file of the shared folder.</summary>
+        internal void Touch(string path)
+        {
+            touched.Add(path);
+            everTouched = true;
+        }
+
+        /// <summary>He puts back what was there, and takes away what was not.</summary>
+        internal void PutBack()
+        {
+            foreach (string path in touched.OrderBy(p => p, StringComparer.Ordinal))
+            {
+                byte[] bytes;
+                if (right.TryGetValue(path, out bytes))
+                    store.ForeignEdit(path, bytes);
+                else
+                    store.ForeignDelete(path);
+            }
+            Look();
+            foreach (string path in touched)
+                inCloud.Remove(path);
+            touched.Clear();
+        }
+
+        // ------------------------------------------------------------------ at every moment
+
+        /// <summary>After something this PC did.</summary>
+        internal void Look(RaceSimMachine m)
+        {
+            LookAtOwn(Of(m));
+            LookAtLog(Of(m));
+            Look();
+            if (!m.Joined)
+                return;
+            foreach (string rival in records.Select(r => r.Machine.PlayerId).Distinct())
+            {
+                if (rival != m.PlayerId)
+                    LookAtRival(Of(m), rival);
+            }
+        }
+
+        /// <summary>After something that happened to the shared folder.</summary>
+        internal void Look()
+        {
+            if (eventsSeen == store.Schedule.Events.Count)
+                return;
+            for (; eventsSeen < store.Schedule.Events.Count; eventsSeen++)
+            {
+                SimEvent e = store.Schedule.Events[eventsSeen];
+                if (e.Path == null || touched.Contains(e.Path))
+                    continue;
+                if (e.Kind == SimEventKind.LocalWrite)
+                    LookAtSent(e);
+                byte[] first, now;
+                if (!store.TryReadCloud(e.Path, out now))
+                    now = null;
+                if (!inCloud.TryGetValue(e.Path, out first))
+                {
+                    if (now != null)
+                        inCloud.Add(e.Path, now);
+                }
+                else if (now == null || !first.SequenceEqual(now))
+                    throw new SimFailure("overwritten", e.Path + " in the shared folder is " + (now == null ? "gone" : "another file") + " now");
+            }
+            foreach (Record r in records)
+                LookAtShared(r);
+        }
+
+        /// <summary>A file that a game put into the shared folder is the own one of that name.</summary>
+        private void LookAtSent(SimEvent e)
+        {
+            byte[] bytes;
+            if (!store.TryPeek(e.Machine, e.Path, out bytes))
+                return;
+            string name = e.Path.Substring(e.Path.LastIndexOf('/') + 1);
+            RaceFileName file;
+            bool isRight = !RaceFileNames.TryParse(name, out file, out _) || (file.FileKind == RaceFileKind.Standing
+                ? records.Exists(r => r.Machine.Name == e.Machine && r.Own.ContainsKey(file.Seq) && r.Own[file.Seq].Key.SequenceEqual(bytes))
+                : RaceHash.Name64(bytes) == file.Hash);
+            if (!isRight)
+                throw new SimFailure("bytes", e.Machine + " put wrong bytes under " + e.Path);
+            if (!right.ContainsKey(e.Path))
+                right.Add(e.Path, bytes);
+            Record writer = records.Find(r => r.Machine.Name == e.Machine);
+            // One that waits for a damaged file is passed over and goes out later.
+            if (file.FileKind == RaceFileKind.Standing && writer.Lost.Count == 0 && !everTouched
+                && writer.Sent.Any(p => p.EndsWith(RaceFileNames.StandingSuffix, StringComparison.Ordinal) && string.CompareOrdinal(p, e.Path) > 0))
+                throw new SimFailure("turn", e.Machine + " shares " + name + " after a newer one");
+            writer.Sent.Add(e.Path);
+        }
+
+        /// <summary>
+        /// No standing is in the shared folder of the PC that wrote it before every file it names. On other PCs it
+        /// can be: a sync program keeps to no order.
+        /// </summary>
+        private void LookAtShared(Record r)
+        {
+            foreach (KeyValuePair<int, KeyValuePair<byte[], Standing>> own in r.Own)
+            {
+                string path = RacePaths.SharedStandings(r.Machine.PlayerId) + "/" + RaceFileNames.Standing(own.Key);
+                byte[] there;
+                if (!r.Sent.Contains(path) || touched.Contains(path) || !store.TryPeek(r.Machine.Name, path, out there) || !there.SequenceEqual(own.Value.Key))
+                    continue;
+                string missing = PlainRivalReader.FirstMissing(store, r.Machine.Name, own.Value.Value, false,
+                    // One that another PC of the seat sent may still be on its way to this one.
+                    p => touched.Contains(p) || (!r.Sent.Contains(p) || store.IsPlaceholder(r.Machine.Name, p)) && store.Exists(r.Machine.Name, p));
+                if (missing != null)
+                    throw new SimFailure("order", r.Machine.Name + " shares " + RaceFileNames.Standing(own.Key) + " without its file " + missing);
+            }
+        }
+
+        private void LookAtOwn(Record r)
+        {
+            foreach (string name in r.Machine.Files.Files.Keys.Where(p => p.StartsWith(RacePaths.OwnStandings + "/", StringComparison.Ordinal)).ToArray())
+            {
+                byte[] bytes = r.Machine.Files.Files[name];
+                RaceFileName file;
+                RaceFileNames.TryParse(name.Substring(RacePaths.OwnStandings.Length + 1), out file, out _);
+                KeyValuePair<byte[], Standing> known;
+                if (!r.Own.TryGetValue(file.Seq, out known))
+                    LookAtNew(r, file.Seq, bytes);
+                else if (!r.Lost.Contains(name) && known.Key != bytes && !known.Key.SequenceEqual(bytes))
+                    throw new SimFailure("number", r.Machine.Name + " gave the number " + file.Seq.ToString(CultureInfo.InvariantCulture) + " out twice");
+            }
+        }
+
+        private void LookAtNew(Record r, int seq, byte[] bytes)
+        {
+            RaceSimMachine m = r.Machine;
+            Standing s, before = r.Newest;
+            string reason, name = m.Name + " " + RaceFileNames.Standing(seq);
+            if (!StandingCodec.TryRead(bytes, out s, out reason))
+                throw new SimFailure("whole", name + " does not read: " + reason);
+            if (s.Seq != seq || s.PlayerId != m.PlayerId || seq != (r.Own.Count > 0 ? r.Own.Keys.Last() + 1 : 1)
+                || s.PrevSeq != (before != null ? before.Seq : 0) || before != null && s.PrevHash != RaceHash.Proof256(r.Own[before.Seq].Key))
+                throw new SimFailure("chain", name + " does not go on from " + (before != null ? before.Seq : 0).ToString(CultureInfo.InvariantCulture));
+            if (seq <= r.HighestThere && !everTouched)
+                throw new SimFailure("taken", name + " has a number that is in the shared folder already, up to "
+                    + r.HighestThere.ToString(CultureInfo.InvariantCulture));
+            if (s.ExportedRealTime > m.Clock.UtcNow)
+                throw new SimFailure("stamp", name + " is dated ahead of its own clock");
+            Standing said = r.Own.Values.LastOrDefault().Value;
+            if (said != null)
+            {
+                foreach (StandingRecording was in said.Recordings)
+                {
+                    if (!s.Recordings.Exists(x => x.Id == was.Id) && !m.TakenBack.Contains(was.Id))
+                        throw new SimFailure("vanished", was.Id + " is not in " + name + ", and its player never took it back");
+                }
+            }
+            if (said != null && m.Today != null && !m.LookIsNews && FlightsOf(s) != FlightsOf(said))
+                throw new SimFailure("look", name + " says " + FlightsOf(s) + " after " + FlightsOf(said) + ", and its player only looks at an older save");
+            foreach (string path in s.Recordings.SelectMany(x => new[] { RacePaths.OwnPayload + "/" + RaceFileNames.Payload(x.Id, x.Prec, RaceFileNames.TrajectorySuffix),
+                RacePaths.OwnPayload + "/" + RaceFileNames.Payload(x.Id, x.Ghost, RaceFileNames.GhostSuffix) })
+                .Concat(s.Trees.Select(t => RacePaths.OwnTrees + "/" + RaceFileNames.Payload(t.Id, t.Hash, RaceFileNames.TreeSuffix))))
+            {
+                byte[] file;
+                if (!r.Lost.Contains(path) && (!m.Files.Files.TryGetValue(path, out file)
+                    || RaceHash.Name64(file) != path.Substring(path.IndexOf('.') + 1, RaceHash.NameLength)))
+                    throw new SimFailure("own-files", name + " names " + path + ", which is not there");
+            }
+            r.Own.Add(seq, new KeyValuePair<byte[], Standing>(bytes, s));
+            r.MayWrite += LinesPerStanding;
+            written.Add(KeyOf(s));
+        }
+
+        private static string FlightsOf(Standing s)
+        {
+            return string.Join(" ", s.Recordings.Select(x => x.Id + ":" + x.EndUT.ToString("R", CultureInfo.InvariantCulture)));
+        }
+
+        private static string KeyOf(Standing s)
+        {
+            return s.PlayerId + "/" + s.Seq.ToString(CultureInfo.InvariantCulture) + "/" + StandingCodec.Digest(s) + "/" + RaceTimestamp.Format(s.ExportedRealTime);
+        }
+
+        private void LookAtRival(Record r, string rival)
+        {
+            Standing taken = rivalAsTaken(r.Machine, rival);
+            int before;
+            r.TakenOfRival.TryGetValue(rival, out before);
+            string name = r.Machine.Name + " goes by " + (taken != null ? RaceFileNames.Standing(taken.Seq) : "nothing") + " of " + rival;
+            if (taken != null && !written.Contains(KeyOf(taken)))
+                throw new SimFailure("invented", name + ", which he never shared");
+            // A changed file can take a standing away again.
+            if ((taken != null ? taken.Seq : 0) < before && !everTouched)
+                throw new SimFailure("back", name + " after " + before.ToString(CultureInfo.InvariantCulture));
+            if (taken == null)
+                return;
+            foreach (string path in Named(taken))
+            {
+                if (!touched.Contains(path) && !store.Exists(r.Machine.Name, path))
+                    throw new SimFailure("incomplete", name + ", whose file " + path + " is not there");
+            }
+            if (taken.Seq != before)
+                Taken++;
+            r.TakenOfRival[rival] = taken.Seq;
+        }
+
+        private static IEnumerable<string> Named(Standing s)
+        {
+            string payload = RacePaths.SharedPayload(s.PlayerId) + "/";
+            return s.Recordings.SelectMany(x => new[] { payload + RaceFileNames.Payload(x.Id, x.Prec, RaceFileNames.TrajectorySuffix),
+                payload + RaceFileNames.Payload(x.Id, x.Ghost, RaceFileNames.GhostSuffix) })
+                .Concat(s.Trees.Select(t => RacePaths.SharedTrees(s.PlayerId) + "/" + RaceFileNames.Payload(t.Id, t.Hash, RaceFileNames.TreeSuffix)));
+        }
+
+        /// <summary>
+        /// A scene says a handful of things, however many frames it lasts, a warning comes once in a game, and
+        /// nothing fails but in a game that is killed.
+        /// </summary>
+        private void LookAtLog(Record r)
+        {
+            string[] heard = newLines.Where(l => l.Contains("[RaceSync]") || l.Contains("[RaceExport]")).ToArray();
+            newLines.Clear();
+            foreach (string line in heard)
+            {
+                r.Lines++;
+                int reason = line.IndexOf(NotSharedLine, StringComparison.Ordinal);
+                if (reason >= 0)
+                    r.NotShared = line.Substring(reason + NotSharedLine.Length);
+                else if (line.Contains("[RaceSync] exported seq=") || line.Contains("[RaceSync] nothing new: "))
+                    r.NotShared = null;
+                if (line.Contains("copied out seq=") || line.Contains("standing passed over"))
+                    r.MayWrite += LinesPerStanding;
+                if (line.Contains("[ERROR]") && !r.Machine.Disk.Killed)
+                    throw new SimFailure("error", line);
+                // That the folder is away is said each time it goes.
+                if (line.Contains("[WARN]") && !line.Contains("state=Offline") && !r.Warnings.Add(line))
+                    throw new SimFailure("log", r.Machine.Name + " warns again: " + line);
+            }
+            if (r.Lines > r.MayWrite)
+                throw new SimFailure("log", r.Machine.Name + " wrote " + r.Lines.ToString(CultureInfo.InvariantCulture)
+                    + " lines in one scene, and it had things to say for " + r.MayWrite.ToString(CultureInfo.InvariantCulture));
+        }
+
+        // ------------------------------------------------------------------ at rest
+
+        /// <summary>What is not as it has to be once nothing changes any more; null when all is.</summary>
+        internal string WhatIsOpen(SimShape shape)
+        {
+            foreach (Record r in records)
+            {
+                RaceSimMachine m = r.Machine;
+                string held = m.Share ?? "nothing";
+                // Two PCs on one seat give a number out twice, and an own history that is gone is not brought
+                // back: R3E-20 and R3E-29. Until then nothing may be sent, and that has to be said. It is not
+                // where local.cfg alone is left and nothing had gone out: its digest is taken for a share.
+                if (r.LostDirectory && (r.Own.Count == 0 || held.StartsWith("Held reason=" + RaceSync.SharedNewerPrefix, StringComparison.Ordinal)
+                    || held.StartsWith("Held reason=" + RaceSync.ConflictPrefix, StringComparison.Ordinal)))
+                    continue;
+                if (shape == SimShape.TwoPcsOneSeat && records.Exists(o => o != r && o.Machine.PlayerId == m.PlayerId))
+                    continue;
+                if (held != "UpToDate")
+                    return m.Name + " says " + held;
+                if (r.Own.Count == 0)
+                    return m.Name + " has no standing";
+                Standing newest = r.Own.Values.Last().Value;
+                string differs = Differs(newest, m);
+                if (differs != null)
+                    return m.Name + " shares " + RaceFileNames.Standing(newest.Seq) + ", where " + differs;
+                // Of a file that does not read any more nobody knows the date.
+                if (newest == r.Newest && newest.ExportedRealTime > m.Clock.UtcNow.AddMinutes(5))
+                    return m.Name + " is still dated by a wrong clock";
+                foreach (Record other in records)
+                {
+                    if (other.Machine.PlayerId == m.PlayerId)
+                        continue;
+                    Standing seen = rivalAsTaken(other.Machine, m.PlayerId);
+                    if (seen == null || KeyOf(seen) != KeyOf(newest))
+                        return other.Machine.Name + " goes by " + (seen != null ? RaceFileNames.Standing(seen.Seq) : "nothing") + " of " + m.Name
+                            + ", whose newest is " + RaceFileNames.Standing(newest.Seq);
+                }
+            }
+            return IncompleteAnywhere();
+        }
+
+        /// <summary>Every standing that anybody can see now has all its files, on every PC.</summary>
+        private string IncompleteAnywhere()
+        {
+            foreach (Record r in records)
+            {
+                foreach (SyncedFileInfo file in store.List(r.Machine.Name, RacePlayerFolders.DirectoryName))
+                {
+                    byte[] bytes;
+                    Standing s;
+                    if (!RaceFileNames.TryParse(file.Path.Substring(file.Path.LastIndexOf('/') + 1), out _, out _)
+                        || !file.Path.EndsWith(RaceFileNames.StandingSuffix, StringComparison.Ordinal))
+                        continue;
+                    string reason;
+                    if (!store.TryOpen(r.Machine.Name, file.Path, out bytes, out _) || !StandingCodec.TryRead(bytes, out s, out reason))
+                        return file.Path + " does not read on " + r.Machine.Name;
+                    string missing = PlainRivalReader.FirstMissing(store, r.Machine.Name, s, true);
+                    if (missing != null)
+                        return file.Path + " is without " + missing + " on " + r.Machine.Name;
+                }
+            }
+            return null;
+        }
+
+        /// <summary>What the standing says otherwise than the save; null when they are the same.</summary>
+        private static string Differs(Standing s, RaceSimMachine m)
+        {
+            foreach (StandingRecording rec in s.Recordings)
+            {
+                if (!m.Flights.Exists(f => f.Id == rec.Id))
+                    return rec.Id + " is still there";
+            }
+            foreach (FakePublicState.Flight f in m.Flights)
+            {
+                StandingRecording rec = s.Recordings.Find(x => x.Id == f.Id);
+                if (rec.Id == null)
+                    return f.Id + " is missing";
+                string name;
+                if (rec.Prec != RaceHash.Name64(f.Bytes("Prec")) || rec.Ghost != RaceHash.Name64(f.Bytes("Ghost")) || rec.EndUT != f.EndUT
+                    || rec.TreeId != f.Tree || !s.VesselNames.TryGetValue(f.Id, out name) || name != f.Name)
+                    return f.Id + " is an older one";
+            }
+            return null;
+        }
+    }
+}

@@ -20,7 +20,13 @@ namespace Parsek
         private const string PayloadFolder = "/payload";
         private const string TreesFolder = PayloadFolder + "/trees";
 
-        /// <summary>What <c>RaceFolder</c>'s safe write adds to a name while it writes: a dot, eight digits and <c>.tmp</c>.</summary>
+        /// <summary>The shared <c>race.cfg</c> as it was last read, to tell whose folder it is.</summary>
+        internal const string SharedRaceCopy = "incoming/" + RaceManifestCodec.RaceFileName;
+
+        /// <summary>
+        /// What <c>RaceFolder</c>'s safe write adds to a name while it writes: a dot, eight digits and
+        /// <c>.tmp</c>. Longer than <see cref="RaceFileNames.PartSuffix"/>.
+        /// </summary>
         internal const int TemporarySuffixLength = 13;
 
         internal static string OwnStanding(int seq)
@@ -48,6 +54,27 @@ namespace Parsek
         internal static string RivalTrees(string rival)
         {
             return rival + TreesFolder;
+        }
+
+        /// <summary>A player's folder in the shared folder.</summary>
+        internal static string SharedPlayer(string playerId)
+        {
+            return RacePlayerFolders.DirectoryName + "/" + playerId;
+        }
+
+        internal static string SharedStandings(string playerId)
+        {
+            return SharedPlayer(playerId) + "/" + RacePlayerFolders.StandingsDirectoryName;
+        }
+
+        internal static string SharedPayload(string playerId)
+        {
+            return SharedPlayer(playerId) + "/payload";
+        }
+
+        internal static string SharedTrees(string playerId)
+        {
+            return SharedPayload(playerId) + "/trees";
         }
 
         /// <summary>

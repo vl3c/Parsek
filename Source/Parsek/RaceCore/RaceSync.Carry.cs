@@ -1,0 +1,137 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    // A mission that cannot be shared as it is now stays as it was last shared (design 6.3): its rows of
+    // the newest own standing go into the next one unchanged. A flight leaves only when the own model says
+    // that it is gone, never because of the state of a file.
+    internal static partial class RaceSync
+    {
+        /// <summary>The largest file a race has (design 6.3).</summary>
+        private const int MaxCarriedBytes = 32 * 1024 * 1024;
+        private const string ReasonOtherBytes = "other-bytes";
+
+        /// <summary>
+        /// The rows of the newest standing that the next one repeats, by the reason each mission waits for.
+        /// A block of the standing that a later task adds puts its rows of these flights in here too.
+        /// </summary>
+        private sealed class CarriedRows
+        {
+            internal readonly List<StandingTree> Trees = new List<StandingTree>();
+            internal readonly List<StandingRecording> Recordings = new List<StandingRecording>();
+            /// <summary>One for each of <see cref="Trees"/>.</summary>
+            internal readonly List<string> Reasons = new List<string>();
+        }
+
+        private static CarriedRows Carry(PublicState state, Standing latest)
+        {
+            var carried = new CarriedRows();
+            if (latest == null)
+                return carried;
+            // Asked by id: a flight or a mission that is shared as it is now has its row already, and a
+            // second one would make a standing that nobody can read.
+            var shared = new HashSet<string>(StringComparer.Ordinal);
+            foreach (PublicRecording rec in state.Recordings)
+                shared.Add(rec.Id);
+            var trees = new HashSet<string>(StringComparer.Ordinal);
+            foreach (PublicTree tree in state.Trees)
+                trees.Add(tree.Id);
+            foreach (PublicTreeNotReady held in state.NotReadyTrees)
+            {
+                int row = latest.Trees.FindIndex(t => t.Id == held.TreeId);
+                if (row < 0 || !trees.Add(held.TreeId))
+                    continue;
+                List<StandingRecording> flights = latest.Recordings.FindAll(r => r.TreeId == held.TreeId
+                    && (held.FlightIds == null || held.FlightIds.Contains(r.Id)) && !shared.Contains(r.Id));
+                if (flights.Count == 0)
+                    continue;
+                carried.Trees.Add(latest.Trees[row]);
+                carried.Recordings.AddRange(flights);
+                carried.Reasons.Add(held.Reason);
+            }
+            return carried;
+        }
+
+        /// <summary>Adds the rows as they are, in the order a standing has them in: an unchanged state keeps its digest.</summary>
+        private static void AddCarried(Standing next, CarriedRows carried, Standing latest)
+        {
+            foreach (StandingRecording rec in carried.Recordings)
+            {
+                next.Recordings.Add(rec);
+                next.FrontierUT = Math.Max(next.FrontierUT, rec.EndUT);
+                CopyName(latest.VesselNames, next.VesselNames, rec.Id);
+            }
+            foreach (StandingTree tree in carried.Trees)
+            {
+                next.Trees.Add(tree);
+                CopyName(latest.MissionNames, next.MissionNames, tree.Id);
+            }
+            next.Recordings.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+            next.Trees.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+        }
+
+        private static string Describe(CarriedRows carried)
+        {
+            return carried.Trees.Count == 0 ? null : "carried trees=" + carried.Trees.Count.ToString(CultureInfo.InvariantCulture)
+                + " reasons=" + string.Join(",", new SortedSet<string>(carried.Reasons, StringComparer.Ordinal));
+        }
+
+        private static void CopyName(Dictionary<string, string> from, Dictionary<string, string> to, string id)
+        {
+            string name;
+            if (from.TryGetValue(id, out name))
+                to[id] = name;
+        }
+
+        /// <summary>
+        /// Null, or why the carried rows cannot be written again: a file they name is gone from the own mirror
+        /// or has other bytes. The save cannot make such a file anew while its mission cannot be read. The
+        /// bytes of each file are read once in a game.
+        /// </summary>
+        private static string MissingCarriedFile(IRaceFolder folder, CarriedRows carried, HashSet<string> payload,
+            HashSet<string> treeFiles, HashSet<string> verified)
+        {
+            for (int i = 0; i < carried.Trees.Count; i++)
+            {
+                StandingTree tree = carried.Trees[i];
+                string why = CheckCarriedFile(folder, RacePaths.OwnTrees, RaceFileNames.Payload(tree.Id, tree.Hash, RaceFileNames.TreeSuffix),
+                    treeFiles, verified, bytes => RaceHash.Proof256(bytes) == tree.Proof);
+                foreach (StandingRecording rec in carried.Recordings)
+                {
+                    if (why != null)
+                        break;
+                    if (rec.TreeId != tree.Id)
+                        continue;
+                    why = CheckCarriedFile(folder, RacePaths.OwnPayload, RaceFileNames.Payload(rec.Id, rec.Prec, RaceFileNames.TrajectorySuffix),
+                        payload, verified, bytes => RaceHash.Name64(bytes) == rec.Prec);
+                    if (why == null && rec.Ghost != null)
+                        why = CheckCarriedFile(folder, RacePaths.OwnPayload, RaceFileNames.Payload(rec.Id, rec.Ghost, RaceFileNames.GhostSuffix),
+                            payload, verified, bytes => RaceHash.Name64(bytes) == rec.Ghost);
+                }
+                if (why != null)
+                    return SharedTreePrefix + carried.Reasons[i] + ":" + why;
+            }
+            return null;
+        }
+
+        /// <summary>Null, or the file's name and what is wrong with it.</summary>
+        private static string CheckCarriedFile(IRaceFolder folder, string directory, string name, HashSet<string> present,
+            HashSet<string> verified, Func<byte[], bool> matches)
+        {
+            if (!present.Contains(name))
+                return name + ":" + RaceReadReasons.NotFound;
+            if (verified.Contains(name))
+                return null;
+            byte[] bytes;
+            string reason;
+            if (!folder.TryRead(directory + "/" + name, MaxCarriedBytes, out bytes, out reason))
+                return name + ":" + reason;
+            if (!matches(bytes))
+                return name + ":" + ReasonOtherBytes;
+            verified.Add(name);
+            return null;
+        }
+    }
+}

@@ -12,6 +12,9 @@ namespace Parsek
         /// <summary>The SHA-256 of every standing file that reads as this player's, by its number.</summary>
         internal readonly SortedDictionary<int, string> Standings = new SortedDictionary<int, string>();
 
+        /// <summary>The flights in every one of <see cref="Standings"/> by id, each with the ends it was shared with.</summary>
+        internal readonly Dictionary<string, HashSet<double>> Flights = new Dictionary<string, HashSet<double>>(StringComparer.Ordinal);
+
         /// <summary>The newest of <see cref="Standings"/>; null when there is none.</summary>
         internal Standing Latest;
 
@@ -21,6 +24,12 @@ namespace Parsek
         /// (<see cref="OwnMirror.IgnoredSeqTooHigh"/>) does not count.
         /// </summary>
         internal int HighestSeq;
+
+        /// <summary>
+        /// The file with the highest number does not read, so <see cref="Latest"/> is older than what was
+        /// said last, or null.
+        /// </summary>
+        internal bool NewestIsUnread => HighestSeq > (Latest != null ? Latest.Seq : 0);
 
         /// <summary>The first standing whose file before it is here with other bytes than it says; 0 when there is none.</summary>
         internal int ChainBrokenAt;
@@ -36,6 +45,20 @@ namespace Parsek
 
         /// <summary><c>name:reason</c> of every standing that could not be used.</summary>
         internal readonly List<string> Refused = new List<string>();
+
+        /// <summary>Takes one more standing, newer than every other.</summary>
+        internal void Add(Standing standing, string proof)
+        {
+            Standings[standing.Seq] = proof;
+            foreach (StandingRecording rec in standing.Recordings)
+            {
+                HashSet<double> ends;
+                if (!Flights.TryGetValue(rec.Id, out ends))
+                    Flights.Add(rec.Id, ends = new HashSet<double>());
+                ends.Add(rec.EndUT);
+            }
+            Latest = standing;
+        }
     }
 
     /// <summary>
@@ -70,50 +93,84 @@ namespace Parsek
                 return state;
             }
 
-            var seqs = new List<int>();
-            foreach (string name in names)
-            {
-                RaceFileName file;
-                string ignored;
-                if (!RaceFileNames.TryParse(name, out file, out ignored) || file.FileKind != RaceFileKind.Standing)
-                    state.Ignored.Add(name + ":" + (ignored ?? RaceFileNames.IgnoredUnknown));
-                else
-                    seqs.Add(file.Seq);
-            }
-            seqs.Sort();
+            List<int> seqs = GivenOut(names, state.Ignored);
+            if (seqs.Count > 0)
+                state.HighestSeq = seqs[seqs.Count - 1];
 
             // The proof of every file whose bytes were read, a damaged one's too: the standing after
             // it says what they should have been.
             var proofs = new Dictionary<int, string>();
             foreach (int seq in seqs)
             {
-                if (seq - state.HighestSeq > MaxSeqStep)
-                {
-                    state.Ignored.Add(RaceFileNames.Standing(seq) + ":" + IgnoredSeqTooHigh);
-                    continue;
-                }
-                state.HighestSeq = seq;
-                byte[] bytes;
-                Standing standing = null;
-                if (folder.TryRead(RacePaths.OwnStanding(seq), StandingCodec.MaxBytes, out bytes, out reason))
-                {
-                    proofs[seq] = RaceHash.Proof256(bytes);
-                    if (StandingCodec.TryRead(bytes, out standing, out reason))
-                    {
-                        reason = standing.PlayerId != playerId ? ReasonOtherPlayer
-                            : standing.Seq != seq ? ReasonOtherSeq : null;
-                    }
-                }
+                Standing standing;
+                string proof;
+                reason = Read(folder, seq, playerId, out standing, out proof);
+                if (proof != null)
+                    proofs[seq] = proof;
                 if (reason != null)
                 {
                     state.Refused.Add(RaceFileNames.Standing(seq) + ":" + reason);
                     continue;
                 }
                 CheckLink(state, proofs, standing);
-                state.Standings[seq] = proofs[seq];
-                state.Latest = standing;
+                state.Add(standing, proof);
             }
             return state;
+        }
+
+        /// <summary>
+        /// Reads the newest file again when it did not read: another program may have held it for a moment.
+        /// True when it reads now.
+        /// </summary>
+        internal static bool ReadNewestAgain(IRaceFolder folder, string playerId, OwnMirrorState state)
+        {
+            Standing standing;
+            string proof;
+            if (!state.NewestIsUnread || Read(folder, state.HighestSeq, playerId, out standing, out proof) != null)
+                return false;
+            state.Add(standing, proof);
+            return true;
+        }
+
+        /// <summary>Null, or why the file is no standing of this player; the proof is null when there are no bytes.</summary>
+        private static string Read(IRaceFolder folder, int seq, string playerId, out Standing standing, out string proof)
+        {
+            byte[] bytes;
+            string reason;
+            standing = null;
+            proof = null;
+            if (!folder.TryRead(RacePaths.OwnStanding(seq), StandingCodec.MaxBytes, out bytes, out reason))
+                return reason;
+            proof = RaceHash.Proof256(bytes);
+            if (!StandingCodec.TryRead(bytes, out standing, out reason))
+                return reason;
+            return standing.PlayerId != playerId ? ReasonOtherPlayer : standing.Seq != seq ? ReasonOtherSeq : null;
+        }
+
+        /// <summary>
+        /// The numbers of the standings among the names of a folder, ascending, without those no game can
+        /// have given out.
+        /// </summary>
+        internal static List<int> GivenOut(string[] names, List<string> ignored)
+        {
+            var seqs = new List<int>();
+            foreach (string name in names)
+            {
+                RaceFileName file;
+                string why;
+                if (!RaceFileNames.TryParse(name, out file, out why) || file.FileKind != RaceFileKind.Standing)
+                    ignored.Add(name + ":" + (why ?? RaceFileNames.IgnoredUnknown));
+                else
+                    seqs.Add(file.Seq);
+            }
+            seqs.Sort();
+            int kept = 0;
+            while (kept < seqs.Count && seqs[kept] - (kept > 0 ? seqs[kept - 1] : 0) <= MaxSeqStep)
+                kept++;
+            for (int i = kept; i < seqs.Count; i++)
+                ignored.Add(RaceFileNames.Standing(seqs[i]) + ":" + IgnoredSeqTooHigh);
+            seqs.RemoveRange(kept, seqs.Count - kept);
+            return seqs;
         }
 
         private static void CheckLink(OwnMirrorState state, Dictionary<int, string> proofs, Standing standing)
