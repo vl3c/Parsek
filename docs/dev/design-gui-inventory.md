@@ -2067,7 +2067,7 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (111 producers)
+### 3.14 Screen messages (112 producers)
 
 The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
@@ -2133,7 +2133,11 @@ joined (109, 2026-12-22, design-mission-rewatch.md 6.4): the main menu's Load of
 rewatch left (`RewatchPutBackGate.TryAgain`), one per click, for a refused load or a finished put-back.
 One has joined (110, 2026-12-22, owner ruling): a rewind refused because another program holds the
 save file (`RewindLauncher.AnnounceSaveFileInUse`), one per click. One has joined (111, 2026-12-23,
-multiplayer R2-08): `Not launched: this race does not use that launch site`
+multiplayer R2-02): `This Space Race save was not loaded, and nothing in it was changed. <why>`
+(`ParsekRaceBoot.AllowsStart`), one per refused load, for a race save only. `<why>` is one of: `It was
+made with a newer version of Parsek.`, `A race needs the stock Kerbin, and a mod changes it in this
+game.`, `Its space centers could not be set up.`, `Its race data cannot be read.` One has joined (112,
+2026-12-23, multiplayer R2-08): `Not launched: this race does not use that launch site`
 (`Patches/RaceLaunchGuardPatch.cs`), one per refused launch, in a race save only.
 
 | trigger class | producers | notes |
@@ -2153,6 +2157,7 @@ multiplayer R2-08): `Not launched: this race does not use that launch site`
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
 | Spawning / proximity | 4 (`VesselSpawner` 2, `ParsekFlight` 2) | the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
+| Refused race load | 1 (`ParsekRaceBoot.AllowsStart`) | a race save that cannot have its space centers here; the player stays at, or goes to, the main menu |
 | Race launch rules | 1 (`Patches/RaceLaunchGuardPatch.cs`) | a launch from a site the race does not use; no stock window offers one, so it takes another mod |
 | Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why) and the outcome of the teleport replayed after the entry reload |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
