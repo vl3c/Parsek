@@ -1,0 +1,378 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Parsek.Tests.Generators;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// <see cref="RivalCache"/> and <see cref="RivalStore"/> (multiplayer R3W-05): what a scene load
+    /// knows of the rivals from this PC's own files, and which of their flights are there to be drawn.
+    /// </summary>
+    [Collection("Sequential")]
+    public class RivalStoreBuildTests : IDisposable
+    {
+        private readonly List<string> logLines = new List<string>();
+        private readonly RaceFolderBuilder race = new RaceFolderBuilder();
+        private readonly InMemoryRaceFolder folder = new InMemoryRaceFolder();
+        private readonly RacePlayerBuilder ana, bo;
+
+        public RivalStoreBuildTests()
+        {
+            Reset();
+            ana = race.Player("Ana")
+                .Fly(RaceFolderBuilder.Flight("late", 300, 400, "Orbiter")).Share("2026-12-22T18:30:00Z")
+                .Fly(RaceFolderBuilder.Flight("same", 100, 150, "Hopper"), RaceFolderBuilder.Flight("a3", 110, 140)).Share("2026-12-22T19:00:00Z");
+            bo = race.Player("Bo")
+                .Fly(RaceFolderBuilder.Flight("same", 90, 120, "Bo's own")).Share("2026-12-22T18:40:00Z")
+                .Fly(RaceFolderBuilder.Flight("b2", 130, 170)).Share("2026-12-22T18:50:00Z");
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+        }
+
+        public void Dispose()
+        {
+            Reset();
+        }
+
+        private static void Reset()
+        {
+            ParsekLog.ResetTestOverrides();
+            RecordingStore.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            RaceFreeze.ResetForTesting();
+            RaceGate.Clear(out _);
+        }
+
+        private List<RivalStandingVerdict> Verdicts()
+        {
+            return RivalCache.ReadVerdicts(folder);
+        }
+
+        private RivalStore Build()
+        {
+            return RivalStore.Build(Verdicts(), folder, RivalFlightFlattenTests.Body);
+        }
+
+        private static string[] Names(RivalStore store)
+        {
+            return store.Flights.Select(f => f.RecordingId).ToArray();
+        }
+
+        private string BuiltLine()
+        {
+            return logLines.Single(l => l.Contains("[RivalStore] built "));
+        }
+
+        // ------------------------------------------------------------------ the store
+
+        [Fact]
+        public void EveryFlightOfTwoRivals_InOneStableOrder_AndNoFlightFileIsOpened()
+        {
+            new RivalCacheBuilder(bo, ana).WriteTo(folder);
+
+            RivalStore store = Build();
+
+            // Ana's id is the lower one. Two saves copied from one hold the same recording ids.
+            Assert.Equal(new[] { "same/" + ana.Id, "a3/" + ana.Id, "late/" + ana.Id, "same/" + bo.Id, "b2/" + bo.Id }, Names(store));
+            Assert.All(store.Flights, f => Assert.True(f.Playable, f.UnplayableReason));
+            Assert.Equal("Bo's own", store.Flights[3].Header.VesselName);
+            Assert.NotEmpty(folder.Reads);
+            Assert.DoesNotContain(folder.Reads, p => p.EndsWith(".prec") || p.EndsWith(".craft"));
+            Assert.Contains("built rivals=2 flights=5 unplayable=0 ms=", BuiltLine());
+            Assert.DoesNotContain("keptOut", BuiltLine());
+            Assert.Empty(RecordingStore.CommittedRecordings);
+        }
+
+        [Fact]
+        public void PathsOf_NameTheFlightsOwnFiles()
+        {
+            new RivalCacheBuilder(ana, bo).WriteTo(folder);
+
+            RivalStore store = Build();
+
+            foreach (RivalFlight flight in store.Flights)
+            {
+                RivalPayloadPaths paths = store.PathsOf(flight);
+                Assert.StartsWith("rivals/" + flight.Header.PlayerId.Substring(0, 8) + "/payload/" + flight.Header.RecordingId + ".", paths.TrajectoryPath);
+                Assert.Contains(paths.TrajectoryPath, folder.Files.Keys);
+                Assert.Contains(paths.GhostPath, folder.Files.Keys);
+                Assert.EndsWith(RaceFileNames.GhostSuffix, paths.GhostPath);
+            }
+        }
+
+        [Fact]
+        public void AFlightTakenBack_IsGone()
+        {
+            ana.TakeBack("late").Share("2026-12-22T19:10:00Z");
+            new RivalCacheBuilder(ana).WriteTo(folder);
+
+            Assert.Equal(new[] { "same/" + ana.Id, "a3/" + ana.Id }, Names(Build()));
+        }
+
+        [Fact]
+        public void AFlightWhoseFilesAreOnTheirWay_IsLeftOut_AndTheStandingCounts()
+        {
+            var cache = new RivalCacheBuilder(ana);
+            cache.WriteTo(folder);
+            StandingRecording late = ana.Newest.Recordings.Single(r => r.Id == "late");
+            folder.Files.Remove(cache.FolderOf(ana) + "/payload/" + RivalPayloadFiles.GhostOf(late));
+
+            RivalStandingVerdict verdict = Verdicts().Single();
+            Assert.Equal(RivalStandingOutcome.Applied, verdict.Outcome);
+            Assert.Equal(2, verdict.AppliedSeq);
+            Assert.Equal(8, verdict.FilesTotal);
+            Assert.Equal(7, verdict.FilesDone);
+
+            Assert.Equal(new[] { "same/" + ana.Id, "a3/" + ana.Id }, Names(Build()));
+            Assert.EndsWith(" keptOut[files-on-their-way]=1", BuiltLine());
+        }
+
+        [Fact]
+        public void AMissionWhoseFileIsOnItsWay_OrIsNotListed_KeepsItsFlightsOut()
+        {
+            var cache = new RivalCacheBuilder(ana);
+            cache.WriteTo(folder);
+            Standing newest = ana.Newest;
+            StandingTree Of(string id) => newest.Trees.Single(t => t.Id == newest.Recordings.Single(r => r.Id == id).TreeId);
+            folder.Files.Remove(cache.FolderOf(ana) + "/payload/trees/" + RivalPayloadFiles.NameOf(Of("same")));
+            List<RivalStandingVerdict> verdicts = Verdicts();
+            verdicts[0].Shared.Trees.RemoveAll(t => t.Id == Of("late").Id);
+
+            RivalStore store = RivalStore.Build(verdicts, folder, RivalFlightFlattenTests.Body);
+
+            Assert.Empty(store.Flights);
+            Assert.EndsWith(" keptOut[no-tree]=1 keptOut[tree-on-its-way]=2", BuiltLine());
+        }
+
+        [Fact]
+        public void AFlightThisInstallCannotPlay_IsThereWithItsReason_AndNeedsNoFiles()
+        {
+            var cache = new RivalCacheBuilder(ana);
+            cache.WriteTo(folder);
+            foreach (string path in folder.Files.Keys.Where(p => p.EndsWith(".prec")).ToList())
+                folder.Files.Remove(path);
+            foreach (string path in folder.Files.Keys.Where(p => p.Contains("/trees/")).ToList())
+                folder.Files[path] = new byte[] { 1, 2, 3 };
+
+            RivalStore store = Build();
+
+            Assert.Equal(3, store.Flights.Count);
+            Assert.All(store.Flights, f => Assert.Equal(RivalFlightLoader.ReasonUnreadable, f.UnplayableReason));
+            Assert.Contains("built rivals=1 flights=3 unplayable=3", BuiltLine());
+        }
+
+        [Fact]
+        public void MissionFilesPastTheLimitOfARival_AreNotRead()
+        {
+            var cache = new RivalCacheBuilder(ana);
+            cache.WriteTo(folder);
+            foreach (string path in folder.Files.Keys.Where(p => p.Contains("/trees/")).ToList())
+                folder.Files[path] = new byte[StandingCodec.MaxBytes + 1];
+
+            Assert.Empty(Build().Flights);
+            Assert.EndsWith(" keptOut[too-much]=3", BuiltLine());
+        }
+
+        [Fact]
+        public void NoRivalsYet_IsAnEmptyStore()
+        {
+            Assert.Empty(Build().Flights);
+            Assert.Contains("built rivals=0 flights=0 unplayable=0", BuiltLine());
+            Assert.DoesNotContain(logLines, l => l.Contains("passed over"));
+        }
+
+        // ------------------------------------------------------------------ the verdicts
+
+        [Fact]
+        public void ARefusedNewestStanding_StaysRefused_AndTheOneBeforeItCounts()
+        {
+            new RivalCacheBuilder(ana, bo).Refused(ana, 2, "files-changed").WriteTo(folder);
+
+            // Each scene load reads it anew.
+            for (int load = 0; load < 2; load++)
+            {
+                List<RivalStandingVerdict> verdicts = Verdicts();
+                Assert.Equal(RivalStandingOutcome.KeptPrevious, verdicts[0].Outcome);
+                Assert.Equal(1, verdicts[0].AppliedSeq);
+                Assert.Equal(new[] { "files-changed" }, verdicts[0].Marks);
+                Assert.Equal(RivalStandingOutcome.Applied, verdicts[1].Outcome);
+                Assert.Empty(verdicts[1].Marks);
+            }
+            Assert.Equal(new[] { "late/" + ana.Id, "same/" + bo.Id, "b2/" + bo.Id }, Names(Build()));
+        }
+
+        [Fact]
+        public void ARefusal_IsOverWithOtherBytes_OrWithAGoodStandingAfterIt()
+        {
+            var cache = new RivalCacheBuilder(ana, bo).Refused(ana, 2, "files-changed").Refused(bo, 1, "files-changed");
+            ana.Says(s => s.ShareNote = "put right");
+            cache.WriteTo(folder);
+
+            List<RivalStandingVerdict> verdicts = Verdicts();
+
+            Assert.Equal(2, verdicts[0].AppliedSeq);
+            Assert.Equal("put right", verdicts[0].Shared.ShareNote);
+            Assert.All(verdicts, v => Assert.Equal(RivalStandingOutcome.Applied, v.Outcome));
+            Assert.All(verdicts, v => Assert.Empty(v.Marks));
+        }
+
+        [Fact]
+        public void ARefusalWithNothingElseToUse_IsRefused_AndNothingAtAll_IsNot()
+        {
+            var cache = new RivalCacheBuilder(ana, bo).Refused(ana, 1, "files-changed").Refused(ana, 2, "bad-number:startUT");
+            cache.WriteTo(folder);
+            foreach (string path in folder.Files.Keys.Where(p => p.StartsWith(cache.FolderOf(bo) + "/standings/")).ToList())
+                folder.Files.Remove(path);
+
+            List<RivalStandingVerdict> verdicts = Verdicts();
+
+            Assert.Equal(RivalStandingOutcome.Refused, verdicts[0].Outcome);
+            Assert.Equal(new[] { "files-changed", "bad-number:startUT" }, verdicts[0].Marks);
+            Assert.Equal(RivalStandingOutcome.KeptPrevious, verdicts[1].Outcome);
+            Assert.All(verdicts, v => Assert.Null(v.Shared));
+            Assert.All(verdicts, v => Assert.Equal(0, v.AppliedSeq));
+            Assert.Equal("Bo", verdicts[1].Manifest.DisplayName);
+            Assert.Empty(Build().Flights);
+        }
+
+        [Fact]
+        public void AStandingDamagedOnThisPC_IsPassedOver_WithoutAMark()
+        {
+            var cache = new RivalCacheBuilder(ana);
+            cache.WriteTo(folder);
+            string newest = cache.FolderOf(ana) + "/standings/000002.pstd";
+            folder.Files[newest] = folder.Files[newest].Take(200).ToArray();
+
+            RivalStandingVerdict verdict = Verdicts().Single();
+
+            Assert.Equal(RivalStandingOutcome.KeptPrevious, verdict.Outcome);
+            Assert.Equal(1, verdict.AppliedSeq);
+            Assert.Empty(verdict.Marks);
+            Assert.Contains(logLines, l => l.Contains("[WARN][RivalStore] rival cache: passed over 1 files: " + newest + ":still-arriving"));
+        }
+
+        [Fact]
+        public void AStandingOfAnotherPlayerOrNumber_IsNotUsed()
+        {
+            var cache = new RivalCacheBuilder(ana, bo);
+            cache.WriteTo(folder);
+            folder.Files[cache.FolderOf(ana) + "/standings/000009.pstd"] = folder.Files[cache.FolderOf(ana) + "/standings/000002.pstd"];
+            folder.Files[cache.FolderOf(bo) + "/standings/000001.pstd"] = folder.Files[cache.FolderOf(ana) + "/standings/000001.pstd"];
+            folder.Files.Remove(cache.FolderOf(bo) + "/standings/000002.pstd");
+
+            List<RivalStandingVerdict> verdicts = Verdicts();
+
+            Assert.Equal(2, verdicts[0].AppliedSeq);
+            Assert.Null(verdicts[1].Shared);
+        }
+
+        [Fact]
+        public void AStandingOfANewerRaceFormat_IsSaid_AndTheOneBeforeItCounts()
+        {
+            ana.Says(s => s.RaceFormat = RaceFormat.Current + 1);
+            new RivalCacheBuilder(ana).WriteTo(folder);
+
+            RivalStandingVerdict verdict = Verdicts().Single();
+
+            Assert.Equal(RivalStandingOutcome.NewerFormat, verdict.Outcome);
+            Assert.Equal(1, verdict.AppliedSeq);
+        }
+
+        [Fact]
+        public void NamesFromAnotherPlayer_AreMadeSafeToShow()
+        {
+            ana.Says(s =>
+            {
+                s.Look.DisplayName = "<size=80>Ana";
+                s.VesselNames["same"] = "<color=red>" + new string('x', 500);
+                s.VesselNames["a3"] = "";
+                s.MissionNames[s.Trees[0].Id] = "<b>Mun";
+            });
+            new RivalCacheBuilder(ana).WriteTo(folder);
+
+            RivalStandingVerdict verdict = Verdicts().Single();
+
+            Assert.Equal("size=80Ana", verdict.Shared.Look.DisplayName);
+            Assert.Equal("bMun", verdict.Shared.MissionNames[verdict.Shared.Trees[0].Id]);
+            RivalStore store = Build();
+            Assert.Equal(("color=red" + new string('x', 500)).Substring(0, RaceText.MaxVesselNameLength), store.Flights[0].Header.VesselName);
+            // The one it was recorded with.
+            Assert.Equal("Probe", store.Flights[1].Header.VesselName);
+        }
+
+        [Theory]
+        [InlineData("p_111111", true)]
+        [InlineData("p_1111", false)]
+        [InlineData("p_222222", false)]
+        [InlineData("../../../x", false)]
+        [InlineData("", false)]
+        public void AnIndexRow_NamesTheStartOfItsPlayerId(string name, bool taken)
+        {
+            string id = InMemoryRaceFolder.PlayerId('1');
+            folder.With(RacePaths.RivalIndex, "indexVersion = 1\nRIVAL\n{\n\tplayerId = " + id + "\n\tfolder = " + name + "\n}\n");
+
+            Assert.Equal(taken ? new[] { "rivals/" + name } : new string[0], Verdicts().Select(v => v.CacheDir));
+            Assert.Equal(!taken, logLines.Any(l => l.Contains("rivals/index.cfg:bad-row")));
+        }
+
+        [Fact]
+        public void AnIndexOfAnotherVersion_OrThatIsNoText_NamesNobody()
+        {
+            folder.With(RacePaths.RivalIndex, "indexVersion = 2\n");
+            Assert.Empty(Verdicts());
+            Assert.Contains(logLines, l => l.Contains("rivals/index.cfg:other-version"));
+
+            folder.Files[RacePaths.RivalIndex] = new byte[] { 0, 1, 2 };
+            Assert.Empty(Verdicts());
+            Assert.Contains(logLines, l => l.Contains("rivals/index.cfg:not-text"));
+        }
+    }
+
+    /// <summary>The rival cache of the tests, on a real disk: a store built from it plays.</summary>
+    [Collection("Sequential")]
+    public class RivalCacheBuilderTests : IDisposable
+    {
+        private readonly string temp = Path.Combine(Path.GetTempPath(), "parsek-rival-cache-" + Guid.NewGuid().ToString("N"));
+
+        public RivalCacheBuilderTests()
+        {
+            Reset();
+            Directory.CreateDirectory(temp);
+        }
+
+        public void Dispose()
+        {
+            Reset();
+            Directory.Delete(temp, true);
+        }
+
+        private static void Reset()
+        {
+            ParsekLog.ResetTestOverrides();
+            RecordingStore.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            RaceFreeze.ResetForTesting();
+            RaceGate.Clear(out _);
+        }
+
+        [Fact]
+        public void TheFlightOfAWrittenCache_LoadsWithThePathsOfTheStore()
+        {
+            RacePlayerBuilder ana = new RaceFolderBuilder().Player("Ana")
+                .Fly(RaceFolderBuilder.Flight("a1", 100, 150, "Hopper")).Share("2026-12-22T18:30:00Z");
+            var folder = new RaceFolder(temp);
+            new RivalCacheBuilder(ana).WriteTo(folder);
+
+            RivalStore store = RivalStore.Build(RivalCache.ReadVerdicts(folder), folder, RivalFlightFlattenTests.Body);
+
+            RivalFlight flight = Assert.Single(store.Flights);
+            Assert.Equal("Hopper", flight.Header.VesselName);
+            string reason;
+            Assert.True(RivalFlightLoader.TryLoadPayload(flight, store.PathsOf(flight), RivalFlightFlattenTests.Body, part => true, out reason), reason);
+            Assert.Equal(6, flight.Points.Count);
+        }
+    }
+}

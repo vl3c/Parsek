@@ -221,7 +221,7 @@ namespace Parsek.Tests
             List<RivalFlightHeader> headers;
             string reason;
             Assert.True(Read(Bytes(FileOf(Rec("a"), Rec("b"), Rec("c"))), standing, out headers, out reason));
-            Assert.Equal(new[] { "Duna One", "Ship b", new string('x', RivalFlightLoader.MaxVesselNameLength) },
+            Assert.Equal(new[] { "Duna One", "Ship b", new string('x', RaceText.MaxVesselNameLength) },
                 headers.Select(h => h.VesselName));
         }
 
@@ -493,7 +493,7 @@ namespace Parsek.Tests
                         RecordingStore.AddCommittedInternal(rec);
                     }
                 }
-                PublicState state = new RaceExportSource().Snapshot().Shared;
+                PublicState state = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf).Snapshot().Shared;
                 var standing = new Standing { PlayerId = "ana" };
                 foreach (PublicRecording rec in state.Recordings)
                 {
