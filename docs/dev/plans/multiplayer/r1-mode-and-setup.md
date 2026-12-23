@@ -1,8 +1,8 @@
 # Race mode, mark and setup - implementation plan
 
-Status: IN PROGRESS (resumed 2026-12-21; reviewed against today's main 2026-12-22). R1-02 to R1-07,
-R1-16, R1-24, R1-08 with R1-09 (#3439) and R1-25 (#3447) are merged; R1-10, R1-11 and R1-12 are in
-review; R1-14 is being built. Spike S6 is flown and holds nothing any more.
+Status: IN PROGRESS (resumed 2026-12-21; reviewed against today's main 2026-12-22). All tasks are
+merged by 2026-12-23 but three: R1-19 (its table is left), R1-26 (its folder and copy notes are left)
+and R1-27. Spike S6 is flown and holds nothing any more.
 Task status is in
 `task-index.md`. Design sections covered: 6.1, 6.2, 7.1, 7.2, 7.3
 (slot assignment only), 7.4 (look assignment only), 7.12 (the progression settings and the

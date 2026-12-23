@@ -1,9 +1,9 @@
 # The four sites (R2) - implementation plan
 
-Status: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). The spikes that decide it flew
+Status: IN PROGRESS (2026-11-14; reviewed 2026-12-22 against the merged main). The spikes that decide it flew
 on 2026-12-22 and passed: the space center moves at a scene change, and three full copies cost
-nothing measurable (`r0-spikes.md`, S4a, S4b, S5, "As flown"). R2-01 is merged (#3466); what it
-builds on, the launch area (P1-02, P1-03) and the race gate (R1-04), is merged. Design sections covered:
+nothing measurable (`r0-spikes.md`, S4a, S4b, S5, "As flown"). By 2026-12-23
+every task is merged but R2-13 (in review, #3547); R2-10 is dropped. Design sections covered:
 `docs/dev/design-competitive-multiplayer.md` 7.3 in full, the site rows of section 12, 7.14 (science
 parity), 15.6 and 15.7 where they name the sites, section 8 cases 16, 16a, 22, 23, 24, 25, 26 and 31,
 prerefactor P1 (consumer side). Phase R2 ("the world of the race, still without rivals").

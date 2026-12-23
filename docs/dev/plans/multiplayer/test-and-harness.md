@@ -1,7 +1,7 @@
 # Race test and harness machinery - implementation plan
 
-Status: PLAN (2026-11-14, reviewed 2026-12-22). Merged: T-01 to T-07, T-10, T-38, T-44, T-45, T-49,
-T-54, T-59 and T-60 (pull requests in `task-index.md` section A). Design sections
+Status: IN PROGRESS (2026-11-14, reviewed 2026-12-22). Merged by 2026-12-23: T-01 to T-07, T-10, T-12,
+T-13, T-16, T-20, T-29, T-30, T-38, T-43 to T-45, T-49, T-54, T-59 and T-60 (pull requests in `task-index.md` section A). Design sections
 covered: 11 (in full), the gates of 6.4, 10 (log tags as test anchors), 15.8, 15.10 (harness-made
 opponents, the seed only), 15.14. Phases: R0b (the day-one tasks), then alongside R1 to R6; one
 optional task (T-34) on the parallel runner, which is on main.
@@ -1469,6 +1469,9 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Registers:** `harness/README.md` parallel runs.
 - **Size:** S. **Depends on:** the owner's go. **PC:** no.
 - **Risk:** low.
+- **As built:** #2643 (2026-11-16). Since 2026-12-23 the push run always uses GitHub's runners
+  (`IS_BRANCH_PUSH` in `scripts/ci_pick_runner.py`), so it takes no PC runner from a pull request;
+  what the run has cost and found so far is in `docs/dev/ci.md`.
 
 ### T-46 Sites tolerance comparator (`ListHandles kind=sites ... tolerance=`)
 

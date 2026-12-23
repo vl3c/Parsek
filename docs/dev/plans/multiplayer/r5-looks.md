@@ -1,7 +1,7 @@
 # Looks: suits, ghost kerbals and player colors - implementation plan
 
-Status line: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). Done: R5-01 (#2712), R5-02
-(#3405), R5-03 (#3434, with main merged in), R5-07 (#3441). In review: R5-04 with R5-05. Design sections covered: 7.4 in full;
+Status line: PLAN (2026-11-14; reviewed 2026-12-22 against the merged main). By 2026-12-23
+every task is merged but R5-09 (in review, #3548) and R5-06 (deferred with the Watch camera). Design sections covered: 7.4 in full;
 7.2 and 7.3 where a look is picked, changed or moved by the clash rule; edge cases 4, 6, 7a and 29
 of section 8; the look rows of section 12; additions A4 and the style half of A5 (15.11); spike S3.
 Phase R5 (with the A4 and A5 seams landing earlier, see section 5).
