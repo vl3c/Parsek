@@ -11,9 +11,9 @@ using Xunit.Abstractions;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The pre-flight model of lanes V20M, V20T and V20K (step 3 of docs/dev/plans/plan-reaim-two-arc-trips.md):
-    /// every stop is recomputed from the unit the real builder makes of kerbin-return-recorded for a loop
-    /// switched on now, the real resolver's orbits are flown past the real crossing census at those stops, and
+    /// The pre-flight model of lanes V20M, V20T and V20K (step 3 of docs/dev/plans/plan-reaim-two-arc-trips.md)
+    /// and V3S (step 4): every stop is recomputed from the unit the real builder makes of kerbin-return-recorded,
+    /// or of duna3-landing-stock, for a loop switched on now, the real resolver's orbits are flown past the real crossing census at those stops, and
     /// every log pattern is run over the lines the code writes.
     /// </summary>
     [Collection("Sequential")]
@@ -30,7 +30,7 @@ namespace Parsek.Tests
             "missionconfig applied:", "SetLoopEnabled:", "startloopplayback initiated:", "FastForwardToEventUT:",
             "\\[FarWatch\\]", "ShouldPopulateTerminalOrbit", "faithful-parity summary", "seam-endpoint summary",
             "loadgame ", "ParsekTrackingStation initialized", "Split summary:", "phase=GhostCreated", "factory chain ",
-            "ParsekKSC initialized", "\\[KSCGhost\\]",
+            "ParsekKSC initialized", "\\[KSCGhost\\]", "launchfromeditor ", "\\[CameraFollow\\]",
         };
 
         private readonly ITestOutputHelper output;
@@ -215,6 +215,81 @@ namespace Parsek.Tests
                     "kept first leg: member=x window=0 verdict=refused reason=burn-turn psi=1.000",
                     "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Kerbin verdict=jump ratio=1.0",
                     "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Kerbin verdict=unmeasured ratio=");
+            }
+        }
+
+        // A landing: the same two launches, and beside the ship through the burn round the Sun, the capture burn
+        // with the parking orbit cut after it, and the way down. Its arrival may not turn (it passes Ike), so the one
+        // step left is at Duna's edge, one sphere of Duna, and the lane reads it by name.
+        [Fact]
+        public void V3S_StopsAtTheEdges_TheBurns_AndTheLanding_AndItsPatternsReadTheCodesOwnLines()
+        {
+            const string landing = "duna3-landing-stock", landingTree = "3b58b100326e4084bae00c66f682a19e";
+            const double switchOnUT = 149661300.0; // the save's clock and the lane's first steps
+            string spec = DepartureTurnLaneSyncTests.ReadSpec("V3S-duna-sun-burn-landing-loop.toml");
+            using (var stock = new StockReaimBodies())
+            {
+                GhostPlaybackLogic.LoopUnit unit = DepartureTurnLaneSyncTests.Unit(landing, switchOnUT, out Recording rec, trueWindows: true);
+                Assert.True(unit.PhaseAnchorUT > switchOnUT + 1000.0);
+                ReaimMissionPlan plan = unit.ReaimPlan.Value;
+                GhostPlaybackLogic.LoopCut cut = Assert.Single(unit.LoiterCuts);
+                var jumps = new List<double>(); var untils = new List<double>();
+                var onMap = new List<(double At, string Body, long Cycle)>();
+                double Off(long w, double recordedUT)
+                {
+                    Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, unit.LaunchUTForCycle(w) + 1.0, recordedUT, out double live));
+                    return Math.Round(live - unit.PhaseAnchorUT);
+                }
+                void Stop(long w, double recordedUT, double by, double until, string body)
+                {
+                    double at = Off(w, recordedUT);
+                    jumps.Add(at + by); untils.Add(at + until);
+                    if (body == null) return; // beside the ship, off the map
+                    onMap.Add((at + by, body, w)); onMap.Add((at + until, body, w));
+                }
+                for (long w = 0; w <= 1; w++)
+                {
+                    Stop(w, plan.RecordedSoiExitUT, -60.0, -48.0, "Kerbin");
+                    Stop(w, plan.RecordedSoiExitUT, 180.0, 192.0, "Sun");
+                    Stop(w, plan.RecordedDepartureUT, -120.0, -108.0, "Sun");
+                    if (w == 0) Stop(w, plan.RecordedDepartureUT, -90.0, 30.0, null); // the engine burns from -71 to -19
+                    Stop(w, plan.RecordedDepartureUT, 120.0, 132.0, "Sun");
+                    Stop(w, plan.RecordedArrivalUT - 1.0, -59.0, -47.0, "Sun");
+                    Stop(w, plan.RecordedArrivalUT - 1.0, 181.0, 193.0, "Duna");
+                    if (w != 0) continue;
+                    Stop(w, cut.StartUT - 0.5, -90.0, 30.0, null); // the capture burn and the cut at its end
+                    Stop(w, 66368868.3, -30.0, 330.0, null); // the air, the parachutes, the touchdown at 66369159.8
+                }
+                output.WriteLine("anchor " + unit.PhaseAnchorUT.ToString("R", IC) + "\n" + string.Join("\n", jumps.Zip(untils, (a, b) => a.ToString("F0", IC) + " " + b.ToString("F0", IC))));
+                foreach (string l in lines.Where(l => l.Contains("kept first leg") || l.Contains("MissionLoopUnit") || l.Contains("departure turn"))) output.WriteLine(l);
+                Fly(unit, rec, stock, onMap);
+                foreach (string l in lines.Where(l => l.Contains("seam-"))) output.WriteLine(l);
+                IPlaybackTrajectory flown = ReaimPlaybackResolver.Shared.ResolveForFrame(unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments),
+                    rec, plan, unit.ReaimSchedule.Value, 0, out _);
+                var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true);
+                GhostCoastAttitudePlan attitude = GhostCoastAttitudePlan.Build(flown, UnityEngine.Vector3.up, b => stock[b].Radius, b => bodies.RotationPeriod(b));
+                foreach (double at in new[] { plan.RecordedDepartureUT - 50.0, plan.RecordedDepartureUT + 30.0 })
+                    lines.Add("[Parsek][INFO][GhostAttitude] " + GhostAttitudeSeams.FormatCoastLine(rec.RecordingId,
+                        attitude.Resolve(at, flown.OrbitSegments.First(s => at < s.endUT))));
+                double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(unit, cut.StartUT - 10.0, 0, unit.TransferMemberIndex);
+                lines.Add("[Parsek][VERBOSE][Engine] target side before a cut parking orbit: #6 rec=" + rec.RecordingId + " cycle=0 bodyFixedShift="
+                    + shift.ToString("F1", IC) + "s keeps the recorded samples on their orbit, loopUT=50770859.7");
+                foreach (string l in lines.Where(l => l.Contains("Coast attitude") || l.Contains("target side"))) output.WriteLine(l);
+                Assert.Equal(jumps, Stops(spec, "TimeJump"));
+                Assert.Equal(untils, Stops(spec, "WarpToUT"));
+                Assert.Contains("saveTemplate       = \"fixtures/saves/" + landing + "\"", spec);
+                Assert.Equal(3, Regex.Matches(spec, Regex.Escape("{ cmd = \"FarWatch\", args = { op = \"start\", tree = \"" + landingTree + "\", mode = \"follow\" }")).Count);
+                string nose = lines.First(l => l.Contains("source=as-recorded"));
+                List<string> pinned = DepartureTurnLaneSyncTests.Patterns(spec, "required");
+                Assert.Contains(pinned, p => Regex.IsMatch(nose, p));
+                Check(spec, 15,
+                    "kept first leg: member=x window=1 verdict=refused reason=burn-turn psi=1.000",
+                    "kept first leg: mission='x' member=y loop=refused reason=not-asked exitUT=1",
+                    "seam-crossing pid=1 recId=x cycle=u1 from=Kerbin to=Sun verdict=jump ratio=1.0",
+                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Duna verdict=jump ratio=1.250 ",
+                    "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Duna verdict=unmeasured ratio=",
+                    "seam-join pid=1 recId=x cycle=u0 body=Sun verdict=gap gap=5000m",
+                    "drone follow target jumped kind=SameBody");
             }
         }
 

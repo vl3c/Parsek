@@ -371,6 +371,9 @@ every pattern over the code's own lines.
   `line-blink`. That build drew the ship nose first in the burn. Owed: a re-flight that reads
   `Coast attitude: ... run=[..,37099419.3] lead=engines-ahead source=as-recorded cos=-0.9x`.
 - **V20T** opens the Tracking Station 60 s before Kerbin's edge on launch 0 and crosses it there.
+- **V3S** (step 4, not flown) loops the landing `duna3-landing-stock` with V20M's stops: Kerbin's edge clean and the burn
+  joined on launches 0 and 1, Duna's edge `verdict=jump ratio=1.000` and nothing else (its arrival keeps its place), and
+  launch 0 watched through the burn, the capture burn and the way down to the touchdown.
 - **V20K** stands on launch 0's Kerbin coast; the Space Center still draws nothing of a flight that starts at Jool.
 - **OC-2** turns `forceFaithfulLoopPlayback` on and keeps its stops, its two copies and its three jumps.
 
