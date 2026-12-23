@@ -1174,7 +1174,7 @@ namespace Parsek
             // A member torn down here holds no line-end hold any more (the watch moved off it, or its
             // hold is over).
             unitLineEndHolds.Remove(i);
-            if (ghostActive)
+            if (ShouldDropHiddenUnitMemberGhost(ghostActive, state != null, i == ctx.protectedIndex))
             {
                 DestroyGhost(i, traj, f, reason: DescribeUnitMemberHide(
                     hiddenForDescentHandoff, hiddenAfterLanding,
@@ -1185,6 +1185,18 @@ namespace Parsek
                 DestroyAllOverlapGhosts(i);
             }
             CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
+        }
+
+        /// <summary>
+        /// Whether a member hidden for this frame gives up its ghost state: a loaded ghost does, and so
+        /// does a state whose visuals were unloaded for distance. Kept, that empty state still reads as a
+        /// live ghost (<c>WatchModeController.HasActiveGhost</c>), so a mission's Watch button, which takes
+        /// the first member that has one, watched a recording that was already over. The watched member
+        /// keeps its state, because its visuals may still be building. Pure.
+        /// </summary>
+        internal static bool ShouldDropHiddenUnitMemberGhost(bool ghostLoaded, bool hasState, bool isWatched)
+        {
+            return ghostLoaded || (hasState && !isWatched);
         }
 
         /// <summary>
@@ -1243,7 +1255,7 @@ namespace Parsek
                     CountFrameSkip(GhostPlaybackSkipReason.MissionLoopUnitInactive);
                     return true;
                 }
-                if (ghostActive)
+                if (ShouldDropHiddenUnitMemberGhost(ghostActive, state != null, i == ctx.protectedIndex))
                 {
                     DestroyGhost(i, traj, f, reason: "chain-loop unit member before activation UT");
                     DestroyAllOverlapGhosts(i);

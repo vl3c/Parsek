@@ -409,6 +409,26 @@ namespace Parsek.Tests
             Assert.Equal(kept, active);
         }
 
+        // V49G 2026-12-23: far from the ship a member's visuals are unloaded and only its state is left.
+        // Out of its window that state goes too, or the mission's Watch button takes it for a live ghost
+        // and watches a recording that is over. The watched member keeps it (it may still be building).
+        [Theory]
+        [InlineData(-1, false)]
+        [InlineData(CoreIndex, true)]
+        public void Hidden_AGhostWithItsVisualsUnloaded_GivesUpItsState(int watched, bool kept)
+        {
+            GhostPlaybackLogic.LoopUnit unit = Unit(900);
+            GhostPlaybackEngine engine = Engine(unit, new ZoneProbe());
+            GhostPlaybackState state = Seed(engine, 0);
+            Assert.False(GhostPlaybackEngine.HasLoadedGhostVisuals(state));
+            engine.HideUnitMemberOutsideWindow(
+                CoreIndex, Traj(CoreStart, CoreEnd, false), default(TrajectoryPlaybackFlags),
+                Ctx(700, 1f, watched), unit, "unit-0",
+                GhostPlaybackLogic.UnitMemberRenderDecision.HiddenOutsideWindow, SpanStart + 700,
+                CoreStart, CoreEnd, false, false, false, 0, 0, false, false, state, ghostActive: false);
+            Assert.Equal(kept, engine.ghostStates.ContainsKey(CoreIndex));
+        }
+
         // ---- debris ----
 
         [Fact]

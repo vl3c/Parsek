@@ -182,7 +182,7 @@ namespace Parsek.Reaim
                     refusal = FoldGateReason(DepartureGates.ReasonVinfLatitude);
                     return false;
                 }
-                psiD = Wrap180(departBearing - exitBearing);
+                psiD = i.ExitFixed ? 0.0 : Wrap180(departBearing - exitBearing);
             }
 
             double psi = Wrap180(centreBearing - entryVelBearing), psiBuilt = psi;
@@ -213,7 +213,7 @@ namespace Parsek.Reaim
                     refusal = FoldGateReason(DepartureGates.ReasonVinfLatitude);
                     return false;
                 }
-                psiD = Wrap180(d - exitBearing);
+                psiD = i.ExitFixed ? 0.0 : Wrap180(d - exitBearing);
             }
             if (legs.BendDeg < MinFoldBendDeg)
             {

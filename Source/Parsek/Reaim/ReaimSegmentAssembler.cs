@@ -61,11 +61,13 @@ namespace Parsek.Reaim
 
         /// <summary>
         /// A recorded launch-side orbit turned by its window's <paramref name="turnDeg"/>: about the planet's
-        /// pole (<see cref="RotateLanForParkRephase"/>), or about <paramref name="axis"/> on a window that
-        /// starts at a moon with a tilted orbit. Pure.
+        /// pole (<see cref="RotateLanForParkRephase"/>), or by <paramref name="axis"/> on a window that
+        /// starts at a moon with a tilted orbit; round a moon whose ground the flight starts on it is the
+        /// moon's pole again. Pure.
         /// </summary>
         internal static OrbitSegment TurnLaunchConic(OrbitSegment seg, double turnDeg, LaunchTurnAxis axis)
-            => axis == null ? RotateLanForParkRephase(seg, turnDeg) : axis.Turn(turnDeg).Turn(seg);
+            => axis == null || axis.IsAboutPole(seg.bodyName)
+                ? RotateLanForParkRephase(seg, turnDeg) : axis.Turn(turnDeg, seg.bodyName).Turn(seg);
 
         /// <summary>
         /// The per-window park re-phase angle (degrees): how far the launch body's heliocentric longitude

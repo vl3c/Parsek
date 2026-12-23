@@ -62,6 +62,13 @@ line 8770c3dd980446fb9a8774a1ecde58cd/0e4b065b576947f0925ddeb79f447bd7 rows=3 sp
 line d06940fec42d4e2b8c8818492293e80a/7ae45eb766c840029ca328a7c8e71238 rows=1 span=[5278500.1,11604894.3]
   edge 5281187.8 Orbit > Transfer miss
   edge 11604832.6 Transfer > Orbit miss
+# harness/fixtures/saves/minmus-ground-duna-recorded edges=4 on-row=1
+line 6a3e28e5dca84a378e7f79ce864be820/79330180febb4ca182aebc1562e2607e rows=3 span=[5280003.6,11778075.3]
+  edge 5280025.8 SurfaceStay > SuborbitalHop row
+  edge 5280639.9 SuborbitalHop > Orbit miss
+  edge 5291961.9 Orbit > Transfer miss
+  edge 11778014.1 Transfer > Orbit miss
+  off-edge 5280624.8
 # harness/fixtures/saves/minmus-kpark-duna-recorded edges=4 on-row=1
 line 3f26491310104b8c8b9364f744622899/49f4edd3d185452aaf942f60f03e133e rows=2 span=[5275600.1,11719814.3]
   edge 5278275.3 Orbit > Transfer miss

@@ -71,8 +71,7 @@ namespace Parsek
             double day = atPlanet ? planetDaySeconds : moonDaySeconds;
             double rotation = (atPlanet ? axis.PlanetInitialRotationDeg : axis.MoonInitialRotationDeg)
                 + (day != 0.0 ? 360.0 * (ut / day) : 0.0);
-            turn = TrajectoryMath.AxisTurn.About(
-                TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), -rotation).Rotate(axis.Normal), Degrees);
+            turn = axis.Turn(Degrees, bodyName).InFrameAt(rotation);
             return true;
         }
 
@@ -106,7 +105,8 @@ namespace Parsek
 
         /// <summary>Set on the clock of a wait round a launch moon: that moon, whose recorded orbits are
         /// drawn where they stand in space on every lap (<c>LoopTurnBack.TurnedConicBody</c>). The moon
-        /// turns under them through the wait, and the recorded time of a lap does not tell which lap it is.</summary>
+        /// turns under them through the wait, and the recorded time of a lap does not tell which lap it is. Set
+        /// too on a turned launch from that moon's ground, whose window hands its orbits out turned.</summary>
         internal string InertialConicBody { get; set; }
 
         /// <summary>The window's turn, null on every unit but a moon launch that turns.</summary>

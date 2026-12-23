@@ -2,7 +2,9 @@
 
 Status 2026-12-22: steps 1 to 4 are BUILT for a flight that starts in orbit round the Mun or Minmus
 (and from the ground of the Mun), section 12; the loop lanes flew red once on a live-only defect, fixed
-since, green 2026-12-23. Step 5 is built and switched off, step 6 is closed. Step 7 (the turn: no jump at
+since, green 2026-12-23. Step 5 (from Minmus's ground) is BUILT and on since 2026-12-23, and since the same day
+turns with the ground and waits only as a fallback (section 14); its loop lane V49G flew red on the older design and
+is owed a flight. Step 6 is closed. Step 7 (the turn: no jump at
 Kerbin's edge) is BUILT 2026-12-23 for the Mun and for Minmus from orbit, their flights owed (section 13).
 Sections 1 to 7 are the design as measured before that, on a synthetic flight; section 12 says
 what the recorded flights corrected.
@@ -218,12 +220,14 @@ was left out for four reasons:
 4. **Mun.** DONE 2026-12-22, and Minmus from orbit with it (section 12). Launch k = the whole number of Mun orbits nearest window k, never before the first-play
    floor. Refuse the loiter cut at the launch moon unless the cut is a whole number of moon orbits
    within half a parking revolution (0.27 SOI for the Mun, 0.19 for Minmus).
-5. **Minmus from its ground.** DONE 2026-12-23 on synthetic flights (section 12, "From the ground of
-   Minmus"); no recorded flight checks it, section 11 says what one must fly. The pad is on a whole
-   Minmus day and the ship then makes whole extra revolutions in its parking orbit, so that the exit
-   falls within half a revolution of a whole Minmus orbit. The last whole day that leaves room takes
-   at most 13 extra revolutions and leaves up to 0.19 SOI of place; choosing among the last four days
-   gives the 0.10 of section 4 at up to 52 revolutions, not taken: 0.19 SOI is small beside the old 41.
+5. **Minmus from its ground.** DONE 2026-12-23 and checked on the recorded flight
+   (`minmus-ground-duna-recorded`, section 12, "From the ground of Minmus"). Since then only the
+   fallback of section 14; the loop lane V49G is owed a green flight.
+   The pad is on a whole Minmus day and the ship then makes whole extra revolutions in its parking
+   orbit, so that the exit falls near a whole Minmus orbit. The last whole day that leaves room is
+   taken unless it leaves Minmus more than 0.18 SOI out of place; then a day up to three earlier is.
+   Always taking the best of the four days gives the 0.10 of section 4 at up to 52 revolutions, not
+   taken: 0.18 SOI is small beside the old 41.
 6. **Kerbin parking orbit.** CLOSED 2026-12-23, not built: the numbers do not carry it. The idea was
    to take the moon orbit BEFORE the window and spend the rest in whole revolutions round Kerbin.
    Measured on the one recorded flight of the shape, `minmus-kpark-duna-recorded`, windows 0 to 20
@@ -345,34 +349,59 @@ nothing pending. Expected rows: 1 for B49 and B50 (no cut), 2 for B49K; the spec
 the first flight, then the number is pinned. The lane forbids a pass through Ike; the escape speeds
 above are chosen clear of it, and a flight that still meets it needs another speed, not a retry.
 
-**Owed: a flight from Minmus's ground** (step 5). No recording starts on it, and no committed save has a
-ship standing there with fuel for Duna, so this is a new mission, not an option of B49. It is B49 with
-a landing before the recording and an ascent at its start:
+**A flight from Minmus's ground** (step 5). Its recording lane flew green 2026-12-23 (`2026-12-23_0726`,
+attempt 2 of 2) and gave `minmus-ground-duna-recorded`: `B49G-minmus-ground-duna-transfer`, mission `b49g_moon_ground_planet` over `mkg_decide` (mlib). A spec
+holds one mission step, so the landing, the jump, the start of the recording, the climb and B49 are one
+script; the two seam verbs are sent from inside it. Each part is the machine that flew before, run
+unchanged:
 
-1. Host `minmus-park-kerbalx`. Land on Minmus with nothing recorded (auto-record off), with the landing
-   legs B14 flies with (its DESCENT tail, the settled-touchdown gate). Landing and ascent cost about
-   210 m/s each on paper, 250 to 300 flown, on top of B49's 847: about 1,450 of the 2,421 m/s aboard.
-2. On the ground, `TimeJump` to about 5,270,000: the burn for Kerbin stays at B49's 5,281,193, and the
-   ascent (about 400 s) and 1.5 revolutions of the 38 km orbit (4,590 s each) must fit before it.
-3. `StartRecording` standing, then ascend with MechJeb (the MUN-ASCENT block of `mlr_decide`, target
-   Minmus) into the 38 km orbit.
-4. **Coast there on rails for at least one whole revolution**, 1.3 to be safe, with nothing else in it:
-   no node burn, no quickload, no part left on the ground. This is what the loop repeats. Under one
-   revolution the loop keeps the old look, `reason=launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit`.
-5. The rest is B49 unchanged: moon return, burn at the Kerbin periapsis, corrections, Duna orbit.
+| Step | What | UT, computed |
+|---|---|---|
+| 1 | Host `minmus-park-kerbalx`. B14's landing (the save is the ship and the orbit B14 lands from), nothing recorded, both auto-record settings off | 277,220 to 278,620 |
+| 2 | On the ground, upright within 30 degrees: `TimeJump` | to 5,280,000 |
+| 3 | Settled again: `StartRecording`, 15 s standing | about 5,280,030 |
+| 4 | MechJeb climb (CS-7's block) into a 38 km orbit | to about 5,280,560 |
+| 5 | One warp on rails, 1.88 revolutions of 4,620 s | to 5,289,250 |
+| 6 | B49 unchanged: the moon return planned at 1x, burn 158 m/s | about 5,291,567 |
+| | Minmus exit; Kerbin periapsis burn 152 m/s; Kerbin exit | 5,301,281; 5,485,561; 5,566,886 |
+| | first correction 38 m/s; Duna entry; capture 553 m/s | 7,608,000; 11,690,500; 11,737,375 |
 
-The recording lane must show what B49 shows. Its loop lane is V49M with two more stops, in the middle of
-the wait and 30 s after it, on launches 0 and 1, and must prove:
+About 1,430 of the 2,421 m/s aboard, landing and climb included. What the numbers changed:
 
-- `moon launch Minmus->Kerbin->Duna TIMED to the moon` with ` padDay=40400.0s parkOrbit=` and
-  ` waitRevs0=` on the same line, and no `PAD-ALIGN`;
-- `launch side after a wait at the moon: #` with `bodyFixedShift=` equal to the launch's revolutions
-  times `parkOrbit` when the ghost burns out of Minmus's orbit (Verbose, once per launch and row);
-- the ship on its pad at each launch and on its orbit's line during the wait and the burn (pictures: a
-  burn drawn turned round Minmus is the fault to look for);
-- `seam-crossing ... from=Minmus to=Kerbin` with `ratio` at most 0.19. It will usually read
-  `verdict=jump`, because the census calls anything over 0.005 a jump: this residue is the half
-  revolution the wait rounds by, so the lane pins the ratio, not `verdict=clean`.
+- **The jump is to 5,280,000, not 5,270,000.** This text first kept B49's burn date. But Minmus turns in
+  40,400 s and the ship climbs due east from about 5.7 N, so the date of the climb sets the tilt of its
+  orbit. From 5,270,000 the fall to Kerbin is inclined 57 degrees and the first correction costs 67
+  m/s; from 5,280,000 to 5,285,000 the plane is close to B49's. The climb and the coast then put the
+  burn 10,400 s after B49's.
+- **The coast is one warp that ends before the departure is planned.** The loop repeats the last whole
+  revolution recorded on rails all the way, and MechJeb's planning, its turn and the burn run at 1x. So
+  the revolution must lie before them. The mission measures the unbroken stretch on rails: 1.05
+  revolutions or more at the end, or the attempt stops (`park-coast-under-one-revolution-on-rails`); a
+  drop out of warp with less than 1.3 revolutions ahead stops it at once
+  (`park-coast-dropped-out-of-warp`).
+- The burn may fall between 5,289,900 and 5,293,200: over that span the arrival stays clear of Ike (2.7
+  to 3.7 of its SOI radii in every variation of landing site, climb time, altitude and escape speed
+  tried). Outside it the node gate stops the flight.
+
+As flown: climb into 45.8 x 30.2 km, burn 159.7 m/s at 5,291,966, Minmus exit 5,301,702, Kerbin exit
+5,571,786, Duna entry 11,731,180. The commit made three rows: ground, climb, space.
+
+The loop lane `V49G-minmus-ground-duna-player-loop` is V49M with the ground and the burn out of Minmus orbit
+added on launches 0 and 1 (15 stops, three of them watched from beside the ship). It flew once, written for the
+older design that waited in orbit (`2026-12-23_0924`, 0cc6514495, PARSEK-FAIL): the edges read as modelled
+(Minmus 0.158 and 0.136, Kerbin's edge 1.00 of a sphere on both launches), but the two watches started after the
+climb took the climb's row, already over, so nothing was seen at Duna (todo WATCH-PICKS-ENDED-LOOP-ROW). Written
+again for section 14, not flown since. It must prove:
+
+- `moon launch Minmus->Kerbin->Duna TIMED to the moon` with ` padDay=40400.0s parkOrbit=`, no `PAD-ALIGN`, then
+  `moon turn ELIGIBLE (Minmus, about its own orbit, from its ground): window 0 turn=56.248deg`;
+- `departure turn engaged member=.. window=0` and `window=1` with `moon=Minmus offBest=`, and no
+  `launch side after a wait at the moon`;
+- the ship watched on the ground (`[FarWatch] follow body=Minmus recordingBody=Minmus match=True rec=#0`), over the
+  burn out of Minmus orbit (`rec=#2`) and into its capture burn (`follow body=Duna ... rec=#2`), no watch with
+  `samples=0`;
+- `seam-crossing ... from=Minmus to=Kerbin` with `ratio=0.00` on both launches (0.0046 and 0.0007 headless; the
+  census calls 0.005 clean), `from=Kerbin to=Sun verdict=clean` on both, `from=Sun to=Duna verdict=clean`.
 
 **Loop lanes** (OC-2's shape: load, map view, `MissionConfig loop=true`, then `TimeJump` and 12 s at 1x
 at each stop). The stops are seconds after the unit's first launch (`${mc.phaseAnchorUt+N}`), taken from
@@ -450,14 +479,15 @@ Sun to another body writes one line per build, `moon launch <moon>-><planet>-><t
 look: reason=...`; a flight that stays round the planet is no moon launch and writes none. Forced
 faithful playback is not touched.
 
-**From the ground of Minmus** (step 5, built 2026-12-23, SWITCHED OFF: `MoonLaunchPlanner.GroundWaitSwitch`;
-the lane of section 11 turns it on. Until then such a mission keeps today's look,
-`launch-from-the-ground-of-a-turning-moon-not-switched-on`). One function answers launch, wait and departure of
-window k, `MoonLaunchTiming.WindowAt(k)`:
+**From the ground of Minmus** (step 5, built and on since 2026-12-23). One function answers launch, wait and
+departure of window k, `MoonLaunchTiming.WindowAt(k)`:
 
 - exit shift X = the whole Minmus orbits of the row above; launch shift = the last whole Minmus day
-  (40,400 s) at or before X; wait = the whole parking revolutions nearest the rest. The exit is off
-  Minmus's place by at most half a revolution.
+  (40,400 s) at or before X; wait = the whole parking revolutions nearest the rest. When that leaves
+  Minmus more than 0.18 of its SOI radii out of place (`MoonLaunchPlanner.MaxMoonExitMissSoi`), up to three
+  days earlier are tried and the first that keeps to it is taken, else the closest of the four. The
+  recorded flight needs this: its parking orbit takes 4,587 s, so half a revolution is 0.28 SOI, not
+  the 0.19 of the synthetic 3,072 s orbit the plan was measured on.
 - The wait repeats the last whole revolution recorded on rails before the burn
   (`MissionLoopUnitBuilder.FindParkingRevolution`). The clock goes round it (`ApplyMoonWaitToPhase`, over
   the coast-stretch function the relaunch schedule already uses), so the ghost is on its recorded orbit
@@ -477,6 +507,20 @@ window k, `MoonLaunchTiming.WindowAt(k)`:
 - The burn after the wait is recorded as points over Minmus's ground, which has turned on by the wait, and
   the loop turn-back does not cover a body the flight touches. So the launch-cut shift
   (`LoopUnit.LaunchCutForCycle`) carries the wait from the end of the orbit to the moon exit, per launch.
+
+Measured on the recorded flight (`minmus-ground-duna-recorded`, `MoonGroundLoopFixtureTests`, real builder,
+stock bodies, windows 0 to 10, frame angles 0 and 137 degrees):
+
+| Window | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Extra revolutions of 4,587 s | 9 | 26 | 23 | 14 | 14 | 14 | 2 | 2 | 2 | 2 | 8 |
+| Minmus out of place at the exit, SOI radii | 0.158 | 0.136 | 0.119 | 0.176 | 0.126 | 0.076 | 0.167 | 0.117 | 0.067 | 0.017 | 0.108 |
+
+The ground and the climb are drawn where they were flown (0.00 m), the ship's place changes by at most 0.44 m
+in the wait and at its ends, Duna's edge is met at 0 m, the launch is at most 23.6 days off the best day.
+Without the earlier days window 3 left Minmus 0.275 SOI (618 km) out of place, and windows 1, 2, 4 and 5 were
+over 0.18 too. Kerbin's edge keeps its step of 84,160 km in every window. Both are gone where the window turns
+(section 14).
 
 Measured on the synthetic flights (straight, with a burn at Kerbin, with 4.3 revolutions round Kerbin),
 windows 0 to 20: 2 to 13 extra revolutions of 3,072 s, the ghost's place changes by at most 0.3 m
@@ -554,11 +598,58 @@ the window's angle about the normal of Minmus's own orbit.
 
 What keeps whole orbits, bit for bit, with `moon turn not eligible reason=...`:
 
-- a launch from Minmus's ground (`waits-at-the-moon`; it is switched off anyway): its wait is counted from
-  whole orbits;
 - a flight that touches the ground or air of the moon or of Kerbin before the exit
-  (`touches-ground-a-tilted-turn-would-move`): the turned path would leave the ground it was flown over;
+  (`touches-ground-a-tilted-turn-would-move`): the turned path would leave the ground it was flown over. A start on
+  Minmus's own ground is no longer one of them (section 14);
 - a moon whose orbit is too eccentric for a turn to keep it in place (`moon-orbit-not-round`).
 
 A flight that returns to Kerbin after the planet declines too (`launch-data-after-exit`): its return leg would
 be turned with the launch.
+
+## 14. From Minmus's ground, turned (2026-12-23)
+
+Section 12 waited in orbit and left the step at Kerbin's edge. Asked again after V49G's first flight: can the
+whole recorded flight turn, ground and climb included, by launching when the ground has turned as far as Minmus's
+place? Yes, and it needs no wait.
+
+- **When.** The ground turns once in 40,400 s and Minmus goes round Kerbin once in 1,077,311 s, so both have
+  turned by the same angle every 1 / (1/40,400 - 1/1,077,311) = 41,974 s, 14.03 degrees further each time
+  (`MoonPadWait.TurnStepSeconds`). `MoonLaunchTurns.Settle` finds the launch the window wants, as for a start in
+  orbit; `OnStep` moves it to the nearest step, or to the next nearest when that one does not solve. The window is
+  then solved with the exit where that launch puts it (`ExitFixed`), and what is left is a bend.
+- **Two axes.** The ground turns about Minmus's pole; Minmus's place turns about the normal of its orbit, 6 degrees
+  away. So what was flown round Minmus (climb, parking orbit, burn, exit) turns about the pole. That is what the
+  ground does by itself: the climb is over its pad by the clock alone, with no drawn shift. What was flown round
+  Kerbin turns with Minmus and then swings, along the shortest arc, onto the point the ship really leaves Minmus
+  at (`LaunchTurnAxis.Turn`). The mismatch ends up at Minmus's edge: a difference in distance from Kerbin of
+  at most 0.0091 of Minmus's sphere (20 km), and a bend.
+- **Extra laps** are not used. One more parking revolution moves Minmus on by 1.53 degrees while the ship leaves it
+  in the old direction: up to 0.027 of its sphere of step a lap, to trim a bend that is no jump.
+
+Measured on `minmus-ground-duna-recorded` (`MoonGroundLoopFixtureTests`, real builder, stock bodies, windows 0 to 20,
+frame angles 0 and 137 degrees; "before" is the same test with the turn switched off):
+
+| | Before (section 12) | Turned |
+|---|---|---|
+| Extra parking revolutions | 1 to 26 | 0 |
+| The climb from the ground it was flown over | 0.00 m | 0.00 m |
+| Minmus's edge, of its sphere | up to 0.177 | 0.0005 to 0.0091 |
+| Bend at Minmus's edge | under 1 deg | 0.5 to 9.0 deg |
+| Kerbin's edge | 84,160 km | under 1 m |
+| Bend at Kerbin's edge | up to 177 deg | 2.4 to 8.8 deg |
+| Duna's edge | 0 m | 0 m |
+| Off the best day, at most | 24.1 d | 24.0 d |
+
+| Window | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| Turn, deg | 56.2 | 112.5 | 140.7 | -177.1 | -144.2 | -102.0 | -31.7 | 38.6 | 80.8 | 123.0 | 165.2 |
+| Bend at Minmus, deg | 5.7 | 9.0 | 8.7 | 5.8 | 2.5 | 1.4 | 2.3 | 3.9 | 7.7 | 9.0 | 7.3 |
+| Bend at Kerbin, deg | 6.0 | 2.4 | 7.7 | 3.1 | 6.0 | 8.8 | 3.6 | 7.2 | 5.1 | 2.9 | 6.4 |
+| Off the best day, d | -4.0 | -7.9 | -15.8 | -21.7 | 21.0 | 15.0 | 13.0 | 11.0 | 5.1 | -0.9 | -6.8 |
+
+The samples beside an orbit lie as near the drawn one as they did to the recorded one (0.01 m over 357 of them), and
+`MoonLaunchTiltReadTests` holds every reader of section 13 to an independent sum on this flight too.
+
+**The wait of section 12 stays as the fallback:** a window that solves on neither step, and a unit whose turn is
+declined (`touches-ground-a-tilted-turn-would-move Kerbin`, `moon-exit-orbit-not-recorded`, `launch-data-after-exit`),
+still launches on a whole Minmus day and waits. On the recorded flight no window needs it.

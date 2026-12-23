@@ -706,7 +706,8 @@ namespace Parsek.Tests
             // 137 since the three flights that start at a moon (minmus-duna, minmus-kpark-duna, mun-duna), a
             // unit each, none of which may turn: the pad-snapped and the held units are as they were.
             // 138 since career-earned-ksc-jeb-home (one pad flight).
-            Assert.Equal("138 units, 10 pad-snapped (uniform 2), 10 held",
+            // 139 since minmus-ground-duna-recorded (a launch from a moon, which does not turn either).
+            Assert.Equal("139 units, 10 pad-snapped (uniform 2), 10 held",
                 string.Format(IC, "{0} units, {1} pad-snapped (uniform {3}), {2} held", units, snapped, held, uniform));
             // The units that launch early and may not turn: DepartureHoldSeamTests flies each.
             Assert.Equal("duna-park-recorded, eve-gilly-recorded, eve-orbit-recorded", string.Join(", ", unturned));
@@ -730,7 +731,7 @@ namespace Parsek.Tests
         }
 
         private static readonly string[] MoonFixtures =
-            { "mun-duna-recorded", "minmus-duna-recorded", "minmus-kpark-duna-recorded" };
+            { "mun-duna-recorded", "minmus-duna-recorded", "minmus-kpark-duna-recorded", "minmus-ground-duna-recorded" };
 
         // turns null: the windows are the resolver's own, solved.
         private static void CheckCommittedUnits(Func<long, double> turns)

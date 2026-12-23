@@ -118,6 +118,10 @@ namespace Parsek.Reaim
         // the window digest.
         public double MoonStandsDegrees;
 
+        // On such a copy too: the launch time already fixes the turn (a launch from the ground of a turning
+        // moon), so the window is solved from where the ship leaves, not for the turn it would like.
+        public bool MoonTurnFixed;
+
         // True when an eligible unit's window 0 must keep today's departure
         // (OrbitDepartureTurn.FirstCopyHasRoom is false). Every later window is free of it.
         public bool DepartureTurnNoRoomBeforeFirst;

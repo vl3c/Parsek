@@ -60,9 +60,14 @@ namespace Parsek
             private readonly double shiftEndUT;
             private readonly Dictionary<long, LaunchCutClock> byRevolutions = new Dictionary<long, LaunchCutClock>();
 
+            private readonly MoonTurnClocks turned;
+
+            /// <param name="turned">The clocks of the windows that turn and so do not wait, or null.</param>
             internal MoonWaitClocks(
-                Parsek.Reaim.MoonLaunchTiming timing, IReadOnlyList<LoopCut> cuts, double launchCutShiftEndUT)
+                Parsek.Reaim.MoonLaunchTiming timing, IReadOnlyList<LoopCut> cuts, double launchCutShiftEndUT,
+                MoonTurnClocks turned = null)
             {
+                this.turned = turned;
                 this.timing = timing;
                 bool hasCut = !double.IsNaN(launchCutShiftEndUT);
                 this.cuts = hasCut ? cuts : null;
@@ -72,6 +77,8 @@ namespace Parsek
             internal LaunchCutClock ForCycle(long cycle)
             {
                 Parsek.Reaim.MoonWindow window = timing.WindowAt(cycle);
+                if (turned != null && window.TurnDegrees != 0.0)
+                    return turned.ForCycle(cycle);
                 if (byRevolutions.TryGetValue(window.WaitRevolutions, out LaunchCutClock clock))
                     return clock;
                 int count = cuts != null ? cuts.Count : 0;
@@ -123,6 +130,9 @@ namespace Parsek
                 {
                     clock = newClock();
                     clock.Turn = turnOf(degrees);
+                    // From the moon's ground its orbits are handed out turned as far as that ground has.
+                    if (timing.Pad != null)
+                        clock.InertialConicBody = timing.LaunchMoon;
                 }
                 byCycle[cycle] = clock;
                 return clock;
