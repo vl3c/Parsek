@@ -8,18 +8,18 @@
 # [coupling] records the facts.toml lists the leaks were measured under, and the
 # DLL-free suite reds when facts.toml differs or the declared modules change without
 # a re-pin, so widening the inert list is a deliberate diff here.
-# 315 leaks in 6 modules.
-# Pinned from Parsek.dll 2026-12-23
+# 333 leaks in 5 modules.
+# Pinned from Parsek.dll 2026-12-22
 
 # The measure at this pin, which the README section prints (not gated against a build).
 [measured]
-leaks = 315
-leaking_methods = 141
+leaks = 333
+leaking_methods = 151
 seams = 39
 top_things = [
-    { thing = "game:UnityEngine.Object", count = 52 },
-    { thing = "game:CelestialBody", count = 50 },
-    { thing = "game:Orbit", count = 43 },
+    { thing = "game:CelestialBody", count = 59 },
+    { thing = "game:UnityEngine.Object", count = 53 },
+    { thing = "game:Orbit", count = 51 },
     { thing = "game:Vessel", count = 23 },
     { thing = "game:Contracts.Contract", count = 13 },
     { thing = "game:KSP.UI.Screens.MissionControl", count = 10 },
@@ -29,29 +29,26 @@ top_things = [
     { thing = "game:UnityEngine.UI.Button", count = 6 },
 ]
 modules = [
-    { name = "RaceCore", headless = true, methods = 230, reachMethods = 0, directMethods = 0, instructions = 10134, reachInstructions = 0, directInstructions = 0, leaks = 0 },
-    { name = "RaceExport", headless = false, methods = 21, reachMethods = 2, directMethods = 1, instructions = 1701, reachInstructions = 29, directInstructions = 14 },
-    { name = "Core", headless = true, methods = 315, reachMethods = 16, directMethods = 6, instructions = 15842, reachInstructions = 911, directInstructions = 264, leaks = 14 },
-    { name = "RaceWorld", headless = false, methods = 194, reachMethods = 15, directMethods = 10, instructions = 9417, reachInstructions = 741, directInstructions = 563 },
-    { name = "LogIO", headless = false, methods = 300, reachMethods = 27, directMethods = 17, instructions = 11050, reachInstructions = 1528, directInstructions = 981 },
-    { name = "Trajectory", headless = true, methods = 377, reachMethods = 63, directMethods = 50, instructions = 27298, reachInstructions = 5187, directInstructions = 2247, leaks = 80 },
-    { name = "Missions", headless = true, methods = 1385, reachMethods = 137, directMethods = 58, instructions = 125019, reachInstructions = 25607, directInstructions = 4870, leaks = 174 },
-    { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9587, reachInstructions = 2396, directInstructions = 0, leaks = 5 },
-    { name = "GameActions", headless = false, methods = 2748, reachMethods = 527, directMethods = 252, instructions = 195919, reachInstructions = 58810, directInstructions = 31068 },
-    { name = "Logistics", headless = false, methods = 1538, reachMethods = 261, directMethods = 99, instructions = 139901, reachInstructions = 42864, directInstructions = 14662 },
-    { name = "Recording", headless = false, methods = 4581, reachMethods = 984, directMethods = 641, instructions = 360667, reachInstructions = 111984, directInstructions = 67045 },
-    { name = "Reaim", headless = true, methods = 400, reachMethods = 37, directMethods = 15, instructions = 27560, reachInstructions = 8736, directInstructions = 4022, leaks = 42 },
-    { name = "SwitchIntent", headless = false, methods = 94, reachMethods = 24, directMethods = 5, instructions = 9073, reachInstructions = 2904, directInstructions = 115 },
-    { name = "MapRender", headless = false, methods = 840, reachMethods = 128, directMethods = 57, instructions = 34977, reachInstructions = 11761, directInstructions = 6827 },
-    { name = "Rewind", headless = false, methods = 1386, reachMethods = 277, directMethods = 110, instructions = 121395, reachInstructions = 41597, directInstructions = 13980 },
-    { name = "Crew", headless = false, methods = 372, reachMethods = 86, directMethods = 63, instructions = 30168, reachInstructions = 11157, directInstructions = 6454 },
-    { name = "Rendering", headless = false, methods = 218, reachMethods = 52, directMethods = 32, instructions = 17441, reachInstructions = 7755, directInstructions = 3577 },
-    { name = "Display", headless = false, methods = 380, reachMethods = 89, directMethods = 71, instructions = 33678, reachInstructions = 16018, directInstructions = 14101 },
-    { name = "UI", headless = false, methods = 2446, reachMethods = 868, directMethods = 560, instructions = 136821, reachInstructions = 76896, directInstructions = 56218 },
-    { name = "Ghost", headless = false, methods = 4373, reachMethods = 1462, directMethods = 1071, instructions = 336507, reachInstructions = 190049, directInstructions = 153780 },
-    { name = "Controllers", headless = false, methods = 5270, reachMethods = 2194, directMethods = 1493, instructions = 388863, reachInstructions = 245031, directInstructions = 183356 },
-    { name = "Config", headless = false, methods = 126, reachMethods = 45, directMethods = 20, instructions = 4050, reachInstructions = 2643, directInstructions = 510 },
-    { name = "Patches", headless = false, methods = 1258, reachMethods = 836, directMethods = 618, instructions = 56595, reachInstructions = 45225, directInstructions = 36846 },
+    { name = "Core", headless = true, methods = 305, reachMethods = 16, directMethods = 6, instructions = 15425, reachInstructions = 911, directInstructions = 264, leaks = 14 },
+    { name = "LogIO", headless = false, methods = 287, reachMethods = 19, directMethods = 10, instructions = 10536, reachInstructions = 1323, directInstructions = 782 },
+    { name = "Trajectory", headless = true, methods = 374, reachMethods = 63, directMethods = 50, instructions = 27138, reachInstructions = 5187, directInstructions = 2247, leaks = 80 },
+    { name = "Missions", headless = true, methods = 1384, reachMethods = 137, directMethods = 58, instructions = 125202, reachInstructions = 25827, directInstructions = 4870, leaks = 174 },
+    { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9550, reachInstructions = 2368, directInstructions = 0, leaks = 5 },
+    { name = "GameActions", headless = false, methods = 2738, reachMethods = 523, directMethods = 252, instructions = 195118, reachInstructions = 58376, directInstructions = 31092 },
+    { name = "Logistics", headless = false, methods = 1490, reachMethods = 249, directMethods = 99, instructions = 136859, reachInstructions = 42092, directInstructions = 14776 },
+    { name = "Recording", headless = false, methods = 4511, reachMethods = 963, directMethods = 631, instructions = 356542, reachInstructions = 110756, directInstructions = 66339 },
+    { name = "Reaim", headless = true, methods = 449, reachMethods = 47, directMethods = 25, instructions = 32071, reachInstructions = 9999, directInstructions = 5280, leaks = 60 },
+    { name = "SwitchIntent", headless = false, methods = 76, reachMethods = 17, directMethods = 2, instructions = 8587, reachInstructions = 2764, directInstructions = 81 },
+    { name = "MapRender", headless = false, methods = 840, reachMethods = 128, directMethods = 57, instructions = 34974, reachInstructions = 11758, directInstructions = 6824 },
+    { name = "Rewind", headless = false, methods = 1385, reachMethods = 278, directMethods = 111, instructions = 121385, reachInstructions = 41607, directInstructions = 13999 },
+    { name = "Crew", headless = false, methods = 369, reachMethods = 84, directMethods = 61, instructions = 30027, reachInstructions = 10878, directInstructions = 6175 },
+    { name = "Rendering", headless = false, methods = 219, reachMethods = 52, directMethods = 32, instructions = 17554, reachInstructions = 7744, directInstructions = 3569 },
+    { name = "Display", headless = false, methods = 380, reachMethods = 89, directMethods = 71, instructions = 33753, reachInstructions = 16094, directInstructions = 14172 },
+    { name = "UI", headless = false, methods = 2434, reachMethods = 859, directMethods = 556, instructions = 136628, reachInstructions = 76547, directInstructions = 56097 },
+    { name = "Ghost", headless = false, methods = 4275, reachMethods = 1427, directMethods = 1044, instructions = 334565, reachInstructions = 187864, directInstructions = 152406 },
+    { name = "Controllers", headless = false, methods = 5185, reachMethods = 2139, directMethods = 1462, instructions = 385844, reachInstructions = 242429, directInstructions = 182420 },
+    { name = "Config", headless = false, methods = 123, reachMethods = 45, directMethods = 20, instructions = 4018, reachInstructions = 2643, directInstructions = 510 },
+    { name = "Patches", headless = false, methods = 1253, reachMethods = 835, directMethods = 618, instructions = 56494, reachInstructions = 45204, directInstructions = 36820 },
 ]
 
 [coupling]
@@ -360,6 +357,10 @@ leaks = [
 name = "Reaim"
 leaks = [
     "Parsek.Reaim.ReaimOrbitSegmentConverter::ToSegment -> game:Orbit",
+    "Parsek.Reaim.ReaimPlaybackResolver::ApplyDepartureTurn -> game:CelestialBody",
+    "Parsek.Reaim.ReaimPlaybackResolver::ApplyDepartureTurn -> game:Orbit",
+    "Parsek.Reaim.ReaimPlaybackResolver::BuildFold -> game:CelestialBody",
+    "Parsek.Reaim.ReaimPlaybackResolver::BuildFold -> game:Orbit",
     "Parsek.Reaim.ReaimPlaybackResolver::BuildWindowSegments -> game:CelestialBody",
     "Parsek.Reaim.ReaimPlaybackResolver::BuildWindowSegments -> game:Orbit",
     "Parsek.Reaim.ReaimPlaybackResolver::BuildWindowSegments -> game:UnityEngine.Object",
@@ -367,19 +368,33 @@ leaks = [
     "Parsek.Reaim.ReaimPlaybackResolver::ComputeArrivalRestitchRotationDeg -> game:Orbit",
     "Parsek.Reaim.ReaimPlaybackResolver::ComputeArrivalRestitchRotationDeg -> game:UnityEngine.Object",
     "Parsek.Reaim.ReaimPlaybackResolver::FindBody -> game:CelestialBody",
-    "Parsek.Reaim.ReaimPlaybackResolver::FindBody -> game:FlightGlobals",
-    "Parsek.Reaim.ReaimPlaybackResolver::FindBody -> game:UnityEngine.Object",
+    "Parsek.Reaim.ReaimPlaybackResolver::FindLiveBody -> game:CelestialBody",
+    "Parsek.Reaim.ReaimPlaybackResolver::FindLiveBody -> game:FlightGlobals",
+    "Parsek.Reaim.ReaimPlaybackResolver::FindLiveBody -> game:UnityEngine.Object",
+    "Parsek.Reaim.ReaimPlaybackResolver::RecordedExitVelocity -> game:CelestialBody",
+    "Parsek.Reaim.ReaimPlaybackResolver::RecordedExitVelocity -> game:Orbit",
     "Parsek.Reaim.ReaimPlaybackResolver::RefineSoiEntryUT -> game:CelestialBody",
     "Parsek.Reaim.ReaimPlaybackResolver::RefineSoiEntryUT -> game:Orbit",
+    "Parsek.Reaim.ReaimPlaybackResolver::SecondArcSegment -> game:Orbit",
+    "Parsek.Reaim.ReaimPlaybackResolver::SolveDepartureTurn -> game:CelestialBody",
+    "Parsek.Reaim.ReaimPlaybackResolver::SolveDepartureTurn -> game:Orbit",
+    "Parsek.Reaim.ReaimPlaybackResolver::SolveDepartureTurn -> game:UnityEngine.Object",
     "Parsek.Reaim.ReaimPlaybackResolver::SolveShellLive -> game:CelestialBody",
     "Parsek.Reaim.ReaimPlaybackResolver::SolveShellLive -> game:Orbit",
     "Parsek.Reaim.ReaimPlaybackResolver::SolveShellLive -> game:UnityEngine.Object",
+    "Parsek.Reaim.ReaimPlaybackResolver::StockConic -> game:CelestialBody",
+    "Parsek.Reaim.ReaimPlaybackResolver::StockConic -> game:Orbit",
     "Parsek.Reaim.ReaimPlaybackResolver::TryBuildParkEndState -> game:CelestialBody",
     "Parsek.Reaim.ReaimPlaybackResolver::TryBuildParkEndState -> game:Orbit",
     "Parsek.Reaim.ReaimPlaybackResolver::TryBuildParkEndState -> game:UnityEngine.Object",
+    "Parsek.Reaim.ReaimPlaybackResolver::TryRecordedState -> game:CelestialBody",
+    "Parsek.Reaim.ReaimPlaybackResolver::TryRecordedState -> game:Orbit",
+    "Parsek.Reaim.ReaimPlaybackResolver::TrySolveDepartureTurn -> game:CelestialBody",
     "Parsek.Reaim.ReaimPlaybackResolver::TrySolveOrbitArrivalShell -> game:CelestialBody",
     "Parsek.Reaim.ReaimPlaybackResolver::TrySolveOrbitArrivalShell -> game:Orbit",
     "Parsek.Reaim.ReaimPlaybackResolver::TrySolveOrbitArrivalShell -> game:UnityEngine.Object",
+    "Parsek.Reaim.ReaimTransferSynthesizer::FirstSampleInTargetSoi -> game:CelestialBody",
+    "Parsek.Reaim.ReaimTransferSynthesizer::FirstSampleInTargetSoi -> game:Orbit",
     "Parsek.Reaim.ReaimTransferSynthesizer::LogSoiEntryFastPathRejected -> game:CelestialBody",
     "Parsek.Reaim.ReaimTransferSynthesizer::LogSoiEntryFastPathRejected -> game:UnityEngine.Object",
     "Parsek.Reaim.ReaimTransferSynthesizer::LogSynthGeometry -> game:CelestialBody",

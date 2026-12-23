@@ -10,6 +10,14 @@ Not released yet.
 
 ### Ghosts
 
+- **A looped flight to another planet no longer jumps where it leaves home:** it lifts off up to a
+  day earlier and waits at the edge of that planet's space. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
+- **A looped landing no longer waits in open space and jumps to its planet** on the few missions
+  where it did: it waits at the edge of that planet's space. (REAIM-ARRIVAL-WAIT-READS-AS-JUMP)
+- **A looped flight to another planet now keeps its ship in view above the air and in the burns**
+  that follow, on every run. (REAIM-LOOP-CLIMB-NOT-IN-WINDOW)
+- **A looped flight to another planet burns on its parking orbit,** not hundreds of km off it, when
+  the loop skips part of a long wait there. (REAIM-CUT-PARKING-BURN-OFF-ORBIT)
 - **The Tracking Station no longer shows ghosts of ships that docked, undocked or flew on later,**
   or that you terminated or recovered. (TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS)
 - **A rewatch or rewind no longer shows a ship's map icon before that ship has separated.**
@@ -197,6 +205,8 @@ Not released yet.
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 - **A looped trip that ends in orbit at another planet no longer jumps where it arrives:** its
   transfer meets the recorded arrival at the planet's edge. (REAIM-SOI-EDGE-ARRIVAL-JUMP)
+- **A looped trip to a tilted planet like Eve or Moho now leaves and arrives smoothly,** its path
+  bending slightly on the way as you flew it. (REAIM-TRANSFER-PLANE-KINK)
 - **A looped landing on another planet no longer starts down before its ship arrives,** also after
   a park around the Sun; a docking after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
 - **More looped landings on another planet wait at its edge and land on their spot,** also after a
@@ -297,6 +307,8 @@ Not released yet.
 
 ### Rewind
 
+- **A mod you installed after a launch now works after you rewind to that launch,** or re-fly it,
+  without loading the save again from the main menu. (MOD-ADDED-LATER-MISSING-AFTER-REWIND)
 - **Rewinding to a career's first launch no longer keeps the reputation that flight earned.**
   (REPUTATION-START-OF-ZERO-NOT-STORED)
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
@@ -319,8 +331,8 @@ Not released yet.
   saves where it was already missing. (DOCK-MARK-SURVIVES-UNDONE-DOCK)
 - **A nearby ship you only switched to for a look goes on being recorded** after a quickload or a
   scene change, so its later landing is in the replay. (LOOK-AT-SHIP-STOPS-ITS-RECORDING)
-- **A rewind stops with a message when another program is using your save file,** and your game
-  stays as it is, though a Re-Fly under way may end. (REWIND-FAILURE-LEFTOVERS)
+- **A rewind or a Discard Re-Fly waits a moment when another program is using your save file,**
+  and stops with a message if it is still in use. (REWIND-FAILURE-LEFTOVERS)
 - **A station held back by a rewind no longer shows its ghost in the shape of an earlier rewind**
   when you then start a Re-Fly.
 - **Flying a ship from the Tracking Station or Space Center now keeps the timeline's rules:** a
@@ -393,6 +405,12 @@ Not released yet.
   parked ships are put away and routes load there for free. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 - **A space center moved with KSC Switcher is now found where it stands,** so ships left on its
   pad are put away there. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
+
+### ResearchBodies
+
+- **Planets hidden by ResearchBodies are only found by you, never by a replay.**
+- **What ResearchBodies pays and charges for a planet is counted once after a rewind.**
+- **After a rewind, planets you found or researched come back at the date you found them.**
 
 ### Performance
 

@@ -1251,7 +1251,9 @@ namespace Parsek
                 watchMode != null && watchMode.IsWatchedGhostState(recordingIndex, state);
             engine.ResolvePlaybackDistanceOverride = Positioner.ResolvePlaybackDistanceForEngine;
             engine.ResolvePlaybackActiveVesselDistanceOverride = Positioner.ResolvePlaybackActiveVesselDistanceForEngine;
-            engine.ResolvePlaybackPlace = Positioner.TryResolvePlaybackWorldPosition;
+            engine.ResolvePlaybackPlace =
+                (int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, out Vector3d place)
+                    => Positioner.TryResolvePlaybackWorldPosition(index, traj, state, playbackUT, out place);
             engine.ResolveHeldGhostPlace = PlaybackHost.TryResolveHeldGhostPlace;
             engine.CoastLineEndGhost = PlaybackHost.TryCoastLineEndGhost;
             // Copies of one re-aimed loop member fly different windows.
@@ -2123,6 +2125,11 @@ namespace Parsek
             GhostPlaybackState copy = FindWatchedOverlapCopyForFarWatch(index);
             return copy != null ? PlaybackHost.ResolveCopyTrajectory(index, slotTraj, copy.loopCycleIndex) : slotTraj;
         }
+
+        /// <summary>The launch cut the engine draws <paramref name="index"/> with, for a far-watch read
+        /// with no ghost state (the copy is not drawn), which would else miss its shift.</summary>
+        internal LaunchCutClock LaunchCutForFarWatch(int index, Recording rec)
+            => GhostPlaybackLogic.ResolveLaunchCutOf(index, rec != null ? rec.LoopSyncParentIdx : -1, Lane.cachedLoopUnits);
 
         internal GhostPlaybackState WatchedGhostStateForFarWatch(int index)
         {

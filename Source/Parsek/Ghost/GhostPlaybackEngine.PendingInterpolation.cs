@@ -17,6 +17,7 @@ namespace Parsek
             if (traj == null)
                 return LogPendingPlaybackInterpolationUnresolved(
                     null, playbackUT, "null trajectory");
+            traj = Reaim.ReaimedTrajectory.DrawnSourceAt(traj, playbackUT);
 
             if (traj.Points != null && traj.Points.Count >= 2)
             {

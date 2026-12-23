@@ -630,7 +630,8 @@ namespace Parsek
             //
             // The sections are the wheel-spin ground-contact gate's only input; a null / empty
             // list holds the wheels still (see GhostPlaybackLogic.ResolveWheelGroundContact).
-            GhostPlaybackLogic.UpdateActiveRobotics(state, ut, traj?.TrackSections);
+            GhostPlaybackLogic.UpdateActiveRobotics(
+                state, ut, Reaim.ReaimedTrajectory.DrawnSourceAt(traj, ut)?.TrackSections);
 
             // S2: advance any deployable stow<->deploy clip in flight. Progress is a pure
             // function of the RECORDED event UT, so this call is idempotent within a frame and

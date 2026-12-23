@@ -15,8 +15,14 @@ namespace Parsek.Reaim
     // Render contract: the re-aim ghost renders its TRAJECTORY from OrbitSegments. Points and
     // TrackSections stay EMPTY because the recorded per-frame samples for the heliocentric leg trace the
     // PRE-re-aim path (aimed at the target's ORIGINAL position); the synthesized OrbitSegment replaces that
-    // phase, and re-timing the surface ascent/landing tracks onto the synthesized spans is a deferred
-    // refinement.
+    // phase.
+    //
+    // LAUNCH SIDE (todo REAIM-LOOP-CLIMB-NOT-IN-WINDOW): up to the recorded SOI exit a window flies what
+    // was recorded, on the recorded clock, so where no assembled segment covers the UT (the climb from the
+    // pad, the burns between the parking orbits) it is drawn from the wrapped recording itself
+    // (DrawnSourceAt), as every reader of that UT must be. A window whose launch side turns keeps this:
+    // the clock launches when the planet stands psiD further round, so a recorded latitude and longitude
+    // is on the turned path as it stands.
     //
     // PartEvents ARE delegated (this was the review-M1 concern, now obsolete): the assembled segments are
     // placed on the RECORDED-span clock - ReaimSegmentAssembler.ShiftInTime shifts the transfer epoch into
@@ -44,7 +50,7 @@ namespace Parsek.Reaim
     // assembled segment covers the UT; Points and TrackSections stay EMPTY (the loop turn-back unwrap and
     // the map chain assembler read that). No other window (orbit-arrival turn, declined, faithful, a
     // re-timed capture) names any.
-    internal sealed class ReaimedTrajectory : IPlaybackTrajectory
+    internal sealed class ReaimedTrajectory : IPlaybackTrajectory, IBorrowedPayloadStart
     {
         private readonly IPlaybackTrajectory inner;
         private readonly List<OrbitSegment> segments;
@@ -57,6 +63,10 @@ namespace Parsek.Reaim
         // (null on every other window), and the recorded SOI arrival they start from.
         private readonly string landingTurnBody;
         private readonly double landingTurnArrivalUT;
+        // The recorded SOI exit when the wrapped recording has data before it (NaN otherwise), and
+        // whether this window's launch-side conics are turned off the recorded ones.
+        private readonly double launchSideEndUT = double.NaN;
+        private readonly bool launchSideTurned;
         private static readonly List<TrajectoryPoint> EmptyPoints = new List<TrajectoryPoint>();
         private static readonly List<TrackSection> EmptySections = new List<TrackSection>();
         private static readonly List<FlagEvent> EmptyFlagEvents = new List<FlagEvent>();
@@ -106,12 +116,15 @@ namespace Parsek.Reaim
         /// Overload for a landing-turned window: <paramref name="landingTurnBody"/> (the target body,
         /// or null on every other window) names the wrapped recording's Absolute sections on that body
         /// starting at or after <paramref name="recordedArrivalUT"/>
-        /// (<see cref="TryFindLandingTurnSection"/>).
+        /// (<see cref="TryFindLandingTurnSection"/>). <paramref name="recordedSoiExitUT"/> is where
+        /// the launch side ends (<see cref="DrawnSourceAt"/>; NaN: the window borrows no launch) and
+        /// <paramref name="departureTurnDeg"/> the turn its launch-side conics carry.
         /// </summary>
         internal ReaimedTrajectory(
             IPlaybackTrajectory inner, List<OrbitSegment> assembledSegments, List<PartEvent> retimedPartEvents,
             double arrivalTurnDeg, string arrivalTurnTargetBody,
-            string landingTurnBody, double recordedArrivalUT)
+            string landingTurnBody, double recordedArrivalUT,
+            double recordedSoiExitUT = double.NaN, double departureTurnDeg = 0.0)
         {
             this.landingTurnBody = string.IsNullOrEmpty(landingTurnBody) ? null : landingTurnBody;
             this.landingTurnArrivalUT = recordedArrivalUT;
@@ -129,6 +142,14 @@ namespace Parsek.Reaim
             {
                 spanStartUT = inner != null ? inner.StartUT : 0.0;
                 spanEndUT = inner != null ? inner.EndUT : 0.0;
+            }
+            double recordedStartUT = inner != null ? inner.StartUT : double.NaN;
+            if (recordedStartUT < recordedSoiExitUT)
+            {
+                launchSideEndUT = recordedSoiExitUT;
+                launchSideTurned = departureTurnDeg != 0.0;
+                if (recordedStartUT < spanStartUT)
+                    spanStartUT = recordedStartUT;
             }
         }
 
@@ -163,6 +184,64 @@ namespace Parsek.Reaim
                 traj = next;
             }
             return traj;
+        }
+
+        /// <summary>
+        /// The trajectory that <paramref name="traj"/> is drawn from at <paramref name="ut"/>: the
+        /// wrapped recording on the launch side of a re-aim window where none of its segments covers
+        /// the UT (the climb, a burn between two parking orbits), <paramref name="traj"/> itself
+        /// everywhere else and for every other trajectory. Every reader of a window at a UT that
+        /// needs samples or sections (the draw, the position read, the environment tests) asks here, so
+        /// they read the same samples. Where the ghost stands is more than that: past a cut parking
+        /// orbit the draw and the position read also shift them (<see cref="LaunchCutClock"/>). Pure.
+        /// </summary>
+        internal static IPlaybackTrajectory DrawnSourceAt(IPlaybackTrajectory traj, double ut)
+            => traj is ReaimedTrajectory window && window.DrawsRecordedLaunchAt(ut) ? window.inner : traj;
+
+        /// <summary>
+        /// The recorded sections that carry samples on the launch side of a re-aim window (its own
+        /// conics carry the orbits), or <paramref name="traj"/>'s own sections for every other
+        /// trajectory. Builds a list, so not for a per-frame caller.
+        /// </summary>
+        internal static List<TrackSection> SampledSectionsOf(IPlaybackTrajectory traj)
+        {
+            if (!(traj is ReaimedTrajectory window) || double.IsNaN(window.launchSideEndUT)
+                || window.inner.TrackSections == null)
+                return traj?.TrackSections;
+            var sampled = new List<TrackSection>();
+            foreach (TrackSection section in window.inner.TrackSections)
+                if (section.referenceFrame != ReferenceFrame.OrbitalCheckpoint
+                    && section.startUT < window.launchSideEndUT)
+                    sampled.Add(section);
+            return sampled;
+        }
+
+        private bool DrawsRecordedLaunchAt(double ut)
+        {
+            if (!(ut < launchSideEndUT))
+                return false;
+            // The positioner's own coverage rule (PositionFromOrbitCore).
+            for (int i = 0; i < segments.Count; i++)
+            {
+                if (ut >= segments[i].startUT
+                    && (ut < segments[i].endUT || (i == segments.Count - 1 && ut <= segments[i].endUT)))
+                    return false;
+            }
+            if (!launchSideTurned)
+                return true;
+            // The recording's own conics are not turned: a checkpoint the window's segments do not
+            // carry stays undrawn rather than drawn psiD off.
+            int section = TrajectoryMath.FindTrackSectionForUT(inner.TrackSections, ut);
+            return section < 0 || inner.TrackSections[section].referenceFrame != ReferenceFrame.OrbitalCheckpoint;
+        }
+
+        bool IBorrowedPayloadStart.TryGetBorrowedPayloadStartUT(out double startUT)
+        {
+            startUT = double.NaN;
+            if (double.IsNaN(launchSideEndUT))
+                return false;
+            startUT = PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(inner);
+            return startUT < launchSideEndUT;
         }
 
         /// <summary>The target body of a landing-turned window, whose recorded post-arrival
@@ -216,7 +295,7 @@ namespace Parsek.Reaim
             ?? (inner != null ? inner.PartEvents : EmptyPartEventsFallback);
         public List<FlagEvent> FlagEvents => EmptyFlagEvents;
         private static readonly List<PartEvent> EmptyPartEventsFallback = new List<PartEvent>();
-        public double StartUT => spanStartUT;
+        public double StartUT => spanStartUT; // the recording's own start on a window with a launch side
         public double EndUT => spanEndUT;
 
         // === Delegated identity / visual / config (the ghost still looks + identifies as the recorded vessel) ===

@@ -68,6 +68,7 @@ namespace Parsek
                     // its arrival hold makes its cycles non-uniform, so no fall copy is drawn per
                     // launch (LandingTurnTests.DroppedStage.cs pins both).
                     string landingRiderBody = null;
+                    GhostPlaybackLogic.LoopUnit? launchCutUnit = null;
 
                     // Edge 9: when the loop-sync parent is itself a Mission loop unit member, its timing
                     // is governed by the unit's SHARED span clock, not its own per-recording loop
@@ -253,6 +254,8 @@ namespace Parsek
                             state = null;
                             ghostActive = false;
                         }
+                        if (parentUnit.RelaunchSchedule == null)
+                            launchCutUnit = parentUnit;
                         landingRiderBody = GhostPlaybackLogic.ResolveLandingTurnRiderBody(
                             parentUnit.ArrivalTurnSource, traj.RecordingId, parentCycle);
                         if (parentUnit.ArrivalTurnSource != null
@@ -322,7 +325,8 @@ namespace Parsek
                         syncCtx.currentUT = parentLoopUT;
                         // A parent whose launch retimed a coast is drawn derotated by the phasing
                         // knob (UpdateUnitMemberPlayback 5c), and debris recorded beside it takes
-                        // the same shift; 0 for every other parent.
+                        // the same shift. A re-aimed parent's is its launch cut's: a stage dropped
+                        // after the cut parking orbit moves with the ship. 0 for every other parent.
                         double parentKnobShift = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
                             parentIdx, ctx.currentUT, parentLoopUT, currentLoopUnits);
                         if (state != null)
@@ -330,6 +334,14 @@ namespace Parsek
                         // A turned rider is stamped before anything places it or measures its
                         // distance, the state created inside the render included (review C3).
                         SetLandingRiderScope(state, landingRiderBody, ctx.currentUT);
+                        // The cut's scope: a state created inside the render is placed right on its
+                        // first frame, and a read at another UT asks the clock.
+                        if (launchCutUnit.HasValue)
+                        {
+                            LaunchCutShift(i, traj, launchCutUnit.Value, parentLoopUT, parentCycle);
+                            if (state != null)
+                                state.launchCut = launchCutUnit.Value.LaunchCut;
+                        }
                         try
                         {
                             if (RenderInRangeGhost(i, traj, f, syncCtx, suppressVisualFx,
@@ -1521,6 +1533,18 @@ namespace Parsek
             bool suppressFx,
             string callsite)
         {
+            // The early second ghost of a re-aim loop is placed here: where its window borrows the
+            // recorded launch, it is placed as the recording is (RenderInRangeGhost's twin is
+            // PositionFromOrbit's not-found exit).
+            IPlaybackTrajectory source = Reaim.ReaimedTrajectory.DrawnSourceAt(traj, loopUT);
+            if (!ReferenceEquals(source, traj))
+            {
+                bool launchUsedBodyFixed = PositionLoopAtPlaybackUT(
+                    index, source, state, loopUT, suppressFx, callsite);
+                GhostPlaybackLogic.LogRecordedLaunchDraw(source, state, loopUT);
+                return launchUsedBodyFixed;
+            }
+
             // Parent-anchored gate is ParentAnchorRecordingId != null ALONE (shared with the
             // non-loop path via IsParentAnchoredBodyFixedPrimaryCandidate). Both genuine debris and
             // controlled-decoupled children (the continuing upper stage of a staged rocket, etc.)

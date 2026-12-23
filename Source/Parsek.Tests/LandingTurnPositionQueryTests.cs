@@ -67,6 +67,28 @@ namespace Parsek.Tests
             }
         }
 
+        // The draw places the section with the state's stamped shift (TryPositionLandingTurnSection), so
+        // the read has it too: the arrival's phasing knob, or a launch cut's shift of that time.
+        [Theory]
+        [InlineData(-700.0, false)]
+        [InlineData(-700.0, true)]
+        [InlineData(0.0, false)]
+        public void TheRead_TakesTheStampedShift(double shift, bool fromACut)
+        {
+            CelestialBody eve = InstallEve();
+            eve.rotationPeriod = 80500.0;
+            Recording rec = ReaimedTrajectoryTests.LandingMember();
+            var window = new ReaimedTrajectory(rec, new List<OrbitSegment>(rec.OrbitSegments), null,
+                30.0, "Eve", "Eve", 1000.0);
+            var state = new GhostPlaybackState { bodyFixedShiftSeconds = fromACut ? 0.0 : shift };
+            if (fromACut)
+                state.launchCut = new LaunchCutClock(new[] { 1100.0 }, new[] { -shift }, 5000.0);
+            Assert.True(new ParsekFlightGhostPositioner(null).TryResolvePlaybackWorldPosition(
+                0, window, state, 1515.75, out Vector3d world));
+            double lon = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(0.0, shift, eve);
+            Assert.InRange((world - eve.GetWorldSurfacePosition(0.0, lon, 1.45e6)).magnitude, 0.0, 0.01);
+        }
+
         [Fact]
         public void WhereNoSectionIsNamed_TheReadStillRefuses()
         {
@@ -94,11 +116,11 @@ namespace Parsek.Tests
             int query = code.IndexOf("internal bool TryResolvePlaybackWorldPosition(", StringComparison.Ordinal);
             int conics = code.IndexOf("TryResolveOrbitWorldPosition(traj.OrbitSegments, playbackUT, index * 10000,", query,
                 StringComparison.Ordinal);
-            int section = code.IndexOf("TryResolveLandingTurnSectionWorldPosition(traj, playbackUT, state, out worldPos)", query,
+            int section = code.IndexOf("TryResolveLandingTurnSectionWorldPosition(traj, playbackUT, state, out worldPos, knobShift)", query,
                 StringComparison.Ordinal);
             Assert.True(query >= 0 && conics > query && section > conics, "the section read follows the conics");
             int body = code.IndexOf("internal bool TryResolveLandingTurnSectionWorldPosition(", StringComparison.Ordinal);
-            Assert.Contains("TurnLoopWorldPositionBack(state, playbackUT, reaimed.LandingTurnBody, worldPos,",
+            Assert.Contains("TurnLoopWorldPositionBack(state, playbackUT, reaimed.LandingTurnBody, worldPos, knobShift)",
                 code.Substring(body, 1800));
         }
     }

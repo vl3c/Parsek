@@ -1214,6 +1214,11 @@ default = "scoped"
 reason = "opened around one debug-menu contract Complete() by ContractDebugCompletePatch, closed by its Finalizer"
 
 [[type]]
+name = "Parsek.ModMoneyScope"
+default = "scoped"
+reason = "opened around one ResearchBodies method that pays or charges, closed by the patch's Finalizer"
+
+[[type]]
 name = "Parsek.Patches.ContractDebugCompleteCallerScopePatch"
 default = "scoped"
 reason = "opened around one debug-menu contract handler call, closed by its Finalizer"

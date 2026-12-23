@@ -276,6 +276,7 @@ namespace Parsek
             if (traj == null)
                 return false;
 
+            traj = Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(traj, playbackUT);
             int sectionIdx = TrajectoryMath.FindTrackSectionForUT(traj.TrackSections, playbackUT);
             if (sectionIdx >= 0)
                 return traj.TrackSections[sectionIdx].environment == SegmentEnvironment.SurfaceStationary;

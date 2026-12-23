@@ -4323,6 +4323,9 @@ class RealTreeSmokeTests(unittest.TestCase):
         # split call in place of their own four copies, joins: 499.
         # The keeper of other mods' progress (ModProgressKeeper, SCANSAT-SCANNERS-AND-MAPS), which
         # reads the effective ledger and which the scenario module polls, joins: 500.
+        # The edge census's tracker (SeamCrossingTracker, REAIM-SOI-EDGE-DEPARTURE-JUMP), which
+        # reads the recording and the ghost logic's loop clock and which the map render probe asks,
+        # joins: 501.
         # It was [301, 7, 4, 2, 2] on 2026-09-25,
         # [286, 4, 2, 2] on 2026-09-22 and [391, 4, 2] before the 2026-09-14
         # arch PRs shrank the kernel.
@@ -4618,6 +4621,8 @@ class RealTreeSmokeTests(unittest.TestCase):
         # (499 -> 463, 463 -> 434, 434 -> 412); the route is fourth (412 -> 390).
         # The mod progress keeper (see above) goes with the scenario cut too
         # (500 -> 464, 464 -> 435, 435 -> 412).
+        # The edge census's tracker sits on the uncut side of all four (501 -> 465, 465 -> 436,
+        # 436 -> 413).
         # The playback lane and its entry sit on the knot side of the first cut only, so it
         # drops both (501 -> 462).
         # Main at 4f3faca0b in this tree: the resolver leaves and the trim offer's two join
