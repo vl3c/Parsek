@@ -2974,15 +2974,15 @@
   "RaceLooks": {
    "levels": {
     "INFO": 1,
-    "VERBOSE": 4,
-    "WARN": 3
+    "VERBOSE": 5,
+    "WARN": 4
    },
    "modules": {
-    "Patches": 3,
+    "Patches": 4,
     "RaceCore": 1,
-    "RaceWorld": 4
+    "RaceWorld": 5
    },
-   "sites": 8
+   "sites": 10
   },
   "RaceModeInGame": {
    "levels": {
@@ -4555,7 +4555,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13228,
+  "sites": 13230,
   "tags": 389
  }
 }

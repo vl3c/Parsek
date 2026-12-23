@@ -11,7 +11,7 @@ namespace Parsek
     /// missing here, the kerbal is stock's base one in another of stock's own colors
     /// (<see cref="RaceLookTable.ReplacementSuitFor"/>), put on the way stock puts it on a kerbal
     /// going outside (<c>KerbalEVA.SetDefaultTextures</c>, decompiled, KSP 1.12.5: main texture and
-    /// bump map of helmet, body and neck ring). One dresser serves every ghost of its look.
+    /// bump map of helmet, body and neck ring), and dyed where the look asks for it. One dresser serves every ghost of its look.
     /// </summary>
     internal sealed class RaceLookDresser : IGhostPartDresser
     {
@@ -64,11 +64,11 @@ namespace Parsek
             GhostAssetOwner owner)
         {
             string suit = SuitToPutOn(partName, look);
-            return suit == null ? null : PutOn(suit, prefab, source, materials, owner);
+            return suit == null ? null : PutOn(suit, look, prefab, source, materials, owner);
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static Material[] PutOn(string suit, Part prefab, Renderer source, Material[] materials,
+        private static Material[] PutOn(string suit, int look, Part prefab, Renderer source, Material[] materials,
             GhostAssetOwner owner)
         {
             KerbalEVA kerbal = prefab.FindModuleImplementing<KerbalEVA>();
@@ -86,8 +86,28 @@ namespace Parsek
             Material dressed = owner.Copy(materials[0]);
             dressed.mainTexture = stock.defaultSuitTexture;
             dressed.SetTexture(BumpMap, stock.defaultNormalTexture);
+            Dye(dressed, suit, look);
             materials[0] = dressed;
             return materials;
+        }
+
+        /// <summary>
+        /// Gives a suit's material the look's color. The texture is multiplied by it, so the suit's stripes and
+        /// details stay (seen in spike S3); face, eyes and hair have materials of their own.
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static bool Dye(Material cloth, string suit, int look)
+        {
+            int? dye = RaceLookTable.DyeOf(suit, look);
+            if (dye == null || cloth == null)
+                return false;
+            cloth.color = ColorOf(dye.Value);
+            return true;
+        }
+
+        internal static Color ColorOf(int rgb)
+        {
+            return new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1f);
         }
 
         /// <summary>One of the suits the game itself brings, by name; null when it has none of that name.</summary>

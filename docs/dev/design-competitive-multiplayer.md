@@ -1838,12 +1838,17 @@ that lacks the DLC shows the blue one where the vintage look would show and the 
 the future look would show: on the player's own kerbals if they picked it, and on a rival's ghost
 kerbals. A look is therefore always available and always distinct, with or without DLC.
 
-- Nothing is drawn, recolored or shipped, and nothing is added to the stock suit picker: both are
+- The blue one is dyed in the player's blue, on the suit's material in memory. Stock's own is mostly
+  white from the front, so it could be taken for the white player's; dyed it reads as blue from all sides,
+  its stripes stay visible and face and hair keep their color (seen in flight, 2026-12-23). The orange one
+  needs no dye. The owner can still choose stock's untouched blue suit (card of 2026-12-23).
+- Nothing is drawn or shipped, and nothing is added to the stock suit picker: both are
   stock suits the picker already lists (`default_male_3` and `default_male_0`, and the female
   ones; KSP 1.12.5, seen on a copy without the expansions on 2026-12-23). This answers Q-20 and
   makes Q-19 moot.
 - On a kerbal outside, stock puts the suit on by its name (`ProtoCrewMember.ComboId`, read by
-  `KerbalEVA.SetDefaultTextures`).
+  `KerbalEVA.SetDefaultTextures`). Parsek dyes it right after that, in a running race only; nothing of
+  the dye is saved.
 - Inside the cockpit and on the crew portraits stock shows no such color:
   `Kerbal.SetupKerbalModel` gives every kerbal the plain texture of its suit model (decompiled,
   KSP 1.12.5), so there a replacement suit shows white for now (todo MP-OWN-CREW-SUITS). Stock's own
@@ -3516,7 +3521,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | Setup lives in Controllers (`ParsekRaceSetup`) behind an interface the UI declares; the UI does not create a save through the `RaceWorld` facade | 7.2, 15.4 |
 | The race world is reconciled at every scene load request against the loaded game's mark, not only on the way to the main menu | 7.1, 15.7 |
 | The whole-save isolation lane compares the two saves under a canonical comparison in which only listed time values may differ, each with a written reason; byte identity is proven headless (question Q-13) | 6.4, 11 |
-| Where a DLC is missing, the vintage and the future look are stock's own blue and orange base suits; Parsek ships no suit and adds none to the stock suit picker (answers Q-20, makes Q-19 moot; shown to the owner with the pictures of spike S3) | 7.4 |
+| Where a DLC is missing, the vintage and the future look are stock's own blue and orange base suits, the blue one dyed in the player's color; Parsek ships no suit and adds none to the stock suit picker (answers Q-20, makes Q-19 moot; shown to the owner with the pictures of spike S3) | 7.4 |
 | The first board of a session is compared with what the player was last told, so a first lost while the game was closed is announced once, at the next Space Center or Tracking Station; the load itself posts nothing (which changes are announced is the owner's, Q-14 and Q-16, 13.A) | 7.8 |
 | What the race content table compares: the tree nodes (id, cost, parents, any-or-all, hidden when empty), each counted part's node and, in Career with the entry purchase bypass off, its entry cost, the part upgrades a part names, the experiment values and the body science multipliers, and each counted part's gameplay values; an extra branch with no counted part and a counted part this install lacks are not differences | 7.2 |
 | The gameplay values are a fixed list (mass, cost, crew, resource capacities, engine, wing, parachute and heat shield values, torque, antenna power, generator and converter rates, heat limits, crash tolerance, drag fields, the same values in upgrades, module types); cosmetic fields never count; a variant that changes values has its own fingerprint; one more module of a kind the part has is a change, a module of a new kind is only named | 7.2 |

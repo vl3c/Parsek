@@ -1699,7 +1699,8 @@ RACE-9 hosts it). Owed: one look at the label's second line in the window.
 Every crew kerbal is put in the player's race look when a scene loads, and every later one as he joins
 the crew (`RaceLooks`, owned by the race session). Applicants, tourists and kerbals waiting for rescue
 keep their suit until they join. Nothing is kept in the save. Without the look's expansion the crew
-wears stock's blue or orange base suit (MP-RIVAL-DRESSER).
+wears stock's blue or orange base suit (MP-RIVAL-DRESSER), the blue one dyed in the player's color when
+the kerbal goes outside (`RaceSuitDyePatch`, 2026-12-23).
 
 Gates: `RaceLookDressTests`; in game `RaceLooks` `OwnCrewWearsTheLook`, passed on the PC on 2026-12-23 with and without the expansions
 (RACE-9 hosts it from now on).
@@ -1718,6 +1719,10 @@ either (vintage: orange sleeves, future: white-gray; seen 2026-12-23), so this i
 - **Without an expansion** the vintage look is stock's blue base suit and the future look stock's orange
   one (`default_<gender>_3`, `_0`). Seen on the PC on 2026-12-23 on a copy without the expansions: stock
   lists both and the base game holds their textures. No art is made, nothing ships.
+- **The blue one is dyed** in the player's blue since 2026-12-23 (branch `mp/r5-12-blue-suit`): stock's own is
+  mostly white from the front. The vintage suit itself, where Making History is installed, stays as stock
+  made it. The owner can still choose the undyed one (card of 2026-12-23): `ReplacementIsDyed` in
+  `RaceLookTable` turns it off.
 - **The dresser** builds any recorded kerbal as the look's own part where it is installed, else as the
   base part with that suit's main texture and bump map on a copy that goes with the ghost.
 
@@ -1732,7 +1737,7 @@ either (vintage: orange sleeves, future: white-gray; seen 2026-12-23), so this i
 Gates: `RaceLookTableTests`, `RaceLookDresserDecideTests`; in game `RaceLookPartsMatchStock` also holds
 the part lookup against stock's own expansion check. H15 at `total=9`
 (`EvaGhostDressedForEachLook`) passed on the PC on 2026-12-23, with and without the expansions. Owed:
-the owner's look at the blue and orange suits beside the real ones.
+the owner's look at the dyed blue suit and the orange one beside the real ones.
 
 ## MP-RACE-LOOK-TABLE, R5-07 as built: the four race looks as data [BUILT 2026-12-22, branch `mp/r5-07-look-table`; no player-visible change; final colors and stock replacement suits since 2026-12-23, see MP-RIVAL-DRESSER]
 

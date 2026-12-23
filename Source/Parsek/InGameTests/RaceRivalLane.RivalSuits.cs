@@ -78,8 +78,12 @@ namespace Parsek.InGameTests
                         string part = RaceLookDresser.DecideSubstitute(RecordedKerbals[i], look, GhostVisualBuilder.IsPartInstalled);
                         string instead = RaceLookDresser.SuitToPutOn(part, look);
                         string suit = instead ?? RaceLookTable.StockSuitFor(look, RaceLookTable.IsFemaleEvaPartName(RecordedKerbals[i]));
-                        Texture drawn = GhostMaterialDressingInGameTests.Body(state.ghost, i, GhostMaterialDressingInGameTests.PrefabBody(part))
-                            .sharedMaterials[0].mainTexture;
+                        Material body = GhostMaterialDressingInGameTests.Body(state.ghost, i, GhostMaterialDressingInGameTests.PrefabBody(part))
+                            .sharedMaterials[0];
+                        Texture drawn = body.mainTexture;
+                        int? dye = RaceLookTable.DyeOf(instead, look);
+                        InGameAssert.IsTrue(!dye.HasValue || body.color == RaceLookDresser.ColorOf(dye.Value),
+                            "Look " + look + ", recorded as " + RecordedKerbals[i] + ": must be dyed, has the color " + body.color);
                         InGameAssert.IsTrue(drawn != null && drawn == RaceLookDresser.StockSuit(suit)?.defaultSuitTexture,
                             "Look " + look + ", recorded as " + RecordedKerbals[i] + ": must wear " + suit + ", draws " + drawn?.name);
                         stoodIn += instead != null ? 1 : 0;

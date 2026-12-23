@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 
 namespace Parsek
 {
@@ -23,7 +22,7 @@ namespace Parsek
         {
             foreach (KeyValuePair<string, StandingLook> look in looks)
             {
-                styles[look.Key] = new PlaybackTrajectoryStyle(ColorOf(look.Value.Look), look.Value.DisplayName + PrefixSeparator);
+                styles[look.Key] = new PlaybackTrajectoryStyle(RaceLookDresser.ColorOf(RaceLookTable.LookAt(look.Value.Look).UiRgb), look.Value.DisplayName + PrefixSeparator);
                 suits[look.Key] = new GhostBuildOptions(new RaceLookDresser(look.Value.Look));
             }
         }
@@ -48,12 +47,6 @@ namespace Parsek
         {
             PlaybackTrajectoryStyle style = flight.Header.IsDebris ? null : StyleOf(flight);
             return style != null ? style.LabelPrefix + flight.Header.VesselName : null;
-        }
-
-        private static Color ColorOf(int look)
-        {
-            int rgb = RaceLookTable.LookAt(look).UiRgb;
-            return new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1f);
         }
     }
 }

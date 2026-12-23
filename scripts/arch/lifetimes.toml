@@ -1493,6 +1493,12 @@ reason = "the race of the loaded save, one session per scene"
 Current = "scene: attached by the race scenario's OnLoad, detached in its OnDestroy (and by the race host's correction after the load when the race is no longer active)"
 
 [[type]]
+name = "Parsek.RaceLooks"
+reason = "the one that dresses the crew now, for the suit patch"
+[type.fields]
+Active = "scene: set by Start, cleared by Stop, both by the session's attach and detach"
+
+[[type]]
 name = "Parsek.FactCapture"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); the race host sets it for the loaded save after every load"

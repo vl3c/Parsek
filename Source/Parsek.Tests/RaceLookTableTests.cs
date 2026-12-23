@@ -76,6 +76,29 @@ namespace Parsek.Tests
             Assert.Equal(femaleInstead, RaceLookTable.ReplacementSuitFor(look, true));
         }
 
+        /// <summary>Only the suit that stands in for the vintage one is dyed, and only on kerbals of that look.</summary>
+        [Fact]
+        public void OnlyTheBlueStandIn_IsDyed()
+        {
+            var dyed = new List<string>();
+            for (int look = 0; look < RaceLookTable.LookCount; look++)
+                for (int worn = 0; worn < RaceLookTable.LookCount; worn++)
+                    foreach (bool female in new[] { false, true })
+                        foreach (string suit in new[] { RaceLookTable.StockSuitFor(worn, female), RaceLookTable.ReplacementSuitFor(worn, female) })
+                        {
+                            int? dye = RaceLookTable.DyeOf(suit, look);
+                            if (dye != null)
+                                dyed.Add(look + " " + suit + " " + dye.Value.ToString("X6"));
+                        }
+            Assert.Equal(new[] { "2 default_male_3 3FA9F5", "2 default_female_3 3FA9F5" }, dyed);
+        }
+
+        [Fact]
+        public void TheStockMethodThatPutsASuitOn_IsThere()
+        {
+            Assert.NotNull(Parsek.Patches.RaceSuitDyePatch.TargetMethod());
+        }
+
         /// <summary>Each color is read on the black of the map (contrast 4.5 or more), and no two are of
         /// one hue; white has none.</summary>
         [Fact]

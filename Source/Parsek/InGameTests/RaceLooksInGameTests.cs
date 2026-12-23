@@ -1,4 +1,6 @@
 using System.Collections.Generic;
+using HarmonyLib;
+using UnityEngine;
 
 namespace Parsek.InGameTests
 {
@@ -32,7 +34,7 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "RaceLooks", Scene = GameScenes.SPACECENTER,
-            Description = "R5-11: for each race look the whole crew wears it after a dress pass and again after a save and load of the kerbal, a second pass changes nobody, another suit is replaced, a new crew kerbal and a hired applicant are dressed as they join, applicants and tourists are not, and a stopped dresser dresses nobody")]
+            Description = "R5-11: for each race look the whole crew wears it after a dress pass and again after a save and load of the kerbal, a second pass changes nobody, another suit is replaced, a new crew kerbal and a hired applicant are dressed as they join, applicants and tourists are not, and a stopped dresser dresses nobody; the suit that stands in for a missing expansion's is dyed when stock puts it on a kerbal going outside, and no other")]
         public void OwnCrewWearsTheLook()
         {
             KerbalRoster roster = HighLogic.CurrentGame.CrewRoster;
@@ -45,7 +47,7 @@ namespace Parsek.InGameTests
             for (int i = 0; i < roster.Count; i++)
                 before.Add(new KeyValuePair<ProtoCrewMember, Worn>(roster[i], Worn.Of(roster[i])));
             var added = new List<ProtoCrewMember>();
-            int looks = 0, dressed = 0, joined = 0;
+            int looks = 0, dressed = 0, joined = 0, dyed = 0;
             using (SuppressionGuard.Crew())
             try
             {
@@ -78,6 +80,7 @@ namespace Parsek.InGameTests
                         AssertWears(crew, look, "a kerbal given another suit");
                         AssertWears(applicant, look, "a kerbal given a texture");
                         AssertSurvivesSave(crew, look);
+                        dyed += AssertDyedOutside(crew, look, true);
                     }
                     finally
                     {
@@ -88,6 +91,7 @@ namespace Parsek.InGameTests
                     Worn fresh = Worn.Of(later);
                     later.type = ProtoCrewMember.KerbalType.Crew;
                     InGameAssert.AreEqual(fresh, Worn.Of(later), $"look {look}: a stopped dresser must dress nobody");
+                    AssertDyedOutside(added[0], look, false);
                     looks++;
                 }
             }
@@ -99,7 +103,7 @@ namespace Parsek.InGameTests
                     pair.Value.PutBack(pair.Key);
                 race?.Looks.Start();
             }
-            ParsekLog.Info("InGameTest", $"RaceLooks: looks={looks} crewDressed={dressed} joined={joined} raceLook={race?.Look ?? -1}");
+            ParsekLog.Info("InGameTest", $"RaceLooks: looks={looks} crewDressed={dressed} joined={joined} dyed={dyed} raceLook={race?.Look ?? -1}");
         }
 
         private static ProtoCrewMember Add(KerbalRoster roster, List<ProtoCrewMember> added, ProtoCrewMember.KerbalType type)
@@ -135,6 +139,49 @@ namespace Parsek.InGameTests
             InGameAssert.IsNotNull(RaceLookDresser.StockSuit(expected), $"look {look}: stock has no suit '{expected}'");
             InGameAssert.AreEqual(RaceLookTable.EvaPartFor(installed ? look : 0, female), kerbal.GetKerbalEVAPartName(),
                 $"look {look}, {what} ({kerbal.name}): the part stock sends outside");
+        }
+
+        /// <summary>
+        /// Lets stock put the kerbal's suit on copies of a kerbal part's materials, as it does when he goes outside,
+        /// in the look's own suit and in the one that stands in for it on an install without the expansion.
+        /// </summary>
+        private static int AssertDyedOutside(ProtoCrewMember kerbal, int look, bool dressing)
+        {
+            bool female = kerbal.gender == ProtoCrewMember.Gender.Female;
+            KerbalEVA prefab = PartLoader.getPartInfoByName(RaceLookTable.BasePartFor(RaceSuitStyle.Base, female)).partPrefab
+                .FindModuleImplementing<KerbalEVA>();
+            string worn = kerbal.ComboId;
+            int dyed = 0;
+            foreach (string suit in new[] { RaceLookTable.StockSuitFor(look, female), RaceLookTable.ReplacementSuitFor(look, female) })
+            {
+                if (suit == null || RaceLookDresser.StockSuit(suit) == null)
+                    continue;
+                var cloth = new[] { new Material(prefab.helmetMesh.sharedMaterial), new Material(prefab.bodyMesh.sharedMaterial),
+                    new Material(prefab.neckringMesh.sharedMaterial) };
+                Color[] before = System.Array.ConvertAll(cloth, m => m.color);
+                try
+                {
+                    kerbal.ComboId = suit;
+                    AccessTools.Method(typeof(KerbalEVA), "SetDefaultTextures")
+                        .Invoke(prefab, new object[] { kerbal, cloth[0], cloth[1], cloth[2] });
+                    int? dye = dressing ? RaceLookTable.DyeOf(suit, look) : null;
+                    for (int i = 0; i < cloth.Length; i++)
+                    {
+                        InGameAssert.IsTrue(cloth[i].mainTexture == RaceLookDresser.StockSuit(suit).defaultSuitTexture,
+                            $"look {look} suit {suit}: stock put another texture on material {i}");
+                        InGameAssert.IsTrue(cloth[i].color == (dye.HasValue ? RaceLookDresser.ColorOf(dye.Value) : before[i]),
+                            $"look {look} suit {suit} dressing={dressing}: material {i} has the color {cloth[i].color}");
+                        dyed += dye.HasValue ? 1 : 0;
+                    }
+                }
+                finally
+                {
+                    kerbal.ComboId = worn;
+                    foreach (Material m in cloth)
+                        Object.Destroy(m);
+                }
+            }
+            return dyed;
         }
 
         /// <summary>A kerbal in the look saves and loads as one, so the next load changes nobody.</summary>

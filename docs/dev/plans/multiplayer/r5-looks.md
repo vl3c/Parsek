@@ -628,9 +628,15 @@ Lands only with R3W-26 (watching a live rival ghost).
   too, and those are the vintage and the future look there. `RaceLookTable.ReplacementSuitFor`
   names them; R5-08 puts them on ghosts and R5-11 on the player's own kerbals, by `ComboId`. No file
   ships, no texture is made, nothing is added to the stock picker. Landed in R5-08's pull request.
-- **Owed:** the owner's look at the pictures (S3). The orange one is a close match. The blue one is
-  clearly blue from behind and mostly white from the front; if that is not enough, a recolor in memory
-  takes its place behind the same name.
+- **The blue one is dyed** (2026-12-23). Undyed it is clearly blue from behind and mostly white from the
+  front. `RaceLookTable.DyeOf(suit, look)` gives the player's color for the stand-in of the vintage suit
+  and nothing for every other suit; `RaceLookDresser.Dye` sets it as the color of the suit's material, on
+  a rival's ghost right after the textures, and on own kerbals outside through
+  `Patches/RaceSuitDyePatch.cs`, after stock's `KerbalEVA.SetDefaultTextures` (only while a race's
+  `RaceLooks` is started). Seen on the PC (S3's second photo flight): blue from the front and the back, the
+  stripes, belt and chest details visible, face, hair and backpack in their own color; the helmet ring is
+  dyed with the suit. The lighter 8CC8FF was paler and lost its blue in the shade.
+- **Owed:** the owner's answer on the card (dyed, or stock's own striped suit).
 
 ### R5-13 A harness lane pins the `RaceLooks` category
 

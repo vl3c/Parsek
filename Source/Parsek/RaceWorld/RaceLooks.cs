@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using UnityEngine;
 
 namespace Parsek
 {
@@ -12,6 +13,9 @@ namespace Parsek
     internal sealed class RaceLooks
     {
         private const string Tag = "RaceLooks";
+
+        /// <summary>The one that dresses the crew now; null outside a running race.</summary>
+        internal static RaceLooks Active { get; private set; }
 
         private readonly int look;
         private bool listening;
@@ -31,6 +35,7 @@ namespace Parsek
             if (crew == null)
                 return;
             listening = true;
+            Active = this;
             Listen(true);
             DressCrew(crew);
         }
@@ -40,6 +45,8 @@ namespace Parsek
             if (!listening)
                 return;
             listening = false;
+            if (Active == this)
+                Active = null;
             Listen(false);
         }
 
@@ -56,6 +63,22 @@ namespace Parsek
             }
             ParsekLog.Info(Tag, "Dress pass: look=" + look + " dressed=" + dressed + " kept=" + kept);
             return dressed;
+        }
+
+        /// <summary>
+        /// Dyes the suit stock has just put on a kerbal going outside, on the kerbal's own copies of the materials.
+        /// Nothing of it is saved: the suit is put on anew each time.
+        /// </summary>
+        internal void DyeOutside(ProtoCrewMember kerbal, params Material[] suit)
+        {
+            if (!RaceLookDress.IsDressed(kerbal.type))
+                return;
+            int dyed = 0;
+            foreach (Material cloth in suit)
+                if (RaceLookDresser.Dye(cloth, kerbal.ComboId, look))
+                    dyed++;
+            if (dyed > 0)
+                ParsekLog.Verbose(Tag, "Dyed " + kerbal.name + " look=" + look + " suit=" + kerbal.ComboId + " materials=" + dyed);
         }
 
         internal static ProtoCrewMember.KerbalSuit StockSuitOf(RaceSuitStyle style)
