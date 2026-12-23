@@ -722,7 +722,7 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
 | Race rules (after R1-03; R5-10 merges in R5-11's pull request) | R5-07 -> R5-10 | `RaceCore/RaceLookTable.cs`, `RaceCore/RaceLookDress.cs` |
 | Race runtime | R5-08, then R5-11 (after R1-03, R1-08, R1-09) and R5-09 | `RaceWorld/RaceLookDresser.cs`, `RaceWorld/RaceLooks.cs`, R3W-09's `ParsekFlightRivalLane.cs`, R3W-20's `ParsekTrackingStationRivalLane.cs`, R3W-15's rival style source |
 
-- R5-01, R5-07 (once R1-03 is in) and R5-12's art work can
+- R5-01 and R5-07 (once R1-03 is in) can
   run at the same time. R5-03 can be built beside R5-02 once R5-01 is in (different files),
   but lands after P2c-04 and P2a-02.
 - **Hot files.** `GhostVisualBuilder.cs` (R5-01, R5-02; also any ghost-visual fix in
@@ -755,7 +755,7 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
 - **In-game, two race categories, one scene each (OV-09):** `RaceLooksFlight` (FLIGHT):
   R5-09 skips with a stated reason unless the save is a race save with the rival fixture.
   `RaceLooks` (SPACECENTER): R5-11 and R5-14 cells skip unless the save is a race save;
-  R5-12's `ReplacementSetsResolve` runs in any save. The single-player halves (R5-11's log
+  The single-player halves (R5-11's log
   contract, R5-14's `SuitChoiceFreeInSinglePlayer`) run on T-44's RACE-20, which runs a
   `RaceLooks` step in a single-player save and so pins `RaceLooks` beside RACE-9; a new
   `RaceLooks` cell re-pins both.
@@ -766,7 +766,7 @@ Added 2026-11-15: the race suit is locked (owner, 2026-11-15).
   built:` regex, the map lanes behind P3).
 - **What needs the owner's PC:** the lane flights above and spike S3. Nothing in R5 is on the
   owner list (test-and-harness section 1): the no-DLC case is forced by a test dresser that
-  reports the part absent, and the zip is checked by the zip-listing cell (R5-12).
+  reports the part absent.
 
 ## 7. Gates and registrations
 

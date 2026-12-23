@@ -1400,8 +1400,8 @@ DO / SEE: each player's kerbals wear their look's suit at the Space Center and o
 rival's EVA ghost wears the rival's look even without Making History; the stock suit picker is
 blocked in a race save and free in a single-player one.
 
-Exit proof: `RaceLooks` on RACE-9, including `SuitChoiceBlockedInRaceSave` and
-`ReplacementSetsResolve` (R5-11, R5-14, R5-12); `RaceLooksFlight` `RivalEvaGhostInRivalLook` on
+Exit proof: `RaceLooks` on RACE-9, including `SuitChoiceBlockedInRaceSave`
+(R5-11, R5-14); `RaceLooksFlight` `RivalEvaGhostInRivalLook` on
 RACE-10 (R5-09); the `GhostVisuals` cells on H15 (R5-02, R5-08); `RaceLookDresserDecideTests`
 and `RaceLookDressTests`; R5-12's zip-listing cell; the single-player halves on RACE-20
 (R5-11's log contract, R5-14's `SuitChoiceFreeInSinglePlayer`).
