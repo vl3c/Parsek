@@ -90,6 +90,8 @@ Not released yet.
   below leaves, instead of missing from the start. (B9-SHROUD-RECORDED-AS-THROWN)
 - **DMagic Orbital Science parts unfold, turn and glow on replays;** drills, lasers and sample bays
   play, and Universal Storage bays open and close with their instrument. (DMAGIC-SCIENCE-REPLAY)
+- **Infernal Robotics Next hinges, rotators and pistons move on replays,** and so does everything
+  attached to them. (INFERNAL-ROBOTICS-REPLAY)
 - **Kerbal Planetary Base Systems bases replay as you built them:** modules fold out and light up,
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
 - **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of

@@ -1377,6 +1377,17 @@ namespace Parsek
                 return TryClassifyWheelRoboticPositionFromFieldValues(
                     fields, moduleName, out positionValue, out deadband, out sourceField);
 
+            if (InfernalRoboticsServo.IsServoModuleName(moduleName))
+            {
+                // Its fields are read together or not at all: no single one of them is a pose.
+                bool read = InfernalRoboticsServo.TryReadLive(fields, out InfernalRoboticsServoState ir);
+                positionValue = read ? ir.JointValue : 0f;
+                deadband = read && !ir.isRotational
+                    ? roboticLinearDeadbandMeters : roboticAngularDeadbandDegrees;
+                sourceField = read ? InfernalRoboticsServo.JointValueSource : null;
+                return read;
+            }
+
             ResolveRoboticFieldPlan(moduleName, out deadband, out string[] scalarFieldNames);
 
             if (TryClassifyLiveServoAngleFromFieldValues(
