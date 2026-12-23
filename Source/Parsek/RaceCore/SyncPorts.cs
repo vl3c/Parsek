@@ -49,10 +49,12 @@ namespace Parsek
         /// </summary>
         internal ulong? LoadedContent;
         /// <summary>
-        /// The save was loaded with a mission that is flown or waits for its merge. Once it is discarded the
-        /// content is the same again, and yet the player has done something.
+        /// The save was loaded with a mission that is flown or waits for its merge, and it has not ended yet. When
+        /// the player discards it the content is the same again, and yet he has done something.
         /// </summary>
         internal bool LoadedPending;
+        /// <summary><see cref="IPublicStateSource.DiscardsByPlayer"/> as the save was loaded.</summary>
+        internal int LoadedDiscards;
     }
 
     /// <summary>What one session of the exchange starts from.</summary>

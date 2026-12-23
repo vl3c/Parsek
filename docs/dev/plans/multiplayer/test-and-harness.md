@@ -774,11 +774,13 @@ Dropped: replaced by R1-06 (OV-11).
     with that call, names the rule and lists the last steps, deliveries and log lines; the same call fails the
     same way. Four shapes: `Race` (two to four PCs, late joiners, all that games and sync programs do), `Meddled`
     (a person edits, renames and deletes, own files are damaged, and in the end it is all put back),
-    `TwoPcsOneSeat` and `LostDirectory`. Sixty runs of each are committed; 1 to 2500 of each were looked at once, the last time with R3E-17.
+    `TwoPcsOneSeat` and `LostDirectory`. Sixty runs of each are committed; 1 to 2500 of each were looked at once with R3E-17, then 1 to 6000
+    of `Meddled` and 1 to 1000 of the others when `vanished` was put right.
   - **The rules, after every frame:** `order` (no standing in its writer's folder before its files), `turn`
     (they go out in the order of their numbers), `bytes`, `overwritten`, `number` and `chain` (own numbers go up by one, none twice), `taken`
     (none that the folder in reach already has), `whole`, `own-files`, `stamp`,
-    `vanished` (a flight leaves only when its player took it back; compared with the last standing said, also when its file is lost), `look`
+    `vanished` (a flight leaves only when its player took it back; compared with the last own standing that went out, also when its file is
+    lost: one that never did showed no rival its flights, seed 5423 of `Meddled`), `look`
     (a look at an older save changes no flight), `invented`, `incomplete` and `back` (what
     is taken of a rival), `log` (at most 12 lines a scene, 4 a doing in it and 3 a standing, a warning once a game), `error`,
     `ends`; and at rest `agree` (each PC goes by the newest standing of each rival, which says what his save says,

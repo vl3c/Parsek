@@ -23,6 +23,7 @@ RecordingStore.ghostHiddenRuleInstalled write-once marker of the type initialise
 RecordingStore.launchIdentityRulesInstalled write-once marker of the type initialiser that installs the VesselLaunchIdentity rules, not save state
 RecordingStore.SaveGameForTesting test seam
 RecordingStore.StateVersion monotonic change counter; readers compare it for change, so it never goes back
+PendingTreeSlot.discardsByPlayer monotonic change counter; the race exchange compares it with what it was at the load, so it never goes back
 RecordingStore.SuppressLogging test logging switch
 GameStateStore.SuppressLogging test logging switch
 GameStateRecorder.BypassEntryPurchaseAfterResearchProviderForTesting test seam

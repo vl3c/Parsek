@@ -64,6 +64,8 @@ namespace Parsek.Tests.Generators
         internal int Booked;
         /// <summary>A mission is flown, or waits for its merge.</summary>
         internal bool Pending;
+        /// <summary>How many of them the player threw away.</summary>
+        internal int Discards;
         /// <summary>How many calls of <see cref="Prepare"/> a snapshot needs before it, and how many it had.</summary>
         internal int PrepareSteps, Prepared;
         internal int PrepareMs;
@@ -85,6 +87,11 @@ namespace Parsek.Tests.Generators
         public bool HasPendingFlight()
         {
             return Pending;
+        }
+
+        public int DiscardsByPlayer()
+        {
+            return Discards;
         }
 
         public bool Prepare()

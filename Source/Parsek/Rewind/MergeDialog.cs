@@ -778,6 +778,8 @@ namespace Parsek
                             $"newTargetPid={target.persistentId}");
                     }
                     ClearPendingFlag("pre-switch-dialog discard button");
+                    // Not in the action: the switch also runs it by itself for an unchanged segment.
+                    PendingTreeSlot.NoteDiscardByPlayer();
                     try
                     {
                         discardAction.Invoke();

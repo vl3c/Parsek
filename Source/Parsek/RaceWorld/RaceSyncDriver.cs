@@ -151,7 +151,7 @@ namespace Parsek
             // These two end in a run, which reads the newest state.
             if (preparing || derive != null || IsAsking)
                 return;
-            // A discarded mission can leave the content as it was.
+            // The end of a mission can leave the content as it was, and it frees what waited for it.
             if (ports.Own.ChangeToken() != sharedToken || sharedPending && !ports.Own.HasPendingFlight())
                 BeginRun();
             else if (!inputs.InFlight && !HasWork && IsPast(lastPoll, PollEvery))

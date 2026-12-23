@@ -2224,8 +2224,10 @@ Decided in it:
   made of the content of the loaded save (`IPublicStateSource.ChangeToken`: the flights that count with their
   ends, and the ledger rows). While that is the same, a standing with other flights than the last one, all of
   them shared before, is held (`[RaceSync] not shared: reason=withdrawal`): a look takes nothing back and puts nothing back. Only
-  loading a save sets the number anew, never a scene change. The end of a mission that the save was loaded with is
-  a doing also when it is discarded, which leaves the number as it was.
+  loading a save sets the number anew, never a scene change. A mission that the save was loaded with
+  is a doing also when the player discards it, which leaves the number as it was (`PendingTreeSlot.DiscardsByPlayer` counts
+  his discards and reverts). When Parsek drops it by itself, an unchanged visit or a craft idle on the pad, it is still a look;
+  before, a look at a quicksave made beside a station took every later flight out of the race.
   A flight taken back in the newest save is shared at once; before, it waited for the next new flight.
 - **While the file of the newest own standing does not read and rivals can have it, nothing is shared that could
   take a flight from them** (`own-newest:<file>`): not in a save that is as it was loaded, nor while a mission cannot be
@@ -2253,7 +2255,8 @@ status text, the last sync's time, which is in `local.cfg` as `lastSyncRealTime`
 first race lane (that the handlers run in this order in the game, and what a frame of a flight costs there).
 
 Gates: `RaceSyncTickTests`, `RaceSyncCopyOutTests`, `RaceExportSourceTests` (the token, the parts, the kept flight, a
-flight discarded in its quicksave), `RaceSyncSimulatorTests` (rules `look` and `vanished`).
+flight discarded in its quicksave, twelve ends of a loaded mission by the player and by Parsek, and where his discards are
+counted), `RaceSyncSimulatorTests` (rules `look` and `vanished`).
 
 ## MP-COPY-OUT: a player's standings go to the shared folder [BUILT 2026-12-23, branch `mp/r3e-16-copy-out`; multiplayer R3E-16, design 6.3, 7.5, 15.3, 15.9; no player-visible change: only a race save with a shared folder set touches one]
 

@@ -83,6 +83,7 @@ namespace Parsek
             if (switchSegmentDisposition
                 != RecordingStore.SwitchSegmentDiscardDisposition.NoActiveSession)
             {
+                PendingTreeSlot.NoteDiscardByPlayer();
                 ParsekLog.Info("MergeDialog",
                     $"MergeDiscard: scoped switch-segment discard succeeded " +
                     $"disposition={switchSegmentDisposition} reason={switchSegmentReason}");
@@ -122,6 +123,7 @@ namespace Parsek
             // in KSP and patching is deferred. Discard must now rebuild from the committed
             // ledger immediately after the pending tree is removed.
             ParsekScenario.DiscardPendingTreeAndRecalculate("merge dialog discard");
+            PendingTreeSlot.NoteDiscardByPlayer();
             if (refreshSerializedPendingMarker)
             {
                 TreeDiscardService.RefreshSaveAndQuicksaveAfterDiscard(
@@ -552,6 +554,7 @@ namespace Parsek
         internal static void EndDiscardedReFlySession(
             ParsekScenario scenario, string sessionId, string gateCallSite)
         {
+            PendingTreeSlot.NoteDiscardByPlayer();
             int pendingScienceCleared = GameStateRecorder.PendingScienceSubjects.Count;
             GameStateRecorder.PendingScienceSubjects.Clear();
             ParsekLog.Verbose("ReFlySession",

@@ -1893,8 +1893,9 @@ flight that was merged and is not superseded, retired or discarded. So:
   and are not those of the newest standing: one is missing or ends sooner, or one is back that the player
   took back since. So whoever plays on from an older save, and then looks into the one he left, brings
   nothing back with that. A mission that is in the air in the loaded save is
-  nothing new until it is merged or discarded; discarding it counts, although it leaves the save as it was
-  loaded. One that is begun there and discarded changes nothing. What is taken back in the newest save is shared at once. Walking from building to building, into the Tracking
+  nothing new until the player merges or discards it; discarding it counts, although it leaves the save as it was
+  loaded, and so does a revert. When Parsek drops it without asking, because nothing had changed (a visit to a vessel, a craft left on
+  the pad), that is still only a look. One that is begun there and discarded changes nothing. What is taken back in the newest save is shared at once. Walking from building to building, into the Tracking
   Station and back is nothing new, although the game loads its data again each time. Looking into an
   old save and going back to the newest one leaves the race untouched. A save with a flight that was never
   shared is always shared: the player had played on in it, and the game ended before it could be. A date that comes back that

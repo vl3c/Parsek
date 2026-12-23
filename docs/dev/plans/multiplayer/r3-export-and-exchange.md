@@ -1337,9 +1337,37 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     `OnSessionStart` after a load of kind `Cold` or `QuickloadFlight` (`ParsekScenario.LoadedAs`), before the
     folder is asked, so what the player does until it answers is a doing. It is dropped when the token
     differs and no mission is flown or waits for its merge: those take their flights out of ERS, which is no doing yet.
-    A mission that the save was loaded WITH (`LoadedPending`: a quicksave in flight) drops it too when it is no longer pending,
-    because a discard gives the token of the load again; the driver's look sees that end as well as the token. A
-    mission begun after the load and discarded drops nothing. While an open Re-Fly holds everything the base is left alone.
+    A mission that the save was loaded WITH (`LoadedPending`: a quicksave in flight) drops it too when the player discards
+    it, although a discard gives the token of the load again; the driver's look sees the end of a mission as well as the
+    token. A mission begun after the load and discarded drops nothing. While an open Re-Fly holds everything the base is left alone.
+  - **Which end of a mission is a doing** (review finding: a quicksave beside a station, loaded to look, and Parsek's own
+    drop of the unchanged visit withdrew every later flight). `PendingTreeSlot.DiscardsByPlayer` is a count, raised where the
+    player's choice runs and nowhere else, never reset and never logged; `IPublicStateSource.DiscardsByPlayer()` hands it out,
+    and the base falls only when it moved since the load while `LoadedPending` stands. The end of that mission clears `LoadedPending`
+    whatever ended it. Counted (5 calls, pinned by `RaceExportSourceTests.ThePlayersDiscards_AreCountedWhereHeChooses_AndNowhereElse`):
+    - the merge dialog's Discard, before and after a scene change (`MergeDiscardRanToCompletion`): the whole mission, or the segment
+      since a switch;
+    - the end of a Re-Fly without a merge (`EndDiscardedReFlySession`): that Discard, the Esc menu's Discard Re-Fly, a rewind out of it;
+    - a stock revert (`UnstashPendingTreeOnRevert`), also with an empty slot, as the scene exit can have dropped the mission before;
+    - the Discard button of the dialog beside a switch (`ShowPreSwitchDecisionDialog`), in the button and not in its action.
+
+    Not counted, because Parsek decides or nothing ends:
+    - the scene exit's three (`SceneExitInterceptor`: an unchanged segment after Fly or Switch-To, on its own or in a copy of a
+      committed mission; an unchanged visit to a mission; idle on the pad), and the switch in flight that runs the
+      dialog's actions without asking (`TryAutoResolvePreSwitch`);
+    - idle on the pad found by `OnLoad` (after a scene exit, and on a cold load outside a flight), and the pad failure or idle craft
+      that `ShowPostDestructionTreeMergeDialog` drops;
+    - the copy of a committed mission that a fresh rollout refuses (`DisposeFreshRolloutRefusedPendingTree`); a recorder that
+      does not start; `ResetFlightReadyState`; `DiscardActiveTreeForSuppressedSceneExit`, which clears up after a Re-Fly that
+      was counted at its end or a rewind;
+    - what a load does (`DiscardStashedOnQuickload`, `DiscardStalePendingState`, the declined discarded trees, quit without
+      saving, `ResetSaveScopedStateForLoad`): the load takes the base anew;
+    - the hand-overs from the slot to a flight and back, and every commit, which moves the token;
+    - the start of a Re-Fly and its Retry, as the end of the Re-Fly decides; the test command `DiscardTree`: a lane presses the dialog.
+
+    Left open: an unchanged visit that a switch in flight drops, with the next mission begun before the game looks again (a
+    second), is not seen to end; if the player then discards that next mission, it counts as the loaded one. After the
+    dialog's Discard of a segment, an empty rest of its mission stays in the slot until the next load commits it, so the base falls then.
   - **What is held while the base stands** (`withdrawal`): any difference to the newest standing in the flights or
     their ends, when every flight of the next one was already out. So not only a standing that says less: after
     playing on from an older save, a look at the save that was left does not put its flights back. A new name or a clock

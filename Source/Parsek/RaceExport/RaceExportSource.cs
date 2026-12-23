@@ -179,6 +179,11 @@ namespace Parsek
             return EffectiveState.TreesAwaitingMerge(flownTree()).Count > 0;
         }
 
+        public int DiscardsByPlayer()
+        {
+            return EffectiveState.DiscardsByPlayer;
+        }
+
         // The lists the last token was made of: both are the same ones for as long as nothing in them changed.
         private IReadOnlyList<Recording> tokenFlights;
         private IReadOnlyList<GameAction> tokenActions;

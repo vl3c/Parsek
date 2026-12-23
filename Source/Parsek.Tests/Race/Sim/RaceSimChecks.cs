@@ -304,10 +304,10 @@ namespace Parsek.Tests.Race.Sim
                     + r.HighestThere.ToString(CultureInfo.InvariantCulture));
             if (s.ExportedRealTime > m.Clock.UtcNow)
                 throw new SimFailure("stamp", name + " is dated ahead of its own clock");
-            Standing said = r.Own.Values.LastOrDefault().Value;
-            if (said != null)
+            Standing said = r.Own.Values.LastOrDefault().Value, sent = NewestSent(r);
+            if (sent != null)
             {
-                foreach (StandingRecording was in said.Recordings)
+                foreach (StandingRecording was in sent.Recordings)
                 {
                     if (!s.Recordings.Exists(x => x.Id == was.Id) && !m.TakenBack.Contains(was.Id))
                         throw new SimFailure("vanished", was.Id + " is not in " + name + ", and its player never took it back");
@@ -327,6 +327,16 @@ namespace Parsek.Tests.Race.Sim
             r.Own.Add(seq, new KeyValuePair<byte[], Standing>(bytes, s));
             r.MayWrite += LinesPerStanding;
             written.Add(KeyOf(s));
+        }
+
+        /// <summary>
+        /// The newest of its own standings that a PC of its player put into the shared folder; null with none. A
+        /// damaged own one that never got there showed no rival its flights, and the game cannot know them either.
+        /// </summary>
+        private Standing NewestSent(Record r)
+        {
+            string shared = RacePaths.SharedStandings(r.Machine.PlayerId) + "/";
+            return r.Own.LastOrDefault(own => records.Exists(o => o.Sent.Contains(shared + RaceFileNames.Standing(own.Key)))).Value.Value;
         }
 
         private static string FlightsOf(Standing s)
