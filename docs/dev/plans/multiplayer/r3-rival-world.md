@@ -1539,6 +1539,14 @@ Tracking Station and as ghosts nearby, without the Watch camera.
 - **Size:** M. **Depends on:** R3W-18, R3W-20 (the TS cells), R3W-24. **PC:** yes.
 - **Risk:** medium; stock progress events can lag a frame, so each test waits a fixed
   settle window and says so.
+- **As built** (branch `mp/r3w-29-save-isolation`): category `RaceRivalIsolation` with `RivalSoiCrossingChangesNothing`,
+  `RivalLandingChangesNothing` (both also ask at every date that the map vessel is no node of the network) and
+  `FrozenRaceShowsRivals`. The others are not written twice; the cells that hold them already:
+  - `RivalFlagIsNotAVessel` is in `RaceRivalLane` (R3W-24);
+  - no working collider under a rival's ghost: `RaceRivalLane.RivalFlightPlaysAsGhost`;
+  - not in the save: `RaceRivalLane.RivalMapVesselIsGuarded`, and in the Tracking Station
+    `RaceRivalLaneTrackingStation.TrackingStationListsARival`, so there is no `RaceRivalIsolationTrackingStation`;
+  - the icon sits on its pose: `RaceRivalLane.LandedMapVesselIsInert` and the two leftover cells.
 
 ### R3W-31 Whole-save harness lane
 
