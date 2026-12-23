@@ -2936,12 +2936,12 @@
   },
   "RaceSitesInGame": {
    "levels": {
-    "INFO": 16
+    "INFO": 17
    },
    "modules": {
-    "InGameTests": 16
+    "InGameTests": 17
    },
-   "sites": 16
+   "sites": 17
   },
   "RaceSync": {
    "levels": {
