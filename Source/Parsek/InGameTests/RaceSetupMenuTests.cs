@@ -427,6 +427,15 @@ namespace Parsek.InGameTests
                 .FirstOrDefault(p => p.dialogToDisplay != null && p.dialogToDisplay.name == name);
         }
 
+        /// <summary>Every window of ours that stands, also a hidden one, and one stock never finished and so never named.</summary>
+        private static string OurWindows()
+        {
+            return string.Join(", ", PopupDialogController.PopupDialogCanvas.GetComponentsInChildren<PopupDialog>(true)
+                .Where(p => p != PopupDialogController.PopupDialogBase && (p.dialogToDisplay == null
+                    || p.dialogToDisplay.name.StartsWith(RaceSetupDialog.NamePrefix, StringComparison.Ordinal)))
+                .Select(p => p.gameObject.name).ToArray());
+        }
+
         private static bool Holds(string id)
         {
             return InputLockManager.GetControlLock(id) != ControlTypes.None;
@@ -478,6 +487,7 @@ namespace Parsek.InGameTests
         {
             InGameAssert.AreEqual(RaceSetupPage.Closed, Ours.Dialog.Page, "after " + way);
             InGameAssert.IsFalse(Holds(RaceSetupDialog.LockId) || Holds(StockLock), "a lock is left after " + way);
+            InGameAssert.AreEqual("", OurWindows(), "a window is left after " + way);
             InGameAssert.AreEqual(lockBefore, Locks(), "locks after " + way + ": " + Locks() + ", before Start New: " + lockBefore
                 + ", with stock's own: " + string.Join(", ", InputLockManager.lockStack.Keys.ToArray()));
             // Without the focus stock itself keeps the whole menu locked.

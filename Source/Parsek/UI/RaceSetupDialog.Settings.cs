@@ -138,12 +138,11 @@ namespace Parsek
         /// <summary>Stock's confirmation dialog in the page's place; anything but yes comes back to the page.</summary>
         private void AskToMove()
         {
-            var centre = new Vector2(0.5f, 0.5f);
-            PopupDialog question = PopupDialog.SpawnPopupDialog(centre, centre,
+            PopupDialog question = SpawnWhole(
                 new MultiOptionDialog(MoveName, RaceSettingsText.MoveWarning, "Move the game to this folder?", null,
                     new DialogGUIButton("Move it", () => SaveFolder(true), true),
                     new DialogGUIButton(CancelText, () => ShowOrStock(null), true)),
-                false, null);
+                null, null);
             PopupDialog page = Popup;
             Popup = question;
             Dismiss(page);

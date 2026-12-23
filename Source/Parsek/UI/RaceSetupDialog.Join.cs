@@ -123,14 +123,12 @@ namespace Parsek
                 ShowOrStock(Popup);
                 return;
             }
-            PopupDialog question = null;
-            var centre = new Vector2(0.5f, 0.5f);
-            question = PopupDialog.SpawnPopupDialog(centre, centre,
+            PopupDialog question = SpawnWhole(
                 new MultiOptionDialog(StartOverName, RaceJoinForm.StartOverWarning(player),
                     "Start over as " + RaceText.CleanName(player.DisplayName) + "?", null,
                     new DialogGUIButton("Start over", () => JoinNow(join.StartOverRequest(player)), true),
                     new DialogGUIButton(CancelText, () => ShowOrStock(null), true)),
-                false, null);
+                null, null);
             PopupDialog page = Popup;
             Popup = question;
             Dismiss(page);

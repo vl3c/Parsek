@@ -283,23 +283,42 @@ namespace Parsek
             // above its last row, so the buttons stay on the bottom edge as in stock's window.
             parts.Insert(parts.Count - 1, new DialogGUIFlexibleSpace());
             var page = new DialogGUIVerticalLayout(-1f, height, 4f, new RectOffset(), TextAnchor.UpperLeft, parts.ToArray());
-            var centre = new Vector2(0.5f, 0.5f);
             var dialog = new MultiOptionDialog(NamePrefix + Page, "", title, art.Skin, new Rect(0.5f, 0.5f, Width, 100f), page);
             if (Busy)
                 dialog.OnUpdate = Search;
-            PopupDialog window;
+            return SpawnWhole(dialog, art.Skin, Finish);
+        }
+
+        /// <summary>
+        /// A window of stock's, or none. Decompiled KSP 1.12.5: <c>SpawnPopupDialog</c> puts the new window
+        /// on its canvas, builds the parts, and names it only then, so one that failed is found by no name
+        /// and <c>PopupDialog.DismissPopup</c> leaves it standing. It is the one that was not there before.
+        /// <paramref name="finish"/> may be null.
+        /// </summary>
+        private static PopupDialog SpawnWhole(MultiOptionDialog dialog, UISkinDef skin, Action<PopupDialog> finish)
+        {
+            Transform canvas = PopupDialogController.PopupDialogCanvas;
+            PopupDialog[] before = canvas.GetComponentsInChildren<PopupDialog>(true);
+            var centre = new Vector2(0.5f, 0.5f);
             try
             {
-                window = PopupDialog.SpawnPopupDialog(centre, centre, dialog, false, art.Skin);
-                Finish(window);
+                PopupDialog window = PopupDialog.SpawnPopupDialog(centre, centre, dialog, false, skin);
+                finish?.Invoke(window);
+                return window;
             }
             catch
             {
-                // A half-built window may stand, and stock has not handed it over.
-                PopupDialog.DismissPopup(dialog.name);
+                int closed = 0;
+                foreach (PopupDialog half in canvas.GetComponentsInChildren<PopupDialog>(true))
+                {
+                    if (Array.IndexOf(before, half) >= 0)
+                        continue;
+                    half.Dismiss();
+                    closed++;
+                }
+                ParsekLog.Warn(Tag, "Window " + dialog.name + " could not be built: half-built windows closed=" + closed);
                 throw;
             }
-            return window;
         }
 
         private void Finish(PopupDialog window)

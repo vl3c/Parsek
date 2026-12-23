@@ -1992,6 +1992,9 @@ Cancel", build c09702588), not flown again yet:
   new window before it returns it) and left a window whose buttons were dead. It now waits for the
   window's next update.
 - The search window stayed open when the list after it could not be built.
+- A window stock failed to finish stayed on the screen: stock names it last, so closing it by name found
+  nothing. It is closed by the object now, the two questions' too, and RACE-21 asserts after every way
+  out that no window of ours is left.
 - The list opened part way down: stock scrolls a new list to its top before the rows have their size.
 - The red itself was the test's: it counted stock's own lock `MenuNavigation`, which every window with
   keyboard navigation shares and removes when it closes, stock's new game window too. The cell now
