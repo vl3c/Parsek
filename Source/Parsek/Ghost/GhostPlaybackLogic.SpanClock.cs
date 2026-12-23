@@ -586,10 +586,14 @@ namespace Parsek
             internal bool LaunchHoldEngaged { get; }
 
             /// <summary>
-            /// The recorded-span UT of the launch-body SOI EXIT (the launch-body-&gt;heliocentric boundary,
-            /// = the re-aim plan's RecordedSoiExitUT). The borrow-at-launch / repay-at-SOI-exit launch
-            /// alignment inserts the delta_N repay coast hold at this recorded boundary so the SOI-exit-and-onward
-            /// timeline returns to the baseline L_N schedule (targeting + the destination arrival hold UNCHANGED).
+            /// The recorded-span UT the early launch is REPAID at, by every window and every clock: the unit's
+            /// wait on the launch planet's own leg, up to a minute before the SOI exit
+            /// (<see cref="Parsek.Reaim.OrbitDepartureTurn.LaunchHoldUT"/>), or the exit itself (the re-aim
+            /// plan's RecordedSoiExitUT) when there is no orbit before it to wait on. A clock standing on the
+            /// exit reads as the Sun leg, so the ship would leave the planet when the wait starts. The instant
+            /// of the exit is <see cref="ReaimMissionPlan.RecordedSoiExitUT"/>, never this. The
+            /// SOI-exit-and-onward timeline is the baseline L_N schedule wherever the wait stands (targeting +
+            /// the destination arrival hold UNCHANGED).
             /// NaN (the "no boundary" sentinel) on every non-re-aim unit and whenever the launch alignment is not
             /// engaged, in which case <see cref="TryComputeSpanLoopUT"/> inserts no SOI-exit hold. Runtime-only.
             /// </summary>
@@ -1533,25 +1537,14 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Where on the compressed-span phase axis window <paramref name="window"/> repays its early
-        /// launch: the recorded sphere exit, or, when that window's launch is turned, the unit's wait
-        /// before it (<see cref="ArrivalTurnSource.TurnedLaunchHoldUT"/>), a point on the launch planet's
-        /// own leg after which nothing the planet carries is drawn. The repay's length is the same, so
-        /// the exit and everything after it play at the same live time either way. NaN when the exit is
-        /// unknown. A window with no turn is unchanged. Every clock reads the wait here, for the
-        /// window whose copy it places. Pure apart from the source's answer.
+        /// Where on the compressed-span phase axis every window repays its early launch: the unit's
+        /// one wait (<see cref="LoopUnit.RecordedSoiExitUT"/>), before the sphere exit where the unit
+        /// has an orbit to wait on. The repay's length is the same wherever it stands, so the exit and
+        /// everything after it play at the same live time. NaN when the unit has none. Pure.
         /// </summary>
         internal static double LaunchHoldPhasePos(
-            double soiExitAtUT, IReadOnlyList<LoopCut> loiterCuts, double spanStartUT,
-            ArrivalTurnSource source, long window)
-        {
-            if (double.IsNaN(soiExitAtUT))
-                return double.NaN;
-            double exitPhase = CompressSpanUT(soiExitAtUT, loiterCuts) - spanStartUT;
-            if (source == null || !(source.TurnedLaunchHoldUT > spanStartUT) || source.LaunchTurnDegrees(window) == 0.0)
-                return exitPhase;
-            return Math.Min(exitPhase, CompressSpanUT(source.TurnedLaunchHoldUT, loiterCuts) - spanStartUT);
-        }
+            double soiExitAtUT, IReadOnlyList<LoopCut> loiterCuts, double spanStartUT)
+            => double.IsNaN(soiExitAtUT) ? double.NaN : CompressSpanUT(soiExitAtUT, loiterCuts) - spanStartUT;
 
         /// <summary>
         /// Effective-span phase -&gt; compressed-span phase under an arrival HOLD of
@@ -1954,7 +1947,7 @@ namespace Parsek
             // alignment is not engaged or the boundary is degenerate. The PRIMARY uses this (region-A semantics
             // for the whole cycle); the SECONDARY computes its own below.
             double soiExitPhasePos = launchAdvance > 0.0
-                ? LaunchHoldPhasePos(soiExitAtUT, loiterCuts, spanStartUT, arrivalTurnSource, cycleIndex)
+                ? LaunchHoldPhasePos(soiExitAtUT, loiterCuts, spanStartUT)
                 : double.NaN;
             // The NEXT instance's boundary-overlap advance (instance N+1, launching early at
             // phaseInCycle = cadence - advNext of THIS cycle, borrowing advNext from this cycle's idle tail). On a
@@ -2017,8 +2010,7 @@ namespace Parsek
                     cycleIndex += 1;
                     phaseFromLaunch = phaseInCycle - (cycleDuration - advNext);
                     effectiveLaunchAdvance = advNext;
-                    soiExitPhasePos = LaunchHoldPhasePos(
-                        soiExitAtUT, loiterCuts, spanStartUT, arrivalTurnSource, cycleIndex);
+                    soiExitPhasePos = LaunchHoldPhasePos(soiExitAtUT, loiterCuts, spanStartUT);
                     earlyNextFlip = true;
                 }
                 else
@@ -2033,8 +2025,7 @@ namespace Parsek
                     {
                         secondaryLoopUT = ComputeBoundaryOverlapSecondaryLoopUT(
                             phaseInCycle, cycleDuration, advNext,
-                            LaunchHoldPhasePos(
-                                soiExitAtUT, loiterCuts, spanStartUT, arrivalTurnSource, cycleIndex + 1),
+                            LaunchHoldPhasePos(soiExitAtUT, loiterCuts, spanStartUT),
                             loiterCuts, spanStartUT, compressedSpan, hold, arrivalHoldAtUT);
                         secondaryCycleIndex = cycleIndex + 1;
                         hasSecondary = true;
