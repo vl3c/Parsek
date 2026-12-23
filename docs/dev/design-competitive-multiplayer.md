@@ -914,10 +914,12 @@ RivalCache (local files under saves/<save>/Parsek/Race/rivals/<playerId>/, not n
   the applied standing, the kept older standings (6.3) and the payload files the
   applied standing names
   witness.cfg: seq and content hash of every standing of that rival this machine
-               has applied, with the local time it first saw each (7.15), and every
-               standing it refused, with the reason and the file at fault, so a
-               refused file stays refused at the next scene load, until the file at
-               fault changes (7.15)
+               has applied, with the local time it first saw each and, when another
+               player's receipt said otherwise at that moment, the hash that one names
+               (7.15), and every standing it refused, with the reason and the file at
+               fault, so a refused file stays refused at the next scene load, until
+               the file at fault is right again (7.15). At most 2000 rows of each kind,
+               the lowest numbers go first
 
 OwnMirror (local files under saves/<save>/Parsek/Race/own/, never synced)
   a copy of the standings this player exported, to detect and undo changes
@@ -2824,8 +2826,21 @@ version; the hardening steps are listed so the formats leave room for them.
    refused file does not come back into effect at the next scene load. It remembers which file was
    at fault, too: when that file changes (the sync program finished it, or the writer's game put it
    back), the standing is looked at again, and the mark goes if all is well. Only a fault in the
-   standing's own bytes stays refused for good. So two players with the same files end up with the
+   standing's own bytes stays refused for good. A later standing that names the same bad file is not
+   used either, or sharing once more would undo the refusal. So two players with the same files end up with the
    same board, even when only one of them looked while a file was bad.
+   Three rules make this safe to act on. A sync program at work looks like an edit for a
+   moment, so a changed file, a missing newest standing and a chain that does not connect count
+   only when three polls in a row, about a minute apart, found the same; one that contradicts a standing this game has seen counts at
+   once. A folder that is not there, or that could not be listed, says nothing about what was in it.
+   And when a game finds two standings that do not connect and has seen neither, it cannot tell
+   which one was changed, so it uses neither and goes on with the one before them. A game that took
+   a changed file as its first sight of that number, while another player's receipt already named
+   another one, takes the one the receipt names once that is in the folder; a game that saw the real
+   file first is moved by no receipt, or whoever edits a file could write the receipt for it too.
+   The mark says after the sentence how the change was noticed: a file is not as it was, there
+   are two versions of one standing (that player may be playing on two computers), the
+   standings do not connect, or the newest one is gone.
 4. **Your own files heal themselves.** At every sync the exporter compares its subfolder in
    the shared folder with its local copy of what it wrote.
    - A file it wrote that was changed or deleted there is put back: a standing from the own

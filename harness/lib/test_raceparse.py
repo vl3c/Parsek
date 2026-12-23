@@ -849,6 +849,85 @@ class RaceParseRowTests(unittest.TestCase):
         self.assertEqual(rp.ROW_FINDINGS_CAP, len(row["findings"]))
 
 
+class WitnessFacetTests(unittest.TestCase):
+    """R3E-19: what a save noted and refused of its rivals. It reports and moves no status."""
+
+    SHORT = "p_rival"
+    WITNESS = "Parsek/Race/rivals/%s/witness.cfg" % SHORT
+    INDEX = "Parsek/Race/rivals/index.cfg"
+    LISTING = SHARED_LISTING + ("players/%s/standings/000007.pstd" % RIVAL,
+                                "players/%s/standings/000009 (1).pstd" % RIVAL,
+                                "players/%s/standings/000012.pstd" % OWN)
+
+    @staticmethod
+    def row(node, seq, proof="a" * 64, **more):
+        lines = "".join("\t%s = %s\n" % pair for pair in more.items())
+        return "%s\n{\n\tseq = %s\n\tproof = %s\n%s}\n" % (node, seq, proof, lines)
+
+    def files(self, witness, player=RIVAL):
+        files = _marked(_base_save(), OWN)
+        files[self.INDEX] = ("indexVersion = 1\nRIVAL\n{\n\tplayerId = %s\n\tfolder = %s\n}\n"
+                             % (player, self.SHORT)).encode("utf-8")
+        files[self.WITNESS] = witness.encode("utf-8")
+        return files
+
+    def read(self, witness):
+        (report,) = rp.read_witness(self.files(witness), self.LISTING)
+        return report
+
+    def test_what_was_seen_and_refused_is_told_with_the_marks(self):
+        text = (self.row("SEEN_STANDING", 5) + self.row("SEEN_STANDING", 6)
+                + self.row("REFUSED", 5, reason="files-changed:two-versions")
+                + self.row("REFUSED", 7, reason="files-changed:changed", file="t1.%s.cfg" % ("0" * 16))
+                + self.row("REFUSED", 8, reason="files-changed:changed"))
+        report = self.read(text)
+        self.assertEqual((RIVAL, 2, 6, 7), (report.player, report.seen, report.highest_seen,
+                                            report.newest_in_folder))
+        self.assertEqual(("files-changed:two-versions", "files-changed:changed"), report.marks)
+        self.assertEqual((7, "files-changed:changed", "t1.%s.cfg" % ("0" * 16)), report.refused[1])
+        self.assertEqual((), report.problems)
+        self.assertEqual((), self.read(self.row("SEEN_STANDING", 7)).marks)
+
+    def test_a_file_that_says_nothing_sound_is_a_problem(self):
+        seen = self.row("SEEN_STANDING", 5)
+        for text, needle in (("SEEN_STANDING\n{\n", "does not parse"), (seen + seen, "one per number"),
+                             (self.row("SEEN_STANDING", 6) + seen, "one per number"),
+                             (self.row("SEEN_STANDING", 0), "SEEN_STANDING row 1"),
+                             (self.row("REFUSED", 5, "no", reason="files-changed:x"), "REFUSED row 1"),
+                             (self.row("REFUSED", 5, reason="cheated"), "'cheated'"),
+                             (self.row("REFUSED", 5), "REFUSED seq=5")):
+            with self.subTest(needle=needle):
+                self.assertIn(needle, " ".join(self.read(text).problems))
+        files = self.files(seen)
+        del files[self.INDEX]
+        (report,) = rp.read_witness(files, self.LISTING)
+        self.assertIsNone(report.player)
+        self.assertIn("index.cfg", report.problems[0])
+
+    def test_it_is_in_the_row_and_moves_no_status(self):
+        files = self.files(self.row("REFUSED", 5, reason="cheated"))
+        res = rp.evaluate_race_parse(RaceParseRowTests.ARMED, self.LISTING, (),
+                                     [rp.RaceSaveInput("a", files)])
+        self.assertEqual(rp.STATUS_PASS, res.status, res.mismatches)
+        self.assertEqual([], res.mismatches)
+        (row,) = res.saves[0].to_dict()["witness"]
+        self.assertEqual((RIVAL, ["cheated"], 1), (row["player"], row["marks"], row["refusedCount"]))
+
+    def test_the_reader_brings_these_files_and_nothing_else_of_the_race_folder(self):
+        with tempfile.TemporaryDirectory() as root:
+            other = "Parsek/Race/rivals/%s/player.cfg" % self.SHORT
+            for rel in (self.INDEX, self.WITNESS, other, "Parsek/Race/witness.cfg", "persistent.sfs"):
+                path = os.path.join(root, *rel.split("/"))
+                os.makedirs(os.path.dirname(path), exist_ok=True)
+                with open(path, "wb") as fh:
+                    fh.write(b"x = 1\n")
+            files, problems = rp.read_save_tree(root)
+        self.assertEqual((), problems)
+        self.assertEqual({self.INDEX, self.WITNESS, "persistent.sfs"},
+                         {p for p, data in files.items() if data})
+        self.assertEqual(5, len(files))
+
+
 class RaceMarkSourceSyncTests(unittest.TestCase):
     """Reads OUTSIDE harness/: the race mark's scenario name and player-id key are
     mirrored from Source/Parsek/RaceCore (RaceFormat.ScenarioModuleName and
@@ -874,6 +953,23 @@ class RaceMarkSourceSyncTests(unittest.TestCase):
 
     def test_the_player_key_is_the_c_sharp_constant(self):
         self.assertEqual(self._const("RaceLink.cs", "KeyPlayerId"), rp.RACE_MARK_PLAYER_KEY)
+
+    def test_the_witness_facets_names_are_the_c_sharp_constants(self):
+        for file_name, const_name, mirrored in (
+                ("WitnessLog.cs", "NodeSeen", rp.WITNESS_SEEN_NODE),
+                ("WitnessLog.cs", "NodeRefused", rp.WITNESS_REFUSED_NODE),
+                ("WitnessLog.cs", "KeyReason", rp.WITNESS_REASON_KEY),
+                ("WitnessLog.cs", "KeyFile", rp.WITNESS_FILE_KEY),
+                ("WitnessLog.cs", "MarkPrefix", rp.WITNESS_MARK_PREFIX),
+                ("RivalCache.cs", "NodeRival", rp.RIVAL_INDEX_NODE),
+                ("RivalCache.cs", "KeyFolder", rp.RIVAL_INDEX_FOLDER_KEY),
+                ("StandingCodec.cs", "KeySeq", rp.WITNESS_SEQ_KEY),
+                ("StandingCodec.cs", "KeyProof", rp.WITNESS_PROOF_KEY),
+                ("RacePaths.cs", "WitnessFileName", rp.WITNESS_FILE)):
+            with self.subTest(const=const_name):
+                self.assertEqual(self._const(file_name, const_name), mirrored)
+        self.assertEqual(rp.RACE_DIR + self._const("RacePaths.cs", "RivalIndex"),
+                         rp.RIVALS_DIR + rp.RIVAL_INDEX_FILE)
 
 
 if __name__ == "__main__":
