@@ -19,7 +19,12 @@ namespace Parsek
             if (found == null)
                 return "no-space-center";
             foreach (SiteRow site in sites)
-                copies.Add(RaceScenery.Build(found, home, site));
+            {
+                GameObject copy = RaceScenery.Build(found, home, site);
+                copies.Add(copy);
+                // Unity copies no tint along, so the copy of a tinted space center starts without one.
+                TintGrass(copy, site);
+            }
             return null;
         }
 

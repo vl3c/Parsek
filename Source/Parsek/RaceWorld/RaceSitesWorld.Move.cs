@@ -66,6 +66,7 @@ namespace Parsek
             SitePlacementMath.TurnEast(stockRadial.x, stockRadial.z, home.LongitudeShift, out double x, out double z);
             PlaceCity(city, new Vector3((float)x, stockRadial.y, (float)z), stockRadiusOffset + home.HeightAboveStockMeters,
                 (float)SitePlacementMath.CityAngle(stockFinalAngle, home), home.LongitudeShift, home.HeightAboveStockMeters);
+            StartTintingHome();
             return null;
         }
 
@@ -77,6 +78,7 @@ namespace Parsek
             city = null;
             PlaceCity(moved, stockRadial, stockRadiusOffset, stockFinalAngle, -standingAt.LongitudeShift,
                 -standingAt.HeightAboveStockMeters);
+            StopTintingHome(moved.gameObject);
         }
 
         private void PlaceCity(PQSCity city, Vector3 radial, double radiusOffset, float finalAngle,

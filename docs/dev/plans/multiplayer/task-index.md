@@ -134,7 +134,7 @@ went.
 | id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
 |---|---|---|---|---|---|---|---|---|---|
 | S0 | Spike branch and spike instances | S | go | - | - | r0 Q2 (answered: a) | spike | - | done 2026-12-22 |
-| S1b | Finer terrain scan of the three spots | S | - | S0, S4a | - | - | spike | - | tool merged #3510 |
+| S1b | Finer terrain scan of the three spots | S | - | S0, S4a | - | - | spike | - | tool merged #3510, places in review #3519 |
 | S2 | KSC science at a moved site, and none from... | M | - | S4b, S5 | - | - | spike | - | 0 |
 | S3 | The four looks, replacement sets, a missing... | M | - | S0 | - | - | spike | - | 0 |
 | S4a | Probe: where the KSC is and what reads it | S | - | S0 | - | - | spike | - | done 2026-12-22 |
@@ -252,7 +252,7 @@ went.
 | R2-02 | Kerbin fingerprint and the modified-Kerbin... | M | R2-01, R1-10 | - | - | - | in-game | - | merged #3507 |
 | R2-03 | The three terrain patches in every race save | M | R2-01 | - | - | - | in-game | - | merged #3482 |
 | R2-04 | Move the working space center to the home site | M | R2-03 | - | - | - | in-game | - | merged #3482 |
-| R2-05 | Parsek's own home position follows the home... | S | R2-04, P1-01, P1-03 | - | - | - | in-game | - | in review #3518 |
+| R2-05 | Parsek's own home position follows the home... | S | R2-04, P1-01, P1-03 | - | - | - | in-game | - | merged #3518 |
 | R2-06 | One scenery copy of the KSC, built inert | M | R2-04 | - | - | - | in-game | - | merged #3482 |
 | R2-07 | Copies at every other site, as part of apply | M | R2-06 | - | - | - | in-game | - | merged #3482 |
 | R2-08 | Launch rules: the own site and, when the ra... | M | R2-01, R1-03, R1-10 | - | - | r2 Q2 (answered: greyed) | in-game | - | merged #3489 |
@@ -263,7 +263,7 @@ went.
 | R2-13 | Harness lane SITES-2: back to stock Kerbin,... | M | R2-12, T-07, R1-20 | - | T-46 | - | flight | - | 7 |
 | R2-14 | Harness lane SITES-3: launch rules and the... | S-M | R2-08, R2-12 | - | - | - | flight | - | 7 (in review) |
 | R2-15 | Fold the findings into the design and the p... | S | R2-04, R2-09 | S2 | - | - | no | - | 6 |
-| R2-16 | Recolour the grass plates of a space center to its site | S | R2-07 | - | - | - | in-game | - | 5 |
+| R2-16 | Recolour the grass plates of a space center to its site | S | R2-07 | - | - | - | in-game | - | in review |
 
 ### A.7 `r3-export-and-exchange.md` (30 tasks, 1 dropped, 3 merged, 23 pull requests left)
 
@@ -1062,7 +1062,7 @@ proofs of D.4 and of each task's `PC` line; S13's reports with `test_doc_spec_sy
 | T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | merged #2669 |
 | T-45 | Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer` | merged #2643 |
 | T-49 | Campaign chain runner | merged #2650 |
-| S1b | Finer terrain scan of the three spots | tool merged #3510 |
+| S1b | Finer terrain scan of the three spots | tool merged #3510, places in review #3519 |
 | S2 | KSC science at a moved site, and none from... | 0 |
 | S3 | The four looks, replacement sets, a missing... | 0 |
 | S7 | Flag replica with the stock plaque dialog | 0 |
@@ -1259,7 +1259,7 @@ R2-12 and T-50 lands second adds. S3 flies with or after T-53 (wave 8).
 | T-46 | Sites tolerance comparator (`ListHandles kind=sites ... tolerance=`) | 1 |
 | R1-20 | The tree and part-value check at create,... | 2 |
 | R2-04 | Move the working space center to the home site | merged #3482 |
-| R2-05 | Parsek's own home position follows the home... | in review #3518 |
+| R2-05 | Parsek's own home position follows the home... | merged #3518 |
 | R2-06 | One scenery copy of the KSC, built inert | merged #3482 |
 | R2-11 | Every stock "home" surface at the home site | merged #3506 |
 | T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | 3 |
