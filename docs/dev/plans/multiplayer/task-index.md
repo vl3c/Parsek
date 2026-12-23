@@ -239,7 +239,7 @@ went.
 | R1-20 | The tree and part-value check at create,... | M | R1-19, R1-11, R2-02 | - | - | - | in-game | - | 2 |
 | R1-21 | The progression settings are held | S | R2-08, R1-10 | - | - | - | in-game | - | 2 |
 | R1-22 | The launch warning | S | R1-19, R1-20 | - | - | - | in-game | - | 3 |
-| R1-23 | The test game key in the race manifest | S | R1-10, R1-06 | - | - | - | no (rides T-13) | T-13 | 2 (in review) |
+| R1-23 | The test game key in the race manifest | S | R1-10, R1-06 | - | - | - | no (rides T-13) | T-13 | 2 (in review, #3504) |
 | R1-24 | A race save is not the same as an active race | S | R1-03 | - | - | - | no | R1-04 | merged #3411 |
 | R1-25 | The race freeze: nothing is written during a Mission Rewatch or while Parsek is off | S-M | R1-04, R1-06 | - | - | - | no | - | merged #3447 |
 | R1-26 | The Continue page | M | R1-14 | - | - | - | in-game | - | 4 |
@@ -404,8 +404,8 @@ went.
 | T-09 | Race grep gate: Recording types only in the... | - | dropped: work moved to R1-06 | - | - | - | - | - | - |
 | T-10 | Single-player inertness test (15.8) | S | T-01, R1-04 | - | - | - | no | - | merged #3448 |
 | T-11 | Seam verb `RaceSetup action=create/join` | - | dropped: work moved to R1-10, R1-11 | - | - | - | - | - | - |
-| T-12 | Seam action `RaceCommand action=set-folder`... | S | R1-08, R1-11 | - | - | - | no (rides T-13) | T-13 | 2 (in review) |
-| T-13 | Lane RACE-1-setup-create-join | M | T-03, T-04, R1-10, R1-11, R1-23 | - | R2-01 (merged first; its `Reconcile:` lines are in the lane) | - | flight | - | 2 (in review) |
+| T-12 | Seam action `RaceCommand action=set-folder`... | S | R1-08, R1-11 | - | - | - | no (rides T-13) | T-13 | 2 (in review, #3504) |
+| T-13 | Lane RACE-1-setup-create-join | M | T-03, T-04, R1-10, R1-11, R1-23 | - | R2-01 (merged first; its `Reconcile:` lines are in the lane) | - | flight | - | 2 (in review, #3504) |
 | T-14 | Lane RACE-5-stock-kerbin-after-race | - | dropped: work moved to R2-13 | - | - | - | - | - | - |
 | T-15 | Race grep gate: no writer of the own model | - | dropped: work moved to R1-06 | - | - | - | - | - | - |
 | T-16 | Generator `RaceFolderBuilder` | M | R3E-04, R1-10 | - | - | - | no | - | 4 |
