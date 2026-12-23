@@ -3417,7 +3417,10 @@ one. The rest is deleted once per look at the shared folder, never in a flight, 
 Nothing of a rival goes while one of the shares that decide cannot be read. The board gets the older shares
 with it, which "no retakes" and the final board read. A PC that never had them fetches them.
 
-Log: `[RaceSync] rival's old files deleted: player=.. standings=N others=M first=..`.
+A share that got here as the scene or the game ended was never judged, and nothing asked for it again: it stayed in
+`rivals/<id>/incoming/` for good. It goes at the next look now (2026-12-23, branch `mp/r3e-21-incoming`).
+
+Log: `[RaceSync] rival's old files deleted: player=.. standings=N others=M first=..`, `rival's stray copy deleted: player=.. file=..`.
 
 Gates: `RaceSyncImportTests`, `SameFilesSameBoardPropertyTests`; the simulator's `LongRace` runs, in which weeks pass, look for old files on every PC.
 
