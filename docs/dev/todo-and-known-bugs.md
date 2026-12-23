@@ -2109,8 +2109,8 @@ Decided in it:
   its files, the index only knows files the folder lists, and a file enters it after its write. A game that
   ends anywhere leaves files the next export uses.
 - **What was shared last is read from the newest own standing**, not from `local.cfg`.
-- **A mission that was shared and is not ready holds the whole export back**, or rivals would read it as
-  withdrawn. R3E-27 shares it as it was instead.
+- **A mission that was shared and is not ready is never left out**, or rivals would read it as
+  withdrawn: MP-SHARED-STAYS.
 - **Nothing is exported in flight.** A mission flown on, and a quickload into one, take its committed
   flights out of the effective ones until the merge. A mission that waits for its merge is `not-merged`.
 - **The stamp is when the newest change was first seen**, never before the standing it repeats, unless that one is
@@ -2118,8 +2118,7 @@ Decided in it:
 - **A failure that lies in a file's bytes is final** for those bytes; a file that was missing, held or
   could not be written is tried again at the next scene. Each is a WARN once.
 
-Owed: R3E-27 (until then a shared flight whose files are damaged for good stops this player's
-sharing); R3E-17 (ticks after a commit and in flight, and the standing of an older save, which is written at
+Owed: R3E-17 (ticks after a commit and in flight, and the standing of an older save, which is written at
 once today); R3E-18 (a game that just joined must not write before its first import; today it does);
 R3E-21 (a `.tmp` file that a crash leaves stays; every own standing is read in one frame at each scene load,
 about 2 s for 150 large ones; a `local.cfg` lost between the two renames of a fallback swap is not put back
@@ -2127,6 +2126,37 @@ from its `.bak`, see `FileIOUtils.SweepStaleSafeWriteTemp`).
 
 Gates: `RaceSyncExportTests`, `StandingCodecRoundTripTests`, `OwnMirrorIndexTests`, `StandingDigestTests`,
 `RaceExportSourceTests`, `FormatGoldenRaceExchangeTests` (golden `v5`).
+
+## MP-SHARED-STAYS: a flight that cannot be read stays as it was last shared [BUILT 2026-12-23, branch `mp/r3e-27-carry-shared`; multiplayer R3E-27, design 6.3, 7.5; no player-visible change: race saves only, and nothing leaves the PC until R3E-16]
+
+What: a mission that is not ready and that the newest own standing lists goes into the next standing with
+its rows as they were (`RaceSync.Carry.cs`), whatever the reason: a file that is locked, missing or damaged
+for good, a mission that waits for the next save or for its merge. The other flights are shared as usual.
+Before, one such file stopped all sharing (`[RaceSync] carried trees=N reasons=...`).
+
+Decided in it:
+
+- **Only the own model says that a flight is gone**, never the state of a file. A held mission names the
+  flights that are left (`PublicTreeNotReady.FlightIds`), so one that a merged Re-Fly replaced or that an older
+  save does not have leaves although another file of its mission is damaged. A mission that waits for its
+  merge cannot tell, and is carried whole.
+- **A carry is no change**: it dates nothing, and a state that is carried whole is not written again.
+- **A standing still never names a file that is not there.** The files of the last share are checked, name and
+  bytes, before they are named again; a missing or damaged one holds the export
+  (`shared-tree:<reason>:<file>:<fault>`).
+- An open Re-Fly holds the whole export, as before.
+
+Owed: R3E-20 (a file of the own mirror that is gone is put back from the shared folder; until then it and an
+unreadable mission together stop this player's sharing); R3E-11 and R3E-14 (their blocks' rows of a carried
+flight).
+
+Known limit: a save made while a mission is flown on holds that mission twice, and its load drops a flight with
+a damaged file from the committed one instead of setting the mission aside
+(`ParsekScenario.ResolveUnreadableSidecarSetAside`). The mission is then ready without that flight, and the
+flight leaves the race. The save has lost it too.
+
+Gates: `RaceSyncExportTests` (`RaceSyncExportTests.Carry.cs`), `RaceExportSourceTests` (a locked, a damaged and
+a missing trajectory file, from the load to the race's files).
 
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 

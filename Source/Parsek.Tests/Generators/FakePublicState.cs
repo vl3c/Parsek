@@ -41,8 +41,13 @@ namespace Parsek.Tests.Generators
         private readonly HashSet<string> refused = new HashSet<string>();
         internal readonly List<Flight> Flights;
         internal string NotReady;
-        /// <summary>Why a mission cannot be shared now, by its id.</summary>
+        /// <summary>
+        /// Why a mission cannot be shared now, by its id. Of one that is <c>inert</c> only the ids of its
+        /// flights are known, and of one that is <c>not-merged</c> nothing.
+        /// </summary>
         internal readonly Dictionary<string, string> Held = new Dictionary<string, string>();
+        /// <summary>Held missions beside those of <see cref="Flights"/>.</summary>
+        internal readonly List<PublicTreeNotReady> AlsoHeld = new List<PublicTreeNotReady>();
         internal int Derived;
         /// <summary>What deriving one file takes.</summary>
         internal int StepMs;
@@ -59,7 +64,7 @@ namespace Parsek.Tests.Generators
                 return new PublicStateResult { NotReadyReason = NotReady };
             var recs = new List<PublicRecording>();
             var trees = new List<PublicTree>();
-            var held = new List<PublicTreeNotReady>();
+            var held = new List<PublicTreeNotReady>(AlsoHeld);
             foreach (IGrouping<string, Flight> mission in Flights.GroupBy(f => f.Tree))
             {
                 List<PublicRecording> rows = mission.Select(f => new PublicRecording(f.Id, f.Tree, 1, f.EndUT, f.Name, false,
@@ -69,7 +74,11 @@ namespace Parsek.Tests.Generators
                     reason = "refused";
                 if (reason != null)
                 {
-                    held.Add(new PublicTreeNotReady { TreeId = mission.Key, Reason = reason, Recordings = rows });
+                    held.Add(new PublicTreeNotReady
+                    {
+                        TreeId = mission.Key, Reason = reason, Recordings = reason == "inert" || reason == "not-merged" ? null : rows,
+                        FlightIds = reason == "not-merged" ? null : rows.ConvertAll(r => r.Id),
+                    });
                     continue;
                 }
                 var text = new StringBuilder(mission.Key);

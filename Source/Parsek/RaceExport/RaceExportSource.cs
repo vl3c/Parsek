@@ -93,14 +93,20 @@ namespace Parsek
                 }
                 if (reason != null)
                 {
-                    notReady.Add(new PublicTreeNotReady { TreeId = tree.Id, Reason = reason, Recordings = rows });
+                    notReady.Add(new PublicTreeNotReady
+                    {
+                        TreeId = tree.Id, Reason = reason, Recordings = rows, FlightIds = flights.ConvertAll(rec => rec.RecordingId),
+                    });
                     continue;
                 }
                 trees.Add(new PublicTree(tree.Id, names.Of(MissionStore.DisplayNameForTree(tree)), bytes));
                 recordings.AddRange(rows);
             }
             foreach (InertRecordingTrees.Entry held in InertRecordingTrees.Entries)
-                notReady.Add(new PublicTreeNotReady { TreeId = held.TreeId, Reason = ReasonInert });
+                notReady.Add(new PublicTreeNotReady
+                {
+                    TreeId = held.TreeId, Reason = ReasonInert, FlightIds = held.RecordingIds.FindAll(id => !EffectiveState.IsReplacedOrRetired(id)),
+                });
             string pending = EffectiveState.TreeAwaitingMerge();
             if (pending != null && !trees.Exists(t => t.Id == pending) && !notReady.Exists(t => t.TreeId == pending))
                 notReady.Add(new PublicTreeNotReady { TreeId = pending, Reason = ReasonNotMerged });

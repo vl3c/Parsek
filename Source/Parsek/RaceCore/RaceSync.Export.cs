@@ -13,7 +13,10 @@ namespace Parsek
         internal const string ReasonNoRaceFile = "no-race-file";
         /// <summary>Followed by why the own mirror could not be listed: without its numbers no standing gets one.</summary>
         internal const string OwnMirrorPrefix = "own-mirror:";
-        /// <summary>Followed by why a mission the newest standing lists cannot be shared as it is now.</summary>
+        /// <summary>
+        /// Followed by why a mission cannot be shared as it is now, and by the file and the fault for which
+        /// it cannot be repeated as it was last shared either.
+        /// </summary>
         internal const string SharedTreePrefix = "shared-tree:";
         /// <summary>Followed by why the standing just made does not read back.</summary>
         internal const string StandingPrefix = "standing:";
@@ -56,7 +59,8 @@ namespace Parsek
 
             DateTime now = ports.Clock.UtcNow;
             Standing latest = inputs.Mirror.Latest;
-            List<string> changes = NoteChanges(state, latest, inputs.Look, inputs.Memory, now);
+            CarriedRows carried = Carry(state, latest);
+            List<string> changes = NoteChanges(state, latest, carried, inputs.Look, inputs.Memory, now);
             foreach (PublicRecording rec in state.Recordings)
             {
                 if (rec.PrecName != null && rec.GhostName != null)
@@ -64,14 +68,9 @@ namespace Parsek
                 result.Outcome = SyncOutcome.Deriving;
                 return null;
             }
-            // Left out, it would read as a mission the player took back (R3E-27 shares it as it was).
-            foreach (PublicTreeNotReady held in state.NotReadyTrees)
-            {
-                if (latest != null && latest.Trees.Exists(t => t.Id == held.TreeId))
-                    return SharedTreePrefix + held.Reason;
-            }
 
             Standing next = Compose(state, inputs.Look);
+            AddCarried(next, carried, latest);
             next.Seq = inputs.Mirror.HighestSeq + 1;
             next.PlayerId = inputs.PlayerId;
             next.ExportedRealTime = Stamp(changes, latest, inputs.Memory, now);
@@ -85,6 +84,16 @@ namespace Parsek
             Standing back;
             if (!StandingCodec.TryRead(bytes, out back, out reason))
                 return StandingPrefix + reason;
+            string digest = StandingCodec.Digest(back);
+            bool unchanged = digest == (latest != null ? StandingCodec.Digest(latest) : inputs.LastStandingDigest);
+            bool setsClockRight = unchanged && latest != null && latest.ExportedRealTime > now + MaxStampAhead;
+            if (!unchanged || setsClockRight)
+            {
+                string missing = MissingCarriedFile(ports.Local, carried, payload, treeFiles, inputs.Memory.Verified);
+                if (missing != null)
+                    return missing;
+            }
+            LogCarried(carried);
 
             foreach (PublicTree tree in state.Trees)
             {
@@ -94,14 +103,14 @@ namespace Parsek
                     return WritePrefix + reason;
             }
 
-            result.Digest = StandingCodec.Digest(back);
-            if (result.Digest == (latest != null ? StandingCodec.Digest(latest) : inputs.LastStandingDigest))
+            result.Digest = digest;
+            if (unchanged && !setsClockRight)
             {
-                if (latest == null || latest.ExportedRealTime <= now + MaxStampAhead)
-                {
-                    result.Outcome = SyncOutcome.Unchanged;
-                    return null;
-                }
+                result.Outcome = SyncOutcome.Unchanged;
+                return null;
+            }
+            if (setsClockRight)
+            {
                 next.ShareNote = back.ShareNote = NoteClock;
                 bytes = StandingCodec.Write(next, inputs.RaceFormat);
             }
@@ -190,16 +199,19 @@ namespace Parsek
 
         /// <summary>
         /// Names every difference between the state and the newest standing, one per flight that is new,
-        /// other or gone and one for all the rest, and notes when each was first seen. A flight of a mission
-        /// that cannot be shared yet is noted too, for the day it can, and is not in the list.
+        /// other or gone and one for all the rest, and notes when each was first seen. What is carried is no
+        /// difference. A flight of a mission that cannot be shared as it is now is noted too, for the day it
+        /// can, and is not in the list.
         /// </summary>
-        private static List<string> NoteChanges(PublicState state, Standing latest, StandingLook look, SyncMemory memory, DateTime now)
+        private static List<string> NoteChanges(PublicState state, Standing latest, CarriedRows carried, StandingLook look,
+            SyncMemory memory, DateTime now)
         {
             var changes = new List<string>();
             var before = new Dictionary<string, StandingRecording>(StringComparer.Ordinal);
             var changedTrees = new HashSet<string>(StringComparer.Ordinal);
             if (latest != null)
                 latest.Recordings.ForEach(r => before[r.Id] = r);
+            carried.Recordings.ForEach(r => before.Remove(r.Id));
             bool other = latest != null && !SameLook(latest.Look, look);
             foreach (PublicRecording rec in state.Recordings)
             {
@@ -215,8 +227,10 @@ namespace Parsek
                 before.Remove(rec.Id);
             }
             var waiting = new List<string>();
+            bool unread = false;
             foreach (PublicTreeNotReady held in state.NotReadyTrees)
             {
+                unread |= held.Recordings == null;
                 foreach (PublicRecording rec in held.Recordings ?? new PublicRecording[0])
                 {
                     waiting.Add(ChangeOf(rec));
@@ -241,15 +255,39 @@ namespace Parsek
                 DateTime first;
                 seen[change] = memory.FirstSeenUtc.TryGetValue(change, out first) ? first : now;
             }
+            // Its flights cannot be asked for now. One that waited before still does, with its time.
+            if (unread)
+                KeepUnseen(state, memory.FirstSeenUtc, seen);
             memory.FirstSeenUtc = seen;
             return changes;
         }
+
+        /// <summary>Keeps the times of the flights that are in no mission of the state that could be read.</summary>
+        private static void KeepUnseen(PublicState state, Dictionary<string, DateTime> old, Dictionary<string, DateTime> seen)
+        {
+            var known = new HashSet<string>(StringComparer.Ordinal);
+            foreach (PublicRecording rec in state.Recordings)
+                known.Add(rec.Id);
+            foreach (PublicTreeNotReady held in state.NotReadyTrees)
+            {
+                foreach (PublicRecording rec in held.Recordings ?? new PublicRecording[0])
+                    known.Add(rec.Id);
+            }
+            foreach (KeyValuePair<string, DateTime> change in old)
+            {
+                // The id is the second word (ChangeOf).
+                if (change.Key.StartsWith(FlightChange, StringComparison.Ordinal) && !known.Contains(change.Key.Split(' ')[1]))
+                    seen[change.Key] = change.Value;
+            }
+        }
+
+        private const string FlightChange = "flight ";
 
         // With its dates: a flight that was flown on is a new difference, one whose files were not
         // ready the first time is not.
         private static string ChangeOf(PublicRecording rec)
         {
-            return string.Format(CultureInfo.InvariantCulture, "flight {0} {1:R} {2:R}", rec.Id, rec.StartUT, rec.EndUT);
+            return string.Format(CultureInfo.InvariantCulture, "{0}{1} {2:R} {3:R}", FlightChange, rec.Id, rec.StartUT, rec.EndUT);
         }
 
         private static bool SameLook(StandingLook a, StandingLook b)

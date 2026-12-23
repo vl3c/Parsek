@@ -14,7 +14,7 @@ namespace Parsek.Tests
     /// Everything runs through the driver, as a session does it.
     /// </summary>
     [Collection("Sequential")]
-    public class RaceSyncExportTests : IDisposable
+    public partial class RaceSyncExportTests : IDisposable
     {
         private const string Me = InMemoryRaceFolder.LocalPlayerId;
         private static readonly DateTime Eight = new DateTime(2026, 12, 22, 20, 0, 0, DateTimeKind.Utc);
@@ -295,7 +295,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AMissionThatIsNotReady_WaitsAlone_UntilItWasShared()
+        public void AMissionThatIsNotReady_WaitsAlone()
         {
             source.Flights.Add(b);
             source.Held["t2"] = "files-dirty";
@@ -304,15 +304,6 @@ namespace Parsek.Tests
             source.Held.Clear();
             Session();
             Assert.Equal(new[] { "a", "b" }, Ids(Newest()));
-
-            // Left out now, it would read as taken back.
-            source.Held["t2"] = "not-merged";
-            a.Name = "Other";
-            Session();
-            AssertNothingWritten("not shared: reason=shared-tree:not-merged");
-            source.Held.Clear();
-            Session();
-            Assert.Equal(3, Newest().Seq);
         }
 
         [Fact]

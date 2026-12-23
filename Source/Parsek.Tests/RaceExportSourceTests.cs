@@ -365,6 +365,149 @@ namespace Parsek.Tests
             }
         }
 
+        private static ConfigNode Saved(params RecordingTree[] trees)
+        {
+            var node = new ConfigNode("SCENARIO");
+            foreach (RecordingTree tree in trees)
+                tree.Save(node.AddNode("RECORDING_TREE"));
+            return node;
+        }
+
+        /// <summary>The save is loaded in a game just started, and its Space Center is entered.</summary>
+        private static Standing StartAndShare(ConfigNode save, RaceFolder race)
+        {
+            RecordingStore.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            SidecarVersionResolution.BeginColdLoad(save);
+            try
+            {
+                ParsekScenario.LoadRecordingTrees(save, RecordingStore.CommittedRecordings);
+            }
+            finally
+            {
+                SidecarVersionResolution.End("test-cold-load");
+            }
+            Scene(new ParsekRaceBoot(), race);
+            return NewestOwn(race);
+        }
+
+        /// <summary>
+        /// A trajectory file that is locked, damaged or missing while the save is loaded (multiplayer R3E-27),
+        /// from the load through the host to the race's files.
+        /// </summary>
+        [Fact]
+        public void AFlightWhoseFileCannotBeRead_StaysShared_UntilItIsDiscarded()
+        {
+            string save = Path.Combine(Path.GetTempPath(), "parsek-carry-" + Guid.NewGuid().ToString("N"));
+            string folder = Path.Combine(save, "Parsek", "Recordings");
+            Directory.CreateDirectory(folder);
+            RecordingPaths.SaveRootOverrideForTesting = save;
+            RaceGate.Clear(out _);
+            RaceFreeze.ResetForTesting();
+            GameScenes scene = HighLogic.LoadedScene;
+            HighLogic.LoadedScene = GameScenes.SPACECENTER;
+            try
+            {
+                RecordingTree ta = AddTree("t-a", SavedFlight(folder, "a")), tb = AddTree("t-b", SavedFlight(folder, "b")),
+                    tc = AddTree("t-c", SavedFlight(folder, "c"));
+                RaceFolder race = RaceFolder.ForSave(save);
+                string reason;
+                Assert.True(race.SafeWriteNew("race.cfg", Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(
+                    InMemoryRaceFolder.RaceCfg(RaceSessionTests.Link().RaceId))), out reason), reason);
+                Assert.True(race.SafeWriteNew("local.cfg", Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(InMemoryRaceFolder.LocalCfg())), out reason), reason);
+                Standing first = StartAndShare(Saved(ta, tb), race);
+                Assert.Equal(new[] { "a", "b" }, first.Recordings.Select(r => r.Id));
+                string digest = StandingCodec.Digest(first), bRow = first.Recordings[1].Prec + first.Trees[1].Proof;
+
+                // Another program holds it: nothing new is shared, at this start and the next.
+                string prec = Path.Combine(folder, "b.prec");
+                byte[] good = File.ReadAllBytes(prec);
+                for (int start = 0; start < 2; start++)
+                {
+                    logLines.Clear();
+                    Standing locked;
+                    using (new FileStream(prec, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+                        locked = StartAndShare(Saved(ta, tb), race);
+                    Assert.Equal("t-b", Assert.Single(InertRecordingTrees.Entries).TreeId);
+                    Assert.Equal(1, locked.Seq);
+                    Assert.Contains(logLines, l => l.EndsWith("[INFO][RaceSync] carried trees=1 reasons=inert"));
+                    Assert.Contains(logLines, l => l.Contains("[RaceSync] nothing new: digest=" + digest));
+                }
+
+                // Damaged for good: the other flight is shared, and this one as it was.
+                File.WriteAllBytes(prec, good.Take(good.Length / 2).ToArray());
+                Standing second = StartAndShare(Saved(ta, tb, tc), race);
+                Assert.Equal(2, second.Seq);
+                Assert.Equal(new[] { "a", "b", "c" }, second.Recordings.Select(r => r.Id));
+                Assert.Equal(bRow, second.Recordings[1].Prec + second.Trees[1].Proof);
+                Assert.Equal("Ship", second.VesselNames["b"]);
+
+                // Not there at all: the load keeps the mission, with an empty flight.
+                logLines.Clear();
+                File.Delete(prec);
+                Assert.Equal(2, StartAndShare(Saved(ta, tb, tc), race).Seq);
+                Assert.Empty(InertRecordingTrees.Entries);
+                Assert.Contains(logLines, l => l.EndsWith("carried trees=1 reasons=no-trajectory"));
+
+                logLines.Clear();
+                File.WriteAllBytes(prec, good);
+                Assert.Equal(2, StartAndShare(Saved(ta, tb, tc), race).Seq);
+                Assert.DoesNotContain(logLines, l => l.Contains("carried"));
+
+                File.WriteAllBytes(prec, new byte[good.Length]);
+                Standing third = StartAndShare(Saved(ta, tc), race);
+                Assert.Equal(3, third.Seq);
+                Assert.Equal(new[] { "a", "c" }, third.Recordings.Select(r => r.Id));
+            }
+            finally
+            {
+                HighLogic.LoadedScene = scene;
+                SidecarVersionResolution.ResetForTesting();
+                RaceGate.Clear(out _);
+                RaceFreeze.ResetForTesting();
+                RecordingPaths.SaveRootOverrideForTesting = null;
+                Directory.Delete(save, true);
+            }
+        }
+
+        /// <summary>What a held mission says of its flights: only those that are still the player's.</summary>
+        [Fact]
+        public void AHeldMission_NamesTheFlightsThatAreLeft()
+        {
+            Func<PublicState, string> ids = s => string.Join(" ", Assert.Single(s.NotReadyTrees).FlightIds ?? new[] { "unknown" });
+            Recording dirty = Rec("a");
+            dirty.FilesDirty = true;
+            RecordingTree tree = AddTree("t1", dirty, Rec("old"), Rec("retired"), Rec("new"), Rec("open", state: MergeState.NotCommitted));
+            ParsekScenario scenario = Scenario(null, "old");
+            scenario.RecordingRewindRetirements.Add(new RecordingRewindRetirement { RecordingId = "retired" });
+            scenario.BumpSupersedeStateVersion();
+            EffectiveState.ResetCachesForTesting();
+            Assert.Equal("a new", ids(Snapshot()));
+
+            // Set aside at the load, its flights are known by their ids alone.
+            var node = Saved(tree);
+            node.GetNode("RECORDING_TREE").SetValue("treeFormatVersion", "99");
+            GameScenes before = HighLogic.LoadedScene;
+            HighLogic.LoadedScene = GameScenes.SPACECENTER;
+            try
+            {
+                RecordingStore.ResetForTesting();
+                ParsekScenario.LoadRecordingTrees(node, RecordingStore.CommittedRecordings);
+            }
+            finally
+            {
+                HighLogic.LoadedScene = before;
+            }
+            EffectiveState.ResetCachesForTesting();
+            Assert.Equal("a new open", ids(Snapshot()));
+            ParsekScenario.ResetInstanceForTesting();
+            Assert.Equal("a new old open retired", string.Join(" ", ids(Snapshot()).Split(' ').OrderBy(i => i, StringComparer.Ordinal)));
+
+            RecordingStore.ResetForTesting();
+            PendingTreeSlot.StashPendingTree(new RecordingTree { Id = "t1", TreeName = "Trip", RootRecordingId = "a" });
+            Assert.Equal("unknown", ids(Snapshot()));
+        }
+
         [Theory]
         [InlineData(GameScenes.SPACECENTER, true)]
         [InlineData(GameScenes.TRACKSTATION, true)]

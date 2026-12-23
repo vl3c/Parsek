@@ -14,6 +14,19 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Whether a merged Re-Fly replaced a recording, or a rewind retired it. Asked by id, for one of a
+        /// mission this build could not read: ComputeERS answers only for recordings that are loaded.
+        /// </summary>
+        internal static bool IsReplacedOrRetired(string recordingId)
+        {
+            var scenario = ParsekScenario.Instance;
+            if (object.ReferenceEquals(null, scenario) || string.IsNullOrEmpty(recordingId))
+                return false;
+            return EffectiveRecordingId(recordingId, scenario.RecordingSupersedes) != recordingId
+                || ComputeRewindRetiredRecordingIds(scenario.RecordingRewindRetirements).Contains(recordingId);
+        }
+
+        /// <summary>
         /// The id of the mission that was flown on and waits for the player to merge or discard it, or
         /// null. Its committed flights are out of ERS meanwhile, though they are not gone.
         /// </summary>

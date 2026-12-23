@@ -1016,7 +1016,10 @@ module (`ParsekRaceScenario`), for two reasons the reviews found:
   or damaged for one session. The flight is still the player's, so its tree's last shared row,
   with its milestones, leftovers and flags, goes into the new standing unchanged; other flights
   are shared as usual. Only a real removal takes a flight out: a discard, a load of an older
-  save, or a merged Re-Fly.
+  save, or a merged Re-Fly. That holds inside such a mission too: a flight the player no longer has
+  leaves even while another flight of the mission cannot be read. The new standing names the files
+  of the last share, so those must still be whole in the own mirror; while one is not, nothing new is
+  written.
 - **Export only what is on disk.** The exporter runs after the save's sidecars are flushed,
   copies the files, and hashes the COPY. A standing never names bytes that were still
   changing.

@@ -32,6 +32,8 @@ namespace Parsek
         internal int UnsavedFiles;
         /// <summary>When each difference to the newest own standing was first seen, by the PC's clock.</summary>
         internal Dictionary<string, DateTime> FirstSeenUtc = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+        /// <summary>The files of missions that cannot be read whose bytes were found to be right.</summary>
+        internal readonly HashSet<string> Verified = new HashSet<string>(StringComparer.Ordinal);
     }
 
     /// <summary>What one session of the exchange starts from.</summary>

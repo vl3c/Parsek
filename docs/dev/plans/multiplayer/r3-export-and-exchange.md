@@ -659,10 +659,9 @@ Lands in R3E-01's pull request.
     their public part; `PublicStateDigest` is gone. The newest own standing answers what was shared last.
     `lastStandingDigest` is asked only when the mirror holds no standing, so a game that ends between the
     standing and `local.cfg` writes no second one.
-  - **A mission that is not ready and that the newest own standing lists holds the whole export back**
-    (`shared-tree:<reason>`). Left out, as R3E-02 has it, it would read as withdrawn. One that was
-    never shared is left out. R3E-27 replaces the hold: until it lands, a shared flight whose
-    files are damaged for good stops this player's sharing.
+  - **A mission that is not ready and that the newest own standing lists** is not left out, as R3E-02 has
+    it: it would read as withdrawn. Here it held the whole export back (`shared-tree:<reason>`); R3E-27
+    shares it as it was. One that was never shared is left out.
   - **A mission that waits for its merge is not ready** (`not-merged`, `EffectiveState.TreeAwaitingMerge`):
     its committed flights are out of ERS until the merge.
   - **No export in the FLIGHT scene.** A quickload or a mission flown on takes that mission's committed
@@ -1658,6 +1657,46 @@ session, or take the flight and its milestones off the board although the player
 - **Registers:** none beyond log tags. **Size:** S-M. **Depends on:** R3E-04. **PC:** no.
 - **Risk:** medium; a carried row must never outlive a real removal, so the test matrix is
   {inert, dirty, gone} x {shared before, new}.
+- **As built** (branch `mp/r3e-27-carry-shared`; todo id `MP-SHARED-STAYS`; `RaceSync.Carry.cs`), where the
+  text above is wrong or silent:
+  - **What each reason does.** "Carried" is for a mission the newest own standing lists; one that was never
+    shared is left out in every row below until it can be read.
+
+    | Reason | What it means | A shared mission |
+    | --- | --- | --- |
+    | `inert` | set aside at the load: a file locked or damaged, or another build's | carried, without the flights a merged Re-Fly replaced or a rewind retired |
+    | `files-dirty` | the next save writes it; also a mission just flown on or just re-flown | carried, without the flights that are out of ERS |
+    | `not-merged` | flown on, waiting for its merge or discard | carried whole: which flights stay is not known before the merge |
+    | `no-trajectory`, `no-ghost`, `file-missing`, `file-unread`, `write:...` | a file is not there, is held or could not be kept; can pass | carried, without the flights that are out of ERS |
+    | `trajectory-...` and `ghost-...` (unreadable, a bad number or orbit, no parts), `too-large`, `bad-time`, `bad-orbit`, `unsafe-id`, a tree file with a text or size no reader takes | damaged or unfit for good | the same, for good |
+    | in no list | discarded, or not in the older save that was loaded | gone |
+    | `re-fly` | an open Re-Fly; nobody knows what stays | the whole export waits (7.5), as before |
+    | `no-race-file`, `own-mirror:...`, `frozen:...` | nothing can be written now | the whole export waits, as before |
+
+  - **A flight that is gone leaves also from a mission that is held.** "Unchanged" would have kept a flight
+    that a Re-Fly replaced, or that an older save does not have, for as long as another file of its mission
+    is damaged. So the source says which flights are left (`PublicTreeNotReady.FlightIds`; null when it
+    cannot tell), and the `REC` row and the name of any other one are not repeated. The `TREE` row stays
+    as it is: the reader takes only the flights that have a `REC` row (R3W-03). A committed row of a race
+    save is never merged into another one later (split rules version 4), so an id that is missing is a
+    flight that is gone. With none of its shared flights left the `TREE` row goes too.
+  - **Between a Re-Fly's merge and the next save** rivals can therefore see neither the old end of the
+    flight nor the new one. The part before the separation keeps its id and its old row until then.
+  - **The carried files are checked** before a standing is written: each is in the own mirror under its name
+    with the bytes it is named after, the tree file by its proof. The bytes are read once a game
+    (`SyncMemory.Verified`). One that is missing or other holds the whole export as before,
+    `shared-tree:<reason>:<file>:<fault>` with the fault `not-found`, `other-bytes` or `io:...`. R3E-20 puts
+    such a file back from the shared folder. While nothing is new, nothing is held.
+  - **A carry is no change**: it has no entry in `FirstSeenUtc`, so it dates nothing, and a state that is
+    carried whole has the digest of the standing it repeats. The waiting flight of a carried mission keeps
+    its own entry when another change goes out, and also while the mission cannot be asked for its flights
+    (`not-merged`).
+  - **The log line** comes in every run that gets as far as comparing, so also with `nothing new`: it says
+    each reason once, `[RaceSync] carried trees=2 reasons=files-dirty,inert`.
+  - **For R3E-11 and R3E-14:** a block's rows of the flights in `CarriedRows.Recordings` are taken over from
+    the newest standing in `Carry` and added in `AddCarried`, in the order the block's writer has them in.
+  - **For R3E-17:** a carried mission can hold a flight that no standing lists yet (flown on, then dirty). It
+    counts for (b) like any other; only what is carried unchanged does not.
 
 ### R3E-28 The self-proof line of a standing
 
