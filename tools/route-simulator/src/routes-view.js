@@ -637,7 +637,7 @@ function orbits() {
     if (bend >= 1) {
       const pl = the(z.Y.b);
       say.push(
-        `Where aiming costs too much fuel, the recorded way in is turned to the landing place. The path then has a corner where ${pl}'s pull takes over, of up to ${nf(bend)} degrees here.` +
+        `${z.c.m2 ? `The path is aimed so that ${pl} is in place, so` : "Where aiming costs too much fuel,"} the recorded way in is turned to the landing place. The path then has a corner where ${pl}'s pull takes over, of up to ${nf(bend)} degrees here.` +
           (bend > 90 ? ` Above 90 degrees the ship would cross ${pl}'s space first, so its icon jumps to where the way in begins.` : ""),
       );
     }

@@ -139,8 +139,14 @@ function build(stops, back, wl = waits(stops), at = null) {
 const EVEN = { Mun: 1, Laythe: 1, Vall: 1, Tylo: 1 };
 const turns = (l) =>
   l.kind == "same" ? !!(l.X.g || l.Y.g) : l.kind == "cross" && !l.c.turn && !!(EVEN[l.c.k1 || l.c.k2] || TILT[l.c.k1]);
-// Moons on a round but tilted orbit. The ship moves into the moon's plane on the way, or out of it on the way back.
-const TILT = { Minmus: { inc: 6 * RAD, lan: 78 * RAD } };
+// Moons on a tilted orbit. The ship moves into the moon's plane on the way, or out of it on the way back. The page draws
+// every orbit round, also the stretched ones of Gilly, Bop and Pol.
+const TILT = {
+  Minmus: { inc: 6 * RAD, lan: 78 * RAD },
+  Gilly: { inc: 12 * RAD, lan: 80 * RAD },
+  Bop: { inc: 15 * RAD, lan: 10 * RAD },
+  Pol: { inc: 4.25 * RAD, lan: 2 * RAD },
+};
 const tilt = (l) => (l.kind == "cross" && !l.c.turn && TILT[l.c.k1 || l.c.k2]) || null,
   tilts = (l) => !!tilt(l) && !l.c.k1;
 // what the change of plane costs at its cheapest place on the way. th: how far the moon is then from the line where the two
@@ -161,7 +167,8 @@ function wayTilt(l, th) {
 // ---- the orbits at the two ends of a route, which the page can switch on and off
 // dep: the ship circles the body it starts from before it flies on. arr: it circles its target before it docks or lands.
 // For each end: what the rules say, and whether the other way can be flown at all. A trip from or to a moon of another
-// planet has to wait for that moon already, so its orbit stays: a path can be aimed for one moving target at each end.
+// planet has to wait for that moon already, so its orbit stays: a path can be aimed for one moving target at each end. Only a
+// landing there can do without: its recorded way in is turned to its place (bend, in fly).
 function ends(l) {
   const { X, Y, c } = l,
     fix = (s) => s.g && locked(s.b);
@@ -175,7 +182,7 @@ function ends(l) {
   }
   if (!c.turn && (turns(l) || tilts(l))) return { dep: [tilts(l), true], arr: [!fix(Y), true] };
   if (!c.turn) return { dep: [!fix(X), false], arr: [!fix(Y), false] };
-  return { dep: [!fix(X), !fix(X) && !c.m1], arr: [!fix(Y), !fix(Y) && !c.m2] };
+  return { dep: [!fix(X), !fix(X) && !c.m1], arr: [!fix(Y), !fix(Y) && (!c.m2 || Y.g)] };
 }
 const on = (l, k) => {
   const [v, free] = ends(l)[k];
@@ -351,10 +358,9 @@ function byPlanet(l, due) {
     G = a + mod(m.l0 + (TAU * (a + c.tau)) / m.T - Math.PI, TAU) / (p.w - TAU / m.T),
     E = G + c.tau,
     b = A && !(Y.g && locked(Y.b)) ? fit(Y.o.T, c.lb[0], c.lb[1], l.e0 - Y.dn - E) : { w: 0, n: 0, Tp: 0 };
-  return [
-    { ...r, l: u, due },
-    { L: a, G, E, dock: E + b.w + Y.dn, n: 0, Tp: p.T, nb: b.n, Tb: b.Tp, x: 0, at: p.at, ok: true, l: v, due: a },
-  ];
+  const o = { L: a, G, E, dock: E + b.w + Y.dn, n: 0, Tp: p.T, nb: b.n, Tb: b.Tp, x: 0, at: p.at, ok: true, l: v, due: a };
+  if (Y.g && !A && !locked(Y.b)) o.bend = corner(l, o.dock);
+  return [{ ...r, l: u, due }, o];
 }
 // To a station round a planet by a slingshot past one of its moons (l.past): the moon has to be in place on arrival, so this
 // is a trip to that moon and one from it, without a stop. The ship comes in along a hyperbola that touches the moon's orbit
@@ -440,12 +446,12 @@ function fly(l, due) {
       d = D || !e.dep[1],
       a = A || !e.arr[1],
       r0 = crossGen(l.c, due, 0, l.x),
-      go = (d, a) => aimed(l, due, d, a, (r0 ? r0.x : 0) + AIM);
+      go = (d, a) => (!a && l.c.m2 ? null : aimed(l, due, d, a, (r0 ? r0.x : 0) + AIM));
     if (!d || !a) r = go(d, a) || (!d && !a && ((!l.Y.g && tag(go(false, true), "arr")) || tag(go(true, false), "dep")));
     if (!r && !a && l.Y.g) {
       const u = { ...l, x: { ...l.x, TB: 0 } };
       r = (!d && aimed(u, due, d, true, (r0 ? r0.x : 0) + AIM)) || tag(crossGen(l.c, due, 0, u.x), d ? null : "dep");
-      if (r) r = { ...r, bend: (360 * near(r.dock - l.e0, l.x.TB)) / l.x.TB };
+      if (r) r = { ...r, bend: corner(l, r.dock) };
     }
     if (!r) r = tag(r0, !d || !a ? (d ? "arr" : a ? "dep" : "both") : null);
   }
@@ -453,6 +459,8 @@ function fly(l, due) {
   if (r && l.Y.own && l.kind == "cross") r = { ...r, dock: r.E, nb: 0 };
   return r && { ...r, l, due };
 }
+// how far the recorded way in is turned for a landing at `dock` (degrees)
+const corner = (l, dock) => (360 * near(dock - l.e0, l.Y.o.T)) / l.Y.o.T;
 const tag = (r, need) => r && (need ? { ...r, need } : r);
 function runNew(R, due, minG = -1) {
   const go = (d) => {

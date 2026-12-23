@@ -28,8 +28,8 @@ const HOW = {
   },
   "planet-to-tilted-moon": {
     old: "Waits until the moon is back at its recorded place.",
-    plan: "Waits for the moon too, and circles until the stations are in place, with up to 2% extra fuel.",
-    st: "Not decided: this moon's orbit is tilted or stretched.",
+    plan: "Launches at once. Changes its plane on the way to the moon, and circles there until the station is in place.",
+    st: "Not built.",
   },
   "moon-to-moon": {
     old: "Waits until both moons are back at their recorded places.",
@@ -85,10 +85,8 @@ Object.assign(HOW, {
     st: "Not built. The picture shows the path past the moon in a simple form.",
   },
 });
-const MINMUS = {
-  plan: "Launches at once. Changes its plane on the way to the moon, and circles there until the station is in place.",
+const TILTED = {
   back: "Leaves when the station and the moon stand as in the flight. The whole path is turned to where the moon is now, with a change of plane on the way.",
-  st: "Not built.",
 };
 function situation(l, i) {
   const { X, Y, c } = l;
@@ -147,7 +145,7 @@ function methods(R) {
       l,
       id,
       ...HOW[id],
-      ...(tilt(l) ? { plan: l.c.k1 ? MINMUS.back : MINMUS.plan, st: MINMUS.st } : {}),
+      ...(tilt(l) && l.c.k1 ? { plan: TILTED.back } : {}),
       old: HOW[id].old == "Not worked out." ? HOW[id].old : today(R, l, i, HOW[id].old),
       ...(id == "ground-to-station" && !oldTurned(R)
         ? { st: "Built only for a route with one station that stays round this body. Leaving out the waiting laps is not built." }
