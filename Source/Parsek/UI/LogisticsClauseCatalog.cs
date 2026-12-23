@@ -39,7 +39,7 @@ namespace Parsek
 
         /// <summary>
         /// The composite format string as the player reads it, holes and all
-        /// (e.g. "origin is out of {0} - delivers when the origin has the full amount").
+        /// (e.g. "origin is out of {0} - delivers when the origin has enough").
         /// </summary>
         internal readonly string Format;
 

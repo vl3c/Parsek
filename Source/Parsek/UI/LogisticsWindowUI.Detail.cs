@@ -44,8 +44,8 @@ namespace Parsek
             if (leg.HoldText != null)
                 DetailLine(leg.HoldText, statusStyleYellow);
 
-            // Last-partial-delivery report: what a mid-transit capacity shrink actually
-            // cost (the undelivered remainder is lost), dated.
+            // Last-partial-delivery report: what the last delivery left out because the stop
+            // was full or less was aboard, dated.
             if (leg.PartialText != null)
                 DetailLine(leg.PartialText, statusStyleYellow);
 

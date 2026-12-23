@@ -341,13 +341,10 @@ namespace Parsek.Logistics
         /// Plain-ASCII summary of the most recent PARTIAL delivery
         /// (actual-vs-requested per short item, built by
         /// <c>RouteOrchestrator.BuildPartialDeliverySummary</c>); null when the
-        /// most recent delivery was full or none has happened. The
-        /// destination-capacity dispatch gate makes partials rare (capacity
-        /// that shrinks between the gate and the write), so when one DOES
-        /// happen the Logistics window must show exactly what was lost - the
-        /// undelivered remainder does not come back (the origin was debited in
-        /// full and the transport is a ghost). CLEARED by the next FULL
-        /// delivery so stale loss reports never outlive the condition. Sparse
+        /// most recent delivery was full or none has happened. A run fills a
+        /// stop until it is full, so the Logistics window shows what did not
+        /// fit (the origin paid only for what the stop took). CLEARED by the
+        /// next FULL delivery so a stale report never outlives the condition. Sparse
         /// in the codec (omitted when null/empty).
         /// </summary>
         public string LastPartialDeliverySummary;

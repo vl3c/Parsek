@@ -8,110 +8,137 @@ namespace Parsek.Logistics
     internal static partial class RouteOrchestrator
     {
         // =====================================================================
-        // M4b Phase B3 (plan D10/D11 / OQ7): the reserve / release ESCROW
-        // lifecycle for source-debiting (pickup) windows. RESERVE at dispatch
-        // (once per cycle, post-eligibility), RELEASE at each window's physical
-        // debit (or on a window endpoint loss), so a partial cycle keeps the
-        // un-fired window's reservation LIVE across the gap (a competing route's
-        // B1 gate sees it). The leak-free invariant: every Reserve is matched by
-        // a Release (debit or skip) within the cycle, or a Drop on tombstone /
-        // scene-change. Reserve keys on the SAME resolved pid the B1 gate nets on.
+        // The reserve / release ESCROW lifecycle of a run in flight (M4b B3, plan D10/D11 /
+        // OQ7; owner ruling 2026-12-23: the origin pays at each stop, so a later stop's share
+        // stays in the origin and is held against other routes until the ship gets there).
+        // RESERVE at dispatch what the run's pickup sources and its origin still have to give
+        // with the room the stops have now; after each window DROP it and reserve again for the
+        // windows still ahead. The reservation is dropped when the run ends, on every quiet
+        // transition and on a scene change. It is RAM only and keyed on the SAME resolved pid
+        // the dispatch gates net on.
         // =====================================================================
 
         /// <summary>
-        /// (M4b B3) RESERVE this cycle's per-source cargo escrow at DISPATCH. Builds
-        /// the per-pid SUMMED reservation list from the route's pickup
-        /// <see cref="RouteStop"/>s (the SAME grouping <see cref="RoutePickupSourceGate"/>
-        /// uses for the B1 gate), resolving each pickup source endpoint to the SAME
-        /// live pid the gate nets on (<see cref="ResolveEscrowSourcePid"/>), and calls
-        /// <see cref="RouteStore.ReserveCargo"/> once per (pid, resource). A competing
-        /// higher-priority route gating the same source in this or a later tick (before
-        /// this route's physical debit) then sees the source's available amount reduced
-        /// by what this route reserved. Reserve is the SUMMED amount per pid so it nets
-        /// to zero once every pickup window of the cycle releases its own portion.
-        ///
-        /// <para>Pure RAM (no route event); the per-cycle reserve is idempotent in
-        /// practice because dispatch fires exactly once per cycle (the carrier-stop event-log
-        /// guard), so this runs once per cycle. A delivery-only route reserves nothing.
-        /// On an unresolved pickup source the build returns false and nothing is
-        /// reserved (the eligibility gate already held the cycle; reserving a partial
-        /// set would leak).</para>
-        /// </summary>
-        internal static void ReserveCycleEscrow(
-            Route route, double currentUT, IRouteRuntimeEnvironment env, string cycleId)
-        {
-            ReserveCycleEscrow(route, currentUT, env, cycleId, includeStop: null, contextTag: "dispatch");
-        }
-
-        /// <summary>
-        /// (M4b B3) Internal reserve worker shared by the dispatch-time full-cycle
-        /// reserve (<paramref name="includeStop"/> = null) and the C1
-        /// re-establish-on-resume path (<paramref name="includeStop"/> keeps only the
-        /// un-fired windows of the resumed cycle). Builds the per-pid SUMMED
-        /// reservation over the included pickup windows and calls
-        /// <see cref="RouteStore.ReserveCargo"/> once per (pid, resource).
-        /// <paramref name="contextTag"/> distinguishes the two call sites in the log.
+        /// (M4b B3) RESERVE the cargo the windows of cycle <paramref name="cycleId"/> that
+        /// <paramref name="isAhead"/> accepts still take from vessels: each pickup source's
+        /// share and the origin's later payments, on the pid each resolves to
+        /// (<see cref="ResolveEscrowSourcePid"/>). A competing route gating the same vessel
+        /// then sees that much less. A pickup source that does not resolve reserves nothing at
+        /// all (the gate already held such a cycle). <paramref name="contextTag"/> names the
+        /// call site in the log.
         /// </summary>
         internal static void ReserveCycleEscrow(
             Route route, double currentUT, IRouteRuntimeEnvironment env, string cycleId,
-            Func<RouteStop, bool> includeStop, string contextTag)
+            Func<RouteStop, bool> isAhead, string contextTag)
         {
             if (route == null || string.IsNullOrEmpty(route.Id)
                 || route.Stops == null || route.Stops.Count == 0)
                 return;
 
-            RoutePickupSourceGate.PickupSourceResolution Resolver(RouteEndpoint endpoint)
-            {
-                uint pid = ResolveEscrowSourcePid(endpoint, env);
-                if (pid == 0u)
-                    return RoutePickupSourceGate.PickupSourceResolution.Miss("escrow-source-unresolved");
-                // The escrow builder only reads ResolvedPid + the summed manifest; the
-                // readers are unused on the reserve path, so pass harmless no-ops.
-                return RoutePickupSourceGate.PickupSourceResolution.Ok(
-                    pid, EscrowSourceNameForLog(endpoint, env), _ => 0.0, _ => 0);
-            }
-
-            bool built = RoutePickupSourceGate.TryBuildReservations(
-                route, Resolver, includeStop,
-                out List<RoutePickupSourceGate.PickupSourceReservation> reservations,
-                out string unresolvedReason);
-
-            if (!built)
-            {
-                // A pickup source did not resolve at dispatch. The eligibility gate
-                // (which re-resolves the same sources) would normally have held this
-                // cycle; if we still got here, reserve NOTHING (a partial reservation
-                // would leak - some windows would never release a hold they never had
-                // a matching reserve for). The window-debit release is a no-op against
-                // the empty escrow, so no leak.
-                ParsekLog.VerboseRateLimited(Tag, "escrow-reserve-unresolved-" + route.Id,
-                    $"ReserveCycleEscrow: route {ShortIdForLog(route)} cycle={cycleId} " +
-                    $"context={contextTag} pickup source unresolved (reason={unresolvedReason}) - reserved nothing");
+            int firstAhead = route.Stops.FindIndex(stop => stop != null && isAhead(stop));
+            if (firstAhead < 0)
                 return;
-            }
+            RouteRunCargo cargo = RouteRunCargo.FromRows(
+                route, cycleId, RouteEventLog.RowsForCycle(route.Id, cycleId));
+            RouteRunForecast forecast = RouteRunRoomReader.Forecast(route, cargo, firstAhead, env, "reserve");
 
-            if (reservations.Count == 0)
-                return; // delivery-only / inventory-only / no un-fired window - nothing to reserve
-
-            int reservedPids = 0;
-            int reservedEntries = 0;
-            for (int i = 0; i < reservations.Count; i++)
+            var reservations = new List<KeyValuePair<uint, RouteCargoAmounts>>();
+            for (int i = firstAhead; i < route.Stops.Count; i++)
             {
-                var r = reservations[i];
-                bool any = false;
-                foreach (var kv in r.SummedResourceManifest)
+                RouteStop stop = route.Stops[i];
+                RouteCargoAmounts pickup = stop != null && isAhead(stop) ? forecast.PickupAt(i) : null;
+                if (pickup == null || pickup.IsEmpty)
+                    continue;
+                uint pid = ResolveEscrowSourcePid(stop.Endpoint, env);
+                if (pid == 0u)
                 {
-                    RouteStore.ReserveCargo(route.Id, r.ResolvedPid, kv.Key, kv.Value);
-                    reservedEntries++;
-                    any = true;
+                    ParsekLog.VerboseRateLimited(Tag, "escrow-reserve-unresolved-" + route.Id,
+                        $"ReserveCycleEscrow: route {ShortIdForLog(route)} cycle={cycleId} " +
+                        $"context={contextTag} stop={i.ToString(IC)} pickup source unresolved - reserved nothing");
+                    return;
                 }
-                if (any) reservedPids++;
+                reservations.Add(new KeyValuePair<uint, RouteCargoAmounts>(pid, pickup));
+            }
+            RouteCargoAmounts payments = forecast.OriginFrom(firstAhead);
+            uint originPid = payments.IsEmpty ? 0u : ResolveEscrowSourcePid(route.Origin, env);
+            if (originPid != 0u)
+                reservations.Add(new KeyValuePair<uint, RouteCargoAmounts>(originPid, payments));
+
+            RouteStore.OpenRouteEscrow(route.Id);
+            if (reservations.Count == 0)
+                return;
+
+            var pids = new HashSet<uint>();
+            int reservedEntries = 0;
+            foreach (KeyValuePair<uint, RouteCargoAmounts> r in reservations)
+            {
+                pids.Add(r.Key);
+                foreach (KeyValuePair<string, double> kv in r.Value.Resources)
+                {
+                    RouteStore.ReserveCargo(route.Id, r.Key, kv.Key, kv.Value);
+                    reservedEntries++;
+                }
+                foreach (InventoryPayloadItem part in r.Value.Parts)
+                {
+                    RouteStore.ReserveCargo(route.Id, r.Key, PartEscrowKey(part.IdentityHash), part.Quantity);
+                    reservedEntries++;
+                }
             }
 
             ParsekLog.Verbose(Tag,
                 $"ReserveCycleEscrow: route {ShortIdForLog(route)} cycle={cycleId} " +
-                $"context={contextTag} reservedSources={reservedPids.ToString(IC)} " +
+                $"context={contextTag} reservedSources={pids.Count.ToString(IC)} " +
                 $"reservedResourceEntries={reservedEntries.ToString(IC)} at ut={currentUT.ToString("R", IC)}");
+        }
+
+        /// <summary>
+        /// After a window of a run that has more ahead: what it took is gone from its vessels
+        /// and the stops' room has moved, so the reservation is made again for the windows of
+        /// cycle <paramref name="cycleIndex"/> still ahead.
+        /// </summary>
+        private static void ReserveAgainForWindowsAhead(
+            Route route, double currentUT, IRouteRuntimeEnvironment env, string cycleId, long cycleIndex)
+        {
+            RouteStore.DropRouteEscrow(route.Id, reservedAgain: true);
+            ReserveCycleEscrow(route, currentUT, env, cycleId,
+                stop => stop.LastFiredCycleIndex < cycleIndex, "window-fired");
+        }
+
+        /// <summary>The escrow key of a stored part, beside the bare resource names.</summary>
+        internal static string PartEscrowKey(string identityHash) => "stored-part:" + identityHash;
+
+        /// <summary>
+        /// How much of <paramref name="stored"/> on vessel <paramref name="pid"/> route
+        /// <paramref name="routeId"/> may take: what it reserved itself, and past that only what
+        /// no other run in flight has reserved. The stop's room may have grown since the run
+        /// reserved, so what it wants can be more than it holds.
+        /// </summary>
+        internal static double TakeableFrom(string routeId, uint pid, string escrowKey, double stored)
+        {
+            double reservedByOthers = RouteStore.OtherRoutesReservedFor(routeId, pid, escrowKey);
+            if (!(reservedByOthers > 0.0))
+                return stored;
+            double ownShare = Math.Min(stored, RouteStore.ReservedByRoute(routeId, pid, escrowKey));
+            return Math.Max(ownShare, RoutePickupSourceGate.NettedAvailable(stored, reservedByOthers));
+        }
+
+        /// <summary>A vessel's stored amounts as far as one route may take them
+        /// (<see cref="TakeableFrom"/>).</summary>
+        private sealed class TakeableCargoProbe : IOriginCargoProbe
+        {
+            private readonly IOriginCargoProbe inner;
+            private readonly string routeId;
+            private readonly uint pid;
+
+            internal TakeableCargoProbe(IOriginCargoProbe inner, string routeId, uint pid)
+            {
+                this.inner = inner;
+                this.routeId = routeId;
+                this.pid = pid;
+            }
+
+            public double ProbeResourceStored(string resourceName) =>
+                TakeableFrom(routeId, pid, resourceName, inner.ProbeResourceStored(resourceName));
         }
 
         /// <summary>
@@ -120,7 +147,7 @@ namespace Parsek.Logistics
         /// "the reserve is recomputed from pending route state on the next Tick".
         /// After a within-game scene switch (<c>ClearAllEscrow</c>) or a reload
         /// (escrow is RAM-only) lands MID-cycle, the cycle resumes with its dispatch
-        /// already in the route event log, so <see cref="ReserveCycleEscrow(Route, double, IRouteRuntimeEnvironment, string)"/>
+        /// already in the route event log, so <see cref="ReserveCycleEscrow"/>
         /// at dispatch does NOT re-run and the un-fired window's hold would be silently
         /// lost - a competing route could then drain the source in the gap (violating
         /// 19.2.5 strand-protection). This re-reserves ONLY the windows of cycle
@@ -133,8 +160,8 @@ namespace Parsek.Logistics
         /// with no due window, and again from the dispatchAlready branch as a
         /// backstop.</para>
         ///
-        /// <para><b>IDEMPOTENT:</b> runs ONLY when the route currently holds NO escrow
-        /// (<see cref="RouteStore.HasEscrow"/> is false - i.e. a clear/reload dropped
+        /// <para><b>IDEMPOTENT:</b> runs ONLY when the route has no open escrow
+        /// (<see cref="RouteStore.HasOpenEscrow"/> is false - i.e. a clear/reload dropped
         /// it). A normal in-session resume (no clear happened) still holds its
         /// reservation, so this short-circuits and does NOT re-reserve (no
         /// double-reserve). The C2 cycle-complete <see cref="RouteStore.DropRouteEscrow"/>
@@ -149,12 +176,11 @@ namespace Parsek.Logistics
             // Idempotency guard: only re-establish when the escrow was CLEARED (a
             // scene-switch ClearAllEscrow / a reload). A normal in-session resume
             // still holds its reservation -> skip (no double-reserve).
-            if (RouteStore.HasEscrow(route.Id))
+            if (RouteStore.HasOpenEscrow(route.Id))
                 return;
 
             ReserveCycleEscrow(route, currentUT, env, cycleId,
-                includeStop: stop => stop != null && stop.LastFiredCycleIndex < cycleIndex,
-                contextTag: "resume-reestablish");
+                stop => stop.LastFiredCycleIndex < cycleIndex, "resume-reestablish");
         }
 
         /// <summary>
@@ -165,8 +191,9 @@ namespace Parsek.Logistics
         /// <see cref="Route.LastObservedLoopCycleIndex"/> snaps only at cycle complete
         /// (or a blocked / modulo skip, which snaps every stop too), so the cycle is in
         /// flight exactly when the highest stop cursor is ahead of the route marker.
-        /// Also requires an un-fired stop of that cycle with a pickup manifest (the only
-        /// windows that hold escrow). Single-stop routes return false (no gap).
+        /// Also requires an un-fired stop of that cycle that takes cargo from a vessel: a
+        /// pickup, or a delivery the origin pays for (the only windows that hold escrow).
+        /// Single-stop routes return false (no gap).
         /// </summary>
         internal static bool TryGetInFlightMultiStopCycle(Route route, out long cycleIndex)
         {
@@ -188,13 +215,20 @@ namespace Parsek.Logistics
             {
                 RouteStop s = route.Stops[i];
                 if (s != null && s.LastFiredCycleIndex < maxFired
-                    && s.PickupManifest != null && s.PickupManifest.Count > 0)
+                    && (HasCargo(s.PickupManifest, s.InventoryPickupManifest)
+                        || (RouteRunCargo.OriginPays(route)
+                            && HasCargo(s.DeliveryManifest, s.InventoryDeliveryManifest))))
                 {
                     cycleIndex = maxFired;
                     return true;
                 }
             }
             return false;
+        }
+
+        private static bool HasCargo(Dictionary<string, double> resources, List<InventoryPayloadItem> parts)
+        {
+            return (resources != null && resources.Count > 0) || (parts != null && parts.Count > 0);
         }
 
         /// <summary>
@@ -207,7 +241,7 @@ namespace Parsek.Logistics
         /// Cheap checks first; the event-log read (the cycle's dispatch row, which proves
         /// the cycle is open under <c>cycle-{C+S}</c>) runs only for a route that is in
         /// flight AND holds no escrow. Idempotent through
-        /// <see cref="ReEstablishEscrowForUnfiredWindows"/>'s HasEscrow guard.
+        /// <see cref="ReEstablishEscrowForUnfiredWindows"/>'s open-escrow guard.
         /// Returns the number of routes whose escrow was re-established.
         /// </summary>
         internal static int ReEstablishInFlightCycleEscrow(
@@ -226,7 +260,7 @@ namespace Parsek.Logistics
                     continue;
                 if (!TryGetInFlightMultiStopCycle(route, out long cycleIndex))
                     continue;
-                if (RouteStore.HasEscrow(route.Id))
+                if (RouteStore.HasOpenEscrow(route.Id))
                     continue;
 
                 try
@@ -266,32 +300,29 @@ namespace Parsek.Logistics
         /// (M4b B3) RELEASE one pickup window's escrow portion AFTER its physical
         /// debit fires (or when the window endpoint is lost mid-cycle, OQ4: the cargo
         /// was not taken, so the hold is freed without debiting). Releases the
-        /// window's OWN <see cref="RouteStop.PickupManifest"/> amounts against the
-        /// SAME resolved pid the reserve keyed on (<paramref name="resolvedPid"/> -
+        /// amounts the window asked its source for against the SAME resolved pid the reserve keyed on (<paramref name="resolvedPid"/> -
         /// the pid <see cref="ApplyPickupDebit"/> resolved, or the escrow-resolve pid
-        /// on the unresolved-debit path). After the cycle's LAST pickup window
-        /// releases, the source's reservation nets to zero (summed reserve ==
-        /// sum-of-per-window releases per pid). A no-op against an empty escrow (e.g.
+        /// on the unresolved-debit path). A no-op against an empty escrow (e.g.
         /// after a reload, where the escrow was not persisted - the reserve is
         /// recomputed from pending state on the live session only).
         /// </summary>
         internal static void ReleaseWindowEscrow(
-            Route route, RouteStop stop, uint resolvedPid, string cycleId, string contextTag)
+            Route route, RouteCargoAmounts taken, uint resolvedPid, string cycleId, string contextTag)
         {
-            if (route == null || string.IsNullOrEmpty(route.Id) || stop == null)
+            if (route == null || string.IsNullOrEmpty(route.Id) || taken == null)
                 return;
             if (resolvedPid == 0u)
                 return; // unresolved pid - nothing was reserved against pid 0 (reserve skips it too)
-            Dictionary<string, double> manifest = stop.PickupManifest;
-            if (manifest == null || manifest.Count == 0)
-                return; // inventory-only / pure-delivery window - no resource reservation to release
 
             int releasedEntries = 0;
-            foreach (var kv in manifest)
+            foreach (KeyValuePair<string, double> kv in taken.Resources)
             {
-                if (string.IsNullOrEmpty(kv.Key) || !(kv.Value > 0.0))
-                    continue;
                 RouteStore.ReleaseCargo(route.Id, resolvedPid, kv.Key, kv.Value);
+                releasedEntries++;
+            }
+            foreach (InventoryPayloadItem part in taken.Parts)
+            {
+                RouteStore.ReleaseCargo(route.Id, resolvedPid, PartEscrowKey(part.IdentityHash), part.Quantity);
                 releasedEntries++;
             }
 
@@ -335,24 +366,6 @@ namespace Parsek.Logistics
             // test path's PickupDebitApplierForTesting returns as OriginVesselPid, so
             // reserve and release key identically.
             return endpoint.VesselPersistentId;
-        }
-
-        private static string EscrowSourceNameForLog(RouteEndpoint endpoint, IRouteRuntimeEnvironment env)
-        {
-            if (env != null)
-            {
-                try
-                {
-                    if (env.TryResolveEndpointVessel(endpoint, out Vessel vessel, out _)
-                        && vessel != null)
-                        return vessel.vesselName;
-                }
-                catch
-                {
-                    // best-effort name only
-                }
-            }
-            return null;
         }
     }
 }

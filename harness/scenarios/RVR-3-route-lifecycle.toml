@@ -33,9 +33,9 @@ tier = "daily"
 # two cells: it is to pin BOTH halves. The two are now four (see the roster below), and
 # the two RESOLUTION cells reach a consuming kind on purpose, by pointing the synthetic
 # route's `SourceRefs` at a REAL id out of the live ERS snapshot and its stop at a REAL
-# live vessel pid, then handing it 1e9 units of LiquidFuel - a manifest no craft can
-# hold, so gate 8 (destination capacity) answers `DestinationFull`, which is NOT a
-# postponement.
+# live vessel pid, then handing it a cargo no part has a tank for. Nothing of it fits, not even in part (a
+# run flies as soon as some of its cargo fits, owner ruling 2026-12-23), so gate 8
+# (destination capacity) answers `DestinationFull`, which is NOT a postponement.
 #
 # `total=8` is attribute-derived and statically certain
 # (`hlib.derive_batch_tally(decls, "RouteLifecycle", "FLIGHT")` -> `total=8
@@ -324,7 +324,7 @@ count = { min = 5, max = 5 }
 required  = [
   "loadgame complete scene=FLIGHT save=.* game-loaded=true expected=Flight",
   "runtests start category=RouteLifecycle",
-  "RouteLifecycle sendonce-resolution: PASS .* holdKind=DestinationFull holdDetail=LiquidFuel .* armedBy=send-once",
+  "RouteLifecycle sendonce-resolution: PASS .* holdKind=DestinationFull holdDetail=ParsekTestCargoWithoutTank .* armedBy=send-once",
   "RouteLifecycle pause-intransit-resolution: PASS .* holdKind=DestinationFull .* armedBy=pause-after-cycle",
   "BATCH_COMPLETE v1 total=8 passed=8 failed=0 skipped=0 category=RouteLifecycle scene=FLIGHT",
 ]

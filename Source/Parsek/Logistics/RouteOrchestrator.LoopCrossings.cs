@@ -431,7 +431,7 @@ namespace Parsek.Logistics
         /// the stop <c>window.StopIndex</c> of cycle <c>window.Cycle</c>. Within one cycle N
         /// windows fire, each at its OWN recorded dock phase, under ONE cycleId
         /// (<c>cycle-{Completed+Skipped}</c>): the cycle's FIRST window runs the dispatch half
-        /// (eligibility at the window's instant, the once-per-cycle origin debit, the escrow
+        /// (eligibility at the window's instant, the escrow
         /// reserve, the partner alternation), every window fires its own pickup / delivery,
         /// and the window that leaves no in-span stop behind the cycle completes it
         /// (<see cref="Route.CompletedCycles"/> or, for a cycle that lost an endpoint and
@@ -544,14 +544,15 @@ namespace Parsek.Logistics
                 // hold inside the delivery half; one clear here covers it).
                 route.ClearHold("crossing-eligible");
 
-                // Dispatch half (once per cycle): origin debit + the
-                // RouteDispatched/RouteCargoDebited pair under the carrier stop index.
-                EmitDispatchDebit(route, currentUT, env, cycleId,
-                    applyPhysicalOriginDebit: true, dispatchStopIndex: dispatchCarrierStopIndex);
+                // Dispatch half (once per cycle): the RouteDispatched row under the carrier
+                // stop index. The origin pays at each stop, in the window's delivery half.
+                EmitDispatchDebit(route, currentUT, cycleId,
+                    payWholeCostNow: false, dispatchStopIndex: dispatchCarrierStopIndex);
 
-                // M4b B3 (plan D11 / OQ7): RESERVE this cycle's per-source cargo escrow
-                // at dispatch (once per cycle); each pickup window RELEASEs its own portion.
-                ReserveCycleEscrow(route, currentUT, env, cycleId);
+                // M4b B3 (plan D11 / OQ7): RESERVE the cargo this cycle still takes from its
+                // pickup sources and its origin, against other routes' runs.
+                ReserveCycleEscrow(route, currentUT, env, cycleId,
+                    stop => stop.LastFiredCycleIndex < cycle, "dispatch");
 
                 // M4c Phase C1 (plan D12 / OQ8): the cycle's once-per-cycle dispatch
                 // just fired, so consume the partner's current cycle.
@@ -570,7 +571,7 @@ namespace Parsek.Logistics
                 route.ClearHold("crossing-eligible");
 
                 // M4b B3 C1: a resume of an IN-FLIGHT cycle re-establishes the escrow for
-                // the cycle's still-UN-FIRED pickup windows when a scene switch or reload
+                // the cycle's still-UN-FIRED windows when a scene switch or reload
                 // dropped it. Idempotent (a no-op when the route already holds escrow).
                 ReEstablishEscrowForUnfiredWindows(route, currentUT, env, cycleId, cycle);
 
@@ -600,6 +601,8 @@ namespace Parsek.Logistics
             {
                 // More windows of this cycle are still ahead: the cycle is not counted and
                 // the route marker is held until its last window.
+                if (RouteStatusPolicy.GhostDriving(route.Status))
+                    ReserveAgainForWindowsAhead(route, currentUT, env, cycleId, cycle);
                 ParsekLog.Info(Tag,
                     $"LoopRoute(multi): route {ShortIdForLog(route)} cycle={cycleId} cMin={cycle.ToString(IC)} " +
                     $"partial — window stop={stopIdx.ToString(IC)} emitted={(windowEmitted ? "1" : "0")} " +
@@ -1343,7 +1346,10 @@ namespace Parsek.Logistics
             {
                 var deliveryApplier = DeliveryApplierForTesting;
                 if (deliveryApplier != null)
+                {
+                    PayForRecordedDelivery(route, currentUT, env, cycleId, stopIndex);
                     deliveryApplier(route, currentUT, env);
+                }
                 else
                     ApplyDelivery(route, currentUT, env, bumpCompletedCycle: false);
                 windowEmitted = true;

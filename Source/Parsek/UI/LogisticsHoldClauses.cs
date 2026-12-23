@@ -45,22 +45,22 @@ namespace Parsek
         /// <summary>DestinationFull, inventory-slot shortfall whose stored part cannot be named.</summary>
         internal const string DestinationNoInventorySlot =
             "destination has no free inventory slot for a stored part"
-            + " - delivers when it has room for the full load";
+            + " - delivers when it has room";
 
         /// <summary>DestinationFull, inventory-slot shortfall naming the stored part.</summary>
         internal const string DestinationNoInventorySlotForNamedPart =
             "destination has no free inventory slot for stored part '{0}'"
-            + " - delivers when it has room for the full load";
+            + " - delivers when it has room";
 
         /// <summary>DestinationFull with no resource named in the token.</summary>
         internal const string DestinationNoRoomForDelivery =
             "destination has no room for the delivery"
-            + " - delivers when it has room for the full load";
+            + " - delivers when it has room";
 
         /// <summary>DestinationFull naming the resource the destination cannot take.</summary>
         internal const string DestinationNoRoomForResource =
             "destination has no room for {0}"
-            + " - delivers when it has room for the full load";
+            + " - delivers when it has room";
 
         /// <summary>EndpointLost on an "origin-*" token, an origin on the ground: every run looks
         /// again within the radius ({0}, metres).</summary>
@@ -227,16 +227,16 @@ namespace Parsek
 
         /// <summary>OriginLacksCargo, resource short by a measured amount.</summary>
         internal const string OriginShortOfResource =
-            "origin is short {0} {1} - delivers when the origin has the full amount";
+            "origin is short {0} {1} - delivers when the origin has enough";
 
         /// <summary>OriginLacksCargo, resource short with no measured amount.</summary>
         internal const string OriginOutOfResource =
-            "origin is out of {0} - delivers when the origin has the full amount";
+            "origin is out of {0} - delivers when the origin has enough";
 
         /// <summary>OriginLacksCargo, "source:*" whose shape did not parse into pid / name / short.</summary>
         internal const string PickupSourceMissingCargo =
             "a pickup source is missing required cargo"
-            + " - delivers when the source has the full amount";
+            + " - delivers when the source has enough";
 
         /// <summary>Per-pickup-source inventory short with an empty or opaque part tail.</summary>
         internal const string NamedSourceMissingStoredPart =
@@ -248,15 +248,15 @@ namespace Parsek
 
         /// <summary>Per-pickup-source short whose token named no resource.</summary>
         internal const string NamedSourceMissingCargo =
-            "{0} is missing required cargo - delivers when it has the full amount";
+            "{0} is missing required cargo - delivers when it has enough";
 
         /// <summary>Per-pickup-source resource short by a measured amount.</summary>
         internal const string NamedSourceShortOfResource =
-            "{0} is short {1} {2} - delivers when it has the full amount";
+            "{0} is short {1} {2} - delivers when it has enough";
 
         /// <summary>Per-pickup-source resource short with no measured amount.</summary>
         internal const string NamedSourceOutOfResource =
-            "{0} is out of {1} - delivers when it has the full amount";
+            "{0} is out of {1} - delivers when it has enough";
 
         /// <summary>Escrow hold, "source-reserved:*" whose shape did not parse into four fields.</summary>
         internal const string ReservedPickupSourceCargo =

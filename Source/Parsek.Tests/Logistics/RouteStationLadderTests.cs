@@ -176,7 +176,7 @@ namespace Parsek.Tests.Logistics
                 route.CompletedCycles += 1;
                 route.TransitionTo(RouteStatus.Active, "delivered-loop-fake");
             };
-            RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, e) => new RouteOrchestrator.OriginDebitOutcome
+            RouteOrchestrator.OriginDebitApplierForTesting = (route, ut, e, due) => new RouteOrchestrator.OriginDebitOutcome
             {
                 ActualDebited = new Dictionary<string, double>(StringComparer.Ordinal) { { "LiquidFuel", 100.0 } },
                 OriginVesselPid = 0u,
