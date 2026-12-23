@@ -312,7 +312,7 @@ from the standing's player (`siteSlot`).
 **DC-042 DETAIL.** Design 7.3 (lines 852-856), 12 (line 1796) and 13.C.2 (lines 1868-1871).
 Found: r2-sites.md:791-793 and r0-spikes.md:932-935. No fine survey grid covers the spots, the
 fine step is about 262 m and no row is the KSC latitude (-0.074); S1b scans that row at about
-20 m and checks the whole footprint is dry.
+40 m and checks the whole footprint is dry.
 
 **DC-043 DETAIL.** Design 7.3 (line 844): the KSC footprint centre. Found:
 r0-spikes.md:958-960. The scan tool's centre is the pad-runway midpoint, not the `PQSCity`
@@ -1106,7 +1106,8 @@ exception to the "no threads" rule.
 - Source: r3-export-and-exchange.md:930-935; design 15.9 (lines 2239-2243) and 13.B (line 1849)
   ask for this yes. Waits: R3E-23, R6-10. Spike first: S8. Class: AFTER-SPIKE S8.
 
-**Q-19 Should the two replacement suit sets appear in the stock suit picker?**
+**Q-19 Should the two replacement suit sets appear in the stock suit picker?** (Moot 2026-12-23:
+stock's own blue and orange base suits are used, R5-12.)
 - Options: (a) yes: every save, single player too, lists two extra suits in the Astronaut
   Complex; (b) no: they are applied only to race kerbals and rival ghosts, and single-player
   saves see nothing new.
@@ -1116,8 +1117,8 @@ exception to the "no threads" rule.
   Class: AFTER-SPIKE S3. Note: (a) puts a race item into every single-player save, which design
   0 (line 113) and 15.8 rule out unless you allow it.
 
-**Q-20 Where does the replacement suit art come from?** The expansions' textures cannot be
-shipped.
+**Q-20 Where does the replacement suit art come from?** (Answered by S3, 2026-12-23: the base game
+has both suits, R5-12.) The expansions' textures cannot be shipped.
 - Options: (a) original stock-like art drawn for Parsek (needs an artist, ships files); (b)
   Parsek recolors the player's own base suit in memory at load (nothing shipped).
 - Recommended: (b) first; (a) only if it looks wrong.

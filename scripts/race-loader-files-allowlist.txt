@@ -12,4 +12,5 @@
 # the reason it reads recordings (required). A listed file must exist once RaceWorld does.
 # R3W-03, R3W-04 and R3W-27 add their loader files here.
 Source/Parsek/RaceWorld/RivalFlight.cs IPlaybackTrajectory's own members are typed with PartEvent, FlagEvent, SurfacePosition and LoopTimeUnit; no recording, tree or codec is named
+Source/Parsek/RaceWorld/RivalFlightLoader.cs the header loader: reads a rival's shared tree file with the save's own tree reader and copies what a RivalFlightHeader takes (R3W-03); the recordings it reads never leave the method
 Source/Parsek/RaceWorld/RivalFlightLoader.Payload.cs the payload loader: decodes a rival's trajectory and ghost sidecars into a RivalFlightPayload (R3W-04); its one Recording value is private, never leaves the method and answers one coverage question
