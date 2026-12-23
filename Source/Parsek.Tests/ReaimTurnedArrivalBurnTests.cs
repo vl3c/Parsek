@@ -250,7 +250,7 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// A burn between two orbits a window turned about the pole lies on its own turned path from end to
+        /// A burn between two orbits a window turned lies on its own turned path from end to
         /// end. Fitted between the two alone, its middle slid off by up to 16 km, on a flat launch orbit.
         /// </summary>
         [Theory]
@@ -264,6 +264,7 @@ namespace Parsek.Tests
         public void ABurnBetweenTwoTurnedOrbits_DoesNotSlideOffItsPath(string fixture)
         {
             Load(fixture);
+            LaunchTurnAxis axis = u.Plan.MoonTurnAxis;
             int anchoredLegs = 0;
             for (long k = 0; k <= LastWindow; k++)
             {
@@ -286,8 +287,10 @@ namespace Parsek.Tests
                                 break;
                             anchoredLegs += i == 0 ? 1 : 0;
                             Assert.True(psiD == 0.0 || segs != null); // else the recorded orbits hold it
-                            double off = (head
-                                - InSpace(body, leg.lats[i], leg.lons[i], leg.alts[i], ut, live, psiD)).magnitude;
+                            Vector3d onItsPath = InSpace(body, leg.lats[i], leg.lons[i], leg.alts[i], ut, live, axis == null ? psiD : 0.0);
+                            if (axis != null) // from Minmus's ground: about its pole there, with Minmus round Kerbin
+                                onItsPath = axis.Turn(psiD, leg.bodyName).InFrameAt(zup).Rotate(onItsPath.xzy).xzy;
+                            double off = (head - onItsPath).magnitude;
                             Assert.True(off < 20.0, fixture + " w" + k + " " + leg.bodyName + " ut="
                                 + ut.ToString("F1", IC) + ": " + off.ToString("F0", IC) + " m");
                         }
