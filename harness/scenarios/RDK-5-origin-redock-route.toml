@@ -4,9 +4,9 @@ tier = "operator"
 # =====================================================================================
 # RDK-5: A ROUTE FROM A DEPOT THE SHIP DOCKED TO TWICE BEFORE IT LEFT STARTS AT THE LAST
 # UNDOCK THERE AND CARRIES WHAT BOTH DOCKS LOADED (todo ROUTES-FINISH-1-0-6 item T6.1,
-# ROUTE-VISIT-ORIGIN-REDOCK-SPAN, fixed in 73af523d, proven by xUnit only).
+# ROUTE-VISIT-ORIGIN-REDOCK-SPAN, fixed in 73af523d).
 #
-# NEVER FLOWN. The Ore, the save UT, the docks and the recording count were read from the fixture
+# AUTHORED 2026-12-23, green on its first flight 2026-12-23_1025 (59 s). The Ore, the save UT, the docks and the recording count were read from the fixture
 # (lane RDK-3, run 2026-12-22_2125); the rest is derived.
 #
 # THE FIXTURE (RDK-3's produced save): Station A (pid 2710512000) 150 Ore, Station B (pid
@@ -37,10 +37,10 @@ tier = "operator"
 #   8 tier operator (expected wall about 1 to 2 min, RDK-1 measured 65 s).
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NEVER FLOWN. RDK-5 (todo ROUTES-FINISH-1-0-6 T6.1): on bdock-origin-redock-recorded (a tug that docked with Station A twice in a row, took 50 and 25 Ore, and gave Station B the 75) the route starts at the last undock from A, has one stop at B, and one Send moves 75 Ore from A to B."
+description = "RDK-5 (todo ROUTES-FINISH-1-0-6 T6.1): on bdock-origin-redock-recorded (a tug that docked with Station A twice in a row, took 50 and 25 Ore, and gave Station B the 75) the route starts at the last undock from A, has one stop at B, and one Send moves 75 Ore from A to B."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "repeated-dock", "origin-station", "dock", "RDK-5",
-        "pending-flight"]
+        "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/bdock-origin-redock-recorded"

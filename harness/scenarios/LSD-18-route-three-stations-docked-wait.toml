@@ -6,7 +6,7 @@ tier = "operator"
 # (todo ROUTES-FINISH-1-0-6, docs/dev/plans/plan-one-wait-schedule.md 4.4 and
 # plan-route-destination-lock.md 5.5). Two runs, each with the wait its own launch needs.
 #
-# NEVER FLOWN. Every number below comes from the headless cell
+# AUTHORED 2026-12-23, green on its first flight 2026-12-23_1016 (427 s). Every number below comes from the headless cell
 # `RouteThreeStationStayLaneTests.LaneLsd18_ThreeStations_WaitsDockedAtB_UntilCLinesUp`.
 #
 # THE FIXTURE: `station-trio-recorded` (lane STY-1). A tug left Station A (pid 2710512000) at UT
@@ -32,18 +32,19 @@ tier = "operator"
 # the ship leaves B; a save and a player's load on C (43 km behind B); run 1's dock at C; run 2's
 # docks at B and C. Rails warp at 50x between, 1x over each dock.
 #
-# WATCH ITEMS: run 2's dock at B happens 43 km from the player, so its `dock reached:` line is not
-# required; the load during the coast to C has not been flown before.
+# WHAT THE FIRST FLIGHT SHOWED: all four docks closed on the live port (ghostToStation 0.66 m each),
+# also run 2's dock at B, 43 km from the player, whose `dock reached:` line is not required here. Not
+# shown: a run that stays docked longer than another (the changed wait is a lap between B and C).
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"): 1 STY-1's recorded flight is
 # the host; 2 explicit-UT waits only; 3 about 80 s at 1x; 4 the rest at 50x, stock's limit here;
 # 5 no burn; 6 a seam lane, retry once; 7 recordings 10..10, Ore pinned by `expect` reads, waits
 # exact; 8 tier operator; 9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NEVER FLOWN. LSD-18 three stations (todo ROUTES-FINISH-1-0-6, one-wait plan 4.4): on station-trio-recorded, a flight Station A -> B -> C that stayed docked at B, run 1 launches at 18082.22, docks at live B at 18256.88 (15 Ore), leaves two docked laps out and docks at live C at 22502.92 (5 Ore); run 2 launches at 23952.43, flies one lap more between B and C and docks at C at 30333.00. A 15, B 45, C 15."
+description = "LSD-18 three stations (todo ROUTES-FINISH-1-0-6, one-wait plan 4.4): on station-trio-recorded, a flight Station A -> B -> C that stayed docked at B, run 1 launches at 18082.22, docks at live B at 18256.88 (15 Ore), leaves two docked laps out and docks at live C at 22502.92 (5 Ore); run 2 launches at 23952.43, flies one lap more between B and C and docks at C at 30333.00. A 15, B 45, C 15."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "three-stations", "docked-wait", "multi-stop", "dock",
-        "save-load", "LSD-18", "pending-flight"]
+        "save-load", "LSD-18", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/station-trio-recorded"

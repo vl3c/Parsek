@@ -8,7 +8,7 @@ tier = "operator"
 # stations, keeps the pick over a player's load while docked, and its ship is drawn again after
 # it leaves B.
 #
-# NEVER FLOWN. Every number below comes from the headless cell
+# AUTHORED 2026-12-23, green on its first flight 2026-12-23_1004 (292 s). Every number below comes from the headless cell
 # `RouteRoundTripStayLaneTests.LaneLsd14_RoundTrip_LeavesTheDockedLapsOut_AndKeepsItsWaitOverALoad`
 # on the fixture.
 #
@@ -46,7 +46,9 @@ tier = "operator"
 # ghostRenderTracing): the row of the recording that leaves B reads `drawn` after the undock. A
 # rule that hid every member after the dock would print no drawn row for it (commit f619f822).
 #
-# WATCH ITEMS on the first flight:
+# WHAT THE FIRST FLIGHT SHOWED: every dock closed on the live port (ghostToStation 0.66, 0.68, 0.67 m;
+# the largest seam jump 11.12 m, on the way back to A), A was out of range at the return
+# (path=unloaded) and the ship was drawn after it left B. Before it, these were open:
 #   - the second approach (the way back closes on live Station A) has never flown; after it leaves
 #     B the ship starts where the recording had it, off live B by what the launch missed B by;
 #   - A may be out of physics range at the return, so its delivery may read path=unloaded;
@@ -63,10 +65,10 @@ tier = "operator"
 #   8 tier operator.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NEVER FLOWN. LSD-14 round trip docked wait (todo ROUTES-FINISH-1-0-6, one-wait plan R7 step 3b): on station-stay-recorded, a flight Station A -> B -> A that stayed docked at B for just under five laps, Station B 1.5 degrees ahead, the route's first run launches at 21992.70 with 4 docked laps left out, docks at B at 22168.20 (15 Ore), keeps its wait over a save and a player's load while docked, is drawn again after it leaves B, and is back at live Station A's port at 26330.01 with 5 Ore; the second run launches at 27861.27 with its own wait. A 25, B 45."
+description = "LSD-14 round trip docked wait (todo ROUTES-FINISH-1-0-6, one-wait plan R7 step 3b): on station-stay-recorded, a flight Station A -> B -> A that stayed docked at B for just under five laps, Station B 1.5 degrees ahead, the route's first run launches at 21992.70 with 4 docked laps left out, docks at B at 22168.20 (15 Ore), keeps its wait over a save and a player's load while docked, is drawn again after it leaves B, and is back at live Station A's port at 26330.01 with 5 Ore; the second run launches at 27861.27 with its own wait. A 25, B 45."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "round-trip", "docked-wait", "multi-stop", "dock",
-        "save-load", "LSD-14", "pending-flight"]
+        "save-load", "LSD-14", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/station-stay-recorded"
