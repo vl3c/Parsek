@@ -1444,6 +1444,34 @@ namespace Parsek.Tests
                 && l.Contains("skippedExistingBoundary=1"));
         }
 
+        // REC4-2: the second half keeps the first half's snapshot, so a part a kerbal took off or
+        // moved before the cut must be hidden there again. Only a part whose LAST state is removed
+        // is seeded; a placed part is already in the snapshot and a Placed seed would hide it.
+        [Fact]
+        public void SplitAtUT_PartsRemovedBeforeTheCut_AreRemovedInTheSecondHalf()
+        {
+            PartEvent Inv(double ut, uint pid, PartEventType type) => new PartEvent
+                { ut = ut, partPersistentId = pid, partName = "strut", eventType = type };
+            var rec = MakeSimpleRecording(8.0, 53.0, "rec-eva-build", midUT: 34.0);
+            rec.PartEvents.Add(Inv(12.0, 42, PartEventType.InventoryPartRemoved));   // moved: old place
+            rec.PartEvents.Add(Inv(12.0, 43, PartEventType.InventoryPartPlaced));    // moved: new place
+            rec.PartEvents.Add(Inv(14.0, 44, PartEventType.InventoryPartRemoved));   // taken off, put back
+            rec.PartEvents.Add(Inv(16.0, 44, PartEventType.InventoryPartPlaced));
+            rec.PartEvents.Add(Inv(18.0, 45, PartEventType.InventoryPartPlaced));    // placed, taken off
+            rec.PartEvents.Add(Inv(20.0, 45, PartEventType.InventoryPartRemoved));
+
+            var tip = RecordingOptimizer.SplitAtUT(rec, 34.0);
+
+            Assert.NotNull(tip);
+            Assert.Equal(new uint[] { 42, 45 },
+                tip.PartEvents.ConvertAll(e => e.partPersistentId).ToArray());
+            Assert.All(tip.PartEvents, e =>
+            {
+                Assert.Equal(PartEventType.InventoryPartRemoved, e.eventType);
+                Assert.Equal(34.0, e.ut);
+            });
+        }
+
         [Fact]
         public void SplitAtUT_RoboticPlusPermanentSeed_PermanentSeedsStillPrecedeTransient()
         {

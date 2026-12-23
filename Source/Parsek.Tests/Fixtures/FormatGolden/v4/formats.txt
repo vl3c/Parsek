@@ -1,0 +1,4 @@
+# Format versions this golden folder carries (SaveFormat.All name=version).
+save=2
+race-link=1
+race-exchange=1

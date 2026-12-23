@@ -614,6 +614,56 @@ namespace Parsek.Tests
             Assert.Equal(2, logLines.Count(l => l.Contains("Overlap gate decision")));
         }
 
+        // Todo PER-FRAME-COSTS-2026-12-22: the gate line is asked for every committed recording on
+        // every flight frame. A frame whose verdicts did not change allocates nothing, with verbose
+        // logging on or off (the counter is mono's; the Windows test host returns without asserting).
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void LogOverlapGateDecision_StableFrame_AllocatesNothing(bool verbose)
+        {
+            ParsekLog.VerboseOverrideForTesting = verbose;
+            var committed = new List<Recording>
+            {
+                MakeLoopRec(100, 300, 30, loopPlayback: false, id: "still"),
+                MakeLoopRec(100, 300, 30, id: "looping"),
+            };
+            Action frame = () =>
+            {
+                for (int i = 0; i < committed.Count; i++)
+                    GhostMapPresence.LogOverlapGateDecision(i, committed[i], committed, NoUnits, i == 1);
+            };
+            frame();
+            frame();
+            Assert.Equal(verbose ? 2 : 0, logLines.Count(l => l.Contains("Overlap gate decision")));
+
+            System.Reflection.MethodInfo counter = typeof(GC).GetMethod("GetAllocatedBytesForCurrentThread",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public
+                | System.Reflection.BindingFlags.NonPublic);
+            if (counter == null) return;
+            var allocated = (Func<long>)Delegate.CreateDelegate(typeof(Func<long>), counter);
+            long least = long.MaxValue;
+            for (int run = 0; run < 5; run++)
+            {
+                long before = allocated();
+                frame();
+                least = Math.Min(least, allocated() - before);
+            }
+            Assert.Equal(0L, least);
+        }
+
+        // The whole line, as it was before its text was built only on a change.
+        [Fact]
+        public void LogOverlapGateDecision_KeepsItsText()
+        {
+            var committed = new List<Recording> { MakeLoopRec(100, 300, 30, loopPlayback: false) };
+            GhostMapPresence.LogOverlapGateDecision(0, committed[0], committed, NoUnits, shouldDrive: false);
+            Assert.Contains(logLines, l => l.EndsWith(
+                "Overlap gate decision rec=#0 \"OverlapTest\": (a) loopPlayback=False autoIsOverlapLoop=False | "
+                + "(b) isMember=False overlapCadence=NaN span=NaN unitOverlaps=False | "
+                + "(none) | verdict shouldDrive=False (not-driven)", StringComparison.Ordinal));
+        }
+
         // =================================================================
         //  Slice (iii): per-instance head-UT resolution (the marker ride set)
         // =================================================================

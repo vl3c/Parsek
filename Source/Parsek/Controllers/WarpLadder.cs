@@ -7,9 +7,9 @@ namespace Parsek
     /// The warp ladders Parsek drives itself, pure. <see cref="SelectRateIndex"/>: the highest
     /// rate that still leaves room to step down before the target, every downshift instant, 1x
     /// at the target, used by the harness <c>WarpToUT</c> verb (<c>TestCommandWarpToUT</c>, its
-    /// own margins: 2.5 s of real time a rung, 0.5 s on the bottom rung). A margin is the REAL
-    /// seconds a rung must be able to run before the target: rung <c>i</c> is allowed while
-    /// <c>rates[i] * margin &lt;= remaining game seconds</c>. <see cref="SteppedRateIndex"/>: the
+    /// own margins: 2.5 s of real time to enter a rung, 0.5 s to stay on it or to step down to a
+    /// lower one). A margin is the REAL seconds a rung must be able to run before the target:
+    /// rung <c>i</c> is allowed while <c>rates[i] * margin &lt;= remaining game seconds</c>. <see cref="SteppedRateIndex"/>: the
     /// stepped slowdown the Mission Rewatch jump (<see cref="RewatchJumpDrive"/>) and end
     /// approach (<see cref="RewatchEndApproach"/>) use.
     /// </summary>
@@ -27,10 +27,18 @@ namespace Parsek
             return -1;
         }
 
-        /// <summary>The real seconds rung <paramref name="index"/> must be able to run for.</summary>
-        internal static double MinRealSecondsForRung(int index, int bottomRungIndex,
-            double upperMinRealSeconds, double bottomMinRealSeconds)
-            => index > 0 && index == bottomRungIndex ? bottomMinRealSeconds : upperMinRealSeconds;
+        /// <summary>
+        /// The real seconds rung <paramref name="index"/> must be able to run for: the bottom
+        /// rung's own margin on the bottom rung, <paramref name="holdMinRealSeconds"/> on a rung
+        /// at or below the one the warp is on (<paramref name="currentIndex"/>: staying, or
+        /// stepping down), <paramref name="enterMinRealSeconds"/> on a rung above it.
+        /// </summary>
+        internal static double MinRealSecondsForRung(int index, int bottomRungIndex, int currentIndex,
+            double enterMinRealSeconds, double holdMinRealSeconds, double bottomMinRealSeconds)
+        {
+            if (index > 0 && index == bottomRungIndex) return bottomMinRealSeconds;
+            return index > 0 && index <= currentIndex ? holdMinRealSeconds : enterMinRealSeconds;
+        }
 
         /// <summary>
         /// Every downshift (and 1x) is set with stock's instant change: an eased downshift keeps
@@ -174,12 +182,14 @@ namespace Parsek
         /// <summary>
         /// The rate index to request this frame: the highest <c>i</c> in <c>[0, ceiling]</c> whose
         /// rate is within the optional cap (<paramref name="maxRateCap"/> at or below 0 means none)
-        /// and can run its margin before the target. 0 when nothing qualifies, the ladder is
-        /// missing or the target is reached. The ceiling is clamped into the ladder (a stale
-        /// ceiling never indexes past it); a negative one answers 0.
+        /// and can run its margin before the target (<see cref="MinRealSecondsForRung"/>, which
+        /// reads <paramref name="currentIndex"/>, the rung the warp is on now). 0 when nothing
+        /// qualifies, the ladder is missing or the target is reached. The ceiling is clamped into
+        /// the ladder (a stale ceiling never indexes past it); a negative one answers 0.
         /// </summary>
         internal static int SelectRateIndex(double remainingSeconds, IList<float> warpRates, int maxAllowedIndex,
-            double maxRateCap, double upperMinRealSeconds, double bottomMinRealSeconds)
+            double maxRateCap, int currentIndex, double enterMinRealSeconds, double holdMinRealSeconds,
+            double bottomMinRealSeconds)
         {
             if (warpRates == null || warpRates.Count == 0) return 0;
             if (double.IsNaN(remainingSeconds) || remainingSeconds <= 0.0) return 0;
@@ -192,8 +202,8 @@ namespace Parsek
                 double rate = warpRates[i];
                 if (rate <= 0.0) continue;
                 if (capped && rate > maxRateCap) continue;
-                if (rate * MinRealSecondsForRung(i, bottom, upperMinRealSeconds, bottomMinRealSeconds)
-                    <= remainingSeconds)
+                if (rate * MinRealSecondsForRung(i, bottom, currentIndex, enterMinRealSeconds,
+                        holdMinRealSeconds, bottomMinRealSeconds) <= remainingSeconds)
                     return i;
             }
             return 0;

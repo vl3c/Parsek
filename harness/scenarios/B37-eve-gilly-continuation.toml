@@ -90,6 +90,8 @@ coastWarpFactor            = 5
 soiLeadSeconds             = 1200
 approachWindowSeconds      = 8000
 approachMaxWarpFactor      = 2
+# Coast native lead: B24-gilly-orbit.toml has the reason and the numbers.
+soiNativeLeadSeconds       = 200
 flybyWarpFactor            = 1
 flybyMaxWarpFactor         = 2
 nodeArrivalMarginSeconds   = 15
@@ -127,7 +129,13 @@ allowedAnomalies = []
 # DERIVED, not measured: the fixture ships 8 sidecars and reads 9 after the
 # load-time split (V8 / V8T); the commit-time optimizer may split the resumed
 # recording once or twice more. Re-pin from the first reading.
-count = { min = 8, max = 12 }
+# RE-PINNED 2026-12-22 (lane review) from {8, 12}: the last archived PASS
+# `2026-12-01_1923` read 9 (older PASS runs read another count on older builds).
+# `2026-12-22_1441` read 13: split rule v4 keeps the resumed flight as its own row and cuts it
+# at the Eve departure burn, at the 18 m/s correction (the coast before it is about 0.84 of an
+# orbit, so it went around by the rule's 0.75) and at the end of the Gilly capture. 12 admits
+# that borderline coast ending below 0.75.
+count = { min = 12, max = 13 }
 
 [expectations.logContracts]
 # Tree identity, as B36: the restore took B16's tree back, the seam found the
@@ -136,25 +144,29 @@ required  = [
   "Recording started",
   "Recording stopped",
   "TryRestoreCommittedTreeForSpawnedActiveVessel: restored tree 'Kerbal X'",
-  "startrecording recordingId=\\w+ already=true",
+  "startrecording recordingId=[\\w-]+ already=true",
   "SOI change boundary suppressed in tree mode: Eve to Gilly \\(tree=16af6b5e546a4bef86fcd8cde1ddc924,",
   "CommitTreeFlight: starting tree commit at UT=",
-  "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Gilly",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Gilly",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  "startrecording recordingId=\\w+ already=false",
+  "startrecording recordingId=[\\w-]+ already=false",
   "discardtree discarded=true",
 ]
 
 [expectations.rewind]
-# REPORT-ONLY: V8 / V8T on this fixture and B24 all read 0 / 0 / 0.
+# Report-only until 2026-12-22: V8 / V8T on this fixture and B24 all read 0 / 0 / 0.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-01_1923`; every bound inverted reds.
+gating        = true
 rewindPoints  = { max = 0 }
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 
 [expectations.recordings.structure]
-# REPORT-ONLY. One committed tree is the save-side proof the hop joined B16's tree.
+# Report-only until 2026-12-22. One committed tree is the save-side proof the hop joined B16's tree.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-01_1923`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 1, max = 1 }
 
 [runtime]

@@ -223,12 +223,12 @@ namespace Parsek.Tests
             string finish = Body(main, "private void FinishTeardown()");
             int released = At(finish, "hold released after {0} ticks (terrainWait={1})");
             int line = At(finish, "LogHoldReleaseGround();");
-            int arm = At(finish, "ArmShipSettle();");
+            int arm = At(finish, "ArmShipSettle(ship);");
             int refs = At(finish, "ClearRefs();");
             Assert.True(released < line && line < arm && arm < refs, finish);
 
             string teardown = Body(main, "private void TickTeardown()");
-            int ray = At(teardown, "Physics.Raycast(");
+            int ray = At(teardown, "RaycastGroundUnder(");
             int record = At(teardown, "RecordTeardownHit(hitTerrain, hit);");
             int ready = At(teardown, "terrainReadyTicks = hitTerrain ?");
             Assert.True(ray < record && record < ready, teardown);
@@ -255,7 +255,7 @@ namespace Parsek.Tests
             int verdictLine = At(settle, "FormatSettleLine(");
             Assert.True(sample < step && step < flush && flush < verdictLine, settle);
 
-            Assert.Contains("unpackTrace.Reset();", Body(main, "private void ArmShipSettle()"));
+            Assert.Contains("unpackTrace.Reset();", Body(main, "private void ArmShipSettle("));
             Assert.Contains("ResetReleaseTraceState();", Body(main, "private void ResetPerWatchState()"));
             Assert.Contains("MarkHandoverOutForReleaseTrace();", Body(main, "private void BeginHandoverOut()"));
             string tick = Body(main, "internal void Tick()");

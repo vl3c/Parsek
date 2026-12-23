@@ -144,17 +144,7 @@ namespace Parsek.Tests
 
             ParsekScenario scenario = buildState();
             ConfigNode parsek = SaveWriterDriver.RunSaveWriters(scenario);
-
-            // The KSP save around the PARSEK node: a stock career save (no Parsek footprint).
-            string basePath = Path.Combine(repo, "harness", "fixtures", "saves", "fresh-career", "persistent.sfs");
-            ConfigNode baseRoot = ConfigNode.Load(basePath);
-            Assert.NotNull(baseRoot);
-            ConfigNode game = baseRoot.GetNode("GAME");
-            Assert.NotNull(game);
-            Assert.Null(game.GetNodes("SCENARIO").FirstOrDefault(s => s.GetValue("name") == "ParsekScenario"));
-            game.AddNode(parsek);
-            string sfs = Path.Combine(staging, "persistent.sfs");
-            baseRoot.Save(sfs);
+            string sfs = WriteSave(staging, parsek);
 
             // The rewind point's quicksave: a KSP save of the same world, as RewindPointAuthor
             // copies it under Parsek/RewindPoints/.
@@ -165,16 +155,41 @@ namespace Parsek.Tests
             File.WriteAllText(Path.Combine(staging, FormatGolden.ManifestFileName),
                 FormatGolden.BuildManifestText(SaveFormat.All));
 
-            // Move into the committed tree.
+            if (copyCareer)
+            {
+                string careerSource = Path.Combine(repo, "Source", "Parsek.Tests", "Fixtures", "C2CareerPostFix");
+                FormatGolden.CopyTree(careerSource, Path.Combine(staging, FormatGolden.CareerFolderName));
+            }
+            Freeze(staging, version);
+        }
+
+        /// <summary>
+        /// Writes <c>persistent.sfs</c>: <paramref name="scenarios"/> in a stock career save with no
+        /// Parsek footprint. Returns its path.
+        /// </summary>
+        internal static string WriteSave(string staging, params ConfigNode[] scenarios)
+        {
+            string basePath = Path.Combine(SyntheticRecordingTests.ResolveProjectRoot(),
+                "harness", "fixtures", "saves", "fresh-career", "persistent.sfs");
+            ConfigNode baseRoot = ConfigNode.Load(basePath);
+            Assert.NotNull(baseRoot);
+            ConfigNode game = baseRoot.GetNode("GAME");
+            Assert.NotNull(game);
+            Assert.Null(game.GetNodes("SCENARIO").FirstOrDefault(s => s.GetValue("name") == "ParsekScenario"));
+            foreach (ConfigNode scenario in scenarios)
+                game.AddNode(scenario);
+            string sfs = Path.Combine(staging, "persistent.sfs");
+            baseRoot.Save(sfs);
+            return sfs;
+        }
+
+        /// <summary>Moves a staged golden into the committed tree and lists its checksums.</summary>
+        internal static void Freeze(string staging, int version)
+        {
             string target = FormatGolden.VersionDir(version);
             if (Directory.Exists(target))
                 Directory.Delete(target, recursive: true);
             FormatGolden.CopyTree(staging, target);
-            if (copyCareer)
-            {
-                string careerSource = Path.Combine(repo, "Source", "Parsek.Tests", "Fixtures", "C2CareerPostFix");
-                FormatGolden.CopyTree(careerSource, Path.Combine(target, FormatGolden.CareerFolderName));
-            }
 
             // Checksums: this folder's lines are rewritten, every other folder's kept verbatim.
             string prefix = "v" + version.ToString(CultureInfo.InvariantCulture) + "/";

@@ -312,6 +312,8 @@ namespace Parsek
             int uncontrollableSpawns = 0;
             var seenFlags = new HashSet<string>(StringComparer.Ordinal);
 
+            // One set of rewind point slot walks for the whole build, not one per recording.
+            var rewindSlotClaims = new EffectiveState.RewindSlotClaims();
             for (int i = 0; i < recordings.Count; i++)
             {
                 var rec = recordings[i];
@@ -322,15 +324,13 @@ namespace Parsek
 
                 // EVA detection: EvaCrewName set, or vessel name matches a crew end state
                 // (standalone EVA recordings may not have EvaCrewName set)
-                bool isEva = !string.IsNullOrEmpty(rec.EvaCrewName) ||
-                    (rec.CrewEndStates != null && rec.CrewEndStates.Count == 1 &&
-                     rec.CrewEndStates.ContainsKey(rec.VesselName));
+                bool isEva = TimelineRecordingJump.IsEvaRecording(rec);
                 string parentVesselName = null;
                 if (isEva && !string.IsNullOrEmpty(rec.ParentRecordingId))
                     vesselNameById.TryGetValue(rec.ParentRecordingId, out parentVesselName);
 
                 // Classification flags
-                bool isTreeChild = !string.IsNullOrEmpty(rec.ParentBranchPointId) && !isEva;
+                bool isTreeChild = TimelineRecordingJump.IsTreeChildRecording(rec);
                 bool isChainChild = rec.ChainIndex > 0;
                 bool isDestroyedTerminal = rec.TerminalStateValue == TerminalState.Destroyed;
                 bool isMidChain = IsChainMidSegment(rec, recordings);
@@ -403,7 +403,7 @@ namespace Parsek
                     : null;
                 bool separatedHere = IsSeparationParent(isTreeChild, parentType);
                 if (isTreeChild && !separatedHere) notSplitSeparationSkipped++;
-                if (TryAddSeparationEntry(rec, i, separatedHere, entries))
+                if (TryAddSeparationEntry(rec, i, separatedHere, rewindSlotClaims, entries))
                     count++;
 
                 // VesselSpawn at EndUT — vessel materializes after ghost playback.
@@ -569,13 +569,14 @@ namespace Parsek
             Recording rec,
             int recordingIndex,
             bool separatedHere,
+            EffectiveState.RewindSlotClaims rewindSlotClaims,
             List<TimelineEntry> entries)
         {
             if (rec.IsDebris)
                 return false;
 
             RewindPoint ufRewindPoint;
-            bool isUf = EffectiveState.TryResolveUnfinishedFlight(rec, out ufRewindPoint, out _);
+            bool isUf = EffectiveState.TryResolveUnfinishedFlight(rec, out ufRewindPoint, out _, rewindSlotClaims);
             if (!separatedHere && !isUf)
                 return false;
 

@@ -30,7 +30,7 @@ namespace Parsek.Tests
     /// <c>ReaimEccentricLoopWindowsInGameTest.Reaim_EccentricTargets_LoopWindows_TakeRecordedTofAndArriveInSoi</c>.</para>
     /// </summary>
     [Collection("Sequential")]
-    public class ReaimEccentricWindowMeasurementTests : IDisposable
+    public partial class ReaimEccentricWindowMeasurementTests : IDisposable
     {
         private const double SunMu = 1.1723328e18;
         private const int Windows = 20;

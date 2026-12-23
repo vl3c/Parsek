@@ -309,9 +309,7 @@ namespace Parsek
         /// Vessel-free half of <see cref="OnCheatTeleport"/> for the cross-body marker
         /// (<see cref="CrossBodyTeleportMarker"/>): writes it when the outcome moved the
         /// recorded vessel to another body, straight onto the active tree recording when it
-        /// exists (the mid-flight serialization flush does not move
-        /// <see cref="SegmentEvents"/>, so a marker left in the buffer would miss an F5),
-        /// else into the recorder's buffer. Returns true when a marker was written.
+        /// exists, else into the recorder's buffer. Returns true when a marker was written.
         /// </summary>
         internal bool WriteCrossBodyTeleportMarkerIfAny(
             CheatTeleportAction action,

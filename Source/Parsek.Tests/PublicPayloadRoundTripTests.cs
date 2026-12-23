@@ -172,7 +172,7 @@ namespace Parsek.Tests
                 Assert.True(reason == null, flight + ": " + reason + " " + logLines.LastOrDefault());
                 Match cost = Regex.Match(logLines.Last(l => l.Contains("Payload loaded:")), "parts=(\\d+) .*work=(\\d+)");
                 long most = PublicTrajectoryProjection.LoadWork(Decoded(flight.Path), true, parentAnchored);
-                long spent = long.Parse(cost.Groups[2].Value) - RacePayloadLimits.PartLookupWork
+                long spent = long.Parse(cost.Groups[2].Value) - RivalFlightLoader.PartFoundUnits
                     * ((IPlaybackTrajectory)shared).GhostVisualSnapshot.GetNodes("PART").Select(p => p.GetValue("name")).Distinct().Count();
                 Assert.True(spent <= most, flight + ": the loader spent " + spent + " of " + most);
                 nearest = Math.Min(nearest, most / (double)Math.Max(1, spent));

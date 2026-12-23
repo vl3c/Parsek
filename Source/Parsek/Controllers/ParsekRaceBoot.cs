@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
@@ -11,11 +12,11 @@ namespace Parsek
     /// one race handler of <c>onGameSceneLoadRequested</c>. It decides <see cref="RaceGate"/> twice
     /// per scene.
     ///
-    /// <para>At the request, before anything of the new scene exists, from the game being ENTERED
-    /// (<see cref="EntersFlightCache"/>). Two ways in still show the old game there: a Space Center
-    /// save loaded in game and a revert to the editor write <c>persistent.sfs</c> and then ask for
-    /// the scene (decompiled <c>QuickSaveLoad</c>, <c>FlightDriver.RevertToPrelaunch</c>). They load
-    /// from the same save folder, so the mark is normally the same.</para>
+    /// <para>At the request, before anything of the new scene exists, from the game being ENTERED:
+    /// the flight cache for a resumed flight (<see cref="EntersFlightCache"/>), the game stock has
+    /// just announced (<see cref="Entered"/>), else the current one. The space center sites follow
+    /// this decision at once (<see cref="RaceSites"/>, plan R2-01), because a built scene cannot
+    /// take a move.</para>
     ///
     /// <para>Again after the load, which wins: <see cref="ParsekRaceScenario"/> decides from its
     /// loaded node, and this addon decides once the scene's Start methods have run, because a game
@@ -48,8 +49,25 @@ namespace Parsek
             internal string SaveFolder;
         }
 
+        /// <summary>
+        /// What <c>onGameStatePostLoad</c> says of a game. Never its save folder, nor whether Parsek
+        /// is inert in it, which goes by the folder: decompiled KSP 1.12.5,
+        /// <c>MainMenu.OnLoadDialogPipelineFinished</c> (every Resume) fires the event while
+        /// <c>HighLogic.SaveFolder</c> still names the previous save, and sets it only afterwards.
+        /// </summary>
+        internal struct AnnouncedGame
+        {
+            internal bool HasGame;
+            internal ConfigNode RaceNode;
+            internal Game.Modes Mode;
+        }
+
         // The "not a race save" lines written since the last main menu, by save, scene and reason.
         private readonly HashSet<string> loggedNotRace = new HashSet<string>();
+
+        // The game stock announced last (onGameStatePostLoad) and the frame it did so in.
+        private AnnouncedGame announced;
+        private int announcedFrame = -1;
 
         // Counts scene requests, so an after-load decision that a newer request overtook is dropped.
         private int requestSerial;
@@ -62,20 +80,74 @@ namespace Parsek
             // Instance handlers: stock's event delegate throws on a static one.
             GameEvents.onGameSceneLoadRequested.Add(OnSceneRequest);
             GameEvents.onLevelWasLoaded.Add(HandleLevelLoaded);
+            GameEvents.onGameStatePostLoad.Add(HandleGameAnnounced);
         }
 
         public void OnDestroy()
         {
             GameEvents.onGameSceneLoadRequested.Remove(OnSceneRequest);
             GameEvents.onLevelWasLoaded.Remove(HandleLevelLoaded);
+            GameEvents.onGameStatePostLoad.Remove(HandleGameAnnounced);
         }
 
         private void OnSceneRequest(GameScenes scene)
         {
             requestSerial++;
-            DecideAtRequest(scene, scene == GameScenes.MAINMENU ? default(GameFacts) : ReadEnteredGame(scene));
+            DecideAtRequest(scene, scene == GameScenes.MAINMENU
+                ? default(GameFacts)
+                : Entered(scene, announced, announcedFrame == Time.frameCount, ReadEnteredGame(scene)));
+            announced = default(AnnouncedGame);
             RaceFreeze.ForgetReturnPoint();
             RaceFreeze.WritesAllowed(out _);
+        }
+
+        private void HandleGameAnnounced(ConfigNode node)
+        {
+            announced = ReadAnnouncedGame(node);
+            announcedFrame = Time.frameCount;
+        }
+
+        /// <summary>
+        /// The game a request for <paramref name="target"/> enters, given the one stock
+        /// announced last and whether it did so in this frame, and the one
+        /// <see cref="ReadEnteredGame"/> reads. An older announcement was of a load that was turned
+        /// back, or that has long been entered.
+        ///
+        /// <para>Decompiled KSP 1.12.5: a Space Center save loaded in game (F9 and the load dialog,
+        /// <c>QuickSaveLoad.onQuickloadPipelineFinished</c>, <c>KSCPauseMenu.onPipelineFinished</c>)
+        /// and a revert to the editor (<c>FlightDriver.RevertToPrelaunch</c>) leave
+        /// <c>CurrentGame</c> on the OLD game: they fire <c>onGameStatePostLoad</c> with the new
+        /// one, write <c>persistent.sfs</c> and ask for the scene, all in one call. The file is in
+        /// the loaded save's folder, but a player can have copied it there from another save. Every
+        /// other announced load has already set <c>CurrentGame</c>, or the flight cache, to the
+        /// same game. By the request every one of them has set the save folder too, so the folder
+        /// and Parsek's inertness are read here.</para>
+        /// </summary>
+        internal static GameFacts Entered(GameScenes target, AnnouncedGame announced, bool inThisFrame, GameFacts read)
+        {
+            return target != GameScenes.FLIGHT && inThisFrame && announced.HasGame
+                ? FactsOf(announced.RaceNode, announced.Mode)
+                : read;
+        }
+
+        /// <summary>
+        /// Pure: the mark and mode in <paramref name="node"/>: the GAME node, or a root that holds it
+        /// (stock passes either). No game for anything else.
+        /// </summary>
+        internal static AnnouncedGame ReadAnnouncedGame(ConfigNode node)
+        {
+            ConfigNode game = node == null ? null : node.GetNode("GAME") ?? (node.name == "GAME" ? node : null);
+            if (game == null)
+                return default(AnnouncedGame);
+            // No mode reads as SANDBOX, as in stock's Game(ConfigNode).
+            Game.Modes mode;
+            Enum.TryParse(game.GetValue("Mode"), out mode);
+            return new AnnouncedGame
+            {
+                HasGame = true,
+                RaceNode = ScenarioNodeLookup.FindInGameNode(game, RaceFormat.ScenarioModuleName),
+                Mode = mode,
+            };
         }
 
         // Not named OnLevelWasLoaded: Unity looks that name up as its own message and logs an error.
@@ -100,6 +172,7 @@ namespace Parsek
             if (game.HasGame)
             {
                 ApplyAfterLoad(DecideFor(game), scene.ToString());
+                RaceSites.CheckLoadedGame(WantedSites(), scene.ToString());
                 RaceSession session = ReconcileSession(false);
                 if (session != null)
                     session.Sync.OnSessionStart(new RaceExportSource(GravParameterOf), session.PublicLook);
@@ -137,8 +210,27 @@ namespace Parsek
             return opened;
         }
 
-        /// <summary>The first decision: what the game about to be entered says.</summary>
+        /// <summary>
+        /// The first decision: what the game about to be entered says. The sites follow it.
+        /// </summary>
         internal void DecideAtRequest(GameScenes scene, GameFacts game)
+        {
+            DecideGateAtRequest(scene, game);
+            RaceSites.Reconcile(WantedSites(), scene.ToString());
+        }
+
+        /// <summary>
+        /// The sites the gate's game wants. By the mark, never by <c>IsRaceActive</c>: with Parsek
+        /// inert in a race save, its pads, runways and parked vessels still stand at the home site.
+        /// </summary>
+        internal static SitesState WantedSites()
+        {
+            return RaceGate.HasRaceMark
+                ? new SitesState(RaceGate.CurrentLink.SiteTableId, RaceGate.CurrentLink.SiteSlot)
+                : SitesState.Stock;
+        }
+
+        private void DecideGateAtRequest(GameScenes scene, GameFacts game)
         {
             RaceGateDecision previous;
             RaceGateTransition transition;
@@ -251,13 +343,23 @@ namespace Parsek
         {
             if (game == null)
                 return default(GameFacts);
+            return FactsOf(
+                ScenarioNodeLookup.FindInProtoList(game.scenarios, RaceFormat.ScenarioModuleName), game.Mode);
+        }
+
+        /// <summary>
+        /// The facts of a game with this mark and mode in the save folder of this moment, so only at
+        /// or after the scene request that enters it.
+        /// </summary>
+        internal static GameFacts FactsOf(ConfigNode raceNode, Game.Modes mode)
+        {
             return new GameFacts
             {
                 HasGame = true,
-                RaceNode = ScenarioNodeLookup.FindInProtoList(game.scenarios, RaceFormat.ScenarioModuleName),
-                ActiveGameMode = ParsekGameModeGate.IsActiveMode(game.Mode),
-                ParsekInert = ParsekGameModeGate.IsInertInMode(game.Mode),
-                SaveFolder = HighLogic.SaveFolder,
+                RaceNode = raceNode,
+                ActiveGameMode = ParsekGameModeGate.IsActiveMode(mode),
+                ParsekInert = ParsekGameModeGate.IsInertInMode(mode),
+                SaveFolder = ParsekGameModeGate.ReadSaveFolder(),
             };
         }
     }

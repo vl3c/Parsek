@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Security;
 using System.Text.RegularExpressions;
 using Xunit;
@@ -358,8 +359,7 @@ namespace Parsek.Tests
         }
 
         // Teardown: the signal unhooks first, then each window's input lock in this order,
-        // then the style reset. The Logistics window and the test runner release no lock
-        // here (the close handler and their own DrawIfOpen prologue do).
+        // then the style reset.
         [Fact]
         public void Cleanup_UnhooksThenReleasesTheLocksInOrder()
         {
@@ -379,10 +379,57 @@ namespace Parsek.Tests
                 "routeHistoryUI.ReleaseInputLock();",
                 "missionProfileUI.ReleaseInputLock();",
                 "routeTrimUI.ReleaseInputLock();",
+                "logisticsUI.ReleaseInputLock();",
+                "testRunnerUI.ReleaseInputLock();",
                 "ResetCachedWindowStylesForSceneChange();",
             });
-            Assert.DoesNotContain("logisticsUI.ReleaseInputLock", body);
-            Assert.DoesNotContain("testRunnerUI.ReleaseInputLock", body);
+        }
+
+        // A window left out of Cleanup keeps its camera lock across the scene load (KSP's
+        // lock list is static), and the next scene's window starts with its flag false, so
+        // nothing removes it. Every window that has a lock to release is named there.
+        [Fact]
+        public void Cleanup_ReleasesTheLockOfEveryWindowThatHasOne()
+        {
+            string body = Body("UI/ParsekUI.cs", "public void Cleanup()");
+            string[] lockOwners = typeof(ParsekWindowSet)
+                .GetFields(BindingFlags.Instance | BindingFlags.NonPublic)
+                .Where(f => f.FieldType.GetMethod("ReleaseInputLock",
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic) != null)
+                .Select(f => f.Name)
+                .ToArray();
+            Assert.Equal(11, lockOwners.Length);
+            foreach (string owner in lockOwners)
+                Assert.Contains(owner + ".ReleaseInputLock();", body);
+        }
+
+        // The same over KSP's real lock list: the lock a hover took is gone after Cleanup.
+        [Theory]
+        [InlineData("timelineUI", "timelineWindowHasInputLock", "Parsek_TimelineWindow")]
+        [InlineData("logisticsUI", "windowHasInputLock", "Parsek_LogisticsWindow")]
+        [InlineData("testRunnerUI", "testRunnerWindowHasInputLock", "Parsek_TestRunnerWindow")]
+        public void Cleanup_RemovesTheHoverCameraLock(string windowField, string heldFlag, string lockId)
+        {
+            ParsekUI ui = BuildKsc();
+            object window = typeof(ParsekWindowSet)
+                .GetField(windowField, BindingFlags.Instance | BindingFlags.NonPublic)
+                .GetValue(ParsekWindowSet.Of(ui));
+            try
+            {
+                // What the draw does when the pointer enters the window.
+                InputLockManager.lockStack[lockId] = (ulong)ControlTypes.CAMERACONTROLS;
+                window.GetType().GetField(heldFlag, BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(window, true);
+
+                CleanupIgnoringUnityTeardown(ui);
+
+                Assert.False(InputLockManager.lockStack.ContainsKey(lockId),
+                    lockId + " still locks the camera after the scene's ParsekUI was cleaned up");
+            }
+            finally
+            {
+                InputLockManager.lockStack.Remove(lockId);
+            }
         }
 
         // Construction: the ten windows in this order (built by the window set, called back

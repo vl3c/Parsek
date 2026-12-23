@@ -146,6 +146,11 @@ namespace Parsek
                         string.Equals(existingTag, incomingTag, StringComparison.Ordinal))
                     {
                         // Update the existing event's valueAfter
+                        // Stock fires once per killed kerbal: count the hits, so the death
+                        // penalty knows how many kerbals this one event paid for.
+                        if (KerbalDeathRepPenalty.IsVesselLoss(existing)
+                            && KerbalDeathRepPenalty.IsVesselLoss(e))
+                            existing.detail = KerbalDeathRepPenalty.DetailWithOneMoreHit(existing, e);
                         existing.valueAfter = e.valueAfter;
                         events[i] = existing;
                         // The caller sees the merged event's capture number (a direct
@@ -558,10 +563,15 @@ namespace Parsek
         /// event of the flight was converted for the first segment: rows past the cut sat
         /// outside a later segment's Re-Fly tombstone set, and a VesselLoss reputation
         /// event never met the deaths the split moves to the second half. Untagged events
-        /// and other recordings' events are untouched. Returns the number retagged.
+        /// and other recordings' events are untouched. With
+        /// <paramref name="deathLossesFollowCrew"/> every VesselLoss reputation loss moves
+        /// whatever its UT: the second half takes the whole flight's crew end states, and a loss
+        /// left before the cut would sit on a piece that counts no dead kerbal and file no row.
+        /// Returns the number retagged.
         /// </summary>
         internal static int RetagEventsForSplitSecondHalf(
-            string firstRecordingId, string secondRecordingId, double splitUT)
+            string firstRecordingId, string secondRecordingId, double splitUT,
+            bool deathLossesFollowCrew = false)
         {
             if (string.IsNullOrEmpty(firstRecordingId) || string.IsNullOrEmpty(secondRecordingId))
                 return 0;
@@ -571,13 +581,18 @@ namespace Parsek
                 return 0;
 
             int retagged = 0;
+            int lossesBeforeCut = 0;
             for (int i = 0; i < events.Count; i++)
             {
                 var e = events[i];
                 if (!string.Equals(e.recordingId ?? "", firstRecordingId, StringComparison.Ordinal))
                     continue;
                 if (!(e.ut >= splitUT))
-                    continue;
+                {
+                    if (!deathLossesFollowCrew || !KerbalDeathRepPenalty.IsVesselLoss(e))
+                        continue;
+                    lossesBeforeCut++;
+                }
                 e.recordingId = secondRecordingId;
                 events[i] = e;
                 retagged++;
@@ -587,6 +602,7 @@ namespace Parsek
                 $"RetagEventsForSplitSecondHalf: first='{firstRecordingId}' second='{secondRecordingId}' " +
                 $"splitUT={splitUT.ToString("R", CultureInfo.InvariantCulture)} " +
                 $"retagged={retagged.ToString(CultureInfo.InvariantCulture)} " +
+                $"lossesBeforeCut={lossesBeforeCut.ToString(CultureInfo.InvariantCulture)} " +
                 $"total={events.Count.ToString(CultureInfo.InvariantCulture)}");
             return retagged;
         }

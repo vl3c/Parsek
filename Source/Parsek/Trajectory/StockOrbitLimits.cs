@@ -30,6 +30,9 @@ namespace Parsek
         /// <summary>For the mean anomaly in radians (of an open orbit, over its eccentricity) and the other
         /// angles in degrees.</summary>
         internal const double MaxAngle = 1e6;
+        /// <summary>Farthest an open orbit may lie from its body at the times it is asked for, in metres. An
+        /// ellipse stays within twice its axis; a hyperbola's axis says nothing about where it is.</summary>
+        internal const double MaxReachMeters = 1e18;
 
         /// <param name="segment">Its start and end are the times the orbit is asked for: an open orbit's
         /// mean anomaly grows with time and is not wrapped.</param>
@@ -49,10 +52,15 @@ namespace Parsek
             if (closed)
                 return IsAngle(segment.meanAnomalyAtEpoch);
             double meanMotion = gravParameter > 0.0 ? Math.Sqrt(gravParameter / (-a * a * a)) : 0.0;
-            return segment.meanAnomalyAtEpoch >= -MaxAngle * e
-                && segment.meanAnomalyAtEpoch + meanMotion * (segment.startUT - segment.epoch) >= -MaxAngle * e
-                && segment.meanAnomalyAtEpoch + meanMotion * (segment.endUT - segment.epoch) >= -MaxAngle * e;
+            return CanReach(segment.meanAnomalyAtEpoch, e, a)
+                && CanReach(segment.meanAnomalyAtEpoch + meanMotion * (segment.startUT - segment.epoch), e, a)
+                && CanReach(segment.meanAnomalyAtEpoch + meanMotion * (segment.endUT - segment.epoch), e, a);
         }
+
+        // The distance is |a| (e cosh H - 1) where e sinh H = M + H, so it is |a| (e + |M|) to within the
+        // logarithm H.
+        private static bool CanReach(double meanAnomaly, double e, double a)
+            => meanAnomaly >= -MaxAngle * e && -a * (e + Math.Abs(meanAnomaly)) <= MaxReachMeters;
 
         private static bool IsAngle(double value) => Math.Abs(value) <= MaxAngle;
     }

@@ -271,6 +271,98 @@ namespace Parsek.Tests.Rendering
                 && l.Contains(rec.RecordingId));
         }
 
+        /// <summary>
+        /// Dropped boosters recorded before 1.0.6 store their height above ground as the terrain
+        /// height at their end. Fed with the committed fixtures, the drawn altitude of every
+        /// point is the recorded one: before the fix the last 30 s rose by the whole height of
+        /// the ground above sea level (todo TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND).
+        /// The ground is the 64.5 m measured beside the pad (terminal altitude minus the
+        /// recorded clearance of the nearest rover points); 8884af4a came down off the flat area.
+        /// </summary>
+        [Theory]
+        [InlineData("duna-park-recorded", "8884af4a14f84256b73704a97a2e5476", 61.26)]
+        [InlineData("mun-orbit-recorded", "998cc41e5ce64a3681fff8df9efe802e", 64.5)]
+        [InlineData("bdock-relative-recorded", "f7250fcdf9c74f1690f83fff0fcf7929", 64.5)]
+        [InlineData("bdock-relative-recorded", "405243428fee47979f253a0ec4f881e9", 64.5)]
+        public void TailLift_FixtureBoosterWithStoredHeightAboveGround_IsDrawnWhereItFell(
+            string fixture, string recordingId, double ground)
+        {
+            Recording rec = LoadFixtureBooster(fixture, recordingId);
+            Assert.InRange(rec.TerrainHeightAtEnd, 0.0, 1.0);
+            RecordingStore.AddCommittedInternal(rec);
+            TerrainCacheBuckets.TerrainResolverForTesting = (name, lat, lon) => ground;
+
+            TrackSection fall = rec.TrackSections[rec.TrackSections.Count - 1];
+            Assert.Equal(ReferenceFrame.Absolute, fall.referenceFrame);
+            double worst = 0.0;
+            double endLift = 0.0;
+            foreach (TrajectoryPoint p in fall.frames)
+            {
+                endLift = ParsekFlight.ResolveEffectiveAltitudeWithTailLift(
+                    fakeKerbin, p.latitude, p.longitude, p.altitude, p.recordedGroundClearance,
+                    ReferenceFrame.Absolute, p.ut, rec.RecordingId) - p.altitude;
+                worst = Math.Max(worst, Math.Abs(endLift));
+            }
+
+            Assert.True(worst == 0.0, "largest lift " + worst.ToString("F2",
+                System.Globalization.CultureInfo.InvariantCulture) + " m, at the end "
+                + endLift.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " m");
+            Assert.Contains(logLines, l =>
+                l.Contains("[Pipeline-Terrain]")
+                && l.Contains("TailLift inactive: rec=" + rec.RecordingId)
+                && l.Contains("reason=stored-height-above-ground"));
+        }
+
+        private static Recording LoadFixtureBooster(string fixture, string recordingId)
+        {
+            Recording rec = OptimizerTransferCohesionTests.LoadFixtureRecording(fixture, recordingId);
+            ConfigNode recNode = null;
+            foreach (ConfigNode tree in FixtureCorpus.HarnessScenarioNode(fixture).GetNodes("RECORDING_TREE"))
+                foreach (ConfigNode n in tree.GetNodes("RECORDING"))
+                    if (n.GetValue("recordingId") == recordingId)
+                        recNode = n;
+            Assert.NotNull(recNode);
+            var meta = new Recording();
+            RecordingTreeRecordCodec.LoadRecordingFrom(recNode, meta);
+            rec.VesselName = meta.VesselName;
+            rec.TerminalStateValue = meta.TerminalStateValue;
+            rec.TerminalPosition = meta.TerminalPosition;
+            rec.TerrainHeightAtEnd = meta.TerrainHeightAtEnd;
+            rec.EndpointPhase = meta.EndpointPhase;
+            rec.EndpointBodyName = meta.EndpointBodyName;
+            return rec;
+        }
+
+        /// <summary>
+        /// A surface end with a real terrain height keeps its lift on high ground. One that holds
+        /// its height above ground gets none; for a splashed end that number is the height above
+        /// the sea floor, or the altitude itself when stock's ray found no floor.
+        /// </summary>
+        [Theory]
+        [InlineData(TerminalState.Landed, 4192.0, 4196.8, 4197.0, 5.0)]
+        [InlineData(TerminalState.Landed, 4.8, 4196.8, 4192.0, 0.0)]
+        [InlineData(TerminalState.Splashed, 900.3, 0.3, -900.0, 0.0)]
+        [InlineData(TerminalState.Splashed, 0.3, 0.3, -900.0, 0.0)]
+        public void ResolveEffectiveAltitudeWithTailLift_LiftAtTheEnd(
+            TerminalState terminal, double storedTerrain, double endAltitude, double currentTerrain,
+            double expectedLift)
+        {
+            Recording rec = CreateTailLiftRecording("tail_lift_end");
+            rec.TerminalStateValue = terminal;
+            rec.TerrainHeightAtEnd = storedTerrain;
+            TrajectoryPoint end = rec.Points[0];
+            end.altitude = endAltitude;
+            rec.Points[0] = end;
+            RecordingStore.AddCommittedInternal(rec);
+            TerrainCacheBuckets.TerrainResolverForTesting = (name, lat, lon) => currentTerrain;
+
+            double effective = ParsekFlight.ResolveEffectiveAltitudeWithTailLift(
+                fakeKerbin, end.latitude, end.longitude, end.altitude, double.NaN,
+                ReferenceFrame.Absolute, end.ut, rec.RecordingId);
+
+            Assert.Equal(expectedLift, effective - endAltitude, 6);
+        }
+
         [Fact]
         public void ResolveEffectiveAltitudeWithTailLift_FiniteClearance_DoesNotAddRampLift()
         {
@@ -599,7 +691,7 @@ namespace Parsek.Tests.Rendering
         }
 
         [Fact]
-        public void TailLift_PositionerPassesItsCatalogToEveryTailLiftCall()
+        public void TailLift_PositionerPassesItsLanesCatalogToEveryTailLiftCall()
         {
             string source = ParsekFlightSourceFiles.ReadAll(Path.GetDirectoryName(LocateParsekFlightSource()));
             System.Text.RegularExpressions.MatchCollection calls =
@@ -607,7 +699,7 @@ namespace Parsek.Tests.Rendering
                     source, @"ParsekFlight\.ResolveEffectiveAltitudeWithTailLift\(([^;]*)\);");
             Assert.Equal(3, calls.Count);
             foreach (System.Text.RegularExpressions.Match call in calls)
-                Assert.Matches(@"recordingId,\s*catalog$", call.Groups[1].Value);
+                Assert.Matches(@"recordingId,\s*lane\.Catalog$", call.Groups[1].Value);
         }
 
         /// <summary>

@@ -112,7 +112,8 @@ namespace Parsek
 
             int droppedHydrationFailures = DropFailedSidecarHydrationRecordings(
                 tree,
-                "TryRestorePendingTreeNode");
+                "TryRestorePendingTreeNode",
+                keepUnreadableMembers: true);
             if (tree.Recordings == null || tree.Recordings.Count == 0)
             {
                 ParsekLog.Warn("Scenario",
@@ -515,7 +516,8 @@ namespace Parsek
                 int salvagedHydrationFailures = RestoreHydrationFailedRecordingsFromPendingTree(tree);
                 int droppedHydrationFailures = DropFailedSidecarHydrationRecordings(
                     tree,
-                    "TryRestoreActiveTreeNode");
+                    "TryRestoreActiveTreeNode",
+                    keepUnreadableMembers: true);
                 if (tree.Recordings == null || tree.Recordings.Count == 0)
                 {
                     TryRestoreActiveTreeNodePhaseAbandonEmptiedTree(tree, droppedHydrationFailures);

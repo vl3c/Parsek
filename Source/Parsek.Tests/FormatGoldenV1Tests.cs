@@ -418,7 +418,8 @@ namespace Parsek.Tests
                 else if (manifest[s.Format.Name] != s.Value)
                     problems.Add($"{s.Where}: {s.Format.Name}={s.Value} but formats.txt says {manifest[s.Format.Name]}");
             }
-            foreach (SaveFormatInfo f in SaveFormat.All)
+            // A format that began after 1.0 (the race's two) is in no manifest of v1.
+            foreach (SaveFormatInfo f in SaveFormat.All.Where(x => manifest.ContainsKey(x.Name)))
             {
                 if (!stamps.Any(s => s.Format == f))
                     problems.Add("no stamp of " + f.Name + " in the v1 golden");

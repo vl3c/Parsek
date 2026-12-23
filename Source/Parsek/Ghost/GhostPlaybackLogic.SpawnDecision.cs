@@ -1393,17 +1393,8 @@ namespace Parsek
                 }
             }
 
-            var trees = RecordingStore.CommittedTrees;
-            for (int t = 0; t < trees.Count; t++)
-            {
-                if (trees[t].Id == rec.TreeId)
-                {
-                    tree = trees[t];
-                    return true;
-                }
-            }
-
-            return false;
+            tree = RecordingStore.FindCommittedTreeOf(rec);
+            return tree != null;
         }
 
         /// <summary>

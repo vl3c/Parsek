@@ -337,7 +337,8 @@ namespace Parsek
             return true;
         }
 
-        private static string ReadSaveFolder()
+        /// <summary>The save folder the gate judges by: <c>HighLogic.SaveFolder</c>, null when there is none.</summary>
+        internal static string ReadSaveFolder()
         {
             if (SaveFolderOverrideForTesting != null)
                 return SaveFolderOverrideForTesting;
