@@ -22,17 +22,21 @@ namespace Parsek
         internal const string DigestNotKnown = "not-known";
         /// <summary>The standing names another file before it than the one that is here.</summary>
         internal const string ReasonOtherChain = "other-chain";
+        /// <summary>The standing goes on from an own one that is not the newest.</summary>
+        internal const string ReasonNotTheNewest = "not-the-newest";
         internal const string ReasonNotArrived = "not-arrived";
 
         /// <summary>
         /// Goes on with the own history once the folder has answered what it holds. True while it waits for a file.
-        /// Only until it was whole once in this visit of the save: what comes after that is from another PC,
-        /// which plays the same save now, and is not this game's history.
+        /// Only until it was whole once in this visit of the save, or for as long as some of it may come late: what comes
+        /// after that is from another PC, which plays the same save now, and is not this game's history.
         /// </summary>
         private static bool IsBringingHistory(SyncPorts ports, SyncInputs inputs)
         {
             SharedOwnFiles shared = inputs.Memory.Shared;
-            if (inputs.Memory.HistoryIsHere || shared.Stop != null || inputs.Mirror.ListReason != null)
+            bool isWhole = inputs.Memory.HistoryIsHere
+                && (!MayComeLate(inputs) || shared.HighestSeq <= inputs.Mirror.HighestSeq);
+            if (isWhole || shared.Stop != null || inputs.Mirror.ListReason != null)
                 return false;
             if (shared.Brought == null)
             {
@@ -63,7 +67,7 @@ namespace Parsek
                 if (inputs.Mirror.Standings.ContainsKey(seq))
                     inputs.Memory.SharedThrough = Math.Max(seq, inputs.Memory.SharedThrough);
             }
-            inputs.Memory.HistoryIsHere = Math.Max(shared.HighestSeq, inputs.Memory.SharedThrough) <= inputs.Mirror.HighestSeq;
+            inputs.Memory.HistoryIsHere |= Math.Max(shared.HighestSeq, inputs.Memory.SharedThrough) <= inputs.Mirror.HighestSeq;
             if (shared.StandingsTaken > 0)
                 ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture,
                     "own mirror rebuilt: standings={0} files={1} through={2}", shared.StandingsTaken,
@@ -75,7 +79,7 @@ namespace Parsek
         {
             foreach (int seq in inputs.Memory.Shared.Seqs)
             {
-                if (inputs.Mirror.Standings.ContainsKey(seq))
+                if (inputs.Mirror.Standings.ContainsKey(seq) || inputs.Memory.HistoryIsHere && seq < inputs.Mirror.HighestSeq)
                     continue;
                 RequestCopy(ports.Transport, inputs.Memory.Shared, new RaceCopyRequest
                 {
@@ -135,17 +139,22 @@ namespace Parsek
             var proofs = new Dictionary<int, string>(inputs.Mirror.Standings);
             string refused = null;
             int taken = 0;
+            // What comes late can only go on from the newest one that was here or that the save knows (its mirror can be lost), and it comes in any order: an own standing that
+            // replaced another PC's goes on from the one before that. At the first look an own number may be missing anywhere.
+            bool isLate = inputs.Memory.HistoryIsHere;
+            int newest = inputs.Memory.HighestAtFirst ?? Math.Max(inputs.Mirror.HighestSeq, inputs.Memory.SharedThrough);
+            inputs.Memory.HighestAtFirst = newest;
             if (shared.HighestSeq <= inputs.Mirror.HighestSeq || !RaceFreeze.WritesAllowed(out _))
                 return 0;
             foreach (int seq in shared.Seqs)
             {
-                if (proofs.ContainsKey(seq))
+                if (proofs.ContainsKey(seq) || isLate && seq < inputs.Mirror.HighestSeq)
                     continue;
                 string reason = refused, name = RaceFileNames.Standing(seq);
                 bool isHere = shared.Brought.Contains(name);
                 byte[] bytes = null;
                 if (reason == null)
-                    reason = !isHere ? ReasonNotArrived : Judge(ports.Local, inputs.PlayerId, seq, proofs, out bytes);
+                    reason = !isHere ? ReasonNotArrived : Judge(ports.Local, inputs.PlayerId, seq, proofs, isLate ? newest : 0, out bytes);
                 if (reason == null && !KeepFile(ports.Local, RacePaths.OwnStanding(seq), bytes, out reason))
                     reason = WritePrefix + reason;
                 if (isHere)
@@ -158,6 +167,7 @@ namespace Parsek
                 }
                 else if (refused == null && inputs.Memory.Warned.Add("history " + name + reason))
                     ParsekLog.Warn("RaceSync", "own mirror not rebuilt past: file=" + name + " reason=" + reason);
+                shared.IsForeign |= isLate && (reason == ReasonOtherChain || reason == ReasonNotTheNewest);
                 refused = reason;
             }
             if (taken > 0)
@@ -170,9 +180,9 @@ namespace Parsek
 
         /// <summary>
         /// Null, or why it is no standing of this history. One whose file before it is gone fits: the older ones
-        /// are deleted in time (design 6.3).
+        /// are deleted in time (design 6.3). None may go on from one below <paramref name="newest"/>.
         /// </summary>
-        private static string Judge(IRaceFolder local, string playerId, int seq, Dictionary<int, string> proofs, out byte[] bytes)
+        private static string Judge(IRaceFolder local, string playerId, int seq, Dictionary<int, string> proofs, int newest, out byte[] bytes)
         {
             Standing standing;
             string reason, before;
@@ -181,6 +191,8 @@ namespace Parsek
             reason = OwnMirror.Check(bytes, seq, playerId, out standing);
             if (reason != null)
                 return reason;
+            if (standing.PrevSeq < newest)
+                return ReasonNotTheNewest;
             return proofs.TryGetValue(standing.PrevSeq, out before) && before != standing.PrevHash ? ReasonOtherChain : null;
         }
 

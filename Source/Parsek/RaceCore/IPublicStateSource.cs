@@ -37,6 +37,9 @@ namespace Parsek
         /// <summary>Whether a mission is flown, or waits for the player to merge or discard it.</summary>
         bool HasPendingFlight();
 
+        /// <summary>Whether the files of a flight that counts are not saved yet. Its mission is not shared before they are.</summary>
+        bool HasUnsavedFlight();
+
         /// <summary>
         /// Another number when the player threw such a mission away. The same when the game dropped one that had
         /// changed nothing.

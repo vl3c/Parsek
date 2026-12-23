@@ -31,6 +31,8 @@ namespace Parsek.Tests.Race.Sim
         /// <summary>Bytes a read returns now; a placeholder reports its full size, as clients do.</summary>
         public int Length;
         public bool IsPlaceholder;
+        /// <summary>Another one after every change of the content this machine has.</summary>
+        public string Stamp;
     }
 
     /// <summary>
@@ -82,6 +84,9 @@ namespace Parsek.Tests.Race.Sim
             public bool Placeholder;
             public bool Partial;
             public long LocalWriteSeq;
+            /// <summary>The write time, of which a real disk has one too.</summary>
+            public long WrittenAt;
+            public byte[] StampedFor;
         }
 
         private sealed class Machine
@@ -271,10 +276,25 @@ namespace Parsek.Tests.Race.Sim
                     Path = kv.Key,
                     Length = kv.Value.Placeholder ? kv.Value.Full.Length : kv.Value.Content.Length,
                     IsPlaceholder = kv.Value.Placeholder,
+                    Stamp = StampOf(kv.Value),
                 });
             }
             return result;
         }
+
+        private string StampOf(ViewEntry e)
+        {
+            // The bytes of a view are never changed in place, so another array is another write.
+            byte[] bytes = e.Placeholder ? e.Full : e.Content;
+            if (!ReferenceEquals(bytes, e.StampedFor))
+            {
+                e.StampedFor = bytes;
+                e.WrittenAt = ++stamps;
+            }
+            return bytes.Length.ToString(CultureInfo.InvariantCulture) + "-" + e.WrittenAt.ToString(CultureInfo.InvariantCulture);
+        }
+
+        private long stamps;
 
         public bool Exists(string machine, string path)
         {

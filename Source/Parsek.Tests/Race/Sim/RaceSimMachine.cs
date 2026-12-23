@@ -129,6 +129,11 @@ namespace Parsek.Tests.Race.Sim
             return own.HasPendingFlight();
         }
 
+        public bool HasUnsavedFlight()
+        {
+            return own.HasUnsavedFlight();
+        }
+
         public int DiscardsByPlayer()
         {
             return own.DiscardsByPlayer();
@@ -442,9 +447,14 @@ namespace Parsek.Tests.Race.Sim
                 real.BeginPoll();
             }
 
-            public void RequestListing(string sharedDirectory, int maxEntries)
+            public void RequestListing(string sharedDirectory, int maxEntries, bool withStamps)
             {
-                real.RequestListing(sharedDirectory, maxEntries);
+                real.RequestListing(sharedDirectory, maxEntries, withStamps);
+            }
+
+            public void RequestProof(RaceCopyRequest request)
+            {
+                real.RequestProof(request);
             }
 
             public void Step()

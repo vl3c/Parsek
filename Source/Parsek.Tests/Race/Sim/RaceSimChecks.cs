@@ -31,6 +31,13 @@ namespace Parsek.Tests.Race.Sim
             /// <summary>The files it put into the shared folder.</summary>
             internal readonly HashSet<string> Sent = new HashSet<string>(StringComparer.Ordinal);
             internal readonly HashSet<string> Lost = new HashSet<string>(StringComparer.Ordinal);
+            internal bool EverLost;
+            /// <summary>What the own standings said that got another number, and when: they keep it.</summary>
+            internal readonly HashSet<string> Renumbered = new HashSet<string>(StringComparer.Ordinal);
+            /// <summary>The numbers in <see cref="Own"/> of what the other PC of the seat wrote.</summary>
+            internal readonly HashSet<int> OfAnotherPc = new HashSet<int>();
+            /// <summary>A game was killed on it, so what it sent last may not be noted.</summary>
+            internal bool WasKilled;
             internal readonly Dictionary<string, int> TakenOfRival = new Dictionary<string, int>(StringComparer.Ordinal);
             /// <summary>The rivals of whom a half file lay there for so long that it was taken for a wrong one.</summary>
             internal readonly HashSet<string> Withdrawn = new HashSet<string>(StringComparer.Ordinal);
@@ -133,9 +140,15 @@ namespace Parsek.Tests.Race.Sim
             Of(m).MayWrite += LinesPerScene;
         }
 
+        internal void NoteKilled(RaceSimMachine m)
+        {
+            Of(m).WasKilled = true;
+        }
+
         internal void NoteLost(RaceSimMachine m, string ownPath)
         {
             Of(m).Lost.Add(ownPath);
+            Of(m).EverLost = true;
         }
 
         internal void TakeOver(RaceSimMachine copy, RaceSimMachine from)
@@ -163,6 +176,12 @@ namespace Parsek.Tests.Race.Sim
             return flights.All(f => known.Any(x => x.Id == f.Id && x.EndUT >= f.EndUT));
         }
 
+        /// <summary>Its own standings are gone and not brought back yet, so it cannot tell what an older save lacks.</summary>
+        internal bool KnowsNothingOfItsOwn(RaceSimMachine m)
+        {
+            return Of(m).Own.Count == 0 && Of(m).Sent.Count > 0;
+        }
+
         internal bool LacksAShared(RaceSimMachine m, List<FakePublicState.Flight> flights)
         {
             Record r = Of(m);
@@ -185,21 +204,42 @@ namespace Parsek.Tests.Race.Sim
             everTouched = true;
         }
 
-        /// <summary>He puts back what was there, and takes away what was not.</summary>
+        /// <summary>
+        /// He puts back what no game can: a changed race file, and the files whose player lost his own copy of one. What
+        /// was not there he takes away. All else the games put right.
+        /// </summary>
         internal void PutBack()
         {
             foreach (string path in touched.OrderBy(p => p, StringComparer.Ordinal))
             {
-                byte[] bytes;
-                if (right.TryGetValue(path, out bytes))
-                    store.ForeignEdit(path, bytes);
-                else
+                byte[] bytes, there;
+                string[] parts = path.Split('/');
+                if (!right.TryGetValue(path, out bytes))
                     store.ForeignDelete(path);
+                // The race file is written again by any game that has files of its player there.
+                else if (path == RaceManifestCodec.RaceFileName ? store.TryReadCloud(path, out there) || !right.Keys.Any(p => p != path && store.TryReadCloud(p, out there))
+                    : records.Exists(r => r.EverLost && r.Machine.PlayerId == parts[1]))
+                    store.ForeignEdit(path, bytes);
             }
             Look();
+        }
+
+        /// <summary>What a person changed or deleted and nobody put back yet; null with none. After it the rules hold for all files again.</summary>
+        private string NotPutBack()
+        {
+            // What no kept standing names any more is of no use to anybody, and stays as it is.
+            foreach (string path in touched.Where(p => right.ContainsKey(p) && IsOfUse(p)).OrderBy(p => p, StringComparer.Ordinal))
+            {
+                byte[] now;
+                if (!store.TryReadCloud(path, out now))
+                    return path + " is not there again";
+                if (!right[path].SequenceEqual(now))
+                    return path + " is still another file";
+            }
             foreach (string path in touched)
                 inCloud.Remove(path);
-            touched.Clear();
+            touched.RemoveWhere(p => !p.StartsWith(RacePlayerFolders.DirectoryName + "/", StringComparison.Ordinal) || IsOfUse(p));
+            return null;
         }
 
         // ------------------------------------------------------------------ at every moment
@@ -241,6 +281,8 @@ namespace Parsek.Tests.Race.Sim
                 }
                 else if (now == null && deletes && !IsOfUse(e.Path))
                     inCloud.Remove(e.Path);
+                else if (IsSharedSeat(e.Path))
+                    inCloud.Remove(e.Path);
                 else if (now == null || !first.SequenceEqual(now))
                     throw new SimFailure("overwritten", e.Path + " in the shared folder is " + (now == null ? "gone" : "another file") + " now");
             }
@@ -275,10 +317,13 @@ namespace Parsek.Tests.Race.Sim
                 .Select(o => o.Value.Value).OrderByDescending(s => s.Seq).Take(count).ToArray();
         }
 
-        /// <summary>Its files may be gone.</summary>
+        /// <summary>
+        /// Its files may be gone. Without a week going by too when two PCs play the seat: one puts back a standing of the
+        /// other that is too old to have its files kept.
+        /// </summary>
         private bool IsOld(Standing s)
         {
-            return deletes && !NewestShared(s.PlayerId, KeepRule.StandingsWithFiles).Any(n => n.Seq <= s.Seq);
+            return (deletes || records.Count(r => r.Machine.PlayerId == s.PlayerId) > 1) && !NewestShared(s.PlayerId, KeepRule.StandingsWithFiles).Any(n => n.Seq <= s.Seq);
         }
 
         /// <summary>Nothing that is of no use is left after a week, in the shared folder and on every PC.</summary>
@@ -332,8 +377,8 @@ namespace Parsek.Tests.Race.Sim
             if (!right.ContainsKey(e.Path))
                 right.Add(e.Path, bytes);
             Record writer = records.Find(r => r.Machine.Name == e.Machine);
-            // One that waits for a damaged file is passed over and goes out later.
-            if (file.FileKind == RaceFileKind.Standing && writer.Lost.Count == 0 && !everTouched
+            // One that waits for a damaged file is passed over and goes out later, and one that was out can go there again.
+            if (file.FileKind == RaceFileKind.Standing && !writer.EverLost && !everTouched && !records.Exists(r => r.Machine.PlayerId == writer.Machine.PlayerId && r.Sent.Contains(e.Path))
                 && writer.Sent.Any(p => p.EndsWith(RaceFileNames.StandingSuffix, StringComparison.Ordinal) && string.CompareOrdinal(p, e.Path) > 0))
                 throw new SimFailure("turn", e.Machine + " shares " + name + " after a newer one");
             writer.Sent.Add(e.Path);
@@ -359,8 +404,33 @@ namespace Parsek.Tests.Race.Sim
             }
         }
 
+        /// <summary>Two PCs play the seat whose file this is. Each writes over what the other wrote, until one of them stops.</summary>
+        private bool IsSharedSeat(string path)
+        {
+            string[] parts = path.Split('/');
+            return parts.Length > 2 && records.Count(r => r.Machine.PlayerId == parts[1]) > 1;
+        }
+
+        /// <summary>Forgets the own standings that got another number: only one that never went out may.</summary>
+        private void ForgetRenumbered(Record r)
+        {
+            if (!newLines.Exists(l => l.Contains("own standings renumbered: ")))
+                return;
+            foreach (int seq in r.Own.Keys.ToArray())
+            {
+                string name = RaceFileNames.Standing(seq), path = RacePaths.SharedStandings(r.Machine.PlayerId) + "/" + name;
+                if (r.Lost.Contains(RacePaths.OwnStanding(seq)) || r.Machine.Files.Files.ContainsKey(RacePaths.OwnStanding(seq)) || deletes)
+                    continue;
+                if (r.Sent.Contains(path) && !r.WasKilled)
+                    throw new SimFailure("renumbered", r.Machine.Name + " took back " + name + ", which is out");
+                r.Renumbered.Add(SaidWhen(r.Own[seq].Value));
+                r.Own.Remove(seq);
+            }
+        }
+
         private void LookAtOwn(Record r)
         {
+            ForgetRenumbered(r);
             foreach (string name in r.Machine.Files.Files.Keys.Where(p => p.StartsWith(RacePaths.OwnStandings + "/", StringComparison.Ordinal))
                 .OrderBy(p => p, StringComparer.Ordinal).ToArray())
             {
@@ -370,6 +440,9 @@ namespace Parsek.Tests.Race.Sim
                 KeyValuePair<byte[], Standing> known;
                 if (!r.Own.TryGetValue(file.Seq, out known))
                     LookAtNew(r, file.Seq, bytes);
+                // It came back from the shared folder.
+                else if (r.Lost.Contains(name) && known.Key.SequenceEqual(bytes))
+                    r.Lost.Remove(name);
                 else if (!r.Lost.Contains(name) && known.Key != bytes && !known.Key.SequenceEqual(bytes))
                     throw new SimFailure("number", r.Machine.Name + " gave the number " + file.Seq.ToString(CultureInfo.InvariantCulture) + " out twice");
             }
@@ -387,19 +460,31 @@ namespace Parsek.Tests.Race.Sim
                 r.Own.Add(seq, new KeyValuePair<byte[], Standing>(bytes, s));
                 r.MayWrite += LinesPerStanding;
                 r.GoesOnFromAnotherPc = records.Exists(o => o != r && o.Machine.PlayerId == m.PlayerId);
+                if (r.GoesOnFromAnotherPc)
+                    r.OfAnotherPc.Add(seq);
                 return;
             }
-            if (s.Seq != seq || s.PlayerId != m.PlayerId || seq != (r.Own.Count > 0 ? r.Own.Keys.Last() + 1 : 1)
+            // Killed while it gave its standings other numbers: until it does so again it has some of them twice.
+            if (r.WasKilled && !IsAlone(r) && r.Own.Values.Any(o => SaidWhen(o.Value) == SaidWhen(s)))
+            {
+                r.Own.Add(seq, new KeyValuePair<byte[], Standing>(bytes, s));
+                r.MayWrite += LinesPerStanding;
+                written.Add(KeyOf(s));
+                return;
+            }
+            if (s.Seq != seq || s.PlayerId != m.PlayerId || (IsAlone(r) && !everTouched ? seq != LastOwn(r) + 1 : seq <= LastOwn(r))
                 || s.PrevSeq != (before != null ? before.Seq : 0) || before != null && s.PrevHash != RaceHash.Proof256(r.Own[before.Seq].Key))
                 throw new SimFailure("chain", name + " does not go on from " + (before != null ? before.Seq : 0).ToString(CultureInfo.InvariantCulture));
             if (seq <= r.HighestThere && !everTouched)
                 throw new SimFailure("taken", name + " has a number that is in the shared folder already, up to "
                     + r.HighestThere.ToString(CultureInfo.InvariantCulture));
-            if (s.ExportedRealTime > m.Clock.UtcNow)
+            bool isRenumbered = r.Renumbered.Contains(SaidWhen(s));
+            if (s.ExportedRealTime > m.Clock.UtcNow && !isRenumbered)
                 throw new SimFailure("stamp", name + " is dated ahead of its own clock");
             Standing said = r.GoesOnFromAnotherPc ? null : r.Own.Values.LastOrDefault().Value, sent = r.GoesOnFromAnotherPc ? null : NewestSent(r);
             r.GoesOnFromAnotherPc = false;
-            if (sent != null)
+            // What has another number now was asked this under its first one, before the player may have flown it again.
+            if (sent != null && !isRenumbered)
             {
                 foreach (StandingRecording was in sent.Recordings)
                 {
@@ -407,7 +492,8 @@ namespace Parsek.Tests.Race.Sim
                         throw new SimFailure("vanished", was.Id + " is not in " + name + ", and its player never took it back");
                 }
             }
-            if (said != null && m.Today != null && !m.LookIsNews && FlightsOf(s) != FlightsOf(said))
+            // One that is damaged and was never out nobody knows.
+            if (said != null && !isRenumbered && said == before && m.Today != null && !m.LookIsNews && FlightsOf(s) != FlightsOf(said))
                 throw new SimFailure("look", name + " says " + FlightsOf(s) + " after " + FlightsOf(said) + ", and its player only looks at an older save");
             foreach (string path in s.Recordings.SelectMany(x => new[] { RacePaths.OwnPayload + "/" + RaceFileNames.Payload(x.Id, x.Prec, RaceFileNames.TrajectorySuffix),
                 RacePaths.OwnPayload + "/" + RaceFileNames.Payload(x.Id, x.Ghost, RaceFileNames.GhostSuffix) })
@@ -423,6 +509,16 @@ namespace Parsek.Tests.Race.Sim
             written.Add(KeyOf(s));
         }
 
+        private static int LastOwn(Record r)
+        {
+            return r.Own.Count > 0 ? r.Own.Keys.Last() : 0;
+        }
+
+        private bool IsAlone(Record r)
+        {
+            return records.Count(o => o.Machine.PlayerId == r.Machine.PlayerId) == 1;
+        }
+
         /// <summary>
         /// The newest of its own standings that a PC of its player put into the shared folder; null with none. A
         /// damaged own one that never got there showed no rival its flights, and the game cannot know them either.
@@ -430,7 +526,13 @@ namespace Parsek.Tests.Race.Sim
         private Standing NewestSent(Record r)
         {
             string shared = RacePaths.SharedStandings(r.Machine.PlayerId) + "/";
-            return r.Own.LastOrDefault(own => records.Exists(o => o.Sent.Contains(shared + RaceFileNames.Standing(own.Key)))).Value.Value;
+            KeyValuePair<int, KeyValuePair<byte[], Standing>> sent = r.Own.LastOrDefault(own => records.Exists(o => o.Sent.Contains(shared + RaceFileNames.Standing(own.Key))));
+            return r.OfAnotherPc.Contains(sent.Key) ? null : sent.Value.Value;
+        }
+
+        private static string SaidWhen(Standing s)
+        {
+            return RaceTimestamp.Format(s.ExportedRealTime) + " " + FlightsOf(s);
         }
 
         private static string FlightsOf(Standing s)
@@ -531,13 +633,18 @@ namespace Parsek.Tests.Race.Sim
         /// <summary>What is not as it has to be once nothing changes any more; null when all is.</summary>
         internal string WhatIsOpen(SimShape shape)
         {
+            string wrong = NotPutBack();
+            if (wrong != null)
+                return wrong;
             foreach (Record r in records)
             {
                 RaceSimMachine m = r.Machine;
                 string held = m.Share ?? "nothing";
-                // Two PCs on one seat give a number out twice: R3E-20. Until then nothing may be sent, and that
-                // has to be said.
-                if (shape == SimShape.TwoPcsOneSeat && records.Exists(o => o != r && o.Machine.PlayerId == m.PlayerId))
+                // Of two PCs on one seat one goes on, or both have stopped. One that finds a history there that is not its
+                // own shares nothing.
+                bool isStopped = held.EndsWith(RaceSync.ReasonTwoComputers, StringComparison.Ordinal);
+                if ((isStopped || held.Contains(RaceSync.SharedNewerPrefix)) && records.Exists(o => o != r && o.Machine.PlayerId == m.PlayerId
+                    && (o.Machine.Share == "UpToDate" || isStopped && o.Machine.Share.EndsWith(RaceSync.ReasonTwoComputers, StringComparison.Ordinal))))
                     continue;
                 if (held != "UpToDate")
                     return m.Name + " says " + held;
@@ -550,13 +657,17 @@ namespace Parsek.Tests.Race.Sim
                 // Of a file that does not read any more nobody knows the date.
                 if (newest == r.Newest && newest.ExportedRealTime > m.Clock.UtcNow.AddMinutes(5))
                     return m.Name + " is still dated by a wrong clock";
+                byte[] there;
+                if (!store.TryReadCloud(RacePaths.SharedStandings(m.PlayerId) + "/" + RaceFileNames.Standing(newest.Seq), out there) || !there.SequenceEqual(r.Own[newest.Seq].Key))
+                    return RaceFileNames.Standing(newest.Seq) + " in the shared folder is not that of " + m.Name;
                 foreach (Record other in records)
                 {
                     // While the own share is held nothing of the rivals comes in.
                     if (other.Machine.PlayerId == m.PlayerId || shape == SimShape.TwoPcsOneSeat && other.Machine.Share != "UpToDate")
                         continue;
                     Standing seen = rivalAsTaken(other.Machine, m.PlayerId);
-                    if (seen == null || KeyOf(seen) != KeyOf(newest))
+                    // A rival can have taken the other PC's file of a number. RaceSim.FlyOnAfterTheFight sees to those.
+                    if (seen == null || IsAlone(r) && KeyOf(seen) != KeyOf(newest))
                         return other.Machine.Name + " goes by " + (seen != null ? RaceFileNames.Standing(seen.Seq) : "nothing") + " of " + m.Name
                             + ", whose newest is " + RaceFileNames.Standing(newest.Seq);
                     string says = MarksOn(other.Machine, m.PlayerId);
@@ -565,6 +676,19 @@ namespace Parsek.Tests.Race.Sim
                 }
             }
             return IncompleteAnywhere();
+        }
+
+        /// <summary>The PC of a seat with two of them that goes on; null when both have stopped.</summary>
+        internal RaceSimMachine GoesOn(string playerId)
+        {
+            return records.Where(r => r.Machine.PlayerId == playerId && r.Machine.Share == "UpToDate").OrderBy(r => LastOwn(r)).LastOrDefault()?.Machine;
+        }
+
+        /// <summary>The rivals go by the newest standing of this PC.</summary>
+        internal bool IsKnownToAll(RaceSimMachine m)
+        {
+            return records.TrueForAll(o => o.Machine.PlayerId == m.PlayerId || rivalAsTaken(o.Machine, m.PlayerId) != null
+                && KeyOf(rivalAsTaken(o.Machine, m.PlayerId)) == KeyOf(Of(m).Newest));
         }
 
         /// <summary>Every standing that anybody can see now has all its files, on every PC.</summary>
@@ -577,12 +701,12 @@ namespace Parsek.Tests.Race.Sim
                     byte[] bytes;
                     Standing s;
                     if (!RaceFileNames.TryParse(file.Path.Substring(file.Path.LastIndexOf('/') + 1), out _, out _)
-                        || !file.Path.EndsWith(RaceFileNames.StandingSuffix, StringComparison.Ordinal))
+                        || !file.Path.EndsWith(RaceFileNames.StandingSuffix, StringComparison.Ordinal) || touched.Contains(file.Path))
                         continue;
                     string reason;
                     if (!store.TryOpen(r.Machine.Name, file.Path, out bytes, out _) || !StandingCodec.TryRead(bytes, out s, out reason))
                         return file.Path + " does not read on " + r.Machine.Name;
-                    string missing = IsOld(s) ? null : PlainRivalReader.FirstMissing(store, r.Machine.Name, s, true);
+                    string missing = IsOld(s) ? null : PlainRivalReader.FirstMissing(store, r.Machine.Name, s, true, touched.Contains);
                     if (missing != null)
                         return file.Path + " is without " + missing + " on " + r.Machine.Name;
                 }

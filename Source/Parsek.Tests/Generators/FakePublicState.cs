@@ -95,6 +95,11 @@ namespace Parsek.Tests.Generators
             return Pending;
         }
 
+        public bool HasUnsavedFlight()
+        {
+            return Held.ContainsValue("files-dirty");
+        }
+
         public int DiscardsByPlayer()
         {
             return Discards;

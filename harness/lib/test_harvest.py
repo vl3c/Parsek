@@ -1099,8 +1099,9 @@ def scan_local_cfg_offenses(root):
         text = harvest._read_latin1(path)
         rel = os.path.relpath(path, root)
         if harvest.blank_race_folder_path(text)[1]:
-            offenses.append("%s: %s is not %s" % (rel, harvest.RACE_FOLDER_PATH_KEY,
-                                                 harvest.RACE_FOLDER_PATH_PLACEHOLDER))
+            offenses.append("%s: %s is not %s, or %s is there"
+                            % (rel, harvest.RACE_FOLDER_PATH_KEY,
+                               harvest.RACE_FOLDER_PATH_PLACEHOLDER, harvest.RACE_SAVE_FOLDER_KEY))
         offenses.extend("%s:%s" % (rel, o) for o in harvest.race_local_absolute_paths(text))
     return sorted(offenses)
 
@@ -1113,6 +1114,15 @@ class RaceLocalFolderPathTests(_RaceHarvestBase):
             "C:\\Users\\someone\\KSP\\automation\\stock-tree\\rs\\0",
             harvest.RACE_FOLDER_PATH_PLACEHOLDER), text)
         self.assertEqual((text, 0), harvest.blank_race_folder_path(text))
+
+    def test_the_saves_own_folder_name_is_dropped(self):
+        # A staged copy that kept it would read as the copy of another save and pause.
+        text = "a = 1\r\nsaveFolder = race flown here\r\nsaveFolderNote = 2\r\n"
+        self.assertEqual(("a = 1\r\nsaveFolderNote = 2\r\n", 1),
+                         harvest.blank_race_folder_path(text))
+        root = os.path.join(self.root, "corpus")
+        _write(os.path.join(root, "fx", "Parsek", "Race", "local.cfg"), text)
+        self.assertEqual(1, len(scan_local_cfg_offenses(root)))
 
     def test_absolute_path_shapes(self):
         for value in ("C:\\x", "d:/x", "/home/x", "\\\\server\\share", "~/x"):
@@ -1183,4 +1193,6 @@ class CommittedFixtureRaceLocalTests(unittest.TestCase):
         if not os.path.isfile(codec):
             self.skipTest("no local.cfg codec yet (multiplayer R1-08)")
         with open(codec, encoding="utf-8") as fh:
-            self.assertIn('"%s"' % harvest.RACE_FOLDER_PATH_KEY, fh.read())
+            text = fh.read()
+        self.assertIn('"%s"' % harvest.RACE_FOLDER_PATH_KEY, text)
+        self.assertIn('"%s"' % harvest.RACE_SAVE_FOLDER_KEY, text)

@@ -653,7 +653,7 @@ Lands in R3E-01's pull request.
     keep no bytes, so each one is written in the callback of `IPublicStateSource.Derive(state, keep)`
     and has a name only once the own mirror holds it. A source file with other bytes than the recording
     names is refused by the job itself (`file-missing`, `RaceExportSourceTests`). R3E-20 puts a payload
-    file back from the own mirror, or lets the next export derive it again. R3W declares the rival read
+    file back from the own mirror, and lets the next export derive one that is damaged there. R3W declares the rival read
     half when it needs one.
   - **The digest is `StandingCodec.Digest(Standing)`**, of standings that were READ, over the text of
     their public part; `PublicStateDigest` is gone. The newest own standing answers what was shared last.
@@ -1345,18 +1345,18 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   - **One tick:** the driver asks for `race.cfg` and the four listings of the own folder first, then
     exports, then copies out. The export waits for that answer (its files are derived after it). So
     the number is max(shared, own) + 1 with the own mirror alone: when the folder has a higher one, no
-    standing is written at all.
+    standing is written at all. (Since R3E-20 it is written after that one, once the own history is here.)
   - **Two holds of a new standing** (`RaceSync.HoldNewStanding`), both before it enters the own
     mirror. While the folder can be read, the mirror therefore gets no number that is taken. With the folder
     away it can: a fresh save of a seat then writes its own 1, 2, ..., and once the folder is back
-    `shared-newer:` or `conflict:` stops it, and R3E-29 and R3E-20 have to renumber (6.3).
+    `shared-newer:` or `conflict:` stopped it; R3E-29 brings the history back and R3E-20 renumbers (6.3).
     - `shared-newer:<file>`: the folder has a standing of this player above the own mirror's highest,
       as for a seat played on in a fresh save, an older one or on another PC. Nothing is copied out
       either. It ends by itself once the own mirror has that number: **R3E-29** copies the own history
       back into `own/standings/`, and the next tick writes on from it. **R3E-18**'s
       `firstImportDone` rule is one more reason in the same function; it is still needed for a player with no
-      standing anywhere, whose first one goes out at once today. **R3E-20** decides about a number that another computer
-      wrote. A number BELOW the own highest that the own mirror lacks holds nothing, or a pruned mirror
+      standing anywhere, whose first one goes out at once today. **R3E-20** writes a fresh standing after one that another
+      computer wrote. A number BELOW the own highest that the own mirror lacks holds nothing, or a pruned mirror
       would wait for good.
     - `withdrawal`: every flight in the new standing was in the last one and at least one is gone, by id.
       A flight is new when NO own standing lists its id (`OwnMirrorState.Flights`), not when the last one
@@ -1377,7 +1377,8 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     mirror or has other bytes: the next one says more, and a gap in the numbers means nothing (6.3). An own file with
     other bytes is deleted, so that the next export makes it again. The newest one passed over reads
     `own-files`, never up to date.
-  - **`conflict:<file>`** stops the copy-out and is one WARN; **R3E-20** answers it.
+  - **`conflict:<file>`** stops the copy-out and is one WARN; since **R3E-20** the own standing is renumbered, and a wrong payload file is
+    written over, so it stays only where neither can be done.
   - **Status:** `SyncResult.Share` (`NoFolder`, `Offline`, `Held`, `Sending`, `UpToDate`), `ShareReason`
     (a held export's reason too) and `ShareLeft`, the standings still to go. It has no text and no reader but the log line
     `shared folder: state=...`, one per change; R4-09 draws it. "receiving n of m" is R3E-18's, with
@@ -1544,7 +1545,8 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     stands or any mission is not ready: `Carry` and `NoteChanges` know only the older standing, so a
     flight that only the unread one lists would leave. `OwnMirror.ReadNewestAgain` tries the file again in every
     run. It is not fetched from the shared folder: nothing here but `local.cfg`'s digest proves which bytes are right, so
-    the copy has to go to a file beside it and be checked first. **R3E-20** does it, and with that ends the one case that can last: this file damaged
+    the copy has to go to a file beside it and be checked first. That direction is R3E-29's, which brings back standings the mirror
+    LACKS; a damaged one is not. So one case can last: this file damaged
     for good and a mission unreadable for good.
   - **What stays open there:** when the game ends between a doing without a new flight (a discard) and its export,
     which is about a second, the next start takes the save for a look and waits for the next doing.
@@ -1807,7 +1809,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     it would make every listing open every file. A file at fault is copied again instead, one copy per row, and
     judged by its SHA-256: `fileProof` is the one it must have. So a file that is written again with the same bytes
     is still refused without a rule of its own. At most four rows of a rival have their turn in a poll, and at most four taken
-    standings are read again (`MaxRereads`). `RequestProof` stays R3E-20's; it can take the place of these copies.
+    standings are read again (`MaxRereads`). `RequestProof` is there since R3E-20; it can take the place of these copies.
   - **A standing that was taken is read again once in a visit of the save**: the newest, the one before it and the last
     before the end date. So an edit made while a player sits in one save is noticed when he loads it next, or in that
     session if it was there before the check. While something is open about one, it is read in every poll.
@@ -1896,6 +1898,42 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   message are listed under the driver's one screen-message site (R3E-22; no new site,
   OV-38).
 - **Size:** M. **Depends on:** R3E-16, R3E-19, R3E-22, R3E-29, T-18. **PC:** no. **Risk:** medium.
+- **As built** (2026-12-23, branch `mp/r3e-20-heal`; todo id `MP-SELF-HEAL`), where the text above is wrong or the next
+  tasks need to know more:
+  - **From `own/` to the shared folder only.** The other way is R3E-29's, and every deletion R3E-21's. An own file that is
+    damaged here is not fetched from there; the next export makes a payload file again if the save still has the flight.
+    There is no `IRacePayload`.
+  - **When:** in the copy-out of a poll, after everything of the own mirror is out, so never in a flight, in a Mission
+    Rewatch, on the way to the main menu, or before the own history is here. `RaceSync.Heal.cs` is the work, `OwnHeal.cs`
+    what one visit of the save remembers of it.
+  - **What is looked at:** the files `KeepRule` keeps, `player.cfg`, and `race.cfg` when it is not there; none that
+    R3E-21 has noted as unkept. A kept standing older than the 3 newest goes back without its files. The standings go last.
+  - **`RequestProof`** reads a file only when its stamp (length and write time, `RaceArrival.Stamps`) is another than when it was
+    last found right (`rightAt` in `own/index.cfg`). A file kept online is answered with `kept-online` and not
+    opened: one with wrong bytes waits until the sync program has it on this PC.
+  - **Patience:** a file counts as gone or changed in the second poll that finds it so, 45 seconds later at the soonest. When one of the
+    missing files comes by itself, the folder is still filling and the count begins anew.
+  - **The fight:** "twice within three polls" never comes about, because the other game has the same patience. A
+    file that was put back twice and is wrong again, each time within 10 polls, stops the sharing (`OwnHeal.AnswerPolls`).
+    Fresh standings after unknown ones count the same way, and those wait for nothing.
+  - **An unknown standing** is replaced only in a visit that already had the whole own history. One that is there when the
+    save is loaded and does not fit the own chain holds the sharing as `shared-newer:`, as before.
+  - **Renumbering** (`conflict:`) takes the own standings after the last one that is marked as out, rewrites their chain
+    and their `since`, and keeps their stamps.
+  - **`race.cfg`** is put back only when it is missing. A damaged one still holds as `shared-race:`.
+  - **A copied save** is found in `RaceWorld/RaceSaveCopy.cs`, at the load. Nothing leaves it and nothing of the rivals
+    comes in. When the named save cannot be read it counts as there.
+  - **Messages** (`SyncResult.Messages`): files put back; "Another computer shared results in your name. ..." for a fresh standing after an
+    unknown one; and the stop. The player's word is "game".
+  - **Two PCs on one seat:** one goes on and the other is stopped or held. Now and then both stop; the next load of one goes on.
+    A rival who took the other PC's file of a number goes by the own ones again from the second standing after it (R3E-19).
+  - **Sync now** (`RaceSyncDriver.EndPauses`) puts a new `OwnHeal` in `SyncMemory.Heal`, only after a stop: a press while a
+    file is waited for must not make the wait begin anew. In a copy it clears `SyncMemory.CopyOf` and writes the save's own name; `CopyAsked`
+    stays, so that a name that could not be written is written in the next scene. The status texts are in `RaceSettingsText.Waits`.
+    The copy's line does not name the other save.
+  - **R1-26:** the Continue page's note for a copy.
+  - **For T-25:** `sync` twice, with 45 seconds between, puts back a file that a step deleted from the own subfolder.
+  - **Simulator:** the runs that fail on R3E-19's or R3E-21's side are in the todo entry.
 
 ### R3E-21 Keep and prune
 
@@ -1925,7 +1963,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   - A file that is of use again (an older version of a flight came back) gets its three days anew, and a mark
     later than the clock counts from now.
   - `.parsek-part` files in the own shared subfolder go the same way. Other names there are left alone.
-  - **For R3E-20:** a kept standing older than the 3 newest has no files here any more, so
+  - **For R3E-20** (done there)**:** a kept standing older than the 3 newest has no files here any more, so
     `TakeNext` passes it over where the shared folder lost it. To put it back it must go out without them.
 - **As built, what this PC keeps of the rivals (2026-12-23, `RivalImport.Prune.cs`):**
   - **When:** once per poll, after the import has concluded for every rival, never in a flight and never while
@@ -1970,7 +2008,8 @@ Lands in R3E-18's pull request.
   player-visible.
 - **Size:** S. **Depends on:** R3E-04, R3E-27. **PC:** no. **Risk:** low.
 - **As built** (branch `mp/r3e-18-import`): counted in the export, so it is told when the new standing is
-  written into the own mirror and not when it is out. It counts missions: one of three recordings that
+  written into the own mirror and not when it is out. In a flight it waits for the first run after it
+  (`SyncMemory.Left`), and a mission that came back by then is not counted (2026-12-23, found with RACE-6). It counts missions: one of three recordings that
   is gone is `1 shared flight left the race`. A mission that is not ready is not counted, also when none of
   its last shared flights is left to carry: it was flown again and waits for its files. If it is deleted
   before they are ready, nothing is said. The driver posts
@@ -2294,8 +2333,9 @@ session, or take the flight and its milestones off the board although the player
   - **The carried files are checked** before a standing is written: each is in the own mirror under its name
     with the bytes it is named after, the tree file by its proof. The bytes are read once a game
     (`SyncMemory.Verified`). One that is missing or other holds the whole export as before,
-    `shared-tree:<reason>:<file>:<fault>` with the fault `not-found`, `other-bytes` or `io:...`. R3E-20 puts
-    such a file back from the shared folder. While nothing is new, nothing is held.
+    `shared-tree:<reason>:<file>:<fault>` with the fault `not-found`, `other-bytes` or `io:...`. A missing
+    one comes back from the shared folder at the next load (R3E-29); one with other bytes does not. While nothing is new,
+    nothing is held.
   - **A carry is no change**: it has no entry in `FirstSeenUtc`, so it dates nothing, and a state that is
     carried whole has the digest of the standing it repeats. The waiting flight of a carried mission keeps
     its own entry when another change goes out, and also while the mission cannot be asked for its flights
@@ -2356,7 +2396,7 @@ share every date as new, and in a "no retakes" race lose each first a rival has 
   - **When:** it belongs to the first questions of a poll (`RaceSync.IsAsking`), so a run says `asking` until it is
     done, and the export sees the whole mirror. It ends for this visit of the save (`SyncMemory.HistoryIsHere`)
     once the mirror held all that the folder has. What comes after that is from another PC that plays the same save
-    now: `shared-newer:` holds this one until the save is loaded again, or R3E-20 decides.
+    now: `shared-newer:` holds this one until R3E-20's fresh standing after it.
   - **A save from an older backup** goes the same way: only the standings that the mirror lacks are asked for.
   - **Judged before it counts:** a standing arrives in `incoming/own/`, and goes to `own/standings/` when it is whole, this
     player's and does not contradict the one before it. The oldest first, so a cut leaves a mirror to go on
@@ -2379,7 +2419,7 @@ share every date as new, and in a "no retakes" race lose each first a rival has 
     only in the folder can be anybody's file and raises nothing. Three days after the folder first
     answered without them (`RaceSync.HistoryArrivesIn`, `historyAwaitedSince` in `own/index.cfg`) it goes on with what is
     there, with one WARN: nobody has the rest. Not noticed: a standing that went out after the last save was
-    written, or before this build. Its number may then be given out twice, which R3E-20 has to solve.
+    written, or before this build. Its number may then be given out twice; R3E-20 renumbers the own one.
   - **The own join record** (`own/player.cfg`) comes back with the first look too, if it is this player's: the import reads it.
   - **An `own/index.cfg` that another program holds open** is asked for again at every run and not written until
     then (`own-index:`): it alone knows the dates of deleted standings.
