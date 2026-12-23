@@ -97,7 +97,7 @@ namespace Parsek
         internal void StartSync(IPublicStateSource source, IRaceTransport transport, SyncMemory memory, ICollection<string> knownBodies,
             StandingGame game, bool inFlight, bool loadedSave, string saveFolder)
         {
-            string newSaveFolder = RaceSaveCopy.Check(folder, Link, Local, saveFolder, memory);
+            string newSaveFolder = RaceSaveCopy.Check(folder, Link, Local, saveFolder, memory, RaceSaveScan.Read);
             Sync.OnSessionStart(source, new RaceClock(), transport, new SyncInputs
             {
                 PlayerId = Link.PlayerId,

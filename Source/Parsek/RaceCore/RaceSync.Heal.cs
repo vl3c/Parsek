@@ -236,7 +236,7 @@ namespace Parsek
                 now.Sort((a, b) => a.Seq != b.Seq ? a.Seq.CompareTo(b.Seq) : string.CompareOrdinal(a.Name, b.Name));
                 foreach (OwnFileThere file in now)
                 {
-                    file.Copy.IfThere = file.Stamp == null ? RaceIfThere.Leave : RaceIfThere.Replace;
+                    file.Copy.IfThere = file.StampThere == null ? RaceIfThere.Leave : RaceIfThere.Replace;
                     shared.Healing.Add(file.Copy.SharedPath, file);
                     RequestCopy(ports.Transport, shared, file.Copy);
                 }
@@ -315,11 +315,11 @@ namespace Parsek
             SharedOwnFiles shared = inputs.Memory.Shared;
             OwnHeal heal = inputs.Memory.Heal;
             // One that went there in this tick was not listed yet.
-            if (!shared.Stamps.TryGetValue(file.Name, out file.Stamp) && shared.Names.Contains(file.Name))
+            if (!shared.Stamps.TryGetValue(file.Name, out file.StampThere) && shared.Names.Contains(file.Name))
                 return;
-            if (file.Stamp != null && inputs.Memory.Files.IsRightAt(file.Name, file.Stamp))
+            if (file.StampThere != null && inputs.Memory.Files.IsRightAt(file.Name, file.StampThere))
                 heal.NoteRight(file.Name);
-            else if (file.Stamp == null || heal.IsKnownWrong(file.Name, file.Stamp))
+            else if (file.StampThere == null || heal.IsKnownWrong(file.Name, file.StampThere))
                 NoteWrong(inputs, file);
             else
             {
@@ -331,7 +331,7 @@ namespace Parsek
 
         private static void NoteWrong(SyncInputs inputs, OwnFileThere file)
         {
-            if (inputs.Memory.Heal.IsWrongForGood(file.Name, file.Stamp))
+            if (inputs.Memory.Heal.IsWrongForGood(file.Name, file.StampThere))
                 inputs.Memory.Shared.ToHeal.Add(file);
         }
 
@@ -347,7 +347,7 @@ namespace Parsek
                 else if (arrival.Reason == null)
                 {
                     inputs.Memory.Heal.NoteRight(file.Name);
-                    inputs.Memory.Files.NoteRightAt(file.Name, file.Stamp);
+                    inputs.Memory.Files.NoteRightAt(file.Name, file.StampThere);
                     inputs.Memory.UnsavedFiles++;
                 }
                 return;

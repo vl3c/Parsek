@@ -63,7 +63,7 @@ namespace Parsek
     {
         internal string Name;
         /// <summary>The size and write time of the file that is there under the name; null: there is none.</summary>
-        internal string Stamp;
+        internal string StampThere;
         internal RaceCopyRequest Copy;
         /// <summary>0 for a file that is no standing.</summary>
         internal int Seq;

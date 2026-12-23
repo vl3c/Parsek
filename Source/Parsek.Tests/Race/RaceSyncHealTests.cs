@@ -787,14 +787,14 @@ namespace Parsek.Tests.Race
             RaceFolder copy = WriteSave("Race 1 copy", plan);
             var local = new RaceLocal();
             // A save from before the name was noted, and one that has its own.
-            Assert.Equal("Race 1 copy", RaceSaveCopy.Check(copy, plan.Link, local, "Race 1 copy", memory));
+            Assert.Equal("Race 1 copy", RaceSaveCopy.Check(copy, plan.Link, local, "Race 1 copy", memory, RaceSaveScan.Read));
             local.SaveFolder = "Race 1 copy";
-            Assert.Null(RaceSaveCopy.Check(copy, plan.Link, local, "Race 1 copy", memory));
+            Assert.Null(RaceSaveCopy.Check(copy, plan.Link, local, "Race 1 copy", memory, RaceSaveScan.Read));
             Assert.Null(memory.CopyOf);
             Assert.Empty(logLines);
 
             local.SaveFolder = "Race 1";
-            Assert.Null(RaceSaveCopy.Check(copy, plan.Link, local, "Race 1 copy", memory));
+            Assert.Null(RaceSaveCopy.Check(copy, plan.Link, local, "Race 1 copy", memory, RaceSaveScan.Read));
             Assert.Equal("Race 1", memory.CopyOf);
             AssertSaid("[INFO][RaceSync] this save is a copy, nothing is shared from it: of=Race 1");
 
@@ -804,7 +804,7 @@ namespace Parsek.Tests.Race
                 memory = new SyncMemory();
                 local.SaveFolder = save;
                 WriteSave("Race 1", plan, InMemoryRaceFolder.PlayerId('7'));
-                Assert.Equal("Race 1 copy", RaceSaveCopy.Check(copy, plan.Link, local, "Race 1 copy", memory));
+                Assert.Equal("Race 1 copy", RaceSaveCopy.Check(copy, plan.Link, local, "Race 1 copy", memory, RaceSaveScan.Read));
                 Assert.Null(memory.CopyOf);
                 AssertSaid("[INFO][RaceSync] this save has a new name: before=" + save);
             }

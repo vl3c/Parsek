@@ -22,21 +22,21 @@ namespace Parsek
         /// </summary>
         internal const int AnswerPolls = 10;
 
-        private sealed class Finding
+        private sealed class WrongThere
         {
             /// <summary>The stamp of the file that is there; null: there is none.</summary>
-            internal string Stamp;
+            internal string StampThere;
             internal int FirstPoll, Times;
             internal DateTime CountedAt;
         }
 
-        private sealed class PutBack
+        private sealed class HealCount
         {
             internal int Poll, Times;
         }
 
-        private readonly Dictionary<string, Finding> wrong = new Dictionary<string, Finding>(StringComparer.Ordinal);
-        private readonly Dictionary<string, PutBack> putBack = new Dictionary<string, PutBack>(StringComparer.Ordinal);
+        private readonly Dictionary<string, WrongThere> wrong = new Dictionary<string, WrongThere>(StringComparer.Ordinal);
+        private readonly Dictionary<string, HealCount> putBack = new Dictionary<string, HealCount>(StringComparer.Ordinal);
         private int poll;
         private DateTime pollAt;
 
@@ -57,9 +57,9 @@ namespace Parsek
         {
             var gone = new List<string>();
             bool fills = false;
-            foreach (KeyValuePair<string, Finding> finding in wrong)
+            foreach (KeyValuePair<string, WrongThere> finding in wrong)
             {
-                if (finding.Value.Stamp != null)
+                if (finding.Value.StampThere != null)
                     continue;
                 gone.Add(finding.Key);
                 fills |= names.Contains(finding.Key);
@@ -71,16 +71,16 @@ namespace Parsek
         /// <summary>Whether the file with this stamp was found to be wrong before. It need not be read again for that.</summary>
         internal bool IsKnownWrong(string name, string stamp)
         {
-            Finding finding;
-            return wrong.TryGetValue(name, out finding) && finding.Stamp == stamp;
+            WrongThere finding;
+            return wrong.TryGetValue(name, out finding) && finding.StampThere == stamp;
         }
 
         /// <summary>Notes that the file is wrong or gone, and says whether that has been so for long enough.</summary>
         internal bool IsWrongForGood(string name, string stamp)
         {
-            Finding finding;
-            if (!wrong.TryGetValue(name, out finding) || finding.Stamp != stamp)
-                wrong[name] = finding = new Finding { Stamp = stamp, FirstPoll = poll };
+            WrongThere finding;
+            if (!wrong.TryGetValue(name, out finding) || finding.StampThere != stamp)
+                wrong[name] = finding = new WrongThere { StampThere = stamp, FirstPoll = poll };
             // A clock that was set back must not stop the count until it is past the old time again.
             if (finding.Times == 0 || pollAt < finding.CountedAt || pollAt - finding.CountedAt >= CountsAfter)
             {
@@ -97,24 +97,24 @@ namespace Parsek
 
         internal void NotePutBack(string name)
         {
-            PutBack done;
+            HealCount done;
             if (!putBack.TryGetValue(name, out done))
-                putBack.Add(name, done = new PutBack());
+                putBack.Add(name, done = new HealCount());
             done.Times = IsAnswer(name, done) ? done.Times + 1 : 1;
             done.Poll = poll;
             wrong.Remove(name);
         }
 
-        private bool IsAnswer(string name, PutBack done)
+        private bool IsAnswer(string name, HealCount done)
         {
-            Finding finding;
+            WrongThere finding;
             return done.Times > 0 && (wrong.TryGetValue(name, out finding) ? finding.FirstPoll : poll) - done.Poll <= AnswerPolls;
         }
 
         /// <summary>Whether the file, which is wrong now, was put back as often as it may be, and never stayed.</summary>
         internal bool IsFight(string name)
         {
-            PutBack done;
+            HealCount done;
             return putBack.TryGetValue(name, out done) && done.Times >= MostPutBack && IsAnswer(name, done);
         }
 
