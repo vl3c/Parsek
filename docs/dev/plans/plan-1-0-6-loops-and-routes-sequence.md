@@ -34,6 +34,10 @@ for the how:
 - 2026-12-23 17:36Z: "loops and route should always use the same rules by default, because routes
   are built on loops". A route rule is a loop rule too; loops pay no fuel.
 
+- 2026-12-23 19:09Z (card "Yes, one planner"): one launch planner for looped missions and routes,
+  with the two styles "as flown" and "optimized". Its steps and the order against tracks R and S
+  are in `plan-one-launch-planner.md`; where the two pages differ, that one holds.
+
 ## 2. Questions answered on 2026-12-20
 
 Nothing on this page waits on the owner now.

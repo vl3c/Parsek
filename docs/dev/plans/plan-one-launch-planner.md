@@ -1,0 +1,102 @@
+# Plan: one launch planner for looped missions and supply routes
+
+Written 2026-12-23. Owner decision of the same day (card "Yes, one planner"): one planner decides
+when a looped flight launches, how it waits and how its path is turned, for looped missions and
+supply routes alike. The rules of every situation are in `docs/dev/route-and-loop-rules.md`, kept
+with the simulator; this page is how the code gets there.
+
+## 1. Rulings of 2026-12-23
+
+- Two styles, named by the owner: **as flown** and **optimized**. A loop is as flown and a route is
+  optimized by default. The style is a setting of the trip, never tied to being a loop or a route:
+  "if we build both, separately but coordinated, we can choose between them later (maybe we want
+  the mission loop for a certain route instead of the ideal one)" (19:23Z). No control for the
+  choice is decided.
+- As flown: the recorded mission, with waits added or trimmed, moved in time or turned to fit. A
+  long wait is cut to about one lap, for every kind of wait (card 19:16Z). Round the Sun only the
+  last part turn stays, and a ship that stands landed keeps about 10 s. More stays only where a
+  landing, a dock or a launch window needs it.
+- As flown, between two stations: the ship waits until both stand as they did in the flight, then
+  the whole flight is turned to them (card 19:15Z). No circling.
+- Optimized: a cleaner path than the flown one for at most 2% extra, where the 2% counts what the
+  style itself adds. Launches, docks and landings stay exact (19:12Z).
+- Fuel, cargo, holding a run and the announced launch belong to the route, whatever its style. A
+  loop pays no fuel.
+- Loops switched on before 1.0.6 and routes without the new key keep their transfer windows.
+- The simulator shows today's game and the optimized style. A change of the as flown style that
+  the player sees is described to the owner in words before it is built (19:25Z).
+
+## 2. What is shared today and what is not
+
+A route builds a `Mission` (`RouteBackingMission.BuildMission`) that goes through the same
+`MissionLoopUnitBuilder.TryBuildMissionUnit`, the same `LoopUnit`, the same playback and the same
+transfer solver as a loop. The choice of the launch is not shared: it is made in about ten steps
+in a fixed order, several of them behind a route-only or a loop-only check, and it ends in one of
+two results, a `RelaunchSchedule` round one planet or a `ReaimSchedule` between planets. A unit
+carries only one of them.
+
+## 3. Target
+
+1. One description of the trip (`MissionTrip`), read from the recording for any mission.
+2. One planner with one ordered table: the kind of segment, then the method, with one column per
+   style. Its row names are the ones of the rules file.
+3. Two calculation methods inside it: round one planet (`Missions/`) and between planets (`Reaim/`).
+4. One result per launch: launch time, waits, cuts, turn and extra fuel. `LaunchTimingEntry` is the
+   one to extend.
+
+The replay, the unit builder's member work and the path mathematics are not rewritten.
+
+## 4. Steps
+
+| Step | Work | What the player sees | State |
+|---|---|---|---|
+| 0 | PR 3584, ground launches of routes leave when the station passes over the launch site | route launches from the ground | in flight |
+| 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | BUILT 2026-12-23 |
+| 1b | the station fields of `Mission.Route*` are replaced by the trip | nothing | after step 0 |
+| 2 | the planner and its table; as flown trips get the turned ground launch and the line-up of two stations | newly switched on loops launch from the right place | open |
+| 3 | routes fly the true transfer windows (`trueWindowsFromUT`, absent = old clock) and moon launches | new routes stop drifting off the window | open |
+| 4 | one result per launch between planets too; about 30 files read the two schedules | nothing | open |
+| 5 | new rules: turned Mun paths, planet trips from the real start station, exact landings after added laps, shorter waits | per rule | open |
+
+Every step that changes a time follows the owner's order: simulator, design docs, game.
+
+## 5. The trip (step 1)
+
+`MissionTripReader.Read` takes the tree and the windows in which each recording is drawn, and
+gives where the drawn part starts, each station stop in order, and a problem when part of it could
+not be read. Nothing is saved.
+
+- Every recording is given its contents: the mission's own ships, stations, or both while docked.
+  The tree's root is the mission's own. A dock joins the contents of both sides.
+- An undock divides them by vessel identity (pid and launch guid). When no half has the station's
+  identity, the half that flew as the mission's ship before the dock is the ship; the other is the
+  station under a new identity, and stays the same station from then on.
+- Docks in a row with one station are one stop. A dock counts only when the ship that flew into it
+  is drawn at that time.
+- The first stop in space that is not the start station is the destination, the next one at a third
+  station is the next station, and a later dock at the start station is the return dock. These are
+  the route's own rules.
+
+Proof: on all 21 committed flights a route can be made from, the trip names the same stations and
+times as the route, which knows them from its cargo (`MissionTripFixtureTests`). Built trees cover
+the odd cases (`MissionTripReaderTests`).
+
+A trip with a `Problem` must not decide a launch: step 2 falls back to today's rules for it. The
+problems are an undock whose halves cannot be told apart, an undock in a flight that began in space
+with no recorded dock, a dock that names no vessel, a dock with the mission's own debris, and
+recordings that name each other as parents.
+
+Known limits:
+
+- A station is known by its docks. A flight that starts docked to a station and has no recorded
+  dock with it reads as a problem at the undock, not as a start at the station.
+- A stop without a Dock branch point (an old recording, or a claw) is no stop.
+- A dock between two ships the mission itself launched is no stop, also when the player thinks of
+  one of them as a station.
+
+## 6. Open
+
+- Do loops round one planet that are already switched on take the new rules at once, or keep their
+  clock until they are switched off and on? This plan assumes they keep it. Asked before step 2.
+- How the player picks a style for a route. Asked when both exist.
+- Moon to moon and a flight on to a third station have no as flown rule yet.
