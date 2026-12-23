@@ -309,7 +309,7 @@ namespace Parsek
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private static void WriteModClip(ModClipGhostInfo c, double position)
+        internal static void WriteModClip(ModClipGhostInfo c, double position)
         {
             c.writtenPosition = position;
             // A clip nothing plays leaves the model as it is; only a held one is posed at 0.

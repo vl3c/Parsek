@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 394
+bound = 396
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -168,6 +168,7 @@ keys = [
     "Parsek.GhostPlaybackLogic::SetIsGhostedOverride(System.Func`2<uint32,bool>)",
     "Parsek.GhostPlaybackLogic::TryComputeAimAngleDegrees(UnityEngine.Vector3,UnityEngine.Vector3,UnityEngine.Vector3,float32&)",
     "Parsek.GhostPlaybackLogic::TryComputeLoopPlaybackUT(float64,float64,float64,float64,float64&,int64&)",
+    "Parsek.GhostVisualBuilder::IsPartInstalled(string)",
     "Parsek.GhostVisualBuilder::TryParseCompoundPartData(ConfigNode,ConfigNode,bool,uint32,string,Parsek.CompoundPartData&)",
     "Parsek.GreyLedger::TryGet(!0,Parsek.GreyRecord&)",
     "Parsek.IRecordingsTableWindow::IsMouseOverOpenWindow(UnityEngine.Vector2)",
@@ -177,6 +178,7 @@ keys = [
     "Parsek.KerbalsModule::CollectCrewCarriedAwayBySplit(Parsek.Recording,Parsek.RecordingTree,System.Collections.Generic.IReadOnlyDictionary`2<string,string>)",
     "Parsek.KerbalsModule::InvalidateCrewEndStatesForTerminalStamp(Parsek.Recording,System.Nullable`1<Parsek.TerminalState>,System.Nullable`1<Parsek.TerminalState>,string)",
     "Parsek.KerbalsModule::PopulateCrewEndStates(System.Collections.Generic.List`1<Parsek.Recording>)",
+    "Parsek.KerbalsModule::ReadSeatedStandIn(ConfigNode,string)",
     "Parsek.KerbalsModule::ResolveSplitHandoffUT(System.Collections.Generic.IReadOnlyDictionary`2<string,Parsek.KerbalsModule/SplitHandoff>,string,string,float64,string,string&)",
     "Parsek.KspStatePatcher/DeferredContractPatch::Defer(Parsek.ContractsModule,float64)",
     "Parsek.KspStatePatcher/DeferredContractPatch::TryRun(System.Func`2<float64,float64>,System.Action`2<Parsek.ContractsModule,float64>)",
@@ -494,13 +496,12 @@ keys = [
     "Parsek.GhostPlaybackLogic::TryGetPendingWatchActivationUT",
     "Parsek.GhostVisualBuilder::AddPartVisuals",
     "Parsek.GhostVisualBuilder::ApplyAnimationRestStates",
-    "Parsek.GhostVisualBuilder::ResolveJettisonTransforms",
+    "Parsek.GhostVisualBuilder::TryBuildDeployableInfo",
     "Parsek.GhostVisualBuilder::TryBuildRcsFX",
     "Parsek.HighLogic_LoadScene_Patch::Prefix",
     "Parsek.IncompleteBallisticSceneExitFinalizer::TryCompleteFinalizationFromPatchedSnapshot",
     "Parsek.KerbalsModule::ApplyToRoster",
     "Parsek.KerbalsModule::CollectDockClaims",
-    "Parsek.KerbalsModule::ProcessAction",
     "Parsek.KspStatePatcher::PatchContractsCore",
     "Parsek.LedgerOrchestrator::GetActionKey",
     "Parsek.Logistics.RouteBackingMission::ComputeAutoExcludedNewIntervalKeys",

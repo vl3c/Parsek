@@ -783,7 +783,7 @@ namespace Parsek
         /// tree siblings that stood beside it, and the earlier-tree vessel an EVA kerbal or
         /// placed part was recorded next to. A nudged spawn re-runs its floor at the new spot
         /// (<see cref="ReFloorNudgedSurfaceSpawnAltitude"/>) so a slope or a shallower sea floor
-        /// cannot bury it.
+        /// neither buries it nor leaves it in the air.
         /// </summary>
         private static void ApplyEndOfRecordingLandedDeOverlap(
             Recording rec, int index, CelestialBody body,
@@ -818,7 +818,9 @@ namespace Parsek
             }
 
             double nudgedAlt = ReFloorNudgedSurfaceSpawnAltitude(rec, index, body,
-                deOverlap.Latitude, deOverlap.Longitude, spawnAlt, "end-of-recording-de-overlap");
+                spawnLat, spawnLon, deOverlap.Latitude, deOverlap.Longitude, spawnAlt,
+                ResolveSpawnWorldRotation(rec, rec.VesselSnapshot, LastPointOrNull(rec), body),
+                "end-of-recording-de-overlap");
             ParsekLog.InfoRateLimited("Spawner", rateKey,
                 FormatEndOfRecordingDeOverlapLine(index, rec.VesselName, deOverlap,
                     existingLanded.Count, spawnLat, spawnLon, spawnAlt, nudgedAlt));
@@ -829,14 +831,16 @@ namespace Parsek
 
         /// <summary>
         /// The altitude of a landed or splashed spawn after a de-overlap nudge moved it: a Landed
-        /// one keeps its altitude unless the new spot's PQS terrain is above it
-        /// (<see cref="ClampAltitudeForLanded"/>), a Splashed one keeps its recorded depth
+        /// one follows the ground from the old spot to the new one
+        /// (<see cref="ShiftAltitudeWithGround"/>: a ship left in the air falls, stock does not
+        /// put it down), then takes the walkback's rule there
+        /// (<see cref="BuildWalkbackAltitudeRule"/>). A Splashed one keeps its recorded depth
         /// unless the new spot's sea floor is above it (<see cref="ResolveSplashedSpawnAltitude"/>).
         /// Shared by the end-of-recording and the Space Center de-overlap.
         /// </summary>
         internal static double ReFloorNudgedSurfaceSpawnAltitude(
-            Recording rec, int index, CelestialBody body, double lat, double lon, double alt,
-            string site)
+            Recording rec, int index, CelestialBody body, double fromLat, double fromLon,
+            double lat, double lon, double alt, Quaternion? worldRotation, string site)
         {
             if (rec == null || body == null)
                 return alt;
@@ -844,12 +848,28 @@ namespace Parsek
             {
                 if (IsAnchoredGroundPartSnapshot(rec.VesselSnapshot))
                     return SeatPlacedGroundPartSpawnAltitude(rec, body, lat, lon, alt, index, site);
-                return ClampAltitudeForLanded(alt, LiveGround.ReadAltitude(body, lat, lon), index, rec.VesselName);
+                double shifted = ShiftAltitudeWithGround(alt, LiveGround.ReadAltitude(body, fromLat, fromLon),
+                    LiveGround.ReadAltitude(body, lat, lon), body.ocean);
+                return BuildWalkbackAltitudeRule(rec, index, body, rec.Points, site)(
+                    lat, lon, shifted, worldRotation).Altitude;
             }
             if (rec.TerminalStateValue == TerminalState.Splashed)
                 return ResolveSplashedSpawnAltitude(alt, body.TerrainAltitude(lat, lon, true),
                     index, rec.VesselName, site);
             return alt;
+        }
+
+        /// <summary>
+        /// The altitude that keeps a ship's height over the ground when it moves between two spots.
+        /// The bare terrain is read at both, so a runway or pad under the ship cancels out. A ship
+        /// on dry land moved over water goes to the sea level, not to the sea floor. Pure.
+        /// </summary>
+        internal static double ShiftAltitudeWithGround(double alt, double fromGround, double toGround, bool ocean)
+        {
+            if (ocean && fromGround >= 0.0)
+                toGround = Math.Max(0.0, toGround);
+            double shift = toGround - fromGround;
+            return double.IsNaN(shift) || double.IsInfinity(shift) ? alt : alt + shift;
         }
 
         /// <summary>

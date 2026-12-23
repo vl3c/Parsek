@@ -45,6 +45,12 @@ tier = "nightly"
 # world/world frame fixed by KSP's own API and unmovable) and decodes through the
 # same consumer, so a consumer that drifts off world/world reds HERE while site 4
 # stays green. NOT YET FLOWN as of the pin bump - see the tally block below.
+#
+# A TWELFTH CELL JOINED 2026-12-23 (todo SUN-ESCAPE-RUNS-TO-THE-HORIZON):
+# SunEscape_OnTheLiveBodies_EndsAtOnceNotAtTheHorizon hands the scene exit's own table of
+# the LIVE bodies an open path round the Sun. Stock's Sun is its own reference body, which
+# no headless body table showed. Not yet flown on 12; its path runs headless in
+# FinalConicEndingTests.TheInGameSunEscapeCell_EndsAtOnce_AndRunsOnWithTheOldParent.
 description = "Run the in-game IncompleteBallistic category unattended: ballistic tail extrapolation through atmosphere/terrain/SOI events, patched-conic snapshot integration, the extrapolated-segment map line, and the three live-vessel frame-calibration probes."
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "ballistic", "extrapolation", "scene-exit", "H9"]
@@ -94,15 +100,15 @@ count = { min = 0, max = 0 }
 # perCategory=1) and the pre-flight derivation predicted every token of that line
 # correctly. The pin is a LITERAL pattern and evaluate_expectations requires it to
 # match, so a PASS means the runner printed the line TOKEN FOR TOKEN.
-#  - total=11 is ATTRIBUTE-EXACT: IncompleteBallisticRuntimeTests declares exactly 11
+#  - total=12 is ATTRIBUTE-EXACT: IncompleteBallisticRuntimeTests declares exactly 12
 #    [InGameTest(Category = "IncompleteBallistic")] methods (the original 8, the two
 #    frame-calibration probes, and the recorder attitude round trip added
-#    2026-08-05). NOTE the file also hosts Ledger, Rewind,
+#    2026-08-05, and the live Sun escape added 2026-12-23). NOTE the file also hosts Ledger, Rewind,
 #    RouteLiveAnchor, TestRunnerIsolation and SwitchSegment declarations, and it DOES
 #    contain InGameAssert.Skip call sites in those - a per-file grep would mislead;
 #    the derivation is per-method-body. Kept in sync by
 #    IngameBatchWiringGroupTests.test_each_pinned_total_equals_the_source_derivation.
-#  - skipped=0 is ATTRIBUTE-DERIVED for all 11 (every one carries
+#  - skipped=0 is ATTRIBUTE-DERIVED for all 12 (every one carries
 #    Scene = GameScenes.FLIGHT, the batch runs at FLIGHT, none sets
 #    AllowBatchExecution = false) and, for the original 8, ALSO a reachable-Skip
 #    derivation - none of those bodies or their helpers contains an
@@ -138,11 +144,20 @@ count = { min = 0, max = 0 }
 #    (`StampVesselOrbitalFrameRotation` -> world/world decode), the side site 4
 #    structurally cannot see (site 4 cancels any convention BOTH sides share). A
 #    red here with site 4 still 0.000 says the recorder side moved alone.
-#  - passed=11 follows.
+#  - passed=12 follows (the Sun cell has no skip guard).
 #  - scene=FLIGHT is INFERRED from the fixture (Focusable route, as H5/S1.4
-#    MEASURED on it) and is LOAD-BEARING: at any other scene all 11 scene-skip.
-required  = ["BATCH_COMPLETE v1 total=11 passed=11 failed=0 skipped=0 category=IncompleteBallistic scene=FLIGHT"]
-forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
+#    MEASURED on it) and is LOAD-BEARING: at any other scene all 12 scene-skip.
+required  = [
+  "BATCH_COMPLETE v1 total=12 passed=12 failed=0 skipped=0 category=IncompleteBallistic scene=FLIGHT",
+  # The twelfth cell's reading (todo SUN-ESCAPE-RUNS-TO-THE-HORIZON): the live Sun alone has no parent,
+  # and a path out of its system ends a settle span after the exit.
+  "SunEscapeLive: noParent=\\[Sun\\] terminal=SubOrbital body=Sun afterSeconds=60\\.0 finalConic=True segments=1",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # The defect: the path run to the 50-year horizon. No other cell ends on the Sun that way.
+  "Terminal reason=horizon-cap: body=Sun",
+]
 
 [runtime]
 budgetSeconds = 720

@@ -76,6 +76,26 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
+        /// How many of a kept first leg unit's first <paramref name="launches"/> launches keep the recorded
+        /// look, for the loop's build line. Solves them unseen and stores nothing, so what is drawn does not
+        /// depend on it. -1 while the planets are not loaded.
+        /// </summary>
+        internal static int CountRefusedKeptLaunches(
+            IReadOnlyList<OrbitSegment> memberSegments, in ReaimMissionPlan plan,
+            ReaimWindowPlanner.ReaimWindowSchedule schedule, int launches)
+        {
+            CelestialBody launchBody = FindBody(plan.LaunchBody), targetBody = FindBody(plan.TargetBody);
+            if (launchBody == null || targetBody == null)
+                return -1;
+            int refused = 0;
+            using (ParsekLog.SuppressScope())
+                for (long w = 0; w < launches; w++)
+                    if (BuildKeptLegWindow(null, memberSegments, plan, schedule, w, launchBody, targetBody, out _, out _) == null)
+                        refused++;
+            return refused;
+        }
+
+        /// <summary>
         /// Flies the recorded first leg on from the live launch planet: the planet's own state at the live
         /// exit plus the recorded exit state turned by psi, then every recorded burn inside the leg with its
         /// recorded strength, turned the same way. All states are read in one pass of the moving Planetarium

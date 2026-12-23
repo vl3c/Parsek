@@ -16,8 +16,8 @@ namespace Parsek.Tests
     /// <summary>
     /// A looped flight with a big burn round the Sun, aimed from that burn (KeptFirstLeg, steps 1 and 2 of
     /// docs/dev/plans/plan-reaim-two-arc-trips.md): the recorded flights through the real unit builder, clock
-    /// and resolver on stock orbit objects, windows 0 to 10, with the switch on for the test only; then what
-    /// is refused, and that everything else is bit for bit what it is with the switch off.
+    /// and resolver on stock orbit objects, windows 0 to 10; then what is refused, and that everything else,
+    /// an older loop of the same flight included, is bit for bit what it is without the kept leg.
     /// </summary>
     [Collection("Sequential")]
     public class ReaimKeptFirstLegTests : IDisposable
@@ -39,7 +39,7 @@ namespace Parsek.Tests
 
         private static void Reset()
         {
-            KeptFirstLeg.OnForTesting = false;
+            KeptFirstLeg.OffForTesting = false;
             OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver.Shared.ResetForTesting();
             GhostPlaybackLogic.ResetForTesting();
@@ -58,7 +58,7 @@ namespace Parsek.Tests
         private static OrbitArrivalTurnFixtureTests.LoadedUnit Load(string fixture, Action<List<Recording>> mutate = null)
             => OrbitArrivalTurnFixtureTests.BuildUnit(fixture,
                 c => { mutate?.Invoke(c); CommittedListOptimizer.PopulateLoopSyncParentIndices(c); },
-                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true));
+                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), trueWindows: true);
 
         private static bool Ask(OrbitArrivalTurnFixtureTests.LoadedUnit u, long window,
             out List<OrbitSegment> segments, out ReaimPlaybackResolver.WindowDecision decision)
@@ -101,7 +101,6 @@ namespace Parsek.Tests
         {
             using (var stock = new StockReaimBodies(zupAngleDeg))
             {
-                KeptFirstLeg.OnForTesting = true;
                 Listen();
                 OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(Return);
                 GhostPlaybackLogic.LoopUnit unit = u.Unit;
@@ -111,7 +110,8 @@ namespace Parsek.Tests
                     output.WriteLine(l);
                 Assert.NotNull(plan.KeptLeg);
                 Assert.True(plan.KeptLeg.TurnsInPlace);
-                Assert.Single(lines, l => l.Contains("kept first leg: mission='") && l.Contains(" loop=aimed reason=none "));
+                Assert.Single(lines, l => l.Contains("kept first leg: mission='") && l.Contains(" loop=aimed reason=none ")
+                    && l.EndsWith(" launch=in-place refusedLaunches=0/11"));
                 Assert.Equal(4, (int)Math.Round(u.Schedule.CadenceSeconds / u.Schedule.SynodicPeriodSeconds));
                 // The schedule is the burn's; the launch before it still waits for the first play to end.
                 Assert.True(unit.LaunchUTForCycle(0) >= unit.SpanEndUT, unit.LaunchUTForCycle(0).ToString("R", IC));
@@ -327,7 +327,6 @@ namespace Parsek.Tests
         {
             using (var stock = new StockReaimBodies())
             {
-                KeptFirstLeg.OnForTesting = true;
                 OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(Return, DropsAStageAtJool);
                 GhostPlaybackLogic.LoopUnit unit = u.Unit;
                 int index = u.TransferMemberIndex, stage = u.Committed.FindIndex(r => r.IsDebris);
@@ -363,7 +362,6 @@ namespace Parsek.Tests
         {
             using (var stock = new StockReaimBodies())
             {
-                KeptFirstLeg.OnForTesting = true;
                 OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(Return);
                 Recording rec = u.Committed[u.TransferMemberIndex];
                 // Kerbin stands a third of its orbit ahead of where the loop expects it.
@@ -429,10 +427,9 @@ namespace Parsek.Tests
         {
             using (var stock = new StockReaimBodies())
             {
-                KeptFirstLeg.OnForTesting = true;
                 Listen();
                 OrbitArrivalTurnFixtureTests.LoadedUnit u = Load("duna3-landing-stock", EndsRoundDuna);
-                Assert.Single(lines, l => l.Contains("kept first leg: mission='") && l.Contains(" loop=aimed reason=none ") && l.EndsWith(" launch=early"));
+                Assert.Single(lines, l => l.Contains("kept first leg: mission='") && l.Contains(" loop=aimed reason=none ") && l.EndsWith(" launch=early refusedLaunches=0/11"));
                 GhostPlaybackLogic.LoopUnit unit = u.Unit;
                 ReaimMissionPlan plan = u.Plan;
                 Assert.False(plan.KeptLeg.TurnsInPlace);
@@ -555,7 +552,7 @@ namespace Parsek.Tests
         }
 
         // The landings wait for step 4: their loop says so and keeps today's look
-        // (WithTheSwitchOn_OnlyTheReturnFromJoolChanges).
+        // (OnlyTheReturnFromJoolChanges).
         [Theory]
         [InlineData("duna3-landing-stock")]
         [InlineData("moho2-landing-stock")]
@@ -563,7 +560,6 @@ namespace Parsek.Tests
         {
             using (new StockReaimBodies())
             {
-                KeptFirstLeg.OnForTesting = true;
                 Listen();
                 Assert.Throws<Xunit.Sdk.XunitException>(() => Load(fixture)); // not aimed
                 Assert.Single(lines, l => l.Contains("kept first leg: mission='" + fixture + "' ") && l.Contains(" loop=refused reason=arrival-landing ")
@@ -577,7 +573,6 @@ namespace Parsek.Tests
         {
             using (new StockReaimBodies())
             {
-                KeptFirstLeg.OnForTesting = true;
                 Listen();
                 Assert.Throws<Xunit.Sdk.XunitException>(() => Load(Return, c =>
                 {
@@ -611,11 +606,11 @@ namespace Parsek.Tests
         // ------------------------------------------------------------------ everything else
 
         // Every value of a unit that a clock, a ghost or a route could read, and its first windows' orbits.
-        internal static string Dump(string fixture, bool withSwitch)
+        internal static string Dump(string fixture, bool keepLegs, bool trueWindows = true)
         {
             OptimizerRepeatPassSweepTests.Reset();
             ReaimPlaybackResolver.Shared.ResetForTesting();
-            KeptFirstLeg.OnForTesting = withSwitch;
+            KeptFirstLeg.OffForTesting = !keepLegs;
             OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fixture));
             CommittedListOptimizer.PopulateLoopSyncParentIndices(RecordingStore.CommittedRecordings.ToList());
             List<RecordingTree> trees = RecordingStore.CommittedTrees.ToList();
@@ -625,6 +620,8 @@ namespace Parsek.Tests
             {
                 var mission = new Mission("m-" + tree.Id, tree.Id, fixture)
                 { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0 };
+                if (trueWindows)
+                    mission.LoopTrueWindowsFromUT = mission.LoopAnchorUT = 1.0;
                 if (!MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
                         new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), TransitedBodyRotationMode.Loose, false,
                         out GhostPlaybackLogic.LoopUnit unit))
@@ -676,7 +673,7 @@ namespace Parsek.Tests
 
         // catches: a kept leg on any other flight, and a refused loop that is not today's to the last bit.
         [Fact]
-        public void WithTheSwitchOn_OnlyTheReturnFromJoolChanges()
+        public void OnlyTheReturnFromJoolChanges()
         {
             using (new StockReaimBodies())
             {
@@ -691,6 +688,25 @@ namespace Parsek.Tests
                 }
                 Assert.True(units > 30, units.ToString(IC));
                 Assert.Equal(new[] { Return }, changed);
+            }
+        }
+
+        // A loop an older build switched on and a supply route's own mission carry no true-windows key.
+        // catches: a running loop or a route whose launches and arrivals move under it.
+        [Theory]
+        [InlineData(Return)]
+        [InlineData("duna3-landing-stock")]
+        [InlineData("moho2-landing-stock")]
+        public void ALoopSwitchedOnBeforeTheUpdate_KeepsItsClock_AndTheLogSaysSo(string fixture)
+        {
+            using (new StockReaimBodies())
+            {
+                string without = Dump(fixture, false, trueWindows: false);
+                Listen();
+                Assert.Equal(without, Dump(fixture, true, trueWindows: false));
+                string said = Assert.Single(lines, l => l.Contains("kept first leg: "));
+                Assert.Contains(" loop=refused reason=not-asked ", said);
+                Assert.EndsWith(" - today's look", said);
             }
         }
     }

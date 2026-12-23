@@ -837,6 +837,7 @@ namespace Parsek
                 Renderer[] renderers = tempClone.GetComponentsInChildren<Renderer>(true);
                 for (int i = 0; i < states.Count; i++)
                 {
+                    StopOtherClips(animations[i]);
                     states[i].enabled = true;
                     states[i].speed = 0f;
                     states[i].weight = 1f;

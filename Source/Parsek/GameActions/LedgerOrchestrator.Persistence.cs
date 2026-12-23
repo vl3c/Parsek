@@ -271,10 +271,10 @@ namespace Parsek
             {
                 var rec = recordings[i];
 
-                var kerbalActions = CreateKerbalAssignmentActions(
-                    rec.RecordingId, rec.StartUT, rec.EndUT);
                 List<GameAction> existing;
                 existingByRecording.TryGetValue(rec.RecordingId, out existing);
+                var kerbalActions = CreateKerbalAssignmentActions(
+                    rec.RecordingId, rec.StartUT, rec.EndUT, existing);
                 int touristRolesKept = CarryTouristRoles(existing, kerbalActions);
                 if (touristRolesKept > 0)
                     ParsekLog.Verbose(Tag,
@@ -393,13 +393,12 @@ namespace Parsek
         /// id. Callers pass rows already grouped by one recording.
         /// </para>
         /// <para>
-        /// A crew row names the seated stand-in when it ends Dead and the slot owner
-        /// otherwise (<see cref="ResolveCrewRowName"/>), so one seat's row can change
-        /// name between derivations (a save written before that rule, or an end state
-        /// that moved). When <paramref name="slotOwnerOf"/> is given, a desired row with
-        /// no same-name partner pairs, in a second pass, with an unconsumed stored row of
-        /// the same recording whose name maps to the same slot owner, so a tombstoned
-        /// death keeps its id across the rename.
+        /// One seat's row can change name between derivations: a flight without a seat record
+        /// names the seated stand-in only when it ends Dead (<see cref="ResolveCrewRowName"/>),
+        /// so a save written before that rule or an end state that moved renames it. When
+        /// <paramref name="slotOwnerOf"/> is given, a desired row with no same-name partner pairs,
+        /// in a second pass, with an unconsumed stored row of the same recording whose name maps
+        /// to the same slot owner, so a tombstoned death keeps its id across the rename.
         /// </para>
         /// Returns the number of inherited ids; <paramref name="freshCount"/> counts the
         /// desired rows that kept a fresh id.

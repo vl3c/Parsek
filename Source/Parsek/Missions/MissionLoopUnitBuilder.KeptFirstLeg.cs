@@ -13,7 +13,9 @@ namespace Parsek
         /// arrival, the holds and the launch side are settled, and a loop that cannot must keep today's clock
         /// and segments bit for bit, so the unit is first worked out unseen on copies of the values
         /// <see cref="ApplyReaim"/> would move and read there. One Info line per build of such a flight says
-        /// what was decided and why; no other flight is touched. Changes nothing itself.
+        /// what was decided and why; no other flight is touched. Only a loop switched on since the true transfer
+        /// windows (<see cref="Mission.LoopFliesTrueWindows"/>) is asked: an older loop is under way on today's
+        /// clock, and a supply route has announced its deliveries on it. Changes nothing itself.
         /// </summary>
         private static bool KeepsFirstLeg(
             Mission mission, MissionStructure structure, IReadOnlyList<Recording> committed, IBodyInfo bodyInfo,
@@ -23,8 +25,16 @@ namespace Parsek
             double span, RecordingTree tree, int fallMembers,
             double phaseAnchorUT, double effectiveCadence, double effectiveOverlapCadence)
         {
-            if (!KeptFirstLeg.IsOn || !OrbitDepartureTurn.IsSwitchOn || forceFaithful || !AnyMemberKeepsAFirstLeg(committed, memberIndices, bodyInfo))
+            if (KeptFirstLeg.OffForTesting || !OrbitDepartureTurn.IsSwitchOn || forceFaithful
+                || !TryFindKeptFirstLeg(committed, memberIndices, bodyInfo, out KeptFirstLeg found, out string foundId))
                 return false;
+            if (!mission.LoopFliesTrueWindows)
+            {
+                if (!SuppressLogging)
+                    ParsekLog.Info("Reaim", KeptFirstLeg.FormatLoopLine(
+                        mission.Name, foundId, found, KeptFirstLeg.ReasonNotAsked, -1));
+                return false;
+            }
             MissionRelaunchSchedule relaunch = null;
             ReaimMissionPlan? plan = null;
             ReaimWindowPlanner.ReaimWindowSchedule? schedule = null;
@@ -66,19 +76,30 @@ namespace Parsek
                 schedule?.MoonLaunch != null, cutEnd);
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim", KeptFirstLeg.FormatLoopLine(
-                    mission.Name, committed[transferMember].RecordingId, decided.KeptLeg, reason));
+                    mission.Name, committed[transferMember].RecordingId, decided.KeptLeg, reason,
+                    reason == null && schedule.HasValue
+                        ? ReaimPlaybackResolver.CountRefusedKeptLaunches(
+                            committed[transferMember].OrbitSegments, decided, schedule.Value,
+                            KeptFirstLeg.LaunchesAskedAtBuild)
+                        : -1));
             return reason == null;
         }
 
-        private static bool AnyMemberKeepsAFirstLeg(
-            IReadOnlyList<Recording> committed, List<int> memberIndices, IBodyInfo bodyInfo)
+        private static bool TryFindKeptFirstLeg(
+            IReadOnlyList<Recording> committed, List<int> memberIndices, IBodyInfo bodyInfo,
+            out KeptFirstLeg leg, out string recordingId)
         {
+            leg = null;
+            recordingId = null;
             for (int m = 0; m < memberIndices.Count; m++)
             {
                 int index = memberIndices[m];
                 Recording r = index >= 0 && index < committed.Count ? committed[index] : null;
-                if (r?.OrbitSegments != null && r.OrbitSegments.Count > 0
-                    && ReaimClassifier.Classify(r.OrbitSegments, bodyInfo, keepFirstLeg: true).KeptLeg != null)
+                if (r?.OrbitSegments == null || r.OrbitSegments.Count == 0)
+                    continue;
+                leg = ReaimClassifier.Classify(r.OrbitSegments, bodyInfo, keepFirstLeg: true).KeptLeg;
+                recordingId = r.RecordingId;
+                if (leg != null)
                     return true;
             }
             return false;

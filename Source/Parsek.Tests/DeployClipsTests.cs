@@ -167,10 +167,17 @@ namespace Parsek.Tests
             Assert.Null(GhostVisualBuilder.TryParseSnapshotPartBaseline(Part(
                 ("ModuleAnimationGroup", "isDeployed", "True"), ("ModuleAnimateGeneric", "animTime", "1"),
                 ("ModuleAnimateGeneric", "animTime", "0"))).deployModuleStates);
-            // A table module poses the part in place of its ModuleAnimateGenerics.
-            Assert.Null(GhostVisualBuilder.TryParseSnapshotPartBaseline(Part(
-                ("ModuleAnimateGeneric", "animTime", "1"), ("ModuleAnimateGeneric", "animTime", "0"),
-                ("ModuleDeployableHabitat", "Deployed", "True"))).deployModuleStates);
+        }
+
+        [Fact]
+        public void TheSnapshot_KeepsATableModulesState_BesideAStockAnimation()
+        {
+            // The table module stands for the part: a ghost with one clip has that one.
+            SnapshotPartBaseline b = GhostVisualBuilder.TryParseSnapshotPartBaseline(Part(
+                ("ModuleAnimateGeneric", "animTime", "1"), ("ModuleDeployableHabitat", "Deployed", "False")));
+            Assert.Equal(false, b.animateGenericDeployed);
+            Assert.Equal(new[] { new KeyValuePair<int, bool>(0, true), new KeyValuePair<int, bool>(1, false) },
+                b.deployModuleStates);
         }
 
         [Fact]

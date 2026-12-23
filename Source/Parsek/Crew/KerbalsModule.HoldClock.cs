@@ -408,7 +408,8 @@ namespace Parsek
         /// committed row loses for good (the recompute after it keeps and saves the slot), or
         /// lengthen the chain of such an owner. It leaves every slot as it is when the whole
         /// timeline already holds the kerbal, and the owner of every chain he stands in, in an
-        /// ordinary hold with a slot: any other case says false. One exception says true: a kerbal
+        /// ordinary hold with a slot (a stand-in needs none of his own: the owner's chain covers
+        /// him): any other case says false. One exception says true: a kerbal
         /// a committed flight rescues, who already has a saved slot. The walk at his row does not
         /// know of the rescue yet and could add the next stand-in there; passed, the stand-in is
         /// added when the rescue flight ends, which is the stranded rule
@@ -416,23 +417,28 @@ namespace Parsek
         /// </summary>
         internal bool ReachedAssignmentLeavesSlots(string kerbalName, double nowUT)
         {
-            if (string.IsNullOrEmpty(kerbalName) || !IsOrdinaryHoldWithSlot(kerbalName, nowUT))
+            if (string.IsNullOrEmpty(kerbalName) || !IsOrdinaryHold(kerbalName, nowUT)
+                || (!HasOpenSlot(kerbalName) && FindChainOwner(kerbalName) == null))
                 return false;
             foreach (var kvp in slots)
-                if (kvp.Value.Chain.Contains(kerbalName) && !IsOrdinaryHoldWithSlot(kvp.Key, nowUT))
+                if (kvp.Value.Chain.Contains(kerbalName)
+                    && !(IsOrdinaryHold(kvp.Key, nowUT) && HasOpenSlot(kvp.Key)))
                     return false;
             return true;
         }
 
-        private bool IsOrdinaryHoldWithSlot(string kerbalName, double nowUT)
+        private bool IsOrdinaryHold(string kerbalName, double nowUT)
         {
             KerbalReservation hold;
-            KerbalSlot slot;
             return reservations.TryGetValue(kerbalName, out hold)
                 && IsReservationActiveAt(hold, nowUT)
-                && !IsLossHoldAt(hold, nowUT)
-                && slots.TryGetValue(kerbalName, out slot)
-                && !slot.OwnerPermanentlyGone;
+                && !IsLossHoldAt(hold, nowUT);
+        }
+
+        private bool HasOpenSlot(string kerbalName)
+        {
+            KerbalSlot slot;
+            return slots.TryGetValue(kerbalName, out slot) && !slot.OwnerPermanentlyGone;
         }
     }
 }

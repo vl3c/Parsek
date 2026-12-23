@@ -1215,8 +1215,8 @@ namespace Parsek.Tests.MapRender
             { LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Sec, LoopIntervalSeconds = interval };
             Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(
                 mission, RecordingStore.CommittedTrees.ToList(), RecordingStore.CommittedRecordings.ToList(), 30.0,
-                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose, false,
-                out GhostPlaybackLogic.LoopUnit unit));
+                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose,
+                forceFaithful: true, out GhostPlaybackLogic.LoopUnit unit));
             return unit;
         }
 

@@ -12,6 +12,11 @@ namespace Parsek
     // context the restore arms.
     public partial class ParsekScenario
     {
+        /// <summary>
+        /// Returns true if a RECORDING_TREE ConfigNode represents an active (in-flight)
+        /// tree written by <c>SaveActiveTreeIfAny</c>, distinguished by the
+        /// <c>isActive=True</c> key.
+        /// </summary>
         internal static bool IsActiveTreeNode(ConfigNode treeNode)
         {
             if (treeNode == null) return false;
@@ -156,21 +161,6 @@ namespace Parsek
             return true;
         }
 
-        /// <summary>
-        /// Attempts to restore an active (in-flight) recording tree from the save node
-        /// into the pending-limbo slot. Called from OnLoad immediately after settings
-        /// persistence and before revert detection, so the revert-detection logic can
-        /// decide whether to restore-and-resume (quickload) or finalize-and-commit
-        /// (real revert).
-        ///
-        /// <para>Skipped when rewinding — <see cref="RewindContext.IsRewinding"/> means
-        /// the load is Parsek's own rewind flow which explicitly resets playback state.</para>
-        ///
-        /// Returns true if an active tree was found and stashed as Limbo.
-        /// <paramref name="earlyLoadKind"/> is the load's prologue kind (the save-attempt re-arm
-        /// reads it) and <paramref name="loadedSceneIsFlight"/> whether the load lands in FLIGHT
-        /// (the discarded-tree decline reads it).
-        /// </summary>
         /// <summary>
         /// Pure: true when <paramref name="tree"/>, the active tree a load restores, is the live
         /// Re-Fly session's tree: the marker names its id and its active Re-Fly recording is a
@@ -451,6 +441,21 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// Attempts to restore an active (in-flight) recording tree from the save node
+        /// into the pending-limbo slot. Called from OnLoad immediately after settings
+        /// persistence and before revert detection, so the revert-detection logic can
+        /// decide whether to restore-and-resume (quickload) or finalize-and-commit
+        /// (real revert).
+        ///
+        /// <para>Skipped when rewinding — <see cref="RewindContext.IsRewinding"/> means
+        /// the load is Parsek's own rewind flow which explicitly resets playback state.</para>
+        ///
+        /// Returns true if an active tree was found and stashed as Limbo.
+        /// <paramref name="earlyLoadKind"/> is the load's prologue kind (the save-attempt re-arm
+        /// reads it) and <paramref name="loadedSceneIsFlight"/> whether the load lands in FLIGHT
+        /// (the discarded-tree decline reads it).
+        /// </summary>
         internal static bool TryRestoreActiveTreeNode(
             ConfigNode node,
             EarlyLoadKind earlyLoadKind = EarlyLoadKind.InSession,

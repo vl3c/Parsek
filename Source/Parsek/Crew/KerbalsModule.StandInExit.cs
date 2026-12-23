@@ -14,6 +14,15 @@ namespace Parsek
         private readonly Dictionary<string, List<string>> seatedStandInsByRecording =
             new Dictionary<string, List<string>>(StringComparer.Ordinal);
 
+        /// <summary>Recording id -> its seats (<see cref="ReadCrewSeats"/>), for the recordings that
+        /// say who sat in one.</summary>
+        private readonly Dictionary<string, List<CrewSeat>> recordedSeats =
+            new Dictionary<string, List<CrewSeat>>(StringComparer.Ordinal);
+
+        /// <summary>Recording id -> the kerbals this walk's crew rows name for it, null when no
+        /// recording says who sat in a seat.</summary>
+        private Dictionary<string, HashSet<string>> kerbalsNamedByRows;
+
         /// <summary>Stand-in -> the latest EndUT of the effective flights he is recorded in.</summary>
         private readonly Dictionary<string, double> seatedFlightEndUT =
             new Dictionary<string, double>(StringComparer.Ordinal);
@@ -21,6 +30,10 @@ namespace Parsek
         /// <summary>Kerbal -> his latest reached roster row (walk order): a dismissal, or a row
         /// that put a kerbal of that name on the roster.</summary>
         private readonly Dictionary<string, GameAction> latestReachedRosterRow =
+            new Dictionary<string, GameAction>(StringComparer.Ordinal);
+
+        /// <summary>Kerbal -> his earliest roster row still ahead of the ledger's now.</summary>
+        private readonly Dictionary<string, GameAction> nextRosterRow =
             new Dictionary<string, GameAction>(StringComparer.Ordinal);
 
         /// <summary>Chain names that stand in for nobody any more (<see cref="LeavesChain"/>).</summary>
@@ -35,8 +48,11 @@ namespace Parsek
         {
             flightsLeftAboardBySeatedStandIn.Clear();
             seatedStandInsByRecording.Clear();
+            recordedSeats.Clear();
+            kerbalsNamedByRows = null;
             seatedFlightEndUT.Clear();
             latestReachedRosterRow.Clear();
+            nextRosterRow.Clear();
             leftChain.Clear();
         }
 
@@ -56,16 +72,36 @@ namespace Parsek
 
         private static void AddSeatedStandIns(ConfigNode snapshot, ref List<string> names)
         {
-            string[] seats = snapshot?.GetNode(SeatedStandInNodeName)?.GetValues(SeatedStandInValueName);
-            if (seats == null) return;
-            for (int i = 0; i < seats.Length; i++)
+            foreach (KeyValuePair<string, string> seat in ReadSeatRecord(snapshot))
             {
-                int bar = seats[i] == null ? -1 : seats[i].IndexOf('|');
-                if (bar <= 0 || bar >= seats[i].Length - 1) continue;
-                string standIn = seats[i].Substring(bar + 1);
                 if (names == null) names = new List<string>();
-                if (!names.Contains(standIn)) names.Add(standIn);
+                if (!names.Contains(seat.Value)) names.Add(seat.Value);
             }
+        }
+
+        /// <summary>Keeps who sat in the seats of one recording: the seats themselves, and the
+        /// stand-ins among them (an EVA of one names him, not his seat).</summary>
+        private void NoteRecordedSeats(Recording rec, List<string> rawCrew)
+        {
+            if (!HasRecordedSeats(rec)) return;
+            List<CrewSeat> seats = ReadCrewSeats(rec, rawCrew);
+            recordedSeats[rec.RecordingId] = seats;
+            List<string> standIns = ReadSeatedStandIns(rec.GhostVisualSnapshot, rec.VesselSnapshot);
+            foreach (CrewSeat seat in seats)
+            {
+                if (seat.Flier == seat.Owner || !seat.Recorded) continue;
+                if (standIns == null) standIns = new List<string>();
+                if (!standIns.Contains(seat.Flier)) standIns.Add(seat.Flier);
+            }
+            if (standIns != null)
+                seatedStandInsByRecording[rec.RecordingId] = standIns;
+        }
+
+        private List<CrewSeat> RecordedSeatsOf(string recordingId)
+        {
+            List<CrewSeat> seats;
+            recordedSeats.TryGetValue(recordingId, out seats);
+            return seats;
         }
 
         /// <summary>Counts the stand-ins of one effective flight as having flown it.
@@ -88,18 +124,35 @@ namespace Parsek
             }
         }
 
+        /// <summary>Notes the roster rows of the whole walk before any flight is judged: a flight
+        /// of a stand-in who is gone holds nobody of his name.</summary>
+        private void NoteRosterRows(IReadOnlyList<GameAction> actions)
+        {
+            string joined;
+            for (int i = 0; actions != null && i < actions.Count; i++)
+                if (actions[i] != null && (actions[i].Type == GameActionType.KerbalDismissal
+                        || TryGetRosterCreatedKerbalName(actions[i], out joined)))
+                    NoteRosterRow(actions[i]);
+        }
+
         /// <summary>
-        /// Keeps the latest roster row the ledger's now has reached for its kerbal. Rows arrive
-        /// in ledger order, so <see cref="RecalculationEngine.CompareWalkOrder"/> decides, as in
-        /// the pass that makes reached dismissals.
+        /// Keeps the latest roster row the ledger's now has reached for its kerbal
+        /// (<see cref="RecalculationEngine.CompareWalkOrder"/>, as in the pass that makes reached
+        /// dismissals), and the earliest one still ahead of it.
         /// </summary>
-        private void NoteReachedRosterRow(GameAction action)
+        private void NoteRosterRow(GameAction action)
         {
             if (string.IsNullOrEmpty(action.KerbalName)) return;
             double nowUT = LedgerHeldWindow.ResolveLedgerNowUT(walkClockUT);
-            if (action.UT > nowUT) return;
             if (!string.IsNullOrEmpty(action.RecordingId) && !recordingMeta.ContainsKey(action.RecordingId)) return;
             GameAction held;
+            if (action.UT > nowUT)
+            {
+                if (!nextRosterRow.TryGetValue(action.KerbalName, out held)
+                    || RecalculationEngine.CompareWalkOrder(action, held) < 0)
+                    nextRosterRow[action.KerbalName] = action;
+                return;
+            }
             if (!latestReachedRosterRow.TryGetValue(action.KerbalName, out held)
                 || RecalculationEngine.CompareWalkOrder(action, held) > 0)
                 latestReachedRosterRow[action.KerbalName] = action;
@@ -119,7 +172,43 @@ namespace Parsek
                 || (latestReachedRow == GameActionType.KerbalDismissal && !reservedNow && !flightAhead);
         }
 
-        /// <summary>Decides every chain member's exit. Runs before any chain is walked.</summary>
+        /// <summary>
+        /// Whether the kerbal is not on the crew yet: the next roster row of his name is the hire
+        /// that brings him. One who is on the crew now has a dismissal, or nothing, ahead of him.
+        /// An unknown clock answers false.
+        /// </summary>
+        private bool IsHireStillAhead(string kerbalName, out double hireUT)
+        {
+            GameAction next;
+            bool ahead = nextRosterRow.TryGetValue(kerbalName, out next) && next.Type == GameActionType.KerbalHire;
+            hireUT = ahead ? next.UT : double.NaN;
+            return ahead;
+        }
+
+        /// <summary>
+        /// Whether a flight belongs to a stand-in who is gone while another kerbal carries his name:
+        /// it ended before the hire or rescue that brought the new one. It holds nobody. A death
+        /// stays with the name.
+        /// </summary>
+        private bool IsFlightOfAGoneStandIn(string kerbalName, RecordingMeta flight, string recordingId,
+            KerbalEndState endState)
+        {
+            GameAction row;
+            if (endState == KerbalEndState.Dead || !latestReachedRosterRow.TryGetValue(kerbalName, out row)
+                || (row.Type != GameActionType.KerbalHire && row.Type != GameActionType.KerbalRescue)
+                || !(flight.EndUT <= row.UT) || !IsInAnyChain(kerbalName)) return false;
+            ParsekLog.Verbose(Tag,
+                $"Stand-in hold skipped: '{kerbalName}' flew recording '{recordingId}' (endUT={FormatClockUT(flight.EndUT)}) " +
+                $"before another kerbal of that name joined ({row.Type} rowUT={FormatClockUT(row.UT)})");
+            return true;
+        }
+
+        /// <summary>
+        /// Decides every chain member's exit. Runs before any chain is walked. Only his own death
+        /// counts as a hold here: a flight still under way and a ship still to appear are asked
+        /// for by themselves, and the ship of an open-ended hold may never appear. One dismissed
+        /// for good is held for nothing.
+        /// </summary>
         private void ResolveChainExits()
         {
             foreach (var slot in slots.Values)
@@ -129,9 +218,18 @@ namespace Parsek
                     string name = slot.Chain[i];
                     GameAction row;
                     if (string.IsNullOrEmpty(name) || !latestReachedRosterRow.TryGetValue(name, out row)) continue;
-                    bool leaves = LeavesChain(row.Type, IsReservedNow(name),
+                    KerbalReservation held;
+                    reservations.TryGetValue(name, out held);
+                    bool leaves = LeavesChain(row.Type, IsLossHoldAt(held, walkClockUT),
                         HasSeatedFlightAhead(name) || HasShipStillToAppear(name));
                     if (leaves) leftChain.Add(name);
+                    if (leaves && held != null && row.Type == GameActionType.KerbalDismissal)
+                    {
+                        reservations.Remove(name);
+                        ParsekLog.Verbose(Tag,
+                            $"Stand-in hold skipped: '{name}' left the chain of '{slot.OwnerName}' " +
+                            $"(endUT={FormatClockUT(held.ReservedUntilUT)} rowUT={FormatClockUT(row.UT)})");
+                    }
                     ParsekLog.Verbose(Tag,
                         $"Stand-in exit: '{name}' of slot '{slot.OwnerName}' depth={i.ToString(CultureInfo.InvariantCulture)} " +
                         $"left={leaves} (row={row.Type} rowUT={FormatClockUT(row.UT)} walkClockUT={FormatClockUT(walkClockUT)})");
@@ -272,6 +370,7 @@ namespace Parsek
                     OwnerName = kvp.Value.OwnerName,
                     OwnerTrait = kvp.Value.OwnerTrait,
                     OwnerPermanentlyGone = kvp.Value.OwnerPermanentlyGone,
+                    OwnerNotOnCrewYet = kvp.Value.OwnerNotOnCrewYet,
                     Chain = kvp.Value.Chain.FindAll(name => !HasLeftChain(name))
                 };
             }

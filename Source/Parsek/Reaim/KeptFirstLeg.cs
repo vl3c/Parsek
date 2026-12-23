@@ -13,16 +13,8 @@ namespace Parsek.Reaim
     /// </summary>
     internal sealed class KeptFirstLeg
     {
-        /// <summary>Off until step 3 of the plan: a flight with a burn round the Sun keeps today's look,
-        /// bit for bit.</summary>
-        internal const bool Switch = false;
-
-        /// <summary>Test-only: turns it on.</summary>
-        internal static bool OnForTesting;
-
-        /// <summary>The kept leg turns the launch side, so it needs the departure turn's switch too
-        /// (<c>MissionLoopUnitBuilder.KeepsFirstLeg</c> asks both).</summary>
-        internal static bool IsOn => Switch || OnForTesting;
+        /// <summary>Test-only: every loop is built as if no first leg were ever kept.</summary>
+        internal static bool OffForTesting;
 
         /// <summary>A burn later than this share of the trip (whole turns of the stay left out) refuses the
         /// loop: the short last arc cannot make up for where the target is.</summary>
@@ -32,7 +24,11 @@ namespace Parsek.Reaim
         /// refused, degrees.</summary>
         internal const double MaxExtraBurnTurnDeg = 30.0;
 
+        /// <summary>How many launches a loop's build line answers for.</summary>
+        internal const int LaunchesAskedAtBuild = 11;
+
         // Whole loop, known when it is built.
+        internal const string ReasonNotAsked = "not-asked";
         internal const string ReasonBurnLate = "burn-late";
         internal const string ReasonWholeTurn = "stay-of-a-turn";
         internal const string ReasonLaunchMoon = "launch-moon";
@@ -173,8 +169,11 @@ namespace Parsek.Reaim
                 $"burnTurn={burnTurnDeg.ToString("F2", ic)} burnDv={burnDv.ToString("F1", ic)}";
         }
 
-        /// <summary>The one line a loop prints when it is built. Pure.</summary>
-        internal static string FormatLoopLine(string missionName, string memberId, KeptFirstLeg leg, string reason)
+        /// <summary>The one line a loop prints when it is built. <paramref name="refusedLaunches"/> of the
+        /// first <see cref="LaunchesAskedAtBuild"/> launches of an aimed loop keep the recorded look;
+        /// negative when the planets are not loaded to ask. Pure.</summary>
+        internal static string FormatLoopLine(
+            string missionName, string memberId, KeptFirstLeg leg, string reason, int refusedLaunches)
         {
             var ic = CultureInfo.InvariantCulture;
             return $"kept first leg: mission='{missionName}' member={memberId} loop=" +
@@ -182,7 +181,10 @@ namespace Parsek.Reaim
                 $"exitUT={leg.ExitUT.ToString("F1", ic)} burnUT={leg.BurnUT.ToString("F1", ic)} " +
                 $"burnAt={leg.BurnTripFraction.ToString("F3", ic)} stayTurns={leg.StayTurns.ToString("F2", ic)} " +
                 $"orbits={leg.Orbits.Count.ToString(ic)}" +
-                (reason == null ? (leg.TurnsInPlace ? " launch=in-place" : " launch=early") : " - today's look");
+                (reason != null ? " - today's look"
+                    : (leg.TurnsInPlace ? " launch=in-place" : " launch=early") + " refusedLaunches=" +
+                        (refusedLaunches < 0 ? "unknown" : refusedLaunches.ToString(ic)) +
+                        "/" + LaunchesAskedAtBuild.ToString(ic));
         }
     }
 }

@@ -894,7 +894,7 @@ namespace Parsek
 
                     Func<string, bool> isCommitted = id => committedIds.Contains(id);
                     var index = CommittedFutureIndex.Build(
-                        els,
+                        KerbalsModule.RowsByWhoFlew(els, ers),
                         isCommitted,
                         ResolveRecordingDisplayName,
                         null,

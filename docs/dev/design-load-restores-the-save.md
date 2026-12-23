@@ -525,6 +525,8 @@ meets them:
    kerbals is held for it. When a later mission flew the same ship on, that mission has the ship's
    end. Only when the career was taken back to before the end of the flight does a ship still appear
    at that end, as for any mission ahead of the clock.
+   Where a ship of a flight in progress was is read when the flight is set aside (below, "A flight
+   the end of the game cut short").
 6. *Damaged for good.* The flight stays set aside. The career, the ship and the fresh recording are
    not affected, and a restored file (a backup) brings the flight back.
 
@@ -593,6 +595,51 @@ copy under one id. The committed mission is kept (set aside when neither copy's 
 live copy's new flying is dropped as before: one id never means two trees. In flight a fresh
 recording starts for the ship, as for a held flight. An in-session load keeps
 its old handling too; it takes the root from the live flight in memory.
+
+**A flight the end of the game cut short ends with its ship in the save** (todo
+FLIGHT-CUT-SHORT-HAS-NO-SHIP-AT-ITS-END; `ParsekScenario.FlightCutShort.cs`). KSP crashes or is
+closed by the system in the middle of a recorded flight, and the player goes on at the Space Center.
+What the player sees:
+
+1. The flight is in the timeline as a mission that ends at the last save, with the ship as that save
+   has it: the same ending as leaving for the Space Center at that moment. The ship in the world is
+   that mission's ship; there is no second one.
+2. After a rewind to before the flight, the ship appears at the end of the flight, like the ship of
+   any other mission. A booster or other piece left in orbit or on the ground does too.
+3. A ship that was falling when the game was last saved has no landing to go to: the mission ends in
+   the air ("Sub-orbital") and no ship appears there. An ordinary exit computes the rest of the fall
+   from the live ship, which this load does not have.
+4. A ship that was no longer in the save (destroyed, docked into another, recovered) gives no ending,
+   and the mission has no ship at its end, as before.
+
+How. An ending is taken when a recording stops, so a save made in flight writes its running
+recording with no terminal state and no end snapshot, and a background one with the snapshot of its
+separation. The loaded save is the moment they were last written, so their ships in it
+(`HighLogic.CurrentGame.flightState.protoVessels`; no live vessel exists inside `OnLoad`) are the
+ships at their ends. Before the outside-flight commit of a cold load decides which ships come back
+(`AutoCommitPendingTreeOutsideFlight`, its Limbo route only), each last recording of a vessel line
+with no ending (`CollectRecordingsWithoutEnding`, debris included) takes what the exit to the Space
+Center stamps, from the ship of the same launch (pid and launch guid): exit situation, terminal
+state, terminal orbit or place with the ground height under it, end snapshot with the crew's
+inventories and logs and the kerbals' own names, and the endpoint decision; a wreck that lost every
+recorded controller ends Destroyed. Start and end resources are not written, as the exit does not
+write them either. Refused, with the reason logged: the ship is not in the save, or the recording
+ends more than 60 s before the save (a background one on rails moves its end every 30 s; a ship that
+spins through time warp under PersistentRotation has no data past the warp's start, so the end of its
+last, empty rails section is read instead) or more than 1 s after it. A recording that ends a little before the save is carried to it. No committed
+recording is changed: a recording the committed copy of the tree already holds is passed over unless
+it is the one being flown.
+
+Unchanged: a flight resumed in flight (its recorder goes on), a finished flight waiting for its
+merge (it has its endings), a flight recorded before an uninstall gap (its ships flew on without
+Parsek) and a Re-Fly attempt (committed ghost only).
+
+A held flight in progress takes the same endings, but its ships are read when it is set aside: at
+the return the world can be days later. They are kept in one optional child of the held node,
+`HELD_SHIP_ENDS` (`saveUT`, and one `SHIP_END` per recording: `recordingId` and the `VESSEL` node),
+which an older build passes over. The return gives them to the recordings before it settles the ends
+by the table above, which decides as for any other flight; the child is gone once the flight is
+committed. A flight held by a build before this one has no such child and returns with no ending.
 
 **A file another program holds is waited for** (`SidecarLockRetry`). A load reads a recording
 again when its read failed on such a file problem and one of its files is held (an open with the

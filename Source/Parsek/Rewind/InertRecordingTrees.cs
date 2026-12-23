@@ -171,9 +171,11 @@ namespace Parsek
         /// <summary>
         /// Holds the flight of an active / pending tree node whose root could not be read: a copy
         /// of the node with its <c>isActive</c> / <c>isPending</c> marker replaced by
-        /// <see cref="HeldFlightKey"/>, everything else as the save held it.
+        /// <see cref="HeldFlightKey"/>, everything else as the save held it, plus
+        /// <paramref name="shipEnds"/> (or null): the ships of the flight at that save, which its
+        /// return reads. A build that does not know that child ignores it.
         /// </summary>
-        internal static Entry HoldFlight(ConfigNode treeNode, string kind, string reason)
+        internal static Entry HoldFlight(ConfigNode treeNode, string kind, string reason, ConfigNode shipEnds = null)
         {
             if (treeNode == null)
                 return null;
@@ -182,6 +184,8 @@ namespace Parsek
             held.RemoveValues("isPending");
             held.RemoveValues(HeldFlightKey);
             held.AddValue(HeldFlightKey, kind);
+            if (shipEnds != null)
+                held.AddNode(shipEnds);
             Entry entry = SetAside(held, HeldFlightReasonPrefix + (reason ?? "unknown"));
             entry.HeldThisLoad = true;
             return entry;
