@@ -2598,7 +2598,8 @@ namespace Parsek.TestCommands
                 else
                     ParsekLog.Info(Tag,
                         $"loadgame trackstation route: persisted augmented game (with ParsekScenario) to persistent.sfs save={save ?? string.Empty} path={tsPersistResult}");
-                game.Start();
+                if (!StartLoadedGame(game))
+                    return;
                 loadInFlight = true;
                 loadGameSave = save;
                 loadExpectedScene = TestCommandLoadGame.ExpectedSceneFor(route);
@@ -2646,7 +2647,8 @@ namespace Parsek.TestCommands
                 else
                     ParsekLog.Info(Tag,
                         $"loadgame spacecenter route: persisted augmented game (with ParsekScenario) to persistent.sfs save={save ?? string.Empty} path={persistResult}");
-                game.Start();
+                if (!StartLoadedGame(game))
+                    return;
                 loadInFlight = true;
                 loadGameSave = save;
                 loadExpectedScene = TestCommandLoadGame.ExpectedSceneFor(route);
@@ -2693,6 +2695,16 @@ namespace Parsek.TestCommands
             loadExpectedScene = TestCommandLoadGame.ExpectedSceneFor(route);
             loadGameSave = save;
             SetExecResult(PendingVerdict, null, null);
+        }
+
+        // False when the load was turned back (a race save this install cannot play), with the answer given.
+        private bool StartLoadedGame(Game game)
+        {
+            game.Start();
+            if (HighLogic.CurrentGame != null)
+                return true;
+            SetExecResult("ERROR", null, "load-refused");
+            return false;
         }
 
         // ----- RunTests (P5.6, two-phase; R5 isolated) -----
