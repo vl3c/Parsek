@@ -28,6 +28,9 @@ namespace Parsek
     /// two points, and asks there and at the main menu, so the log dates the freeze even when no
     /// race file was about to be written.</para>
     ///
+    /// <para>And the launch rules' hold on the difficulty window (<see cref="ParsekRaceLaunchHold"/>,
+    /// plan R2-08).</para>
+    ///
     /// <para>It starts the exchange of each scene's session and gives it a part of each frame
     /// (<see cref="RaceSyncDriver"/>), and keeps what the exchange remembers of the save across its
     /// scenes.</para>
@@ -90,6 +93,8 @@ namespace Parsek
             GameEvents.onGameSceneLoadRequested.Add(OnSceneRequest);
             GameEvents.onLevelWasLoaded.Add(HandleLevelLoaded);
             GameEvents.onGameStatePostLoad.Add(HandleGameAnnounced);
+            GameEvents.OnDifficultySettingsShown.Add(HandleDifficultyShown);
+            GameEvents.OnDifficultySettingsDismiss.Add(HandleDifficultyClosed);
         }
 
         public void OnDestroy()
@@ -97,6 +102,20 @@ namespace Parsek
             GameEvents.onGameSceneLoadRequested.Remove(OnSceneRequest);
             GameEvents.onLevelWasLoaded.Remove(HandleLevelLoaded);
             GameEvents.onGameStatePostLoad.Remove(HandleGameAnnounced);
+            GameEvents.OnDifficultySettingsShown.Remove(HandleDifficultyShown);
+            GameEvents.OnDifficultySettingsDismiss.Remove(HandleDifficultyClosed);
+        }
+
+        private void HandleDifficultyShown(DifficultyOptionsMenu menu)
+        {
+            if (RaceGate.HasRaceMark)
+                ParsekRaceLaunchHold.GreyOption();
+        }
+
+        private void HandleDifficultyClosed(DifficultyOptionsMenu menu, bool applied)
+        {
+            if (RaceGate.HasRaceMark)
+                ParsekRaceLaunchHold.Hold("difficulty-window");
         }
 
         private void OnSceneRequest(GameScenes scene)

@@ -89,8 +89,14 @@ namespace Parsek
                 else if (line == "}")
                     open.Pop();
                 else if ((equals = line.IndexOf('=')) >= 0)
+                {
+                    ConfigNode.ValueList values = open.Peek().values;
+                    // Stock makes room for ten more each time, a copy of the whole list: two nodes of
+                    // 200000 values took 27 s.
+                    values.listCapacitySteps = Math.Max(values.listCapacitySteps, values.Count);
                     // Added as stock's reader adds it: AddValue makes a blank of a tab.
-                    open.Peek().values.Add(new ConfigNode.Value(line.Substring(0, equals).Trim(), line.Substring(equals + 1).Trim()));
+                    values.Add(new ConfigNode.Value(line.Substring(0, equals).Trim(), line.Substring(equals + 1).Trim()));
+                }
                 else
                     name = line;
             }
