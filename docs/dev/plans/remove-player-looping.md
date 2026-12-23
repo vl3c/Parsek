@@ -139,7 +139,7 @@ decided.
     included members ride ONE span clock (span = min trimmed start .. max trimmed end,
     `Missions/MissionLoopUnitBuilder.cs`), so docks and separations stay in step. Flight overlaps
     instances when the period is shorter than the span, capped at 20
-    (`ParsekConfig.MaxOverlapMissionInstances`); KSC and the Tracking Station never overlap.
+    (`ParsekConfig.MaxOverlapMissionInstances`); the Space Center and the Tracking Station draw the same copies.
     Scheduling knows launch windows, pad rotation, phase lock to a station and transfer re-aim.
   - Recordings tab: a per-row Loop Ghost checkbox (auto-trims dull ends,
     `GhostPlaybackLogic.ComputeAutoLoopRange`) and Period cell; group / header checkboxes bulk-set

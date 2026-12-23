@@ -195,7 +195,8 @@ was left out for four reasons:
 1. **Fixture and lanes** (section 11), with the refusal pinned as flown. DONE 2026-12-22 for the
    recording lanes: B49 (`2026-12-22_1806`), B49K (`_1828`) and B50 (`_1904`) flew green and gave
    `minmus-duna-recorded`, `minmus-kpark-duna-recorded` and `mun-duna-recorded`. The loop lanes V49M,
-   V49K and V50M: first flights 2026-12-22 red, see section 12; green flights owed.
+   V49K and V50M: first flights 2026-12-22 red, see section 12; green 2026-12-23
+   (`_0049`, `_0052`, `_0054`): the moon's edge crossed within 22 m, Duna's within 36 km.
 2. **Classifier.** DONE 2026-12-22 (section 12). `LaunchMoon` and the refusals of section 2, reported but not acted on: the builder
    keeps today's unit and logs `[Reaim] ... moon launch recognized moon=Minmus planet=Kerbin
    target=Duna`. Every existing fixture's plan must be bit-identical.

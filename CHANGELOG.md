@@ -84,6 +84,8 @@ Not released yet.
   play, and Universal Storage bays open and close with their instrument. (DMAGIC-SCIENCE-REPLAY)
 - **Kerbal Planetary Base Systems bases replay as you built them:** modules fold out and light up,
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
+- **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
+  a map comes back on the date you scanned it. (SCANSAT-SCANNERS-AND-MAPS)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
 - **A ship you undocked next to yours no longer jumps about near sea level in the replay** after
@@ -104,6 +106,8 @@ Not released yet.
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
 - **The map stays usable when a ship of a looped mission you focused ends its flight** while newer
   ones fly on. (MAP-COPY-BOOKKEEPING)
+- **A recording looped on its own shows its ghost on every run,** also after a run that ended in
+  a crash or with a wait. (LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END)
 - **A looping ghost starts each run with the lights it was recorded with and a clean heat shield.**
   (LOOP-RESET-KEEPS-OLD-COLOURS)
 - **A looping ghost's old crash no longer explodes when you leave time warp,** in flight and at the

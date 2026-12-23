@@ -329,6 +329,9 @@ namespace Parsek
                 case GameStateEventType.MilestoneRecordReached:
                     return ConvertMilestoneRecordReached(evt, recordingId);
 
+                case GameStateEventType.ModProgressMade:
+                    return ConvertModProgressMade(evt, recordingId);
+
                 case GameStateEventType.ScienceLabCredited:
                     return ConvertScienceLabCredited(evt, recordingId);
 
@@ -1389,6 +1392,35 @@ namespace Parsek
                 RecordingId = recordingId,
                 MilestoneId = evt.key,
                 MilestoneRecordReach = value
+            };
+        }
+
+        /// <summary>
+        /// ModProgressMade -> ModProgress (todo MOD-PROGRESS-RETURNS-ON-ITS-DATE). Null for an
+        /// event naming no mod, no subject or no payload. Internal static for testability.
+        /// </summary>
+        internal static GameAction ConvertModProgressMade(GameStateEvent evt, string recordingId)
+        {
+            string key = evt.key ?? "";
+            int slash = key.IndexOf('/');
+            string payload = ExtractDetail(evt.detail, "payload");
+            if (slash <= 0 || slash == key.Length - 1 || string.IsNullOrEmpty(payload))
+            {
+                ParsekLog.Warn(Tag,
+                    $"ModProgressMade event key='{key}' names no mod, no subject or no payload - skipping");
+                return null;
+            }
+            string label = ExtractDetail(evt.detail, "label");
+            return new GameAction
+            {
+                UT = evt.ut,
+                Type = GameActionType.ModProgress,
+                RecordingId = recordingId,
+                ModId = key.Substring(0, slash),
+                ModSubject = key.Substring(slash + 1),
+                ModPayload = payload,
+                ModProgressClear = ExtractDetail(evt.detail, "clear") == "1",
+                ModLabel = string.IsNullOrEmpty(label) ? null : label
             };
         }
 
