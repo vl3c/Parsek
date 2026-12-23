@@ -124,7 +124,7 @@ committed lane loads a refused save while a game runs.
   minutes earlier, and neither green run logs a Parsek line in it. Parsek's race sync starts later (`[RaceSync] own mirror`).
 - Not seen again: 13 editor loads on b583515ce the same day (SITES-3 three times, SITES-1 once), one flight beside two
   other games with 2.2 GB of RAM free. A watcher stood by to dump the thread stacks; run it beside SITES-3 again
-  when the lane flies next.
+  when the lane flies next. On 777fd0ede (2026-12-23) SITES-3 and SITES-1 went through again, watcher beside SITES-3, no stall.
 - Two of those SITES-3 flights logged stock's `[AlarmClockUIAddPane]: There are no alarm types loaded` and a
   NullReferenceException while the toolbar apps started, the step after the point where the frozen run stopped.
   Stock says so while no `AlarmClockScenario` runs yet. Both flights went on; no link shown.
