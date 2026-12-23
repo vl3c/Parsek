@@ -706,7 +706,7 @@ namespace Parsek.TestCommands
         private static int FindLightsOwner(Part part)
         {
             for (int i = 0; i < part.Modules.Count; i++)
-                if (part.Modules[i].GetType().Name == "StationScienceModule"
+                if (Array.IndexOf(PartParityStateRules.LightsOwnerModules, part.Modules[i].GetType().Name) >= 0
                     && part.Modules[i].Events[StationScienceLightsEvent]?.active == true) return i;
             return -1;
         }

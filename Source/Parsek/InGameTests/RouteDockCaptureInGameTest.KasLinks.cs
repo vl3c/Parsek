@@ -118,8 +118,10 @@ namespace Parsek.InGameTests
                 {
                     // KAS looks for another docked link on onPartDeCoupleNewVesselComplete, which stock
                     // fires from Part.decouple and never from the Part.Undock of the menu button.
-                    Part child = sources[0].parent == targets[0] ? sources[0] : targets[0];
-                    InGameAssert.IsTrue(child.parent == sources[0] || child.parent == targets[0], "the first pipe couples the ships");
+                    // The far head is whichever target the pipe took, on either side of the coupling.
+                    Part child = targets.Contains(sources[0].parent) ? sources[0]
+                        : sources[0].children.FirstOrDefault(targets.Contains);
+                    InGameAssert.IsNotNull(child, "the first pipe couples the ships");
                     child.decouple();
                     pause = Wait(KasWatchSeconds);
                     while (pause.MoveNext()) yield return pause.Current;

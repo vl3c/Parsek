@@ -48,11 +48,14 @@ tier = "operator"
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
 # (8) Tier: operator, wall owed. (9) flight_efficiency.py check owed.
 #
-# FLOWN ONCE 2026-12-23 (`2026-12-23_0221`, INVALID parity-state-press, 258 s wall): the sweep
+# FLOWN 2026-12-23 (`2026-12-23_0221`, INVALID parity-state-press, 258 s wall): the sweep
 # could not switch the four Station Science labs on (it now presses the mod's own lights
 # button), and the two-pipe cell expected KAS to rejoin the ships after an undock, which its
-# code cannot do on `Part.Undock`. Not yet green.
-description = "FLOWN ONCE, NOT YET GREEN (todo INFERNAL-ROBOTICS-REPLAY): part ghost parity of KAS, Station Science and Infernal Robotics Next on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# code cannot do on `Part.Undock`. FLOWN AGAIN (`2026-12-23_0301`, INVALID parity-state-press,
+# 251 s wall): three labs have no lights button where SystemHeat is installed (excluded now,
+# `no-control`), the fourth has it on another module, and the new breaking-pipe cell looked at
+# the wrong pipe head. Not yet green.
+description = "FLOWN TWICE, NOT YET GREEN (todo INFERNAL-ROBOTICS-REPLAY): part ghost parity of KAS, Station Science and Infernal Robotics Next on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-parts"
 tags = ["part-parity", "ghost-visual", "modded-parts", "PP-47"]
 

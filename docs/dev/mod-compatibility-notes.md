@@ -415,7 +415,7 @@ Known gaps. KAS draws its pipes, cables and hoses at run time from the two ends,
 ## Station Science - labs and long experiments
 Version 2.6.2.1 (CKAN MOARStationScience), read 2026-12-23 from its source and part configs. Nothing to build.
 
-- Looks. No part has a deploy animation. The labs' lights are stock `ModuleAnimateGeneric`, so they replay already.
+- Looks. No part has a deploy animation. The labs' lights are stock `ModuleAnimateGeneric`, so they replay already. With SystemHeat installed the mod's own patch replaces the module that switches them on three labs (Lab, Cyclotron, Zoology Bay) and they stay dark in the game too.
 - Science. A finished experiment is a stock `ScienceData` with its own subjects and is recovered or sent the stock way, so the timeline has it (`ScienceIncrementCaptureTests.StationScienceResults_CreditWhatStockAdded`).
 - Rewind. The mod keeps the experience its labs gained in its own save data (`StnSciScenario`), which a rewind takes back to the rewind point like any mod's.
 
