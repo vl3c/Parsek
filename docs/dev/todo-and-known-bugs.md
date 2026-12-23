@@ -2077,6 +2077,8 @@ Decided in it:
 - **The lengths travel in the file**, not the name of a mod: a player without the creator's calendar
   mod still reads the same days. Equal lengths are one text, stock's name first.
 - The day number and the time of day land with their first reader, the message text (R4-07).
+- The second Create page says which days the dates count in; a planet pack's by their lengths
+  (`RaceSetupText.DaysOf`), since the file carries no name of them.
 
 Gates: `RaceCalendarTests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harness `RaceSetupSourceSyncTests`.
 

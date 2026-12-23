@@ -28,7 +28,7 @@ namespace Parsek
         private RaceSetupForm create;
         private Game.Modes mode = Game.Modes.CAREER;
         private GameParameters difficulty;
-        private bool kerbinDays;
+        private GameCalendar calendar;
         /// <summary>Stock's difficulty panel did not open once: its four presets stand on the page instead.</summary>
         private bool presetsOnly;
         /// <summary>What a check or a create said last; an empty line keeps its place on the page.</summary>
@@ -42,7 +42,7 @@ namespace Parsek
             string reason;
             RaceInstall install = host.ReadInstall(mode, difficulty, out reason);
             create = new RaceSetupForm(install != null ? install.PartSets : new string[0]);
-            kerbinDays = install == null || install.KerbinDays;
+            calendar = install != null ? install.Calendar : GameCalendar.StockKerbin;
             if (reason != null)
                 createAnswer = Problem(RaceSetupText.ForReason(reason));
         }
@@ -101,8 +101,7 @@ namespace Parsek
                 new DialogGUIToggle(create.NoRetakes, "No retakes", on => create.NoRetakes = on, RowWidth, ControlHeight),
                 WhiteLabel("Once your game shows that a rival was first, flying earlier does not take it back. "
                     + "Whoever joins late can win only what nobody has reached yet."),
-                WhiteLabel((kerbinDays ? "Dates count in Kerbin's days of 6 hours" : "Dates count in Earth's days of 24 hours")
-                    + ", as your KSP is set. Only your own name, color and suit can change after you press Create."),
+                WhiteLabel(RaceSetupText.DaysOf(calendar) + ", as your KSP is set. Only your own name, color and suit can change after you press Create."),
                 WhiteLabel(() => createAnswer),
                 BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), CallButton("Create", CreateNow)),
             };

@@ -165,6 +165,19 @@ namespace Parsek.Tests
             Assert.Equal("The game never ends.", RaceSetupText.Ends(utc));
         }
 
+        [Theory]
+        [InlineData(3600, 21600, 9201600, "Dates count in Kerbin's days of 6 hours")]
+        [InlineData(3600, 86400, 31536000, "Dates count in Earth's days of 24 hours")]
+        [InlineData(3600, 36000, 15768000, "Dates count in days of 10 hours and years of 438 days")]
+        [InlineData(3600, 21549, 9203545, "Dates count in days of 5.99 hours and years of 427.1 days")]
+        [InlineData(1800, 1800, 1800, "Dates count in days of 1 hour and years of 1 day")]
+        public void TheDaysOfAPlanetPackAreToldByTheirLengths(int hour, int day, int year, string expected)
+        {
+            GameCalendar calendar;
+            Assert.True(GameCalendar.TryFromMod(60, hour, day, year, out calendar));
+            Assert.Equal(expected, RaceSetupText.DaysOf(calendar));
+        }
+
         [Fact]
         public void SmallWords()
         {

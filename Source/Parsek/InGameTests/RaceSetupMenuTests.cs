@@ -544,7 +544,7 @@ namespace Parsek.InGameTests
             string reason;
             var request = new RaceCreateRequest { RaceName = "Mun or <b>Bust</b>", DisplayName = "Jeb's Garage", SharedFolderPath = "C:\\Sync\\Race" };
             GameParameters difficulty = GameParameters.GetDefaultParameters(Game.Modes.CAREER, GameParameters.Preset.Normal);
-            InGameAssert.IsTrue(RaceCreatePlan.TryBuild(request, RaceInstallFacts.Read(Game.Modes.CAREER, difficulty), out plan, out reason),
+            InGameAssert.IsTrue(RaceCreatePlan.TryBuild(request, RaceInstallFacts.Read(Game.Modes.CAREER, difficulty, ParsekTimeFormat.Calendar), out plan, out reason),
                 "the probe race: " + reason);
             foreach (string name in Probes)
             {
@@ -576,7 +576,7 @@ namespace Parsek.InGameTests
                 EndRealTime = DateTime.UtcNow.AddDays(30), NoRetakes = true,
             };
             GameParameters difficulty = GameParameters.GetDefaultParameters(Game.Modes.CAREER, GameParameters.Preset.Normal);
-            InGameAssert.IsTrue(RaceCreatePlan.TryBuild(request, RaceInstallFacts.Read(Game.Modes.CAREER, difficulty), out plan, out reason),
+            InGameAssert.IsTrue(RaceCreatePlan.TryBuild(request, RaceInstallFacts.Read(Game.Modes.CAREER, difficulty, ParsekTimeFormat.Calendar), out plan, out reason),
                 "the race to join: " + reason);
             foreach (KeyValuePair<string, byte[]> file in plan.SharedFiles)
             {

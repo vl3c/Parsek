@@ -40,6 +40,7 @@ namespace Parsek
             { RaceSetupReasons.PartSetUnknown, "This game counts parts this version of Parsek does not know." + UpdateParsek },
             { RaceSetupReasons.MakingHistoryMissing, "This game uses the other launch sites. They come with Making History, which you do not have." },
             { RaceSetupReasons.DateUnitNotSecond, "This game counts time in a way this version of Parsek does not know." + UpdateParsek },
+            { RaceSetupReasons.CalendarUnknown, "This game counts its days in a way this version of Parsek does not know." + UpdateParsek },
             { RaceSetupReasons.FileNotReadable, "Parsek could not write the files of this game. Try simpler names." },
             { RaceSetupReasons.FolderPathUnsafe, "Type the whole path of the folder, from the drive on: C:\\Sync\\Our game" },
             { RaceSetupReasons.FolderCharacters, "The path of the folder cannot have { } or // in it." },
@@ -61,6 +62,7 @@ namespace Parsek
             { RaceSetupReasons.PlayerUnreadable, "The files of this player cannot be read yet." + Again },
             { RaceSetupReasons.LadderUnknown, "This game has milestones this version of Parsek does not know." + UpdateParsek },
             { RaceSetupReasons.SiteTableUnknown, "This game has space centers this version of Parsek does not know." + UpdateParsek },
+            { RaceSetupReasons.ContentTableUnknown, "This game has a list of parts this version of Parsek does not know." + UpdateParsek },
             { RaceSetupReasons.InstallUnreadable, "Parsek could not read the parts and mods of this KSP. KSP.log says why." },
             { RaceSetupReasons.SavePathTooLong, "KSP lies too deep on this PC for a multiplayer save. Move it to a shorter path." },
             { RaceSetupReasons.SaveNameUnusable, "KSP cannot name a save after this game and you. Change one of the two names." },
@@ -103,6 +105,25 @@ namespace Parsek
                 : slot == 1 ? "on the other side of Kerbin"
                 : slot == 2 ? "a quarter turn east of KSP's own" : "a quarter turn west of KSP's own";
             return "space center " + (slot + 1).ToString(CultureInfo.InvariantCulture) + ", " + where;
+        }
+
+        /// <summary>
+        /// The days the dates of a game are shown in. A planet pack's own are told by their lengths, in
+        /// its own hours: the race file carries no name of them.
+        /// </summary>
+        internal static string DaysOf(GameCalendar calendar)
+        {
+            string kind = RaceCalendar.Write(calendar);
+            return kind == RaceCalendar.Kerbin ? "Dates count in Kerbin's days of 6 hours"
+                : kind == RaceCalendar.Earth ? "Dates count in Earth's days of 24 hours"
+                : "Dates count in days of " + Count(calendar.Day, calendar.Hour, "hour")
+                    + " and years of " + Count(calendar.Year, calendar.Day, "day");
+        }
+
+        private static string Count(int length, int unit, string name)
+        {
+            string count = ((double)length / unit).ToString("0.##", CultureInfo.InvariantCulture);
+            return count + " " + name + (count == "1" ? "" : "s");
         }
 
         internal static string PlayersFound(int count)
