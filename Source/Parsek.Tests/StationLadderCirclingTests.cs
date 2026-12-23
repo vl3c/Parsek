@@ -541,12 +541,12 @@ namespace Parsek.Tests
 
             // Phase: how far B is on at the start, in laps; biasA: how late the ship is at A as recorded.
             public MissionRelaunchSchedule At(double phase, double biasA, bool circlesBack = true, StationLadderBase chain = default,
-                IReadOnlyList<StationCommittedLaunch> pins = null, double now = double.NaN, bool circlesOut = true, bool timesHome = true)
+                IReadOnlyList<StationCommittedLaunch> pins = null, double now = double.NaN, bool circlesOut = true, bool timesHome = true, bool stays = true)
             {
                 List<PhaseConstraint> stations = Pair(Out, Out.Flight - phase * Out.TB);
                 if (timesHome)
                     stations.Add(Station(StationRole.Return, Out.TA, DockA, biasA, Out.TA * 3.0 / 360.0, 100u));
-                return Build(stations, circlesOut ? Out.Table() : null, Span, chainBase: chain, pins: pins, now: now, stay: Stay,
+                return Build(stations, circlesOut ? Out.Table() : null, Span, chainBase: chain, pins: pins, now: now, stay: stays ? Stay : default,
                     tableBack: circlesBack ? TableBack : null);
             }
         }
@@ -590,6 +590,47 @@ namespace Parsek.Tests
             }
             Assert.True(back > 20, back + " circled back");
             Assert.True(with < 0.5 * without, with + " against " + without);
+        }
+
+        // Docked for less than a lap and with no coast home, the ship can still circle on the way
+        // home: every run meets both stations and leaves within a few laps, never days later.
+        [Fact]
+        public void AShortStop_CirclesHome_AndNeverWaitsForTheRecordedLineUp()
+        {
+            var trip = new RoundTrip();
+            for (double phase = 0.05; phase < 1.0; phase += 0.3)
+            for (double biasA = -0.4 * trip.Out.TA; biasA < 0.5 * trip.Out.TA; biasA += 0.23 * trip.Out.TA)
+            {
+                MissionRelaunchSchedule s = trip.At(phase, biasA, stays: false);
+                for (long c = 0; c < 4; c++)
+                {
+                    LadderLaunch l = Get(s, c);
+                    string where = $"phase {phase} home {biasA} cycle {c}: rung {l.Rung} [{l.Circling}] back [{l.CirclingBack}] due {l.DueUT} launch {l.LaunchUT}";
+                    Assert.True(l.LaunchUT - l.DueUT <= 4.0 * trip.Out.TA, where);
+                    Assert.True(Math.Abs(l.ReturnErrorSeconds) <= trip.Out.TA * 3.0 / 360.0 + 1e-6, where);
+                    Assert.True(Math.Abs(l.DestinationErrorSeconds) <= trip.Out.Tolerance + 1e-6, where);
+                }
+            }
+        }
+
+        // With nowhere at all to wait on the way home the ship still circles to meet the destination,
+        // and the way home is flown as recorded.
+        [Fact]
+        public void NowhereToWaitOnTheWayHome_TheWayOutStillCircles()
+        {
+            var trip = new RoundTrip();
+            int circled = 0;
+            for (double phase = 0.05; phase < 1.0; phase += 0.3)
+            for (long c = 0; c < 4; c++)
+            {
+                MissionRelaunchSchedule s = trip.At(phase, 0.3 * trip.Out.TA, circlesBack: false, stays: false);
+                LadderLaunch l = Get(s, c);
+                Assert.True(l.LaunchUT - l.DueUT <= 4.0 * trip.Out.TA, $"phase {phase} cycle {c}: due {l.DueUT} launch {l.LaunchUT}");
+                Assert.True(Math.Abs(l.DestinationErrorSeconds) <= trip.Out.Tolerance + 1e-6);
+                Assert.True(double.IsNaN(l.ReturnErrorSeconds) && l.CirclingBack == null);
+                circled += l.Circling != null ? 1 : 0;
+            }
+            Assert.True(circled > 8, circled + " circled");
         }
 
         // Also after a launch the rungs without circling pick.

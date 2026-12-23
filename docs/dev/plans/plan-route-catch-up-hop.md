@@ -152,6 +152,9 @@ from its own undock:
 - `MissionRelaunchSchedule.LadderCirclingBack.cs`: whole laps alone (docked, coast) are searched as before; circling is
   taken where it meets the next station at least one pass sooner. Within a pass: least fuel, fewest laps, longest docked
   wait. It applies to every rung, because the docked wait is the same on all of them.
+- With no docked laps and no coast to change, the circling orbit alone is a place with no laps of its own, so the next
+  dock is still timed. With none of the three the return is not timed and is flown as recorded: beside a circling way
+  out it would hold every launch until both stations stand as recorded (`StationLadder.TryBuildInput`).
 - `LadderLaunch.CirclingBack` beside `Circling`; two circling inserts on one launch's clock.
 - Drawing: the stop of section 4 reads the insert at the drawn instant, so it holds for both. After the second P the
   sections recorded against Station B come from the shadow until the next approach
