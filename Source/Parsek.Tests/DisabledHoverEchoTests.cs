@@ -159,6 +159,7 @@ namespace Parsek.Tests
             yield return Row(RewatchDecisions.HoverWrongScene, RecordingsBudget, "Mission rewatch - wrong scene");
             yield return Row(RewatchDecisions.HoverSessionActive, RecordingsBudget, "Mission rewatch - running");
             yield return Row(RewatchDecisions.HoverNoRoot, RecordingsBudget, "Mission rewatch - no root");
+            yield return Row(RewatchDecisions.HoverNeverLaunched, RecordingsBudget, "Mission rewatch - never launched");
             yield return Row(RewatchDecisions.HoverReFly, RecordingsBudget, "Mission rewatch - Re-Fly");
             yield return Row(RewatchDecisions.HoverMergeUnfinished, RecordingsBudget, "Mission rewatch - merge");
             yield return Row(RewatchDecisions.HoverPendingTree, RecordingsBudget, "Mission rewatch - pending tree");
