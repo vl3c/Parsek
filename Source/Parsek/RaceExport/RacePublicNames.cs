@@ -32,7 +32,10 @@ namespace Parsek
         private static readonly string[] Genders = { "^M", "^F" };
 
         private readonly Func<string, string[], string> localize;
+        /// <summary>As stock hands them to the format: with a grammar mark in two languages ("Nave^f").</summary>
         private readonly string[] rescueShipWords = new string[10];
+        /// <summary>First names, longest first: one kerbal's name can be a part of another's.</summary>
+        private readonly List<string> firstNames = new List<string>();
         private readonly HashSet<string> kerbals = new HashSet<string>(StringComparer.Ordinal);
 
         /// <param name="missions">Whole: a mission can be named after a flight that is not shared.</param>
@@ -53,6 +56,14 @@ namespace Parsek
                 foreach (Recording rec in mission.Recordings.Values)
                     AddKerbalsOf(rec);
             }
+            foreach (string kerbal in kerbals)
+            {
+                int lastName = kerbal.LastIndexOf(' ');
+                string first = lastName > 0 ? kerbal.Substring(0, lastName) : kerbal;
+                if (!firstNames.Contains(first))
+                    firstNames.Add(first);
+            }
+            firstNames.Sort((a, b) => a.Length != b.Length ? b.Length - a.Length : string.CompareOrdinal(a, b));
         }
 
         private void AddKerbalsOf(Recording rec)
@@ -119,12 +130,10 @@ namespace Parsek
             foreach (string word in rescueShipWords)
             {
                 // Asked first, because the texts below cost too much to make for every name.
-                if (name.IndexOf(word, StringComparison.OrdinalIgnoreCase) < 0)
+                if (name.IndexOf(Stem(word), StringComparison.OrdinalIgnoreCase) < 0)
                     continue;
-                foreach (string kerbal in kerbals)
+                foreach (string first in firstNames)
                 {
-                    int lastName = kerbal.LastIndexOf(' ');
-                    string first = lastName > 0 ? kerbal.Substring(0, lastName) : kerbal;
                     foreach (string gender in Genders)
                     {
                         string ship = localize(RescueShipFormat, new[] { first + gender, word });
@@ -136,6 +145,16 @@ namespace Parsek
                 }
             }
             return name;
+        }
+
+        /// <summary>
+        /// The start of a word, without its mark, which the finished text never holds. The grammar can
+        /// change a word's end.
+        /// </summary>
+        private static string Stem(string word)
+        {
+            string bare = word.Split('^')[0];
+            return bare.Length > 3 ? bare.Substring(0, 3) : bare;
         }
 
         internal string OfVessel(Recording rec, string name)

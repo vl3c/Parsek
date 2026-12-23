@@ -333,23 +333,27 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// Stock's texts as RecoverAsset asks for them. The grammar is stock's own library; this one only
+        /// Stock's texts as RecoverAsset asks for them. In Portuguese and Russian every word carries a mark,
+        /// which only a format with arguments takes off. The grammar is stock's own library; this one only
         /// answers a name that is marked as stock marks one.
         /// </summary>
-        private static string StockText(string rescueShip, string tag, string[] arguments)
+        private static string StockText(string rescueShip, string mark, string tag, string[] arguments)
         {
             if (tag == "#autoLOC_6100052")
             {
                 Assert.Matches(@"^\S+\^[MF]$", arguments[0]);
-                return string.Format(rescueShip, arguments[0].Split('^')[0], arguments[1]);
+                return string.Format(rescueShip, arguments[0].Split('^')[0], arguments[1].Split('^')[0]);
             }
-            return tag == "#autoLOC_6100040" ? "Shipwreck" : tag == "#autoLOC_6100045" ? "Derelict" : tag;
+            return tag == "#autoLOC_6100040" ? "Shipwreck" + mark : tag == "#autoLOC_6100045" ? "Derelict" + mark : tag;
         }
 
         [Theory]
-        [InlineData("{0}'s {1}", "{0} Debris")]
-        [InlineData("{1} de {0}", "D\u00e9bris de {0}")]
-        public void ARescuedKerbalsShip_IsSharedWithoutTheKerbal_AndAPlayersOwnNameStays(string rescueShip, string debris)
+        [InlineData("{0}'s {1}", "{0} Debris", "")]
+        [InlineData("{1} de {0}", "D\u00e9bris de {0}", "")]
+        [InlineData("{1} de {0}", "Destro\u00e7os da {0}", "^pf")]
+        [InlineData("{1} {0}", "\u041e\u0431\u043b\u043e\u043c\u043a\u0438 {0}", "^M")]
+        public void ARescuedKerbalsShip_IsSharedWithoutTheKerbal_AndAPlayersOwnNameStays(
+            string rescueShip, string debris, string mark)
         {
             Func<string, string, string> ship = (who, word) => string.Format(rescueShip, who, word);
             Recording pod = Rec("pod", name: ship("Rayvan", "Shipwreck")),
@@ -357,8 +361,11 @@ namespace Parsek.Tests
                 own = Rec("own", name: "Rayvan's Hope");
             pod.GhostVisualSnapshot = Walk("Rayvan Kerman");
             pod.GhostVisualSnapshot.SetValue("type", "Ship");
+            // A name that is the start of the other's must not take its place.
+            own.GhostVisualSnapshot = Walk("Ray Kerman");
+            own.GhostVisualSnapshot.SetValue("type", "Ship");
             AddTree("t1", pod, part, own).TreeName = pod.VesselName + " #2";
-            PublicState state = new RaceExportSource() { Localize = (tag, args) => StockText(rescueShip, tag, args) }
+            PublicState state = new RaceExportSource() { Localize = (tag, args) => StockText(rescueShip, mark, tag, args) }
                 .Snapshot().Shared;
             Func<string, string> nameOf = id => state.Recordings.Single(r => r.Id == id).VesselName;
             Assert.Equal(ship("Kerbal", "Shipwreck"), nameOf("pod"));
