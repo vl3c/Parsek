@@ -30,7 +30,6 @@ namespace Parsek.Tests
         private FakeRaceTransport transport;
         private FakePublicState source;
         private SyncMemory memory;
-        private bool holdWithdrawal;
 
         public RaceSyncCopyOutTests()
         {
@@ -64,7 +63,7 @@ namespace Parsek.Tests
             transport = new FakeRaceTransport(store, Pc, folder) { Missing = transport != null && transport.Missing };
         }
 
-        private RaceSyncDriver Begin()
+        private RaceSyncDriver Begin(bool loadedSave = false)
         {
             logLines.Clear();
             transport.Sent.Clear();
@@ -76,16 +75,16 @@ namespace Parsek.Tests
             var driver = new RaceSyncDriver(folder);
             driver.OnSessionStart(source, clock, transport, new SyncInputs
             {
-                PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory, HoldWithdrawal = holdWithdrawal,
+                PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory, LoadedSave = loadedSave,
                 Look = new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 2 }, LastStandingDigest = local.LastStandingDigest,
             });
             return driver;
         }
 
         /// <summary>One scene, stayed in until everything is done.</summary>
-        private void Session()
+        private void Session(bool loadedSave = false)
         {
-            RaceSyncDriver driver = Begin();
+            RaceSyncDriver driver = Begin(loadedSave);
             for (int frame = 0; driver.Step(); frame++)
                 Assert.True(frame < 1000, "it does not end");
             driver.Stop();
@@ -293,6 +292,176 @@ namespace Parsek.Tests
             AssertState("UpToDate left=0");
         }
 
+        /// <summary>
+        /// The newest own standing is damaged. Before it went out nobody else has it, so it is said again;
+        /// after that the rivals have it, and an older one that still reads does not say what they know.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ADamagedNewestStanding_IsSaidAgain_OnlyWhenItNeverWentOut(bool wentOut)
+        {
+            Session();
+            transport.Missing = !wentOut;
+            source.Flights.Add(b);
+            Session();
+            folder.Files["own/standings/000002.pstd"] = new byte[] { 1 };
+            transport.Missing = false;
+            // Taken back while nobody had it: the state is again what standing 1 says, which reads.
+            if (!wentOut)
+                source.Flights.Remove(b);
+            StartGame();
+            Session(loadedSave: true);
+            Assert.Equal(wentOut ? new[] { "000001.pstd", "000002.pstd" } : new[] { "000001.pstd", "000003.pstd" }, SharedStandings());
+            AssertState("UpToDate left=0");
+            Assert.Equal(new[] { "a" }, OwnMirror.Scan(folder, Me).Latest.Recordings.Select(r => r.Id));
+            if (!wentOut)
+                return;
+
+            // Taken back by a doing.
+            Assert.DoesNotContain(logLines, l => l.Contains("import held"));
+            source.Booked++;
+            source.Flights.Remove(b);
+            Session();
+            Assert.Equal(new[] { "a" }, OwnMirror.Scan(folder, Me).Latest.Recordings.Select(r => r.Id));
+            Assert.Equal(new[] { "000001.pstd", "000002.pstd", "000003.pstd" }, SharedStandings());
+            Assert.Equal(1, OwnMirror.Scan(folder, Me).Latest.PrevSeq);
+        }
+
+        /// <summary>The first standing: only local.cfg says that it was written, and nobody has it.</summary>
+        [Fact]
+        public void ADamagedFirstStanding_ThatNeverWentOut_IsSaidAgain()
+        {
+            transport.Missing = true;
+            Session();
+            folder.Files["own/standings/000001.pstd"] = new byte[] { 1 };
+            StartGame();
+            // While the folder is away nobody knows whether it has it, and nothing could go there.
+            Session(loadedSave: true);
+            Assert.Equal(1, OwnMirror.Scan(folder, Me).HighestSeq);
+            transport.Missing = false;
+            Session();
+            Assert.Equal(new[] { "000002.pstd" }, SharedStandings());
+            AssertState("UpToDate left=0");
+        }
+
+        private void HoldsWithTheNewestUnread(string goneBy)
+        {
+            Session();
+            source.Flights.Add(b);
+            Session();
+            source.Flights.Add(c);
+            Session();
+            folder.Files["own/standings/000003.pstd"] = new byte[] { 1 };
+            StartGame();
+            if (goneBy == "save")
+                source.Flights.Remove(c);
+            else
+                source.Held[c.Tree] = goneBy;
+            Session(loadedSave: true);
+            AssertState("Held reason=own-newest:000003.pstd left=0");
+            Session();
+            Assert.Contains(logLines, l => l.Contains("[RaceSync] not shared: reason=own-newest:000003.pstd"));
+            Assert.Equal(new[] { "000001.pstd", "000002.pstd", "000003.pstd" }, SharedStandings());
+            Assert.Equal(3, OwnMirror.Scan(folder, Me).HighestSeq);
+        }
+
+        /// <summary>
+        /// The flight that only the unread standing lists is out of this save, or its mission cannot be read. A new
+        /// standing would take it from the rivals.
+        /// </summary>
+        [Theory]
+        [InlineData("save")]
+        [InlineData("inert")]
+        [InlineData("files-dirty")]
+        public void WhileTheNewestStandingDoesNotRead_NothingIsTakenBack_UntilItReadsAgain(string goneBy)
+        {
+            HoldsWithTheNewestUnread(goneBy);
+            folder.Files["own/standings/000003.pstd"] = SharedBytes(Mine + "standings/000003.pstd");
+            Session();
+            if (goneBy == "save")
+                Assert.Contains(logLines, l => l.Contains("[RaceSync] not shared: reason=withdrawal"));
+            else
+                Assert.Contains(logLines, l => l.Contains("[RaceSync] nothing new: digest="));
+            Assert.Equal(3, OwnMirror.Scan(folder, Me).HighestSeq);
+        }
+
+        [Fact]
+        public void WhileTheNewestStandingDoesNotRead_SomethingFlownIsShared_OnceEveryMissionCanBeRead()
+        {
+            HoldsWithTheNewestUnread("inert");
+            source.Flights.Add(new FakePublicState.Flight { Id = "d", Tree = "t4" });
+            Session();
+            // The mission that is held is in no standing that reads, so it could not be repeated.
+            Assert.Contains(logLines, l => l.Contains("[RaceSync] not shared: reason=own-newest:000003.pstd"));
+            Assert.Contains(logLines, l => l.Contains("[RaceSync] import held: reason=own-flight:own-newest:000003.pstd"));
+            source.Held.Clear();
+            Session();
+            Assert.Equal(new[] { "a", "b", "c", "d" }, OwnMirror.Scan(folder, Me).Latest.Recordings.Select(r => r.Id));
+            Assert.Contains("000004.pstd", SharedStandings());
+        }
+
+        /// <summary>A program held the file while the scene began, and lets go of it before the next poll.</summary>
+        [Fact]
+        public void ANewestStandingThatWasHeldForAMoment_IsReadAgainAtTheNextPoll()
+        {
+            Session();
+            source.Flights.Add(b);
+            Session();
+            byte[] good = folder.Files["own/standings/000002.pstd"];
+            folder.Files["own/standings/000002.pstd"] = new byte[] { 1 };
+            StartGame();
+            source.Held[b.Tree] = "inert";
+            RaceSyncDriver driver = Begin(loadedSave: true);
+            while (driver.Step()) { }
+            Assert.Contains(logLines, l => l.Contains("[RaceSync] not shared: reason=own-newest:000002.pstd"));
+            folder.Files["own/standings/000002.pstd"] = good;
+            clock.AdvanceReal(TimeSpan.FromSeconds(60));
+            while (driver.Step()) { }
+            Assert.Contains(logLines, l => l.EndsWith("[INFO][RaceSync] own standing reads again: 000002.pstd"));
+            Assert.Contains(logLines, l => l.Contains("[RaceSync] nothing new: digest="));
+            Assert.Contains(logLines, l => l.EndsWith("[INFO][RaceSync] carried trees=1 reasons=inert"));
+        }
+
+        /// <summary>The standing before it is dated ahead, and the unread one had set that right.</summary>
+        [Fact]
+        public void AnUnreadStanding_ThatSetTheClockRight_IsNotFollowedByAnother()
+        {
+            clock.AdvanceReal(TimeSpan.FromDays(2));
+            Session();
+            clock.AdvanceReal(TimeSpan.FromDays(-2));
+            StartGame();
+            Session(loadedSave: true);
+            Assert.Equal("clock-set-right", OwnMirror.Scan(folder, Me).Latest.ShareNote);
+            folder.Files["own/standings/000002.pstd"] = new byte[] { 1 };
+            StartGame();
+            Session(loadedSave: true);
+            Assert.Contains(logLines, l => l.Contains("[RaceSync] nothing new: digest="));
+            source.Booked++;
+            Session();
+            Assert.Equal(2, OwnMirror.Scan(folder, Me).HighestSeq);
+        }
+
+        /// <summary>The game ended after the copy and before it noted it: the folder's listing says that it is out.</summary>
+        [Fact]
+        public void AnUnreadStanding_IsOut_AlsoWhenOnlyTheFolderSaysSo()
+        {
+            Session();
+            source.Flights.Add(b);
+            Session();
+            folder.Files["own/standings/000002.pstd"] = new byte[] { 1 };
+            folder.Files.Remove("own/index.cfg");
+            source.Flights.Remove(b);
+            foreach (bool away in new[] { true, false })
+            {
+                StartGame();
+                transport.Missing = away;
+                Session(loadedSave: true);
+                Assert.Contains(logLines, l => l.Contains("[RaceSync] not shared: reason=own-newest:000002.pstd"));
+                Assert.Equal(2, OwnMirror.Scan(folder, Me).HighestSeq);
+            }
+        }
+
         [Fact]
         public void AFileThatIsGoneThere_GoesOutAgainBeforeTheNextStandingThatNamesIt()
         {
@@ -403,9 +572,8 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AStandingThatOnlyTakesFlightsBack_Waits_ForOneMoreFlight()
+        public void AStandingThatTakesFlightsBack_Waits_WhileAnOlderSaveIsOnlyLookedAt()
         {
-            holdWithdrawal = true;
             source.Flights.Add(b);
             transport.Missing = true;
             Session();
@@ -416,7 +584,7 @@ namespace Parsek.Tests
             StartGame();
             source.Flights.Remove(b);
             a.Version = 7;
-            Session();
+            Session(true);
             Assert.Contains(logLines, l => l.Contains("not shared: reason=withdrawal"));
             AssertState("Held reason=withdrawal left=0");
             Assert.Equal(new[] { "000001.pstd" }, SharedStandings());
@@ -425,7 +593,7 @@ namespace Parsek.Tests
             // And today's save again.
             source.Flights.Add(b);
             a.Version = 1;
-            Session();
+            Session(true);
             Assert.Contains(logLines, l => l.Contains("nothing new: digest="));
             AssertState("UpToDate left=0");
 
@@ -442,7 +610,6 @@ namespace Parsek.Tests
         [InlineData(true)]
         public void AFlightThatWasReplacedSince_IsNoNewOne(bool inANewGame)
         {
-            holdWithdrawal = true;
             source.Flights.Add(b);
             Session();
             source.Flights.Remove(b);
@@ -456,7 +623,7 @@ namespace Parsek.Tests
             source.Flights.Add(b);
             for (int scene = 0; scene < 2; scene++)
             {
-                Session();
+                Session(scene == 0);
                 Assert.Contains(logLines, l => l.Contains("not shared: reason=withdrawal"));
                 Assert.Empty(transport.Sent);
                 Assert.Equal(2, OwnMirror.Scan(folder, Me).HighestSeq);

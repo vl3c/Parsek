@@ -2014,13 +2014,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void RaceSceneRequest_HasOneHandler()
+        public void RaceSceneRequest_HasOneHandlerThatDecides()
         {
             // Plan OV-51: a second race handler of the scene request would run before or after the
-            // gate's decision by subscription order, and read the previous game's answer.
+            // gate's decision by subscription order, and read the previous game's answer. The race
+            // scenario's is there to act on the previous game: it ends that game's exchange before stock
+            // destroys the scenario modules, which the host's handler is too old for (R3E-17).
             var subscribe = new Regex(@"onGameSceneLoadRequested\s*\.\s*Add\s*\(", RegexOptions.CultureInvariant);
             RaceScanResult scan = RaceSourceScan(ResolveRepoRoot());
-            Assert.Equal(new[] { "Source/Parsek/Controllers/ParsekRaceBoot.cs" },
+            Assert.Equal(new[] { "Source/Parsek/Controllers/ParsekRaceBoot.cs", "Source/Parsek/Controllers/ParsekRaceScenario.cs" },
                 scan.Files.SelectMany(f => subscribe.Matches(f.MaskedText).Cast<Match>().Select(_ => f.Rel)).ToArray());
         }
     }

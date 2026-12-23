@@ -2840,14 +2840,14 @@
   "RaceExport": {
    "levels": {
     "INFO": 2,
-    "VERBOSE": 3,
+    "VERBOSE": 4,
     "WARN": 1
    },
    "modules": {
-    "RaceExport": 4,
+    "RaceExport": 5,
     "RaceWorld": 2
    },
-   "sites": 6
+   "sites": 7
   },
   "RaceLaunchInGame": {
    "levels": {
@@ -4372,7 +4372,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12897,
+  "sites": 12916,
   "tags": 372
  }
 }

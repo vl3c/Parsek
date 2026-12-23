@@ -51,6 +51,8 @@ namespace Parsek.Tests.Generators
         internal int Derived;
         /// <summary>What deriving one file takes.</summary>
         internal int StepMs;
+        /// <summary>A fault: files are wanted, and none is ever made.</summary>
+        internal bool DerivesNothing;
 
         internal FakePublicState(OwnMirrorIndex files, params Flight[] flights)
         {
@@ -58,8 +60,55 @@ namespace Parsek.Tests.Generators
             Flights = flights.ToList();
         }
 
-        public PublicStateResult Snapshot()
+        /// <summary>What the player did beside flying: hired, built, bought.</summary>
+        internal int Booked;
+        /// <summary>A mission is flown, or waits for its merge.</summary>
+        internal bool Pending;
+        /// <summary>How many of them the player threw away.</summary>
+        internal int Discards;
+        /// <summary>How many calls of <see cref="Prepare"/> a snapshot needs before it, and how many it had.</summary>
+        internal int PrepareSteps, Prepared;
+        internal int PrepareMs;
+        internal int Snapshots, TokensAsked;
+        /// <summary>So many snapshots more fail with an exception.</summary>
+        internal int Faults;
+        /// <summary>Of the last <see cref="Snapshot"/>.</summary>
+        internal ICollection<string> AskedWith;
+
+        public ulong ChangeToken()
         {
+            TokensAsked++;
+            ulong token = (ulong)Booked;
+            foreach (Flight f in Flights)
+                token += (ulong)(uint)(f.Id + " " + f.EndUT.ToString("R", CultureInfo.InvariantCulture)).GetHashCode() << 8;
+            return token;
+        }
+
+        public bool HasPendingFlight()
+        {
+            return Pending;
+        }
+
+        public int DiscardsByPlayer()
+        {
+            return Discards;
+        }
+
+        public bool Prepare()
+        {
+            Thread.Sleep(PrepareMs);
+            return ++Prepared % Math.Max(PrepareSteps, 1) != 0;
+        }
+
+        public PublicStateResult Snapshot(ICollection<string> sharedFlights)
+        {
+            Snapshots++;
+            AskedWith = sharedFlights;
+            if (Faults > 0)
+            {
+                Faults--;
+                throw new InvalidOperationException("planted fault");
+            }
             if (NotReady != null)
                 return new PublicStateResult { NotReadyReason = NotReady };
             var recs = new List<PublicRecording>();
@@ -78,6 +127,7 @@ namespace Parsek.Tests.Generators
                     {
                         TreeId = mission.Key, Reason = reason, Recordings = reason == "inert" || reason == "not-merged" ? null : rows,
                         FlightIds = reason == "not-merged" ? null : rows.ConvertAll(r => r.Id),
+                        CanPass = reason == "not-merged" || reason == "files-dirty" || reason == "refused",
                     });
                     continue;
                 }
@@ -117,7 +167,7 @@ namespace Parsek.Tests.Generators
             }
             return () =>
             {
-                if (left.Count == 0)
+                if (left.Count == 0 || DerivesNothing)
                     return false;
                 PublicFile file = left.Dequeue();
                 Derived++;

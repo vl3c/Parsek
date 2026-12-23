@@ -25,6 +25,10 @@ namespace Parsek.Tests.Race.Sim
 
         /// <summary>The folder is not there: a drive that is not plugged in.</summary>
         internal bool Missing;
+        /// <summary>How often the folder was asked anew.</summary>
+        internal int Polls => poll;
+        /// <summary>What a step waits for the disk, in milliseconds.</summary>
+        internal int StepMs;
         /// <summary>How many requests a step answers.</summary>
         internal int PerStep = int.MaxValue;
         /// <summary>Why a request for a path fails.</summary>
@@ -76,8 +80,12 @@ namespace Parsek.Tests.Race.Sim
             bool isThere = store.Exists(machine, request.SharedPath);
             byte[] bytes = null, there = null;
             string reason = null;
-            if (isThere)
-                Assert(store.TryOpen(machine, request.SharedPath, out there, out reason), reason);
+            // A file kept online that is opened while the sync program has no connection.
+            if (isThere && !store.TryOpen(machine, request.SharedPath, out there, out reason))
+            {
+                Answer(new RaceArrival { SharedPath = request.SharedPath, Reason = "io:IOException" });
+                return;
+            }
             if (request.Direction == RaceCopyDirection.ToLocal)
             {
                 bytes = there;
@@ -109,14 +117,9 @@ namespace Parsek.Tests.Race.Sim
                     : request.Name64 != null && request.Name64 != RaceHash.Name64(bytes)) ? RaceReadReasons.OtherBytes : null;
         }
 
-        private static void Assert(bool ok, string why)
-        {
-            if (!ok)
-                throw new InvalidOperationException(why);
-        }
-
         public void Step()
         {
+            System.Threading.Thread.Sleep(StepMs);
             foreach (KeyValuePair<string, Action> request in open)
                 Look(request.Key);
             foreach (KeyValuePair<string, Action> request in open.Where(o => !IsAsleep(o.Key)).Take(PerStep).ToArray())
@@ -149,7 +152,7 @@ namespace Parsek.Tests.Race.Sim
 
         private bool IsPlaceholder(string key)
         {
-            return !Missing && !key.StartsWith("list ") && store.List(machine, "").Any(f => f.Path == PathOf(key) && f.IsPlaceholder);
+            return !Missing && !key.StartsWith("list ") && store.IsPlaceholder(machine, PathOf(key));
         }
 
         private static string PathOf(string key)

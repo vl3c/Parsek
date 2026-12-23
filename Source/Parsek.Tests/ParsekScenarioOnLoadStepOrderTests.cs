@@ -573,6 +573,8 @@ namespace Parsek.Tests
             var rows = new List<string>();
             string classified = logLines.FirstOrDefault(
                 l => l.Contains("[" + LoadReconcilePolicy.LogTag + "]") && l.Contains("Load classified:"));
+            Assert.Equal(classified == null ? null : Token(classified, "refined="), instance.LoadedAs?.ToString());
+            Assert.InRange(logLines.Count(l => l.Contains("Load classified:")), 0, 1);
             rows.Add("classified " + ClassificationKinds(classified));
             rows.AddRange(steps);
             string timing = logLines.LastOrDefault(l => l.Contains("[Diagnostics] OnLoad: "));

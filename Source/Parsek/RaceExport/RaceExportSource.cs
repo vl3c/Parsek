@@ -70,42 +70,91 @@ namespace Parsek
             }
         }
 
-        public PublicStateResult Snapshot()
+        /// <summary>The missions of one moment, and the tree files made of them so far.</summary>
+        private sealed class Reading
+        {
+            internal IReadOnlyList<Recording> Visible;
+            internal int NamesVersion;
+            internal Dictionary<RecordingTree, List<Recording>> Missions;
+            internal RacePublicNames Names;
+            internal readonly Dictionary<RecordingTree, byte[]> Files = new Dictionary<RecordingTree, byte[]>();
+            internal Queue<RecordingTree> Left;
+        }
+
+        // Made by Prepare for the next Snapshot, which takes it.
+        private Reading prepared;
+
+        private Reading Read()
+        {
+            IReadOnlyList<Recording> visible = EffectiveState.ComputeERS();
+            // ERS answers with the same list for as long as nothing in it changed.
+            if (prepared != null && prepared.Visible == visible && prepared.NamesVersion == DisplayNames.Version)
+                return prepared;
+            Dictionary<RecordingTree, List<Recording>> missions = ByTree(visible);
+            return new Reading
+            {
+                Visible = visible, NamesVersion = DisplayNames.Version, Missions = missions, Names = new RacePublicNames(missions.Keys, Localize),
+                Left = new Queue<RecordingTree>(missions.Keys),
+            };
+        }
+
+        public bool Prepare()
+        {
+            if (EffectiveState.HasActiveReFlySession())
+                return false;
+            Reading before = prepared, reading = prepared = Read();
+            if (reading == before && reading.Left.Count > 0)
+            {
+                RecordingTree tree = reading.Left.Dequeue();
+                List<Recording> flights = reading.Missions[tree];
+                byte[] bytes;
+                if (NotReadyReason(tree, flights, out _) == null && TryBuildFile(tree, flights, reading.Names, out bytes, out _))
+                    reading.Files[tree] = bytes;
+            }
+            return reading.Left.Count > 0;
+        }
+
+        private bool TryBuildFile(RecordingTree tree, List<Recording> flights, RacePublicNames names, out byte[] bytes, out string reason)
+        {
+            ConfigNode file = RaceTreeProjection.Build(tree, flights, names);
+            AddProofs(file, flights);
+            return RaceCfgText.TryFormat(file, StandingCodec.MaxBytes, StandingCodec.MaxLines, out bytes, out reason);
+        }
+
+        public PublicStateResult Snapshot(ICollection<string> sharedFlights)
         {
             if (EffectiveState.HasActiveReFlySession())
                 return new PublicStateResult { NotReadyReason = ReasonReFly };
 
-            IReadOnlyList<Recording> visible = EffectiveState.ComputeERS();
-            Dictionary<RecordingTree, List<Recording>> missions = ByTree(visible);
-            var names = new RacePublicNames(missions.Keys, Localize);
+            Reading reading = Read();
+            prepared = null;
+            RacePublicNames names = reading.Names;
             var recordings = new List<PublicRecording>();
             var trees = new List<PublicTree>();
             var notReady = new List<PublicTreeNotReady>();
             List<RecordingTree> awaitingMerge = EffectiveState.TreesAwaitingMerge(flownTree());
-            foreach (KeyValuePair<RecordingTree, List<Recording>> mission in missions)
+            foreach (KeyValuePair<RecordingTree, List<Recording>> mission in reading.Missions)
             {
                 RecordingTree tree = mission.Key;
                 List<Recording> flights = mission.Value;
                 // Before any other reason: that one would name the flights left, without the kept one.
-                if (EffectiveState.HasFlightKeptForMerge(tree, awaitingMerge))
+                if (EffectiveState.HasFlightKeptForMerge(tree, awaitingMerge, sharedFlights))
                 {
-                    notReady.Add(new PublicTreeNotReady { TreeId = tree.Id, Reason = ReasonNotMerged });
+                    notReady.Add(new PublicTreeNotReady { TreeId = tree.Id, Reason = ReasonNotMerged, CanPass = true });
                     continue;
                 }
                 List<PublicRecording> rows = flights.ConvertAll(rec => Public(rec, tree, names));
                 byte[] bytes = null;
-                string reason = NotReadyReason(tree, flights);
-                if (reason == null)
-                {
-                    ConfigNode file = RaceTreeProjection.Build(tree, flights, names);
-                    AddProofs(file, flights);
-                    RaceCfgText.TryFormat(file, StandingCodec.MaxBytes, StandingCodec.MaxLines, out bytes, out reason);
-                }
+                bool canPass;
+                string reason = NotReadyReason(tree, flights, out canPass);
+                if (reason == null && !reading.Files.TryGetValue(tree, out bytes))
+                    TryBuildFile(tree, flights, names, out bytes, out reason);
                 if (reason != null)
                 {
                     notReady.Add(new PublicTreeNotReady
                     {
-                        TreeId = tree.Id, Reason = reason, Recordings = rows, FlightIds = flights.ConvertAll(rec => rec.RecordingId),
+                        TreeId = tree.Id, Reason = reason, CanPass = canPass, Recordings = rows,
+                        FlightIds = flights.ConvertAll(rec => rec.RecordingId),
                     });
                     continue;
                 }
@@ -120,9 +169,37 @@ namespace Parsek
             foreach (RecordingTree waiting in awaitingMerge)
             {
                 if (!trees.Exists(t => t.Id == waiting.Id) && !notReady.Exists(t => t.TreeId == waiting.Id))
-                    notReady.Add(new PublicTreeNotReady { TreeId = waiting.Id, Reason = ReasonNotMerged });
+                    notReady.Add(new PublicTreeNotReady { TreeId = waiting.Id, Reason = ReasonNotMerged, CanPass = true });
             }
             return new PublicStateResult { Shared = new PublicState(recordings, trees, notReady) };
+        }
+
+        public bool HasPendingFlight()
+        {
+            return EffectiveState.TreesAwaitingMerge(flownTree()).Count > 0;
+        }
+
+        public int DiscardsByPlayer()
+        {
+            return EffectiveState.DiscardsByPlayer;
+        }
+
+        // The lists the last token was made of: both are the same ones for as long as nothing in them changed.
+        private IReadOnlyList<Recording> tokenFlights;
+        private IReadOnlyList<GameAction> tokenActions;
+        private ulong token;
+
+        public ulong ChangeToken()
+        {
+            IReadOnlyList<Recording> flights = EffectiveState.ComputeERS();
+            IReadOnlyList<GameAction> actions = EffectiveState.ComputeELS();
+            if (flights != tokenFlights || actions != tokenActions)
+            {
+                tokenFlights = flights;
+                tokenActions = actions;
+                token = EffectiveState.ContentToken(flights, actions);
+            }
+            return token;
         }
 
         public Func<bool> Derive(PublicState state, Func<PublicFile, string> keep)
@@ -235,8 +312,9 @@ namespace Parsek
                     gravParameterOf(rec.TerminalOrbitBody));
         }
 
-        private string NotReadyReason(RecordingTree tree, List<Recording> flights)
+        private string NotReadyReason(RecordingTree tree, List<Recording> flights, out bool canPass)
         {
+            canPass = false;
             if (!RaceFileNames.IsSafeSharedId(tree.Id))
                 return ReasonUnsafeId;
             foreach (Recording rec in flights)
@@ -250,9 +328,13 @@ namespace Parsek
                     : double.IsNaN(span) || double.IsInfinity(span) ? ReasonBadTime
                     : !CanSolveTerminalOrbit(rec) ? ReasonBadOrbit
                     : ghostHash == null ? ReasonNoGhost
-                    : failures.Of(rec.RecordingId, PrecFrom(rec)) ?? failures.Of(rec.RecordingId, GhostFrom(rec));
+                    : failures.Of(rec.RecordingId, PrecFrom(rec), out canPass) ?? failures.Of(rec.RecordingId, GhostFrom(rec), out canPass);
                 if (reason != null)
+                {
+                    // A missing file is looked for again too, and yet it may never come back.
+                    canPass = reason == ReasonFilesDirty || canPass && reason != PublicPayloadJob.ReasonFileMissing;
                     return reason;
+                }
             }
             return null;
         }

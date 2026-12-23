@@ -42,6 +42,8 @@ namespace Parsek
                 return RaceReadReasons.FrozenPrefix + reason;
             if (inputs.RaceFormat == 0)
                 return ReasonNoRaceFile;
+            if (OwnMirror.ReadNewestAgain(ports.Local, inputs.PlayerId, inputs.Mirror))
+                ParsekLog.Info("RaceSync", "own standing reads again: " + RaceFileNames.Standing(inputs.Mirror.HighestSeq));
             HashSet<string> payload, treeFiles;
             if (inputs.Mirror.ListReason != null)
                 return OwnMirrorPrefix + inputs.Mirror.ListReason;
@@ -52,10 +54,11 @@ namespace Parsek
             // that is not.
             inputs.Memory.Files.KeepOnly(payload);
 
-            PublicStateResult snapshot = ports.Own.Snapshot();
+            PublicStateResult snapshot = ports.Own.Snapshot(inputs.Mirror.Latest?.Recordings.ConvertAll(r => r.Id));
             PublicState state = result.PublicState = snapshot.Shared;
             if (state == null)
                 return snapshot.NotReadyReason;
+            ForgetLoadedContent(ports, inputs.Memory);
 
             DateTime now = ports.Clock.UtcNow;
             Standing latest = inputs.Mirror.Latest;
@@ -85,15 +88,15 @@ namespace Parsek
             if (!StandingCodec.TryRead(bytes, out back, out reason))
                 return StandingPrefix + reason;
             string digest = StandingCodec.Digest(back);
-            bool unchanged = digest == (latest != null ? StandingCodec.Digest(latest) : inputs.LastStandingDigest);
-            bool setsClockRight = unchanged && latest != null && latest.ExportedRealTime > now + MaxStampAhead;
+            bool unchanged = digest == DigestSharedLast(ports, inputs);
+            bool setsClockRight = unchanged && latest != null && !inputs.Mirror.NewestIsUnread && latest.ExportedRealTime > now + MaxStampAhead;
             if (!unchanged || setsClockRight)
             {
                 string missing = MissingCarriedFile(ports.Local, carried, payload, treeFiles, inputs.Memory.Verified);
                 if (missing != null)
                     return missing;
             }
-            LogCarried(carried);
+            result.Carried = Describe(carried);
 
             foreach (PublicTree tree in state.Trees)
             {
@@ -115,7 +118,7 @@ namespace Parsek
                 bytes = StandingCodec.Write(next, inputs.RaceFormat);
             }
 
-            string hold = HoldNewStanding(inputs, latest, next);
+            string hold = HoldNewStanding(ports, inputs, state, next);
             if (hold != null)
                 return hold;
             // Never over a file that is there: a number is given out once.
@@ -132,6 +135,19 @@ namespace Parsek
                 next.Seq, next.Recordings.Count, next.Trees.Count, bytes.Length, result.Digest,
                 RaceTimestamp.Format(next.ExportedRealTime), next.ShareNote ?? "none"));
             return null;
+        }
+
+        /// <summary>
+        /// What the newest own standing says of the player. One whose file is damaged is noted in
+        /// <c>local.cfg</c>; null when it never went out either: nobody can get it any more, so its content is
+        /// shared again under the next number.
+        /// </summary>
+        private static string DigestSharedLast(SyncPorts ports, SyncInputs inputs)
+        {
+            OwnMirrorState mirror = inputs.Mirror;
+            if (mirror.NewestIsUnread)
+                return CanBeOut(ports, inputs) ? inputs.LastStandingDigest : null;
+            return mirror.Latest != null ? StandingCodec.Digest(mirror.Latest) : inputs.LastStandingDigest;
         }
 
         /// <summary>

@@ -24,6 +24,7 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekLog.VerboseOverrideForTesting = true;
+            source = new FakePublicState(memory.Files) { NotReady = "re-fly" };
         }
 
         public void Dispose()
@@ -177,12 +178,13 @@ namespace Parsek.Tests
             logLines.Clear();
             driver.OnSessionStart(source, clock, null, new SyncInputs
             {
-                PlayerId = Me, RaceFormat = 1, Look = new StandingLook { DisplayName = "Vera" }, Memory = new SyncMemory(),
+                PlayerId = Me, RaceFormat = 1, Look = new StandingLook { DisplayName = "Vera" }, Memory = memory,
             });
             return logLines.Where(l => l.Contains("[RaceSync]")).ToArray();
         }
 
-        private readonly FakePublicState source = new FakePublicState(new OwnMirrorIndex()) { NotReady = "re-fly" };
+        private readonly SyncMemory memory = new SyncMemory();
+        private readonly FakePublicState source;
         private readonly FakeClock clock = new FakeClock(new DateTime(2026, 12, 22, 20, 0, 0, DateTimeKind.Utc));
 
         [Fact]
@@ -194,7 +196,9 @@ namespace Parsek.Tests
             source.Flights.Add(new FakePublicState.Flight { Id = "a", EndUT = 2.5 });
             source.Flights.Add(new FakePublicState.Flight { Id = "b", Tree = "u" });
             source.Held["u"] = "inert";
-            Said(new RaceSyncDriver(folder));
+            var driver = new RaceSyncDriver(folder);
+            Said(driver);
+            while (driver.Step()) { }
             string[] lines = logLines.Where(l => l.Contains("[RaceExport]")).ToArray();
             Assert.Equal(2, lines.Length);
             Assert.Contains("[INFO][RaceExport] public state: recordings=1 trees=1 frontierUT=2.5 heldTrees=1", lines[0]);
@@ -210,7 +214,7 @@ namespace Parsek.Tests
                 folder.Files["own/standings/x" + i] = new byte[0];
             var driver = new RaceSyncDriver(folder);
             string[] lines = Said(driver);
-            Assert.Equal(3, lines.Length);
+            Assert.Equal(4, lines.Length);
             Assert.Contains("own mirror: standings=2 latest=3 chain=ok gaps=1 ignored=6 refused=0", lines[0]);
             Assert.Contains("own mirror ignored: x0:unknown, x1:unknown, x2:unknown, x3:unknown, x4:unknown, ...", lines[1]);
             Assert.Empty(Said(driver));

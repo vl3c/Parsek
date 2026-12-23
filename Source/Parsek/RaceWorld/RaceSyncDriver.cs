@@ -6,10 +6,14 @@ using System.Globalization;
 namespace Parsek
 {
     /// <summary>
-    /// Runs the exchange of one session (design 15.3): once per session it shares what is new into the
-    /// own mirror and copies to the shared folder what is not there yet. Both take longer than a frame, so
-    /// the caller asks <see cref="Step"/> each frame until there is nothing left, and may stop at any
-    /// point (<see cref="Stop"/>): what is written by then is used the next time.
+    /// Runs the exchange of one session (design 15.3): it shares what is new into the own mirror and copies
+    /// to the shared folder what is not there yet. That takes longer than a frame, so the caller asks
+    /// <see cref="Step"/> in every frame of the scene, and may stop at any point (<see cref="Stop"/>): what
+    /// is written by then is used the next time.
+    ///
+    /// <para>It does so at once when a scene begins, after the player committed something, and once a minute
+    /// (a poll). In a flight only the first two, and only into the own mirror: a file of the shared
+    /// folder can hold the game up while it is opened. No tick begins while a poll is at work.</para>
     /// </summary>
     internal sealed class RaceSyncDriver
     {
@@ -19,6 +23,13 @@ namespace Parsek
 
         /// <summary>File names listed in one log line.</summary>
         private const int MaxListed = 5;
+
+        /// <summary>How often the shared folder is looked at (design 7.6).</summary>
+        internal static readonly TimeSpan PollEvery = TimeSpan.FromSeconds(60);
+        /// <summary>How often the driver asks whether there is anything to do.</summary>
+        private static readonly TimeSpan LookEvery = TimeSpan.FromSeconds(1);
+        /// <summary>How long a player who leaves a flight for the main menu may be kept waiting.</summary>
+        internal const double LeaveMs = 2000;
 
         /// <summary>What a frame gives to deriving.</summary>
         private const double StepMs = 2.0;
@@ -32,8 +43,24 @@ namespace Parsek
         private SyncResult last;
         /// <summary>The deriving under way; null when there is none.</summary>
         private Func<bool> derive;
+        /// <summary>A flight's run comes when the source is prepared for it.</summary>
+        private bool preparing;
         /// <summary>The own index could not be written in this scene.</summary>
         private bool indexFailed;
+        private bool stopped;
+        /// <summary>No race file could be written when it was last asked.</summary>
+        private bool frozen;
+        private DateTime lastLook, lastPoll;
+        /// <summary><see cref="IPublicStateSource.ChangeToken"/> at the last run; null when it failed in a flight.</summary>
+        private ulong? sharedToken;
+        /// <summary><see cref="IPublicStateSource.HasPendingFlight"/> at the last run.</summary>
+        private bool sharedPending;
+        /// <summary>What the last run could not share for want of files; null when it wanted none.</summary>
+        private ulong? derivedToken;
+        /// <summary>The shared folder is being asked, and local.cfg does not say so yet.</summary>
+        private bool noteSync;
+        /// <summary>The last line said of each kind: a poll a minute repeats most of them.</summary>
+        private readonly Dictionary<string, string> said = new Dictionary<string, string>(StringComparer.Ordinal);
 
         internal RaceSyncDriver(IRaceFolder folder)
         {
@@ -55,37 +82,111 @@ namespace Parsek
             ports = new SyncPorts { Local = folder, Clock = clock, Own = source, Transport = transport };
             Guarded(() =>
             {
+                if (inputs.LoadedSave)
+                    RaceSync.NoteLoadedContent(source, inputs.Memory);
                 inputs.Mirror = OwnMirror.Scan(folder, inputs.PlayerId);
                 LogOwnMirror(inputs.Mirror);
                 ReadFiles();
-                source.RetryFailed();
-                inputs.Memory.Shared = null;
-                Run();
+                Poll();
             });
         }
 
-        private bool HasWork => derive != null || last != null && ports.Transport != null && ports.Transport.HasWork;
+        private bool IsAsking => last != null && last.Outcome == SyncOutcome.Asking;
 
-        /// <summary>A frame's worth of the work. False when there is none left.</summary>
+        private bool HasWork => preparing || derive != null || last != null && !inputs.InFlight && ports.Transport != null && ports.Transport.HasWork;
+
+        /// <summary>A frame's worth of the work. False when there is none now; a later call may find some.</summary>
         internal bool Step()
         {
-            if (!HasWork)
+            if (inputs == null || stopped || !HasWork && !frozen && !IsTimeToLook())
                 return false;
             Guarded(() =>
             {
-                string frozen;
-                if (!RaceFreeze.WritesAllowed(out frozen))
+                string reason;
+                if (!RaceFreeze.WritesAllowed(out reason))
                 {
+                    if (HasWork)
+                        ParsekLog.Info(Tag, "stopped, reason=" + RaceReadReasons.FrozenPrefix + reason);
                     LetGo();
-                    ParsekLog.Info(Tag, "stopped, reason=" + RaceReadReasons.FrozenPrefix + frozen);
+                    frozen = true;
                     return;
                 }
-                if (derive != null)
+                if (frozen)
+                {
+                    // What waited comes at once.
+                    frozen = false;
+                    Poll();
+                    return;
+                }
+                if (!inputs.Leaving && IsTimeToLook())
+                    Look();
+                if (preparing)
+                    PrepareSome();
+                else if (derive != null)
                     DeriveSome();
-                if (ports.Transport != null)
+                if (!inputs.InFlight && last != null && ports.Transport != null && ports.Transport.HasWork)
                     CopySome();
+                if (noteSync && !HasWork)
+                    NoteSync();
             });
             return HasWork;
+        }
+
+        private bool IsTimeToLook()
+        {
+            return IsPast(lastLook, LookEvery);
+        }
+
+        // A clock that was set back must not stop the exchange until it is past the old time again.
+        private bool IsPast(DateTime then, TimeSpan wait)
+        {
+            DateTime now = ports.Clock.UtcNow;
+            return now < then || now - then >= wait;
+        }
+
+        /// <summary>Begins a tick when there is a reason for one and none is at work that covers it.</summary>
+        private void Look()
+        {
+            lastLook = ports.Clock.UtcNow;
+            // These two end in a run, which reads the newest state.
+            if (preparing || derive != null || IsAsking)
+                return;
+            // The end of a mission can leave the content as it was, and it frees what waited for it.
+            if (ports.Own.ChangeToken() != sharedToken || sharedPending && !ports.Own.HasPendingFlight())
+                BeginRun();
+            else if (!inputs.InFlight && !HasWork && IsPast(lastPoll, PollEvery))
+                Poll();
+        }
+
+        /// <summary>A poll begins: the folder is asked anew, and what failed is tried again.</summary>
+        private void Poll()
+        {
+            lastLook = lastPoll = ports.Clock.UtcNow;
+            ports.Own.RetryFailed();
+            if (!inputs.InFlight)
+                inputs.Memory.Shared = null;
+            noteSync = !inputs.InFlight && ports.Transport != null;
+            BeginRun();
+        }
+
+        private void BeginRun()
+        {
+            if (inputs.InFlight)
+                preparing = true;
+            else
+                Run();
+        }
+
+        private void PrepareSome()
+        {
+            frame.Restart();
+            while (ports.Own.Prepare())
+            {
+                if (frame.Elapsed.TotalMilliseconds >= StepMs)
+                    return;
+            }
+            preparing = false;
+            Run();
         }
 
         private void DeriveSome()
@@ -98,12 +199,7 @@ namespace Parsek
             }
             derive = null;
             SaveFiles();
-            Run();
-            // Each file is there or has failed, and a failed one holds its mission back.
-            if (derive == null)
-                return;
-            derive = null;
-            ParsekLog.Warn(Tag, "not shared: files are missing after deriving them");
+            BeginRun();
         }
 
         private void CopySome()
@@ -131,16 +227,45 @@ namespace Parsek
         /// </summary>
         internal void Stop()
         {
-            if (inputs == null)
+            if (inputs == null || stopped)
                 return;
+            bool writes = RaceFreeze.WritesAllowed(out _);
+            if (noteSync && writes)
+                NoteSync();
             LetGo();
+            stopped = true;
             indexFailed = false;
-            if (RaceFreeze.WritesAllowed(out _))
+            if (writes)
                 SaveFiles();
+        }
+
+        /// <summary>
+        /// The scene ends for the main menu. A player who merges a flight and quits would share nothing until
+        /// they play again, so after a flight as much goes out as there is time for. The standing is
+        /// copied last, so what is cut off is no half share.
+        /// </summary>
+        internal void Leave(double maxMs = LeaveMs)
+        {
+            if (inputs != null && !stopped && inputs.InFlight)
+            {
+                Stopwatch clock = Stopwatch.StartNew();
+                LetGo();
+                inputs.InFlight = false;
+                inputs.Leaving = true;
+                if (RaceFreeze.WritesAllowed(out _))
+                    Guarded(Poll);
+                while (HasWork && clock.Elapsed.TotalMilliseconds < maxMs)
+                    Step();
+                ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "left the flight: tookMs={0:F0} finished={1}",
+                    clock.Elapsed.TotalMilliseconds, !HasWork));
+            }
+            Stop();
         }
 
         private void LetGo()
         {
+            preparing = false;
+            derivedToken = null;
             derive = null;
             last = null;
             ports.Transport?.Stop();
@@ -156,28 +281,70 @@ namespace Parsek
             catch (Exception ex)
             {
                 LetGo();
-                ParsekLog.Error(Tag, "failed: " + ex);
+                // There is no poll in a flight that would try it again.
+                if (inputs.InFlight)
+                    sharedToken = null;
+                // The next look comes in a second, and may well fail again.
+                if (inputs.Memory.Warned.Add("failed " + ex.Message))
+                    ParsekLog.Error(Tag, "failed: " + ex);
             }
         }
 
         private void Run()
         {
+            sharedToken = ports.Own.ChangeToken();
+            sharedPending = ports.Own.HasPendingFlight();
             SyncResult result = last = RaceSync.Run(ports, inputs);
             if (result.Outcome == SyncOutcome.Asking)
                 return;
-            if (result.PublicState != null)
-                LogPublicState(result.PublicState);
-            if (result.Outcome == SyncOutcome.NotShared)
-                ParsekLog.Info(Tag, "not shared: reason=" + result.Reason);
-            else if (result.Outcome == SyncOutcome.Unchanged)
-                ParsekLog.Info(Tag, "nothing new: digest=" + result.Digest);
+            frozen = !RaceFreeze.WritesAllowed(out _);
+            // Not before the files are tried: one that fails at every poll would be news twice each time.
+            if (result.Outcome != SyncOutcome.Deriving)
+            {
+                if (result.PublicState != null)
+                    LogPublicState(result.PublicState);
+                Say("carried", result.Carried);
+                Say("outcome", result.Outcome == SyncOutcome.NotShared ? "not shared: reason=" + result.Reason
+                    : result.Outcome == SyncOutcome.Unchanged ? "nothing new: digest=" + result.Digest : null);
+            }
             // Not of a standing that was held or could not be written: with an empty mirror the next game
             // would take it for shared.
-            if (result.Outcome == SyncOutcome.Unchanged || result.Outcome == SyncOutcome.Exported)
-                NoteDigest(result.Digest);
+            if ((result.Outcome == SyncOutcome.Unchanged || result.Outcome == SyncOutcome.Exported)
+                && inputs.LastStandingDigest != result.Digest && NoteLocal(RaceManifestCodec.KeyLastStandingDigest, result.Digest))
+                inputs.LastStandingDigest = result.Digest;
             LogShare();
-            if (result.Outcome == SyncOutcome.Deriving)
-                derive = ports.Own.Derive(result.PublicState, Keep);
+            if (result.Outcome != SyncOutcome.Deriving)
+            {
+                derivedToken = null;
+                Say("import", result.ImportHold != null ? "import held: reason=" + result.ImportHold : said.ContainsKey("import") ? "import free" : null);
+                return;
+            }
+            if (derivedToken == sharedToken)
+            {
+                // Each file is there or has failed, and a failed one holds its mission back.
+                derivedToken = null;
+                ParsekLog.Warn(Tag, "not shared: files are missing after deriving them");
+                return;
+            }
+            derivedToken = sharedToken;
+            derive = ports.Own.Derive(result.PublicState, Keep);
+        }
+
+        private void Say(string kind, string line)
+        {
+            if (IsNews(kind, line))
+                ParsekLog.Info(Tag, line);
+        }
+
+        /// <summary>Whether a line of this kind says something else than the last one; null says nothing.</summary>
+        private bool IsNews(string kind, string line)
+        {
+            string before;
+            said.TryGetValue(kind, out before);
+            if (before == line)
+                return false;
+            said[kind] = line;
+            return line != null;
         }
 
         /// <summary>One line per change, over all scenes of a visit: a folder that is away stays away for long.</summary>
@@ -241,11 +408,22 @@ namespace Parsek
                 ParsekLog.Warn(Tag, reason);
         }
 
-        /// <summary>Notes in <c>local.cfg</c> what was shared last. Whatever else the file holds stays.</summary>
-        private void NoteDigest(string digest)
+        /// <summary>
+        /// Notes in <c>local.cfg</c> that the shared folder was looked at. Not when it is away, or is no
+        /// folder of this race.
+        /// </summary>
+        private void NoteSync()
         {
-            if (inputs.LastStandingDigest == digest)
-                return;
+            noteSync = false;
+            SharedOwnFiles shared = inputs.Memory.Shared;
+            if (shared != null && shared.Answered && shared.Stop != RaceReadReasons.Offline
+                && shared.Stop != RaceSync.ReasonNoRace && shared.Stop != RaceSync.ReasonOtherRace)
+                NoteLocal(RaceManifestCodec.KeyLastSyncRealTime, RaceTimestamp.Format(ports.Clock.UtcNow));
+        }
+
+        /// <summary>Notes one value in <c>local.cfg</c>. Whatever else the file holds stays.</summary>
+        private bool NoteLocal(string key, string value)
+        {
             byte[] bytes;
             string reason;
             ConfigNode node;
@@ -253,21 +431,23 @@ namespace Parsek
                 && RaceCfgText.TryParse(bytes, out node, out reason)
                 && RaceManifestCodec.TryReadLocal(node, out _, out reason))
             {
-                node.SetValue(RaceManifestCodec.KeyLastStandingDigest, digest, true);
+                node.SetValue(key, value, true);
                 if (RaceCfgText.TryFormat(node, out bytes, out reason))
                     folder.Replace(RaceManifestCodec.LocalFileName, bytes, out reason);
             }
-            if (reason == null)
-                inputs.LastStandingDigest = digest;
-            else
-                ParsekLog.Info(Tag, "last digest not noted, reason=" + reason);
+            if (reason != null && inputs.Memory.Warned.Add(key + " " + reason))
+                ParsekLog.Info(Tag, key + " not noted, reason=" + reason);
+            return reason == null;
         }
 
-        private static void LogPublicState(PublicState state)
+        private void LogPublicState(PublicState state)
         {
-            ParsekLog.Info(ExportTag, string.Format(CultureInfo.InvariantCulture,
+            string line = string.Format(CultureInfo.InvariantCulture,
                 "public state: recordings={0} trees={1} frontierUT={2:R} heldTrees={3}",
-                state.Recordings.Count, state.Trees.Count, state.FrontierUT, state.NotReadyTrees.Count));
+                state.Recordings.Count, state.Trees.Count, state.FrontierUT, state.NotReadyTrees.Count);
+            if (!IsNews("state", line))
+                return;
+            ParsekLog.Info(ExportTag, line);
             var held = new List<string>();
             foreach (PublicTreeNotReady tree in state.NotReadyTrees)
                 held.Add(tree.TreeId + ":" + tree.Reason);

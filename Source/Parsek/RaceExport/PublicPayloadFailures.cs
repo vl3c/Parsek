@@ -21,10 +21,12 @@ namespace Parsek
         private readonly Dictionary<string, Failure> failures = new Dictionary<string, Failure>(StringComparer.Ordinal);
 
         /// <summary>Null when the file did not fail, or is to be tried again.</summary>
-        internal string Of(string id, string from)
+        internal string Of(string id, string from, out bool canPass)
         {
             Failure failure;
-            return failures.TryGetValue(Key(id, from), out failure) && !failure.Retried ? failure.Reason : null;
+            bool failed = failures.TryGetValue(Key(id, from), out failure) && !failure.Retried;
+            canPass = failed && failure.CanPass;
+            return failed ? failure.Reason : null;
         }
 
         internal void Add(string id, string from, string reason, bool canPass, string detail)

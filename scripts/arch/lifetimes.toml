@@ -290,6 +290,8 @@ reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
 name = "Parsek.PendingTreeSlot"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
+[type.fields]
+discardsByPlayer = "process: only compared with what it was at the load of the save, so it never goes back"
 
 [[type]]
 name = "Parsek.TreeDiscardService"
