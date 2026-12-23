@@ -1,0 +1,100 @@
+schema = 1
+id = "MRW-23-rewatch-ghost-past-section-tail"
+# =====================================================================================
+# MISSION REWATCH, A SHIP JUST AFTER A KERBAL BOARDED IT: ITS GHOST STAYS ON SCREEN WHERE A
+# RECORDED SECTION ENDS AFTER ITS LAST SAMPLE.
+#
+# AUTHORED 2026-12-23 (todo GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL; found in the log of the owner's
+# Steam rewatch of the Duna landing: the return ship's ghost vanished twice for one frame at 10x).
+#
+# HOST: the operator-local fixture `mun9-c1` (GITIGNORED; see MRW-15), tree
+# 08114c6754cf4995bad8ba82299bde33 ("Mun 8 - CL"). Jeb leaves the ship "Mun 8 - CL" in Mun orbit and
+# boards "Kerbin 1 - CR" at 3322256.99. The ship's next recording 34465e0c is recorded relative to
+# "Mun 8 - CL", whose own recording 7d2a7ac8 ends at 3322179.79, so only its body-fixed samples can
+# draw it. Two of its sections close after their last sample:
+#   section 1 ends 3322269.852, last sample 3322269.752 (0.10 s)
+#   section 4 ends 3322299.932, last sample 3322297.732 (2.20 s; section 5 starts with that sample)
+#
+# WHAT IT READS, at 1x from the boarding to 3322304:
+#   1. The ghost is drawn across section 4's end (over 100 frames), and never retired in the whole
+#      stretch. Section 1's end is six frames at 60 fps and not required by its own line.
+#   2. op=stop restores the folder and careerCompare is clean.
+#
+# Fast-lane checklist: one host, one jump to the ship's next Profile moment (its first after Jeb
+# boards), under a minute at 1x (the tail has to be crossed at 1x), retry none, tier operator
+# (local fixture).
+# =====================================================================================
+tier = "operator"
+description = "Mission Rewatch on the owner's Mun 8 flight (operator-local fixture mun9-c1, c1-career): after Jeb boards Kerbin 1 its ghost is recorded beside a ship whose recording has ended; the ghost stays on screen where a recorded section ends 2.2 s after its last sample, and is never hidden between 3322257 and 3322304; op=stop restores the folder and careerCompare is clean."
+instanceProfile = "c1-career"
+tags = ["MRW-23", "rewatch", "far-watch", "watch-mode", "mun", "career", "save-compare",
+        "operator-local-fixture", "ghost-motion"]
+
+[fixture]
+saveTemplate       = "fixtures/local-saves/mun9-c1"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+
+# Budget: LoadGame 300 + SaveGame 120 + Rewatch start 420 + jump 420 + the 1x wait 180
+# + Rewatch stop 420 + SaveGame 120 = about 1980; runtime 2400.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },                 expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" },                      expect = "OK" },
+  { cmd = "SaveGame",   args = { name = "mrw23-ref" },                                           expect = "OK", budget = 120 },
+  { cmd = "Rewatch",    args = { op = "start", tree = "08114c6754cf4995bad8ba82299bde33" }, label = "rw", expect = "OK", budget = 420 },
+  { cmd = "Rewatch",    args = { op = "jump", to = "next", vessel = "Kerbin 1 - CR" },  label = "j1",  expect = "OK", budget = 420 },
+  { cmd = "WarpToUT",   args = { ut = "3322304", maxRate = "1" },                       label = "w1",  expect = "OK", budget = 180 },
+  { cmd = "Rewatch",    args = { op = "status" },                                       label = "st",  expect = "OK" },
+  { cmd = "Rewatch",    args = { op = "stop" },                                         label = "out", expect = "OK", budget = 420 },
+  { cmd = "SaveGame",   args = { name = "mrw23-after" },                                         expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                        expect = "OK" },
+]
+
+[dimensionsCovered]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.analyzer]
+gating = false
+
+[expectations.careerCompare]
+gating = true
+pairs = [ { reference = "mrw23-ref", candidate = "mrw23-after" } ]
+minCompared = { kerbals = 1, vessels = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[Rewatch\\] Adopted drone=[0-9]+ member=[0-9a-z_]+",
+  # 1. Drawn across the end of section 4, in the 2.2 s after its last sample.
+  "RELATIVE section edge drawn across the seam: recordingId=34465e0c sectionIndex=4 anchorRec=7d2a7ac8 playbackUT=332229[789]\\.[0-9]+ ",
+  "\\[Rewatch\\] Leave reason=Seam",
+  "\\[Rewatch\\] Return restore folder=[^ \\n]+ restored=[1-9][0-9]* deleted=[0-9]+ unchanged=[1-9][0-9]* verified=True ",
+  "\\[Rewatch\\] Returned scene=SPACECENTER coldReason=rewatch-return",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[Rewatch\\]",
+  # 1. The ship's ghost is never retired beside the ended ship (Jeb's own EVA piece may be).
+  "recorded-relative-retired: recording=#[0-9]+ vessel=\"Kerbin 1 - CR\" anchorRec=7d2a7ac8f17f482589731cdd1c3db68c sectionIndex=[1-5] ",
+  "\\[Rewatch\\] Jump cancelled reason=",
+  "\\[Rewatch\\] Jump refused reason=",
+  "\\[Rewatch\\] Entry refused",
+  "\\[Rewatch\\] Aborted phase=",
+  "\\[Rewatch\\] Return restore [^\\n]*verified=False",
+  "\\[Rewatch\\] Leave reason=(?!Seam\\b)",
+  "\\[Rewatch\\] Recovered unfinished rewatch",
+  "\\[CameraDrone\\] loaded-game drone check drones=[1-9]",
+]
+
+[runtime]
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

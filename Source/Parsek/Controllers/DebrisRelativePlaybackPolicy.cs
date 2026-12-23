@@ -378,7 +378,9 @@ namespace Parsek
         /// <summary>
         /// True when <paramref name="playbackUT"/> lies inside the Relative section
         /// <paramref name="sectionIndex"/> but past its last body-fixed sample (or before its
-        /// first), and the neighbouring section has a sample on the far side at most
+        /// first), and the neighbouring section carries on from there: its own samples already
+        /// cover the UT (most sections start with the previous one's last sample, and the neighbour
+        /// draws that same stretch from its start on), or its nearest sample is at most
         /// <see cref="SectionSeamMaxGapSeconds"/> away. The two body-fixed samples around the UT
         /// come back in <paramref name="before"/> and <paramref name="after"/>. The recorder may
         /// close a section up to a sample interval after its last sample. An anchor that has a
@@ -408,13 +410,13 @@ namespace Parsek
                 return false;
             }
 
-            // The recorder starts most Relative sections with the previous section's last sample,
-            // so the neighbour's samples are walked to the first one on the far side of the UT.
             bool found = false;
+            bool neighbourCovers = false;
             if (playbackUT > own[own.Count - 1].ut)
             {
                 before = own[own.Count - 1];
                 List<TrajectoryPoint> next = NeighbourSurfaceSamples(sections, sectionIndex + 1);
+                neighbourCovers = next != null && next.Count > 0 && next[0].ut <= playbackUT;
                 for (int i = 0; next != null && i < next.Count && !found; i++)
                 {
                     if (next[i].ut >= playbackUT)
@@ -432,6 +434,8 @@ namespace Parsek
             {
                 after = own[0];
                 List<TrajectoryPoint> previous = NeighbourSurfaceSamples(sections, sectionIndex - 1);
+                neighbourCovers = previous != null && previous.Count > 0
+                    && previous[previous.Count - 1].ut >= playbackUT;
                 for (int i = previous != null ? previous.Count - 1 : -1; i >= 0 && !found; i--)
                 {
                     if (previous[i].ut <= playbackUT)
@@ -447,8 +451,9 @@ namespace Parsek
             }
 
             return found
-                && after.ut - before.ut
-                    <= SectionSeamMaxGapSeconds + DebrisRelativeCoveragePrimitives.UtEpsilon;
+                && (neighbourCovers
+                    || after.ut - before.ut
+                        <= SectionSeamMaxGapSeconds + DebrisRelativeCoveragePrimitives.UtEpsilon);
         }
 
         // The body-fixed samples of a neighbouring section, or null when it has none.

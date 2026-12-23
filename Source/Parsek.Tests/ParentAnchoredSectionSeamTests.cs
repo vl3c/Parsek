@@ -347,16 +347,30 @@ namespace Parsek.Tests
             Assert.Equal(1.0, after.latitude);
         }
 
-        // A neighbour that repeats the last sample and then has a long hole is no seam.
+        // The coast of 34465e0c in the owner's career copy: samples 3 to 5 s apart, and a section that
+        // closes 2.2 s after its last one. The next section starts with that sample and draws the same
+        // stretch from its own start on, so the wide sample spacing is no hole.
         [Fact]
-        public void TryGetRelativeSectionEdgeSeam_RepeatedSampleThenAHole_IsNotASeam()
+        public void TryGetRelativeSectionEdgeSeam_NeighbourStartsWithTheLastSample_CoversAWideSpacing()
         {
             var sections = new List<TrackSection>
             {
-                Relative(100.0, 110.2, 110.0),
-                Sampled(110.2, 150.0, 110.0, 113.0, 150.0),
+                Relative(294.732, 299.932, 297.732),
+                Sampled(299.932, 302.672, 297.732, 300.732, 302.672),
             };
-            Assert.False(EdgeSeam(sections, 0, 110.1));
+            Assert.True(EdgeSeam(sections, 0, 299.5));
+
+            // Mirror: the section before runs past this one's start and its first sample.
+            var head = new List<TrackSection>
+            {
+                Sampled(290.0, 295.0, 290.0, 294.0, 298.0),
+                Sampled(295.0, 310.0, 298.0, 310.0),
+            };
+            Assert.True(EdgeSeam(head, 1, 296.0));
+
+            // With no shared sample the same distance is a hole.
+            sections[1] = Sampled(299.932, 302.672, 300.732, 302.672);
+            Assert.False(EdgeSeam(sections, 0, 299.5));
         }
 
         [Fact]
