@@ -1,0 +1,173 @@
+schema = 1
+id = "RACE-9-sc-batch"
+tier = "operator"
+# =====================================================================================
+# THE SPACE CENTER'S RACE CATEGORIES, RUN IN A REAL RACE SAVE AT SLOT 1
+# (multiplayer T-29, docs/dev/plans/multiplayer/test-and-harness.md). LIVE-PROVEN
+# 2026-12-23 at c8b362f65 with its first fourteen cells (13 passed, 1 skipped). The twenty below have
+# not flown together yet.
+#
+# WHAT IT IS. The host of every in-game race category whose scene is the Space Center. Most of
+# their cells need a race save and skip in any other, so the lane makes one: Ana creates a test
+# game, Bob joins it (site 1, so what R2 moves is moved), and the categories run in Bob's save.
+#
+#   RaceMode      9 cells. The race mark survives stock's save and load, and the live module writes
+#                 back what it read; the gate holds the save's race; an inert Parsek keeps the mark;
+#                 no race file is written during a rewatch; the gate reads the game being entered;
+#                 the two pages Settings opens stand and close (the second needs the race's shared
+#                 folder, which this lane has); the nine progression settings are the race's, their
+#                 controls in stock's difficulty window are grey, and a change is set back; the
+#                 content check reads the tech tree stock holds, and names a physics setting changed
+#                 in the running game.
+#   RaceSites     4 cells. The ground of sites 1 to 3, the space center at Bob's site, the copies at
+#                 the three others, and the colour of the grass under the buildings of all four.
+#   RaceExchange  3 cells. The local race folder on the real disk; stock's rescue ships are shared
+#                 without the kerbal's name; a flight's shared files, which needs a committed flight:
+#                 this save has none, so that cell SKIPS here.
+#   SpaceRace     2 cells. Every milestone the race scores is one of stock's; the Space Race window
+#                 opens, draws the running race and each sample board, and closes without a lock.
+#   RaceLooks     2 cells. The crew wears each of the four looks, and Bob's before that; stock's suit
+#                 window offers no other suit under a race mark and every suit without one.
+#
+# PREDICTED: 9 / 4 / 2 / 2 / 2 passed and 1 skipped (`SharedFilesAreDerivedInSteps`), multi:5 total 20
+# passed 19. Until all twenty have flown the split is interim
+# (`MultiCategoryBatchWiringGroupTests.INTERIM_PIN_IDS`) and the cells' own lines stand in for it:
+# each of the 19 is required below, so any other skipped cell is red already.
+#
+# A CATEGORY OR CELL ADDED LATER, in the pull request that brings it: its name in the RunTests list
+# and in the `runtests start` line, its own BATCH_COMPLETE line, the aggregate's count and total,
+# `multi=`, its row in MultiCategoryBatchWiringGroupTests.GROUP (once this lane has flown, also in
+# INTERIM_PIN_IDS with INTERIM_CONSTITUENTS), and the cell's own line when it writes one.
+#
+# WHAT IT DOES NOT SHOW. `[TestBatch] kept Parsek/Race/` never prints here: a Space Center batch
+# puts back persistent.sfs alone (mode=DiskOnly) and leaves the Parsek folder where it is. The
+# FLIGHT and Tracking Station hosts (RACE-10, RACE-11) print it.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race9LaneLogTests (xUnit) plays the setup, the
+# gate, the freeze and the tallies through the code that writes their lines, takes the cells' own
+# lines from their source, and matches every pattern below, required and forbidden.
+#
+# PRE-REGISTERED READINGS:
+#   - A red setup step: read RACE-1 first, which takes the same steps one by one.
+#   - `failed=` above 0: the cell's own FAILED line names it. A product defect until shown otherwise.
+#   - A missing cell line with failed=0: the cell skipped. "requires a loaded race save" means the
+#     save has no race mark or Parsek is inert in it: a product defect.
+#   - `the opening view of the Space Center hangs`: the camera was moved before RaceSites ran. The
+#     cell wants the scene's opening view, so no cell in front of it may touch the camera.
+#   - `absentBodies=` above 0: the install has a planet pack; wrong profile.
+#
+# TIME. One load and two trips through the main menu to a new save (RACE-1 has five and three
+# loads): about 80 to 95 s.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-1's flight is this one's prefix, but it
+# ends in no race save it could run a batch in without more loads, and a red setup check there must
+# not hide the cells; (2)-(5) no waits, dwells, burns or coasts; (6) deterministic, retry none;
+# (7) recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed.
+# =====================================================================================
+description = "The Space Center race categories in a race save (multiplayer T-29): a test game created as A and joined as B at slot 1, then RaceMode, RaceSites, RaceExchange, SpaceRace and RaceLooks as one batch in B's save, the own line of every cell but the one that skips required, and the race still running after it."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-9", "ingame-batch", "multi-category", "career", "new-game"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-a", "${runSave}-b"]
+
+[fixture.race]
+sharedFolder = "empty"
+
+[driver]
+kind = "seam"
+# Budgets: one LoadGame and two RaceSetup at 300 each, the batch 540: 1440. Runtime 1700 adds the
+# reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",    args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",   args = { action = "create", race = "Mun or Bust", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Normal", look = "0", as = "fresh-career-a" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup",   args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand", args = { action = "status" },                                       expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race9-race" },                                    expect = "OK" },
+  { cmd = "RunTests",    args = { category = "RaceMode,RaceSites,RaceExchange,SpaceRace,RaceLooks" }, expect = "OK", budget = 540 },
+  { cmd = "RaceCommand", args = { action = "status" },                                       expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race9-done" },                                    expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc"]
+D19 = ["ingame"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- where the cells run: the race Ana made, in Bob's save at slot 1, a test game ----
+  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=(p_[0-9a-f]{32}) save=fresh-career-b slot=1 [\\s\\S]*?Gate: race save raceId=\\1 playerId=\\2 slot=1 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=1 session=true race=Mun or Bust testGame=true name=Bob look=1 lastSync=none folder=ok seats=2 [\\s\\S]*?MISSIONMARK label=race9-race ut=",
+
+  # ---- the batch, INTERIM until its first flight ----
+  "runtests start category=RaceMode,RaceSites,RaceExchange,SpaceRace,RaceLooks isolated=false strict=false multi=5",
+  "BATCH_COMPLETE v1 total=9 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceMode scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceSites scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceExchange scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=SpaceRace scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceLooks scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=20 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=multi:5 scene=SPACECENTER",
+
+  # ---- RaceMode: each cell writes its line after its last check, so a skipped one has none ----
+  "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?MarkSurvivesSaveLoad: live module instantiated and verbatim, raceId=\\1",
+  "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?GateIsTrueInARaceSave: raceId=\\1",
+  "InertKeepsTheMark: mark held while inert, active again after",
+  "FrozenWhileRewatching: refused while rewatching, allowed after",
+  "GateReadsTheGameBeingEntered: cached and current games told apart, own mark=True",
+  "SettingsPagesOpenAndClose: folder=ok",
+  "ProgressionSettingsHeld: controls grey, nine values held mode=CAREER",
+  "ContentProbeMatchesRnD: nodes=[1-9][0-9]* parts=[1-9][0-9]* physics=66 planets=17 table=",
+  "PhysicsChangeIsNamed: KSP's physics settings \\(DragMultiplier [0-9.]+, stock [0-9.]+\\)",
+
+  # ---- RaceSites: the last site's ground, Bob's own site, and a copy that stands where it should ----
+  "PatchHeights: slot=3 ",
+  "CheckHome: slot=1 cameraAboveSpaceCenter=",
+  "Copies: \\S+'s launch point is 0\\.[0-9]+ m from the real one's, turned",
+  # The last of the four sites: Bob's own on the working space center comes second.
+  "Grass: slot=1 on KSC plates=[1-9][0-9]* last=RGBA\\(0\\.[\\s\\S]*?Grass: slot=3 on \\S+ plates=[1-9]",
+
+  # ---- RaceExchange: the third cell skips, it needs a committed flight ----
+  "LocalFolderAndShortIds: short ids \\S+, \\S+, \\S+",
+  "RescueShipsAreSharedWithoutTheKerbal: the last one is shared as '",
+
+  # ---- SpaceRace ----
+  "LadderMembersExistInStock: rows=[1-9][0-9]* found=[1-9][0-9]* wrong=0 absentBodies=0",
+  "\\[SpaceRaceInGame\\] WindowDraws: scene=SPACECENTER boards=5 dates=[1-9][0-9]* closed=true",
+
+  # ---- RaceLooks: all four looks, and the crew wore Bob's own before; the locked suit window ----
+  "RaceLooks: looks=4 crewDressed=[1-9][0-9]* joined=8 raceLook=1",
+  "RaceSuitPicker: suits=[1-9][0-9]* choices=[1-9][0-9]* labelWidth=",
+
+  # ---- afterwards: the save is put back, and the same race runs on, the gate and the freeze too ----
+  "MISSIONMARK label=race9-race ut=[\\s\\S]*?Batch isolation captured: mode=DiskOnly [\\s\\S]*?Disk-only batch isolation torn down \\(batch-complete\\)[\\s\\S]*?MISSIONMARK label=race9-done ut=",
+  "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) playerId=(p_[0-9a-f]{32}) [\\s\\S]*?MISSIONMARK label=race9-race ut=[\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=1 session=true [\\s\\S]*?MISSIONMARK label=race9-done ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[Race\\] (?:Create|Join|StartOver) undone: ",
+  # InertKeepsTheMark turns the gate off and on again and names itself; a scene load must not.
+  "\\[Race\\] Gate: corrected after load (?![^\\n]*site=RaceModeTests)",
+  "\\[Race\\] Gate: race save [^\\n]* active=False",
+  "racecommand status: mark=true [^\\n]*testGame=(?:false|none) ",
+]
+
+[runtime]
+budgetSeconds = 1700
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -24,7 +24,7 @@ namespace Parsek.Tests.Generators
         internal readonly RaceManifest Manifest;
         internal readonly List<RacePlayerBuilder> Players = new List<RacePlayerBuilder>();
         private readonly Dictionary<IRaceFolder, List<string>> written = new Dictionary<IRaceFolder, List<string>>();
-        private bool testGame, withoutRaceFile;
+        private bool withoutRaceFile;
 
         internal RaceFolderBuilder()
         {
@@ -61,13 +61,10 @@ namespace Parsek.Tests.Generators
             return this;
         }
 
-        /// <summary>
-        /// The mark of the test tools (design 6.1). The manifest has no field for it before R1-23, so the
-        /// key is added to what the writer made, and today's reader passes it over.
-        /// </summary>
+        /// <summary>The mark of the test tools (design 6.1).</summary>
         internal RaceFolderBuilder TestGame()
         {
-            testGame = true;
+            Manifest.TestGame = true;
             return this;
         }
 
@@ -109,12 +106,7 @@ namespace Parsek.Tests.Generators
         {
             var files = new SortedDictionary<string, byte[]>(StringComparer.Ordinal);
             if (!withoutRaceFile)
-            {
-                ConfigNode race = RaceManifestCodec.WriteRace(Manifest);
-                if (testGame)
-                    race.SetValue("testGame", "True", true);
-                files[RaceManifestCodec.RaceFileName] = Cfg(race);
-            }
+                files[RaceManifestCodec.RaceFileName] = Cfg(RaceManifestCodec.WriteRace(Manifest));
             foreach (RacePlayerBuilder player in Players)
             {
                 foreach (KeyValuePair<string, byte[]> file in player.Files())

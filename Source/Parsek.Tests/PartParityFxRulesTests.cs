@@ -294,19 +294,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void WaterfallParts_AreReferenceForPlumeAndRcsOnly()
-        {
-            var r = Enumerate(Part("liquidEngine", Mod(0, "ModuleEnginesFX", "ModuleEnginesFX,ModuleEngines,PartModule",
-                "PROPELLANT.name=LiquidFuel"), Mod(1, "ModuleRCS"), Mod(2, "ModuleAnimateHeat"), Mod(3, "ModuleLight"),
-                Mod(4, "ModuleWaterfallFX")));
-            foreach (var k in r.Cases)
-            {
-                bool stochastic = k.FxOption.Family == "plume" || k.FxOption.Family == "rcs";
-                Assert.Equal(stochastic ? "waterfall" : null, k.FxOption.Reference);
-            }
-        }
-
-        [Fact]
         public void TheFxIds_NeverCollideWithTheP6Ids()
         {
             var part = Part("spotLight1", Mod(0, "ModuleLight"));
@@ -366,12 +353,12 @@ namespace Parsek.Tests
         private static int Reasons(PartParityFxEnumeration r, string reason) => r.Exclusions.Count(e => e.Reason == reason);
 
         [Theory]
-        // profile, orbit burn-full, orbit burn-low, air plume, rcs, heat, plate, throttle-locked, needs-air, ablator, reference
+        // profile, orbit burn-full, orbit burn-low, air plume, rcs, heat, plate, throttle-locked, needs-air, ablator
         // (the independent-throttle cases; every engine that plans a burn-low plans two main-throttle cases)
-        [InlineData("stock-minimal", 43, 31, 14, 7, 32, 15, 12, 7, 8, 0)]
-        [InlineData("modded-compat", 60, 42, 14, 19, 26, 18, 18, 7, 12, 109)]
+        [InlineData("stock-minimal", 43, 31, 14, 7, 32, 15, 12, 7, 8)]
+        [InlineData("modded-compat", 60, 42, 14, 19, 26, 18, 18, 7, 12)]
         public void TheFixtures_EnumerateTheE1Counts(string profile, int full, int low, int air, int rcs, int heat,
-            int plate, int locked, int needsAir, int ablator, int reference)
+            int plate, int locked, int needsAir, int ablator)
         {
             var r = EnumerateFixture(profile);
             Assert.Equal(full, Count(r, "plume", "alone", "burn-full"));
@@ -389,7 +376,6 @@ namespace Parsek.Tests
             Assert.Equal(ablator, Reasons(r, "fx-ablator-char"));
             // The config part lists carry no Light count, so no lamp is left out of them.
             Assert.Equal(0, Reasons(r, "fx-reentry-camera") + Reasons(r, "fx-blackbody") + Reasons(r, "fx-no-light"));
-            Assert.Equal(reference, r.Cases.Count(k => k.FxOption.Reference != null && !k.FxOption.MainThrottle));
             Assert.Equal(r.Cases.Count, r.Cases.Select(TestCommandPartParitySweep.CaseId).Distinct().Count());
             Assert.All(r.Cases, k => Assert.True(TestCommandCaptureScreenshot.IsValidLabel(TestCommandPartParitySweep.CaseId(k))));
             string line = PartParityFxRules.FormatCounts("all", "none", r.Cases, 3, r.Exclusions);

@@ -124,11 +124,19 @@ def changelog_problems(text):
     return problems
 
 
+# autotest-status.md's lane count: two branches that each add a lane both say
+# N+1 and the right merge says N+2, so the number is left out here. The harness
+# job, which always runs, compares it with the specs on disk (`test_hlib.py`).
+_LANE_COUNT_HEAD = re.compile(r"^## Test cases \(all \d+ committed scenarios\)$")
+
+
 def _headings(text):
     counts = {}
     for line in (text or "").replace("\r\n", "\n").split("\n"):
         if line.startswith("## "):
             key = line.rstrip()
+            if _LANE_COUNT_HEAD.match(key):
+                key = "## Test cases (all N committed scenarios)"
             counts[key] = counts.get(key, 0) + 1
     return counts
 

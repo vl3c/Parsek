@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Parsek
 {
@@ -30,6 +32,9 @@ namespace Parsek
         /// <summary><see cref="RacePlayerFolders.OtherRace"/>.</summary>
         internal List<string> OtherRace = new List<string>();
 
+        /// <summary><see cref="RacePlayerFolders.StillArriving"/>.</summary>
+        internal bool StillArriving;
+
         internal int FreeSlot = -1;
         internal List<int> FreeLooks = new List<int>();
 
@@ -49,10 +54,67 @@ namespace Parsek
 
         internal readonly RaceSession Session;
 
-        internal RaceRuntime(RaceSession session)
+        private readonly IRaceFolder folder;
+        private HashSet<string> hiddenRivals;
+        /// <summary>What <see cref="hiddenRivals"/> was read from; a change of the player's choice brings a new one.</summary>
+        private ConfigNode hiddenOf;
+
+        /// <param name="folder">The save's race directory, the one the session was opened with.</param>
+        internal RaceRuntime(RaceSession session, IRaceFolder folder)
         {
             Session = session;
+            this.folder = folder;
         }
+
+        /// <summary>
+        /// The rivals' flights this scene can draw; null before <see cref="SceneReady"/> and after
+        /// <see cref="SceneExit"/>. A store never changes, so whoever draws from it keeps the one it took.
+        /// </summary>
+        internal RivalStore Rivals { get; private set; }
+
+        /// <summary>
+        /// A scene that draws rivals begins: builds <see cref="Rivals"/> from what this PC keeps of them.
+        /// It reads local files only, never the shared folder, and writes nothing, so a Mission Rewatch
+        /// shows the rivals as they were known when it began. A rival the player hides is left out, so he
+        /// costs nothing; one shown again during the scene is back in the next.
+        /// </summary>
+        /// <param name="bodies">The install's bodies (<see cref="CoastBridgePlayback.LiveBodies"/>).</param>
+        internal void SceneReady(GameScenes scene, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            List<RivalStandingVerdict> rivals = RivalCache.ReadVerdicts(folder);
+            int hidden = rivals.RemoveAll(r => !IsRivalShown(r.PlayerId));
+            Rivals = RivalStore.Build(rivals, folder, bodies);
+            ParsekLog.Info(RivalFlightLoader.StoreLogTag, string.Format(CultureInfo.InvariantCulture,
+                "scene ready scene={0} flights={1} hiddenRivals={2}", scene, Rivals.Flights.Count, hidden));
+        }
+
+        /// <summary>What this PC keeps of every rival, read from the disk now: for the automation seam.</summary>
+        internal List<RivalStandingVerdict> ReadRivals()
+        {
+            return RivalCache.ReadVerdicts(folder);
+        }
+
+        /// <summary>The scene that asked for the rivals ends.</summary>
+        internal void SceneExit()
+        {
+            if (Rivals == null)
+                return;
+            ParsekLog.Verbose(RivalFlightLoader.StoreLogTag, string.Format(CultureInfo.InvariantCulture,
+                "scene exit, dropped flights={0}", Rivals.Flights.Count));
+            Rivals = null;
+        }
+
+        /// <summary>False for a rival this player has hidden in <c>local.cfg</c>.</summary>
+        internal bool IsRivalShown(string playerId)
+        {
+            ConfigNode show = Session.Local?.Show;
+            if (hiddenRivals == null || hiddenOf != show)
+                hiddenRivals = RaceManifestCodec.ReadHiddenRivals(hiddenOf = show);
+            return !hiddenRivals.Contains(playerId);
+        }
+
+        /// <summary>As the last run of the exchange worked it out, in this scene or an earlier one of this save.</summary>
+        internal RaceBoard Board => Session.Sync.Board;
 
         /// <summary>
         /// Reads the shared folder now, on the calling thread. For the automation seam only: a folder
@@ -81,6 +143,7 @@ namespace Parsek
             status.PlayersReason = folders.ListReason;
             status.Refused = folders.Refused;
             status.OtherRace = folders.OtherRace;
+            status.StillArriving = folders.StillArriving;
             // The seats by what lies in the folder alone, as every PC reads it.
             status.Seats = RaceSlots.RacePlayers(folders.Players, out status.Ignored);
             int own = status.Seats.FindIndex(p => p.PlayerId == Session.Link.PlayerId);
@@ -109,7 +172,8 @@ namespace Parsek
                 Session.Link.SiteSlot, record.HasShared);
         }
 
-        private string ReadFolderState(IRaceSharedFolder shared)
+        /// <summary>What <see cref="RaceStatus.Folder"/> says of a folder that has a usable location.</summary>
+        internal string ReadFolderState(IRaceSharedFolder shared)
         {
             byte[] bytes;
             ConfigNode node;

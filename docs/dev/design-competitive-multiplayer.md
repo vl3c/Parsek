@@ -666,9 +666,11 @@ RaceManifest (race.cfg, written once by the creator)
   ladderId: string          - which ladder table applies ("standard-1")
   dateUnit: string          - how game dates are compared; always SECOND in this
                               format (6.6)
-  calendar: string          - KERBIN or EARTH: how long a displayed day is, the same
+  calendar: string          - KERBIN, EARTH, or a planet pack's lengths of a minute, an
+                              hour, a day and a year in seconds ("60 3600 36000
+                              15768000"): how long a displayed day is, the same
                               for every player (6.6); display only, it never affects
-                              scoring; taken from the creator's own calendar setting
+                              scoring; taken from the creator's own calendar
                               at creation (owner, 2026-11-15)
   alternateSites: bool      - the stock alternate launch sites are in use (7.3);
                               false unless the creator turns it on
@@ -677,7 +679,8 @@ RaceManifest (race.cfg, written once by the creator)
   siteTableId: string       - which site table applies ("kerbin-equator-1", 7.3)
   contentTableId: string    - which race content table applies ("race-content-1",
                               7.2): the stock tree and the parts with their values,
-                              shipped with the mod, frozen per game
+                              shipped with the mod, frozen per game. Absent in a race
+                              made by a build that ships no table: compared with none
   PART_SETS { SET ... }     - the part sets the creator ticked: any of
                               making-history, breaking-ground, restock-plus; the
                               dialog starts with the ones the creator has
@@ -700,11 +703,13 @@ RaceContentTable (shipped with the mod, named by contentTableId; never in the fo
                             - every node of the stock tech tree: id, science cost,
                               the any-or-all flag, the hidden-when-empty flag
                               (stock's own key names) and the ids it needs first
-  PART { name set node entryCost VALUES VARIANT ... }
+  PART { name set VERSION { sources node entryCost VALUES MODULES VARIANT ... } ... }
                             - every part of the base game, Making History, Breaking
                               Ground and ReStock+: runtime dot-form name, its set,
-                              its node, its entry cost and the fingerprint of its
-                              gameplay values, one per variant that changes them
+                              and one version per install it differs in (stock, with
+                              ReStock, with ReStock+): its node, its entry cost, the
+                              fingerprint of its gameplay values, its modules, and
+                              one fingerprint per variant that changes values
   UPGRADE { name node entryCost }
                             - every stock part upgrade (`PARTUPGRADE`) a part names
   EXPERIMENT { id baseValue scienceCap dataScale }
@@ -819,9 +824,12 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               text, from when (ut) and until when (pickupUT, empty
                               while it stands; 7.7)
   NAMES { }                                  - mission and vessel names
-  DISCLOSURE { modDigest, MOD ..., difficultyDigest, DIFFICULTY { }, testTooling,
+  DISCLOSURE { MOD_LIST { MOD id version ... }, DIFFICULTY { }, testTooling,
                DEBUG_COMPLETION ..., SAVE_MARK ..., contentDiffers }
-                            - DIFFICULTY: the save's current values of the same
+                            - MOD_LIST and DIFFICULTY are written as in race.cfg and
+                              compared with it value by value, so neither needs a
+                              digest here (2026-12-23); DIFFICULTY: the save's
+                              current values of the same
                               ordered list of stock settings, so the window can name
                               which settings differ from the manifest's (7.12);
                               testTooling: Parsek's test tooling ran in this save
@@ -879,11 +887,12 @@ RaceLocal (saves/<save>/Parsek/Race/local.cfg; this machine only, not in the sav
                               so that a change made while the game was closed is
                               still announced, once (7.8)
   END_SHOWN { end winners } - the final result the player was told (7.10)
-  SHOW { RIVAL playerId bool ... } - the show-ghosts toggles
+  SHOW { RIVAL { playerId show } ... } - the show-ghosts toggles; no row means shown
   Beside it: Race/race.cfg and Race/own/player.cfg, copies of the race file and of
   this player's join record. Settings rebuilds the shared files from them (7.2).
   When local.cfg is lost, the name and look are read back from the newest standing of
-  the own mirror, else from the join record.
+  the own mirror, else from the join record: the save's copy, or, once the player has set
+  the folder again, the one there. The keys may be absent until then.
 
 RivalCache (local files under saves/<save>/Parsek/Race/rivals/<playerId>/, not named
             by the save, never exported; rebuilt from the folder if deleted)
@@ -1180,12 +1189,13 @@ What exact seconds cost, accepted knowingly by the owner:
   first by flying one second earlier. Groups that dislike this switch on the "no retakes"
   house rule (7.11).
 
-`calendar` fixes how long a displayed day is (a Kerbin day of 6 hours or an Earth day of 24),
-because the stock setting is per player and the board must read the same for everyone. It is
+`calendar` fixes how long a displayed day is (a Kerbin day of 6 hours, an Earth day of 24, or
+the day of the creator's planet pack, whose lengths travel in the file, so that a player without the
+pack reads the same days), because the stock setting is per player and the board must read the same for everyone. It is
 for display only and never affects scoring. The race takes it from the creator's own
 calendar setting when the race is created, and the setup dialog shows it; it has no field of
 its own (owner, 2026-11-15). The window shows dates in that calendar. Days are counted from
-day 1 at game time 0, with no year, in both calendars ("day 30"), with the time of day to
+day 1 at game time 0, with no year, in every calendar ("day 30"), with the time of day to
 the second where two dates would otherwise read alike (7.13). The window formats them
 itself: Parsek's own time formatter and stock `KSPUtil.PrintDateCompact` follow the player's
 own calendar setting.
@@ -1286,14 +1296,17 @@ must know stands on the page.
   an installed one the creator unticks says "installed, will not score", because the choice is
   final;
 - "allow play without scoring" (below), ticked by default (owner, 2026-11-15): whether a
-  game whose tech tree or counted parts differ from the race content table may still play,
-  without scoring;
+  game whose tech tree, counted parts, physics settings or planets differ from the race content
+  table may still play, without scoring;
 - an optional end date: a real-world date and time; without one the race never ends (7.10). It
   is typed in the creator's local time, stored in UTC, and shown to each player in their own
   local time;
 - house rules: "no retakes" (7.11), off unless the creator turns it on;
-- their own display name and look;
-- the race's calendar: the creator's own stock calendar setting (Kerbin or Earth days),
+- their own display name, and their look: "your color and suit", a row of four pictures of the
+  suits, each with its player color and name, and the player clicks one (owner, 2026-12-22). The
+  pictures are the ones stock's crew list shows. The vintage and the future suit's come with their
+  expansion; without it the color fills the picture's place and the suit can be picked all the same;
+- the race's calendar: the creator's own (Kerbin or Earth days, or a planet pack's),
   shown in the dialog and written into the manifest, with no field of its own; it only sets
   how dates are displayed (6.6).
 
@@ -1324,8 +1337,8 @@ ordinary save with no race.
 then shows the race name,
 mode, end date and house rules, and who has joined with which look. The player enters a
 display name (a name already used in the race is refused, so messages and the board never
-show two players alike), picks one of the free looks (taken ones are greyed), and sees the
-site they will get. Joining creates the player's id; it is stored in the new save. Join
+show two players alike), picks their color and suit from the same four pictures as on Create (a taken one is greyed and says
+who has it; owner, 2026-12-22), and sees the site they will get. Joining creates the player's id; it is stored in the new save. Join
 creates their save from the manifest with the race mark written
 in before the start (as for Create), then writes their `player.cfg`, and starts the game at their
 home site, all or nothing as for Create. A joiner who finds
@@ -1345,65 +1358,96 @@ nodes, so there's no cheating". It holds:
   or all of them are needed, whether it hides while empty, and the node of each part and of
   each stock part upgrade;
 - every part of the base game, Making History, Breaking Ground and ReStock+: its runtime name
-  (dots, not underscores), its set, its node, its entry cost and a fingerprint of its
-  gameplay values (below). The base set also holds the kerbal EVA parts in every suit, the
+  (dots, not underscores), its set, and for each version of it a player may have (stock's,
+  ReStock's, ReStock+'s) its node, its entry cost and a fingerprint of its gameplay values (below). The base set also holds the kerbal EVA parts in every suit, the
   flag and the stock asteroid and comet parts;
+- every stock resource's density, unit cost, specific heat, and how it flows and is pumped, because
+  they are part of every tank and engine without standing in one;
 - the science value of every experiment (base value, cap, data scale) and each body's
-  science multipliers, because they set how fast science buys the tree (13.B).
+  science multipliers, because they set how fast science buys the tree (13.B);
+- KSP's own physics settings that decide how a craft flies (43 numbers and 23 curves: drag, lift, heat,
+  what breaks, the crew's mass) and nine numbers of every planet and moon (size, gravity, rotation, air,
+  orbit), because they change every flight and stand in no part. Two values count as the same within
+  0.1 percent. The list, and what is left out, is in plan R1-19.
 
-A dev tool generates the table on the owner's PC from a clean 1.12.5 install with both expansions,
-ReStock and ReStock+ and no mod that changes the tech tree (so the stock tree loads), reading the
-part configs as ModuleManager left them and the tree at the main menu. The manifest names the table
+A dev tool generates the table on the owner's PC from three clean 1.12.5 installs with both
+expansions and no mod that changes the tech tree (so the stock tree loads): without ReStock, with
+ReStock, and with ReStock and ReStock+. It reads the part configs as ModuleManager left them and the
+tree at the main menu. The manifest names the table
 (`contentTableId`), so a table is frozen once a game uses it: a newer build adds a new id and keeps
 every older one, and a Parsek update never changes what counts in a game that exists. A build that
 does not know a game's table refuses the join, like an unknown ladder (`content-table-unknown`).
 
 **Gameplay values.** The fingerprint covers a fixed list of the values that change how a
-part flies: mass, cost, crew capacity, resource capacities, engine thrust and Isp curves,
-reaction wheel torque, antenna power, generator and converter rates, heat limits, crash
-tolerance, the fields drag is computed from, and the list of its modules by type. Cosmetic
-fields (model, textures, effects, sounds, a variant that only changes looks) are never part
-of it, so a visual mod such as Waterfall does not change it. ReStock does more than visuals (spike S6,
-2026-12-22): cost, mass and thrust stay, but it moves the attach points of four stock parts by 4 to
-16 cm, lets 11 engines be mounted on the side of a part, and gives a few parts a node or a module.
-Whether players in one race may mix ReStock and stock is open (Q-27, 13.C). A variant that changes
-gameplay values (a ReStock+ tank switch) has a fingerprint of its own, and a flight is judged
-by the variant it flew. A rescaled part reads as changed values. A module another mod adds to
-a counted part (an autopilot module, a plume module) is not part of it; the mod list shows it
-(7.12, 7.15).
+part flies: mass, cost, crew capacity, resource capacities, heat limits and how heat is held and given off, crash
+tolerance and joint strength, whether fuel flows through, the fields drag and lift are computed from; of its
+modules engine thrust, flow and Isp curves, propellants with their
+ratios and how they are drawn (in each engine mode), gimbal range and speed, reaction wheel torque, the
+lift and drag of wings, control surfaces and parachutes, heat shield values, decoupler force, antenna
+power and how antennas combine, generator, converter, drill and solar panel rates, the electricity a part
+uses, air intakes, radiators, robot and wheel motors, crew needs of a command module, how much science an
+experiment sends home; the same values in a
+module's upgrades, because an unlocked upgrade sets them in play; and the list of its modules by
+type. What stays unread is listed with its reason in plan R1-19. Cosmetic fields (model, textures, effects,
+sounds, a variant that only changes looks) and modules that only draw are never part of it, so a
+visual mod such as Waterfall does not change it. Attach points are not on the list either.
+
+ReStock does more than visuals (spike S6, 2026-12-22): cost, mass and thrust stay, but it moves the
+attach points of four stock parts by 4 to 16 cm, lets 11 engines be mounted on the side of a part, and
+gives a few parts a node or a module. ReStock+ also changes the cost and fuel of one stock tank, halves
+the gimbal range of one stock engine and adds a decoupler to the escape tower. **Both versions count**
+(owner, 2026-12-22, Q-27): anyone joins, with or without ReStock; the table keeps every known
+version of a part, tagged with the install it comes from, each scores like stock's own, and the
+differences in attachment are accepted.
+
+A part is a known version when all its listed values are that version's; a mix of two versions is
+changed values. A module the version has and the part lacks is a change too, since the part no longer
+does what it does for everyone else. So is one more module of a kind the part already has: a second
+gimbal turns the engine further (the one ReStock gives an engine is in ReStock's version). A module of
+a kind the part does not have at all is not a change (an autopilot module, a plume module): it is
+named, and the mod list shows the mod (7.12, 7.15). A variant that changes gameplay values
+(a ReStock+ tank switch) has a fingerprint of its own, and a flight is judged by the variant it flew. A
+rescaled part reads as changed values. A resource with other values than the table's (a lighter
+fuel), or one that is missing, makes every part that holds or uses it "changed", because each such tank
+and engine is another one; a resource a mod adds is no difference.
 
 **One tree for everyone** (owner, 2026-11-15). In Science and Career every player scores under
 one tech tree. In the first build it is always the stock tree of the content table: "for the
 first implementation lets go with the stock tree, but later we can add support for other
 trees". A tree the creator defines, captured at creation as everyone's reference, is later
-(14). Sandbox has no tree, so only the parts are checked there (13.B). At Create, at every
+(14). Sandbox has no tree, so none is compared there; everything else is (13.B). At Create, at every
 join and at every load of a race save, before its first scene (the same check point as a
-modified Kerbin, 7.3), Parsek compares the game's loaded tree, and the gameplay values of its
-counted parts (the base set and the ticked sets), with the table. Not a difference: an extra
+modified Kerbin, 7.3), Parsek compares the game's loaded tree, the gameplay values of its
+counted parts (the base set and the ticked sets), the resources, the physics settings and the planets
+with the table. The physics settings and the planets are read as they are at that moment, because
+stock's debug menu can move them while the game runs. Not a difference: an extra
 node that holds no counted part and no upgrade of one and that no node of the table needs (a
-mod's extra branch), and a counted part this install lacks (13.B). What a difference does is
-the creator's setting "Allow play without scoring" (owner, 2026-11-15: "we should have an
-option 'allow play without scoring'"):
+mod's extra branch), a counted part this install lacks (13.B), and a planet the table does not
+have. What a difference does is the creator's setting "Allow play without scoring" (owner,
+2026-11-15: "we should have an option 'allow play without scoring'"):
 
 - **Off:** no race is created from the game, the game does not join, and the race save does not
   load. One message names what differs, the first three differences and a count ("Stayputnik unlocks
   in Basic Science here, in Start in the race's tree; 4 more differences"); the save is untouched,
-  and the player fixes their mods and plays on.
+  and the player fixes their mods and plays on. A check that found no difference but could not read
+  everything refuses a create or a join only: a save the player has loads after the warning below, which
+  then says that the game could not be compared.
 - **On**, the default (owner, 2026-11-15): nothing is blocked ("without scoring, i think everyone
   can use whatever they want, right?"). Before the create, the join or the load one warning says
   what differs, and that from now on this game's flights do not score while it differs and a tech
   node bought meanwhile stops the save scoring for good; Continue or Cancel, and Cancel leaves the
   save untouched. While the tree differs, every flight the game records carries a mark like a tool's
-  (7.12), so none scores. A flight carrying a counted part with changed values scores 0, like a
+  (7.12), so none scores; so it is while the physics settings or a planet differ, but research bought
+  then is stock research and marks no save. A flight carrying a counted part with changed values scores 0, like a
   flight with an uncounted part (7.12). A tech node bought while the tree differs marks the save
   from that game date on, for good, even if the mod is removed later, because the research stays
   bought (the dated save mark of 7.12; dates before it keep their scores). The Space Race window
   shows the player as "not scoring", with the reason in the hover (7.13).
 
 In both states a part outside the ticked sets may always be installed and flown, and its
-flights score 0 by what flew (7.12). The setting governs only the tree and the changed values
-of counted parts. In the first build no launch, research or other stock button is blocked in
-either state: Off refuses only the create, the join and the load.
+flights score 0 by what flew (7.12). The setting governs only the tree, the changed values
+of counted parts, the physics settings and the planets. In the first build no launch, research or
+other stock button is blocked in either state: Off refuses only the create, the join and the load.
 
 **Joining later** (owner ruling 2026-11-14). A race always has four seats and there is no
 player count to set. Join works at any time while a seat is free: an hour after the race was
@@ -1452,8 +1496,8 @@ Refusals, each with its exact reason: the folder is missing or not writable; the
 race (Join) or already has one (Create); the race is full; the race's `raceFormat` is newer
 than the build; the display name is taken; the race uses the shared launch sites and this
 install lacks the expansion they need (7.3); Kerbin is modified (edge case 24); the tech
-tree or a counted part's values differ from the race content table and the race does not
-allow play without scoring (above; edge case 32); the build does not know the race's ladder
+tree, a counted part's values, the physics settings or a planet differ from the race content
+table and the race does not allow play without scoring (above; edge case 32); the build does not know the race's ladder
 or content table.
 
 **Who may join.** Anyone who can write to the shared folder can take a free seat. Sharing the
@@ -1492,6 +1536,8 @@ any time; the new one is validated before it is accepted:
 
 - It holds this race (same race id): accepted. This is the normal case, a folder that was
   moved, renamed or mounted under another drive letter.
+- It holds this player's own subfolder and no race file: accepted, and Parsek puts the race file
+  back from its local copy.
 - It is empty: accepted after a confirmation, as "move the race here". Parsek writes the
   race file and the player's own subfolder there from its local copies. The other players
   point their games at the new folder the same way, and each brings their own files. The
@@ -1523,14 +1569,18 @@ uses. A move places the KSC by its own origin point, which spike S4a measured, s
 sites' offsets in the table are taken from that measured origin.
 
 The ideal longitudes are where the sites would be if spacing were exact. The terrain survey
-of 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`, task S1) measured what
-is there:
+of 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`, task S1) and the fine
+scan of 2026-12-23 (spike S1b, 42 m between samples) measured what is there. The last column is how
+far the ground jumps at the edge of the levelled patch, at the 95th percentile; the stock KSC's own is
+251 m:
 
-| Site | Ideal point | Nearest usable ground | Its natural height |
-|------|-------------|-----------------------|--------------------|
-| 1 | 105.36 E: dry, rough upland | 106.7 E, 1.3 degrees away | about 135 m |
-| 2 | 15.36 E: open sea | 18.8 E, 3.4 degrees away (a plateau) | about 520 m |
-| 3 | 164.64 W: dry, rough highlands | 162.3 W, 2.3 degrees away | about 675 m |
+| Site | Ideal point | Its place | Its natural height | Step at the edge |
+|------|-------------|-----------|--------------------|------------------|
+| 1 | 105.36 E: dry, rough upland | 106.7 E, 1.3 degrees away | 135 m | 305 m |
+| 2 | 15.36 E: open sea | 18.8 E, 3.4 degrees away (a plateau) | 520 m | 520 m (the plateau ends at the sea) |
+| 3 | 164.64 W: dry, rough highlands | 166.56 W, 1.9 degrees away | 716 m | 157 m |
+
+Site 3 stood at 162.3 W until the scan, beside a mountain side: a step of 785 m.
 
 So every site can stand within 3.4 degrees of its ideal point, which keeps the sites opposite
 for every practical purpose (3.4 degrees is 36 km on the ground and about three and a half
@@ -1553,10 +1603,9 @@ footprint; the same latitude as the KSC, so every player launches into the same 
 with the same rotation speed; room for the full footprint at the KSC's orientation (pad to
 the east); and the same terrain patch data in every game. The survey alone cannot give the
 exact spots: its fine grid does not cover them all, its fine step is about 262 m, and none of
-its rows lies on the KSC's latitude (-0.074). Spike S1b scans that row at about 40 m around
-each spot and checks that the whole footprint is dry. Spike S4b has already stood the space center
-on all three spots at the KSC's latitude (2026-12-22): the 3 x 3 km under the buildings is dry and
-within 30, 15 and 2 m of the level the buildings stand at.
+its rows lies on the KSC's latitude (-0.074). Spike S1b's scan read that row at about 40 m around
+each spot and picked the places above: the whole footprint is dry at each. The space center has stood
+at all three spots at the KSC's latitude (spike S4b, 2026-12-22; site 3 then still at 162.3 W).
 
 **Slot assignment.** A human player takes the first free slot in the order 0, 1, 2, 3: two
 players are opposite each
@@ -1669,23 +1718,21 @@ in every game.
 pad (a circle around the pad's spawn point) and the runway (the whole strip, not only its
 threshold), and for each stock alternate site its pad or airstrip, each with a margin.
 Proposed sizes: 100 m around a pad; the strip's own length and width plus 50 m around a
-runway. The exact numbers come with the sites' final coordinates (spike S1b). Because they are in
+runway. Because they are in
 the site table, every game agrees on them. (The table built first, 2026-12-22, holds the four sites'
 areas only; the task that keeps launch areas clear, R3W-12, decides how the stock alternate sites'
 areas join it.) They are the exclusion areas of section 7.7.
 
 **Equal science at every site.** The KSC area and its buildings are science locations of
 their own (the KSC biome and the building mini-biomes), worth real science in the first hours
-of a Science or Career race. Every player must find the same ones at their home site. Stock
-names the place a landed vessel stands at from tags on the colliders and triggers of the KSC
-(the pad, the runway, the grounds and each building), and the experiment biome reads that
-name before it reads Kerbin's biome map. So the KSC area, like the building mini-biomes, is
-most likely named by those tags and moves with the working space center; the terrain
-survey's read of the biome map finds no KSC biome at the KSC's longitudes. Spike S2 settles
-it at a moved site. If the KSC names follow the move, nothing more is needed; if part of the
-KSC area does come from the biome map, a biome override in a radius around each player's
-home site gives it there. Until S2 has run, treat this as the main fairness risk of Science
-and Career races.
+of a Science or Career race. **For the player: your own space center gives the same science
+wherever it stands.** Stock names the place a landed vessel stands at from tags on the colliders
+and triggers of the KSC (the pad, the runway, the grounds and each building), and an experiment on
+the ground reads that name before it reads Kerbin's biome map. The tags are part of the space center
+and move with it. Flown at sites 1, 2 and 3 on 2026-12-23 (spike S2): a craft on the home pad is at
+`LaunchPad`, on the grounds at `KSC`. So no biome override is built. Low flight over a site reads the
+biome of the land around it, at the stock KSC too. A scenery copy has no tags, so it gives the biome
+of its ground and nothing else.
 
 **What is not equal, said plainly.** The sites share a latitude, so every player launches
 into the same inclination with the same rotation speed, and interplanetary windows are the
@@ -1709,31 +1756,38 @@ single-player save can share one session of the game. Moving it while a Space Ce
 does not work (the camera stays behind), so Parsek never does. No recovery and no career needs
 converting.
 
-What holds the stock position and must follow the move: the stock space center object caches its latitude, longitude and surface
-normal once at start, and every stock reader of that cache (recovery value, survey
-contracts, the warp to the next morning, the distance records, random surface points,
-music) reads it through that one object, so one refresh serves them all; the KSC city,
-moved along the equator, turns about its own up axis by the longitude change unless its
-final angle is corrected; both kinds of stock spawn point cache their position, each launch
-site's and each space center facility's (stock refreshes the second only on a facility
-level change); the CommNet home station caches its position when the network starts; the Space Center
-camera keeps the height it has above the stock KSC, 55 to 490 m too high at the other sites, so
-Parsek lowers it by the difference in every Space Center scene; the launch points exist only once the
-new scene is up, so the caches are read again then;
-Parsek holds the stock pad and runway coordinates as four constants and caches the circles
-of the other stock launch sites for the life of the process once a read is complete, with no
-reset (prerefactor P1). That cache needs nothing when the space center moves: stock keeps the
-KSC's own pad and runway in a list of their own, which the cache does not read (decompiled,
-2026-12-22). (The two single-player defects of the launch-area rule, a longitude wound past the
-date line and a partial read of the stock sites kept until the game restarts, are already
-fixed in base Parsek.) Last, the flattening patches: each is a copy of the stock KSC's own patch, and
-adding or removing them takes one restart of the terrain (about 1.3 seconds, inside the load). Site
-0's stock patch stays where it is in every game, and every race save, whatever its home site, adds
-the patches of sites 1 to 3.
+What a move changes, at the scene request except where it says otherwise (as built, R2-03 to R2-07 and R2-16):
 
-**What does not match yet.** The buildings' grass plates are pale and stand out against the darker
-grass of the other sites, most at site 1; recolouring them is a later polish step. The map and the
-Tracking Station go on showing the stock KSC painted into Kerbin's surface.
+- *The space center object*, by the three numbers stock places it from (radial, height, final angle).
+  Stock places it from them again whenever it starts Kerbin's terrain, so the next scene builds around
+  the new place. The final angle takes off the turn the city would make about its own up axis.
+- *What stock remembers of the place*: the space center's latitude, longitude and surface normal, which
+  every stock reader takes through that one object (recovery value, survey contracts, the warp to the next
+  morning, the distance records, random surface points, music); the launch points; the space center's
+  ground stations. Each is turned by the site's shift in longitude, the launch points and stations are raised by
+  its height above the stock KSC's ground, and all are taken back the same way. None is read from the objects again: a launch point has no object while a scene
+  changes, and in a flight near another planet the objects' positions are rounded to hundreds of metres.
+- *Parts stock holds outside the space center object.* While a Space Center is open stock takes the
+  carrier of its camera out and puts it back at the scene request. A race save's sites are set up just
+  before that, so such parts are put back first; else a load from one Space Center straight into a race
+  leaves the camera 120 m low.
+- *The Space Center camera* keeps the height it has above the stock KSC, 55 to 490 m too high at the
+  other sites. Parsek lowers it in every Space Center scene and places it at once, because the camera
+  does not move by itself while a dialog is open.
+- *The ground*: each of sites 1 to 3 is a copy of the patch that flattens the stock KSC, with another
+  place, angle and height. Site 0's stock patch stays where it is in every game, and every race save,
+  whatever its home site, has all three copies. No terrain restart is needed: stock starts the terrain
+  and reads its list of patches at every Space Center and every flight. Stock's patch also answers height
+  queries on the far side of the planet, where another site stands, so a copy refuses those.
+- *The scenery copies*, built last. A copy is drawn only from as near as stock draws the real space
+  center; from orbit it would else show through the planet.
+- *The grass plates* under the buildings are part of their models and coloured for the stock KSC's
+  ground. The other sites' ground is darker, so each site's row in the table has a factor for the
+  plates' colour, laid over the space center and its copies without changing a stock material. A building that stock loads
+  or upgrades later gets it at that moment.
+
+Parsek's own readers of the place (single player's 50 m circles and the ghost hidden inside them) take it
+from the live object, so they follow it; Parsek holds no second home position (R2-05). The map and the Tracking Station go on showing the stock KSC painted into Kerbin's surface.
 
 The whole set is applied or undone at the scene load request, before the next scene is built. The
 one scene request handler, `ParsekRaceBoot.OnSceneRequest`, calls `RaceSites.Reconcile` on every
@@ -1804,7 +1858,9 @@ kerbals. A look is therefore always available and always distinct, with or witho
   `KerbalEVA.SetDefaultTextures`).
 - Inside the cockpit and on the crew portraits stock shows no such color:
   `Kerbal.SetupKerbalModel` gives every kerbal the plain texture of its suit model (decompiled,
-  KSP 1.12.5), so there a replacement suit shows white for now (todo MP-OWN-CREW-SUITS).
+  KSP 1.12.5), so there a replacement suit shows white for now (todo MP-OWN-CREW-SUITS). Stock's own
+  expansion suits differ there too: seen on 2026-12-23, the vintage kerbal has orange sleeves inside and
+  the future one a white-gray suit.
 
 **Applying the look.**
 
@@ -1825,7 +1881,7 @@ kerbals. A look is therefore always available and always distinct, with or witho
   dialog both show, so one block covers every place (found by decompile; the task that
   blocks the picker, plan, looks phase, re-checks it). The block is a stock-control
   annotation under the standing exception: the suit buttons' own disabled state, with the
-  reason "Race suits are locked to your race look" on those same controls, and a click-block
+  reason "Set by your race look" on those same controls, and a click-block
   on the suit choice that reads the same predicate, so a click that reaches it anyway changes
   nothing.
   In a single-player save the picker is untouched.
@@ -2032,6 +2088,9 @@ Rival ghosts play at the game dates they were recorded, against the local player
   player's game (owner, 2026-11-15; 6.4). They never loop: a rival flight plays once, at its date.
   They can be targeted for navigation, like the player's own ghosts, for example to fly alongside
   one or measure a distance (owner, 2026-11-15).
+- **Two short blanks.** Where one recorded piece of a rival's flight ends and the next begins, and
+  when a rival's kerbal leaves a seat, the next ghost appears a moment late, because it is built
+  only then. The player's own ghosts are handed over there without a gap.
 - **Leftovers.** After a flight ends, what it left stays visible from that game date on: a
   vessel left in orbit stays on its orbit with an orbit line and a map icon in the rival's
   color; a vessel left on a surface stays where it stood. A recovered or destroyed vessel
@@ -2086,15 +2145,15 @@ Rival ghosts play at the game dates they were recorded, against the local player
   on.
 
   This extends a rule single player already has: a flight that ends parked on the KSC pad or
-  runway threshold, or on a stock alternate site, is retired and never becomes a real vessel
+  runway start spot, or on a stock alternate site, is retired and never becomes a real vessel
   (`SpawnCollisionDetector.DecideLaunchSiteEndOfFlightRetirement`, 50 m circles: the KSC
-  pad and the runway's west threshold are constants there, the other launch sites come from
+  pad and the runway's start spot come from `LiveHomeSpaceCenter`, the other launch sites from
   `LaunchSiteExclusionZones`). The race rule is wider (whole runways, all four sites, flags) and applies
   to what is SHOWN. Both use one pure shape test over plain coordinates (a
   circle or a strip, longitude wrapped), each with its own areas: single player keeps its
   50 m circles, the race passes the site table (prerefactor P1). In a race save the
-  single-player circles must follow the moved home site (measured by S4b: until they do, they stay
-  918 to 1871 km away at the stock pad).
+  single-player circles follow the moved home site, because they are read from the live space center
+  (R2-05, flown at sites 1, 2 and 3 on 2026-12-23).
 
   While a rival's flight is being replayed its ghost is shown wherever it is, launch areas
   included: a launch has to start on a pad, and a ghost cannot block anything. The first
@@ -2166,10 +2225,12 @@ is shown as "unverified" and scores nothing. Notes from the review:
   fall inside the flight.
 - A few Kerbin firsts are rows the ledger holds without naming a flight. For those the
   exporter names the flight whose range covers the date; if there is none the entry stays
-  unverified (edge case 12).
+  unverified (edge case 12). Once shared with one flight, such a date keeps that flight whatever is
+  flown later, so that it never reads as a new date under "no retakes" (7.11).
 - A milestone reached while the save was played without Parsek is taken over into the ledger
   when Parsek is back, but nobody recorded the flight. It stays unverified, 0 points, also when
-  some other flight happens to cover the date (edge case 12).
+  some other flight happens to cover the date (edge case 12). So does one reached in a flight that
+  was then discarded: KSP paid it and the ledger keeps it, but the flight that could show it is gone.
 - A Re-Fly never replaces the flight whose date the ledger credits (7.5). One that replaces
   a flight holding only a later repeat removes that repeat, and the earlier date stays: a
   Re-Fly tombstones only eligible rows of the superseded subtree, and never a row that
@@ -2236,7 +2297,7 @@ sees every date before flying anything; that is the ruling's intent, and the hou
 
 **Messages.** When a sync changes the holder of a milestone the local player held or now
 holds, one on-screen message says so ("Bogdan took Mun Landing: day 30 beats your day 42",
-"Mun Landing is yours again"). A sync that brings many changes sends one summary message; the
+"Mun Landing is yours now: day 42"). A sync that brings many changes sends one summary message; the
 window has the detail. These are events that changed something, which is what a screen message
 is for. Messages name a player in words; names are unique within a race (7.2), so a name
 cannot be confused with another player's. When both dates fall on one game day, the message
@@ -2391,13 +2452,13 @@ for good (6.3), so the rule is computed from the local copy even when the folder
 Each standing carries facts that are shown next to the player's name in the Space Race window
 when they differ from the race's:
 
-- **Mods:** a digest of the mod list, with the list.
+- **Mods:** the list of loaded plugins with their versions.
 - **Difficulty:** a player may change their own difficulty settings mid-game, and nothing is
   blocked (owner, 2026-11-15), apart from the options a race holds: stock's "allow other launch
-  sites" (7.3) and the progression settings below. The standing carries a digest of the save's
-  difficulty settings and the settings themselves (`DIFFICULTY` in `DISCLOSURE`, 6.1); the digest
-  differs from the manifest's when the player changed them in game, and the mark next to the
-  player's name names which settings changed. "The difficulty settings" are an explicit, ordered
+  sites" (7.3) and the progression settings below. The standing carries the save's difficulty
+  settings (`DIFFICULTY` in `DISCLOSURE`, 6.1). A `!` stands before the player's name in the window
+  when a value is not the manifest's or a mod is not in its list in that version, and the name's
+  hover names the settings and the mods; what does not fit is a count. "The difficulty settings" are an explicit, ordered
   list of STOCK difficulty settings only, named field by field, every one a gameplay setting of the
   stock difficulty panel: the eleven fields of stock's difficulty block
   (`GameParameters.DifficultyParams`); three switches of `GameParameters.FlightParams` that the
@@ -2421,9 +2482,11 @@ when they differ from the race's:
   `ResourceAbundance`), the two part upgrade switches of `AdvancedParams` (`PartUpgradesInSandbox`,
   `PartUpgradesInCareer`) and its two kerbal experience settings (`EnableKerbalExperience`,
   `ImmediateLevelUp`). They are held the way "allow other launch sites" is (7.3): set back to the
-  race's values at every load and whenever the stock difficulty window applies, greyed in that
-  window with the reason (the stock-control annotation exception), and, if a toggle cannot be
-  reached after the window is built, set back with one screen message that says why. The other
+  race's values at every load and when the stock difficulty window closes, greyed in that window
+  with the reason (the stock-control annotation exception), and, if one is found changed when the
+  window closes, set back with one screen message that says why. Three of the nine (the entry
+  purchase bypass, resource abundance, kerbal experience) have a control in stock's new game window
+  only, so there is nothing to grey for them in a running game. The other
   thirty-four stay free and are shown by the mark, apart from "allow other launch sites", which is
   held the same way in a race created without the shared launch sites (7.3). The starting funds,
   science and reputation act only when a save is created, so they need no lock.
@@ -2474,7 +2537,9 @@ when they differ from the race's:
     these actions a mod can observe is spike S9's, as for the rest of the list;
   - a tech tree that differs from the race content table, in a race that allows play
     without scoring (7.2): every recording made while it differs carries it like a tool
-    used from the recording's start.
+    used from the recording's start;
+  - physics settings, or a planet, that differ from the table (7.2): the same, each named by itself. No
+    save mark comes of them.
   Not on the list, because they change nothing a rival could not also do: part clipping,
   non-strict part attachment, and the biome overlay.
   A flight flown with a listed tool **does not score** (owner ruling 2026-11-14): its
@@ -2617,9 +2682,8 @@ window. **It must look like stock KSP**, as every multiplayer screen does (owner
 stock's own UI skin: same background, borders, buttons and text colors. A stock popup window would
 not do for a table: it would hold hundreds of text objects, jump back to the top at every sync, and
 carry no hover text, and here the hover says why a date scores or not. Spike S6 proved the copy
-(2026-12-22: under 10 ms and 0.2 MB, made once at the first use); one piece, the on/off switch, still
-needs work. If a piece does not come out right, the window uses the older stock skin Parsek's windows
-have today, for that piece. It follows KSP's UI
+(2026-12-22: under 10 ms and 0.2 MB, made at the window's first use in a scene). If a piece is missing,
+the whole window uses the older stock skin instead, never half of each. It follows KSP's UI
 scale like every Parsek window; the board itself is new drawing (the existing log-table window has
 four fixed text columns and cannot draw a column per player). Like every Parsek window it exists in
 the Flight and Space Center scenes, the two scenes that host the Parsek UI, and not in the Tracking
@@ -2642,13 +2706,14 @@ Station (owner, 2026-11-15).
 - **Parts that do not count here:** the header says how many installed parts do not count
   in this game ("12 installed parts do not count"), and its hover names them (the first
   ten and a count), so a player can see them before building with them.
-- **Dates** read "day 31": days counted from day 1 with no year, in both calendars, with
+- **Dates** read "day 31": days counted from day 1 with no year, in every calendar, with
   the time of day to the second in the hover. Dates are compared to the second (6.6), so
   when two dates in one row fall on the same day, both cells show the time of day too
   ("day 31, 2:14:05"). The window formats them itself, because the existing date formatters
   follow the player's own calendar setting.
 - **A cell's hover** says at which game date that flight flies, which is where to rewind to
-  see it. Sending the Watch camera to the flight's ghost from the cell comes with the camera
+  see it: "It flies on day 30", "Rewind, or rewatch one of your flights from day 30, to see it" once
+  that day is past, and "Flying now: look for it on the map" while it flies. Sending the Watch camera to the flight's ghost from the cell comes with the camera
   groundwork for rival flights, not in the first build (7.7).
 - **View switch:** by ladder order, or chronological by game date (the "timeline" reading:
   what happened when, across all players).
@@ -2797,14 +2862,20 @@ with no flight behind it, a quietly replaced history. What it does not catch, sa
 edited so that everything agrees with itself, and help from tools outside the game. The part
 and progression rules have their own known limits, each a candidate for later hardening:
 
-- a module another mod adds to a counted part (an autopilot module, a plume module) is not
-  in the part's gameplay values; the mod list shows the mod (7.2, 7.12);
+- a module of a kind the part does not have at all, added by another mod (an autopilot module, a plume
+  module, but also a reaction wheel on a fuel tank), is not in the part's gameplay values; the mod list
+  shows the mod (7.2, 7.12). One more of a kind the part has is a change;
+- the drag shape of a part is not compared: KSP keeps it in a file it writes itself
+  (`PartDatabase.cfg`), different with ReStock's models, and a player can edit it there;
+- of a planet the terrain, the oceans and the shape of its air above sea level are not compared;
+- a slider of the debug menu's physics screen moved during a flight is seen at the next load only, until
+  the record of tools used covers it (7.12, spike S9);
+- a player with ReStock builds with slightly other attach points and a few more side-mounted engines
+  than one without; the owner accepted it (2026-12-22, 7.2);
 - a counted part's changed values are found by the writer's own game, against the shipped
   table; the payload does not carry them, so other games cannot check that finding;
 - facility costs and limits, contract packs and strategy mods are not in the race content
   table;
-- a planet pack that changes a ladder body other than Kerbin is not caught (only Kerbin is
-  checked, 7.3);
 - science earned by a flight that does not score still buys research in that player's game.
 
 Against all of those the answer is the same as at a table of friends: the board shows every
@@ -2995,8 +3066,8 @@ is the one place where what a machine remembers decides what it scores (principl
     content table. If the race allows play without scoring, the engine counts as changed:
     flights carrying it score 0, their hover says "changed values", and the launch warning
     names it. If the race does not allow it, my save does not load until I remove the mod
-    (7.2, 7.12). A mod that only adds a module to the engine (an autopilot) is not caught by
-    this; the mod list shows it (7.15).
+    (7.2, 7.12). A mod that only adds a module of a new kind to the engine (an autopilot) is not
+    caught by this; the mod list shows it (7.15).
 37. **I use the debug menu in the Space Center to add science.** Every milestone my game
     reaches from that date on does not score, on every flight; the board shows them marked
     (7.12).
@@ -3353,12 +3424,12 @@ running game.
 | Idea | Finding | Still to prove (spike) |
 |------|---------|------------------------|
 | Launch from another place | Stock has a launch-site mechanism: `LaunchSite` (public constructor) and `PSystemSetup.AddLaunchSite` (public); the stock alternate sites use it | Not needed for the home site if the working KSC is moved |
-| Move the working KSC | `SpaceCenter` reads its position from its transform at `Start` (private latitude, longitude, surface normal); the flatten patch is a `PQSMod_MapDecalTangent` with public position, radius and absolute offset; the KSC is a `PQSCity`. KSCSwitcher and Kopernicus move all three on 1.12. A race moves the space center object and leaves the stock patch at site 0, adding the patches of sites 1 to 3 (7.3). What also caches the old place: the city's longitude rotation, the facility spawn points (`PSystemSetup.SpaceCenterFacility.SpawnPoint`, refreshed only on a level change), every reader of the space center's cached position (survey contracts, morning warp, records, random surface points, music) and `CommNetHome` | PROVEN 2026-12-22 (S4a, S4b), at a scene request, at all three sites: launch points within 1.35 m, recovery in full, moving back exact to the bit. A move inside a loaded scene fails. Left for the tasks that build it: the shape of the ground point by point, a launch from the Space Center's own window |
-| The Space Center camera at the home site | `SpaceCenterCamera2` finds its start position by a named transform under Kerbin's surface (`pqsName`, `initialPositionTransformName`), which is part of the KSC object that moves; `altitudeInitial` is public. KSCSwitcher resets this camera after a move | PROVEN 2026-12-22 (S4b): 55, 363 and 488 m off as stock leaves it, at most 1.2 m after lowering it by the height difference. One reading of 55.5 m at site 1 after a runway recovery is not explained; the task that builds it looks again |
-| Exact KSC copies as scenery | Kerbal Konstructs clones the stock KSC buildings at run time as static objects | PROVEN 2026-12-22 (S5): the hierarchy cloned at the fully built level, from each facility's last `UpgradeLevel.facilityPrefab` rather than the live KSC (which shows the local levels and registers duplicate ids), stripped of facility, click and destruction behaviour before `Awake`, the colliders kept without the tags stock reads. Costs in 15.13. Left for the task that builds it: a crash that surely hits a copy, daylight pictures of every site |
+| Move the working KSC | `SpaceCenter` reads its position from its transform at `Start` (private latitude, longitude, surface normal); the flatten patch is a `PQSMod_MapDecalTangent` with public position, radius and absolute offset; the KSC is a `PQSCity`. KSCSwitcher and Kopernicus move all three on 1.12. A race moves the space center object and leaves the stock patch at site 0, adding the patches of sites 1 to 3 (7.3). What also caches the old place: the city's longitude rotation, the facility spawn points (`PSystemSetup.SpaceCenterFacility.SpawnPoint`, refreshed only on a level change), every reader of the space center's cached position (survey contracts, morning warp, records, random surface points, music) and `CommNetHome` | PROVEN 2026-12-22 (S4a, S4b), at a scene request, at all three sites: launch points within 1.35 m, recovery in full, moving back exact to the bit. A move inside a loaded scene fails. BUILT (R2-03 to R2-05) and flown at sites 1, 2 and 3 on 2026-12-23; 7.3 lists everything that follows the move |
+| The Space Center camera at the home site | `SpaceCenterCamera2` finds its start position by a named transform under Kerbin's surface (`pqsName`, `initialPositionTransformName`), which is part of the KSC object that moves; `altitudeInitial` is public. KSCSwitcher resets this camera after a move | PROVEN 2026-12-22 (S4b): 55, 363 and 488 m off as stock leaves it, at most 1.2 m after lowering it by the height difference. One reading of 55.5 m at site 1 after a runway recovery was the dialog after it, which holds the camera still; the built version places the camera at once |
+| Exact KSC copies as scenery | Kerbal Konstructs clones the stock KSC buildings at run time as static objects | PROVEN 2026-12-22 (S5): the hierarchy cloned at the fully built level, from each facility's last `UpgradeLevel.facilityPrefab` rather than the live KSC (which shows the local levels and registers duplicate ids), stripped of facility, click and destruction behaviour before `Awake`, the colliders kept without the tags stock reads. Costs in 15.13. BUILT (R2-06, R2-07) and flown on 2026-12-23: a craft stood on the pad of every copy |
 | Same terrain in every game | The patch is data on a PQS mod; the same patch data gives the same heights | PROVEN 2026-12-22 (S5): 150 heights are the same to the last bit in every process and on two installs; a second machine is a cross-check |
-| Dry land on the equator | MEASURED 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`): half the KSC latitude is dry, and there is dry ground within 3.4 degrees of each ideal point, at 135 m, about 520 m and about 675 m. The eastern quarter point itself is open sea. No fine survey grid covers the three spots (the fine step is about 262 m) and no survey row is at the KSC latitude (-0.074) | Site height is decided (natural height). Remaining: S1b scans the KSC latitude at about 40 m around the three spots for the exact coordinates and checks that the whole footprint is dry |
-| KSC science at every site | Building mini-biomes are tag-based (`MiniBiome`), so they should follow the buildings. Stock names the landed-at place from collider and trigger tags (`Part.SetLandedAt`), and the experiment biome reads that name first (`ScienceUtil.GetExperimentBiome`), so the KSC area is probably named by tags too; the survey's biome read finds no KSC biome at the KSC's longitudes | S2: prove both at a moved site; a biome override is designed only if S2 shows the KSC area is read from the biome map; prove the scenery copies give none |
+| Dry land on the equator | MEASURED 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`): half the KSC latitude is dry, and there is dry ground within 3.4 degrees of each ideal point, at 135 m, about 520 m and about 675 m. The eastern quarter point itself is open sea. No fine survey grid covers the three spots (the fine step is about 262 m) and no survey row is at the KSC latitude (-0.074) | Site height is decided (natural height). None: S1b's scan of the KSC latitude (2026-12-23) settled the places, each with a dry footprint (7.3; site 3 is now at 716 m) |
+| KSC science at every site | Building mini-biomes are tag-based (`MiniBiome`), so they should follow the buildings. Stock names the landed-at place from collider and trigger tags (`Part.SetLandedAt`), and the experiment biome reads that name first (`ScienceUtil.GetExperimentBiome`), so the KSC area is named by tags too; the survey's biome read finds no KSC biome at the KSC's longitudes | PROVEN 2026-12-23 (S2, flown at sites 1, 2 and 3): the pad and the grounds read `LaunchPad` and `KSC` at the moved site, a scenery copy gives none; no biome override is built |
 | The shared launch sites | All stock alternate launch sites belong to Making History; a game without it has none (`LaunchSiteExclusionZones` already checks for the expansion) | None; it is a race setting (7.3) |
 | The race mark survives an older build | Stock holds each scenario node as data and writes it back; a node whose module type is not installed is kept the same way (decompiled, 2026-12-22: `Game(ConfigNode)`, `ProtoScenarioModule(ConfigNode)`; 6.2) | None by a spike; an in-game test saves and reloads the mark |
 | Four stock looks | `ProtoCrewMember.KerbalSuit` has Default, Vintage, Future, Slim; Vintage and Future belong to the DLCs; per kerbal the suit, the combo id and the light color are saved | S3: confirm each look in game and pick the four UI colors. The suit picker's one opener and its suit, helmet and light controls are known by decompile; the task that blocks the picker (plan, looks phase) re-checks them and proves the block in game (7.4) |
@@ -3369,9 +3440,9 @@ running game.
 | Create a save from code | `GamePersistence.CreateNewGame(name, mode, parameters, flag, scene, facility)` is public and is what the stock New Game dialog calls | PROVEN 2026-12-22 (S6): a game is created from the dialog with the edited difficulty, a bad folder is refused and leaves no save, and Continue returns to the game. The stock difficulty panel opens from the dialog and hands back every change; the object it hands back is the one to use, because a preset or Cancel replaces the one it was given |
 | Milestones in every mode | `ProgressTracking` is added to every new game, Sandbox included; Parsek's recorder writes a milestone event in every mode | None |
 | Readable rival flags | `FlagSite` exposes Read Plaque, Take Down and Pick Up as separate part events, but a real flag is a saved vessel whose placed state re-enables taking it down, and the plaque is readable only from within 2 m on EVA. A replica (flag model, click target, the stock plaque dialog) avoids all of that. The stock `flag` part has a prefab with its model, which stock's `FlagSite.CreateFlag` instantiates, so the replica is an ordinary ghost clone; the dialog's entry `FlagPlaqueDialog.Spawn(string, string, Callback)` is public, static and shows the text it is given (decompiled, 2026-12-22) | S7: look at the clone; open the stock plaque dialog with supplied text (if it cannot, one small Parsek popup, owner 2026-11-15, 7.7); decide the click range |
-| Launch areas stay clear | Parsek already retires a flight that ends parked on the KSC pad, the runway threshold or a stock alternate site (50 m circles: the KSC pad and runway threshold are constants in `SpawnCollisionDetector`, the other launch sites are read from `PSystemSetup` by `LaunchSiteExclusionZones`); a rival end state is only a ghost, so not showing it is a filter at the rival store | None: the pads and runways move with the space center (S4b); their final coordinates come with S1b |
+| Launch areas stay clear | Parsek already retires a flight that ends parked on the KSC pad, the runway start spot or a stock alternate site (50 m circles: the KSC pad and runway start spot are read from the live space center by `LiveHomeSpaceCenter`, the other launch sites are read from `PSystemSetup` by `LaunchSiteExclusionZones`); a rival end state is only a ghost, so not showing it is a filter at the rival store | None: the pads and runways move with the space center (S4b), whose places are settled (S1b) |
 | Cheat disclosure | `CheatOptions` holds the stock cheat switches as public static fields; hack gravity is not one of them but the state of the `HackGravity` debug widget, whose switch Parsek refuses. The stock teleport buttons lead into teleport test mode, which marks nothing (7.12). The debug menu's ACTIONS (set orbit, set position, add science, unlock technology, max tech, max facilities, the console's currency sets) are not switches, no "fill resources" action is among the 1.12.5 cheat types (S9 confirms it in game), and Max Progression and the console complete milestones through `ProgressNode.CheatComplete()` | S9: which of those actions and completions a mod can observe |
-| One tree and one set of part values in every game | `GameParameters.CareerParams.TechTreeUrl` names the tree file (default `GameData/Squad/Resources/TechTree.cfg`), but stock's `RDTechTree.LoadTechTree(path, list, loadFromDatabase)` reads the game database's `TechTree` nodes first (`GetTechNodesFromDB`, which takes every such node) and the file only when there are none, so a tree mod that patches the database wins. A node's keys are `id`, `cost`, `anyToUnlock`, `hideEmpty` and `Parent { parentID }`; a part's are `AvailablePart.TechRequired` and its entry cost (`entryCost`, through the public static `AvailablePart.EntryCostGetter`). Part upgrades are `PARTUPGRADE` nodes (`PartUpgradeHandler.Upgrade`: `techRequired`, `entryCost`), named from a part module's `UPGRADES`. Experiments are `EXPERIMENT_DEFINITION` nodes (`ScienceExperiment.baseValue`, `scienceCap`, `dataScale`); a body's multipliers are `CelestialBody.scienceValues` (`CelestialBodyScienceParams`). `PartLoader.LoadedPartsList` is public and holds every part at the main menu, its name already in dot form and its `partUrl` naming its folder (`SquadExpansion/MakingHistory`, `SquadExpansion/Serenity`) | PROVEN 2026-12-22 (S6): the tree read at the main menu equals the R&D building's (63 nodes), and the check there found a planted tree change and a planted part change and nothing else. ReStock leaves cost, mass and thrust alone but moves the attach points of four stock parts and changes a few modules, so the owner decides before the table is frozen (Q-27, 13.C). ReStock+ adds 124 parts and also changes three stock ones (one tank's cost and fuel, one engine's gimbal range, a decoupler on the escape tower), so the table needs a second accepted value for them. 36 stock parts have variants that change values, 61 with ReStock+. Left: the dev tool that writes the table (plan task R1-19) |
+| One tree and one set of part values in every game | `GameParameters.CareerParams.TechTreeUrl` names the tree file (default `GameData/Squad/Resources/TechTree.cfg`), but stock's `RDTechTree.LoadTechTree(path, list, loadFromDatabase)` reads the game database's `TechTree` nodes first (`GetTechNodesFromDB`, which takes every such node) and the file only when there are none, so a tree mod that patches the database wins. A node's keys are `id`, `cost`, `anyToUnlock`, `hideEmpty` and `Parent { parentID }`; a part's are `AvailablePart.TechRequired` and its entry cost (`entryCost`, through the public static `AvailablePart.EntryCostGetter`). Part upgrades are `PARTUPGRADE` nodes (`PartUpgradeHandler.Upgrade`: `techRequired`, `entryCost`), named from a part module's `UPGRADES`. Experiments are `EXPERIMENT_DEFINITION` nodes (`ScienceExperiment.baseValue`, `scienceCap`, `dataScale`); a body's multipliers are `CelestialBody.scienceValues` (`CelestialBodyScienceParams`). `PartLoader.LoadedPartsList` is public and holds every part at the main menu, its name already in dot form and its `partUrl` naming its folder (`SquadExpansion/MakingHistory`, `SquadExpansion/Serenity`) | PROVEN 2026-12-22 (S6): the tree read at the main menu equals the R&D building's (63 nodes), and the check there found a planted tree change and a planted part change and nothing else. ReStock leaves cost, mass and thrust alone but moves the attach points of four stock parts and changes a few modules, and both versions count (owner, 2026-12-22, Q-27, 13.A). ReStock+ adds 124 parts and also changes three stock ones (one tank's cost and fuel, one engine's gimbal range, a decoupler on the escape tower), so the table keeps every known version of a part. 36 stock parts have variants that change values, 61 with ReStock+. BUILT 2026-12-22 (plan task R1-19) and proven on a made-up game; left: the three dumps on the owner's PC that make the first table |
 | Joining later | Nothing game-side: a join writes one new subfolder; all four sites exist in every game from the start | None |
 | Noticing edited files | Hashes, a chain and a local witness log need only file reads and a hash function, which the recording sidecars already use | None for the simple version; for signed standings, spike S12 (optional) proves the runtime's signing classes work inside KSP |
 
@@ -3430,6 +3501,7 @@ S8 is about to run (listed again at the end of 13.C).
 | Content table | What is the tree and part list compared with? | DECIDED 2026-11-15: one versioned reference table shipped with Parsek: the stock tree, and for every part of the base game, both expansions and ReStock+, its name, node, entry cost and a fingerprint of its gameplay values ("a reference list ... that locks part names and their stock values, same as for the tech tree nodes, so there's no cheating"); generated by a dev tool from a clean install; frozen per game (7.2) |
 | Play without scoring | What does a game that differs from the table do? | DECIDED 2026-11-15: a creator setting, "allow play without scoring", ticked by default (decision card), fixed after creation. On: nothing is blocked; one warning, Continue or Cancel, before the create, join or load; flights recorded while the tree differs, and flights carrying a counted part with changed values, score 0; a node bought while the tree differs stops the save scoring from that date for good; the player shows as not scoring. Off: no race is created from the game, it does not join and the save does not load, with one message naming what differs. Parts outside the ticked sets score 0 by what flew in both states, and no launch or research button is blocked in either (7.2) |
 | Part sets | Which parts count? | DECIDED 2026-11-15: the base game's parts always; the creator ticks Making History, Breaking Ground and ReStock+ separately at creation, fixed afterwards; a player without a ticked set has fewer parts (decision card "One checkbox per set", replacing the single "allow extra supported parts" toggle). The expansions are no longer always counted. The default: DECIDED 2026-12-22 (decision card "The ones the creator has installed"): the sets the creator has installed are ticked at first (7.2) |
+| Q-27 | May players in one race mix ReStock and stock? | DECIDED 2026-12-22 (decision card "Both versions count"): yes. Anyone joins, with or without ReStock; ReStock's and ReStock+'s versions of stock parts score like stock's own, and small differences such as side-mounted engines or moved attach points are accepted (7.2, 7.15) |
 | Parts by what flew | How is the part rule enforced? | DECIDED 2026-11-15: by what flew; a flight that carries a part outside the counted sets is marked and does not score, like a tool-marked flight; no mod part is refused for being installed (decision card "By what flew"); the window lists such a milestone at its date with 0 points and names the parts in its hover (7.12, 7.13) |
 | Later clean flight | Does a later clean flight score a milestone a marked flight reached? | DECIDED 2026-11-15: no, as for cheat tools; only a rewind and an earlier clean arrival does; the warning at launch is the protection (decision card "No, the launch warning is enough") (7.12) |
 | Progression settings | May the settings that speed up progression change mid-game? | DECIDED 2026-11-15: no; the reward multipliers, the entry purchase bypass, part upgrades, resource abundance and kerbal experience are greyed once the game is created; the other difficulty settings stay free and shown (decision card "Lock them") (7.12) |
@@ -3476,7 +3548,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | Where a DLC is missing, the vintage and the future look are stock's own blue and orange base suits; Parsek ships no suit and adds none to the stock suit picker (answers Q-20, makes Q-19 moot; shown to the owner with the pictures of spike S3) | 7.4 |
 | The first board of a session is compared with what the player was last told, so a first lost while the game was closed is announced once, at the next Space Center or Tracking Station; the load itself posts nothing (which changes are announced is the owner's, Q-14 and Q-16, 13.A) | 7.8 |
 | What the race content table compares: the tree nodes (id, cost, parents, any-or-all, hidden when empty), each counted part's node and, in Career with the entry purchase bypass off, its entry cost, the part upgrades a part names, the experiment values and the body science multipliers, and each counted part's gameplay values; an extra branch with no counted part and a counted part this install lacks are not differences | 7.2 |
-| The gameplay values are a fixed list (mass, cost, crew, resource capacities, engine curves, torque, antenna power, generator and converter rates, heat limits, crash tolerance, drag fields, module types); cosmetic fields never count; a variant that changes values has its own fingerprint; a module another mod adds is not in it | 7.2 |
+| The gameplay values are a fixed list (mass, cost, crew, resource capacities, engine, wing, parachute and heat shield values, torque, antenna power, generator and converter rates, heat limits, crash tolerance, drag fields, the same values in upgrades, module types); cosmetic fields never count; a variant that changes values has its own fingerprint; one more module of a kind the part has is a change, a module of a new kind is only named | 7.2 |
 | Sandbox has no tree check, but the counted part sets and their values still apply | 7.2 |
 | An unknown content table id refuses the join like an unknown ladder | 7.2 |
 | With play without scoring on, a flight recorded while the tree differs carries a mark like a tool's from its start, and a node bought meanwhile writes a dated save mark | 7.2, 7.12 |
@@ -3516,11 +3588,8 @@ so none was asked; the owner can overrule any of them.
    and uncrewed firsts differ (7.9). They want a play test before they are frozen under a
    `ladderId`. The first table assumes Jool at 3 (flyby, orbit, return from orbit), the Sun
    left out, and one "kerbal on the surface" step worth 1.
-2. **The exact coordinates of the three new sites.** Their height is decided (natural
-   height, 7.3). What remains is spike S1b: a scan of the KSC latitude at about 40 m around
-   106.7 E, 18.8 E and 162.3 W to pick the exact spot where the whole footprint is dry at
-   the KSC's orientation, and a look at what water lies near each. Biomes near each spot
-   come from the stock biome function in the game (spike S2), not from the survey's data.
+2. **The exact coordinates of the three new sites.** Decided 2026-12-23 by spike S1b's scan: the
+   table in 7.3.
 3. **Targeting rival ghosts.** Decided: allowed, like the player's own ghosts (owner,
    2026-11-15; 13.A).
 4. **How deep verification goes.** The flight exists and covers the date (the first build),
@@ -3550,11 +3619,6 @@ so none was asked; the owner can overrule any of them.
 Until the owner answers, the design and the plans follow the recommendation given here.
 The questions the owner has answered are in 13.A.
 
-- *To answer now.*
-  - Q-27 (asked 2026-12-22, after S6): may players in one race mix ReStock and stock? ReStock moves the
-    attach points of four stock parts by 4 to 16 cm and changes a few modules. Either everyone in a race
-    has the same ReStock setup, or mixing is allowed and the differences are accepted. The
-    recommendation is pending (7.2, 12).
 - *Assumed as recommended; the plans already follow them.*
   - Q-25: two game copies racing on one PC is an optional operator lane (11).
 - *Asked after a spike.*
@@ -4136,7 +4200,7 @@ with no behavior change, proven by the existing suites and lanes.
 
 | Id | Change | Size | Why |
 |----|--------|------|-----|
-| P1 | One source for "where is the working space center": a `HomeSpaceCenter` value in `Source/Parsek/Core/HomeSpaceCenter.cs` (pad, runway threshold, and a version for caches to key on) that returns the stock numbers, read by the KSC circles in place of the four constants in `SpawnCollisionDetector` (the constants stay as aliases of the stock numbers); one pure launch-area shape test (`LaunchAreaGeometry.Contains` in `Source/Parsek/Core/LaunchArea.cs`: circle or strip, longitude wrapped, taking over the wrapped distance base Parsek already computes) that single player's 50 m rule calls; the launch-site circles `LaunchSiteExclusionZones` caches for the process (the stock launch sites other than the KSC's own pad and runway) are dropped when the home version changes and at the main menu. The runway end, the strip half-width, the method a race sets the value through, and the version key of `LaunchSiteOnlyGhost`'s cache (today keyed on the store's version only) come with the sites phase and the measured numbers of S4, because a member with no production caller may not land (15.14) | M | The home site moves in a race save; launch areas (7.3, 7.7) |
+| P1 | One source for "where is the working space center": a `HomeSpaceCenter` value in `Source/Parsek/Core/HomeSpaceCenter.cs` (pad, runway start spot, and a version for caches to key on) that returns the stock numbers, read by the KSC circles in place of the four constants in `SpawnCollisionDetector` (the constants stay as aliases of the stock numbers); one pure launch-area shape test (`LaunchAreaGeometry.Contains` in `Source/Parsek/Core/LaunchArea.cs`: circle or strip, longitude wrapped, taking over the wrapped distance base Parsek already computes) that single player's 50 m rule calls; the launch-site circles `LaunchSiteExclusionZones` caches for the process (the stock launch sites other than the KSC's own pad and runway) are dropped when the home version changes and at the main menu. The runway end, the strip half-width, the method a race sets the value through, and the version key of `LaunchSiteOnlyGhost`'s cache (today keyed on the store's version only) come with the sites phase and the measured numbers of S4, because a member with no production caller may not land (15.14). As built no race sets the value: `LiveHomeSpaceCenter` (#3463, for KSC Switcher) reads the live space center and gives a new version when it moves, `LaunchSiteOnlyGhost` keys on that version, and the runway end and half-width are in `SiteTable.cs` | M | The home site moves in a race save; launch areas (7.3, 7.7) |
 | P2a | The catalog port: `IPlaybackCatalog` in the `Recording` module (`Source/Parsek/Recording/IPlaybackCatalog.cs`, with the own-lane `RecordingPlaybackCatalog` beside it): find a recording by id, find the tree holding an id, the pending tree, each lookup a named variant. The variants of the tree lookup and the by-id lookups in the engine, the positioner, the anchor resolvers, the flight anchor context builder and the map state vectors call it, each keeping its search order. The empty catalog `RecordingPlaybackCatalog.None` lands with the rival lane, its first caller | M | The rival lane (15.6) |
 | P2b | Lane state: the orbit cache, the ghost position entries, the log-once sets, the watch query and the loop-unit lookup move from `ParsekFlight` fields into one per-lane object (`Source/Parsek/Controllers/ParsekFlightPlaybackLane.cs`) handed to the positioner (about 60 references to 14 members) and to the late-update helpers of `ParsekFlightPlaybackHost`. Three pull requests, merged one after the other with nothing between | M | Two lanes in one flight scene (15.6). The largest one |
 | P2c | `LoopSyncParentIdx` loses its setter on `IPlaybackTrajectory` (the getter stays; `Recording` keeps its setter for the optimizer); the engine gets its own diagnostics sink (`Source/Parsek/Ghost/GhostPlaybackDiagnosticsSink.cs`) and a per-frame spawn budget, `GhostSpawnFrameBudget` (`Source/Parsek/Ghost/GhostSpawnFrameBudget.cs`), that two engines can share; an engine resets only a budget it owns | S | An immutable `RivalFlight` (15.5); two engines in one scene |
@@ -4215,7 +4279,7 @@ existing module needs no registration; a new module registers with its first fil
 | Slots and looks assignment | `Source/Parsek/RaceCore/RaceSlots.cs` |
 | Site table and launch areas | `Source/Parsek/RaceCore/SiteTable.cs`; each site row carries its launch areas (`SiteRow.LaunchAreas`), tested through `LaunchAreaGeometry.Contains` in `Source/Parsek/Core/LaunchArea.cs` (P1) |
 | Public state, digest, sync pipeline, ports | `Source/Parsek/RaceCore/PublicState.cs`, the digest in `Source/Parsek/RaceCore/StandingCodec.Write.cs`, `Source/Parsek/RaceCore/RaceSync.cs` (one partial file per stage), `Source/Parsek/RaceCore/OwnMirrorIndex.cs`, `Source/Parsek/RaceCore/SyncPorts.cs`, `Source/Parsek/RaceCore/RacePorts.cs` (`IRaceFolder`), `Source/Parsek/RaceCore/IRaceTransport.cs`, `Source/Parsek/RaceCore/IRacePayload.cs`, `Source/Parsek/RaceCore/IPublicStateSource.cs` |
-| Milestone table, ladder, board, house rules, checks | `Source/Parsek/RaceCore/MilestoneTable.cs`, `Source/Parsek/RaceCore/Ladder.cs`, `Source/Parsek/RaceCore/RaceBoard.cs`, `Source/Parsek/RaceCore/HouseRules.cs`, `Source/Parsek/RaceCore/ClaimChecks.cs` |
+| Milestone table, ladder, board, house rules, checks | `Source/Parsek/RaceCore/MilestoneTable.cs`, `Source/Parsek/RaceCore/RaceLadder.cs`, `Source/Parsek/RaceCore/LadderStandard1.cs`, `Source/Parsek/RaceCore/RaceBoard.cs`, `Source/Parsek/RaceCore/HouseRules.cs`, `Source/Parsek/RaceCore/ClaimChecks.cs` |
 | Window row model, message text | `Source/Parsek/RaceCore/RaceBoardPresentation.cs`, `Source/Parsek/RaceCore/RaceMessages.cs` |
 | The one reader of the own model | `Source/Parsek/RaceExport/RaceExportSource.cs`; the copies made for sharing, `Source/Parsek/RaceExport/PublicTrajectoryProjection.cs`, `Source/Parsek/RaceExport/PublicGhostProjection.cs`, `Source/Parsek/RaceExport/RaceTreeProjection.cs` |
 | Session, facade, sync driver | `Source/Parsek/RaceWorld/RaceSession.cs`, `Source/Parsek/RaceWorld/RaceRuntime.cs`, `Source/Parsek/RaceWorld/RaceSyncDriver.cs` |
@@ -4241,7 +4305,7 @@ can be:
 | A sync tick on the main thread | The shared copy of a trajectory or a ghost snapshot is made and hashed once per version of the recording: the own mirror's index finds it again by the hash the save already recorded for its sidecar. The long proofs of each flight's files travel in the tree files, once, so a standing carries one short row per recording (6.1). The board is a table of at most four players by about a hundred milestones. The no-retakes rule and the chain check read the kept standings (6.3), not the whole history |
 | During a flight | No polling, no import. One export after a commit: the public state is built in memory and the file copy is the copy step's work (15.9); while the copy step runs on the main thread, an export in flight writes the own mirror only and the copy-out waits until after the flight |
 | Opening a rival's flight | Reading and rebuilding one big craft (92 parts, 171 stretches) takes 40 to 60 ms, about 30 of them stock's own reading of the craft file. So the work is spread over several frames and no frame stalls for it |
-| Scenery | Three building sets, always fully built and all built at the load. Measured (S5, 2026-12-22): 20 ms for the three plus one terrain restart of about 1.3 s, under 4 MB, and no measurable frame time |
+| Scenery | Three building sets, always fully built and all built at the load. Measured (S5, 2026-12-22): 20 ms for the three and no terrain restart (R2-03), under 4 MB, and no measurable frame time |
 | Disk | The rival cache holds what each rival's applied standing names plus the kept standings; the shared folder holds, per player, the kept standings, and the tree and flight files of the 3 newest and of the last one before the end date (6.3) |
 
 ### 15.14 Existing gates the feature has to satisfy
@@ -4265,9 +4329,8 @@ itself. Named here so the phase plans carry them, not discover them:
 - A new file in `Core` (`HomeSpaceCenter`, `LaunchArea`, `SafeFileId`, the A5 types) also
   moves the architecture suite's count of `Core` files (`test_phase_two_catch_all_count`)
   and its kernel list (`test_kernel_files_resolve_to_core`), in the same commit.
-- The "statics written by another production type" ratchet: the home space center value of
-  P1 is set by `RaceWorld`, so it is set through a method of its own type, never as a static
-  field another type writes; the same holds for every static of the feature.
+- The "statics written by another production type" ratchet: a static of the feature is set
+  through a method of its own type, never as a static field another type writes.
 - The uncalled-method ratchet: a production method that only tests call counts as uncalled,
   and that count may not rise. So `RaceCore` does not land ahead of its shell as a pure
   library: each piece arrives with a thin production caller in the same change.

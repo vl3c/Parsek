@@ -1,0 +1,739 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Runtime.Serialization;
+using System.Text;
+using Parsek.Tests.Generators;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>The Start New window and the pages behind it (multiplayer R1-14): which page follows what.</summary>
+    public class RaceSetupFlowTests
+    {
+        private static readonly RaceSetupPage[] Pages = (RaceSetupPage[])Enum.GetValues(typeof(RaceSetupPage));
+        private static readonly RaceSetupAct[] Acts = (RaceSetupAct[])Enum.GetValues(typeof(RaceSetupAct));
+
+        [Theory]
+        [InlineData("Closed", "Open", "StartNew")]
+        [InlineData("Closed", "ChangeFolder", "ChangeFolder")]
+        [InlineData("ChangeFolder", "Saved", "Closed")]
+        [InlineData("Closed", "ChangePlayer", "ChangePlayer")]
+        [InlineData("ChangePlayer", "Saved", "Closed")]
+        [InlineData("ChangePlayer", "Back", "ChangePlayer")]
+        [InlineData("StartNew", "ChangeFolder", "StartNew")]
+        [InlineData("CreateGame", "Saved", "CreateGame")]
+        [InlineData("StartNew", "Singleplayer", "Closed")]
+        [InlineData("StartNew", "Multiplayer", "Multiplayer")]
+        [InlineData("Multiplayer", "Continue", "Continue")]
+        [InlineData("Multiplayer", "Back", "StartNew")]
+        [InlineData("Continue", "Back", "Multiplayer")]
+        [InlineData("Continue", "Load", "Closed")]
+        [InlineData("Multiplayer", "Create", "CreateGame")]
+        [InlineData("CreateGame", "Next", "CreateRules")]
+        [InlineData("CreateRules", "Back", "CreateGame")]
+        [InlineData("CreateGame", "Back", "Multiplayer")]
+        [InlineData("CreateRules", "Started", "Closed")]
+        [InlineData("Multiplayer", "JoinGame", "JoinFolder")]
+        [InlineData("JoinFolder", "Next", "JoinSeat")]
+        [InlineData("JoinSeat", "Back", "JoinFolder")]
+        [InlineData("JoinFolder", "Back", "Multiplayer")]
+        [InlineData("JoinSeat", "Started", "Closed")]
+        // An act that is not on the page does nothing.
+        [InlineData("Closed", "Load", "Closed")]
+        [InlineData("Closed", "Back", "Closed")]
+        [InlineData("StartNew", "Load", "StartNew")]
+        [InlineData("Multiplayer", "Open", "Multiplayer")]
+        [InlineData("Continue", "Singleplayer", "Continue")]
+        [InlineData("CreateGame", "Started", "CreateGame")]
+        [InlineData("CreateRules", "Next", "CreateRules")]
+        [InlineData("StartNew", "Create", "StartNew")]
+        public void Next(string page, string act, string expected)
+        {
+            Assert.Equal(expected, RaceSetupFlow.Next(Parse<RaceSetupPage>(page), Parse<RaceSetupAct>(act)).ToString());
+        }
+
+        [Fact]
+        public void EveryPageHasAWayOut()
+        {
+            foreach (RaceSetupPage page in Pages)
+            {
+                Assert.Equal(RaceSetupPage.Closed, RaceSetupFlow.Next(page, RaceSetupAct.Cancel));
+                Assert.Equal(RaceSetupPage.Closed, RaceSetupFlow.Next(page, RaceSetupAct.Escape));
+            }
+        }
+
+        [Fact]
+        public void EveryPageIsReached_AndEveryButtonOfTheFirstOneLeads()
+        {
+            foreach (RaceSetupPage page in Pages)
+                Assert.Contains(Pages, from => from != page && Acts.Any(act => RaceSetupFlow.Next(from, act) == page));
+            Assert.True(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Continue));
+            Assert.True(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Create));
+            Assert.True(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.JoinGame));
+        }
+
+        private static T Parse<T>(string name)
+        {
+            return (T)Enum.Parse(typeof(T), name);
+        }
+    }
+
+    /// <summary>The frame of the pages where no window can be built: this test host has no Unity.</summary>
+    [Collection("Sequential")]
+    public class RaceSetupDialogTests : IDisposable
+    {
+        private readonly string saves = Path.Combine(Path.GetTempPath(), "parsek-race-setup-" + Guid.NewGuid().ToString("N"));
+        private readonly List<string> log = new List<string>();
+
+        public RaceSetupDialogTests()
+        {
+            Directory.CreateDirectory(saves);
+            ParsekLog.TestSinkForTesting = log.Add;
+        }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+            InputLockManager.RemoveControlLock(RaceSetupDialog.LockId);
+            Directory.Delete(saves, true);
+        }
+
+        private sealed class Host : IRaceSetupHost
+        {
+            internal int StockOpened;
+            internal bool StockThrows;
+            internal ulong LockWhenStockOpened;
+            internal bool HasArt;
+            internal string Saves;
+            internal readonly List<string> Continued = new List<string>();
+            internal InMemoryRaceFolder Shared;
+
+            public RaceSetupArt ReadArt()
+            {
+                if (!HasArt)
+                    throw new InvalidOperationException("no skin");
+                return new RaceSetupArt();
+            }
+
+            public RaceSaveScan FindSaves()
+            {
+                return new RaceSaveScan(Saves);
+            }
+
+            public void OpenStockNewGame()
+            {
+                StockOpened++;
+                LockWhenStockOpened = InputLockManager.GetControlLock(RaceSetupDialog.LockId) == ControlTypes.None ? 0UL : 1UL;
+                if (StockThrows)
+                    throw new InvalidOperationException("stock");
+            }
+
+            public bool CanContinue => true;
+
+            public void Continue(RaceSaveRow save)
+            {
+                Continued.Add(save.Save);
+            }
+
+            public RaceInstall ReadInstall(Game.Modes mode, GameParameters parameters, out string reason)
+            {
+                throw new NotSupportedException();
+            }
+
+            public bool CheckCreate(RaceCreateRequest request, Game.Modes mode, GameParameters parameters, out string reason)
+            {
+                throw new NotSupportedException();
+            }
+
+            /// <summary>What a create or join would warn about; null: nothing.</summary>
+            internal string Warning;
+            internal string Refusal;
+            internal int Made;
+
+            private bool Make(Func<string, bool> confirmUnscored, out string reason)
+            {
+                reason = Warning != null && !confirmUnscored(Warning) ? RaceSetupReasons.ContentNotConfirmed : Refusal;
+                if (reason == null)
+                    Made++;
+                return reason == null;
+            }
+
+            public bool Create(RaceCreateRequest request, Game.Modes mode, GameParameters parameters, Func<string, bool> confirmUnscored,
+                out string reason)
+            {
+                return Make(confirmUnscored, out reason);
+            }
+
+            public bool ReadRace(string folder, out RaceJoinView view, out RaceInstall install, out string reason)
+            {
+                install = RaceJoinPlanTests.Install();
+                return RaceJoinView.TryRead(Shared, out view, out reason);
+            }
+
+            public bool Join(RaceJoinRequest request, Func<string, bool> confirmUnscored, out string reason)
+            {
+                return Make(confirmUnscored, out reason);
+            }
+        }
+
+        /// <summary>The dialog over windows that only stand and fall, opened as stock's <c>SpawnPopupDialog</c> does.</summary>
+        private sealed class Shown : RaceSetupDialog
+        {
+            private RaceSetupPage standingPage;
+
+            internal readonly List<PopupDialog> Standing = new List<PopupDialog>();
+            internal int Opened;
+            internal bool FailsToOpen;
+
+            internal Shown(IRaceSetupHost host) : base(host)
+            {
+            }
+
+            internal Shown(RaceSession session, InMemoryRaceFolder own, InMemoryRaceFolder shared)
+                : base(session, own, path => shared, () => new RaceSetupArt())
+            {
+            }
+
+            protected override PopupDialog OpenWindow()
+            {
+                if (FailsToOpen)
+                    throw new InvalidOperationException("no window");
+                bool searches = Busy;
+                // A window of the same name goes first, and the new one is updated once before it is handed over.
+                if (standingPage == Page)
+                    Standing.Clear();
+                standingPage = Page;
+                var window = (PopupDialog)FormatterServices.GetUninitializedObject(typeof(PopupDialog));
+                Standing.Add(window);
+                Opened++;
+                if (searches)
+                    Search();
+                return window;
+            }
+
+            internal string Question;
+            internal Action Yes, No;
+
+            protected override PopupDialog OpenQuestion(string name, string text, string title, string yes, Action onYes, Action onNo, float width)
+            {
+                Question = text;
+                standingPage = RaceSetupPage.Closed;
+                var window = (PopupDialog)FormatterServices.GetUninitializedObject(typeof(PopupDialog));
+                // Stock closes a question after what its button does.
+                Yes = () => { onYes(); Dismiss(window); };
+                No = () => { onNo(); Dismiss(window); };
+                Standing.Add(window);
+                return window;
+            }
+
+            protected override void Dismiss(PopupDialog window)
+            {
+                Standing.RemoveAll(w => ReferenceEquals(w, window));
+            }
+        }
+
+        private Shown OnContinue(Host host, params string[] folders)
+        {
+            host.HasArt = true;
+            host.Saves = Path.Combine(saves, "saves");
+            Directory.CreateDirectory(host.Saves);
+            foreach (string folder in folders)
+                Directory.CreateDirectory(Path.Combine(host.Saves, folder));
+            var dialog = new Shown(host);
+            foreach (RaceSetupAct act in new[] { RaceSetupAct.Open, RaceSetupAct.Multiplayer, RaceSetupAct.Continue })
+                dialog.Press(act);
+            Assert.Equal(RaceSetupPage.Continue, dialog.Page);
+            return dialog;
+        }
+
+        private void WriteSave(string name, string linkFormat)
+        {
+            RaceCreatePlan plan = RaceCreatePlanTests.Plan();
+            var mark = new ConfigNode("SCENARIO");
+            mark.AddValue("name", RaceFormat.ScenarioModuleName);
+            RaceLinkCodec.Write(mark, plan.Link);
+            if (linkFormat != null)
+                mark.SetValue(RaceLinkCodec.KeyRaceLinkFormat, linkFormat);
+            var root = new ConfigNode();
+            root.AddNode("GAME").AddNode(mark);
+            string folder = Path.Combine(Path.Combine(saves, "saves"), name);
+            Directory.CreateDirectory(folder);
+            root.Save(Path.Combine(folder, "persistent.sfs"));
+        }
+
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(3)]
+        public void TheSearchNeverReplacesAWindowThatIsStillOpening(int folders)
+        {
+            var host = new Host();
+            Shown dialog = OnContinue(host, Enumerable.Range(0, folders).Select(i => "save" + i).ToArray());
+            // Even a search with nothing to read is shown first and ends in the window's next update.
+            Assert.True(dialog.Busy);
+            Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
+            for (int i = 0; dialog.Busy; i++)
+            {
+                Assert.True(i < 10);
+                dialog.Search();
+            }
+            Assert.Equal(4, dialog.Opened);
+            Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
+
+            dialog.Press(RaceSetupAct.Back);
+            Assert.Equal(RaceSetupPage.Multiplayer, dialog.Page);
+            Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
+            dialog.Press(RaceSetupAct.Cancel);
+            Assert.Empty(dialog.Standing);
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+            Assert.Equal(0, host.StockOpened);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void TheSearchWindowGoesWhenTheListCannotBeShown(bool stockThrows)
+        {
+            var host = new Host { StockThrows = stockThrows };
+            Shown dialog = OnContinue(host);
+            dialog.FailsToOpen = true;
+            Exception thrown = Record.Exception(() => dialog.Search());
+            Assert.Equal(stockThrows, thrown != null);
+            Assert.Empty(dialog.Standing);
+            Assert.Null(dialog.Popup);
+            Assert.Equal(1, host.StockOpened);
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+        }
+
+        private static Shown OnJoinSeat(Host host)
+        {
+            host.HasArt = true;
+            host.Shared = RaceJoinPlanTests.Shared();
+            var dialog = new Shown(host);
+            foreach (RaceSetupAct act in new[] { RaceSetupAct.Open, RaceSetupAct.Multiplayer, RaceSetupAct.JoinGame, RaceSetupAct.Next })
+                dialog.Press(act);
+            Assert.Equal(RaceSetupPage.JoinSeat, dialog.Page);
+            return dialog;
+        }
+
+        [Fact]
+        public void StartingOverIsJudgedByTheFolderAsItIsNow()
+        {
+            var host = new Host();
+            Shown dialog = OnJoinSeat(host);
+            PlayerManifest shown = dialog.ReadPlayerAgain(RaceJoinPlanTests.CreatorId);
+            Assert.Contains("nothing is lost", RaceJoinForm.StartOverWarning(shown));
+            // His first flight arrives while the page stands.
+            host.Shared.Files["players/" + RaceJoinPlanTests.CreatorId + "/standings/1.cfg"] = new byte[] { 1 };
+            PlayerManifest now = dialog.ReadPlayerAgain(RaceJoinPlanTests.CreatorId);
+            Assert.Contains("Everything Vera has flown", RaceJoinForm.StartOverWarning(now));
+        }
+
+        [Fact]
+        public void AnAnswerStaysOnThePageItWasAskedOn()
+        {
+            Shown dialog = OnJoinSeat(new Host());
+            dialog.Press(RaceSetupAct.Back);
+            Assert.NotNull(dialog.ReadPlayerAgain(RaceJoinPlanTests.CreatorId));
+            Assert.Equal(RaceSetupText.PlayersFound(1), dialog.joinAnswer);
+            // The second page says how many there are itself.
+            dialog.Press(RaceSetupAct.Next);
+            Assert.Equal(" ", dialog.joinAnswer);
+
+            // Nor is an old answer there when the page is opened again.
+            dialog.Press(RaceSetupAct.Back);
+            dialog.ReadPlayerAgain(RaceJoinPlanTests.CreatorId);
+            dialog.createAnswer = dialog.changeAnswer = "old";
+            dialog.Press(RaceSetupAct.Cancel);
+            Assert.Equal(new[] { " ", " ", " " }, new[] { dialog.joinAnswer, dialog.createAnswer, dialog.changeAnswer });
+        }
+
+        /// <summary>Each field of a page is wired to it in <c>PrepareFields</c>, which takes a live window (lane RACE-21).</summary>
+        [Fact]
+        public void TypingTakesTheAnswerAway_AndLeavesThePage()
+        {
+            Shown dialog = OnJoinSeat(new Host());
+            PopupDialog window = dialog.Popup;
+            dialog.createAnswer = dialog.joinAnswer = dialog.changeAnswer = "old";
+            dialog.ForgetAnswers();
+            // A blank, not nothing: the line keeps its place on the page.
+            Assert.Equal(new[] { " ", " ", " " }, new[] { dialog.joinAnswer, dialog.createAnswer, dialog.changeAnswer });
+            Assert.Equal(RaceSetupPage.JoinSeat, dialog.Page);
+            Assert.Same(window, dialog.Popup);
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void APlayerWhoIsGoneIsNotAskedAbout_AndThePageIsShownAgain(bool failsToOpen)
+        {
+            var host = new Host();
+            Shown dialog = OnJoinSeat(host);
+            PopupDialog before = dialog.Popup;
+            host.Shared = RaceJoinPlanTests.Shared(creator: false);
+            dialog.FailsToOpen = failsToOpen;
+            dialog.AskStartOver(RaceJoinPlanTests.CreatorId);
+            // The same page's window never stays behind with buttons that lead nowhere.
+            Assert.DoesNotContain(dialog.Standing, w => ReferenceEquals(w, before));
+            Assert.Equal(failsToOpen ? 0 : 1, dialog.Standing.Count);
+            Assert.Equal(failsToOpen ? 1 : 0, host.StockOpened);
+            Assert.Equal(failsToOpen ? RaceSetupPage.Closed : RaceSetupPage.JoinSeat, dialog.Page);
+            Assert.Equal(failsToOpen, InputLockManager.GetControlLock(RaceSetupDialog.LockId) == ControlTypes.None);
+        }
+
+        [Fact]
+        public void AJoinThatWouldNotScore_IsAskedInThePagesPlace()
+        {
+            var host = new Host { Warning = "The tech tree has no Rockets." };
+            Shown dialog = OnJoinSeat(host);
+            dialog.JoinNow(new RaceJoinRequest(), null);
+            Assert.Equal(host.Warning, dialog.Question);
+            Assert.Equal(0, host.Made);
+            Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
+
+            dialog.No();
+            Assert.Equal(RaceSetupPage.JoinSeat, dialog.Page);
+            Assert.Equal(0, host.Made);
+            Assert.Contains(log, l => l.Contains("[Race] Content warning: choice=cancel source=dialog"));
+
+            dialog.JoinNow(new RaceJoinRequest(), null);
+            dialog.Yes();
+            Assert.Equal(1, host.Made);
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Empty(dialog.Standing);
+            Assert.Contains(log, l => l.Contains("[Race] Content warning: choice=continue source=dialog"));
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+        }
+
+        /// <summary>The folder can change while the question stands: Continue is for the text that was read.</summary>
+        [Fact]
+        public void AnotherWarningThanTheAcceptedOne_IsAskedAnew()
+        {
+            var host = new Host { Warning = "one" };
+            Shown dialog = OnJoinSeat(host);
+            dialog.JoinNow(new RaceJoinRequest(), null);
+            host.Warning = "two";
+            dialog.Yes();
+            Assert.Equal("two", dialog.Question);
+            Assert.Equal(0, host.Made);
+            host.Warning = null;
+            host.Refusal = RaceSetupReasons.SeatTaken;
+            dialog.Yes();
+            // The page again, with its problem line.
+            Assert.Equal(0, host.Made);
+            Assert.Equal(RaceSetupPage.JoinSeat, dialog.Page);
+            Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
+        }
+
+        [Fact]
+        public void AGreyedSaveNeverLoads()
+        {
+            WriteSave("newer", "99");
+            var host = new Host();
+            Shown dialog = OnContinue(host);
+            while (dialog.Busy)
+                dialog.Search();
+            RaceSaveScan scan = host.FindSaves();
+            scan.ReadNext();
+            RaceSaveRow newer = Assert.Single(scan.Rows);
+            Assert.False(newer.Loads);
+            // Unity's toggle group turns its first row on, greyed or not.
+            dialog.OnRow(newer, true);
+            dialog.Press(RaceSetupAct.Load);
+            Assert.Empty(host.Continued);
+            Assert.Equal(RaceSetupPage.Continue, dialog.Page);
+            Assert.Single(dialog.Standing);
+        }
+
+        [Fact]
+        public void TheFirstSaveThatLoadsIsPicked_AndAGreyedRowDoesNotTakeItsPlace()
+        {
+            WriteSave("newer", "99");
+            WriteSave("mine", null);
+            var host = new Host();
+            Shown dialog = OnContinue(host);
+            while (dialog.Busy)
+                dialog.Search();
+            dialog.OnRow(new RaceSaveRow { Save = "newer" }, true);
+            dialog.Press(RaceSetupAct.Load);
+            Assert.Equal("mine", Assert.Single(host.Continued));
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Empty(dialog.Standing);
+        }
+
+        [Fact]
+        public void AWindowThatCannotBeBuiltOpensStocks()
+        {
+            var host = new Host();
+            var dialog = new RaceSetupDialog(host);
+            dialog.Press(RaceSetupAct.Open);
+            Assert.Equal(1, host.StockOpened);
+            // The menu behind never wakes between the two windows.
+            Assert.Equal(1UL, host.LockWhenStockOpened);
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+            Assert.Contains(log, l => l.Contains("[ERROR][StartNew]") && l.Contains("StartNew could not be shown"));
+
+            // And the next press tries again.
+            dialog.Press(RaceSetupAct.Open);
+            Assert.Equal(2, host.StockOpened);
+        }
+
+        [Fact]
+        public void TheLockGoesAlsoWhenStocksWindowFails()
+        {
+            var host = new Host { StockThrows = true };
+            var dialog = new RaceSetupDialog(host);
+            Assert.Throws<InvalidOperationException>(() => dialog.Press(RaceSetupAct.Open));
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+        }
+
+        // ---- from Settings, in a running race (R1-18)
+
+        [Fact]
+        public void SettingsChangesTheLook_AndTheWholeGameSleepsMeanwhile()
+        {
+            InMemoryRaceFolder own = new InMemoryRaceFolder().With("local.cfg", InMemoryRaceFolder.LocalCfg());
+            InMemoryRaceFolder shared = new InMemoryRaceFolder().With("race.cfg", InMemoryRaceFolder.RaceCfg())
+                .WithPlayer(InMemoryRaceFolder.PlayerCfg())
+                .WithPlayer(InMemoryRaceFolder.PlayerCfg(InMemoryRaceFolder.PlayerId('a'), "Ana", 0, 0));
+            RaceSession session = RaceSession.Open(RaceSessionTests.Link(), own);
+            var dialog = new Shown(session, own, shared);
+            dialog.ChangePlayer();
+            Assert.Equal(RaceSetupPage.ChangePlayer, dialog.Page);
+            Assert.Equal(ControlTypes.All, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+
+            // Refused: the page again, and nothing kept.
+            dialog.SavePlayer("Vera", 0);
+            Assert.Equal(RaceSetupPage.ChangePlayer, dialog.Page);
+            Assert.Same(dialog.Popup, Assert.Single(dialog.Standing));
+            Assert.Equal(1, session.Look);
+
+            dialog.SavePlayer("Vera", 2);
+            Assert.Equal(2, session.Look);
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Empty(dialog.Standing);
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+        }
+
+        [Fact]
+        public void NoLookPageWithoutTheFolder_AndTheFolderPageOpens()
+        {
+            InMemoryRaceFolder own = new InMemoryRaceFolder().With("local.cfg", InMemoryRaceFolder.LocalCfg());
+            var shared = new InMemoryRaceFolder { CannotWrite = "not-found" };
+            RaceSession session = RaceSession.Open(RaceSessionTests.Link(), own);
+            var dialog = new Shown(session, own, shared);
+            dialog.ChangePlayer();
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Equal("folder-missing", session.FolderSeen);
+
+            dialog.ChangeFolder();
+            Assert.Equal(RaceSetupPage.ChangeFolder, dialog.Page);
+            dialog.SaveFolder(true);
+            Assert.Equal(RaceSetupPage.ChangeFolder, dialog.Page);
+            dialog.Press(RaceSetupAct.Cancel);
+            Assert.Empty(dialog.Standing);
+
+            // A page that cannot be built opens nothing of stock's in a running game, and leaves no lock.
+            dialog.FailsToOpen = true;
+            dialog.ChangeFolder();
+            Assert.Equal(RaceSetupPage.Closed, dialog.Page);
+            Assert.Equal(ControlTypes.None, InputLockManager.GetControlLock(RaceSetupDialog.LockId));
+            Assert.Contains(log, l => l.Contains("[ERROR][StartNew] Setup page ChangeFolder could not be shown: "));
+        }
+
+        [Fact]
+        public void StockStillHasTheCodeBehindResumeSaved()
+        {
+            Assert.NotNull(ParsekRaceMenu.ResumeSaved);
+            Assert.Equal(typeof(void), ParsekRaceMenu.ResumeSaved.ReturnType);
+        }
+
+        [Fact]
+        public void TheButtonIsTakenOnlyOnceStockFilledIt()
+        {
+            Assert.True(ParsekRaceMenu.IsStillEmpty(null));
+            Assert.False(ParsekRaceMenu.IsStillEmpty(Dispose));
+            // The callback of the button's constructor lives in the class the compiler nests in it.
+            Type nested = typeof(TextProButton3D).GetNestedType("<>c", System.Reflection.BindingFlags.NonPublic);
+            Assert.NotNull(nested);
+            object owner = Activator.CreateInstance(nested);
+            var empty = nested.GetMethods(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)
+                .Where(m => m.ReturnType == typeof(void) && m.GetParameters().Length == 0 && m.Name.Contains(".ctor"))
+                .Select(m => (Callback)Delegate.CreateDelegate(typeof(Callback), owner, m)).ToList();
+            Assert.Equal(3, empty.Count);
+            Assert.All(empty, callback => Assert.True(ParsekRaceMenu.IsStillEmpty(callback)));
+        }
+    }
+
+    /// <summary>The multiplayer saves of this PC, as Continue lists them (multiplayer R1-14, R1-26).</summary>
+    [Collection("Sequential")]
+    public class RaceSaveListingTests : IDisposable
+    {
+        private readonly string root = Path.Combine(Path.GetTempPath(), "parsek-race-saves-" + Guid.NewGuid().ToString("N"));
+        private readonly List<string> log = new List<string>();
+
+        public RaceSaveListingTests()
+        {
+            Directory.CreateDirectory(root);
+            ParsekLog.TestSinkForTesting = log.Add;
+        }
+
+        public void Dispose()
+        {
+            ParsekLog.ResetTestOverrides();
+            Directory.Delete(root, true);
+        }
+
+        private static ConfigNode MarkNode(RaceLink link)
+        {
+            var mark = new ConfigNode("SCENARIO");
+            mark.AddValue("name", RaceFormat.ScenarioModuleName);
+            mark.AddValue("scene", "7, 8, 5, 6");
+            RaceLinkCodec.Write(mark, link);
+            ConfigNode later = mark.AddNode("LATER");
+            later.AddValue("name", "Other");
+            later.AddNode("DEEPER").AddValue("a", "b");
+            return mark;
+        }
+
+        private static ConfigNode SaveWith(params ConfigNode[] scenarios)
+        {
+            var file = new ConfigNode();
+            ConfigNode game = file.AddNode("GAME");
+            game.AddValue("Title", "x (CAREER)");
+            ConfigNode parsek = game.AddNode("SCENARIO");
+            parsek.AddValue("name", "ParsekScenario");
+            // The mark's own words inside another module are not a mark.
+            ConfigNode decoy = parsek.AddNode("SCENARIO");
+            decoy.AddValue("name", RaceFormat.ScenarioModuleName);
+            foreach (ConfigNode scenario in scenarios)
+                game.AddNode(scenario);
+            game.AddNode("FLIGHTSTATE").AddValue("UT", "12");
+            return file;
+        }
+
+        private void Write(string save, ConfigNode file, RaceCreatePlan plan, DateTime played, bool race = true, bool local = true)
+        {
+            string directory = Path.Combine(root, save);
+            string files = Path.Combine(Path.Combine(directory, "Parsek"), "Race");
+            Directory.CreateDirectory(files);
+            string path = Path.Combine(directory, "persistent.sfs");
+            file.Save(path);
+            File.SetLastWriteTime(path, played);
+            if (race)
+                File.WriteAllBytes(Path.Combine(files, RaceManifestCodec.RaceFileName), plan.RaceFile);
+            if (local)
+                File.WriteAllBytes(Path.Combine(files, RaceManifestCodec.LocalFileName), plan.LocalFile);
+        }
+
+        private List<RaceSaveRow> Scan()
+        {
+            var scan = new RaceSaveScan(root);
+            for (int i = 0; !scan.Done; i++)
+            {
+                Assert.True(i < 50);
+                scan.ReadNext();
+            }
+            return scan.Rows;
+        }
+
+        [Fact]
+        public void TheMarkIsCutOutWhole()
+        {
+            ConfigNode mark = MarkNode(RaceCreatePlanTests.Plan().Link);
+            string path = Path.Combine(root, "one.sfs");
+            SaveWith(mark, new ConfigNode("SCENARIO")).Save(path);
+            string cut;
+            using (var reader = new StreamReader(path))
+                cut = RaceSaveListing.CutMark(reader);
+
+            var expected = new ConfigNode();
+            mark.CopyTo(expected);
+            // What ConfigNode.Parse calls the node it returns.
+            expected.name = "root";
+            Assert.Equal(expected.ToString(), ConfigNode.Parse(cut).ToString());
+        }
+
+        [Fact]
+        public void ASinglePlayerCareerHasNoMark()
+        {
+            int read = 0;
+            foreach (string save in FixtureCorpus.SaveDirs().Take(3))
+            {
+                using (var reader = new StreamReader(Path.Combine(save, "persistent.sfs")))
+                    Assert.Null(RaceSaveListing.CutMark(reader));
+                read++;
+            }
+            Assert.Equal(3, read);
+            Assert.Null(RaceSaveListing.CutMark(new StringReader("")));
+            // A file cut off inside the mark is no mark either.
+            Assert.Null(RaceSaveListing.CutMark(new StringReader(
+                "GAME\n{\n\tSCENARIO\n\t{\n\t\tname = " + RaceFormat.ScenarioModuleName + "\n")));
+        }
+
+        [Fact]
+        public void Rows_NamesDatesNotesAndOrder()
+        {
+            RaceCreatePlan plan = RaceCreatePlanTests.Plan(), other = RaceCreatePlanTests.Plan();
+            ConfigNode save = SaveWith(MarkNode(plan.Link));
+            var day = new DateTime(2026, 12, 21, 20, 14, 0, DateTimeKind.Local);
+
+            Write("good", SaveWith(MarkNode(other.Link)), other, day);
+            Write("copy-a", save, plan, day.AddDays(-1));
+            Write("copy-b", save, plan, day.AddDays(-2));
+            Write("no-files", SaveWith(MarkNode(RaceCreatePlanTests.Plan().Link)), plan, day.AddDays(-3), race: false, local: false);
+            // race.cfg of another race beside the save: its name is not this game's.
+            Write("other-race-file", SaveWith(MarkNode(RaceCreatePlanTests.Plan().Link)), plan, day.AddDays(-4));
+            ConfigNode newer = MarkNode(plan.Link), broken = MarkNode(plan.Link);
+            newer.SetValue(RaceLinkCodec.KeyRaceLinkFormat, "99");
+            broken.SetValue(RaceLinkCodec.KeySiteSlot, "many");
+            Write("newer", SaveWith(newer), plan, day.AddDays(-5));
+            Write("broken", SaveWith(broken), plan, day.AddDays(-6));
+            Write("single", SaveWith(), plan, day);
+            Write("backup", save, plan, day);
+            File.WriteAllText(Path.Combine(Path.Combine(root, "backup"), PreParsekBackup.SentinelName), "good");
+            Directory.CreateDirectory(Path.Combine(root, "scenarios"));
+
+            List<RaceSaveRow> rows = Scan();
+            Assert.Equal(new[] { "good", "copy-a", "copy-b", "no-files", "other-race-file", "newer", "broken" }, rows.Select(r => r.Save));
+            Assert.Equal(new[] { "Mun or Bust", "Mun or Bust", "Mun or Bust", "no-files", "other-race-file", "newer", "broken" },
+                rows.Select(r => r.Title));
+            Assert.Equal(new[] { true, true, true, true, true, false, false }, rows.Select(r => r.Loads));
+            Assert.Equal(new[] { null, null, null, RaceSaveListing.NoteFilesMissing, RaceSaveListing.NoteFilesMissing,
+                RaceSaveListing.NoteNewer, RaceSaveListing.NoteUnreadable }, rows.Select(r => r.Problem));
+            Assert.Equal(new[] { false, true, true, false, false, false, false }, rows.Select(r => r.HasTwin));
+            Assert.Contains(log, l => l.Contains("[Race] Continue: saves=10 rows=7"));
+
+            Assert.Equal("You play as Vera. mode of CAREER", RaceSetupDialog.DetailLine(rows[0], m => "mode of " + m));
+            Assert.Equal(RaceSaveListing.NoteNewer, RaceSetupDialog.DetailLine(rows[5], m => m));
+            Assert.Equal("Last played 21 Dec 2026, 20:14", RaceSetupDialog.DateLine(rows[0]));
+            Assert.Equal("Last played 20 Dec 2026, 20:14. Save: copy-a", RaceSetupDialog.DateLine(rows[1]));
+        }
+
+        [Fact]
+        public void ATestGameSaysSoAfterItsName()
+        {
+            RaceCreateRequest request = RaceCreatePlanTests.Request();
+            request.TestGame = true;
+            RaceCreatePlan plan;
+            string reason;
+            Assert.True(RaceCreatePlan.TryBuild(request, RaceCreatePlanTests.Install(), out plan, out reason), reason);
+            Write("test", SaveWith(MarkNode(plan.Link)), plan, new DateTime(2026, 12, 21, 20, 14, 0, DateTimeKind.Local));
+            Assert.Equal("Mun or Bust - Test game", Assert.Single(Scan()).Title);
+        }
+
+        [Fact]
+        public void NoSavesFolderIsAnEmptyList()
+        {
+            var scan = new RaceSaveScan(Path.Combine(root, "missing"));
+            scan.ReadNext();
+            Assert.True(scan.Done);
+            Assert.Empty(scan.Rows);
+        }
+    }
+}

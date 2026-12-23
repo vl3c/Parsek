@@ -252,11 +252,15 @@ namespace Parsek.TestCommands
             // `dismiss` presses a button on a live PopupDialog (uGUI, drawn outside either
             // Parsek host), so it needs no host: a stock-control block refused in the editor
             // raises the same Action Blocked dialog there, and it must be dismissable.
-            if (op == UiActionOp.Dismiss)
+            // `setup` drives stock popups too, most of them at the main menu.
+            if (op == UiActionOp.Dismiss || op == UiActionOp.Setup)
             {
                 try
                 {
-                    UiActionDismissOp(cmd);
+                    if (op == UiActionOp.Setup)
+                        UiActionSetupOp(cmd);
+                    else
+                        UiActionDismissOp(cmd);
                 }
                 catch (Exception ex)
                 {
@@ -380,6 +384,14 @@ namespace Parsek.TestCommands
                 SetExecResult("REJECTED", null,
                     $"{TestCommandUiAction.WindowNotInSceneReason} window={spec.Name} "
                     + $"scene={TestCommandUiAction.SceneToken(scene)}");
+                return;
+            }
+
+            if (op == UiActionOp.Open && spec.Name == TestCommandUiAction.SpaceRaceWindow && !SpaceRaceWindowUI.HasRace)
+            {
+                ParsekLog.Warn(Tag, "uiaction rejected reason="
+                    + TestCommandUiAction.WindowRaceOnlyReason + $" window={spec.Name}");
+                SetExecResult("REJECTED", null, $"{TestCommandUiAction.WindowRaceOnlyReason} window={spec.Name}");
                 return;
             }
 
@@ -714,6 +726,13 @@ namespace Parsek.TestCommands
             if (uiActionPending.Op == UiActionOp.Mock)
             {
                 TryCompleteUiActionMock(now);
+                return;
+            }
+
+            // `setup` waits for a page, or for the game its step starts.
+            if (uiActionPending.Op == UiActionOp.Setup)
+            {
+                TryCompleteUiActionSetup(now);
                 return;
             }
 
@@ -1111,6 +1130,16 @@ namespace Parsek.TestCommands
                                   minW: RouteTrimWindowUI.MinWindowWidth,
                                   minH: RouteTrimWindowUI.MinWindowHeight,
                                   windowId: () => RouteTrimWindowUI.WindowIdKey.GetHashCode());
+                }
+                case TestCommandUiAction.SpaceRaceWindow:
+                {
+                    SpaceRaceWindowUI w = ParsekWindowSet.Of(ui).GetSpaceRaceUI();
+                    return Handle(() => w.IsOpen, v => w.IsOpen = v,
+                                  () => w.WindowRectForTesting, r => w.WindowRectForTesting = r,
+                                  () => w.SelectedTabForTesting, i => w.SelectedTabForTesting = i,
+                                  SpaceRaceWindowUI.MinWindowWidth,
+                                  SpaceRaceWindowUI.MinWindowHeight,
+                                  () => SpaceRaceWindowUI.WindowIdKey.GetHashCode());
                 }
                 case TestCommandUiAction.SettingsWindow:
                 {

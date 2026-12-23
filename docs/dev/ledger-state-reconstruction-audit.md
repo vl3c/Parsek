@@ -1,11 +1,14 @@
 # Audit: Ledger / Game-Actions State-Reconstruction — Logging & Test Coverage
 
-**Status:** investigation report (2026-06-08). No code changed by this audit.
+**Status:** HISTORICAL (2026-06-08). All five recommendations have shipped (archived todo
+volume 7), and code has moved since: strategies, for one, are now patched into stock
+(`GameActions/StrategyStatePatcher.cs`). For how the ledger works today read
+`docs/parsek-game-actions-and-resources-recorder-design.md`.
 **Scope:** the ledger / game-actions system that reconstructs **career scalar state**
 (funds, science global + per-subject, reputation, facilities, contracts, milestones,
 strategies, kerbals, tech tree) after rewind / fast-forward / time-warp / save-load.
-**Audience:** future agents implementing the follow-up work (prompts in
-`docs/dev/ledger-audit-followup-prompts.md`).
+**Audience:** history only (the follow-up prompts are in
+`docs/dev/done/ledger-audit-followup-prompts.md`).
 
 > **Why this matters.** This subsystem rewrites real KSP career values
 > (`Funding.Instance`, `ResearchAndDevelopment.Instance`, `Reputation.Instance`,

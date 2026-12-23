@@ -71,6 +71,17 @@ namespace Parsek.Tests.Race.Sim
             return folder.Delete(relativePath, out reason);
         }
 
+        public void RepairReplace(string relativePath)
+        {
+            Alive();
+            folder.RepairReplace(relativePath);
+        }
+
+        public string PathOf(string relativePath)
+        {
+            return folder.PathOf(relativePath);
+        }
+
         public bool TryRead(string relativePath, int maxBytes, out byte[] bytes, out string reason)
         {
             Alive();
@@ -131,7 +142,8 @@ namespace Parsek.Tests.Race.Sim
         {
             PublicStateResult result = own.Snapshot(sharedFlights);
             if (LeavesHeldOut && result.Shared != null)
-                result.Shared = new PublicState(result.Shared.Recordings.ToList(), result.Shared.Trees.ToList(), new List<PublicTreeNotReady>());
+                result.Shared = new PublicState(result.Shared.Recordings.ToList(), result.Shared.Trees.ToList(), new List<PublicTreeNotReady>(),
+                    result.Shared.Milestones.ToList());
             return result;
         }
 

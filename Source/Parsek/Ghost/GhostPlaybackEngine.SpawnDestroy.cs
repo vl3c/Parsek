@@ -112,6 +112,9 @@ namespace Parsek
             // helpers are idempotent and safe to re-run.
             GhostPlaybackLogic.InitializeInventoryPlacementVisibility(traj, state);
             GhostPlaybackLogic.RefreshCompoundPartVisibility(state);
+            // The stages are back, so the camera's centre is the whole ship's again, as a fresh
+            // build has it: no part event before the first staging recomputes it.
+            GhostPlaybackLogic.RecalculateCameraPivot(state);
 
             // Step 5: rebuild the reentry emission mesh to include the
             // now-active parts. RebuildReentryMeshes uses GetComponentsInChildren
@@ -453,7 +456,7 @@ namespace Parsek
                     $"(used {spawnBudget.Used}/{spawnBudget.MaxPerFrame})", 1.0);
                 return false;
             }
-            return true;
+            return MayBuildGhost == null || MayBuildGhost(index);
         }
 
         /// <summary>
@@ -946,6 +949,7 @@ namespace Parsek
             // the prior session.
             PlaybackTrace.Reset();
             GhostRenderTrace.Reset();
+            ResetGhostCensus();
         }
 
         /// <summary>
@@ -979,6 +983,7 @@ namespace Parsek
             // from host detection, so clear the stale transition-log keys here.
             lastUnitSelection.Clear();
             unitLineEndHolds.Clear();
+            censusUnexplainedSince.Clear();
             if (insert)
             {
                 IndexShift.DictAfterInsert(ghostStates, pivot);

@@ -8,7 +8,7 @@ namespace Parsek.InGameTests.Helpers
     /// <summary>
     /// A leftover for the race-facts cells (multiplayer R3E-13): an uncrewed copy of a vessel of the
     /// save on a high parking orbit, unloaded, with a committed recording of it that ended a few
-    /// seconds ago. <see cref="Cleanup"/> takes out the copy, the recording and its ledger rows.
+    /// seconds ago. <see cref="Cleanup"/> takes out the copy, the recording, its ledger rows and the event of its loss.
     /// </summary>
     internal sealed class CommittedLeftoverFixture
     {
@@ -72,12 +72,36 @@ namespace Parsek.InGameTests.Helpers
             return rows;
         }
 
+        /// <summary>Main's own record of the loss: its row (a direct one keeps its event too), or the
+        /// event a running flight holds until it is committed.</summary>
+        internal int LossesMainFiled()
+        {
+            int count = 0;
+            foreach (GameAction row in EffectiveState.ComputeELS())
+                if (RecoveredRecordingEvidence.IsVesselDestroyedRow(row, Recording.RecordingId))
+                    count++;
+            if (count > 0)
+                return count;
+            foreach (GameStateEvent evt in GameStateStore.Events)
+                if (IsLossEvent(evt))
+                    count++;
+            return count;
+        }
+
+        private bool IsLossEvent(GameStateEvent evt)
+            => evt.eventType == GameStateEventType.VesselDestroyed && evt.key == Recording.RecordingId;
+
         internal void Cleanup()
         {
             if (Recording != null)
             {
                 RecordingStore.RemoveCommittedTreeById(Recording.TreeId, "race-leftover-cleanup");
-                Ledger.RemoveWhere(row => row.RecordingId == Recording.RecordingId, "race-leftover-cleanup");
+                Ledger.RemoveWhere(row => row.RecordingId == Recording.RecordingId
+                    || RecoveredRecordingEvidence.IsVesselDestroyedRow(row, Recording.RecordingId),
+                    "race-leftover-cleanup");
+                foreach (GameStateEvent evt in new List<GameStateEvent>(GameStateStore.Events))
+                    if (IsLossEvent(evt))
+                        GameStateStore.RemoveEvent(evt);
             }
             if (Vessel != null && Vessel.state != Vessel.State.DEAD)
                 Vessel.Die();

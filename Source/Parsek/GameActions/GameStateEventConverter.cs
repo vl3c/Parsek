@@ -329,6 +329,12 @@ namespace Parsek
                 case GameStateEventType.MilestoneRecordReached:
                     return ConvertMilestoneRecordReached(evt, recordingId);
 
+                case GameStateEventType.ModProgressMade:
+                    return ConvertModProgressMade(evt, recordingId);
+
+                case GameStateEventType.VesselDestroyed:
+                    return ConvertVesselDestroyed(evt, recordingId);
+
                 case GameStateEventType.ScienceLabCredited:
                     return ConvertScienceLabCredited(evt, recordingId);
 
@@ -775,9 +781,9 @@ namespace Parsek
                 float.TryParse(costStr, NumberStyles.Float, IC, out cost);
 
             // KSP facility levels are normalized 0-1 for stock's three tiers:
-            // 0.0 = tier 1, 0.5 = tier 2, 1.0 = tier 3. GameAction.ToLevel is
-            // stored as the same 1-based tier number FacilitiesModule uses.
-            int toLevel = (int)Math.Round(evt.valueAfter * 2) + 1;
+            // 0.0 = tier 1, 0.5 = tier 2, 1.0 = tier 3 (a mod's facility may have two).
+            // GameAction.ToLevel is stored as the same 1-based tier number FacilitiesModule uses.
+            int toLevel = StockFacilityLevels.LevelFromNormalized(evt.key, evt.valueAfter);
             bool clamped = false;
             if (toLevel < 1)
             {
@@ -827,7 +833,7 @@ namespace Parsek
 
             float cost = 0f;
             float.TryParse(costStr, NumberStyles.Float, IC, out cost);
-            int toLevel = (int)Math.Round(evt.valueAfter * 2) + 1;
+            int toLevel = StockFacilityLevels.LevelFromNormalized(evt.key, evt.valueAfter);
             if (toLevel < 1)
                 toLevel = 1;
 
@@ -1389,6 +1395,78 @@ namespace Parsek
                 RecordingId = recordingId,
                 MilestoneId = evt.key,
                 MilestoneRecordReach = value
+            };
+        }
+
+        /// <summary>
+        /// ModProgressMade -> ModProgress (todo MOD-PROGRESS-RETURNS-ON-ITS-DATE). Null for an
+        /// event naming no mod, no subject or no payload. Internal static for testability.
+        /// </summary>
+        internal static GameAction ConvertModProgressMade(GameStateEvent evt, string recordingId)
+        {
+            string key = evt.key ?? "";
+            int slash = key.IndexOf('/');
+            string payload = ExtractDetail(evt.detail, "payload");
+            if (slash <= 0 || slash == key.Length - 1 || string.IsNullOrEmpty(payload))
+            {
+                ParsekLog.Warn(Tag,
+                    $"ModProgressMade event key='{key}' names no mod, no subject or no payload - skipping");
+                return null;
+            }
+            string label = ExtractDetail(evt.detail, "label");
+            return new GameAction
+            {
+                UT = evt.ut,
+                Type = GameActionType.ModProgress,
+                RecordingId = recordingId,
+                ModId = key.Substring(0, slash),
+                ModSubject = key.Substring(slash + 1),
+                ModPayload = payload,
+                ModProgressClear = ExtractDetail(evt.detail, "clear") == "1",
+                ModLabel = string.IsNullOrEmpty(label) ? null : label
+            };
+        }
+
+        /// <summary>
+        /// Pure: the <see cref="GameStateEventType.VesselDestroyed"/> event for the ship
+        /// <paramref name="lostRecordingId"/> left in the world, untagged (the emitter tags it to
+        /// the flight that did it). <see cref="ConvertVesselDestroyed"/> reads it back.
+        /// </summary>
+        internal static GameStateEvent BuildVesselDestroyedEvent(
+            double ut, string lostRecordingId, uint pid, string guid, string vesselName)
+        {
+            return new GameStateEvent
+            {
+                ut = ut,
+                eventType = GameStateEventType.VesselDestroyed,
+                key = lostRecordingId,
+                detail = "pid=" + pid.ToString(IC) + ";guid=" + (guid ?? "")
+                    + ";vessel=" + (vesselName ?? "").Replace(';', ','),
+            };
+        }
+
+        /// <summary>
+        /// VesselDestroyed -> VesselDestroyed: <c>evt.key</c> is the lost ship's own recording,
+        /// <paramref name="recordingId"/> the flight that destroyed it. Returns null for an event
+        /// that names no lost recording. Internal static for testability.
+        /// </summary>
+        internal static GameAction ConvertVesselDestroyed(GameStateEvent evt, string recordingId)
+        {
+            if (string.IsNullOrEmpty(evt.key))
+            {
+                ParsekLog.Warn(Tag, "VesselDestroyed event names no lost recording - skipping");
+                return null;
+            }
+            uint.TryParse(ExtractDetail(evt.detail, "pid"), NumberStyles.Integer, IC, out uint pid);
+            return new GameAction
+            {
+                UT = evt.ut,
+                Type = GameActionType.VesselDestroyed,
+                RecordingId = recordingId,
+                LostRecordingId = evt.key,
+                LostVesselGuid = ExtractDetail(evt.detail, "guid"),
+                RecoveredVesselPid = pid,
+                RecoveredVesselName = ExtractDetail(evt.detail, "vessel"),
             };
         }
 

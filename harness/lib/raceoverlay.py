@@ -49,8 +49,14 @@ RACE_OVERLAY_FILES_DIR = "Race"
 RACE_SCENARIO_NAME = "ParsekRaceScenario"
 # Relative to the save folder.
 RACE_SAVE_DIR = ("Parsek", "Race")
+RACE_FILE = "race.cfg"
 RACE_LOCAL_FILE = "local.cfg"
 RACE_SHARED_TOKEN = "${raceShared}"
+# `raceLinkFormat` is read before anything else, so nothing more has to be there
+# (Race19LaneLogTests reads this node with the Continue page's own code).
+NEWER_RACE_NODE: Tuple[str, ...] = (
+    "SCENARIO", "{", "\tname = " + RACE_SCENARIO_NAME, "\tscene = 7, 5, 8, 6",
+    "\traceLinkFormat = 99", "}")
 _NAME_RE = _re.compile(r"^[A-Za-z0-9][A-Za-z0-9_-]*$")
 
 
@@ -149,6 +155,11 @@ def splice_race_node(save_text: str, node_lines: List[str]) -> str:
         raise RaceOverlayError("persistent.sfs holds neither a SCENARIO nor a FLIGHTSTATE node")
     lines[at:at] = ["\t" + line for line in node_lines]
     return newline.join(lines)
+
+
+def add_newer_race(save_text: str) -> str:
+    """The save with a race mark of a format no Parsek has yet (NEWER_RACE_NODE)."""
+    return splice_race_node(save_text, list(NEWER_RACE_NODE))
 
 
 def check_handover(save_text: str, slot: int) -> None:

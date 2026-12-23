@@ -191,14 +191,18 @@ data a crash or another program damaged, so a load never saves a half-read store
   cold load. This replaces the older drop of such a recording (todo
   UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD). Exception: when the same save also holds the tree's
   active or pending node, the unreadable recording is dropped as before, because that clone
-  restores against the committed original. A missing trajectory sidecar still loads empty.
+  restores against the committed original (a root unreadable in both nodes
+  sets the committed tree aside even then). A missing trajectory sidecar still loads empty.
   A recording of a flight in progress (an active or pending tree) whose file cannot be read is
   kept in its tree with the epoch and hashes its save named and is not written over: once
   something is recorded into it, its write first reads the named bytes again and keeps them, cut
   where the new data starts, under the new data. The next save names the same files and a later load reads them (todo
   LOAD-UNREADABLE-FILE-DROPS-RECORDING). The commit reads the files once more; a recording whose
   file is damaged for good, and into which nothing was recorded since, leaves the flight there, so
-  the merged mission never names a file no load can read. The tree's root still drops the whole flight. A save
+  the merged mission never names a file no load can read. A flight whose root recording cannot be read is
+  held whole beside the session (`heldFlight = active|pending` on its tree node, additive) and comes
+  back as its own mission on a later cold load outside flight that can read it
+  (`design-load-restores-the-save.md` 4.4). A save
   writes an active or pending tree even when one of its recordings' files cannot be written,
   naming that recording by its last good files (todo SAVE-LOCKED-FILE-DROPS-FLIGHT).
 - **A cold load that throws partway.** Before the routes (the last save-scoped store) load, the

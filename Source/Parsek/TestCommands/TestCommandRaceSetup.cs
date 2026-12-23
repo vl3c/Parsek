@@ -22,7 +22,12 @@ namespace Parsek.TestCommands
     /// <c>look=0..3</c> (0), <c>sites=on|off</c> (off), <c>noRetakes=on|off</c> (off),
     /// <c>parts=</c> (a comma list of <c>mh</c>, <c>bg</c>, <c>rsp</c>, or <c>installed</c>, which is
     /// what the dialog offers first; left out means none, so a lane never depends on the install by
-    /// accident), <c>endDate=yyyy-MM-ddTHH:mm:ssZ</c>, <c>as=&lt;save folder&gt;</c>.</para>
+    /// accident), <c>unscored=on|off</c> (on: a game that differs from the race content table may play
+    /// without scoring), <c>endDate=yyyy-MM-ddTHH:mm:ssZ</c>, <c>as=&lt;save folder&gt;</c>.</para>
+    ///
+    /// <para>Both take <c>unscoredConfirm=continue|cancel</c>, the answer to the warning that this
+    /// install's tree or parts are not the race's (R1-20); cancel when left out, so that a lane which
+    /// did not expect the warning stops at it. <c>LoadGame</c> has the same argument.</para>
     ///
     /// <para>What the race itself refuses carries the dialog's own words
     /// (<see cref="RaceSetupReasons"/>): REJECTED while nothing has happened yet, ERROR once the
@@ -42,10 +47,13 @@ namespace Parsek.TestCommands
         internal const string SitesKey = "sites";
         internal const string NoRetakesKey = "noRetakes";
         internal const string PartsKey = "parts";
+        internal const string UnscoredKey = "unscored";
         internal const string EndDateKey = "endDate";
         internal const string AsKey = "as";
         internal const string StartOverKey = "startOverPlayerId";
         internal const string AnywayKey = "anyway";
+
+        internal const string UnscoredConfirmKey = "unscoredConfirm";
 
         internal const string ActionCreate = "create";
         internal const string ActionJoin = "join";
@@ -54,6 +62,9 @@ namespace Parsek.TestCommands
         internal static readonly string[] KnownActions = { "create", "join" };
 
         internal static readonly string[] SwitchTokens = { "off", "on" };
+
+        /// <summary><see cref="UnscoredConfirmKey"/>'s tokens.</summary>
+        internal static readonly string[] ConfirmTokens = { "cancel", "continue" };
 
         /// <summary><see cref="PartsKey"/>'s tokens, in <see cref="RacePartSets.All"/>'s order.</summary>
         internal static readonly string[] PartTokens = { "mh", "bg", "rsp" };
@@ -87,9 +98,10 @@ namespace Parsek.TestCommands
         /// refuse, so they pass as they are.
         /// </summary>
         internal static bool TryParse(Func<string, string> arg, out RaceCreateRequest request,
-            out NewGameMode mode, out NewGamePreset preset, out string reject)
+            out NewGameMode mode, out NewGamePreset preset, out bool playUnscored, out string reject)
         {
             request = null;
+            playUnscored = false;
             mode = NewGameMode.None;
             preset = NewGamePreset.None;
             foreach (string key in new[] { RaceKey, NameKey, FolderKey, ModeKey, PresetKey })
@@ -115,11 +127,16 @@ namespace Parsek.TestCommands
             string[] parts;
             if (!TryReadParts(arg(PartsKey), out parts))
                 return Invalid(PartsKey, arg, out reject);
+            bool unscored = true;
+            if (arg(UnscoredKey) != null && !TryReadSwitch(arg(UnscoredKey), out unscored))
+                return Invalid(UnscoredKey, arg, out reject);
             DateTime end = default(DateTime);
             if (arg(EndDateKey) != null && !RaceTimestamp.TryParse(arg(EndDateKey), out end))
                 return Invalid(EndDateKey, arg, out reject);
             if (arg(AsKey) != null && !TestCommandNewGame.IsSafeSaveName(arg(AsKey)))
                 return Invalid(AsKey, arg, out reject);
+            if (!TryParseUnscoredConfirm(arg(UnscoredConfirmKey), out playUnscored))
+                return Invalid(UnscoredConfirmKey, arg, out reject);
 
             request = new RaceCreateRequest
             {
@@ -131,6 +148,7 @@ namespace Parsek.TestCommands
                 PartSets = parts,
                 EndRealTime = arg(EndDateKey) != null ? end : (DateTime?)null,
                 NoRetakes = noRetakes,
+                AllowUnscoredPlay = unscored,
                 SaveName = arg(AsKey),
             };
             reject = null;
@@ -138,9 +156,11 @@ namespace Parsek.TestCommands
         }
 
         /// <summary>Reads a join's arguments, by the same rules.</summary>
-        internal static bool TryParseJoin(Func<string, string> arg, out RaceJoinRequest request, out string reject)
+        internal static bool TryParseJoin(Func<string, string> arg, out RaceJoinRequest request, out bool playUnscored,
+            out string reject)
         {
             request = null;
+            playUnscored = false;
             bool startsOver = arg(StartOverKey) != null;
             if (arg(FolderKey) == null)
                 return Missing(FolderKey, out reject);
@@ -157,6 +177,8 @@ namespace Parsek.TestCommands
                 return Invalid(AnywayKey, arg, out reject);
             if (arg(AsKey) != null && !TestCommandNewGame.IsSafeSaveName(arg(AsKey)))
                 return Invalid(AsKey, arg, out reject);
+            if (!TryParseUnscoredConfirm(arg(UnscoredConfirmKey), out playUnscored))
+                return Invalid(UnscoredConfirmKey, arg, out reject);
             request = new RaceJoinRequest
             {
                 SharedFolderPath = arg(FolderKey),
@@ -168,6 +190,14 @@ namespace Parsek.TestCommands
             };
             reject = null;
             return true;
+        }
+
+        /// <summary>False for anything but one of <see cref="ConfirmTokens"/>; left out means cancel.</summary>
+        internal static bool TryParseUnscoredConfirm(string raw, out bool goOn)
+        {
+            int i = raw == null ? 0 : Array.IndexOf(ConfirmTokens, raw);
+            goOn = i == 1;
+            return i >= 0;
         }
 
         private static bool TryReadLook(string raw, out int? look)
@@ -228,6 +258,8 @@ namespace Parsek.TestCommands
                 new KeyValuePair<string, string>("sites", SwitchTokens[link.AlternateSites ? 1 : 0]),
                 new KeyValuePair<string, string>("partSets",
                     link.PartSets.Length > 0 ? string.Join(",", link.PartSets) : "none"),
+                new KeyValuePair<string, string>("contentTable", link.ContentTableId ?? "none"),
+                new KeyValuePair<string, string>("unscored", SwitchTokens[link.AllowUnscoredPlay ? 1 : 0]),
             };
             if (join != null)
             {

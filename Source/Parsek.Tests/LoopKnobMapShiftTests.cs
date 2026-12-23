@@ -302,7 +302,7 @@ namespace Parsek.Tests
                 Assert.Equal(0L, BitConverter.DoubleToInt64Bits(tb.KnobShiftSeconds));
                 foreach (string body in new[] { "Kerbin", "Mun", null })
                 {
-                    SameBits(tb.TurnBackOnlyFor(body), tb.BodyFixedShiftFor(body));
+                    SameBits(tb.ShiftFor(body, 0.0), tb.BodyFixedShiftFor(body));
                     foreach (string anchor in new[] { "partner", "ship", "nobody", null })
                     {
                         double turnBackAlone = LoopTurnBack.ResolveAnchoredShiftSeconds(
@@ -415,9 +415,11 @@ namespace Parsek.Tests
             Assert.Contains("ResolveBodyFixedShiftSeconds(body)",
                 EntryBody(Positioner("OrbitTailContinuity"), "Vector3d TurnContinuityAnchorBack("));
             string world = Positioner("WorldPosition");
-            Assert.Contains("worldPos, state != null ? state.bodyFixedShiftSeconds : 0.0);", world);
-            Assert.Contains("worldPos, state.bodyFixedShiftSeconds);", world);
-            Assert.Contains("turnBack.KnobShiftSeconds = state.bodyFixedShiftSeconds;", world);
+            // Four sample reads: checkpoint frames, Absolute, flat points, a landing-turned window's.
+            Assert.Equal(4, world.Split(new[] { "worldPos, knobShift);" }, StringSplitOptions.None).Length - 1);
+            Assert.Contains("turnBack.KnobShiftSeconds = knobShift;", world);
+            Assert.Equal(2, world.Split(new[] { "double knobShift = GhostPlaybackLogic.ResolveReadKnobShiftSeconds(" },
+                StringSplitOptions.None).Length - 1);
             Assert.Contains("turnBack.AnchoredBodyFixedShiftFor(anchorRecordingId, bodyName)", world);
         }
 

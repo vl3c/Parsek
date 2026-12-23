@@ -348,11 +348,14 @@ namespace Parsek
                 case GameActionType.VesselTerminated:
                 // A vessel's end outside a recording (race fact) moves no pool.
                 case GameActionType.VesselEnded:
+                case GameActionType.VesselDestroyed:
                 case GameActionType.ResourceScanUnlocked:
                 // A milestone completion kind moves no pool.
                 case GameActionType.MilestoneKindAchieved:
                 // An unpaid world record reach moves no pool.
                 case GameActionType.MilestoneRecordReached:
+                // Another mod's progress moves no pool (what it pays has rows of its own).
+                case GameActionType.ModProgress:
                 case GameActionType.FacilityDestruction:
                 case GameActionType.StrategyDeactivate:
                 case GameActionType.FundsInitial:

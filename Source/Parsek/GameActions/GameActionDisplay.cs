@@ -190,6 +190,9 @@ namespace Parsek
                 case GameActionType.VesselTerminated:
                     return "Vessel terminated: " + ResolveRecoveredVesselDisplayName(action);
 
+                case GameActionType.VesselDestroyed:
+                    return "Vessel destroyed: " + ResolveRecoveredVesselDisplayName(action);
+
                 case GameActionType.MilestoneKindAchieved:
                     return "Milestone " + (action.MilestoneKind ?? "unknown") + ": " +
                         (action.MilestoneId ?? "unknown");
@@ -202,6 +205,11 @@ namespace Parsek
 
                 case GameActionType.VesselEnded:
                     return "Vessel lost: " + (action.EndedVesselName ?? "unknown");
+
+                case GameActionType.ModProgress:
+                    return string.IsNullOrEmpty(action.ModLabel)
+                        ? "Mod progress: " + (action.ModId ?? "unknown") + " " + (action.ModSubject ?? "unknown")
+                        : action.ModLabel;
 
                 case GameActionType.ResourceScanUnlocked:
                     return string.IsNullOrEmpty(action.ScanBiomeName)
@@ -552,6 +560,7 @@ namespace Parsek
                 case GameActionType.ReputationEarning:
                 case GameActionType.MilestoneAchievement:
                 case GameActionType.ResourceScanUnlocked:
+                case GameActionType.ModProgress:
                 case GameActionType.ContractComplete:
                 case GameActionType.ContractParameterComplete:
                 case GameActionType.KerbalRescue:
@@ -607,14 +616,18 @@ namespace Parsek
         /// pass keeps equal to the player's name decision), else the stored
         /// <see cref="GameAction.RecoveredVesselName"/>, else <c>"unknown"</c>. The stored value
         /// is never rewritten (design-vessel-and-mission-names.md 7.11), so a cache that bakes
-        /// this text keys on <see cref="DisplayNames.Version"/>.
+        /// this text keys on <see cref="DisplayNames.Version"/>. A
+        /// <see cref="GameActionType.VesselDestroyed"/> row's ship is its
+        /// <see cref="GameAction.LostRecordingId"/>'s.
         /// </summary>
         internal static string ResolveRecoveredVesselDisplayName(GameAction action)
         {
             if (action == null) return "unknown";
-            Recording owner = string.IsNullOrEmpty(action.RecordingId)
+            string ownerId = action.Type == GameActionType.VesselDestroyed
+                ? action.LostRecordingId : action.RecordingId;
+            Recording owner = string.IsNullOrEmpty(ownerId)
                 ? null
-                : RecordingStore.FindRecordingById(action.RecordingId);
+                : RecordingStore.FindRecordingById(ownerId);
             if (owner != null && !string.IsNullOrEmpty(owner.VesselName))
                 return owner.VesselName;
             return action.RecoveredVesselName ?? "unknown";

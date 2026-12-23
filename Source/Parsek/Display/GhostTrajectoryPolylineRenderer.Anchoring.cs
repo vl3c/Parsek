@@ -85,6 +85,16 @@ namespace Parsek.Display
                 ? landingTurned
                 : null;
 
+        /// <summary><see cref="SelectLegAnchorSegments(List{OrbitSegment}, string, string)"/> for both
+        /// ends of a window: the landing's list for a leg on its target, the departure's
+        /// (<see cref="GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments"/>) for a leg on its launch
+        /// planet. PURE.</summary>
+        internal static List<OrbitSegment> SelectLegAnchorSegments(
+            List<OrbitSegment> landingTurned, string landingTurnBody,
+            List<OrbitSegment> launchTurned, string launchTurnBody, string legBodyName)
+            => SelectLegAnchorSegments(landingTurned, landingTurnBody, legBodyName)
+                ?? SelectLegAnchorSegments(launchTurned, launchTurnBody, legBodyName);
+
         /// <summary>Finite-component guard for a Vector3d (KSP's Vector3d has no instance IsFinite).</summary>
         private static bool IsFiniteVec(Vector3d v)
             => !double.IsNaN(v.x) && !double.IsInfinity(v.x)
@@ -134,9 +144,11 @@ namespace Parsek.Display
         /// replaced transfer: drawn, they land where the RECORDED transfer went (the Duna supply ship's
         /// two Sun legs, 12.4 Gm off its icon), and anchored they meet only the recorded conics. True
         /// when <paramref name="effective"/> is a re-aimed list (not the recorded list by reference),
-        /// the leg is on the re-aimed body <paramref name="reaimedBodyName"/>, and a same-body effective
-        /// segment spans the whole leg. A faithful member (effective == recorded by reference) and a
-        /// leg on any other body answer false, so their drawing is unchanged. xUnit-testable.
+        /// the leg is on the re-aimed body <paramref name="reaimedBodyName"/>, and same-body effective
+        /// segments that touch end to start span the whole leg (a folded transfer is two of them, and
+        /// its fold may lie inside a recorded burn). A gap of any length between them is not spanned.
+        /// Reads the list in its start order. A faithful member (effective == recorded by reference)
+        /// and a leg on any other body answer false, so their drawing is unchanged. xUnit-testable.
         /// </summary>
         internal static bool IsLegSupersededByReaimedConic(
             List<OrbitSegment> effective, List<OrbitSegment> recorded, string reaimedBodyName,
@@ -149,12 +161,15 @@ namespace Parsek.Display
                 return false;
             if (double.IsNaN(legStartUT) || double.IsNaN(legEndUT) || legEndUT < legStartUT)
                 return false;
+            double coveredToUT = legStartUT;
             for (int i = 0; i < effective.Count; i++)
             {
                 OrbitSegment s = effective[i];
                 if (s.endUT <= s.startUT) continue;
                 if (!string.Equals(s.bodyName, reaimedBodyName, StringComparison.Ordinal)) continue;
-                if (s.startUT <= legStartUT && s.endUT >= legEndUT)
+                if (s.startUT > coveredToUT || s.endUT < coveredToUT) continue;
+                coveredToUT = s.endUT;
+                if (coveredToUT >= legEndUT)
                     return true;
             }
             return false;
@@ -169,7 +184,8 @@ namespace Parsek.Display
         internal static bool TryResolveReaimedLegFilter(
             int recordingIndex, Recording rec, double currentUT,
             GhostPlaybackLogic.LoopUnitSet loopUnits,
-            out List<OrbitSegment> effective, out string reaimedBodyName)
+            out List<OrbitSegment> effective, out string reaimedBodyName,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             effective = null;
             reaimedBodyName = null;
@@ -179,7 +195,7 @@ namespace Parsek.Display
                 || !unit.IsReaim || !unit.ReaimPlan.HasValue)
                 return false;
             List<OrbitSegment> resolved = GhostMapPresence.ResolveEffectiveMapOrbitSegments(
-                recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits);
+                recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out long _, copyCycle);
             if (resolved == null || ReferenceEquals(resolved, rec.OrbitSegments))
                 return false;
             effective = resolved;
@@ -608,15 +624,11 @@ namespace Parsek.Display
             var segA = segs[afterIdx];
             if (IsSeamResidualTooLarge(predResidStartKm, predResidEndKm, legRadiusKm))
             {
-                ParsekLog.VerboseRateLimited(Tag, "polyline.anchor." + rec.RecordingId,
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Anchor leg SKIPPED: rec={0} leg=[{1:F1},{2:F1}] body={3} anchored=false reason=seam-mismatch " +
-                        "predResidStart={4:F0}km predResidEnd={5:F0}km legRadius={6:F0}km relResid={7:F2} " +
-                        "before=seg{8}(ecc={9:F3} sma={10:F0}) after=seg{11}(ecc={12:F3} sma={13:F0})",
-                        rec.RecordingId, leg.startUT, leg.endUT, leg.bodyName ?? "(null)",
-                        predResidStartKm, predResidEndKm, legRadiusKm, relResid,
-                        beforeIdx, segB.eccentricity, segB.semiMajorAxis,
-                        afterIdx, segA.eccentricity, segA.semiMajorAxis),
+                ParsekLog.VerboseRateLimited(Tag, $"polyline.anchor.{rec.RecordingId}",
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"Anchor leg SKIPPED: rec={rec.RecordingId} leg=[{leg.startUT:F1},{leg.endUT:F1}] body={leg.bodyName ?? "(null)"} anchored=false reason=seam-mismatch " +
+                    $"predResidStart={predResidStartKm:F0}km predResidEnd={predResidEndKm:F0}km legRadius={legRadiusKm:F0}km relResid={relResid:F2} " +
+                    $"before=seg{beforeIdx}(ecc={segB.eccentricity:F3} sma={segB.semiMajorAxis:F0}) after=seg{afterIdx}(ecc={segA.eccentricity:F3} sma={segA.semiMajorAxis:F0})",
                     2.0);
                 return false; // leave the leg body-fixed; the marker rides the body-fixed head
             }
@@ -674,17 +686,12 @@ namespace Parsek.Display
             // sma/ecc + applied rotation angles so a future mismatch is self-evident without cross-grep.
             float residStart = Vector3.Distance(leg.scratchScaledSpace[0], cBefore) * sf / 1000f;
             float residEnd = Vector3.Distance(leg.scratchScaledSpace[m - 1], cAfter) * sf / 1000f;
-            ParsekLog.VerboseRateLimited(Tag, "polyline.anchor." + rec.RecordingId,
-                string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                    "Anchor leg: rec={0} leg=[{1:F1},{2:F1}] body={3} anchored=true basis=inertial " +
-                    "before=seg{4}(ecc={5:F3} sma={6:F0}) " +
-                    "after=seg{7}(ecc={8:F3} sma={9:F0}) residualStart={10:F0}km residualEnd={11:F0}km " +
-                    "rotAngleStart={12:F1} rotAngleEnd={13:F1}",
-                    rec.RecordingId, leg.startUT, leg.endUT, leg.bodyName ?? "(null)",
-                    beforeIdx, segB.eccentricity, segB.semiMajorAxis,
-                    afterIdx, segA.eccentricity, segA.semiMajorAxis, residStart, residEnd,
-                    Quaternion.Angle(Quaternion.identity, rotStart),
-                    Quaternion.Angle(Quaternion.identity, rotEnd)),
+            ParsekLog.VerboseRateLimited(Tag, $"polyline.anchor.{rec.RecordingId}",
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"Anchor leg: rec={rec.RecordingId} leg=[{leg.startUT:F1},{leg.endUT:F1}] body={leg.bodyName ?? "(null)"} anchored=true basis=inertial " +
+                $"before=seg{beforeIdx}(ecc={segB.eccentricity:F3} sma={segB.semiMajorAxis:F0}) " +
+                $"after=seg{afterIdx}(ecc={segA.eccentricity:F3} sma={segA.semiMajorAxis:F0}) residualStart={residStart:F0}km residualEnd={residEnd:F0}km " +
+                $"rotAngleStart={Quaternion.Angle(Quaternion.identity, rotStart):F1} rotAngleEnd={Quaternion.Angle(Quaternion.identity, rotEnd):F1}",
                 2.0);
             return true;
         }

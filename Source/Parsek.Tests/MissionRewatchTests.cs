@@ -56,6 +56,22 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ReturnPointPaths_ResolveTheGameFolder_SoTheCopyFitsWindowsPathLimit()
+        {
+            // KSP names its folder through KSP_x64_Data/../; those characters count against the
+            // Windows limit of 259 for a file path (first seen at 260: the visit was refused).
+            string game = Path.Combine(tempDir, "Kerbal Space Program");
+            string asKspNamesIt = game + "/KSP_x64_Data/../";
+
+            string root = RewatchReturnPoint.ReturnPointsRootUnder(asKspNamesIt);
+            string save = RewatchReturnPoint.SaveDirUnder(asKspNamesIt, "career");
+
+            Assert.Equal(Path.Combine(game, "GameData", "Parsek", "PluginData", "Rewatch"), root);
+            Assert.Equal(Path.Combine(game, "saves", "career"), save);
+            Assert.DoesNotContain("..", root + save);
+        }
+
+        [Fact]
         public void EntryGate_AllowsTheSpaceCenterWithALaunchSave()
         {
             RewatchEntryVerdict v = RewatchDecisions.EvaluateEntry(AllowedInputs());
@@ -1421,7 +1437,62 @@ namespace Parsek.Tests
             Assert.Equal("GAME { UT = 7 }", File.ReadAllText(Path.Combine(save, "persistent.sfs")));
         }
 
+        // catches: Rewatch offered for a flight whose ghost is never drawn (it stayed on the
+        // launch site, owner ruling 2026-10-25): the visit would show an empty pad.
+        [Fact]
+        public void Entry_AFlightThatNeverLeftTheLaunchSiteIsRefusedWithItsReason()
+        {
+            RewatchEntryInputs i = AllowedInputs();
+            i.RootNeverLeftLaunchSite = true;
+            RewatchEntryVerdict v = RewatchDecisions.EvaluateEntry(i);
+            Assert.False(v.Allowed);
+            Assert.Equal(RewatchDecisions.TokenNeverLaunched, v.Token);
+            Assert.Equal(RewatchDecisions.HoverNeverLaunched, v.Hover);
+        }
+
         // ------------------------------------------------------------------ session (static)
+
+        private static Recording CommittedOf(string treeId, string id, bool enabled)
+        {
+            var rec = new Recording { RecordingId = id, TreeId = treeId, VesselName = id, PlaybackEnabled = enabled };
+            rec.Points.Add(new TrajectoryPoint { ut = 100.0, bodyName = "Kerbin" });
+            rec.Points.Add(new TrajectoryPoint { ut = 200.0, bodyName = "Kerbin" });
+            return rec;
+        }
+
+        // catches: a Rewatch of a mission whose ghosts are switched off in the Recordings tab
+        // flying an empty pad, or the visit touching the switches of the other missions.
+        [Fact]
+        public void Session_TheVisitsFlightShowsTheMissionsGhostsThoughTheyAreSwitchedOff()
+        {
+            RecordingStore.ResetForTesting();
+            try
+            {
+                Recording root = CommittedOf("t1", "r1", false);
+                Recording booster = CommittedOf("t1", "r2", false);
+                Recording other = CommittedOf("t2", "r3", false);
+                foreach (Recording r in new[] { root, booster, other })
+                    RecordingStore.AddRecordingWithTreeForTesting(r, r.TreeId);
+                RewatchSession.RealtimeForTesting = () => 0f;
+                RewatchSession.SetStateForTesting(RewatchState.Rewinding, "t1", "r1");
+                RewatchSession.OnScenarioLoad(GameScenes.SPACECENTER, null);
+
+                // Up to the flight start, which needs the game and so aborts here.
+                for (int i = 0; i < RewatchDecisions.RewoundSceneSettleFrames + 1; i++)
+                    RewatchSession.Tick();
+
+                Assert.Contains(logLines, l => l.Contains("Aborted phase=Rewinding reason=flight-start-threw"));
+                Assert.True(root.PlaybackEnabled);
+                Assert.True(booster.PlaybackEnabled);
+                Assert.False(other.PlaybackEnabled);
+                Assert.Contains(logLines, l => l.Contains("[INFO][Rewatch]")
+                    && l.Contains("ghosts switched on for the visit mission=t1 count=2 of 2"));
+            }
+            finally
+            {
+                RecordingStore.ResetForTesting();
+            }
+        }
 
         [Fact]
         public void Session_WatchingMissionOnlyInTheVisitsFlight()

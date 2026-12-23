@@ -35,6 +35,9 @@ namespace Parsek.Tests
             // handler of that event changes except at the main menu, where it reads neither; its
             // level-loaded handler acts a frame later. So its place cannot matter.
             "Instantly once Parsek.ParsekRaceBoot",
+            // The Start New window (multiplayer R1-14) subscribes to no GameEvents and acts from a
+            // later frame than stock's own MainMenu.Start, so its place cannot matter.
+            "MainMenu Parsek.ParsekRaceMenu",
             "TrackingStation Parsek.ParsekTrackingStation",
             // The predicted-crash reconciler host subscribes to no GameEvents and acts only
             // seconds after FlightGlobals is ready, so its place after the scene controllers

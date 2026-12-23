@@ -33,6 +33,7 @@ namespace Parsek.UI.Gallery
             GuiMockSession.KerbalsWindow,
             GuiMockSession.StructureWindow,
             GuiMockSession.ProfileWindow,
+            GuiMockSession.SpaceRaceWindow,
         };
 
         /// <summary>Every catalogue state, in declaration order (which is the order a
@@ -141,6 +142,7 @@ namespace Parsek.UI.Gallery
             GuiMockKerbalsStates.Append(rows);
             GuiMockStructureStates.Append(rows);
             GuiMockProfileStates.Append(rows);
+            GuiMockSpaceRaceStates.Append(rows);
             var index = new Dictionary<string, GuiMockState>(StringComparer.Ordinal);
             for (int i = 0; i < rows.Count; i++)
             {

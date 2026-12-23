@@ -28,6 +28,8 @@ namespace Parsek
             this.isInstalled = isInstalled ?? GhostVisualBuilder.IsPartInstalled;
         }
 
+        internal int Look => look;
+
         public string SubstitutePartName(string recordedPartName)
         {
             string part = DecideSubstitute(recordedPartName, look, isInstalled);

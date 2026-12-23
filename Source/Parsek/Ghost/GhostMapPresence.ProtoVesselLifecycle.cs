@@ -404,6 +404,35 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Removes one map vessel of a foreign lane: the map camera off it, stock's
+        /// <c>Die</c> under the rules of <see cref="RemoveAllGhostVessels"/>, then what is kept per pid
+        /// outside this class's own lists, in which a foreign vessel never is.
+        /// </summary>
+        internal static void RemoveForeignGhostVessel(Vessel vessel, uint pid, string reason, bool sceneTeardown = false)
+        {
+            if (!sceneTeardown)
+                RetargetPlanetariumCameraOffDyingGhost(vessel, reason);
+            BeginGhostTeardown();
+            try { DieGhostVesselsForRemoveAll(new List<Vessel> { vessel }, reason); }
+            finally { EndGhostTeardown(); }
+            GhostMapVessels.Unregister(pid);
+            ForgetGhostPidLogKeys(pid, reason);
+            ghostsWithSuppressedIcon.Remove(pid);
+            GhostIconPlacement.Forget(pid);
+        }
+
+        /// <summary>
+        /// Every foreign lane's map vessels, without asking the lanes: each finds its own gone at its next
+        /// tick. Kept out of line for the callers' JIT (<c>FlightGlobals</c>).
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void RemoveAllForeignGhostVessels(string reason)
+        {
+            foreach (uint pid in GhostMapVessels.ForeignPids())
+                RemoveForeignGhostVessel(FlightGlobals.FindVessel(pid, out Vessel vessel) ? vessel : null, pid, reason);
+        }
+
+        /// <summary>
         /// Remove all ghost vessels (rewind or scene cleanup). Before the Die loop the
         /// planetarium camera is moved off any ghost it targets
         /// (<see cref="RetargetPlanetariumCameraOffDyingGhosts"/>), except during a scene
@@ -660,6 +689,7 @@ namespace Parsek
                     FormatFlyStripDiagnostic(targetPid, ghostCount, livePids.Count, drift));
             }
 
+            RemoveAllForeignGhostVessels(TsFlyBeforeStockIndexofReason);
             RemoveAllGhostVessels(TsFlyBeforeStockIndexofReason);
         }
 

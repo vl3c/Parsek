@@ -1,0 +1,71 @@
+schema = 1
+id = "RACE-22-content-dump"
+tier = "operator"
+# =====================================================================================
+# THE RACE CONTENT DUMP (multiplayer R1-19). A TOOL RUN AS A LANE, NOT A TEST OF PLAY.
+# AUTHORED 2026-12-22, NEVER FLOWN.
+#
+# WHAT IT DOES. At the main menu the one cell of the category RaceDev writes
+# race-content-dump.cfg into the KSP folder of the flown copy: the tech tree, every part's
+# gameplay values as numbers and hashes, upgrades, experiments, bodies, resources, and the physics
+# settings and planets KSP has loaded (R1-20). It is flown three
+# times when a race content table is made: the profile as provisioned, the same with ReStock
+# in GameData, the same with ReStock and ReStock+. The steps, and what to do with the three
+# files: docs/dev/plans/multiplayer/r1-mode-and-setup.md, R1-19, "Making the table".
+#
+# COPY THE FILE OUT AFTER EACH FLIGHT: the next one overwrites it, and it is no run artifact.
+#
+# With a table in the build the same cell says how the install stands against it. In any of
+# the three installs the table was made from: changedParts=0 treeLines=0.
+#
+# stock-tree and not stock-minimal, because it carries no mod that changes the tech tree.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane with this profile goes to the
+# main menu; (2)-(5) no waits, burns or coasts; (6) retry none; (7) recordings {0,0};
+# (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "The race content dump (multiplayer R1-19, AUTHORED, NEVER FLOWN): at the main menu the tech tree and every part's gameplay values are written to race-content-dump.cfg, the input of scripts/race/build_content_table.py; flown on stock, with ReStock and with ReStock+."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-22", "main-menu", "dev-tool", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/career-pad-craft"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "ExitToMainMenu",                                                                             expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "RaceDev" },                                            expect = "OK", budget = 240 },
+  { cmd = "FlushAndQuit",                                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=RaceDev scene=MAINMENU",
+  "\\[RaceDevInGame\\] Race content dump: parts=[0-9]+ lines=[0-9]+ trees=1 physics=66 planets=17 path=",
+  "\\[RaceDevInGame\\] Race content compare: table=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+budgetSeconds = 900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

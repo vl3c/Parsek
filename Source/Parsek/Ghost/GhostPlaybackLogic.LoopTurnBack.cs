@@ -75,7 +75,8 @@ namespace Parsek
             {
                 KnobShiftSeconds = state.bodyFixedShiftSeconds,
                 StartStation = state.startStationPhase,
-                TurnedConicBody = state.turnedConicBody,
+                CoastLeadSeconds = state.coastLeadSeconds,
+                TurnedConicBody = TurnedConicBodyOf(state),
             };
         }
 
@@ -94,6 +95,8 @@ namespace Parsek
             state.loopTurnBackLiveUT = liveUT;
             state.turnedConicBody = turnedConicBody;
             state.startStationPhase = default(StartStationPhase);
+            state.coastLeadSeconds = 0.0;
+            state.launchCut = null;
             if (bodies == null)
                 state.loopReplayOffsetSeconds = 0.0;
         }
@@ -107,7 +110,8 @@ namespace Parsek
                 {
                     KnobShiftSeconds = state.bodyFixedShiftSeconds,
                     StartStation = state.startStationPhase,
-                    TurnedConicBody = state.turnedConicBody,
+                    CoastLeadSeconds = state.coastLeadSeconds,
+                    TurnedConicBody = TurnedConicBodyOf(state),
                 };
         }
 
@@ -469,15 +473,16 @@ namespace Parsek
         /// (<see cref="ResolveSampleReplayTurnBack"/>) with the phasing knob's shift of the
         /// sample's loop unit in <see cref="LoopTurnBack.KnobShiftSeconds"/>, the value the flight
         /// engine stamps on the ghost at the same loop time. Debris on a unit member's clock takes
-        /// the member's. Pure apart from the cache.
+        /// the member's. <paramref name="clock"/> is the one <paramref name="sampleUT"/> was read on
+        /// (the coast lead of a station approach's carrier). Pure apart from the cache.
         /// </summary>
         internal static LoopTurnBack ResolveSampleLoopTurnBack(
             int index, double liveUT, double sampleUT,
             IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units,
-            LoopTurnBackBodiesCache cache)
+            LoopTurnBackBodiesCache cache, CoastLeadClock clock = CoastLeadClock.Map)
         {
             LoopTurnBack turnBack = ResolveSampleReplayTurnBack(
-                index, liveUT, sampleUT, trajectories, units, cache);
+                index, liveUT, sampleUT, trajectories, units, cache, clock);
             // No bodies: the sample is not on a loop clock, so its unit's launch says nothing of it.
             if (turnBack.Bodies != null)
                 turnBack.KnobShiftSeconds = ComputeUnitMemberBodyFixedShiftSeconds(
@@ -502,18 +507,25 @@ namespace Parsek
         /// mapped onto a loop clock (<paramref name="sampleUT"/> differs from
         /// <paramref name="liveUT"/>, ResolveTrackingStationSampleUT) replays with offset
         /// <c>liveUT - sampleUT</c> over its replay set's bodies; every other recording is
-        /// sampled at the live UT and gets the default (nothing turned). Pure apart from the cache.
+        /// sampled at the live UT and gets the default (nothing turned). It also carries the
+        /// sample's coast lead (<see cref="ComputeUnitMemberCoastLeadSeconds"/>), so every plain
+        /// marker, icon pose and Space Center ghost reads a direct hop's orbit where the flight
+        /// ghost is. Pure apart from the cache.
         /// </summary>
         private static LoopTurnBack ResolveSampleReplayTurnBack(
             int index, double liveUT, double sampleUT,
             IReadOnlyList<IPlaybackTrajectory> trajectories, LoopUnitSet units,
-            LoopTurnBackBodiesCache cache)
+            LoopTurnBackBodiesCache cache, CoastLeadClock clock)
         {
             double offset = liveUT - sampleUT;
-            if (cache == null || !IsUsableTurnBackOffset(offset))
-                return default(LoopTurnBack);
-            LoopTurnBackBodies bodies = ResolveLoopTurnBackBodies(cache, index, trajectories, units);
-            return bodies == null ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies);
+            LoopTurnBackBodies bodies = cache == null || !IsUsableTurnBackOffset(offset)
+                ? null : ResolveLoopTurnBackBodies(cache, index, trajectories, units);
+            LoopTurnBack turnBack = bodies == null
+                ? default(LoopTurnBack) : new LoopTurnBack(offset, bodies);
+            if (trajectories != null && index >= 0 && index < trajectories.Count)
+                turnBack.CoastLeadSeconds = ComputeUnitMemberCoastLeadSeconds(
+                    index, liveUT, sampleUT, units, trajectories[index], clock);
+            return turnBack;
         }
 
         /// <summary>

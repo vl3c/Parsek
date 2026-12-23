@@ -362,8 +362,10 @@ namespace Parsek
         /// those read live stock state and the rows already in the ledger: moving that walk to
         /// the end of the batch would move the moment of the capture. Each capture counts as
         /// settled once taken, or (the stock module captures read) when its stock source is
-        /// absent, so the capture defers whatever the moment. The live probes are read only
-        /// for a capture not yet taken.
+        /// absent, so the capture defers whatever the moment. A currency seed is settled the same
+        /// way in a game mode that never creates its pool
+        /// (<see cref="PoolNeverCreatedInThisMode"/>). The live probes are read only for a
+        /// capture not yet taken.
         /// </summary>
         internal static string DescribeLiveRecalcCoalesceRefusal()
         {
@@ -374,13 +376,24 @@ namespace Parsek
             bool contractSettled = Ledger.ContractAdoption.Captured
                 || !ReadContractAdoptionProbe().ContractSystemPresent;
             return LiveRecalcBatch.DecideCoalesceRefusal(
-                fundsSeedDone,
-                scienceSeedDone,
-                repSeedDone,
+                fundsSeedDone || PoolNeverCreatedInThisMode(CurrencySingletons.Funding),
+                scienceSeedDone || PoolNeverCreatedInThisMode(CurrencySingletons.ResearchAndDevelopment),
+                repSeedDone || PoolNeverCreatedInThisMode(CurrencySingletons.Reputation),
                 progressSettled,
                 subjectSettled,
                 contractSettled,
                 Ledger.OpenGapTakeover != null);
+        }
+
+        /// <summary>
+        /// True when stock creates no <paramref name="pool"/> in the current game mode (Science
+        /// mode has no funds and no reputation) and none is live, so its seed can never be
+        /// captured. An unknown mode counts every pool as created.
+        /// </summary>
+        private static bool PoolNeverCreatedInThisMode(CurrencySingletons pool)
+        {
+            return (CurrencyScenarioReadiness.ExpectedForCurrentGame() & pool) == CurrencySingletons.None
+                && (CurrencyScenarioReadiness.PresentNow() & pool) == CurrencySingletons.None;
         }
 
         /// <summary>
@@ -721,6 +734,7 @@ namespace Parsek
                 actions, utCutoff, patchDeferralReason, authoritativeRepeatableRecordState, timing);
 
             lastRecalculationUnfinished = false;
+            LiveBookedRows.NoteWalkFinished(utCutoff, Ledger.StateVersion);
             LedgerTimelineSignal.OnTimelineDataChanged?.Invoke();
         }
 
@@ -984,7 +998,13 @@ namespace Parsek
             // behavior (Ledger.Actions raw) matches the Phase 9 output on a
             // save with no tombstones (trivially), so this is a drop-in for
             // existing behavior plus the new tombstone filter.
-            return new List<GameAction>(EffectiveState.ComputeELS());
+            //
+            // A ModProgress row stays out: no module reads it, and a future one would move the
+            // walk's last row past open contract deadlines while HasActionsAfterUT, which passes
+            // it over, asks for no cutoff.
+            var actions = new List<GameAction>(EffectiveState.ComputeELS());
+            actions.RemoveAll(ModProgressRows.IsModProgressRow);
+            return actions;
         }
 
         private static void LogRecalculationInputSummary(
@@ -1235,7 +1255,8 @@ namespace Parsek
 
         /// <summary>
         /// The live half of the dismissal pass: plans against the kerbal walk's clock (raised to
-        /// the held-through UT) and puts each named kerbal back among the applicants.
+        /// the held-through UT), takes each named stand-in off the roster and puts every other
+        /// named kerbal back among the applicants.
         /// </summary>
         private static void ApplyReachedCommittedDismissals(
             IReadOnlyList<GameAction> actions, KerbalsModule kerbals)
@@ -1254,8 +1275,10 @@ namespace Parsek
                     " walkClockUT=" + clockUT.ToString("R", CultureInfo.InvariantCulture));
                 return;
             }
+            KerbalRoster roster = HighLogic.CurrentGame?.CrewRoster;
+            kerbals?.RemoveDismissedStandIns(roster, names);
             if (names.Count > 0)
-                KerbalsModule.ApplyReachedCommittedDismissals(HighLogic.CurrentGame?.CrewRoster, names);
+                KerbalsModule.ApplyReachedCommittedDismissals(roster, names);
         }
 
         private static bool HasDismissalRow(IReadOnlyList<GameAction> actions)
@@ -2010,6 +2033,10 @@ namespace Parsek
                     continue;
                 if (RecalculationEngine.IsSeedType(action.Type))
                     continue;
+                // No walk result depends on one: ModProgressKeeper applies it by its own clock,
+                // and a mapping satellite writes one every few minutes.
+                if (ModProgressRows.IsModProgressRow(action))
+                    continue;
                 if (action.UT <= ut)
                     continue;
 
@@ -2030,18 +2057,37 @@ namespace Parsek
         /// decides became due (<see cref="WhyCrossingRecalculates"/>). A crew hold that ends is
         /// not asked here: the flight clock has its own check
         /// (<see cref="RecalculateIfKerbalReservationReleaseDue"/>). Asked once per reached row.
+        /// A row a live event booked and recalculated at once is passed too
+        /// (<see cref="LiveBookedRows.IsRecalculated"/>).
         /// </summary>
         internal static bool ClockPassesCrewRowsOnly(double afterUT, double currentUT)
+        {
+            return ClockPassesWithoutRecalculation(afterUT, currentUT, passCrewRows: true);
+        }
+
+        /// <summary>
+        /// The Space Center and Tracking Station form of <see cref="ClockPassesCrewRowsOnly"/>:
+        /// their clocks recalculate at every committed row, crew assignments included, and pass
+        /// only the rows whose own live event already recalculated.
+        /// </summary>
+        internal static bool ClockPassesRecalculatedRowsOnly(double afterUT, double currentUT)
+        {
+            return ClockPassesWithoutRecalculation(afterUT, currentUT, passCrewRows: false);
+        }
+
+        private static bool ClockPassesWithoutRecalculation(
+            double afterUT, double currentUT, bool passCrewRows)
         {
             Func<string, RescueFlightRecordingInfo?> recordingInfo = null;
             HashSet<string> tombstoned = null;
             bool tombstonesRead = false;
             int resolvedDeadlinesPassed;
+            int recalculatedRows = 0;
             string why = WhyCrossingRecalculates(Ledger.Actions, afterUT, currentUT, rescue =>
             {
                 recordingInfo = recordingInfo ?? EffectiveRescueFlightInfo();
                 return ResolveRescueFlightEndUT(Ledger.Actions, rescue, IsCommittedRowRecording, recordingInfo);
-            }, row => kerbalsModule != null
+            }, row => passCrewRows && kerbalsModule != null
                 && kerbalsModule.ReachedAssignmentLeavesSlots(row.KerbalName, currentUT),
             row =>
             {
@@ -2052,7 +2098,16 @@ namespace Parsek
                     tombstonesRead = true;
                 }
                 return tombstoned != null && row.ActionId != null && tombstoned.Contains(row.ActionId);
-            }, out resolvedDeadlinesPassed);
+            }, out resolvedDeadlinesPassed, row =>
+            {
+                if (!LiveBookedRows.IsRecalculated(row))
+                    return false;
+                recalculatedRows++;
+                return true;
+            }, LiveBookedRows.LastWalkReachedEveryRow(Ledger.StateVersion));
+            // The held-through floor ends at a clock-advance recalculation past it.
+            if (why == null && recalculatedRows > 0 && LedgerHeldWindow.IsSet)
+                why = "the ledger held-through UT is still set";
             // A walk that threw partway, a crew hold release's included, is tried again here.
             if (why == null && lastRecalculationUnfinished)
                 why = "the last recalculation did not finish";
@@ -2064,10 +2119,13 @@ namespace Parsek
                     : KspStatePatcher.LivePoolsMovedSinceLastPatch() ? "a stock pool moved since the last patch"
                     : null;
             ParsekLog.Verbose(Tag,
-                "Flight clock crossing: window=(" +
+                (passCrewRows ? "Flight clock crossing: window=(" : "Scene clock crossing: window=(") +
                 afterUT.ToString("R", CultureInfo.InvariantCulture) + ", " +
                 currentUT.ToString("R", CultureInfo.InvariantCulture) + "] " +
-                (why == null ? "passed, crew assignments only" : "recalculates for: " + why) +
+                (why != null ? "recalculates for: " + why
+                    : recalculatedRows == 0 ? "passed, crew assignments only"
+                    : "passed, " + recalculatedRows.ToString(CultureInfo.InvariantCulture)
+                        + " row(s) already recalculated by their own live event") +
                 (resolvedDeadlinesPassed > 0
                     ? " (deadlines of contracts resolved before the stretch read as nothing due: "
                         + resolvedDeadlinesPassed.ToString(CultureInfo.InvariantCulture) + ")"
@@ -2105,18 +2163,24 @@ namespace Parsek
         /// deadline of a contract completed on time, failed or cancelled long before changes no
         /// career value (todo REWATCH-ATMO-ENTRY-RECALC: a rewatch's atmosphere entry walked the
         /// whole ledger for the deadline of a contract completed years earlier).
+        /// <paramref name="alreadyRecalculated"/> names the rows a live event booked and
+        /// recalculated at once (null: none). With such a row in the stretch, the end of the
+        /// ledger needs nothing either when that recalculation had no cutoff and no row changed
+        /// since (<paramref name="lastWalkReachedEveryRow"/>).
         /// </summary>
         internal static string WhyCrossingRecalculates(
             IReadOnlyList<GameAction> actions, double afterUT, double currentUT,
             Func<GameAction, double> rescueFlightEndUT, Func<GameAction, bool> assignmentLeavesSlots,
-            Func<GameAction, bool> isTombstoned, out int resolvedDeadlinesPassed)
+            Func<GameAction, bool> isTombstoned, out int resolvedDeadlinesPassed,
+            Func<GameAction, bool> alreadyRecalculated = null, bool lastWalkReachedEveryRow = false)
         {
             resolvedDeadlinesPassed = 0;
             bool rowAhead = false;
+            bool recalculatedRowReached = false;
             for (int i = 0; i < actions.Count; i++)
             {
                 GameAction a = actions[i];
-                if (a == null || RecalculationEngine.IsSeedType(a.Type))
+                if (a == null || RecalculationEngine.IsSeedType(a.Type) || ModProgressRows.IsModProgressRow(a))
                     continue;
                 if (a.UT > currentUT)
                 {
@@ -2124,8 +2188,12 @@ namespace Parsek
                     continue;
                 }
                 if (a.UT > afterUT && a.Type != GameActionType.KerbalAssignment)
-                    return a.Type + " row";
-                if (a.UT > afterUT && !assignmentLeavesSlots(a))
+                {
+                    if (alreadyRecalculated == null || !alreadyRecalculated(a))
+                        return a.Type + " row";
+                    recalculatedRowReached = true;
+                }
+                else if (a.UT > afterUT && !assignmentLeavesSlots(a))
                     return "crew slot of " + a.KerbalName;
                 // At afterUT itself counts: the last walk may have judged it a moment too early.
                 if (a.Type == GameActionType.ContractAccept
@@ -2142,7 +2210,9 @@ namespace Parsek
                         return "end of a rescue flight";
                 }
             }
-            return rowAhead ? null : "last row of the ledger";
+            return rowAhead || (recalculatedRowReached && lastWalkReachedEveryRow)
+                ? null
+                : "last row of the ledger";
         }
 
         /// <summary>

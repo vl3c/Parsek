@@ -103,6 +103,8 @@ namespace Parsek.UI.Gallery
                 }
                 if (payload.Profile != null)
                     AppendProfileCovered(payload.Profile, cover, found);
+                if (payload.SpaceRace != null)
+                    AppendSpaceRaceCovered(payload.SpaceRace, tab, enumName, member, found);
             }
             return found;
         }
@@ -114,6 +116,7 @@ namespace Parsek.UI.Gallery
             if (payload.Kerbals.HasValue) AppendKerbals(payload.Kerbals.Value, tab, into);
             if (payload.Structure != null) AppendStructure(payload.Structure, into);
             if (payload.Profile != null) AppendProfile(payload.Profile, into);
+            if (payload.SpaceRace != null) AppendSpaceRace(payload.SpaceRace, tab, into);
         }
 
         // ----- kerbals: covered -----
@@ -408,6 +411,48 @@ namespace Parsek.UI.Gallery
             if (rows == null) return;
             for (int i = rows.Count - 1; i >= 0 && into.Count < MaxWitnesses; i--)
                 Add(into, rows[i].Element);
+        }
+
+        // ----- space race -----
+
+        // The first drawn date that carries the covered mark.
+        private static void AppendSpaceRaceCovered(GuiMockSpaceRace mock, string tab, string enumName,
+                                                   string member, List<string> into)
+        {
+            ClaimStatus want;
+            if (enumName != "ClaimStatus" || !TryParseEnum(out want, member)) return;
+            foreach (KeyValuePair<RaceDateView, string> date in SpaceRaceTexts(mock, tab))
+            {
+                if ((date.Key.Entry.Marks & want) == 0) continue;
+                Add(into, date.Value);
+                return;
+            }
+        }
+
+        private static void AppendSpaceRace(GuiMockSpaceRace mock, string tab, List<string> into)
+        {
+            Add(into, mock.Title);
+            foreach (KeyValuePair<RaceDateView, string> date in SpaceRaceTexts(mock, tab))
+                Add(into, date.Value);
+        }
+
+        private static IEnumerable<KeyValuePair<RaceDateView, string>> SpaceRaceTexts(GuiMockSpaceRace mock, string tab)
+        {
+            if (tab == "dates")
+            {
+                foreach (RaceDateView date in mock.View.Dates)
+                    yield return new KeyValuePair<RaceDateView, string>(date, SpaceRaceText.DateLine(date));
+                yield break;
+            }
+            foreach (RaceLineView line in mock.View.Lines)
+            {
+                if (line.Cells == null) continue;
+                foreach (RaceCellView cell in line.Cells)
+                {
+                    if (cell.Date != null)
+                        yield return new KeyValuePair<RaceDateView, string>(cell.Date, SpaceRaceText.Cell(cell));
+                }
+            }
         }
 
         // ----- shared -----

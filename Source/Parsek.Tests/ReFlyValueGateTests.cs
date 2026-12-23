@@ -296,6 +296,7 @@ namespace Parsek.Tests
         {
             var t = new Dictionary<string, bool>(StringComparer.Ordinal);
             t["FacilityDestruction"] = true;
+            t["VesselDestroyed"] = true;
             string[] sealingTypes =
             {
                 "ScienceEarning", "ScienceSpending", "FundsEarning", "MilestoneAchievement",
@@ -308,7 +309,7 @@ namespace Parsek.Tests
                 "KerbalExperience", "StrategyScienceDebit", "StrategyScienceCredit",
                 "KerbalRecovered", "VesselRecovered", "VesselTerminated", "RouteHeld", "ResourceScanUnlocked",
                 "ScienceLabEarning", "StockPoolAdjustment", "ContractParameterComplete",
-                "KerbalDismissal", "MilestoneKindAchieved", "MilestoneRecordReached", "VesselEnded",
+                "KerbalDismissal", "MilestoneKindAchieved", "MilestoneRecordReached", "VesselEnded", "ModProgress",
             };
             foreach (string s in sealingTypes) t[s] = false;
             t["KerbalAssignment/Aboard"] = true;

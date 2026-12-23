@@ -1466,7 +1466,10 @@ namespace Parsek
             int converted = actions.Count;
             actions = DeduplicateAgainstLedger(actions);
             for (int i = 0; i < actions.Count; i++)
+            {
                 actions[i].Sequence = AllocateKscSequence();
+                actions[i].NoteFlightGone();
+            }
             Ledger.AddActions(actions, LedgerRowWriter.StockApplied);
 
             if (scienceActions != null)

@@ -1,0 +1,75 @@
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.TestCommands;
+using Parsek.Tests.Race;
+using Xunit;
+using static Parsek.Tests.Race.BoardFixture;
+
+namespace Parsek.Tests
+{
+    /// <summary>The pure half of <c>ListHandles kind=board</c> (multiplayer T-30).</summary>
+    public class TestCommandBoardReadbackTests
+    {
+        [Fact]
+        public void TheKindIsKnown()
+        {
+            ListHandlesKind kind;
+            string reason;
+            Assert.True(TestCommandListHandles.ParseKind("board", out kind, out reason));
+            Assert.Equal(ListHandlesKind.Board, kind);
+            Assert.Equal("board", TestCommandListHandles.KindToken(kind));
+            Assert.False(TestCommandListHandles.ParseKind("Board", out kind, out reason));
+        }
+
+        [Fact]
+        public void EachPlayerAndEachReachedMilestone_IsALine()
+        {
+            BoardFixture race = new BoardFixture { Bodies = new[] { "Kerbin", "Mun" } }
+                .Reached(Ana, "ReachedSpace", 100.25).Reached(Bogdan, "ReachedSpace", 100.5)
+                .Reached(Ana, "Mun/Landing", 900).Claims(Bogdan, "Mun/Splashdown", 800, "").Claims(Bogdan, "Mun/Landing", -1, "gone")
+                .Claims(Bogdan, "Mun/Orbit", 700, "").Reached(Ana, "Duna/Flyby", 2000);
+            race.Of(Bogdan).Look.DisplayName = "Bo Jr";
+            race.Of(Bogdan).Seq = 7;
+            List<KeyValuePair<string, string>> payload = TestCommandBoardReadback.BuildPayload(race.Board(), new RaceManifest { TestGame = true });
+            Assert.Equal(new[]
+            {
+                "listhandles board player index=0 id=ana name='Ana' seq=1 points=5.50 held=3",
+                "listhandles board player index=1 id=bogdan name='Bo Jr' seq=7 points=0.50 held=1",
+                "listhandles board row index=0 id=ReachedSpace holders=ana,bogdan names='Ana,Bo Jr' ut=100.25 points=0.50 marks=''",
+                "listhandles board row index=1 id=Mun/Orbit holders=none names='' ut=none points=0.00 marks='bogdan@700:unverified:no-flight'",
+                "listhandles board row index=2 id=Mun/Landing holders=ana names='Ana' ut=900 points=3.00 marks='bogdan@-1:bad-date bogdan@-1:unverified:flight-not-listed bogdan@800:unverified:no-flight'",
+                "listhandles board row index=3 id=Duna/Flyby holders=ana names='Ana' ut=2000 points=2.00 marks='ana@2000:cannot-watch-here'",
+            }, TestCommandBoardReadback.LogLines(payload, ListHandlesKind.Board));
+            Assert.Equal(" ladder=standard-1 testGame=true players=2 held=3", TestCommandListHandles.ChainsLogTail(payload, ListHandlesKind.Board));
+            Assert.Equal("4", TestCommandListHandles.CountFromPayload(payload, ListHandlesKind.Board));
+            Assert.Equal("false", TestCommandListHandles.TruncatedFromPayload(payload));
+            Assert.Empty(TestCommandBoardReadback.LogLines(payload, ListHandlesKind.Sites));
+
+            race.Of(Bogdan).FormatClass = RaceFormatClass.Newer;
+            Assert.Contains(TestCommandBoardReadback.LogLines(TestCommandBoardReadback.BuildPayload(race.Board(), null), ListHandlesKind.Board),
+                l => l.EndsWith("id=Mun/Orbit holders=bogdan names='Bo Jr' ut=700 points=2.00 marks='bogdan@700:not-checked-here'"));
+        }
+
+        [Theory]
+        [InlineData(false, "none", "ana@900:tool:TestTooling bogdan@950:tool:CheatOption")]
+        [InlineData(true, "ana", "ana@900:test-tools bogdan@950:tool:CheatOption")]
+        public void ATool_IsNamed(bool testGame, string holder, string marks)
+        {
+            BoardFixture race = new BoardFixture { TestGame = testGame }
+                .Reached(Ana, "Mun/Orbit", 900).With(Ana, ToolKind.TestTooling, 800)
+                .Reached(Bogdan, "Mun/Orbit", 950).With(Bogdan, ToolKind.CheatOption, 950);
+            string line = TestCommandBoardReadback.LogLines(TestCommandBoardReadback.BuildPayload(race.Board(), null), ListHandlesKind.Board).Last();
+            Assert.Contains(" holders=" + holder + " ", line);
+            Assert.EndsWith(" marks='" + marks + "'", line);
+        }
+
+        [Fact]
+        public void NoBoard_IsAnAnswerToo()
+        {
+            List<KeyValuePair<string, string>> payload = TestCommandBoardReadback.BuildPayload(null, null);
+            Assert.Empty(TestCommandBoardReadback.LogLines(payload, ListHandlesKind.Board));
+            Assert.Equal(" ladder=none testGame=false players=0 held=0", TestCommandBoardReadback.SummaryTail(payload));
+            Assert.Equal("0", TestCommandListHandles.CountFromPayload(payload, ListHandlesKind.Board));
+        }
+    }
+}

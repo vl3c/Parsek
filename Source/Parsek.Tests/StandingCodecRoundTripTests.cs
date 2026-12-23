@@ -46,6 +46,8 @@ namespace Parsek.Tests
             Assert.Equal("infinite-fuel mun-landing", back.Recordings[1].Tools[0].Detail + " " + back.Recordings[1].Uncounted[0].Detail);
             Assert.Equal("unwatched", back.SaveMarks[0].MarkKind);
             Assert.Equal("Mun Rocket", back.VesselNames[RecId(1)]);
+            Assert.Equal(new[] { new StandingMilestone { MilestoneId = "Mun/Landing", UT = 99.5, RecordingId = RecId(1), Since = 1 },
+                new StandingMilestone { MilestoneId = "ReachedSpace", UT = 0.1 + 0.2, RecordingId = "", Since = 7 } }, back.Milestones);
         }
 
         [Fact]
@@ -63,7 +65,7 @@ namespace Parsek.Tests
             string[] top = Encoding.UTF8.GetString(bytes).Split('\n').Where(l => l.StartsWith("\t") && !l.StartsWith("\t\t") && l.Trim().Length > 1)
                 .Select(l => l.Split('=')[0].Trim()).ToArray();
             Assert.Equal(new[] { "raceFormat", "seq", "playerId", "exportedRealTime", "prevSeq", "prevHash", "frontierUT",
-                "LOOK", "RECORDINGS", "TREES", "NAMES", "DISCLOSURE" }, top);
+                "LOOK", "RECORDINGS", "TREES", "MILESTONES", "NAMES", "DISCLOSURE" }, top);
         }
 
         /// <summary>A name with a blank at its end reads back without it, and must not look new each time.</summary>

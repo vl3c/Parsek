@@ -142,7 +142,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void BeforeTheAnchor_TheFirstCopyIsWindowZero_DrawnFromTheRecording()
+        public void BeforeTheAnchor_TheFirstCopyIsWindowZero_AndIsDrawnFromIt()
         {
             FakeWindows();
             GhostPlaybackLogic.LoopUnit unit = Unit(2000, 1500); // copy 0 launches 100 early, at 1400
@@ -151,8 +151,7 @@ namespace Parsek.Tests
             foreach (double ut in new[] { 1400.001, 1499.999 })
             {
                 Assert.Equal(0, GhostPlaybackLogic.ResolveReaimWindow(unit, ut));
-                Assert.True(GhostPlaybackLogic.DrawsRecordedLaunchBeforeAnchor(unit, ut));
-                Assert.Equal(-1, MapWindow(unit, ut));
+                Assert.Equal(0, MapWindow(unit, ut));
             }
             Assert.Equal(0, MapWindow(unit, 1500));
         }
@@ -163,7 +162,6 @@ namespace Parsek.Tests
             var unit = new GhostPlaybackLogic.LoopUnit(0, new[] { 0 }, 0, 1000, 2000, 1500);
             Assert.Equal(-1, GhostPlaybackLogic.ResolveReaimWindow(unit, 5000));
             Assert.Equal(-1, GhostPlaybackLogic.ResolveReaimWindow(unit, 5000, 1));
-            Assert.False(GhostPlaybackLogic.DrawsRecordedLaunchBeforeAnchor(unit, 1450));
         }
 
         [Fact]
@@ -171,7 +169,7 @@ namespace Parsek.Tests
         {
             GhostPlaybackLogic.LoopUnit unit = Unit(2000, 1500, launchHold: false);
             for (double ut = 1000; ut < 12000; ut += 12.5) // meets every nominal start exactly
-                Assert.Equal(Plain(unit, ut), GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, ut));
+                Assert.Equal(Plain(unit, ut), GhostPlaybackLogic.ResolveReaimWindow(unit, ut));
         }
 
         [Fact]
@@ -184,7 +182,7 @@ namespace Parsek.Tests
             IPlaybackTrajectory slot = ReaimPlaybackResolver.Shared.ResolveForFrame(
                 unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments), rec,
                 unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
-                GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, ut), out long slotWindow);
+                GhostPlaybackLogic.ResolveReaimWindow(unit, ut), out long slotWindow);
             Assert.Equal(0, slotWindow);
             Assert.Equal(WindowSma, slot.OrbitSegments[0].semiMajorAxis);
 
@@ -227,6 +225,8 @@ namespace Parsek.Tests
                             new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose,
                             false, out GhostPlaybackLogic.LoopUnit unit) || !unit.IsReaim)
                         continue;
+                    if (unit.MoonLaunch != null)
+                        continue; // its launches are not on even steps: ReaimMoonLaunchLoopTests reads them
                     Sweep(fx, unit, committed, rows);
                 }
             }
@@ -261,7 +261,7 @@ namespace Parsek.Tests
                 {
                     if (unit.LaunchHoldEngaged && ut == start)
                         continue; // the clock's own answer at the wrap: checked below
-                    Assert.True(Plain(unit, ut) == GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, ut),
+                    Assert.True(Plain(unit, ut) == GhostPlaybackLogic.ResolveReaimWindow(unit, ut),
                         tag + " ut=" + ut.ToString("R", IC));
                 }
                 if (!(advance > 1.0))
@@ -271,12 +271,11 @@ namespace Parsek.Tests
                 foreach (double ut in new[] { start - advance + 0.01, start - 0.5 * advance, start - 0.01 })
                 {
                     Assert.Equal(k, GhostPlaybackLogic.ResolveReaimWindow(unit, ut));
-                    Assert.Equal(k == 0 ? -1 : k, GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, ut));
                     Assert.Equal(k - 1, Plain(unit, ut)); // the pick before the fix
                     GhostPlaybackLogic.SpanLoopFrame f = Frame(unit, ut);
                     if (f.HasSecondary)
                         seconds++;
-                    shortOfExit = Math.Min(shortOfExit, unit.RecordedSoiExitUT - f.LoopUT);
+                    shortOfExit = Math.Min(shortOfExit, unit.ReaimPlan.Value.RecordedSoiExitUT - f.LoopUT);
                 }
             }
             if (!(longest > 0.0))
@@ -293,32 +292,10 @@ namespace Parsek.Tests
                 arrivalRestitchRotationDeg: turn);
             List<OrbitSegment> one = Window(1.0e10, 0.0), other = Window(2.0e10, 33.0);
             Assert.NotEqual(one, other);
-            double limit = unit.RecordedSoiExitUT - shortOfExit;
+            double limit = plan.RecordedSoiExitUT - shortOfExit;
             List<OrbitSegment> Launch(List<OrbitSegment> l) => l.Where(s => s.startUT <= limit).ToList();
             Assert.NotEmpty(Launch(one));
             Assert.Equal(Launch(one), Launch(other));
-        }
-
-        // Why the first copy keeps the recording before the anchor: on the four one-recording missions a
-        // window's flight trajectory starts at the first recorded orbit, 150 to 200 s after liftoff.
-        [Theory]
-        [InlineData("dres-orbit-recorded", 198.5)]
-        [InlineData("eeloo-orbit-recorded", 198.6)]
-        [InlineData("eve-orbit-recorded", 152.6)]
-        [InlineData("jool-orbit-recorded", 198.5)]
-        public void AWindowsFlightTrajectory_HasNoClimbFromThePad(string fixture, double firstOrbitSeconds)
-        {
-            OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit(fixture);
-            Recording rec = u.Committed[u.TransferMemberIndex];
-            Assert.Equal(u.Unit.SpanStartUT, rec.StartUT, 3);
-            var window = new ReaimedTrajectory(rec, rec.OrbitSegments);
-            Assert.Equal(firstOrbitSeconds, window.StartUT - rec.StartUT, 1);
-            Assert.Empty(window.TrackSections);
-            // Copy 1, 60 s after its liftoff: its window has nothing recorded there.
-            double ut = u.Unit.PhaseAnchorUT + u.Unit.CadenceSeconds - Advance(u.Unit, 1) + 60.0;
-            Assert.Equal(1, GhostPlaybackLogic.ResolveReaimWindow(u.Unit, ut));
-            Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(u.Unit, ut, out double loopUT, out long _));
-            Assert.InRange(loopUT, rec.StartUT + 59.9, window.StartUT - 60.0);
         }
 
         // A reader that takes a re-aimed surface names the window through the helper; the resolver itself
@@ -341,7 +318,7 @@ namespace Parsek.Tests
                 else if (call.IsMatch(text))
                 {
                     callers.Add(rel);
-                    Assert.Contains("ResolveDrawnReaimWindow(", text);
+                    Assert.Contains("ResolveReaimWindow(", text);
                 }
             }
             callers.Sort(StringComparer.Ordinal);

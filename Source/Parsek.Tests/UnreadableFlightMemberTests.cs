@@ -11,8 +11,9 @@ namespace Parsek.Tests
     /// A recording of a flight in progress whose file cannot be read at the load is kept, not
     /// dropped for good (todo LOAD-UNREADABLE-FILE-DROPS-RECORDING): it stays in the active or
     /// pending tree with only what did load and the epoch and hashes its save named, is never
-    /// written over, and a later load reads its data again once the file is healthy. The root,
-    /// the active recording, a never-committed Re-Fly provisional and a schema mismatch keep the
+    /// written over, and a later load reads its data again once the file is healthy. An
+    /// unreadable root holds the whole flight at a cold load (<see cref="HeldFlightTests"/>);
+    /// at an in-session load the root, and always the active recording, a never-committed Re-Fly provisional and a schema mismatch keep the
     /// old drop.
     /// </summary>
     [Collection("Sequential")]
@@ -137,10 +138,10 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "rec_booster", "rec_fairing", "rec_rocket" }, SavedIds(Save()));
         }
 
-        // The root recording's file unreadable: the whole flight is still dropped (owner
-        // decision pending, todo LOAD-UNREADABLE-FILE-DROPS-RECORDING).
+        // The root recording's file unreadable at an in-session load, with no live copy in memory
+        // to salvage from: the whole flight is dropped. A cold load holds it instead (below).
         [Fact]
-        public void RootFileUnreadableAtLoad_FlightDroppedAsBefore()
+        public void RootFileUnreadableAtInSessionLoad_FlightDroppedAsBefore()
         {
             ConfigNode saved = SaveFlight(PendingTreeState.Limbo);
             FreshStore();
@@ -148,6 +149,26 @@ namespace Parsek.Tests
 
             Assert.False(ParsekScenario.TryRestoreActiveTreeNode(saved));
             Assert.Contains(logLines, l => l.Contains("dropped entire tree 'Mun Flight'"));
+            Assert.Equal(0, InertRecordingTrees.Count);
+        }
+
+        // The same at a cold load: held, for an active and for a pending tree
+        // (ParsekScenarioOnLoadStepOrderTests.HeldFlight_* runs the whole load).
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void RootFileUnreadableAtColdLoad_FlightHeld(bool active)
+        {
+            ConfigNode saved = SaveFlight(active ? PendingTreeState.Limbo : PendingTreeState.Finalized);
+            FreshStore();
+            File.WriteAllBytes(TrajectoryPath("rec_rocket"), new byte[] { 1, 2, 3 });
+
+            Assert.False(active
+                ? ParsekScenario.TryRestoreActiveTreeNode(saved, EarlyLoadKind.Cold, loadedSceneIsFlight: false)
+                : ParsekScenario.TryRestorePendingTreeNode(saved, false, EarlyLoadKind.Cold));
+            Assert.False(PendingTreeSlot.HasPendingTree);
+            Assert.DoesNotContain(logLines, l => l.Contains("dropped entire tree"));
+            Assert.Equal(new[] { "rec_booster", "rec_fairing", "rec_rocket" }, SavedIds(Save()));
         }
 
         // Pure: who is kept and who keeps the old drop.

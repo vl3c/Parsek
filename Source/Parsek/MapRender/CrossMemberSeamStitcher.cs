@@ -113,7 +113,7 @@ namespace Parsek.MapRender
             memberEndUT = unit.MemberEndUT(committedIndex, memberEndUT);
 
             return Parsek.Reaim.DescentTrigger.TryResolveDescentMemberHead(
-                currentUT, unitCycle, unit.PhaseAnchorUT, unit.CadenceSeconds, unit.SpanStartUT,
+                currentUT, unitCycle, unit.PhaseAnchorForCycle(unitCycle), unit.CadenceSeconds, unit.SpanStartUT,
                 unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
                 unit.LoiterPeriodSeconds, GhostPlaybackLogic.ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts,
                 memberStartUT, memberEndUT, out head, out phase,

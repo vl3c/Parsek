@@ -53,6 +53,7 @@ namespace Parsek
             // Another mod's prefix may have kept the vessel alive by skipping the body.
             if (vessel.state != Vessel.State.DEAD)
                 return;
+            facts.PieceStands = ParsekFlight.Instance?.policy?.ShipLosses?.PieceStands(facts.Pid) == true;
             OnVesselEnded(facts, VesselEndCause.Destroyed,
                 owner => IsPutBackAfterLoss(owner, facts.Pid, PlaybackScopeTracker.IsHistoricalNeverReplayed(
                     owner.RecordingId, facts.UT, PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(owner))));
@@ -63,7 +64,9 @@ namespace Parsek
         /// (<see cref="FactCapture.Armed"/>): a vessel stock destroyed outside any recording. One
         /// <see cref="GameActionType.VesselEnded"/> row per committed recording the vessel
         /// continues, unless <see cref="VesselEndCaptureDecision"/> says no. The row moves no pool,
-        /// so nothing is recalculated. <paramref name="parsekPutsItBack"/> answers whether Parsek
+        /// so nothing is recalculated. A loss main files itself
+        /// (<see cref="GameActionType.VesselDestroyed"/>, written before this runs) gets no second
+        /// row, which leaves the ones main reads as a spawn death that is not made good. <paramref name="parsekPutsItBack"/> answers whether Parsek
         /// spawns that recording's vessel again after this loss.
         /// </summary>
         /// <returns>Rows written.</returns>
@@ -100,7 +103,7 @@ namespace Parsek
             {
                 Recording owner = owners[i];
                 string ownerSkip = VesselEndCaptureDecision.OwnerSkipReason(owner, facts, ers,
-                    EffectiveState.ComputeELS(), parsekPutsItBack != null && parsekPutsItBack(owner));
+                    EffectiveState.ComputeELS(), GameStateStore.Events, parsekPutsItBack != null && parsekPutsItBack(owner));
                 if (ownerSkip != null)
                 {
                     ParsekLog.Info(FactCapture.Tag, "Vessel end not recorded: " + what + " recordingId=" + owner.RecordingId

@@ -278,6 +278,7 @@ namespace Parsek
         {
             if (state == null)
                 return false;
+            NoteCensusReason(FlightGhostCensusState.Hidden, FlightGhostCensus.ReasonDistance);
 
             GhostPlaybackLogic.ApplyDistanceLodFidelity(state, shouldReduceFidelity: false);
 
@@ -358,6 +359,12 @@ namespace Parsek
                     UnloadOverlapGhostVisuals(index, state, hiddenReason);
                 else
                     UnloadGhostVisuals(index, state, hiddenReason);
+            }
+            else if (MayBuildGhost != null && state.pendingVisualBuild != null)
+            {
+                // Nothing builds it further while it is hidden, and it would keep its place under the limit.
+                GhostVisualBuilder.DestroyPendingTimelineGhostBuild(state.pendingVisualBuild);
+                state.pendingVisualBuild = null;
             }
 
             ResetGhostAppearanceTracking(state);

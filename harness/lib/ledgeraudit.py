@@ -134,6 +134,8 @@ SRC_SCENARIO_SPLIT = (
 SRC_SCENARIO_OTHER = (
     "ParsekScenario.ChainHeadRepair.cs",
     "ParsekScenario.DiscardedFlightRestore.cs",
+    "ParsekScenario.FlightCutShort.cs",
+    "ParsekScenario.HeldFlights.cs",
     "ParsekScenario.HydrationRepair.cs",
     "ParsekScenario.InSessionHandoff.cs",
     "ParsekScenario.LoadDroppedRecordings.cs",
@@ -377,6 +379,7 @@ GAME_ACTION_TYPES: Dict[int, str] = {
     37: "ResourceScanUnlocked", 38: "ScienceLabEarning", 39: "StockPoolAdjustment",
     40: "ContractParameterComplete", 41: "KerbalDismissal", 42: "VesselTerminated",
     43: "MilestoneKindAchieved", 44: "MilestoneRecordReached", 45: "VesselEnded",
+    46: "ModProgress", 47: "VesselDestroyed",
 }
 SEED_ACTION_TYPES = frozenset((20, 21, 22))
 

@@ -34,6 +34,12 @@ namespace Parsek
         internal int UnsavedFiles;
         /// <summary>When each difference to the newest own standing was first seen, by the PC's clock.</summary>
         internal Dictionary<string, DateTime> FirstSeenUtc = new Dictionary<string, DateTime>(StringComparer.Ordinal);
+        /// <summary>
+        /// As the last run worked it out, in this scene or an earlier one. Null before the first run, and when the race's rules are not known.
+        /// </summary>
+        internal RaceBoard Board;
+        /// <summary>What the player was told in this visit of the save; null before the first time.</summary>
+        internal RaceTold Told;
         /// <summary>What the shared folder holds of this player. Null: the next run asks it, which every tick but one after a commit does once.</summary>
         internal SharedOwnFiles Shared;
         /// <summary>What was warned of in this visit of the save, each once.</summary>
@@ -73,12 +79,19 @@ namespace Parsek
         internal bool Leaving;
         /// <summary>The race's own format (its <c>race.cfg</c>), which it keeps for life; 0 when that file did not read.</summary>
         internal int RaceFormat;
+        /// <summary>The race's own file, which has its rules; null when it did not read. Without it there is no board.</summary>
+        internal RaceManifest Race;
+        /// <summary>The names of the bodies of the running game; null when they could not be read.</summary>
+        internal ICollection<string> KnownBodies;
         internal StandingLook Look;
+        internal StandingGame Game;
         /// <summary>
         /// The digest of the last standing this PC wrote. Asked only when that one is not in the own mirror
         /// or does not read: otherwise it says for itself what was shared.
         /// </summary>
         internal string LastStandingDigest;
+        /// <summary>What the player was told before this visit of the save; null when nothing ever was on this PC.</summary>
+        internal RaceTold Told;
         /// <summary>The scan of the own mirror; <see cref="RaceSync.Run"/> keeps it true to what it writes.</summary>
         internal OwnMirrorState Mirror;
         internal SyncMemory Memory;
@@ -133,7 +146,11 @@ namespace Parsek
         internal string ImportHold;
         /// <summary>One per rival. Empty until the import (R3E-18) fills it.</summary>
         internal readonly List<RivalStandingVerdict> Verdicts = new List<RivalStandingVerdict>();
+        /// <summary>Null when the race's file did not read or names a ladder of a newer build.</summary>
+        internal RaceBoard Board;
         /// <summary>The race's screen messages, for one poster to say.</summary>
         internal readonly List<string> Messages = new List<string>();
+        /// <summary>What the player knows once <see cref="Messages"/> are said; null when this run could not tell.</summary>
+        internal RaceTold Told;
     }
 }

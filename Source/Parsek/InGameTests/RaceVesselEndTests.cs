@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using KSP.UI.Screens;
 using Parsek.InGameTests.Helpers;
 using UnityEngine;
@@ -20,8 +19,9 @@ namespace Parsek.InGameTests
 
         [InGameTest(Category = "RaceFacts", Scene = GameScenes.FLIGHT,
             Description = "An unloaded committed vessel is put on an orbit deep in the atmosphere and stock "
-                + "destroys it: a race save gets one VesselEnded row, a single-player save none.")]
-        public IEnumerator ADestroyedLeftoverEndsInARaceOnly()
+                + "destroys it: the loss is filed once, as main's VesselDestroyed, and a race save adds no "
+                + "VesselEnded row to it.")]
+        public IEnumerator ADestroyedLeftoverIsFiledOnce()
         {
             Vessel active = FlightGlobals.ActiveVessel;
             if (active == null || !active.mainBody.atmosphere)
@@ -44,14 +44,9 @@ namespace Parsek.InGameTests
                     yield return null;
                 InGameAssert.IsTrue(vessel.state == Vessel.State.DEAD, "stock must destroy the vessel in the air");
 
-                List<GameAction> rows = leftover.Rows(GameActionType.VesselEnded);
                 Report("destroyed", leftover);
-                InGameAssert.AreEqual(FactCapture.Armed ? 1 : 0, rows.Count, "VesselEnded rows");
-                if (rows.Count == 1)
-                {
-                    InGameAssert.IsTrue(rows[0].EndCause == VesselEndCause.Destroyed, "the cause");
-                    InGameAssert.IsTrue(rows[0].UT >= ut, "the row is dated at the loss");
-                }
+                InGameAssert.AreEqual(1, leftover.LossesMainFiled(), "VesselDestroyed rows and events");
+                InGameAssert.AreEqual(0, leftover.Rows(GameActionType.VesselEnded).Count, "VesselEnded rows");
             }
             finally
             {
@@ -79,6 +74,7 @@ namespace Parsek.InGameTests
                 Object.DestroyImmediate(leftover.Vessel.gameObject);
                 yield return null;
                 Report("unloaded", leftover);
+                InGameAssert.AreEqual(0, leftover.LossesMainFiled(), "VesselDestroyed rows and events");
                 InGameAssert.AreEqual(0, leftover.Rows(GameActionType.VesselEnded).Count, "VesselEnded rows");
             }
             finally
@@ -134,7 +130,7 @@ namespace Parsek.InGameTests
         private static void Report(string how, CommittedLeftoverFixture leftover)
         {
             ParsekLog.Info("TestRunner", Tag + ": leftover " + how + " armed=" + (FactCapture.Armed ? "1" : "0")
-                + " ended=" + leftover.Rows(GameActionType.VesselEnded).Count
+                + " destroyed=" + leftover.LossesMainFiled() + " ended=" + leftover.Rows(GameActionType.VesselEnded).Count
                 + " terminated=" + leftover.Rows(GameActionType.VesselTerminated).Count);
         }
     }

@@ -29,11 +29,24 @@ namespace Parsek
         bool Replace(string relativePath, byte[] bytes, out string reason);
 
         /// <summary>
+        /// Puts back the old file that a <see cref="Replace"/> cut off half way has left aside, and
+        /// removes what else it left. Asked before the file is read; does nothing while no file may
+        /// be written.
+        /// </summary>
+        void RepairReplace(string relativePath);
+
+        /// <summary>
         /// The names (no paths) of every file and folder directly in <paramref name="relativeDirectory"/>,
         /// sorted ordinally. False with a reason when it cannot be listed or holds more than
         /// <paramref name="maxEntries"/>.
         /// </summary>
         bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason);
+
+        /// <summary>
+        /// Where the file is on the disk, for a reader that opens it itself; null when there is no such
+        /// place. The file need not be there.
+        /// </summary>
+        string PathOf(string relativePath);
 
         /// <summary>Whether a file of that name is there. False too when it cannot be asked.</summary>
         bool Exists(string relativePath);

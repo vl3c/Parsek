@@ -30,6 +30,13 @@ namespace Parsek
         /// </summary>
         private const int HeightFitLogPassBudget = 12;
 
+        // The sections scroll when the window would be taller than the screen
+        // (SettingsWindowPresentation.AdvanceScroll). Changed on Layout passes only, so the
+        // passes of a frame draw the same controls; measured on Repaint.
+        private SettingsWindowPresentation.ScrollState scroll;
+        private Vector2 scrollPos;
+        private float sectionsTop, sectionsBottom;
+
         // Pressed-toggle style for the Basic / Advanced and Low / Medium / High option rows
         // (the Timeline / Kerbals / Career idiom): the selected option draws pressed, and
         // every option keeps one fixed width. Built lazily inside OnGUI (GUI.skin is only
@@ -40,6 +47,12 @@ namespace Parsek
         // drag ends (SettingsWindowPresentation.ShouldFlushGhostAudioVolume), so dragging
         // does not write the file every frame.
         private bool ghostAudioVolumePersistPending;
+
+        // Null outside a multiplayer game.
+        private SettingsRaceSection raceSection;
+
+        /// <summary>The multiplayer section as it was drawn last; null when it never was. Read by the automation seam.</summary>
+        internal SettingsRaceSection RaceSectionForTesting => raceSection;
 
         // Auto-loop editing
         private string settingsAutoLoopText = "";
@@ -129,6 +142,9 @@ namespace Parsek
             var opaqueWindowStyle = parentUI.GetOpaqueWindowStyle();
             if (opaqueWindowStyle == null)
                 return;
+            if (Event.current.type == EventType.Layout)
+                AdvanceScroll();
+
             // Pass both Width+Height like every other Parsek window so the shared
             // opaqueWindowStyle padding renders identically (the previous height=10
             // reset + Width-only call caused the title-bar spacing to look off).
@@ -240,6 +256,35 @@ namespace Parsek
             }
         }
 
+        private void AdvanceScroll()
+        {
+            GUIStyle bar = GUI.skin.verticalScrollbar;
+            bool was = scroll.Scrolling;
+            float needs = scroll.FullHeight, screenHeight = ParsekUiScale.ScaledScreenHeight;
+            SettingsWindowPresentation.ScrollStep step = SettingsWindowPresentation.AdvanceScroll(
+                scroll, settingsWindowRect, settingsWindowHeightRemeasurePending,
+                bar.fixedWidth + bar.margin.left, ParsekUiScale.ScaledScreenWidth, screenHeight);
+            scroll = step.State;
+            settingsWindowRect = step.Window;
+            if (step.Refit && !settingsWindowHeightRemeasurePending)
+                RequestHeightRemeasure();
+            if (scroll.Scrolling == was)
+                return;
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            ParsekLog.Verbose("UI", $"Settings window scroll {(scroll.Scrolling ? "on" : "off")}: needs={needs.ToString("F0", ic)} "
+                + $"screen={screenHeight.ToString("F0", ic)} h={settingsWindowRect.height.ToString("F0", ic)} mode={ParsekUI.AppliedUiComplexityMode}");
+        }
+
+        /// <summary>The window's width without the scroll bar: what the sections have in both states.</summary>
+        private float WidthOfSections => settingsWindowRect.width - scroll.BarWidth;
+
+        /// <summary>The offset of the scrolled sections; 0, and a write is dropped, while all of them fit.</summary>
+        internal float ScrollYForTesting
+        {
+            get { return scroll.Scrolling ? scrollPos.y : 0f; }
+            set { if (scroll.Scrolling) scrollPos.y = value; }
+        }
+
         /// <summary>
         /// Queues a one-shot content re-measure of the window height. Called from
         /// <c>ParsekUI.OnUiComplexityModeApplied</c> in BOTH directions (design 7.2): Basic
@@ -287,7 +332,12 @@ namespace Parsek
             // pending height re-measure deliberately hands GUILayout a zero-height
             // rect for one Layout pass, so a commanded height is a floor and not a
             // pin (which is why the seam's read-back checks height as a floor).
-            set { settingsWindowRect = value; }
+            // The commanded width is the plain window's, so a scrolling one is measured anew.
+            set
+            {
+                settingsWindowRect = value;
+                scroll = default(SettingsWindowPresentation.ScrollState);
+            }
         }
 
         public void ReleaseInputLock()
@@ -367,6 +417,7 @@ namespace Parsek
             var s = ParsekSettings.Current;
             if (s == null)
             {
+                scroll.FullHeight = 0f;
                 GUILayout.Label("Settings unavailable (no active game).");
                 if (GUILayout.Button("Close"))
                     showSettingsWindow = false;
@@ -428,17 +479,33 @@ namespace Parsek
             // and auto-merge are hardwired ON (fields survive for the harness command seam),
             // and the committed-future overlays + committed-action click blocks are always
             // active.
-            // Order: Interface, Ghosts, Looping, Recorder Sample Density, Diagnostics - the
+            // Order: Interface, Ghosts, Multiplayer (a running race only), Looping, Recorder Sample Density, Diagnostics - the
             // player-facing sections first, developer instrumentation last. Basic draws
             // Interface and Ghosts only. There is no Data Management section: recordings
             // are never player-deletable (a deletion breaks the timeline and the ledger),
             // and the per-row Archive checkbox is the only way to stop seeing one.
             EnsureOptionToggleStyle();
+            // No horizontal bar, and no style of its own: the sections sit as they do without it.
+            bool scrolling = scroll.Scrolling;
+            if (scrolling)
+                scrollPos = GUILayout.BeginScrollView(scrollPos, false, true, GUIStyle.none, GUI.skin.verticalScrollbar,
+                    GUIStyle.none, GUILayout.Height(SettingsWindowPresentation.ScrollViewHeight(settingsWindowRect.height, scroll.Around)));
             DrawInterfaceSettings(s);
             GUILayout.Space(SpacingSmall);
 
             DrawGhostSettings(s);
             GUILayout.Space(SpacingSmall);
+
+            // The race gate changes only between scenes, so a frame's passes agree.
+            if (RaceGate.IsRaceActive)
+            {
+                if (raceSection == null)
+                    raceSection = new SettingsRaceSection();
+                // Scrolling sections are measured in every frame.
+                if (raceSection.Draw(parentUI.GetSectionHeaderStyle()) && !scrolling)
+                    RequestHeightRemeasure();
+                GUILayout.Space(SpacingSmall);
+            }
 
             // Manual-loop authoring, global half (design section 4.5): the auto-launch period
             // that IS the period of any Auto-unit mission. Hidden with the Missions tab's
@@ -471,6 +538,13 @@ namespace Parsek
                 DrawDiagnosticsSettings(s);
                 GUILayout.Space(SpacingSmall);
             }
+
+            // Every section ends with its gap, so the last rect is the end of what scrolls.
+            bool measures = Event.current.type == EventType.Repaint;
+            if (measures)
+                sectionsBottom = GUILayoutUtility.GetLastRect().yMax;
+            if (scrolling)
+                GUILayout.EndScrollView();
 
             // Bottom "hovered control help text" strip (shared house helper). Fixed
             // two-line height, always present, drawn directly above the button row -
@@ -522,6 +596,9 @@ namespace Parsek
                 ParsekLog.Verbose("UI", "Settings window closed via button");
             }
             GUILayout.EndHorizontal();
+            if (measures)
+                scroll = SettingsWindowPresentation.MeasureContent(scroll, sectionsTop, sectionsBottom,
+                    GUILayoutUtility.GetLastRect().yMax + parentUI.GetOpaqueWindowStyle().padding.bottom);
 
             GUI.DragWindow();
         }
@@ -538,8 +615,10 @@ namespace Parsek
         private void DrawInterfaceSettings(ParsekSettings s)
         {
             GUILayout.Label("Interface", parentUI.GetSectionHeaderStyle());
+            if (Event.current.type == EventType.Repaint)
+                sectionsTop = GUILayoutUtility.GetLastRect().y;
 
-            float cellWidth = SettingsWindowPresentation.OptionCellWidth(settingsWindowRect.width, 2);
+            float cellWidth = SettingsWindowPresentation.OptionCellWidth(WidthOfSections, 2);
             GUILayout.BeginHorizontal();
             foreach (UiComplexityMode mode in new[] { UiComplexityMode.Basic, UiComplexityMode.Advanced })
             {
@@ -782,7 +861,7 @@ namespace Parsek
         {
             GUILayout.Label("Recorder Sample Density", parentUI.GetSectionHeaderStyle());
 
-            float cellWidth = SettingsWindowPresentation.OptionCellWidth(settingsWindowRect.width, 3);
+            float cellWidth = SettingsWindowPresentation.OptionCellWidth(WidthOfSections, 3);
             GUILayout.BeginHorizontal();
             foreach (SamplingDensity level in new[] { SamplingDensity.Low, SamplingDensity.Medium, SamplingDensity.High })
             {

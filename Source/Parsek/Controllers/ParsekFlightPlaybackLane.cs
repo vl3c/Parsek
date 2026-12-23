@@ -97,6 +97,10 @@ namespace Parsek
             // Orbit fields
             public long orbitCacheKey;
             public double orbitUT;
+            // The coast lead the orbit was read with (LoopTurnBack.CoastLeadSeconds): the re-apply
+            // reads the orbit at OrbitDrawUT, and orbitUT stays the recorded UT.
+            public double orbitLeadSeconds;
+            internal double OrbitDrawUT => orbitUT + orbitLeadSeconds;
             public Vector3d orbitContinuityOffset;
             public bool hasOrbitContinuityOffset;
             public double orbitContinuityAnchorUT;

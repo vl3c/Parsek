@@ -80,6 +80,10 @@ tier = "nightly"
 #   7 tight windows: amounts pinned to the derived values, recordings.count 10..10.
 #   8 tier: nightly with RVR-7 (same cost, about 1 min).
 #   9 flight_efficiency.py owed after the first green flight.
+#
+# CHECKED 2026-12-22 (todo ROUTE-DOCKED-TIME-IN-RUN): the untrimmed route now runs 116.02 s, and
+# the trim to depot B leaves no docked stay inside the run, so `transit=61.64` and every other
+# pin here stays. New lines to expect: `Route run length: ... site=create` before the trim.
 # =====================================================================================
 description = "RVR-24 (todo ROUTE-LOOP-TRIM, plan Step E): on rover-relay-c-recorded create RVR-7's two-stop relay route, trim it to start at the first depot (RouteCommand action=trim start=stop:1), send one cycle and jump to UT 1100: the route now runs from B to A only, B is debited 154.4 LiquidFuel and three stored parts, A is credited the same 154.4 (not the untrimmed 200) and three stored units, nothing is taken from the space center. NEVER FLOWN."
 instanceProfile = "stock-minimal"

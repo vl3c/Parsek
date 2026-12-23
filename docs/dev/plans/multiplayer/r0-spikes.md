@@ -41,7 +41,7 @@ The spikes and what waits on them:
 | S3 | The four looks, the colors, replacement sets, a DLC suit on a no-DLC game, a suit on a ghost kerbal | 7.4 look table and colors; A4 shape | R5-08, R5-10, R5-11, R5-12; soft: R5-02 (A4), R5-04, R5-07, R5-09; R4-10 (colors) |
 | S4 (done 2026-12-22) | Can the working KSC move (launch, recovery, Space Center, camera) and when | 7.3 moving checklist, the reconcile hook: YES, at the scene request only | nothing any more; it fed R2-01 to R2-04, R2-08, R2-11, R2-15, R1-20 |
 | S5 (done 2026-12-22) | Can stripped KSC copies stand as inert scenery, at what cost; same heights in two processes | 7.3 scenery, 15.13 scenery row: YES, full copies, no measurable cost | nothing any more; it fed R2-02, R2-03, R2-06, R2-07, R2-15 |
-| S6 (done 2026-12-22) | (Does an unknown scenario node survive: yes, by decompile, 3.3); the Start New window in place of stock's new game dialog; create a save from code; where the loaded tech tree and the part values are readable | 6.2 race mark, 7.2 menu and setup, 7.2 race content table: YES on every step; ReStock changes more than looks (Q-27) | nothing any more; it fed R1-14, R1-15, R1-17, R1-19, R1-20, R1-26 and R4-09 |
+| S6 (done 2026-12-22) | (Does an unknown scenario node survive: yes, by decompile, 3.3); the Start New window in place of stock's new game dialog; create a save from code; where the loaded tech tree and the part values are readable | 6.2 race mark, 7.2 menu and setup, 7.2 race content table: YES on every step; ReStock changes more than looks (Q-27, answered: both versions count) | nothing any more; it fed R1-14, R1-15, R1-17, R1-19, R1-20, R1-26 and R4-09 |
 | S7 | Flag replica cloned from the stock `flag` part, with the stock plaque dialog and supplied text; click range | 7.7 readable rival flags | R3W-24, R3W-25 |
 | S8 (runs last) | What a sync client costs a file open; is a copy worker thread needed | 15.9 worker thread (owner yes or no) | R6-10, R3E-23 (both run last too); R3E-16 and T-02 proceed without it |
 | S9 | Which debug actions a mod can observe, with no false positives, including milestones completed outside a flight | 7.12 tool list and disclosure | R3E-09, R6-01 |
@@ -394,6 +394,13 @@ Common to every spike task below:
 - **Fail / fallback:** if a site has no centre meeting (b), relax (b) to 2.5 times and
   report the visible terrain step; if none meets (a), the design's site moves further from
   the ideal (raise in the report; the 3.4 deg survey margin suggests this will not happen).
+- **Result (2026-12-23, `logs/terrain/2026-12-23-s1b-final/score.txt` on the owner's PC):** stock KSC: step
+  p95 251 m at the patch's edge. **Site 1 stays** at 106.7 E, 135 m: it passes (step 305 m, 0.7% sea in the
+  patch, lowest ground within 4 km 33 m); 117 of 351 centres pass. **Site 2 stays** at 18.8 E, 520 m, by the
+  fallback: no centre passes, nine are dry, 18.70 to 18.86 E, and all have the sea at the patch's edge, so
+  the step is the site's whole height (514 to 529 m, 2.1 times stock); the least one has ground 17 m high
+  within 4 km where this one has 222 m. **Site 3 moves** from 162.3 W, 676 m (step 785 m) to 166.56 W, 716 m:
+  the smallest step of the 186 centres that pass, 157 m, no sea.
 - **Artifacts:** `<umbrella>/logs/terrain/<date>/` (the tool's own default); curated CSVs
   and one height-map PNG per site in the report folder.
 - **Duration:** half a day of agent work, 1 hour on the PC.
@@ -480,6 +487,18 @@ Common to every spike task below:
 - **Registers:** report folder only.
 - **Size:** M. **Depends on:** S0 (both instances). **PC:** yes.
 - **Risk:** low; looks are cosmetic and every failure has a working fallback.
+- **Result (2026-12-23, branch `mp/spike-s3`, never merged):**
+  - All four suits show outside, on ghosts and in the Astronaut Complex; texture sets load. Colors were
+    chosen by hand (design 7.4): sampling a suit's texture finds its trim, not what a player sees.
+  - A suit whose expansion is missing loads as the base suit, the same every time; stock writes that back
+    with the old suit name kept. The kerbal parts of the missing expansions are listed but never set
+    up, which broke the ghost builder (fixed with R5-08).
+  - The dresser's texture swap takes 0.03 ms per kerbal, leaves the shared materials alone and leaks none.
+  - Stand-ins without the expansions: stock's orange base suit reads as the Future look, front and back.
+    Its blue one is clearly blue from behind (large blue helmet panels), but from the front a white
+    suit with blue stripes. The pale blue one is taken for white.
+  - Inside the cabin and on the portraits stock's suits do not match the outside, expansions or not: the
+    Vintage kerbal has orange sleeves there, the Future one a white-gray suit.
 
 ### S4a Probe: where the KSC is and what reads it
 
@@ -874,7 +893,7 @@ difficulty panel is up, and step (g) proves the skin copy the Space Race window 
     (range 1); 16 engines swivel with a delay. ReStock+ adds 124 parts and also changes stock ones:
     `miniFuelTank` (cost 70 to 18, less fuel and mass), `LiquidEngineLV-T91` (gimbal 4 to 2) and a
     decoupler on `LaunchEscapeSystem`. 61 parts have variants that change cost, mass, nodes or modules
-    with ReStock+, 36 in stock. Whether players may mix is the owner's (Q-27).
+    with ReStock+, 36 in stock. Players may mix: both versions count (owner, 2026-12-22, Q-27).
 
 ### S7 Flag replica with the stock plaque dialog
 
@@ -1008,6 +1027,9 @@ difficulty panel is up, and step (g) proves the skin copy the Space Race window 
   `Standing.DebugCompletions`), and R6-01 drops those rows from the board and gives the
   player the `DebugCompleted` mark. A completion S9 cannot observe is listed as out of
   reach in design 7.12.
+- **The physics screen needs no event:** R1-20 reads the 43 numbers of `RaceWorldValues.Settings` at every
+  load, and R3E-09 can read them again at record start and record end. Nothing in stock play writes them,
+  so a difference is the debug menu (or a mod).
 - **Change:** `Source/Parsek/InGameTests/Spikes/S9/SpikeS9Cheats.cs`: hand-applied postfixes, one
   log line each (`[Spike.S9] observed: <entry> args=...`), on `ResearchAndDevelopment.
   CheatTechnology`, `CheatAddScience`, `ScenarioUpgradeableFacilities.CheatFacilities`,
@@ -1136,6 +1158,23 @@ difficulty panel is up, and step (g) proves the skin copy the Space Race window 
 - **Proof:** report.
 - **Registers:** report folder only.
 - **Size:** S. **Depends on:** S0. **PC:** yes. **Risk:** low.
+- **Result (2026-12-23, branch `mp/spike-s11`, never merged):** copies of a 73-part Kerbal X 80 m apart beside the
+  player, 600 frames a step, 1280x720 at the lowest quality preset, Ryzen 7 9800X3D and RTX 5080. One or two
+  other games ran meanwhile (the two empty steps read 2.4 and 4.5 ms).
+
+  | Ghosts | Frame in flight, ms (mean / p99) | Frame in the map | Parsek's own step |
+  | --- | --- | --- | --- |
+  | 0 | 2.4 / 4.9 | 3.3 | 0.0 |
+  | 8 | 5.3 / 10.1 | 6.2 | 2.1 |
+  | 16 | 9.8 / 16.6 | 11.0 | 4.8 |
+  | 32 | 21.2 / 30.3 | 20.1 | 12.6 |
+  | 64 | 42.9 / 54.9 | 41.2 | 28.1 |
+
+  - About 0.6 ms a ghost, the map no cheaper than the flight view. 60 frames a second end at about 24 to 26
+    ghosts near the player: R3W-14's cap is 24. A slower PC or higher settings end sooner.
+  - The step per ghost grows with their number (0.26 ms at 8, 0.44 at 64); the cause is not looked for
+    (todo MP-GHOST-STEP-GROWS).
+  - The first open of a file is one small step a frame since R3W-10, the longest 4.2 ms.
 
 ### S12 Hashing and signing inside KSP's Mono (new, optional)
 

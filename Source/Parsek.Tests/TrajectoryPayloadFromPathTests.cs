@@ -66,7 +66,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void ShrinkSummary_DroppingSidecar_WarnsWithTheCallersId_AndCountsTheKeptPoints()
+        public void ShrinkSummary_DroppingSidecar_LogsTheCallersId_AndCountsTheKeptPoints()
         {
             string path = WriteFlat("char-file-id", epoch: 3, goodPoints: 12, badPoints: 1);
             Recording caller = OnePointSection("char-caller-id", epoch: 3);
@@ -74,7 +74,7 @@ namespace Parsek.Tests
             logLines.Clear();
             Assert.True(RecordingSidecarStore.TryBuildTrajectoryShrinkageWarningForSave(caller, path, false, out string warning));
 
-            AssertLines(DropWarn("char-caller-id", 1));
+            AssertLines(DropLine("char-caller-id", 1));
             Assert.Equal(ExpectedWarning("char-caller-id", 3, 3, "char-file-id", 3, 12, 0, path), warning);
         }
 
@@ -88,13 +88,13 @@ namespace Parsek.Tests
             logLines.Clear();
             Assert.False(RecordingSidecarStore.TryBuildTrajectoryShrinkageWarningForSave(caller, path, true, out string warning));
 
-            AssertLines(DropWarn("char-nine", 1));
+            AssertLines(DropLine("char-nine", 1));
             Assert.Null(warning);
         }
 
-        // A caller with no id: the drop Warn names the sidecar's own id.
+        // A caller with no id: the drop line names the sidecar's own id.
         [Fact]
-        public void ShrinkSummary_CallerWithNoId_DropWarnCarriesTheSidecarsId()
+        public void ShrinkSummary_CallerWithNoId_DropLineCarriesTheSidecarsId()
         {
             string path = WriteFlat("char-probe-only", epoch: 1, goodPoints: 11, badPoints: 2);
             Recording caller = OnePointSection("", epoch: 1);
@@ -102,13 +102,13 @@ namespace Parsek.Tests
             logLines.Clear();
             Assert.True(RecordingSidecarStore.TryBuildTrajectoryShrinkageWarningForSave(caller, path, true, out string warning));
 
-            AssertLines(DropWarn("char-probe-only", 2));
+            AssertLines(DropLine("char-probe-only", 2));
             Assert.Equal(ExpectedWarning("<none>", 1, 2, "char-probe-only", 1, 11, 0, path), warning);
         }
 
-        // RecordingStore.SuppressLogging silences the probe's Warns but not the drop Warn.
+        // RecordingStore.SuppressLogging silences the probe's Warns and the drop line.
         [Fact]
-        public void ShrinkSummary_UnderRecordingStoreSuppressLogging_WritesOnlyTheDropWarn()
+        public void ShrinkSummary_UnderRecordingStoreSuppressLogging_WritesNothing()
         {
             string dropping = WriteFlat("char-suppressed", epoch: 4, goodPoints: 12, badPoints: 1);
             string unsupported = WriteUnsupportedVersion("char-suppressed-unsupported");
@@ -117,7 +117,7 @@ namespace Parsek.Tests
             RecordingStore.SuppressLogging = true;
             logLines.Clear();
             Assert.True(RecordingSidecarStore.TryBuildTrajectoryShrinkageWarningForSave(caller, dropping, true, out string warning));
-            AssertLines(DropWarn("char-suppressed-caller", 1));
+            AssertLines();
             Assert.Equal(ExpectedWarning("char-suppressed-caller", 4, 5, "char-suppressed", 4, 12, 0, dropping), warning);
 
             logLines.Clear();
@@ -140,7 +140,7 @@ namespace Parsek.Tests
 
         // The read-path heal replaces the orbit list; the summary writes no heal line.
         [Fact]
-        public void ShrinkSummary_HealedSidecar_WritesOnlyTheDropWarn()
+        public void ShrinkSummary_HealedSidecar_WritesOnlyTheDropLine()
         {
             string path = WriteHealShape("char-heal");
             Recording caller = OnePointSection("char-heal-caller", epoch: 4);
@@ -148,7 +148,7 @@ namespace Parsek.Tests
             logLines.Clear();
             Assert.False(RecordingSidecarStore.TryBuildTrajectoryShrinkageWarningForSave(caller, path, true, out string warning));
 
-            AssertLines(DropWarn("char-heal-caller", 1));
+            AssertLines(DropLine("char-heal-caller", 1));
             Assert.Null(warning);
         }
 
@@ -207,7 +207,7 @@ namespace Parsek.Tests
 
         // End to end: every line a save writes up to and including its shrink Warn.
         [Fact]
-        public void SaveRecordingFiles_ShrinkOverADroppingSidecar_WritesTheDropWarnThenTheShrinkWarn()
+        public void SaveRecordingFiles_ShrinkOverADroppingSidecar_WritesTheDropLineThenTheShrinkWarn()
         {
             string precPath = WriteFlat("char-save", epoch: 7, goodPoints: 12, badPoints: 1);
             Recording shrink = OnePointSection("char-save", epoch: 7);
@@ -227,7 +227,7 @@ namespace Parsek.Tests
             Assert.Equal(
                 new[]
                 {
-                    DropWarn("char-save", 1),
+                    DropLine("char-save", 1),
                     "[Parsek][WARN][RecordingStore] " + ExpectedWarning("char-save", 7, 8, "char-save", 7, 12, 0, precPath),
                 },
                 lines.Take(shrinkIndex + 1).ToArray());
@@ -406,9 +406,9 @@ namespace Parsek.Tests
                 Assert.Equal(expected[i], lines[i]);
         }
 
-        private static string DropWarn(string id, int dropped)
+        private static string DropLine(string id, int dropped)
         {
-            return "[Parsek][WARN][RecordingStore] ReadBinaryTrajectoryFile: recording=" + id + " dropped " +
+            return "[Parsek][VERBOSE][RecordingStore] ReadBinaryTrajectoryFile: recording=" + id + " dropped " +
                 dropped.ToString(CultureInfo.InvariantCulture) +
                 " non-monotonic flat trajectory point(s) on load (#419-class)";
         }

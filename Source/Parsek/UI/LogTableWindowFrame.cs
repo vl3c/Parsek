@@ -48,7 +48,9 @@ namespace Parsek
         /// draws through <see cref="ParsekUiScale.Window"/> with the opaque style, logs a
         /// moved rect and holds the camera lock while the pointer is over it.
         /// </summary>
-        internal void Draw(ParsekUI parentUI, Rect defaultRect, string title, GUI.WindowFunction drawBody)
+        /// <param name="windowStyle">Of a window that does not wear Parsek's own; null for one that does.</param>
+        internal void Draw(ParsekUI parentUI, Rect defaultRect, string title, GUI.WindowFunction drawBody,
+            GUIStyle windowStyle = null)
         {
             if (NeedsFirstOpenPlacement(WindowRect))
             {
@@ -59,7 +61,7 @@ namespace Parsek
 
             ParsekUI.HandleResizeDrag(ref WindowRect, ref isResizing, minWidth, minHeight, logName);
 
-            var opaqueWindowStyle = parentUI.GetOpaqueWindowStyle();
+            var opaqueWindowStyle = windowStyle ?? parentUI.GetOpaqueWindowStyle();
             if (opaqueWindowStyle == null)
                 return;
             ParsekUI.ResetWindowGuiColors(out Color prevColor, out Color prevBackgroundColor, out Color prevContentColor);

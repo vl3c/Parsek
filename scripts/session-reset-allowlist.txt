@@ -58,6 +58,7 @@ LedgerOrchestrator.GapAcceptedContractsForTesting test seam
 LedgerOrchestrator.GapContractTypeRegisteredForTesting test seam
 LedgerOrchestrator.GapResearchedTechForTesting test seam
 LedgerOrchestrator.GapFacilityLevelsForTesting test seam
+LedgerOrchestrator.GapBuildingsForTesting test seam
 LedgerOrchestrator.GapStrategiesForTesting test seam
 LedgerOrchestrator.GapRosterForTesting test seam
 LedgerOrchestrator.GapLiveReputationForTesting test seam

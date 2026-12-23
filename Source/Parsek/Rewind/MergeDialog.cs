@@ -1011,8 +1011,10 @@ namespace Parsek
             bool actionCompleted;
             if (isMerge)
             {
-                MergeCommit(pending, decisions, spawnCount, playerRequestedSeal,
-                    reShowDialogOnRefusal: reShowDialogOnRefusal);
+                // The caller loads the next scene right after this commit.
+                using (SettledSceneNotices.SceneChangeFollows())
+                    MergeCommit(pending, decisions, spawnCount, playerRequestedSeal,
+                        reShowDialogOnRefusal: reShowDialogOnRefusal);
                 // CommitPendingTree nulls PendingTreeSlot.PendingTree on success.
                 actionCompleted = (PendingTreeSlot.PendingTree == null);
             }

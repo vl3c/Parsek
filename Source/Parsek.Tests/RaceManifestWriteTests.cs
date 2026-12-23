@@ -40,6 +40,8 @@ namespace Parsek.Tests
                 EndRealTime = RaceCreatePlanTests.Now.AddHours(1),
                 NoRetakes = true,
                 SiteTableId = RaceFormat.SiteTableKerbinEquator1,
+                ContentTableId = "race-content-1",
+                AllowUnscoredPlay = false,
                 PartSets = new[] { "breaking-ground" },
                 ParsekVersion = "1.0.3",
                 ModList = mods,
@@ -64,7 +66,10 @@ namespace Parsek.Tests
                 "alternateSites = True",
                 "endRealTime = 2026-12-22T19:30:05Z",
                 "noRetakes = True",
+                "testGame = False",
                 "siteTableId = " + RaceFormat.SiteTableKerbinEquator1,
+                "contentTableId = race-content-1",
+                "allowUnscoredPlay = False",
                 "parsekVersion = 1.0.3",
                 "DIFFICULTY", "{", "\tCanQuickLoad = False", "}",
                 "PART_SETS", "{", "\tSET = breaking-ground", "}",
@@ -88,7 +93,11 @@ namespace Parsek.Tests
             Assert.Equal(race.CreatedRealTime, back.CreatedRealTime);
             Assert.Equal(race.EndRealTime, back.EndRealTime);
             Assert.True(back.NoRetakes && back.AlternateSites);
+            Assert.False(back.TestGame);
+            Assert.Equal("Mun = Bust", back.Title);
             Assert.Equal(race.PartSets, back.PartSets);
+            Assert.Equal("race-content-1", back.ContentTableId);
+            Assert.False(back.AllowUnscoredPlay);
             Assert.Equal("False", back.Difficulty.GetValue("CanQuickLoad"));
             Assert.Equal("Parsek", back.ModList.GetNode("MOD").GetValue("id"));
 
@@ -97,6 +106,29 @@ namespace Parsek.Tests
             Assert.True(RaceManifestCodec.TryReadRace(ThroughText(RaceManifestCodec.WriteRace(race)), out back, out reason), reason);
             Assert.Null(back.EndRealTime);
             Assert.Empty(back.PartSets);
+
+            // No table in this build: the key is left out, not written empty.
+            race.ContentTableId = null;
+            Assert.False(RaceManifestCodec.WriteRace(race).HasValue("contentTableId"));
+        }
+
+        [Fact]
+        public void TestGame_RoundTrips_AndAFileWithoutTheKeyIsANormalGame()
+        {
+            RaceManifest race = Race(), back;
+            race.TestGame = true;
+            string reason;
+            ConfigNode node = ThroughText(RaceManifestCodec.WriteRace(race));
+            Assert.True(RaceManifestCodec.TryReadRace(node, out back, out reason), reason);
+            Assert.True(back.TestGame);
+            Assert.Equal("Mun = Bust - Test game", back.Title);
+
+            node.RemoveValue("testGame");
+            Assert.True(RaceManifestCodec.TryReadRace(node, out back, out reason), reason);
+            Assert.False(back.TestGame);
+            node.AddValue("testGame", "maybe");
+            Assert.False(RaceManifestCodec.TryReadRace(node, out back, out reason));
+            Assert.Equal("bad-value:testGame", reason);
         }
 
         [Fact]
@@ -119,6 +151,8 @@ namespace Parsek.Tests
         {
             var show = new ConfigNode("SHOW");
             show.AddValue("rivals", "False");
+            var told = new ConfigNode("TOLD");
+            told.AddNode("ROW").AddValue("id", "Mun/Landing");
             var local = new RaceLocal
             {
                 SharedFolderPath = "\\\\server\\share\\My race",
@@ -128,6 +162,7 @@ namespace Parsek.Tests
                 LastStandingDigest = "abc",
                 FirstImportDone = false,
                 Show = show,
+                Told = told,
             };
             RaceLocal back;
             string reason;
@@ -137,6 +172,9 @@ namespace Parsek.Tests
             Assert.Equal("abc", back.LastStandingDigest);
             Assert.False(back.FirstImportDone);
             Assert.Equal("False", back.Show.GetValue("rivals"));
+            Assert.Equal("Mun/Landing", back.Told.GetNode("ROW").GetValue("id"));
+            // Written over the file it came from, each is there once.
+            Assert.Equal(2, RaceManifestCodec.WriteLocal(back, RaceManifestCodec.WriteLocal(local)).CountNodes);
 
             ConfigNode bare = RaceManifestCodec.WriteLocal(new RaceLocal { DisplayName = "Vera" });
             Assert.Equal(new[] { "displayName", "look" }, bare.values.Cast<ConfigNode.Value>().Select(v => v.name));
@@ -150,7 +188,8 @@ namespace Parsek.Tests
         {
             string[] partSets = sets.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
             var link = new RaceLink(RaceFormat.LinkCurrent, InMemoryRaceFolder.RaceId, InMemoryRaceFolder.LocalPlayerId, 0,
-                RaceFormat.SiteTableKerbinEquator1, RaceFormat.LadderStandard1, "SECOND", "KERBIN", false, "CAREER", "abc", partSets);
+                RaceFormat.SiteTableKerbinEquator1, RaceFormat.LadderStandard1, "SECOND", "KERBIN", false, "CAREER", "abc", partSets,
+                partSets.Length > 0 ? "race-content-1" : null, partSets.Length == 0);
             var root = new ConfigNode();
             ConfigNode node = root.AddNode("GAME").AddNode("SCENARIO");
             node.AddValue("name", RaceFormat.ScenarioModuleName);

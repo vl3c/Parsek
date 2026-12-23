@@ -430,6 +430,7 @@ namespace Parsek
             Recording owner = null;
             root = ResolveRoot(treeId);
             inputs.HasRoot = root != null;
+            inputs.RootNeverLeftLaunchSite = LaunchSiteOnlyGhost.IsHidden(root);
             if (root != null)
                 owner = RecordingStore.GetRewindRecording(root);
             ParsekScenario scenario = ParsekScenario.Instance;
@@ -1023,6 +1024,7 @@ namespace Parsek
                 return;
             }
             Recording root = RecordingStore.CommittedRecordings[rootIndex];
+            ShowMissionGhostsForVisit();
             try
             {
                 BeginEnteringCore(root);
@@ -1035,6 +1037,31 @@ namespace Parsek
                 ownSceneLoadExpected = null;
                 Abort("flight-start-threw");
             }
+        }
+
+        /// <summary>
+        /// A rewatch always shows its mission, also one whose ghosts the player switched off:
+        /// switches the mission's own recordings on for the visit. The return point was copied
+        /// before this, so the put-back (at the leave, or at the next start after a crash) brings
+        /// the player's switches back with the rest of the save.
+        /// </summary>
+        private static void ShowMissionGhostsForVisit()
+        {
+            int total = 0;
+            int switchedOn = 0;
+            IReadOnlyList<Recording> committed = RecordingStore.CommittedRecordings;
+            for (int i = 0; i < committed.Count; i++)
+            {
+                Recording rec = committed[i];
+                if (rec == null || !string.Equals(rec.TreeId, missionTreeId, StringComparison.Ordinal))
+                    continue;
+                total++;
+                if (RecordingStore.SetRecordingPlaybackEnabled(rec, true))
+                    switchedOn++;
+            }
+            ParsekLog.Info(Tag, "ghosts switched on for the visit mission=" + missionTreeId
+                + " count=" + switchedOn.ToString(CultureInfo.InvariantCulture)
+                + " of " + total.ToString(CultureInfo.InvariantCulture));
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

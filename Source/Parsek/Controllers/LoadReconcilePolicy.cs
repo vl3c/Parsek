@@ -1143,7 +1143,8 @@ namespace Parsek
         }
 
         private const string MissionsColdOnly =
-            "MissionStore is loaded on the cold path only (the Re-Fly bundle does not carry it)";
+            "MissionStore is loaded on the cold path only (the Re-Fly bundle does not carry it); a loop " +
+            "ticked after the loaded clock starts over at it (MissionStore.RestampLoopsAheadOfClock)";
 
         private static LoadReconcileDecision DecideMissions(LoadKind kind)
         {

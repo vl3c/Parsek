@@ -144,7 +144,9 @@ count = { min = 274, max = 274 }
 # (skipped 17 -> 18), total 28. RE-PIN 2026-12-22 (multiplayer R3W-33): the FLIGHT cell
 # ForeignPoseIsDrawn scene-skips here, total 28 -> 29, skipped 18 -> 19. DERIVED from the
 # attributes, then read by run `2026-12-22_0447_H44-ghost-map-trackstation` (PASS attempt 1).
-required  = ["BATCH_COMPLETE v1 total=29 passed=10 failed=0 skipped=19 category=GhostMap scene=TRACKSTATION"]
+# RE-PIN 2026-12-23 (multiplayer R3W-18): the FLIGHT cell StyledGhostMapVesselKeepsColor scene-skips
+# here, total 29 -> 30, skipped 19 -> 20. DERIVED, not yet flown.
+required  = ["BATCH_COMPLETE v1 total=30 passed=10 failed=0 skipped=20 category=GhostMap scene=TRACKSTATION"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]

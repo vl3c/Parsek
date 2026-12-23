@@ -796,6 +796,8 @@ namespace Parsek
                 // A resource scan is career progress like a milestone; it reuses that
                 // bucket rather than adding an entry type.
                 case GameActionType.ResourceScanUnlocked: return TimelineEntryType.MilestoneAchievement;
+                // Another mod's find is career progress too: the same bucket.
+                case GameActionType.ModProgress:          return TimelineEntryType.MilestoneAchievement;
                 case GameActionType.ContractAccept:       return TimelineEntryType.ContractAccept;
                 case GameActionType.ContractComplete:     return TimelineEntryType.ContractComplete;
                 // A parameter's own reward is part of the contract's completion; it reuses that
@@ -828,6 +830,7 @@ namespace Parsek
                 case GameActionType.VesselRecovered:      return TimelineEntryType.LegacyEvent;
                 case GameActionType.VesselTerminated:     return TimelineEntryType.LegacyEvent;
                 case GameActionType.VesselEnded:          return TimelineEntryType.LegacyEvent;
+                case GameActionType.VesselDestroyed:      return TimelineEntryType.LegacyEvent;
                 case GameActionType.MilestoneKindAchieved: return TimelineEntryType.LegacyEvent;
                 case GameActionType.MilestoneRecordReached: return TimelineEntryType.LegacyEvent;
 

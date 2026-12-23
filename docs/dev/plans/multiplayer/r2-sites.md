@@ -91,12 +91,12 @@ Test and harness tasks:
   each one `RunTests` over a comma list of categories in a joined race save, which run R2's
   in-game categories `RaceSites`, `RaceSitesFlight` and `RaceSitesTrackingStation`.
 
-Spikes. S4a, S4b and S5 are answered (2026-12-22) and hold nothing back any more; S1b and S2 are
-still to fly:
+Spikes. All five are answered (S4a, S4b and S5 on 2026-12-22, S1b and S2 on 2026-12-23) and hold nothing
+back any more:
 
 | Spike | What it says, or the outcome this plan assumes | Tasks |
 |-------|-------------------------------------|---------------------------------|
-| S1b (finer scan), open | Exact centre longitude for sites 1 to 3 at the KSC footprint latitude, each with the whole footprint on dry ground at the KSC orientation; heights about 135, 520, 676 m. S4b found the provisional centres dry over 3 x 3 km and within 30 m of the building level | R2-12 pins the final numbers; R2-01 starts on the provisional ones, and a changed row before any release is an edit of R2-01's table |
+| S1b (finer scan), done | Sites 1 and 2 stay at 106.7 E, 135 m and 18.8 E, 520 m; site 3 moves from 162.3 W, 676 m to 166.56 W, 716 m (`r0-spikes.md`, S1b, Result) | R2-12 pins the final numbers; R2-01 starts on the provisional ones, and a changed row before any release is an edit of R2-01's table |
 | S2 (science), settled by R2-09's flight (2026-12-23) | At sites 1, 2 and 3 a craft on the own pad is at `LaunchPad` and one on the space center's ground at `KSC`, both from the tags; on a copy it is landed at nothing and gets the biome map's own (Shores at site 0, Grasslands elsewhere). No override is needed, so R2-10 is not built | R2-09, R2-10, R2-15 |
 | S4a (probe), done | The scene load request comes before the space center is set up on every way in. At a request into FLIGHT `HighLogic.CurrentGame` is still the old game: the entered one is in `FlightDriver.FlightStateCache`, which R1-04 already reads. A race save can be turned back at the main menu | R2-01, R2-02 |
 | S4b (move), done | The move is a change of fields at that request (under 1 ms); launch, recovery and Space Center work at all three sites; the camera must be lowered by the height difference; moving back is exact to the bit; a live move fails | R2-03, R2-04, R2-08, R2-11, R2-15 |
@@ -281,7 +281,7 @@ Files (all new unless stated):
 
 | File | Module | Holds |
 |------|--------|-------|
-| `RaceCore/SiteTable.cs` | RaceCore | the table: `SiteRow` (slot, centre lat / lon, ground height, pad point, runway threshold and end, strip half-width, launch areas as P1-02 `LaunchArea` values) and `SiteTable.Get(siteTableId)`; derived values `HomePointsFor(slot)` (added by R2-05) and `LongitudeShift(slot)` (added by R2-04), each with its first production caller; `SiteRow.LaunchAreas` is a readonly field, read through `LaunchAreaGeometry.Contains`; no separate launch-area file (R3W-12 reads the rows, OV-41) |
+| `RaceCore/SiteTable.cs` | RaceCore | the table: `SiteRow` (slot, centre lat / lon, ground height, pad point, runway start spot and end, strip half-width, launch areas as P1-02 `LaunchArea` values) and `SiteTable.Get(siteTableId)`; derived values `HomePointsFor(slot)` (added by R2-05) and `LongitudeShift(slot)` (added by R2-04), each with its first production caller; `SiteRow.LaunchAreas` is a readonly field, read through `LaunchAreaGeometry.Contains`; no separate launch-area file (R3W-12 reads the rows, OV-41) |
 | `RaceCore/SitePlacementMath.cs` | RaceCore | pure placement math over doubles: the radial for a lat / lon and the decal offset for a height (R2-03), the city offset and the `reorientFinalAngle` correction for a longitude shift (R2-04) |
 | `RaceCore/RaceSitesPlan.cs` | RaceCore | `SitesState` (Stock, or table id + home slot) and the pure reconcile decision `Decide(applied, wanted)` |
 | `RaceCore/RaceSitesSequence.cs` | RaceCore | the ordered apply and restore steps over a port `IRaceSitesWorld`, with rollback on a failed step |
@@ -351,10 +351,10 @@ Logging (tag `RaceSites`, design section 10):
 #### R2-01 Site table and the reconcile decision, wired log-only
 
 - **Change:** `RaceCore/SiteTable.cs` with table `kerbin-equator-1`: site 0 from the stock
-  numbers (pad -0.0972 / -74.5575, runway threshold -0.0502 / -74.7300 as in
+  numbers (pad -0.0972 / -74.5575, runway start spot -0.048685 / -74.724506 as in
   SpawnCollisionDetector.cs:216-225, footprint centre -0.074 / -74.64, ground 66 m); sites 1
   to 3 PROVISIONAL, the ones S4b flew on (106.7 E / 135 m, 18.8 E / 520 m, 162.3 W / 676 m, all at
-  -0.074), until S1b. Pad, runway threshold and end of site k are site 0's points shifted by the centre
+  -0.074), until S1b. Pad, runway start spot and end of site k are site 0's points shifted by the centre
   longitude difference (same latitude, same orientation); launch areas per row as P1-02
   `LaunchArea` values (pad `LaunchArea.Circle` 100 m, runway `LaunchArea.Strip` plus 50 m;
   design 7.3, 13.C.7), the only race launch-area definition: R3W-12 tests a point against a
@@ -412,7 +412,7 @@ Logging (tag `RaceSites`, design section 10):
     while Kerbin is stock and stays so. An unknown table logs `action=Refuse`; the turn-back is R2-02's (built since).
   - After each load `CheckLoadedGame` warns `Loaded game wants other sites` when a scene was built for
     the wrong game. No known way in causes it.
-  - Provisional until S1b: the places of sites 1 to 3. The runway's half width stays 35 m, the paved
+  - The places of sites 1 to 3 were provisional until S1b's scan, which moved site 3 (2026-12-23). The runway's half width stays 35 m, the paved
     strip; its solid box is 190 m wide (S4a). Its two ends are S4a's measured ones (R2-03).
   - **The areas of stock's other launch sites are NOT in the site table.** `SiteRow.LaunchAreas` is the
     pad and the runway of the four space centers. What a rival's leftover on one of the other sites does
@@ -594,7 +594,7 @@ Logging (tag `RaceSites`, design section 10):
   site 0, sign and size for each site, wraps); `RaceSitesSequenceTests` (the city moves
   only after the decals, restores before they go). In-game `RaceSites.HomeSiteMoved`
   (SPACECENTER, RACE-9): `SpaceCenter.Instance.Latitude/Longitude` within 50 m of the table
-  centre; the LaunchPad and Runway spawn points equal the table's pad and runway threshold
+  centre; the LaunchPad and Runway spawn points equal the table's pad and runway start spot
   within 2 m; runway bearing (threshold to end) equal to stock within 0.1 degree (catches a
   wrong sign of the angle correction); `RaceSitesStock.StockRestored` (single-player save
   after a race save, SITES-2): every baseline field equal to stock.
@@ -827,8 +827,8 @@ Logging (tag `RaceSites`, design section 10):
   this task first shows that the Space Center's own launch window also reaches
   `StartWithNewLaunch` (if not, a second prefix on that path).
 - **PC:** yes.
-- **Later edit:** R1-21 widens the hold and the greying from this one key to the nine
-  progression settings of design 7.12 plus this key (owner, 2026-11-15).
+- **Later edit:** R1-21 holds and greys the nine progression settings of design 7.12 beside this
+  key, through the same window helpers (owner, 2026-11-15).
 - **Risk:** low; there is no stock path to a copy's pad, so the guard is a backstop.
 
 - **As built (2026-12-23, branch `mp/r2-08-launch-rules`):**
@@ -955,6 +955,15 @@ Logging (tag `RaceSites`, design section 10):
 - **Proof:** the lane; pre-registered readings in its header (a `Sites apply failed` line,
   a `ListHandles kind=sites` value off its row, a launch that lands at the stock pad in a
   slot 1-3 save). No batch, so no `INTERIM_PIN_IDS` entry.
+- **As built (2026-12-23, green the same day, `2026-12-23_0503`).** The values are regex windows, as in RACE-0
+  (T-46's comparator does not exist yet): the lane's own site 0 turned to the site and raised to its height.
+  The pad and runway differ from RACE-0's: stock remembers the launch points of the models that stood before
+  the last placement, which are the fully built ones only in the first game of a process. xUnit
+  `Sites1LaneLogTests` turns the same values by `SiteTable`, so a changed row is red there before a flight.
+  The sample table gained three points, not four patches: the pads of sites 1 to 3 (site 0's is `pad`). The
+  third reading is taken where `Recover` ends, so there is no `ExitToSpaceCenter` step. The launch is proven
+  to stand on the player's own pad by stock's recovery line, "At LaunchPad" for 100.0%: only the working
+  space center's pad carries that name (`CopiesPresent`).
 - **Registers:** `docs/dev/autotest-status.md` row; `python harness/tools/lane_catalog.py`
   (new lane, `test_lanecatalog`); `harness/coverage/registry.toml` values if a new
   dimension value is used; check open PR branches for the `SITES-` prefix before taking it
@@ -999,6 +1008,16 @@ Logging (tag `RaceSites`, design section 10):
 - **PC:** yes.
 - **Risk:** low.
 
+- **As built** (2026-12-23, never flown): it needs a committed race content table (R1-19); until then a race
+  names none and nothing is compared. Where it differs from the text above:
+  - "Unchanged `persistent.sfs`" is not read: the seam's `LoadGame` writes that file before it starts the
+    game. The lane proves that the refusal comes with no site applied, and that Bob's game still opens.
+  - The two refused creates come first, on the empty folder that the real one needs.
+  - Bob's game is loaded once more while it runs, without an answer: no question, nothing moved.
+  - Of the launch points only the pad is compared, at either building level: stock remembers the point of
+    the model that stood when it last placed the space center (4.8 m apart).
+  - Every load but the first is the player's own (`playerLoad=true`).
+
 #### R2-14 Harness lane SITES-3: launch rules and the alternate sites setting
 
 - **Change:** `harness/scenarios/SITES-3-launch-rules.toml` on `stock-tree` (as SITES-1): one race
@@ -1016,6 +1035,13 @@ Logging (tag `RaceSites`, design section 10):
 - **Size:** S to M. **Depends on:** R2-08, R2-12.
 - **PC:** yes.
 - **Risk:** low.
+- **As built** (2026-12-23, green on its first flight, `2026-12-23_0453`): `LaunchFromEditor` had its `site` argument already, so no
+  verb changed. The category is R2-08's own `RaceLaunch` (its Space Center cells and its editor cell),
+  not `RaceSitesEditor`. The forced launch behind the seam's own check is that category's
+  `OtherSiteLaunchRefused`, which calls stock's launch straight; the seam's desert launch in the editor
+  is turned down one step earlier, because the site is no longer in the list. The player joins, so
+  the pad that stock finds occupied is site 1's. A folder holds one race, so two `raceFolder` steps take
+  the first race out before the second is created.
 
 #### R2-15 Fold the findings into the design and the plan of record
 
@@ -1030,6 +1056,9 @@ Logging (tag `RaceSites`, design section 10):
   2026-12-22, design 7.1, 7.3, 12 and 15.13).
 - **PC:** no.
 - **Risk:** low.
+- **As built:** design 7.3 (equal science settled, what follows a move as it is built, the grass plates),
+  12 (the move, the camera, the copies and the science rows), 7.7 and 15.14 (where the 50 m circles come from), 15.11 (P1's row), 15.13 (no terrain restart).
+  7.1 and 15.7 already said "every scene request" since 2026-12-22.
 
 #### R2-16 The grass plates under the buildings take the colour of the ground around them
 
@@ -1048,6 +1077,23 @@ Logging (tag `RaceSites`, design section 10):
   without it.
 - **PC:** yes (pictures).
 - **Risk:** low.
+- **As built** (todo id `MP-RACE-SITES`): `SiteRow.GrassRed` / `GrassGreen` / `GrassBlue`, a factor per
+  channel, and `RaceWorld/RaceSitesWorld.Grass.cs`. The plates are the 13 materials
+  `ksc_exterior_terrain_grass_*` with the shader `KSP/Scenery/Diffuse Ground KSC`, which holds the grass
+  colour (`_GrassColor`) apart from the paving's, and no building uses it. So no material is copied: the
+  colour is laid over the material per renderer and material slot (`MaterialPropertyBlock`), and the way back
+  clears it. A building's new model, after a load or an upgrade, gets it at `OnUpgradeableObjLevelChange`.
+  - The factors are ground over plate on the daylight pictures of the 2026-12-23 flights, divided by the same
+    ratio at the stock KSC (1.02 / 1.03 / 0.91), so the faint difference stock has stays.
+  - Tests: `SiteTableTests.GrassTint_DarkensEverySiteButStocks`; in-game `RaceSites.GrassPlates` and
+    `RaceSitesStock.GrassPlatesWhenStock`.
+  - Flown 2026-12-23 (ground over plate, red / green / blue): stock KSC 1.019 / 1.025 / 0.911, site 1
+    1.018 / 1.024 / 0.918, site 2 1.028 / 1.033 / 0.922, site 3 at its new place 1.017 / 1.030 / 0.913. No
+    factor needs a correction. In single player afterwards the plates have stock's colour again.
+  - Known difference from stock: the glow under the mouse (`SpaceCenterBuilding.HighLightBuilding` sets a
+    block on the whole renderer) does not reach a coloured plate, since a block on a material slot replaces
+    the renderer's. The buildings glow as before. A block on the whole renderer is no way out: the first
+    hover would wipe the colour.
 
 ### 4.2 Order
 

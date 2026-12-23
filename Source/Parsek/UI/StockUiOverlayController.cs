@@ -332,19 +332,7 @@ namespace Parsek
             if (slots.ContainsKey(name))
                 return name;
 
-            foreach (var slot in slots.Values)
-            {
-                if (slot == null || string.IsNullOrEmpty(slot.OwnerName) || slot.Chain == null)
-                    continue;
-
-                for (int i = 0; i < slot.Chain.Count; i++)
-                {
-                    if (string.Equals(slot.Chain[i], name, StringComparison.Ordinal))
-                        return slot.OwnerName;
-                }
-            }
-
-            return null;
+            return kerbals.FindChainOwner(name);
         }
     }
 }

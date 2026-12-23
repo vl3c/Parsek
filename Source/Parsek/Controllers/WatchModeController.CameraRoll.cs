@@ -34,6 +34,16 @@ namespace Parsek
                 WatchCameraModeEase.EaseSeconds(cam.orientationSharpness), context);
         }
 
+        /// <summary>
+        /// The same from a view the caller kept: the far watch sees an SOI change only after stock
+        /// may have written this frame's camera with the new body's up.
+        /// </summary>
+        internal void ArmWatchCameraRoll(string context, Vector3 fromForward, Vector3 fromUp, float seconds)
+        {
+            StopWatchCameraRoll("replaced");
+            rollEase = WatchCameraRollEase.Arm(fromForward, fromUp, RealtimeNow(), seconds, context);
+        }
+
         private void StopWatchCameraRoll(string reason)
         {
             if (rollEase.Active)

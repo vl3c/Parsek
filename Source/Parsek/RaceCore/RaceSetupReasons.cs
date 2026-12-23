@@ -16,6 +16,8 @@ namespace Parsek
         internal const string PartSetUnknown = "part-set-unknown";
         internal const string MakingHistoryMissing = "making-history-missing";
         internal const string DateUnitNotSecond = "date-unit-not-second";
+        /// <summary>The race shows its dates in a calendar this build cannot read.</summary>
+        internal const string CalendarUnknown = "calendar-unknown";
         /// <summary>A race file would not read back as it was written; <c>differs:&lt;key&gt;</c>: it reads, as something else.</summary>
         internal const string FileNotReadable = "file-not-readable";
 
@@ -56,9 +58,19 @@ namespace Parsek
         // Of a race this build has no table for.
         internal const string LadderUnknown = "ladder-unknown";
         internal const string SiteTableUnknown = "site-table-unknown";
+        internal const string ContentTableUnknown = "content-table-unknown";
 
         /// <summary>A mod changes Kerbin in this install. Followed by what is different.</summary>
         internal const string KerbinChanged = "kerbin-changed";
+
+        /// <summary>
+        /// The tech tree or the parts of this install are not the race's, and it does not allow play
+        /// without scoring. Followed by the player's words for what differs (<see cref="RaceSetupText.Describe"/>).
+        /// </summary>
+        internal const string ContentDiffers = "content-differs";
+
+        /// <summary>The same in a race that does allow it, and the warning was not answered with Continue.</summary>
+        internal const string ContentNotConfirmed = "content-not-confirmed";
 
         /// <summary>What this install has could not be read.</summary>
         internal const string InstallUnreadable = "install-unreadable";
@@ -93,11 +105,12 @@ namespace Parsek
             "race-name-empty", "race-name-too-long", "race-name-characters", "race-name-invisible",
             "display-name-empty", "display-name-too-long", "display-name-characters", "display-name-invisible",
             LookInvalid, ModeUnsupported, EndDatePast, PartSetUnknown, MakingHistoryMissing,
-            DateUnitNotSecond, FileNotReadable,
+            DateUnitNotSecond, CalendarUnknown, FileNotReadable,
             FolderPathUnsafe, FolderCharacters, FolderPathTooLong, FolderMissing, FolderNotWritable, FolderUnreadable,
             FolderHasRace, FolderHasPlayers, FolderNoRace, RaceUnreadable, RaceFormatNewer, DifficultyUnreadable,
             PlayersArriving, RaceFull, DisplayNameTaken, LookTaken, PlayerUnknown, PlayerUnreadable,
-            LadderUnknown, SiteTableUnknown, KerbinChanged, InstallUnreadable,
+            LadderUnknown, SiteTableUnknown, ContentTableUnknown, KerbinChanged,
+            ContentDiffers, ContentNotConfirmed, InstallUnreadable,
             SavePathTooLong, SaveNameUnusable, SaveExists, Frozen,
             SaveNotCreated, SaveNotWritten, FolderNotWritten, SeatTaken, StartFailed,
         };

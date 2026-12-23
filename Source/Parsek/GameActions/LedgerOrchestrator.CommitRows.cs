@@ -379,7 +379,7 @@ namespace Parsek
                 if (candidateHasEventCapture && e.CaptureSequence > 0)
                 {
                     if (e.CaptureSequence == c.CaptureSequence
-                        && GetActionKey(e) == GetActionKey(c))
+                        && (GetActionKey(e) == GetActionKey(c) || IsUntaggedRowOfSameCapture(e, c)))
                     {
                         isDuplicate = true;
                         eventCaptureMatches++;
@@ -414,6 +414,22 @@ namespace Parsek
                         $"but capture cseq={keptAgainst.CaptureSequence.ToString(CultureInfo.InvariantCulture)}");
                 }
             }
+        }
+
+        /// <summary>
+        /// A row filed for no flight (a held or discarded flight's award, a Space Center row)
+        /// and a candidate that names the flight, for one capture: some keys carry the recording
+        /// id, so the two are compared without it. Pure; the candidate is left as it was.
+        /// </summary>
+        internal static bool IsUntaggedRowOfSameCapture(GameAction existing, GameAction candidate)
+        {
+            if (!string.IsNullOrEmpty(existing.RecordingId) || string.IsNullOrEmpty(candidate.RecordingId))
+                return false;
+            string id = candidate.RecordingId;
+            candidate.RecordingId = null;
+            string untagged = GetActionKey(candidate);
+            candidate.RecordingId = id;
+            return GetActionKey(existing) == untagged;
         }
 
         /// <summary>
@@ -682,6 +698,10 @@ namespace Parsek
                 // end delivered twice collapses to one, two owning trees keep both.
                 case GameActionType.VesselEnded:
                     return a.RecordingId ?? "";
+                // VesselDestroyed: per (flight that did it, lost ship's recording); one flight
+                // can destroy two ships in one instant.
+                case GameActionType.VesselDestroyed:
+                    return (a.RecordingId ?? "") + "|" + (a.LostRecordingId ?? "");
                 // ResourceScanUnlocked: per (body, biome). The default "" would collapse
                 // two bodies or two biomes unlocked at the same UT into one row.
                 case GameActionType.ResourceScanUnlocked:
@@ -694,6 +714,11 @@ namespace Parsek
                 // holds; two records reached in one instant keep both rows.
                 case GameActionType.MilestoneRecordReached:
                     return (a.MilestoneId ?? "") + "|" + (a.RecordingId ?? "");
+                // ModProgress: per (mod, subject, payload). Two bodies, or two finds about one
+                // body, can share a UT.
+                case GameActionType.ModProgress:
+                    return (a.ModId ?? "") + "|" + (a.ModSubject ?? "") + "|"
+                        + (a.ModProgressClear ? "clear|" : "|") + (a.ModPayload ?? "");
                 default: return "";
             }
         }

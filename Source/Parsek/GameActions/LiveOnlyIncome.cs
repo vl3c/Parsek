@@ -170,12 +170,19 @@ namespace Parsek
         /// amount and are applied as stored.
         /// </summary>
         internal static GameAction BuildCheatChangeRow(StockPool pool, double delta, double ut)
+            => BuildChangeRow(pool, delta, ut, CheatReason);
+
+        /// <summary>
+        /// Pure: <see cref="BuildCheatChangeRow"/>'s row under any live-only
+        /// <paramref name="reason"/> (<see cref="CaptureModChange"/> names a mod's).
+        /// </summary>
+        internal static GameAction BuildChangeRow(StockPool pool, double delta, double ut, string reason)
         {
             if (double.IsNaN(delta) || double.IsInfinity(delta) || Math.Abs(delta) < MinAmount)
                 return null;
             float magnitude = (float)Math.Abs(delta);
             bool gain = delta > 0.0;
-            var row = new GameAction { UT = ut, IncomeReason = CheatReason };
+            var row = new GameAction { UT = ut, IncomeReason = reason };
             switch (pool)
             {
                 case StockPool.Funds:
@@ -251,6 +258,38 @@ namespace Parsek
                 case StockPool.Science: return ToolUseDecision.ScienceDetail;
                 default: return ToolUseDecision.ReputationDetail;
             }
+        }
+
+        /// <summary>
+        /// Files what one currency query of a supported mod moved inside its
+        /// <see cref="ModMoneyScope"/>, up or down, as live-only rows under
+        /// <paramref name="reason"/>: mission or mod income, or a cost
+        /// (<see cref="IsModCostRow"/>), at the gross input, as <see cref="BuildRows"/> does (a
+        /// strategy's share is its own conversion leg). Funds and science only: no supported
+        /// mod pays reputation, and a reputation input stays on the adjustment path. Returns
+        /// how many rows it filed.
+        /// </summary>
+        internal static int CaptureModQuery(StrategyConversionQuery query, double ut, string reason)
+        {
+            var rows = new List<GameAction>();
+            GameAction funds = BuildChangeRow(StockPool.Funds, query.InputFunds, ut, reason);
+            if (funds != null) rows.Add(funds);
+            GameAction science = BuildChangeRow(StockPool.Science, query.InputScience, ut, reason);
+            if (science != null) rows.Add(science);
+            if (rows.Count > 0)
+                LedgerOrchestrator.OnLiveOnlyIncome(ut, rows, reason);
+            return rows.Count;
+        }
+
+        /// <summary>
+        /// Pure: a funds or science cost a supported mod charged (a live-only loss that is not a
+        /// cheat). The player chose it, so it is a cost row like a stock purchase: kept back
+        /// from spending ahead of its date and never forgiven at 0.
+        /// </summary>
+        internal static bool IsModCostRow(GameAction row)
+        {
+            return IsModIncomeRow(row) && (row.Type == GameActionType.FundsSpending
+                || (row.Type == GameActionType.ScienceSpending && string.IsNullOrEmpty(row.NodeId)));
         }
 
         /// <summary>

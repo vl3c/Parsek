@@ -37,7 +37,7 @@ namespace Parsek.Tests
                 GameMode = "CAREER",
                 Difficulty = difficulty,
                 PartSets = new[] { "making-history", "restock-plus" },
-                KerbinDays = true,
+                Calendar = GameCalendar.StockKerbin,
                 ParsekVersion = "1.0.3",
                 ModList = mods,
                 SavesRootLength = 40,
@@ -100,7 +100,14 @@ namespace Parsek.Tests
             // Nothing chosen: the sets the creator has.
             Assert.Equal(new[] { "making-history", "restock-plus" }, race.PartSets);
             Assert.Equal(race.PartSets, plan.Link.PartSets);
+            // The newest table this build ships. With none, no key: a frozen id is never named early.
+            Assert.Equal(RaceContentTables.CurrentId, race.ContentTableId);
+            Assert.Equal(RaceContentTables.CurrentId != null, Parse(plan.RaceFile).HasValue("contentTableId"));
+            Assert.Equal(race.ContentTableId, plan.Link.ContentTableId);
+            Assert.True(race.AllowUnscoredPlay && plan.Link.AllowUnscoredPlay);
             Assert.Null(race.EndRealTime);
+            // Only the automation seam asks for one.
+            Assert.False(race.TestGame);
 
             Assert.Equal(plan.Link.RaceId, player.RaceId);
             Assert.Equal(plan.Link.PlayerId, player.PlayerId);
@@ -121,6 +128,9 @@ namespace Parsek.Tests
             RaceCreateRequest request = Request();
             request.AlternateSites = true;
             request.NoRetakes = true;
+            request.AllowUnscoredPlay = false;
+
+            request.TestGame = true;
             request.EndRealTime = Now.AddDays(3);
             request.PartSets = new[] { "restock-plus", "breaking-ground" };
             request.SaveName = "camp-b";
@@ -130,6 +140,10 @@ namespace Parsek.Tests
             RaceManifest race;
             Assert.True(RaceManifestCodec.TryReadRace(Parse(plan.RaceFile), out race, out reason), reason);
             Assert.True(race.AlternateSites && race.NoRetakes && plan.Link.AlternateSites);
+            Assert.False(race.AllowUnscoredPlay || plan.Link.AllowUnscoredPlay);
+
+            Assert.True(race.AlternateSites && race.NoRetakes && race.TestGame && plan.Link.AlternateSites);
+            Assert.Equal(" testGame=true", plan.LogTail);
             Assert.Equal(Now.AddDays(3), race.EndRealTime);
             Assert.Equal(new[] { "breaking-ground", "restock-plus" }, race.PartSets);
             Assert.Equal("camp-b", plan.SaveName);
@@ -167,6 +181,7 @@ namespace Parsek.Tests
             Assert.Null(Refused(r => r.AlternateSites = true));
             Assert.Equal("making-history-missing",
                 Refused(r => r.AlternateSites = true, i => i.PartSets = new[] { "breaking-ground" }));
+            Assert.Equal("kerbin-changed mod:Kopernicus", Refused(r => { }, i => i.KerbinDifference = "mod:Kopernicus"));
             Assert.Equal("save-path-too-long", Refused(r => { }, i => i.SavesRootLength = 120));
             Assert.Equal("save-path-too-long",
                 Refused(r => r.SaveName = new string('a', 31), i => i.SavesRootLength = 101));
@@ -260,8 +275,11 @@ namespace Parsek.Tests
             public bool Create(out string detail) => Step("create", out detail);
             public bool Mark(RaceLink link, out string detail) => Step("mark", out detail);
 
-            public bool Start()
+            internal bool? UnscoredAccepted;
+
+            public bool Start(bool unscoredAccepted)
             {
+                UnscoredAccepted = unscoredAccepted;
                 BeforeStart?.Invoke();
                 Steps.Add("start");
                 if (FailAt == "start" && Throws)
@@ -311,7 +329,8 @@ namespace Parsek.Tests
             Assert.Equal(save.Folder.Files["race.cfg"], shared.Files["race.cfg"]);
             Assert.Equal(save.Folder.Files["own/player.cfg"], shared.Files[shared.Writes[0]]);
             Assert.False(shared.Files.ContainsKey("local.cfg"));
-            Assert.Contains(log, l => l.Contains("[Race]") && l.Contains("Create: raceId=race_") && l.Contains(" slot=0 look=2"));
+            Assert.Contains(log, l => l.Contains("[Race]") && l.Contains("Create: raceId=race_") && l.Contains(" slot=0 look=2")
+                && l.EndsWith(" wrote=save," + shared.Writes[0] + ",race.cfg testGame=false"));
             // The folder's path can hold the player's PC user name.
             Assert.DoesNotContain(log, l => l.Contains("Sync"));
         }
@@ -484,7 +503,8 @@ namespace Parsek.Tests
         {
             var race = new RaceManifest
             {
-                DateUnit = "SECOND", LadderId = "standard-1", SiteTableId = "kerbin-equator-1", PartSets = new[] { "restock-plus" },
+                DateUnit = "SECOND", Calendar = "KERBIN", LadderId = "standard-1", SiteTableId = "kerbin-equator-1",
+                PartSets = new[] { "restock-plus" },
             };
             var stock = new RaceInstall { PartSets = new string[0] };
             var makingHistory = new RaceInstall { PartSets = new[] { "making-history" } };
@@ -496,16 +516,18 @@ namespace Parsek.Tests
             Assert.Equal("kerbin-changed mod:Kopernicus", RaceInstallCheck.Check(race, makingHistory));
             race.PartSets = new[] { "restock-plus", "near-future" };
             Assert.Equal("part-set-unknown", RaceInstallCheck.Check(race, makingHistory));
+            // A race of a newer Parsek names a table this build does not ship.
+            race.ContentTableId = "race-content-0";
+            Assert.Equal("content-table-unknown", RaceInstallCheck.Check(race, makingHistory));
             race.SiteTableId = "kerbin-equator-2";
             Assert.Equal("site-table-unknown", RaceInstallCheck.Check(race, makingHistory));
             race.LadderId = "standard-2";
             Assert.Equal("ladder-unknown", RaceInstallCheck.Check(race, makingHistory));
             race.DateUnit = "DAY";
             Assert.Equal("date-unit-not-second", RaceInstallCheck.Check(race, makingHistory));
-            string reason;
-            Assert.False(RaceCalendar.TryAcceptDateRule("second", out reason));
-            Assert.True(RaceCalendar.TryAcceptDateRule("SECOND", out reason));
-            Assert.Null(reason);
+            race.DateUnit = "SECOND";
+            race.Calendar = "MARS";
+            Assert.Equal("calendar-unknown", RaceInstallCheck.Check(race, makingHistory));
         }
     }
 }

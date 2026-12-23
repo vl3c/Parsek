@@ -6,6 +6,7 @@ call ParsekGameModeGate.CheckInert
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
+call ModProgressKeeper.OnScenarioLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
@@ -149,6 +150,7 @@ phase routes
 call RouteStore.LoadRoutesFrom
 call RouteLoadReconcile.ReconcileColdLoadAfterDiscard
 call RouteStore.RevalidateSources
+call RouteRunPrompt.ResumeUnseenOffer
 phase route-loop-reconcile
 call RouteTreeGuard.BoundTreeIds
 phase deferred-seed
@@ -160,6 +162,8 @@ call SwitchSegmentBuilder.RelinkOrphanSegments
 call CommittedListOptimizer.RunOptimizationPass
 phase crew-auto-unreserve
 phase pending-outside-flight
+phase held-flight-return
+call ParsekScenario.ReturnHeldFlights
 phase sidecar-reconcile
 call ParsekScenario.ReconcileReadableSidecarMirrorsOnLoadIfDisabled
 call DiagnosticsComputation.EmitSceneLoadSnapshot
@@ -179,6 +183,8 @@ phase quit-without-saving-reap
 call NoSaveSceneExit.ReapDroppedFlightSidecars
 phase file-collection
 call ParsekFileCollector.RunAtLoad
+call KerbalsModule.ReadLoadedSaveUT
+call MissionStore.RestampLoopsAheadOfClock
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
@@ -200,6 +206,7 @@ call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
+call ModProgressKeeper.OnScenarioLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
@@ -285,6 +292,7 @@ call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
 phase rewind
 call ParsekScenario.HandleRewindOnLoad
 coroutine ApplyRewindResourceAdjustment
+call MissionStore.RestampLoopsAheadOfClock
 call ParsekScenario.DropStaleLoadedSwitchSegmentSession
 call ParsekScenario.ReconcileReadableSidecarMirrorsOnLoadIfDisabled
 phase vessel-names-apply
@@ -309,6 +317,7 @@ call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
+call ModProgressKeeper.OnScenarioLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
@@ -465,6 +474,8 @@ phase chain-head-duplicate-repair
 call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
+call KerbalsModule.ReadLoadedSaveUT
+call MissionStore.RestampLoopsAheadOfClock
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
@@ -487,6 +498,7 @@ call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
+call ModProgressKeeper.OnScenarioLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
@@ -649,6 +661,8 @@ phase chain-head-duplicate-repair
 call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
+call KerbalsModule.ReadLoadedSaveUT
+call MissionStore.RestampLoopsAheadOfClock
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
@@ -670,6 +684,7 @@ call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
+call ModProgressKeeper.OnScenarioLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
@@ -844,6 +859,8 @@ phase chain-head-duplicate-repair
 call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
+call KerbalsModule.ReadLoadedSaveUT
+call MissionStore.RestampLoopsAheadOfClock
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
@@ -865,6 +882,7 @@ call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
+call ModProgressKeeper.OnScenarioLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
@@ -1022,6 +1040,8 @@ phase chain-head-duplicate-repair
 call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
+call KerbalsModule.ReadLoadedSaveUT
+call MissionStore.RestampLoopsAheadOfClock
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
@@ -1044,6 +1064,7 @@ call ParsekScenario.IsSaveFolderChange
 call PreRewindWorldCapture.OnScenarioLoad
 call GroundScienceClusterRestore.OnScenarioLoad
 call ParsekRemovalContractGuard.ResetForLoad
+call ModProgressKeeper.OnScenarioLoad
 call ParsekScenario.ResolveRestoredWorldAuditContext
 call KerbalOccupancyAudit.OnScenarioLoad
 call InFlightRecoveryRequest.Clear
@@ -1200,6 +1221,8 @@ phase chain-head-duplicate-repair
 call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
+call KerbalsModule.ReadLoadedSaveUT
+call MissionStore.RestampLoopsAheadOfClock
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll

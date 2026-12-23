@@ -270,6 +270,7 @@ namespace Parsek.TestCommands
                 ParsekLog.Info(Tag, "armed (PARSEK_TEST_COMMANDS=1)");
                 // Before any save is loaded: a race save is marked when it arms the capture.
                 FactCapture.NoteCommandSeamArmed();
+                ParsekRaceContentGate.ArmForSeam();
                 // Scene-scoped state only (no gameplay subscriptions), matching
                 // TestRunnerShortcut: the addon tracks scene transitions purely for its
                 // own safe-point gating.
@@ -1541,6 +1542,9 @@ namespace Parsek.TestCommands
             string verb = head.Verb ?? string.Empty;
             long seq = NextSeq();
             WriteJournal(TestCommandJournal.FormatClaimed(id, seq, verb, SessionId(), WallClockSeconds()), id, "CLAIMED");
+            // The head never executed, so the screen its administration-not-ready defer hosted
+            // has no other release (no-op for every other verb).
+            ReleaseHiddenAdministrationScreen(verdict);
             EmitExecutedTerminal(id, seq, verb, verdict, null, msg, dequeueHead: true);
         }
 
@@ -1552,6 +1556,7 @@ namespace Parsek.TestCommands
         {
             string id = head.Id;
             TestCommandDiagnostics.DispatchInterrupted(id, JournalPhase.Claimed);
+            ReleaseHiddenAdministrationScreen("INTERRUPTED");
             long seq = NextSeq();
             string line = TestCommandResponse.FormatResponseLine(
                 id, head.Verb ?? string.Empty, "INTERRUPTED", seq, CurrentUt(), null, "interrupted-claimed");
@@ -2358,7 +2363,8 @@ namespace Parsek.TestCommands
         // vessel via the same Assembly-CSharp-only sequence QuickloadResumeHelpers uses,
         // INCLUDING FlightCameraReloadPin.Arm BEFORE StartAndFocusVessel (stock bug #4803
         // guard). Dispatch already rejected load-in-flight, and recording-active UNLESS the
-        // caller passed RF-3/A1's `allowLiveRecorder=refly` with a live re-fly session marker -
+        // caller passed RF-3/A1's `allowLiveRecorder=` in the state it names (`refly` with a live
+        // re-fly session marker, `quickload` with playerLoad=true and none) -
         // so this body CAN be reached with a recorder running, and the start line below says so
         // explicitly. A null /
         // incompatible game or an out-of-range active-vessel index is a single-phase
@@ -2463,6 +2469,15 @@ namespace Parsek.TestCommands
                 ParsekLog.Warn(Tag,
                     $"loadgame rejected reason={loadFaultSceneRefusal} loadFault={loadFaultArg} scene={HighLogic.LoadedScene}");
                 SetExecResult("REJECTED", null, loadFaultSceneRefusal);
+                return;
+            }
+            // unscoredConfirm=: re-parsed like the others.
+            string unscoredArg = ArgOrNull(cmd, TestCommandRaceSetup.UnscoredConfirmKey);
+            if (!TestCommandRaceSetup.TryParseUnscoredConfirm(unscoredArg, out bool playUnscored))
+            {
+                ParsekLog.Warn(Tag,
+                    $"loadgame rejected reason={TestCommandLoadGame.UnscoredConfirmArgInvalidReason} {TestCommandRaceSetup.UnscoredConfirmKey}={unscoredArg}");
+                SetExecResult("REJECTED", null, TestCommandLoadGame.UnscoredConfirmArgInvalidReason);
                 return;
             }
             // THE ADMIT SIDE OF RF-3/A1 IS LOGGED HERE, and it has to be: the refusal Warns
@@ -2598,7 +2613,7 @@ namespace Parsek.TestCommands
                 else
                     ParsekLog.Info(Tag,
                         $"loadgame trackstation route: persisted augmented game (with ParsekScenario) to persistent.sfs save={save ?? string.Empty} path={tsPersistResult}");
-                if (!StartLoadedGame(game))
+                if (!StartLoadedGame(game, playUnscored))
                     return;
                 loadInFlight = true;
                 loadGameSave = save;
@@ -2647,7 +2662,7 @@ namespace Parsek.TestCommands
                 else
                     ParsekLog.Info(Tag,
                         $"loadgame spacecenter route: persisted augmented game (with ParsekScenario) to persistent.sfs save={save ?? string.Empty} path={persistResult}");
-                if (!StartLoadedGame(game))
+                if (!StartLoadedGame(game, playUnscored))
                     return;
                 loadInFlight = true;
                 loadGameSave = save;
@@ -2698,9 +2713,9 @@ namespace Parsek.TestCommands
         }
 
         // False when the load was turned back (a race save this install cannot play), with the answer given.
-        private bool StartLoadedGame(Game game)
+        private bool StartLoadedGame(Game game, bool playUnscored)
         {
-            game.Start();
+            ParsekRaceContentGate.StartForSeam(playUnscored, game.Start);
             if (HighLogic.CurrentGame != null)
                 return true;
             SetExecResult("ERROR", null, "load-refused");

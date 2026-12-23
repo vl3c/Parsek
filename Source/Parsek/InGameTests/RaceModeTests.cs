@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Collections.Generic;
 
 namespace Parsek.InGameTests
@@ -83,7 +84,7 @@ namespace Parsek.InGameTests
         /// </summary>
         private static void CheckLiveModuleIfRaceSave()
         {
-            ProtoScenarioModule proto = FindRaceProto(HighLogic.CurrentGame);
+            ProtoScenarioModule proto = RaceTestContext.FindRaceProto(HighLogic.CurrentGame);
             if (proto == null)
             {
                 ParsekLog.Info(Tag, "MarkSurvivesSaveLoad: no race mark in the loaded game; live half not run");
@@ -215,7 +216,7 @@ namespace Parsek.InGameTests
             RemoveRaceScenarioNodes(gameNode);
             gameNode.AddNode(BuildProbeNode());
             var cached = new Game(root);
-            ProtoScenarioModule own = FindRaceProto(HighLogic.CurrentGame);
+            ProtoScenarioModule own = RaceTestContext.FindRaceProto(HighLogic.CurrentGame);
             string ownNode = own != null ? own.GetData().ToString() : null;
 
             // F9 onto a Space Center save: stock announces the new game while CurrentGame is the old one.
@@ -251,6 +252,139 @@ namespace Parsek.InGameTests
                 + (ownNode != null));
         }
 
+        [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
+            Description = "In a race save the two pages Settings opens (the shared folder; the name, color and suit) "
+                + "are built from stock's parts in the main menu's skin, lock the game while they are up and leave no "
+                + "lock behind; nothing is changed. The second page needs the race's shared folder. Photographs both.")]
+        public IEnumerator SettingsPagesOpenAndClose()
+        {
+            if (RequireRunningRace() == null)
+                yield break;
+            RaceSession session = RaceSession.Current;
+            InGameAssert.IsNotNull(session, "a running race has a session");
+            string name = session.DisplayName, folder = session.Local != null ? session.Local.SharedFolderPath : null;
+            int look = session.Look;
+            RaceSetupDialog dialog = RaceSetupDialog.InGame(session);
+            try
+            {
+                dialog.ChangeFolder();
+                yield return RaceSetupMenuTests.Frames(5);
+                CheckPage(dialog, RaceSetupPage.ChangeFolder);
+                yield return RaceSetupMenuTests.Shot("r118-shared-folder");
+                dialog.Press(RaceSetupAct.Cancel);
+                yield return RaceSetupMenuTests.Frames(3);
+                CheckClosed(dialog);
+
+                dialog.ChangePlayer();
+                yield return RaceSetupMenuTests.Frames(5);
+                if (session.FolderSeen == RaceStatus.FolderOk)
+                {
+                    CheckPage(dialog, RaceSetupPage.ChangePlayer);
+                    yield return RaceSetupMenuTests.Shot("r118-name-and-suit");
+                    dialog.Press(RaceSetupAct.Cancel);
+                    yield return RaceSetupMenuTests.Frames(3);
+                }
+                CheckClosed(dialog);
+            }
+            finally
+            {
+                dialog.Close();
+            }
+            InGameAssert.IsTrue(name == session.DisplayName && look == session.Look
+                && folder == (session.Local != null ? session.Local.SharedFolderPath : null), "Cancel changes nothing");
+            ParsekLog.Info(Tag, "SettingsPagesOpenAndClose: folder=" + session.FolderSeen);
+        }
+
+        [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
+            Description = "The tech tree that the race's content check reads is the one stock's R&D holds: the same nodes, "
+                + "costs and parents; the parts, resources, physics settings and planets it reads are there, and nothing differs "
+                + "from the content table once there is one.")]
+        public void ContentProbeMatchesRnD()
+        {
+            ProtoRDNode[] stock = AssetBase.RnDTechTree != null ? AssetBase.RnDTechTree.GetTreeNodes() : null;
+            if (stock == null || stock.Length == 0)
+            {
+                InGameAssert.Skip("requires stock's R&D tree, which this game has not read");
+                return;
+            }
+            RaceContentSeen seen = ContentProbe.ReadInstall();
+            var ids = new HashSet<string>();
+            foreach (ProtoRDNode node in stock)
+            {
+                ids.Add(node.tech.techID);
+                var parents = new List<string>();
+                foreach (ProtoRDNode parent in node.parents)
+                    parents.Add(parent.tech.techID);
+                parents.Sort(System.StringComparer.Ordinal);
+                string expected = node.tech.scienceCost + "|" + node.AnyParentToUnlock + "|" + string.Join(",", parents.ToArray());
+                RaceTechNode read = seen.Nodes.Find(n => n.Id == node.tech.techID
+                    && n.Cost + "|" + n.AnyToUnlock + "|" + string.Join(",", n.Parents) == expected);
+                InGameAssert.IsNotNull(read, "the check reads stock's node " + node.tech.techID + " as " + expected);
+            }
+            foreach (RaceTechNode node in seen.Nodes)
+                InGameAssert.IsTrue(ids.Contains(node.Id), "stock's tree has the node the check reads: " + node.Id);
+            InGameAssert.IsGreaterThan(seen.Parts.Count, 300, "the stock game alone has more parts");
+            InGameAssert.IsTrue(seen.Resources.ContainsKey("LiquidFuel") && seen.Bodies.ContainsKey("Kerbin")
+                && seen.Experiments.ContainsKey("crewReport"), "resources, bodies and experiments are read");
+            RaceWorldReading world = WorldValuesProbe.Read();
+            InGameAssert.AreEqual(RaceWorldValues.PhysicsNames.Count, world.Physics.Count, "every physics setting is read");
+            InGameAssert.IsTrue(RaceWorldValues.Near(world.Planets["Kerbin"][0], KerbinFingerprint.RadiusMeters)
+                && world.Planets.Count == seen.Bodies.Count, "every planet is read");
+            string table = RaceContentTables.CurrentId;
+            if (table != null)
+            {
+                RaceContentDiff diff = ContentProbe.DiffFor(table, "CAREER", RacePartSets.All, false);
+                InGameAssert.IsFalse(diff.Any, "stock KSP is as the table has it: " + RaceSetupText.Describe(diff));
+            }
+            ParsekLog.Info(Tag, "ContentProbeMatchesRnD: nodes=" + ids.Count + " parts=" + seen.Parts.Count
+                + " physics=" + world.Physics.Count + " planets=" + world.Planets.Count + " table=" + (table ?? "none"));
+        }
+
+        [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
+            Description = "A physics setting changed in the running game, as stock's debug menu does it, is named by the race's "
+                + "content check at once, and is gone from it when the setting is back.")]
+        public void PhysicsChangeIsNamed()
+        {
+            // Against the running game itself, because the build may ship no table yet.
+            var table = new RaceContentTable();
+            RaceWorldReading before = WorldValuesProbe.Read();
+            foreach (KeyValuePair<string, double[]> value in before.Physics)
+                table.World.Physics.Add(value.Key, value.Value);
+            foreach (KeyValuePair<string, double[]> planet in before.Planets)
+                table.World.Planets.Add(planet.Key, planet.Value);
+            float drag = PhysicsGlobals.DragMultiplier;
+            RaceContentDiff changed;
+            try
+            {
+                PhysicsGlobals.DragMultiplier = drag / 2f;
+                changed = RaceContentCheck.WithWorld(RaceContentDiff.None, table, WorldValuesProbe.Read());
+            }
+            finally
+            {
+                PhysicsGlobals.DragMultiplier = drag;
+            }
+            string said = RaceSetupText.Describe(changed);
+            InGameAssert.IsTrue(changed.PhysicsDiffers && !changed.PlanetsDiffer && changed.Differences.Count == 1
+                && said.StartsWith("KSP's physics settings (DragMultiplier "), "the drag setting is the one difference: " + said);
+            InGameAssert.IsFalse(RaceContentCheck.WithWorld(RaceContentDiff.None, table, WorldValuesProbe.Read()).Any,
+                "nothing differs when it is back");
+            ParsekLog.Info(Tag, "PhysicsChangeIsNamed: " + said);
+        }
+
+        private static void CheckPage(RaceSetupDialog dialog, RaceSetupPage page)
+        {
+            InGameAssert.AreEqual(page, dialog.Page, "the page is open");
+            InGameAssert.IsTrue(dialog.Popup != null, "its window stands: " + page);
+            InGameAssert.IsTrue(InputLockManager.GetControlLock(RaceSetupDialog.LockId) == ControlTypes.All,
+                "the game sleeps behind " + page);
+        }
+
+        private static void CheckClosed(RaceSetupDialog dialog)
+        {
+            InGameAssert.AreEqual(RaceSetupPage.Closed, dialog.Page, "no page is open");
+            InGameAssert.IsTrue(InputLockManager.GetControlLock(RaceSetupDialog.LockId) == ControlTypes.None, "no lock is left");
+        }
+
         private static void AssertReadsOwnGame(GameScenes target, string ownNode, string what)
         {
             ParsekRaceBoot.GameFacts facts = ParsekRaceBoot.ReadEnteredGame(target);
@@ -259,20 +393,12 @@ namespace Parsek.InGameTests
                 what + " must read the loaded game's own race mark");
         }
 
-        /// <summary>The live race scenario of a race save Parsek runs in, or null after a Skip.</summary>
         private static ParsekRaceScenario RequireRunningRace()
         {
-            ProtoScenarioModule proto = FindRaceProto(HighLogic.CurrentGame);
-            var module = proto != null ? proto.moduleRef as ParsekRaceScenario : null;
-            if (module == null || module.Link == null || ParsekGameModeGate.IsInertForCurrentGame)
-            {
-                InGameAssert.Skip("requires a loaded race save (RACE-9) with Parsek running in it");
-                return null;
-            }
-            return module;
+            return RaceTestContext.RequireRace();
         }
 
-        private static ConfigNode BuildProbeNode()
+        internal static ConfigNode BuildProbeNode()
         {
             var node = new ConfigNode("SCENARIO");
             node.AddValue("name", RaceFormat.ScenarioModuleName);
@@ -296,23 +422,10 @@ namespace Parsek.InGameTests
 
         private static void AssertProtoEquals(Game game, string expected, string stage)
         {
-            ProtoScenarioModule proto = FindRaceProto(game);
+            ProtoScenarioModule proto = RaceTestContext.FindRaceProto(game);
             InGameAssert.IsNotNull(proto, "the race mark proto must be in game.scenarios " + stage);
             InGameAssert.AreEqual(expected, proto.GetData().ToString(),
                 "the race mark proto must equal the probe byte for byte " + stage);
-        }
-
-        private static ProtoScenarioModule FindRaceProto(Game game)
-        {
-            if (game == null || game.scenarios == null)
-                return null;
-            for (int i = 0; i < game.scenarios.Count; i++)
-            {
-                ProtoScenarioModule p = game.scenarios[i];
-                if (p != null && p.moduleName == RaceFormat.ScenarioModuleName)
-                    return p;
-            }
-            return null;
         }
 
         private static List<ConfigNode> FindRaceScenarioNodes(ConfigNode gameNode)

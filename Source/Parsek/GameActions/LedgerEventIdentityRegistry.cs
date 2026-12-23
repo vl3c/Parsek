@@ -552,6 +552,7 @@ namespace Parsek
                 NoEffect(GameActionType.VesselRecovered, "owner recording + recovered vessel"),
                 NoEffect(GameActionType.VesselTerminated, "owner recording + terminated vessel"),
                 NoEffect(GameActionType.VesselEnded, "owner recording + ended vessel"),
+                NoEffect(GameActionType.VesselDestroyed, "lost ship's recording + flight that destroyed it"),
 
                 // ---- Facilities ----
                 Enforced(GameActionType.FacilityUpgrade, null, "facility + exact level",
@@ -577,6 +578,7 @@ namespace Parsek
                 NoEffect(GameActionType.ResourceScanUnlocked, "body + biome").WithStock(MirrorScan, false),
                 NoEffect(GameActionType.MilestoneKindAchieved, "progress node id + kind"),
                 NoEffect(GameActionType.MilestoneRecordReached, "world record id + owner recording"),
+                NoEffect(GameActionType.ModProgress, "mod + subject + payload (merged add-only)"),
                 Enforced(GameActionType.StockPoolAdjustment, null, "pool + patch UT",
                     LedgerIdentityRule.AsRecorded,
                     "StockPoolReference (an older save's pool difference, or an earning under a reason a channel names "

@@ -276,15 +276,15 @@ namespace Parsek.Tests
         [Fact]
         public void ATestGame_IsMarkedInTheFile_AndTheFileReads()
         {
-            RaceManifest read;
+            RaceManifest read = null;
             string reason;
-            Func<RaceFolderBuilder, string> mark = race => Read(Written(race), "race.cfg", node =>
+            Func<RaceFolderBuilder, bool> mark = race => Read(Written(race), "race.cfg", node =>
             {
                 Assert.True(RaceManifestCodec.TryReadRace(node, out read, out reason), reason);
-                return string.Join(" ", node.GetValues("testGame"));
+                return read.TestGame;
             });
-            Assert.Equal("", mark(new RaceFolderBuilder()));
-            Assert.Equal("True", mark(new RaceFolderBuilder().TestGame()));
+            Assert.False(mark(new RaceFolderBuilder()));
+            Assert.True(mark(new RaceFolderBuilder().TestGame()));
         }
 
         [Fact]

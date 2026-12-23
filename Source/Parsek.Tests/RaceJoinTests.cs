@@ -17,10 +17,12 @@ namespace Parsek.Tests
         }
 
         /// <summary>The race <see cref="RaceCreatePlanTests"/> makes, with one mod the joiner lacks; its creator has site 0 and look 2.</summary>
-        internal static InMemoryRaceFolder Shared(bool noRetakes = false, bool creator = true)
+        internal static InMemoryRaceFolder Shared(bool noRetakes = false, bool creator = true,
+            Action<RaceCreateRequest> change = null)
         {
             RaceCreateRequest request = RaceCreatePlanTests.Request();
             request.NoRetakes = noRetakes;
+            change?.Invoke(request);
             RaceInstall install = RaceCreatePlanTests.Install();
             ConfigNode mod = install.ModList.AddNode("MOD");
             mod.AddValue("id", "Mech");
@@ -37,7 +39,7 @@ namespace Parsek.Tests
             return InMemoryRaceFolder.PlayerCfg(id, name, look, slot, "2026-12-22T18:" + (31 + minute) + ":00Z");
         }
 
-        private static ConfigNode Player(char id, string name, int look, int slot, int minute = 1)
+        internal static ConfigNode Player(char id, string name, int look, int slot, int minute = 1)
         {
             return Player(InMemoryRaceFolder.PlayerId(id), name, look, slot, minute);
         }
@@ -190,6 +192,7 @@ namespace Parsek.Tests
             InMemoryRaceFolder shared = Shared();
             Assert.Equal("display-name-empty", Refused(Request(" "), shared));
             Assert.Equal("display-name-characters", Refused(Request("a{b"), shared));
+            Assert.Equal("kerbin-changed mod:Kopernicus", Refused(Request(), shared, i => i.KerbinDifference = "mod:Kopernicus"));
             // A name nobody has flown under yet is offered back; losing it costs nothing.
             Assert.Equal("display-name-taken " + CreatorId + " nothing-shared", Refused(Request(" vera"), shared));
             Assert.Equal("display-name-taken " + CreatorId + " nothing-shared", Refused(Request("<Vera>"), shared));
@@ -264,9 +267,20 @@ namespace Parsek.Tests
                 Refused(Request(), Shared().With("race.cfg", whole.Replace("raceFormat = 1", "raceFormat = 2"))));
             Assert.Equal("ladder-unknown",
                 Refused(Request(), Shared().With("race.cfg", whole.Replace("standard-1", "standard-9"))));
+            Assert.Equal("calendar-unknown",
+                Refused(Request(), Shared().With("race.cfg", whole.Replace("calendar = KERBIN", "calendar = MARS"))));
             Assert.Equal("making-history-missing",
                 Refused(Request(), Shared().With("race.cfg", whole.Replace("alternateSites = False", "alternateSites = True"))));
             Assert.Equal("save-path-too-long", Refused(Request(), Shared(), i => i.SavesRootLength = 120));
+        }
+
+        [Fact]
+        public void ThePlanetPacksCalendarOfTheRace_IsTheSeatsToo()
+        {
+            string whole = System.Text.Encoding.UTF8.GetString(Shared().Files["race.cfg"]);
+            InMemoryRaceFolder shared = Shared().With("race.cfg",
+                whole.Replace("calendar = KERBIN", "calendar = 60 3600 36000 15768000"));
+            Assert.Equal("60 3600 36000 15768000", Plan(Request(), shared).Link.Calendar);
         }
 
         [Fact]
@@ -511,6 +525,16 @@ namespace Parsek.Tests
         public void OneLine(string text, string expected)
         {
             Assert.Equal(expected, RaceText.CleanName(text));
+        }
+
+        [Theory]
+        [InlineData("Mun or <b>Bust</b>", "Mun or <b>Bust</b>")]
+        [InlineData(" A\u0007n\u202ea\r\n<1> ", "Ana <1>")]
+        [InlineData("<>", "<>")]
+        [InlineData("\u202e", "(no name)")]
+        public void AsTyped(string text, string expected)
+        {
+            Assert.Equal(expected, RaceText.TypedName(text));
         }
 
         [Fact]

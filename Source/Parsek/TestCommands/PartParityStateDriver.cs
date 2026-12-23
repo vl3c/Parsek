@@ -248,7 +248,9 @@ namespace Parsek.TestCommands
             }
             if (prefab.attachNodes != null)
                 foreach (AttachNode n in prefab.attachNodes)
-                    if (n != null && n.nodeType == AttachNode.NodeType.Stack && !string.IsNullOrEmpty(n.id))
+                    // A pack parks a node it does not use far away (SpaceY's adapter plates: 1 km).
+                    if (n != null && n.nodeType == AttachNode.NodeType.Stack && !string.IsNullOrEmpty(n.id)
+                        && n.position.magnitude < 100f)
                         sp.StackNodes.Add(n.id);
             sp.LightCount = prefab.GetComponentsInChildren<Light>(true).Length;
             return sp;
@@ -484,7 +486,7 @@ namespace Parsek.TestCommands
             PartStateSeeder.SeedPartStates(v, run.Sets, FlightRecorder.CacheEngineModules(v),
                 FlightRecorder.CacheRcsModules(v), seedColorChangerLights: true, logTag: Tag);
             run.SeedUT = Planetarium.GetUniversalTime();
-            run.StowedSeeds = PartStateSeeder.EmitSeedEvents(run.Sets, PartNames(v), run.SeedUT, Tag);
+            run.StowedSeeds = PartStateSeeder.EmitSeedEvents(run.Sets, PartNames(v), run.SeedUT, Tag, v);
             foreach (PartModule m in part.Modules)
             {
                 if (m is ModuleJettison j && j.jettisonTransform != null && !run.JettisonTransforms.Contains(j.jettisonTransform))
@@ -650,6 +652,8 @@ namespace Parsek.TestCommands
             detail = null;
             int shroudOwner = run.Option.Family == PartParityStateRules.FamilyJettison ? FindShroudOwner(part) : -1;
             if (shroudOwner >= 0) return InvokeEvent(run, part, shroudOwner, SigintJettisonEvent, out detail);
+            int lightsOwner = run.Option.Family == PartParityStateRules.FamilyAnimateGeneric ? FindLightsOwner(part) : -1;
+            if (lightsOwner >= 0) return InvokeEvent(run, part, lightsOwner, StationScienceLightsEvent, out detail);
             foreach (int idx in run.Option.ModuleIndices)
             {
                 PartModule m = idx >= 0 && idx < part.Modules.Count ? part.Modules[idx] : null;
@@ -690,6 +694,22 @@ namespace Parsek.TestCommands
             for (int i = 0; i < part.Modules.Count; i++)
                 if (part.Modules[i].moduleName == ModPartModuleTable.SigintModuleName
                     && part.Modules[i].Events[SigintJettisonEvent]?.active == true) return i;
+            return -1;
+        }
+
+        private const string StationScienceLightsEvent = "LightsMode";
+
+        /// <summary>
+        /// The Station Science module whose own button switches this lab's lights, or -1. The labs'
+        /// <c>ModuleAnimateGeneric</c> has <c>allowManualControl = false</c>, and stock's
+        /// <c>Toggle</c> then returns at once (decompiled); one press takes the lights from
+        /// "auto" to "on".
+        /// </summary>
+        private static int FindLightsOwner(Part part)
+        {
+            for (int i = 0; i < part.Modules.Count; i++)
+                if (Array.IndexOf(PartParityStateRules.LightsOwnerModules, part.Modules[i].GetType().Name) >= 0
+                    && part.Modules[i].Events[StationScienceLightsEvent]?.active == true) return i;
             return -1;
         }
 
@@ -1206,7 +1226,7 @@ namespace Parsek.TestCommands
             PartStateSeeder.SeedPartStates(v, sets, FlightRecorder.CacheEngineModules(v),
                 FlightRecorder.CacheRcsModules(v), seedColorChangerLights: true, logTag: Tag);
             double t1 = Planetarium.GetUniversalTime();
-            List<PartEvent> seeds = PartStateSeeder.EmitSeedEvents(sets, PartNames(v), t1, Tag);
+            List<PartEvent> seeds = PartStateSeeder.EmitSeedEvents(sets, PartNames(v), t1, Tag, v);
             if (!GhostCoOrbitalRig.TryBuildGhostFromSnapshot(deployed, NewRecId(), name + "_start", seeds,
                     v.vesselName, v.persistentId, t1, out GhostCoOrbitalRig.LiveGhost g, out string fail))
             {

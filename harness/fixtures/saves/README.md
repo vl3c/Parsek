@@ -100,6 +100,13 @@ is worse - a ledger that agrees with a stale spec proves nothing. Keep the two i
 Budget check: `500000 - 150000 (upgrade) - 62113 (hire) = 287887 >= 0`. (Was written
 against the guessed 24000 hire cost; still comfortably positive at the measured one.)
 
+## career-observatory (GAME Mode = CAREER, derived from fresh-career)
+
+The RBD-1 host on `modded-discovery`. `harness/tools/build_career_observatory.py` adds one facility
+node to `fresh-career`, `SpaceCenter/Observatory` at level 0, as stock writes it for a career started
+with ResearchBodies; without it stock puts the building at its top level. `--check` runs in
+`harness/lib/test_modded_discovery_fixture.py`.
+
 ## career-pad-craft (GAME Mode = CAREER, 1 VESSEL)
 
 The first CAREER save in the repo carrying a flyable craft (roadmap item R11). Built for
@@ -490,6 +497,14 @@ nothing in the harness requires it (H71 flew green without it). Drift-gated by
 `harness/lib/test_career_earned_ksc.py` (`--check` byte identity, shape, and the pad
 sibling's ledger extending this one by exactly its accept row).
 
+## career-earned-ksc-jeb-home (GAME Mode = CAREER, 0 VESSELS, 2 recordings)
+
+`career-earned-ksc` plus ONE `KerbalRecovered` ledger row (type 34, UT 348.08, tagged to
+`5436a7e8...`), the RW-29 host. The base was harvested before a crewed recovery wrote that row,
+so its Jebediah Kerman reads held for ever; here he is home, as in every career since 1.0.
+Built by `harness/tools/build_career_earned_ksc_jeb_home.py` and drift-gated by
+`harness/lib/test_career_earned_ksc_jeb_home.py`.
+
 ## career-earned-ksc-retired-milestone (GAME Mode = CAREER, 0 VESSELS, 2 recordings)
 
 `career-earned-ksc` plus ONE `LEDGER_TOMBSTONES` entry (the ParsekScenario node's last
@@ -735,6 +750,19 @@ trajectory that leaves an SOI without a burn. Built and drift-gated by
 `harness/lib/test_mun_escape_probe_stack.py`, which also re-derives the exit time from the
 committed elements and checks SOI-3's WarpToUT target against it; no `AddOns/` and no
 `Ships/VAB` overlay (the lane launches nothing). Host of `SOI-3-bg-probe-mun-exit-on-rails`.
+
+## gs2-orbital-stack-career-station (GAME Mode = CAREER, 1 VESSEL + 1 asteroid, derived from gs2-orbital-stack + fresh-career)
+
+`gs2-orbital-stack` put through `build_route_career.py`'s career conversion (mode, PARAMETERS,
+career scenarios, tech, top-level facilities, the 3 pieces of KSC debris removed) plus one
+Offered `StationContract` (guid `9d0f2a57-3b7e-5c0e-8a53-6f1f0c2b7d41`) whose
+`SpecificVesselParameter` names the orbiting `Kerbal X` by guid and 41 part ids. No career
+save held such a contract, so the node is written from stock's decompiled `Contract.Save`
+code, not harvested; the reward amounts and the two display nouns are chosen. It is the host
+of `CT-6-station-contract-follows-ship-after-rewind`. Built and drift-gated by
+`harness/tools/build_gs2_orbital_stack_career_station.py` (`--check`) and
+`harness/lib/test_gs2_orbital_stack_career_station.py`; no `AddOns/`. `shared-ships.toml`
+overlays `Jumping Flea`, which the lane launches to reach the flight scene.
 
 ## graze-high-probe-stack / graze-low-probe-stack (GAME Mode = SANDBOX, 1 VESSEL + 1 asteroid + pad debris, derived from gs2-orbital-stack)
 
@@ -1149,6 +1177,22 @@ identities are invented. Save edits are the Klaw hosts' (CommNet off, full SAS i
 and Valentina freed). Whether KSP loads the overlapping parts and the Sepratron's push as
 derived is a first-flight observation. Drift-gated by `--check` and
 `harness/lib/test_station_pair_lko.py`.
+
+## station-pair-rcs-lko (GAME Mode = SANDBOX, 3 VESSELS ORBITING, derived from lab-lko-sandbox)
+
+The host of the recording lanes STY-0 and RDK-4, written by the same builder as
+`station-pair-lko` (`harness/tools/build_station_pair_lko.py`), with the same vessels, vessel
+pids and part pids, and two differences:
+
+- `Station B` can fly: four RV-105 blocks and one Stratus-V pair (40 MonoPropellant) on its
+  OKTO, 0.8 m down, about the height of its centre of mass (12 parts instead of 6). RDK-4
+  switches to it and flies it onto the tug.
+- `Station A`'s Ore is 75 instead of 225, all in one tank (part pid 2710012003). The seam's
+  `PartAction transfer` fills a tank from every other part of the docked pair, the station's
+  parts first, so a station with ore in a second tank cannot be given any. STY-0 gives 5 back.
+
+Whether MechJeb docks with the station's ring is a first-flight observation. Drift-gated by
+`--check` and `harness/lib/test_station_pair_lko.py`.
 
 ## The dkn-* hosts: dkn-claw-lko, dkn-drift-dock-lko, dkn-drift-dock-descent (GAME Mode = SANDBOX, derived from lab-lko-sandbox)
 

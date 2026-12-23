@@ -137,21 +137,27 @@ namespace Parsek.TestCommands
         internal const int MaxLaunchSitePoints = 16;
 
         /// <summary>
-        /// The fixed terrain sample points, in report order. Today the stock KSC pad and
-        /// the two ends of its runway: the pad and the runway's west threshold are the
-        /// stock coordinates <c>SpawnCollisionDetector</c> already uses
-        /// (<c>KscPadLatitude/Longitude</c>, <c>KscRunwayLatitude/Longitude</c>), and the
-        /// east end is the threshold moved 0.23 degrees east along the same latitude
+        /// The fixed terrain sample points, in report order. First the stock KSC pad and
+        /// the two ends of its runway: the pad is the stock
+        /// coordinate <c>SpawnCollisionDetector</c> already uses (<c>KscPadLatitude/Longitude</c>);
+        /// the west end lies about 60 m west of where stock sets a plane down, at the height
+        /// lane RACE-0 pins, and the east end is that point moved 0.23 degrees east along the same latitude
         /// (about 2.4 km, the strip's length on Kerbin; the race site table, R2-01,
-        /// carries the measured runway end). The race sites' four patches join this table
-        /// when the site table exists (R2-12).
+        /// carries the measured runway end). Then the pads of the other three race sites
+        /// (R2-12), off <see cref="SiteTable"/>: natural ground in single player, the site's
+        /// own flat ground in a race.
         /// </summary>
         internal static readonly SiteSamplePoint[] SamplePoints =
         {
             new SiteSamplePoint("pad", -0.0972, -74.5575),
             new SiteSamplePoint("runwayWest", -0.0502, -74.7300),
             new SiteSamplePoint("runwayEast", -0.0502, -74.5000),
+            new SiteSamplePoint("siteOnePad", RaceSite(1).PadLatitude, RaceSite(1).PadLongitude),
+            new SiteSamplePoint("siteTwoPad", RaceSite(2).PadLatitude, RaceSite(2).PadLongitude),
+            new SiteSamplePoint("siteThreePad", RaceSite(3).PadLatitude, RaceSite(3).PadLongitude),
         };
+
+        private static SiteRow RaceSite(int slot) => SiteTable.Get(RaceFormat.SiteTableKerbinEquator1)[slot];
 
         /// <summary>The keys of a launch-site line after <c>index=</c>, in the order the
         /// line writes them (each is <c>site&lt;i&gt;</c> + key in the payload, the site

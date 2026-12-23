@@ -120,6 +120,12 @@ namespace Parsek.TestCommands
         private void UiActionStateValueKey(ParsekUI ui, UiWindowSpec spec,
                                            UiStateKeySpec keySpec, string rawValue)
         {
+            if (TestCommandUiWindowState.IsReadOnlyKey(keySpec.Key))
+            {
+                ArmStatePending(spec.Name, keySpec.Key, rawValue, false);
+                return;
+            }
+
             if (keySpec.Key == TestCommandUiWindowState.ScrollXKey)
             {
                 if (!TestCommandUiWindowState.TryParseScrollOffset(
@@ -157,9 +163,11 @@ namespace Parsek.TestCommands
                         + $"max={TestCommandUiWindowState.OffsetToken(TestCommandUiWindowState.MaxScrollOffset)}");
                     return;
                 }
-                TimelineWindowUI tl = ParsekWindowSet.Of(ui).GetTimelineUI();
-                float beforeY = tl.EntryScrollYForTesting;
-                tl.EntryScrollYForTesting = offset;
+                float beforeY = ReadScrollY(ui, spec.Name);
+                if (spec.Name == TestCommandUiAction.SettingsWindow)
+                    ParsekWindowSet.Of(ui).GetSettingsWindowUI().ScrollYForTesting = offset;
+                else
+                    ParsekWindowSet.Of(ui).GetTimelineUI().EntryScrollYForTesting = offset;
                 // No immediate read-back assertion: the scroll view CLAMPS the offset to its
                 // own content during the draw, so the only honest report is the settled one.
                 ArmStatePending(spec.Name, keySpec.Key,
@@ -313,14 +321,30 @@ namespace Parsek.TestCommands
         private static string ReadStateAsToken(ParsekUI ui, string window, string key)
         {
             if (key == TestCommandUiWindowState.ScrollYKey)
-                return TestCommandUiWindowState.OffsetToken(
-                    ParsekWindowSet.Of(ui).GetTimelineUI().EntryScrollYForTesting);
+                return TestCommandUiWindowState.OffsetToken(ReadScrollY(ui, window));
             if (key == TestCommandUiWindowState.ScrollXKey)
                 return TestCommandUiWindowState.OffsetToken(
                     ParsekWindowSet.Of(ui).GetRecordingsTableUI().WideScroll.ScrollX);
             if (key == TestCommandUiWindowState.PresetKey)
                 return ParsekWindowSet.Of(ui).GetTimelineUI().ActiveTimeRangePresetForTesting ?? string.Empty;
+            if (TestCommandUiWindowState.IsReadOnlyKey(key))
+                return ReadRaceSection(ParsekWindowSet.Of(ui).GetSettingsWindowUI().RaceSectionForTesting, key);
             return TestCommandUiWindowState.BoolToken(ReadBoolState(ui, window, key));
+        }
+
+        private static float ReadScrollY(ParsekUI ui, string window)
+            => window == TestCommandUiAction.SettingsWindow
+                ? ParsekWindowSet.Of(ui).GetSettingsWindowUI().ScrollYForTesting
+                : ParsekWindowSet.Of(ui).GetTimelineUI().EntryScrollYForTesting;
+
+        private static string ReadRaceSection(SettingsRaceSection section, string key)
+        {
+            if (section == null)
+                return string.Empty;
+            return (key == TestCommandUiWindowState.RaceStatusKey ? section.StatusShown
+                : key == TestCommandUiWindowState.RacePlayerKey ? section.PlayerShown
+                : section.FolderShown ? TestCommandUiWindowState.FolderSetToken
+                    : TestCommandUiWindowState.FolderNoneToken) ?? string.Empty;
         }
 
         /// <summary>Universal time, or zero when Planetarium is not up. Zero is safe for the

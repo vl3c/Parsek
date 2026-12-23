@@ -23,6 +23,9 @@ namespace Parsek
         internal bool ReFlySession;
         /// <summary>The live recording covers the vessel, so its end belongs to that recording.</summary>
         internal bool RecordedNow;
+        /// <summary>A piece of it with crew or a command part stands: the ship is damaged, and
+        /// main files its loss when the last such piece goes.</summary>
+        internal bool PieceStands;
     }
 
     /// <summary>
@@ -42,11 +45,13 @@ namespace Parsek
         internal const string ReFlySession = "re-fly-session";
         internal const string NotFlyable = "not-flyable";
         internal const string RecordedNow = "recorded-now";
+        internal const string PieceStands = "a-piece-stands";
         internal const string ClockNotReady = "clock-not-ready";
 
         internal const string OwnerDebris = "owner-is-debris";
         internal const string OwnerLeftNoVessel = "owner-left-no-vessel";
         internal const string AlreadyEnded = "already-ended";
+        internal const string FiledByFlight = "the-running-flight-files-it";
         internal const string FlownOn = "a-later-flight-covers-it";
         internal const string AnotherStands = "another-vessel-stands-for-it";
         internal const string PutBack = "parsek-puts-it-back";
@@ -93,6 +98,8 @@ namespace Parsek
                 return NotFlyable;
             if (facts.RecordedNow)
                 return RecordedNow;
+            if (facts.PieceStands)
+                return PieceStands;
             if (string.IsNullOrEmpty(facts.LaunchGuid))
                 return NoLaunchGuid;
             if (double.IsNaN(facts.UT) || double.IsInfinity(facts.UT) || facts.UT <= 0.0)
@@ -108,7 +115,7 @@ namespace Parsek
         /// </summary>
         internal static string OwnerSkipReason(
             Recording owner, VesselEndFacts facts, IReadOnlyList<Recording> effectiveRecordings,
-            IReadOnlyList<GameAction> effectiveLedger, bool putBack)
+            IReadOnlyList<GameAction> effectiveLedger, IReadOnlyList<GameStateEvent> pendingEvents, bool putBack)
         {
             if (owner.IsDebris)
                 return OwnerDebris;
@@ -116,6 +123,8 @@ namespace Parsek
                 return OwnerLeftNoVessel;
             if (HasEndRow(effectiveLedger, owner.RecordingId, facts.UT))
                 return AlreadyEnded;
+            if (HasPendingLoss(pendingEvents, owner.RecordingId, facts.UT))
+                return FiledByFlight;
             if (IsCoveredByLaterFlight(owner, facts, effectiveRecordings))
                 return FlownOn;
             if (owner.VesselSpawned && owner.SpawnedVesselPersistentId != 0
@@ -127,7 +136,9 @@ namespace Parsek
         /// <summary>
         /// Pure: the ledger already says that this recording's vessel left the world by
         /// <paramref name="ut"/>. The tolerance takes in a mod that recovers a vessel inside its
-        /// destruction (StageRecovery).
+        /// destruction (StageRecovery). A <see cref="GameActionType.VesselDestroyed"/> row, main's
+        /// own for a loss outside a flight, names the lost ship in
+        /// <see cref="GameAction.LostRecordingId"/>.
         /// </summary>
         internal static bool HasEndRow(IReadOnlyList<GameAction> ledger, string recordingId, double ut)
         {
@@ -136,14 +147,32 @@ namespace Parsek
             for (int i = 0; i < ledger.Count; i++)
             {
                 GameAction row = ledger[i];
-                if (row == null || row.RecordingId != recordingId
-                    || row.UT > ut + KerbalsModule.RecoveryClosureEndToleranceSeconds)
+                if (row == null || row.UT > ut + KerbalsModule.RecoveryClosureEndToleranceSeconds)
+                    continue;
+                if (RecoveredRecordingEvidence.IsVesselDestroyedRow(row, recordingId))
+                    return true;
+                if (row.RecordingId != recordingId)
                     continue;
                 if (row.Type == GameActionType.VesselRecovered
                     || row.Type == GameActionType.VesselTerminated
                     || row.Type == GameActionType.VesselEnded)
                     return true;
             }
+            return false;
+        }
+
+        /// <summary>
+        /// Pure: the running flight, or one awaiting its merge, holds main's own event of this loss;
+        /// its commit turns the event into the row, and its discard gives the ship back.
+        /// </summary>
+        internal static bool HasPendingLoss(IReadOnlyList<GameStateEvent> events, string recordingId, double ut)
+        {
+            if (events == null || string.IsNullOrEmpty(recordingId))
+                return false;
+            for (int i = 0; i < events.Count; i++)
+                if (events[i].eventType == GameStateEventType.VesselDestroyed && events[i].key == recordingId
+                    && events[i].ut <= ut + KerbalsModule.RecoveryClosureEndToleranceSeconds)
+                    return true;
             return false;
         }
 

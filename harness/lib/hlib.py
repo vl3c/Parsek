@@ -123,15 +123,23 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-planets is modded-compat plus Outer Planets Mod, the host of the planet
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
-# Redux, SystemHeat, the Near Future packs, DMagic Orbital Science and Kerbal Planetary
-# Base Systems, the host of the mod part parity lanes PP-20 to PP-29 (todo PART-MOD-SUPPORT-PRIORITY);
+# Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
+# Systems, SCANsat, KAS, Station Science and Infernal Robotics Next, the host of the mod part
+# parity lanes PP-20 to PP-29 and PP-46 to PP-48 and of SCN-1 to SCN-3
+# (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
-# LAUNCH-SITE-MOD-SUPPORT-PRIORITY).
+# LAUNCH-SITE-MOD-SUPPORT-PRIORITY);
+# modded-planes, modded-rockets and modded-bluedog are modded-restock plus one group of part
+# packs each (spaceplanes and aircraft; rockets; Bluedog Design Bureau), the hosts of the part
+# parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT).
+# modded-discovery is stock-minimal plus ResearchBodies and Contract Configurator, the host
+# of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
-                                      "modded-sites")
+                                      "modded-sites", "modded-planes", "modded-rockets",
+                                      "modded-bluedog", "modded-discovery")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -353,6 +361,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # at another UT. No RP. Consumer:
                                         # SLM-1-standalone-loop-map-position.
                                         "standalone-loop-map",
+                                        # standalone-loop-ends: TWO committed
+                                        # single-recording trees on
+                                        # pad-runway-pair, a 20 s three-part
+                                        # descent beside the pad each, looping
+                                        # on their OWN toggles: one crashes with
+                                        # no wait between runs, one lands and
+                                        # waits 10 s. `--filter
+                                        # InjectStandaloneLoopEnds`; the injector
+                                        # refuses a target save at another UT. No
+                                        # RP. Consumer:
+                                        # SLE-1-standalone-loop-shows-every-pass.
+                                        "standalone-loop-ends",
                                         # rewind-readback: a crewless two-slot
                                         # rewindable tree (both slots
                                         # Destroyed, slot 1 an open Unfinished
@@ -464,6 +484,20 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # purges. No RP. Consumer:
                                         # RS-1-relay-route-endpoint-lost-rescan.
                                         "rescan-substitute",
+                                        # old-ground-route: no recording. The
+                                        # two-stop relay route of
+                                        # rover-relay-c-recorded as a build
+                                        # before instant docks saved it, 60 s
+                                        # into a run (launch UT 350.4, pickup
+                                        # flown), with its route event log,
+                                        # APPENDED to the host's own
+                                        # ParsekScenario. `--filter
+                                        # InjectOldGroundRoute`; the injector
+                                        # refuses a save at another UT or one
+                                        # that already holds a route. No RP.
+                                        # Consumer:
+                                        # RVR-28-old-route-drops-docked-wait.
+                                        "old-ground-route",
                                         # leaves-departure: ONE committed
                                         # single-recording tree on
                                         # eva2-lko-crewed: a probe (its own
@@ -498,10 +532,23 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # SAME KSC grass point with a
                                         # TerminalPosition, ending ~30,000 s
                                         # after the save's clock, B 20 s after
-                                        # A. `--filter InjectSpawnStack`. No
+                                        # A; and two more, "Stack Plane A" and
+                                        # "Stack Plane B" (30 m), 20 m apart in
+                                        # line, 3 km north.
+                                        # `--filter InjectSpawnStack`. No
                                         # RP. Consumer:
                                         # TSS-3-two-deliveries-same-spot-ts.
                                         "spawn-stack",
+                                        # spawn-missing-part: ONE committed
+                                        # single-recording tree, "Missing Part
+                                        # Lander", Landed on spawn-stack's
+                                        # grass point from 20 to 32 s after
+                                        # the save's clock, whose end snapshot
+                                        # holds one part no install has.
+                                        # `--filter InjectSpawnMissingPart`. No
+                                        # RP. Consumer:
+                                        # CI-13-found-rover-destroyed-base-missing-part.
+                                        "spawn-missing-part",
                                         # future-recording-map: ONE committed,
                                         # NON-looped single-recording tree
                                         # opening 600 s after the save's
@@ -1076,9 +1123,9 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     removed; files under <KSP root>/parsek-partparity/<label>/). OK `label= done= next=
     #     cases= complete= crashed= setupFaults= controls= wall= hostDamaged= hostDamage=`.
     "PartParitySweep",
-    # ADDITIVE (63 -> 64 implemented, reserved unchanged at 4), the flight Esc-menu "Quit to
+    # ADDITIVE (63 -> 64 implemented, reserved unchanged at 4), the pause menu's "Quit to
     # Main Menu" (stock saveAndExit(MAINMENU): confirm-exit, save, LoadScene(MAINMENU)).
-    #   ExitToMainMenu, FLIGHT, TWO-PHASE, 120 s: refused `dialog-required variant=` when a
+    #   ExitToMainMenu, FLIGHT or SPACECENTER, TWO-PHASE, 120 s: refused `dialog-required variant=` when a
     #     merge modal would block the exit (a live Re-Fly, auto-merge off, an armed switch
     #     segment session); otherwise the prefix commits a live or pending tree without the
     #     dialog. OK `scene=MAINMENU persisted=true` once the main menu held for the NewGame
@@ -1193,6 +1240,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #   RaceCommand action=status, any scene with a loaded game, SINGLE-PHASE and read-only:
     #     the race gate (`mark= active= reason=`), the race session and the seats of the
     #     race's shared folder. OK also in a save that is no race (`mark=false`).
+    #   RaceCommand action=set-folder path=${raceShared} (T-12), in a running race: the shared
+    #     folder named again, as in Settings. SINGLE-PHASE; writes the save's own local.cfg.
     "RaceCommand",
     # ADDITIVE (77 -> 78 implemented, reserved unchanged at 4), multiplayer plan R1-10:
     #   RaceSetup action=create race= name= folder= mode= preset= [look= sites= noRetakes=
@@ -1402,7 +1451,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2975"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2979"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -1899,9 +1948,8 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "MenusKey": TAIL_ROLE_WORLD_MUTATING,
     # SetVesselOrbit moves a non-active vessel onto another orbit (stock state a save captures).
     "SetVesselOrbit": TAIL_ROLE_WORLD_MUTATING,
-    # RaceCommand has only `status`, which reads the race's files and logs one line. The first
-    # action that changes anything (set-folder) turns this row world-mutating.
-    "RaceCommand": TAIL_ROLE_INERT,
+    # RaceCommand action=set-folder writes the save's own local.cfg (status only reads).
+    "RaceCommand": TAIL_ROLE_WORLD_MUTATING,
     # RaceSetup writes the shared folder and a new save and leaves the loaded world.
     "RaceSetup": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
@@ -3350,14 +3398,16 @@ LOADGAME_SCENE_KEY = "scene"
 LOADGAME_SCENE_VALUES: Tuple[str, ...] = ("spacecenter", "trackstation")
 
 # RF-3/A1 `LoadGame allowLiveRecorder=`: the ONE opt-in past the `recording-active`
-# dispatch guard, and only while a re-fly session marker is live. It exists because an
-# F9 mid re-fly is a state ORDINARY PLAY reaches and the seam could not drive it at
-# all - stopping the recorder first changes what the experiment observes, since a load
-# WITH a live recorder is the event the guard describes.
+# dispatch guard. It exists because an F9 with a recorder running is a state ORDINARY PLAY
+# reaches and the seam could not drive it at all - stopping the recorder first changes
+# what the experiment observes, since a load WITH a live recorder is the event the guard
+# describes.
 #
-# `refly` is the ONLY accepted spelling and there is deliberately no `true` / `any`:
-# the value names WHICH live-recorder state it excuses, so a future second case is a
-# second value carrying its own state term rather than a widening of this one. The C#
+# There is deliberately no `true` / `any`: the value names WHICH live-recorder state it
+# excuses, each with its own state term. `refly` admits the load only while a re-fly
+# session marker is live. `quickload` is the player's F9 during an ordinary recording: it
+# needs `playerLoad=true` on the same step (`allow-live-recorder-needs-player-load`, also
+# refused here by validate_loadgame_live_recorder_step) and NO re-fly marker. The C#
 # parse (TestCommandLoadGame.TryParseAllowLiveRecorder) is the scene= parse verbatim,
 # so the same three faults this table catches apply. The FOURTH fault - the arg on a
 # step whose runtime state carries no marker - is NOT catchable here (it is a runtime
@@ -3397,7 +3447,8 @@ def validate_loadgame_focus_step(index: int, cmd: str, step_args: Dict) -> List[
 
 
 LOADGAME_ALLOW_LIVE_RECORDER_KEY = "allowLiveRecorder"
-LOADGAME_ALLOW_LIVE_RECORDER_VALUES: Tuple[str, ...] = ("refly",)
+LOADGAME_ALLOW_LIVE_RECORDER_VALUES: Tuple[str, ...] = ("refly", "quickload")
+LOADGAME_ALLOW_LIVE_RECORDER_NEEDS_PLAYER_LOAD_REASON = "allow-live-recorder-needs-player-load"
 
 # `LoadGame playerLoad=true` (design-load-restores-the-save.md 4.1): the load is the PLAYER's
 # load of a save file (F9, the pause-menu Load, the main-menu Load), so the applier fires
@@ -3411,10 +3462,23 @@ LOADGAME_ALLOW_LIVE_RECORDER_VALUES: Tuple[str, ...] = ("refly",)
 # TestCommandLoadGame.TryParsePlayerLoad, fail-closed and case-sensitive
 # (`player-load-arg-invalid`, refused at dispatch before the state terms); mirrored by
 # LoadGamePlayerLoadSourceSyncTests. It relaxes no guard: a live recorder still refuses
-# `recording-active` unless allowLiveRecorder=refly admits it.
+# `recording-active` unless allowLiveRecorder= admits it.
 LOADGAME_PLAYER_LOAD_KEY = "playerLoad"
 LOADGAME_PLAYER_LOAD_VALUES: Tuple[str, ...] = ("true",)
 LOADGAME_PLAYER_LOAD_INVALID_REASON = "player-load-arg-invalid"
+
+
+def validate_loadgame_live_recorder_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch check that ``allowLiveRecorder=quickload`` rides on a player load: only
+    the player's F9 / Load abandons a running recording on purpose. The spelling itself is
+    the closed-arg table's."""
+    if step_args.get(LOADGAME_ALLOW_LIVE_RECORDER_KEY) != "quickload" \
+            or step_args.get(LOADGAME_PLAYER_LOAD_KEY) in LOADGAME_PLAYER_LOAD_VALUES:
+        return []
+    return ["driver.steps[%d].args.%s: quickload is the player's own load, so the step needs "
+            "%s = \"true\"; the seam answers REJECTED %s"
+            % (index, LOADGAME_ALLOW_LIVE_RECORDER_KEY, LOADGAME_PLAYER_LOAD_KEY,
+               LOADGAME_ALLOW_LIVE_RECORDER_NEEDS_PLAYER_LOAD_REASON)]
 
 # `LoadGame backupFault=fail` (todo PRE-PARSEK-BACKUP-HOLD): arms a ONE-SHOT fault in the
 # pre-Parsek backup, so the next backup attempt fails the way a full disk does (staging
@@ -3446,6 +3510,15 @@ LOADGAME_LOAD_FAULT_VALUES: Tuple[str, ...] = (
 )
 LOADGAME_LOAD_FAULT_INVALID_REASON = "load-fault-arg-invalid"
 LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON = "load-fault-not-from-main-menu"
+
+# `unscoredConfirm=` of `LoadGame` and `RaceSetup` (multiplayer R1-20): the answer to a race's
+# warning that this install's tree or parts are not the race's. Left out is `cancel`, so a lane
+# that did not expect the warning stops at it (LoadGame: ERROR load-refused). LoadGame's FLIGHT
+# route never asks it. The C# parse is TestCommandRaceSetup.TryParseUnscoredConfirm
+# (RaceSetupSourceSyncTests).
+UNSCORED_CONFIRM_KEY = "unscoredConfirm"
+UNSCORED_CONFIRM_VALUES: Tuple[str, ...] = ("cancel", "continue")
+LOADGAME_UNSCORED_CONFIRM_INVALID_REASON = "unscored-confirm-arg-invalid"
 
 # S4.4 `RecordingState awaitRecorderLive=`: a named-condition WAIT on the read verb.
 # With `refly` the seam DEFERS the read (`refly-recorder-not-live`) until a recorder is
@@ -3523,7 +3596,8 @@ RUNTESTS_STRICT_VALUES: Tuple[str, ...] = ("true", "false")
 # and a missing key is not a value.
 LISTHANDLES_KIND_KEY = "kind"
 LISTHANDLES_KIND_VALUES: Tuple[str, ...] = ("rewindpoints", "committed", "active",
-                                             "chains", "routes", "timeline", "sites")
+                                             "chains", "routes", "timeline", "sites",
+                                             "rivals", "board")
 
 # `ListHandles kind=chains expectDigest=<hex8>`: the OPTIONAL readback comparison.
 # NOT a closed-value arg (its value is a digest, normally `${<label>.digest}` from an
@@ -3596,7 +3670,38 @@ LISTHANDLES_SITES_LAUNCH_SITE_LOG_KEYS: Tuple[str, ...] = (
     "point", "kind", "editor", "lat", "lon", "alt", "src",
 )
 LISTHANDLES_SITES_TERRAIN_LOG_KEYS: Tuple[str, ...] = ("lat", "lon", "height")
-LISTHANDLES_SITES_SAMPLE_NAMES: Tuple[str, ...] = ("pad", "runwayWest", "runwayEast")
+LISTHANDLES_SITES_SAMPLE_NAMES: Tuple[str, ...] = ("pad", "runwayWest", "runwayEast",
+                                                 "siteOnePad", "siteTwoPad", "siteThreePad")
+
+# `ListHandles kind=rivals` (multiplayer T-20) writes one Info line per rival, `listhandles
+# rival index=<i> player=<short id> <LISTHANDLES_RIVALS_LOG_KEYS>`, and one per rival flight
+# with a ghost in the flight scene, `listhandles rivalGhost index=<j> rec=<recording id>
+# <LISTHANDLES_RIVALS_GHOST_LOG_KEYS>`. A lane pins `vessel=false colliders=0 commNet=false`
+# off the second. Byte-equal to `TestCommandRivalsReadback` (pinned by
+# ListHandlesSourceSyncTests).
+LISTHANDLES_RIVALS_LOG_PREFIX = "listhandles rival"
+LISTHANDLES_RIVALS_GHOST_LOG_PREFIX = "listhandles rivalGhost"
+LISTHANDLES_RIVALS_LOG_KEYS: Tuple[str, ...] = ("slot", "look", "seq", "recs", "files", "ghosts")
+LISTHANDLES_RIVALS_GHOST_LOG_KEYS: Tuple[str, ...] = (
+    "player", "body", "alt", "verdict", "mesh", "vessel", "colliders", "commNet",
+)
+# `lane=` on the summary line: why there are, or are no, rival ghosts.
+LISTHANDLES_RIVALS_LANE_TOKENS: Tuple[str, ...] = ("no-race", "none", "on", "stopped")
+
+# `ListHandles kind=board` (multiplayer T-30, the race's board) writes one Info line per
+# player, `listhandles board player index=<i> <LISTHANDLES_BOARD_PLAYER_LOG_KEYS>`, and one
+# per milestone somebody has a date for, `listhandles board row index=<j>
+# <LISTHANDLES_BOARD_ROW_LOG_KEYS>`. `name`, `names` and `marks` are quoted. Byte-equal to
+# `TestCommandBoardReadback` (pinned by ListHandlesSourceSyncTests).
+LISTHANDLES_BOARD_LOG_PREFIX = "listhandles board"
+LISTHANDLES_BOARD_FACTS: Tuple[str, ...] = ("player", "row")
+LISTHANDLES_BOARD_PLAYER_LOG_KEYS: Tuple[str, ...] = ("id", "name", "seq", "points", "held")
+LISTHANDLES_BOARD_ROW_LOG_KEYS: Tuple[str, ...] = (
+    "id", "holders", "names", "ut", "points", "marks",
+)
+LISTHANDLES_BOARD_MARKS: Tuple[str, ...] = (
+    "bad-date", "unverified", "not-checked-here", "cannot-watch-here", "tool", "test-tools",
+)
 
 # arg key -> (the ONLY verb that reads it, its closed value set). Iterated by
 # validate_spec, so a fifth such arg is one row rather than a fifth copied block.
@@ -3664,7 +3769,11 @@ UIACTION_OP_VALUES: Tuple[str, ...] = (
     # no arg reads the open form back, `trimRow= trimTick=` sets one row's Use box, and
     # `trimPress=` presses Apply / Create Paused / Create and Activate / Cancel. The form
     # is opened by `op=target window=routetrim` (route= or mission=).
-    "trim")
+    "trim",
+    # `setup` drives the multiplayer setup pages (T-43): stock popups, at the main menu
+    # and in a race save. No window, no Parsek UI and, at the menu, no loaded game; its
+    # five args are UISETUP_* below.
+    "setup")
 UIACTION_WINDOW_KEY = "window"
 UIACTION_WINDOW_VALUES: Tuple[str, ...] = (
     "main", "missions", "timeline", "kerbals", "logistics", "structure",
@@ -3679,6 +3788,9 @@ UIACTION_WINDOW_VALUES: Tuple[str, ...] = (
     # Create Route button (create form); opened by op=target route= / mission= and driven
     # by op=trim.
     "routetrim",
+    # The Space Race window: the board of a multiplayer game. In a running race only;
+    # op=open without one is refused `window-race-only`.
+    "spacerace",
     "settings", "spawncontrol", "testrunner",
     # LAST, because it is the one window the main window has no button for: the global
     # Ctrl+Shift+T runner (TestRunnerShortcut), a separate MonoBehaviour that carries the
@@ -3777,7 +3889,8 @@ SAVEGAME_REFUSED_GUI_MOCK_REASON = "save-refused-gui-mock"
 # The windows the P1 applier has an injection seam and a builder family for, mirroring
 # GuiMockCatalogue.SupportedWindows. `op=mock` on any other window answers
 # mock-window-unsupported after a boot, so the validator refuses it here instead.
-UIACTION_MOCKABLE_WINDOWS: Tuple[str, ...] = ("kerbals", "structure", "profile")
+UIACTION_MOCKABLE_WINDOWS: Tuple[str, ...] = (
+    "kerbals", "structure", "profile", "spacerace")
 
 # `op=playback`'s OPTIONAL recording selector. OPEN valued (a RecordingId is a
 # save-specific generated token), so it is deliberately NOT a VERB_SCOPED_CLOSED_ARGS row - that table
@@ -3854,6 +3967,10 @@ UIACTION_STATE_KEYS: Dict[str, Tuple[str, ...]] = {
     "timeline": ("srcRecordings", "srcActions", "srcEvents", "customRange",
                  "preset", "scrollY"),
     "missions": ("archived", "scrollX"),
+    # What the Multiplayer section shows (T-43). READ ONLY: `value=` is what the lane
+    # expects to stand there, and another text is ERROR `state-not-applied`. `scrollY` moves
+    # the sections of a window too tall for the screen, and reads back 0 where it fits.
+    "settings": ("raceFolder", "raceStatus", "racePlayer", "scrollY"),
 }
 
 # Which half of `op=state`'s two-shaped grammar each key takes. A BOOL key takes
@@ -3862,7 +3979,10 @@ UIACTION_STATE_KEYS: Dict[str, Tuple[str, ...]] = {
 # wrong half has misunderstood the key, and applying the other half would report OK over
 # a state nobody asked for. Reasons: `state-value-arg-not-for-key` /
 # `state-bool-arg-not-for-key`.
-UIACTION_STATE_VALUE_KEYS: Tuple[str, ...] = ("preset", "scrollY", "scrollX")
+UIACTION_STATE_VALUE_KEYS: Tuple[str, ...] = ("preset", "scrollY", "scrollX", "raceFolder",
+                                              "raceStatus", "racePlayer")
+# `key=raceFolder value=`. The path itself is never on the wire or in a log.
+UIACTION_RACE_FOLDER_VALUES: Tuple[str, ...] = ("set", "none")
 
 # `op=state`'s open-valued half. Deliberately NOT a VERB_SCOPED_CLOSED_ARGS row: the two
 # value keys take different shapes (a preset NAME, a scroll OFFSET in pixels), so the
@@ -4074,6 +4194,7 @@ UIACTION_WINDOW_TABS: Dict[str, Tuple[str, ...]] = {
     "timeline": ("overview", "details", "rewindff", "refly",
                  "contracts", "strategies", "facilities", "milestones", "tech"),
     "kerbals": ("roster", "outcomes"),
+    "spacerace": ("milestones", "dates"),
 }
 
 # The ops that REQUIRE a `window=` arg, mirroring TestCommandUiAction.OpNeedsWindow -
@@ -4112,6 +4233,33 @@ UIROUTETRIM_TICK_VALUES: Tuple[str, ...] = ("true", "false")
 UIROUTETRIM_PRESS_KEY = "trimPress"
 UIROUTETRIM_PRESS_VALUES: Tuple[str, ...] = (
     "apply", "createpaused", "createactivate", "cancel")
+
+# `op=setup`'s args, mirroring TestCommandUiSetup (UiSetupMirrorTests keeps them equal).
+# `setupAct` says what is done and which of the others it reads: `open` reads `setupFrom`,
+# `type` / `pick` / `press` read `setupLabel` (the control's text, or a part of it that
+# fits only one), `type` reads `setupText` too. `setupThen` is optional on every act: the
+# page the step must end on. `Closed` is no page, `StockNewGame` stock's own window and
+# `Game` the race's Space Center, which is waited for.
+UISETUP_ACT_KEY = "setupAct"
+UISETUP_FROM_KEY = "setupFrom"
+UISETUP_LABEL_KEY = "setupLabel"
+UISETUP_TEXT_KEY = "setupText"
+UISETUP_THEN_KEY = "setupThen"
+UISETUP_KEYS: Tuple[str, ...] = (UISETUP_ACT_KEY, UISETUP_FROM_KEY, UISETUP_LABEL_KEY,
+                                 UISETUP_TEXT_KEY, UISETUP_THEN_KEY)
+UISETUP_ACT_VALUES: Tuple[str, ...] = ("open", "read", "type", "pick", "press", "escape")
+UISETUP_FROM_VALUES: Tuple[str, ...] = ("startNew", "settingsCheck", "settingsFolder",
+                                        "settingsPlayer")
+UISETUP_THEN_GAME = "Game"
+UISETUP_THEN_VALUES: Tuple[str, ...] = (
+    "Closed", "StartNew", "Multiplayer", "CreateGame", "CreateRules", "JoinFolder",
+    "JoinSeat", "Continue", "ChangeFolder", "ChangePlayer", "StartOver", "Move",
+    "StockNewGame", UISETUP_THEN_GAME)
+UISETUP_READS: Dict[str, Tuple[str, ...]] = {
+    "open": (UISETUP_FROM_KEY,), "read": (), "type": (UISETUP_LABEL_KEY, UISETUP_TEXT_KEY),
+    "pick": (UISETUP_LABEL_KEY,), "press": (UISETUP_LABEL_KEY,), "escape": ()}
+# The seam waits this long for a game to start; the step needs a budget above it.
+UISETUP_GAME_SECONDS = 240.0
 
 # The four rect args, all REQUIRED together on `op=rect`: a partial rect mixes a
 # commanded position with a stale size, so the capture it produces is not reproducible.
@@ -5357,10 +5505,12 @@ def is_run_save_backup_entry(entry: str, run_save_name: str) -> bool:
     return owner.startswith(prefix) and bool(NEWGAME_AS_SUFFIX_RE.match(owner[len(prefix):]))
 
 
-def validate_new_game_step(index: int, step_args: Dict, run_save_name: Optional[str]) -> List[str]:
+def validate_new_game_step(index: int, step_args: Dict, run_save_name: Optional[str],
+                           snapshot_saves: Iterable[str] = ()) -> List[str]:
     """Pre-launch shape check for one ``NewGame`` step: ``mode=`` and ``preset=`` REQUIRED and
-    in their closed, case-sensitive sets; ``save=`` REQUIRED and either ``${runSave}`` or the
-    literal runSaveName (the LoadGame boot handshake's rule); no other key (the verb reads
+    in their closed, case-sensitive sets; ``save=`` REQUIRED and the save that is loaded then:
+    ``${runSave}``, the literal runSaveName or, after a step that created another game, that
+    game's folder (``snapshot_saves``, the spec's own second saves); no other key (the verb reads
     none, so it would be sent and silently ignored)."""
     errors: List[str] = []
     for key, values in ((NEWGAME_MODE_KEY, NEWGAME_MODE_VALUES),
@@ -5377,17 +5527,18 @@ def validate_new_game_step(index: int, step_args: Dict, run_save_name: Optional[
                 "answers REJECTED newgame-%s-arg-invalid"
                 % (index, key, raw, " or ".join(repr(v) for v in values), key))
     save = step_args.get(NEWGAME_SAVE_KEY)
-    allowed_saves = [RUN_SAVE_TOKEN] + ([run_save_name] if run_save_name else [])
+    second_saves = list(snapshot_saves)
+    allowed_saves = [RUN_SAVE_TOKEN] + ([run_save_name] if run_save_name else []) + second_saves
     if save is None:
         errors.append(
             "driver.steps[%d].args.%s: NewGame REQUIRES it ('%s'); the seam answers REJECTED "
             "newgame-save-arg-missing" % (index, NEWGAME_SAVE_KEY, RUN_SAVE_TOKEN))
     elif save not in allowed_saves:
         errors.append(
-            "driver.steps[%d].args.%s: %r must be '%s' or runSaveName %r: the new game replaces "
-            "the save the boot LoadGame loaded (the seam answers REJECTED newgame-save-mismatch "
-            "for any other) and the produced-save harvest reads saves/<runSave>"
-            % (index, NEWGAME_SAVE_KEY, save, RUN_SAVE_TOKEN, run_save_name))
+            "driver.steps[%d].args.%s: %r must be '%s', runSaveName %r or an entry of "
+            "fixture.snapshotSaves %r: it names the save that is loaded at that step (the seam "
+            "answers REJECTED newgame-save-mismatch for any other)"
+            % (index, NEWGAME_SAVE_KEY, save, RUN_SAVE_TOKEN, run_save_name, second_saves))
     as_target = step_args.get(NEWGAME_AS_KEY)
     if as_target is not None:
         prefix = (run_save_name or "") + "-"
@@ -6615,12 +6766,23 @@ SETVESSELORBIT_REASONS: Tuple[str, ...] = (
 # RaceCommand: mirrored from TestCommands/TestCommandRaceCommand.cs (RaceCommandSourceSyncTests).
 # `action` is not a closed-arg row (RouteCommand and KscAction own the key too).
 RACECOMMAND_VERB = "RaceCommand"
-RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status",)
+RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status", "set-folder")
+# Each action's own args; every one of them is REQUIRED.
+RACECOMMAND_ACTION_KEYS: Dict[str, Tuple[str, ...]] = {"status": (), "set-folder": ("path",)}
+RACECOMMAND_NO_RACE_REASON = "racecommand-no-race"
+# set-folder's own refusals beside RACESETUP_REASONS: no race runs, the folder is another race's,
+# the save has lost the copy that a folder without the race file needs, or a newer Parsek wrote
+# local.cfg.
+RACECOMMAND_REASONS: Tuple[str, ...] = (RACECOMMAND_NO_RACE_REASON, "other-race",
+                                        "own-files-unreadable", "local-format-newer")
+# An ERROR: the choice was taken and local.cfg could not be written. RaceSetup's folder-not-written is one too.
+RACECOMMAND_ERROR_REASON = "local-not-written"
 
 
 def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``RaceCommand`` step: ``action=`` REQUIRED and one the seam
-    knows, no other key."""
+    knows, that action's own args and no other key. What ``path=`` may be is
+    ``race_shared_arg_problems``'s."""
     errors: List[str] = []
     action = step_args.get("action")
     if action is None or str(action) == "":
@@ -6630,8 +6792,13 @@ def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
         errors.append("driver.steps[%d].args.action: %r must be one of %s; the seam answers "
                       "REJECTED unknown-action"
                       % (index, action, " or ".join(repr(v) for v in RACECOMMAND_ACTIONS)))
+    own = RACECOMMAND_ACTION_KEYS.get(action, ()) if isinstance(action, str) else ()
+    for key in own:
+        if not step_args.get(key):
+            errors.append("driver.steps[%d].args.%s: %s action=%s REQUIRES it; the seam answers "
+                          "REJECTED missing-arg" % (index, key, RACECOMMAND_VERB, action))
     for key in sorted(step_args):
-        if key != "action":
+        if key != "action" and key not in own:
             errors.append("driver.steps[%d].args.%s: %s does not read it"
                           % (index, key, RACECOMMAND_VERB))
     return errors
@@ -6642,13 +6809,15 @@ def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
 RACESETUP_VERB = "RaceSetup"
 RACESETUP_ACTIONS: Tuple[str, ...] = ("create", "join")
 RACESETUP_REQUIRED_KEYS: Tuple[str, ...] = ("race", "name", "folder", "mode", "preset")
-RACESETUP_OPTIONAL_KEYS: Tuple[str, ...] = ("look", "sites", "noRetakes", "parts", "endDate", "as")
+RACESETUP_OPTIONAL_KEYS: Tuple[str, ...] = ("look", "sites", "noRetakes", "parts", "unscored",
+                                            "endDate", "as", UNSCORED_CONFIRM_KEY)
 RACESETUP_START_OVER_KEY = "startOverPlayerId"
 RACESETUP_ANYWAY_KEY = "anyway"
 # Starting over (startOverPlayerId=) takes the seat's own name and look.
 RACESETUP_JOIN_REQUIRED_KEYS: Tuple[str, ...] = ("folder", "name")
 RACESETUP_JOIN_OPTIONAL_KEYS: Tuple[str, ...] = ("look", RACESETUP_START_OVER_KEY,
-                                                 RACESETUP_ANYWAY_KEY, "as")
+                                                 RACESETUP_ANYWAY_KEY, "as",
+                                                 UNSCORED_CONFIRM_KEY)
 RACESETUP_ARG_KEYS: Tuple[str, ...] = (("action",) + RACESETUP_REQUIRED_KEYS
                                        + RACESETUP_OPTIONAL_KEYS
                                        + (RACESETUP_START_OVER_KEY, RACESETUP_ANYWAY_KEY))
@@ -6663,12 +6832,14 @@ RACESETUP_REASONS: Tuple[str, ...] = (
     "display-name-empty", "display-name-too-long", "display-name-characters",
     "display-name-invisible",
     "look-invalid", "mode-unsupported", "end-date-past", "part-set-unknown",
-    "making-history-missing", "date-unit-not-second", "file-not-readable",
+    "making-history-missing", "date-unit-not-second", "calendar-unknown",
+    "file-not-readable",
     "folder-path-unsafe", "folder-characters", "folder-path-too-long", "folder-missing",
     "folder-not-writable", "folder-unreadable", "folder-has-race", "folder-has-players",
     "folder-no-race", "race-unreadable", "race-format-newer", "difficulty-unreadable",
     "players-arriving", "race-full", "display-name-taken", "look-taken", "player-unknown",
-    "player-unreadable", "ladder-unknown", "site-table-unknown", "kerbin-changed",
+    "player-unreadable", "ladder-unknown", "site-table-unknown", "content-table-unknown",
+    "kerbin-changed", "content-differs", "content-not-confirmed",
     "install-unreadable", "save-path-too-long", "save-name-unusable", "save-exists",
     "race-frozen",
     "save-not-created", "save-not-written", "folder-not-written", "seat-taken", "start-failed",
@@ -6711,6 +6882,8 @@ def validate_race_setup_step(index: int, step_args: Dict, run_save_name: Optiona
                                      else RACESETUP_OPTIONAL_KEYS)
     for key, values in (("mode", NEWGAME_MODE_VALUES), ("preset", NEWGAME_PRESET_VALUES),
                         ("sites", RACESETUP_SWITCH_VALUES), ("noRetakes", RACESETUP_SWITCH_VALUES),
+                        ("unscored", RACESETUP_SWITCH_VALUES),
+                        (UNSCORED_CONFIRM_KEY, UNSCORED_CONFIRM_VALUES),
                         (RACESETUP_ANYWAY_KEY, RACESETUP_SWITCH_VALUES)):
         raw = step_args.get(key)
         if key in read and raw is not None and raw not in values:
@@ -7742,6 +7915,33 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
     return errors
 
 
+def _ui_setup_arg_problems(index: int, step_args: Dict) -> List[str]:
+    """Which args an ``op=setup`` step needs and may carry (TestCommandUiSetup.TryParse),
+    and that a folder it types is the staged one."""
+    act = step_args.get(UISETUP_ACT_KEY)
+    if act is None:
+        return ["driver.steps[%d].args.%s: op=setup REQUIRES it (one of %s); the seam "
+                "answers REJECTED setup-act-arg-invalid"
+                % (index, UISETUP_ACT_KEY, " or ".join(repr(v) for v in UISETUP_ACT_VALUES))]
+    reads = UISETUP_READS.get(str(act))
+    if reads is None:
+        return []  # the closed-value row says it
+    errors: List[str] = []
+    for key in (UISETUP_FROM_KEY, UISETUP_LABEL_KEY, UISETUP_TEXT_KEY):
+        if key in reads and step_args.get(key) is None:
+            errors.append("driver.steps[%d].args.%s: setupAct=%s REQUIRES it; the seam "
+                          "answers REJECTED setup-arg-missing" % (index, key, act))
+        elif key not in reads and key in step_args:
+            errors.append("driver.steps[%d].args.%s: setupAct=%s does not read it; the seam "
+                          "answers REJECTED setup-arg-unused" % (index, key, act))
+    text = step_args.get(UISETUP_TEXT_KEY)
+    if isinstance(text, str) and text != RACE_SHARED_TOKEN and ("/" in text or "\\" in text):
+        errors.append("driver.steps[%d].args.%s: a folder a lane types must be %s (the folder "
+                      "the harness stages and snapshots), got %r"
+                      % (index, UISETUP_TEXT_KEY, RACE_SHARED_TOKEN, text))
+    return errors
+
+
 def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape checks for one ``UiAction`` step.
 
@@ -8017,6 +8217,15 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
                     "driver.steps[%d].args.%s: only op=trim reads it, but this step is "
                     "op=%s -- the arg would be silently ignored" % (index, key, op))
 
+    if op == "setup":
+        errors.extend(_ui_setup_arg_problems(index, step_args))
+    else:
+        for key in UISETUP_KEYS:
+            if key in step_args:
+                errors.append(
+                    "driver.steps[%d].args.%s: only op=setup reads it, but this step is "
+                    "op=%s -- the arg would be silently ignored" % (index, key, op))
+
     if op not in ("expand", "playback", "state") and UIACTION_STATE_KEY in step_args:
         errors.append(
             "driver.steps[%d].args.%s: only op=expand, op=playback and op=state read it, "
@@ -8174,6 +8383,13 @@ def validate_ui_action_step(index: int, step_args: Dict) -> List[str]:
                         "state-value-arg-invalid"
                         % (index, UIACTION_VALUE_KEY, probe,
                            ",".join(UIACTION_PRESET_VALUES)))
+                if probe is not None and text == "raceFolder" \
+                        and probe not in UIACTION_RACE_FOLDER_VALUES:
+                    errors.append(
+                        "driver.steps[%d].args.%s: %r is neither of raceFolder's two texts "
+                        "(%s), so the step can only answer ERROR state-not-applied"
+                        % (index, UIACTION_VALUE_KEY, probe,
+                           ",".join(UIACTION_RACE_FOLDER_VALUES)))
                 if probe is not None and text in ("scrollY", "scrollX"):
                     bad = False
                     try:
@@ -8549,6 +8765,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     LOADGAME_PLAYER_LOAD_KEY: ("LoadGame", LOADGAME_PLAYER_LOAD_VALUES),
     LOADGAME_BACKUP_FAULT_KEY: ("LoadGame", LOADGAME_BACKUP_FAULT_VALUES),
     LOADGAME_LOAD_FAULT_KEY: ("LoadGame", LOADGAME_LOAD_FAULT_VALUES),
+    UNSCORED_CONFIRM_KEY: ("LoadGame", UNSCORED_CONFIRM_VALUES),
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
@@ -8574,6 +8791,9 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     UIACTION_DESCRIBE_KEY: ("UiAction", UIACTION_DESCRIBE_VALUES),
     UIROUTETRIM_TICK_KEY: ("UiAction", UIROUTETRIM_TICK_VALUES),
     UIROUTETRIM_PRESS_KEY: ("UiAction", UIROUTETRIM_PRESS_VALUES),
+    UISETUP_ACT_KEY: ("UiAction", UISETUP_ACT_VALUES),
+    UISETUP_FROM_KEY: ("UiAction", UISETUP_FROM_VALUES),
+    UISETUP_THEN_KEY: ("UiAction", UISETUP_THEN_VALUES),
     ANSWERMERGE_DIALOG_KEY: ("AnswerMergeDialog", ANSWERMERGE_DIALOG_VALUES),
     ANSWERMERGE_EXIT_KEY: ("AnswerMergeDialog", ANSWERMERGE_EXIT_VALUES),
     STOCKSCREEN_SCREEN_KEY: (STOCKSCREEN_VERB, STOCKSCREEN_SCREEN_VALUES),
@@ -10749,7 +10969,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_harness_step(
                 i, steps, race_declared, race_fixtures, pair_declared,
                 (spec.get("runtime") or {}).get("budgetSeconds")
-                if isinstance(spec.get("runtime"), dict) else None))
+                if isinstance(spec.get("runtime"), dict) else None,
+                spec, run_save_name))
             continue
         # A mission-kind step (design M-B1) is a HARNESS-SIDE handoff, NOT a seam
         # command: it writes nothing to the channel, so it is EXEMPT from the
@@ -10861,7 +11082,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # is checked by validate_new_game_step.
             if cmd == NEWGAME_VERB and arg_key in NEWGAME_ARG_KEYS:
                 continue
-            # RaceSetup reads NewGame's `mode=`; validate_race_setup_step checks it.
+            # RaceSetup reads NewGame's `mode=` and LoadGame's `unscoredConfirm=`;
+            # validate_race_setup_step checks them.
             if cmd == RACESETUP_VERB and arg_key in RACESETUP_ARG_KEYS:
                 continue
             # MapCamera reads its own `focus=` (a body name; UiAction owns the table row
@@ -10929,6 +11151,14 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_capture_screenshot_step(i, step_args))
         elif cmd == "UiAction":
             errors.extend(validate_ui_action_step(i, step_args))
+            if step_args.get(UISETUP_THEN_KEY) == UISETUP_THEN_GAME \
+                    and step.get("expect", "OK") == "OK":
+                need = required_step_wait(UISETUP_GAME_SECONDS)
+                if not isinstance(step.get("budget"), (int, float)) or step["budget"] < need:
+                    errors.append(
+                        "driver.steps[%d].budget: a step with %s=%s waits for a game to start "
+                        "and needs a budget of %ds or more, got %r"
+                        % (i, UISETUP_THEN_KEY, UISETUP_THEN_GAME, need, step.get("budget")))
         elif cmd == "DumpGuiTree":
             errors.extend(validate_dump_gui_tree_step(i, step_args))
         elif cmd == DUMPMAPGEOMETRY_VERB:
@@ -10998,7 +11228,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
         elif cmd == REWATCH_VERB:
             errors.extend(validate_rewatch_step(i, step_args))
         elif cmd == NEWGAME_VERB:
-            errors.extend(validate_new_game_step(i, step_args, run_save_name))
+            errors.extend(validate_new_game_step(
+                i, step_args, run_save_name,
+                [name for name, _ in spec_snapshot_saves(spec, run_save_name or "")]))
         elif cmd == ALARMJUMP_VERB:
             errors.extend(validate_alarm_jump_step(i, step_args))
         elif cmd == LAUNCHSITEPROBE_VERB:
@@ -11006,6 +11238,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
         # LoadGame focusPid= (any verb: the validator flags it on a verb that ignores it).
         if LOADGAME_FOCUS_PID_KEY in step_args:
             errors.extend(validate_loadgame_focus_step(i, cmd, step_args))
+        if cmd == "LoadGame":
+            errors.extend(validate_loadgame_live_recorder_step(i, step_args))
         # R10 STATIC tier, pass 2 of 2: every ${ref.field} in this step's args must
         # be well-formed AND name an EARLIER seam step that expects OK. A fault here
         # would otherwise put a literal ${...} on the wire, where the seam resolves an
@@ -11612,6 +11846,13 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
                         "leak scan runs report-only and a rival id in the produced save "
                         "cannot red the run" % (RACE_FIXTURE_TABLE, raceparse.RACE_BLOCK,
                                                 raceparse.GATING_KEY))
+
+    # Flight-scene ghost census spec surface: [expectations.flightCensus].
+    if flightcensus.FLIGHT_CENSUS_BLOCK in expectations:
+        errors.extend(flightcensus.validate_flight_census_expectations(
+            expectations.get(flightcensus.FLIGHT_CENSUS_BLOCK)))
+    warnings.extend(flightcensus.flight_census_expectation_warnings(expectations, steps))
+
     # Career-compare verifier spec surface: [expectations.careerCompare]
     # (careercmp.py). A malformed pair, an unknown facet in `known` / `minCompared`
     # or an unknown tolerance key is a pre-launch rejection; a pair file no
@@ -12016,7 +12257,26 @@ HARNESS_STEP_KEY = "harness"
 RACE_FOLDER_STEP = "raceFolder"
 # The pair rendezvous (multiplayer T-54, "Paired lanes" below).
 BARRIER_STEP = "barrier"
-HARNESS_STEP_KINDS: Tuple[str, ...] = (RACE_FOLDER_STEP, BARRIER_STEP)
+# A race save as a player can find it (multiplayer T-43), changed while the game is at the
+# main menu so that the Continue page reads it:
+#
+#   { harness = "raceSave", args = { op = "lose",  save = "${runSave} - <name>" } }
+#   { harness = "raceSave", args = { op = "newer", save = "${runSave}" } }
+#
+#   lose     removes race.cfg and local.cfg from the save's Parsek/Race/. The race mark
+#            in the save and the player's own join record stay.
+#   newer    gives a save without a race a mark that only a newer Parsek reads.
+#
+# `save` is the run save or an entry of the spec's `snapshotSaves`, spelled as there, so
+# a lane changes no save but its own. Refusals and the verdict are raceFolder's.
+RACE_SAVE_STEP = "raceSave"
+RACE_SAVE_OP_KEY = "op"
+RACE_SAVE_SAVE_KEY = "save"
+RACE_SAVE_ARG_KEYS: Tuple[str, ...] = (RACE_SAVE_OP_KEY, RACE_SAVE_SAVE_KEY)
+RACE_SAVE_OP_LOSE = "lose"
+RACE_SAVE_OP_NEWER = "newer"
+RACE_SAVE_OPS: Tuple[str, ...] = (RACE_SAVE_OP_LOSE, RACE_SAVE_OP_NEWER)
+HARNESS_STEP_KINDS: Tuple[str, ...] = (RACE_FOLDER_STEP, BARRIER_STEP, RACE_SAVE_STEP)
 # The step-level keys a harness step may carry (no cmd / phase / expect / budget /
 # label: it writes nothing to the channel and has no response payload).
 HARNESS_STEP_ALLOWED_KEYS: Tuple[str, ...] = (HARNESS_STEP_KEY, "args")
@@ -12178,14 +12438,53 @@ def race_folder_args_problems(where: str, args: Any, race_declared: bool,
     return errors
 
 
+def race_save_step_name(spec: Optional[Dict], run_save_name: Optional[str],
+                        value: Any) -> Optional[str]:
+    """The save folder a ``raceSave`` step's ``save`` names, or None when it is neither
+    the run save nor one the spec declares in ``snapshotSaves``."""
+    if not run_save_name or not isinstance(value, str):
+        return None
+    name = run_save_name + value[len(RUN_SAVE_TOKEN):] if value.startswith(RUN_SAVE_TOKEN) else value
+    own = [run_save_name] + [full for full, _ in spec_snapshot_saves(spec, run_save_name)]
+    return name if name in own else None
+
+
+def race_save_args_problems(where: str, args: Any, race_declared: bool,
+                            spec: Optional[Dict], run_save_name: Optional[str]) -> List[str]:
+    """Errors for one raceSave step's ``args``; read before any boot and again by run.py."""
+    errors: List[str] = []
+    if not race_declared:
+        errors.append("%s: a %s step needs a [fixture.%s] block"
+                      % (where, RACE_SAVE_STEP, RACE_FIXTURE_TABLE))
+    if not isinstance(args, dict):
+        errors.append("%s.args: must be a table { op = ..., save = ... }, got %s"
+                      % (where, type(args).__name__))
+        return errors
+    for key in sorted(str(k) for k in args if k not in RACE_SAVE_ARG_KEYS):
+        errors.append("%s.args.%s: unknown key (accepted: %s)"
+                      % (where, key, ", ".join(RACE_SAVE_ARG_KEYS)))
+    if args.get(RACE_SAVE_OP_KEY) not in RACE_SAVE_OPS:
+        errors.append("%s.args.%s: %r must be one of %s"
+                      % (where, RACE_SAVE_OP_KEY, args.get(RACE_SAVE_OP_KEY),
+                         " or ".join(repr(o) for o in RACE_SAVE_OPS)))
+    if race_save_step_name(spec, run_save_name, args.get(RACE_SAVE_SAVE_KEY)) is None:
+        errors.append("%s.args.%s: %r must be %s or an entry of fixture.%s: a lane changes "
+                      "only its own saves" % (where, RACE_SAVE_SAVE_KEY, args.get(RACE_SAVE_SAVE_KEY),
+                                              RUN_SAVE_TOKEN, SNAPSHOT_SAVES_KEY))
+    return errors
+
+
 def validate_harness_step(index: int, steps: Sequence[Any], race_declared: bool,
                           race_fixtures: Optional[Iterable[str]] = None,
                           pair_declared: bool = False,
-                          budget_seconds: Any = None) -> List[str]:
+                          budget_seconds: Any = None,
+                          spec: Optional[Dict] = None,
+                          run_save_name: Optional[str] = None) -> List[str]:
     """Errors for the harness step ``steps[index]``: its kind, its step-level keys,
     its place (after the boot, before a later seam step, not after the quit) and
     its kind's args. ``pair_declared`` / ``budget_seconds`` are what a ``barrier``
-    step is checked against (the spec's ``[pair]`` block, ``runtime.budgetSeconds``)."""
+    step is checked against (the spec's ``[pair]`` block, ``runtime.budgetSeconds``),
+    ``spec`` / ``run_save_name`` what a ``raceSave`` step's save is."""
     where = "driver.steps[%d]" % index
     step = steps[index]
     errors: List[str] = []
@@ -12213,6 +12512,9 @@ def validate_harness_step(index: int, steps: Sequence[Any], race_declared: bool,
                          if harness_step_kind(s) == BARRIER_STEP]
         errors.extend(barrier_args_problems(where, step.get("args"), pair_declared,
                                             budget_seconds, earlier_names))
+    elif kind == RACE_SAVE_STEP:
+        errors.extend(race_save_args_problems(where, step.get("args"), race_declared,
+                                              spec, run_save_name))
     return errors
 
 
@@ -12226,10 +12528,11 @@ def format_race_folder_step_args(args: Any) -> str:
 def format_harness_step_args(step: Any) -> str:
     """A harness step's args for a log line, in its kind's key order."""
     args = step.get("args") if isinstance(step, dict) else None
-    if harness_step_kind(step) == BARRIER_STEP:
+    if harness_step_kind(step) in (BARRIER_STEP, RACE_SAVE_STEP):
         args = args if isinstance(args, dict) else {}
+        keys = BARRIER_ARG_KEYS if harness_step_kind(step) == BARRIER_STEP else RACE_SAVE_ARG_KEYS
         return " ".join("%s=%s" % (k, args.get(k) if args.get(k) is not None else "-")
-                        for k in BARRIER_ARG_KEYS)
+                        for k in keys)
     return format_race_folder_step_args(args)
 
 
@@ -12620,6 +12923,7 @@ import raceoverlay  # noqa: E402  (the pure `[fixture.raceOverlay]` module; same
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]]; same rule - the module that APPLIES the block validates its spec surface)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling; same reason - the render-composition spec surface is validated by the module that evaluates it)
 import ghostlife  # noqa: E402  (the ghost-lifecycle pure sibling; same reason - the [expectations.ghostLifecycle] surface is validated by the module that evaluates it)
+import flightcensus  # noqa: E402  (the flight-scene ghost census pure sibling; same reason)
 import careercmp  # noqa: E402  (the career-compare pure sibling; the [expectations.careerCompare] surface is validated by the module that evaluates it)
 import soakcheck  # noqa: E402  (the leak-soak pure sibling; the [expectations.soak] surface is validated by the module that evaluates it)
 import partparity  # noqa: E402  (the part ghost parity pure sibling; same reason - the [expectations.partParity] surface is validated by the module that evaluates it)
@@ -15895,6 +16199,11 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
     # Ships REPORT-ONLY with NO committed spec arming it; the GHOSTLIFE_ARMED_SPECS
     # sweep in test_hlib.py keeps that set deliberate.
     "ghost-lifecycle",
+    # A GATING-armed [expectations.flightCensus] mismatch (flightcensus.evaluate_flight_census):
+    # a recording a clock puts on screen was never drawn, was drawn without its parts, or was
+    # left out for a reason the lane does not allow. The FLIGHTCENSUS_ARMED_SPECS sweep in
+    # test_flightcensus.py keeps the armed set deliberate.
+    "flight-census",
     # A GATING-armed [expectations.partParity] block with a failing part case
     # (partparity.evaluate_sweep). Its own class: a red names a part whose ghost looks
     # different from the real part, which no log line states. Ships REPORT-ONLY with
@@ -16027,6 +16336,10 @@ BOOT_READY_MARKER = "Scene Change : From LOADING to MAINMENU"
 SEAM_RECEIPT_MARKER = "[TestCommands] recv id="
 BOOT_STALL_NO_GROWTH_SECONDS = 90.0
 BOOT_MAINMENU_DEADLINE_SECONDS = 240.0
+# An install whose GameData is far larger than any measured one gets a longer deadline.
+# modded-bluedog adds 2.6 GB of textures and 1.4k parts; its boot is not measured yet, so
+# this is a bound and not a measurement (lower it after the first flights).
+BOOT_MAINMENU_DEADLINE_BY_PROFILE: Dict[str, float] = {"modded-bluedog": 600.0}
 
 BOOT_STALL_RULE_NO_GROWTH = "no-growth"
 BOOT_STALL_RULE_NO_MAINMENU = "no-mainmenu"
@@ -16043,6 +16356,14 @@ BOOT_WATCH_PHASE_OFF = "off"
 class BootWatchdogLimits:
     no_growth_seconds: float = BOOT_STALL_NO_GROWTH_SECONDS
     mainmenu_deadline_seconds: float = BOOT_MAINMENU_DEADLINE_SECONDS
+
+
+def boot_limits_for_profile(limits: BootWatchdogLimits, profile: str) -> BootWatchdogLimits:
+    """``limits`` with the profile's own main-menu deadline where it has a longer one."""
+    deadline = BOOT_MAINMENU_DEADLINE_BY_PROFILE.get(profile or "", 0.0)
+    if deadline <= limits.mainmenu_deadline_seconds:
+        return limits
+    return BootWatchdogLimits(limits.no_growth_seconds, deadline)
 
 
 @dataclass(frozen=True)
@@ -16356,9 +16677,12 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "scene-arg-invalid": "driver-arg",
     # LoadGame allowLiveRecorder= (RF-3/A1): same shape, same class. The refusal a
     # spec is far more likely to meet on this arg is `recording-active` (the opt-in
-    # parsed but no re-fly marker was live), which already has its own row - and that
-    # separation is the point: a TYPO and a wrong STATE must not report as one thing.
+    # parsed but the re-fly marker is not in the state the value names), which already has
+    # its own row - and that separation is the point: a TYPO and a wrong STATE must not
+    # report as one thing.
     "allow-live-recorder-arg-invalid": "driver-arg",
+    # `quickload` on a load that is not the player's: the SPEC's, refused at dispatch.
+    "allow-live-recorder-needs-player-load": "driver-arg",
     # LoadGame playerLoad= (load restores the save, 4.1): a spelling fault, refused at
     # dispatch before the recorder / load-in-flight terms.
     "player-load-arg-invalid": "driver-arg",
@@ -16369,6 +16693,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # does not start at the main menu (only that load is Cold), both the SPEC's.
     "load-fault-arg-invalid": "driver-arg",
     "load-fault-not-from-main-menu": "driver-arg",
+    # LoadGame unscoredConfirm= (multiplayer R1-20): a spelling fault.
+    "unscored-confirm-arg-invalid": "driver-arg",
     # LoadGame focusPid= (vessel names): a malformed pid and a scene= beside it are the
     # SPEC's fault, and so are a pid the save does not carry and one it carries twice.
     "focus-pid-arg-invalid": "driver-arg",
@@ -16807,6 +17133,11 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "newgame-switch-segment-session": "driver-gate",
     "newgame-merge-journal": "driver-gate",
     "newgame-as-arg-invalid": "driver-arg",
+    # RaceCommand action=set-folder; its other refusals are RaceSetup's, below.
+    "racecommand-no-race": "driver-gate",
+    "other-race": "driver-gate",
+    "own-files-unreadable": "driver-gate",
+    "local-format-newer": "driver-gate",
     # RaceSetup (RACESETUP_REASONS less the five that come after the first write). A choice
     # the spec makes is the arg's fault; the folder, the install and the saves are the state's.
     "racesetup-arg-invalid": "driver-arg",
@@ -16824,6 +17155,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "part-set-unknown": "driver-arg",
     "making-history-missing": "driver-gate",
     "date-unit-not-second": "driver-gate",
+    "calendar-unknown": "driver-gate",
     "file-not-readable": "driver-gate",
     "folder-path-unsafe": "driver-arg",
     "folder-characters": "driver-arg",
@@ -16845,7 +17177,10 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "player-unreadable": "driver-gate",
     "ladder-unknown": "driver-gate",
     "site-table-unknown": "driver-gate",
+    "content-table-unknown": "driver-gate",
     "kerbin-changed": "driver-gate",
+    "content-differs": "driver-gate",
+    "content-not-confirmed": "driver-arg",
     "install-unreadable": "driver-gate",
     "save-path-too-long": "driver-gate",
     "save-name-unusable": "driver-arg",
@@ -17528,6 +17863,13 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 # career ledger.
                 base = V(VERDICT_PARSEK_FAIL, "ghost-lifecycle",
                          "gating ghost-lifecycle expectations mismatch")
+            elif verifiers.get("flight_census_mismatch", False):
+                # Only reachable for a scenario that DECLARED [expectations.flightCensus]
+                # with gating = true (the FLIGHTCENSUS_ARMED_SPECS sweep). After
+                # ghost-lifecycle: that row names a mesh that came or stayed wrongly, this
+                # one a ghost that should have been there.
+                base = V(VERDICT_PARSEK_FAIL, "flight-census",
+                         "gating flight-census expectations mismatch")
             elif verifiers.get("part_parity_mismatch", False):
                 # Only reachable for a scenario that DECLARED [expectations.partParity]
                 # with gating = true; the part verdicts are report-only otherwise (the
@@ -17674,7 +18016,8 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     # WarpToUT `ladder=phys` outside FLIGHT: the spec put a physics-ladder warp in a
     # scene that has none; the retry reaches the same scene with the same arg.
     "physics-warp-not-in-flight",
-    "allow-live-recorder-arg-invalid", "await-recorder-live-arg-invalid",
+    "allow-live-recorder-arg-invalid", "allow-live-recorder-needs-player-load",
+    "await-recorder-live-arg-invalid",
     "player-load-arg-invalid", "backup-fault-arg-invalid",
     "load-fault-arg-invalid", "load-fault-not-from-main-menu",
     "cadence-arg-invalid", "cadence-arg-missing",
@@ -19272,9 +19615,12 @@ def flake_attempt_entries(result: Dict) -> List[Dict]:
 # primary inputs) and drops the middle with an explicit marker line, because the
 # verdict-bearing lines cluster at both ends while the middle of a runaway log is
 # almost always the same per-frame spam repeated.
-ARTIFACT_LOG_CAP_BYTES = 64 * 1024 * 1024
+# The cap clears the longest verbose lanes whole (MRW-9: 699k lines, about 116 MB);
+# the archive keeps this copy gzipped, about 10-20x smaller, and
+# ARTIFACT_SHOTS_MAX_TOTAL_BYTES still bounds the raw copies across runs.
+ARTIFACT_LOG_CAP_BYTES = 256 * 1024 * 1024
 ARTIFACT_LOG_HEAD_BYTES = 8 * 1024 * 1024
-ARTIFACT_LOG_TAIL_BYTES = 56 * 1024 * 1024
+ARTIFACT_LOG_TAIL_BYTES = 248 * 1024 * 1024
 
 # Shots-dir selection. The instance's Screenshots/ dir accumulates across runs,
 # so only files stamped inside THIS run's wall-clock window are collected (with a
@@ -19342,8 +19688,8 @@ def plan_artifact_log_copy(size_bytes: int,
     The cap parameters default to None and resolve to the module constants AT
     CALL TIME (adversarial review NIT 6): def-time defaults would freeze the
     constants, making a rebound ``hlib.ARTIFACT_LOG_CAP_BYTES`` inert -- and a
-    test could then only exercise the truncation path by writing a real 64 MiB
-    file.
+    test could then only exercise the truncation path by writing a real file of
+    the cap's size.
     """
     if cap_bytes is None:
         cap_bytes = ARTIFACT_LOG_CAP_BYTES
@@ -19681,6 +20027,10 @@ def select_stale_save_snapshot_tmp_dirs_to_sweep(
 SNAPSHOT_SAVES_KEY = "snapshotSaves"
 SNAPSHOT_SAVE_DIR_INFIX = SAVE_SNAPSHOT_DIR_SUFFIX + "-"
 SNAPSHOT_SAVE_SUFFIX_RE = NEWGAME_AS_SUFFIX_RE
+# What stands between the run save's name and the suffix: `-` in a save a step names, ` - `
+# in one the setup pages make ("<game name> - <player name>", RaceSavePlan), where the lane
+# gives its game the run save's name.
+SNAPSHOT_SAVE_JOINERS: Tuple[str, ...] = ("-", " - ")
 SNAPSHOT_SAVE_MISSING_SUBKIND = "snapshot-save-missing"
 # Every results/ name ending another pass keys on with endswith (claims, retention
 # sweeps, the archive). A named-save dir name may end in none of them.
@@ -19697,17 +20047,24 @@ def snapshot_save_dir_clash(suffix: str) -> Optional[str]:
     return next((s for s in RESULTS_NAME_SUFFIXES if tail.endswith(s)), None)
 
 
-def snapshot_save_suffix(entry: Any, run_save_name: Optional[str]) -> Optional[str]:
-    """The suffix of one ``snapshotSaves`` entry (``${runSave}-<suffix>`` or the
-    literal ``<runSaveName>-<suffix>``), or None when the entry has neither shape or
-    the suffix is not a plain ``[A-Za-z0-9_]+`` name."""
+def _split_snapshot_save(entry: Any, run_save_name: Optional[str]) -> Optional[Tuple[str, str]]:
+    """``(joiner, suffix)`` of one ``snapshotSaves`` entry, or None."""
     if not isinstance(entry, str):
         return None
-    for prefix in (RUN_SAVE_TOKEN + "-", (run_save_name + "-") if run_save_name else None):
-        if prefix and entry.startswith(prefix):
-            suffix = entry[len(prefix):]
-            return suffix if SNAPSHOT_SAVE_SUFFIX_RE.match(suffix) else None
+    for name in (RUN_SAVE_TOKEN, run_save_name):
+        for joiner in SNAPSHOT_SAVE_JOINERS:
+            if name and entry.startswith(name + joiner):
+                suffix = entry[len(name + joiner):]
+                return (joiner, suffix) if SNAPSHOT_SAVE_SUFFIX_RE.match(suffix) else None
     return None
+
+
+def snapshot_save_suffix(entry: Any, run_save_name: Optional[str]) -> Optional[str]:
+    """The suffix of one ``snapshotSaves`` entry (``${runSave}-<suffix>`` or ``${runSave} -
+    <suffix>``, or either with the literal run save name), or None when the entry has no
+    such shape or the suffix is not a plain ``[A-Za-z0-9_]+`` name."""
+    split = _split_snapshot_save(entry, run_save_name)
+    return split[1] if split else None
 
 
 def validate_snapshot_saves(fixture: Any, run_save_name: Optional[str],
@@ -19735,8 +20092,8 @@ def validate_snapshot_saves(fixture: Any, run_save_name: Optional[str],
             continue
         suffix = snapshot_save_suffix(entry, run_save_name)
         if suffix is None:
-            errors.append("%s: %r must be '%s-<suffix>' (or runSaveName %r plus '-<suffix>') "
-                          "with a [A-Za-z0-9_] suffix: a lane snapshots only a folder of its "
+            errors.append("%s: %r must be '%s-<suffix>' (or runSaveName %r plus '-<suffix>'; "
+                          "' - ' for '-' in a save the setup pages make) with a [A-Za-z0-9_] suffix: a lane snapshots only a folder of its "
                           "own directly inside saves/" % (at, entry, RUN_SAVE_TOKEN,
                                                           run_save_name))
             continue
@@ -19751,8 +20108,12 @@ def validate_snapshot_saves(fixture: Any, run_save_name: Optional[str],
                           "results/ pass keys on" % (at, suffix, SNAPSHOT_SAVE_DIR_INFIX,
                                                      suffix, clash))
             continue
-        full = "%s-%s" % (run_save_name, suffix)
-        if entry not in step_values and full not in step_values:
+        joiner = _split_snapshot_save(entry, run_save_name)[0]
+        full = "%s%s%s" % (run_save_name, joiner, suffix)
+        # A save of the setup pages is named by the two names a lane types.
+        typed = joiner != "-" and suffix in step_values \
+            and not step_values.isdisjoint((RUN_SAVE_TOKEN, run_save_name))
+        if entry not in step_values and full not in step_values and not typed:
             warnings.append("%s: no driver step arg names %r; unless the lane creates it "
                             "another way, the run reds PARSEK-FAIL(%s)"
                             % (at, full, SNAPSHOT_SAVE_MISSING_SUBKIND))
@@ -19769,10 +20130,10 @@ def spec_snapshot_saves(spec: Optional[Dict], run_save_name: Optional[str]) -> L
     value = fixture.get(SNAPSHOT_SAVES_KEY)
     out: List[Tuple[str, str]] = []
     for entry in value if isinstance(value, list) else ():
-        suffix = snapshot_save_suffix(entry, run_save_name)
-        if suffix is not None and snapshot_save_dir_clash(suffix) is None \
-                and suffix not in (s for _, s in out):
-            out.append(("%s-%s" % (run_save_name, suffix), suffix))
+        split = _split_snapshot_save(entry, run_save_name)
+        if split is not None and snapshot_save_dir_clash(split[1]) is None \
+                and split[1] not in (s for _, s in out):
+            out.append((run_save_name + split[0] + split[1], split[1]))
     return out
 
 

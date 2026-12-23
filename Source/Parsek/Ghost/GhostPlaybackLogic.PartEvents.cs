@@ -10,6 +10,55 @@ namespace Parsek
     {
         #region Part Events
 
+        /// <summary>
+        /// The events that change which parts of the vessel exist. The reduced distance tier skips
+        /// part events to save effects work, but not these: the dropped stage flies as its own ghost,
+        /// so the parent would draw it a second time (todo FAR-GHOST-KEEPS-DROPPED-STAGES).
+        /// </summary>
+        internal static bool ChangesWhichPartsAreDrawn(PartEventType type)
+        {
+            switch (type)
+            {
+                case PartEventType.Decoupled:
+                case PartEventType.Destroyed:
+                case PartEventType.ParachuteDestroyed:
+                case PartEventType.ShroudJettisoned:
+                case PartEventType.FairingJettisoned:
+                case PartEventType.InventoryPartPlaced:
+                case PartEventType.InventoryPartRemoved:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        /// <summary>
+        /// Whether an event of <see cref="ChangesWhichPartsAreDrawn"/> is due at <paramref name="ut"/>
+        /// and the part-event cursor has not passed it. The caller then runs the whole walk, so
+        /// every event keeps its order (an ignition before the decouple that stops its plume). The
+        /// lookup scans once per cursor position, so a frame costs two comparisons.
+        /// </summary>
+        internal static bool IsPartsChangeDue(List<PartEvent> events, GhostPlaybackState state, double ut)
+        {
+            if (events == null || state == null)
+                return false;
+            if (!ReferenceEquals(state.partsChangeEvents, events)
+                || state.partsChangeFromIndex != state.partEventIndex)
+            {
+                state.partsChangeEvents = events;
+                state.partsChangeFromIndex = state.partEventIndex;
+                state.partsChangeUT = double.PositiveInfinity;
+                for (int i = System.Math.Max(0, state.partEventIndex); i < events.Count; i++)
+                {
+                    if (!ChangesWhichPartsAreDrawn(events[i].eventType))
+                        continue;
+                    state.partsChangeUT = events[i].ut;
+                    break;
+                }
+            }
+            return state.partsChangeUT <= ut;
+        }
+
         internal static void ApplyPartEvents(
             int recIdx, IPlaybackTrajectory rec, double currentUT, GhostPlaybackState state,
             bool allowTransientEffects = true)
@@ -118,7 +167,8 @@ namespace Parsek
             // ghost spins only for a recording that carries at least one part event, because a
             // zero-event recording early-returns above before reaching here. Both are acceptable:
             // KSC is a static parked-craft display, and preview is a scrubbing aid, not the replay.
-            UpdateActiveRobotics(state, currentUT, rec.TrackSections);
+            UpdateActiveRobotics(
+                state, currentUT, Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(rec, currentUT).TrackSections);
             // S2, and retained here for exactly the reason UpdateActiveRobotics is: the flight
             // engine ALSO calls this from ApplyFrameVisuals, but the KSC-scene and flight-PREVIEW
             // ghost paths reach ApplyPartEvents and nothing else. Without this call a panel whose
@@ -2198,6 +2248,7 @@ namespace Parsek
             var partContainer = GhostVisualBuilder.GetGhostPartContainer(ghostTransform);
             if (partContainer == null)
             {
+                state.cameraPivotCentre = Vector3.zero;
                 state.cameraPivot.localPosition = Vector3.zero;
                 return;
             }
@@ -2213,7 +2264,9 @@ namespace Parsek
                 else { min = Vector3.Min(min, pos); max = Vector3.Max(max, pos); }
                 count++;
             }
-            state.cameraPivot.localPosition = count > 0 ? (min + max) * 0.5f : Vector3.zero;
+            state.cameraPivotCentre = count > 0 ? (min + max) * 0.5f : Vector3.zero;
+            // The watch camera eases the pivot of the ghost on screen to it (WatchPivotEase).
+            state.cameraPivot.localPosition = state.cameraPivotCentre;
             ParsekLog.VerboseRateLimited("CameraFollow", $"pivot-{state.ghost.name}",
                 $"Camera pivot recalculated: localPos=({state.cameraPivot.localPosition.x:F2},{state.cameraPivot.localPosition.y:F2},{state.cameraPivot.localPosition.z:F2})" +
                 $" activeParts={count}", 1.0);

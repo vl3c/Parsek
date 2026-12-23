@@ -441,3 +441,316 @@ version = "1.6.16"
 downloadUrl = "https://github.com/n116-software/KerbalPlanetaryBaseSystems/releases/download/1.6.16/Kerbal_Planetary_Base_Systems-1.6.16.zip"
 sha256 = "0799a3c538a779abe7505359e577d7cfe94fd63f9f2be53de5e4a78ac70cd058"
 gamedataFolders = ["PlanetaryBaseInc", "CommunityCategoryKit"]
+
+# ---------------------------------------------------------------------------
+# Part packs of modded-planes, modded-rockets and modded-bluedog (2026-12-22, todo
+# PART-PACK-SUPPORT). Every zip hashed to the digest below when it was downloaded, and its
+# folders, licence and dependencies were read from the unpacked zip. None of their files is
+# ever committed here. The ModuleManager and B9PartSwitch copies the zips bundle stay in the
+# zips: the dev install supplies both (its B9PartSwitch 2.21.0.4 is newer than their 2.20.0).
+# ---------------------------------------------------------------------------
+
+[mk2expansion]
+# Mk2 Expansion 1.9.1.4 (SuicidalInsanity): Mk2 spaceplane parts. CC-BY-NC-SA-4.0. This pin
+# also owns CommunityResourcePack (1.3.0), whose resources the tanks and engines of Mk2, Mk3,
+# Mark IV and OPT name. 28196622 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.9.1.4"
+downloadUrl = "https://github.com/SuicidalInsanity/Mk2Expansion/releases/download/1.9.1.4/Mk2Expansion-1.9.1.4.zip"
+sha256 = "0955475e62f7432ce6aa10053bf89b8d21f7346b56f377d689a31089948db000"
+gamedataRoot = "Mk2Expansion-1.9.1.4/GameData"
+gamedataFolders = ["Mk2Expansion", "CommunityResourcePack"]
+
+[mk3expansion]
+# Mk3 Expansion 1.6.1.4 (SuicidalInsanity): Mk3 spaceplane parts. CC-BY-NC-SA-4.0. Its bundled
+# CommunityResourcePack is the mk2expansion pin's. 22481453 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.6.1.4"
+downloadUrl = "https://github.com/SuicidalInsanity/Mk3Expansion/releases/download/1.6.1.4/Mk3Expansion-1.6.1.4.zip"
+sha256 = "b7bf72d2c0e8ba41924e74489afa16b79cd3336513a3def5e292a776470e7a3e"
+gamedataRoot = "Mk3Expansion-1.6.1.4/GameData"
+gamedataFolders = ["Mk3Expansion"]
+
+[markivsystem]
+# Mark IV Spaceplane System 3.2.1 (Nertea): Mk4 spaceplane parts, with the cabin prop pack
+# NearFutureProps its interiors use. Art All Rights Reserved, the rest MIT. 53893242 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.2.1"
+downloadUrl = "https://spacedock.info/mod/809/Mark%20IV%20Spaceplane%20System/download/3.2.1"
+sha256 = "bf6c3a8bec25f14cd79e39de69c32db3b59e1676409f1251ec72f1c059663165"
+gamedataFolders = ["MarkIVSystem", "NearFutureProps"]
+
+[optreconfig]
+# OPT Reconfig 3.4.9.8 (StoneBlue, OPT Streamlined): the configs that give the OPT parts their
+# tanks and modules. CC-BY-NC-SA-4.0. 3110474 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.4.9.8"
+downloadUrl = "https://github.com/StoneBlue/OPT_Streamlined/releases/download/3.4.9.8/OPT.Reconfig.3.4.9.8.zip"
+sha256 = "24e513fd966f8c9a57746ef546828c496dd60167171509b240ddfd2e22befed7"
+gamedataFolders = ["OPT_Reconfig"]
+
+[optcontinued]
+# OPT Continued 3.4.9.8 (StoneBlue, OPT Streamlined): the OPT spaceplane parts. The mod needs
+# the optreconfig pin; its depth masks use ReStock's module. CC-BY-NC-SA-4.0. 111154469 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.4.9.8"
+downloadUrl = "https://github.com/StoneBlue/OPT_Streamlined/releases/download/3.4.9.8/OPT.Continued.3.4.9.8.zip"
+sha256 = "c81f716439de81b7e731c9b1d0c38b0cf00014d093d3e5bc004b2352562a1af5"
+gamedataFolders = ["OPT"]
+
+[optlegacy]
+# OPT Legacy 3.4.9.8 (StoneBlue, OPT Streamlined): the older OPT parts. Needs the optreconfig
+# pin. CC-BY-NC-SA-4.0. 86151276 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.4.9.8"
+downloadUrl = "https://github.com/StoneBlue/OPT_Streamlined/releases/download/3.4.9.8/OPT.Legacy.3.4.9.8.zip"
+sha256 = "1f04b6837aaa66ceb80930e9b6294484c7363d0d5b1ca509bb520a8a3da09df1"
+gamedataFolders = ["OPT_Legacy"]
+
+[airplaneplus]
+# Airplane Plus /L 26.6.2.5 (Lisias' fork): aircraft parts. Its propellers, wheels and switches
+# run on Firespitter modules, so it needs the firespitter pin. Assets CC-BY-NC-SA-4.0, code
+# SKL-1.0 or GPL-2.0. 110084513 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "26.6.2.5"
+downloadUrl = "https://spacedock.info/mod/4420/Airplane%20Plus%20/L/download/26.6.2.5"
+sha256 = "839c7b26fcbac145c4c74a16fb561f4f2da19cdb4d7c972e7cf8ae89d5a1e295"
+gamedataFolders = ["AirplanePlus"]
+
+[firespitter]
+# Firespitter 7.17 (snjo): propeller aircraft parts and the plugin Airplane Plus and SpaceY
+# switch meshes with. The zip carries no licence file. 30071403 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "7.17"
+downloadUrl = "https://github.com/snjo/Firespitter/releases/download/v7.17/Firespitter_7.17.zip"
+sha256 = "ce19d8abc5ef3343752146644f4f8baa25daae4f38124541399590d4156e87fc"
+gamedataFolders = ["Firespitter"]
+
+[interstellarfuelswitch]
+# Interstellar Fuel Switch 3.30.0 (FreeThinker): tanks that switch their contents and texture.
+# Its plugin references the assembly Scale_Redist, so 999_Scale_Redist.dll comes with it; the
+# TweakScale folder the zip bundles does not, nor do PatchManager and an older
+# CommunityResourcePack. The zip carries no licence file for this mod. 22557518 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.30.0"
+downloadUrl = "https://spacedock.info/mod/175/Interstellar%20Fuel%20Switch/download/3.30.0"
+sha256 = "ba748967ae434415fd3cbaffd76a2768ee95bbc4e561a3eb3e8db40584deb356"
+gamedataFolders = ["InterstellarFuelSwitch", "999_Scale_Redist.dll"]
+
+[tantares]
+# Tantares 28.0 (Beale): Soviet spacecraft. All Rights Reserved. 136380582 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "28.0"
+downloadUrl = "https://github.com/Tantares/Tantares/releases/download/v28.0/tantares.zip"
+sha256 = "0640fd75a6125469a86ac33c366b2c6896840ca582622bad4dace66297cfd51c"
+gamedataFolders = ["Tantares"]
+
+[tantareslv]
+# TantaresLV 16.2 (Beale): Soviet launch vehicles; two parts use models of the tantares pin.
+# All Rights Reserved. 80464383 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "16.2"
+downloadUrl = "https://github.com/Tantares/TantaresLV/releases/download/v16.2/tantareslv.zip"
+sha256 = "8190fa412a45d73a0051e5b4d2566212a8605a2e1b8e174866c462963809fd54"
+gamedataFolders = ["TantaresLV"]
+
+[tantaressp]
+# TantaresSP 6.0 (Beale): Soviet space probes. CC-BY-NC-SA-4.0. 12461824 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "6.0"
+downloadUrl = "https://github.com/Tantares/TantaresSP/releases/download/v6.0/TantaresSP.zip"
+sha256 = "b885aec233e115ec853025ac28d51dd1e08f9092457b5f8daafe6218c87c7fe2"
+gamedataFolders = ["TantaresSP"]
+
+[tantaressaf]
+# TantaresSAF 3.0 (Beale): Soviet payload fairings on the simpleadjustablefairings pin's module.
+# All Rights Reserved. 6990250 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.0"
+downloadUrl = "https://github.com/Tantares/TantaresSAF/releases/download/v3.0/TantaresSAF.zip"
+sha256 = "8a9efc242f96d49a840f2d9f27a24e878dc140a125a05312bff88b9948d6f052"
+gamedataFolders = ["TantaresSAF"]
+
+[simpleadjustablefairings]
+# SimpleAdjustableFairings 1.12.0 (blowfish): the fairing plugin TantaresSAF needs. LGPL-3.0.
+# 23111 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.12.0"
+downloadUrl = "https://github.com/blowfishpro/SimpleAdjustableFairings/releases/download/v1.12.0/SimpleAdjustableFairings_v1.12.0.zip"
+sha256 = "5ccdbc87785eaff8926750f74ecc70614ef5de5f84a6e2928639a02820ff127e"
+gamedataFolders = ["SimpleAdjustableFairings"]
+
+[spaceylifters]
+# SpaceY Heavy Lifters 2.0.3.1 (NecroBones): 5 m launchers. It shares GameData/SpaceY with
+# SpaceY Expanded, so each pin owns its own subfolders. CC-BY-NC-SA-4.0, the SpaceYCorp folder
+# CC-BY-SA-4.0. 23065709 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.3.1"
+downloadUrl = "https://spacedock.info/mod/88/SpaceY%20Heavy%20Lifters%20(SYL)%20by%20NecroBones/download/2.0.3.1"
+sha256 = "4e1a0f815ed59a77f3b03464a91ac64022c3c512913df45a599921476ae49182"
+gamedataFolders = ["SpaceY/SpaceYLifters", "SpaceY/SpaceYCorp"]
+
+[spaceyexpanded]
+# SpaceY Expanded 2.0.2.2 (NecroBones): 7.5 m launchers. Needs the spaceylifters pin.
+# CC-BY-NC-SA-4.0. 14520396 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.0.2.2"
+downloadUrl = "https://spacedock.info/mod/89/SpaceY%20Expanded%20(SYX)%20by%20NecroBones/download/2.0.2.2"
+sha256 = "6e4c7a84b28408c6e8528e7f4d3bfc5d41160ffc681a1c681dce6f4b1a7ada2a"
+gamedataFolders = ["SpaceY/SpaceYExpanded"]
+
+[tundraexploration]
+# Tundra Exploration 7.2.0 with Tundra Technologies (Tundra): SpaceX style craft and launchers.
+# Needs the kerbalreusabilityexpansion pin, and the kspcommunitypartmodules pin for its depth
+# masks and drogue cutters. Configs CC-BY-NC-SA-4.0, art and plugin All Rights Reserved.
+# 98282270 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "7.2.0"
+downloadUrl = "https://github.com/TundraMods/TundraExploration/releases/download/7.2.0/TundraExploration-7.2.0.zip"
+sha256 = "e08fd74e81bba431a64a204e42a7ce8778a1c1767b227575b69a228f23b1629a"
+gamedataFolders = ["TundraExploration", "TundraTechnologies"]
+
+[kerbalreusabilityexpansion]
+# Kerbal Reusability Expansion 2.9.3 (Tundra): landing legs, grid fins and cold gas thrusters.
+# MIT. 49572913 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.9.3"
+downloadUrl = "https://github.com/TundraMods/Kerbal-Reusability-Expansion/releases/download/2.9.3/KerbalReusabilityExpansion-2.9.3.zip"
+sha256 = "8a82dea6da0f1b4235cdf3e6acb10550f224b329389ade3e8557ff3c7956a0f0"
+gamedataFolders = ["KerbalReusabilityExpansion"]
+
+[kspcommunitypartmodules]
+# KSPCommunityPartModules 0.5.1 (KSPModdingLibs): ModuleDepthMask and ModuleAutoCutDrogue, which
+# only Tundra Exploration uses here. MIT, some files GPL-3.0. 13434 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "0.5.1"
+downloadUrl = "https://github.com/KSPModdingLibs/KSPCommunityPartModules/releases/download/v0.5.1/KSPCommunityPartModules-v0.5.1.zip"
+sha256 = "609fc54396af08399a37f9126f3839e898e5cfed688a49e0cdb3c5ee52dba294"
+gamedataFolders = ["KSPCommunityPartModules"]
+
+[bluedogdesignbureau]
+# Bluedog Design Bureau 1.14.0 (CobaltWolf): American rockets and spacecraft, 1.4k parts, with
+# the plugins its zip bundles: DMagicScienceAnimate, SimpleAdjustableFairings 1.12.0,
+# DeployableEngines 1.3.1, SystemHeat 0.7.5 (older than the systemheat pin's 0.9.1),
+# Waterfall 0.9.0 and CommunityResourcePack 1.4.2. NOT its B9PartSwitch (see above) and NOT
+# BD_Extras, optional patches the author ships unsupported. Its GameData folder is spelled
+# `Gamedata`. CC-BY-NC-SA-4.0, DMagicScienceAnimate BSD-3-Clause. 1008711526 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.14.0"
+downloadUrl = "https://github.com/CobaltWolf/Bluedog-Design-Bureau/releases/download/v1.14.0/Bluedog-Design-Bureau-1.14.0.zip"
+sha256 = "ef30a528e7ce1b04e226f9b94f72ccd4461fbf6cac86d2d80294d20034613435"
+gamedataRoot = "Gamedata"
+gamedataFolders = ["Bluedog_DB", "DMagicScienceAnimate", "SimpleAdjustableFairings", "DeployableEngines", "SystemHeat", "Waterfall", "CommunityResourcePack"]
+
+[contractconfigurator]
+# Contract Configurator 2.14.0.0 (KSP-RO, the maintained one), MIT: ResearchBodies needs it for its
+# four contracts. Hash equal to CKAN's recorded digest. 601502 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.14.0.0"
+downloadUrl = "https://github.com/KSP-RO/ContractConfigurator/releases/download/v2.14.0.0/ContractConfigurator_v2.14.0.0.zip"
+sha256 = "2bd4bcdc4e22d0d309cd26f6731b4a86151a589e906d5dd64145b63fa5f0b39d"
+gamedataFolders = ["ContractConfigurator"]
+
+[researchbodies]
+# ResearchBodies 1.13.0 (JPLRepo): planets hidden until found (todo RESEARCHBODIES-SUPPORT). Assets
+# CC-BY-NC-SA-4.0, so its files are never committed here. The REPOSoftTech folder also carries its
+# map library ProgressiveCBMaps and the Agencies folder CKAN installs separately; the loose
+# ModuleManager.4.2.1.dll stays in the zip. Hash equal to CKAN's recorded digest. 12109593 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.13.0"
+downloadUrl = "https://github.com/JPLRepo/ResearchBodies/releases/download/V1.13.0/ResearchBodies_V1.13.0.0.zip"
+sha256 = "164484b41e61ed4e1451a696e677c41b25c0eab52bb97bbf071f317d965b633c"
+gamedataFolders = ["REPOSoftTech"]
+
+[ksptextureloader]
+# KSPTextureLoader 1.0.47 (Phantomical), for SCANsat 22.3, whose KSPAssemblyDependency asks for
+# 1.0.36 (todo SCANSAT-SCANNERS-AND-MAPS). Digest from CKAN's metadata. 911910 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.47"
+downloadUrl = "https://github.com/Phantomical/KSPTextureLoader/releases/download/v1.0.47/KSPTextureLoader.zip"
+sha256 = "e431912830f8aabf432c9f842fa08297946a50fa135242e65ff880ea1d8d22f9"
+gamedataFolders = ["KSPTextureLoader"]
+
+[scansat]
+# SCANsat 22.3 (KSPModStewards): surface scanners and maps (todo SCANSAT-SCANNERS-AND-MAPS). Its
+# licence is restricted, so its files are never committed here. It needs ModuleManager
+# (from the dev install) and KSPTextureLoader 1.0.36 or newer (pinned above). 20958330 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "22.3"
+downloadUrl = "https://github.com/KSPModStewards/SCANsat/releases/download/v22.3/SCANsat-22.3.zip"
+sha256 = "103b4f4d2a9dc3a4840cf685d366a69440509caa78ab54a00194edde6efad1ca"
+gamedataFolders = ["SCANsat"]
+
+[kas]
+# Kerbal Attachment System 1.12 (ihsoft): winches, pipes and hoses between ships (todo
+# KAS-LINK-READS-AS-DOCK). The zip also carries ModuleManager 4.2.2, which the dev install
+# supplies newer, and CommunityCategoryKit, which the kerbalplanetarybasesystems pin installs.
+# Its KSPDev_Utils sits inside its own folder. 3223599 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.12"
+downloadUrl = "https://github.com/ihsoft/KAS/releases/download/1.12/KAS_v1.12.zip"
+sha256 = "364afce908d952be3db7e311e2f78ddcef98b06b4a4a4789fe344b64edd95eb6"
+gamedataFolders = ["KAS"]
+
+[stationscience]
+# Station Science 2.6.2.1 (linuxgurugamer, CKAN MOARStationScience): labs and long experiments.
+# It needs SpaceTuxLibrary, pinned here at 0.0.9, for KSP_Log only. 7081830 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "2.6.2.1"
+downloadUrl = "https://github.com/linuxgurugamer/StationScience/releases/download/2.6.2.1/StationScience-1.12.0-2.6.2.1.zip"
+sha256 = "082ff48c7a1b5975396715df10522a967f84948b205165df734ebd2d4fb9c05b"
+gamedataFolders = ["StationScience"]
+
+[infernalroboticsnext]
+# Infernal Robotics Next 3.1.22 (meirumeiru): hinges, rotators and pistons on the mod's own
+# servo module (todo INFERNAL-ROBOTICS-REPLAY). CKAN: needs the next two pins. 3369302 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "3.1.22"
+downloadUrl = "https://github.com/meirumeiru/InfernalRobotics/releases/download/v3.1.22/InfernalRobotics_v3.1.22.zip"
+sha256 = "7e5819e06909c86e7cc117fb89582727ee9b8dfe169882e12835fa1929c59052"
+gamedataFolders = ["MagicSmokeIndustries"]
+
+[irconnectionsystem]
+# IR-ConnectionSystem 1.0.13: the plugin behind Infernal Robotics Next's latching parts. 78189 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.13"
+downloadUrl = "https://github.com/meirumeiru/IR-ConnectionSystem/releases/download/v1.0.13/IR-ConnectionSystem_v1.0.13.zip"
+sha256 = "79f6ac19112c285860a6759586a69c222991cfda509d114581dc4ce107b72c8b"
+gamedataFolders = ["IRConnectionSystem"]
+
+[dockingfunctions]
+# DockingFunctions 1.0.11: the plugin IR-ConnectionSystem needs. 137344 bytes.
+mode = "release"
+kind = "gamedata-mod"
+version = "1.0.11"
+downloadUrl = "https://github.com/meirumeiru/DockingFunctions/releases/download/v1.0.11/DockingFunctions_v1.0.11.zip"
+sha256 = "7eb519a54bb3998e357d2afe72baaceae7a2c50a681d3b8c21b328c0fe69d085"
+gamedataFolders = ["DockingFunctions"]

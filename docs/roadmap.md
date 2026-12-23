@@ -4,23 +4,24 @@
 
 Parsek is a **git-like recording system** for KSP missions. You record flights sequentially, commit them to a timeline, and they play back automatically as ghost vessels while you fly new missions. There is one timeline, recordings are immutable commits, and the game always moves forward.
 
-Like git, you can go back to any earlier point and start new work. Existing recordings don't change — they play out as ghosts alongside your new missions. There is no branching, no state reversal, and no paradoxes. Conflicts are prevented through resource budgeting: committed recordings have already claimed their costs, so the player can only spend what's actually available.
+Like git, you can go back to any earlier point and start new work. Existing recordings don't change - they play out as ghosts alongside your new missions. There is no branching and there are no paradoxes. One thing can be replaced: a Re-Fly flies a dropped piece of a mission again and puts the new flight in place of the old one, and only while the old one had earned nothing. Conflicts are prevented through resource budgeting: committed recordings have already claimed their costs, so the player can only spend what's actually available.
 
 Time travel paradoxes are avoided by two invariants: **causality** (events are always processed in time-axis order) and **additivity** (the timeline is append-only — committed recordings and game actions can be added but never deleted). The world state at any point in time is fully determined by the ordered sequence of committed events before it. When a new event is inserted into the timeline (e.g., a recording committed at an earlier UT after a rewind), all derived resource values — available science, funds, reputation — are recalculated from scratch across the full timeline. Events themselves are immutable; the computed state that flows from them is not stored but recomputed whenever the event set changes.
 
 ---
 
-## Current focus: release readiness (owner ruling, 2026-10-24)
+## Current focus: version 1.0.6 (state of 2026-12-23)
 
-The work now is bringing Parsek to a quality, bug-free state fit for a public release: fixing open
-defects, live-proving fixes that so far have only unit tests, and closing the gaps the harness finds.
-Owner ruling (V, 2026-10-24): "we're not starting work on the multiplayer implementation phase; we
-have to bring Parsek to a sufficient quality bug-free state so that we can release it publicly first;
-multiplayer comes later, if we have users". Multiplayer is therefore deferred until after the public
-release, and only if Parsek has users. Owner ruling (V, 2026-11-14): cooperative multiplayer
-(Phase 14) is deprecated; the only multiplayer planned is the competitive space race (Phase 15),
-designed in `docs/dev/design-competitive-multiplayer.md`. It is a design only; no implementation
-starts before the owner says so.
+Three lines of work run side by side:
+
+- **Version 1.0.6, on `main`:** supply routes, looped missions and the paths they fly (below), fixes
+  from play testing, and support for more mods (Phase 16).
+- **Multiplayer, the Space Race (Phase 15):** being built on its own branch, `multiplayer`, since
+  the owner resumed it in 2026-12. Nothing of it reaches `main` or a release before version 1.1.0.
+- **Tests:** live proof for fixes that so far have only unit tests, and the gaps the harness finds.
+
+Owner ruling (V, 2026-11-14): cooperative multiplayer (Phase 14) is deprecated; the only multiplayer
+is the competitive space race (Phase 15), designed in `docs/dev/design-competitive-multiplayer.md`.
 
 v0.10.7 is the first stable save format (owner ruling, 2026-11-04): today's version
 numbers become the 1.0 baseline, every later build loads every 1.0+ save, and the alpha-era save
@@ -32,15 +33,18 @@ CHANGELOG. The next release is **1.0.6**. 1.1.0 is kept for multiplayer. Every r
 every save from 0.10.7 on. Parsek depends on Harmony, ClickThroughBlocker and ToolbarControl;
 Module Manager is no longer listed, since Parsek ships no Module Manager patches.
 
-State on 2026-12-16: every single-player phase of this roadmap through Phase 13 (supply routes)
+State on 2026-12-23: every single-player phase of this roadmap through Phase 13 (supply routes)
 is shipped, and the public releases 1.0.0 to 1.0.5 are out (CKAN since 1.0.0). What is left for
-single player before multiplayer is finishing work, tracked in
+single player is finishing work, tracked in
 [`docs/dev/todo-and-known-bugs.md`](dev/todo-and-known-bugs.md): open defects, fixes that so far
 have only unit tests, and play testing of the late game. Owner rulings (V, 2026-12-16): the
 graphic Mission Profile will not be built (Phase 17), and mod compatibility is ongoing work
 rather than a later phase (Phase 16).
 
-1.0.6 is finishing and proving supply routes as a complete game mechanic (owner, 2026-12-16):
+1.0.6 is finishing and proving supply routes as a complete game mechanic (owner, 2026-12-16), and
+since 2026-12-20 also what is left of looped missions and the flight paths of loops (owner:
+"integrate in this version"; order in
+[`plan-1-0-6-loops-and-routes-sequence.md`](dev/plans/plan-1-0-6-loops-and-routes-sequence.md)):
 the route structure and trimming checked in practice, routes that launch in the right windows
 and intervals and can be watched, and cargo that arrives as the route ship is seen to dock. The
 work list is todo `ROUTES-FINISH-1-0-6`; every route document, plan and owner ruling is indexed
@@ -131,7 +135,7 @@ Comprehensive redesign of the recording and playback systems. Multi-vessel sessi
 
 **Ghost visual hardening:** Variant textures and materials (TEXTURE/MATERIAL/GAMEOBJECT rules), damaged wheel filtering, fairing meshes with procedural truss and nosecone caps, SRB nozzle glow (FXModuleAnimateThrottle), engine shrouds with variant awareness, initial state seeding for all 16 tracking set types. Compound part visuals (fuel lines, struts). Plume and smoke trail fixes (KSPParticleEmitter native control, emission module disabled). Control surfaces, robotics/servo detection, cabin lights, animation-based deployables. RCS debounce (8-frame threshold). Part separation smoke/spark FX. Lingering particle systems on ghost despawn.
 
-**Ghost world presence:** CommNet relay: only the antenna-power math exists; it was never wired into the game (todo GUI-D3-GHOSTCOMMNETRELAY-IS-DEAD-WHILE-A-LIVE-PATCH-CITES-IT-AS-JUSTIFICATION). Ghost labels. ProtoVessel-based map presence — tracking station entries, orbit lines, navigation targeting, ghost icon click popup (Set Target / Watch / Focus). Harmony guard rails (27 checks across 9 files, 4+ patches). Orbit segment updates on SOI transitions. Tracking station NRE protection.
+**Ghost world presence:** CommNet relay: the antenna-power math only; ghosts relay for real since v0.10.5. Ghost labels. ProtoVessel-based map presence - tracking station entries, orbit lines, navigation targeting, ghost icon click popup (Set Target / Watch / Focus). Harmony guard rails (27 checks across 9 files, 4+ patches). Orbit segment updates on SOI transitions. Tracking station NRE protection.
 
 **Real Spawn Control:** Proximity-based UI for warping to when nearby ghost craft become real vessels. Per-craft warp buttons, sortable columns, countdown display, screen notifications. Countdown column in Recordings Manager.
 
@@ -553,7 +557,7 @@ The path from the shipped v0 to feature-complete is owned by **section 19 of `do
 - **M3 — Direction generality: pickup, then mixed windows. SHIPPED (0.10.2-dev, 2026-06-15; M3a pickup direction, PR #1160).** The generalized transfer-direction model, paid for by pickup: source-side connection capture, availability probe, reverse-direction writers; `HasResourcePickup` classifies instead of rejecting; flow accounting replaces assume-start-loaded analysis; then per-window bidirectional manifests. Multi-origin semantics (all-or-nothing source gating + the RouteStore cargo-escrow reservation map) were resequenced to M4b (design doc 19.4).
 - **M4 — Shape generality: multi-stop, then round-trip. SHIPPED (0.10.2-dev, 2026-06-20; multi-stop M4a + multi-origin M4b + round-trip M4c, PR #1180).** The multi-window model, paid for by multi-stop: N ordered windows in analysis, per-window delivery on the loop clock, one endpoint per stop (`Stops` / `DeliveryOffsetSeconds` already reserved in the save shape). Round-trip follows as a thin `LinkedRouteId` chain-constraint scheduler. Verified Missions-boundary scope: end-trims `[launch..dockN]` work with today's locked-layer boundaries; mid-recording start-trims (undock→undock shuttles) stay a documented limitation (Missions gap 1).
 - **M5 - Reach: inter-body activation. SHIPPED (0.10.3, PR #1238; gate passed in-game 2026-07-08).** Routes dispatch on the same launch windows the ghost renders, with `DispatchInterval` N applied as a residual-cadence modulo on the window index (OFF for flat routes, 1 for zero-drift schedules, N for re-aim windows; the earlier "modulo on the scheduled-launch index" sketch was superseded by the ratified plan, see design doc 0.9/19.4). Route-layer only (the Missions / GhostPlaybackLogic / re-aim diff is empty), so flat routes stay byte-identical on disk. Completes "any route the player can fly, the network can run."
-- **M6 — Legibility (parallel track). COMPLETE (2026-07-07).** Every non-dispatching route says why, in player language, at row level (live-route hold reasons + escrow-caused shorts naming the reserving route + the Status-cell row-level treatment, all SHIPPED; candidate near-misses already surface reasons); structure list window (SHIPPED 0.10.1 as the mission / route Log window); candidate intent helper (SHIPPED 0.10.3) + the Record Supply Run commit-time prompt (SHIPPED 0.10.3-dev, branch `logistics-m6-closeout`); map-view route lines (SHIPPED 0.10.3, retired 2026-11-12: a route's ship draws like a looped mission ghost); per-cycle flow display (SHIPPED 0.10.3); precise per-run recovery landing CLOSED won't-build by maintainer decision (2026-07-07, per `docs/dev/research/logistics-recovery-clock-memo.md`; the constant deferred recovery credit is the ratified permanent behavior).
+- **M6 - Legibility (parallel track). COMPLETE (2026-07-07).** Every non-dispatching route says why, in player language, at row level (live-route hold reasons + escrow-caused shorts naming the reserving route + the Status-cell row-level treatment, all SHIPPED; candidate near-misses already surface reasons); structure list window (SHIPPED 0.10.1 as the mission / route Log window); candidate intent helper (SHIPPED 0.10.3) + the Record Supply Run commit-time prompt (SHIPPED 0.10.3-dev, branch `logistics-m6-closeout`); map-view route lines (SHIPPED 0.10.3, retired 2026-11-12: a route's ship draws like a looped mission ghost); per-cycle flow display (SHIPPED 0.10.3); precise per-run recovery landing CLOSED won't-build by maintainer decision (2026-07-07, per `docs/dev/research/logistics-recovery-clock-memo.md`; superseded: routes carry no money since 0.10.6, so there is no recovery credit).
 
 Out of scope by doctrine (revisit on demand): non-docking connection producers beyond the claw (stock crossfeed/fuel-line: continuous-flow, no couple event, no window to snapshot), crew delivery, persisting-transport materialization, undocked-start origin proving. Claw/grapple LIFTED and shipped 2026-07-07 (branch `logistics-claw-producer`): claw couples are classified and admitted as the second connection producer, including asteroid (PotatoRoid) grabs; see `docs/dev/design-logistics-claw-producer.md` and the decompile findings at `docs/dev/research/claw-grapple-coupling-internals.md`. Already resolved earlier: "Dispatch now" (subsumed by Send Once), dock-side-baseline edge case (shipped 0.10.1), structure list window (shipped 0.10.1 as the mission / route Log window: pure builders `MissionStructureListBuilder` / `RouteStructureListBuilder` feeding a reusable `StructureListWindowUI`, opened from the "Log" button on each Missions-tab mission header and the "Log (Route)" / "Log (Mission)" buttons in each Logistics route detail panel; the route Log was retired in 0.10.5, and a route's single "Log" button opens its source mission's Log).
 
@@ -590,10 +594,9 @@ Revised 2026-10-05 (owner rulings; full design in `docs/dev/gloops-recorder-desi
 
 ## Phase 15: Multiplayer - the Space Race
 
-**Status: DESIGN v3 (2026-11-15), not implemented.** Binding design:
+**Status: IN DEVELOPMENT on the branch `multiplayer`; nothing of it is on `main`.** Binding design:
 `docs/dev/design-competitive-multiplayer.md`; implementation plan: `docs/dev/plans/multiplayer/`.
-No implementation starts before the owner says so (see "Current focus"). Planned to ship as
-version 1.1.0.
+Planned to ship as version 1.1.0, which holds multiplayer only.
 
 Up to four players race each other, each in their own save and at their own pace, exchanging
 their public state through a shared folder. Nobody needs to be online at the same time.
@@ -684,15 +687,15 @@ v1.0.0 - v1.0.5: public releases (CKAN)
     │  map lines by section, smaller saves; single-player finishing work
     │
     ▼
-Phase 15: Multiplayer - the Space Race (design v3; version 1.1.0; after single player)
+Phase 15: Multiplayer - the Space Race (in development on its own branch; version 1.1.0)
     │  New game mode, four KSC sites, rivals as ghosts only, shared folder,
     │  milestone board with a points ladder
     │  (design: docs/dev/design-competitive-multiplayer.md)
     │
    ···
 Phase 16: Mod Compatibility (ongoing alongside every phase, not a step of the chain)
-       Visual and parts mods, StageRecovery, RealChute, Better Time Warp done;
-       launch-site, off-world construction and career mods not tried yet
+       Visual, parts, planet and launch-site mods, StageRecovery, Better Time Warp done;
+       off-world construction and career mods not tried yet
    ···
 Standalone Gloops Mod (if demand exists)
        Separate repo, content packs, standalone UI, custom meshes
@@ -710,33 +713,42 @@ differs. Per-mod contracts and status: [`docs/dev/mod-compatibility-notes.md`](d
 
 Done:
 
-- **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects), ReStock and
+- **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects; from 1.0.6 the
+  replayed engines draw the Waterfall plume itself), ReStock and
   ReStock+, Firefly reentry flames, B9PartSwitch subtypes, KSPCommunityFixes.
+- **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
+  docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
+  nothing.
 - **Stages** - a stage StageRecovery recovers ends recovered; a RealChute stage is seen under its
   chutes (unit tests only so far, one in-game check owed).
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns
   CommNet off, ghost CommNet stands down.
+- **Part packs and part looks** (1.0.6) - TweakScale sizes, RealChute canopies, Station Parts
+  Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital Science, Kerbal Planetary
+  Base Systems, the aircraft packs (Mk2 and Mk3 Expansion, OPT, Airplane Plus, Mark IV), the rocket
+  packs (Bluedog Design Bureau, Tantares, SpaceY, Tundra Exploration, Kerbal Reusability
+  Expansion), and the looks picked with B9PartSwitch, Firespitter or Interstellar Fuel Switch. Each part was compared with its ghost; no whole flight with them is recorded yet.
+- **Planets and launch sites** (1.0.6) - Outer Planets Mod, Kronometer's calendar, Kerbal Konstructs
+  launch sites, KSC Switcher.
 - **Career** - rewards a mod pays are kept once across a rewind.
+- **SCANsat** - scanners unfold on replays, and after a rewind each part of a map returns on the
+  date it was scanned (1.0.6). The shared part serves any mod that keeps its own progress.
+- **ResearchBodies** - after a rewind a found planet is hidden again until the date it was found,
+  replays find none, and the mod's money is counted once (1.0.6).
 - **Startup notices** - a failed Harmony patch or a wrong install folder is reported once.
-- **Test installs** - `modded-compat`, `modded-restock`, and `steam-mirror`, a copy of the
-  owner's own modded game.
+- **Test installs** - `modded-compat`, `modded-restock`, `modded-realchute`, `modded-parts`,
+  `modded-planets`, `modded-sites`, `modded-discovery`, `modded-planes`, `modded-rockets`, `modded-bluedog`, and `steam-mirror`, a copy of
+  the owner's own modded game.
 
-Next part mods: the owner's ranked list of popular part mods to support (2026-12-16, paused;
-TweakScale, the KAS check and RealChute canopies first, procedural parts last, KIS not supported
-because Parsek stays close to stock systems) is
-[`docs/dev/plans/part-mod-support-priority.md`](dev/plans/part-mod-support-priority.md).
+Later, no date: Extraplanetary Launchpads and Simple Construction, colony mods, other planet packs
+and star systems, Textures Unlimited, procedural parts, interstellar engines.
 
-Launch sites, bases and colonies: the owner's ranked list of launch-site, build-anywhere and
-colony mods to support (2026-12-16, nothing built; Kerbal Konstructs sites first, then KSC
-Switcher, then Extraplanetary Launchpads and Simple Construction, colonies after; a site on another
-world is a free supply route source like the KSC, a ship built at a base is its own flight with the
-base held as a claimed member, VesselMover not supported) is
-[`docs/dev/plans/launch-site-mod-support-priority.md`](dev/plans/launch-site-mod-support-priority.md).
+Not supported: KIS (Parsek stays close to stock systems), VesselMover, Kerbal Konstructs hangars.
 
-Planet packs, other star systems and interstellar engines: a ranked list kept for later analysis
-(2026-12-16, nothing built; add-on packs such as Outer Planets Mod and calendar mods first,
-interstellar engines that change an orbit on rails last) is
-[`docs/dev/plans/planet-mod-support-priority.md`](dev/plans/planet-mod-support-priority.md).
+The ranked lists with the reasons:
+[parts](dev/plans/part-mod-support-priority.md),
+[launch sites and colonies](dev/plans/launch-site-mod-support-priority.md),
+[planets](dev/plans/planet-mod-support-priority.md).
 
 Not tried yet:
 
@@ -784,7 +796,6 @@ Commit crash window closed (sidecar files flushed immediately). Remaining gap: s
 
 ### Additional part event coverage
 - Two-phase engine startup (spool-up animations on some engines)
-- Engine plate covers / interstage fairings (partially fixed — mesh cloned but positioning may be wrong)
 
 ### Ghost LOD follow-up
 Distance-based ghost LOD shipped in `0.8.1`, including the hidden-tier ghost unload/rebuild follow-up. Particle pooling for engine/RCS FX is not scheduled; the Phase 11.5 outcome there was observability/measurement only. Storage-side optimization is also now shipped, so the remaining Phase 11.5 follow-up is synthetic stress benchmarking/tuning.
@@ -792,14 +803,11 @@ Distance-based ghost LOD shipped in `0.8.1`, including the hidden-tier ghost unl
 ### ~~Kerbal reservation refactor (T44)~~ - done
 Shipped in 0.6.2: reserved kerbals keep their natural roster status and a Harmony patch handles the VAB/SPH crew dialog, which removed both workaround patches. In 0.10.5 the dialog shows reserved kerbals greyed out with the reason instead of hiding them.
 
-### Hyperbolic escape orbit line rendering (189b)
-Ghost escape orbits clip at finite distance (~12,000 km). Active vessels show full escape trajectory via PatchedConicSolver which ghosts don't have. Needs custom LineRenderer or orbit line extension.
-
 ---
 
 ## Out of Scope
 
-- **Racing modes or lap timing**
+- **Lap timing or vehicle races** (the Space Race of Phase 15 is a race to milestones, not a timed course)
 - **AI playback or autopilot**
 - **Real-time multiplayer synchronization** — Parsek's multiplayer model is async (Phase 15). No shared physics simulation, no lockstep networking.
 - **Taking control of recorded vessels mid-playback** — jumping into a live ghost while it is playing out creates unresolvable paradoxes (recording future events, reserved crew, applied resource deltas). The complexity is not worth the payoff. **Note:** the narrower "Rewind to Separation" feature (see above) does allow re-flying a sibling vessel from a past split event — that works because it rewinds UT to the split moment and replaces the sibling's BG-crash via append-only supersede, rather than hijacking an in-flight ghost.

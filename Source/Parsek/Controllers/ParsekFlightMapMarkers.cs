@@ -691,8 +691,15 @@ namespace Parsek
                     double headUT = GhostPlaybackLogic.ResolveTrackingStationSampleUT(
                         kvp.Key, recDiag.StartUT, recDiag.EndUT, currentUT,
                         flight.Engine.CurrentLoopUnits, out bool _);
+                    // The shifts the marker and the flight ghost take: without them the gap of a
+                    // loop with added or cut laps reads the knob's own turn.
                     if (TryComputeGhostWorldPosition(
-                            kvp.Key, committed, headUT, out Vector3 trajPos, out _))
+                            kvp.Key, committed, headUT, out Vector3 trajPos, out _,
+                            GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(
+                                kvp.Key, currentUT, headUT, flight.Engine.CurrentLoopUnits),
+                            GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                                kvp.Key, currentUT, headUT, committed,
+                                flight.Engine.CurrentLoopUnits, markerLoopTurnBackCache)))
                     {
                         Vector3 meshXform = state.ghost.transform.position;
                         double meshVsTraj = (meshXform - trajPos).magnitude;
@@ -941,7 +948,9 @@ namespace Parsek
             LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                 recordingIndex, liveUT, headUT, committed, units, turnBackCache);
             return resolver.TryResolve(
-                rec, recordingIndex, headUT, 0.0, ref cachedIndex, out placement, turnBack);
+                rec, recordingIndex, headUT,
+                GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, units),
+                ref cachedIndex, out placement, turnBack);
         }
 
         /// <summary>
@@ -956,8 +965,8 @@ namespace Parsek
             double ut,
             out Vector3 worldPos,
             out GhostMapPlacementResolver.PlacementRefusal refusal,
-            double bodyFixedShiftSeconds = 0.0,
-            LoopTurnBack turnBack = default(LoopTurnBack))
+            double bodyFixedShiftSeconds,
+            LoopTurnBack turnBack)
         {
             worldPos = Vector3.zero;
             Recording rec = committed != null && recordingIndex >= 0 && recordingIndex < committed.Count

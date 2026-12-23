@@ -153,11 +153,18 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void Dispatch_OutsideFlight_Defers()
+        public void Dispatch_AtTheSpaceCenter_Executes()
         {
             var r = TestCommandDispatcher.DecideDispatch(Cmd(), new DispatchState { Scene = TestCommandScene.SpaceCenter, GameLoaded = true, SettingsPresent = true });
+            Assert.Equal(DispatchDecision.Execute, r.Decision);
+        }
+
+        [Fact]
+        public void Dispatch_InASceneWithNoQuit_Defers()
+        {
+            var r = TestCommandDispatcher.DecideDispatch(Cmd(), new DispatchState { Scene = TestCommandScene.TrackingStation, GameLoaded = true, SettingsPresent = true });
             Assert.Equal(DispatchDecision.Defer, r.Decision);
-            Assert.Equal("not-in-flight", r.Reason);
+            Assert.Equal(TestCommandDispatcher.NotInRewindSceneReason, r.Reason);
         }
 
         [Fact]

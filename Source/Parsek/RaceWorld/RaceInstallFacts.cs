@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -14,7 +15,7 @@ namespace Parsek
         private const string RestockPlusFolder = "ReStockPlus";
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static RaceInstall Read(Game.Modes mode, GameParameters parameters)
+        internal static RaceInstall Read(Game.Modes mode, GameParameters parameters, GameCalendar calendar)
         {
             string root = KSPUtil.ApplicationRootPath, difference;
             RaceSites.CheckKerbinStock(out difference);
@@ -22,15 +23,33 @@ namespace Parsek
             {
                 UtcNow = DateTime.UtcNow,
                 GameMode = mode.ToString(),
-                Difficulty = ReadDifficulty(parameters.Flight, parameters.Difficulty, parameters.Career,
-                    parameters.CustomParams<GameParameters.AdvancedParams>(), parameters.CustomParams<CommNetParams>()),
+                Difficulty = ReadDifficulty(parameters),
                 PartSets = ReadPartSets(Path.Combine(root, "GameData")),
+                Calendar = calendar,
                 KerbinDifference = difference,
-                KerbinDays = GameSettings.KERBIN_TIME,
                 ParsekVersion = typeof(RaceInstallFacts).Assembly.GetName().Version.ToString(3),
                 ModList = ReadMods(),
                 SavesRootLength = Path.GetFullPath(Path.Combine(root, "saves")).Length,
             };
+        }
+
+        /// <summary>What the running game has now; the player may change its difficulty at any time.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static StandingGame ReadRunning()
+        {
+            GameParameters parameters = HighLogic.CurrentGame?.Parameters;
+            return new StandingGame
+            {
+                // Null in a headless host alone.
+                Mods = AssemblyLoader.loadedAssemblies == null ? null : ReadMods(),
+                Difficulty = parameters == null ? null : ReadDifficulty(parameters),
+            };
+        }
+
+        private static ConfigNode ReadDifficulty(GameParameters parameters)
+        {
+            return ReadDifficulty(parameters.Flight, parameters.Difficulty, parameters.Career,
+                parameters.CustomParams<GameParameters.AdvancedParams>(), parameters.CustomParams<CommNetParams>());
         }
 
         /// <summary>The <see cref="RaceDifficulty"/> keys from the five stock settings objects.</summary>
@@ -83,6 +102,31 @@ namespace Parsek
             return RaceDifficulty.Digest(ReadDifficulty(flight, stock, career, advanced, commNet)) == digest ? null : "digest";
         }
 
+        /// <summary>
+        /// Sets the nine progression settings (<see cref="RaceDifficultyHold"/>) that differ from
+        /// <paramref name="race"/> back to it, and returns those as <c>key:value</c>, the value they had.
+        /// </summary>
+        internal static List<string> SetProgressionBack(ConfigNode race, GameParameters.DifficultyParams stock,
+            GameParameters.CareerParams career, GameParameters.AdvancedParams advanced)
+        {
+            var changed = new List<string>();
+            SetBack(race, RaceDifficultyHold.DifficultyKeys, stock, changed);
+            SetBack(race, RaceDifficultyHold.CareerKeys, career, changed);
+            SetBack(race, RaceDifficultyHold.AdvancedKeys, advanced, changed);
+            return changed;
+        }
+
+        private static void SetBack(ConfigNode race, string[] keys, object settings, List<string> changed)
+        {
+            foreach (string key in keys)
+            {
+                object before = ReadMember(settings, key);
+                Apply(race, new[] { key }, settings);
+                if (!Equals(before, ReadMember(settings, key)))
+                    changed.Add(key + ":" + Convert.ToString(before, CultureInfo.InvariantCulture));
+            }
+        }
+
         private static string Apply(ConfigNode difficulty, string[] keys, object settings)
         {
             foreach (string key in keys)
@@ -101,7 +145,7 @@ namespace Parsek
         }
 
         // By name, as stock's own GameParameters.ParameterNode.Save reads them.
-        private static object ReadMember(object settings, string name)
+        internal static object ReadMember(object settings, string name)
         {
             FieldInfo field = settings.GetType().GetField(name);
             return field != null ? field.GetValue(settings) : settings.GetType().GetProperty(name)?.GetValue(settings, null);

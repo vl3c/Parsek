@@ -138,6 +138,12 @@ namespace Parsek.TestCommands
         /// body, or press Apply / Create Paused / Create and Activate / Cancel through its
         /// own press body (<see cref="TestCommandUiRouteTrim"/>). Single-phase.</summary>
         Trim = 24,
+
+        /// <summary><c>op=setup setupAct= [setupFrom=] [setupLabel=] [setupText=] [setupThen=]</c>:
+        /// open, read and drive the multiplayer setup pages, by the names and texts on them
+        /// (<see cref="TestCommandUiSetup"/>). The one op that also runs at the main menu, where no
+        /// game is loaded. Two-phase.</summary>
+        Setup = 25,
     }
 
     /// <summary>What one settle poll of a TWO-PHASE <c>UiAction</c> op concludes.</summary>
@@ -292,6 +298,7 @@ namespace Parsek.TestCommands
         internal const string MockOpToken = "mock";
         internal const string WarpOpToken = "warp";
         internal const string TrimOpToken = "trim";
+        internal const string SetupOpToken = "setup";
 
         /// <summary>The <c>recording=</c>-less spelling the payload and the log line echo
         /// for an ALL-recordings flip. A sentinel token rather than an empty value, the
@@ -321,6 +328,9 @@ namespace Parsek.TestCommands
         /// (the trim form) or <c>op=target mission=</c> (a drawn candidate's create
         /// form) and driven by <c>op=trim</c>.</summary>
         internal const string RouteTrimWindow = "routetrim";
+        /// <summary>The Space Race window (SpaceRaceWindowUI): in a running race only, so
+        /// <c>op=open</c> without one is refused <see cref="WindowRaceOnlyReason"/>.</summary>
+        internal const string SpaceRaceWindow = "spacerace";
         internal const string SettingsWindow = "settings";
         internal const string SpawnControlWindow = "spawncontrol";
         internal const string TestRunnerWindow = "testrunner";
@@ -355,6 +365,10 @@ namespace Parsek.TestCommands
         /// <summary>A known window the CURRENT scene does not draw (the two flight-only
         /// windows at the Space Center). REJECTED, and the message names the scene.</summary>
         internal const string WindowNotInSceneReason = "window-not-in-scene";
+
+        /// <summary><c>op=open</c> on the Space Race window while no race is running. REJECTED:
+        /// the window would close itself at its next draw.</summary>
+        internal const string WindowRaceOnlyReason = "window-race-only";
 
         /// <summary><c>op=tab</c> without a <c>tab=</c> arg.</summary>
         internal const string TabArgMissingReason = "tab-arg-missing";
@@ -608,7 +622,7 @@ namespace Parsek.TestCommands
         //
         // THE ONE DELIBERATE EXCLUSION, derived from a grep of every
         // ClickThruBlocker.GUILayoutWindow / GUILayout.Window host under Source/Parsek
-        // rather than from memory, so "twelve windows" is a claim about the whole program:
+        // rather than from memory, so the table is a claim about the whole program:
         //   - LogisticsWindowUI's round-trip LINK PICKER (UI/LogisticsWindowUI.cs, its own
         //     GUILayoutWindow drawn from DrawIfOpen) is a real window, and it IS in the
         //     Advanced -> Basic close set. It is excluded because it cannot be opened
@@ -685,6 +699,11 @@ namespace Parsek.TestCommands
             // the production openers, and driven through `op=trim`.
             NewSpec(RouteTrimWindow, true, true),
 
+            // SpaceRaceWindowUI, "Parsek - Space Race": the board of a multiplayer game, by
+            // milestone or by date. Its launcher stands between Kerbals and Settings, in a
+            // running race only.
+            NewSpec(SpaceRaceWindow, true, true, "milestones", "dates"),
+
             // SettingsWindowUI. NO tabs: its six sections all draw in one pass, and three
             // of them are hidden in Basic - so the Basic/Advanced pair of captures IS the
             // section coverage.
@@ -745,7 +764,7 @@ namespace Parsek.TestCommands
             DescribeOpToken, PointerOpToken, FindOpToken, ExpandOpToken, TargetOpToken,
             PickerOpToken, DialogOpToken, PlaybackOpToken, RaiseOpToken,
             DismissOpToken, RunOpToken, StateOpToken, SortOpToken, SelectOpToken,
-            EditOpToken, MockOpToken, WarpOpToken, TrimOpToken,
+            EditOpToken, MockOpToken, WarpOpToken, TrimOpToken, SetupOpToken,
         });
 
         /// <summary>A window's tab tokens, comma-joined, or the empty string when it has
@@ -791,6 +810,7 @@ namespace Parsek.TestCommands
                 case MockOpToken: op = UiActionOp.Mock; break;
                 case WarpOpToken: op = UiActionOp.Warp; break;
                 case TrimOpToken: op = UiActionOp.Trim; break;
+                case SetupOpToken: op = UiActionOp.Setup; break;
                 default:
                     rejectReason = OpArgInvalidReason;
                     return false;
@@ -827,6 +847,7 @@ namespace Parsek.TestCommands
                 case UiActionOp.Mock: return MockOpToken;
                 case UiActionOp.Warp: return WarpOpToken;
                 case UiActionOp.Trim: return TrimOpToken;
+                case UiActionOp.Setup: return SetupOpToken;
                 default: return string.Empty;
             }
         }
@@ -961,7 +982,8 @@ namespace Parsek.TestCommands
                || op == UiActionOp.Raise || op == UiActionOp.Dismiss
                || op == UiActionOp.Run || op == UiActionOp.State
                || op == UiActionOp.Sort || op == UiActionOp.Select
-               || op == UiActionOp.Edit || op == UiActionOp.Mock;
+               || op == UiActionOp.Edit || op == UiActionOp.Mock
+               || op == UiActionOp.Setup;
 
         /// <summary>
         /// Whether a SETTLED two-phase op's read-back must additionally be refused when the

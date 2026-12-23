@@ -983,6 +983,7 @@ namespace Parsek
                 }
             }
 
+            BackwardPointRepair.ResetForTesting();
             committedRecordings.Clear();
             committedTrees.Clear();
             InertRecordingTrees.ResetForTesting();

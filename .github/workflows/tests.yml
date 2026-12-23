@@ -33,8 +33,8 @@ concurrency:
 #   pin (scripts/ci_test_timings.py --budget);
 # - `harness` ("tests (harness N/3)") runs the stdlib-only harness Python
 #   suites in three shards by test class (scripts/ci_unittest_shard.py);
-# - `arch` ("tests (arch map)") runs the DLL-free architecture map and the
-#   refactor tools' suite;
+# - `arch` ("tests (arch map)") runs the DLL-free architecture map, the
+#   refactor tools' suite and the race content table generator's;
 # - the gate (`gate`, shown as "tests") passes only when every one of them
 #   passed, and it is the check branch protection requires.
 #
@@ -445,6 +445,11 @@ jobs:
       # proof every fold-proven move PR rests on. Synthetic IL only, no build.
       - name: Refactor tool tests
         run: python3 -m unittest discover -s scripts/refactor -q
+
+      # The race content table's generator (scripts/race/build_content_table.py): its
+      # refusals, and that every shipped table is byte for byte what its dumps give.
+      - name: Race content table tests
+        run: python3 -m unittest discover -s scripts/race -q
 
       # The CI helper scripts themselves: the runner pick and the harness
       # shard split (scripts/test_ci_scripts.py), under a second.

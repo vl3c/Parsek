@@ -1,0 +1,194 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Parsek
+{
+    /// <summary>One player as the Space Race window's header shows them.</summary>
+    internal sealed class RacePlayerBlock
+    {
+        internal string PlayerId;
+        /// <summary>As the player wrote it, not made safe to show (<see cref="RaceText.CleanName"/>).</summary>
+        internal string DisplayName;
+        /// <summary>-1 when nothing says it.</summary>
+        internal int Look;
+        internal RacePoints Points;
+        internal int Held;
+        /// <summary>How far the player's own game is; unknown before the first share.</summary>
+        internal RaceDate Frontier;
+        /// <summary>UTC by the player's own clock; null before the first share.</summary>
+        internal DateTime? SharedAt;
+        /// <summary>0 is the stock space center; -1 when nothing says it.</summary>
+        internal int SiteSlot = -1;
+        internal double SiteHeightMeters;
+        internal bool IsLocal;
+        /// <summary>The local player sees this rival's flights.</summary>
+        internal bool FlightsShown;
+        internal RaceDisclosure Disclosure = new RaceDisclosure();
+    }
+
+    /// <summary>One date of one player.</summary>
+    internal sealed class RaceDateView
+    {
+        /// <summary>A place in <see cref="SpaceRaceView.Players"/>.</summary>
+        internal int Player;
+        internal BoardRow Row;
+        internal BoardEntry Entry;
+        internal RaceDate When;
+        /// <summary>This is the date that holds the first.</summary>
+        internal bool Holds;
+        /// <summary>The shared flight the date names; null when the player lists none by that id.</summary>
+        internal StandingRecording Flight;
+        /// <summary>The day it starts; unknown without <see cref="Flight"/>.</summary>
+        internal RaceDate FlightDay;
+    }
+
+    /// <summary>What one player has in one row.</summary>
+    internal sealed class RaceCellView
+    {
+        /// <summary>The date that counts, else the earliest; null when the player has none.</summary>
+        internal RaceDateView Date;
+        /// <summary>Another player's date in the row is on the same day, so the day alone does not say who was first.</summary>
+        internal bool ShowTimeOfDay;
+        /// <summary>The player's other dates, earliest first.</summary>
+        internal readonly List<RaceDate> Others = new List<RaceDate>();
+    }
+
+    /// <summary>One line of the milestone table: a body's heading, or a first under it.</summary>
+    internal sealed class RaceLineView
+    {
+        /// <summary>The body it is listed under; a first of no body goes with the home world's.</summary>
+        internal string World;
+        /// <summary>Null for the heading.</summary>
+        internal BoardRow Row;
+        /// <summary>One per player; null for the heading.</summary>
+        internal RaceCellView[] Cells;
+    }
+
+    /// <summary>
+    /// Everything the Space Race window draws (design 7.13), as numbers and codes: the words are
+    /// <c>SpaceRaceText</c>'s.
+    /// </summary>
+    internal sealed class SpaceRaceView
+    {
+        internal GameCalendar Calendar;
+        internal readonly List<RacePlayerBlock> Players = new List<RacePlayerBlock>();
+        /// <summary>In ladder order, which lists a body's firsts together.</summary>
+        internal readonly List<RaceLineView> Lines = new List<RaceLineView>();
+        /// <summary>Every date of every player, earliest first.</summary>
+        internal readonly List<RaceDateView> Dates = new List<RaceDateView>();
+        /// <summary>The firsts nobody holds.</summary>
+        internal int OpenFirsts;
+    }
+
+    internal static class RaceBoardPresentation
+    {
+        /// <param name="race">The race of <paramref name="board"/>.</param>
+        /// <param name="isShown">Whether the local player sees a rival's flights, by player id.</param>
+        internal static SpaceRaceView Build(RaceBoard board, RaceManifest race, string ownPlayerId, Func<string, bool> isShown)
+        {
+            var view = new SpaceRaceView();
+            RaceCalendar.TryRead(race.Calendar, out view.Calendar);
+            IReadOnlyList<SiteRow> sites = SiteTable.Get(race.SiteTableId);
+            for (int player = 0; player < board.Players.Count; player++)
+                view.Players.Add(BlockOf(board, player, sites, race, view.Calendar, ownPlayerId, isShown));
+            var flights = new Dictionary<string, StandingRecording>[board.Players.Count];
+            for (int player = 0; player < flights.Length; player++)
+            {
+                flights[player] = new Dictionary<string, StandingRecording>(StringComparer.Ordinal);
+                foreach (StandingRecording rec in board.Players[player].Applied?.Recordings ?? new List<StandingRecording>())
+                    flights[player][rec.Id] = rec;
+            }
+            // Every ladder begins at the home world.
+            string world = Array.ConvertAll(board.Rows, r => RaceLadder.BodyOf(r.LadderRow.Id)).FirstOrDefault(b => b != null);
+            foreach (BoardRow row in board.Rows)
+            {
+                world = RaceLadder.BodyOf(row.LadderRow.Id) ?? world;
+                if (view.Lines.Count == 0 || view.Lines[view.Lines.Count - 1].World != world)
+                    view.Lines.Add(new RaceLineView { World = world });
+                view.Lines.Add(new RaceLineView { World = world, Row = row, Cells = CellsOf(row, view, flights) });
+                if (row.Holders.Count == 0)
+                    view.OpenFirsts++;
+            }
+            SortByDate(view.Dates);
+            return view;
+        }
+
+        private static RacePlayerBlock BlockOf(RaceBoard board, int player, IReadOnlyList<SiteRow> sites,
+            RaceManifest race, GameCalendar calendar, string ownPlayerId, Func<string, bool> isShown)
+        {
+            RacePlayerRecord record = board.Players[player];
+            bool local = record.PlayerId == ownPlayerId;
+            var block = new RacePlayerBlock
+            {
+                PlayerId = record.PlayerId,
+                DisplayName = record.DisplayName,
+                Look = record.Look,
+                Points = board.Scores[player],
+                Held = board.HeldCounts[player],
+                IsLocal = local,
+                FlightsShown = local || isShown(record.PlayerId),
+                Disclosure = RaceDisclosure.Of(record.Applied, race),
+            };
+            if (record.Applied != null)
+            {
+                block.Frontier = RaceDate.Of(record.Applied.FrontierUT, calendar);
+                block.SharedAt = record.Applied.ExportedRealTime;
+            }
+            if (sites != null && record.SiteSlot >= 0 && record.SiteSlot < sites.Count)
+            {
+                block.SiteSlot = record.SiteSlot;
+                block.SiteHeightMeters = sites[record.SiteSlot].GroundHeightMeters;
+            }
+            return block;
+        }
+
+        private static RaceCellView[] CellsOf(BoardRow row, SpaceRaceView view,
+            Dictionary<string, StandingRecording>[] flights)
+        {
+            var cells = new RaceCellView[row.Cells.Length];
+            for (int player = 0; player < row.Cells.Length; player++)
+            {
+                BoardCell cell = row.Cells[player];
+                RaceCellView cellView = cells[player] = new RaceCellView();
+                foreach (BoardEntry entry in cell.Entries)
+                {
+                    var date = new RaceDateView
+                    {
+                        Player = player,
+                        Row = row,
+                        Entry = entry,
+                        When = RaceDate.Of(entry.Claim.UT, view.Calendar),
+                        Holds = entry == cell.Counting && row.Holders.Contains(player),
+                    };
+                    if (entry.Claim.RecordingId != null && flights[player].TryGetValue(entry.Claim.RecordingId, out date.Flight))
+                        date.FlightDay = RaceDate.Of(date.Flight.StartUT, view.Calendar);
+                    view.Dates.Add(date);
+                    if (entry == (cell.Counting ?? cell.Entries[0]))
+                        cellView.Date = date;
+                    else
+                        cellView.Others.Add(date.When);
+                }
+            }
+            foreach (RaceCellView cell in cells)
+                cell.ShowTimeOfDay = cell.Date != null && cell.Date.When.IsKnown && Array.Exists(cells,
+                    other => other != cell && other.Date != null && other.Date.When.Day == cell.Date.When.Day);
+            return cells;
+        }
+
+        /// <summary>One order on every PC: by the date, then in the players' order, then in the ladder's.</summary>
+        private static void SortByDate(List<RaceDateView> dates)
+        {
+            var place = new Dictionary<RaceDateView, int>();
+            for (int i = 0; i < dates.Count; i++)
+                place[dates[i]] = i;
+            dates.Sort((a, b) =>
+            {
+                int order = a.Entry.Claim.UT.CompareTo(b.Entry.Claim.UT);
+                if (order == 0)
+                    order = a.Player.CompareTo(b.Player);
+                return order != 0 ? order : place[a].CompareTo(place[b]);
+            });
+        }
+    }
+}

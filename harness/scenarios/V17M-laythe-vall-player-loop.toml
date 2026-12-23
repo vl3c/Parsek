@@ -671,6 +671,11 @@ steps = [
   # CYCLE-2 ARRIVAL BRACKET, the same -180 / -60 / +140 offsets about the predicted
   # cycle-2 seam L1 + 75,439.623 = 29,104,390.398.
   { cmd = "TimeJump", args = { ut = "29104210" }, expect = "OK", budget = 300 },
+  # That jump ends the first watch's 3 s hold: the watch follows the relaunched copy, now far away,
+  # into a far watch (todo WATCH-HOLD-END-MISSES-RELAUNCHED-COPY), which refuses the next TimeJump.
+  # 3 s at 1x let it take over in full, then it is ended; the watch below is a fresh request.
+  { cmd = "WarpToUT", args = { ut = "29104213", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump", args = { ut = "29104330" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "29104530" }, expect = "OK", budget = 300 },
   # The same +140 dwell block for cycle 2 - the instance-21 = instance-1 + span
@@ -803,6 +808,8 @@ count = { min = 1, max = 1 }
 #       moon period is not obviously safe from it either. Pin presence; read the
 #       value.
 required  = [
+  # The hold at the first watch's end hands over to the relaunched copy.
+  "enterwatchmode complete: index=0[\\s\\S]*?Overlap: hold ended, now following cycle=1\\b[\\s\\S]*?farwatch stop requested state=",
   "missionconfig applied:",
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",

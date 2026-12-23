@@ -417,16 +417,7 @@ namespace Parsek
                 if (!string.IsNullOrEmpty(kv.Key)) ids.Add(kv.Key);
                 if (!string.IsNullOrEmpty(kv.Value?.RecordingId)) ids.Add(kv.Value.RecordingId);
             }
-            int count = 0;
-            for (int i = 0; i < events.Count; i++)
-            {
-                GameStateEvent e = events[i];
-                if (e.eventType == GameStateEventType.ScienceLabCredited
-                    && !string.IsNullOrEmpty(e.recordingId)
-                    && ids.Contains(e.recordingId))
-                    count++;
-            }
-            return count;
+            return GameStateStore.CountLabPayouts(events, ids, double.NaN);
         }
 
         /// <summary>

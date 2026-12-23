@@ -1,3 +1,4 @@
+using System;
 using Object = UnityEngine.Object;
 
 namespace Parsek.TestCommands
@@ -35,18 +36,32 @@ namespace Parsek.TestCommands
             LeaveForNewGame(pending, HighLogic.SaveFolder);
         }
 
+        private static Func<string, bool> AnswerUnscored(bool playUnscored)
+        {
+            return text =>
+            {
+                RaceContentCheck.LogChoice(playUnscored, ParsekRaceContentGate.SourceSeam);
+                return playUnscored;
+            };
+        }
+
         private static NewGamePending PrepareRaceCreate(ParsedCommand cmd, out string reject)
         {
             RaceCreateRequest request;
             NewGameMode mode;
             NewGamePreset preset;
             RaceCreatePlan prepared;
-            if (!TestCommandRaceSetup.TryParse(key => ArgOrNull(cmd, key), out request, out mode, out preset, out reject))
+            bool playUnscored;
+            if (!TestCommandRaceSetup.TryParse(key => ArgOrNull(cmd, key), out request, out mode, out preset, out playUnscored, out reject))
                 return null;
+            // Every race the harness makes is a test game: its flights score although a tool flew them.
+            request.TestGame = true;
             Game.Modes stockMode = ToStockMode(mode);
             GameParameters.Preset stockPreset = ToStockPreset(preset);
-            if (!ParsekRaceSetup.TryPrepare(request, stockMode,
-                    GameParameters.GetDefaultParameters(stockMode, stockPreset), out prepared, out _, out reject))
+            GameParameters parameters = GameParameters.GetDefaultParameters(stockMode, stockPreset);
+            Func<string, bool> confirm = AnswerUnscored(playUnscored);
+            if (!ParsekRaceSetup.TryPrepare(request, stockMode, parameters, out prepared, out _, out reject)
+                || !ParsekRaceSetup.CheckContent(prepared, parameters, confirm, out reject))
                 return null;
             return new NewGamePending
             {
@@ -58,7 +73,7 @@ namespace Parsek.TestCommands
                 {
                     RaceCreatePlan created;
                     bool ok = ParsekRaceSetup.Create(request, stockMode,
-                        GameParameters.GetDefaultParameters(stockMode, stockPreset), flagUrl, out created, out reason);
+                        GameParameters.GetDefaultParameters(stockMode, stockPreset), flagUrl, confirm, out created, out reason);
                     plan = created;
                     return ok;
                 },
@@ -70,8 +85,11 @@ namespace Parsek.TestCommands
         {
             RaceJoinRequest request;
             RaceJoinPlan prepared;
-            if (!TestCommandRaceSetup.TryParseJoin(key => ArgOrNull(cmd, key), out request, out reject)
-                || !ParsekRaceSetup.TryPrepareJoin(request, out prepared, out reject))
+            bool playUnscored;
+            if (!TestCommandRaceSetup.TryParseJoin(key => ArgOrNull(cmd, key), out request, out playUnscored, out reject))
+                return null;
+            Func<string, bool> confirm = AnswerUnscored(playUnscored);
+            if (!ParsekRaceSetup.TryPrepareJoin(request, confirm, out prepared, out reject))
                 return null;
             return new NewGamePending
             {
@@ -82,7 +100,7 @@ namespace Parsek.TestCommands
                 Race = (string flagUrl, out RaceSavePlan plan, out string reason) =>
                 {
                     RaceJoinPlan joined;
-                    bool ok = ParsekRaceSetup.Join(request, flagUrl, out joined, out reason);
+                    bool ok = ParsekRaceSetup.Join(request, flagUrl, confirm, out joined, out reason);
                     plan = joined;
                     return ok;
                 },

@@ -212,7 +212,8 @@ namespace Parsek
                             out heatInfo, out lightInfo, out fairingInfo,
                             out partRcsInfos, out partRoboticInfos, out partSynthesizedMotionInfos,
                             out partColorChangerInfos, out compoundPartInfo, out appliedSkin,
-                            build.raiseLightVisualOnly, build.raiseRcsVisualOnly);
+                            build.raiseLightVisualOnly, build.raiseRcsVisualOnly,
+                            waterfallPlumeSets: build.waterfallPlumeSets);
                         if (partVisualAdded)
                             build.visualCount++;
                         else
@@ -286,7 +287,8 @@ namespace Parsek
                                 out bool cargoRevClampPercent);
                             SnapshotPartBaseline baseline = TryParseSnapshotPartBaseline(
                                 partNode, cargoClosedPosition, cargoDeployModuleIndex,
-                                cargoAllowDeployLimit, cargoRevClampPercent);
+                                cargoAllowDeployLimit, cargoRevClampPercent,
+                                ModPartModulePoll.PosesInStockPlace(ap.partPrefab));
                             if (baseline != null)
                                 build.snapshotBaselines[persistentId] = baseline;
                         }
@@ -393,6 +395,7 @@ namespace Parsek
                 colorChangerInfos = build.colorChangerInfos.Count > 0 ? build.colorChangerInfos : null,
                 compoundPartInfos = build.compoundPartInfos.Count > 0 ? build.compoundPartInfos : null,
                 audioInfos = build.audioInfos.Count > 0 ? build.audioInfos : null,
+                waterfallPlumes = GhostWaterfallPlumes.From(build.waterfallPlumeSets),
                 snapshotBaselines =
                     build.snapshotBaselines.Count > 0 ? build.snapshotBaselines : null,
                 servoFollowerPlan = ResolveServoFollowerPlan(build, rec),
@@ -1103,7 +1106,7 @@ namespace Parsek
             out List<ColorChangerGhostInfo> colorChangerInfos, out CompoundPartGhostInfo compoundPartInfo,
             out GhostAppliedSkin appliedSkin,
             bool raiseLightVisualOnly, bool raiseRcsVisualOnly,
-            bool meshesAndJettisonOnly = false)
+            bool meshesAndJettisonOnly = false, List<WaterfallPlumeSet> waterfallPlumeSets = null)
         {
             meshCount = 0;
             appliedSkin = null;
@@ -1287,8 +1290,11 @@ namespace Parsek
             // cloned transforms it moves, turns and scales.
             List<B9ModuleSelection> b9Selections = ResolveB9Subtypes(
                 partConfig, partNode, modelRoot, partName, persistentId, out HashSet<string> b9HiddenNames);
+            AdjustableFairingPlan fairingPlan = GhostAdjustableFairing.Resolve(partConfig, partNode, b9Selections);
             if (b9HiddenNames != null)
             {
+                // The fairing's pieces are switched off as modelled and copied into its walls below.
+                if (fairingPlan != null) b9HiddenNames.ExceptWith(fairingPlan.PieceNames());
                 if (damagedFilterNames != null)
                     b9HiddenNames.UnionWith(damagedFilterNames);
                 damagedFilterNames = b9HiddenNames;
@@ -1368,6 +1374,7 @@ namespace Parsek
 
             ApplyB9TransformModifiers(b9Selections, modelRoot, cloneMap, partName, persistentId);
             ApplyB9MaterialRules(b9Selections, modelRoot, cloneMap, partName, persistentId);
+            ApplyMeshSwitches(partConfig, partNode, modelRoot, cloneMap, partName, persistentId);
 
             LogPartCloneSummary(meshCount, skinnedCloned, partName, persistentId,
                 nullMeshSkipped, damagedSkipped, depthMaskSkipped);
@@ -1392,9 +1399,16 @@ namespace Parsek
                 }
             }
 
+            // A kerbal's backpack, jetpack and parachute pack, from his inventory.
+            AddEvaPackModels(prefab, partNode, partName, persistentId, modelRoot, partRoot.transform,
+                cloneMap, dressing, ref meshCount, ref added);
+
             // Flag decals: stock paints the vessel's flag on its flight start, which a prefab
             // never runs, so the cloned flag quad would keep the model's black placeholder.
-            ApplyFlagDecals(partConfig, partNode, modelRoot, cloneMap, partName, persistentId);
+            // Stock looks each quad up under "model" (Part.FindModelTransform), where a kerbal's
+            // packs hang, and only then under "model01", his body (FlagDecal.UpdateFlagTexture).
+            ApplyFlagDecals(partConfig, partNode, prefab.transform.Find("model"), modelRoot,
+                cloneMap, partName, persistentId);
 
             // Fix up compound part visuals (fuel lines, struts) — CModuleLinkedMesh
             // normally stretches the line mesh at runtime; ghosts need manual fixup.
@@ -1420,6 +1434,8 @@ namespace Parsek
             // Detect jettison parts (shrouds/fairings) via cloneMap.
             jettisonInfo = ResolveJettisonTransforms(
                 prefab, cloneMap, persistentId, partName, partNode);
+            BuildAdjustableFairing(fairingPlan, modelRoot, modelNode.transform, cloneMap,
+                persistentId, partName, ref jettisonInfo);
 
             // Engine plates show only the selected mount pattern.
             ApplyDynamicNodeMeshVisibility(
@@ -1454,18 +1470,27 @@ namespace Parsek
             // A carried-shroud donor build (BuildInheritedCarriedShrouds) needs only the
             // meshes and the jettison transforms; no FX, animation or module infos.
             if (meshesAndJettisonOnly)
+            {
+                SwitchOffPartRim(partRoot, prefab, partName, jettisonInfo?.carriedTransforms);
                 return added;
+            }
+
+            // The Waterfall plumes first: a module that has one needs no particle stand-in below.
+            TryBuildWaterfallPlumes(prefab, modelRoot, modelNode.transform, cloneMap, selectedVariantGameObjects,
+                b9Selections, b9HiddenNames, persistentId, partName, partSize, waterfallPlumeSets,
+                out HashSet<int> plumeEngineModules, out HashSet<int> plumeRcsModules);
 
             // Detect engine parts and clone FX particle systems
             // selectedVariantGameObjects is null when no variant rules exist or when
             // the base-implicit variant is selected (prefab defaults, no geometry toggling).
             engineInfos = EngineFxBuilder.TryBuildEngineFX(prefab, persistentId, partName, modelRoot,
-                modelNode.transform, cloneMap, selectedVariantGameObjects, partSize);
+                modelNode.transform, cloneMap, selectedVariantGameObjects, partSize, plumeEngineModules);
             GhostFxFingerprint.LogEngineInfos(partName, engineInfos);
 
             // Detect RCS parts and clone FX particle systems
             rcsInfos = TryBuildRcsFX(prefab, persistentId, partName, modelRoot,
-                modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize);
+                modelNode.transform, cloneMap, raiseRcsVisualOnly, selectedVariantGameObjects, partSize,
+                plumeRcsModules);
             GhostFxFingerprint.LogRcsInfos(partName, rcsInfos);
 
             string ladderAnimName;
@@ -1478,9 +1503,13 @@ namespace Parsek
             string standaloneAnimateGenericAnimName;
             bool hasStandaloneAnimateGenericDeploy = TryGetStandaloneAnimateGenericDeployAnimation(
                 prefab, out standaloneAnimateGenericAnimName);
-            // The recorder writes no event for it where a mod's own deploy module poses the part.
+            // The recorder writes no event for it where a mod's own deploy module plays its clip.
             if (hasStandaloneAnimateGenericDeploy && ModPartModulePoll.OwnsFamily(prefab, ModPartStateFamily.Deploy))
-                hasStandaloneAnimateGenericDeploy = false;
+            {
+                DeployClipModule own = CollectSeveralDeployModules(prefab)?.Find(d => d.row == null) ?? default;
+                standaloneAnimateGenericAnimName = own.animationName;
+                hasStandaloneAnimateGenericDeploy = own.animationName != null;
+            }
             string animateHeatAnimName;
             bool hasAnimateHeat = TryGetAnimateHeatAnimation(
                 prefab, out animateHeatAnimName);
@@ -1532,10 +1561,14 @@ namespace Parsek
             bool hasModPartModules = HasModPartVisualModule(prefab);
             if (needsFullHierarchy || hasModPartModules)
                 EnsureFullModelHierarchy(modelRoot, modelNode.transform, cloneMap, partName);
+            // Before everything that looks for the propeller's blades.
+            if (hasModPartModules)
+                BuildTweakedPropeller(PropellerTweakPlan.Resolve(prefab.partInfo?.partConfig, partNode),
+                    modelRoot, cloneMap, persistentId, partName);
 
             if (hasRoboticModules)
                 roboticInfos = TryBuildRoboticInfos(
-                    prefab, persistentId, partName, modelRoot, modelNode.transform, cloneMap, partSize.Factor);
+                    prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap, partSize.Factor);
 
             // S3: discovered right after the robotic family and against the SAME resolved
             // hierarchy — needsFullHierarchy above already covers control surfaces and deployable
@@ -1557,6 +1590,7 @@ namespace Parsek
                 BuildModPartSpins(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform,
                     cloneMap, deployableInfo, ref synthesizedMotionInfos);
                 PoseAdjustableLegs(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
+                AddGearSwivels(prefab, partNode, deployableInfo, modelRoot, cloneMap, persistentId, partName);
                 heatInfo = TryBuildModPartGlow(prefab, modelNode.transform, partName, persistentId);
             }
 
@@ -1613,6 +1647,9 @@ namespace Parsek
                 BuildModPartClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, deployableInfo, heatInfo, lightInfo, colorChangerInfos, ref synthesizedMotionInfos);
             if (hasModPartModules)
+                PoseFillClips(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId, partName,
+                    heatInfo, lightInfo, colorChangerInfos);
+            if (hasModPartModules)
                 BuildAttachedMeshes(prefab, partNode, modelRoot, modelNode.transform, cloneMap, persistentId,
                     partName, ref synthesizedMotionInfos);
 
@@ -1654,6 +1691,8 @@ namespace Parsek
                 return false;
             }
 
+            // After the last material was put on.
+            SwitchOffPartRim(partRoot, prefab, partName, jettisonInfo?.carriedTransforms);
             return true;
         }
 

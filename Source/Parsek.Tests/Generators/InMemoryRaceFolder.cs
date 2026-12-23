@@ -109,6 +109,20 @@ namespace Parsek.Tests.Generators
             return reason == null;
         }
 
+        /// <summary>The path itself: no file of this folder is on a disk.</summary>
+        public string PathOf(string relativePath)
+        {
+            return RacePathRules.CheckRelative(relativePath) ? relativePath : null;
+        }
+
+        /// <summary>Every path a repair was asked for, each with the number of reads before it.</summary>
+        internal readonly List<string> Repairs = new List<string>();
+
+        public void RepairReplace(string relativePath)
+        {
+            Repairs.Add(relativePath + "@" + Reads.Count);
+        }
+
         public bool Exists(string relativePath)
         {
             return RacePathRules.CheckRelative(relativePath) && Files.ContainsKey(relativePath);

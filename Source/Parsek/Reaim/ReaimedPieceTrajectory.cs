@@ -3,7 +3,8 @@ using System.Collections.Generic;
 namespace Parsek.Reaim
 {
     // Per-window IPlaybackTrajectory adapter for a LATER PIECE of a turned arrival's vessel line (W1
-    // step D, todo REAIM-LATER-PIECE-TURN; OrbitArrivalTurn.TurnPieceSurface). Unlike the transfer
+    // step D, todo REAIM-LATER-PIECE-TURN; OrbitArrivalTurn.TurnPieceSurface) or a LAUNCH PIECE of a
+    // turned departure (OrbitDepartureTurn.Pieces.cs), whose turned body is the launch planet. Unlike the transfer
     // member's ReaimedTrajectory, a piece keeps its own shape: Points and TrackSections are DELEGATED
     // (the piece's recorded body-fixed data is still the path it flies) unless the window's body-fixed
     // turn is non-zero, in which case the turned copies are handed out; only the inertial data is
@@ -18,30 +19,30 @@ namespace Parsek.Reaim
         private readonly List<TrackSection> sectionsOverride; // null => delegated
         private readonly List<TrajectoryPoint> pointsOverride;  // null => delegated
         private readonly double turnDeg;
-        private readonly string targetBody;
+        private readonly string turnedBody;
 
         internal ReaimedPieceTrajectory(IPlaybackTrajectory inner, OrbitArrivalTurn.TurnedPieceSurface surface,
-            double turnDeg, string targetBody)
+            double turnDeg, string turnedBody)
         {
             this.inner = inner;
             segments = surface.Segments ?? (inner != null ? inner.OrbitSegments : new List<OrbitSegment>());
             sectionsOverride = surface.Sections;
             pointsOverride = surface.Points;
             this.turnDeg = turnDeg;
-            this.targetBody = targetBody;
+            this.turnedBody = turnedBody;
         }
 
         /// <summary>The recorded piece this window wraps.</summary>
         internal IPlaybackTrajectory Inner => inner;
 
-        /// <summary>The transfer's psi this window turned the piece's inertial data by.</summary>
+        /// <summary>The transfer window's angle this window turned the piece's inertial data by.</summary>
         internal double TurnDeg => turnDeg;
 
         /// <summary>The body whose conics <paramref name="traj"/> hands out already turned with the
-        /// arrival (orbit segments and section checkpoints alike); null for every other
+        /// arrival or the departure (orbit segments and section checkpoints alike); null for every other
         /// trajectory. A drawer that would turn a conic with the planet leaves these as they are.</summary>
         internal static string TurnedConicBodyOf(IPlaybackTrajectory traj)
-            => (traj as ReaimedPieceTrajectory)?.targetBody;
+            => (traj as ReaimedPieceTrajectory)?.turnedBody;
 
         // === Turned surface ===
         public List<OrbitSegment> OrbitSegments => segments;
@@ -50,7 +51,7 @@ namespace Parsek.Reaim
         public List<TrackSection> TrackSections => sectionsOverride ?? inner.TrackSections;
         public double TerminalOrbitLAN => turnDeg == 0.0
             ? inner.TerminalOrbitLAN
-            : OrbitArrivalTurn.TurnTerminalLan(inner.TerminalOrbitLAN, inner.TerminalOrbitBody, targetBody, turnDeg);
+            : OrbitArrivalTurn.TurnTerminalLan(inner.TerminalOrbitLAN, inner.TerminalOrbitBody, turnedBody, turnDeg);
 
         // === Delegated (the piece replays at its recorded UTs on the unit's clock) ===
         public List<PartEvent> PartEvents => inner.PartEvents;

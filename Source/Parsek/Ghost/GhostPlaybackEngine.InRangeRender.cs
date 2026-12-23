@@ -630,7 +630,8 @@ namespace Parsek
             //
             // The sections are the wheel-spin ground-contact gate's only input; a null / empty
             // list holds the wheels still (see GhostPlaybackLogic.ResolveWheelGroundContact).
-            GhostPlaybackLogic.UpdateActiveRobotics(state, ut, traj?.TrackSections);
+            GhostPlaybackLogic.UpdateActiveRobotics(
+                state, ut, Reaim.ReaimedTrajectory.DrawnSourceAt(traj, ut)?.TrackSections);
 
             // S2: advance any deployable stow<->deploy clip in flight. Progress is a pure
             // function of the RECORDED event UT, so this call is idempotent within a frame and
@@ -665,6 +666,7 @@ namespace Parsek
             GhostPlaybackLogic.StopAllEngineFx(state);
             GhostPlaybackLogic.StopAllRcsFx(state);
             GhostPlaybackLogic.StopAllRcsEmissions(state);
+            GhostPlaybackLogic.HideWaterfallPlumes(state);
             GhostPlaybackLogic.ResetReentryFx(state, index);
             DriveLaunchDustToZero(state);
             GhostPlaybackLogic.MuteAllAudio(state);
@@ -701,10 +703,17 @@ namespace Parsek
             return state.partEventIndex;
         }
 
+        /// <summary>A frame of the reduced tier that runs the part events after all, because one that
+        /// changes which parts are drawn is due. Never on a retired ghost, which is hidden.</summary>
+        internal static bool IsPartsChangeFrame(IPlaybackTrajectory traj, GhostPlaybackState state, double ut)
+            => traj != null && state != null && state.ghost != null && !state.anchorRetiredThisFrame
+                && GhostPlaybackLogic.IsPartsChangeDue(traj.PartEvents, state, ut);
+
         /// <summary>
         /// Applies per-frame visual events to a ghost: part events, flag events,
         /// reentry FX, and RCS emission state. Called after positioning.
-        /// When skipPartEvents is true, only reentry FX and RCS are applied.
+        /// When skipPartEvents is true, only reentry FX and RCS are applied, except on a frame
+        /// where a part leaves or joins the vessel (<see cref="IsPartsChangeFrame"/>).
         /// </summary>
         private void ApplyFrameVisuals(int index, IPlaybackTrajectory traj,
             GhostPlaybackState state, double ut, float warpRate,
@@ -721,10 +730,17 @@ namespace Parsek
             // entry this frame splashes first (stock fires the splash before its crash check).
             UpdateGhostSplash(index, traj, state, ut, suppressVisualFx, allowTransientEffects);
 
-            if (!skipPartEvents)
+            bool partsChange = skipPartEvents && IsPartsChangeFrame(traj, state, ut);
+            if (!skipPartEvents || partsChange)
             {
-                ApplyPartStateForFrame(index, traj, state, ut, allowTransientEffects);
+                int eventsBefore = state.partEventIndex;
+                ApplyPartStateForFrame(index, traj, state, ut, allowTransientEffects && !partsChange);
                 ApplyLoopUnitPartMask(index, state);
+                if (partsChange)
+                    ParsekLog.VerboseRateLimited("Zone", $"reduced-tier-parts-change-{index}",
+                        CultureInfo.InvariantCulture,
+                        $"Reduced tier: ghost #{index} \"{state.vesselName}\" caught up on its parts at ut={ut:F2} events={eventsBefore}->{state.partEventIndex}",
+                        5.0);
                 // Flag events are applied earlier in RenderInRangeGhost, before zone check (#249).
             }
 
@@ -814,6 +830,9 @@ namespace Parsek
 
             // A lit lamp's Waterfall beam is drawn by the air it shines through (none in vacuum).
             GhostPlaybackLogic.UpdateWaterfallLightFxAir(state);
+
+            // The engines' and thrusters' Waterfall plumes, from the powers the events above set.
+            GhostPlaybackLogic.UpdateWaterfallPlumes(state);
         }
 
         private static GhostRenderTrace.RenderSurface ResolveRenderSurface(

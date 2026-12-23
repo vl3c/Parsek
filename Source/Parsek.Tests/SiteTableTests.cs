@@ -39,17 +39,17 @@ namespace Parsek.Tests
             HomeSpaceCenter stock = HomeSpaceCenter.Stock;
             Assert.Equal(stock.PadLatitude, r.PadLatitude);
             Assert.Equal(stock.PadLongitude, r.PadLongitude);
-            Assert.Equal(stock.RunwayThresholdLatitude, r.RunwayThresholdLatitude);
-            Assert.Equal(stock.RunwayThresholdLongitude, r.RunwayThresholdLongitude);
+            Assert.Equal(stock.RunwayStartLatitude, r.RunwayStartLatitude);
+            Assert.Equal(stock.RunwayStartLongitude, r.RunwayStartLongitude);
             Assert.Equal(-74.64, r.CentreLongitude);
             Assert.Equal(66.0, r.GroundHeightMeters);
         }
 
-        /// <summary>The provisional rows (the spots spikes S4b and S5 flew); S1b replaces them.</summary>
+        /// <summary>The rows spike S1b's scan of 2026-12-23 settled.</summary>
         [Theory]
         [InlineData(1, 106.7, 135.0)]
         [InlineData(2, 18.8, 520.0)]
-        [InlineData(3, -162.3, 676.0)]
+        [InlineData(3, -166.56, 716.0)]
         public void OtherSites_AreTheStockLayoutTurnedAboutTheAxis(int slot, double centreLongitude, double height)
         {
             SiteRow s = Rows[0], r = Rows[slot];
@@ -57,13 +57,25 @@ namespace Parsek.Tests
             Assert.Equal(height, r.GroundHeightMeters);
             Assert.Equal(s.CentreLatitude, r.CentreLatitude);
             Assert.Equal(s.PadLatitude, r.PadLatitude);
-            Assert.Equal(s.RunwayThresholdLatitude, r.RunwayThresholdLatitude);
+            Assert.Equal(s.RunwayStartLatitude, r.RunwayStartLatitude);
             Assert.Equal(Strip(s).Latitude, Strip(r).Latitude);
             Assert.Equal(Strip(s).EndLatitude, Strip(r).EndLatitude);
             Assert.Equal(s.PadLongitude - s.CentreLongitude, r.PadLongitude - r.CentreLongitude, 9);
-            Assert.Equal(s.RunwayThresholdLongitude - s.CentreLongitude, r.RunwayThresholdLongitude - r.CentreLongitude, 9);
+            Assert.Equal(s.RunwayStartLongitude - s.CentreLongitude, r.RunwayStartLongitude - r.CentreLongitude, 9);
             Assert.Equal(Strip(s).Longitude - s.CentreLongitude, Strip(r).Longitude - r.CentreLongitude, 9);
             Assert.Equal(Strip(s).EndLongitude - s.CentreLongitude, Strip(r).EndLongitude - r.CentreLongitude, 9);
+        }
+
+        /// <summary>The stock KSC keeps stock's grass; the ground everywhere else is darker.</summary>
+        [Fact]
+        public void GrassTint_DarkensEverySiteButStocks()
+        {
+            foreach (SiteRow r in SiteTable.Get(RaceFormat.SiteTableKerbinEquator1))
+            {
+                Assert.Equal(r.Slot != 0, r.HasGrassTint);
+                foreach (float channel in new[] { r.GrassRed, r.GrassGreen, r.GrassBlue })
+                    Assert.InRange(channel, r.Slot == 0 ? 1f : 0.5f, r.Slot == 0 ? 1f : 0.8f);
+            }
         }
 
         [Fact]
@@ -71,10 +83,10 @@ namespace Parsek.Tests
         {
             var r = new SiteRow(3, 179.95, 0.0);
             Assert.Equal(-179.9675, r.PadLongitude, 9);
-            Assert.Equal(179.86, r.RunwayThresholdLongitude, 9);
+            Assert.Equal(179.865494, r.RunwayStartLongitude, 9);
             Assert.Equal(179.8505, Strip(r).Longitude, 9);
             Assert.Equal(-179.8874, Strip(r).EndLongitude, 9);
-            Assert.True(InAnArea(r, r.RunwayThresholdLatitude, 180.0));
+            Assert.True(InAnArea(r, r.RunwayStartLatitude, 180.0));
         }
 
         [Fact]
@@ -86,7 +98,7 @@ namespace Parsek.Tests
                 {
                     bool own = r == other;
                     Assert.Equal(own, InAnArea(r, other.PadLatitude, other.PadLongitude));
-                    Assert.Equal(own, InAnArea(r, other.RunwayThresholdLatitude, other.RunwayThresholdLongitude));
+                    Assert.Equal(own, InAnArea(r, other.RunwayStartLatitude, other.RunwayStartLongitude));
                     LaunchArea strip = Strip(other);
                     Assert.Equal(own, InAnArea(r, strip.Latitude, strip.Longitude));
                     Assert.Equal(own, InAnArea(r, strip.EndLatitude, strip.EndLongitude));

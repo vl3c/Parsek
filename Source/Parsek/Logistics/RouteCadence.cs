@@ -16,7 +16,7 @@ namespace Parsek.Logistics
         /// <summary>
         /// Parses a player-typed target dispatch interval and snaps it UP to the
         /// nearest whole multiple of <paramref name="span"/> (the route's natural run
-        /// duration, <see cref="Route.TransitDuration"/>). The text is read by
+        /// duration, <see cref="Route.RunSeconds"/>). The text is read by
         /// <see cref="TryParseDurationText"/>: the window's own game-time form
         /// ("4m 42s", "1y 3d 2h"), or one number with an optional trailing unit
         /// (<c>s</c>, <c>m</c>/<c>min</c>, <c>h</c>, <c>d</c>, <c>y</c>; a day and a year
@@ -46,7 +46,7 @@ namespace Parsek.Logistics
         /// </summary>
         /// <param name="text">The raw text typed into the Interval field.</param>
         /// <param name="span">The route's natural run duration in seconds
-        /// (<see cref="Route.TransitDuration"/>).</param>
+        /// (<see cref="Route.RunSeconds"/>).</param>
         /// <param name="multiplier">The snapped cadence multiplier on success; 0 on
         /// reject.</param>
         /// <returns><c>true</c> when the parse succeeded and a valid multiplier was
@@ -186,7 +186,7 @@ namespace Parsek.Logistics
 
         /// <summary>
         /// The derived dispatch interval for a v0 same-body route:
-        /// <c>N * TransitDuration</c> (the span). <paramref name="multiplier"/> is
+        /// <c>N * RunSeconds</c> (the run). <paramref name="multiplier"/> is
         /// clamped to the floor first. Returns <paramref name="transitDuration"/>
         /// (the <c>N == 1</c> floor) when the span is non-positive / non-finite so
         /// the caller never derives a zero / NaN interval.
@@ -226,7 +226,7 @@ namespace Parsek.Logistics
         /// <summary>
         /// Applies a new cadence multiplier to <paramref name="route"/>: clamps
         /// <c>N &gt;= 1</c>, sets <see cref="Route.CadenceMultiplier"/>, and
-        /// recomputes <see cref="Route.DispatchInterval"/> = <c>N * TransitDuration</c>
+        /// recomputes <see cref="Route.DispatchInterval"/> = <c>N * RunSeconds</c>
         /// so the two stay in lock-step (Phase 4's loop clock reads
         /// <see cref="Route.DispatchInterval"/> unchanged). No-op (logs + returns
         /// false) when <paramref name="route"/> is null or the new value equals the
@@ -248,6 +248,13 @@ namespace Parsek.Logistics
         /// with <c>DispatchInterval</c>; a re-aim unit's does not - the build
         /// discards the interval, so pre/post units index windows identically
         /// and the pre-mutation basis probe is safe).</para>
+        ///
+        /// <para><b>A station ladder is not rebased.</b> Its cursors count the launches of its
+        /// chain, which the interval only spaces, so they and the chain base stay: a run under way
+        /// keeps its launch and nothing delivered is owed again. The announced launch was spaced by
+        /// the old interval and is forgotten once the chain has a base, and the next build searches
+        /// for it from its own clock (<c>MissionRelaunchSchedule.LadderEarliest</c>). Starting the
+        /// chain over from the kept loop anchor would put launches in the past.</para>
         /// </summary>
         internal static bool ApplyMultiplier(Route route, int newMultiplier, double currentUT)
         {
@@ -280,6 +287,12 @@ namespace Parsek.Logistics
             {
                 GhostPlaybackLogic.LoopUnit? unitOpt =
                     RouteOrchestrator.ResolveLoopUnit(route, currentUT);
+                MissionRelaunchSchedule ladder = unitOpt?.RelaunchSchedule;
+                if (ladder != null && ladder.IsStationLadder)
+                {
+                    ApplyMultiplierToLadder(route, clamped, ladder, currentUT);
+                    return true;
+                }
                 if (unitOpt.HasValue
                     && RouteLoopClock.DeriveWindowBasis(unitOpt.Value) == RouteWindowBasis.ReaimWindows)
                 {
@@ -292,7 +305,7 @@ namespace Parsek.Logistics
             int oldN = route.CadenceMultiplier;
             double oldInterval = route.DispatchInterval;
             route.CadenceMultiplier = clamped;
-            route.DispatchInterval = DeriveDispatchInterval(clamped, route.TransitDuration);
+            route.DispatchInterval = DeriveDispatchInterval(clamped, route.RunSeconds);
 
             long prevObserved = route.LastObservedLoopCycleIndex;
             if (windowedRebase)
@@ -330,7 +343,7 @@ namespace Parsek.Logistics
                 ParsekLog.Info("Route",
                     $"RouteCadence: route {ShortId(route.Id)} cadence {oldN}x->{clamped}x " +
                     $"interval {FormatR(oldInterval)}->{FormatR(route.DispatchInterval)} " +
-                    $"span={FormatR(route.TransitDuration)} WINDOWED rebase (ReaimWindows): " +
+                    $"span={FormatR(route.RunSeconds)} WINDOWED rebase (ReaimWindows): " +
                     $"lastObservedLoopCycleIndex {prevObserved.ToString(System.Globalization.CultureInfo.InvariantCulture)}->" +
                     $"{route.LastObservedLoopCycleIndex.ToString(System.Globalization.CultureInfo.InvariantCulture)} " +
                     $"(current dock cycle; no duplicate delivery of the delivered window) " +
@@ -375,9 +388,32 @@ namespace Parsek.Logistics
             ParsekLog.Info("Route",
                 $"RouteCadence: route {ShortId(route.Id)} cadence {oldN}x->{clamped}x " +
                 $"interval {FormatR(oldInterval)}->{FormatR(route.DispatchInterval)} " +
-                $"span={FormatR(route.TransitDuration)} " +
+                $"span={FormatR(route.RunSeconds)} " +
                 $"lastObservedLoopCycleIndex {prevObserved.ToString(System.Globalization.CultureInfo.InvariantCulture)}->-1 (rebase)");
             return true;
+        }
+
+        // The chain is recorded first, so a launch since the last tick is in the base.
+        private static void ApplyMultiplierToLadder(
+            Route route, int multiplier, MissionRelaunchSchedule ladder, double currentUT)
+        {
+            var ic = System.Globalization.CultureInfo.InvariantCulture;
+            RouteOrchestrator.RecordLadderBase(route, ladder, currentUT);
+            int oldN = route.CadenceMultiplier;
+            double oldInterval = route.DispatchInterval;
+            route.CadenceMultiplier = multiplier;
+            route.DispatchInterval = DeriveDispatchInterval(multiplier, route.RunSeconds);
+            string announced = RouteLadderChain.Format(
+                route.LadderNextCycle, route.LadderNextRung, route.LadderNextLaps, route.LadderNextUT);
+            if (route.HasLadderBase)
+                route.ClearLadderNext();
+            ParsekLog.Info("Route",
+                $"RouteCadence: route {ShortId(route.Id)} cadence {oldN.ToString(ic)}x->{multiplier.ToString(ic)}x " +
+                $"interval {FormatR(oldInterval)}->{FormatR(route.DispatchInterval)} " +
+                $"span={FormatR(route.RunSeconds)} station ladder kept at ut={FormatR(currentUT)}: base " +
+                $"{RouteLadderChain.Format(route.LadderBaseCycle, route.LadderBaseRung, route.LadderBaseLaps, route.LadderBaseUT)} " +
+                $"lastObservedLoopCycleIndex={route.LastObservedLoopCycleIndex.ToString(ic)} " +
+                $"announced [{announced}] {(route.HasLadderNext ? "kept" : "searched again")}");
         }
 
         private static string ShortId(string id)

@@ -1051,6 +1051,13 @@ namespace Parsek.Tests
                     action.EndedVesselName = "Vessel " + rng.Next(0, 8).ToString(IC);
                     action.EndCause = rng.Next(0, 2) == 0 ? VesselEndCause.Destroyed : VesselEndCause.Deleted;
                     break;
+                // VesselDestroyed: the same, plus the lost ship's recording and launch.
+                case GameActionType.VesselDestroyed:
+                    action.RecoveredVesselName = "Vessel " + rng.Next(0, 8).ToString(IC);
+                    action.RecoveredVesselPid = (uint)rng.Next(1, 1000000);
+                    action.LostRecordingId = "rec-lost-" + rng.Next(0, 8).ToString(IC);
+                    action.LostVesselGuid = "0123456789abcdef0123456789abcdef";
+                    break;
                 // ResourceScanUnlocked: the scanned body (and biome, for a surface scan)
                 // is the row's whole payload.
                 // MilestoneKindAchieved: a milestone id and the kind are the row's whole payload.
@@ -1058,6 +1065,12 @@ namespace Parsek.Tests
                 case GameActionType.MilestoneRecordReached:
                     action.MilestoneId = rng.Next(0, 2) == 0 ? "RecordsDepth" : "RecordsSpeed";
                     action.MilestoneRecordReach = 0.5 + rng.Next(0, 4);
+                    break;
+                // ModProgress: the mod, the subject and an opaque payload.
+                case GameActionType.ModProgress:
+                    action.ModId = "SCANsat";
+                    action.ModSubject = rng.Next(0, 2) == 0 ? "Mun" : "Minmus";
+                    action.ModPayload = "p" + rng.Next(0, 100).ToString(IC);
                     break;
                 case GameActionType.MilestoneKindAchieved:
                     action.MilestoneId = rng.Next(0, 2) == 0 ? "Mun/Flyby" : "Kerbin/Orbit";

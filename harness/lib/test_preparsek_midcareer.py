@@ -163,9 +163,9 @@ SAMPLE_MCI3 = [
     _p("INFO", "UninstallGap", "took over contracts for %s at ut=951.64: observed=3 filed=0 duplicates=0 skipped=0" % _GAP_ID),
     _p("INFO", "UninstallGap", "took over tech for %s at ut=951.64: observed=3 filed=1 duplicates=0 skipped=0 "
        "ids=[engineering101]" % _GAP_ID),
-    _p("INFO", "UninstallGap", "took over facilities for %s at ut=951.64: observed=9 filed=1 duplicates=0 "
-       "skipped=0 ids=[SpaceCenter/TrackingStation->2]" % _GAP_ID),
-    _p("INFO", "UninstallGap", "takeover complete id=%s rows=3 resumeUT=951.64" % _GAP_ID),
+    _p("INFO", "UninstallGap", "took over facilities for %s at ut=951.64: observed=10 filed=2 duplicates=0 "
+       "skipped=0 ids=[SpaceCenter/TrackingStation->2, SpaceCenter/LaunchPad/Facility/Flag->repaired]" % _GAP_ID),
+    _p("INFO", "UninstallGap", "takeover complete id=%s rows=4 resumeUT=951.64" % _GAP_ID),
     _p("INFO", "KspStatePatcher", _TECH_GAP),
     _p("VERBOSE", "Timeline", _FOLD),
     _p("INFO", "WarpTime", _WARP_NO),
@@ -231,6 +231,8 @@ _RELOCK = _p("INFO", "KspStatePatcher", _TECH_OK.replace("madeUnavailable=0", "m
 _REMOVE = _p("INFO", "KspStatePatcher", _PATCH_OK.replace("removedStale=0", "removedStale=1"))
 _FACW = _p("VERBOSE", "KspStatePatcher", "PatchFacilities: 'SpaceCenter/LaunchPad' level 1 -> 0 "
            "(ledgerLevel=1, destroyed=False)")
+_DEMOLISH = _p("INFO", "KspStatePatcher", "PatchDestructionState: demolished "
+               "'SpaceCenter/LaunchPad/Facility/Flag' (ledger: destroyed at or before 951.6)")
 _GAP = _p("INFO", "UninstallGap", "Gap detected: saveUT=5 lastParsekSaveUT=1 gap=4.0s id=" + _GAP_ID)
 _FILES = _p("INFO", "Scenario", "OnLoad game state from files (no GAME_STATE node)")
 _ERR = _p("ERROR", "Scenario", "OnLoad: exception phase=ledger-load")
@@ -241,6 +243,7 @@ COMMON_FAILURES = {
     "PatchTechTree: available=[0-9]+, madeAvailable=[0-9]+, madeUnavailable=[1-9]": [_RELOCK],
     "PatchContracts: removedStale=[1-9]": [_REMOVE],
     "PatchFacilities: '[^']+' level [0-9]+ -> ": [_FACW],
+    "PatchDestructionState: demolished '": [_DEMOLISH],
     "Gap detected: ": [_GAP],
     "\\[Parsek\\]\\[ERROR\\]": [_ERR],
     "OnLoad game state from files \\(no GAME_STATE node\\)": [_FILES],
@@ -341,6 +344,8 @@ SOURCE_LITERALS = (
     ("GameActions/KspStatePatcher.Tech.cs", "$\"PatchTechTree: available={target.Count.ToString(IC)}, \""),
     ("GameActions/KspStatePatcher.Tech.cs", "$\"madeAvailable={madeAvailable.ToString(IC)}, \""),
     ("GameActions/KspStatePatcher.Tech.cs", "$\"madeUnavailable={madeUnavailable.ToString(IC)}, \""),
+    ("GameActions/FacilityStatePatcher.cs", "$\"PatchDestructionState: demolished '{db.id}'"),
+    ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "r.Type == GameActionType.FacilityRepair ? \"repaired\""),
     ("GameActions/KspStatePatcher.Contracts.cs", "$\"PatchContracts: removedStale={removedStale.ToString(IC)}, \""),
     ("GameActions/KspStatePatcher.Contracts.cs", "$\"ledgerActive={activeIds.Count.ToString(IC)}, \""),
     ("GameActions/FacilityStatePatcher.cs", "$\"PatchFacilities: '{facilityId}' level {currentLevel.ToString(IC)} -> \""),
@@ -376,9 +381,10 @@ SOURCE_LITERALS = (
     ("GameActions/UninstallGapTakeover.Select.cs", "\"observed={0} filed={1} duplicates={2} skipped={3}\""),
     ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "\"took over \" + category + \" for \" + gap.Id + \" at ut=\""),
     ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "\" ids=[\" + KspStatePatcher.ComposeBoundedIdentitySample(sample, 10) + \"]\""),
-    ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "r => r.FacilityId + \"->\" + r.ToLevel.ToString(CultureInfo.InvariantCulture)"),
+    ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", "r => r.FacilityId + \"->\""),
+    ("GameActions/LedgerOrchestrator.UninstallGapTakeover.cs", ": r.ToLevel.ToString(CultureInfo.InvariantCulture)));"),
     ("GameActions/StockFacilityLevels.cs", "result[p.Id] = p.RefLevelIndex + 1;"),
-    ("GameActions/StockFacilityLevels.cs", "result[p.Id] = LedgerLevelFromNormalized(norm);"),
+    ("GameActions/StockFacilityLevels.cs", "result[p.Id] = LedgerLevelFromNormalized(p.Id, norm);"),
     ("GameActions/StockFacilityLevels.cs", "probe.SavedLvl = proto.configNode.GetValue(\"lvl\");"),
     ("UI/TimelineWindowUI.cs", "\"Warp to time not pressed: button disabled (targetUT={0:F1} reason={1})\""),
     ("UI/TimelineWindowUI.cs", "WarpToTimeRefusalButtonDisabled = \"warp-button-disabled\""),
@@ -458,6 +464,22 @@ class MidCareerFixtureShapeTests(unittest.TestCase):
         self.assertEqual("951.64", self.builder.flightstate_ut(lines))
         self.assertAlmostEqual(600.0, float("951.64") - float(stamp), places=6)
         self.assertIn("\t\t\tid = engineering101", lines)
+
+    def test_the_gap_repaired_a_pad_building_the_ledger_has_destroyed(self):
+        row = ["GAME_ACTION", "{", "\tut = 351.5", "\ttype = 16",
+               "\tactionId = %s" % self.builder.GAP_BUILDING_ACTION_ID, "\tseq = 29", "\tcseq = 87",
+               "\tfacilityId = SpaceCenter/LaunchPad/Facility/Flag", "}"]
+        # The load reads the save's embedded ledger; the file is its twin.
+        for leaf, pad in ((os.path.join("Parsek", "GameState", "ledger.pgld"), ""),
+                          ("persistent.sfs", "\t" * 4)):
+            with self.subTest(file=leaf):
+                text = _read(os.path.join(SAVES, "mci-reinstall-gap", leaf))
+                self.assertEqual(1, text.count("\n" + "".join(pad + l + "\n" for l in row)))
+                self.assertEqual(1, text.count(self.builder.GAP_BUILDING_ACTION_ID))
+        lines = self._lines("mci-reinstall-gap")
+        node = self.builder.find_node(lines, self.builder.GAP_BUILDING,
+                                      *self.builder.scenario_node(lines, "ScenarioDestructibles"))
+        self.assertEqual("True", self.builder.get_value(lines, node, "intact"))
 
     def test_the_upgrade_save_has_no_stamp(self):
         lines = self._lines("mci-upgrade-career")

@@ -1379,6 +1379,8 @@ namespace Parsek
         {
             if (v == null || tree == null) return;
 
+            // A ship lost in the frame it docked still ends as the merged ship.
+            CompletePendingMemberDocks("vessel-will-destroy");
             uint pid = v.persistentId;
             if (!tree.BackgroundMap.ContainsKey(pid)) return;
             // The pieces that came off before the destruction keep their branch point.
@@ -1545,6 +1547,7 @@ namespace Parsek
         /// </summary>
         internal void Shutdown(double ut)
         {
+            CompletePendingMemberDocks("Shutdown");
             if (separationWindows.Count > 0)
             {
                 ParsekLog.Warn("BgRecorder",
@@ -1624,6 +1627,7 @@ namespace Parsek
             loadedStates.Clear();
             pendingInitialEnvironmentOverrides.Clear();
             pendingInitialTrajectoryPoints.Clear();
+            pendingMemberDocks.Clear();
             finalizationCaches.Clear();
 
             ParsekLog.Info("BgRecorder",

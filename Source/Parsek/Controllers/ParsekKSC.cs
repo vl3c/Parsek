@@ -94,6 +94,9 @@ namespace Parsek
             return objects;
         }
 
+        /// <summary>The live primary KSC ghosts by committed-list index (in-game tests only).</summary>
+        internal IReadOnlyDictionary<int, GhostPlaybackState> PrimaryGhostStatesForTesting => kscGhosts;
+
         /// <summary>
         /// Tears down every KSC ghost, primary and overlap, the way an inactive timeline
         /// does, so the next playback frame builds each one again from the current part
@@ -151,6 +154,9 @@ namespace Parsek
         // before its first loop instance is left out, so its first run plays as an ordinary
         // recording), and the per-recording loop just reads that.
         private GhostPlaybackLogic.LoopUnitSet currentLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
+
+        /// <summary>Whether a mission loop drives that recording's ghost (in-game tests only).</summary>
+        internal bool IsLoopUnitMemberForTesting(int index) => currentLoopUnits.IsMember(index);
         // Bumped whenever currentLoopUnits is replaced, so a loop part mask reaches built ghosts.
         private int loopPartMaskGeneration;
 
@@ -177,7 +183,8 @@ namespace Parsek
         private Dictionary<uint, GhostChain> passGhostChains;
         private bool passGhostChainsBuilt;
         private bool pauseMenuOpen;
-        private readonly CareerLedgerClockCursor kscLedgerClock = new CareerLedgerClockCursor("ksc");
+        private readonly CareerLedgerClockCursor kscLedgerClock = new CareerLedgerClockCursor(
+            "ksc", passesWithoutRecalculation: LedgerOrchestrator.ClockPassesRecalculatedRowsOnly);
         internal static Action<GhostPlaybackState> PauseGhostAudioAction = GhostPlaybackLogic.PauseAllAudio;
         internal static Action<GhostPlaybackState> UnpauseGhostAudioAction = GhostPlaybackLogic.UnpauseAllAudio;
         internal static Func<int> PauseExplosionOneShotAudioAction = GhostPlaybackLogic.PauseExplosionOneShotAudio;
@@ -382,6 +389,7 @@ namespace Parsek
             ui.DrawKerbalsWindowIfOpen(windowRect);
             ui.DrawLogisticsWindowIfOpen(windowRect);
             ui.DrawStructureWindowIfOpen(windowRect);
+            ui.DrawSpaceRaceWindowIfOpen(windowRect);
             ui.DrawSettingsWindowIfOpen(windowRect);
             ui.DrawTestRunnerWindowIfOpen(windowRect, this);
         }
@@ -561,12 +569,8 @@ namespace Parsek
                 // own tree is exempt (IsInReFlySessionTree). Orbital recordings whose extrapolated tail extends past the
                 // live UT would otherwise draw a duplicate ghost of the player's
                 // still-live vessel at the Space Center.
-                double kscActivationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
-                PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, kscActivationStartUT);
-                bool historicalNeverReplayed =
-                    !GhostPlaybackLogic.IsInReFlySessionTree(SessionSuppressionState.ActiveMarker, rec)
-                    && PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                        rec.RecordingId, currentUT, kscActivationStartUT);
+                bool historicalNeverReplayed = NotePlayheadAndResolveHistorical(
+                    rec, currentUT, SessionSuppressionState.ActiveMarker);
 
                 TimelineInactiveReason inactiveReason = TimelineInactiveReason.None;
                 if (!string.IsNullOrEmpty(rec.RecordingId)
@@ -1078,7 +1082,7 @@ namespace Parsek
                             $"cycle={cycleIndex} loop={rec.LoopPlayback} " +
                             $"terminal={rec.TerminalStateValue}");
                 }
-                else if (!state.ghost.activeSelf)
+                else if (!state.ghost.activeSelf && !IsPastKscCullDistance(state.ghost))
                 {
                     state.ghost.SetActive(true);
                     if (loggedReshow.Add(recIdx))
@@ -1319,7 +1323,7 @@ namespace Parsek
                 unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                 unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
+                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
 
             // Cycle-wrap / camera-handoff diagnostics: the first member to run this frame observes
             // the unit-wide transition and logs it once (rate-limited per unit owner).
@@ -1343,7 +1347,7 @@ namespace Parsek
             // (the flight engine's UpdateNonUniformFall). With the launch alignment engaged, or at high
             // warp, one copy, cut at the next relaunch; a fall that reaches its impact inside the wait
             // ends there.
-            bool keepFallCopies = decision != GhostPlaybackLogic.UnitMemberRenderDecision.SpanClockUnresolved
+            bool keepOverlapCopies = decision != GhostPlaybackLogic.UnitMemberRenderDecision.SpanClockUnresolved
                 && GhostPlaybackLogic.MemberHasLoopFall(unit, memberEndUT)
                 && UpdateNonUniformFallKsc(
                     i, rec, currentUT, unit, unitKey, unitCycle, memberStartUT, memberEndUT,
@@ -1351,6 +1355,14 @@ namespace Parsek
             if (decision == GhostPlaybackLogic.UnitMemberRenderDecision.HiddenInterCycleTail)
                 TryEndSingleFallCopyKsc(
                     i, rec, unit, currentUT, memberEndUT, unitCycle, warpRate, suppressVisualFx);
+
+            // The next launch while the previous copy still flies (an early launch the idle tail cannot
+            // hold): its own copy in the overlap list, which the teardowns below must leave alone. A unit
+            // with a launch hold keeps no fall copies there (UpdateNonUniformFallKsc), so the list is free.
+            if (!keepOverlapCopies)
+                keepOverlapCopies = UpdateEarlyLaunchCopyKsc(
+                    i, rec, currentUT, unit, memberStartUT, memberEndUT, warpRate,
+                    suppressGhosts, suppressVisualFx);
 
             // Station approach (owner ruling Q4: the ghost docks and disappears): a member after the
             // dock, or a timing-only carrier docked early, stays undrawn while the live station
@@ -1361,7 +1373,7 @@ namespace Parsek
                     unit, i, currentUT, spanLoopUT, GhostPlaybackLogic.SceneStationApproachLiveQuery))
             {
                 GhostPlaybackLogic.LogSceneStationApproachHide(i, unit.StationApproach, unitCycle, spanLoopUT);
-                DestroyUnitMemberKscGhostIfActive(i, rec, keepFallCopies);
+                DestroyUnitMemberKscGhostIfActive(i, rec, keepOverlapCopies);
                 return;
             }
 
@@ -1404,7 +1416,7 @@ namespace Parsek
                             + "," + rec.EndUT.ToString("F2", CultureInfo.InvariantCulture) + "]",
                         5.0);
                 }
-                DestroyUnitMemberKscGhostIfActive(i, rec, keepFallCopies);
+                DestroyUnitMemberKscGhostIfActive(i, rec, keepOverlapCopies);
                 return;
             }
 
@@ -1423,15 +1435,15 @@ namespace Parsek
                         + " hidden: spanLoopUT=" + spanLoopUT.ToString("F2", CultureInfo.InvariantCulture)
                         + " below member activation UT=" + memberActivationStartUT.ToString("F2", CultureInfo.InvariantCulture),
                     5.0);
-                DestroyUnitMemberKscGhostIfActive(i, rec, keepFallCopies);
+                DestroyUnitMemberKscGhostIfActive(i, rec, keepOverlapCopies);
                 return;
             }
 
             // The shared clock never produces overlap cycles (one cycle live), so a unit member carries
-            // no overlap ghosts but its own earlier launches' falls (keepFallCopies). Clear any stale ones
+            // no overlap ghosts but its own earlier launches' falls (keepOverlapCopies). Clear any stale ones
             // left from a prior standalone overlap-loop life (e.g. the member was just toggled into the
             // unit), mirroring the flight path.
-            if (!keepFallCopies)
+            if (!keepOverlapCopies)
                 DestroyAllKscOverlapGhosts(i);
 
             // The first run's ordinary ghost still in the slot is not this cycle's copy: it ends quietly,
@@ -1443,6 +1455,94 @@ namespace Parsek
             // per-cycle ghost rebuild on loopCycleIndex change (clean per-cycle visual).
             UpdateSingleGhostKsc(i, rec, currentUT, spanLoopUT, unitCycle,
                 inRange: true, inPauseWindow: false, warpRate, suppressGhosts, suppressVisualFx);
+        }
+
+        /// <summary>
+        /// Whether the next cycle's early copy of member <paramref name="i"/> is up at
+        /// <paramref name="currentUT"/>, and the cycle and loop time it plays.
+        /// </summary>
+        internal static bool TryGetEarlyLaunchCopyClock(
+            int i, Recording rec, double currentUT, in GhostPlaybackLogic.LoopUnit unit,
+            double memberStartUT, double memberEndUT, out double loopUT, out long cycle)
+        {
+            return GhostPlaybackEngine.DecideUnitMemberBoundarySecondary(
+                    unit, currentUT, memberStartUT, memberEndUT,
+                    unit.HasDescentTrigger && unit.IsDescentMember(i), out loopUT, out cycle)
+                    == GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render
+                && loopUT >= GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
+        }
+
+        /// <summary>Whether <paramref name="state"/> is the early copy of <paramref name="cycle"/>: any
+        /// other ghost in the overlap list makes way for a new one.</summary>
+        internal static bool IsEarlyLaunchCopyOf(GhostPlaybackState state, long cycle)
+        {
+            return state != null && state.isBoundaryOverlapSecondary && state.loopCycleIndex == cycle;
+        }
+
+        /// <summary>
+        /// The early-launching next copy of a loop unit whose previous copy still flies
+        /// (<see cref="GhostPlaybackLogic.SpanLoopFrame.HasSecondary"/>), the flight engine's
+        /// <c>UpdateBoundaryOverlapSecondary</c>: the overlap list holds exactly one ghost of the next
+        /// cycle, placed at that cycle's own clock, so a ship launched hours before the nominal start
+        /// leaves the pad here too instead of appearing already underway at the start. Its place needs no
+        /// window data: this scene draws recorded latitude and longitude, which turn with the planet, and
+        /// the launch side of a turned window is the recorded flight turned by exactly the angle the
+        /// planet turns over the advance. At the cycle boundary the clock hands the copy to the ordinary
+        /// slot and this one goes. Returns true while the copy is drawn (the caller must not clear the
+        /// list).
+        /// </summary>
+        bool UpdateEarlyLaunchCopyKsc(
+            int i, Recording rec, double currentUT, in GhostPlaybackLogic.LoopUnit unit,
+            double memberStartUT, double memberEndUT, float warpRate,
+            bool suppressGhosts, bool suppressVisualFx)
+        {
+            if (!TryGetEarlyLaunchCopyClock(i, rec, currentUT, unit, memberStartUT, memberEndUT, out double loopUT, out long cycle)
+                || (suppressGhosts
+                    && GhostPlaybackLogic.ShouldSuppressGhostMeshAtWarp(warpRate, rec, loopUT)))
+                return false;
+
+            if (!kscOverlapGhosts.TryGetValue(i, out var overlaps))
+            {
+                overlaps = new List<GhostPlaybackState>();
+                kscOverlapGhosts[i] = overlaps;
+            }
+            GhostPlaybackState state = overlaps.Count == 1 ? overlaps[0] : null;
+            bool justSpawned = !IsEarlyLaunchCopyOf(state, cycle) || state.ghost == null;
+            if (justSpawned)
+            {
+                DestroyAllKscOverlapGhosts(i);
+                state = SpawnKscGhost(rec, i);
+                if (state == null)
+                    return false;
+                state.loopCycleIndex = cycle;
+                state.isBoundaryOverlapSecondary = true;
+                overlaps.Add(state);
+                PauseGhostAudioIfMenuOpen(state);
+                ParsekLog.Info("KSCGhost",
+                    "Early launch copy: #" + i.ToString(CultureInfo.InvariantCulture)
+                        + " \"" + (rec.VesselName ?? "?") + "\" cycle="
+                        + cycle.ToString(CultureInfo.InvariantCulture)
+                        + " loopUT=" + loopUT.ToString("F1", CultureInfo.InvariantCulture)
+                        + " UT=" + currentUT.ToString("F1", CultureInfo.InvariantCulture)
+                        + " - the next launch leaves while the previous copy still flies");
+            }
+
+            bool positioned = InterpolateAndPositionKsc(
+                state, rec, ref state.playbackIndex, ref state.kscPlaybackFrameSourceKey, loopUT, i);
+            if (!positioned)
+                return true;
+            if (ShouldApplyRuntimeGhostEvents(pauseMenuOpen, IsGhostInCullRange(state.ghost)))
+            {
+                JudgeKscWaterDeaths(i, rec, state, loopUT, destroyedEnd: false);
+                GhostPlaybackLogic.ApplyPartEvents(i, rec, loopUT, state, allowTransientEffects: !justSpawned);
+                GhostPlaybackLogic.ApplyLoopUnitPartMask(currentLoopUnits, loopPartMaskGeneration, i, state);
+                GhostPlaybackLogic.ApplyFlagEvents(state, rec, loopUT);
+            }
+            if (suppressVisualFx)
+                GhostPlaybackLogic.StopAllRcsEmissions(state);
+            else
+                GhostPlaybackLogic.RestoreAllRcsEmissions(state);
+            return true;
         }
 
         /// <summary>
@@ -1700,10 +1800,10 @@ namespace Parsek
         /// hidden / pre-activation member for the frame. Direct teardown, NOT the
         /// <see cref="UpdateSingleGhostKsc"/> exit-range path, so a loop cycle never fires the
         /// terminal-spawn (<c>TrySpawnAtRecordingEnd</c>) that path runs on timeline completion.
-        /// <paramref name="keepFallCopies"/> spares the overlap list while it holds the member's own
+        /// <paramref name="keepOverlapCopies"/> spares the overlap list while it holds the member's own
         /// earlier launches' falls (<see cref="UpdateNonUniformFallKsc"/>).
         /// </summary>
-        void DestroyUnitMemberKscGhostIfActive(int i, Recording rec, bool keepFallCopies = false)
+        void DestroyUnitMemberKscGhostIfActive(int i, Recording rec, bool keepOverlapCopies = false)
         {
             if (kscGhosts.TryGetValue(i, out var state) && state != null)
             {
@@ -1713,7 +1813,7 @@ namespace Parsek
                 kscGhosts.Remove(i);
                 loggedGhostSpawn.Remove(i);
             }
-            if (!keepFallCopies)
+            if (!keepOverlapCopies)
                 DestroyAllKscOverlapGhosts(i);
         }
 
@@ -2383,6 +2483,22 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Notes the playhead for <paramref name="rec"/> and answers whether it is a flight the
+        /// player only ever passed in normal play, never went back to: outside a loop such a
+        /// recording draws no ghost here and spawns no vessel. The tree
+        /// <paramref name="activeReFlyMarker"/> re-flies is exempt.
+        /// </summary>
+        internal static bool NotePlayheadAndResolveHistorical(
+            Recording rec, double currentUT, ReFlySessionMarker activeReFlyMarker)
+        {
+            double activationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
+            PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, activationStartUT);
+            return !GhostPlaybackLogic.IsInReFlySessionTree(activeReFlyMarker, rec)
+                && PlaybackScopeTracker.IsHistoricalNeverReplayed(
+                    rec.RecordingId, currentUT, activationStartUT);
+        }
+
+        /// <summary>
         /// Pure per-recording dispatch for <c>Update</c>: the structural route
         /// (<see cref="ClassifyKscStructuralRoute"/>) and, for a recording the Space Center
         /// cannot draw, the spawn call that replaces the render branches
@@ -2571,7 +2687,8 @@ namespace Parsek
             LoopTurnBack loopTurnBack = recIdx >= 0
                 ? GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                     recIdx, targetUT - replayOffsetSeconds, targetUT,
-                    RecordingStore.CommittedRecordings, currentLoopUnits, kscLoopTurnBackCache)
+                    RecordingStore.CommittedRecordings, currentLoopUnits, kscLoopTurnBackCache,
+                    CoastLeadClock.Plain)
                 : default(LoopTurnBack);
             if (!TryInterpolateKscPlaybackPose(
                     rec,
@@ -2620,7 +2737,9 @@ namespace Parsek
             ghost.transform.rotation = pose.WorldRot;
             if (state != null)
                 state.deferVisibilityUntilPlaybackSync = false;
-            if (!ghost.activeSelf) ghost.SetActive(true);
+            // A culled ghost is moved while it is off: switched on here it would be off again after
+            // the caller's IsGhostInCullRange, a whole hierarchy on and off on every frame.
+            if (!ghost.activeSelf && !IsPastKscCullDistance(ghost)) ghost.SetActive(true);
             return true;
         }
 
@@ -2723,6 +2842,15 @@ namespace Parsek
             return (ghost.transform.position - cam.transform.position).magnitude;
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static bool IsPastKscCullDistance(GameObject ghost)
+        {
+            Camera cam = PlanetariumCamera.Camera;
+            // Null camera during scene transitions — process all ghosts rather than skip
+            return cam != null
+                && (ghost.transform.position - cam.transform.position).sqrMagnitude > GhostCullDistanceSq;
+        }
+
         /// <summary>
         /// Check if a ghost is within rendering distance of the KSC camera.
         /// Ghosts beyond 25km are deactivated to skip expensive part event processing.
@@ -2730,11 +2858,7 @@ namespace Parsek
         static bool IsGhostInCullRange(GameObject ghost)
         {
             if (ghost == null) return false;
-            Camera cam = PlanetariumCamera.Camera;
-            // Null camera during scene transitions — process all ghosts rather than skip
-            if (cam == null) return true;
-            float sqrDist = (ghost.transform.position - cam.transform.position).sqrMagnitude;
-            if (sqrDist > GhostCullDistanceSq)
+            if (IsPastKscCullDistance(ghost))
             {
                 if (ghost.activeSelf) ghost.SetActive(false);
                 return false;
@@ -3038,6 +3162,8 @@ namespace Parsek
             StaleVesselReplacement staleReplacement = null;
             try
             {
+                if (VesselSpawner.TryHoldEndSpawnForMissingParts(rec, recIdx, "SPACECENTER"))
+                    return;
                 staleReplacement = ChainTipStaleVessel.TryReplaceStaleSourceBeforeSpawn(
                     rec, "SPACECENTER", recIdx);
                 if (KscEndSpawnBodyOverrideForTesting != null)
@@ -3202,22 +3328,26 @@ namespace Parsek
                     // EVA kerbal or placed part is also not pushed off its spot by a vessel
                     // of an earlier committed tree (the capsule it came from) that already
                     // stood there when it was recorded and has not moved since.
+                    LandedFootprint footprint = VesselSpawner.ResolveSpawnFootprint(
+                        rec, spawnSnapshot, lastPt, spawnLat, spawnLon);
                     var existingLanded = VesselSpawner.GatherExistingLandedVesselPositions(
                         body, 0u, rec, spawnLat, spawnLon,
-                        SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters);
+                        SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters, spawnFootprint: footprint);
                     var deOverlap = SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
                         spawnLat,
                         spawnLon,
                         existingLanded,
                         SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters,
-                        body.Radius);
+                        body.Radius,
+                        footprint);
                     if (deOverlap.Nudged)
                     {
-                        // The new spot's terrain or sea floor may sit above the recorded
-                        // altitude: re-run the floor there (Landed: PQS terrain; Splashed: the
-                        // recorded depth, never into the sea floor).
+                        // The ground at the new spot is higher or lower: a Landed ship moves
+                        // with it, a Splashed one keeps its depth, never into the sea floor.
                         double nudgedAlt = VesselSpawner.ReFloorNudgedSurfaceSpawnAltitude(
-                            rec, recIdx, body, deOverlap.Latitude, deOverlap.Longitude, spawnAlt,
+                            rec, recIdx, body, spawnLat, spawnLon,
+                            deOverlap.Latitude, deOverlap.Longitude, spawnAlt,
+                            VesselSpawner.ResolveSpawnWorldRotation(rec, spawnSnapshot, lastPt, body),
                             "ksc-de-overlap");
                         ParsekLog.Info("KSCSpawn",
                             $"De-overlap for #{recIdx} \"{rec.VesselName}\": " +
@@ -3225,6 +3355,7 @@ namespace Parsek
                             $"(existing landed={existingLanded.Count}, " +
                             $"nearest now={deOverlap.NearestBlockerMeters.ToString("F1", CultureInfo.InvariantCulture)}m, " +
                             $"min={SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters.ToString("F0", CultureInfo.InvariantCulture)}m" +
+                            (deOverlap.NudgedForSize ? ", ships' size" : "") +
                             (deOverlap.Exhausted ? ", spiral-exhausted" : "") + ") " +
                             $"lat {spawnLat.ToString("F6", CultureInfo.InvariantCulture)}->{deOverlap.Latitude.ToString("F6", CultureInfo.InvariantCulture)} " +
                             $"lon {spawnLon.ToString("F6", CultureInfo.InvariantCulture)}->{deOverlap.Longitude.ToString("F6", CultureInfo.InvariantCulture)} " +

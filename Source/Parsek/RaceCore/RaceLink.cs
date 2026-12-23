@@ -25,10 +25,14 @@ namespace Parsek
         internal readonly string DifficultyDigest;
         /// <summary>The counted part sets beside the base one, as the race file lists them.</summary>
         internal readonly string[] PartSets;
+        /// <summary>The race content table of the race; null: it is compared with none.</summary>
+        internal readonly string ContentTableId;
+        internal readonly bool AllowUnscoredPlay;
 
         internal RaceLink(int raceLinkFormat, string raceId, string playerId, int siteSlot,
             string siteTableId, string ladderId, string dateUnit, string calendar,
-            bool alternateSites, string gameMode, string difficultyDigest, string[] partSets)
+            bool alternateSites, string gameMode, string difficultyDigest, string[] partSets,
+            string contentTableId = null, bool allowUnscoredPlay = true)
         {
             RaceLinkFormat = raceLinkFormat;
             RaceId = raceId;
@@ -42,6 +46,8 @@ namespace Parsek
             GameMode = gameMode;
             DifficultyDigest = difficultyDigest;
             PartSets = partSets;
+            ContentTableId = contentTableId;
+            AllowUnscoredPlay = allowUnscoredPlay;
         }
     }
 
@@ -66,6 +72,10 @@ namespace Parsek
         /// <summary>Optional: absent or blank counts the base game's parts only.</summary>
         internal const string KeyPartSets = "partSets";
         private const char PartSetSeparator = ',';
+        /// <summary>Optional, here and in the race file: absent, the race is compared with no table.</summary>
+        internal const string KeyContentTableId = "contentTableId";
+        /// <summary>Optional, here and in the race file: absent, it is allowed.</summary>
+        internal const string KeyAllowUnscoredPlay = "allowUnscoredPlay";
 
         /// <summary>Seats are always four (design 7.3): slots 0 to 3.</summary>
         internal const int MaxSiteSlot = 3;
@@ -130,9 +140,15 @@ namespace Parsek
                 return false;
             }
 
+            string contentTableId;
+            bool allowUnscoredPlay;
+            if (!TryReadContent(node, out contentTableId, out allowUnscoredPlay, out reason))
+                return false;
+
             link = new RaceLink(format, raceId, playerId, siteSlot, siteTableId, ladderId,
                 dateUnit, calendar, alternateSites, gameMode, digest,
-                (node.GetValue(KeyPartSets) ?? "").Split(new[] { PartSetSeparator, ' ' }, StringSplitOptions.RemoveEmptyEntries));
+                (node.GetValue(KeyPartSets) ?? "").Split(new[] { PartSetSeparator, ' ' }, StringSplitOptions.RemoveEmptyEntries),
+                contentTableId, allowUnscoredPlay);
             reason = null;
             return true;
         }
@@ -150,8 +166,26 @@ namespace Parsek
             node.AddValue(KeyCalendar, link.Calendar);
             node.AddValue(KeyAlternateSites, link.AlternateSites ? "True" : "False");
             node.AddValue(KeyPartSets, string.Join(PartSetSeparator.ToString(), link.PartSets));
+            WriteContent(node, link.ContentTableId, link.AllowUnscoredPlay);
             node.AddValue(KeyGameMode, link.GameMode);
             node.AddValue(KeyDifficultyDigest, link.DifficultyDigest);
+        }
+
+        /// <summary>The two content keys, spelled alike in the mark and in the race file.</summary>
+        internal static bool TryReadContent(ConfigNode node, out string contentTableId, out bool allowUnscoredPlay, out string reason)
+        {
+            TryReadString(node, KeyContentTableId, out contentTableId, out reason);
+            reason = null;
+            allowUnscoredPlay = true;
+            return node.GetValue(KeyAllowUnscoredPlay) == null
+                || TryReadBool(node, KeyAllowUnscoredPlay, out allowUnscoredPlay, out reason);
+        }
+
+        internal static void WriteContent(ConfigNode node, string contentTableId, bool allowUnscoredPlay)
+        {
+            if (contentTableId != null)
+                node.AddValue(KeyContentTableId, contentTableId);
+            node.AddValue(KeyAllowUnscoredPlay, allowUnscoredPlay ? "True" : "False");
         }
 
         /// <summary>A required key: false with <c>missing:&lt;key&gt;</c> when absent or blank. The race's other codecs read through these three too.</summary>

@@ -65,6 +65,7 @@ namespace Parsek.Tests
             GhostMapPresence.ResetForTesting();
             ParsekScenario.ResetInstanceForTesting();
             FactCapture.ResetForTesting();
+            GameStateStore.ResetForTesting();
         }
 
         private static VesselEndFacts Facts(uint pid = CraftPid, string guid = LaunchGuid, double ut = LossUT)
@@ -137,6 +138,42 @@ namespace Parsek.Tests
                 && l.Contains("reason=" + VesselEndCaptureDecision.AlreadyEnded));
         }
 
+        // catches: one loss filed twice, by main's own row (#3513) and by this one.
+        [Theory]
+        [InlineData(null)]
+        [InlineData("rec-the-flight-that-hit-it")]
+        public void ALossMainFiled_GetsNoSecondRow(string flight)
+        {
+            Committed(Leg());
+            Ledger.AddAction(new GameAction
+            {
+                UT = LossUT, Type = GameActionType.VesselDestroyed, RecordingId = flight, LostRecordingId = "rec-base",
+            }, LedgerRowWriter.StockApplied);
+
+            Assert.Equal(0, End(Facts()));
+
+            Assert.Empty(EndedRows());
+            Assert.True(VesselEndCaptureDecision.HasEndRow(Ledger.Actions, "rec-base", LossUT));
+            Assert.False(VesselEndCaptureDecision.HasEndRow(Ledger.Actions, "rec-base", LossUT - 100.0));
+            Assert.False(VesselEndCaptureDecision.HasEndRow(Ledger.Actions, "rec-the-flight-that-hit-it", LossUT));
+        }
+
+        [Fact]
+        public void ALossARunningFlightHolds_GetsNoSecondRow()
+        {
+            Committed(Leg());
+            var evt = GameStateEventConverter.BuildVesselDestroyedEvent(LossUT, "rec-base", CraftPid, LaunchGuid, "Mun Base");
+            evt.recordingId = "rec-the-flight-that-hit-it";
+            GameStateStore.AddEvent(ref evt);
+
+            Assert.Equal(0, End(Facts()));
+
+            Assert.Empty(EndedRows());
+            Assert.Contains(logLines, l => l.Contains("[FactCapture] Vessel end not recorded:")
+                && l.Contains("reason=" + VesselEndCaptureDecision.FiledByFlight));
+            Assert.False(VesselEndCaptureDecision.HasPendingLoss(GameStateStore.Events, "rec-other", LossUT));
+        }
+
         [Fact]
         public void TheRowMovesNoPool_AndIsWrittenAsStocksOwnDoing()
         {
@@ -196,6 +233,7 @@ namespace Parsek.Tests
             yield return Refusal(f => f.ParsekRemoval = true, VesselEndCaptureDecision.ParsekRemoval);
             yield return Refusal(f => f.ReFlySession = true, VesselEndCaptureDecision.ReFlySession);
             yield return Refusal(f => f.RecordedNow = true, VesselEndCaptureDecision.RecordedNow);
+            yield return Refusal(f => f.PieceStands = true, VesselEndCaptureDecision.PieceStands);
             yield return Refusal(f => f.UT = 0.0, VesselEndCaptureDecision.ClockNotReady);
             yield return Refusal(f => f.UT = double.NaN, VesselEndCaptureDecision.ClockNotReady);
             // A boarding kerbal, a picked up flag or part, a retrieved ground part, an expired
@@ -579,6 +617,7 @@ namespace Parsek.Tests
                 "scenario.ActiveReFlySessionMarker != null",
                 "RecordedNow = IsRecordedNow(ParsekFlight.Instance, pid)",
                 "return ParsekFlight.restoringActiveTree",
+                "facts.PieceStands = ParsekFlight.Instance?.policy?.ShipLosses?.PieceStands(facts.Pid) == true",
             })
                 Assert.Contains(read, body);
         }

@@ -52,7 +52,8 @@ namespace Parsek
         {
             return new RaceLink(RaceFormat.LinkCurrent, race.RaceId, player.PlayerId, player.SiteSlot,
                 race.SiteTableId, race.LadderId, race.DateUnit, race.Calendar, race.AlternateSites,
-                race.GameMode, race.DifficultyDigest, partSets);
+                race.GameMode, race.DifficultyDigest, partSets,
+                race.ContentTableId, race.AllowUnscoredPlay);
         }
 
         /// <summary>Null when the typed location can be opened and kept in <c>local.cfg</c>, else a <see cref="RaceSetupReasons"/> token.</summary>
@@ -86,10 +87,17 @@ namespace Parsek
 
         protected bool TryFormatLocal(RaceLocal local, out string reason)
         {
+            return TryFormatLocal(local, out LocalFile, out reason);
+        }
+
+        /// <summary>The bytes of <c>local.cfg</c>, once they read back as what was written; else a <see cref="RaceSetupReasons"/> reason.</summary>
+        /// <param name="before">The file they replace, whose unknown keys stay.</param>
+        internal static bool TryFormatLocal(RaceLocal local, out byte[] bytes, out string reason, ConfigNode before = null)
+        {
             ConfigNode node;
             RaceLocal back;
             string why;
-            bool ok = TryFormat(RaceManifestCodec.WriteLocal(local), out LocalFile, out node, out why)
+            bool ok = TryFormat(RaceManifestCodec.WriteLocal(local, before), out bytes, out node, out why)
                 && RaceManifestCodec.TryReadLocal(node, out back, out why)
                 && IsSame(RaceManifestCodec.KeyDisplayName, local.DisplayName, back.DisplayName, out why)
                 && IsSame(RaceManifestCodec.KeySharedFolderPath, local.SharedFolderPath, back.SharedFolderPath, out why);
