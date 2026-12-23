@@ -303,6 +303,25 @@ namespace Parsek.Tests
             Assert.Contains("Everything Vera has flown", RaceJoinForm.StartOverWarning(now));
         }
 
+        [Fact]
+        public void AnAnswerStaysOnThePageItWasAskedOn()
+        {
+            Shown dialog = OnJoinSeat(new Host());
+            dialog.Press(RaceSetupAct.Back);
+            Assert.NotNull(dialog.ReadPlayerAgain(RaceJoinPlanTests.CreatorId));
+            Assert.Equal(RaceSetupText.PlayersFound(1), dialog.joinAnswer);
+            // The second page says how many there are itself.
+            dialog.Press(RaceSetupAct.Next);
+            Assert.Equal(" ", dialog.joinAnswer);
+
+            // Nor is an old answer there when the page is opened again.
+            dialog.Press(RaceSetupAct.Back);
+            dialog.ReadPlayerAgain(RaceJoinPlanTests.CreatorId);
+            dialog.createAnswer = dialog.changeAnswer = "old";
+            dialog.Press(RaceSetupAct.Cancel);
+            Assert.Equal(new[] { " ", " ", " " }, new[] { dialog.joinAnswer, dialog.createAnswer, dialog.changeAnswer });
+        }
+
         [Theory]
         [InlineData(false)]
         [InlineData(true)]

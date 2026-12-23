@@ -2270,7 +2270,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
 | RACE-0-stock-sites-baseline | operator | fresh-career | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-17 |
-| RACE-1-setup-create-join | operator | fresh-career | seam | Kerbin | reload, scene-change, new-game | - | AUTHORED 2026-12-22, NEVER FLOWN |
+| RACE-1-setup-create-join | operator | fresh-career | seam | Kerbin | reload, scene-change, new-game | - | AUTHORED 2026-12-22, FLOWN RED ONCE (2026... |
 | RACE-19-setup-screens | operator | fresh-career | seam | Kerbin | scene-change | - | AUTHORED 2026-12-23, NEVER FLOWN |
 | RACE-20-single-player-hosts | operator | b1-pad-craft | seam | Kerbin | scene-change | - | AUTHORED 2026-12-22, NEVER FLOWN |
 | RACE-21-start-new-window | operator | eva2-lko-crewed | seam | Kerbin | scene-change | RaceSetupMenu | AUTHORED 2026-12-22, FLOWN RED ONCE (2026... |

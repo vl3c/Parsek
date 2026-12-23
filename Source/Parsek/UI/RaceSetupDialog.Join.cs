@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -11,7 +12,7 @@ namespace Parsek
         private const string StartOverName = "ParsekRaceSetupStartOver";
 
         private readonly RaceJoinForm join = new RaceJoinForm();
-        private string joinAnswer = " ";
+        internal string joinAnswer = " ";
 
         private List<DialogGUIBase> JoinFolderPage()
         {
@@ -53,17 +54,31 @@ namespace Parsek
             {
                 parts.Add(new DialogGUILabel("Lost your save? Start over as:", true));
                 parts.Add(new DialogGUIHorizontalLayout(false, false, 6f, new RectOffset(), TextAnchor.MiddleLeft,
-                    join.Players.ConvertAll(player => (DialogGUIBase)new DialogGUIButton(RaceText.Clean(player.DisplayName, 14, 1), () =>
-                    {
-                        ReadFields();
-                        AskStartOver(player.PlayerId);
-                    }, 104f, -1f, false)).ToArray()));
+                    join.Players.ConvertAll(NameButton).ToArray()));
             }
             parts.Add(WhiteLabel(() => joinAnswer));
             DialogGUIButton go = CallButton("Join", () => JoinNow(join.Request()));
             go.OptionInteractableCondition = () => join.CanJoin;
             parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), go));
             return parts;
+        }
+
+        private DialogGUIBase NameButton(PlayerManifest player)
+        {
+            var button = new DialogGUIButton(RaceText.TypedName(player.DisplayName), () =>
+            {
+                ReadFields();
+                AskStartOver(player.PlayerId);
+            }, 104f, -1f, false)
+            {
+                textLabelOptions = new DialogGUIButton.TextLabelOptions
+                {
+                    enableWordWrapping = false,
+                    OverflowMode = TextOverflowModes.Ellipsis,
+                },
+            };
+            nameButtons.Add(button);
+            return button;
         }
 
         /// <summary>Reads the folder into the form. False when there is no race to join; the form then keeps the last one.</summary>
@@ -125,10 +140,14 @@ namespace Parsek
             }
             PopupDialog question = SpawnWhole(
                 new MultiOptionDialog(StartOverName, RaceJoinForm.StartOverWarning(player),
-                    "Start over as " + RaceText.CleanName(player.DisplayName) + "?", null,
+                    "Start over as " + RaceText.TypedName(player.DisplayName) + "?", null,
                     new DialogGUIButton("Start over", () => JoinNow(join.StartOverRequest(player)), true),
                     new DialogGUIButton(CancelText, () => ShowOrStock(null), true)),
-                null, null);
+                null, window =>
+                {
+                    foreach (TextMeshProUGUI text in window.GetComponentsInChildren<TextMeshProUGUI>(true))
+                        text.richText = false;
+                });
             PopupDialog page = Popup;
             Popup = question;
             Dismiss(page);

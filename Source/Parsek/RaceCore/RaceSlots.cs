@@ -148,7 +148,7 @@ namespace Parsek
 
         /// <summary>
         /// The player other than <paramref name="exceptPlayerId"/> who has this display name, or null:
-        /// compared as names are shown (<see cref="RaceText"/>), upper and lower case the same, in
+        /// compared by <see cref="RaceText.CleanName"/>, upper and lower case the same, in
         /// every culture.
         /// </summary>
         internal static PlayerManifest WhoHasName(List<PlayerManifest> players, string name, string exceptPlayerId)
