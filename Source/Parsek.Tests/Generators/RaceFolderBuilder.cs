@@ -328,6 +328,17 @@ namespace Parsek.Tests.Generators
             return this;
         }
 
+        /// <summary>The newest standing says that this player's game had the other's newest one when it was shared.</summary>
+        internal RacePlayerBuilder Saw(RacePlayerBuilder other)
+        {
+            OwnMirrorState theirs = OwnMirror.Scan(other.mirror, other.Id);
+            return Says(standing =>
+            {
+                standing.Seen[other.Id] = theirs.Latest.Seq;
+                standing.SeenProofs[other.Id] = theirs.Standings[theirs.Latest.Seq];
+            });
+        }
+
         /// <summary>What happens to this player's shared files after the last share. Several are done in the order they are given.</summary>
         internal RacePlayerBuilder With(RaceFault fault)
         {

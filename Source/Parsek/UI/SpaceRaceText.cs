@@ -22,6 +22,7 @@ namespace Parsek
         internal const string NeverShared = "Nothing shared yet.";
         internal const string NoGoodShare = "Nothing that can be used yet.";
         internal const string NewerParsek = " Plays with a newer Parsek: update yours to see everything.";
+        internal const string TestTooling = " Parsek's test tools ran in this game.";
         internal const string FinalBoard = "Final board";
         internal const string FinalBoardHover = "What everybody had shared when the race ended. It decides the race.";
         internal const string BoardNow = "Now";
@@ -73,6 +74,8 @@ namespace Parsek
         {
             return ((marks & (ClaimStatus.Unverified | ClaimStatus.BadDate)) != 0 ? "?" : "")
                 + ((marks & ClaimStatus.ToolMarked) != 0 ? "!" : "")
+                + ((marks & ClaimStatus.UncountedParts) != 0 ? "p" : "")
+                + ((marks & ClaimStatus.AfterSaveMark) != 0 ? "m" : "")
                 + ((marks & ClaimStatus.SeenFirst) != 0 ? "s" : "")
                 + ((marks & ClaimStatus.HistoryIncomplete) != 0 ? "#" : "")
                 + ((marks & ClaimStatus.AfterTheEnd) != 0 ? ">" : "")
@@ -132,9 +135,12 @@ namespace Parsek
                 text.Append(" 0 points: no game has this date.");
             if ((marks & ClaimStatus.Unverified) != 0)
                 text.Append(' ').Append(UnprovedSentence(date.Entry.Unproved));
-            string tool = date.Entry.Tool != null ? ToolWords(date.Entry.Tool.Value.MarkKind) : null;
+            string tool = date.Entry.Tool != null ? ToolWords(date.Entry.Tool.Value) : null;
             if ((marks & ClaimStatus.ToolMarked) != 0)
                 text.Append(" 0 points: flown with ").Append(tool).Append('.');
+            if ((marks & ClaimStatus.AfterSaveMark) != 0)
+                text.Append(" 0 points: after ").Append(SaveMarkWords(date.Entry.SaveMark.Value)).Append(" on ")
+                    .Append(RaceText.Day(RaceDate.Of(date.Entry.SaveMark.Value.UT, view.Calendar))).Append('.');
             if ((marks & ClaimStatus.SeenFirst) != 0)
                 text.Append(" 0 points, no retakes: ").Append(Name(view.Players[date.Entry.SeenFirstOf])).Append("'s ")
                     .Append(RaceText.Day(RaceDate.Of(date.Entry.SeenFirst.Reached.UT, view.Calendar))).Append(" was known by then.");
@@ -142,6 +148,9 @@ namespace Parsek
                 text.Append(" Not checked here: a newer Parsek wrote it.");
             if ((marks & ClaimStatus.CannotWatchHere) != 0)
                 text.Append(" Cannot be watched here: your game does not have this body.");
+            // Behind the others, whose length does not change, so that it names as many as there is room for.
+            if ((marks & ClaimStatus.UncountedParts) != 0)
+                AppendParts(text, date.Entry);
             string dayLength = date.When.IsKnown ? "A game day is " + DayLength(view.Calendar) + "." : null;
             string allowedTool = tool != null && (marks & ClaimStatus.ToolMarked) == 0 ? "Flown with " + tool + "." : null;
             string late = (marks & ClaimStatus.AfterTheEnd) != 0 ? "First shared after the end."
@@ -153,6 +162,35 @@ namespace Parsek
                     text.Append(' ').Append(extra);
             }
             return text.ToString();
+        }
+
+        private static void AppendParts(StringBuilder text, BoardEntry entry)
+        {
+            const string outside = "0 points: flown with parts outside this game's list: ", changed = "0 points: flown with changed values: ";
+            int outsideCount, changedCount;
+            List<string> outsideNames = PartsFor(entry, false, out outsideCount), changedNames = PartsFor(entry, true, out changedCount);
+            // A flight's list ends there, whatever else was aboard.
+            string end = entry.Uncounted.Count >= UncountedPathWalk.MostListed ? " or more" : "";
+            int changedAtLeast = Some(changed, changedNames, changedCount, 0, end).Length;
+            text.Append(Some(outside, outsideNames, outsideCount, HoverMost - text.Length - changedAtLeast, end));
+            text.Append(Some(changed, changedNames, changedCount, HoverMost - text.Length, end));
+        }
+
+        /// <summary>The first few parts there were on the way by the date; a player's file can list thousands.</summary>
+        private static List<string> PartsFor(BoardEntry entry, bool changed, out int count)
+        {
+            var named = new List<string>();
+            count = 0;
+            foreach (StandingMark part in entry.Uncounted)
+            {
+                // A newer Parsek's own reason keeps the flight from scoring as well.
+                if (part.UT > entry.Reached.UT || (part.MarkKind == UncountedPathWalk.WhyChanged) != changed)
+                    continue;
+                count++;
+                if (named.Count < PartsNamed)
+                    named.Add(part.Detail);
+            }
+            return named;
         }
 
         /// <summary>How to see the flight behind a date; null when there is nothing to say.</summary>
@@ -193,17 +231,40 @@ namespace Parsek
                 : "0 points: the flight is not shared.";
         }
 
-        /// <param name="kind">The name of a <see cref="ToolKind"/>, or what a newer Parsek calls its own.</param>
-        private static string ToolWords(string kind)
+        /// <param name="tool">Of the name of a <see cref="ToolKind"/>, or of what a newer Parsek calls its own.</param>
+        private static string ToolWords(StandingMark tool)
         {
-            switch (kind)
+            switch (tool.MarkKind)
             {
+                case nameof(ToolKind.ContentDiffers): return DiffersWords(tool.Detail);
                 case nameof(ToolKind.GravityHack): return "changed gravity";
                 case nameof(ToolKind.CheatTeleport): return "a cheat teleport";
                 case nameof(ToolKind.CheatCurrency): return "a currency cheat";
                 case nameof(ToolKind.TestTooling): return "Parsek's test tools";
                 default: return "a cheat or debug tool";
             }
+        }
+
+        /// <param name="what">One of <see cref="StandingGame.ContentDiffers"/>.</param>
+        private static string DiffersWords(string what)
+        {
+            switch (what)
+            {
+                case RaceDisclosure.DiffersInTree: return "another tech tree";
+                case RaceDisclosure.DiffersInPhysics: return "other physics settings";
+                case RaceDisclosure.DiffersInPlanets: return "other planets";
+                case RaceDisclosure.DiffersInParts: return "changed part values";
+                default: return "another KSP";
+            }
+        }
+
+        /// <summary>The mark of research under another tech tree, for the pictures: they may not name what keeps it.</summary>
+        internal const string ResearchMark = FactCapture.ResearchUnderOtherTree;
+
+        private static string SaveMarkWords(StandingMark mark)
+        {
+            return mark.MarkKind == ResearchMark ? "research under another tech tree"
+                : "a debug action outside a flight";
         }
 
         private static string DayLength(GameCalendar calendar)
@@ -249,10 +310,38 @@ namespace Parsek
             return player.Points.ToDisplay() + " points, " + Count(player.Held, "first");
         }
 
+        /// <summary><c>at day 61</c>, and <c>not scoring</c> while no flight of the player's does.</summary>
         internal static string Frontier(RacePlayerBlock player)
         {
-            return player.Frontier.IsKnown ? "at " + RaceText.Day(player.Frontier) : "";
+            string at = player.Frontier.IsKnown ? "at " + RaceText.Day(player.Frontier) : "";
+            return !player.Disclosure.NotScoring ? at : at.Length == 0 ? "not scoring" : at + ", not scoring";
         }
+
+        internal static string FrontierHover(RacePlayerBlock player)
+        {
+            return !player.Disclosure.NotScoring ? FrontierIs
+                : FrontierIs + " Flights recorded in it now get 0 points: it has " + Differs(player.Disclosure) + ".";
+        }
+
+        // A player's file can hold any number of them.
+        private static string Differs(RaceDisclosure disclosure)
+        {
+            return string.Join(", ", disclosure.ContentDiffers.Select(DiffersWords).Distinct());
+        }
+
+        /// <summary><c>12 parts do not count</c>; empty for none.</summary>
+        internal static string UncountedInstalled(IReadOnlyList<string> parts)
+        {
+            return parts.Count == 0 ? "" : parts.Count.ToString(Ic) + (parts.Count == 1 ? " part does not count" : " parts do not count");
+        }
+
+        internal static string UncountedInstalledHover(IReadOnlyList<string> parts)
+        {
+            return parts.Count == 0 ? "" : UncountedInstalledHead
+                + Some("", parts.Take(PartsNamed).ToList(), parts.Count, HoverMost - UncountedInstalledHead.Length);
+        }
+
+        private const string UncountedInstalledHead = "Installed here, and a flight with one gets 0 points:";
 
         internal static string Site(RacePlayerBlock player)
         {
@@ -262,7 +351,7 @@ namespace Parsek
         }
 
         internal const string SiteHover = "The player's space center, and how high its ground is above the sea.";
-        internal const string FrontierHover = "How far the player's own game has come.";
+        internal const string FrontierIs = "How far the player's own game has come.";
 
         internal static string NameHover(RacePlayerBlock player, DateTime utcNow)
         {
@@ -277,9 +366,12 @@ namespace Parsek
             List<string> settings = RaceSettingNames.Of(differs.Settings);
             int modsAtLeast = Some("Other mods: ", mods, modCount, 0).Length;
             int differencesAtLeast = modsAtLeast + Some("Other settings: ", settings, settings.Count, 0).Length;
+            text = WithIfItFits(text, SaveMarkSentence(player), 0);
+            text = WithIfItFits(text, differs.ContentDiffers.Length > 0 ? " Has " + Differs(differs) + "." : null, 0);
             text = WithIfItFits(text, FilesChangedSentence(player), 0);
             text = WithIfItFits(text, DisagreesSentence(player), differencesAtLeast);
             text = WithIfItFits(text, player.Notes.NewerParsek ? NewerParsek : null, differencesAtLeast);
+            text = WithIfItFits(text, differs.TestTooling ? TestTooling : null, differencesAtLeast);
             text = WithIfItFits(text, Some("Other settings: ", settings, settings.Count, HoverMost - text.Length - modsAtLeast), 0);
             text = WithIfItFits(text, Some("Other mods: ", mods, modCount, HoverMost - text.Length), 0);
             IReadOnlyList<string> lacking = player.Notes.MissingParts;
@@ -313,6 +405,12 @@ namespace Parsek
             return " Files in " + Name(player) + "'s folder were changed" + how + (player.SharedAt != null ? " The last good share counts." : "");
         }
 
+        private static string SaveMarkSentence(RacePlayerBlock player)
+        {
+            return player.Disclosure.SaveMark == null ? null
+                : " Nothing scores from " + RaceText.Day(player.SaveMarkDay) + " on: " + SaveMarkWords(player.Disclosure.SaveMark.Value) + ".";
+        }
+
         private static string DisagreesSentence(RacePlayerBlock player)
         {
             if (player.Notes.DisagreesOnSeq == 0)
@@ -332,16 +430,16 @@ namespace Parsek
         /// A space, <paramref name="label"/> and as many of the names as <paramref name="room"/> holds, the rest
         /// of <paramref name="count"/> as a number; the number alone when not even one fits. Empty for no name.
         /// </summary>
-        private static string Some(string label, List<string> names, int count, int room)
+        private static string Some(string label, List<string> names, int count, int room, string end = "")
         {
             for (int named = names.Count; named > 0; named--)
             {
                 string text = " " + label + string.Join(", ", names.GetRange(0, named))
-                    + (named < count ? " +" + (count - named).ToString(Ic) : "") + ".";
+                    + (named < count ? " +" + (count - named).ToString(Ic) : "") + end + ".";
                 if (text.Length <= room)
                     return text;
             }
-            return count == 0 ? "" : " " + label + count.ToString(Ic) + ".";
+            return count == 0 ? "" : " " + label + count.ToString(Ic) + end + ".";
         }
 
         /// <summary>Real time, in days of 24 hours. The other PC's clock may be ahead of this one.</summary>

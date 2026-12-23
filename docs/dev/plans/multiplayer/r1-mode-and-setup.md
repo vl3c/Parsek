@@ -463,7 +463,8 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     children in their loaded order, the first child of a handler's name written by that handler
     in place, and a handler whose child the save lacks appending its own. When the mark is held
     (inert, or it does not read) no handler runs and the whole node is written back.
-  - Open point for the first task that adds a handler (R3E-15 in this plan; review, 2026-12-22):
+  - Closed by R3E-15 (2026-12-23: held until every handler has loaded, and held again when one throws).
+    The open point was (review, 2026-12-22):
     `ParsekRaceScenario.OnLoad` clears `held` BEFORE it runs the children's load handlers. A handler
     that throws leaves the scenario not held, and the next save lets the half-loaded handler write
     its child in place, so the child could be lost. No handler exists yet, so nothing can fail

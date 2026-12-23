@@ -20,6 +20,7 @@ namespace Parsek.Tests
         [InlineData(ToolKind.CheatOption)]
         [InlineData(ToolKind.DebugAction)]
         [InlineData(ToolKind.TestTooling)]
+        [InlineData(ToolKind.ContentDiffers)]
         public void EveryKind_IsRecordedOnlyArmedAndRecording(ToolKind kind)
         {
             Assert.True(ToolUseDecision.ShouldRecord(true, true, kind));
@@ -193,11 +194,16 @@ namespace Parsek.Tests
             recorder.NoteToolsOnAtStart("Mun x0.5", 100);
             recorder.NoteToolUse(ToolKind.CheatTeleport, null, 110);
             FlightRecorder.NoteToolUseOnActiveRecording(ToolKind.TestTooling, FactCapture.TestRunnerTool, 115);
+            FactCapture.NoteContentDiffers(true, true, true, new[] { "rtg" });
+            FactCapture.NoteSaveMark(FactCapture.ResearchUnderOtherTree, "start", 116);
+            recorder.NoteToolsOnAtStart(null, 117);
+            recorder.NoteChangedParts(null, 118);
             Assert.True(LiveOnlyIncome.CaptureCheatChange(StockPool.Funds, 5000, 120));
 
             Assert.Null(rec.ToolUses);
             Assert.Equal(before, Node(rec));
             Assert.False(FactCapture.TestToolingUsed);
+            Assert.Empty(FactCapture.SaveMarks());
             Assert.DoesNotContain(logLines, l => l.Contains("[FactCapture]"));
 
             // The same calls in a race save: the sites above are live ones.
@@ -253,6 +259,65 @@ namespace Parsek.Tests
                 Use(ToolKind.TestTooling, "command-seam", 100),
                 Use(ToolKind.TestTooling, "in-game-tests", 100),
             }, rec.ToolUses);
+        }
+
+        // ------------------------------------------------------------------ an install that is not the race's
+
+        [Fact]
+        public void ARecordingStartedInAnotherInstall_SaysWhatDiffers_FromItsStart()
+        {
+            Arm();
+            FactCapture.NoteContentDiffers(true, false, false, new[] { "rtg" });
+            recorder.NoteToolsOnAtStart(null, 100);
+            Assert.Equal(new List<ToolUse> { Use(ToolKind.ContentDiffers, "tree", 100) }, rec.ToolUses);
+            rec.ToolUses = null;
+            FactCapture.NoteContentDiffers(false, true, true, null);
+            recorder.NoteToolsOnAtStart(null, 100);
+            Assert.Equal(new List<ToolUse> { Use(ToolKind.ContentDiffers, "physics", 100), Use(ToolKind.ContentDiffers, "planets", 100) },
+                rec.ToolUses.OrderBy(u => u.Detail, StringComparer.Ordinal));
+        }
+
+        private static List<KeyValuePair<string, string>> Parts(params string[] nameAndVariant)
+        {
+            return nameAndVariant.Select(p => new KeyValuePair<string, string>(p?.Split('|')[0], p != null && p.Contains("|") ? p.Split('|')[1] : null)).ToList();
+        }
+
+        [Fact]
+        public void AChangedPart_IsOneByItsNameOrByTheVariantItHas_AndIsNamedOnce()
+        {
+            // The key as the race's check writes it, which the recorder may not name.
+            var changed = new HashSet<string> { "rtg", "large.tank", RaceContentDiff.VariantKey("adapter", "Solid") };
+            Assert.Equal(new[] { "part:adapter", "part:large.tank", "part:rtg" }, ToolUseDecision.ChangedPartDetails(
+                Parts("rtg", "rtg|White", "adapter|White", "adapter|Solid", "large_tank", "probeCore", null), changed));
+            Assert.Empty(ToolUseDecision.ChangedPartDetails(Parts("adapter|White", "adapter", "probeCore|Solid"), changed));
+        }
+
+        [Fact]
+        public void WithNoChangedPart_NoVesselIsLookedAt()
+        {
+            Arm();
+            FactCapture.NoteContentDiffers(true, true, true, new string[0]);
+            recorder.NoteChangedParts(null, 100);
+            FlightRecorder.NoteChangedPartsOfMember(recorder.ActiveTree, null, 100);
+            Assert.Null(rec.ToolUses);
+        }
+
+        /// <summary>
+        /// At the start, at every change of the recorded vessel (the one listener the recorder has already), and
+        /// for the ship a kerbal builds on, whose changes the recorder is not told of.
+        /// </summary>
+        [Fact]
+        public void TheSitesThatLookAtTheParts()
+        {
+            string start = Collapse(Source("Recording/FlightRecorder.StartRecording.cs"));
+            Assert.Contains("NoteToolsOnAtStart(gravityDetail, Planetarium.GetUniversalTime()); "
+                + "NoteChangedParts(v, Planetarium.GetUniversalTime());", start);
+            string modified = Collapse(Source("Recording/FlightRecorder.PartEvents.cs"));
+            Assert.Contains("if (v.persistentId != RecordingVesselId) return; NoteChangedParts(v, Planetarium.GetUniversalTime());", modified);
+            Assert.Contains("GameEvents.onVesselWasModified.Add(OnVesselWasModified);", Source("Controllers/ParsekFlight.cs"));
+            string attached = Collapse(Source("Controllers/ParsekFlightSurfaceCapture.cs"));
+            Assert.Contains("RecordForeignConstructionChange(vessel, part, attached: true); "
+                + "FlightRecorder.NoteChangedPartsOfMember(host.activeTree, vessel, Planetarium.GetUniversalTime());", attached);
         }
 
         // ------------------------------------------------------------------ gravity, money, teleport

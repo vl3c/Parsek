@@ -127,7 +127,7 @@ namespace Parsek
 
             // Armed again by the race host, after the load, when this save is a running race.
             FactCapture.ArmForLoadedSave(false, "save-scoped-reset:" + (reason ?? "unspecified"));
-            FactCapture.ForgetTestToolingUsed();
+            FactCapture.ForgetSaveFacts();
             storesReset++;
 
             coldLoadsThisProcess++;

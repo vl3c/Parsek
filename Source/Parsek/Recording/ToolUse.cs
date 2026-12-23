@@ -17,6 +17,9 @@ namespace Parsek
         CheatOption = 4,
         DebugAction = 5,
         TestTooling = 6,
+        /// <summary>The install was not the race's (design 7.2, 7.12): the detail is <c>tree</c>,
+        /// <c>physics</c>, <c>planets</c> or <c>part:</c> and the name of a changed part of the vessel.</summary>
+        ContentDiffers = 7,
     }
 
     /// <summary>

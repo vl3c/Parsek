@@ -18,6 +18,13 @@ namespace Parsek
         internal ConfigNode Mods;
         /// <summary>A <c>DIFFICULTY</c> with the <see cref="RaceDifficulty.Keys"/>; null when it is not said.</summary>
         internal ConfigNode Difficulty;
+        /// <summary>Parsek's test tools ran in this save, at any time.</summary>
+        internal bool TestTooling;
+        /// <summary>
+        /// What the install differs in from the race's content table (<see cref="RaceDisclosure.DiffersInTree"/> and
+        /// its like), with commas between; null when in nothing.
+        /// </summary>
+        internal string ContentDiffers;
     }
 
     /// <summary>
@@ -58,7 +65,7 @@ namespace Parsek
         internal readonly Dictionary<string, string> VesselNames = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>A mission's name, by tree id.</summary>
         internal readonly Dictionary<string, string> MissionNames = new Dictionary<string, string>(StringComparer.Ordinal);
-        /// <summary>The mods and the difficulty settings (in <c>DISCLOSURE</c>).</summary>
+        /// <summary>The mods, the difficulty settings and the test tools (in <c>DISCLOSURE</c>).</summary>
         internal StandingGame Game;
         /// <summary>Dated marks on the whole save (<c>SAVE_MARK</c> in <c>DISCLOSURE</c>).</summary>
         internal readonly List<StandingMark> SaveMarks = new List<StandingMark>();

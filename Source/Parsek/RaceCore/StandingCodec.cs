@@ -42,6 +42,8 @@ namespace Parsek
         internal const string NodeMissionName = "MISSION";
         internal const string NodeDisclosure = "DISCLOSURE";
         internal const string NodeSaveMark = "SAVE_MARK";
+        internal const string KeyTestTooling = "testTooling";
+        internal const string KeyContentDiffers = "contentDiffers";
         internal const string NodeSeen = "SEEN";
         internal const string NodeSeenRival = "RIVAL";
         internal const string KeyId = "id";
@@ -64,6 +66,8 @@ namespace Parsek
 
         /// <summary>The file does not prove itself: it is half there, or somebody changed it.</summary>
         internal const string ReasonArriving = "still-arriving";
+        /// <summary>Far more than its words take. It is split at every new board and read out in the window.</summary>
+        internal const int MaxContentDiffers = 200;
         internal const string ReasonTooManyRows = "too-many-rows";
         /// <summary>Followed by the key: a number that is not finite.</summary>
         internal const string BadNumberPrefix = "bad-number:";
@@ -112,6 +116,11 @@ namespace Parsek
             ConfigNode disclosure = node.GetNode(NodeDisclosure);
             read.Game.Mods = disclosure?.GetNode(RaceManifestCodec.NodeModList);
             read.Game.Difficulty = disclosure?.GetNode(RaceManifestCodec.NodeDifficulty);
+            read.Game.TestTooling = disclosure?.GetValue(KeyTestTooling) == bool.TrueString;
+            string differs = disclosure?.GetValue(KeyContentDiffers);
+            if (differs?.Length > MaxContentDiffers)
+                return Bad(KeyContentDiffers, out reason);
+            read.Game.ContentDiffers = string.IsNullOrEmpty(differs) ? null : differs;
             standing = read;
             return true;
         }

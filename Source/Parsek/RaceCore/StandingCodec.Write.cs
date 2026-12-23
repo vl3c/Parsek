@@ -134,7 +134,11 @@ namespace Parsek
             s.Game.Mods?.CopyTo(disclosure.AddNode(RaceManifestCodec.NodeModList));
             s.Game.Difficulty?.CopyTo(disclosure.AddNode(RaceManifestCodec.NodeDifficulty));
             AddMarks(disclosure, NodeSaveMark, KeyKind, KeyDetail, s.SaveMarks);
-            if (disclosure.nodes.Count > 0)
+            if (s.Game.TestTooling)
+                disclosure.AddValue(KeyTestTooling, bool.TrueString);
+            if (!string.IsNullOrEmpty(s.Game.ContentDiffers))
+                disclosure.AddValue(KeyContentDiffers, s.Game.ContentDiffers);
+            if (disclosure.nodes.Count + disclosure.values.Count > 0)
                 node.AddNode(disclosure);
         }
 

@@ -26,7 +26,8 @@ namespace Parsek
 
         /// <summary>The keys and child nodes that are shared, by the node they are in. The five from
         /// <c>splitRuleVersion</c> on say whether a flight was flown on from its end
-        /// (<c>LinkedOldTip</c>), so that no reader plays a crash that never happened.</summary>
+        /// (<c>LinkedOldTip</c>), so that no reader plays a crash that never happened. <c>recordedVesselGuid</c> tells two ships of one
+        /// craft file apart (<see cref="UncountedPathWalk.ShareLaunch"/>).</summary>
         internal static readonly Dictionary<string, HashSet<string>> Shared = new Dictionary<string, HashSet<string>>
         {
             {
@@ -38,7 +39,7 @@ namespace Parsek
                     "terminalState", "terminalPredicted", "quietEnd", "endpointPhase", "endpointBodyName",
                     "tOrbInc", "tOrbEcc", "tOrbSma", "tOrbLan", "tOrbArgPe", "tOrbMna", "tOrbEpoch", "tOrbBody",
                     "terrainHeightAtEnd", "recordingFormatVersion", "recordingSchemaGeneration",
-                    "chainId", "chainIndex", "chainBranch", "isDebris", "parentAnchorRecordingId",
+                    "chainId", "chainIndex", "chainBranch", "isDebris", "parentAnchorRecordingId", "recordedVesselGuid",
                     "splitRuleVersion", "parentBranchPointId", "childBranchPointId", "vesselPersistentId",
                     "switchSegmentSessionId",
                     NodeTerminalPosition, NodeSurfacePosition)
