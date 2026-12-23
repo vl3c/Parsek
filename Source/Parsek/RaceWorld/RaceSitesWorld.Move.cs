@@ -26,9 +26,6 @@ namespace Parsek
         private const string MoveTag = "RaceSites";
         private const string CityName = "KSC";
 
-        // How far from its site's centre the Space Center's camera hangs at most.
-        private const double CameraReachMeters = 5000.0;
-
         // The moved space center and its stock numbers; no city while it stands at the stock place.
         private PQSCity city;
         private Vector3 stockRadial;
@@ -85,6 +82,7 @@ namespace Parsek
         private void PlaceCity(PQSCity city, Vector3 radial, double radiusOffset, float finalAngle,
             double degreesEast, double metersUp)
         {
+            ReturnLooseParts(city);
             city.repositionRadial = radial;
             city.repositionRadiusOffset = radiusOffset;
             city.reorientFinalAngle = finalAngle;
@@ -97,14 +95,29 @@ namespace Parsek
                 radial.x, radial.y, radial.z, radiusOffset, finalAngle));
         }
 
+        /// <summary>
+        /// While a Space Center is open stock takes parts of it out of the object, the carrier of its
+        /// camera among them, and puts each back at the scene request, where it stands then (decompiled
+        /// <c>SurfaceObject</c>, <c>SpaceCenterCamera2</c>). A race save's sites are set up before that
+        /// request (<c>ParsekRaceBoot.RefuseStart</c>), so a part still out would stay behind for good.
+        /// </summary>
+        private static void ReturnLooseParts(PQSCity city)
+        {
+            foreach (SurfaceObject part in UnityEngine.Object.FindObjectsOfType<SurfaceObject>())
+                if (part.IsPopped && LooseFrom.GetValue(part) is Transform home && home != null
+                    && home.IsChildOf(city.transform))
+                    part.ReturnToParent();
+        }
+
         // Private in stock, which writes each only from the objects.
         private static readonly FieldInfo CenterLatitude = Place(typeof(SpaceCenter), "latitude");
         private static readonly FieldInfo CenterLongitude = Place(typeof(SpaceCenter), "longitude");
         private static readonly FieldInfo CenterNormal = Place(typeof(SpaceCenter), "srfNVector");
         private static readonly FieldInfo StationLongitude = Place(typeof(CommNetHome), "lon");
         private static readonly FieldInfo StationAltitude = Place(typeof(CommNetHome), "alt");
+        private static readonly FieldInfo LooseFrom = Place(typeof(SurfaceObject), "originalParent");
         private static readonly FieldInfo[] PlaceFields =
-            { CenterLatitude, CenterLongitude, CenterNormal, StationLongitude, StationAltitude };
+            { CenterLatitude, CenterLongitude, CenterNormal, StationLongitude, StationAltitude, LooseFrom };
 
         private static FieldInfo Place(Type type, string name)
             => type.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic);
@@ -151,16 +164,11 @@ namespace Parsek
                     + center.Longitude.ToString("F4", CultureInfo.InvariantCulture) : "none"));
         }
 
-        public bool LowerCamera(SiteRow home)
+        public bool LowerCamera(double meters)
         {
-            double meters = home.HeightAboveStockMeters;
             SpaceCenterCamera2 camera = UnityEngine.Object.FindObjectOfType<SpaceCenterCamera2>();
             // It has a view only once its own Start has run, which sets the height.
             if (camera == null || camera.GetCameraTransform() == null)
-                return false;
-            // It hangs under the space center and takes the ground's height below itself. Until stock
-            // has stood the space center at its site, that is the ground of the stock KSC.
-            if (!StandsAt(camera.transform.parent, home))
                 return false;
             camera.altitudeInitial -= (float)meters;
             camera.ResetCamera();
@@ -175,18 +183,6 @@ namespace Parsek
                 "Space Center camera lowered: by={0:F1} to={1:F2} at={2:F1},{3:F1},{4:F1} placed={5}",
                 meters, camera.altitudeInitial, at.x, at.y, at.z, place != null));
             return true;
-        }
-
-        private static bool StandsAt(Transform part, SiteRow site)
-        {
-            CelestialBody body = FlightGlobals.GetHomeBody();
-            PQS sphere = body != null ? body.pqsController : null;
-            if (part == null || sphere == null)
-                return false;
-            Vector3d at = sphere.transform.InverseTransformPoint(part.position);
-            SitePlacementMath.LatLonOf(at.x, at.y, at.z, out double latitude, out double longitude);
-            return LaunchAreaGeometry.SurfaceDistanceMeters(latitude, longitude,
-                site.CentreLatitude, site.CentreLongitude, sphere.radius) < CameraReachMeters;
         }
 
         private static PQSCity FindCity(PQS sphere)
