@@ -38,9 +38,13 @@ namespace Parsek.TestCommands
         /// (<see cref="TestCommandSitesReadback"/>).</summary>
         Sites = 7,
 
+        /// <summary><c>kind=rivals</c>: the other players of the race as this PC knows them,
+        /// and their ghosts in the flight scene (<see cref="TestCommandRivalsReadback"/>).</summary>
+        Rivals = 8,
+
         /// <summary><c>kind=board</c>: the race's board as last worked out
         /// (<c>RaceRuntime.Board</c>).</summary>
-        Board = 8,
+        Board = 9,
     }
 
     /// <summary>One child slot of a rewind point, already resolved to open/closed.</summary>
@@ -229,6 +233,9 @@ namespace Parsek.TestCommands
         /// <summary>Wire literal for <see cref="ListHandlesKind.Sites"/>.</summary>
         internal const string SitesKindToken = "sites";
 
+        /// <summary>Wire literal for <see cref="ListHandlesKind.Rivals"/>.</summary>
+        internal const string RivalsKindToken = "rivals";
+
         /// <summary>Wire literal for <see cref="ListHandlesKind.Board"/>.</summary>
         internal const string BoardKindToken = "board";
 
@@ -345,6 +352,10 @@ namespace Parsek.TestCommands
                     kind = ListHandlesKind.Sites;
                     rejectReason = null;
                     return true;
+                case RivalsKindToken:
+                    kind = ListHandlesKind.Rivals;
+                    rejectReason = null;
+                    return true;
                 case BoardKindToken:
                     kind = ListHandlesKind.Board;
                     rejectReason = null;
@@ -367,6 +378,7 @@ namespace Parsek.TestCommands
                 case ListHandlesKind.Routes: return RoutesKindToken;
                 case ListHandlesKind.Timeline: return TimelineKindToken;
                 case ListHandlesKind.Sites: return SitesKindToken;
+                case ListHandlesKind.Rivals: return RivalsKindToken;
                 case ListHandlesKind.Board: return BoardKindToken;
                 default: return string.Empty;
             }
@@ -898,7 +910,8 @@ namespace Parsek.TestCommands
         /// The chains family's extra Info-line tail, read out of the built payload for
         /// the reason <see cref="CountFromPayload"/> is: <c> evaluated=.. digest=..</c>,
         /// plus <c> expected=.. match=..</c> when the payload carries a comparison; the
-        /// routes family's <c> dormant=..</c>; the sites family's <c> body=.. samples=..</c>; the board's
+        /// routes family's <c> dormant=..</c>; the sites family's <c> body=.. samples=..</c>;
+        /// the rivals family's <c> lane=.. ghosts=..</c>; the board's
         /// <see cref="TestCommandBoardReadback.SummaryTail"/>.
         /// Empty for every other family, so their pinned log lines do not move.
         /// </summary>
@@ -910,6 +923,9 @@ namespace Parsek.TestCommands
             if (kind == ListHandlesKind.Sites)
                 return " body=" + ValueOrEmpty(payload, "body")
                     + " samples=" + ValueOrEmpty(payload, "samples");
+            if (kind == ListHandlesKind.Rivals)
+                return " lane=" + ValueOrEmpty(payload, "lane")
+                    + " ghosts=" + ValueOrEmpty(payload, "ghosts");
             if (kind == ListHandlesKind.Board)
                 return TestCommandBoardReadback.SummaryTail(payload);
             if (kind != ListHandlesKind.Chains)

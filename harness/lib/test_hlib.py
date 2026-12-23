@@ -8220,7 +8220,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "RaceSites": 4,
             "RaceExchange": 3,
             "SpaceRace": 2,
-            "RaceLooks": 1,
+            "RaceLooks": 2,
         }),
         "ST-1-storage-timeline-ingame": ("FLIGHT", {
             "Timeline": 1,
@@ -32454,6 +32454,27 @@ class ListHandlesSourceSyncTests(unittest.TestCase):
         self.assertEqual(hlib.LISTHANDLES_SITES_SAMPLE_NAMES,
                          tuple(re.findall(r'new\s+SiteSamplePoint\(\s*"([^"\\]*)"', body)))
         self.assertEqual("sites", self.consts["SitesKindToken"])
+
+    def test_the_rivals_log_line_prefixes_keys_and_lane_tokens_are_byte_equal(self):
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands",
+                            "TestCommandListHandlesRivals.cs")
+        self.assertTrue(os.path.isfile(path), "the rivals read-back moved: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            raw = fh.read().replace("\r\n", "\n")
+        code = "\n".join(strip_cs_line_comment(l) for l in raw.split("\n"))
+        consts = dict(re.findall(r'\bconst\s+string\s+(\w+)\s*=\s*"([^"\\]*)"\s*;', code))
+        self.assertEqual(hlib.LISTHANDLES_RIVALS_LOG_PREFIX, consts["RivalLogLinePrefix"])
+        self.assertEqual(hlib.LISTHANDLES_RIVALS_GHOST_LOG_PREFIX, consts["RivalGhostLogLinePrefix"])
+        self.assertEqual(hlib.LISTHANDLES_RIVALS_LANE_TOKENS,
+                         (consts["LaneNoRace"], consts["NoneValue"], consts["LaneOn"],
+                          consts["LaneStopped"]))
+        for name, want in (("RivalLogLineKeys", hlib.LISTHANDLES_RIVALS_LOG_KEYS),
+                           ("RivalGhostLogLineKeys", hlib.LISTHANDLES_RIVALS_GHOST_LOG_KEYS)):
+            head = re.search(r"\b%s\s*=\s*\{" % name, code)
+            self.assertIsNotNone(head, "%s declaration not found" % name)
+            body = code[head.end():code.index("};", head.end())]
+            self.assertEqual(want, tuple(re.findall(r'"([^"\\]*)"', body)), name)
+        self.assertEqual("rivals", self.consts["RivalsKindToken"])
 
     def test_the_board_log_line_prefix_facts_keys_and_marks_are_byte_equal(self):
         """kind=board's lines are written by `TestCommandBoardReadback`, a sibling file

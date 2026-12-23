@@ -59,17 +59,20 @@ namespace Parsek
         /// Evaluates zone-based rendering for a ghost: computes distance, classifies zone,
         /// detects transitions, hides/shows mesh, exits watch mode if needed.
         /// Shared by normal, background, and looped ghost update paths.
+        /// <paramref name="watchable"/> false: a rival's ghost. The watch and the committed list
+        /// know nothing of its slot number, so neither is asked.
         /// </summary>
         internal ZoneRenderingResult ApplyZoneRenderingImpl(int recIdx, GhostPlaybackState state, IPlaybackTrajectory rec,
-            double renderDistance, double playbackUT, int protectedIndex)
+            double renderDistance, double playbackUT, int protectedIndex, bool watchable = true)
         {
             double activeVesselDistance = state != null ? state.lastDistance : renderDistance;
             bool orbitTailPlayback = GhostPlaybackEngine.ShouldUseOrbitTailPlayback(rec, playbackUT);
             var zone = state != null
                 ? RenderingZoneManager.ClassifyDistance(renderDistance, state.currentZone)
                 : RenderingZoneManager.ClassifyDistance(renderDistance);
-            var (isWatchedGhost, _, isWatchProtectedRecording) =
-                ResolveZoneWatchState(recIdx, state, protectedIndex);
+            var (isWatchedGhost, _, isWatchProtectedRecording) = watchable
+                ? ResolveZoneWatchState(recIdx, state, protectedIndex)
+                : (false, -1, false);
 
             // Cache render distance separately from active-vessel safety distance.
             if (state != null)

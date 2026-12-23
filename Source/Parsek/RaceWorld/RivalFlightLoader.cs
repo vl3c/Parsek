@@ -26,7 +26,6 @@ namespace Parsek
         /// <summary>Most flights of one mission: the time the reader takes grows with their square. The
         /// largest mission of the committed fixture saves has 17.</summary>
         internal const int MaxTreeFlights = 2000;
-        internal const int MaxVesselNameLength = 100;
         /// <summary>Longest text of any other key, an id or a body's name: the save's reader logs some
         /// of them whole.</summary>
         internal const int MaxValueLength = 256;
@@ -404,7 +403,7 @@ namespace Parsek
         {
             if (!standing.VesselNames.TryGetValue(row.Row.Id, out string name) || string.IsNullOrEmpty(name))
                 name = row.RecordedName ?? "";
-            return RaceNames.Cut(name.Replace('\t', ' '), MaxVesselNameLength);
+            return RaceText.Clean(name, RaceText.MaxVesselNameLength, 1);
         }
     }
 }

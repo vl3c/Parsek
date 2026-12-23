@@ -334,20 +334,20 @@ namespace Parsek.Tests.Race
         [Fact]
         public void ARivalIsShown_UntilThePlayerSaysOtherwise()
         {
-            Assert.True(RaceShow.IsShown(null, "a"));
-            ConfigNode show = RaceShow.With(null, "a", false);
-            Assert.False(RaceShow.IsShown(show, "a"));
-            Assert.True(RaceShow.IsShown(show, "b"));
+            string a = InMemoryRaceFolder.PlayerId('a');
+            Assert.Empty(RaceManifestCodec.ReadHiddenRivals(null));
+            ConfigNode show = RaceShow.With(null, a, false);
+            Assert.Equal(new[] { a }, RaceManifestCodec.ReadHiddenRivals(show));
             show.AddValue("later", "kept");
             show.AddNode("OTHER").AddValue("x", "1");
-            ConfigNode again = RaceShow.With(show, "a", true);
-            Assert.True(RaceShow.IsShown(again, "a"));
-            Assert.False(RaceShow.IsShown(show, "a")); // a copy
+            ConfigNode again = RaceShow.With(show, a, true);
+            Assert.Empty(RaceManifestCodec.ReadHiddenRivals(again));
+            Assert.Equal(new[] { a }, RaceManifestCodec.ReadHiddenRivals(show)); // a copy
             Assert.Single(again.GetNodes("RIVAL"));
             Assert.Equal("kept", again.GetValue("later"));
             Assert.Equal("1", again.GetNode("OTHER").GetValue("x"));
             again.GetNode("RIVAL").SetValue("show", "maybe");
-            Assert.True(RaceShow.IsShown(again, "a"));
+            Assert.Empty(RaceManifestCodec.ReadHiddenRivals(again));
         }
     }
 }

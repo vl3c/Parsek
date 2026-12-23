@@ -3539,7 +3539,7 @@ RUNTESTS_STRICT_VALUES: Tuple[str, ...] = ("true", "false")
 LISTHANDLES_KIND_KEY = "kind"
 LISTHANDLES_KIND_VALUES: Tuple[str, ...] = ("rewindpoints", "committed", "active",
                                              "chains", "routes", "timeline", "sites",
-                                             "board")
+                                             "rivals", "board")
 
 # `ListHandles kind=chains expectDigest=<hex8>`: the OPTIONAL readback comparison.
 # NOT a closed-value arg (its value is a digest, normally `${<label>.digest}` from an
@@ -3614,6 +3614,21 @@ LISTHANDLES_SITES_LAUNCH_SITE_LOG_KEYS: Tuple[str, ...] = (
 LISTHANDLES_SITES_TERRAIN_LOG_KEYS: Tuple[str, ...] = ("lat", "lon", "height")
 LISTHANDLES_SITES_SAMPLE_NAMES: Tuple[str, ...] = ("pad", "runwayWest", "runwayEast",
                                                  "siteOnePad", "siteTwoPad", "siteThreePad")
+
+# `ListHandles kind=rivals` (multiplayer T-20) writes one Info line per rival, `listhandles
+# rival index=<i> player=<short id> <LISTHANDLES_RIVALS_LOG_KEYS>`, and one per rival flight
+# with a ghost in the flight scene, `listhandles rivalGhost index=<j> rec=<recording id>
+# <LISTHANDLES_RIVALS_GHOST_LOG_KEYS>`. A lane pins `vessel=false colliders=0 commNet=false`
+# off the second. Byte-equal to `TestCommandRivalsReadback` (pinned by
+# ListHandlesSourceSyncTests).
+LISTHANDLES_RIVALS_LOG_PREFIX = "listhandles rival"
+LISTHANDLES_RIVALS_GHOST_LOG_PREFIX = "listhandles rivalGhost"
+LISTHANDLES_RIVALS_LOG_KEYS: Tuple[str, ...] = ("slot", "look", "seq", "recs", "files", "ghosts")
+LISTHANDLES_RIVALS_GHOST_LOG_KEYS: Tuple[str, ...] = (
+    "player", "body", "alt", "verdict", "mesh", "vessel", "colliders", "commNet",
+)
+# `lane=` on the summary line: why there are, or are no, rival ghosts.
+LISTHANDLES_RIVALS_LANE_TOKENS: Tuple[str, ...] = ("no-race", "none", "on", "stopped")
 
 # `ListHandles kind=board` (multiplayer T-30, the race's board) writes one Info line per
 # player, `listhandles board player index=<i> <LISTHANDLES_BOARD_PLAYER_LOG_KEYS>`, and one

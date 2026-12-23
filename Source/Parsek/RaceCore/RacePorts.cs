@@ -42,6 +42,12 @@ namespace Parsek
         /// </summary>
         bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason);
 
+        /// <summary>
+        /// Where the file is on the disk, for a reader that opens it itself; null when there is no such
+        /// place. The file need not be there.
+        /// </summary>
+        string PathOf(string relativePath);
+
         /// <summary>Whether a file of that name is there. False too when it cannot be asked.</summary>
         bool Exists(string relativePath);
 

@@ -19,6 +19,11 @@ Not released yet.
 
 Not released yet.
 
+### Multiplayer
+
+- **Your rivals' flights play as ghosts around your own ship in flight,** at the date they were
+  flown. You can only see them. (MP-RIVALS-IN-FLIGHT)
+
 ### Ghosts
 
 - **A looped flight to another planet no longer jumps where it leaves home:** it lifts off up to a

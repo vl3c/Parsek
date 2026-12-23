@@ -22,18 +22,18 @@ tier = "operator"
 #                 this save has none, so that cell SKIPS here.
 #   SpaceRace     2 cells. Every milestone the race scores is one of stock's; the Space Race window
 #                 opens, draws the running race and each sample board, and closes without a lock.
-#   RaceLooks     1 cell. The crew wears each of the four looks, and Bob's before that.
+#   RaceLooks     2 cells. The crew wears each of the four looks, and Bob's before that; stock's suit
+#                 window offers no other suit under a race mark and every suit without one.
 #
-# PREDICTED: 6 / 4 / 2 / 2 / 1 passed and 1 skipped (`SharedFilesAreDerivedInSteps`), multi:5 total 16
-# passed 15. Until the first flight the split is interim
+# PREDICTED: 6 / 4 / 2 / 2 / 2 passed and 1 skipped (`SharedFilesAreDerivedInSteps`), multi:5 total 17
+# passed 16. Until the first flight the split is interim
 # (`MultiCategoryBatchWiringGroupTests.INTERIM_PIN_IDS`) and the cells' own lines stand in for it:
-# each of the 15 is required below, so any other skipped cell is red already.
+# each of the 16 is required below, so any other skipped cell is red already.
 #
 # A CATEGORY OR CELL ADDED LATER, in the pull request that brings it: its name in the RunTests list
 # and in the `runtests start` line, its own BATCH_COMPLETE line, the aggregate's count and total,
 # `multi=`, its row in MultiCategoryBatchWiringGroupTests.GROUP (once this lane has flown, also in
-# INTERIM_PIN_IDS with INTERIM_CONSTITUENTS), and the cell's own line when it writes one. Known today:
-# R5-14's second cell of RaceLooks.
+# INTERIM_PIN_IDS with INTERIM_CONSTITUENTS), and the cell's own line when it writes one.
 #
 # WHAT IT DOES NOT SHOW. `[TestBatch] kept Parsek/Race/` never prints here: a Space Center batch
 # puts back persistent.sfs alone (mode=DiskOnly) and leaves the Parsek folder where it is. The
@@ -114,8 +114,8 @@ required = [
   "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceSites scene=SPACECENTER",
   "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceExchange scene=SPACECENTER",
   "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=SpaceRace scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceLooks scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=16 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=multi:5 scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceLooks scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=17 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=multi:5 scene=SPACECENTER",
 
   # ---- RaceMode: each cell writes its line after its last check, so a skipped one has none ----
   "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?MarkSurvivesSaveLoad: live module instantiated and verbatim, raceId=\\1",
@@ -140,8 +140,9 @@ required = [
   "LadderMembersExistInStock: rows=[1-9][0-9]* found=[1-9][0-9]* wrong=0 absentBodies=0",
   "\\[SpaceRaceInGame\\] WindowDraws: scene=SPACECENTER boards=5 dates=[1-9][0-9]* closed=true",
 
-  # ---- RaceLooks: all four looks, and the crew wore Bob's own before ----
+  # ---- RaceLooks: all four looks, and the crew wore Bob's own before; the locked suit window ----
   "RaceLooks: looks=4 crewDressed=[1-9][0-9]* joined=8 raceLook=1",
+  "RaceSuitPicker: suits=[1-9][0-9]* choices=[1-9][0-9]* labelWidth=",
 
   # ---- afterwards: the save is put back, and the same race runs on, the gate and the freeze too ----
   "MISSIONMARK label=race9-race ut=[\\s\\S]*?Batch isolation captured: mode=DiskOnly [\\s\\S]*?Disk-only batch isolation torn down \\(batch-complete\\)[\\s\\S]*?MISSIONMARK label=race9-done ut=",

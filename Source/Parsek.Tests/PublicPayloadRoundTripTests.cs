@@ -504,9 +504,7 @@ namespace Parsek.Tests
                     continue;
                 string path = Path.Combine(temp, "look_ghost.craft");
                 File.WriteAllBytes(path, PublicPayloadFixtures.Ghost(look).Bytes);
-                ConfigNode craft;
-                SnapshotSidecarProbe probe;
-                Assert.True(SnapshotSidecarCodec.TryLoadUntrusted(path, out craft, out probe), look + ": " + probe.FailureReason);
+                ConfigNode craft = RivalFlightLoaderPayloadTests.GhostInPieces(path, 1);
                 string first = craft.GetNodes("PART")[0].GetValue("name");
                 if (!first.StartsWith("kerbalEVA", StringComparison.Ordinal))
                     continue;
