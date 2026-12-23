@@ -1,0 +1,97 @@
+using System.Collections.Generic;
+
+namespace Parsek
+{
+    /// <summary>One flight of the player's own as the exchange shares it.</summary>
+    internal sealed class PublicRecording
+    {
+        internal readonly string Id;
+        internal readonly string TreeId;
+        internal readonly double StartUT;
+        internal readonly double EndUT;
+        /// <summary>The name the player sees, made fit for a race file; a kerbal's own name is never one (design 4.3).</summary>
+        internal readonly string VesselName;
+        /// <summary>With <see cref="Id"/>, the key of the trajectory bytes the save itself holds.</summary>
+        internal readonly string PrecHash;
+        /// <summary>The layout of the SHARED trajectory file, whatever layout the save's own has.</summary>
+        internal readonly int Format;
+        internal readonly int Generation;
+
+        internal PublicRecording(string id, string treeId, double startUT, double endUT, string vesselName,
+            string precHash, int format, int generation)
+        {
+            Id = id;
+            TreeId = treeId;
+            StartUT = startUT;
+            EndUT = endUT;
+            VesselName = vesselName;
+            PrecHash = precHash;
+            Format = format;
+            Generation = generation;
+        }
+    }
+
+    /// <summary>One mission and its tree file.</summary>
+    internal sealed class PublicTree
+    {
+        internal readonly string Id;
+        internal readonly string Name;
+        internal readonly byte[] Bytes;
+        internal readonly string Name64;
+        internal readonly string Proof;
+
+        internal PublicTree(string id, string name, byte[] bytes)
+        {
+            Id = id;
+            Name = name;
+            Bytes = bytes;
+            Name64 = RaceHash.Name64(bytes);
+            Proof = RaceHash.Proof256(bytes);
+        }
+    }
+
+    /// <summary>A tree that cannot be shared as it is now, and why.</summary>
+    internal struct PublicTreeNotReady
+    {
+        internal string TreeId;
+        internal string Reason;
+    }
+
+    /// <summary>
+    /// Everything the player shares with their rivals, read from the own model at one moment (design
+    /// 7.5). Nothing in it changes afterwards, and it holds nothing the design keeps private: no
+    /// funds, science, reputation, craft file or crew.
+    /// </summary>
+    internal sealed class PublicState
+    {
+        /// <summary>Sorted by id.</summary>
+        internal readonly IReadOnlyList<PublicRecording> Recordings;
+        /// <summary>Sorted by id.</summary>
+        internal readonly IReadOnlyList<PublicTree> Trees;
+        internal readonly IReadOnlyList<PublicTreeNotReady> NotReadyTrees;
+        /// <summary>The last moment any shared flight covers; 0 with none.</summary>
+        internal readonly double FrontierUT;
+
+        internal PublicState(List<PublicRecording> recordings, List<PublicTree> trees, List<PublicTreeNotReady> notReadyTrees)
+        {
+            recordings.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+            trees.Sort((a, b) => string.CompareOrdinal(a.Id, b.Id));
+            Recordings = recordings.AsReadOnly();
+            Trees = trees.AsReadOnly();
+            NotReadyTrees = notReadyTrees.AsReadOnly();
+            foreach (PublicRecording rec in recordings)
+            {
+                if (rec.EndUT > FrontierUT)
+                    FrontierUT = rec.EndUT;
+            }
+        }
+    }
+
+    /// <summary>A state, or why there is none to share now.</summary>
+    internal struct PublicStateResult
+    {
+        /// <summary>Null when <see cref="NotReadyReason"/> says why.</summary>
+        internal PublicState Shared;
+        internal string NotReadyReason;
+    }
+}

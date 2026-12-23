@@ -1998,6 +1998,65 @@ Fix, on main: ignore everything after the quit line. The harness's exception sca
 those apart (`hlib.UNITY_QUIT_MARKERS`, `after_quit`), but a `logContracts.forbidden` pattern reads the
 whole log. No other spec forbids the bare exception name.
 
+## MP-EXCHANGE-VOCABULARY: names, hashes and the standing of the race exchange, and the scan of one's own [BUILT 2026-12-22, branch `mp/r3e-01-exchange-vocabulary`; multiplayer R3E-01, design 4.1, 6.1, 6.3, 7.15; no player-visible change]
+
+What: `RaceHash` (the 64-bit name, the SHA-256 proof), `RaceFileNames` (the strict names of
+standings and payload files, and the rule for an id that comes from a shared file), `RacePaths`,
+`Standing` with `StandingCodec`'s read side, and `OwnMirror`, which reads the player's own copies of
+what they shared and checks the chain between them. `RaceSyncDriver` runs that scan once per session
+and logs it (`[RaceSync] own mirror: ...`). `IRaceFolder` can now also list, ask, move and delete.
+
+Decided in it:
+
+- **A standing is used whole or not at all**: one bad id, number, hash or row refuses the file with
+  one reason. Unknown keys and blocks are passed over, and a kind of mark is kept as text, so a later
+  block needs no change here. At most 20000 rows and 16 MB.
+- **A lower stamp than the standing before it is a good chain**, and a missing one is a gap, not a
+  fault (old standings are pruned). Only a file that is there with other bytes breaks the chain.
+- **The number of a file that does not read counts as given out**: the next standing goes after it.
+- **Race files are no longer parsed by stock** (`RaceCfgText`): the time stock's reader takes grows
+  with the square of the length. The text's layout was checked before; it is now built from that.
+- **The scan runs when the scene's load is over**, not when the race's scenario loads: stock loads the
+  scenarios in the save's own order.
+
+Gates: `RaceFileNamesTests`, `StandingCodecTests`, `OwnMirrorTests`, `RaceFolderWriteTests`,
+`RaceCfgTextTests`. In-game cell `RaceExchange.LocalFolderAndShortIds`, never flown (lane RACE-9).
+
+## MP-PUBLIC-STATE: what a player shares in a race, read from their own flights [BUILT 2026-12-22, branch `mp/r3e-01-exchange-vocabulary`; multiplayer R3E-02, design 4.3, 6.1, 7.5; no player-visible change: nothing writes it anywhere until R3E-04]
+
+What: the new module `RaceExport`. `RaceExportSource` reads the effective recordings and their
+missions into a `PublicState`; `RaceTreeProjection` makes each mission's public tree file;
+`PublicStateDigest` is the one hash an unchanged state is known by. `RaceSyncDriver` logs it once per
+session (`[RaceExport] public state: ...`).
+
+Decided in it:
+
+- **The writer of the save works on copies.** `RecordingTree.Save` and `SaveRecordingInto` stamp the
+  tree and the recordings they write (order, generation, snapshot mode, folder ids), and a share may
+  change nothing. The copies hold only what is shared; the output is then cut to one list of keys
+  and nodes (`RaceTreeProjection.Shared`), so a key a later build adds stays private.
+- **A kerbal's name never goes out.** A kerbal outside is a vessel with the kerbal's name, so such a
+  recording is shared as "Kerbal on EVA", also when only its snapshot or its start situation says
+  that it is one. A mission or vessel that carries a kerbal's name goes out the same way and keeps
+  its number ("Kerbal on EVA #2"). The names come from every recording of the shared missions (crew
+  end states, recovered crew, both snapshots) and from the stand-ins, whom the end states do not name.
+  Stock names the ship of a rescue contract after its kerbal ("Rayvan's Shipwreck"); it goes out as
+  "Kerbal's Shipwreck", and its debris likewise. A ship the player named after a kerbal keeps its name.
+  Not recognized: a rescue ship named in another game language than the one now set, and one whose
+  kerbal was in no shared mission (picked up unrecorded, the empty pod flown later).
+- **Only an open Re-Fly holds everything back.** A flight with unsaved changes, no content hash, files
+  that could not be read, an unsafe id or a time that is no number holds back its own mission, whole; a mission this build could
+  not read at load is named with the reason `inert`.
+- **When the first recording of a mission is not shared**, the earliest shared one is written as the
+  root: the reader drops a tree whose root is missing.
+
+Owed: which reader keys R3W-03 needs beyond this list; `PROOFS` (R3E-03 / R3E-26);
+`recordedVesselGuid` and `vesselPersistentId` (R3E-25).
+
+Gates: `RaceExportSourceTests` (a fully filled recording and the largest career fixture against a
+second copy of the key list; every key the save writes is named shared or private),
+`PublicStateDigestTests`, `OwnMirrorTests`.
+
 ## CS-LADDER-CHAIN-PINS: a campaign-chained replay of the scripted career cannot yet fly CS-0 to CS-7 unbroken [FILED 2026-11-16 by multiplayer T-49 (the campaign chain runner, branch `mp/t-49-campaign-chain-runner`), by reading the CS specs against the ladder `harness/campaigns/cs-career.toml`. OPEN; harness, no product change; low (the committed fixtures still fly every lane alone)]
 
 `tools/campaign_runner.py` stages each CS lane from the previous lane's fresh save instead of its
