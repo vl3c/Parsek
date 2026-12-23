@@ -12812,7 +12812,7 @@ Fix: a switch to another ship eases nothing, in the near and the far watch: a ru
 
 ## ~~REAIM-PAD-ALIGNED-WINDOWS-DRIFT~~: a looped trip to another planet leaves further from the true transfer window every time [FILED 2026-12-22, loop solver weakness W12, step S10; BUILT 2026-12-23 for loops switched on in 1.0.6, in one commit of its own on branch `claude/s3-unturned-wait-1797984900`, 1.0.6; owner ruling 2026-12-23: "Yes, for newly switched on loops"; supply routes and older loops still drift; re-aim, loops, low]
 
-- Closed 2026-12-23 (third pass): Built, ruled by the owner and flown green on the true windows (V3L `2026-12-23_0313`, V3L2 `_0322`).
+- Closed 2026-12-23 (third pass): Built, ruled by the owner and flown green on the true windows (V3L `2026-12-23_0313`, V3L2 `_0322`). The supply route half is not built: it is a line of the live entry ROUTES-FINISH-1-0-6, section D.
 
 Built (design A below), 2026-12-23:
 
