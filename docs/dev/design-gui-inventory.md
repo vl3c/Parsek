@@ -44,6 +44,11 @@ taller than the screen, at any UI scale and in single player too, its sections s
 now also says that the name and color cannot be changed, and a message on a setup page goes when its
 text fields are typed in. No new window, dialog or screen message.
 
+SURFACE CHANGE 2026-12-23, a player's name has at most 8 characters (owner ruling 2026-12-23, todo
+MP-PLAYER-NAME-LENGTH): the name field of Create, Join and Settings takes no more. An empty one shows
+`8 characters at most`, the Settings page says it under the suits, and a longer name of before is cut
+everywhere it shows. The game's name keeps 64. No new surface.
+
 SURFACE CHANGE 2026-12-23, the Multiplayer section in Settings (owner rulings 2026-11-14 and 2026-12-22,
 multiplayer plan R1-18, todo MP-SETTINGS-SECTION): in a running multiplayer game the Settings window
 draws a sixth section (3.8), in both modes; its two `Change` buttons open two more pages of the race

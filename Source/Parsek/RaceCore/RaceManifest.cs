@@ -200,16 +200,13 @@ namespace Parsek
         internal const string KindHuman = "HUMAN";
         internal const string ReasonKindUnsupported = "kind-unsupported";
 
-        /// <summary>The longest race name or display name; a longer one is a damaged or made-up file.</summary>
-        internal const int MaxNameLength = RaceText.MaxNameLength;
-
         internal static bool TryReadRace(ConfigNode node, out RaceManifest manifest, out string reason)
         {
             manifest = null;
             var m = new RaceManifest();
             if (!TryReadFormat(node, out m.RaceFormat, out reason)
                 || !TryReadId(node, RaceLinkCodec.KeyRaceId, RaceIds.IsRaceId, out m.RaceId, out reason)
-                || !TryReadName(node, KeyName, out m.Name, out reason)
+                || !TryReadGameName(node, KeyName, out m.Name, out reason)
                 || !TryReadStamp(node, KeyCreatedRealTime, out m.CreatedRealTime, out reason)
                 || !RaceLinkCodec.TryReadString(node, RaceLinkCodec.KeyGameMode, out m.GameMode, out reason)
                 || !RaceLinkCodec.TryReadString(node, RaceLinkCodec.KeyDifficultyDigest, out m.DifficultyDigest, out reason)
@@ -271,7 +268,7 @@ namespace Parsek
                 && !TryReadId(node, RaceLinkCodec.KeyRaceId, RaceIds.IsRaceId, out raceId, out reason))
                 return false;
             if (!TryReadId(node, RaceLinkCodec.KeyPlayerId, RaceIds.IsPlayerId, out id, out reason)
-                || !TryReadName(node, KeyDisplayName, out name, out reason)
+                || !TryReadPlayerName(node, out name, out reason)
                 || !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out look, out reason)
                 || !TryReadIndex(node, RaceLinkCodec.KeySiteSlot, RaceSlots.SeatCount, out slot, out reason)
                 || !TryReadStamp(node, KeyJoinedRealTime, out joined, out reason))
@@ -299,7 +296,7 @@ namespace Parsek
                 return false;
             reason = null;
             var l = new RaceLocal { Look = -1 };
-            if ((HasValue(node, KeyDisplayName) && !TryReadName(node, KeyDisplayName, out l.DisplayName, out reason))
+            if ((HasValue(node, KeyDisplayName) && !TryReadPlayerName(node, out l.DisplayName, out reason))
                 || (HasValue(node, KeyLook) && !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out l.Look, out reason)))
                 return false;
             if (HasValue(node, KeySharedFolderPath))
@@ -488,12 +485,25 @@ namespace Parsek
                 && (isId(id) || Bad(key, out reason));
         }
 
-        internal static bool TryReadName(ConfigNode node, string key, out string name, out string reason)
+        /// <summary>A longer name than a game may have is a damaged or made-up file.</summary>
+        private static bool TryReadGameName(ConfigNode node, string key, out string name, out string reason)
         {
             if (!RaceLinkCodec.TryReadString(node, key, out name, out reason))
                 return false;
             name = name.Trim();
-            return name.Length <= MaxNameLength || Bad(key, out reason);
+            return name.Length <= RaceText.MaxGameNameLength || Bad(key, out reason);
+        }
+
+        /// <summary>
+        /// The one reader of a player's name: every file that carries one goes through it. A longer name
+        /// than a new one may be was allowed until 2026-12-23, so it is cut here and never refused.
+        /// </summary>
+        internal static bool TryReadPlayerName(ConfigNode node, out string name, out string reason)
+        {
+            if (!RaceLinkCodec.TryReadString(node, KeyDisplayName, out name, out reason))
+                return false;
+            name = RaceNames.Cut(name.Trim(), RaceText.MaxPlayerNameLength);
+            return true;
         }
 
         internal static bool TryReadIndex(ConfigNode node, string key, int count, out int value, out string reason)

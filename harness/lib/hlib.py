@@ -6853,7 +6853,7 @@ RACESETUP_NOT_ACTIVE_REASON = "racesetup-not-active"
 RACESETUP_REASONS: Tuple[str, ...] = (
     "race-name-empty", "race-name-too-long", "race-name-characters", "race-name-invisible",
     "display-name-empty", "display-name-too-long", "display-name-characters",
-    "display-name-invisible",
+    "display-name-invisible", "display-name-reserved",
     "look-invalid", "mode-unsupported", "end-date-past", "part-set-unknown",
     "making-history-missing", "date-unit-not-second", "calendar-unknown",
     "file-not-readable",
@@ -17197,6 +17197,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "display-name-too-long": "driver-arg",
     "display-name-characters": "driver-arg",
     "display-name-invisible": "driver-arg",
+    "display-name-reserved": "driver-arg",
     "look-invalid": "driver-arg",
     "mode-unsupported": "driver-arg",
     "end-date-past": "driver-arg",

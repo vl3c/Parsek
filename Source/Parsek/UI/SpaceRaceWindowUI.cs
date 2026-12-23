@@ -299,7 +299,7 @@ namespace Parsek
         /// <param name="rules">Null when the race's file did not read.</param>
         internal static string GameName(RaceManifest rules)
         {
-            return rules == null ? "" : rules.TitleOf(RaceText.TypedName(rules.Name));
+            return rules == null ? "" : rules.TitleOf(RaceText.TypedGameName(rules.Name));
         }
 
         private float ScrollbarWidth()

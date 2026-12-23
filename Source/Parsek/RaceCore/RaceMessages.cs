@@ -155,7 +155,7 @@ namespace Parsek
 
         private static string Name(RaceBoard board, int player)
         {
-            return RaceText.ShortName(board.Players[player].DisplayName);
+            return RaceText.CleanName(board.Players[player].DisplayName);
         }
 
         private static string Names(RaceBoard board, List<int> players)

@@ -22,8 +22,11 @@ namespace Parsek
         private const string UpdateParsek = " Update Parsek to join it.";
         private const string NothingLeft = " Nothing was left behind.";
 
-        private static readonly string NameLimit =
-            RaceText.MaxNameLength.ToString(CultureInfo.InvariantCulture) + " characters at most.";
+        /// <summary>Stands in the empty field of a player's name.</summary>
+        internal static readonly string PlayerNameLimit =
+            RaceText.MaxPlayerNameLength.ToString(CultureInfo.InvariantCulture) + " characters at most";
+        private static readonly string GameNameLimit =
+            RaceText.MaxGameNameLength.ToString(CultureInfo.InvariantCulture) + " characters at most.";
 
         private static readonly string[] EndDateForms = { "yyyy-M-d H:mm", "yyyy-M-d" };
 
@@ -31,13 +34,14 @@ namespace Parsek
         internal static readonly Dictionary<string, string> Reasons = new Dictionary<string, string>
         {
             { RaceSetupReasons.RaceNamePrefix + RaceNames.Empty, "Give the game a name." },
-            { RaceSetupReasons.RaceNamePrefix + RaceNames.TooLong, "The name of the game is too long: " + NameLimit },
+            { RaceSetupReasons.RaceNamePrefix + RaceNames.TooLong, "The name of the game is too long: " + GameNameLimit },
             { RaceSetupReasons.RaceNamePrefix + RaceNames.Characters, "The name of the game cannot have { } or // in it." },
             { RaceSetupReasons.RaceNamePrefix + RaceNames.Invisible, "The name of the game has an invisible character in it. Type it again." },
             { RaceSetupReasons.DisplayNamePrefix + RaceNames.Empty, "Type your name." },
-            { RaceSetupReasons.DisplayNamePrefix + RaceNames.TooLong, "Your name is too long: " + NameLimit },
+            { RaceSetupReasons.DisplayNamePrefix + RaceNames.TooLong, "Your name is too long: " + PlayerNameLimit + "." },
             { RaceSetupReasons.DisplayNamePrefix + RaceNames.Characters, "Your name cannot have { } or // in it." },
             { RaceSetupReasons.DisplayNamePrefix + RaceNames.Invisible, "Your name has an invisible character in it. Type it again." },
+            { RaceSetupReasons.DisplayNamePrefix + RaceNames.Reserved, "Your name cannot be Ghost: your own replays are called that." },
             { RaceSetupReasons.LookInvalid, "Pick your color and suit." },
             { RaceSetupReasons.ModeUnsupported, "This type of game cannot be played with others." },
             { RaceSetupReasons.EndDatePast, "The end you typed is already over." },
@@ -115,7 +119,7 @@ namespace Parsek
 
         private static string Difference(RaceContentDifference d)
         {
-            string name = RaceText.CleanName(d.Title);
+            string name = RaceText.CleanTitle(d.Title);
             const string inStock = " in stock KSP.";
             switch (d.What)
             {
@@ -133,7 +137,7 @@ namespace Parsek
                     return "Science from " + name + " is worth something else than" + inStock;
                 case RaceContentDifferenceKind.PartNode:
                     return string.IsNullOrEmpty(d.Here) ? name + " is not in the tech tree here."
-                        : name + " unlocks in " + RaceText.CleanName(d.Here) + " here, in " + RaceText.CleanName(d.There) + inStock;
+                        : name + " unlocks in " + RaceText.CleanTitle(d.Here) + " here, in " + RaceText.CleanTitle(d.There) + inStock;
                 case RaceContentDifferenceKind.PartEntryCost:
                     return name + " costs " + d.Here + " funds to unlock here, " + d.There + inStock;
                 case RaceContentDifferenceKind.PartVariant:
@@ -182,7 +186,7 @@ namespace Parsek
         /// <summary>The message as a flight takes on parts that keep it from scoring (design 7.12).</summary>
         internal static string UnscoredFlight(IEnumerable<string> partTitles)
         {
-            return "This flight will not score: " + Few(new List<string>(partTitles).ConvertAll(RaceText.CleanName));
+            return "This flight will not score: " + Few(new List<string>(partTitles).ConvertAll(RaceText.CleanTitle));
         }
 
         internal static string Number(int value) => value.ToString(CultureInfo.InvariantCulture);

@@ -76,16 +76,16 @@ namespace Parsek.Tests
         public void WithNoLocalCfg_TheNameAndLookComeFromTheJoinRecord_AndThereIsNoFolder()
         {
             InMemoryRaceFolder folder = new InMemoryRaceFolder().With("race.cfg", RaceCfg())
-                .With("own/player.cfg", PlayerCfg(name: "Vera at the join", look: 3));
+                .With("own/player.cfg", PlayerCfg(name: "Vera Jo", look: 3));
             RaceSession session = RaceSession.Open(Link(), folder);
             Assert.Null(session.Local);
-            Assert.Equal("Vera at the join", session.DisplayName);
+            Assert.Equal("Vera Jo", session.DisplayName);
             Assert.Equal(3, session.Look);
             Assert.False(session.HasFolder);
             string[] lines = SessionLines();
             Assert.Equal(2, lines.Length);
             Assert.Contains("Session: local.cfg not used, reason=not-found", lines[0]);
-            Assert.Contains("folder=missing name=Vera at the join look=3", lines[1]);
+            Assert.Contains("folder=missing name=Vera Jo look=3", lines[1]);
         }
 
         [Fact]

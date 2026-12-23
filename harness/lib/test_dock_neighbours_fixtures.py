@@ -62,6 +62,27 @@ class DockNeighboursFixtureTests(unittest.TestCase):
             self.assertEqual([], self.b.committed_problems(name),
                              "re-run python harness/tools/build_dock_neighbours_fixtures.py")
 
+    def test_only_a_rounding_of_an_orbit_element_may_differ(self):
+        ecc = "0.010354146214026444"
+        built = "\n".join(self.saves[self.b.DRIFT_LKO][0]).encode("ascii")
+        self.assertEqual(1, built.count(ecc.encode()))
+
+        def same(old, new, count=1):
+            changed = built.replace(old.encode(), new.encode(), count)
+            self.assertNotEqual(built, changed)
+            return (self.b.same_bytes_but_rounding(built, changed)
+                    and self.b.same_bytes_but_rounding(changed, built))
+
+        # What the same builder gives on Windows.
+        self.assertTrue(same(ecc, "0.010354146214026591"))
+        self.assertFalse(same(ecc, "0.010354146314026444"))
+        self.assertFalse(same(ecc, "nan"))
+        self.assertFalse(same("ECC = " + ecc, "ECC =  " + ecc))
+        self.assertFalse(same("ECC = " + ecc, "INC = " + ecc))
+        # One off in ten digits, which the tolerance alone would let through.
+        self.assertFalse(same("persistentId = 2710523000", "persistentId = 2710523001"))
+        self.assertFalse(same("\n", "\n\n"))
+
     def test_vessel_sets_ranks_and_the_active_vessel(self):
         b = self.b
         expected = {

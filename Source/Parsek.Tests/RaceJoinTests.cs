@@ -192,6 +192,7 @@ namespace Parsek.Tests
             InMemoryRaceFolder shared = Shared();
             Assert.Equal("display-name-empty", Refused(Request(" "), shared));
             Assert.Equal("display-name-characters", Refused(Request("a{b"), shared));
+            Assert.Equal("display-name-reserved", Refused(Request("ghost"), shared));
             Assert.Equal("kerbin-changed mod:Kopernicus", Refused(Request(), shared, i => i.KerbinDifference = "mod:Kopernicus"));
             // A name nobody has flown under yet is offered back; losing it costs nothing.
             Assert.Equal("display-name-taken " + CreatorId + " nothing-shared", Refused(Request(" vera"), shared));
@@ -551,23 +552,28 @@ namespace Parsek.Tests
     public class RaceTextTests
     {
         [Theory]
-        [InlineData("<size=80><color=red>Ana", "size=80color=redAna")]
+        [InlineData("<b><i>Ana", "biAna")]
+        [InlineData("Anastasia", "Anastasi")]
+        [InlineData("Ana Mar B", "Ana Mar")]
+        [InlineData("Ana\\nBo", "AnanBo")] // KSP's screen messages make a line break of a typed \n
         [InlineData("Ana <<1>>", "Ana 1")]
         [InlineData(" Ana\tB ", "Ana B")]
         [InlineData("Ana\r\nBob", "Ana Bob")]
         [InlineData("A\u0007n\u202ea", "Ana")]
-        [InlineData("<>", "(no name)")]
-        [InlineData(null, "(no name)")]
+        [InlineData("<>", "no name")]
+        [InlineData(null, "no name")]
+        [InlineData(RaceText.NoPlayerName, "no name")]
         public void OneLine(string text, string expected)
         {
             Assert.Equal(expected, RaceText.CleanName(text));
         }
 
         [Theory]
-        [InlineData("Mun or <b>Bust</b>", "Mun or <b>Bust</b>")]
+        [InlineData("<b>Ana\\n", "<b>Ana\\n")]
+        [InlineData("<b>Anastasia", "<b>Anast")]
         [InlineData(" A\u0007n\u202ea\r\n<1> ", "Ana <1>")]
         [InlineData("<>", "<>")]
-        [InlineData("\u202e", "(no name)")]
+        [InlineData("\u202e", "no name")]
         public void AsTyped(string text, string expected)
         {
             Assert.Equal(expected, RaceText.TypedName(text));
@@ -578,9 +584,56 @@ namespace Parsek.Tests
         {
             // Half a character, which attribute data cannot carry.
             Assert.Equal("\ud83d\ude80 Ana", RaceText.CleanName("\ud83d\ude80 Ana \ud83d"));
-            Assert.Equal(64, RaceText.CleanName(new string('a', 65)).Length);
+            // The field counts a two-part character as two, and the cut never leaves half of one.
+            Assert.Equal("Rakete\ud83d\ude80", RaceText.CleanName("Rakete\ud83d\ude80"));
+            Assert.Equal("Raketen", RaceText.CleanName("Raketen\ud83d\ude80"));
             Assert.Equal("ab", RaceText.Clean("ab\ud83d\ude80", 3, 1));
             Assert.Equal("a\nb c", RaceText.Clean("a\r\nb\nc", 400, 2));
+        }
+    }
+
+    /// <summary>A player's name is cut to eight characters, the game's and a part's are not.</summary>
+    public class RaceNameLengthTests
+    {
+        [Theory]
+        [InlineData("Mun or <b>Bust</b>\\n", "Mun or bBust/bn", "Mun or <b>Bust</b>\\n")]
+        [InlineData("<>", "(no name)", "<>")]
+        [InlineData(null, "(no name)", "(no name)")]
+        public void OtherNames(string text, string clean, string typed)
+        {
+            Assert.Equal(clean, RaceText.CleanGameName(text));
+            Assert.Equal(clean, RaceText.CleanTitle(text));
+            Assert.Equal(typed, RaceText.TypedGameName(text));
+        }
+
+        [Fact]
+        public void TheLimits()
+        {
+            string longName = new string('a', 65);
+            Assert.Equal(8, RaceText.CleanName(longName).Length);
+            Assert.Equal(8, RaceText.TypedName(longName).Length);
+            Assert.Equal(64, RaceText.CleanGameName(longName).Length);
+            Assert.Equal(64, RaceText.TypedGameName(longName).Length);
+            Assert.Equal(64, RaceText.CleanTitle(longName).Length);
+            Assert.Equal("Your name is too long: 8 characters at most.", RaceSetupText.ForReason("display-name-too-long"));
+            Assert.Equal("The name of the game is too long: 64 characters at most.", RaceSetupText.ForReason("race-name-too-long"));
+        }
+
+        /// <summary>A full text field takes the first half of a two-part character and not the second.</summary>
+        [Theory]
+        [InlineData("Raketen", "Raketen")]
+        [InlineData("", "")]
+        [InlineData(null, null)]
+        public void AWholeText_StaysAsTyped(string typed, string stored)
+        {
+            Assert.Equal(stored, RaceNames.WithoutHalf(typed));
+        }
+
+        [Fact]
+        public void HalfACharacterAtTheEnd_IsDropped()
+        {
+            Assert.Equal("Raketen", RaceNames.WithoutHalf("Raketen\ud83d"));
+            Assert.Equal("Rakete\ud83d\ude80", RaceNames.WithoutHalf("Rakete\ud83d\ude80"));
         }
     }
 

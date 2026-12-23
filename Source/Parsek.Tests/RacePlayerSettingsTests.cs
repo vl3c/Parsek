@@ -416,6 +416,22 @@ namespace Parsek.Tests
             Assert.Empty(own.Writes);
         }
 
+        /// <summary>A name from before it was reserved: shown as it stands, and no reason to refuse a color.</summary>
+        [Fact]
+        public void APlayerCalledGhost_KeepsHisName_UntilHeChangesIt()
+        {
+            ConfigNode local = LocalCfg();
+            local.SetValue("displayName", "Ghost");
+            own.With("local.cfg", local);
+            RaceSession open = RaceSession.Open(RaceSessionTests.Link(), own);
+            Assert.Equal("Ghost", open.DisplayName);
+            Assert.Null(SetPlayer("Ghost", 3, open));
+            Assert.Equal(3, open.Look);
+            Assert.Equal("display-name-reserved", SetPlayer("ghost", 3, open));
+            Assert.Null(SetPlayer("Vera", 3, open));
+            Assert.Equal("display-name-reserved", SetPlayer("Ghost", 3, open));
+        }
+
         [Fact]
         public void NameAndLookRefusals()
         {
@@ -423,6 +439,8 @@ namespace Parsek.Tests
             // Ana had look 0 first, so Bob is drawn in the first free one: his own Settings say so too.
             shared.WithPlayer(PlayerCfg(PlayerId('b'), "Bob", 0, 1, "2026-12-22T18:40:00Z"));
             Assert.Equal("display-name-empty", SetPlayer(" ", 1));
+            Assert.Equal("display-name-too-long", SetPlayer("Anastasia", 1));
+            Assert.Equal("display-name-reserved", SetPlayer("Ghost", 1));
             Assert.Equal("look-invalid", SetPlayer("Vera", 4));
             Assert.Equal("look-invalid", SetPlayer("Vera", -1));
             Assert.Equal("display-name-taken", SetPlayer("ANA", 1));

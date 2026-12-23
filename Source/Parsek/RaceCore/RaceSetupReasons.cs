@@ -103,7 +103,7 @@ namespace Parsek
         internal static readonly string[] All =
         {
             "race-name-empty", "race-name-too-long", "race-name-characters", "race-name-invisible",
-            "display-name-empty", "display-name-too-long", "display-name-characters", "display-name-invisible",
+            "display-name-empty", "display-name-too-long", "display-name-characters", "display-name-invisible", "display-name-reserved",
             LookInvalid, ModeUnsupported, EndDatePast, PartSetUnknown, MakingHistoryMissing,
             DateUnitNotSecond, CalendarUnknown, FileNotReadable,
             FolderPathUnsafe, FolderCharacters, FolderPathTooLong, FolderMissing, FolderNotWritable, FolderUnreadable,

@@ -303,7 +303,7 @@ These are binding. Quotes are the owner's words.
 - An own ghost's icon reads "Ghost: Kerbal X"; a rival's has the player's name in place of the word
   Ghost: "Ana: Kerbal X" (7.4). This replaces "Ghost: Ana - Kerbal X" of 2026-11-15.
 - A player's name has at most 8 characters, so that these labels stay short (7.2). The game's own
-  name keeps its 64.
+  name keeps its 64. No player can be called Ghost, as the player's own replays read "Ghost: Kerbal X".
 
 **UI exception.** The standing rule "no new player-facing UI surfaces" gets four owner exceptions
 from the rulings above: the Singleplayer / Multiplayer window that Start New opens, the race setup

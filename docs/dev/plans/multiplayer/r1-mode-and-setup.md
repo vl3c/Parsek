@@ -855,7 +855,8 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   - `race.cfg` and `player.cfg` must carry `raceFormat`, read first: a newer one is refused as
     `format-newer` before any other key is judged. `local.cfg` honours one when it is there.
     Reasons: `missing:<key>`, `bad-value:<key>`, `kind-unsupported`, `player-id-mismatch`. Look and
-    slot are 0..3, a name is at most 64 characters (`MaxNameLength`). A file over 256 KB, 10000
+    slot are 0..3, the game's name is at most 64 characters (`MaxGameNameLength`) and a player's is cut to 8
+    where it is read (`MaxPlayerNameLength`, owner ruling 2026-12-23). A file over 256 KB, 10000
     lines or 16 levels is not parsed.
   - The session is opened and dropped by `ParsekRaceBoot.ReconcileSession` after the load, not by
     `ParsekRaceScenario.OnLoad`: Parsek can turn off or on late in a load. A driver that needs "the
@@ -1021,7 +1022,8 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
     so a lane can drive each. Budget 300 s. The verb marks nothing itself: R3E-08 marks the
     save as tool-used at seam arming (OV-33).
   - What the writers refuse, because the file would not read back (R1-08 as built): a typed name
-    with a brace, `//`, a control character or more than 64 characters; a folder path with `//` in it
+    with a brace, `//`, a control character or more than 64 characters for the game and 8 for a player; `Ghost`
+    as a player's name, which the player's own replays are labelled with; a folder path with `//` in it
     (a network share is written with backslashes). Also an invisible character in a name (zero-width
     characters, direction marks: Unicode's Format class), because two players' names could then look
     the same. Reasons `race-name-*`,
@@ -1031,8 +1033,8 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
 - **Proof:** xUnit `RaceFolderCheckTests`, `RaceCalendarTests` (the `date-unit-not-second` refusal;
   R4-01 adds its cells) and `RaceInstallCheckTests` (every refusal reason, path budget edges, the
   Kerbin slot passing), `RaceManifestWriteTests` (write then read gives the same value, the four
-  optional `local.cfg` keys included; byte pin of a canonical `race.cfg`; each refused character, 64
-  and 65 characters, a network path with backslashes round trips), `RaceDifficultyTests`
+  optional `local.cfg` keys included; byte pin of a canonical `race.cfg`; each refused character, a
+  game's name of 64 and 65 characters and a player's of 8 and 9, a network path with backslashes round trips), `RaceDifficultyTests`
   (the key list in its order, pinned against a reflection read of the stock classes' public
   fields and saved properties, less the named exclusions, `FlightParams` by its three names, so a
   new stock setting reds; the Hard preset's copy says False for those three; the digest of
@@ -1115,7 +1117,8 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   `RaceCore/RaceText.cs`: `Clean(string text, int maxLength, int maxLines)` for every text that comes
   from another player (PC review F11: a name `<size=80><color=red>Ana` would redraw labels, board and
   messages). It drops `<` and `>` (KSP's text and its `<<1>>` patterns read both), control characters
-  and line breaks past `maxLines`, trims, and cuts at `maxLength`: 64 for a player or game name, 100 for
+  and line breaks past `maxLines`, trims, and cuts at `maxLength`: 8 for a player's name, 64 for the
+  game's, a mod's or a part's, 100 for
   a vessel, mission or site name, 400 in 8 lines for a plaque (default numbers). An empty result reads
   "(no name)". Here for the names the Join page shows; R3E-18 calls it for all the rest, and brings the
   file itself when it lands first.

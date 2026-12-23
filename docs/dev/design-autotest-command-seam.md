@@ -6497,7 +6497,7 @@ when the name is taken).
 **Reasons.** `RaceSetupReasons.All`, one token, a cause after a space where one is known:
 
 - REJECTED, nothing happened: `race-name-empty|too-long|characters|invisible`,
-  `display-name-empty|too-long|characters|invisible`, `look-invalid`, `mode-unsupported`, `end-date-past`,
+  `display-name-empty|too-long|characters|invisible|reserved`, `look-invalid`, `mode-unsupported`, `end-date-past`,
   `part-set-unknown`, `making-history-missing`, `date-unit-not-second`, `calendar-unknown`,
   `file-not-readable`,
   `folder-path-unsafe`, `folder-characters`, `folder-path-too-long`, `folder-missing`,

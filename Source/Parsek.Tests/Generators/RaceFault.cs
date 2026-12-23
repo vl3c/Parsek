@@ -251,7 +251,7 @@ namespace Parsek.Tests.Generators
                     Edit(newest, s => NewestFlight(s).EndUT = double.PositiveInfinity);
                     break;
                 case RaceFault.NameWithTags:
-                    const string tagged = "<size=80><color=red>Ana\u2028<b>First</b>";
+                    const string tagged = "<b>\u2028Ana<size=80><color=red>First";
                     Edit(newest, s =>
                     {
                         s.Look.DisplayName = tagged;

@@ -36,7 +36,7 @@ namespace Parsek
             {
                 name,
                 WhiteLabel(join.Rules(ModeText)),
-                FieldRow("Your name:", join.DisplayName, null, RaceText.MaxNameLength, text => join.DisplayName = text),
+                PlayerNameRow(join.DisplayName, text => join.DisplayName = text),
                 new DialogGUILabel("Your color and suit:", true),
                 SuitRow(join.Look, join.Pick, join.WhoHasLook),
                 WhiteLabel(join.Site()),

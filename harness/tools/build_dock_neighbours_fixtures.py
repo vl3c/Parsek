@@ -45,7 +45,8 @@ INVENTED: every position, the DKN identities (cid / uid / persistentId / vessel 
 byte for byte: OKTO, Z-200, Jr port from `lab-lko-sandbox`, the tank from
 `bdock-recorded`.
 
-`--check` re-derives every file and compares it with the committed bytes;
+`--check` re-derives every file and compares it with the committed bytes
+(the orbit elements within 1e-9, see `same_bytes_but_rounding`);
 `harness/lib/test_dock_neighbours_fixtures.py` runs it in-process and pins the geometry.
 
 Stdlib only; ASCII only; no em dashes.
@@ -57,6 +58,7 @@ import argparse
 import importlib.util
 import math
 import os
+import re
 import shutil
 import sys
 from typing import Dict, List, Sequence, Tuple
@@ -114,6 +116,9 @@ DESCENT_AP_M = 100000.0
 DESCENT_LEAD_S = 125.0
 
 UPRIGHT = "0,0,0,1"
+
+_ELEMENT_LINE = re.compile(
+    _P.encode() + rb"(SMA|ECC|INC|LPE|LAN|MNA) = (-?[0-9]+(?:\.[0-9]+)?(?:e[+-]?[0-9]+)?)")
 # X200-16 height 1.875 m; the OKTO's half height is the port offset less the port's own.
 TANK_TO_OKTO = 1.125
 # The Jr port's root sits on the node it is attached to; the Z-200 is 0.2 m tall.
@@ -334,6 +339,23 @@ def out_dir(name: str) -> str:
     return os.path.join(akf.SAVES, name)
 
 
+def same_bytes_but_rounding(built: bytes, committed: bytes) -> bool:
+    """Byte for byte, except the orbit elements that come out of sines and cosines: Windows
+    and Linux round those differently in the last digits, and a fixture is built on one."""
+    if built == committed:
+        return True
+    ours, theirs = built.split(b"\n"), committed.split(b"\n")
+    return len(ours) == len(theirs) and all(
+        a == b or _same_element(a, b) for a, b in zip(ours, theirs))
+
+
+def _same_element(built: bytes, committed: bytes) -> bool:
+    a, b = _ELEMENT_LINE.fullmatch(built), _ELEMENT_LINE.fullmatch(committed)
+    return bool(a and b and a.group(1) == b.group(1)
+                and math.isclose(float(a.group(2)), float(b.group(2)),
+                                 rel_tol=1e-9, abs_tol=1e-12))
+
+
 def committed_problems(name: str) -> List[str]:
     problems = []
     expected = build_fixture(name)
@@ -342,7 +364,7 @@ def committed_problems(name: str) -> List[str]:
         path = os.path.join(root, rel)
         if not os.path.isfile(path):
             problems.append("%s/%s missing" % (name, rel))
-        elif akf._read_bytes(path) != data:
+        elif not same_bytes_but_rounding(data, akf._read_bytes(path)):
             problems.append("%s/%s differs from the builder" % (name, rel))
     for dirpath, _dirs, names in os.walk(root):
         for n in names:
