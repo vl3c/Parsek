@@ -13,8 +13,8 @@ namespace Parsek.Tests
     /// Step P3 of the departure turn (docs/dev/plans/plan-reaim-departure-restitch.md section 3, todo
     /// REAIM-SOI-EDGE-DEPARTURE-JUMP): the clock. A window whose launch side turns by psiD launches
     /// up to a day early, when the launch planet stands psiD further round, and waits its advance out at
-    /// the recorded SOI exit, so everything after the exit keeps its instants. No production unit turns yet (the switch is off and
-    /// no solve writes a turn), so every cell injects one.
+    /// the recorded SOI exit, so everything after the exit keeps its instants. Most cells
+    /// inject a turn; the committed units also run on the turns the resolver solves.
     ///
     /// <para>The oracle is <see cref="Oracle"/>: the copies a live instant shows, worked out from the
     /// unit's numbers and the injected turns alone. Every clock reader must agree with it, across windows 0
@@ -41,7 +41,7 @@ namespace Parsek.Tests
 
         private static void Reset()
         {
-            OrbitDepartureTurn.SwitchOnForTesting = false;
+            OrbitDepartureTurn.SwitchOffForTesting = false;
             ReaimPlaybackResolver r = ReaimPlaybackResolver.Shared;
             r.ResetForTesting();
             r.BuilderOverrideForTesting = null;
@@ -72,8 +72,12 @@ namespace Parsek.Tests
         // Span [1000, 1000 + 40 days], SOI exit 6 days in. Snapped: anchor and cadence are whole days past
         // the span start, as PadAlignLaunch leaves them, so an unturned advance is 0. Held: neither is.
         // Roomy: over a day of idle tail, so an early launch takes over the one output. Tight: 0.1 day, so
-        // nearly every early launch is a second ghost beside the copy still under way.
-        private const double SpanStart = 1000.0, SpanSeconds = 40.0 * Day, ExitAfter = 6.0 * Day;
+        // nearly every early launch is a second ghost beside the copy still under way. Short: the exit comes
+        // so soon after the launch that the early copy flies through its own wait before the nominal start,
+        // while the clock still counts the copy before it; the wait stands well short of the exit, so one
+        // read for the wrong copy shows.
+        private const double SpanStart = 1000.0, SpanSeconds = 40.0 * Day;
+        private const double LongExit = 6.0 * Day, ShortExit = 0.2 * Day, ShortLead = 0.05 * Day;
 
         private static readonly Lazy<OrbitArrivalTurnFixtureTests.LoadedUnit> Eeloo =
             new Lazy<OrbitArrivalTurnFixtureTests.LoadedUnit>(
@@ -82,7 +86,8 @@ namespace Parsek.Tests
         private static GhostPlaybackLogic.LoopUnit Synthetic(string shape, Func<long, double> psi)
         {
             bool snapped = shape.StartsWith("snapped", StringComparison.Ordinal);
-            bool tight = shape.EndsWith("tight", StringComparison.Ordinal);
+            bool tight = shape.Contains("tight"), brief = shape.EndsWith("short", StringComparison.Ordinal);
+            double exit = SpanStart + (brief ? ShortExit : LongExit);
             double cadence = SpanSeconds + (tight ? 0.1 : 5.0) * Day;
             double anchor = SpanStart + 100.0 * Day;
             if (snapped)
@@ -92,17 +97,19 @@ namespace Parsek.Tests
             double spanEnd = SpanStart + (snapped && tight ? 40.9 * Day : SpanSeconds);
             var source = psi == null ? null : new GhostPlaybackLogic.ArrivalTurnSource(
                 "xfer", null, new ReaimMemberKey("xfer", true, 1UL), null,
-                launchTurnDegreesForWindow: psi, unturnedLaunchIsAligned: snapped);
+                launchTurnDegreesForWindow: psi, unturnedLaunchIsAligned: snapped,
+                turnedLaunchHoldUT: exit - (brief ? ShortLead : OrbitDepartureTurn.LaunchHoldLeadSeconds));
             OrbitArrivalTurnFixtureTests.LoadedUnit eeloo = Eeloo.Value; // only its plan, so the unit reads as re-aimed
             return new GhostPlaybackLogic.LoopUnit(
                 0, new[] { 0 }, SpanStart, spanEnd, cadence, anchor, cadence, null, null, eeloo.Plan, eeloo.Schedule,
                 launchBodyRotationPeriodSeconds: Day, launchHoldEngaged: true,
-                recordedSoiExitUT: SpanStart + ExitAfter, arrivalTurnSource: source);
+                recordedSoiExitUT: exit, arrivalTurnSource: source);
         }
 
         public static IEnumerable<object[]> Shapes()
         {
-            foreach (string shape in new[] { "held-roomy", "held-tight", "snapped-roomy", "snapped-tight" })
+            foreach (string shape in new[] { "held-roomy", "held-tight", "snapped-roomy", "snapped-tight",
+                "held-roomy-short", "held-tight-short", "snapped-roomy-short", "snapped-tight-short" })
                 foreach (string turns in Turns.Keys)
                     yield return new object[] { shape, turns };
         }
@@ -150,7 +157,9 @@ namespace Parsek.Tests
             internal Copy At(long n, double ut)
             {
                 double t = ut - Launch(n), exit = u.RecordedSoiExitUT - u.SpanStartUT, wait = Advance(n);
-                double phase = t <= exit ? t : t <= exit + wait ? exit : t - wait;
+                // A turned copy waits on the planet's side of the edge, so it crosses when the wait is over.
+                double stand = psi(n) == 0.0 ? exit : u.ArrivalTurnSource.TurnedLaunchHoldUT - u.SpanStartUT;
+                double phase = t <= stand ? t : t <= stand + wait ? stand : t - wait;
                 return new Copy
                 {
                     Cycle = n,
@@ -213,7 +222,7 @@ namespace Parsek.Tests
                     u.ArrivalJointSecondaryPeriodSeconds, u.ArrivalJointSecondaryToleranceSeconds,
                     u.ArrivalJointMaxWholeHoldPeriods, u.ArrivalTurnSource);
                 var s = GhostPlaybackEngine.DecideUnitMemberBoundarySecondary(
-                    u, new FrameContext { currentUT = ut }, u.SpanStartUT, u.SpanEndUT, false,
+                    u, ut, u.SpanStartUT, u.SpanEndUT, false,
                     out double secondUT, out long secondCycle);
                 return List(
                     d != GhostPlaybackLogic.UnitMemberRenderDecision.SpanClockUnresolved ? C(cycle, loopUT, tail) : (Copy?)null,
@@ -318,7 +327,7 @@ namespace Parsek.Tests
             GhostPlaybackLogic.LoopUnit unit = Synthetic(shape, Turns[turns]);
             var o = new Oracle(unit, Turns[turns], shape.StartsWith("snapped", StringComparison.Ordinal));
             int second = CheckEveryReader(shape + " " + turns, unit, o);
-            if (shape.EndsWith("tight", StringComparison.Ordinal))
+            if (shape.Contains("tight"))
                 Assert.True(second > 0, "no second ghost: the tight unit proves nothing about the early copy");
             else
                 Assert.Equal(0, second);
@@ -427,6 +436,61 @@ namespace Parsek.Tests
             }
         }
 
+        // The Space Center's early copy (ParsekKSC.UpdateEarlyLaunchCopyKsc decides with these two): up from the
+        // next launch's lift-off to the cycle boundary, from the pad on, one cycle throughout, then handed to
+        // the ordinary slot at the same recorded instant. A row that starts later joins at its own start, a
+        // unit with room between copies never needs one, and a ghost of another cycle makes way.
+        [Theory]
+        [InlineData("held-tight", 0.0)]
+        [InlineData("snapped-tight", 0.0)]
+        [InlineData("held-tight", 160.0)]
+        public void TheSpaceCentersEarlyCopy_IsUpFromLiftOffToTheHandOver(string shape, double rowStartsAfter)
+        {
+            GhostPlaybackLogic.LoopUnit unit = Synthetic(shape, Turns["every-window"]);
+            double rowStart = unit.SpanStartUT + rowStartsAfter, rowEnd = unit.SpanEndUT;
+            var rec = new Recording { RecordingId = "row", VesselName = "Row" };
+            rec.Points.Add(new TrajectoryPoint { ut = rowStart, bodyName = "Kerbin" });
+            rec.Points.Add(new TrajectoryPoint { ut = rowEnd, bodyName = "Kerbin" });
+            bool Up(in GhostPlaybackLogic.LoopUnit u, double ut, out double loopUT, out long cycle)
+                => ParsekKSC.TryGetEarlyLaunchCopyClock(0, rec, ut, u, rowStart, rowEnd, out loopUT, out cycle);
+            int copies = 0;
+            for (long w = 1; w < Windows; w++)
+            {
+                double boundary = unit.PhaseAnchorUT + w * unit.CadenceSeconds;
+                double advance = GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(unit.PhaseAnchorUT, unit.SpanStartUT, w,
+                    unit.CadenceSeconds, unit.LaunchBodyRotationPeriodSeconds, unit.ArrivalTurnSource);
+                double launch = boundary - advance, first = launch + rowStartsAfter;
+                double handOver = boundary, previousEnds = boundary - unit.CadenceSeconds + (unit.SpanEndUT - unit.SpanStartUT);
+                if (previousEnds - first < 100.0)
+                    continue;
+                copies++;
+                Assert.False(Up(unit, first - 1.0, out _, out _));
+                for (int k = 0; k <= 20; k++)
+                {
+                    double at = first + 0.5 + (handOver - first - 1.0) * k / 20.0;
+                    Assert.True(Up(unit, at, out double loopUT, out long cycle), "w" + w + " not up " + (at - launch) + " s after lift-off");
+                    Assert.Equal(w, cycle);
+                    Assert.Equal(unit.SpanStartUT + (at - launch), loopUT, 3);
+                }
+                Assert.False(Up(unit, handOver + 0.5, out _, out _));
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, handOver + 0.5, out double ordinary, out long ordinaryCycle));
+                Assert.Equal(w, ordinaryCycle);
+                Assert.Equal(unit.SpanStartUT + (handOver + 0.5 - launch), ordinary, 3);
+            }
+            Assert.True(copies > 5, "copies " + copies);
+
+            GhostPlaybackLogic.LoopUnit roomy = Synthetic("snapped-roomy", Turns["every-window"]);
+            for (double at = roomy.PhaseAnchorUT; at < roomy.PhaseAnchorUT + 3.0 * roomy.CadenceSeconds; at += 0.05 * Day)
+                Assert.False(Up(roomy, at, out _, out _));
+
+            var copy = new GhostPlaybackState { isBoundaryOverlapSecondary = true, loopCycleIndex = 1 };
+            Assert.True(ParsekKSC.IsEarlyLaunchCopyOf(copy, 1));
+            Assert.False(ParsekKSC.IsEarlyLaunchCopyOf(copy, 2));
+            copy.isBoundaryOverlapSecondary = false;
+            Assert.False(ParsekKSC.IsEarlyLaunchCopyOf(copy, 1));
+            Assert.False(ParsekKSC.IsEarlyLaunchCopyOf(null, 1));
+        }
+
         // Trap 3, why OrbitDepartureTurn declines a fall past the span: switching the hold on ends a unit's
         // uniform cycles, and with them the separate falling copy each launch leaves.
         [Fact]
@@ -520,7 +584,7 @@ namespace Parsek.Tests
                         }
                     }
                     yield return MissionsWindowUI.ComputeNextRelaunchUT(u, ut);
-                    yield return u.IsReaim ? GhostPlaybackLogic.ResolveDrawnReaimWindow(u, ut) : -1;
+                    yield return u.IsReaim ? GhostPlaybackLogic.ResolveReaimWindow(u, ut) : -1;
                     foreach (int i in u.MemberIndices)
                     {
                         if (i < 0 || i >= b.Committed.Count)
@@ -549,13 +613,13 @@ namespace Parsek.Tests
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
                 FakeWindows(w => 0.0);
-                OrbitDepartureTurn.SwitchOnForTesting = false;
+                OrbitDepartureTurn.SwitchOffForTesting = true;
                 List<Built> off = CommittedUnits(fx, false).ToList();
                 List<double[]> offReadings = off.Select(b => Readings(b).ToArray()).ToList();
                 foreach (Built b in off)
                     Assert.True(b.Unit.ArrivalTurnSource == null
                         || ReaimPlaybackResolver.ShouldSolveLandingTurn(b.Unit.ReaimPlan.Value), b.Name);
-                OrbitDepartureTurn.SwitchOnForTesting = true;
+                OrbitDepartureTurn.SwitchOffForTesting = false;
                 List<Built> on = CommittedUnits(fx, false).ToList();
                 Assert.Equal(off.Count, on.Count);
                 for (int i = 0; i < off.Count; i++)
@@ -610,22 +674,35 @@ namespace Parsek.Tests
         }
 
         /// <summary>
-        /// The committed units through the resolver's own window answer: with fake turns each reader launches
-        /// each window where the oracle says, the timeline from the SOI exit on is today's, and a unit that
-        /// may not turn never asks.
+        /// The committed units through the resolver's own window answer: with fake turns, and with the turns
+        /// the resolver solves on the stock planets ("solved"), each reader launches each window where the
+        /// oracle says, the timeline from the SOI exit on is today's, and a unit that may not turn never asks.
         /// </summary>
         [Theory]
+        [InlineData("solved")]
         [InlineData("odd-turned")]
         [InlineData("every-window")]
         public void WithTurns_EveryCommittedReaimUnit_LaunchesEarlier_AndArrivesAsToday(string turns)
         {
+            bool solved = turns == "solved";
+            using (solved ? new StockReaimBodies() : null)
+                CheckCommittedUnits(solved ? null : Turns[turns]);
+        }
+
+        // turns null: the windows are the resolver's own, solved.
+        private static void CheckCommittedUnits(Func<long, double> turns)
+        {
             var rows = new List<string>();
+            int asked = 0, turned = 0;
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
-                FakeWindows(Turns[turns]);
-                OrbitDepartureTurn.SwitchOnForTesting = false;
+                if (turns != null)
+                    FakeWindows(turns);
+                OrbitDepartureTurn.SwitchOffForTesting = true;
                 List<Built> off = CommittedUnits(fx, true).ToList();
-                OrbitDepartureTurn.SwitchOnForTesting = true;
+                if (turns == null)
+                    ReaimPlaybackResolver.Shared.ResetForTesting();
+                OrbitDepartureTurn.SwitchOffForTesting = false;
                 List<Built> on = CommittedUnits(fx, true).ToList();
                 for (int i = 0; i < on.Count; i++)
                 {
@@ -636,7 +713,11 @@ namespace Parsek.Tests
                         continue;
                     }
                     Assert.False(u.ReaimPlan.Value.DepartureTurnNoRoomBeforeFirst);
-                    var o = new Oracle(u, Turns[turns], u.ArrivalTurnSource.UnturnedLaunchIsAligned);
+                    Func<long, double> psi = turns ?? SolvedTurns(on[i]);
+                    for (long n = 0; turns == null && n <= Windows; n++, asked++)
+                        if (psi(n) != 0.0)
+                            turned++;
+                    var o = new Oracle(u, psi, u.ArrivalTurnSource.UnturnedLaunchIsAligned);
                     int compared = 0;
                     double worst = 0.0, exit = GhostPlaybackLogic.CompressSpanUT(u.RecordedSoiExitUT, u.LoiterCuts);
                     for (long n = 0; n <= Windows; n++)
@@ -674,6 +755,30 @@ namespace Parsek.Tests
                 }
             }
             Assert.Equal(20, rows.Count);
+            if (turns == null)
+            {
+                Assert.Equal(20 * ((int)Windows + 1), asked);
+                Assert.Equal(asked, turned); // with one arc Dres window 18 declines; its fold turns it
+            }
+        }
+
+        // The turns the resolver answers for the unit's transfer member, solved once per window.
+        private static Func<long, double> SolvedTurns(Built b)
+        {
+            GhostPlaybackLogic.LoopUnit u = b.Unit;
+            Recording t = b.Committed[u.TransferMemberIndex];
+            ReaimMemberKey key = u.ResolveReaimMemberKey(t.RecordingId, t.OrbitSegments);
+            var known = new Dictionary<long, double>();
+            return w =>
+            {
+                if (!known.TryGetValue(w, out double psi))
+                {
+                    Assert.True(ReaimPlaybackResolver.Shared.TryGetWindowDecision(key, t.OrbitSegments,
+                        u.ReaimPlan.Value, u.ReaimSchedule.Value, w, out ReaimPlaybackResolver.WindowDecision d), b.Name);
+                    known[w] = psi = d.DepartureTurnDeg;
+                }
+                return psi;
+            };
         }
 
         private static bool Shows(GhostPlaybackLogic.LoopUnit u, double ut, long cycle)
@@ -693,7 +798,7 @@ namespace Parsek.Tests
         [Fact]
         public void TheBuilder_StampsAFirstCopyWithoutRoom()
         {
-            OrbitDepartureTurn.SwitchOnForTesting = true;
+            OrbitDepartureTurn.SwitchOffForTesting = false;
             FakeWindows(w => 90.0);
             GhostPlaybackLogic.LoopUnit before = CommittedUnits("moho-orbit-recorded", true).Single().Unit;
             double room = before.PhaseAnchorUT - before.SpanEndUT;
@@ -723,7 +828,7 @@ namespace Parsek.Tests
             // Window 1 turns.
             double first = GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(after);
             double second = MissionsWindowUI.ComputeNextRelaunchUT(after, after.PhaseAnchorUT + 1.0);
-            OrbitDepartureTurn.SwitchOnForTesting = false;
+            OrbitDepartureTurn.SwitchOffForTesting = true;
             GhostPlaybackLogic.LoopUnit today = Stretched();
             Assert.True(today.LaunchHoldEngaged);
             Assert.Null(today.ArrivalTurnSource);
@@ -766,7 +871,7 @@ namespace Parsek.Tests
         private static GhostPlaybackLogic.LoopUnit BuildDunaDirect(out string line,
             Action<List<Recording>> mutate = null, Action<Mission, RecordingTree> prepare = null)
         {
-            OrbitDepartureTurn.SwitchOnForTesting = true;
+            OrbitDepartureTurn.SwitchOffForTesting = false;
             FakeWindows(w => 90.0);
             var lines = new List<string>();
             ParsekLog.TestSinkForTesting = l => lines.Add(l);

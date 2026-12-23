@@ -264,7 +264,8 @@ namespace Parsek.Tests
             Assert.True(found > core, "the found-segment branch not found");
             string beforeFound = code.Substring(core, found - core);
             Assert.Matches(new Regex(
-                @"if \(!foundSegment\)\s*\{\s*TryPositionLandingTurnSection\(index, traj, state, ut\);\s*return;\s*\}\s*$"),
+                @"if \(!foundSegment\)\s*\{\s*if \(!TryPositionRecordedLaunch\(index, traj, state, ut\)\)"
+                + @"\s*TryPositionLandingTurnSection\(index, traj, state, ut\);\s*return;\s*\}\s*$"),
                 beforeFound);
 
             int fallback = code.IndexOf("private bool TryPositionLandingTurnSection(", StringComparison.Ordinal);

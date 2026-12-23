@@ -56,6 +56,8 @@ namespace Parsek.Reaim
             h = Mix(h, plan.DepartureTurnEligible);
             h = Mix(h, plan.DepartureTurnDecline);
             h = Mix(h, plan.DepartureTurnNoRoomBeforeFirst);
+            h = Mix(h, plan.DepartureTurnLaunchOffsetSeconds);
+            h = Mix(h, plan.DepartureTurnHoldUT);
 
             h = Mix(h, schedule.Valid);
             h = Mix(h, schedule.Reason);
