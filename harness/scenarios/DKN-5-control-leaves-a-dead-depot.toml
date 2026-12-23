@@ -1,0 +1,93 @@
+schema = 1
+id = "DKN-5-control-leaves-a-dead-depot"
+tier = "operator"
+# =====================================================================================
+# DKN-5: A TUG UNDOCKS FROM A DEPOT THAT HAS NOTHING TO COMMAND IT, AND CONTROL GOES WITH THE
+# TUG (todo UNDOCK-FOCUS-MOVE-RECORDS-UNDER-WRONG-VESSEL). AUTHORED 2026-12-23, NEVER FLOWN.
+#
+# THE DEFECT (found by code reading, fixed 2026-11-20). The joined ship keeps the depot's root
+# and vessel id, so that is the recorded vessel. Controlled from the tug, the undock moves the
+# focus to the tug one frame later. The half left behind counted as debris, so the recorder
+# resumed, now on the tug: the depot's recording held the tug's flight.
+# WITH THE FIX: `DeferredUndockBranch: focus moved to the departing vessel ... branching` and an
+# Undock branch with one recording for each half. WITHOUT IT: `is not trackable (debris),
+# resuming recording`, forbidden below.
+#
+# HOST: `dkn-drift-dock-depot` (harness/tools/build_dock_neighbours_fixtures.py), save UT
+# 355.83, a 94 km orbit: `DKN Tug` (active, 2710524000) closing at 0.15 m/s on the port of
+# `DKN Depot` (type Ship, so it absorbs the tug; 2710525000), a battery and a port. The ports
+# meet at about UT 406.
+#
+# FAST-LANE CHECKLIST: (1) DKN-2 to DKN-4 dock ships that both have a probe core, so none can
+# host this; (2) explicit-UT waits; (3) 85 s of 1x, physics range by need; (4) to (5) no
+# burn, no coast; (6) an undock with no docked pair is refused by the seam, no retry
+# (deterministic); (7) count to pin from the green run; (8) about 2.5 min expected;
+# (9) flight_efficiency.py owed.
+# =====================================================================================
+description = "DKN-5: a tug docks by drift with a depot that has no command part, is controlled from its own probe core and undocks; the focus goes with the tug, and each half must get its own recording (todo UNDOCK-FOCUS-MOVE-RECORDS-UNDER-WRONG-VESSEL)."
+instanceProfile = "stock-minimal"
+tags = ["dock", "undock", "focus-move", "DKN-5", "pending-flight"]
+
+[fixture]
+saveTemplate = "fixtures/saves/dkn-drift-dock-depot"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",          args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                              expect = "OK" },
+  { cmd = "DiscardTree",                                                                expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",        args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "StartRecording",                                                             expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",          args = { ut = "425", maxRate = "1" },                    expect = "OK", budget = 240 },
+  { cmd = "MissionMark",       args = { label = "dkn5-docked" },                        expect = "OK" },
+  { cmd = "PartAction",        args = { button = "controlfrom", part = "probeCoreOcto.v2" }, expect = "OK" },
+  { cmd = "PartAction",        args = { button = "undock" }, label = "und",             expect = "OK" },
+  { cmd = "WarpToUT",          args = { ut = "440", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "MissionMark",       args = { label = "dkn5-apart" },                         expect = "OK" },
+  { cmd = "StopRecording",                                                              expect = "OK" },
+  { cmd = "CommitTree",                                                                 expect = "OK", budget = 120 },
+  # CommitTree re-takes the committed tree for the still-active vessel; stop it (RC-6).
+  { cmd = "StopRecording",                                                              expect = "OK" },
+  { cmd = "DiscardTree",                                                                expect = "OK" },
+  { cmd = "SaveGame",          args = { name = "persistent" },                          expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+# cross-tree-foreign-dock <- `Tree merge created: type=Dock, ...`
+# undock-split            <- `Tree branch created: type=Undock, ...`
+D5  = ["cross-tree-foreign-dock", "undock-split"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-1x"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The tug, the joined ship and the two halves.
+count = { min = 4, max = 5 }
+
+[expectations.logContracts]
+required = [
+  "startrecording recordingId=[0-9a-f]+ already=false",
+  "Tree merge created: type=Dock, [\\s\\S]*MISSIONMARK label=dkn5-docked ",
+  "partaction applied button=controlfrom pid=[0-9]+ part='probeCoreOcto.v2' ",
+  "MISSIONMARK label=dkn5-docked [\\s\\S]*DeferredUndockBranch: focus moved to the departing vessel pid=[0-9]+ and the half left behind \\(pid=2710525000\\) is the recorded vessel; branching [\\s\\S]*Tree branch created: type=Undock, [\\s\\S]*MISSIONMARK label=dkn5-apart ",
+  "committree committed=true",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "partaction refused",
+  "is not trackable \\(debris\\), resuming recording",
+]
+
+[runtime]
+# LoadGame 300, the start 180, the two waits 360, the commit and the save 120 each, and the
+# synchronous steps' own allowance.
+budgetSeconds = 2400
+
+[retry]
+policy = "none"
