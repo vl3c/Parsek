@@ -1031,7 +1031,7 @@ Logging (tag `RaceSites`, design section 10):
 - **PC:** no.
 - **Risk:** low.
 - **As built:** design 7.3 (equal science settled, what follows a move as it is built, the grass plates),
-  12 (the move, the camera, the copies and the science rows), 15.11 (P1's row), 15.13 (no terrain restart).
+  12 (the move, the camera, the copies and the science rows), 7.7 and 15.14 (where the 50 m circles come from), 15.11 (P1's row), 15.13 (no terrain restart).
   7.1 and 15.7 already said "every scene request" since 2026-12-22.
 
 #### R2-16 The grass plates under the buildings take the colour of the ground around them
