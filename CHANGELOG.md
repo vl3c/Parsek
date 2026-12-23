@@ -24,6 +24,8 @@ Not released yet.
   where it did: it waits at the edge of that planet's space. (REAIM-ARRIVAL-WAIT-READS-AS-JUMP)
 - **A looped flight to another planet now keeps its ship in view above the air and in the burns**
   that follow, on every run. (REAIM-LOOP-CLIMB-NOT-IN-WINDOW)
+- **A probe left at Kerbin no longer vanishes while its looped lander goes down on another planet;**
+  its ghost and its map icon stay. (LOOP-LANDING-HIDES-THE-OTHER-SHIPS)
 - **A looped flight to another planet burns on its parking orbit,** not hundreds of km off it, when
   the loop skips part of a long wait there. (REAIM-CUT-PARKING-BURN-OFF-ORBIT)
 - **The Tracking Station no longer shows ghosts of ships that docked, undocked or flew on later,**
@@ -461,8 +463,8 @@ Not released yet.
 - **A supply run now fills a station until it is full, even when only part of the cargo fits,** and
   its depot pays at each stop only for what that stop takes. (S7-G1)
 - **Pausing a supply route between two stops now lets the run finish first.** (S7-G1)
-- **A supply route driving between ground stops waits about 10s per dock there,** not as long as
-  you did; existing routes too, from their next run. (ROUTE-DOCKED-TIME-IN-RUN)
+- **Supply routes and looped missions wait about 10s per dock at a ground stop,** not as long as
+  you did. A mission's loop period must fit the shorter run. (ROUTE-DOCKED-TIME-IN-RUN)
 - **Time warp and Parsek's time jumps now run every supply route trip that came due,** in order,
   each delivering or held at its own time; a long warp is one Route History row per stop.
 - **A depot route with several stops now takes from the depot what every stop gets from it.** A
@@ -471,8 +473,16 @@ Not released yet.
   a dock that moved nothing no longer blocks the route. (ROUTES-FINISH-1-0-6)
 - **Flying the station itself back onto your ship now counts as the same route stop,** not a stop
   at your own ship. (ROUTES-FINISH-1-0-6)
+- **A supply route no longer waits forever because it misread the station's speed** right after a
+  recorded dock and took it as moved. (ROUTE-STATION-FLOWN-IN-THE-RECORDING-READS-MOVED)
 - **A supply route between orbiting stations waits for the line-up that docks soonest,** as flown or
   with extra laps of any coast; with none in 2 days it leaves at once. (ROUTES-FINISH-1-0-6)
+- **A route that flies from one station to another and back picks its wait there for each trip,** so
+  both docks line up when they can, not repeating yours. (ROUTE-DOCKED-TIME-IN-RUN)
+- **A supply route on to a third station waits docked at the second one** until the third lines up,
+  and its ship docks at each real station. (ROUTES-FINISH-1-0-6)
+- **A route's ship is drawn again after it leaves a station on the way,** not hidden for the rest of
+  its trip. (ROUTE-SHIP-HIDDEN-AFTER-MIDDLE-STATION)
 - **Changing how often a route between orbiting stations runs no longer delivers at once:** the
   ship under way flies on, and the next one leaves after the change. (ROUTES-FINISH-1-0-6)
 - **After a rewind, a supply route waits for a station a saved flight still uses,** and says until

@@ -678,5 +678,70 @@ namespace Parsek.Tests
             double err = Dist(v, VelocityOf(station, DockUT));
             Assert.True(err < 0.01, "error " + err + " m/s");
         }
+
+        // A stack recorded as a stub (two samples one tick apart, the second off by `skew` degrees) and
+        // the coast after it, on the station's conic.
+        private static Recording StubThenCoast(OrbitSegment station, double skew,
+            double stubSeconds = 0.04, SegmentEnvironment next = SegmentEnvironment.ExoBallistic, double gap = 0.0)
+        {
+            double end = DockUT + stubSeconds;
+            TrackSection stub = Coasting(Absolute(DockUT, end,
+                SampleOn(station, DockUT + 0.02), SkewedSampleOn(station, end, skew)));
+            var pts = new List<TrajectoryPoint>();
+            for (int i = 0; i <= 10; i++)
+                pts.Add(SampleOn(station, end + gap + 0.5 * i));
+            TrackSection coast = Absolute(end + gap, end + gap + 5.0, pts.ToArray());
+            coast.environment = next;
+            return StackWith(stub, coast);
+        }
+
+        private static StationOrbitMatchResult ClassifyAfter(Recording stack, OrbitSegment live, OrbitSegment recorded,
+            out StationMeetingPoint m)
+        {
+            Assert.True(StationMeetingPointMath.TryFromDockBranchPoint(
+                ChaserClosingAt(recorded, 0.3), DockUT, stack, null, Bodies, out m));
+            return StationOrbitMatch.Classify(m, null, LiveOn(live));
+        }
+
+        // catches: a first section of 0.04 s misreading the station's speed holds a station nobody moved
+        // (bdock-station-flown-recorded, lane RDK-6: 2.52 m/s read, 1.91 real).
+        [Fact]
+        public void AfterDock_AStubSectionsMisreadSpeed_IsCheckedAgainstTheCoastAfterIt()
+        {
+            OrbitSegment station = Conic(700000.0, 0.001);
+            Recording stack = StubThenCoast(station, 3e-5);
+            StationOrbitMatchResult r = ClassifyAfter(stack, station, station, out StationMeetingPoint m);
+            Assert.True(m.HasSettledVelocity);
+            Assert.True(Dist(m.InertialVelocity, VelocityOf(station, DockUT)) > 2.0, "the stub does not misread");
+            Assert.True(Dist(m.SettledVelocity, VelocityOf(station, DockUT)) < 0.05);
+            Assert.Equal(StationOrbitClass.Match, r.Class);
+
+            m.HasSettledVelocity = false;
+            Assert.Equal(StationOrbitClass.Moved, StationOrbitMatch.Classify(m, null, LiveOn(station)).Class);
+        }
+
+        [Fact]
+        public void AfterDock_AStationThatReallyChangedSpeed_StaysMovedByBothReadings()
+        {
+            OrbitSegment station = Conic(700000.0, 0.001);
+            StationOrbitMatchResult r = ClassifyAfter(
+                StubThenCoast(station, 3e-5), ClosingConic(station, DockUT, 4.0), station, out StationMeetingPoint m);
+            Assert.True(m.HasSettledVelocity);
+            Assert.True(r.MovedBySpeed);
+            Assert.InRange(r.SpeedDeltaMetersPerSecond, 3.8, 4.2);
+        }
+
+        [Theory]
+        [InlineData(1.5, SegmentEnvironment.ExoBallistic, 0.0)] // the first section is long enough
+        [InlineData(0.04, SegmentEnvironment.ExoPropulsive, 0.0)] // the next one burns
+        [InlineData(0.04, SegmentEnvironment.ExoBallistic, 3.0)] // the next one does not touch it
+        public void AfterDock_NoSecondReading_WhereTheCoastCannotSpeakForTheDock(
+            double stubSeconds, SegmentEnvironment next, double gap)
+        {
+            OrbitSegment station = Conic(700000.0, 0.001);
+            ClassifyAfter(StubThenCoast(station, 0.0, stubSeconds, next, gap), station, station, out StationMeetingPoint m);
+            Assert.True(m.HasVelocity);
+            Assert.False(m.HasSettledVelocity);
+        }
     }
 }

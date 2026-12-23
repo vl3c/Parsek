@@ -1,0 +1,212 @@
+schema = 1
+id = "LSD-17-route-orbital-f9-and-cold-load"
+tier = "operator"
+# =====================================================================================
+# LSD-17: A RUNNING SUPPLY ROUTE BETWEEN TWO ORBITING STATIONS, QUICKSAVED IN THE MIDDLE OF A RUN,
+# FLOWN TO ITS DELIVERY, LOADED BACK WITH F9, AND LATER LOADED COLD FROM THE MAIN MENU IN THE MIDDLE
+# OF ITS NEXT RUN, makes each delivery exactly once and keeps its launches (todo
+# ROUTES-FINISH-1-0-6 B10, plan docs/dev/plans/plan-routes-1-0-6.md T5.10, the F9 and cold-load
+# half; a Rewind and a Re-Fly through a running orbital route stay owed).
+#
+# AUTHORED 2026-12-23, green 2026-12-23_0941.
+#
+# WHAT IS NEW HERE. IR-1 is the F9 across a delivery on a GROUND route, saved before any run, over
+# a time jump. LSD-7, LSD-10 and LSD-11 load an orbital route while it WAITS for a launch. No lane
+# saved or loaded one with its ship under way, loaded back past an orbital delivery, or loaded one
+# from the main menu.
+#
+# THE FIXTURE is LSD-10's `bdock-redock-transfer-recorded`: Station A (pid 2710512000) 150 Ore,
+# Station B (pid 2710513000) 45 Ore, save UT 3900.37; the route takes 45 Ore from A to B in 162.38 s.
+#
+# NO TIME JUMP: a forward jump freezes the focused Station A and moves its phase (LSD-10's
+# header), which would move the launches this lane pins. Rails warp at 50x (the most stock allows
+# there) or 1x.
+#
+# THE DRIVE:
+#   1. LoadGame focused on Station A, create "LSD17 Ore Run", activate at once (about UT 3960).
+#   2. 50x to 4450, 65 s into run 1 (launch 4385.25): SaveGame `quicksave`.
+#   3. 50x to 4546, 1x to 4549.5: the dock and the delivery at 4547.63. A 105, B 90.
+#   4. F9 (`LoadGame name=quicksave playerLoad=true`): A 150, B 45, no run counted, no delivery
+#      row; then the same warps: the same delivery, once.
+#   5. 50x to 6420, 78 s into run 2 (launch 6342.08): ExitToMainMenu (stock's own save), LoadGame
+#      of that save: one run counted, one delivery row, A 105, B 90.
+#   6. 50x to 6503, 1x to 6508: the delivery of run 2 at 6504.46. A 60, B 135.
+#
+# THE NUMBERS, derived (the headless cell `RouteWarpLaneFixtureTests.
+# LaneLsd17_F9AndColdLoadInTheMiddleOfARun_EachRunDeliversOnce_NextLaunchKept` makes the route on
+# the fixture through the production create, ticks it over the same clock and passes its state
+# through the production save and load at 4450 and 6420):
+#   Launches 4385.25 / 6342.08 / 8298.90, all rung 1; docks 4547.63 / 6504.46 (LSD-10's chain,
+#        measured there at 4547.92 / 6504.49). Station A is in physics at 1x and its reading can
+#        move by a fraction of a second, so these pins take LSD-10's +-3 s.
+#   The route's stored base is the run under way at each save: cycle 0 at 4385.25 in the
+#        quicksave, cycle 1 at 6342.08 in the main-menu save; the loaded route's schedule line
+#        starts from it (`base=[cycle=0 ...]`, `base=[cycle=1 ...]`).
+#   At run 2's launch the announced next one is 8298.90, as before both loads.
+#   Ore: A + B = 195 throughout. Recordings: the fixture's 10; this lane records nothing
+#        (StopRecording + DiscardTree after each load drop the clone of Station A's tree).
+#
+# FIRST-FLIGHT WATCH ITEMS (not verified here):
+#   - the list and the tank reads after each load must come before the dock: 97 s and 84 s of
+#     game time at 1x are left for them;
+#   - the ExitToMainMenu gate with a route run under way (it refuses a live recording, not a
+#     route);
+#   - the `station ladder schedule:` line after the main-menu load (Verbose; the setting is
+#     written into the save, LSD-10 reads it after an F9).
+#   - the route ship drawn again in mid-flight after each load is not pinned.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: LSD-10's host and route, no flight. Not folded into LSD-10: its one load is in a wait
+#     and its later acts move Station B.
+#   2 explicit-UT waits only (WarpToUT 4450 / 4546 / 4549.5 / 6420 / 6503 / 6508).
+#   3 minimal dwells: 3.5 s twice and 5 s at 1x around the docks.
+#   4 about 2,650 game s at 50x (about 55 s wall); two reloads, which are the subject.
+#   5 not applicable (no burn, no coast). 6 a seam lane; retry once.
+#   7 tight windows: recordings 10..10, Ore pinned by `expect` reads, the counters exact.
+#   8 tier operator until the first green flight (expected wall about 4 min).
+#   9 flight_efficiency.py owed after it.
+# =====================================================================================
+description = "LSD-17 a running orbital supply route across an F9 and a cold load (todo ROUTES-FINISH-1-0-6 B10, plan T5.10): on bdock-redock-transfer-recorded the route from Station A to Station B is quicksaved 65 s into its first run (4450), delivers at 4547.63, is loaded back with F9 and delivers at 4547.63 again from the quicksave's tanks, then is saved and loaded through the main menu 78 s into its second run (6420) and delivers at 6504.46: two runs and two deliveries on the books, A 60, B 135, the next launch announced at 8298.90 as before the loads."
+instanceProfile = "stock-minimal"
+tags = ["logistics", "route", "station-ladder", "quickload", "cold-load", "main-menu", "timeline-ops",
+        "LSD-17", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/bdock-redock-transfer-recorded"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",          args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "r0a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r0b", expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "committed" }, label = "c0",             expect = "OK" },
+  { cmd = "SealSlot",            args = { tree = "${c0.rec0tree}" },                      expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "create", tree = "${c0.rec0tree}", name = "LSD17 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "RouteCommand",        args = { action = "activate", route = "LSD17 Ore Run" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd17-active" },                       expect = "OK" },
+  # 2: the quicksave, 65 s into run 1.
+  { cmd = "WarpToUT",            args = { ut = "4450", maxRate = "50" },                  expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "lsd17-midrun1" },                      expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "SaveGame",            args = { name = "quicksave" },                           expect = "OK", budget = 120 },
+  # 3: the delivery that the F9 takes back.
+  { cmd = "WarpToUT",            args = { ut = "4546", maxRate = "50" },                  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "4549.5", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd17-docked1" },                      expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:105", tolerance = "0.01" }, label = "r1a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:90", tolerance = "0.01" }, label = "r1b", expect = "OK" },
+  # 4: F9, then the same dock again.
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "quicksave", focusPid = "2710512000", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "lsd17-f9" },                           expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:150", tolerance = "0.01" }, label = "r2a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:45", tolerance = "0.01" }, label = "r2b", expect = "OK" },
+  { cmd = "WarpToUT",            args = { ut = "4546", maxRate = "50" },                  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "4549.5", maxRate = "1" },                 expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd17-redocked1" },                    expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:105", tolerance = "0.01" }, label = "r3a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:90", tolerance = "0.01" }, label = "r3b", expect = "OK" },
+  # 5: the main menu and back, 78 s into run 2.
+  { cmd = "WarpToUT",            args = { ut = "6420", maxRate = "50" },                  expect = "OK", budget = 300 },
+  { cmd = "MissionMark",         args = { label = "lsd17-midrun2" },                      expect = "OK" },
+  { cmd = "ExitToMainMenu",                                                               expect = "OK", budget = 120 },
+  { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent", focusPid = "2710512000" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                                expect = "OK" },
+  { cmd = "DiscardTree",                                                                  expect = "OK" },
+  { cmd = "MissionMark",         args = { label = "lsd17-cold" },                         expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:105", tolerance = "0.01" }, label = "r4a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:90", tolerance = "0.01" }, label = "r4b", expect = "OK" },
+  # 6: run 2 docks.
+  { cmd = "WarpToUT",            args = { ut = "6503", maxRate = "50" },                  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",            args = { ut = "6508", maxRate = "1" },                   expect = "OK", budget = 120 },
+  { cmd = "MissionMark",         args = { label = "lsd17-docked2" },                      expect = "OK" },
+  { cmd = "ListHandles",         args = { kind = "routes" },                              expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710512000", resources = "Ore", expect = "Ore:60", tolerance = "0.01" }, label = "r5a", expect = "OK" },
+  { cmd = "ReadVesselResources", args = { pid = "2710513000", resources = "Ore", expect = "Ore:135", tolerance = "0.01" }, label = "r5b", expect = "OK" },
+  { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                 expect = "OK" },
+]
+
+[dimensionsCovered]
+D10 = ["delivery", "resource-cargo", "dispatch-cadence"]
+D14 = ["kerbin", "sandbox", "scene-flight", "warp-rails"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# The fixture's committed tree; this lane records nothing.
+count = { min = 10, max = 10 }
+
+[expectations.routes]
+# Report-only until the first green flight: one route of one stop, two runs on the final timeline.
+count                 = { min = 1, max = 1 }
+dormant               = { max = 0 }
+stops                 = { min = 1, max = 1 }
+completedCycles       = { min = 2, max = 2 }
+skippedCycles         = { min = 0, max = 0 }
+statuses              = { Active = { min = 1, max = 1 } }
+connectionKinds       = { DockingPort = { min = 1, max = 1 } }
+destinationVesselPids = ["2710513000"]
+
+[expectations.logContracts]
+required = [
+  "routecommand complete action=create tree=[0-9a-f]{32} route=[^ \\r\\n]+ name='LSD17 Ore Run' status=Paused ",
+  "routecommand complete action=activate route=[^ \\r\\n]+ name='LSD17 Ore Run' match=[^ \\r\\n]+ statusBefore=Paused status=Active",
+  # Run 1 is under way at the quicksave: launched, nothing booked.
+  "(?s)MISSIONMARK label=lsd17-active (?:(?!MISSIONMARK label=lsd17-midrun1 ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=0 rung=1 laps=0 ut=438[2-8]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+ consumed=-1 at ut=4[34][0-9]{2}",
+  "(?s)MISSIONMARK label=lsd17-midrun1 (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='LSD17 Ore Run' status=Active completed=0 skipped=0 cursor=-1 [^\\r\\n]* dispatched=0 debited=0 pickedUp=0 delivered=0 ",
+  "savegame name=quicksave folder=.+ saved=true",
+  # The delivery the F9 takes back.
+  "(?s)MISSIONMARK label=lsd17-midrun1 (?:(?!MISSIONMARK label=lsd17-docked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*runUT=454[4-9]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd17-docked1 (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='LSD17 Ore Run' status=Active completed=1 skipped=0 cursor=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  # THE F9: a cold save-file load; the quicksave's route, still flying run 1 from the same launch.
+  "(?s)MISSIONMARK label=lsd17-docked1 (?:(?!MISSIONMARK label=lsd17-f9 ).)*?loadgame player-load: firing onGameStatePostLoad save=\\S+ name=quicksave (?:(?!Load classified: ).)*Load classified: early=Cold refined=Cold scene=FLIGHT [^\\r\\n]*\\bcoldReason=save-file\\b",
+  "(?s)loadgame player-load: firing onGameStatePostLoad save=\\S+ name=quicksave (?:(?!MISSIONMARK label=lsd17-redocked1 ).)*?station ladder schedule: [^\\r\\n]* base=\\[cycle=0 rung=1 laps=0 ut=438[2-8]\\.[0-9]+\\] firstCycle=0 firstLaunch=438[2-8]\\.[0-9]{2} firstRung=1 ",
+  "(?s)MISSIONMARK label=lsd17-f9 (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='LSD17 Ore Run' status=Active completed=0 skipped=0 cursor=-1 [^\\r\\n]* dispatched=0 debited=0 pickedUp=0 delivered=0 ",
+  "(?s)MISSIONMARK label=lsd17-f9 (?:(?!MISSIONMARK label=lsd17-redocked1 ).)*?Delivery write: route=[^ \\r\\n]+ dest=Station B pid=2710513000 resource=Ore requested=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) written=(?:45|44\\.9[0-9]*|45\\.0[0-9]*) ",
+  "(?s)MISSIONMARK label=lsd17-f9 (?:(?!MISSIONMARK label=lsd17-redocked1 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-0 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=1 runUT=454[4-9]\\.[0-9]+",
+  # Run 2 launches where it was announced before the F9, and announces 8298.90.
+  "(?s)MISSIONMARK label=lsd17-redocked1 (?:(?!MISSIONMARK label=lsd17-midrun2 ).)*?Route ladder base: route [^ \\r\\n]+ base cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+ \\(was [^)\\r\\n]*\\) next cycle=2 rung=1 laps=0 ut=829[5-9]\\.[0-9]+ consumed=0 at ut=63[0-9]{2}",
+  # THE COLD LOAD from the main menu: run 1 booked once, run 2 still flying from its launch.
+  "(?s)MISSIONMARK label=lsd17-midrun2 (?:(?!MISSIONMARK label=lsd17-cold ).)*?exittomainmenu complete scene=MAINMENU (?:(?!Load classified: ).)*Load classified: early=Cold refined=Cold [^\\r\\n]*coldReason=main-menu ",
+  "(?s)exittomainmenu complete scene=MAINMENU (?:(?!MISSIONMARK label=lsd17-docked2 ).)*?station ladder schedule: [^\\r\\n]* base=\\[cycle=1 rung=1 laps=0 ut=634[0-5]\\.[0-9]+\\] firstCycle=1 firstLaunch=634[0-5]\\.[0-9]{2} firstRung=1 ",
+  "(?s)MISSIONMARK label=lsd17-cold (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='LSD17 Ore Run' status=Active completed=1 skipped=0 cursor=0 [^\\r\\n]* dispatched=1 debited=1 pickedUp=0 delivered=1 ",
+  "(?s)MISSIONMARK label=lsd17-cold (?:(?!MISSIONMARK label=lsd17-docked2 ).)*?LoopRoute: route [^ \\r\\n]+ cycle=cycle-1 FIRED full cycle \\(dispatch\\+debit\\+delivered\\) at ut=[0-9.]+; [^\\r\\n]*completedCycles=2 runUT=650[1-7]\\.[0-9]+",
+  "(?s)MISSIONMARK label=lsd17-docked2 (?:(?!listhandles route ).)*listhandles route index=0 id=\\S+ name='LSD17 Ore Run' status=Active completed=2 skipped=0 cursor=1 [^\\r\\n]* dispatched=2 debited=2 pickedUp=0 delivered=2 ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "routecommand rejected", "routecommand refused", "warptout refused",
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ BLOCKED",
+  # A run booked before and flown again.
+  "LoopRoute: route [^ \\r\\n]+ cycle=cycle-[0-9]+ replay backstop",
+  # Each run once on the timeline that holds after the F9; no third run.
+  "(?s)MISSIONMARK label=lsd17-f9 .*cycle=cycle-0 FIRED full cycle.*cycle=cycle-0 FIRED full cycle",
+  "(?s)cycle=cycle-1 FIRED full cycle.*cycle=cycle-1 FIRED full cycle",
+  "cycle=cycle-2 FIRED",
+  "Route catch-up: flew (?:[2-9]|[1-9][0-9]+) window",
+  # A load that turned the route off or held it.
+  "SourceChanged/[a-z-]+-drift id=",
+  "station-off-orbit",
+]
+
+[runtime]
+# Three LoadGames (300 s each), one exit to the main menu, a seal, a route create, about 2,650 game
+# s of rails warp at 50x, about 12 s at 1x, twelve tank reads and two saves.
+budgetSeconds = 1500
+
+[retry]
+policy = "once"

@@ -63,7 +63,9 @@ namespace Parsek.Logistics
         /// stops (the reading's pid with a launch guid that does not conclusively differ, links
         /// allowed, or the same identity by guid). <paramref name="stopIndex"/> names the stop.
         /// A surface stop, a route that is not a loop route, a missing reading and a matched
-        /// reading are never held.
+        /// reading are never held. With the destination in place, the station the route flies on to
+        /// from there (<see cref="StationLoopCancel.TryGetRouteBackingNextReading"/>) holds it the
+        /// same way.
         /// </summary>
         internal static bool TryGetBlock(Route route, out int stopIndex, out StationLoopReading reading)
         {
@@ -83,9 +85,16 @@ namespace Parsek.Logistics
             reading = default(StationLoopReading);
             if (route == null || !route.IsLoopRoute || route.Stops == null || route.Stops.Count == 0)
                 return false;
-            if (!StationLoopCancel.TryGetRouteBackingReading(backingMissionId, out reading)
-                || !reading.NotMatched)
+            if (StationLoopCancel.TryGetRouteBackingReading(backingMissionId, out reading) && reading.NotMatched)
+            {
+                stopIndex = FindHeldStop(route, reading.StationPid, reading.StationGuid);
+                if (stopIndex >= 0)
+                    return true;
+            }
+            if (!StationLoopCancel.TryGetRouteBackingNextReading(backingMissionId, out StationLoopReading next)
+                || !next.NotMatched)
                 return false;
+            reading = next;
             stopIndex = FindHeldStop(route, reading.StationPid, reading.StationGuid);
             return stopIndex >= 0;
         }
@@ -314,7 +323,8 @@ namespace Parsek.Logistics
         {
             bool haveOrigin = RouteBackingMission.HasOrbitalOriginStation(route)
                 && StationLoopCancel.TryGetRouteBackingOriginReading(backingMissionId, out _);
-            bool haveStop = StationLoopCancel.TryGetRouteBackingReading(backingMissionId, out _);
+            bool haveStop = StationLoopCancel.TryGetRouteBackingReading(backingMissionId, out _)
+                || StationLoopCancel.TryGetRouteBackingNextReading(backingMissionId, out _);
             if (StationLoopCancel.TryGetRouteHoldKind(route.Id, out bool heldForOrigin))
                 return heldForOrigin ? !haveOrigin : !haveStop;
             return !haveOrigin && !haveStop;

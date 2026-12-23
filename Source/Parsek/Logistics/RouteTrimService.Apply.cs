@@ -180,8 +180,9 @@ namespace Parsek.Logistics
         /// The run length of <paramref name="preview"/> and what its loop does with each docked
         /// stay, by the same plan and the same dry loop build the stored route switches on
         /// (<see cref="RouteStaySwitch.TryResolveRunLength"/>). A run that touches an orbiting
-        /// station or depot is timed to it and takes no cuts, so its stays are kept without a dry
-        /// build, which would leave this scratch route's station reading in the session.
+        /// station or depot is timed to it and gets no build, which would leave this scratch route's
+        /// station reading in the session: what its schedule will take is read off the plan
+        /// (<see cref="TimedRunTakesCuts"/>).
         /// </summary>
         private static void FillDockedStays(RouteTrimPreview preview, Route scratch)
         {
@@ -193,8 +194,10 @@ namespace Parsek.Logistics
                 if (TouchesOrbit(scratch))
                 {
                     RouteBackingMission.BuildMission(scratch, 0.0);
-                    runLength = double.NaN;
                     known = scratch.StayCutPlan != null;
+                    runLength = known && TimedRunTakesCuts(scratch, scratch.StayCutPlan)
+                        ? scratch.TransitDuration - scratch.StayCutPlan.CutSeconds
+                        : double.NaN;
                 }
                 else
                 {
@@ -231,6 +234,26 @@ namespace Parsek.Logistics
         {
             RouteTrimPreview preview = Preview(tree, choice);
             return preview.Eligible ? preview.TransitSeconds : double.NaN;
+        }
+
+        // A run that starts on the ground and meets an orbiting station runs on a relaunch schedule,
+        // which takes the planned cuts. A start in orbit rides the station ladder and a stop outside
+        // the start body and its moons is re-aimed; both keep the recorded wait.
+        internal static bool TimedRunTakesCuts(Route route, RouteStayCutPlan plan)
+        {
+            if (plan.Cuts.Count == 0 || !(route.TransitDuration - plan.CutSeconds > 0.0)
+                || !(route.IsKscOrigin || route.Origin.IsSurface))
+                return false;
+            IBodyInfo bodies = RouteOrchestrator.LoopUnitBodyInfoForTesting ?? FlightGlobalsBodyInfo.Instance;
+            string home = plan.LeadCuts > 0 ? plan.CutStays[0].BodyName : route.Origin.BodyName;
+            for (int i = 0; route.Stops != null && i < route.Stops.Count; i++)
+            {
+                string body = route.Stops[i]?.Endpoint.BodyName;
+                if (string.IsNullOrEmpty(home) || string.IsNullOrEmpty(body)
+                    || (body != home && bodies.ReferenceBodyName(body) != home))
+                    return false;
+            }
+            return true;
         }
 
         private static bool TouchesOrbit(Route route)

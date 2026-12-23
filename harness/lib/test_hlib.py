@@ -11692,9 +11692,18 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "IR-14-route-on-off-back-to-save.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch claude/project-thread-3n1blr, LIVE-PROVEN 2026-12-22 `2026-12-22_0917` PASS on its first flight, tag `flown`), NOT debt; todo ROUTE-STATE-KEPT-WHEN-GOING-BACK on rover-route-recorded: a route never switched on before a launch, switched on in the flight and reverted is off again and flies nothing, and a route on in a launch's rewind save, paused after it, is on again after Rewind-to-Launch with one run at its next dock and none before; owed: the ordinary promotion call",
         "IR-6b-route-warp-runs-folded.toml": "tier=operator by the calibration discipline (authored 2026-12-22 on branch claude/project-thread-3n1blr, LIVE-PROVEN 2026-12-22 `2026-12-22_0502` PASS on its first flight, tag `flown`), NOT debt; plan-route-warp-catch-up.md step 5 on bdock-redock-transfer-recorded with the origin full and the destination empty: a 50x warp and then one time jump fly the same four runs into one stored row and one Route History row, unchanged by a cold load, and run 5 at normal speed keeps its own rows; owed: the ordinary promotion call",
         "RDK-1-redock-route-net-delivery.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2053` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 1) on bdock-redock-transfer-recorded: one stop at Station B over both dock windows with netDelivery=[Ore:45], the run ending at the first dock, one FIRED send-once cycle",
-        "RDK-3-origin-redock-record.toml": "tier=operator by the calibration discipline (authored 2026-12-22, never flown, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.1 on station-pair-lko: the fixture producer for bdock-origin-redock-recorded, a tug that docks with Station A twice in a row (50 and 25 Ore loaded) before it delivers the 75 at Station B; owed: the first flight, then the harvest",
-        "RDK-4-station-flown-redock-record.toml": "tier=operator by the calibration discipline (authored 2026-12-22, never flown, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.6 on station-pair-rcs-lko: the fixture producer for bdock-station-flown-recorded, a tug that delivers 25 Ore at Station B and undocks, then Station B is switched to and flown back onto the tug, and 10 Ore go back; owed: the first flight, then the harvest",
-        "STY-0-station-stay-round-trip-record.toml": "tier=operator by the calibration discipline (authored 2026-12-22, three attempts INVALID that day, mission reworked, never green, tag `pending-flight`), NOT debt; todo ROUTES-FINISH-1-0-6 T5.0c (plan-route-instant-docks step 3) on station-pair-rcs-lko: the fixture producer for station-stay-recorded, a tug that loads at Station A, delivers at Station B, stays docked there five laps on rails, flies a one-lap phasing return and docks with Station A with cargo again; owed: the first green flight, then the harvest",
+        "RDK-3-origin-redock-record.toml": "tier=operator by the calibration discipline (authored 2026-12-22, LIVE-PROVEN 2026-12-22 `2026-12-22_2125` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.1 on station-pair-lko: the fixture producer for bdock-origin-redock-recorded, a tug that docks with Station A twice in a row (50 and 25 Ore loaded) before it delivers the 75 at Station B; harvested into bdock-origin-redock-recorded",
+        "RDK-4-station-flown-redock-record.toml": "tier=operator by the calibration discipline (authored 2026-12-22, LIVE-PROVEN 2026-12-22 `2026-12-22_2138` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.6 on station-pair-rcs-lko: the fixture producer for bdock-station-flown-recorded, a tug that delivers 25 Ore at Station B and undocks, then Station B is switched to and flown back onto the tug, and 10 Ore go back; harvested into bdock-station-flown-recorded",
+        "STY-0-station-stay-round-trip-record.toml": "tier=operator by the calibration discipline (authored 2026-12-22, LIVE-PROVEN 2026-12-23 `2026-12-23_0128` PASS on the reworked mission, after three INVALID flights on 2026-12-22, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 T5.0c (plan-route-instant-docks step 3) on station-pair-rcs-lko: the fixture producer for station-stay-recorded, a tug that loads at Station A, delivers at Station B, stays docked there five laps on rails, flies a one-lap phasing return and docks with Station A with cargo again; harvested into station-stay-recorded",
+        "LSD-15-route-ground-stop-then-station.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23), NOT debt; todo ROUTES-FINISH-1-0-6 A4",
+        "LSD-16-mission-loop-ground-stop.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23), NOT debt; todo ROUTES-FINISH-1-0-6 A4",
+        "LSD-14-route-round-trip-docked-wait.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23 `2026-12-23_1004`), NOT debt; todo ROUTES-FINISH-1-0-6 (one-wait plan 4.3) on station-stay-recorded: a round trip A to B to A picks its docked wait at B per launch and docks at the live port each time",
+        "LSD-18-route-three-stations-docked-wait.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23 `2026-12-23_1016`), NOT debt; todo ROUTES-FINISH-1-0-6 T2.6 on station-trio-recorded: a route A to B to C waits docked at B and docks at live C on both runs",
+        "RDK-5-origin-redock-route.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23 `2026-12-23_1025`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.1 on bdock-origin-redock-recorded: two docks in a row at the start station are one visit, one Send moves 75 Ore",
+        "RDK-6-station-flown-redock-route.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23 `2026-12-23_1116`), NOT debt; todo ROUTES-FINISH-1-0-6 T6.6 on bdock-station-flown-recorded: a dock flown by the station joins that station's stop, one Send moves the net 15 Ore",
+        "LSD-17-route-orbital-f9-and-cold-load.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23), NOT debt; todo ROUTES-FINISH-1-0-6 B10 (plan-routes-1-0-6 T5.10) on bdock-redock-transfer-recorded: a route between two orbiting stations loaded with F9 and through the main menu in the middle of a run, each delivery once",
+        "RVR-29-route-ended-at-earlier-stop.toml": "tier=operator by the calibration discipline (live-proven 2026-12-23), NOT debt; todo ROUTES-FINISH-1-0-6 B3 (plan-routes-1-0-6 T5.3) on depot-route-ground-stop-derived: a two-stop route trimmed at its end only runs twice to its first stop, nothing at the dropped one",
+        "STY-1-three-station-stay-record.toml": "tier=operator by the calibration discipline (authored 2026-12-23, LIVE-PROVEN 2026-12-23 `2026-12-23_0734` PASS on its second flight, after 2026-12-23_0544 INVALID, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 T5.0b on station-trio-rcs-lko: the fixture producer for station-trio-recorded, a tug that loads at Station A, delivers at Station B, stays docked there three laps on rails, flies the one-lap return to Station C instead of Station A and delivers the rest; harvested into station-trio-recorded",
         "RDK-2-redock-bounce-route-offered.toml": "tier=operator by the calibration discipline (authored 2026-12-18 on branch claude/project-thread-5g96ul-pc-flights, LIVE-PROVEN 2026-12-18 `2026-12-18_2008` PASS on its first flight, tag `flown`), NOT debt; todo ROUTES-FINISH-1-0-6 A7 (plan-route-repeated-docking PR 5 lane 2) on station-pair-lko: a bounce dock at Station B with nothing moved, then the real dock and delivery, gating one folded visit, an eligible one-stop route ending at the first dock and one sent run of 75 Ore",
         "MRW-7-rewatch-eva-past-placed-part.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-placed-part-exit), NOT debt; todo REWATCH-ENDS-AT-PLACED-GROUND-PART on EVA-5's host gloops-airshow: an in-run EVA that places a seismometer and boards 150 s later, a Mission Rewatch whose W step watches the kerbal past the placed part, op=stop; LIVE-PROVEN 2026-12-10 (`2026-12-09_2326`, second flight, 226 s); owed: the ordinary promotion call",
         "MRW-8-rewatch-next-ship.toml": "tier=operator by the calibration discipline (authored 2026-12-10 on branch rewatch-lane, re-pinned 2026-12-11 with the GS-1 pitch-over, tag `flown`), NOT debt; design-mission-rewatch.md 14 / 15 on ASR-2's host gs1-two-stage-pad and flight: a Mission Rewatch from the Space Center whose camera leaves the landed pod before its line ends and jumps to the still-flying booster (S1), the pod turning real under the drone (a GS-1 pitch-over lands it outside the 50 m pad circle), the part-menu lock probe on that real pod, then the booster's quiet destroyed end with no ship left starting the end countdown; LIVE-PROVEN 2026-12-11 (`2026-12-11_0053`, third flight, 330 s; `2026-12-10_2344` INVALID and `2026-12-11_0038` PARSEK-FAIL on lane-side causes); owed: the ordinary promotion call",
@@ -16544,7 +16553,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 1172 -> 1207 (2026-12-21) when the rotating-frame compensation
         # (TRACER-ROTATING-FRAME-FALSE-TELEPORT) landed above it.
         # The raise site itself is unchanged each time.
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1214",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1229",
                       self.raised.get("icon-teleport", []))
         # The lift frame the icon drive did not place (todo
         # MAP-ICON-SHOWN-BEFORE-DRIVEN-2026-11-24) raises the same gated reason
@@ -16553,19 +16562,19 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 1609 -> 1613 on 2026-12-10, the R4b turned reference seed landed above it;
         # 1613 -> 1643 on 2026-12-20, the time-jump step span landed above it;
         # 1643 -> 1707 on 2026-12-21, the rotating-frame compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1718",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1739",
                       self.raised.get("icon-teleport", []))
         # A Placed icon whose record pose jumps beyond the pose history's bound
         # (map icons step 6b, PLACED-TELEPORT lead) raises the same gated reason
         # (1540 -> 1603 on 2026-12-21, the rotating-frame compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1614",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1635",
                       self.raised.get("icon-teleport", []))
         # A Placed icon away from its placement record's pose (map icons step 6,
         # todo MAP-ICON-ONE-PLACEMENT-RECORD) raises the gated icon-off-orbit reason
         # with a PLACED-OFF-POSE lead (1438 -> 1559 on 2026-12-08, the step 6b
         # motion check landed above it; 1589 -> 1653 on 2026-12-21, the rotating-frame
         # compensation landed above it).
-        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1664",
+        self.assertIn("Source/Parsek/MapRender/MapRenderProbe.cs:1685",
                       self.raised.get("icon-off-orbit", []))
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
         # in PatchFacilities; 177 -> 184 when the install-level default landed above it.
@@ -16611,9 +16620,9 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # claim; it is renamed rather than re-numbered because the COUNT was never
         # the contract - the membership is.
         self.assertEqual(
-            [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:584"),
+            [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:590"),
              ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2979")],
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3000")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")

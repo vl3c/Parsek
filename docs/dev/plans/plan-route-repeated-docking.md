@@ -606,7 +606,7 @@ D6, BUILT 2026-12-22 (`RouteAnalysisEngineTests.RepeatedDocks.cs`
 stop whose endpoint was the transport ship's own pid. RULED 2026-12-20 14:57Z (owner card "Same station stop"): the
 flipped window maps into its station's visit by part set (a stop at the transport ship itself is
 wrong); plan `plan-routes-1-0-6.md` T6.6. Its recording lane `RDK-4-station-flown-redock-record` is
-authored, never flown (2026-12-22).
+green (2026-12-22, fixture `bdock-station-flown-recorded`).
 
 Coordination: the instant-docks step 1a reader lives on an unmerged branch
 (`claude/project-thread-y3qgsm`); whoever resumes it reads visits, not windows, as stays. The warp

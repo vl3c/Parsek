@@ -166,11 +166,7 @@ namespace Parsek
                     return false;
                 double effSpan = span;
                 if (schedule.TryGetLaunchTiming(cycle, out LaunchTimingEntry timing))
-                {
-                    effSpan = span - TotalCutLength(timing.Cuts) + timing.ExtensionSeconds;
-                    if (effSpan <= 0.0)
-                        effSpan = span;
-                }
+                    effSpan = EffectiveLaunchSpanSeconds(timing, span);
                 liveUT = launchUT + effSpan;
                 return true;
             }

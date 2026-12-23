@@ -12547,3 +12547,62 @@ Tests. `UndockFocusMoveBranchTests` (the decision table and the guard's order in
 a probe-less tank that holds the root part; expect an Undock branch with one recording per half.
 
 ---
+
+## ~~TP1-ICON-TELEPORT-FROM-A-HIDDEN-ICON~~: the map check measured a looped ship's icon from a place where nobody saw it and called the reveal a jump [FILED and FIXED 2026-12-23 (1.0.6), from lane TP-1 PARSEK-FAIL `2026-12-22_2323` and `2026-12-23_0758`; xUnit `IconRevealDriveTests`; test tooling, low]
+
+- Closed 2026-12-23: flown on 04558b8496, TP-4 `2026-12-23_1020` and TP-9 `_1022` PASS with no icon anomaly of any kind and none tolerated; TP-1 `_0949` PASS on 931369c7f1.
+
+- What the red runs show: the looped Kerbal X waits between two passes, so its Mun icon is hidden (`mode=Hidden`, `drawIcons=NONE`). Hidden, its orbit runs on at the live clock and sits 94.7 Mm from the Mun. The time jump to the next pass shows it in its right place at once, driven by the reveal in the same frame, and the check read hidden place to shown place: `icon-teleport dPos=95954551m`.
+- Not a regression a player can see: the last green run (`2026-12-09_1116`) has the same hidden place, the same reveal and the same shown orbit. It was quiet only because a floating-origin move fell on the same frame, which the check skips; since the active ship stays packed after a forward jump (PR 3332) none does. That link is from reading the two logs and the code, no flight pins the commit.
+- Cause: the check skips the step out of a hidden stretch, but it knew "hidden" only as Parsek's suppression flag, and a loop member outside its window has that flag cleared one frame after it is hidden. `drawIcons=NONE` draws no icon either (stock `OrbitRendererBase.CanDrawAnyIcons`).
+- Fix: a step is judged only between two samples whose icon was drawn (`MapRenderTrace.IsIconHidden`: the flag or `drawIcons=NONE`), for the orbit check and the placed one. The first drawn frame is still compared with the Director's seed when the drive did not place it, now also after a `NONE` stretch; a reveal the drive placed is judged by the off-orbit and pose checks. Given up on purpose: an icon drawn at A, hidden for one frame and drawn at B is not reported as a teleport. Which position check runs keeps the flag alone, but the `icon-off-orbit` raise asks for a drawn icon too: TP-4 raised 38 of them (`2026-12-23_0933`) on one hidden icon.
+- Flown on 48f1d43224: TP-1 `2026-12-23_0931`, TP-3 `_0937` and TP-4 `_0933` PASS with no `icon-teleport`. TP-4 and TP-9 tolerate no anomaly any more.
+
+---
+
+## ~~LOOP-LANDING-HIDES-THE-OTHER-SHIPS~~: a ship left at Kerbin vanished while its looped mission's lander went down [FOUND and FIXED 2026-12-23 (1.0.6), read in TP-4 `2026-12-23_0933`; player-visible]
+
+- Closed 2026-12-23: flown on 04558b8496, TP-4 `2026-12-23_1020`, TP-9 `_1022`, V25M `_1023` and AT-1 `_1024` PASS. In TP-4 the probe is kept in all 18 `Descent` lines and its icon is drawn in all six descent and landing views; the 12 Duna pictures match the run before the fix, with one ship at Duna. Not shown by a flight: the orbit line at Kerbin (no view of Kerbin).
+
+- Seen: the Kerbal X Probe (member 7, left in orbit at Kerbin) lost its ghost, icon and orbit line for the whole Duna descent of member 11's ship, about 20,500 s of game time on every run, and came back after the landing. Same line in `2026-11-24_0538` and `2026-12-08_0846`.
+- Cause: `ShouldHideNonDescentMemberForDescentHandoff` hid every non-descent member while the unit phase was `Descent`. It guards against one ship showing twice, its parking icon beside its descent.
+- Fix: a member whose data all lies at the launch body or its moons, and which is no descent row's vessel, stays on screen (`LoopUnit.LaunchSideMemberIndices`, `MissionLoopUnitBuilder.SelectLaunchSideMembers`). Hiding the transfer member alone is not enough (review, on a synthetic second ship): the descent set is picked by start and body, so it can hold another ship's later row while that ship's earlier row plays on the raw clock.
+- Left as it was: a second ship that flew to the destination too is still hidden while the landing plays.
+- Tests: `DescentTriggerTests` (rule and map resolver), `LaunchSideMembersTests` (the selection, on the recorded fixture and with a second ship), `UnitMemberPlaybackCharacterizationTests` (engine; the pinned transcript moved by this member's block), TP-4 requires member 7 kept and member 11 hidden in `Descent`. The in-game cell `DescentHandoffVisibility` now asks for one descent member and, beside it, only members that stay at the launch body.
+
+---
+
+## ~~S17-HEAD-PUBLISH-CELL-HIDDEN-AS-HISTORY~~: the in-game map test of the polyline head drew nothing [FOUND and FIXED 2026-12-23 (1.0.6), S1.7 PARSEK-FAIL `2026-12-22_1854` and `2026-12-23_0935`; in-game test only, low]
+
+- Closed 2026-12-23: S1.7 `2026-12-23_0944` PASS, 5 samples compared for each recording, largest error 0.6 m.
+
+- `PolylineHeadPublish_MatchesTheDrawnHead` commits two made-up recordings that began a minute ago. Since PR 3390 the map draws no line for a past flight nobody replays, so both were hidden (`hidden=2 historical=2`) and the cell compared nothing. The map is right, the test's setup was out of date.
+- Fix: the cell notes the playhead before both starts, as after a rewind to before them, and puts the replay scope back at its end.
+
+---
+
+## ~~SCANSAT-SCANNERS-AND-MAPS: SCANsat scanners unfold on replays and its maps follow the timeline~~ [DONE 2026-12-23, PRs 3500 and 3505; ASKED by the owner 2026-12-22 ("we need to add support for scansat with the maps also"); BUILT 2026-12-23, branch `claude/project-thread-flv94y` (1.0.6), flown green 2026-12-23 (PP-46, SCN-1); mods, ghosts, career, medium]
+
+Closed 2026-12-23: the owner confirmed the rule on a decision card ("Return on their original dates"), for SCANsat and ResearchBodies.
+
+What a player saw: a replayed scanner stayed folded, and after a rewind the maps were back at the rewind point and stayed there, although the flights that scanned them were still on the timeline.
+
+- Scanners: one row of `ModPartModuleTable` for the module `SCANsat`. The deploy state is where the clip was last sent, not `scanning`, which SCANsat clears when the power runs out while the dish stays out.
+- Maps: `ScanSatProgressAdapter` on the shared part (MOD-PROGRESS-RETURNS-ON-ITS-DATE). A row holds the map cells found since the last row, per planet and scanner type; the write only adds cells.
+- A satellite Parsek spawns at the end of its recording away from the player is told to SCANsat, which otherwise scans only for vessels it saw loaded.
+
+Mod facts and gaps: `docs/dev/mod-compatibility-notes.md`, "SCANsat". Accepted: a save that maps every planet with every scanner type holds rows that are never joined together (bounded by the 4 % threshold per planet and type, measured small, watch it).
+
+---
+
+## ~~MOD-PROGRESS-RETURNS-ON-ITS-DATE: progress a mod keeps in its own save data comes back on the date it was made~~ [DONE 2026-12-23; FILED and BUILT 2026-12-23 with SCANSAT-SCANNERS-AND-MAPS; shared with ResearchBodies; career, mods, medium]
+
+Closed 2026-12-23: the owner confirmed the rule on a decision card ("Return on their original dates"), for SCANsat and ResearchBodies.
+
+Rule (owner ruling 2026-12-23; the resource scan ruling of 2026-10-06 applied to mods): after a rewind a mod's maps or discoveries go back to the rewind point, and each piece returns when the clock reaches the date it was first made. Getting it earlier by a new flight is allowed. Nothing arrives before its date and nothing is taken away while the clock runs forward. Player rule and mechanism: `docs/parsek-game-actions-and-resources-recorder-design.md` 3.16.
+
+Shape: ledger action `ModProgress` (46) with the mod, a key and packed data; `ModProgressKeeper` polls each `IModProgressAdapter`, files what is new and writes what is due. The rows carry no money and ask for no recalculation. A mod is one adapter.
+
+Two decisions that go a little past the wording of the ruling, told to the owner on 2026-12-23: an undone Re-Fly that reloads the world drops the rows it made; and maps a save already holds when Parsek first sees them are filed at that date, not at the unknown date they were made.
+
+---
