@@ -331,6 +331,9 @@ namespace Parsek.Tests
                     Assert.True(callText.Contains(expectedArg),
                         $"a {call.TrimEnd('(')} call does not pass the window's capture shift:\n{callText}");
                     Assert.DoesNotContain("unit.CaptureShiftSeconds", callText);
+                    // And the window's own launch: a moon launch is not on the even steps.
+                    Assert.Contains("unit.PhaseAnchorForCycle(unitCycle)", callText);
+                    Assert.DoesNotContain("unit.PhaseAnchorUT", callText);
                     found++;
                     i = k;
                 }

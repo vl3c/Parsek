@@ -75,7 +75,7 @@ namespace Parsek
             {
                 KnobShiftSeconds = state.bodyFixedShiftSeconds,
                 StartStation = state.startStationPhase,
-                TurnedConicBody = state.turnedConicBody,
+                TurnedConicBody = TurnedConicBodyOf(state),
             };
         }
 
@@ -108,7 +108,7 @@ namespace Parsek
                 {
                     KnobShiftSeconds = state.bodyFixedShiftSeconds,
                     StartStation = state.startStationPhase,
-                    TurnedConicBody = state.turnedConicBody,
+                    TurnedConicBody = TurnedConicBodyOf(state),
                 };
         }
 

@@ -279,7 +279,7 @@ Two limits of this table, stated so nobody over-reads it:
 
 ## Triage
 
-Totals, re-derived from the table on 2026-12-23 (main at 5b73dc048 merged into the multiplayer line):
+Totals, re-derived from the table on 2026-12-23 (main at 4ff50d824 merged into the multiplayer line):
 **185 categories / 881 declarations**. Buckets **A 142 categories (527 declarations)**,
 **B 36 categories (334 declarations)**, **C 7 categories (20 declarations)**. The branch adds
 twenty-one declarations to main's 181 / 860: `GhostMap` +3 (P3-01, R3W-33) and the categories `RaceRivalLane` 6,

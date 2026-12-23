@@ -2129,7 +2129,8 @@ namespace Parsek
         /// <summary>The launch cut the engine draws <paramref name="index"/> with, for a far-watch read
         /// with no ghost state (the copy is not drawn), which would else miss its shift.</summary>
         internal LaunchCutClock LaunchCutForFarWatch(int index, Recording rec)
-            => GhostPlaybackLogic.ResolveLaunchCutOf(index, rec != null ? rec.LoopSyncParentIdx : -1, Lane.cachedLoopUnits);
+            => GhostPlaybackLogic.ResolveLaunchCutOf(index, rec != null ? rec.LoopSyncParentIdx : -1, Lane.cachedLoopUnits,
+                () => Planetarium.GetUniversalTime());
 
         internal GhostPlaybackState WatchedGhostStateForFarWatch(int index)
         {
