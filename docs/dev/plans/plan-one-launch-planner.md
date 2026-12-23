@@ -126,8 +126,8 @@ Known limits:
 - Waits between planets (owner, 2026-12-23 20:19Z and 20:21Z): an optimized trip circles the planet
   instead of standing at the edge of its space. An as flown trip still needs the wait at the edge
   when it flew straight out or straight down: the recording has no orbit to add laps to. With a
-  flown orbit at that end, laps there come first (proposed, not ruled); they are whole laps of the
-  flown orbit, so a rest shorter than one lap stays at the edge.
+  flown orbit at that end the wait goes there as laps, and the edge is only the last resort (owner,
+  20:21Z). Laps of the flown orbit are whole laps, so a rest shorter than one lap needs a rule.
 - Turned ground launches for as flown trips (step 2) and exact windows for new routes (step 3):
   both open in the rules file.
 - The drop-down of step 7: where it sits. A change of style moves announced deliveries, so what
