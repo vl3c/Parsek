@@ -84,7 +84,7 @@ craft              = []
 kind = "seam"
 
 # Budget: LoadGame 300 + SaveGame 120 + Rewatch start 420 + two jumps 300 each + the four steps'
-# 1x waits (about 20 s) + Rewatch stop 420 + SaveGame 120 = about 2000; runtime 2700.
+# 1x waits (about 45 s) + Rewatch stop 420 + SaveGame 120 = about 2000; runtime 2700.
 steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" },                 expect = "OK" },
@@ -92,15 +92,18 @@ steps = [
   { cmd = "SaveGame",   args = { name = "mrw14-ref" },                                           expect = "OK", budget = 120 },
   { cmd = "Rewatch",    args = { op = "start", tree = "f03dbc4a7d8c40398dacc4bf079a8d64" }, label = "rw", expect = "OK", budget = 420 },
   { cmd = "Rewatch",    args = { op = "jump", row = "event:c3e5cd8b4fbf487bb6276da03140f7c8:PartPlaced:3400072.82" },        label = "j1", expect = "OK", budget = 300 },
-  # Item 8: ] ] [ [ from Jebediah, the ship in orbit and the lander on the ground in turn.
+  # Item 8: ] ] [ [ from Jebediah, the ship in orbit and the lander on the ground in turn. First
+  # past the end of the station he places at 3400072.82 (#295, a mission ghost of its own for some
+  # seconds): `2026-12-23_1659` stepped onto it and the second jump then started from the lander.
+  { cmd = "WarpToUT",   args = { ut = "${j1.ut+25}", maxRate = "1" },                                expect = "OK", budget = 90 },
   { cmd = "Rewatch",    args = { op = "probe", check = "nextkey" },                   label = "s1",  expect = "OK", budget = 60 },
-  { cmd = "WarpToUT",   args = { ut = "${j1.ut+5}", maxRate = "1" },                                 expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "${j1.ut+30}", maxRate = "1" },                                 expect = "OK", budget = 60 },
   { cmd = "Rewatch",    args = { op = "probe", check = "nextkey" },                   label = "s2",  expect = "OK", budget = 60 },
-  { cmd = "WarpToUT",   args = { ut = "${j1.ut+10}", maxRate = "1" },                                expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "${j1.ut+35}", maxRate = "1" },                                expect = "OK", budget = 60 },
   { cmd = "Rewatch",    args = { op = "probe", check = "prevkey" },                   label = "s3",  expect = "OK", budget = 60 },
-  { cmd = "WarpToUT",   args = { ut = "${j1.ut+15}", maxRate = "1" },                                expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "${j1.ut+40}", maxRate = "1" },                                expect = "OK", budget = 60 },
   { cmd = "Rewatch",    args = { op = "probe", check = "prevkey" },                   label = "s4",  expect = "OK", budget = 60 },
-  { cmd = "WarpToUT",   args = { ut = "${j1.ut+20}", maxRate = "1" },                                expect = "OK", budget = 60 },
+  { cmd = "WarpToUT",   args = { ut = "${j1.ut+45}", maxRate = "1" },                                expect = "OK", budget = 60 },
   # V twice on the Mun's surface: Free, then Horizon again, now the player's choice.
   { cmd = "Rewatch",    args = { op = "probe", check = "vkey" },                      label = "v1",  expect = "OK", budget = 60 },
   { cmd = "Rewatch",    args = { op = "probe", check = "vkey" },                      label = "v2",  expect = "OK", budget = 60 },
