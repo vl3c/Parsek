@@ -26,6 +26,10 @@ namespace Parsek.TestCommands
 
         /// <summary>The scaled cases of each part a resize mod can scale, and nothing else.</summary>
         Scaled,
+
+        /// <summary>The chosen shapes of each procedural part (<see cref="PartParityShapeRules"/>), and
+        /// nothing else.</summary>
+        Shaped,
     }
 
     /// <summary>What the resume rule decides for one case at the start of its turn (design 5.3).</summary>
@@ -640,6 +644,7 @@ namespace Parsek.TestCommands
                 if (raw == "default") a.Skins = PartParitySkinSelection.Default;
                 else if (raw == "all") a.Skins = PartParitySkinSelection.All;
                 else if (raw == "scaled") a.Skins = PartParitySkinSelection.Scaled;
+                else if (raw == "shaped") a.Skins = PartParitySkinSelection.Shaped;
                 else { rejectReason = SkinsArgInvalidReason; return Reject("skins", raw, out rejectDetail); }
             }
 
@@ -1184,7 +1189,7 @@ namespace Parsek.TestCommands
         /// every FGV context), never a <c>stowed</c> / <c>alone</c> case, then the same filter / source / shard /
         /// limit selection. <c>skins=</c> governs stowed cases only (state cases are at the
         /// base skin, ruling R2), except <c>scaled</c>, whose keys the runner made with
-        /// <see cref="PartParitySkinRules.AtScaledSizes"/>. An FX run (design E.5) plans ONLY the FX keys of its
+        /// <see cref="PartParitySkinRules.AtSelectedSkins"/>. An FX run (design E.5) plans ONLY the FX keys of its
         /// <c>fx=</c> families, the air cases for <c>contexts=air</c> and the orbit ones
         /// otherwise (<see cref="PartParityFxRules.KeySelected"/>), then the same selection. A
         /// motion run (Appendix H.1) plans ONLY the motion keys of its <c>motion=</c> families

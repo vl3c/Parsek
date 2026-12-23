@@ -1543,6 +1543,10 @@ namespace Parsek
         /// <summary>The size factor the builder applied to the part's model
         /// (<see cref="GhostPartScale"/>); 1 is the prefab size.</summary>
         public float partScale = 1f;
+
+        /// <summary>The visuals were built from a hidden copy in the shape the player gave a procedural
+        /// part (<see cref="ProceduralPartCopy"/>), not from the prefab.</summary>
+        public bool proceduralShape;
     }
 
     /// <summary>One <c>ModuleB9PartSwitch</c> module's subtype as the ghost builder resolved it

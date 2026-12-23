@@ -330,5 +330,58 @@ namespace Parsek.Tests
         }
 
         #endregion
+
+        #region Standalone ModuleAnimateGeneric (a Procedural Fairings petal stops at its 50%)
+
+        [Fact]
+        public void AnimateGenericStop_FollowsThePetalsLimitAndNotTheClosingOne()
+        {
+            float? petal = FlightRecorder.ResolveAnimateGenericDeployLimitStop(true, 50f, false, false);
+            Assert.True(petal.HasValue);
+            Assert.InRange(petal.Value, 0.5f - Tol, 0.5f + Tol);
+            Assert.Null(FlightRecorder.ResolveAnimateGenericDeployLimitStop(false, 50f, false, false));
+            Assert.Null(FlightRecorder.ResolveAnimateGenericDeployLimitStop(true, 100f, false, false));
+            Assert.Null(FlightRecorder.ResolveAnimateGenericDeployLimitStop(true, 0f, false, false)); // hinge off
+            Assert.Null(FlightRecorder.ResolveAnimateGenericDeployLimitStop(true, 50f, false, true));
+        }
+
+        [Theory]
+        [InlineData(0f, false, true)]
+        [InlineData(0.25f, false, false)]
+        [InlineData(0.5f, true, false)]
+        [InlineData(0.75f, false, false)]
+        [InlineData(1f, true, false)]
+        public void AnimateGeneric_IsDeployedAtItsStop(float animTime, bool deployed, bool retracted)
+        {
+            FlightRecorder.ClassifyAnimateGenericTime(animTime, 0.5f, out bool isDeployed, out bool isRetracted);
+            Assert.Equal(deployed, isDeployed);
+            Assert.Equal(retracted, isRetracted);
+        }
+
+        [Fact]
+        public void Baseline_PetalSavedAtItsStop_SpawnsOpen_AndOnlyWithTheLimit()
+        {
+            ConfigNode part = Mk3MediumAt("0.5", "50");
+            Assert.True(PartStateSeeder.TryParseSnapshotPartBaseline(part, animateGenericStop:
+                (i, saved) => PartStateSeeder.ResolveSnapshotAnimateGenericStop(saved, true, false, false))
+                .animateGenericDeployed);
+            Assert.Null(PartStateSeeder.TryParseSnapshotPartBaseline(part)?.animateGenericDeployed);
+        }
+
+        [Fact]
+        public void Baseline_SeveralAnimations_AskEachModulesOwnStop()
+        {
+            ConfigNode part = Mk3MediumAt("0.5", "50");
+            ConfigNode other = part.AddNode("MODULE");
+            other.AddValue("name", "ModuleAnimateGeneric");
+            other.AddValue("animTime", "0.5");
+            other.AddValue("animSwitch", "False");
+            SnapshotPartBaseline baseline = PartStateSeeder.TryParseSnapshotPartBaseline(
+                part, animateGenericStop: (i, saved) => i == 0 ? 0.5f : (float?)null);
+            Assert.Equal(new[] { new System.Collections.Generic.KeyValuePair<int, bool>(0, true) },
+                baseline.deployModuleStates);
+        }
+
+        #endregion
     }
 }
