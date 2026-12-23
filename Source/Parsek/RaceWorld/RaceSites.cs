@@ -121,9 +121,10 @@ namespace Parsek
         /// </summary>
         internal static bool LowerCamera()
         {
-            double meters = applied.IsStock ? 0.0
-                : SiteTable.Get(applied.SiteTableId)[applied.HomeSlot].HeightAboveStockMeters;
-            return meters == 0.0 || World.LowerCamera(meters);
+            if (applied.IsStock)
+                return true;
+            SiteRow home = SiteTable.Get(applied.SiteTableId)[applied.HomeSlot];
+            return home.HeightAboveStockMeters == 0.0 || World.LowerCamera(home);
         }
 
         /// <summary>

@@ -26,6 +26,9 @@ namespace Parsek
         private const string MoveTag = "RaceSites";
         private const string CityName = "KSC";
 
+        // How far from its site's centre the Space Center's camera hangs at most.
+        private const double CameraReachMeters = 5000.0;
+
         // The moved space center and its stock numbers; no city while it stands at the stock place.
         private PQSCity city;
         private Vector3 stockRadial;
@@ -148,11 +151,16 @@ namespace Parsek
                     + center.Longitude.ToString("F4", CultureInfo.InvariantCulture) : "none"));
         }
 
-        public bool LowerCamera(double meters)
+        public bool LowerCamera(SiteRow home)
         {
+            double meters = home.HeightAboveStockMeters;
             SpaceCenterCamera2 camera = UnityEngine.Object.FindObjectOfType<SpaceCenterCamera2>();
             // It has a view only once its own Start has run, which sets the height.
             if (camera == null || camera.GetCameraTransform() == null)
+                return false;
+            // It hangs under the space center and takes the ground's height below itself. Until stock
+            // has stood the space center at its site, that is the ground of the stock KSC.
+            if (!StandsAt(camera.transform.parent, home))
                 return false;
             camera.altitudeInitial -= (float)meters;
             camera.ResetCamera();
@@ -167,6 +175,18 @@ namespace Parsek
                 "Space Center camera lowered: by={0:F1} to={1:F2} at={2:F1},{3:F1},{4:F1} placed={5}",
                 meters, camera.altitudeInitial, at.x, at.y, at.z, place != null));
             return true;
+        }
+
+        private static bool StandsAt(Transform part, SiteRow site)
+        {
+            CelestialBody body = FlightGlobals.GetHomeBody();
+            PQS sphere = body != null ? body.pqsController : null;
+            if (part == null || sphere == null)
+                return false;
+            Vector3d at = sphere.transform.InverseTransformPoint(part.position);
+            SitePlacementMath.LatLonOf(at.x, at.y, at.z, out double latitude, out double longitude);
+            return LaunchAreaGeometry.SurfaceDistanceMeters(latitude, longitude,
+                site.CentreLatitude, site.CentreLongitude, sphere.radius) < CameraReachMeters;
         }
 
         private static PQSCity FindCity(PQS sphere)

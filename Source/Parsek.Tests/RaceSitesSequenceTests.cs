@@ -78,9 +78,10 @@ namespace Parsek.Tests
             Copies.Clear();
         }
 
-        public bool LowerCamera(double meters)
+        public bool LowerCamera(SiteRow home)
         {
-            Lowered.Add(meters);
+            Assert.Equal(Home, home.Slot);
+            Lowered.Add(home.HeightAboveStockMeters);
             return CameraStands;
         }
 

@@ -28,7 +28,7 @@ namespace Parsek
         void DestroyCopies();
 
         /// <summary>Lowers the Space Center's camera; false while there is none to lower.</summary>
-        bool LowerCamera(double meters);
+        bool LowerCamera(SiteRow home);
     }
 
     /// <summary>What stands after a sequence ran, and what went wrong.</summary>

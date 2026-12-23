@@ -1,0 +1,81 @@
+schema = 1
+id = "R2F-8-camera"
+# Scratch lane, branch mp/flight-r2-03-04 only, never merged: the Space Center camera after a load
+# straight from another Space Center. Fill the save first: python tools/make_race_site_saves.py
+tier = "operator"
+description = "Flies the moved space center and its ground at site 1, back to stock Kerbin in a new single-player save, and to the race again"
+instanceProfile = "stock-tree"
+tags = ["R2F-8-camera", "spike"]
+
+[fixture]
+saveTemplate = "fixtures/local-saves/race-site-1"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "race" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "RaceSites" }, expect = "OK", budget = 240 },
+  { cmd = "MissionMark", args = { label = "single-player-1" }, expect = "OK" },
+  { cmd = "NewGame", args = { mode = "SANDBOX", preset = "Normal", save = "${runSave}", as = "race-site-1-b" }, expect = "OK", budget = 300 },
+  { cmd = "MissionMark", args = { label = "race-again-1" }, expect = "OK" },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "CaptureScreenshot", args = { label = "again-1-early" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "RaceSites" }, expect = "OK", budget = 240 },
+  { cmd = "CaptureScreenshot", args = { label = "again-1" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "single-player-2" }, expect = "OK" },
+  { cmd = "NewGame", args = { mode = "SANDBOX", preset = "Normal", save = "${runSave}", as = "race-site-1-c" }, expect = "OK", budget = 300 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "sa", expect = "OK", budget = 180 },
+  { cmd = "RunTests", args = { category = "ScratchWait" }, expect = "OK", budget = 60 },
+  { cmd = "Recover", args = { pid = "${sa.pid}" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "race-again-2" }, expect = "OK" },
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "CaptureScreenshot", args = { label = "again-2-early" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "RaceSites" }, expect = "OK", budget = 240 },
+  { cmd = "CaptureScreenshot", args = { label = "again-2" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "to-single-player-direct" }, expect = "OK" },
+  { cmd = "LoadGame", args = { save = "race-site-1-b", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+  { cmd = "CaptureScreenshot", args = { label = "single-direct" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "RaceSitesStock" }, expect = "OK", budget = 240 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "\\[RaceSites\\] Space Center camera lowered: ",
+  "MISSIONMARK label=race-again-1 [\\s\\S]*?BATCH_COMPLETE v1 total=[0-9]+ passed=[0-9]+ failed=0 skipped=0 category=RaceSites scene=SPACECENTER",
+  "MISSIONMARK label=race-again-2 [\\s\\S]*?BATCH_COMPLETE v1 total=[0-9]+ passed=[0-9]+ failed=0 skipped=0 category=RaceSites scene=SPACECENTER",
+  "MISSIONMARK label=to-single-player-direct [\\s\\S]*?BATCH_COMPLETE v1 total=[0-9]+ passed=[0-9]+ failed=0 skipped=0 category=RaceSitesStock scene=SPACECENTER",
+]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "one process must see the race's Kerbin and stock's, before and after launches; each batch has its own pin"
+forbidden = [
+  "Sites (apply|restore) failed at step=",
+  "Loaded game wants other sites",
+  "Places not read again",
+  "Space Center camera not found",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[0-9]+ failed=[1-9]",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
