@@ -384,6 +384,17 @@ Lands in R4-01's pull request (2026-12-22): two small tables with the same start
 - **Size:** S. **Depends on:** R1-08, R1-10. **PC:** yes (through RACE-9).
   **Risk:** low; a misspelt stock id would score nothing, caught by the cell above.
 
+**As built (2026-12-23, R4-03 to R4-06).** The rules take the race's own `RaceManifest` in place of
+`BoardRules` and the set of known body names in place of `LocalFacts`: `RaceBoard.Compute(ladderId,
+players, knownBodies)`, reached from `RaceSync.Run` through `SyncInputs.Race` and
+`SyncInputs.KnownBodies` (the host's `ParsekRaceBoot.LiveBodyNames`, null when they cannot be read:
+then no row is marked). A later stage adds the argument it reads. `RacePlayerRecord` holds `PlayerId`,
+`DisplayName`, `Applied` and `CheckedHere`; look, slot, kind, `Kept`, the witness and the folder note
+land with their first readers (R4-10, R6-02, R6-03, R6-05). The result is one `RaceBoard`; the pair
+`Present` / `Final` comes with R6-03. The driver keeps the last run's board (`RaceRuntime.Board`).
+A date's flags are `BoardEntry.Marks`, a row's milestone `BoardRow.LadderRow`: the architecture map's
+text scan reads `Status` and `Milestone` as types of other modules.
+
 ### R4-03 The ladder filter at board time
 
 Lands in R4-04's pull request.
@@ -394,9 +405,9 @@ Lands in R4-04's pull request.
   rule for an exact duplicate (same id, same UT) is its `Build`'s tie-break. This task adds
   only the filter the board applies when it is built: `RaceCore/LadderFilter.cs`,
   `LadderFilter.Apply(standing.Milestones, ladder)` gives, per ladder row, the entries whose
-  stock id `RaceLadder.MemberOf` maps to that row, earliest first (UT, then recording id);
+  stock id `RaceLadder.TryGetRow` maps to that row, earliest first (UT, then recording id);
   entries whose id is in no row are ignored by the board and stay in the standing.
-- **Proof:** `LadderFilterTests` (row tables): `Mun/Landing` and `Mun/Splashdown` fall in one
+- **Proof:** in `RaceBoardTests`: `Mun/Landing` and `Mun/Splashdown` fall in one
   row; a stock id outside the ladder is ignored and the standing is not changed; a rewind
   and an earlier re-earn give two entries in the row, earliest first; the result is
   independent of the input order.
@@ -412,8 +423,7 @@ Lands in R4-04's pull request.
 - **Change:** `RaceCore/RacePoints.cs` (a whole number of twelfths, one `long`, design 7.8;
   `FromWhole(int)`, `Add`, `Share(int holders)` for 1 to 4 holders, refusing any other
   count, `CompareTo`, `ToDisplay()` with two decimals, invariant culture); `RaceCore/RaceBoard.cs`
-  (`RaceBoardResult`, `RaceBoard`, `BoardRow`, `BoardCell`, `BoardEntry`, `ClaimStatus`;
-  `RaceBoard.Compute(BoardRules, players, LocalFacts)`); `RaceCore/RacePlayerRecords.cs`:
+  (`RaceBoard`, `BoardRow`, `BoardCell`, `BoardEntry`, `ClaimStatus`); `RaceCore/RacePlayerRecords.cs`:
   `Build(verdicts, manifests, ownStanding, kept, firstSeen)` makes one `RacePlayerRecord`
   per player (OV-37) from the `RivalStandingVerdict` values (declared by R3E-04, filled by
   R3E-18) (`Applied` = the verdict's
@@ -431,13 +441,12 @@ Lands in R4-04's pull request.
   order. Rules are a fixed pipeline: claim checks (R4-05, R6-01), install notes (R4-06),
   house rules (R6-02), the end-date stage (R6-03), each a function the pipeline calls in
   order.
-- **Proof:** `RaceBoardBaseTests`: rows T1 and T6 of section 6; a milestone nobody reached has no
+- **Proof:** `RaceBoardTests`: rows T1 and T6 of section 6; a milestone nobody reached has no
   holder; a player's two dates count once (the earliest); shuffled player and entry order give an
   equal board; the board for one folder is the same under either local calendar setting and either
   manifest calendar (the calendar only formats dates); `RacePointsTests`: three thirds of 1 point
   are 4 twelfths each and add to exactly 12 (1 point), display `0.33`; halves and quarters are whole
-  twelfths (6 and 3); a share among 5 holders is refused; comparison is exact;
-  `RacePlayerRecordsTests`: each verdict status (Applied, KeptPrevious, NewerFormat, Refused) maps
+  twelfths (6 and 3); a share among 5 holders is refused; comparison is exact; each verdict status (Applied, KeptPrevious, NewerFormat, Refused) maps
   to the record as stated above, a manifest with no verdict gives a player with no dates;
   T-52's `RealLedgerBoardTests` (the career campaign's flown ledgers, firsts traded by a UT
   shift, holders and points pinned) prove the board on real milestone tables. T-30 (the board
@@ -458,13 +467,15 @@ Lands in R4-04's pull request.
 
 ### R4-05 The replay is the proof: claim checks and the cover check
 
-- **Change:** `RaceCore/ClaimChecks.cs`: `IClaimCheck { ClaimStatus Check(entry, standing,
-  ctx) }` and the ordered list (15.10). First check `CoveredByFlight`: find the recording
+- **Change:** `RaceCore/FlightCover.cs`, one per standing, asked for every date in
+  `RaceBoard.CheckClaims` (as built: no `IClaimCheck` list; each later check is one more line of that
+  stage). The rows come from another PC, so the missions' recordings are sorted once and a date is
+  looked up. The check: find the recording
   the entry names in `standing.Recordings`; none, or an empty id: `Unverified` (reason
   `no-flight` / `flight-not-listed`); else any listed recording with the same `TreeId`
   whose `[StartUT - 1, EndUT + 1]` contains the date: verified; else `Unverified`
   (`not-covered`). Skipped (no mark) when the player's `CheckedHere` is false (R4-06).
-- **Proof:** `ClaimChecksCoverTests`: inside the named recording; inside a sibling of the same
+- **Proof:** `RaceBoardTests`: inside the named recording; inside a sibling of the same
   tree; 0.9 s past the end (verified) and 1.1 s past (unverified); a recording of another tree
   covering the date does not verify; an empty id; a named id that is not listed (row T4); a landing
   whose flight is debris (a probe thrown at Eeloo with one piece left) is verified like any other,

@@ -3538,7 +3538,8 @@ RUNTESTS_STRICT_VALUES: Tuple[str, ...] = ("true", "false")
 # and a missing key is not a value.
 LISTHANDLES_KIND_KEY = "kind"
 LISTHANDLES_KIND_VALUES: Tuple[str, ...] = ("rewindpoints", "committed", "active",
-                                             "chains", "routes", "timeline", "sites")
+                                             "chains", "routes", "timeline", "sites",
+                                             "board")
 
 # `ListHandles kind=chains expectDigest=<hex8>`: the OPTIONAL readback comparison.
 # NOT a closed-value arg (its value is a digest, normally `${<label>.digest}` from an
@@ -3612,6 +3613,21 @@ LISTHANDLES_SITES_LAUNCH_SITE_LOG_KEYS: Tuple[str, ...] = (
 )
 LISTHANDLES_SITES_TERRAIN_LOG_KEYS: Tuple[str, ...] = ("lat", "lon", "height")
 LISTHANDLES_SITES_SAMPLE_NAMES: Tuple[str, ...] = ("pad", "runwayWest", "runwayEast")
+
+# `ListHandles kind=board` (multiplayer T-30, the race's board) writes one Info line per
+# player, `listhandles board player index=<i> <LISTHANDLES_BOARD_PLAYER_LOG_KEYS>`, and one
+# per milestone somebody has a date for, `listhandles board row index=<j>
+# <LISTHANDLES_BOARD_ROW_LOG_KEYS>`. `name`, `names` and `marks` are quoted. Byte-equal to
+# `TestCommandBoardReadback` (pinned by ListHandlesSourceSyncTests).
+LISTHANDLES_BOARD_LOG_PREFIX = "listhandles board"
+LISTHANDLES_BOARD_FACTS: Tuple[str, ...] = ("player", "row")
+LISTHANDLES_BOARD_PLAYER_LOG_KEYS: Tuple[str, ...] = ("id", "name", "seq", "points", "held")
+LISTHANDLES_BOARD_ROW_LOG_KEYS: Tuple[str, ...] = (
+    "id", "holders", "names", "ut", "points", "marks",
+)
+LISTHANDLES_BOARD_MARKS: Tuple[str, ...] = (
+    "bad-date", "unverified", "not-checked-here", "cannot-watch-here",
+)
 
 # arg key -> (the ONLY verb that reads it, its closed value set). Iterated by
 # validate_spec, so a fifth such arg is one row rather than a fifth copied block.

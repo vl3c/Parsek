@@ -345,10 +345,10 @@ went.
 |---|---|---|---|---|---|---|---|---|---|
 | R4-01 | The race calendar and the date rule | S | R1-08, R1-10 | - | - | - | no | - | 1 (in review, branch `mp/r1-screens-and-rules`) |
 | R4-02 | The ladder table standard-1 | S | R1-08, R1-10 | - | - | - | no | R4-01 | 1 (in review, branch `mp/r1-screens-and-rules`) |
-| R4-03 | The ladder filter at board time | S | R4-02, R3E-11 | - | - | - | no | R4-04 | 6 |
-| R4-04 | The board: shapes, exact points and the bas... | M | R4-01, R4-02, R4-03, R1-08, R3E-01, R3E-04, R3E-18 | - | - | - | no | - | 6 |
-| R4-05 | The replay is the proof: claim checks and t... | S | R4-04 | - | - | - | no | - | 7 |
-| R4-06 | Rows this install cannot fully read | S | R4-05 | - | - | - | no | R4-05 | 7 |
+| R4-03 | The ladder filter at board time | S | R4-02, R3E-11 | - | - | - | no | R4-04 | 6 (built, branch `mp/r4-04-board`) |
+| R4-04 | The board: shapes, exact points and the bas... | M | R4-01, R4-02, R4-03, R1-08, R3E-01, R3E-04, R3E-18 | - | - | - | no | - | 6 (built, branch `mp/r4-04-board`) |
+| R4-05 | The replay is the proof: claim checks and t... | S | R4-04 | - | - | - | no | - | 7 (built, branch `mp/r4-04-board`) |
+| R4-06 | Rows this install cannot fully read | S | R4-05 | - | - | - | no | R4-05 | 7 (built, branch `mp/r4-04-board`) |
 | R4-07 | Holder-change events, message text and posting | S | R4-04, R1-08, R3E-04, R3E-22 | - | - | r4 Q2 (answered: a) | no | - | 7 |
 | R4-08 | Shared table-window chrome (A6) | S | go | - | - | - | lanes (optional census) | - | merged #2710 |
 | R4-09 | The Space Race window: skeleton and registr... | M | R4-04, R4-08, P11-01, P11-02, R1-04, R1-08, R1-14, R1-18, R3E-17, R1-23 | - | - | - | in-game (R4-13) | - | 7 |
@@ -422,7 +422,7 @@ went.
 | T-27 | Lane RACE-4-isolation-whole-save | M | T-04, T-05, T-17, T-19 | - | R3W-18, R3W-24 (content) | T Q2 (answered: a) | flight | - | 7 |
 | T-28 | Lane RACE-6-two-saves-in-turn | M | R1-10, R1-11, T-19, T-20, T-21, R3E-16, T-39 | - | R4-04 (row assertion) | T Q1 (assumed a) | flight | - | 8 |
 | T-29 | In-game race context helper and the Space Center host lane RACE-9 | M | T-03, R1-10, R1-11 | - | T-17, T-19, R2-03, R2-05, R5-11, R3W-05 and the first test of each other Space Center category (each joins RACE-9 in its own PR) | - | flight | - | 2 (built) |
-| T-30 | `ListHandles kind=board` | S | R4-04, R1-23 | - | T-40 (extends it to every mark) | - | no (rides a lane) | R4-04 | 6 |
+| T-30 | `ListHandles kind=board` | S | R4-04, R1-23 | - | T-40 (extends it to every mark) | - | no (rides a lane) | R4-04 | 6 (built, branch `mp/r4-04-board`) |
 | T-31 | "Same files, same board" (early half; T-37 is the late half) | M | T-16, T-18, R4-04 | - | each scoring task extends its generator | - | no | - | 7 |
 | T-32 | Lane RACE-7-holder-change-folder-update | S | T-17, T-19, T-30, T-06, R4-07 | - | - | - | flight | - | 8 |
 | T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | S | R1-10, T-21, R3E-16, T-59 | - | - | - | flight | - | 5 |
@@ -709,7 +709,7 @@ One agent per track, tasks in order.
 | Exchange facts | - | R3E-08, R3E-13 | R3E-08 and R3E-13 one batch each | `Config/FactCapture.cs`, `FlightRecorder.ToolUse.cs` |
 | Rival lane | - | - | no | `RaceWorld/` |
 | Engine and lane | - | - | the eleven lanes owed after P2b-08, then the 18 and three | the engine constructor, the positioner, `ParsekFlight.cs` |
-| Board | R4-01 with R4-02 (in review) | R4-04 after R3E-18 | no | `RaceCore/RaceCalendar.cs`, the ladder table |
+| Board | R4-01 with R4-02 (in review); R4-03 to R4-06 with T-30 (built) | R4-07 after R3E-18 | no | `RaceCore/RaceCalendar.cs`, the ladder table |
 | Sites | R2-03, R2-04, R2-06, R2-07 (in review) | R2-02 | each on RACE-9 once it exists, by hand before | `ParsekRaceBoot.cs`, `RaceWorld/` sites |
 | Harness | - | T-46; T-48 (its writer), T-29 when T-13 is in | T-44's lane RACE-20 is owed | the race specs, `test_hlib.py` |
 | Looks | R5-10 with R5-11 (in review) | R5-14 | - | `RaceCore/`, `GhostVisualBuilder.cs` |

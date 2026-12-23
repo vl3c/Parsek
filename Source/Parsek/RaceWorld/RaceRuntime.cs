@@ -57,6 +57,9 @@ namespace Parsek
             Session = session;
         }
 
+        /// <summary>As the session's last run of the exchange worked it out; null before the first.</summary>
+        internal RaceBoard Board => Session.Sync.Board;
+
         /// <summary>
         /// Reads the shared folder now, on the calling thread. For the automation seam only: a folder
         /// a sync program keeps online can hold the read for seconds (design 15.9).

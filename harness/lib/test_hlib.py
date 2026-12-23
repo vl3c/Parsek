@@ -32453,6 +32453,29 @@ class ListHandlesSourceSyncTests(unittest.TestCase):
                          tuple(re.findall(r'new\s+SiteSamplePoint\(\s*"([^"\\]*)"', body)))
         self.assertEqual("sites", self.consts["SitesKindToken"])
 
+    def test_the_board_log_line_prefix_facts_keys_and_marks_are_byte_equal(self):
+        """kind=board's lines are written by `TestCommandBoardReadback`, a sibling file
+        (multiplayer T-30); read it as code the same way."""
+        path = os.path.join(PARSEK_SOURCE_DIR, "TestCommands",
+                            "TestCommandListHandlesBoard.cs")
+        self.assertTrue(os.path.isfile(path), "the board read-back moved: %s" % path)
+        with open(path, encoding="utf-8-sig") as fh:
+            raw = fh.read().replace("\r\n", "\n")
+        code = "\n".join(strip_cs_line_comment(l) for l in raw.split("\n"))
+        consts = dict(re.findall(r'\bconst\s+string\s+(\w+)\s*=\s*"([^"\\]*)"\s*;', code))
+        self.assertEqual(hlib.LISTHANDLES_BOARD_LOG_PREFIX, consts["BoardLogLinePrefix"])
+        self.assertEqual(hlib.LISTHANDLES_BOARD_FACTS,
+                         (consts["PlayerFact"], consts["RowFact"]))
+        self.assertEqual(hlib.LISTHANDLES_BOARD_MARKS,
+                         tuple(v for k, v in consts.items() if k.endswith("Mark")))
+        for name, want in (("PlayerLogLineKeys", hlib.LISTHANDLES_BOARD_PLAYER_LOG_KEYS),
+                           ("RowLogLineKeys", hlib.LISTHANDLES_BOARD_ROW_LOG_KEYS)):
+            head = re.search(r"\b%s\s*=\s*\{" % name, code)
+            self.assertIsNotNone(head, "%s declaration not found" % name)
+            body = code[head.end():code.index("};", head.end())]
+            self.assertEqual(want, tuple(re.findall(r'"([^"\\]*)"', body)), name)
+        self.assertEqual("board", self.consts["BoardKindToken"])
+
     def test_the_route_log_line_prefix_and_keys_are_byte_equal(self):
         self.assertEqual(hlib.LISTHANDLES_ROUTE_LOG_PREFIX,
                          self.consts["RouteLogLinePrefix"])

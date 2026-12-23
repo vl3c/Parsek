@@ -2490,6 +2490,29 @@ Decided in it:
 
 Gates: `RaceCalendarTests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harness `RaceSetupSourceSyncTests`.
 
+## MP-RACE-BOARD: who holds each first, and the points, worked out from the shared standings [BUILT 2026-12-23, branch `mp/r4-04-board`; multiplayer R4-03 to R4-06 and T-30, design 7.8; no player-visible change until the window (R4-09, R4-10)]
+
+What: at the end of every run of the exchange `RaceBoard.Compute` reads each player's newest usable
+standing and gives, per row of the ladder, everybody's dates, which one counts, who holds the row and
+what each holder gets. The session keeps the last one (`RaceRuntime.Board`), the log says `[RaceBoard]
+Board computed: players=N rows=M held=K` when it changed, and `ListHandles kind=board` reads it back.
+
+The player's rules it builds:
+
+- The earliest date holds the first, compared in whole seconds of game time. Players in the very same
+  second share its points exactly (counted in twelfths).
+- A date counts only while the player shares a flight of that mission that was being recorded at that
+  moment, up to a second outside it. Else it is shown at 0 points and the next date holds.
+- A player on a newer Parsek counts as stated, marked "not checked here". A body this game does not have
+  is marked and counts all the same.
+- With a ladder or a race file this build cannot read there is no board; sharing goes on.
+
+Owed: real dates. No standing carries milestones before R3E-11, and no rival's is read before R3E-18, so
+in a game every board is empty until both are in; the messages (R4-07) wait for the same.
+
+Gates: `RaceBoardTests`, `TestCommandBoardReadbackTests`, `RaceSyncExportTests`, harness
+`ListHandlesSourceSyncTests`.
+
 ## MP-RACE-LADDER: the milestones a race is scored by, as data [BUILT 2026-12-22, branch `mp/r4-01-calendar-ladder`; multiplayer R4-02, design 7.9; no player-visible change until the board (R4-04)]
 
 What: `RaceCore/LadderStandard1.cs`, 89 rows and 488 whole points, each row the stock milestone ids that

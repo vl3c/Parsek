@@ -86,6 +86,10 @@ namespace Parsek.TestCommands
                 case ListHandlesKind.Sites:
                     payload = TestCommandSitesReadback.BuildPayload(GatherSitesReading());
                     break;
+                case ListHandlesKind.Board:
+                    payload = TestCommandBoardReadback.BuildPayload(
+                        RaceRuntime.Current?.Board, RaceSession.Current?.Manifest);
+                    break;
                 default:
                     payload = TestCommandListHandles.BuildActivePayload(GatherActiveRow());
                     break;
@@ -109,6 +113,9 @@ namespace Parsek.TestCommands
             List<string> sitesLines = TestCommandSitesReadback.LogLines(payload, kind);
             for (int i = 0; i < sitesLines.Count; i++)
                 ParsekLog.Info(Tag, sitesLines[i]);
+            List<string> boardLines = TestCommandBoardReadback.LogLines(payload, kind);
+            for (int i = 0; i < boardLines.Count; i++)
+                ParsekLog.Info(Tag, boardLines[i]);
             SetExecResult("OK", payload, null);
         }
 
