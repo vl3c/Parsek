@@ -25,6 +25,8 @@ namespace Parsek.Tests.Generators
         internal readonly List<RacePlayerBuilder> Players = new List<RacePlayerBuilder>();
         private readonly Dictionary<IRaceFolder, List<string>> written = new Dictionary<IRaceFolder, List<string>>();
         private bool withoutRaceFile;
+        /// <summary>What counts in the race, for the shares after it is set; null as in a race without a content table.</summary>
+        internal RaceContentTable Content;
 
         internal RaceFolderBuilder()
         {
@@ -177,6 +179,8 @@ namespace Parsek.Tests.Generators
         private readonly RaceFolderBuilder race;
         private readonly PlayerManifest joined;
         private readonly List<RecordingBuilder[]> missions = new List<RecordingBuilder[]>();
+        private readonly Dictionary<string, BranchPoint[]> joints = new Dictionary<string, BranchPoint[]>();
+        private readonly List<RecordingSupersedeRelation> replaced = new List<RecordingSupersedeRelation>();
         private readonly InMemoryRaceFolder mirror = new InMemoryRaceFolder();
         private readonly SyncMemory memory = new SyncMemory();
         private readonly List<RaceFault> faults = new List<RaceFault>();
@@ -209,6 +213,20 @@ namespace Parsek.Tests.Generators
                 missions[at] = mission;
             else
                 missions.Add(mission);
+            return this;
+        }
+
+        /// <summary>The branch points of a mission, by its first flight. They are the same in every share after it.</summary>
+        internal RacePlayerBuilder Joined(string firstRecordingId, params BranchPoint[] points)
+        {
+            joints[firstRecordingId] = points;
+            return this;
+        }
+
+        /// <summary>The first flight was flown again as the other: from the next standing on it is not shared.</summary>
+        internal RacePlayerBuilder Replaces(string oldRecordingId, string newRecordingId)
+        {
+            replaced.Add(new RecordingSupersedeRelation { RelationId = "r" + replaced.Count, OldRecordingId = oldRecordingId, NewRecordingId = newRecordingId });
             return this;
         }
 
@@ -257,13 +275,26 @@ namespace Parsek.Tests.Generators
             {
                 missions.ForEach(mission => Commit(mission, save));
                 Ledger.AddActions(milestones);
-                Export(new RaceExportSource(memory.Files, PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree), RaceFolderBuilder.Utc(stamp));
+                if (replaced.Count > 0)
+                {
+                    ParsekScenario.SetInstanceForTesting(new ParsekScenario
+                    {
+                        RecordingSupersedes = replaced, RecordingRewindRetirements = new List<RecordingRewindRetirement>(),
+                        LedgerTombstones = new List<LedgerTombstone>(), RewindPoints = new List<RewindPoint>(),
+                    });
+                    ParsekScenario.Instance.BumpSupersedeStateVersion();
+                    EffectiveState.ResetCachesForTesting();
+                }
+                Export(new RaceExportSource(memory.Files, PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree, race.Content,
+                    race.Manifest.PartSets), RaceFolderBuilder.Utc(stamp));
             }
             finally
             {
                 RecordingStore.ClearCommittedInternal();
                 RecordingStore.ClearCommittedTreesInternal();
                 Ledger.Clear();
+                if (replaced.Count > 0)
+                    ParsekScenario.ResetInstanceForTesting();
                 EffectiveState.ResetCachesForTesting();
                 RecordingPaths.SaveRootOverrideForTesting = rootBefore;
                 ParsekLog.SuppressLogging = quietBefore;
@@ -273,10 +304,12 @@ namespace Parsek.Tests.Generators
         }
 
         /// <summary>Puts a mission into the model as a load leaves it, with its files in the save.</summary>
-        private static void Commit(RecordingBuilder[] mission, string save)
+        private void Commit(RecordingBuilder[] mission, string save)
         {
-            new ScenarioWriter().WithV3Format().AddRecordingsAsTree(mission).WriteSidecarFiles(save);
-            RecordingTree tree = ScenarioWriter.MaterializeTree(mission);
+            BranchPoint[] points;
+            joints.TryGetValue(mission[0].GetRecordingId(), out points);
+            new ScenarioWriter().WithV3Format().AddRecordingsAsTree(mission, branchPoints: points).WriteSidecarFiles(save);
+            RecordingTree tree = ScenarioWriter.MaterializeTree(mission, branchPoints: points);
             foreach (RecordingBuilder flight in mission)
             {
                 Recording rec = tree.Recordings[flight.GetRecordingId()];

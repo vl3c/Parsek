@@ -6,14 +6,6 @@ namespace Parsek
 {
     internal sealed partial class RaceExportSource
     {
-        /// <summary>A part of a snapshot that is outside the race's part sets, or one stowed in it that is.</summary>
-        private struct OutsidePart
-        {
-            internal string Name;
-            /// <summary>The snapshot's own id of the part, or of the one it is stowed in: part events go by it.</summary>
-            internal uint PartId;
-        }
-
         private static readonly StandingMark[] NoMarks = new StandingMark[0];
 
         // Null in a race that names no content table: what counts in it nobody can say.
@@ -38,14 +30,18 @@ namespace Parsek
                 if (point.Id != null)
                     points[point.Id] = point;
             }
-            Dictionary<string, PartEvent> firstMoves = FirstMoves(tree);
-            var nodes = new List<PathNode>(tree.Recordings.Count);
+            var flights = new List<PathFlight>(tree.Recordings.Count);
             foreach (Recording rec in tree.Recordings.Values)
-                nodes.Add(NodeOf(rec, points, firstMoves));
-            Dictionary<string, List<StandingMark>> marks = walk.Run(nodes);
+                flights.Add(new PathFlight
+                {
+                    Node = NodeOf(rec, points), StartUT = rec.StartUT, EndUT = rec.EndUT,
+                    Aboard = PartsOf(rec) ?? new List<OutsidePart>(), Moves = MovesOf(rec.PartEvents),
+                });
+            PathDates.Fill(flights, walk);
+            Dictionary<string, List<StandingMark>> marks = walk.Run(flights.ConvertAll(flight => flight.Node));
             if (marks.Count > 0)
                 ParsekLog.VerboseRateLimited("RaceExport", "uncounted-" + tree.Id, string.Format(CultureInfo.InvariantCulture,
-                    "uncounted parts: tree={0} recordings={1} marked={2}", tree.Id, nodes.Count, marks.Count));
+                    "uncounted parts: tree={0} recordings={1} marked={2}", tree.Id, flights.Count, marks.Count));
             return marks;
         }
 
@@ -55,7 +51,7 @@ namespace Parsek
             return uncounted != null && uncounted.TryGetValue(rec.RecordingId, out marks) ? marks.ToArray() : NoMarks;
         }
 
-        private PathNode NodeOf(Recording rec, Dictionary<string, BranchPoint> points, Dictionary<string, PartEvent> firstMoves)
+        private static PathNode NodeOf(Recording rec, Dictionary<string, BranchPoint> points)
         {
             var node = new PathNode
             {
@@ -63,26 +59,10 @@ namespace Parsek
                 VesselGuid = rec.RecordedVesselGuid, VesselPid = rec.VesselPersistentId,
             };
             BranchPoint point;
-            // Another player's or an older ship that a kerbal took a part from did not come from the kerbal.
-            if (rec.ParentBranchPointId != null && points.TryGetValue(rec.ParentBranchPointId, out point)
-                && point.Type != BranchPointType.InventoryTransfer)
+            if (rec.ParentBranchPointId != null && points.TryGetValue(rec.ParentBranchPointId, out point) && IsAncestry(point.Type))
             {
                 node.ParentIds = point.ParentRecordingIds;
                 node.ParentUT = point.UT;
-            }
-            foreach (OutsidePart part in PartsOf(rec))
-            {
-                // One attached later is in the same snapshot, and also in that of the chain's earlier pieces.
-                PartEvent first;
-                double from = part.PartId != 0 && firstMoves.TryGetValue(MoveKey(rec, part.PartId), out first)
-                    && first.eventType == PartEventType.InventoryPartPlaced && first.ut > rec.StartUT ? first.ut : rec.StartUT;
-                if (from <= rec.EndUT)
-                    node.Parts.Add(new PathPart { Name = part.Name, FromUT = from });
-            }
-            foreach (PartEvent placed in rec.PartEvents)
-            {
-                if (placed.eventType == PartEventType.InventoryPartPlaced && IsNamed(placed) && walk.IsOutside(placed.partName))
-                    node.Parts.Add(new PathPart { Name = placed.partName, FromUT = placed.ut });
             }
             if (rec.ToolUses != null)
             {
@@ -102,41 +82,33 @@ namespace Parsek
                 && use.Detail.StartsWith(ToolUseDecision.PartDetailPrefix, StringComparison.Ordinal);
         }
 
-        // The recorder's own word for a part it could not name.
-        private static bool IsNamed(PartEvent move) => !string.IsNullOrEmpty(move.partName) && move.partName != "unknown";
-
-        private static string MoveKey(Recording rec, uint partId)
-        {
-            string line = string.IsNullOrEmpty(rec.ChainId) ? rec.RecordingId
-                : rec.ChainId + "|" + rec.ChainBranch.ToString(CultureInfo.InvariantCulture);
-            return line + "|" + partId.ToString(CultureInfo.InvariantCulture);
-        }
-
         /// <summary>
-        /// The first time an engineer attached or took off each part, over a whole chain: its pieces share one
-        /// snapshot, and only the piece the change was made in has the event.
+        /// Whether what begins at the branch point came from what it names as parents. Another player's or an older ship
+        /// that a kerbal took a part from did not come from the kerbal.
         /// </summary>
-        private static Dictionary<string, PartEvent> FirstMoves(RecordingTree tree)
+        internal static bool IsAncestry(BranchPointType type) => type != BranchPointType.InventoryTransfer;
+
+        /// <summary>What an engineer attached and took off, by the part events of a recording.</summary>
+        internal static List<PartMove> MovesOf(List<PartEvent> events)
         {
-            var first = new Dictionary<string, PartEvent>(StringComparer.Ordinal);
-            foreach (Recording rec in tree.Recordings.Values)
+            var moves = new List<PartMove>();
+            foreach (PartEvent move in events)
             {
-                foreach (PartEvent move in rec.PartEvents)
-                {
-                    if (move.eventType != PartEventType.InventoryPartPlaced && move.eventType != PartEventType.InventoryPartRemoved)
-                        continue;
-                    string key = MoveKey(rec, move.partPersistentId);
-                    PartEvent known;
-                    if (!first.TryGetValue(key, out known) || move.ut < known.ut)
-                        first[key] = move;
-                }
+                if (move.eventType == PartEventType.InventoryPartPlaced || move.eventType == PartEventType.InventoryPartRemoved)
+                    moves.Add(new PartMove
+                    {
+                        PartId = move.partPersistentId, UT = move.ut, IsPlaced = move.eventType == PartEventType.InventoryPartPlaced,
+                        // The recorder's own word for a part it could not name.
+                        Name = move.partName != "unknown" ? move.partName : null,
+                    });
             }
-            return first;
+            return moves;
         }
 
         /// <summary>
-        /// The parts of the recording's snapshot that do not count. It is in memory as long as the recording is,
-        /// so no file is read; one whose files did not load has none here, and its mission is not shared.
+        /// The parts of the recording's snapshot that do not count. It is mostly in memory as long as the recording is;
+        /// one whose files did not load has none here, and its mission is not shared. Null when it would have to be read
+        /// from its file and cannot be: then nobody can say what was aboard.
         /// </summary>
         private List<OutsidePart> PartsOf(Recording rec)
         {
@@ -147,15 +119,32 @@ namespace Parsek
             List<OutsidePart> parts;
             if (key != null && outsideParts.TryGetValue(key, out parts))
                 return parts;
-            ConfigNode snapshot = rec.GhostVisualSnapshot ?? rec.VesselSnapshot;
+            ConfigNode snapshot = rec.GhostVisualSnapshot ?? rec.VesselSnapshot ?? (key != null ? StoredSnapshot(rec) : null);
+            if (snapshot == null && key != null)
+                return null;
             parts = new List<OutsidePart>();
             if (snapshot == null)
                 return parts;
             foreach (ConfigNode part in snapshot.GetNodes("PART"))
-                AddOutside(parts, part);
+                AddOutside(parts, part, walk);
             if (key != null)
                 outsideParts[key] = parts;
             return parts;
+        }
+
+        /// <summary>
+        /// The snapshot in the file that is shared as the ghost. The craft's can be dropped from memory while the
+        /// recording has no other: then the rivals still see its parts, and none may be missing here.
+        /// </summary>
+        private static ConfigNode StoredSnapshot(Recording rec)
+        {
+            string hash;
+            SidecarKind kind = PublicGhostJob.SourceKind(GhostSource(rec, out hash));
+            string path = RecordingPaths.ResolveSaveScopedPath(kind == SidecarKind.Vessel
+                ? RecordingPaths.BuildVesselSnapshotRelativePath(rec.RecordingId) : RecordingPaths.BuildGhostSnapshotRelativePath(rec.RecordingId));
+            ConfigNode snapshot;
+            SnapshotSidecarCodec.TryLoad(SidecarVersionResolution.Resolve(path, rec.RecordingId, kind, hash).ReadPath, out snapshot, out _);
+            return snapshot;
         }
 
         /// <summary>
@@ -164,7 +153,7 @@ namespace Parsek
         /// <c>ModuleInventoryPart.OnSave</c> a <c>STOREDPARTS</c> with a <c>STOREDPART</c> for each slot, and
         /// <c>StoredPart.Save</c> its <c>partName</c>.
         /// </summary>
-        private void AddOutside(List<OutsidePart> parts, ConfigNode part)
+        internal static void AddOutside(List<OutsidePart> parts, ConfigNode part, UncountedPathWalk walk)
         {
             uint id;
             uint.TryParse(part.GetValue("persistentId"), NumberStyles.Integer, CultureInfo.InvariantCulture, out id);

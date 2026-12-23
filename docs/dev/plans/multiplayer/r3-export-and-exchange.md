@@ -2095,8 +2095,7 @@ made while it differs; a node bought while it differs marks the save from its da
   `[RaceExport] uncounted: recordings=N parts=M`, `[RaceSync] uncounted check failed player=..
   name=..`.
 - **As built, the writer** (2026-12-23, branch `mp/r3e-15b-race-facts`; todo id `MP-UNCOUNTED-IN-STANDING`).
-  The import check is OPEN: nothing reruns the walk on a rival's payload yet. Where the text above is wrong
-  or silent:
+  The import check came later, see the next item. Where the text above is wrong or silent:
   - Capture. `ParsekRaceBoot.ReconcileSession` tells `FactCapture` what differs, in the host's pass one frame
     after each load and not as the race module loads, when the game is not whole yet. A race without a content
     table never asks the install. The recorder's own handler of `onVesselWasModified`
@@ -2129,8 +2128,10 @@ made while it differs; a node bought while it differs marks the save from its da
     up over its whole chain: attached first, it counts from the attach; detached first, from the start. What is
     stowed in an attached container comes with it.
   - Two rows are never made for one name; of two reasons at one date `outside` stands, which everybody can check.
-  - Snapshots. The committed recordings keep their ghost snapshot in memory (only the craft's can be dropped), so
-    no file is read. The parts that do not count are kept per snapshot content for as long as the exporter lives.
+  - Snapshots. The committed recordings mostly keep their ghost snapshot in memory. When memory has neither (the
+    craft's was dropped and was the ghost too), the file that is shared as the ghost is read; when that cannot be
+    read, the mission is held back (`file-missing`), because its rivals would see parts the standing does not say.
+    The parts that do not count are kept per snapshot content for as long as the exporter lives.
     A mission whose files did not load is not shared at all.
   - The log line is `[RaceExport] uncounted parts: tree=.. recordings=N marked=M`, for a mission that has any.
   - `contentDiffers` of the standing, the board and the window: R6-12, "As built".
@@ -2139,6 +2140,53 @@ made while it differs; a node bought while it differs marks the save from its da
     points that name one. So only a name that the payload shows and the standing does not list can be held
     against a player; a listed name that the payload does not show proves nothing, against the text above. The
     tree file has `recordedVesselGuid` for it since this task (`vesselPersistentId` was there).
+- **As built, the import check** (2026-12-23, branch `mp/r3e-25-import-check`). `RaceCore/RivalImport.Parts.cs`
+  (when, and what is held against whom), `RaceExport/PayloadPathNodes.cs` (the reader, `SyncPorts.Payload`),
+  `RaceCore/PathDates.cs` (from when a part was aboard; the writer dates its parts there too). Where the text
+  above is wrong or silent:
+  - What is compared is one date per recording: the first one the files show, less 0.01 s
+    (`PathDates.Slack`), against the first one of the recording's rows, whatever their `why`. The board uses
+    nothing else, and the list ends after four. Listed and not shown is nothing.
+  - What the reader leaves out, because the owner's game could have another answer there and nobody may be
+    accused for it:
+    - The craft's parts of a recording in a chain that is not provably whole. An attached part is in the snapshot
+      of every piece and its event in one, and a Re-Fly can have replaced that one: the kept half then shows a part
+      it never had. Whole is: the numbers go from 0 without a hole or a double, every piece is in the standing with
+      its files, and the last one ends with a fate of the vessel or as a parent of an undock, an EVA, a dock or
+      a boarding at its end. A decoupler or a breakup proves no end, because the ship's recording goes on.
+      A part that an event places by name counts in any chain.
+    - The way through a merge when the file does not say the launch of the child or of one parent. The owner may
+      have known which ship went on, and the reader would follow both.
+    - Branch points of a type this build does not know, and `InventoryTransfer`, as in the writer.
+  - Dates of the same thing are the same on both sides: the tree file's `explicitStartUT` / `explicitEndUT` are the
+    model's `StartUT` / `EndUT` in a round trip format. An optimizer cut, a clamp, a removed part and a part
+    attached later go through the one `PathDates.Fill`. The slack is for borders (a part at the second of a
+    separation).
+  - A mission of which one file is unreadable, of a newer format, over a limit or of another flight is left out
+    whole; the other missions of the standing are checked. The files were proven against the tree file as they came;
+    the tree file is hashed again, because it has no sum in it.
+  - When. After the look at the shared folder is concluded and the verdicts are out, for the standing in effect and
+    for the last one before the end date, once all of its files are here and proven. Not without a shared folder
+    at hand, not in a flight. An older standing that is kept for its dates alone (no retakes) is not checked.
+  - Cost. A frame gives it 2 ms and begins no second file; one step (a file's unpacking) can take longer. The
+    limits are the loader's (`RacePayloadLimits`), with at most 5000 parts that do not count per craft and
+    `MaxLoadWork` units for the walk of a mission. What was read of a file is kept by its proof for the visit of the
+    save, so the next standing reads only the new files.
+  - Remembered. `partsChecked = True` on the standing's row in `witness.cfg`, when every mission of it could be
+    read; else only for the visit of the save, since a later build may read it.
+  - A mismatch: the standing is withdrawn as for a wrong file (`Withdraw`) and refused under
+    `files-changed:uncounted-parts-disagree` with no file at fault. That row is left out of the two places that
+    clear a refusal when the right bytes are seen again (`WitnessLog.IsForParts`), so it stays over looks and
+    restarts until a later standing is in effect. The window has no words of its own for it: "Files in X's
+    folder were changed."
+  - A standing from a development build older than the writer has no `UNCOUNTED` rows, so this check withdraws it
+    in a race with a content table until that player shares again. The mode is not released, so only a test race
+    can hold one.
+  - Logs: `[RaceSync] parts checked: player=.. seq=.. flights=N uncounted=M ms=..`, with ` missionsNotRead=K` when
+    there are any; Warn `rival's flight has a part that its standing does not say: player=.. seq=.. recording=..
+    part=.. ut=..`, then the `rival's standing withdrawn` line of every withdrawal.
+  - Cells: `RaceSyncImportTests.Parts.cs`. `NoMission_ShowsMoreInItsFiles_ThanItsOwnerListed` flies 120 random
+    missions through the real export and reads them back. Never seen in game.
 - **Registers:** the post-change checklist for the new `ToolKind` member (R3E-07's codec,
   generators); `headless_pins.toml` (`UncountedPathWalk`); `log_tags.json`.
 - **Size:** M. **Depends on:** R3E-03, R3E-04, R3E-08, R3E-09, R3E-10, R3E-15, R3E-18,

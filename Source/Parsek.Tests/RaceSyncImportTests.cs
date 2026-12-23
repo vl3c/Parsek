@@ -38,6 +38,8 @@ namespace Parsek.Tests
         private bool cacheIsDamaged;
         /// <summary>The save's own <c>race.cfg</c> does not read.</summary>
         private bool withoutRaceFile;
+        /// <summary>Null in a race without a content table.</summary>
+        private CountedReader payload;
 
         public RaceSyncImportTests()
         {
@@ -174,7 +176,7 @@ namespace Parsek.Tests
                 Look = new StandingLook { DisplayName = look.DisplayName, Look = local.Look, SiteSlot = look.SiteSlot },
                 LastStandingDigest = local.LastStandingDigest, FirstImportDone = local.FirstImportDone, Told = RaceTold.Read(local.Told),
                 Race = withoutRaceFile ? null : race.Manifest, InFlight = inFlight,
-            });
+            }, payload);
             return driver;
         }
 

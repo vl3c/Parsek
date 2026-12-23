@@ -107,8 +107,9 @@ namespace Parsek
         /// <param name="inFlight">The scene is a flight.</param>
         /// <param name="loadedSave"><see cref="SyncInputs.LoadedSave"/>.</param>
         /// <param name="saveMarks"><see cref="SyncInputs.SaveMarks"/>; null for none.</param>
+        /// <param name="payload"><see cref="SyncPorts.Payload"/>.</param>
         internal void StartSync(IPublicStateSource source, IRaceTransport transport, SyncMemory memory, ICollection<string> knownBodies,
-            StandingGame game, bool inFlight, bool loadedSave, IReadOnlyList<StandingMark> saveMarks = null)
+            StandingGame game, bool inFlight, bool loadedSave, IReadOnlyList<StandingMark> saveMarks = null, IPayloadPathNodes payload = null)
         {
             isSharing = true;
             sharesIn = transport != null ? Local.SharedFolderPath : null;
@@ -129,7 +130,7 @@ namespace Parsek
                 Told = RaceTold.Read(Local?.Told),
                 FirstImportDone = Local?.FirstImportDone,
                 Memory = memory,
-            });
+            }, payload);
         }
 
         private RaceSession(RaceLink link, IRaceFolder folder)

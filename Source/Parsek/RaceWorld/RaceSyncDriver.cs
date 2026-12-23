@@ -111,12 +111,14 @@ namespace Parsek
         /// </summary>
         /// <param name="start">All but <see cref="SyncInputs.Mirror"/>, which is read here.</param>
         /// <param name="transport">To the shared folder; null when none is named.</param>
-        internal void OnSessionStart(IPublicStateSource source, IRaceClock clock, IRaceTransport transport, SyncInputs start)
+        /// <param name="payload"><see cref="SyncPorts.Payload"/>.</param>
+        internal void OnSessionStart(IPublicStateSource source, IRaceClock clock, IRaceTransport transport, SyncInputs start,
+            IPayloadPathNodes payload = null)
         {
             if (inputs != null)
                 return;
             inputs = start;
-            ports = new SyncPorts { Local = folder, Clock = clock, Own = source, Transport = transport };
+            ports = new SyncPorts { Local = folder, Clock = clock, Own = source, Transport = transport, Payload = payload };
             inputs.Memory.SharedThrough = Math.Max(inputs.Memory.SharedThrough, inputs.SharedThrough);
             Guarded(() =>
             {
