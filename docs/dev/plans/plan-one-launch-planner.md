@@ -7,32 +7,39 @@ with the simulator; this page is how the code gets there.
 
 ## 1. The decision (owner, 2026-12-23)
 
-One planner, two styles, named by the owner:
+One planner, one design rule for loops and routes: **the player's own flight is the design**. "isn't
+it really most accurate for what we want to achieve gameplay-wise to set an optimized version of
+'as-flown' as the default for routes? if the player doesn't like how long it takes, they can fly a
+different profile" (20:43Z), "yes, lets make it a clear design rule" (20:44Z).
 
-- **As flown**, the default for looped missions: the recorded mission, moved in time or turned to
-  fit, with waits added or trimmed.
-- **Optimized**, the default for supply routes (confirmed 19:51Z): a path made for steady
-  deliveries. Launches, docks and landings stay exact.
+- **Kept from the recording, in the same order:** launch, landing, docks, and every orbit, slingshot
+  or air braking on the way.
+- **Optimized by Parsek:** each part is turned to fit, waits are added or trimmed, and the arcs
+  between the parts are aimed so that everything is in place on arrival.
+- **Never:** a part left out, or another route invented.
 
-The 2% limit on extra fuel belongs to certain segments, "like transfers between same-body
-stations". A newly aimed trip between planets is a separate rule, "which can use more or less fuel
-than what the flown mission did; i consider them separate" (19:51Z).
+What a supply route has on top of a looped mission: between stations it may circle for up to 2% more
+fuel, where a loop waits until the stations line up. The 2% belongs to such segments; a newly aimed
+trip between planets is a separate rule, "which can use more or less fuel than what the flown
+mission did; i consider them separate" (19:51Z). The player sees the time between deliveries when
+creating a route: a slingshot route may have a window only every 6 years.
+
+This replaces two rulings of the same evening: that new routes start on a separate cleaner path
+(19:51Z), and that a route skips the orbit round Duna on the way to Ike (20:36Z).
 
 The rules of each situation, with their dates and what is still open, are in
 `docs/dev/route-and-loop-rules.md` and only there. For the code this means:
 
-- The style is a setting of the trip, never "is a route" or "is a loop": "if we build both,
-  separately but coordinated, we can choose between them later (maybe we want the mission loop for
-  a certain route instead of the ideal one)" (19:23Z).
-- The player picks the style of a route: "we will probably need a drop down with the two options to
-  pick from for every route, and leave it up to the player to choose; each will have their own
-  separate cadence probably" (19:49Z). Step 7. So the launch interval of a route comes from its
-  style, and nothing may keep one interval for both.
-- Fuel, cargo, holding a run and the announced launch belong to the route, whatever its style. A
-  loop pays no fuel.
+- One set of rules. What differs (the circling) is a setting of the trip, never "is a route" or "is a
+  loop": "if we build both, separately but coordinated, we can choose between them later" (19:23Z).
+- The cleaner path of its own and the drop-down per route to pick it, "each will have their own
+  separate cadence probably" (19:49Z), wait until the owner still misses them (step 7). So nothing
+  is built for them now, but the launch interval of a route comes from its planned launches, not
+  from a constant.
+- Fuel, cargo, holding a run and the announced launch belong to the route. A loop pays no fuel.
 - Loops switched on before 1.0.6 and routes without the new key keep their transfer windows.
-- The simulator shows today's game and the optimized style. A change of the as flown style that
-  the player sees is described to the owner in words before it is built (19:25Z).
+- The simulator shows today's game and the planned path of a route. A change of a looped mission
+  that the simulator does not show is described to the owner in words before it is built (19:25Z).
 
 ## 2. What is shared today and what is not
 
@@ -46,8 +53,8 @@ carries only one of them.
 ## 3. Target
 
 1. One description of the trip (`MissionTrip`), read from the recording for any mission.
-2. One planner with one ordered table: the kind of segment, then the method, with one column per
-   style. Its row names are the ones of the rules file.
+2. One planner with one ordered table: the kind of segment, then the method. Its row names are the
+   ones of the rules file; a row says where the circling setting changes it.
 3. Two calculation methods inside it: round one planet (`Missions/`) and between planets (`Reaim/`).
 4. One result per launch: launch time, waits, cuts, turn and extra fuel. `LaunchTimingEntry` is the
    one to extend.
@@ -61,12 +68,15 @@ The replay, the unit builder's member work and the path mathematics are not rewr
 | 0 | PR 3584, ground launches of routes leave when the station passes over the launch site | route launches from the ground | MERGED 2026-12-23 |
 | 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | BUILT |
 | 1b | the station fields of `Mission.Route*` are replaced by the trip | nothing | open |
-| 2 | the planner and its table; as flown trips get the line-up of two stations and, if the owner confirms it, the turned ground launch | newly switched on loops launch from the right place | open |
+| 2 | the planner and its table; loops get the line-up of two stations and, if the owner confirms it, the turned ground launch | newly switched on loops launch from the right place | open |
 | 3 | if the owner confirms it, routes fly the true transfer windows (`trueWindowsFromUT`, absent = old clock) and moon launches | new routes stop drifting off the window | open |
 | 4 | one result per launch between planets too; about 30 files read the two schedules | nothing | open |
-| 5 | new rules: turned Mun paths, planet trips from the real start station, exact landings after added laps, shorter waits | per rule | open |
-| 6 | optimized trips get newly made paths, first from the parking orbit to the station (`ground-to-station` in the rules file) | shorter, cleaner route flights | open, the largest one |
-| 7 | a drop-down per route with "Optimized" and "As flown", each with its own cadence | the choice, in the Logistics window | asked for by the owner, not to be built yet; after steps 2 and 4 |
+| 5 | the design rule in full: waits as laps in the flown orbit, aimed arrivals, planet trips from the real start station, turned Mun paths, exact landings after added laps, shorter waits | per rule: no more standing at the edge of a planet's space, except as the last resort | open |
+| 6 | new arcs between kept parts: from the parking orbit to the station (`ground-to-station` in the rules file); round the Sun for slingshot missions, whose parts near a planet are only turned | smoother route flights; slingshot missions loop and can be routes | open, the largest one; how far off the planets may be is not decided |
+| 7 | later, only if the owner still misses it: a cleaner path of its own for a route, and the drop-down to pick it | the choice, in the Logistics window | not planned now |
+
+The time between deliveries at the creation of a route belongs to step 4, where the launches of a
+planet trip become known one by one; first check what the window shows today.
 
 Every step that changes a time follows the owner's order: simulator, design docs, game.
 
@@ -123,20 +133,19 @@ Known limits:
 - Loops round one planet that are already switched on keep their clock until they are switched off
   and on. Picked by the project's coordinator on 2026-12-23, NOT ruled by the owner; it matches his
   ruling for loops to Moho, Eve and Duna (2026-12-23 12:09Z) and is easy to change before step 2.
-- Waits between planets (owner, 2026-12-23 20:19Z and 20:21Z): an optimized trip circles the planet
-  instead of standing at the edge of its space. An as flown trip waits in order: turn, laps in a
-  flown orbit at that end (owner, 20:21Z), aim the arrival (next item), the edge as the last resort.
+- Waits between planets, decided (owner, 2026-12-23 20:19Z to 20:29Z), in this order: turn, laps in a
+  flown orbit at that end, aim the arrival (next item), the edge of the planet's space as the last
+  resort.
 - Aim the arrival between planets so the landing place or station is already in position, instead of
-  waiting at the edge. The rule for a direct launch or a direct landing, for optimized trips (owner,
-  2026-12-23 20:24Z) and as flown trips (20:29Z); the edge is left for Moho, windows that cost too
+  waiting at the edge. The rule for a direct launch or a direct landing, for routes (owner,
+  2026-12-23 20:24Z) and loops (20:29Z); the edge is left for Moho, windows that cost too
   much and the rest of a lap. A Lambert check with the real orbits, 6 windows per
   planet: half a turn of the target costs 0.1 m/s at Duna, under 0.3 at Jool and Eeloo, 1 to 3 at
   Eve, under 0.1 at Dres; a launch 3 h off as well stays under 3. One window each at Eve (27), Jool
   (39) and Dres (3,800) is far worse, so the cost is checked per window. Moho fails; moons are not
   checked. It needs step 4: today the arrival is fixed on the loop clock.
-- Turned ground launches for as flown trips (step 2) and exact windows for new routes (step 3):
+- Turned ground launches for loops (step 2) and exact windows for new routes (step 3):
   both open in the rules file.
-- The drop-down of step 7: where it sits. A change of style moves announced deliveries, so what
-  happens to a run under way needs a rule.
-- Does the new path round the Sun fit the as flown style? Without it the ship misses the planet.
+- Slingshot missions (step 6; owner, 20:41Z: "we just trim the loitering and do a mid-flight
+  correction to adjust the timing"): how far the planets may be off before a launch is skipped.
 - The other open rows are in the rules file.

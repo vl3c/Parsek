@@ -31,10 +31,10 @@ for the how:
 - 2026-12-23 17:38Z, the order of work for every timing rule: the simulator
   (https://vl3c.github.io/Parsek/, `tools/route-simulator/`) first, then the design docs, then the
   game. A PR that changes route or loop timing updates the simulator with it.
-- 2026-12-23, the decision on loops and routes (19:09Z to 19:25Z; it replaces "loops and route
-  should always use the same rules by default" of 17:36Z): one launch planner with two styles.
-  Looped missions fly "as flown", supply routes "optimized"; the simulator shows "Optimized" and
-  "Today's game". The rules of every situation are in `docs/dev/route-and-loop-rules.md`, the steps
+- 2026-12-23, the decision on loops and routes (19:09Z to 20:44Z): one launch planner and one design
+  rule. The player's own flight is the design: every part of it stays, in its order; Parsek turns
+  the parts, trims the waits and aims the arcs between them, for looped missions and supply routes.
+  Between stations a route may also circle for up to 2% more fuel. The rules of every situation are in `docs/dev/route-and-loop-rules.md`, the steps
   and their order against tracks R and S in `plan-one-launch-planner.md`; where that plan and this
   page differ, that one holds.
 
