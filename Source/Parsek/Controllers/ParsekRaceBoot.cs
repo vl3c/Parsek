@@ -157,12 +157,10 @@ namespace Parsek
         // Not named OnLevelWasLoaded: Unity looks that name up as its own message and logs an error.
         private void HandleLevelLoaded(GameScenes scene)
         {
+            if (scene == GameScenes.SPACECENTER)
+                StartCoroutine(LowerCamera(requestSerial));
             if (scene != GameScenes.MAINMENU)
-            {
                 StartCoroutine(DecideWhenLoaded(scene, requestSerial));
-                if (scene == GameScenes.SPACECENTER)
-                    StartCoroutine(LowerCamera(requestSerial));
-            }
             else
                 // A visit that ends at the main menu ended in RewatchRecoveryAddon.Awake, before this.
                 RaceFreeze.WritesAllowed(out _);
