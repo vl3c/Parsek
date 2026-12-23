@@ -1,0 +1,84 @@
+using System.Globalization;
+using System.Text;
+
+namespace Parsek.Tests.Generators
+{
+    /// <summary>Standing files as a writer of this format makes them (design 6.1), by hand until the exporter does.</summary>
+    internal static class StandingBuilder
+    {
+        internal const string TreeId = "0123456789abcdef0123456789abcdef";
+        internal static readonly string Name = new string('a', 16);
+        internal static readonly string Proof = new string('b', 64);
+
+        internal static string RecId(int i)
+        {
+            return i.ToString("x32", CultureInfo.InvariantCulture);
+        }
+
+        /// <summary>A whole standing with one tree and two recordings; <paramref name="before"/> are the bytes it follows.</summary>
+        internal static ConfigNode Node(int seq = 1, byte[] before = null, string stamp = "2026-12-22T10:00:00Z",
+            string playerId = InMemoryRaceFolder.LocalPlayerId)
+        {
+            var file = new ConfigNode();
+            ConfigNode s = file.AddNode("STANDING");
+            s.AddValue("raceFormat", "1");
+            s.AddValue("seq", seq.ToString(CultureInfo.InvariantCulture));
+            s.AddValue("playerId", playerId);
+            s.AddValue("exportedRealTime", stamp);
+            if (before != null)
+            {
+                s.AddValue("prevSeq", (seq - 1).ToString(CultureInfo.InvariantCulture));
+                s.AddValue("prevHash", RaceHash.Proof256(before));
+            }
+            s.AddValue("frontierUT", "1234.5");
+            ConfigNode look = s.AddNode("LOOK");
+            look.AddValue("displayName", "Vera");
+            look.AddValue("look", "1");
+            look.AddValue("siteSlot", "2");
+            ConfigNode recs = s.AddNode("RECORDINGS");
+            AddRec(recs, RecId(1)).AddValue("ghost", Name);
+            ConfigNode second = AddRec(recs, RecId(2));
+            Mark(second.AddNode("TOOL"), "kind", "cheat", "detail", "infinite-fuel");
+            Mark(second.AddNode("UNCOUNTED"), "why", "clipping", "name", "mun-landing");
+            ConfigNode tree = s.AddNode("TREES").AddNode("TREE");
+            tree.AddValue("id", TreeId);
+            tree.AddValue("hash", Name);
+            tree.AddValue("proof", Proof);
+            ConfigNode names = s.AddNode("NAMES");
+            ConfigNode vessel = names.AddNode("VESSEL");
+            vessel.AddValue("id", RecId(1));
+            vessel.AddValue("name", "Mun Rocket");
+            ConfigNode mission = names.AddNode("MISSION");
+            mission.AddValue("id", TreeId);
+            mission.AddValue("name", "First Mun flight");
+            Mark(s.AddNode("DISCLOSURE").AddNode("SAVE_MARK"), "kind", "unwatched", "detail", null);
+            return file;
+        }
+
+        internal static ConfigNode AddRec(ConfigNode recs, string id)
+        {
+            ConfigNode rec = recs.AddNode("REC");
+            rec.AddValue("id", id);
+            rec.AddValue("tree", TreeId);
+            rec.AddValue("startUT", "10.25");
+            rec.AddValue("endUT", "1234.5");
+            rec.AddValue("prec", Name);
+            rec.AddValue("recordingFormatVersion", "2");
+            rec.AddValue("recordingSchemaGeneration", "1");
+            return rec;
+        }
+
+        private static void Mark(ConfigNode row, string kindKey, string kind, string detailKey, string detail)
+        {
+            row.AddValue(kindKey, kind);
+            if (detail != null)
+                row.AddValue(detailKey, detail);
+            row.AddValue("ut", "99.5");
+        }
+
+        internal static byte[] Bytes(ConfigNode file)
+        {
+            return Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(file));
+        }
+    }
+}
