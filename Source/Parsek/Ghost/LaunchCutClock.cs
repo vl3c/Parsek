@@ -8,19 +8,24 @@ namespace Parsek
     /// the planet's SOI everything is drawn <see cref="Degrees"/> further round the planet's pole than it
     /// was recorded. The orbits are handed out turned; a recorded ground-fixed sample drawn at its recorded
     /// place in space (a body the flight only orbits) takes the turn here, as seconds of its body's spin. On
-    /// a body the flight stood on, the ground itself has turned by it with the moon's orbit. Plain numbers.
+    /// a body the flight stood on, the ground itself has turned by it with the moon's orbit.
+    ///
+    /// <para>A moon whose orbit is tilted (Minmus) does not go round the planet's pole, so there the turn
+    /// is about the moon's own orbit normal, for both bodies: no number of seconds of spin says it, and the
+    /// samples take it as a rotation (<see cref="TiltOf"/>). Plain numbers.</para>
     /// </summary>
     internal sealed class LaunchSideTurn
     {
         private readonly string planet, moon;
         private readonly double planetDaySeconds, moonDaySeconds;
+        private readonly LaunchTurnAxis axis;
 
         internal double Degrees { get; }
         /// <summary>The recorded instant the ship leaves the planet's SOI: nothing is turned from here on.</summary>
         internal double EndUT { get; }
 
         internal LaunchSideTurn(double degrees, double endUT,
-            string planet, double planetDaySeconds, string moon, double moonDaySeconds)
+            string planet, double planetDaySeconds, string moon, double moonDaySeconds, LaunchTurnAxis axis = null)
         {
             Degrees = degrees;
             EndUT = endUT;
@@ -28,12 +33,37 @@ namespace Parsek
             this.planetDaySeconds = planetDaySeconds;
             this.moon = moon;
             this.moonDaySeconds = moonDaySeconds;
+            this.axis = axis;
+        }
+
+        /// <summary>True when the turn is about the moon's tilted orbit normal, not the pole.</summary>
+        internal bool Tilts => axis != null;
+
+        /// <summary>The turn of a sample on <paramref name="bodyName"/> in that body's own frame as it stands
+        /// at <paramref name="ut"/>; false on any other body and on a turn about the pole. Pure.</summary>
+        internal bool TiltOf(string bodyName, double ut, out TrajectoryMath.AxisTurn turn)
+        {
+            turn = default(TrajectoryMath.AxisTurn);
+            if (axis == null)
+                return false;
+            bool atPlanet = string.Equals(bodyName, planet, StringComparison.Ordinal);
+            if (!atPlanet && !string.Equals(bodyName, moon, StringComparison.Ordinal))
+                return false;
+            double day = atPlanet ? planetDaySeconds : moonDaySeconds;
+            double rotation = (atPlanet ? axis.PlanetInitialRotationDeg : axis.MoonInitialRotationDeg)
+                + (day != 0.0 ? 360.0 * (ut / day) : 0.0);
+            turn = TrajectoryMath.AxisTurn.About(
+                TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0), -rotation).Rotate(axis.Normal), Degrees);
+            return true;
         }
 
         /// <summary>The longitude shift (seconds of <paramref name="bodyName"/>'s spin, positive is back)
-        /// that turns a sample there forward by <see cref="Degrees"/>; 0 on any other body. Pure.</summary>
+        /// that turns a sample there forward by <see cref="Degrees"/>; 0 on any other body and on a turn that
+        /// <see cref="Tilts"/>. Pure.</summary>
         internal double ShiftSecondsFor(string bodyName)
         {
+            if (axis != null)
+                return 0.0;
             double day = string.Equals(bodyName, planet, StringComparison.Ordinal) ? planetDaySeconds
                 : string.Equals(bodyName, moon, StringComparison.Ordinal) ? moonDaySeconds : 0.0;
             return -Degrees / 360.0 * day;

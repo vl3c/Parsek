@@ -334,7 +334,7 @@ namespace Parsek
         private static Vector3d TurnLoopWorldPositionBack(GhostPlaybackState state, double playbackUT,
             string bodyName, Vector3d worldPos, double knobShiftSeconds)
         {
-            double shift = WorldPositionLoopTurnBack(state, playbackUT).ShiftFor(bodyName, knobShiftSeconds);
+            BodyFixedTurn shift = WorldPositionLoopTurnBack(state, playbackUT).ShiftFor(bodyName, knobShiftSeconds);
             return TurnWorldPositionAboutBody(bodyName, shift, worldPos);
         }
 
@@ -374,13 +374,12 @@ namespace Parsek
             turnBack.StartStation = state.startStationPhase;
             turnBack.CoastLeadSeconds = coastLeadSeconds;
             turnBack.TurnedConicBody = GhostPlaybackLogic.TurnedConicBodyOf(state);
-            turnBack.LaunchTurn = state.launchCut?.TurnAt(playbackUT);
-            return turnBack;
+            return turnBack.WithLaunchTurn(state.launchCut, playbackUT);
         }
 
-        private static Vector3d TurnWorldPositionAboutBody(string bodyName, double shift, Vector3d worldPos)
+        private static Vector3d TurnWorldPositionAboutBody(string bodyName, BodyFixedTurn shift, Vector3d worldPos)
         {
-            if (shift == 0.0)
+            if (shift.IsNone)
                 return worldPos;
             CelestialBody body = FindBodyByNameOrNull(ParsekFlight.PlaybackBodies(), bodyName);
             if (body == null

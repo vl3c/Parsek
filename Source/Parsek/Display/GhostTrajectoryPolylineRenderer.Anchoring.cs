@@ -673,10 +673,9 @@ namespace Parsek.Display
             for (int i = 0; i < m; i++)
             {
                 double basisUT = ResolveAnchoredPointBasisUT(leg.recordedUTs, i, m, leg.startUT);
-                double lonAtBasis = BodyFixedLongitudeAtUT(
-                    leg.lons[i], basisUT, liveUT, rotationPeriod);
-                Vector3d world = body.GetWorldSurfacePosition(
-                    leg.lats[i], lonAtBasis, leg.alts[i]);
+                LegAnchorPlace(leg, i, basisUT, turnBack, out double lat, out double lon);
+                double lonAtBasis = BodyFixedLongitudeAtUT(lon, basisUT, liveUT, rotationPeriod);
+                Vector3d world = body.GetWorldSurfacePosition(lat, lonAtBasis, leg.alts[i]);
                 leg.scratchScaledSpace[i] = center + (Vector3)((world - bodyPos) * invScale);
             }
             Vector3 relStartInertial = leg.scratchScaledSpace[0] - center;

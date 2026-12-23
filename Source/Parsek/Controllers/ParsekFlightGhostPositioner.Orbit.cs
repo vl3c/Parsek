@@ -309,16 +309,10 @@ namespace Parsek
             Vector3d endVelocity = (Vector3d)startTurn.ApplyVector((Vector3)TrajectoryMath.SwizzleZupBodyRelativeToWorld(
                 orbit.getOrbitalVelocityAtUT(seg.startUT)));
 
-            double shift = GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, body.bodyName);
-            Vector3d lastWorld = body.GetWorldSurfacePosition(
-                last.latitude,
-                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(last.longitude, shift, body),
-                last.altitude);
+            BodyFixedTurn shift = GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, body.bodyName);
+            Vector3d lastWorld = shift.WorldPosition(body, last.latitude, last.longitude, last.altitude);
             Vector3d prevWorld = hasPrev
-                ? body.GetWorldSurfacePosition(
-                    prev.latitude,
-                    TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(prev.longitude, shift, body),
-                    prev.altitude)
+                ? shift.WorldPosition(body, prev.latitude, prev.longitude, prev.altitude)
                 : Vector3d.zero;
             if (!GhostPlaybackLogic.TryComputeTailSlideWorldPosition(
                     bodyPos, lastWorld, prevWorld, hasPrev, last.ut - prev.ut,
@@ -334,8 +328,7 @@ namespace Parsek
             }
 
             Quaternion startRot = body.bodyTransform != null
-                ? body.bodyTransform.rotation * TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
-                    TrajectoryMath.SanitizeQuaternion(last.rotation), shift, body)
+                ? body.bodyTransform.rotation * shift.TurnAttitude(TrajectoryMath.SanitizeQuaternion(last.rotation), body)
                 : endRot;
             state.ghost.transform.position = worldPos;
             NoteGhostPositioned(state.ghost);
@@ -782,8 +775,7 @@ namespace Parsek
                 return srfRel;
             CelestialBody body = FindBodyByNameOrNull(FlightGlobals.Bodies, run.PreTurnBodyName);
             return body != null
-                ? TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
-                    srfRel, ResolveBodyFixedShiftSeconds(body), body)
+                ? ResolveBodyFixedShiftSeconds(body).TurnAttitude(srfRel, body)
                 : srfRel;
         }
 

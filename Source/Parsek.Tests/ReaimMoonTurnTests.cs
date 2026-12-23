@@ -210,7 +210,7 @@ namespace Parsek.Tests
                             continue; // inside a cut: never drawn
                         double live = unit.LaunchUTForCycle(k) + Compressed(p.ut) - unit.SpanStartUT;
                         double map = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
-                            index, live, p.ut, all, set, new LoopTurnBackBodiesCache()).BodyFixedShiftFor(p.bodyName);
+                            index, live, p.ut, all, set, new LoopTurnBackBodiesCache()).BodyFixedShiftFor(p.bodyName).Seconds;
                         // How much further round the pole than recorded.
                         double turned = Wrap((live - p.ut - map) / day * 360.0);
                         Assert.True(Math.Abs(Wrap(turned - psi)) < 1e-4,
@@ -221,9 +221,9 @@ namespace Parsek.Tests
                             GhostPlaybackLogic.ResolveLoopTurnBackBodies(new LoopTurnBackBodiesCache(), index, all, set), live);
                         state.launchCut = unit.LaunchCutForCycle(k);
                         state.bodyFixedShiftSeconds = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(index, live, p.ut, set);
-                        Assert.Equal(map, GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, p.ut).BodyFixedShiftFor(p.bodyName), 3);
-                        Assert.Equal(map, GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, p.bodyName), 3);
-                        Assert.Equal(map, ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, p.ut).BodyFixedShiftFor(p.bodyName), 3);
+                        Assert.Equal(map, GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, p.ut).BodyFixedShiftFor(p.bodyName).Seconds, 3);
+                        Assert.Equal(map, GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, p.bodyName).Seconds, 3);
+                        Assert.Equal(map, ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, p.ut).BodyFixedShiftFor(p.bodyName).Seconds, 3);
                         checkedPoints++;
                     }
                 }
@@ -353,14 +353,14 @@ namespace Parsek.Tests
                     LoopTurnBack climb = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                         unit.OwnerIndex, live, climbUT, all, SetOf(unit), new LoopTurnBackBodiesCache());
                     Assert.False(climb.Bodies.IsOrbitOnly("Mun"));
-                    Assert.Equal(0.0, climb.BodyFixedShiftFor("Mun"));
+                    Assert.Equal(0.0, climb.BodyFixedShiftFor("Mun").Seconds);
                     // The ground stands where the turned orbits are.
                     Assert.True(Math.Abs(Wrap((live - climbUT) / day * 360.0 - psi)) < 1e-3);
                     // Kerbin, only ever orbited, is turned back and forward by the turn.
                     double kUT = c.MoonExitUT + 100.0;
                     Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, launch + 1.0, kUT, out double kLive));
                     double shift = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
-                        unit.OwnerIndex, kLive, kUT, all, SetOf(unit), new LoopTurnBackBodiesCache()).ShiftFor("Kerbin", 0.0);
+                        unit.OwnerIndex, kLive, kUT, all, SetOf(unit), new LoopTurnBackBodiesCache()).ShiftFor("Kerbin", 0.0).Seconds;
                     Assert.True(Math.Abs(Wrap((kLive - kUT - shift) / kerbinDay * 360.0 - psi)) < 1e-2);
                 }
                 Assert.True(turned > 6, turned.ToString(IC));

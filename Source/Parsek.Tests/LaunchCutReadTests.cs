@@ -225,7 +225,7 @@ namespace Parsek.Tests
                 loopTurnBackBodies = new LoopTurnBackBodies(new HashSet<string>(), new[] { "piece", "ship" }, null),
                 loopTurnBackLiveUT = 5340.0,
             };
-            double drawn = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, 340.0).BodyFixedShiftFor("Kerbin");
+            double drawn = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, 340.0).BodyFixedShiftFor("Kerbin").Seconds;
             Assert.Equal(5000.0 - ReaimLaunchPieceTests.Day / 4.0, drawn, 6);
             Assert.True(new ParsekFlightGhostPositioner(null).TryResolvePlaybackWorldPosition(
                 0, Drawn(kind), state, 340.0, out Vector3d world));
@@ -245,7 +245,7 @@ namespace Parsek.Tests
             };
             double Turn(LoopTurnBack turn, string id, string body = "Kerbin")
                 => ParsekFlightGhostPositioner.RecordedAnchorTurnSeconds(turn,
-                    new AnchorPose(Vector3d.zero, Quaternion.identity, 0, id, id, body));
+                    new AnchorPose(Vector3d.zero, Quaternion.identity, 0, id, id, body)).Seconds;
             LoopTurnBack drawn = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, 340.0);
             LoopTurnBack read = ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, 340.0);
             foreach (LoopTurnBack turn in new[] { drawn, read })

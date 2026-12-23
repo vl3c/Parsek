@@ -59,6 +59,13 @@ namespace Parsek.Reaim
                     return null;
                 }
             }
+            // Leaving a moon with a tilted orbit, everything up to the exit has turned with the moon already,
+            // about its orbit: the solve is asked for what is left to turn about the planet's pole, which the
+            // settled launch time has brought to nothing.
+            LaunchTurnAxis axis = plan.MoonTurnEligible ? plan.MoonTurnAxis : null;
+            double withTheMoon = moon?.Turns != null ? moon.Turns.For(windowIndex).TurnDegrees : plan.MoonStandsDegrees;
+            if (axis != null)
+                plan.ParkingOrbit = axis.Turn(withTheMoon).Turn(plan.ParkingOrbit);
             string decline = TrySolveDepartureTurn(
                 windowIndex, plan, launchBody, targetBody, departureUT, tofSeconds, prograde,
                 usedCandidateIndex, centreTiltRepinned, oneArcDecline == null,
@@ -74,7 +81,8 @@ namespace Parsek.Reaim
                 return null;
             }
             transferOrbit = turn.Transfer;
-            departureTurnDeg = turn.DepartPsiDeg;
+            departureTurnDeg = axis == null ? turn.DepartPsiDeg
+                : moon?.Turns != null ? withTheMoon : withTheMoon + turn.DepartPsiDeg;
             bool arrivalTurned = turn.Solve.ArrivalTurned;
             arriveDecline = arrivalTurned ? null : oneArcDecline;
             arrivalTurnDeg = turn.ArrivePsiDeg;
@@ -98,7 +106,7 @@ namespace Parsek.Reaim
                 $"member={memberId} window={windowIndex.ToString(ic)} departure turn solved: {detail}" +
                 (arrivalTurned ? $" arrivePsi={arrivalTurnDeg.ToString("F3", ic)}deg" : ""));
             if (plan.MoonTurnEligible)
-                return FormatMoonTurnEngaged(memberId, windowIndex, turn.DepartPsiDeg, turn.ResidualDeg,
+                return FormatMoonTurnEngaged(memberId, windowIndex, departureTurnDeg, turn.ResidualDeg,
                     moon?.LaunchMoon, moon?.OffBestSeconds(windowIndex) ?? 0.0);
             return FormatDepartureTurnEngaged(memberId, windowIndex, turn.DepartPsiDeg, turn.ResidualDeg,
                 DepartureTurnAdvanceSeconds(

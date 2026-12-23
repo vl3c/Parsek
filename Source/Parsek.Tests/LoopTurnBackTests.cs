@@ -356,7 +356,7 @@ namespace Parsek.Tests
             var tb = GhostPlaybackLogic.BeginLoopTurnBackPlacement(state, RecordedWarpOutUT);
             Assert.True(tb.IsActive);
             Assert.Equal(LoopOffsetSeconds, state.loopReplayOffsetSeconds, 6);
-            Assert.Equal(LoopOffsetSeconds, GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, "Minmus"), 6);
+            Assert.Equal(LoopOffsetSeconds, GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, "Minmus").Seconds, 6);
             Assert.Equal(0.0, GhostPlaybackLogic.ResolveStateBodyFixedShiftSeconds(state, "Kerbin"));
 
             // The next frame drives it as a non-loop ghost: the stamp clears the offset.

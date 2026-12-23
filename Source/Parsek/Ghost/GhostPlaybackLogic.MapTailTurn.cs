@@ -28,14 +28,14 @@ namespace Parsek
     internal static partial class GhostPlaybackLogic
     {
         /// <summary>
-        /// The longitude shift (seconds of spin, the
+        /// The turn (its shift is seconds of spin, the
         /// <see cref="TrajectoryMath.FrameTransform.ShiftLongitudeDegrees"/> argument) the map
         /// draws a recorded body-fixed point on <paramref name="bodyName"/> at: the flight
         /// positioner's (<see cref="LoopTurnBack.BodyFixedShiftFor"/>), the whole replay offset on
         /// an orbit-only body and the phasing knob's shift on any other. The polyline leg
         /// longitude and the map's conic turn both read it. Pure.
         /// </summary>
-        internal static double MapBodyFixedShiftSeconds(LoopTurnBack turnBack, string bodyName)
+        internal static BodyFixedTurn MapBodyFixedShiftSeconds(LoopTurnBack turnBack, string bodyName)
             => turnBack.BodyFixedShiftFor(bodyName);
 
         /// <summary>
@@ -56,7 +56,8 @@ namespace Parsek
             return ResolveTailPlanetTurnSeconds(
                 traj, segment, isReplay: true, playbackUT: -replayOffsetSeconds, currentUT: 0.0,
                 bodyFixedShiftSeconds: MapBodyFixedShiftSeconds(
-                    turnBack, ResolveTailTurnBody(traj, segment) ?? segment.bodyName));
+                    // The body it ends on the ground of never takes a launch turn: the shift is all of it.
+                    turnBack, ResolveTailTurnBody(traj, segment) ?? segment.bodyName).Seconds);
         }
 
         /// <summary>

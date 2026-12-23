@@ -351,15 +351,15 @@ namespace Parsek
 
         /// <summary>
         /// Live: world position of the slide around <paramref name="body"/>, for the markers
-        /// (flight map, Tracking Station). <paramref name="bodyFixedShiftSeconds"/> is the
-        /// marker's phasing derotation of the recorded points (identity at 0).
+        /// (flight map, Tracking Station). <paramref name="bodyFixedTurn"/> is the turn the
+        /// marker's recorded points are drawn with (identity by default).
         /// <paramref name="tailTurn"/> turns the slide's end, the tail's start, with the planet
         /// (owner ruling R4b; inactive by default, which leaves the end as before).
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool TryGetTailSlideWorldPosition(
             IPlaybackTrajectory traj, OrbitSegment segment, CelestialBody body,
-            double lastPointUT, double ut, double bodyFixedShiftSeconds, out Vector3d worldPos,
+            double lastPointUT, double ut, BodyFixedTurn bodyFixedTurn, out Vector3d worldPos,
             TailPlanetTurn tailTurn = default(TailPlanetTurn))
         {
             worldPos = Vector3d.zero;
@@ -374,15 +374,9 @@ namespace Parsek
             // The slide ends where the tail is drawn: turned with the planet for a looped
             // ground-ending predicted tail (owner ruling R4b), as the flight and KSC slides end.
             TurnTailSlideEnd(tailTurn, ref startOffset, ref startVelocity);
-            Vector3d lastWorld = body.GetWorldSurfacePosition(
-                last.latitude,
-                TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(last.longitude, bodyFixedShiftSeconds, body),
-                last.altitude);
+            Vector3d lastWorld = bodyFixedTurn.WorldPosition(body, last.latitude, last.longitude, last.altitude);
             Vector3d prevWorld = hasPrev
-                ? body.GetWorldSurfacePosition(
-                    prev.latitude,
-                    TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(prev.longitude, bodyFixedShiftSeconds, body),
-                    prev.altitude)
+                ? bodyFixedTurn.WorldPosition(body, prev.latitude, prev.longitude, prev.altitude)
                 : Vector3d.zero;
             return TryComputeTailSlideWorldPosition(
                 body.position, lastWorld, prevWorld, hasPrev, last.ut - prev.ut,
@@ -652,6 +646,38 @@ namespace Parsek
             Vector3d turned = body.GetWorldSurfacePosition(
                 0.0, TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(0.0, shiftSeconds, body), 0.0) - center;
             return TryBuildTailPlanetTurn(pole, equator, turned, out turn);
+        }
+
+        /// <summary>
+        /// Live: <paramref name="bodyFixedTurn"/> as one rigid turn about <paramref name="body"/>, read from
+        /// the body's surface frame this frame: the turn above for a longitude shift alone, else that shift
+        /// after the tilt, about the axis the two make together.
+        /// </summary>
+        internal static bool TryResolveTailPlanetTurn(
+            CelestialBody body, BodyFixedTurn bodyFixedTurn, out TailPlanetTurn turn)
+        {
+            if (!bodyFixedTurn.TryGetTilt(out TrajectoryMath.AxisTurn whole))
+                return TryResolveTailPlanetTurn(body, bodyFixedTurn.Seconds, out turn);
+            turn = default(TailPlanetTurn);
+            if (ReferenceEquals(body, null))
+                return false;
+            whole = TrajectoryMath.AxisTurn.About(new Vector3d(0.0, 0.0, 1.0),
+                -TrajectoryMath.FrameTransform.RotationAngleAtUT(body, bodyFixedTurn.Seconds)).After(whole);
+            whole.ToAxisPlace(out double lat, out double lon, out double angleDeg);
+            if (double.IsNaN(angleDeg) || System.Math.Abs(angleDeg) < 1e-7)
+                return false;
+            Vector3d center = body.position;
+            Vector3d At(double atLat, double atLon) => body.GetWorldSurfacePosition(atLat, atLon, 0.0) - center;
+            // The world frame may be of the other hand than the body's: ask it which way east is.
+            double hand = System.Math.Sign(Vector3d.Dot(Vector3d.Cross(At(0.0, 0.0), At(0.0, 90.0)), At(90.0, 0.0)));
+            Vector3d axis = At(lat, lon).normalized;
+            if (hand == 0.0 || !IsFiniteTailVector(axis))
+                return false;
+            turn.Active = true;
+            turn.Axis = axis;
+            turn.AngleRad = hand * angleDeg * (System.Math.PI / 180.0);
+            turn.Rotation = TrajectoryMath.PureAngleAxis((float)(hand * angleDeg), (Vector3)axis);
+            return true;
         }
 
         private static bool IsFiniteTailVector(Vector3d v)

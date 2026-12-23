@@ -9,10 +9,11 @@ namespace Parsek.Reaim
     //
     // A launch theta / 360 of a moon orbit later leaves a moon that stands theta further round, so the
     // moon, the climb out of its SOI and the fall past the planet all turn by theta about the planet's
-    // pole: the launch time IS the turn. The turn wanted is the departure turn's psiD
+    // pole (about the moon's own orbit normal when that orbit is tilted, as Minmus's is): the launch time
+    // IS the turn. The turn wanted is the departure turn's psiD
     // (OrbitDepartureTurn), read for the day the ship leaves on, and that day moves with the launch. So
     // the two are solved together, by feeding each the other: the planet moves about 1/70 as fast as the
-    // Mun does, so a few rounds settle it.
+    // Mun does and 1/9 as fast as Minmus, so the rounds close in on it by about that much each.
     //
     // PURE: the solve itself is a delegate (ReaimPlaybackResolver.SolveMoonTurnAt).
 
@@ -46,7 +47,7 @@ namespace Parsek.Reaim
     internal sealed class MoonLaunchTurns
     {
         internal const string ReasonNotSettled = "launch-turn-not-settled";
-        internal const int MaxRounds = 16;
+        internal const int MaxRounds = 32;
         /// <summary>The launch shift is settled when a round moves it by less than this: under half a
         /// metre at the planet's edge for the Mun.</summary>
         internal const double SettledSeconds = 1e-4;

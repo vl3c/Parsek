@@ -358,8 +358,8 @@ namespace Parsek.Tests
             Assert.Contains("seg.longitudeOfAscendingNode);",
                 MethodBody(ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.SeamBridges.cs"),
                     "private static Vector3d[] GetBridgeConicSamples("));
-            Assert.Contains("double seconds = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, bodyName);",
-                MethodBody(poly, "private double ResolveLegTurnBackSeconds("));
+            Assert.Contains("BodyFixedTurn turn = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, bodyName);",
+                MethodBody(poly, "private BodyFixedTurn ResolveLegTurnBackSeconds("));
 
             string anchoring = ReadSource("Source", "Parsek", "Display", "GhostTrajectoryPolylineRenderer.Anchoring.cs");
             string anchor = MethodBody(anchoring, "private static bool TryAnchorLegToConicSeam(");

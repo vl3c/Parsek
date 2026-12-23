@@ -1545,7 +1545,7 @@ namespace Parsek.Display
                 // orbit-only body draws with its orbit in a looped replay, and any body-fixed leg of
                 // a retimed coast (the phasing knob) where the flight ghost flies it. 0 for every
                 // other leg.
-                public double turnBackSeconds;
+                public BodyFixedTurn turnBackSeconds;
                 // The same placement's turn-back inputs: a Relative-shadow sample of the leg turns
                 // iff its section's anchor is drawn turned (LoopTurnBack.AnchoredBodyFixedShiftFor).
                 public LoopTurnBack turnBack;
@@ -1566,27 +1566,27 @@ namespace Parsek.Display
                 new LoopTurnBackBodiesCache();
 
             /// <summary>
-            /// The seconds of <paramref name="bodyName"/>'s spin a leg drawn for the replay head at
+            /// The turn on <paramref name="bodyName"/> a leg drawn for the replay head at
             /// <paramref name="headUT"/> is turned back by: the replay offset (live minus head) for an
             /// orbit-only body of a looped recording's replayed set, the phasing knob's shift for any
             /// other body of a loop whose coast was retimed, 0 otherwise (a non-loop head is the live
             /// UT, so the offset is 0 and the leg draws byte-identically). Logs the turn-back once per
             /// recording and body, rate-limited.
             /// </summary>
-            private double ResolveLegTurnBackSeconds(
+            private BodyFixedTurn ResolveLegTurnBackSeconds(
                 int recordingIndex, string recordingId, string bodyName, CelestialBody body,
                 double currentUT, double headUT, IReadOnlyList<Recording> committed,
                 GhostPlaybackLogic.LoopUnitSet loopUnits)
             {
                 LoopTurnBack turnBack = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                     recordingIndex, currentUT, headUT, committed, loopUnits, loopTurnBackCache);
-                double seconds = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, bodyName);
-                if (seconds != 0.0)
+                BodyFixedTurn turn = GhostPlaybackLogic.MapBodyFixedShiftSeconds(turnBack, bodyName);
+                if (!turn.IsNone)
                     GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, "polyline", recordingId,
-                        bodyName, seconds,
+                        bodyName, turn.Seconds,
                         GhostPlaybackLogic.LoopTurnBackDegrees(
-                            seconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
-                return seconds;
+                            turn.Seconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
+                return turn;
             }
 
             /// <summary>The loop turn-back of the replay head at <paramref name="headUT"/>

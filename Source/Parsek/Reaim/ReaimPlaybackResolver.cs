@@ -1131,7 +1131,8 @@ namespace Parsek.Reaim
                 arrivalTurned ? arrivalTurnDeg : restitchDeg,
                 includePredictedArrivalSegments: arrivalTurned,
                 launchBody: plan.LaunchBody, departureTurnDeg: departureTurnDeg,
-                secondArc: secondArc, foldUT: foldUT, launchMoon: launchMoon);
+                secondArc: secondArc, foldUT: foldUT, launchMoon: launchMoon,
+                launchTurnAxis: plan.MoonTurnEligible ? plan.MoonTurnAxis : null);
 
         /// <summary>One solved window on stock conics. <see cref="Second"/> is null on a one-arc
         /// leg; else the leg is <see cref="First"/> up to <c>Shell.FoldUT</c> (live time at this

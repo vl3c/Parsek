@@ -365,7 +365,7 @@ namespace Parsek.Tests
                     double live = run.LaunchUT + (p.ut - unit.SpanStartUT) + extra;
                     double knob = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(tug, live, p.ut, set);
                     Assert.Equal(extra, knob, 6);
-                    double shift = new LoopTurnBack(live - p.ut, bodies).AnchoredShiftFor(key, p.bodyName, knob);
+                    double shift = new LoopTurnBack(live - p.ut, bodies).AnchoredShiftFor(key, p.bodyName, knob).Seconds;
                     Assert.Equal(live - p.ut, shift, 9);
                     worst = Math.Max(worst, Gap(p, shift, live));
                     worstKnobOnly = Math.Max(worstKnobOnly, Gap(p, knob, live));

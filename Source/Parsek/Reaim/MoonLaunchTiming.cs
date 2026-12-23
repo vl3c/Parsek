@@ -299,6 +299,9 @@ namespace Parsek.Reaim
         internal const string DeclineRoute = "supply-route";
         internal const string DeclineEarlierFlight = "another-flight-starts-first";
         internal const string DeclineStation = "meets-a-station";
+        /// <summary>The windows would turn about a tilted moon's orbit, and the flight touches the ground or
+        /// air of a body that turn would tilt.</summary>
+        internal const string DeclineTiltedGround = "touches-ground-a-tilted-turn-would-move";
         internal const string DeclineNoParkingOrbit = "launch-from-the-ground-of-a-turning-moon-with-no-parking-orbit";
         internal const string DeclineSampledParking = "no-parking-revolution-at-the-moon-flown-on-rails-all-the-way";
         internal const string DeclineGroundAfterParking = "ground-part-after-the-parking-orbit-at-the-moon";

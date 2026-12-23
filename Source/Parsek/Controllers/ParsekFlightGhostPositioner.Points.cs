@@ -108,22 +108,27 @@ namespace Parsek
             // conic. The shifted longitudes and rotation are what the LateUpdate re-apply reads.
             // An endpoint the flat-point dispatch filled from a Relative section's body-fixed
             // shadow follows that section's anchor: turned iff the anchor is drawn turned.
-            double shiftBefore = beforeShadowAnchor != null
+            BodyFixedTurn shiftBefore = beforeShadowAnchor != null
                 ? ResolveAnchoredBodyFixedShiftSeconds(bodyBefore, beforeShadowAnchor)
                 : ResolveBodyFixedShiftSeconds(bodyBefore);
-            double shiftAfter = afterShadowAnchor != null
+            BodyFixedTurn shiftAfter = afterShadowAnchor != null
                 ? ResolveAnchoredBodyFixedShiftSeconds(bodyAfter, afterShadowAnchor)
                 : ReferenceEquals(bodyAfter, bodyBefore) && beforeShadowAnchor == null
                     ? shiftBefore
                     : ResolveBodyFixedShiftSeconds(bodyAfter);
-            double lonBeforeShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                before.longitude, shiftBefore, bodyBefore);
-            double lonAfterShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                after.longitude, shiftAfter, bodyAfter);
+            // A window's tilted launch turn moves the drawn point as a whole (ResolvePointPairPosition).
+            bool turnWhole = shiftBefore.Tilts && shiftBefore == shiftAfter && ReferenceEquals(bodyBefore, bodyAfter);
+            double latBeforeTurned = before.latitude, lonBeforeTurned = before.longitude;
+            double latAfterTurned = after.latitude, lonAfterTurned = after.longitude;
+            if (!turnWhole)
+            {
+                shiftBefore.TurnPlace(ref latBeforeTurned, ref lonBeforeTurned, bodyBefore);
+                shiftAfter.TurnPlace(ref latAfterTurned, ref lonAfterTurned, bodyAfter);
+            }
             Vector3d posBefore = bodyBefore.GetWorldSurfacePosition(
-                before.latitude, lonBeforeShifted, effectiveAltBefore);
+                latBeforeTurned, lonBeforeTurned, effectiveAltBefore);
             Vector3d posAfter = bodyAfter.GetWorldSurfacePosition(
-                after.latitude, lonAfterShifted, effectiveAltAfter);
+                latAfterTurned, lonAfterTurned, effectiveAltAfter);
 
             // What LateUpdate redraws this pair from. The arc below is marked on it and drawn from
             // it, so the two passes cannot be told different things.
@@ -134,8 +139,9 @@ namespace Parsek
                 recordingId = recordingId,
                 bodyBefore = bodyBefore,
                 bodyAfter = bodyAfter,
-                latBefore = before.latitude, lonBefore = lonBeforeShifted, altBefore = effectiveAltBefore,
-                latAfter = after.latitude, lonAfter = lonAfterShifted, altAfter = effectiveAltAfter,
+                latBefore = latBeforeTurned, lonBefore = lonBeforeTurned, altBefore = effectiveAltBefore,
+                latAfter = latAfterTurned, lonAfter = lonAfterTurned, altAfter = effectiveAltAfter,
+                pairTurn = turnWhole ? shiftBefore : default(BodyFixedTurn),
                 t = t,
                 pointUT = targetUT,
                 pointDeltaTimeSeconds = after.ut - before.ut,
@@ -144,7 +150,7 @@ namespace Parsek
             };
 
             Vector3d rawLerpPos = Vector3d.Lerp(posBefore, posAfter, t);
-            Vector3d interpolatedPos = rawLerpPos;
+            Vector3d interpolatedPos = turnWhole ? ResolvePointPairPosition(entry) : rawLerpPos;
             Quaternion interpolatedRot = Quaternion.Slerp(before.rotation, after.rotation, t);
 
             interpolatedRot = TrajectoryMath.SanitizeQuaternion(interpolatedRot);
@@ -260,8 +266,7 @@ namespace Parsek
             if (hasAnchorEps)
                 interpolatedPos += anchorEps;
 
-            interpolatedRot = TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
-                interpolatedRot, shiftBefore, bodyBefore);
+            interpolatedRot = shiftBefore.TurnAttitude(interpolatedRot, bodyBefore);
             ghost.transform.position = interpolatedPos;
             NoteGhostPositioned(ghost);
             ghost.transform.rotation = bodyBefore.bodyTransform.rotation * interpolatedRot;
@@ -387,8 +392,9 @@ namespace Parsek
 
         /// <summary>
         /// Where the pair in <paramref name="entry"/> is drawn now: its two ends read on the body as
-        /// it stands, joined by the coast arc or the straight line. Update (for the arc) and
-        /// LateUpdate both call it.
+        /// it stands, joined by the coast arc or the straight line, then turned whole when the pair
+        /// carries a turn (<c>pairTurn</c>). Update (for the arc and such a turn) and LateUpdate both
+        /// call it.
         /// </summary>
         internal static Vector3d ResolvePointPairPosition(in ParsekFlight.GhostPosEntry entry)
         {
@@ -396,11 +402,16 @@ namespace Parsek
                 entry.latBefore, entry.lonBefore, entry.altBefore);
             Vector3d posAfter = entry.bodyAfter.GetWorldSurfacePosition(
                 entry.latAfter, entry.lonAfter, entry.altAfter);
-            return entry.coastArc
+            Vector3d position = entry.coastArc
                 && CoastArc.TryEvaluate(posBefore, posAfter, entry.pointDeltaTimeSeconds, entry.t,
                     ParsekFlight.ReadCoastArcBody(entry.bodyBefore), out Vector3d arcPosition)
                 ? arcPosition
                 : Vector3d.Lerp(posBefore, posAfter, entry.t);
+            return entry.pairTurn.Tilts
+                && GhostPlaybackLogic.TryResolveTailPlanetTurn(
+                    entry.bodyBefore, entry.pairTurn, out GhostPlaybackLogic.TailPlanetTurn turn)
+                ? turn.Apply(entry.bodyBefore.position, position)
+                : position;
         }
 
         internal static double ComputePointHermiteMaxDeviationMeters(Vector3d posBefore, Vector3d posAfter)
@@ -569,14 +580,12 @@ namespace Parsek
 
             // M4b body-fixed derotation and the loop turn-back (identity at shift 0): see
             // InterpolateAndPosition.
-            double shift = ResolveBodyFixedShiftSeconds(body);
-            double lonShifted = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(
-                point.longitude, shift, body);
-            Vector3d worldPos = body.GetWorldSurfacePosition(
-                point.latitude, lonShifted, effectiveAltitude);
+            BodyFixedTurn turn = ResolveBodyFixedShiftSeconds(body);
+            double latTurned = point.latitude, lonTurned = point.longitude;
+            turn.TurnPlace(ref latTurned, ref lonTurned, body);
+            Vector3d worldPos = body.GetWorldSurfacePosition(latTurned, lonTurned, effectiveAltitude);
 
-            Quaternion sanitized = TrajectoryMath.FrameTransform.ShiftSurfaceRelativeRotation(
-                TrajectoryMath.SanitizeQuaternion(point.rotation), shift, body);
+            Quaternion sanitized = turn.TurnAttitude(TrajectoryMath.SanitizeQuaternion(point.rotation), body);
 
             ghost.transform.position = worldPos;
             NoteGhostPositioned(ghost);
@@ -607,7 +616,7 @@ namespace Parsek
                 mode = ParsekFlight.GhostPosMode.SinglePoint,
                 recordingId = recordingId,
                 bodyBefore = body,
-                latBefore = point.latitude, lonBefore = lonShifted, altBefore = effectiveAltitude,
+                latBefore = latTurned, lonBefore = lonTurned, altBefore = effectiveAltitude,
                 pointUT = point.ut,
                 interpolatedRot = sanitized,
                 hasRecordedGroundClearance = ParsekFlight.IsFiniteRecordedGroundClearance(

@@ -30,7 +30,7 @@ namespace Parsek
         /// (<see cref="LoopTurnBack.BodyFixedShiftFor"/> over the fields the engine stamps).
         /// The knob shift for a null state's 0. Pure.
         /// </summary>
-        internal static double ResolveStateBodyFixedShiftSeconds(GhostPlaybackState state, string bodyName)
+        internal static BodyFixedTurn ResolveStateBodyFixedShiftSeconds(GhostPlaybackState state, string bodyName)
         {
             if (state == null)
                 return 0.0;
@@ -58,8 +58,7 @@ namespace Parsek
                 StartStation = state.startStationPhase,
                 CoastLeadSeconds = state.coastLeadSeconds,
                 TurnedConicBody = TurnedConicBodyOf(state),
-                LaunchTurn = state.launchCut?.TurnAt(drawnUT),
-            };
+            }.WithLaunchTurn(state.launchCut, drawnUT);
         }
 
         /// <summary>
@@ -94,8 +93,7 @@ namespace Parsek
                     StartStation = state.startStationPhase,
                     CoastLeadSeconds = state.coastLeadSeconds,
                     TurnedConicBody = TurnedConicBodyOf(state),
-                    LaunchTurn = state.launchCut?.TurnAt(state.loopTurnBackLiveUT - state.loopReplayOffsetSeconds),
-                };
+                }.WithLaunchTurn(state.launchCut, state.loopTurnBackLiveUT - state.loopReplayOffsetSeconds);
         }
 
         /// <summary>
@@ -474,7 +472,7 @@ namespace Parsek
                     clockIndex, liveUT, sampleUT, units);
                 if (units != null && units.TryGetUnitForMember(clockIndex, out LoopUnit unit)
                     && unit.LaunchCutVariesByCycle)
-                    turnBack.LaunchTurn = unit.LaunchCutAt(liveUT)?.TurnAt(sampleUT);
+                    turnBack = turnBack.WithLaunchTurn(unit.LaunchCutAt(liveUT), sampleUT);
             }
             return turnBack;
         }

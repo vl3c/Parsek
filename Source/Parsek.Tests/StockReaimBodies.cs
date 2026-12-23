@@ -37,6 +37,7 @@ namespace Parsek.Tests
                 CelestialBody b = Alive(TestBodyRegistry.CreateBody(name, facts.Radius(name), p.Mu));
                 b.sphereOfInfluence = p.Soi;
                 b.rotationPeriod = facts.RotationPeriod(name);
+                b.initialRotation = InitialRotationDeg(name);
                 OrbitSegment e = p.Elements;
                 var driver = Alive((OrbitDriver)FormatterServices.GetUninitializedObject(typeof(OrbitDriver)));
                 driver.orbit = new Orbit(e.inclination, e.eccentricity, e.semiMajorAxis, e.longitudeOfAscendingNode,
@@ -50,6 +51,7 @@ namespace Parsek.Tests
                 CelestialBody b = Alive(TestBodyRegistry.CreateBody(name, m.Radius, m.GravParameter));
                 b.sphereOfInfluence = m.SoiRadius;
                 b.rotationPeriod = facts.RotationPeriod(name);
+                b.initialRotation = InitialRotationDeg(name);
                 var driver = Alive((OrbitDriver)FormatterServices.GetUninitializedObject(typeof(OrbitDriver)));
                 driver.orbit = new Orbit(m.Inc, m.Ecc, m.Sma, m.Lan, m.ArgPe, m.MeanAnomalyAtEpoch, 0.0, bodies["Kerbin"]);
                 b.orbitDriver = driver;
@@ -57,6 +59,9 @@ namespace Parsek.Tests
             }
             ReaimPlaybackResolver.BodyLookupForTesting = n => n != null && bodies.TryGetValue(n, out CelestialBody b) ? b : null;
         }
+
+        /// <summary>Stock's rotation angle at UT 0, which places a body's ground under the stars.</summary>
+        internal static double InitialRotationDeg(string name) => name == "Mun" || name == "Minmus" ? 230.0 : 90.0;
 
         internal CelestialBody this[string name] => bodies[name];
 

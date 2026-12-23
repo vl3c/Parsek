@@ -6,13 +6,13 @@ namespace Parsek.Reaim
 {
     // The live half of a moon launch's turned windows (MoonLaunchTurns): which departure turn a window
     // asks for when its ship leaves the planet at a given instant, from the same window build that later
-    // draws it, and whether the moon itself goes round the way a turn about the planet's pole moves it.
+    // draws it, and what the moon itself goes round: the planet's pole, or a tilted orbit's own normal.
     internal sealed partial class ReaimPlaybackResolver
     {
         internal const string MoonTurnNoBodies = "bodies-not-loaded";
-        /// <summary>The moon's orbit is tilted or not round: a turn about the planet's pole leaves the
-        /// recorded climb beside the moon.</summary>
-        internal const string MoonTurnTiltedOrbit = "moon-orbit-tilted";
+        /// <summary>The moon's orbit is not round: no turn carries it along, so the recorded climb would
+        /// stand beside the moon.</summary>
+        internal const string MoonTurnOrbitNotRound = "moon-orbit-not-round";
         internal const string MoonTurnNoWindow = "window-not-re-aimed";
 
         // Answers by (member, digest of the unturned unit, departure UT): the flight, the map and the
@@ -37,6 +37,11 @@ namespace Parsek.Reaim
             ReaimWindowPlanner.ReaimWindowSchedule trial = schedule;
             trial.MoonLaunch = null;
             trial.FirstDepartureUT = departureUT;
+            // The unturned launches are whole moon orbits from the recorded one, so this is where the moon
+            // stands past its recorded place.
+            if (plan.MoonTurnAxis != null && schedule.MoonLaunch != null)
+                plan.MoonStandsDegrees = 360.0
+                    * ((departureUT - schedule.FirstDepartureUT) / schedule.MoonLaunch.MoonPeriodSeconds % 1.0);
             var answer = new MoonTurnAnswer();
             try
             {
@@ -62,36 +67,51 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
-        /// Null when a turn about the planet's pole carries the moon <paramref name="moonName"/> along its
-        /// own orbit: from where it is at <paramref name="exitUT"/>, twelve steps of its orbit
-        /// <paramref name="periodSeconds"/> all land within a thousandth of its SOI. Else the reason, with
-        /// the worst miss. Never throws.
+        /// Null when a turn carries the moon <paramref name="moonName"/> along its own orbit: from where it is
+        /// at <paramref name="exitUT"/>, twelve steps of its orbit <paramref name="periodSeconds"/> all land
+        /// within a thousandth of its SOI. The planet's pole is asked first and leaves <paramref name="axis"/>
+        /// null; a moon it misses is asked for its orbit's own normal, handed back in
+        /// <paramref name="axis"/>. Else the reason, with the worst miss. Never throws.
         /// </summary>
         internal static string MoonTurnMissesTheMoon(
-            string moonName, double exitUT, double periodSeconds, out string detail)
+            string moonName, string planetName, double exitUT, double periodSeconds,
+            out LaunchTurnAxis axis, out string detail)
         {
+            axis = null;
             detail = null;
             try
             {
-                CelestialBody moon = FindBody(moonName);
-                if (moon == null || moon.orbit == null)
+                CelestialBody moon = FindBody(moonName), planet = FindBody(planetName);
+                if (moon == null || moon.orbit == null || planet == null)
                 {
                     detail = moonName;
                     return MoonTurnNoBodies;
                 }
                 Vector3d at = moon.orbit.getRelativePositionAtUT(exitUT);
-                double worst = 0.0;
-                for (int step = 1; step <= 12; step++)
+                double Miss(Vector3d about)
                 {
-                    double turn = step * Math.PI / 6.0, c = Math.Cos(turn), s = Math.Sin(turn);
-                    var turned = new Vector3d(at.x * c - at.y * s, at.x * s + at.y * c, at.z);
-                    Vector3d there = moon.orbit.getRelativePositionAtUT(exitUT + step / 12.0 * periodSeconds);
-                    worst = Math.Max(worst, (turned - there).magnitude);
+                    double worst = 0.0;
+                    for (int step = 1; step <= 12; step++)
+                    {
+                        Vector3d there = moon.orbit.getRelativePositionAtUT(exitUT + step / 12.0 * periodSeconds);
+                        worst = Math.Max(worst,
+                            (TrajectoryMath.AxisTurn.About(about, step * 30.0).Rotate(at) - there).magnitude);
+                    }
+                    return worst;
                 }
-                if (OrbitArrivalTurn.EndpointWithinTolerance(worst, moon.sphereOfInfluence))
+                if (OrbitArrivalTurn.EndpointWithinTolerance(Miss(new Vector3d(0.0, 0.0, 1.0)), moon.sphereOfInfluence))
                     return null;
-                detail = "miss=" + (worst / 1000.0).ToString("F1", CultureInfo.InvariantCulture) + "km";
-                return MoonTurnTiltedOrbit;
+                // In the frame the positions are read in, which only this check uses.
+                double miss = Miss(Vector3d.Cross(at, moon.orbit.getRelativePositionAtUT(exitUT + 0.25 * periodSeconds)).normalized);
+                if (OrbitArrivalTurn.EndpointWithinTolerance(miss, moon.sphereOfInfluence))
+                {
+                    axis = new LaunchTurnAxis(
+                        TrajectoryMath.AxisTurn.OrbitNormal(moon.orbit.inclination, moon.orbit.LAN),
+                        planet.initialRotation, moon.initialRotation);
+                    return null;
+                }
+                detail = "miss=" + (miss / 1000.0).ToString("F1", CultureInfo.InvariantCulture) + "km";
+                return MoonTurnOrbitNotRound;
             }
             catch (Exception ex)
             {
