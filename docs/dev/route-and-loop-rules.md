@@ -14,8 +14,10 @@ How to read it:
   recorded mission, with waiting added or trimmed at certain points. Looped missions use it.
   **Optimized**: paths made for the resources delivered and a steady cadence, less for showing the exact
   flown path. Supply routes use it. Both are built, separately but coordinated: "we can choose between
-  them later (maybe we want the mission loop for a certain route instead of the ideal one)". How that
-  choice is made in the game is not decided. The simulator shows **Optimized** and **Today's game**.
+  them later (maybe we want the mission loop for a certain route instead of the ideal one)". Every route
+  gets a drop-down with the two, **Optimized** and **As flown**, and "leave it up to the player to choose;
+  each will have their own separate cadence probably" (12-23 19:49). Planned, not built; a new
+  route starts on **Optimized** (12-23 19:51). The simulator shows **Optimized** and **Today's game**.
 
 ## Rules for every situation
 
@@ -24,6 +26,7 @@ How to read it:
 | **Decided** | Keep the shape that was flown, however odd. Only shift or turn it so that it fits (12-23 19:11). A loop pays no fuel. | May get a cleaner path than the one flown, "with that limited freedom of max 2%". Launches, docks and landings stay exact (12-23 19:12). |
 | **Decided** | A loop switched on just after its launch time shows nothing until the next launch (12-23 12:07). | One ship at a time per route (12-23 13:50). A trip longer than the time between two windows launches at every window (12-20, not built). |
 | **Decided** | Long waits are cut: "One lap, for every kind of wait" (12-23 19:16). See `long-wait`. | A stop is cut to the minimum, 10 seconds (12-23 16:28). Every trip goes forward, there is no return leg (12-23 16:29). |
+| **Decided** | | The 2% is "for certain segments like transfers between same-body stations". The new path between two planets is "a special rule", which "can use more or less fuel than what the flown mission did": the two are separate (12-23 19:51). |
 | **Open** | | What the 2% is measured on. Today it is 2% of the speed of Station A's orbit, per trip. |
 
 One launch planner serves both (12-23 19:09). Recordings themselves are never changed.
@@ -88,7 +91,7 @@ One launch planner serves both (12-23 19:09). Recordings themselves are never ch
 | | As flown (loops) | Optimized (routes) |
 |---|---|---|
 | **Today** | A new path for every transfer window. The ship leaves up to 6 hours early and waits at the edge of the launch planet's space, then waits at the target's edge for the landing place, the station or the moon. | Same path, but the windows are rounded to whole Kerbin days, so they drift. |
-| **Decided** | Leaves with no jump, up to 6 hours early, and waits at the edge (12-22 18:03). A flight to a tilted planet may bend slightly on the way (12-22 18:04). New loops keep to the best windows, loops from before 1.0.6 keep their clock (12-23 12:09). | The 2% rule holds here too (12-23 14:00). |
+| **Decided** | Leaves with no jump, up to 6 hours early, and waits at the edge (12-22 18:03). A flight to a tilted planet may bend slightly on the way (12-22 18:04). New loops keep to the best windows, loops from before 1.0.6 keep their clock (12-23 12:09). | The new path is not held to 2% (12-23 19:51). The circling at either end is (12-23 14:00). |
 | **Open** | A new path changes the shape that was flown. Is that still right for loops? | Exact windows for new routes, as loops have. |
 
 ## 9. `station-to-planet`: from a station to another planet
@@ -96,8 +99,8 @@ One launch planner serves both (12-23 19:09). Recordings themselves are never ch
 | | As flown (loops) | Optimized (routes) |
 |---|---|---|
 | **Today** | The path is aimed at the planet. Station A is not timed. | Same. |
-| **Decided** | | The 2% rule holds here too (12-23 14:00). |
-| **Open** | Time Station A? | Leave the real A up to one lap early and wait at the edge (no extra fuel), or circle beside A (up to 2%). The simulator shows only the second. |
+| **Decided** | | The new path is not held to 2% (12-23 19:51). The circling at either end is (12-23 14:00). |
+| **Open** | Time Station A? | Leave the real A up to one lap early and wait at the edge (no extra fuel), or circle beside A (up to 2%). The simulator shows both (examples 17, 18, 33 and 34). |
 
 ## 10. `moon-to-planet`: from a moon to another planet
 

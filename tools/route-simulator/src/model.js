@@ -406,21 +406,26 @@ function crossGen(c, due, ph, x) {
     let G = [];
     const done = (g, e, q) => {
       const N = { w: 0, n: 0, Tp: 0 },
-        a = x.TA ? fit(x.TA, c.la[0], c.la[1], g - x.up - x.s0) : N,
+        // x.edge: no laps beside A; the ship leaves at A's last pass before the window and waits at the edge of the planet's space
+        a = !x.TA
+          ? N
+          : x.edge
+            ? { ...N, w: mod(g - x.up - x.s0, x.TA) }
+            : fit(x.TA, c.la[0], c.la[1], g - x.up - x.s0),
         L = g - x.up - a.w;
       if (L < due - 1) return null;
       const b = x.TB ? fit(x.TB, c.lb[0], c.lb[1], x.e0 - x.dn - e) : N;
-      return { L, G: g, E: e, dock: e + b.w + x.dn, n: a.n, Tp: a.Tp, nb: b.n, Tb: b.Tp, x: q, ok: true };
+      return { L, G: g, E: e, dock: e + b.w + x.dn, n: a.n, Tp: a.Tp, nb: b.n, Tb: b.Tp, x: q, edge: !!x.edge, ok: true };
     };
     if (!c.M1 && !c.M2) {
       const r = done(W, W + c.tau, 0);
       if (r) return r;
       continue;
     }
-    let b = null;
     const w = c.syn * 0.2,
       Gs = [],
       Es = [],
+      all = [],
       N = 24;
     if (c.M1) {
       const s = Math.max(c.M1, (2 * w) / N);
@@ -439,9 +444,7 @@ function crossGen(c, due, ph, x) {
     }
     const add = (g, e, x) => {
       x = Math.round(x * 100) / 100;
-      if (!(x <= c.max)) return;
-      const r = done(g, e, x);
-      if (r && (!b || r.dock < b.dock - 1)) b = r;
+      if (x < 1e6) all.push([x, e, g]);
     };
     if (c.M1 && c.M2) {
       for (const g of new Set(Gs)) for (const e of Es) add(g, e, trip(c, g, e));
@@ -455,7 +458,10 @@ function crossGen(c, due, ph, x) {
         const [g, x] = best((g) => (e > g + 0.3 * c.tau ? trip(c, g, e) : 1e9), e - c.tau, 0.2 * c.tau);
         add(g, e, x);
       }
-    if (b) return b;
+    // the cheapest path of this window that has the moons in place: a new path to another planet is outside the 2% limit
+    const q = all.sort((a, b) => a[0] - b[0] || a[1] - b[1])[0],
+      r = q && done(q[2], q[1], q[0]);
+    if (r) return r;
   }
   return null;
 }
