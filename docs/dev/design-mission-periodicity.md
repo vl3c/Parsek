@@ -1170,7 +1170,9 @@ Each INCLUDED segment contributes only the phase constraint its own frame impose
      solve then spaces the loops so both moons are back in place: Laythe:Vall is a 1:2
      resonance and locks every Vall period; Mun:Minmus is incommensurate and goes
      through the joint best-fit / zero-drift schedule. A moon launch that leaves the
-     planet's SOI (Laythe -> Jool -> Sun) keeps the cross-parent path unchanged. No new
+     planet's SOI (Laythe -> Jool -> Sun) keeps the cross-parent path unchanged here;
+     re-aim takes one that goes on to another planet and launches it at whole moon orbits
+     (todo REAIM-MOON-LAUNCH, `plans/plan-reaim-moon-launch.md`). No new
      paths are drawn: the hop replays exactly as recorded, only the loop spacing changes
      (owner pick 2026-11-07, todo MOON-TO-MOON-LOOP-NOT-RETIMED).
    The **launch body** is the body of the earliest INCLUDED segment: the earliest
