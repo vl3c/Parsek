@@ -671,6 +671,60 @@ namespace Parsek.Tests
             Assert.Equal(At(20, 3), SessionAt(At(20, 3)).ExportedRealTime);
         }
 
+        // --- what the flights left standing ---
+
+        private string Stands()
+        {
+            Standing s = Newest();
+            return string.Join(" ", s.Leftovers.Select(l => l.RecordingId + ":" + l.TypeName + "-" + l.UntilUT)
+                .Concat(s.Flags.Select(f => f.RecordingId + ":" + f.SiteName + "-" + f.PickupUT)));
+        }
+
+        private static StandingFlag Flag(string flight, double? pickUp = null)
+        {
+            return new StandingFlag { RecordingId = flight, SiteName = "Site", PlacedBy = "Bill Kerman", Plaque = "a\nb", FlagUrl = "x", BodyName = "Mun",
+                Rotation = new double[] { 0, 0, 0, 1 }, UT = 50, PickupUT = pickUp };
+        }
+
+        [Fact]
+        public void WhatAFlightLeft_IsShared_AndThatItWentIsAChangeOfItsOwn()
+        {
+            source.Leftovers.Add(new StandingLeftover { RecordingId = "a", FromUT = 100, TypeName = "Station" });
+            source.Flags.Add(Flag("a"));
+            SessionAt(At(18, 0));
+            Assert.Equal("a:Station- a:Site-", Stands());
+            Assert.Contains(logLines, l => l.Contains(" leftovers=1 flags=1"));
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+
+            source.Flights.Add(b);
+            source.Held["t2"] = "files-dirty";
+            SessionAt(At(19, 58));
+            source.Held.Clear();
+            source.Leftovers[0] = new StandingLeftover { RecordingId = "a", FromUT = 100, UntilUT = 200, TypeName = "Station" };
+            Assert.Equal(At(20, 3), SessionAt(At(20, 3)).ExportedRealTime);
+            Assert.Equal("a:Station-200 a:Site-", Stands());
+            source.Flags[0] = Flag("a", 210);
+            Assert.Equal(At(20, 5), SessionAt(At(20, 5)).ExportedRealTime);
+            Assert.Equal("a:Station-200 a:Site-210", Stands());
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+        }
+
+        [Fact]
+        public void WhatAFlightLeft_IsAsOldAsTheFlight()
+        {
+            SessionAt(At(19, 0));
+            source.Flights.Add(b);
+            source.Held["t2"] = "files-dirty";
+            source.Leftovers.Add(new StandingLeftover { RecordingId = "b", FromUT = 100, TypeName = "Lander" });
+            source.Flags.Add(Flag("b"));
+            SessionAt(At(19, 58));
+            source.Held.Clear();
+            Assert.Equal(At(19, 58), SessionAt(At(20, 3)).ExportedRealTime);
+            Assert.Equal("b:Lander- b:Site-", Stands());
+        }
+
         [Fact]
         public void TheBoard_HasThePlayersOwnDates()
         {

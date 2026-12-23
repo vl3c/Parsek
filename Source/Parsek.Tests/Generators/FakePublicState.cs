@@ -42,6 +42,9 @@ namespace Parsek.Tests.Generators
         private readonly HashSet<string> refused = new HashSet<string>();
         internal readonly List<Flight> Flights;
         internal readonly List<PublicMilestone> Milestones = new List<PublicMilestone>();
+        /// <summary>Of any flight; a mission that waits takes its own away, as the real one does.</summary>
+        internal readonly List<StandingLeftover> Leftovers = new List<StandingLeftover>();
+        internal readonly List<StandingFlag> Flags = new List<StandingFlag>();
         internal string NotReady;
         /// <summary>Why a mission cannot be shared now, by its id.</summary>
         internal readonly Dictionary<string, string> Held = new Dictionary<string, string>();
@@ -85,7 +88,8 @@ namespace Parsek.Tests.Generators
                 trees.Add(new PublicTree(mission.Key, "Trip " + mission.Key, Encoding.ASCII.GetBytes(text.ToString())));
                 recs.AddRange(rows);
             }
-            return new PublicStateResult { Shared = new PublicState(recs, trees, held, Milestones.ToList()) };
+            return new PublicStateResult { Shared = new PublicState(recs, trees, held, Milestones.ToList(),
+                Leftovers.Where(l => recs.Any(r => r.Id == l.RecordingId)).ToList(), Flags.Where(f => recs.Any(r => r.Id == f.RecordingId)).ToList()) };
         }
 
         private string NameOf(Flight f, string kind, out string proof)

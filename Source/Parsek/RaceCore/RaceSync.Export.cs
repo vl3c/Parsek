@@ -119,11 +119,12 @@ namespace Parsek
                 inputs.Memory.FirstSeenUtc.Remove(change);
             result.Outcome = SyncOutcome.Exported;
             ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture,
-                "exported seq={0} flights={1} trees={2} bytes={3} digest={4} stamp={5} note={6} milestones={7} withoutFlight={8} leftOut={9} mods={10}",
+                "exported seq={0} flights={1} trees={2} bytes={3} digest={4} stamp={5} note={6} milestones={7} withoutFlight={8} leftOut={9} mods={10} leftovers={11} flags={12}",
                 next.Seq, next.Recordings.Count, next.Trees.Count, bytes.Length, result.Digest,
                 RaceTimestamp.Format(next.ExportedRealTime), next.ShareNote ?? "none",
                 next.Milestones.Count, milestones.WithoutFlight, milestones.LeftOut,
-                next.Game.Mods != null ? next.Game.Mods.nodes.Count : 0));
+                next.Game.Mods != null ? next.Game.Mods.nodes.Count : 0,
+                next.Leftovers.Count, next.Flags.Count));
             return null;
         }
 
@@ -191,6 +192,8 @@ namespace Parsek
                 s.Trees.Add(new StandingTree { Id = tree.Id, Hash = tree.Name64, Proof = tree.Proof });
                 s.MissionNames[tree.Id] = tree.Name;
             }
+            s.Leftovers.AddRange(state.Leftovers);
+            s.Flags.AddRange(state.Flags);
             return s;
         }
 
@@ -240,7 +243,7 @@ namespace Parsek
             foreach (PublicTree tree in state.Trees)
                 other |= latest != null && !changedTrees.Contains(tree.Id)
                     && (NameOf(latest.MissionNames, tree.Id) != tree.Name || !latest.Trees.Exists(t => t.Proof == tree.Proof));
-            if (other || (latest != null && !SameMilestones(state, milestones, latest, changedTrees)))
+            if (other || (latest != null && !(SameMilestones(state, milestones, latest, changedTrees) && SameStands(state, latest, changedTrees))))
                 changes.Add("other");
 
             var seen = new Dictionary<string, DateTime>(StringComparer.Ordinal);
@@ -268,13 +271,8 @@ namespace Parsek
         /// </summary>
         private static bool SameMilestones(PublicState state, MilestoneTable milestones, Standing latest, HashSet<string> changedTrees)
         {
-            var treeOf = new Dictionary<string, string>(StringComparer.Ordinal);
-            latest.Recordings.ForEach(r => treeOf[r.Id] = r.TreeId);
-            foreach (PublicRecording rec in state.Recordings)
-                treeOf[rec.Id] = rec.TreeId;
-            var apart = new HashSet<string>(changedTrees, StringComparer.Ordinal);
-            foreach (PublicTreeNotReady held in state.NotReadyTrees)
-                apart.Add(held.TreeId);
+            Dictionary<string, string> treeOf;
+            HashSet<string> apart = TreesApart(state, latest, changedTrees, out treeOf);
             var differ = new HashSet<string>(StringComparer.Ordinal);
             foreach (List<StandingMilestone> rows in new[] { milestones.Rows, latest.Milestones })
             {
@@ -288,6 +286,32 @@ namespace Parsek
                 differ.SymmetricExceptWith(some);
             }
             return differ.Count == 0;
+        }
+
+        /// <summary>The same for what the flights left standing: one of an unchanged flight can go or be taken.</summary>
+        private static bool SameStands(PublicState state, Standing latest, HashSet<string> changedTrees)
+        {
+            Dictionary<string, string> treeOf;
+            HashSet<string> apart = TreesApart(state, latest, changedTrees, out treeOf);
+            Func<string, bool> counts = id => !treeOf.TryGetValue(id, out string tree) || !apart.Contains(tree);
+            Func<IEnumerable<StandingLeftover>, IEnumerable<StandingFlag>, string> text = (leftovers, flags) =>
+                StandingCodec.StandsText(leftovers.Where(l => counts(l.RecordingId)), flags.Where(f => counts(f.RecordingId)));
+            return text(state.Leftovers, state.Flags) == text(latest.Leftovers, latest.Flags);
+        }
+
+        /// <summary>The missions whose rows are not compared: those that changed and those that wait.</summary>
+        private static HashSet<string> TreesApart(PublicState state, Standing latest, HashSet<string> changedTrees,
+            out Dictionary<string, string> treeOf)
+        {
+            treeOf = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (StandingRecording rec in latest.Recordings)
+                treeOf[rec.Id] = rec.TreeId;
+            foreach (PublicRecording rec in state.Recordings)
+                treeOf[rec.Id] = rec.TreeId;
+            var apart = new HashSet<string>(changedTrees, StringComparer.Ordinal);
+            foreach (PublicTreeNotReady held in state.NotReadyTrees)
+                apart.Add(held.TreeId);
+            return apart;
         }
 
         private static bool SameLook(StandingLook a, StandingLook b)

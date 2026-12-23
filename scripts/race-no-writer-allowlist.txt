@@ -120,3 +120,5 @@ allow Source/Parsek/RaceWorld/RaceLooks.cs .suit the suit of the player's OWN ke
 allow Source/Parsek/RaceExport/RaceExportSource.cs MissionStore reads a mission's name to share it; writes nothing
 allow Source/Parsek/RaceExport/RaceExportSource.cs InertRecordingTrees reads which missions this build could not read at load, to say they are not shared; writes nothing
 allow Source/Parsek/RaceExport/RacePublicNames.cs CrewReservationManager reads the stand-ins and the crew in a snapshot, whose names are never shared (R3E-02)
+allow Source/Parsek/RaceExport/RaceExportSource.Leftovers.cs VesselNameStore reads the vessel type the player chose, to share it; writes nothing
+allow Source/Parsek/RaceExport/RaceExportSource.Flags.cs RemovedReplayFlags reads which flags were taken away, to say until when they stood; writes nothing

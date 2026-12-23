@@ -104,7 +104,8 @@ namespace Parsek
             string pending = EffectiveState.TreeAwaitingMerge();
             if (pending != null && !trees.Exists(t => t.Id == pending) && !notReady.Exists(t => t.TreeId == pending))
                 notReady.Add(new PublicTreeNotReady { TreeId = pending, Reason = ReasonNotMerged });
-            return new PublicStateResult { Shared = new PublicState(recordings, trees, notReady, Milestones()) };
+            return new PublicStateResult { Shared = new PublicState(recordings, trees, notReady, Milestones(),
+                Leftovers(recordings), Flags(visible, recordings, pending != null)) };
         }
 
         public Func<bool> Derive(PublicState state, Func<PublicFile, string> keep)

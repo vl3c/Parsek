@@ -98,6 +98,16 @@ STANDING
 			since = 1
 		}
 	}
+	LEFTOVERS
+	{
+		L
+		{
+			recordingId = cora-orbit
+			fromUT = 26000
+			untilUT = 
+			vtype = Probe
+		}
+	}
 	NAMES
 	{
 		VESSEL
@@ -137,4 +147,4 @@ STANDING
 		}
 	}
 }
-// parsek-proof 2225 eee3259acdd9fa9c80eddb1ea83f9967d6d97976c00b3590b5fe42ce341b5285
+// parsek-proof 2331 8d5a11d1ac4377961abf83e5934831e4255bdb688b663413eca31db6cfe5dd36

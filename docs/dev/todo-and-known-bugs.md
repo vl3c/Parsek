@@ -2724,6 +2724,29 @@ milestones completed from the debug menu (with R3E-09).
 Gates: `FlightToolsTests`, `RaceExportSourceTests`, `RaceSyncExportTests`, `TestCommandBoardReadbackTests`,
 `TooltipEchoBudgetTests`, harness `ListHandlesSourceSyncTests`.
 
+## MP-STAND-WINDOWS: what a player shares says which vessels and flags each flight left and until when [BUILT 2026-12-23, branch `mp/r3e-14-leftovers`; multiplayer R3E-14, design 6.1, 7.7; no player-visible change until rivals' leftovers are shown (R3W-11, R3W-23)]
+
+What: a standing holds one row per vessel a shared flight left in the world (`LEFTOVERS { L { recordingId
+fromUT untilUT vtype } }`) and one per flag planted in one (`FLAGS { F { ... ut pickupUT } }`).
+`StandWindowQuery` tells the vessels; `[RaceSync] exported ... leftovers=N flags=N` counts both.
+
+The player's rules it builds:
+
+- A lander, station, rover, base or probe that a flight ended with stands until it is flown again, another
+  flight docks to it, boards or grabs it, or it is recovered, deleted or lost. Debris, kerbals and parts
+  placed on the ground are not told.
+- The dates are those of the whole timeline, so a rewind changes none of them: only a flight taken back does.
+- A flag stands until a kerbal picks it up, or it is recovered or deleted in the Tracking Station, or it is
+  knocked over in a flight that is shared. Its texts are shared as typed.
+- A mission that cannot be shared right now keeps its vessels and flags as they were last shared, and a
+  vessel or flag that was shared as gone does not come back meanwhile.
+
+Known limit: a vessel that ends while no flight is recorded and that Parsek only finds missing later has
+the date it was found missing (`VesselEnded`, R3E-13).
+
+Gates: `StandWindowQueryTests`, `RaceExportStandsTests`, `RaceSyncExportTests`, `StandingCodecTests`,
+`StandingCodecRoundTripTests`, `StandingDigestTests`.
+
 ## MP-MILESTONE-DATES: what a player shares says when each milestone was reached [BUILT 2026-12-23, branch `mp/r3e-11-milestones`; multiplayer R3E-11, design 6.1, 7.8, 7.11; the Space Race window shows the player's own dates by it]
 
 What: a standing holds one row per date a once-ever stock milestone was reached at

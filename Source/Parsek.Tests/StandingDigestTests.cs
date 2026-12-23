@@ -98,6 +98,24 @@ namespace Parsek.Tests
             s.Milestones.Add(landing);
             string landed = StandingCodec.Digest(s);
             Assert.Equal(4, new[] { digest, marked, withTool, landed }.Distinct().Count());
+            var station = new StandingLeftover { RecordingId = "a", FromUT = 10, TypeName = "Station" };
+            var texts = new List<string> { landed };
+            Action<Action> with = change =>
+            {
+                change();
+                texts.Add(StandingCodec.Digest(s));
+            };
+            with(() => s.Leftovers.Add(station));
+            station.UntilUT = 20;
+            with(() => s.Leftovers[0] = station);
+            station.TypeName = null;
+            with(() => s.Leftovers[0] = station);
+            var flag = new StandingFlag { RecordingId = "a", SiteName = "Site", PlacedBy = "", Plaque = "", FlagUrl = "", BodyName = "Mun", Rotation = new double[4], UT = 5 };
+            with(() => s.Flags.Add(flag));
+            flag.PickupUT = 6;
+            with(() => s.Flags[0] = flag);
+            Assert.Equal(texts.Count, texts.Distinct().Count());
+            landed = texts.Last();
             // Since when a date is shared follows from the standings before, not from the state.
             landing.Since = 9;
             s.Milestones[0] = landing;
@@ -120,12 +138,15 @@ namespace Parsek.Tests
         {
             Func<Type, string> fields = type => string.Join(" ", type
                 .GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic).Select(f => f.Name));
-            Assert.Equal("Recordings Trees NotReadyTrees Milestones FrontierUT", fields(typeof(PublicState)));
+            Assert.Equal("Recordings Trees NotReadyTrees Milestones Leftovers Flags FrontierUT", fields(typeof(PublicState)));
             Assert.Equal("Id TreeId StartUT EndUT VesselName ParentAnchored PrecHash PrecName GhostHash GhostFromVessel GhostName Format Generation Tools", fields(typeof(PublicRecording)));
             Assert.Equal("MilestoneId UT RecordingId NeverShown", fields(typeof(PublicMilestone)));
             Assert.Equal("Id Name Bytes Name64 Proof", fields(typeof(PublicTree)));
             Assert.Equal("TreeId Reason Recordings", fields(typeof(PublicTreeNotReady)));
             Assert.Equal("DisplayName Look SiteSlot", fields(typeof(StandingLook)));
+            Assert.Equal("RecordingId FromUT UntilUT TypeName", fields(typeof(StandingLeftover)));
+            // The one place where a kerbal's name is shared (design 4.3): the player put it on the flag.
+            Assert.Equal("RecordingId SiteName PlacedBy Plaque FlagUrl BodyName Latitude Longitude Altitude Rotation UT PickupUT", fields(typeof(StandingFlag)));
         }
     }
 }
