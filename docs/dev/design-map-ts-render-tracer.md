@@ -1,28 +1,13 @@
 # Design: Map / Tracking-Station Render Tracer (`MapRenderTrace`)
 
-> **SUPERSEDED (2026-06-25) by [`design-map-ts-render-architecture.md`](design-map-ts-render-architecture.md).**
-> The tracer design is folded into §14 of the unified architecture doc (the single current design for
-> the trajectory/phase model + map/TS render). Kept here for history; the `MapRenderTrace` /
-> `MapRenderProbe` implementation it describes is unchanged. Read the architecture doc for current intent.
+> **Design body replaced (2026-06-25) by section 14 of
+> [`design-map-ts-render-architecture.md`](design-map-ts-render-architecture.md). Appendix A of this doc
+> is CURRENT:** it is the authority for `MapRenderTrace.cs`, `MapRenderProbe.cs` and the stamp sites. The
+> body between here and Appendix A is history, except the Tier C section, which the architecture doc
+> still cites.
 
-*Status: design note (revised after a clean-context Opus review, verdict NEEDS
-REWORK on the first draft; this revision addresses every finding). Proposes a gated
-observability system for how Parsek renders ghosts in MAP VIEW and the TRACKING
-STATION, mirroring the flight-scene mesh tracer (`GhostRenderTrace`). Read-only
-instrumentation: it never mutates renderer, orbit, line, icon, or marker state. Off by
-default behind a new `mapRenderTracing` setting wired like `ghostRenderTracing`. It
-consolidates the six-plus ad-hoc diagnostic tags scattered across the map render path,
-folds in the prototype `GhostRenderStateProbe`, and (in an optional second cut) adds
-end-of-frame reconciliation of "what Parsek decided" against "what KSP actually
-rendered".*
-
-*Base branch for this doc: `fix-ghost-map-icon-frozen-arc` (it carries
-`GhostRenderStateProbe` and the inline icon-truth diagnostics this design absorbs).
-Implementation should branch from `origin/main` so it can also absorb the
-`add-map-ts-draw-logging` / `map-ts-draw-logging` worktrees (see Coordination).*
-
-Related: `docs/dev/observability-audit-2026-04-26.md`,
-`docs/dev/plan-observability-logging-visibility.md`,
+Related: `docs/dev/done/observability-audit-2026-04-26.md`,
+`docs/dev/done/plans/plan-observability-logging-visibility.md`,
 `Source/Parsek/Ghost/GhostRenderTrace.cs` (the model), `Source/Parsek/Recording/TraceSeparation.cs`
 (pre-event window prior art).
 

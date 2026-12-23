@@ -1,6 +1,7 @@
 # Plan: the 1.0.6 supply route work, split into features and tasks
 
-Rev 2, 2026-12-19, on main 59c45e928 (rev 1 had a Fable review the same day, SOUND WITH CHANGES;
+Rev 3, 2026-12-20 (the states in the task tables are kept up to date, last 2026-12-22). Rev 2,
+2026-12-19, on main 59c45e928 (rev 1 had a Fable review the same day, SOUND WITH CHANGES;
 rev 2 takes in every change it asked for, listed in section 10). Section 3 (F2) and the
 owner questions of section 9 were brought up to date on 2026-12-19 with the owner's station timing
 rulings (the fallback ladder, `plan-route-destination-lock.md` rev 3). The owner asked for "a clear plan split in features and
@@ -38,10 +39,10 @@ instant docks step 5 included. The order of all remaining 1.0.6 route, solver an
 
 ## 1. Features at a glance
 
-| Feature | What the player gets | Plan | Todo | State 2026-12-20 |
+| Feature | What the player gets | Plan | Todo | State 2026-12-22 |
 |---|---|---|---|---|
-| F1 Warp catch-up | A warp or a Parsek time jump delivers every run that came due | `plan-route-warp-catch-up.md` rev 2 | A1, C1, C2 | steps 1 and 2 merged (#3316, #3321, #3336); steps 3 to 5 and A2 at warp open |
-| F2 Station timing (destination lock and ladder) | A two-station route leaves the live start station and docks at the live destination, with a fallback ladder so no route stops for good | `plan-route-destination-lock.md` rev 4 | C3, A3 | steps 1 to 3 merged (#3323, #3349, #3351, #3353, #3356; LSD-7, LSD-8, LSD-10 green); steps 4 to 7 open, all in 1.0.6; Q1 ruled 2026-12-20 |
+| F1 Warp catch-up | A warp or a Parsek time jump delivers every run that came due | `plan-route-warp-catch-up.md` rev 2 | A1, C1, C2 | steps 1 to 5 and A2 at warp built (#3316, #3321, #3336, 2026-12-22), lanes green (IR-6b `2026-12-22_0502`, RVR-22 `2026-12-22_0508`) |
+| F2 Station timing (destination lock and ladder) | A two-station route leaves the live start station and docks at the live destination, with a fallback ladder so no route stops for good | `plan-route-destination-lock.md` rev 4 | C3, A3 | steps 1 to 3 merged (#3323, #3349, #3351, #3353, #3356; LSD-7, LSD-8, LSD-10 green), step 4 built 2026-12-21 (LSD-11 green `2026-12-22_0045`); steps 5 to 7 open, all in 1.0.6; Q1 ruled 2026-12-20 |
 | F3 Instant docks and waiting cuts | Docked waits leave a route's run; orbit waits cut in whole station orbits | `plan-route-instant-docks.md` rev 2 | A4, C5 (first half), `ROUTE-DOCKED-TIME-IN-RUN` | step 1a merged (#3320); steps 1b to 5 open, all in 1.0.6 |
 | F4 Trim follow-ups | A flight that qualifies only once trimmed is offered as a route | design 6.8 | C5 (second half), D1, D3, D5 | D3 and D5 merged (#3318); T4.1d built 2026-12-21; T4.2 built 2026-12-22, lane RVR-26 owed a flight |
 | F5 Proving lanes | Every route feature flown green in a real game | this page, section 7 | B1 to B13, A2, A3, C6 | partly green |

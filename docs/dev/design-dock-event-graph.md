@@ -4,7 +4,7 @@
 
 *Parsek is a KSP1 mod for time-rewind mission recording. Players fly missions, commit recordings to a timeline, rewind to earlier points, and see previously recorded missions play back as ghost vessels alongside new ones. This document specifies the "issue 2" fixes: recommendations #1 to #6 of the 2026-08-12 dock/loop-coherence analysis as committed scope, #7 (double-clock playtest + advisory) as a verification task, and #8 (D-provenance feasibility) as a spike with a go/no-go gate.*
 
-**Status:** DESIGN (2026-08-12), pre-implementation
+**Status:** BUILT 2026-08-12 to 2026-08-13 (section 17, steps 1 to 7). Not built: the ghost-label badge (question 5, 7.3), the drawn digest foldout (question 7, 7.1) and the undock-child classifier (section 18). Where the text below describes those three, it is the design, not the game.
 **Out of scope:** recommendation #9 (recorded part-set lineage at splits) is explicitly NOT in this scope; alternative (b) per-participant merge legs is rejected (analysis section 3.3); logistics route derivation across cross-tree pairs stays out (owned by `docs/dev/design-mission-crosstree-dock.md` section 7); the issue-1 presentation rework (staircase flattening, header summary) is owned by `docs/dev/research/mission-presentation-ux-analysis-2026-08-12.md` (the shared seam is section 8 of this doc).
 **Related docs:** `docs/dev/research/crosstree-dock-loop-coherence-analysis-2026-08-12.md` (the authoritative analysis; its section numbers are cited as "analysis sN"), `docs/dev/research/dock-loop-model-extract-2026-08-12.md` (verified data-model extraction, "extract sN"), `docs/dev/dock-undock-recording-structure.md` (binding recorder contract), `docs/dev/design-mission-crosstree-dock.md` (M-MIS-8, extended here), `docs/dev/design-mission-abstractions.md` (mission layers, extended here).
 
@@ -18,9 +18,9 @@ Numbered decisions this design needs input on. Each carries a recommendation; th
 2. **EVA-grab couples.** `SuppressRouteWindowForEvaGrab` (`ParsekFlight.cs:5161-5173`) zeroes the partner pid when the couple involves an EVA kerbal. Recommendation: keep that suppression for the branch stamp too in v1 (an EVA grab is a kerbal-scale event, EVA already has its own branch-point type, and stamping it would mint ghost-chain claims keyed on kerbal pids). Override only if you want "grabbed by Bob Kerman" rows.
 3. **GhostChainWalker widening.** DECIDED 2026-08-12 (owner delegated code-only questions to the recommendation): accept the widening for Dock, and add one Verbose line in `ScanBranchPointClaims` when a claim resolves no launch guid, so a spurious suppression is diagnosable. Context: unconditional stamping enlarges the claim population `GhostChainWalker.ScanBranchPointClaims` (`GhostChainWalker.cs:257`, `:298`) sees: docks whose partner failed both eligibility disjuncts get chains today's build never minted, and a partner with no recording anywhere yields a pid-only chain (null launch guid, so the #976 guid drop never fires) feeding the un-guid-gated `MergeCrossTreeLinks` (`:487-574`). Pid-only chains already exist today (snapshot-captured partners with no recording), so this is a marginal enlargement of an existing exposure, and the newly stamped population is small (partner pid nonzero, no snapshot, no known recording). The rejected alternative (gate the walker to claims whose pid resolves to a committed recording) would also have changed behavior for today's snapshot-only-partner stamps.
 4. **NoMatch partner display.** A stamped dock whose partner pid resolves to no recording (in any tree) can either render "Docked with an unrecorded vessel" or stay silent like today. Recommendation: render the generic text in the digest only (it is honest and cheap), keep table rows silent.
-5. **Seam marker surface and duration (R2/R3).** Proposal: one `ScreenMessages` line per loop cycle at the seam crossing, plus a ghost-label badge while `spanLoopUT` is inside `[seamUT, seamUT + 10s of loop time]`. No render-side tinting (analysis R4 rationale: ghost visual budget is per-frame x per-ghost). Confirm surface and the 10s window.
+5. **Seam marker surface and duration (R2/R3).** Proposal: one `ScreenMessages` line per loop cycle at the seam crossing, plus a ghost-label badge while `spanLoopUT` is inside `[seamUT, seamUT + 10s of loop time]` (as built: the line only, no badge). No render-side tinting (analysis R4 rationale: ghost visual budget is per-frame x per-ghost). Confirm surface and the 10s window.
 6. **Chapter exclusion vs new topology.** Excluding a chapter expands to explicit `ExcludedIntervalKeys`. A genuinely new branch recorded later inside that chapter's subtree defaults to INCLUDED (the standing open-question-3a contract, `design-mission-abstractions.md:688-694`), so it reappears in the loop despite the excluded chapter. Recommendation: accept and warn-log at reconcile ("chapter 'X' has new included topology"), consistent with 3a; auto-extending the exclusion would be a silent write to player selection state.
-7. **Digest surfaces.** The event digest renders as a collapsed-by-default foldout per mission in the Missions tab (issue-1 T2.3's placement). Recommendation: Missions tab only in v1; the Recordings tab gets partner naming (tooltip/cell text) but no digest.
+7. **Digest surfaces.** The event digest was to render as a collapsed-by-default foldout per mission in the Missions tab (issue-1 T2.3's placement); as built no digest is drawn (7.1). Recommendation: Missions tab only in v1; the Recordings tab gets partner naming (tooltip/cell text) but no digest.
 8. **Same-tree recovered links get no include-toggle.** A recovered same-tree link (the A->D case) names the partner, feeds the digest and chapters, and drives seam markers, but mints no "Partner journey"-style selection row: both sides already live in the same tree and are already selectable. Confirm that no selection affordance is wanted for the same-tree case.
 9. **Advisory gate (#7).** DECIDED 2026-08-13 (owner directed the playtest be AUTOMATED): the verification ran headless instead of as a playtest - the real loop-unit builder + the real span-clock render decision, swept over the two-tree docked fixture with both loops enabled - and CONFIRMED the structural double render (302 of 801 swept wall UTs double-render, every collision clock-diverged by 137-237 s on the fixture; the control with the second loop off produces zero). The advisory therefore ships, worded to the evidence ("ghosts may appear twice") since the on-screen confirmation remains an opportunistic in-play observation. Evidence: `docs/dev/done/research/double-clock-verification-2026-08-13.md`; implementation: PR sequence step 7.
 10. **#8 spike GO threshold.** DECIDED 2026-08-12 (owner delegated code-only questions to the recommendation): the section 9.4 criterion stands as written - exact part-pid preservation on the BDOCK-1 fixture, plus a >= 90% / <= 50% overlap separation between the departing and continuing child.
@@ -330,7 +330,7 @@ Surfaces: `MissionsWindowUI` interval rows and link rows ("Docked with CD (missi
 > mission recorded gets a Docked partner row of its own. The launch, undock, gap and
 > terminal rows below are built but drawn nowhere.
 
-`DockEventGraph.BuildEventDigest(graph, tree, missionSelection, missionNameResolver) -> List<MissionEventRow>`, pure:
+`MissionEventDigest.Build(graph, tree, mission, missionNameResolver, missionIdResolver) -> List<MissionEventRow>`, pure:
 
 1. Launch row from the tree root(s) (earliest recording per disconnected root).
 2. One row per graph node registered under the tree (owning or resolved-into), skipping visibility-flagged nodes and debris-only undocks: "A and B undocked", "B docked with CD (mission 'CD Freighter')", "<- B (mission 'AB') docked with this vessel; combined flight recorded there".
@@ -342,7 +342,7 @@ Rendering (foldout placement, row layout, GoTo affordance) is issue-1's; the row
 
 ### 7.2 Chapter grouping (#5)
 
-`DockEventGraph.CollectChapterRoots(graph, tree) -> List<ChapterRoot>`, pure. Chapter roots:
+`MissionChapters.CollectChapterRoots(graph, tree) -> List<ChapterRoot>`, pure. Chapter roots:
 
 1. **SwitchContinuation:** every child recording of a `VesselSwitchContinuation` branch point (the A' -> AD storyline). Derivable from tree topology alone; no pid needed.
 2. **ForeignDockDeparture:** every non-continuation (not `ChildRecordingIds[0]`), non-debris child of an Undock node whose parent recording is the merged child of a Dock/Board node with `Partner.Status in {CrossTree, SameTreeRecovered}` (D-after-undock: "the piece that departed after the rendezvous"). This is a heuristic ("departed after a foreign dock", not "made of foreign matter" - that is #8's question) and is labeled as such in the title string.
@@ -350,7 +350,7 @@ Rendering (foldout placement, row layout, GoTo affordance) is issue-1's; the row
 UI: `MissionsWindowUI` renders a group header row per chapter above the chapter's vessel rows, title from `ChapterRoot.Title`, with one tri-state include checkbox (all / mixed / none). Toggling calls:
 
 ```
-DockEventGraph.ExpandChapterToIntervalKeys(chapterRoot, compositionRoots, structure)
+MissionChapters.ExpandChapterToIntervalKeys(chapterRoot, compositionRoots, structure)
   -> HashSet<string>
 ```
 
@@ -363,7 +363,7 @@ Computed at unit build time in `MissionLoopUnitBuilder` after member windows are
 - **R2 (merge seam, partner not a member):** for each Dock node whose merged child IS a unit member and whose resolved partner recording (or, for TwoParentSameTree, co-parent) is NOT a member: emit `MergeAppear` at `SeamUT = dockUT`, `MemberIndex` = the merged child's member index, `Text = "joined by <partner> - see mission '<Y>'"` (generic text on unresolved statuses per section 6.4).
 - **R3 (line ends at a dock):** for each member whose trimmed window END coincides (epsilon `LoopTiming.BoundaryEpsilon`) with a Dock node's UT where the merged child is NOT a member (partner mission with link off; excluded `@dock` interval): emit `DockedVanish` at that UT on that member, `Text = "docked to <X> - continues in mission '<Y>'"`.
 
-Markers are sorted by `SeamUT` and stored on the unit. Runtime: `GhostPlaybackEngine.UpdateUnitMemberPlayback`, in the existing per-member pass, checks whether `spanLoopUT` entered a marker window (an index cursor over the sorted list; O(1) amortized, one comparison per member per frame - within the "UT-window check" budget). On entry it raises a `SeamMarkerEvent` through `GhostPlaybackEvents` carrying the marker's strings; once per cycle (dedup by `(markerIndex, unitCycle)`, cleared on cycle change alongside the existing completed-event dedup at `GhostPlaybackEngine.cs:2729-2737`). `ParsekPlaybackPolicy` renders: one `ScreenMessages` line + the ghost-label badge for the window duration (Q5). The engine stays Recording-free: markers carry preformatted strings.
+Markers are sorted by `SeamUT` and stored on the unit. Runtime: `GhostPlaybackEngine.UpdateUnitMemberPlayback`, in the existing per-member pass, checks whether `spanLoopUT` entered a marker window (an index cursor over the sorted list; O(1) amortized, one comparison per member per frame - within the "UT-window check" budget). On entry it raises a `SeamMarkerEvent` through `GhostPlaybackEvents` carrying the marker's strings; once per cycle (dedup by `(markerIndex, unitCycle)`, cleared on cycle change alongside the existing completed-event dedup at `GhostPlaybackEngine.cs:2729-2737`). `ParsekPlaybackPolicy` renders one `ScreenMessages` line (the badge of Q5 was not built). The engine stays Recording-free: markers carry preformatted strings.
 
 R2/R3 do not fire in KSC/TS in v1 (single-instance scenes; ScreenMessages there would be ambient noise) - flight scene only.
 
@@ -408,12 +408,12 @@ Two workstreams touch the same surfaces; the split:
 |----------|-------|----------|
 | `DockEventGraph.cs`, `DockEventGraphCache.cs`, same-tree derivation, stamp decoupling, seam markers, chapter derivation + expansion | issue-2 (this doc) | - |
 | `DockPartnerDescription` + `TryDescribePartner` signature | issue-2, defined in this doc | issue-1's T1.4 renders through this call and does NOT implement its own branch-point parent lookup |
-| `MissionEventRow` struct + `BuildEventDigest` | issue-2 | issue-1's T2.3 renders these rows; T2.3 and #4 are ONE feature |
+| `MissionEventRow` struct + `MissionEventDigest.Build` | issue-2 | issue-1's T2.3 renders these rows; T2.3 and #4 are ONE feature |
 | `MissionsWindowUI.cs` header block, interval-row label refactors (T1.3), tooltips (T1.5), digest foldout rendering + GoTo wiring | issue-1 | consumes the two contracts above |
-| `MissionsWindowUI.cs` chapter group rows (new draw region), link-row partner naming strings | issue-2 | placed in a separate `DrawChapterRows` region to avoid textual collision with issue-1's row refactor |
+| `MissionsWindowUI.cs` chapter group rows (new draw region), link-row partner naming strings | issue-2 | placed in `MissionsWindowUI.VesselRows.cs` (`TryDrawChapterHeaderRow`), apart from issue-1's row refactor |
 | `RecordingsTableUI.cs` dock tooltip | issue-2 | small, isolated cell change |
 
-**Landing order.** PR1/PR2 (recorder + derivation) have no UI contact and land first in any order. If issue-1's Tier-1 lands before the graph (PR3): T1.4 ships as a thin helper with the FINAL `TryDescribePartner` signature handling only the TwoParentSameTree case (a local `BranchPoints` parent lookup); PR3 replaces the helper's internals, zero call-site churn. If issue-1 wants T2.3 before PR5: it renders interval-boundary rows only, and swaps its row source to `BuildEventDigest` when PR5 lands; the row struct is already fixed by this doc so the renderer does not churn. Coordination rule: neither workstream edits the other's regions; shared types live in the graph files (issue-2's).
+**Landing order.** PR1/PR2 (recorder + derivation) have no UI contact and land first in any order. If issue-1's Tier-1 lands before the graph (PR3): T1.4 ships as a thin helper with the FINAL `TryDescribePartner` signature handling only the TwoParentSameTree case (a local `BranchPoints` parent lookup); PR3 replaces the helper's internals, zero call-site churn. If issue-1 wants T2.3 before PR5: it renders interval-boundary rows only, and swaps its row source to `MissionEventDigest.Build` when PR5 lands; the row struct is already fixed by this doc so the renderer does not churn. Coordination rule: neither workstream edits the other's regions; shared types live in the graph files (issue-2's).
 
 ---
 
@@ -459,7 +459,7 @@ On GO: a design addendum to this doc specifying `ClassifyUndockChildProvenance` 
 14. **Multiple docks inside one structural interval.** `@dockM` ordinals already exist (`MissionComposition.cs:280-288`); digest rows are per-BP so each dock gets its own row; chapter expansion collects all `@dockM` keys.
 15. **Merge UT coincident with a structural edge (no `@dock` key minted).** Digest still shows the dock row (BP-driven, not key-driven); chapter expansion relies on keys that exist, so nothing dangles.
 16. **Seam marker at the window boundary epsilon.** R3 matches window end within `LoopTiming.BoundaryEpsilon`; the one-frame overlap where both pre-dock and merged members render (SpanClock `:1749-1754`) must not double-fire - dedup by `(markerIndex, unitCycle)`.
-17. **Watched member hidden-not-destroyed at its window end.** R3's ScreenMessage still fires (event is clock-driven, not destroy-driven); the label badge attaches only while the ghost object exists.
+17. **Watched member hidden-not-destroyed at its window end.** R3's ScreenMessage still fires (event is clock-driven, not destroy-driven).
 18. **Excluded `@dock` interval with link on (pinned behavior #9 of the in-game test).** The merged child is not a member; R3 fires on the pre-dock member's window end with the partner text; R2 does not (no member appears).
 19. **Cadence > span (inter-cycle tail).** All members hidden; markers cannot fire (`spanLoopUT` never enters a window during the tail); the cursor resets on cycle change.
 20. **Self-overlap (flight scene, multiple staggered instances).** v1 emits markers for the single-instance branch only; the overlap branch (per-recording overlap loops) skips marker checks entirely (documented limitation - overlap instances already accept reduced fidelity, and per-instance markers would multiply ScreenMessages).
@@ -603,7 +603,7 @@ preservation proven end-to-end through commit and harvest). This addendum specif
 follow-up implementation; it is NOT part of PR sequence steps 1-7 and lands as its own
 scope after they soak.
 
-### 19.1 The classifier
+### 18.1 The classifier
 
 ```
 ClassifyUndockChildProvenance(tree, undockBp, childRecording) -> UndockChildProvenance
@@ -621,7 +621,7 @@ structural (the window lives on the child's own parent recording), so craft-bake
 collisions cannot enter the comparison. Unclassified and Mixed degrade to today's
 behavior at every consumer.
 
-### 19.2 Consumers (exactly two)
+### 18.2 Consumers (exactly two)
 
 1. **Journey-walk fork decision**: `FindBranchSuccessor` prefers, above the current
    pid-match rule, a child classified PartnerMatter when the link's claimed side is the
@@ -633,7 +633,7 @@ behavior at every consumer.
    right-column closing row ("D departed - story continues in mission 'AB' ->") for
    PartnerMatter children, with GoTo ids.
 
-### 19.3 Consequence for #9
+### 18.3 Consequence for #9
 
 The recorded part-set lineage (#9) remains out of scope and is now likely unnecessary
 for the docked-partner case: the derived classifier covers it from data already on
