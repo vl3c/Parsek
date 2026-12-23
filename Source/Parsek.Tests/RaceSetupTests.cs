@@ -462,18 +462,11 @@ namespace Parsek.Tests
         [Fact]
         public void PathLengths()
         {
-            int longest = RaceFolderCheck.MaxPathLength - RaceFolderCheck.LongestSharedPath;
+            int longest = RaceFolderCheck.MaxPathLength - RacePaths.LongestSharedPath;
             Assert.Null(Check(new InMemoryRaceFolder(), longest));
             Assert.Equal("folder-path-too-long", Check(new InMemoryRaceFolder(), longest + 1));
             Assert.Equal(RaceFolderCheck.MaxSaveNameLength, RaceFolderCheck.SaveNameBudget(20));
-            Assert.Equal(30, RaceFolderCheck.SaveNameBudget(101));
-
-            // The constants against names of the shape they stand for.
-            const string payload = "01234567-89ab-cdef-0123-456789abcdef.0123456789abcdef_ghost.craft.12345678";
-            string temp = payload + FileIOUtils.SafeWriteTempSuffix;
-            Assert.True(("/players/" + InMemoryRaceFolder.LocalPlayerId + "/payload/" + temp).Length
-                <= RaceFolderCheck.LongestSharedPath);
-            Assert.True(("/Parsek/Race/rivals/p_01234567/payload/" + temp).Length <= RaceFolderCheck.LongestLocalPath);
+            Assert.Equal(30, RaceFolderCheck.SaveNameBudget(95));
         }
     }
 

@@ -257,6 +257,46 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void TheLocalFolder_ListsMovesAndRemoves()
+        {
+            var folder = new RaceFolder(root);
+            string reason;
+            string[] names;
+            Assert.False(folder.TryList("own", 5, out names, out reason));
+            Assert.Equal("not-found", reason);
+            Assert.True(folder.SafeWriteNew("own/a", Bytes, out reason), reason);
+            Assert.True(folder.SafeWriteNew("own/b", Bytes, out reason), reason);
+            Assert.True(folder.TryList("own", 5, out names, out reason), reason);
+            Assert.Equal(new[] { "a", "b" }, names);
+
+            Assert.False(folder.Move("own/a", "own/b", out reason));
+            Assert.Equal("already-exists", reason);
+            Assert.False(folder.Move("own/c", "own/d", out reason));
+            Assert.Equal("not-found", reason);
+            Assert.False(folder.Move("own/a", "../d", out reason));
+            Assert.Equal("unsafe-path", reason);
+            Assert.False(folder.Exists("../" + Path.GetFileName(root) + "/own/a"));
+            Assert.False(folder.Exists("own"));
+            Assert.True(folder.Move("own/a", "held/x/a", out reason), reason);
+            Assert.Null(reason);
+            Assert.True(folder.Exists("held/x/a"));
+            Assert.False(folder.Exists("own/a"));
+
+            Assert.True(folder.Delete("held/x/a", out reason), reason);
+            Assert.True(folder.Delete("held/x/a", out reason), reason);
+            Assert.True(folder.Delete("nowhere/a", out reason), reason);
+            Assert.False(folder.Delete("../a", out reason));
+            Assert.Equal("unsafe-path", reason);
+
+            rewatching = true;
+            Assert.False(folder.Move("own/b", "own/c", out reason));
+            Assert.StartsWith("frozen:", reason);
+            Assert.False(folder.Delete("own/b", out reason));
+            Assert.StartsWith("frozen:", reason);
+            Assert.Equal(new[] { "held", "held/x", "own", "own/b" }, Entries());
+        }
+
+        [Fact]
         public void Undo_WhileTheFolderIsOutOfReach_IsNotClean_AndCanBeFinished()
         {
             RaceSharedFolder shared = RaceSharedFolder.Open(root);

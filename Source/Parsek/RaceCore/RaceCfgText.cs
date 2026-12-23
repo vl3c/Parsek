@@ -14,7 +14,9 @@ namespace Parsek
     /// a crafted file makes take minutes. So the text must first have the layout
     /// <c>ConfigNode.Save</c> writes: UTF-8 text, a line end after every line, each brace alone on
     /// its line and closed, and every other line <c>key = value</c>, a node name in front of its
-    /// brace, blank or a whole-line comment.</para>
+    /// brace, blank or a whole-line comment. A text of that layout needs no parser of stock's: it is
+    /// built line by line here, into the node stock's reader gives, in time that grows with its
+    /// length.</para>
     /// </summary>
     internal static class RaceCfgText
     {
@@ -32,12 +34,16 @@ namespace Parsek
         internal const string ReasonTooDeep = "too-deep";
         /// <summary>Followed by the 1-based line number.</summary>
         internal const string BadLinePrefix = "bad-line:";
-        /// <summary>Followed by the exception's type name.</summary>
-        internal const string ParsePrefix = "parse:";
 
         private static readonly UTF8Encoding StrictUtf8 = new UTF8Encoding(false, true);
 
         internal static bool TryParse(byte[] bytes, out ConfigNode node, out string reason)
+        {
+            return TryParse(bytes, MaxLines, out node, out reason);
+        }
+
+        /// <param name="maxLines">For the exchange's files, which hold a whole career.</param>
+        internal static bool TryParse(byte[] bytes, int maxLines, out ConfigNode node, out string reason)
         {
             node = null;
             if (bytes == null || bytes.Length == 0)
@@ -58,19 +64,37 @@ namespace Parsek
             if (text[0] == '\uFEFF')
                 text = text.Substring(1);
             text = text.Replace("\r\n", "\n");
-            reason = CheckLayout(text);
-            if (reason != null)
-                return false;
-            try
+            string[] lines;
+            reason = CheckLayout(text, maxLines, out lines);
+            if (reason == null)
+                node = Build(lines);
+            return reason == null;
+        }
+
+        /// <summary>The node of a text whose layout has been checked.</summary>
+        private static ConfigNode Build(string[] lines)
+        {
+            var root = new ConfigNode("root");
+            var open = new System.Collections.Generic.Stack<ConfigNode>();
+            open.Push(root);
+            string name = null;
+            foreach (string raw in lines)
             {
-                node = ConfigNode.Parse(text);
+                string line = raw.Trim();
+                int equals;
+                if (line.Length == 0 || line.StartsWith("//", StringComparison.Ordinal))
+                    continue;
+                if (line == "{")
+                    open.Push(open.Peek().AddNode(name));
+                else if (line == "}")
+                    open.Pop();
+                else if ((equals = line.IndexOf('=')) >= 0)
+                    // Added as stock's reader adds it: AddValue makes a blank of a tab.
+                    open.Peek().values.Add(new ConfigNode.Value(line.Substring(0, equals).Trim(), line.Substring(equals + 1).Trim()));
+                else
+                    name = line;
             }
-            catch (Exception ex)
-            {
-                reason = ParsePrefix + ex.GetType().Name;
-                return false;
-            }
-            return true;
+            return root;
         }
 
         /// <summary>
@@ -79,11 +103,17 @@ namespace Parsek
         /// </summary>
         internal static bool TryFormat(ConfigNode contents, out byte[] bytes, out string reason)
         {
+            return TryFormat(contents, MaxBytes, MaxLines, out bytes, out reason);
+        }
+
+        /// <summary>The same for a file of the exchange, whose reader takes longer ones.</summary>
+        internal static bool TryFormat(ConfigNode contents, int maxBytes, int maxLines, out byte[] bytes, out string reason)
+        {
             var text = new StringBuilder();
             AppendContents(contents, "", text);
             bytes = Encoding.UTF8.GetBytes(text.ToString());
             ConfigNode back;
-            if (TryParse(bytes, out back, out reason) && bytes.Length > MaxBytes)
+            if (TryParse(bytes, maxLines, out back, out reason) && bytes.Length > maxBytes)
                 reason = RaceReadReasons.TooLarge;
             if (reason != null)
                 bytes = null;
@@ -115,8 +145,9 @@ namespace Parsek
         }
 
         /// <summary>Pure: null when <paramref name="text"/> has the layout above, else the reason.</summary>
-        private static string CheckLayout(string text)
+        private static string CheckLayout(string text, int maxLines, out string[] lines)
         {
+            lines = null;
             for (int i = 0; i < text.Length; i++)
             {
                 if (char.IsControl(text[i]) && text[i] != '\n' && text[i] != '\t')
@@ -127,8 +158,8 @@ namespace Parsek
             if (text[text.Length - 1] != '\n')
                 return ReasonTruncated;
 
-            string[] lines = text.Split(new[] { '\n' }, MaxLines + 2);
-            if (lines.Length > MaxLines + 1)
+            lines = text.Split(new[] { '\n' }, maxLines + 2);
+            if (lines.Length > maxLines + 1)
                 return ReasonTooManyLines;
             int depth = 0;
             bool nodeNamed = false;
