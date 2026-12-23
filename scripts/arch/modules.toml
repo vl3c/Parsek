@@ -128,6 +128,10 @@ name = "RaceCore"
 folder = "RaceCore"
 
 [[module]]
+name = "RaceExport"
+folder = "RaceExport"
+
+[[module]]
 name = "RaceWorld"
 folder = "RaceWorld"
 
@@ -173,7 +177,7 @@ order = ["floor", "model", "features", "presentation", "entry"]
 [layers.modules]
 floor = ["LogIO", "Config", "Core", "Trajectory"]
 model = ["Recording", "GameActions", "Crew", "RaceCore"]
-features = ["Ghost", "Rewind", "Missions", "Logistics", "MapRender", "SwitchIntent", "Reaim", "Rendering", "Display", "RaceWorld"]
+features = ["Ghost", "Rewind", "Missions", "Logistics", "MapRender", "SwitchIntent", "Reaim", "Rendering", "Display", "RaceExport", "RaceWorld"]
 presentation = ["UI", "Timeline"]
 entry = ["Controllers", "Patches"]
 
@@ -228,8 +232,7 @@ runtimeCoupled = ["Controllers", "Display", "Ghost", "MapRender", "Patches", "Ra
 edges = [
   "Missions -> Logistics",
   "Ghost -> GameActions",
-  # Multiplayer design 15.4, the edges whose two ends exist (RaceExport adds its own when it
-  # registers). Nothing below the entry layer and the UI may name the race:
+  # Multiplayer design 15.4. Nothing below the entry layer and the UI may name the race:
   "Recording -> RaceCore",
   "GameActions -> RaceCore",
   "Crew -> RaceCore",
@@ -244,7 +247,20 @@ edges = [
   "Display -> RaceCore",
   "Rendering -> RaceCore",
   # The rules module names nothing above the floor:
-  "RaceCore -> Recording | GameActions | Crew | Ghost | Rewind | Missions | Logistics | MapRender | SwitchIntent | Reaim | Rendering | Display | UI | Timeline | Controllers | Patches | RaceWorld",
+  "RaceCore -> Recording | GameActions | Crew | Ghost | Rewind | Missions | Logistics | MapRender | SwitchIntent | Reaim | Rendering | Display | UI | Timeline | Controllers | Patches | RaceExport | RaceWorld",
+  "Recording -> RaceExport",
+  "GameActions -> RaceExport",
+  "Crew -> RaceExport",
+  "Rewind -> RaceExport",
+  "Missions -> RaceExport",
+  "Logistics -> RaceExport",
+  "SwitchIntent -> RaceExport",
+  "Reaim -> RaceExport",
+  "Timeline -> RaceExport",
+  "Ghost -> RaceExport",
+  "MapRender -> RaceExport",
+  "Display -> RaceExport",
+  "Rendering -> RaceExport",
   "Recording -> RaceWorld",
   "GameActions -> RaceWorld",
   "Crew -> RaceWorld",
@@ -259,7 +275,9 @@ edges = [
   "Display -> RaceWorld",
   "Rendering -> RaceWorld",
   # and the half that draws rivals cannot reach the player's own model:
-  "RaceWorld -> GameActions | Crew | Rewind | Missions | Logistics | SwitchIntent | Reaim | Timeline",
+  "RaceWorld -> GameActions | Crew | Rewind | Missions | Logistics | SwitchIntent | Reaim | Timeline | RaceExport",
+  # The half that reads that model to share it never draws or plays anything:
+  "RaceExport -> Ghost | MapRender | Display | Rendering | RaceWorld",
 ]
 
 [allowed]
