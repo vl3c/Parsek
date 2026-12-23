@@ -27,6 +27,8 @@ steps = [
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor", label = "pa", expect = "OK", budget = 180 },
   { cmd = "CaptureScreenshot", args = { label = "site3-pad" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "RaceSitesFlight" }, expect = "OK", budget = 420 },
+  { cmd = "CaptureScreenshot", args = { label = "site3-on-a-copy" }, expect = "OK" },
   { cmd = "Recover", args = { pid = "${pa.pid}" }, expect = "OK", budget = 120 },
   { cmd = "RunTests", args = { category = "RaceSites" }, expect = "OK", budget = 240 },
   { cmd = "GoToEditor", args = { facility = "SPH", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
@@ -67,10 +69,11 @@ count = { min = 0, max = 1 }
 required = [
   "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=3 ",
   "\\[RaceSites\\] Space Center camera lowered: ",
-  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RaceSites scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RaceSitesFlight scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=RaceSites scene=SPACECENTER",
   "MISSIONMARK label=single-player [\\s\\S]*?\\[RaceSites\\] Sites restored to stock: scene=MAINMENU ",
-  "MISSIONMARK label=single-player [\\s\\S]*?BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RaceSitesStock scene=SPACECENTER",
-  "MISSIONMARK label=race-again [\\s\\S]*?BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RaceSites scene=SPACECENTER",
+  "MISSIONMARK label=single-player [\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=RaceSitesStock scene=SPACECENTER",
+  "MISSIONMARK label=race-again [\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=RaceSites scene=SPACECENTER",
 ]
 batchVacuityOptOut = true
 batchVacuityOptOutReason = "one process must see the race's Kerbin and stock's, before and after launches; each batch has its own pin"

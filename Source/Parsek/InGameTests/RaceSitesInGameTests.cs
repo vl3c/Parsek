@@ -346,6 +346,17 @@ namespace Parsek.InGameTests
                 ParsekLog.Info(Tag, "CraftStandsOnEachCopy: slot=" + site.Slot + " situation=" + craft.situation + " overPad=" + F(over)
                     + " parts=" + craft.parts.Count + "/" + parts + " landedAt='" + craft.landedAt + "' drawn=" + drawn
                     + " biome=" + ScienceUtil.GetExperimentBiome(world, craft.latitude, craft.longitude));
+                // Scratch flight branch only.
+                for (int k = 0; k < 2; k++)
+                {
+                    FlightCamera.CamHdg = k * Mathf.PI;
+                    FlightCamera.CamPitch = 0.25f;
+                    FlightCamera.fetch.SetDistance(150f);
+                    yield return new WaitForSecondsRealtime(1.5f);
+                    ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(KSPUtil.ApplicationRootPath,
+                        TestCommands.TestCommandCaptureScreenshot.RelativePathFor("home" + HomeSite.Slot + "-copy" + site.Slot + "-" + k)));
+                    yield return new WaitForSecondsRealtime(1f);
+                }
                 InGameAssert.IsTrue(craft.LandedOrSplashed && Math.Abs(over) < 3.0 && craft.parts.Count == parts,
                     "the craft stands whole on the copy at site " + site.Slot + ": " + F(over) + " m over the pad, "
                     + craft.parts.Count + " of " + parts + " parts");
