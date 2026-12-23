@@ -266,6 +266,7 @@ namespace Parsek
                     if (info != null) info.currentPower = 0f;
             }
             state.roboticSegmentsArmed = false;
+            SnapWaterfallPlumes(state);
             if (state.roboticInfos != null)
             {
                 foreach (var info in state.roboticInfos.Values)

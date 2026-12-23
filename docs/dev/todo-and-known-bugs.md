@@ -22,6 +22,24 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## ~~GHOST-WATERFALL-PLUMES~~: replayed engines and thrusters show the Waterfall plume the real part shows [DONE 2026-12-23, PR 3487, on the owner's go of 2026-12-22, which reverses his ruling of 2026-11-21; flown green]
+
+What it does: in flight, a ghost of a part with `ModuleWaterfallFX` builds that part's own Waterfall effects and drives them from the recorded engine and thruster power, the air, the speed and Waterfall's own randomness. Contract: `docs/dev/mod-compatibility-notes.md`, "Waterfall plumes on ghosts".
+
+Left out on purpose, each named in the `Waterfall plume plan` log line of the part where it applies:
+- An effect with a particle asset, a scrolling texture or a `custom` / `velocity` controller is not drawn. No effect of the installs `modded-compat` and `steam-mirror` has one (538 and 539 effects parsed, 0 left out).
+- An engine started again after a cut to zero throttle shows its ignition flash again, because the recording holds its power and not its on / off switch. Gimbal-driven bends stay straight.
+- The Space Center view and the VAB preview keep the particle flame, as Waterfall itself draws only in flight.
+
+Flights: MC-1 `2026-12-23_0012` PARSEK-FAIL (8 of 10 pass, 1 designed skip). Driving 100 lit engines took 0.64 ms a frame. The failing cell counted meshes the config packs turn off with a brightness of 0 (drawn black by Waterfall too; the ghost now leaves them out) and lit engines of a recording with no engine event (a debris rule the test did not allow for). PP-8 `2026-12-23_0014` (first build): 50 of 60 full-throttle plumes and all thrusters alike, 13 of 42 low-throttle ones. The rest had one cause: the ghost named the plume model without Unity's `(Clone)`, so its root's size, position, material and brightness were never applied (too wide and short at low throttle, a solid bar on the Nerv, RAPIER and Vector). Fixed. On the fixed build MC-1 `2026-12-23_0126` PASS and PP-8 `2026-12-23_0128`: 154 pass, 7 warn, 3 fail of 164. PP-6 `2026-12-23_0153` (jets in the air) PASS: 14 pass, 2 warn, 2 fail of 18, and the two fails show no difference in the pictures.
+
+Left as it is:
+- `restock-engine-schnauzer-1` with ReStock and Waterfall: its config names a parent the model lacks, so the real engine shows no flame at all. The ghost keeps the recovered particle flame.
+- `restock-engine-cherenkov`, seen from straight behind: a nearly black disc on both sides, smaller on the ghost.
+- The Juno's plume is too faint to photograph on either side, so no picture proves it; MC-1 shows its ghost plume lights and goes out.
+
+---
+
 ## ~~LEASE-NO-WAITING-ORDER~~: a freed KSP copy went to whichever session asked at the right second, so a short lane could wait for hours [FILED 2026-12-23, about 15 threads on 3 copies, one single-lane thread waiting since 02:10; FIXED 2026-12-23, branch `ksp-copy-waiting-list`; Python cells; harness, small]
 
 - Fix: a claim refused because the copies are taken keeps a place on a waiting list, a freed place goes to the longest waiting worktree that could take it, and one that stops asking for five minutes drops out. `ksp_lease.py claim --wait MINUTES` asks in turn by itself. Contract: `harness/README.md` -> "Copy leases", "Waiting in turn".

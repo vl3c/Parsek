@@ -451,7 +451,7 @@ below was moved here from `.claude/CLAUDE.md` on 2026-09-01; it is the authority
   and the `EFFECTTEMPLATE` library, behind `PartHasWaterfallModule`; the pure parse / integrator is
   `WaterfallLightFxPlan.cs`. Only light and atmosphere-density controllers are modelled: an effect that
   needs another controller, randomness, particles or a non-float modifier is left out with a logged
-  reason (an engine plume is never built this way). The shader comes through reflection on
+  reason (engine and thruster plumes have their own path, next section). The shader comes through reflection on
   `Waterfall.ShaderLoader.GetShader`, no compile-time reference. The effects are written only when the
   lamp's level or, for a beam, the ghost's air density moves; reentry FX and ghost length skip
   `Waterfall_FX_` subtrees.
@@ -463,6 +463,39 @@ below was moved here from `.claude/CLAUDE.md` on 2026-09-01; it is the authority
   writes `Spot` back. The ghost reads that shared node at its build
   (`WaterfallLightFxPlan.ResolveLiveParentName`), as a real part starting then would
   (GHOST-WATERFALL-LEGACY-SPOTLIGHT2-UNBUILT).
+
+## Waterfall plumes on ghosts
+
+A replayed engine or thruster shows the Waterfall plume the real part shows (owner go 2026-12-22, which
+reverses the 2026-11-21 ruling "no Waterfall on ghosts"; todo GHOST-WATERFALL-PLUMES). Rules transcribed
+from the decompiled Waterfall 0.11:
+
+- Files: `Ghost/WaterfallPlumePlan.cs` reads the config (pure), `Ghost/GhostVisualBuilder.WaterfallPlumeFx.cs`
+  builds, `Ghost/GhostWaterfallPlumes.cs` holds the runtime types and the per-frame evaluation
+  (`WaterfallPlumeEval`, pure but for the writes), `Ghost/GhostPlaybackLogic.WaterfallPlumeFx.cs` runs a frame.
+- Built in FLIGHT only, as Waterfall itself. A module that gets a plume needs no recovered particles: it
+  skips the pristine and white-flame stand-ins, but keeps the patched part's own EFFECTS and legacy
+  children (smoke a config pack left in). A heat shimmer or glow alone is no plume, so such a module
+  keeps the stand-in. A missing model or shader leaves that effect out.
+- Controllers: throttle, thrust, engine on, engine event (ignition, flameout), RCS per nozzle, air
+  density, Mach, random, Perlin, remap and light. Throttle and thrust are the recorded engine power;
+  "on" is a power above 0. Gimbal reads 0. The response rates, legacy config upgrades, B9 `MODULE` rules
+  and part variants apply as on the real part.
+- An effect with a particle asset, `UVOFFSETMODIFIER` or a `custom` / `velocity` / unknown controller is
+  left out and named in the log.
+- Cost: a dark plume at rest costs one compare per controller, a value that did not move is not written,
+  effects that Waterfall shows only close up (shimmer) stop past 1 km, and a ghost hidden by zone or warp
+  has its plumes off. `Waterfall plume cost:` logs the measured time per ghost every 10 s; the in-game
+  test `ManyLitGhostsCostStaysUnderTheLimit` measures 100 lit engines.
+- The model object keeps Unity's `(Clone)` name: the configs address the model's root by it
+  (`Waterfall/FX/fx-cylinder(Clone)`), for the size, position, material and brightness of 1,134 nodes in
+  `modded-compat`. `missingTargets` in the `plumes built` line counts a config transform the model lacks.
+- An engine whose Waterfall config names a parent the model lacks (`restock-engine-schnauzer-1`) shows no flame
+  at all when real; its ghost keeps the recovered particles.
+- A mesh of the plume model the config pack turned off with a brightness of 0 (`CylinderMesh` in about half
+  the packs' core effects) is not drawn: Waterfall draws it black every frame.
+- A ghost's plume moves with it at a chain seam (a spool up or an ignition flash runs on), starts at the engine's power after a loop or a hidden
+  stretch, and is skipped by the distance fidelity pass (`Waterfall_FX_` subtrees).
 
 ## ReStock - engine glow, lamp patterns (and KSPCommunityFixes)
 
@@ -492,11 +525,12 @@ metal and foil surfaces are such textures. `ModuleB9DisableTransform` switches t
 off when the prefab loads, and only a shown subtype that lists one switches it back on; the ghost hides
 the same ones (cargo decals, spare end caps). B9 reads no compile-time reference: everything comes from
 the part config and the snapshot. Not modelled: a `MATERIAL`'s `COLOR` (no mod of the harness installs
-uses one on a part) and `MODULE` rules; the parity sweep flags a subtype carrying either
+uses one on a part) and `MODULE` rules other than one for `ModuleWaterfallFX`, whose plume the ghost
+draws; the parity sweep flags a subtype carrying either
 `skin-not-modelled:b9`. On `modded-parts` the `MODULE` rules are Near Future Solar's panels (charge rate
 only, nothing to see; lane PP-25 photographed 16 of them, all alike) and Near Future Launch Vehicles'
-RCS and engines, where a rule can name another plume (`ModuleRCSFX` `runningEffectName`,
-`ModuleWaterfallFX`): a ghost of such a subtype keeps the part's default plume. Also not modelled:
+RCS and engines, where a rule can name another particle plume (`ModuleRCSFX` `runningEffectName`): a
+ghost of such a subtype keeps the part's default particles. Also not modelled:
 B9's tank / resource switching, which changes nothing visible.
 
 Two B9 modules with one `moduleID` on a part: `CustomPartModule.Start` logs an error and removes the
