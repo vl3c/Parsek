@@ -429,6 +429,8 @@ The part's mesh is built when the part starts, from fields saved on it, so the p
 
 A part whose builder throws logs `ProceduralShape failed part='..'` once per shape and keeps the default shape. Fairing sides leave through stock `Part.decouple()`, so they are recorded as ordinary debris.
 
+In a multiplayer game a shared flight carries every number and switch of these modules, and of their text only the names of a shape, a bell or a paint (`PublicGhostProjection.IsShape`); a rival's value that is no usable number is left out before the mod's code sees it (`RivalFlightLoader.DropBadShapes`).
+
 Known gaps. Textures Unlimited recolours of these parts show the default colours. With Realism Overhaul's RealFuels the booster's bell is sized through that mod, which is not tested. Ferram Aerospace's own control surface module on the wings is not recorded.
 
 ## SCANsat - scanners that unfold and maps that follow the timeline
