@@ -542,10 +542,12 @@ namespace Parsek.Logistics
         /// The live vessel that IS the endpoint's ship under another identity, or null. The end of
         /// a saved flight spawns its ship with a new guid, pid and part flightIDs
         /// (<c>VesselSpawner.RegenerateVesselIdentity</c>), and only the identity link row it writes
-        /// names the ship it continues, so the root-part and pid steps cannot find it. The
-        /// persisted endpoint is NOT rebound: the recorded identity finds the ship again after
-        /// another rewind too, while two spawns of one ship are not linked to each other. A vessel
-        /// another endpoint of the same route is bound to is never the answer.
+        /// names the ship it continues, so the root-part and pid steps cannot find it. This
+        /// lookup rebinds nothing: an orbital end, and a surface end whose ship stands away from
+        /// its recorded spot, keep the recorded identity, which finds the ship again after another
+        /// rewind too (two spawns of one ship are not linked to each other). A surface end whose
+        /// ship stands at its spot is then rebound to it by the proximity step. A vessel another
+        /// endpoint of the same route is bound to is never the answer.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static Vessel FindReturnedShip(RouteEndpoint endpoint)
@@ -565,7 +567,7 @@ namespace Parsek.Logistics
                 + endpoint.VesselPersistentId.ToString(CultureInfo.InvariantCulture)
                 + " livePid=" + v.persistentId.ToString(CultureInfo.InvariantCulture)
                 + " vessel='" + (v.vesselName ?? "<none>") + "'"
-                + (otherEnd ? " - refused, another endpoint of the route is bound to it" : " - endpoint not rebound"));
+                + (otherEnd ? " - refused, another endpoint of the route is bound to it" : ""));
             return otherEnd ? null : v;
         }
 
