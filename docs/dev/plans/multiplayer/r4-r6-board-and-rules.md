@@ -1144,6 +1144,11 @@ from the Join button.
 - **Size:** S. **Depends on:** R6-02, R6-03, T-16, T-17. **PC:** no.
   **Risk:** low; the rules' truth tables are R6-02's and R6-03's, this task proves them on
   folders the production reader accepts.
+- **As built (2026-12-23, branch `mp/r6-11-rules-folders`):** the tests are a part of the import's test class
+  (`RaceSyncImportTests.Rules.cs`), not a file of their own: a game joins each folder and takes it in through the
+  real driver, and the board, the marks and the log lines are the driver's. `noretakes-seen-first` is
+  `holder-gen2` with "No retakes" and the receipt, so Ada's orbit is in her standing 1 and Bela's in Bela's 2. The
+  log says `Board computed: ... seenFirst=1`, not `blocked=1`.
 
 ### R6-12 The parts mark, the save marks and "not scoring"
 

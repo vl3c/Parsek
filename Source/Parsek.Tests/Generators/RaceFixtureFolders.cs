@@ -17,6 +17,7 @@ namespace Parsek.Tests.Generators
             { "enddate-between", EndDateBetween },
             { "holder-gen1", () => Holder(false) },
             { "holder-gen2", () => Holder(true) },
+            { "noretakes-seen-first", NoRetakesSeenFirst },
             { "rival-station", RivalStation },
             { "three-rivals", ThreeRivals },
             { "three-rivals-faults", ThreeRivalsWithFaults },
@@ -168,6 +169,14 @@ namespace Parsek.Tests.Generators
         {
             RaceFolderBuilder race = Holder(true);
             return race.EndsAt("2026-12-22T19:00:00Z");
+        }
+
+        /// <summary>No retakes: Bela's game had Ada's orbit when Bela shared an earlier one, so Bela's does not count.</summary>
+        private static RaceFolderBuilder NoRetakesSeenFirst()
+        {
+            RaceFolderBuilder race = Holder(true).NoRetakes();
+            race.Players[1].Saw(race.Players[0]);
+            return race;
         }
 
         /// <summary>A station in orbit of Kerbin, a flight into the Mun's sphere of influence, and a lander with a flag beside it.</summary>
