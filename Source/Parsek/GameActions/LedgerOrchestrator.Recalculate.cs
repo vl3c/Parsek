@@ -2010,6 +2010,10 @@ namespace Parsek
                     continue;
                 if (RecalculationEngine.IsSeedType(action.Type))
                     continue;
+                // No walk result depends on one: ModProgressKeeper applies it by its own clock,
+                // and a mapping satellite writes one every few minutes.
+                if (ModProgressRows.IsModProgressRow(action))
+                    continue;
                 if (action.UT <= ut)
                     continue;
 
@@ -2116,7 +2120,7 @@ namespace Parsek
             for (int i = 0; i < actions.Count; i++)
             {
                 GameAction a = actions[i];
-                if (a == null || RecalculationEngine.IsSeedType(a.Type))
+                if (a == null || RecalculationEngine.IsSeedType(a.Type) || ModProgressRows.IsModProgressRow(a))
                     continue;
                 if (a.UT > currentUT)
                 {

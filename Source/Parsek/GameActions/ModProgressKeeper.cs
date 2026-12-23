@@ -57,6 +57,14 @@ namespace Parsek
         private static readonly Dictionary<string, Track> tracks = new Dictionary<string, Track>(StringComparer.Ordinal);
         private static float lastPollRealtime = float.NegativeInfinity;
 
+        /// <summary>
+        /// Polls left without reading or writing anything after a Re-Fly attempt was undone: the
+        /// mods still hold what the attempt made until the load that follows. At 0 with no load
+        /// (it failed, and the player flies on) the mods are read anew, as after a load.
+        /// </summary>
+        private static int pollsHeld;
+        internal const int PollsHeldAfterUndo = 20;
+
         /// <summary>The effective rows; null reads <see cref="EffectiveState.ComputeELS"/>.</summary>
         internal static Func<IEnumerable<GameAction>> RowsForTesting;
 
@@ -74,6 +82,7 @@ namespace Parsek
         internal static void OnScenarioLoad()
         {
             tracks.Clear();
+            pollsHeld = 0;
             lastPollRealtime = float.NegativeInfinity;
         }
 
@@ -98,13 +107,20 @@ namespace Parsek
             if (realtime - lastPollRealtime < PollIntervalSeconds && realtime >= lastPollRealtime)
                 return;
             lastPollRealtime = realtime;
+            if (pollsHeld > 0)
+            {
+                if (--pollsHeld > 0)
+                    return;
+                tracks.Clear();
+                ParsekLog.Info(ModProgressRows.Tag, "no load followed the undone re-fly - what the mods hold is read again");
+            }
             Run(() => liveUT, everything: false, why: "poll");
         }
 
         /// <summary>Writes every bit of progress not yet in a row; see the class remarks.</summary>
         internal static void Flush(string why)
         {
-            if (Adapters.Length == 0)
+            if (Adapters.Length == 0 || pollsHeld > 0)
                 return;
             Run(CommittedFutureIndexCache.CurrentUT, everything: true, why: why);
         }
@@ -128,7 +144,7 @@ namespace Parsek
                 }
                 catch (Exception ex)
                 {
-                    ParsekLog.WarnRateLimited(ModProgress.Tag, "step-threw|" + all[i].ModId,
+                    ParsekLog.WarnRateLimited(ModProgressRows.Tag, "step-threw|" + all[i].ModId,
                         $"{all[i].ModId}: {why} threw {ex.GetType().Name}: {ex.Message}", 30.0);
                 }
             }
@@ -145,7 +161,7 @@ namespace Parsek
                 tracks[adapter.ModId] = track = new Track();
             if (track.Seeded && clockUT < track.AppliedUT)
             {
-                ParsekLog.Info(ModProgress.Tag,
+                ParsekLog.Info(ModProgressRows.Tag,
                     $"{adapter.ModId}: the clock went back from {track.AppliedUT.ToString("F1", IC)} to " +
                     $"{clockUT.ToString("F1", IC)} without a load - the rows are applied again from the start");
                 tracks[adapter.ModId] = track = new Track();
@@ -164,7 +180,7 @@ namespace Parsek
             if (!ReferenceEquals(track.RowsRead, effective))
             {
                 track.RowsRead = effective;
-                track.NextRowUT = ModProgress.NextRowUTAfter(effective, adapter.ModId, track.AppliedUT);
+                track.NextRowUT = ModProgressRows.NextRowUTAfter(effective, adapter.ModId, track.AppliedUT);
             }
             bool first = !track.Seeded;
             if (!first && track.NextRowUT > clockUT)
@@ -173,10 +189,10 @@ namespace Parsek
                 return false;
             }
 
-            List<GameAction> rows = ModProgress.CollectRows(effective, adapter.ModId, track.AppliedUT, clockUT,
+            List<GameAction> rows = ModProgressRows.CollectRows(effective, adapter.ModId, track.AppliedUT, clockUT,
                 CommittedMilestoneReach.ResolveSuppressedRecordingIds());
             int unreadable;
-            Dictionary<string, object> states = ModProgress.Fold(adapter, rows, out unreadable);
+            Dictionary<string, object> states = ModProgressRows.Fold(adapter, rows, out unreadable);
             int changed = states.Count > 0 ? adapter.MergeIntoLive(states) : 0;
             foreach (KeyValuePair<string, object> kv in states)
                 Absorb(adapter, track, kv.Key, kv.Value);
@@ -186,14 +202,14 @@ namespace Parsek
             track.RowsRead = null;
 
             if (unreadable > 0)
-                ParsekLog.WarnRateLimited(ModProgress.Tag, "unreadable|" + adapter.ModId,
+                ParsekLog.WarnRateLimited(ModProgressRows.Tag, "unreadable|" + adapter.ModId,
                     $"{adapter.ModId}: {unreadable.ToString(IC)} of {rows.Count.ToString(IC)} row(s) hold a payload this build cannot read", 60.0);
             string line = $"{adapter.ModId}: applied rows={rows.Count.ToString(IC)} subjects={states.Count.ToString(IC)} " +
                 $"changed={changed.ToString(IC)} clock={clockUT.ToString("F1", IC)} first={(first ? "yes" : "no")} ({why})";
             if (first || changed > 0)
-                ParsekLog.Info(ModProgress.Tag, line);
+                ParsekLog.Info(ModProgressRows.Tag, line);
             else
-                ParsekLog.VerboseRateLimited(ModProgress.Tag, "applied|" + adapter.ModId, line);
+                ParsekLog.VerboseRateLimited(ModProgressRows.Tag, "applied|" + adapter.ModId, line);
             return changed > 0;
         }
 
@@ -217,7 +233,7 @@ namespace Parsek
             }
             track.NextSubject = (start + looked) % subjects.Count;
             if (everything)
-                ParsekLog.VerboseRateLimited(ModProgress.Tag, "flush|" + adapter.ModId,
+                ParsekLog.VerboseRateLimited(ModProgressRows.Tag, "flush|" + adapter.ModId,
                     $"{adapter.ModId}: flush ({why}) subjects={subjects.Count.ToString(IC)} rows={written.ToString(IC)}");
         }
 
@@ -241,16 +257,16 @@ namespace Parsek
 
             string payload = adapter.Encode(part);
             string label = cleared ? null : adapter.Label(subject, part);
-            if (!ModProgress.IsSafeText(payload) || !ModProgress.IsSafeText(subject)
-                || (label != null && !ModProgress.IsSafeText(label)))
+            if (!ModProgressRows.IsSafeText(payload) || !ModProgressRows.IsSafeText(subject)
+                || (label != null && !ModProgressRows.IsSafeText(label)))
             {
-                ParsekLog.Warn(ModProgress.Tag,
+                ParsekLog.Warn(ModProgressRows.Tag,
                     $"{adapter.ModId}: progress about '{subject}' not kept: its text would not survive a save");
                 return false;
             }
 
             ModProgressOwner owner = cleared ? ModProgressOwner.NoFlight : adapter.Owner(subject, part);
-            ParsekLog.Info(ModProgress.Tag,
+            ParsekLog.Info(ModProgressRows.Tag,
                 $"{adapter.ModId}: {(cleared ? "reset" : "progress")} subject='{subject}' owner={owner} " +
                 $"ut={clockUT.ToString("F1", IC)} chars={payload.Length.ToString(IC)} label='{label ?? ""}' ({why})");
             if (owner == ModProgressOwner.LiveFlight)
@@ -278,18 +294,20 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A Re-Fly attempt was thrown away: the rows no flight owns that were made during it
-        /// go with it (the attempt's own rows are tagged and go with its recordings).
+        /// A Re-Fly attempt was thrown away and its world is about to be: the rows no flight owns
+        /// that were made during it go with it (the attempt's own rows are tagged and go with
+        /// its recordings), and nothing more is read from this world.
         /// </summary>
         internal static int DropRowsOfReFlySession(string sessionId, string why)
         {
             if (string.IsNullOrEmpty(sessionId))
                 return 0;
+            pollsHeld = PollsHeldAfterUndo;
             int dropped = Ledger.RemoveWhere(
                 a => a.Type == GameActionType.ModProgress && string.Equals(a.ModReFlySessionId, sessionId, StringComparison.Ordinal),
                 "mod progress of discarded re-fly " + sessionId).Count;
             if (dropped > 0)
-                ParsekLog.Info(ModProgress.Tag,
+                ParsekLog.Info(ModProgressRows.Tag,
                     $"dropped {dropped.ToString(IC)} row(s) made during the discarded re-fly sess={sessionId} ({why})");
             return dropped;
         }

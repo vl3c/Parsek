@@ -54,7 +54,7 @@ namespace Parsek
         object Merge(object a, object b);
 
         /// <summary>The row text of a state. No ';', no '//', no braces, no line break
-        /// (<see cref="ModProgress.IsSafeText"/>); <see cref="ModProgress.PackBytes"/> is safe.</summary>
+        /// (<see cref="ModProgressRows.IsSafeText"/>); <see cref="ModProgressRows.PackBytes"/> is safe.</summary>
         string Encode(object state);
 
         bool TryDecode(string text, out object state);
@@ -70,7 +70,7 @@ namespace Parsek
     }
 
     /// <summary>The pure half of the mod progress rows: text safety, packing, folding.</summary>
-    internal static class ModProgress
+    internal static class ModProgressRows
     {
         internal const string Tag = "ModProgress";
 
@@ -233,7 +233,11 @@ namespace Parsek
         /// <summary>A rewind or a Re-Fly is about to capture the ledger; the argument says which.</summary>
         internal static event Action<string> LedgerLeaving;
 
-        /// <summary>A Re-Fly attempt is undone (discarded or retried): its session id, and why.</summary>
+        /// <summary>
+        /// A Re-Fly attempt is undone and a load of an earlier save follows (a retry, the Esc-menu
+        /// discard, a plain rewind): its session id, and why. Not raised by the discard at a scene
+        /// exit, which goes on in the attempt's world: the mod keeps what it got there.
+        /// </summary>
         internal static event Action<string, string> ReFlyAttemptUndone;
 
         internal static void RaiseLedgerLeaving(string why) => LedgerLeaving?.Invoke(why);
