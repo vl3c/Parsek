@@ -859,7 +859,7 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 516 | 1% | 0% | 1% | 26,154 | 1% | 0% | 0 |
+| RaceCore * | 522 | 1% | 0% | 1% | 26,425 | 1% | 0% | 0 |
 | Core * | 316 | 5% | 2% | 3% | 15,865 | 6% | 2% | 14 |
 | LogIO | 320 | 8% | 5% | 3% | 12,911 | 12% | 8% |  |
 | RaceExport | 105 | 8% | 1% | 7% | 6,308 | 16% | 0% |  |
@@ -870,7 +870,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | GameActions | 2,878 | 19% | 9% | 10% | 202,119 | 31% | 16% |  |
 | Logistics | 1,538 | 17% | 6% | 11% | 139,902 | 31% | 10% |  |
 | Recording | 4,602 | 21% | 14% | 7% | 361,461 | 31% | 19% |  |
-| RaceWorld | 380 | 25% | 18% | 7% | 19,485 | 32% | 21% |  |
+| RaceWorld | 382 | 25% | 18% | 7% | 19,526 | 32% | 21% |  |
 | SwitchIntent | 94 | 26% | 5% | 20% | 9,073 | 32% | 1% |  |
 | MapRender | 846 | 15% | 7% | 9% | 35,478 | 34% | 19% |  |
 | Rewind | 1,394 | 20% | 8% | 12% | 121,908 | 34% | 12% |  |
@@ -878,8 +878,8 @@ for instructions, and the leaks of the headless ones (`*`):
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
 | Display | 381 | 23% | 19% | 5% | 33,772 | 48% | 42% |  |
 | Ghost | 4,517 | 34% | 25% | 9% | 348,585 | 56% | 45% |  |
-| UI | 2,675 | 37% | 25% | 12% | 147,627 | 57% | 43% |  |
-| Controllers | 5,370 | 42% | 29% | 14% | 391,925 | 63% | 47% |  |
+| UI | 2,689 | 37% | 25% | 12% | 148,843 | 57% | 43% |  |
+| Controllers | 5,370 | 42% | 29% | 14% | 391,926 | 63% | 47% |  |
 | Config | 126 | 36% | 16% | 20% | 4,050 | 65% | 13% |  |
 | Patches | 1,301 | 66% | 49% | 17% | 57,795 | 80% | 65% |  |
 At the pin: 333 leaks in 151 methods, 51 seam calls.
