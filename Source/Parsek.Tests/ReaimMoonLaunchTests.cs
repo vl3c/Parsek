@@ -346,6 +346,8 @@ namespace Parsek.Tests
                 Assert.Equal(c.MoonBurnUT + 5.0, Loop(after + (c.MoonBurnUT + 5.0 - span0), k), 3);
                 double exit = after + (c.MoonExitUT - span0);
                 Assert.Equal(c.MoonExitUT, Loop(exit, k), 3);
+                Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(u, from + 100.0, c.MoonExitUT, out double exitAsked));
+                Assert.True(Math.Abs(exitAsked - exit) < 2e-3); // it searches to a millisecond
                 double orbits = (exit - c.MoonExitUT) / orbit, miss = Math.Abs(orbits - Math.Round(orbits)) * orbit;
                 worstMiss = Math.Max(worstMiss, miss);
                 Assert.True(miss <= period / 2.0 + 1e-3);

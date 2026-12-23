@@ -4283,7 +4283,9 @@ namespace Parsek
         }
 
         // The search predicate of TryResolveLiveUTAtLoopUT: monotone in live time inside one cycle
-        // (the clock never runs backwards there; a later cycle counts as reached).
+        // (the clock never runs backwards there; a later cycle counts as reached). A moon launch's wait
+        // goes round one recorded revolution again and again, so there it is monotone only for a target
+        // after that revolution, which is where every sphere-of-influence change is.
         private static bool ReachedLoopUT(in LoopUnit unit, double ut, double targetLoopUT, long cycle)
         {
             if (!TryComputeUnitLoopUT(unit, ut, out double loopUT, out long c))

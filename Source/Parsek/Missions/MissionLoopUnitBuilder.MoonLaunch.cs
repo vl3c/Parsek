@@ -152,7 +152,7 @@ namespace Parsek
             pad = null;
             List<OrbitSegment> line = LineSegmentsUpTo(committed, memberIndices, memberIndex, out _);
             line.Sort((a, b) => a.startUT.CompareTo(b.startUT));
-            if (!MoonLaunchPlanner.FindParkingRevolution(
+            if (!FindParkingRevolution(
                     line, shape.LaunchMoon, shape.MoonExitUT, bodyInfo.GravParameter,
                     out double period, out double parkEndUT))
                 return MoonLaunchPlanner.DeclineNoParkingOrbit;
@@ -162,6 +162,43 @@ namespace Parsek
                 Math.Abs(bodyInfo.RotationPeriod(shape.LaunchMoon)), period,
                 Math.Min(parkEndUT, shape.MoonExitUT), shape.MoonExitUT);
             return null;
+        }
+
+        /// <summary>
+        /// The recorded revolution a pad wait repeats: the last whole one the ship flew on rails round
+        /// the launch moon before <paramref name="moonExitUT"/>. One recorded orbit piece that holds a
+        /// whole revolution is taken first (it closes on itself exactly); else pieces of the same orbit
+        /// (0.1%) that hold one together, which the recorder leaves at time-warp changes. False when the
+        /// ship never went round. <paramref name="lineSegments"/> are the ship's own, sorted. Pure.
+        /// </summary>
+        internal static bool FindParkingRevolution(
+            IReadOnlyList<OrbitSegment> lineSegments, string launchMoon, double moonExitUT,
+            Func<string, double> gravParameter, out double periodSeconds, out double parkEndUT)
+        {
+            periodSeconds = double.NaN;
+            parkEndUT = double.NaN;
+            var atMoon = new List<OrbitSegment>();
+            for (int i = 0; lineSegments != null && i < lineSegments.Count; i++)
+                if (!lineSegments[i].isPredicted && lineSegments[i].bodyName == launchMoon
+                    && lineSegments[i].endUT <= moonExitUT + 1.0)
+                    atMoon.Add(lineSegments[i]);
+            for (int i = atMoon.Count - 1; i >= 0; i--)
+            {
+                double period = ReaimLoiterCompressor.OrbitalPeriod(
+                    atMoon[i].semiMajorAxis, gravParameter(launchMoon));
+                if (!(period <= atMoon[i].endUT - atMoon[i].startUT))
+                    continue;
+                periodSeconds = period;
+                parkEndUT = atMoon[i].endUT;
+                return true;
+            }
+            List<ReaimLoiterCompressor.LoiterRun> runs = ReaimLoiterCompressor.DetectRuns(
+                atMoon, gravParameter, ReaimLoiterCompressor.DefaultSameOrbitRelThreshold);
+            if (runs.Count == 0)
+                return false;
+            periodSeconds = runs[runs.Count - 1].PeriodSeconds;
+            parkEndUT = runs[runs.Count - 1].EndUT;
+            return true;
         }
 
         /// <summary>True when any member stood or drove on ground, or flew in air, between the two
