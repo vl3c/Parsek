@@ -47,6 +47,7 @@ namespace Parsek.Tests
             VesselNameStore.ResetForTesting();
             PlaybackScopeTracker.Reset();
             SavedFlightHold.ResetForTesting();
+            GhostPlaybackLogic.ResetLiveVesselsOverrideForTesting();
         }
 
         private static ConfigNode Snapshot(uint rootUid = RootUid)
@@ -116,6 +117,28 @@ namespace Parsek.Tests
 
             rec.VesselSpawned = true;
             Assert.False(Held(Station(), 2500.0, out _));
+        }
+
+        // catches: a ship whose own flight the player rewound reading as lost. The rewind marks that
+        // recording so its ship is never there twice, and the end spawn lifts the mark while the
+        // ship is out of the world, so the ship does come back (flight IR-15 2026-12-23_0846).
+        [Fact]
+        public void ShipWhoseOwnFlightWasRewound_IsHeldWhileItIsOutOfTheWorld()
+        {
+            Recording rec = CommitStationFlight();
+            rec.SpawnSuppressedByRewind = true;
+            rec.SpawnSuppressedByRewindReason = ParsekScenario.RewindSpawnSuppressionReasonSameRecording;
+            var live = new List<(uint pid, string guid)>();
+            GhostPlaybackLogic.SetLiveVesselsOverrideForTesting(() => live);
+
+            Assert.True(Held(Station(), 1200.0, out SavedFlightHold.Answer answer));
+            Assert.Equal(2000.0, answer.UntilUT);
+            // A relaunch of the same craft file is another ship.
+            live.Add((StationPid, OtherLaunch));
+            Assert.True(Held(Station(), 1200.0, out _));
+            // Mirror: the ship itself is in the world, so its flight's end brings no second one.
+            live.Add((StationPid, StationGuid));
+            Assert.False(Held(Station(), 1200.0, out _));
         }
 
         // Mirror: the saved timeline does not bring these ships back, so they are lost.

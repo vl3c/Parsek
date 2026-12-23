@@ -147,7 +147,9 @@ namespace Parsek
         /// "destroyed, recovered or terminated for good" answer is read. For the recording source
         /// it is the end-spawn decision itself; for a chain, whose tip the flight's ghoster spawns
         /// on its own path, the tip's removal rows (a chain that ends destroyed or recovered is
-        /// <see cref="GhostChain.IsTerminated"/>).
+        /// <see cref="GhostChain.IsTerminated"/>). The mark a Rewind to Launch puts on the rewound
+        /// recording blocks its end spawn only while the ship itself is in the world, so that half
+        /// is asked on every call (<see cref="InReplayScope"/>), not kept in the memo.
         /// </summary>
         private static bool ComesBack(Recording end, RecordingTree tree, bool byChain)
         {
@@ -155,7 +157,8 @@ namespace Parsek
             if (GhostPlaybackLogic.IsSpawnSettledUnspawnable(end)) return false;
             if (byChain)
                 return end == null || double.IsNaN(EffectiveState.EarliestVesselRemovalRowUTLive(end));
-            return end != null && GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(end, false, tree).needsSpawn;
+            return end != null && GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(
+                end, false, tree, liveSameLaunchVesselPresent: false).needsSpawn;
         }
 
         // ------------------------------------------------------------------
@@ -261,7 +264,8 @@ namespace Parsek
 
         // A recording brings its ship back only when it replays: plain forward play past its start
         // spawns nothing (the end spawn's own gate, PlaybackScopeTracker). Past the end that same
-        // gate says the spawn is still due.
+        // gate says the spawn is still due. The recording the player rewound to spawns nothing
+        // while its ship is in the world (the player flies it again).
         private static List<Claim> InReplayScope(ShipClaims ship, double nowUT)
         {
             if (ship.Ends.Count == 0) return ship.Claims;
@@ -272,7 +276,9 @@ namespace Parsek
                 if (ship.Ends.TryGetValue(i, out Recording end) && claim.ComesBack)
                 {
                     bool replays = !PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                        end.RecordingId, nowUT, PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(end));
+                            end.RecordingId, nowUT, PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(end))
+                        && !GhostPlaybackLogic.ShouldBlockSpawnForRewindSuppression(
+                            end, GhostPlaybackLogic.ResolveRewindSuppressionLiveLaunchPresence(end), out _);
                     claim.ComesBack = replays;
                     claim.Pending = replays;
                 }

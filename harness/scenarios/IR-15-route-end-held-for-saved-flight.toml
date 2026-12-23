@@ -7,7 +7,10 @@ tier = "operator"
 # `2026-12-23_0818` and `_0819` INVALID (driver-gate): CommitTree hands the committed flight
 # back to the ship still flown, and the rewind was refused `recording-active`. A second
 # StopRecording now follows it (as in CI-13 and SPW-2). Third flight `_0824` PARSEK-FAIL on
-# the two hold lines: this host is older than 1.0, see A'S NUMBER. RE-FLIGHT OWED.
+# the two hold lines: this host is older than 1.0, see A'S NUMBER. `_0844` / `_0845` INVALID
+# (the Logistics window opened without the main window). `_0846` PARSEK-FAIL on the two hold
+# lines, a real miss: the mark a rewind puts on the flight it goes back to read as "this ship
+# never comes back"; fixed in `SavedFlightHold`. RE-FLIGHT OWED.
 #
 # THE PLAYER'S STORY. A relay route picks fuel up at base B and delivers it to base A. The
 # player flies A itself for a while (a recorded flight of the destination), then rewinds to
@@ -54,7 +57,7 @@ tier = "operator"
 #   * A comes back at its own spot; whether the route finds it by its number, by its link
 #     row or as a craft within 100 m is not pinned, only that the next run delivers to `A`.
 # =====================================================================================
-description = "IR-15, flown three times (two INVALID on a missing step, one red on a host older than 1.0), re-flight owed: on rover-relay-c-recorded create and activate the two-stop relay route (pickup at B, delivery to A), open the Logistics window once so the route's end carries A's own ids, record and commit a flight of base A itself across the pickup window, then Rewind-to-Launch to its start. The run that comes due while A is out of the world is held until the saved flight ends (Endpoint HELD, not lost ... untilUT), the route stays Active, no other craft takes the end over, and after A's end spawn the next run delivers to A. RED with the X1-G1 fix reverted: the run reads EndpointLost with no-candidate-after-transport-exclusion and no date."
+description = "IR-15, flown six times (four INVALID on wrong steps, two red, the second on a real miss that is fixed), re-flight owed: on rover-relay-c-recorded create and activate the two-stop relay route (pickup at B, delivery to A), open the Logistics window once so the route's end carries A's own ids, record and commit a flight of base A itself across the pickup window, then Rewind-to-Launch to its start. The run that comes due while A is out of the world is held until the saved flight ends (Endpoint HELD, not lost ... untilUT), the route stays Active, no other craft takes the end over, and after A's end spawn the next run delivers to A. RED with the X1-G1 fix reverted: the run reads EndpointLost with no-candidate-after-transport-exclusion and no date."
 instanceProfile = "stock-minimal"
 tags = ["IR-15", "logistics", "route", "multi-stop", "rewind-to-launch", "timeline-ops",
         "design-review-2026-12-23", "recorded-fixture", "pending-flight"]

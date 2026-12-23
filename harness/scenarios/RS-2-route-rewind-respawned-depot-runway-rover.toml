@@ -5,7 +5,7 @@
 # 2026-12-13 radius ruling (a missing depot is replaced only by a vessel within 100 m of where
 # it was). Authored and live-proven 2026-12-13 (`_1715`). RE-PINNED 2026-12-23 (todo
 # DESIGN-REVIEW-2026-12-23, X1-G1): flight `2026-12-23_0820` was red on two lines the resolver
-# no longer writes here, see WHAT CHANGED. RE-FLIGHT OWED.
+# no longer writes here, see WHAT CHANGED; `2026-12-23_0841` PASS on the new pins.
 #
 # THE OWNER'S CASE (Steam career, 2026-12-13). A transporter launched from the runway docked
 # at a depot, loaded, undocked and delivered to a second depot; a supply route was made from
@@ -57,7 +57,7 @@
 schema = 1
 id = "RS-2-route-rewind-respawned-depot-runway-rover"
 tier = "nightly"
-description = "RS-2, live-proven 2026-12-13, re-pinned 2026-12-23, re-flight owed: on miner-rover-relay, MINE-4's recorded flight (the miner docks to the Ore Depot, loads, undocks, backs into the Ore Silo, unloads, undocks), commit, seal and create RS2 Ore Shuttle (depot = docked origin, silo = stop). Rewind-to-Launch the tree and warp to 600: the depot, silo and miner respawn as Parsek spawns with fresh pids and the route materializes. Roll the stock Bug-E Buggy out to the Runway, then send-once and warp to 600: the silo stop and the depot origin must transfer to their own respawns within metres (never to the rover or the respawned miner), each end is first found as its own ship under a new identity, the transfer line carries the launch-guid tail, and 75 Ore moves depot -> silo. Gates the fixed end state of ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-AS-TRANSPORT / ROUTE-ENDPOINT-PROXIMITY-REBINDS-BOTH-ENDS-TO-ONE-VESSEL; the Steam source-ref shape itself is pinned headlessly."
+description = "RS-2, live-proven 2026-12-13, re-pinned and green again 2026-12-23: on miner-rover-relay, MINE-4's recorded flight (the miner docks to the Ore Depot, loads, undocks, backs into the Ore Silo, unloads, undocks), commit, seal and create RS2 Ore Shuttle (depot = docked origin, silo = stop). Rewind-to-Launch the tree and warp to 600: the depot, silo and miner respawn as Parsek spawns with fresh pids and the route materializes. Roll the stock Bug-E Buggy out to the Runway, then send-once and warp to 600: the silo stop and the depot origin must transfer to their own respawns within metres (never to the rover or the respawned miner), each end is first found as its own ship under a new identity, the transfer line carries the launch-guid tail, and 75 Ore moves depot -> silo. Gates the fixed end state of ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-AS-TRANSPORT / ROUTE-ENDPOINT-PROXIMITY-REBINDS-BOTH-ENDS-TO-ONE-VESSEL; the Steam source-ref shape itself is pinned headlessly."
 instanceProfile = "stock-minimal"
 tags = ["mining", "logistics", "route", "dock", "docked-origin", "rewind", "endpoint-resolve", "RS-2"]
 
