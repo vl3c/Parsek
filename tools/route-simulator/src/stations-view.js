@@ -259,7 +259,7 @@ function plan(c, p) {
       else if (ex[0].L > end) note = "First exact window after " + dur(ex[0].L);
     }
     const all = (f) => {
-      const o = chain(f, 6000, end * 1.03);
+      const o = chain(f, MANY, end * 1.03);
       return o;
     };
     return {
@@ -272,7 +272,7 @@ function plan(c, p) {
   }
   end *= 1.03;
   const all = (f, l) => {
-    const o = chain(f, 6000, end);
+    const o = chain(f, MANY, end);
     while (o.length && o.length < l) {
       const r = f(o[o.length - 1].dock);
       if (!r) break;
@@ -326,6 +326,7 @@ function calc() {
   tline();
   runs();
   frame();
+  changed();
 }
 function why() {
   const c = cur;
@@ -520,12 +521,14 @@ function frCross(c, { i, r, s }) {
 let X0 = 150,
   X1 = 1150;
 const TX = (s) => X0 + (X1 - X0) * Math.min(1, s / END);
+const MANY = 6000; // flights worked out one by one; after that they go on in the same way
 function strip(R, y, h, x0, x1, end) {
   const X = (q) => x0 + (x1 - x0) * Math.min(1, q / end);
   let s = `<rect x="${x0}" y="${y}" width="${x1 - x0}" height="${h}" fill="var(--sea)" opacity=".45"/>`,
     n = 0,
     pale = "",
     full = "",
+    last = "",
     off = "";
   const seen = (R || []).filter((r) => r.L < end),
     min = Math.min(2, Math.max(0.6, ((x1 - x0) / Math.max(1, seen.length)) * 0.45)),
@@ -543,7 +546,13 @@ function strip(R, y, h, x0, x1, end) {
     }
     if (g - a > 0.3) pale += box(a, g);
     if (b - e > 0.3) pale += box(e, b);
-    full += box(g, e);
+    const f = box(g, e);
+    if (f != last) full += last = f; // thousands of flights fall on the same pixels
+  }
+  if (R && R.length >= MANY && R[MANY - 1].dock < end) {
+    const d = R[MANY - 1].dock;
+    full += box(X(d), x1);
+    n = Math.round((n * end) / d);
   }
   return {
     s:
@@ -633,17 +642,18 @@ $("tl").onclick = (e) => {
   t = Math.max(0, Math.min(1, (x - X0) / (X1 - X0))) * END;
   frame();
 };
+// the page address follows this part too (set by routes-view.js)
+let changed = () => {};
 let job = 0;
 function lists() {
   const me = ++job,
     box = $("many"),
-    h = A.h,
+    // from the ground the graphs start in a low orbit
+    h = A.g ? O[A.b].lo : A.h,
     b1 = A.b,
     W = Math.max(300, Math.min(560, box.clientWidth > 760 ? (box.clientWidth - 40) / 2 : box.clientWidth));
-  $("manysec").hidden = A.g;
-  if (A.g) return;
   $("manyh").textContent =
-    `From Station A at ${The(b1) == "The Mun" || b1 == "Sun" ? the(b1) : b1}, ${km(h)}, to every other place`;
+    `From ${A.g ? "a low orbit" : "Station A"} at ${The(b1) == "The Mun" || b1 == "Sun" ? the(b1) : b1}, ${km(h)}, to every other place`;
   const lo = O[b1].lo,
     sameH = [O[b1].mid, Math.round(hmax(b1) * 0.9)].filter((x) => Math.abs(x - h) > 1),
     L = [...sameH.slice(0, 2).map((x) => [b1, x]), ...NAMES.filter((n) => n != b1).map((n) => [n, O[n].lo])];
@@ -682,13 +692,10 @@ $("many").onclick = (e) => {
   const b = e.target.closest(".go");
   if (b) pick(b.dataset.b, +b.dataset.h);
 };
-// the list of stops at the top of the page follows a pair that is picked here (set by routes-view.js)
-let toRoute = () => {};
-const top_ = (id = "rst") =>
-  $(id).scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
+const top_ = () =>
+  $("stagesec").scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth" });
 function pick(b, h) {
-  use(make(A.b, A.h, b, h));
-  toRoute();
+  use(make(A.b, A.g ? O[A.b].lo : A.h, b, h));
   top_();
 }
 const ck = (s) => (s < KY ? clk(s) : clk(s).replace(/, [^,]*$/, ""));
@@ -737,7 +744,6 @@ $("mx").onclick = (e) => {
   if (!b) return;
   const { i, j } = b.dataset;
   use(make(i, O[i].lo, j, i == j ? O[j].mid : O[j].lo));
-  toRoute();
   top_();
 };
 // ---- choosing
@@ -784,7 +790,7 @@ for (const [k, l] of [
         ([p, l]) =>
           `<div id="f${p + k}"><label class="l" for="${p + k}"><span>${l}</span>: <output id="o${p + k}"></output></label><input type="range" id="${p + k}" ${p == "i" ? 'min="0" max="180" step="0.1"' : p == "u" ? 'min="0" max="355" step="5"' : 'min="0" max="1000" step="any"'}></div>`,
       )
-      .join("")}`;
+      .join("")}${k == "A" ? '<div class="seg" id="gsA" style="margin-top:14px"></div>' : ""}`;
   const S = () => (k == "A" ? A : Z);
   $("p" + k).onclick = (e) => {
     const b = e.target.closest("button");
@@ -813,7 +819,8 @@ for (const [k, l] of [
           s.h = x;
           s.hi = c ? x : Math.max(x, s.hi);
         } else {
-          s.hi = Math.max(x, s.h);
+          s.hi = x;
+          s.h = Math.min(x, s.h);
         }
       }
       cur = now2();
@@ -824,9 +831,6 @@ for (const [k, l] of [
     };
 }
 function sync(skip) {
-  // bodies and heights are set in the list of stops; here only the shape of two orbits round one body
-  $("pk").hidden = A.b != Z.b;
-  $("pA").hidden = A.g;
   for (const [k, s] of [
     ["A", A],
     ["Z", Z],
@@ -849,6 +853,20 @@ function sync(skip) {
     }
   }
   $("fiZ").querySelector("span").textContent = A.g ? "Tilt against the equator" : "Tilt against the orbit of A";
+  seg(
+    "gsA",
+    [
+      ["o", "In orbit"],
+      ["g", "On the ground, equator"],
+    ],
+    A.g ? "g" : "o",
+    (v) => {
+      A.g = v == "g" && hasGround(A.b);
+      if (A.g && Z.b != A.b) Object.assign(Z, { b: A.b, h: O[A.b].lo, hi: O[A.b].lo });
+      if (!A.g && A.b == Z.b && A.h == Z.h) Z.h = Z.hi = O[A.b].mid;
+      use(now2());
+    },
+  );
   $("ex")
     .querySelectorAll("button")
     .forEach((b, i) => b.setAttribute("aria-pressed", ttl(EX[i]()) == ttl(cur)));
@@ -897,8 +915,7 @@ $("ex").onclick = (e) => {
   const b = e.target.closest("button");
   if (b) {
     use(EX[b.dataset.i]());
-    toRoute();
-    top_("stagesec");
+    top_();
   }
 };
 function seg(id, opts, val, cb) {

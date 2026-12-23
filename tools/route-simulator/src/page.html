@@ -15,6 +15,7 @@
   <body>
     <section class="band sea" style="padding-bottom: 0">
       <h1>Supply route simulator</h1>
+      <div class="seg" id="tabs" role="group" aria-label="What to show"></div>
     </section>
     <div id="vR">
       <section class="band sea">
@@ -32,7 +33,7 @@
           <p class="l" id="rcmpn"></p>
           <div class="scroll"><table id="rcmpt"></table></div>
         </details>
-        <p class="lk"><button type="button" id="rlink">Copy a link to this setup</button><span id="rlinkn" aria-live="polite"></span></p>
+        <p class="lk"><button type="button">Copy a link to this setup</button><span aria-live="polite"></span></p>
       </section>
       <section class="band">
         <div class="ctl">
@@ -119,25 +120,26 @@
         </div>
       </section>
     </div>
-    <div id="vS">
-      <section class="band" id="detsec">
-        <h2>Two stops in detail</h2>
+    <div id="vS" hidden>
+      <section class="band sea">
         <p>
-          <span id="detno"
-            >This part opens for a route with two stops, both in orbit, or from the ground to a station round the same body.
-            Pick one of these, or change the stops at the top.</span
+          <span
+            >Pick a body and a height for both stations. The ship flies from Station A to Station B again and again, one
+            ship at a time. See when it leaves, how long it circles and when it docks. With both stations around one
+            body, you can also stretch, tilt and turn the orbits, or let the ship start on the ground.</span
           >
         </p>
-        <p class="l">Examples, also with stretched and tilted orbits</p>
-        <div id="ex"></div>
-      </section>
-      <section class="band" id="stagesec">
-        <h3 id="ttl"></h3>
-        <p><span id="why"></span></p>
-        <div class="pk" id="pk">
+        <div class="pk">
           <div id="pA"></div>
           <div id="pZ"></div>
         </div>
+        <p class="l" style="margin-top: 22px">Examples</p>
+        <div id="ex"></div>
+        <p class="lk"><button type="button">Copy a link to this setup</button><span aria-live="polite"></span></p>
+      </section>
+      <section class="band" id="stagesec">
+        <h2 id="ttl"></h2>
+        <p><span id="why"></span></p>
         <div class="ctl">
           <fieldset>
             <legend>How the ship is timed</legend>
@@ -183,7 +185,7 @@
         <p>
           <span
             >Each timeline has its own length of time. The number at the end of a row is how many deliveries arrive in
-            it. Click a name to load that route.</span
+            it. Click a name to see that flight above.</span
           >
         </p>
         <div id="many"></div>
@@ -193,7 +195,7 @@
         <p>
           <span
             >Low orbits at both ends; within one body, from a low to a middle orbit. h = hours, d = Kerbin days of 6
-            hours, y = Kerbin years of 426 days. Click a number to load that route.</span
+            hours, y = Kerbin years of 426 days. Click a number to see that flight above.</span
           >
         </p>
         <div class="ctl">
@@ -247,7 +249,7 @@
         <ul class="steps">
           <li>
             <b>Turned paths are not shown here:</b> trips between a planet and its own moon wait in this view until the
-            moon is back in its place. The list of stops at the top shows them under "Ideal".
+            moon is back in its place. "Whole routes" shows them under "Ideal".
           </li>
           <li>
             <b>"Before"</b> is how the game timed two stations round one body until it learned to circle. "Fuel Used" is

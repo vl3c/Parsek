@@ -527,7 +527,7 @@ th.l {
 }
 .tw {
   position: relative;
-  margin: 18px 0 0;
+  margin: 18px auto 0;
 }
 .tw svg text {
   font-size: 13px;
@@ -576,7 +576,7 @@ th.l {
 }
 #rst button,
 #rcmp button,
-#rlink,
+.lk button,
 #rvw button,
 #rex button {
   font:
@@ -732,17 +732,8 @@ select:focus-visible {
 #rfig b {
   font-size: 26px;
 }
-#pk .chips,
-#fhA,
-#fhZ,
-.pk[hidden] {
-  display: none;
-}
-#stagesec {
-  padding-top: 0;
-}
-#ttl {
-  font-size: 24px;
+#tabs {
+  margin: 0 auto 6px;
 }
 .steps {
   padding-left: 1.2em;
