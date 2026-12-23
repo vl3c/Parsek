@@ -1105,8 +1105,12 @@ namespace Parsek
         void OnVesselsUndocking(Vessel oldVessel, Vessel newVessel) =>
             SplitBrancher.OnVesselsUndocking(oldVessel, newVessel);
         // Always subscribed: a decouple of the post-switch watched vessel while nothing records.
-        private void OnDecoupleNewVesselForPostSwitchWatch(Vessel originalVessel, Vessel newVessel) =>
+        // And a piece off any ship: a recorded ship is not lost while a piece of it stands.
+        private void OnDecoupleNewVesselForPostSwitchWatch(Vessel originalVessel, Vessel newVessel)
+        {
+            policy?.ShipLosses.NotePieceSplit(originalVessel, newVessel);
             PostSwitchAutoRecorder.OnDecoupleNewVesselForPostSwitchWatch(originalVessel, newVessel);
+        }
         private void OnDecoupleNewVesselDuringSplitCheck(Vessel originalVessel, Vessel newVessel) =>
             SplitBrancher.OnDecoupleNewVesselDuringSplitCheck(originalVessel, newVessel);
 
@@ -2389,7 +2393,10 @@ namespace Parsek
             // rewind removes or holds it (todo REWIND-RESTORED-WORLD-PHASE-3 part B). A docking
             // absorption is no departure.
             if (v != null && !IsDockAbsorption(v.persistentId))
+            {
+                policy?.ShipLosses.NoteVesselEnding(v);
                 ParsekScenario.NoteUnrecordedVesselDestroyed(v, "destroyed-in-flight");
+            }
 
             // EVA-construction pocket: a DroppedPart/Debris vessel removed because its
             // part was picked up into an inventory is a deliberate disassembly, not a loss.

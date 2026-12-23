@@ -127,6 +127,9 @@ namespace Parsek
         internal bool IsFreshSpawn(uint pid, double ut)
             => !standingSpawns.TryGetValue(pid, out var seen) || ut < seen.freshUntilUT;
 
+        /// <summary>The losses of recorded ships in this flight scene (design 12.9.6).</summary>
+        internal readonly RecordedShipLosses ShipLosses = new RecordedShipLosses();
+
         // A Re-Fly turns the spawn-death checks off, not the world: a put-back ship can be hit
         // in the attempt too, so its standing is still noted.
         private void NoteStandingSpawnsDuringReFly()
@@ -269,6 +272,10 @@ namespace Parsek
             // below still flushes (a re-fly / rewind frame must not strand a buffered line).
             FlushSeamMessages();
 
+            // Ahead of the Re-Fly return: a base can lose its last piece in the attempt too.
+            if (ShipLosses.AnyDamagedShip && !RewindContext.IsRewinding)
+                ShipLosses.SettleDamagedShips(CurrentUniversalTimeSafe(), ParsekScenario.NoteDamagedShipLost);
+
             var scenario = ParsekScenario.Instance;
             if (!object.ReferenceEquals(null, scenario)
                 && scenario.ActiveReFlySessionMarker != null)
@@ -398,6 +405,16 @@ namespace Parsek
                     ParsekLog.Info("Policy",
                         $"Spawned vessel terminated or destroyed (ledger row): #{i} \"{rec.VesselName}\" " +
                         $"pid={terminatedOldPid} - spawn claim cleared, no respawn");
+                    continue;
+                }
+
+                // Its root part died and a piece with crew or a command part stands: damaged, not
+                // gone. Never put it back beside its own piece.
+                if (ShipLosses.PieceStands(rec.SpawnedVesselPersistentId))
+                {
+                    ParsekLog.InfoRateLimited("Policy", "spawn-claim-piece-stands|" + rec.RecordingId,
+                        $"Spawned vessel damaged: #{i} \"{rec.VesselName}\" pid={rec.SpawnedVesselPersistentId} " +
+                        "- a piece with crew or a command part stands, spawn claim kept, no respawn");
                     continue;
                 }
 

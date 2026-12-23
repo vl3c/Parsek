@@ -86,6 +86,30 @@ namespace Parsek
             /// <see cref="AdoptPartWitnessedClaimLaunches"/> reads. Null otherwise.
             /// </summary>
             public List<ConfigNode> MergedSnapshots;
+            /// <summary>
+            /// Only on a loss claim: the lost ship's own recording. A save can hold the ship under
+            /// another pid and launch than the one that was lost (the first ship and the copies
+            /// Parsek put back), and it is lost in every one of them.
+            /// </summary>
+            public Recording LostShip;
+
+            /// <summary>
+            /// Pure: does this claim name the vessel (<paramref name="pid"/>, <paramref name="guid"/>)?
+            /// Its pid with a known equal launch guid, or for a loss the lost recording's ship.
+            /// </summary>
+            internal bool Names(uint pid, string guid)
+            {
+                if (Pid == pid && GuidsPositivelyEqual(LaunchGuid, guid))
+                    return true;
+                if (LostShip == null || !VesselLaunchIdentity.LiveVesselIsShipOfRecording(LostShip, pid, guid))
+                    return false;
+                ParsekLog.VerboseRateLimited(RewindVesselHold.Tag,
+                    "loss-claim-other-copy-" + pid.ToString(CultureInfo.InvariantCulture),
+                    string.Format(CultureInfo.InvariantCulture,
+                        "Destroyed ship found by its recording: rec={0} lostPid={1} heldPid={2} lossUT={3:F1}",
+                        LostShip.RecordingId, Pid, pid, UT));
+                return true;
+            }
         }
 
         /// <summary>
@@ -249,8 +273,7 @@ namespace Parsek
                 for (int c = 0; hasClaims && c < changeClaims.Count; c++)
                 {
                     ChangeClaim claim = changeClaims[c];
-                    if (claim == null || claim.Pid != pid) continue;
-                    if (!GuidsPositivelyEqual(claim.LaunchGuid, guid)) continue;
+                    if (claim == null || !claim.Names(pid, guid)) continue;
                     matched = true;
                     if (double.IsNaN(claim.UT) || claim.UT <= rewindUT) continue;
                     if (claimExempt != null && claimExempt(pid, guid, claim.RecordingId))
@@ -318,7 +341,7 @@ namespace Parsek
                 for (int c = 0; c < changeClaims.Count; c++)
                 {
                     ChangeClaim claim = changeClaims[c];
-                    if (claim == null || claim.Pid != pid || !GuidsPositivelyEqual(claim.LaunchGuid, guid)) continue;
+                    if (claim == null || !claim.Names(pid, guid)) continue;
                     if (double.IsNaN(claim.UT) || claim.UT <= rewindUT) continue;
                     if (string.IsNullOrEmpty(claim.RecordingId) || result.Contains(claim.RecordingId)) continue;
                     result.Add(claim.RecordingId);
@@ -358,10 +381,10 @@ namespace Parsek
         /// <summary>
         /// Pure: one claim per <see cref="GameActionType.VesselDestroyed"/> row of
         /// <paramref name="ledgerActions"/> after <paramref name="rewindUT"/>: the ship is there
-        /// until that UT and never back. Matched by the pid and launch guid the row carries, not
-        /// through the lost ship's recording, because a ship Parsek put back has its own. The
-        /// claim's recording is the lost ship's. A row whose flight or lost ship
-        /// <paramref name="retired"/> names (superseded, or the running session's own replaced
+        /// until that UT and never back. The claim's recording is the lost ship's; with
+        /// <paramref name="recordingOf"/> the claim names every copy of that ship
+        /// (<see cref="ChangeClaim.LostShip"/>), without it only the vessel the row carries. A
+        /// row whose flight or lost ship <paramref name="retired"/> names (superseded, or the running session's own replaced
         /// flight: that crash has not happened, that ship is flown again) claims nothing and is
         /// counted in <paramref name="skipped"/>.
         /// </summary>
@@ -369,7 +392,8 @@ namespace Parsek
             IReadOnlyList<GameAction> ledgerActions,
             double rewindUT,
             Func<string, bool> retired,
-            out int skipped)
+            out int skipped,
+            Func<string, Recording> recordingOf = null)
         {
             skipped = 0;
             var result = new List<ChangeClaim>();
@@ -393,6 +417,7 @@ namespace Parsek
                     UT = row.UT,
                     RecordingId = row.LostRecordingId,
                     Kind = ClaimKindLoss,
+                    LostShip = recordingOf?.Invoke(row.LostRecordingId),
                 });
             }
             return result;

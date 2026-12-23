@@ -424,7 +424,8 @@ namespace Parsek
             // destroyed stays real: the attempt can hit it again or miss it.
             int lossesSkipped;
             List<ReFlyInvokeHold.ChangeClaim> lossClaims = ReFlyInvokeHold.CollectLossClaims(
-                EffectiveState.ComputeELS(), rewindUT, retired, out lossesSkipped);
+                EffectiveState.ComputeELS(), rewindUT, retired, out lossesSkipped,
+                RecordingStore.FindRecordingById);
             changeClaims.AddRange(lossClaims);
             int spaceObjectClaims = ReFlyInvokeHold.AdoptSpaceObjectClaimLaunches(
                 changeClaims, ParsekScenario.CollectSpaceObjectGuids(flightState.protoVessels));

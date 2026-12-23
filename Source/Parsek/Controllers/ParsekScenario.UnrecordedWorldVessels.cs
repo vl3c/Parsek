@@ -142,7 +142,8 @@ namespace Parsek
                 || (vesselInstance != null && ParsekRemovalContractGuard.IsParsekRemoval(vesselInstance, vesselId));
             NoteDepartureCore(pid, guid, name, typeName, kind, source,
                 GhostMapPresence.IsGhostOrDroneVessel(pid), RewindContext.IsRewinding, parsekRemoving,
-                Planetarium.GetUniversalTime(), partUIds, IsOwnVesselInWorld, IsFreshSpawnInThisFlight);
+                Planetarium.GetUniversalTime(), partUIds, IsOwnVesselInWorld, IsFreshSpawnInThisFlight,
+                ParsekFlight.Instance?.policy?.ShipLosses);
         }
 
         /// <summary>
@@ -162,16 +163,17 @@ namespace Parsek
         /// vessel (skip reasons, the recorded predicate). An absorption whose ship's departure is
         /// then noted is pruned. <paramref name="isFreshSpawn"/> is
         /// <see cref="NoteRecordedVesselLost"/>'s; null means no vessel is one.
+        /// <paramref name="losses"/> is the running flight's; null outside flight.
         /// </summary>
         internal static void NoteDepartureCore(
             uint pid, string guid, string name, string typeName, string kind, string source,
             bool ghost, bool rewinding, bool parsekRemoving, double ut,
             ICollection<uint> departingPartUIds, Func<uint, string, bool> isOwnVesselInWorld,
-            Func<uint, double, bool> isFreshSpawn = null)
+            Func<uint, double, bool> isFreshSpawn = null, RecordedShipLosses losses = null)
         {
             Func<uint, string, bool> isRecorded = null;
             NoteOneDeparture(pid, guid, name, typeName, kind, source, ghost, rewinding, parsekRemoving, ut,
-                isFreshSpawn, ref isRecorded);
+                isFreshSpawn, losses, pid, ref isRecorded);
             if (ghost || rewinding || parsekRemoving)
                 return;
 
@@ -183,7 +185,7 @@ namespace Parsek
                 NoteOneDeparture(a.Pid, a.Guid, a.Name, a.TypeName, kind,
                     (source ?? "?") + ", absorbed into pid=" + pid.ToString(CultureInfo.InvariantCulture),
                     GhostMapPresence.IsGhostOrDroneVessel(a.Pid), rewinding, false, ut,
-                    isFreshSpawn, ref isRecorded);
+                    isFreshSpawn, losses, pid, ref isRecorded);
             }
             UnrecordedDepartures.PruneDepartedAbsorptions("departure of pid=" + pid.ToString(CultureInfo.InvariantCulture));
         }
@@ -191,7 +193,8 @@ namespace Parsek
         private static void NoteOneDeparture(
             uint pid, string guid, string name, string typeName, string kind, string source,
             bool ghost, bool rewinding, bool parsekRemoving, double ut,
-            Func<uint, double, bool> isFreshSpawn, ref Func<uint, string, bool> isRecorded)
+            Func<uint, double, bool> isFreshSpawn, RecordedShipLosses losses, uint leavingPid,
+            ref Func<uint, string, bool> isRecorded)
         {
             string skip = UnrecordedDepartures.SkipReason(pid, guid, typeName, ghost, rewinding, parsekRemoving,
                 recorded: false);
@@ -211,7 +214,13 @@ namespace Parsek
             {
                 if (string.Equals(kind, UnrecordedDepartures.KindDestroyed, StringComparison.Ordinal))
                 {
-                    NoteRecordedVesselLost(pid, guid, name, typeName, ut, source, isFreshSpawn);
+                    NoteRecordedVesselLost(pid, guid, name, typeName, ut, source, isFreshSpawn,
+                        () => losses != null && losses.HoldWhilePieceStands(leavingPid,
+                            new RecordedShipLosses.DamagedShip
+                            {
+                                Pid = pid, Guid = guid, Name = name, TypeName = typeName, Source = source,
+                            }, ut),
+                        () => losses?.CauseTag(leavingPid, ut));
                     return;
                 }
                 ParsekLog.Verbose(UnrecordedDepartures.Tag, string.Format(CultureInfo.InvariantCulture,
@@ -233,23 +242,26 @@ namespace Parsek
         /// A ship a committed recording left in the world is destroyed at <paramref name="ut"/>:
         /// one <see cref="GameStateEventType.VesselDestroyed"/> event per recording it continues
         /// (<see cref="CrewRecoveryReservationClose.SelectOwnerRecordings"/>, the pick of the
-        /// recovery and termination rows), tagged to the flight that is running, whose commit
-        /// turns it into the row that keeps the ship destroyed. With nothing recording, the row is
-        /// written at once, except in a Re-Fly session, which would leave it behind on a discard.
-        /// No loss: a ship the running flight records itself (its recording ends Destroyed), a
-        /// placed ground part, a debris recording, an ending that left no ship, and a ship Parsek
+        /// recovery and termination rows), tagged to the recording of the flight's ship that did it
+        /// (<paramref name="causeTag"/>), else to the recording the player controls, else to a
+        /// flight awaiting its merge; that flight's commit turns it into the row that keeps the ship
+        /// destroyed. With no flight at all, the row is written at once, except in a Re-Fly
+        /// session, which would leave it behind on a discard.
+        /// No loss: a ship a piece of which stands (<paramref name="pieceStands"/>), a ship the
+        /// running flight records itself (its recording ends Destroyed), a placed ground part, a debris recording, an ending that left no ship, and a ship Parsek
         /// put back that <paramref name="isFreshSpawn"/> names (pid, UT): that is a spawn death,
         /// retried by <see cref="ParsekPlaybackPolicy.RunSpawnDeathChecks"/>.
         /// </summary>
         private static void NoteRecordedVesselLost(
             uint pid, string guid, string name, string typeName, double ut, string source,
-            Func<uint, double, bool> isFreshSpawn)
+            Func<uint, double, bool> isFreshSpawn, Func<bool> pieceStands, Func<string> causeTag)
         {
             string skip = typeName != null && typeName.StartsWith("Deployed", StringComparison.Ordinal)
                 ? "type-" + typeName
                 : GameStateRecorder.IsLiveFlightVessel(pid) ? "the running flight records it" : null;
             List<Recording> owners = skip == null
-                ? CrewRecoveryReservationClose.SelectOwnerRecordings(EffectiveState.ComputeERS(), pid, guid, ut)
+                ? CrewRecoveryReservationClose.SelectOwnerRecordings(EffectiveState.ComputeERS(), pid, guid, ut,
+                    VesselLaunchIdentity.LiveVesselIsShipOfRecording)
                 : new List<Recording>();
             if (skip == null && owners.Count == 0)
                 skip = "no committed recording that ended by then left it";
@@ -261,12 +273,15 @@ namespace Parsek
                         ? "its recording left no ship"
                     : owner.VesselSpawned && owner.SpawnedVesselPersistentId == pid
                         && isFreshSpawn != null && isFreshSpawn(pid, ut)
-                        ? "spawn death" : null;
+                        ? "spawn death"
+                    : pieceStands != null && pieceStands()
+                        ? "damaged only, a piece with crew or a command part stands" : null;
                 string written = null;
                 if (ownerSkip == null)
                 {
                     GameStateEvent evt = GameStateEventConverter.BuildVesselDestroyedEvent(
                         ut, owner.RecordingId, pid, guid, name);
+                    evt.recordingId = causeTag() ?? RecordedShipLosses.TagOfFlightAwaitingMerge();
                     GameStateRecorder.Emit(ref evt, "VesselDestroyed");
                     bool direct = GameStateRecorder.ShouldForwardDirectLedgerEvent(
                         evt.recordingId, GameStateRecorder.HasClaimingLiveRecorder());
@@ -288,6 +303,11 @@ namespace Parsek
                         "Recorded ship destroyed: pid={0} ('{1}') ut={2:F1} ({3}) not noted: {4}",
                         pid, name ?? "", ut, source ?? "?", skip));
         }
+
+        /// <summary>The last piece of a damaged ship is gone too: the ship is lost now.</summary>
+        internal static void NoteDamagedShipLost(RecordedShipLosses.DamagedShip ship, double ut)
+            => NoteRecordedVesselLost(ship.Pid, ship.Guid, ship.Name, ship.TypeName, ut,
+                (ship.Source ?? "?") + ", its last piece", null, null, () => RecordedShipLosses.TagOf(ship.Cause));
 
         /// <summary>
         /// <c>onPartCouple</c>, whatever the recorder state: the absorbed vessel now leaves the

@@ -131,12 +131,12 @@ namespace Parsek.Tests
         }
 
         /// <summary>Stock destroys the base: the note ParsekFlight's onVesselWillDestroy handler makes.</summary>
-        private static void BaseDestroyed(bool putBack, double ut = LossUT)
+        private static void BaseDestroyed(bool putBack, double ut = LossUT, RecordedShipLosses losses = null)
             => ParsekScenario.NoteDepartureCore(
                 putBack ? SpawnPid : CraftPid, putBack ? SpawnGuid : LaunchGuid, BaseName, "Base",
                 UnrecordedDepartures.KindDestroyed, "test",
                 ghost: false, rewinding: false, parsekRemoving: false, ut: ut,
-                departingPartUIds: null, isOwnVesselInWorld: (p, g) => false);
+                departingPartUIds: null, isOwnVesselInWorld: (p, g) => false, losses: losses);
 
         private static void CommitLander()
         {
@@ -220,6 +220,357 @@ namespace Parsek.Tests
                 Assert.Equal(LossUT, holds[0].FirstClaimUT);
                 Assert.Equal(ReFlyInvokeHold.EvidenceTerminated, holds[0].Evidence);
             }
+        }
+
+        // ---------- the ship under another pid ----------
+
+        // Parsek gives a ship it puts back a new pid and launch id, so a save can hold the first
+        // ship when a copy was lost, or a copy when the first was. The row finds both, also when
+        // a rewind has cleared the spawn pid and only the link row still names the copy.
+        [Theory]
+        [InlineData(true, false, false)]
+        [InlineData(false, true, false)]
+        [InlineData(false, true, true)]
+        public void ALossHoldsTheShipInEverySave_WhicheverCopyWasLost(
+            bool copyLost, bool saveHoldsCopy, bool spawnClaimCleared)
+        {
+            Recording rec = CommitBase(putBack: true);
+            FlyLander();
+            BaseDestroyed(putBack: copyLost);
+            CommitLander();
+            if (spawnClaimCleared)
+                ClearSpawnClaim(rec);
+
+            ReFlyHoldEntry hold = Assert.Single(HoldsAfterRewindTo(
+                2300, saveHoldsCopy ? SpawnPid : CraftPid, saveHoldsCopy ? SpawnGuid : LaunchGuid));
+
+            Assert.Equal(LossUT, hold.FirstClaimUT);
+            Assert.Equal(ReFlyInvokeHold.EvidenceTerminated, hold.Evidence);
+            Assert.Contains(logLines, l => l.Contains("[RewindHold]")
+                && l.Contains("Destroyed ship found by its recording: rec=" + BaseRec));
+        }
+
+        /// <summary>What a rewind leaves of a put-back copy: no spawn claim, only its link row.</summary>
+        private static void ClearSpawnClaim(Recording rec)
+        {
+            VesselNameStore.AddLink(SpawnGuid, LaunchGuid, VesselIdentityLinkKind.Spawn, "test");
+            rec.VesselSpawned = false;
+            rec.SpawnedVesselPersistentId = 0;
+        }
+
+        // Another launch of the same craft carries the same pid and is another ship.
+        [Fact]
+        public void ALoss_NeverHoldsAnotherLaunchOfTheCraft()
+        {
+            CommitBase(putBack: true);
+            FlyLander();
+            BaseDestroyed(putBack: true);
+            CommitLander();
+
+            Assert.Empty(HoldsAfterRewindTo(2300, CraftPid, LanderGuid));
+        }
+
+        // The mirror in time: the save is from after the loss (another mission flown later, at an
+        // earlier date, destroyed the base) and still holds the copy. It leaves the world.
+        [Theory]
+        [InlineData(2550.0, (int)RewindSpawnScope.StaleWorldVerdict.Left)]
+        [InlineData(2300.0, (int)RewindSpawnScope.StaleWorldVerdict.LeftToHolds)]
+        public void AStalePutBackCopy_LeavesTheRestoredWorldAfterTheLoss(double landingUT, int verdict)
+        {
+            Recording rec = CommitBase(putBack: true);
+            FlyLander();
+            BaseDestroyed(putBack: false);
+            CommitLander();
+            ClearSpawnClaim(rec);
+            List<Recording> all = RecordingStore.CollectAllCommittedRecordings();
+            List<RecordingTree> trees = VesselNameStore.GatherTrees();
+            var legsOf = RewindSpawnScope.BuildIdentityLegLookup(
+                VesselNameStore.ResolveUniverse(trees, VesselNameStore.GatherLoose(trees)), all);
+            var inventory = new RewindSpawnScope.RewindSaveInventory();
+            inventory.KnownRecordingIds.Add(BaseRec);
+
+            RewindSpawnScope.StaleWorldDecision d = RewindSpawnScope.ClassifyStaleWorldVessel(
+                SpawnPid, SpawnGuid, legsOf(SpawnPid, SpawnGuid), all, landingUT, inventory,
+                null, null, Ledger.Actions, null);
+
+            Assert.Equal((RewindSpawnScope.StaleWorldVerdict)verdict, d.Verdict);
+        }
+
+        // After a rewind the copy standing in the world has no spawn claim: its loss is still one.
+        [Fact]
+        public void ACopyWithNoSpawnClaimLeft_IsStillTheRecordedShip()
+        {
+            Recording rec = CommitBase(putBack: true);
+            ClearSpawnClaim(rec);
+            FlyLander();
+            BaseDestroyed(putBack: true);
+            CommitLander();
+
+            Assert.Equal(BaseRec, Assert.Single(LossRows()).LostRecordingId);
+        }
+
+        // ---------- whose loss it is ----------
+
+        private const string CraneRec = "rec-crane";
+        private const string CraneDebrisRec = "rec-crane-debris";
+        private const uint CranePid = 7171u;
+
+        /// <summary>The player drives the rover (the live tag); the sky crane of the same flight
+        /// is recorded in the background and sheds a piece of debris. Its tree is the uncommitted
+        /// one Parsek asks for a tag's flight.</summary>
+        private static RecordingTree FlyRoverAndCrane()
+        {
+            var tree = new RecordingTree
+            {
+                Id = "tree-lander", TreeName = "Lander B", RootRecordingId = LanderRec, ActiveRecordingId = LanderRec,
+            };
+            Recording crane = Landed(CraneRec, "Sky crane", CranePid, "33333333333333333333333333333333", LanderStartUT, 2490);
+            crane.TerminalStateValue = TerminalState.Destroyed;
+            Recording debris = Landed(CraneDebrisRec, "Sky crane Debris", 7272u, "44444444444444444444444444444444", 2480, 2495);
+            debris.IsDebris = true;
+            debris.ParentAnchorRecordingId = CraneRec;
+            foreach (Recording r in new[]
+                { Landed(LanderRec, "Rover", LanderPid, LanderGuid, LanderStartUT, 2600), crane, debris })
+            {
+                r.TreeId = tree.Id;
+                tree.AddOrReplaceRecording(r);
+            }
+            PendingTreeSlot.StashPendingTree(tree);
+            FlyLander();
+            return tree;
+        }
+
+        private static void CommitFlight(RecordingTree tree)
+        {
+            Assert.True(TreeCommitService.CommitPendingTree());
+            LedgerOrchestrator.NotifyLedgerTreeCommitted(tree);
+            GameStateRecorder.TagResolverForTesting = null;
+            GameStateRecorder.HasLiveRecorderProviderForTesting = null;
+        }
+
+        private static RecordedShipLosses Losses(params (string recordingId, double metres)[] near)
+            => new RecordedShipLosses { ShipsNear = pid => near.ToList(), AnyPartStands = parts => false };
+
+        // The crane comes down on the base while the player drives the rover 40 m away. Flying the
+        // crane again takes the loss back; flying the rover again does not.
+        [Theory]
+        [InlineData(CraneRec, false)]
+        [InlineData(LanderRec, true)]
+        public void TheLossBelongsToTheShipThatHit_NotToTheOneThePlayerControls(string flownAgain, bool lost)
+        {
+            Recording rec = CommitBase(putBack: false);
+            RecordingTree tree = FlyRoverAndCrane();
+            BaseDestroyed(putBack: false, losses: Losses((LanderRec, 40.0), (CraneRec, 1.5)));
+            CommitFlight(tree);
+            Assert.Equal(CraneRec, Assert.Single(LossRows()).RecordingId);
+
+            ParsekScenario scenario = ReFly(flownAgain, tree.Id, 2450);
+            Assert.Equal(lost, EffectiveState.IsTerminatedByLedgerRowLive(rec));
+            SupersedeCommit.CommitTombstones(scenario.ActiveReFlySessionMarker,
+                new List<string> { flownAgain }, "rec-fork", 2450, "2026-12-23T00:00:00Z", scenario);
+            scenario.ActiveReFlySessionMarker = null;
+            EffectiveState.ResetCachesForTesting();
+
+            Assert.Equal(lost, EffectiveState.IsTerminatedByLedgerRowLive(rec));
+            Assert.Equal(lost ? 1 : 0, HoldsAfterRewindTo(2300, CraftPid, LaunchGuid).Count);
+        }
+
+        // The crane broke up first, 2 m from the base; the rover stands 40 m away.
+        [Theory]
+        [InlineData(3.0, CraneRec)]
+        [InlineData(11.0, LanderRec)]
+        public void AShipThatBrokeUpSecondsAgo_CountsWithItsLastDistance(double secondsAgo, string tag)
+        {
+            CommitBase(putBack: false);
+            RecordingTree tree = FlyRoverAndCrane();
+            RecordedShipLosses losses = Losses((LanderRec, 40.0));
+            losses.NoteOwnShipEnded(CraneRec, LossUT - secondsAgo,
+                new Dictionary<uint, double> { { CraftPid, 2.0 }, { 999u, 0.1 } });
+            BaseDestroyed(putBack: false, losses: losses);
+            CommitFlight(tree);
+
+            Assert.Equal(tag, Assert.Single(LossRows()).RecordingId);
+        }
+
+        [Fact]
+        public void PickCause_IsTheNearestInRange()
+        {
+            Assert.Equal("b", RecordedShipLosses.PickCause(new[] { ("a", 12.0), ("b", 3.0), ("c", 299.0) }).recordingId);
+            Assert.Equal("a", RecordedShipLosses.PickCause(new[] { ("a", 300.0) }).recordingId);
+            Assert.Null(RecordedShipLosses.PickCause(new[] { ("a", 300.1), ((string)null, 1.0), ("b", double.NaN) }).recordingId);
+            Assert.Null(RecordedShipLosses.PickCause(null).recordingId);
+        }
+
+        // Debris is the ship's it broke off: a Re-Fly of that ship decides again what it hits.
+        [Fact]
+        public void DebrisCountsAsTheShipItBrokeOff()
+        {
+            RecordingTree tree = FlyRoverAndCrane();
+
+            Assert.Equal(CraneRec, RecordedShipLosses.ShipRecordingOf(tree, CraneDebrisRec));
+            Assert.Equal(CraneRec, RecordedShipLosses.ShipRecordingOf(tree, CraneRec));
+            Assert.Equal(LanderRec, RecordedShipLosses.ShipRecordingOf(tree, LanderRec));
+        }
+
+        [Fact]
+        public void NoShipNear_OrAShipOfACommittedFlight_LeavesTheLossToThePlayersOwn()
+        {
+            CommitBase(putBack: false);
+            RecordingTree tree = FlyRoverAndCrane();
+            BaseDestroyed(putBack: false, losses: Losses((CraneRec, 900.0), (BaseRec, 1.0)));
+            CommitFlight(tree);
+
+            Assert.Equal(LanderRec, Assert.Single(LossRows()).RecordingId);
+        }
+
+        // The optimizer's cut and join move the tag like any other row's, also for a loss after
+        // the end of the ship that caused it.
+        [Fact]
+        public void OptimizerCutAndJoin_MoveTheFlightThatDidIt()
+        {
+            CommitBase(putBack: false);
+            RecordingTree tree = FlyRoverAndCrane();
+            BaseDestroyed(putBack: false, losses: Losses((CraneRec, 1.5)));
+            CommitFlight(tree);
+
+            Ledger.RetagActionsForSplitSecondHalf(CraneRec, "rec-crane-2", 2450, out _);
+            Assert.Equal("rec-crane-2", LossRows()[0].RecordingId);
+            Ledger.RetagActionsForRecordingRewrite("rec-crane-2", CraneRec);
+            Assert.Equal(CraneRec, LossRows()[0].RecordingId);
+        }
+
+        // The flown ship is gone and its tree awaits the merge; what is left of it fells the base.
+        [Theory]
+        [InlineData(null, true)]
+        [InlineData(null, false)]
+        [InlineData(CraneRec, true)]
+        public void ALossWhileTheFlightAwaitsItsMerge_FollowsThatFlight(string nearest, bool commit)
+        {
+            Recording rec = CommitBase(putBack: false);
+            RecordingTree tree = FlyRoverAndCrane();
+            FlyUnrecorded();
+            BaseDestroyed(putBack: false, losses: nearest == null ? null : Losses((nearest, 5.0)));
+
+            Assert.Empty(LossRows());
+            if (!commit)
+            {
+                TreeDiscardService.DiscardPendingTree();
+                Assert.Empty(LossRows());
+                Assert.DoesNotContain(GameStateStore.Events, e => e.eventType == GameStateEventType.VesselDestroyed);
+                Assert.False(EffectiveState.IsTerminatedByLedgerRowLive(rec));
+                return;
+            }
+            CommitFlight(tree);
+            Assert.Equal(nearest ?? LanderRec, Assert.Single(LossRows()).RecordingId);
+        }
+
+        // ---------- damaged, not lost ----------
+
+        private const uint HabitatPart = 31u;
+        private const uint HabitatPid = 880u;
+
+        /// <summary>The base's root part dies: stock has split its children off first, the crewed
+        /// habitat among them.</summary>
+        private static RecordedShipLosses HabitatSplitOff(HashSet<uint> standing)
+        {
+            var losses = new RecordedShipLosses
+            {
+                ShipsNear = pid => new List<(string recordingId, double metres)>
+                    { (LanderRec, 3.0), (CraneRec, pid == HabitatPid ? 1.0 : 50.0) },
+                AnyPartStands = parts => parts.Any(standing.Contains),
+            };
+            losses.NotePieceSplit(SpawnPid, 881u, new uint[0]);
+            losses.NotePieceSplit(SpawnPid, HabitatPid, new[] { HabitatPart });
+            return losses;
+        }
+
+        [Fact]
+        public void AShipWhoseCrewedPieceStands_IsDamagedNotLost_AndLostWithItsLastPiece()
+        {
+            Recording rec = CommitBase(putBack: true);
+            RecordingTree tree = FlyRoverAndCrane();
+            var standing = new HashSet<uint> { HabitatPart };
+            RecordedShipLosses losses = HabitatSplitOff(standing);
+            BaseDestroyed(putBack: true, losses: losses);
+
+            losses.SettleDamagedShips(2510, ParsekScenario.NoteDamagedShipLost);
+            Assert.DoesNotContain(GameStateStore.Events, e => e.eventType == GameStateEventType.VesselDestroyed);
+            Assert.Contains(logLines, l => l.Contains("Recorded ship destroyed: pid=" + SpawnPid)
+                && l.Contains("not noted: damaged only, a piece with crew or a command part stands"));
+
+            // A piece of the piece breaks away first, then the habitat goes, the crane beside it.
+            losses.NotePieceSplit(HabitatPid, 882u, new[] { HabitatPart });
+            losses.NotePieceEnding(HabitatPid, 2520);
+            standing.Clear();
+            losses.SettleDamagedShips(2520, ParsekScenario.NoteDamagedShipLost);
+            losses.SettleDamagedShips(2521, ParsekScenario.NoteDamagedShipLost);
+            CommitFlight(tree);
+
+            GameAction row = Assert.Single(LossRows());
+            Assert.Equal(2520, row.UT);
+            Assert.Equal(BaseRec, row.LostRecordingId);
+            Assert.Equal(SpawnPid, row.RecoveredVesselPid);
+            Assert.Equal(CraneRec, row.RecordingId);
+            Assert.True(EffectiveState.IsTerminatedByLedgerRowLive(rec));
+        }
+
+        [Fact]
+        public void APutBackShipWhosePieceStands_IsNotPutBackBesideIt()
+        {
+            Recording rec = CommitBase(putBack: true);
+            FlyLander();
+            ParsekPlaybackPolicy policy = NewPolicy();
+            var standing = new HashSet<uint> { HabitatPart };
+            policy.ShipLosses.AnyPartStands = parts => parts.Any(standing.Contains);
+            policy.ShipLosses.ShipsNear = pid => new List<(string recordingId, double metres)>();
+            policy.ShipLosses.NotePieceSplit(SpawnPid, HabitatPid, new[] { HabitatPart });
+            BaseDestroyed(putBack: true, losses: policy.ShipLosses);
+
+            policy.RunSpawnDeathChecks();
+
+            Assert.True(rec.VesselSpawned);
+            Assert.Equal(0, rec.SpawnDeathCount);
+            Assert.Contains(logLines, l => l.Contains("[Policy]") && l.Contains("Spawned vessel damaged:")
+                && l.Contains("spawn claim kept, no respawn"));
+        }
+
+        // Stock's order in one crash: pieces with nobody and no command part, or a crewed one that
+        // is gone again before the root part dies.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void AShipThatBreaksUpIntoDeadPieces_IsLostAtOnce(bool shortLivedCrewedPiece)
+        {
+            CommitBase(putBack: false);
+            FlyLander();
+            RecordedShipLosses losses = Losses();
+            losses.NotePieceSplit(CraftPid, 881u, new uint[0]);
+            if (shortLivedCrewedPiece)
+                losses.NotePieceSplit(CraftPid, HabitatPid, new[] { HabitatPart });
+            BaseDestroyed(putBack: false, losses: losses);
+            CommitLander();
+
+            Assert.Equal(LossUT, Assert.Single(LossRows()).UT);
+        }
+
+        // The live half no unit test can reach: the flight tells the losses of every piece that
+        // comes off and of every ship that ends, the latter before its own loss is judged.
+        [Fact]
+        public void TheFlightFeedsTheLosses()
+        {
+            string dir = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
+                "Source", "Parsek");
+            string flight = SourceScanText.StripCSharpComments(ParsekFlightSourceFiles.ReadAll(dir));
+            int split = flight.IndexOf("void OnDecoupleNewVesselForPostSwitchWatch(", StringComparison.Ordinal);
+            Assert.True(split >= 0 && flight.IndexOf(
+                "policy?.ShipLosses.NotePieceSplit(originalVessel, newVessel);", split, StringComparison.Ordinal) > split);
+            int handler = flight.IndexOf("void OnVesselWillDestroy(Vessel v)", StringComparison.Ordinal);
+            int ending = flight.IndexOf("policy?.ShipLosses.NoteVesselEnding(v);", handler, StringComparison.Ordinal);
+            int loss = flight.IndexOf("ParsekScenario.NoteUnrecordedVesselDestroyed(v,", handler, StringComparison.Ordinal);
+            Assert.True(handler >= 0 && ending > handler && loss > ending);
+            string scenario = SourceScanText.StripCSharpComments(SourceTextCache.ReadAllText(
+                System.IO.Path.Combine(dir, "Controllers", "ParsekScenario.UnrecordedWorldVessels.cs")));
+            Assert.Contains("ParsekFlight.Instance?.policy?.ShipLosses);", scenario);
         }
 
         // ---------- the flight that did it is not committed yet ----------

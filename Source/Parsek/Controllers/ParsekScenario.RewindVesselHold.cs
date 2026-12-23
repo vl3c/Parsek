@@ -286,7 +286,8 @@ namespace Parsek
             // A ship a committed flight destroys after the cutoff is there until then.
             int lossesSkipped;
             List<ReFlyInvokeHold.ChangeClaim> lossClaims = ReFlyInvokeHold.CollectLossClaims(
-                els, cutoffUT, id => !byId.ContainsKey(id), out lossesSkipped);
+                els, cutoffUT, id => !byId.ContainsKey(id), out lossesSkipped,
+                id => byId.TryGetValue(id, out Recording lost) ? lost : null);
             changeClaims.AddRange(lossClaims);
             if (lossClaims.Count + lossesSkipped > 0)
                 ParsekLog.VerboseRateLimited(RewindVesselHold.Tag, "loss-claims", string.Format(

@@ -332,10 +332,10 @@ namespace Parsek
         /// <summary>
         /// A ship a committed recording left in the world was destroyed by a flight that does not
         /// record it (S2-G1: a base rammed by a lander). <see cref="GameAction.RecordingId"/> is
-        /// the flight that DID it (empty when nothing recorded), so the row goes with that flight:
-        /// a revert or a dropped flight never files it, and a Re-Fly that replaces the flight
-        /// retires it. The ship's own committed recording is
-        /// <see cref="GameAction.LostRecordingId"/>; <see cref="GameAction.RecoveredVesselPid"/>,
+        /// the recording of the ship that DID it, not of the one the player controls (empty when
+        /// nothing recorded; <see cref="RecordedShipLosses"/>), so the row goes with that ship's
+        /// flight: a revert or a dropped flight never files it, and a Re-Fly of it retires it.
+        /// The ship's own committed recording is <see cref="GameAction.LostRecordingId"/>; <see cref="GameAction.RecoveredVesselPid"/>,
         /// <see cref="GameAction.LostVesselGuid"/> and <see cref="GameAction.RecoveredVesselName"/>
         /// name the lost ship. Read as removal evidence for the ship's recording exactly like
         /// <see cref="VesselTerminated"/>: never spawned again, and after a rewind to before the
@@ -1309,14 +1309,14 @@ namespace Parsek
         /// <summary>
         /// The committed recording whose ship was destroyed, on a
         /// <see cref="GameActionType.VesselDestroyed"/> row; the row's
-        /// <see cref="RecordingId"/> is the flight that destroyed it. Null on every other type.
+        /// <see cref="RecordingId"/> is the ship that destroyed it. Null on every other type.
         /// </summary>
         public string LostRecordingId;
 
         /// <summary>
         /// Launch guid of the destroyed ship on a <see cref="GameActionType.VesselDestroyed"/>
-        /// row. A ship Parsek put back has its own pid and guid, so this is what finds it in a
-        /// restored world. Null on every other type.
+        /// row. A ship Parsek put back has its own pid and guid; a restored world is searched by
+        /// these and by <see cref="LostRecordingId"/>'s ship. Null on every other type.
         /// </summary>
         public string LostVesselGuid;
 

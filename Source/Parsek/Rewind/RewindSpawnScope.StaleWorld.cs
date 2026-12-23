@@ -68,8 +68,10 @@ namespace Parsek
         /// Pure: the identity legs of a world vessel through the one "same vessel" resolver
         /// (<see cref="VesselIdentity"/>): the identity whose launch guids (link rows included)
         /// hold the vessel's guid, and only when one of its legs also carries the vessel's pid
-        /// as the pid it flew or the pid it spawned. A pid alone, or an unknown guid, resolves
-        /// nothing (owner rule: identity is a positive pid and launch guid only).
+        /// as the pid it flew or the pid it spawned, or the vessel's guid continues a leg's
+        /// through a link row (a ship Parsek put back: a rewind clears the spawn pid, the row
+        /// stays). A pid alone, or an unknown guid, resolves nothing (owner rule: identity is a
+        /// positive pid and launch guid only).
         /// </summary>
         internal static Func<uint, string, List<Recording>> BuildIdentityLegLookup(
             VesselIdentity.Resolution resolution, IReadOnlyList<Recording> recordings)
@@ -97,7 +99,8 @@ namespace Parsek
                     if (!byId.TryGetValue(identity.LegIds[i], out leg) || leg == null)
                         continue;
                     legs.Add(leg);
-                    if (leg.VesselPersistentId == pid || leg.SpawnedVesselPersistentId == pid)
+                    if (leg.VesselPersistentId == pid || leg.SpawnedVesselPersistentId == pid
+                        || VesselLaunchIdentity.GuidContinuesThroughLinkRows(guid, leg.RecordedVesselGuid))
                         pidSeen = true;
                 }
                 return pidSeen ? legs : null;

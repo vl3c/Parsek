@@ -46,7 +46,8 @@
 #   125      the watcher's flight starts: 15 s before it is 110, after the rover's own end (99),
 #            so the rewind finds a base that stands there and is lost later
 #   133      the base is destroyed (stock `Part.explode()` on its root part, the crash path; the
-#            loss counts as real from 5 s after the base first stood under physics)
+#            loss counts as real from 5 s after the base first stood under physics; that part is
+#            its only command part, so no piece that is left makes it a damaged ship instead)
 #   138/141  stop, commit; 3 s of flight for the claim check
 #   ~110     Rewind to Launch 2, at the Space Center
 #   150/153  past the loss (133) and the watcher's end (138): the rover must not be there

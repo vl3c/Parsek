@@ -123,8 +123,8 @@ namespace Parsek
         /// A ship a committed recording left in the world was destroyed, and the running flight
         /// does not record it (another ship rammed it, stock deleted it). <c>key</c> is that
         /// committed recording's id, <c>detail</c> <c>pid=</c>, <c>guid=</c> and <c>vessel=</c> of
-        /// the lost ship. Tagged to the flight that did it like every flight event, so a revert or
-        /// a dropped flight takes it back. Converted to a
+        /// the lost ship. Tagged to the recording of the ship that did it, so a revert, a dropped
+        /// flight or a Re-Fly of that ship takes it back. Converted to a
         /// <see cref="GameActionType.VesselDestroyed"/> row. Explicitly numbered and append-only,
         /// like <see cref="ExperienceGained"/>.
         /// </summary>
