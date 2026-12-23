@@ -88,6 +88,16 @@ namespace Parsek.Tests
             Assert.True(begin >= 0 && begin < lane.IndexOf("engine.UpdatePlayback(", StringComparison.Ordinal));
         }
 
+        /// <summary>The own removal frees the pose provider, so the rivals leave first.</summary>
+        [Fact]
+        public void TheTrackingStation_DrivesTheRivals_AndEndsThemWithItsScene()
+        {
+            string station = Read("Source/Parsek/Controllers/ParsekTrackingStation.cs");
+            Assert.Contains("ParsekTrackingStationRivalLane.Drive(ref rivalLane);", station);
+            int end = station.IndexOf("rivalLane?.Dispose(sceneEnds: true);", StringComparison.Ordinal);
+            Assert.True(end >= 0 && end < station.IndexOf("RemoveAllGhostVessels(\"tracking-station-cleanup\"", StringComparison.Ordinal));
+        }
+
         /// <summary>A file of the lane that the list does not know is found by its name.</summary>
         [Fact]
         public void EveryFileOfTheLane_IsInTheList()

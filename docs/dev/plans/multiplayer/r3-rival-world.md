@@ -1253,6 +1253,18 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
   is staged from). **PC:** yes.
 - **Risk:** low.
 
+- **As built** (branch `mp/r3w-19-whose-ghost`, one pull request with R3W-19):
+  - The lane is driven from `Update` in every frame (the map vessels keep their own 0.25 s step) and follows
+    `RaceRuntime.Current`, as in flight: a race session comes up after the scene's `Start`. It has the flight lane's
+    open queue and opens a flight the same way (`ParsekFlightRivalLane.Open`).
+  - Stock lists a loaded vessel only when told, so a step that built one refreshes the station's list.
+  - Stock flies a ship by its place in the live list. `RemoveAllGhostVesselsBeforeStockFly` took out the own ghosts
+    only, so with a rival in front the Tracking Station's Fly and the alarm's jump would have flown another ship; it now
+    takes every lane's.
+  - Clicking a rival lets go of an own ghost that was selected.
+  - The cell shows any flight of a scratch cache, not an orbit leftover: leftovers come with R3W-11, RACE-11 and
+    RACE-2's Tracking Station step with their own tasks (T-36, T-24).
+
 ### R3W-21 Missing parts
 
 - **Change:** the strip itself is built (R3W-04, 2026-12-22): a part this install lacks keeps its

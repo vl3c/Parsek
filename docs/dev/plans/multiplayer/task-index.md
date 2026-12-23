@@ -324,7 +324,7 @@ went.
 | R3W-17 | Landed variant of the ghost map vessel prim... | S | P3-04, P3-05 | - | - | - | in-game | - | merged #2698 |
 | R3W-18 | `RivalMapPresence` | M | R3W-09, R3W-11, R3W-15, R3W-17, P3-04, P3-05, R5-04, R3W-33 | - | - | r3w Q2 (assumed a) | in-game | - | 9 (in review) |
 | R3W-19 | "Whose ghost" answers for rivals | S | R3W-18, P3-05 | - | - | - | in-game | - | 10 (in review) |
-| R3W-20 | Tracking Station composition | S | R3W-18, R3W-19, T-17, T-19, T-48 | - | adds the Tracking Station step to RACE-2 (T-24) | - | in-game | - | 11 |
+| R3W-20 | Tracking Station composition | S | R3W-18, R3W-19, T-17, T-19, T-48 | - | adds the Tracking Station step to RACE-2 (T-24) | - | in-game | - | 11 (in review) |
 | R3W-21 | Missing parts | S | R3W-04 | - | - | - | in-game | - | merged #3476 |
 | R3W-22 | Removal and replacement at scene load | S | R3W-09, R3E-18 | - | - | - | no | - | 8 |
 | R3W-23 | Rival flag records | S | R3W-05, R3W-12, R3E-14 | - | - | - | in-game | - | 10 |
@@ -1329,7 +1329,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | R3W-32 | Per-frame cost check | 9 |
 | R3W-19 | "Whose ghost" answers for rivals | 10 (in review) |
 | R3W-23 | Rival flag records | 10 |
-| R3W-20 | Tracking Station composition | 11 |
+| R3W-20 | Tracking Station composition | 11 (in review) |
 | R3W-24 | Plaque replicas in flight | 11 |
 | R3W-29 | Headless byte-identity test | 11 |
 | R3W-25 | Reading a rival plaque | 12 |

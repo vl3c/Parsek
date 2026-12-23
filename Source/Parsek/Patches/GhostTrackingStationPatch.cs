@@ -1155,7 +1155,7 @@ namespace Parsek.Patches
 
         /// <summary>
         /// The site's foreign-lane decision: true for a ghost a foreign lane owns, which
-        /// <see cref="SelectGhost"/> leaves unselected (the current selection is untouched).
+        /// <see cref="SelectGhost"/> does not select; an own ghost selected before is let go.
         /// </summary>
         internal static bool ShouldRefuseForeignLaneGhost(uint pid)
         {
@@ -1168,7 +1168,10 @@ namespace Parsek.Patches
                 return;
 
             if (ShouldRefuseForeignLaneGhost(vessel.persistentId))
+            {
+                ClearSelectedGhost("foreign-lane ghost");
                 return;
+            }
 
             int recordingIndex = GhostMapPresence.FindRecordingIndexByVesselPid(vessel.persistentId);
             string recordingId = GhostMapPresence.FindRecordingIdByVesselPid(vessel.persistentId);

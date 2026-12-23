@@ -722,8 +722,7 @@ namespace Parsek.Tests
 
         /// <summary>
         /// P3-05: the Tracking Station selection refuses a ghost a foreign lane owns before the
-        /// own recording lookup, with one Verbose GhostMap line naming its site, and leaves the
-        /// current selection alone.
+        /// own recording lookup, with one Verbose GhostMap line naming its site.
         /// </summary>
         [Fact]
         public void SelectGhost_ForeignLaneGhost_IsRefusedWithOneLine()
