@@ -2038,6 +2038,8 @@ race's `RivalStore`. A flight's files are opened before it starts (60 s of game 
 current warp), one flight at a time and one small step a frame (R3W-10, branch `mp/r3w-10-lazy-open`), so that
 a big craft makes no visible stall; a scene opens at most 300.
 The two engines share the frame and, in a race, the spawn budget.
+Over each ghost in view stands `Ana - Kerbal X` in the color of the rival's look, by stock's rules for a
+ship's own label (R3W-15 and R3W-16, branch `mp/r3w-15-rival-style`).
 
 Decided in it:
 
@@ -2049,7 +2051,7 @@ Decided in it:
 Log: `[RivalLane] lane built flights=N`, `lane verdict player=P rec=R a->b`, `ghost created player=P rec=R`,
 `stopped for this scene: ...` (error), `opening player=P rec=R`, `Payload loaded: ... steps=N longestStepMs=X`,
 `no more flights are opened in this scene` (warning). Seam: `ListHandles kind=rivals`. Gate: `RivalLaneFrameTests`,
-`ParsekLogTests.Lane_*`, `RecordingPlaybackCatalogTests.None_*`, `TestCommandRivalsReadbackTests`. In-game cell
+`RivalLaneWiringGateTests` (what the lane's files must never name, R3W-28), `ParsekLogTests.Lane_*`, `RecordingPlaybackCatalogTests.None_*`, `TestCommandRivalsReadbackTests`. In-game cell
 `RaceRivalLane.RivalFlightPlaysAsGhost` passed on the PC on 2026-12-23 on two saves (once with a mesh, 40 km away, in
 its hidden first frames; once 110 km away, where no ghost has one); `LazyOpenAtWindow` (R3W-10) not flown. Owed: a
 flight in which a rival's ghost of many parts is built to the end and seen (RACE-3), suits and colors on the ghosts
@@ -2080,11 +2082,12 @@ Decided in it:
 
 - **Shown unless a row says otherwise**: `SHOW { RIVAL { playerId show } }`, and a row that does not read
   shows the rival.
-- **A hidden rival is still read**, so showing him again needs no other file.
+- **A hidden rival is left out** of the scene before any file of his flights is read (R3W-13); shown again, he is
+  back in the next scene.
 - **The gate guards names.** Code that reaches a flight through `var` alone gets past it; the ban on the
   writers and the recorders in the race files is the second wall.
 
-Log: `[RivalStore] scene ready scene=S flights=M hidden=H`, `scene exit, dropped flights=M`. Gate:
+Log: `[RivalStore] scene ready scene=S flights=M hiddenRivals=H`, `scene exit, dropped flights=M`. Gate:
 `RaceRuntimeTests`. In-game cell `RaceRivalLane.RaceRuntimeSceneCalls`, not flown. Owed: the flight scene
 calls it (R3W-09), the switch that writes the rows (R4-10).
 

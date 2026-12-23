@@ -1482,15 +1482,8 @@ namespace Parsek
                 GameObject ghostGO = host.vesselGhoster.GetGhostGO(chain.OriginalVesselPid);
                 if (ghostGO == null) continue;
 
-                // Convert ghost world position to screen position
-                Vector3 screenPos = cam.WorldToScreenPoint(ghostGO.transform.position);
-
-                // Behind camera check
-                if (screenPos.z < 0) continue;
-
-                // Off-screen check
-                if (screenPos.x < 0 || screenPos.x > Screen.width ||
-                    screenPos.y < 0 || screenPos.y > Screen.height)
+                if (!SpawnWarningUI.TryPlaceGhostLabel(cam.WorldToScreenPoint(ghostGO.transform.position),
+                        Screen.width, Screen.height, out Rect labelRect))
                     continue;
 
                 // Get vessel name from ghosted info
@@ -1500,16 +1493,6 @@ namespace Parsek
                 string labelText = SpawnWarningUI.ComputeGhostLabelText(
                     vesselName, chain.SpawnUT, chain.IsTerminated, chain.SpawnBlocked,
                     chain.WalkbackExhausted);
-
-                // Unity screen coordinates have Y=0 at bottom; GUI has Y=0 at top
-                float guiY = Screen.height - screenPos.y;
-                float labelWidth = 250f;
-                float labelHeight = 40f;
-                Rect labelRect = new Rect(
-                    screenPos.x - labelWidth / 2f,
-                    guiY - labelHeight,
-                    labelWidth,
-                    labelHeight);
 
                 GUI.Label(labelRect, labelText, ghostLabelStyle);
             }
