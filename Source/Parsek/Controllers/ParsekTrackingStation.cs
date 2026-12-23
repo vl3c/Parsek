@@ -395,6 +395,8 @@ namespace Parsek
             // before both the lifecycle pass below and the OnGUI atmospheric-marker pass that reads
             // the cached field. The OnGUI pass never rebuilds.
             DriveMissionLoopUnits(RecordingStore.CommittedRecordings);
+            // Before the spine, which seeds a circling ship's icon with the shift applied here.
+            GhostMapPresence.RunCirclingMapPass(tsNowUT, cachedLoopUnits, trackingStation: true);
 
             // The map-render spine pass over the TS map ghosts. NOT tracing-gated and NOT diagnostic
             // (the pre-cutover comment said "gated on mapRenderTracing" - false since the 8e S4 /

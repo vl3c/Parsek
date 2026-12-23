@@ -460,6 +460,7 @@ namespace Parsek
                 {
                     positioner.PositionFromOrbit(i, traj, state, visiblePlaybackUT);
                 }
+                CarryRoundCirclingOrbit(i, traj, state, visiblePlaybackUT);
             }
 
             // Bug #613 (PR #594 P1): when the relative positioner retired the
@@ -720,6 +721,9 @@ namespace Parsek
             bool skipPartEvents, bool suppressVisualFx, bool allowTransientEffects = true)
         {
             state.audioPaused = ghostAudioPaused;
+            // The clock stands in the middle of a burn while a ship circles: its engines are off until
+            // it runs again, and the restore of an unsuppressed frame lights them from the same events.
+            suppressVisualFx |= state.circling != null;
 
             // Set before the part events, so a gate the walk reads (the jetpack puff burst) sees
             // THIS frame's suppression, not the last frame's. Nothing else in the walk reads it.

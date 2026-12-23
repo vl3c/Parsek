@@ -90,6 +90,8 @@ namespace Parsek
             EnforceLoopedAudioPlaybackCapOverrideForTesting = null;
             StationApproachLiveQueryOverrideForTesting = null;
             MoonStandsOverGroundForTesting = null;
+            CirclingBodyForTesting = null;
+            CirclingMemberPidForTesting = null;
             SceneStationLiveQuery.Shared.ResetForTesting();
         }
 

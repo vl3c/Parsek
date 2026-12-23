@@ -5,7 +5,8 @@ using System.Globalization;
 namespace Parsek.Logistics
 {
     // The waits after the first dock of a route's running and announced ladder launch
-    // (docs/dev/plans/plan-one-wait-schedule.md section 5).
+    // (docs/dev/plans/plan-one-wait-schedule.md section 5), and their circling before it
+    // (docs/dev/plans/plan-route-catch-up-hop.md section 6).
     internal static partial class RouteCodec
     {
         private static void WriteLadderWaits(ConfigNode node, string of, LadderWait[] waits)
@@ -46,6 +47,43 @@ namespace Parsek.Logistics
                 waits.Add(new LadderWait { Kind = parsed, AtUT = at, Steps = steps, StepSeconds = step });
             }
             return waits?.ToArray();
+        }
+
+        private static void WriteLadderCircling(ConfigNode node, string of, LadderCircling circling)
+        {
+            if (circling == null)
+                return;
+            var ic = CultureInfo.InvariantCulture;
+            ConfigNode child = node.AddNode(LadderCircleNode);
+            child.AddValue("of", of);
+            child.AddValue("at", circling.AtUT.ToString("R", ic));
+            child.AddValue("laps", circling.Laps.ToString(ic));
+            child.AddValue("lap", circling.LapSeconds.ToString("R", ic));
+            child.AddValue("dv", circling.DeltaV.ToString("R", ic));
+        }
+
+        // Null for none and for one that does not read: rung 3 without it is a half-written point.
+        private static LadderCircling ReadLadderCircling(ConfigNode node, string of)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            foreach (ConfigNode child in node.GetNodes(LadderCircleNode))
+            {
+                if (!string.Equals(child.GetValue("of"), of, StringComparison.Ordinal))
+                    continue;
+                if (double.TryParse(child.GetValue("at"), NumberStyles.Float, ic, out double at)
+                    && long.TryParse(child.GetValue("laps"), NumberStyles.Integer, ic, out long laps)
+                    && double.TryParse(child.GetValue("lap"), NumberStyles.Float, ic, out double lap)
+                    && LadderCircling.IsValid(at, laps, lap))
+                {
+                    // Only a log reads the fuel.
+                    double.TryParse(child.GetValue("dv"), NumberStyles.Float, ic, out double dv);
+                    return new LadderCircling(at, laps, lap, dv);
+                }
+                ParsekLog.Warn(Tag, "Route ladder circling not read: of=" + of + " at=" + (child.GetValue("at") ?? "-")
+                    + " laps=" + (child.GetValue("laps") ?? "-") + " lap=" + (child.GetValue("lap") ?? "-")
+                    + "; that launch is dropped");
+            }
+            return null;
         }
     }
 }
