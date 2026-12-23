@@ -1053,6 +1053,26 @@ Done when: A1 is built to its plan and its lanes are green, A2 and A3 are checke
 
 ---
 
+## ~~INFERNAL-ROBOTICS-REPLAY: Infernal Robotics Next servos stand still on replays~~ [FILED 2026-12-23 for rank 10 of PART-MOD-SUPPORT-PRIORITY; mods, ghosts, medium]
+
+Real before the fix: the recorder's robotic poll knew only Breaking Ground's modules, and the ghost of an arm kept the pose of its snapshot. The mod moves the servo part with everything below it, not a transform inside it.
+
+Fix: the poll reads `ModuleIRServo_v3` into the existing robotic events (its joint value, the same before and after the mod rebuilds its joint), and the ghost gets a joint frame the servo part and its children follow. The picked part size (`ModuleIRVariant`) scales the model. No save format change. Rules, gaps and proof: `docs/dev/mod-compatibility-notes.md`, "Infernal Robotics Next". Not covered: the old `MuMechToggle` version, a fast rotor between samples, sun tracking on rails.
+
+---
+
+## ~~KAS-LINK-READS-AS-DOCK: does a KAS winch or pipe link read as a docking?~~ [FILED 2026-12-23 for rank 2 of PART-MOD-SUPPORT-PRIORITY; CLOSED, not a bug; mods, small]
+
+No. An attached link is a physics joint and fires no event. A link the player sets to "docked" calls stock `Part.Couple`, the ships are one ship in KSP, and Parsek records a dock and later an undock, as it should. Supply routes refuse it (kind `Unknown`). Table and gaps: `docs/dev/mod-compatibility-notes.md`, "Kerbal Attachment System (KAS)"; in-game cells `KasLinks`. Not filed as defects, both would be new features: pipes and hoses drawn on replays, and supply routes over a docked pipe.
+
+---
+
+## KAS-CH1-HASP-POSE: the KAS CH-1 cable hook is drawn with its hasp and screw out on replays [FILED 2026-12-23 from lane PP-48 (`2026-12-23_0226`); mods, ghosts, small, cosmetic, no fix planned]
+
+The hook's model holds one clip (`Lock`) marked to play by itself, and no part module drives it. The live part plays it on appearing and stays at its end; the ghost keeps the model's authored pose, 1.6 cm off at the hasp and 0.4 cm at the screw. A fix would sample such a clip's end for a part none of whose modules names it. It has to leave out every clip a module drives, since modellers often leave the same mark on those, so it is not worth it for a 2 cm pin. Do it if a larger part turns up with the same shape.
+
+---
+
 ## SCANSAT-SCANNERS-AND-MAPS: SCANsat scanners unfold on replays and its maps follow the timeline [ASKED by the owner 2026-12-22 ("we need to add support for scansat with the maps also"); BUILT 2026-12-23, branch `claude/project-thread-flv94y` (1.0.6), flown green 2026-12-23 (PP-46, SCN-1); the rewind rule waits for the owner's word; mods, ghosts, career, medium]
 
 What a player saw: a replayed scanner stayed folded, and after a rewind the maps were back at the rewind point and stayed there, although the flights that scanned them were still on the timeline.
@@ -1083,7 +1103,7 @@ Two decisions that go a little past the wording of the ruling, told to the owner
 
 ---
 
-## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, rank 9 (SCANSAT-SCANNERS-AND-MAPS) built 2026-12-23, the rest not built here; mods, ghosts, medium]
+## PART-MOD-SUPPORT-PRIORITY: support the next popular part mods, in the owner's order [FILED 2026-12-16 from the owner's request ("make a priority list of what other parts mods are popular that would be nice for us to support"); PAUSED by the owner 2026-12-16 ("we pause this for now, will come back to it later"); rank 3 built 2026-12-20 on the owner's request (REALCHUTE-SUPPORT, REALCHUTE-VAB-LOOKS); ranks 1 (TWEAKSCALE-SUPPORT), 5 (MOD-PART-MODULE-REPLAY) and DMagic of rank 4 (DMAGIC-SCIENCE-REPLAY) built and flown green 2026-12-22, rank 7 (KPBS-BASE-MODULES) built the same day, rank 9 (SCANSAT-SCANNERS-AND-MAPS) and rank 10 (INFERNAL-ROBOTICS-REPLAY) built 2026-12-23, rank 2 (KAS-LINK-READS-AS-DOCK) and Station Science of rank 4 checked the same day with nothing to fix, the rest not built here; mods, ghosts, medium]
 
 What: the ranked list, per-mod gaps and the owner's rulings are in `docs/dev/plans/part-mod-support-priority.md`. Order: 1 TweakScale, 2 KAS check, 3 RealChute canopies on replays, 4 DMagic Orbital Science and Station Science, 5 the Near Future family with Nertea's other packs, 6 part packs (measure only), 7 Kerbal Planetary Base Systems, 8 Waterfall-style engine plumes on replays, 9 SCANsat, 10 Infernal Robotics Next, 11 skin and recolour switchers, 12 procedural parts (only if players ask). KIS is not supported (owner ruling 2026-12-16: "we will stay close to the stock systems").
 
