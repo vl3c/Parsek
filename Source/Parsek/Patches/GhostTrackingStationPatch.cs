@@ -254,6 +254,7 @@ namespace Parsek.Patches
 
         static void Prefix()
         {
+            GhostMapPresence.RefillVesselIdTable();
             GhostMapPresence.EnsureGhostOrbitRenderers();
         }
 

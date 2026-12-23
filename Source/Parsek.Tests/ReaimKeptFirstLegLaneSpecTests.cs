@@ -210,7 +210,8 @@ namespace Parsek.Tests
                 Fly(unit, rec, stock, new[] { (entry - 60.0, "Sun", 0L), (entry + 180.0, "Kerbin", 0L) });
                 Assert.Equal(new[] { entry - 60.0 }, Stops(spec, "TimeJump"));
                 Assert.Equal(new[] { entry + 180.0 }, Stops(spec, "WarpToUT"));
-                Check(spec, 4,
+                lines.Add("[Parsek][INFO][GhostMap] " + GhostMapPresence.FormatVesselIdRefill(1));
+                Check(spec, 5,
                     "kept first leg: member=x window=0 verdict=refused reason=burn-turn psi=1.000",
                     "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Kerbin verdict=jump ratio=1.0",
                     "seam-crossing pid=1 recId=x cycle=u0 from=Sun to=Kerbin verdict=unmeasured ratio=");

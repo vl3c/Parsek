@@ -36,6 +36,8 @@ Not released yet.
   its ghost and its map icon stay. (LOOP-LANDING-HIDES-THE-OTHER-SHIPS)
 - **A looped flight to another planet burns on its parking orbit,** not hundreds of km off it, when
   the loop skips part of a long wait there. (REAIM-CUT-PARKING-BURN-OFF-ORBIT)
+- **Opening the Tracking Station while replays fly now puts their map icons in the right place,**
+  with one icon per ship. (TS-GHOST-MISSING-FROM-ID-TABLE)
 - **The Tracking Station no longer shows ghosts of ships that docked, undocked or flew on later,**
   or that you terminated or recovered. (TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS)
 - **A rewatch or rewind no longer shows a ship's map icon before that ship has separated.**

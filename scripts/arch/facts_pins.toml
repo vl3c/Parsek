@@ -496,7 +496,6 @@ keys = [
     "Parsek.GhostPlaybackLogic::TryGetPendingWatchActivationUT",
     "Parsek.GhostVisualBuilder::AddPartVisuals",
     "Parsek.GhostVisualBuilder::ApplyAnimationRestStates",
-    "Parsek.GhostVisualBuilder::TryBuildDeployableInfo",
     "Parsek.GhostVisualBuilder::TryBuildRcsFX",
     "Parsek.HighLogic_LoadScene_Patch::Prefix",
     "Parsek.IncompleteBallisticSceneExitFinalizer::TryCompleteFinalizationFromPatchedSnapshot",

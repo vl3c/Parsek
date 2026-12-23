@@ -87,6 +87,9 @@ required = [
   "ParsekTrackingStation initialized: created [1-9][0-9]* ghost vessel\\(s\\)",
   "phase=GhostCreated surface=ProtoIcon pid=\\d+ .*body=Sun scene=TRACKSTATION",
   "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=True",
+  # Stock's own save load there emptied the id table the probe finds the ghost in (todo
+  # TS-GHOST-MISSING-FROM-ID-TABLE, run `2026-12-23_1212`).
+  "Ghost map vessels put back into KSP's vessel id table: added=1 ",
   # Nothing but the Tracking Station is open while the ship crosses the edge.
   "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Sun to=Kerbin verdict=clean [^\\r\\n]*reaimed=true",
   "ShouldPopulateTerminalOrbitFromLastSegment: preserved cached terminal orbit .*(?:explicit endpoint|endpoint-aligned segment) body=Kerbin",
