@@ -342,6 +342,8 @@ Todos SCANSAT-SCANNERS-AND-MAPS and MOD-PROGRESS-RETURNS-ON-ITS-DATE, version 22
 
 **A satellite Parsek spawns.** SCANsat learns of a scanner when its vessel loads. A recorded satellite that spawns at the end of its recording away from the player never does, so Parsek registers its running scanners (`RegisterRunningScanners`), and it goes on mapping. A replaying ghost never scans.
 
+**Looks.** 27 stowed cases photographed 2026-12-23 (`2026-12-23_0116`): shapes are exact on all; the altimetry sensor (`SCANsat.Scanner`) shades its small folded arm slightly differently on the replay, as does the bottom of `SCANsat.Scanner2`. No action (owner ruling 2026-11-30: similar is enough).
+
 If a new SCANsat version renames what Parsek reads, Parsek says so once in the log and leaves the maps alone.
 
 **Status:** xUnit-proven (`ScanSatTests`, `ModProgressTests`). In-game cells `ScanSatParts` (3, FLIGHT) and `ScanSatMaps` (1), each skips without the mod; lanes PP-46 and SCN-1 on the `modded-parts` install (authored 2026-12-23, not flown yet).

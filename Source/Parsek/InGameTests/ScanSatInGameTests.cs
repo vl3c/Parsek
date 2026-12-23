@@ -258,6 +258,8 @@ namespace Parsek.InGameTests
             }
             else
             {
+                InGameAssert.IsTrue(EffectiveState.ComputeELS().Any(a => ModProgressRows.IsModProgressRow(a)
+                    && a.ModSubject == MapBody && Math.Abs(a.UT - stripMadeUT) < 0.01), "the strip's row is still on the timeline");
                 bool due = now >= stripMadeUT;
                 InGameAssert.AreEqual(due ? StripColumns * StripRows : 0, cells,
                     string.Format(IC, "strip cells on the map at UT {0:F1}, scanned at UT {1:F1}", now, stripMadeUT));

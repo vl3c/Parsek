@@ -491,7 +491,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | warp | 468 | FW 34, RW 28, PP 23, V 23, EVA 18, LAB 18, MRW 16, QL 16, MINE 15 +118 |
 | physics-warp | 25 | QL 5, ASR 4, MRW 4, PWR 3, RF 2, CA 1, FAR 1, FXC 1, L 1, SPW 1 +2 |
 | time-jump | 163 | V 44, RVR 17, FW 12, RF 9, TP 8, IR 6, QL 6, GUI 5, H 5, MINE 5 +30 |
-| scene-change | 292 | V 29, RW 28, QL 14, MRW 13, CS 11, RF 11, RLH 9, IR 8, LAB 8, FW 7 +86 |
+| scene-change | 293 | V 29, RW 28, QL 14, MRW 13, CS 11, RF 11, RLH 9, IR 8, LAB 8, FW 7 +87 |
 | vessel-switch | 42 | FLY 7, S 4, EVA 3, FW 3, RLH 3, ASR 2, CI 2, MINE 2, SWC 2, SWL 2 +12 |
 | new-game | 3 | CS 2, SWS 1 |
 | (none) | 242 | H 70, B 37, GUI 22, L 16, V 12, GS 7, S 7, MC 5, PP 5, EVA 4, LT 4 +32 |
@@ -519,7 +519,7 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 | Pol | 4 | - | - | - | 1 | - | 1 | - | 1 | 1 | - | - |
 | Eeloo | 4 | - | - | - | - | 1 | 1 | - | 1 | 1 | - | - |
 | Sun | 12 | - | - | - | 3 | 3 | 10 | - | 10 | 3 | - | - |
-| (none derived) | 187 | 9 | 13 | 6 | 24 | 58 | 34 | - | 48 | 26 | 3 | 2 |
+| (none derived) | 187 | 9 | 13 | 6 | 24 | 58 | 34 | - | 48 | 27 | 3 | 2 |
 
 ## Family x timeline operation
 
@@ -661,7 +661,7 @@ Lanes per family (rows) per timeline operation (columns).
 | SAVE | 2 | - | - | - | 1 | 1 | 2 | - | - | - | 1 | - |
 | SB | 2 | - | - | - | - | - | - | - | - | - | - | - |
 | SCI | 1 | 1 | - | - | - | 1 | 1 | - | - | 1 | - | - |
-| SCN | 1 | 1 | - | - | 1 | - | 1 | - | - | - | - | - |
+| SCN | 1 | 1 | - | - | 1 | - | 1 | - | - | 1 | - | - |
 | SD | 1 | - | - | - | - | - | - | - | - | - | - | - |
 | SDM | 1 | - | - | - | - | 1 | 1 | - | - | - | - | - |
 | SE | 1 | - | - | - | 1 | 1 | - | - | 1 | 1 | - | - |
@@ -790,8 +790,8 @@ Lanes per family (rows) per timeline operation (columns).
 | CommitTree | 262 | RW 27, EVA 20, QL 13, MINE 10, L 9, SPW 9, VN 9, CS 8, LAB 8, B 7 +77 |
 | ListHandles | 241 | RF 23, QL 20, EVA 17, MINE 13, CI 12, SPW 11, VN 11, IR 9, LAB 9 +61 |
 | TimeJump | 163 | V 44, RVR 17, FW 12, RF 9, TP 8, IR 6, QL 6, GUI 5, H 5, MINE 5 +30 |
+| ExitToSpaceCenter | 154 | RW 18, MRW 13, QL 10, RLH 9, RF 8, LAB 7, IR 6, ASR 5, LF 5, S 5 +43 |
 | InvokeRewindToLaunch | 154 | RW 27, EVA 16, MINE 10, SPW 9, L 5, RSQ 5, CT 3, IR 3, PADX 3 +51 |
-| ExitToSpaceCenter | 153 | RW 18, MRW 13, QL 10, RLH 9, RF 8, LAB 7, IR 6, ASR 5, LF 5, S 5 +42 |
 | MissionConfig | 128 | V 57, FW 28, TP 7, LF 5, GUI 3, LSD 3, WL 3, LX 2, WRC 2, AP 1 +17 |
 | GoToEditor | 127 | RW 28, CS 11, RLH 7, CI 5, FW 5, RSQ 5, EVA 4, IR 4, CT 3, LAB 3 +39 |
 | LaunchFromEditor | 125 | RW 28, CS 11, RLH 7, CI 5, FW 5, RSQ 5, EVA 4, IR 4, CT 3, LAB 3 +37 |
@@ -2518,7 +2518,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
-| SCN-1-scansat-map-across-rewind | operator | gloops-airshow | seam | - | rewind-to-launch, reload, warp | ScanSatMaps | AUTHORED 2026-12-23, NEVER FLOWN |
+| SCN-1-scansat-map-across-rewind | operator | gloops-airshow | seam | - | rewind-to-launch, reload, warp, scene-change | ScanSatMaps | AUTHORED 2026-12-23, NEVER FLOWN |
 
 ### SD (1)
 

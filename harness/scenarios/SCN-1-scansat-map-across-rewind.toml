@@ -9,11 +9,13 @@ tier = "operator"
 #
 # ONE CELL, THREE RUNS (ScanSatInGameTests.TheMapFollowsTheClock; it remembers its date for as
 # long as the process lives):
-#   UT 1000   the pad flight starts recording (the rewind save).
-#   UT 1200   run 1 puts a strip of 60 x 60 degrees on the Mun's map through SCANsat's own
-#             coverage array and waits for the row that dates it: stage=made.
-#   commit, Rewind-to-Launch -> the Space Center at about UT 1000
-#             run 2: the strip is off the map: stage=absent.
+#   UT 1000   a pad flight is recorded (the rewind save) and committed; exit to the Space Center.
+#   UT 1200   run 1, at the Space Center, puts a strip of 60 x 60 cells on the Mun's map through
+#             SCANsat's own coverage array and waits for the row that dates it: stage=made. Not
+#             in flight: a FLIGHT batch ends by reloading the save from before it, which takes
+#             the strip and its row away (run 2026-12-23_0121).
+#   Rewind-to-Launch -> the Space Center at about UT 1000
+#             run 2: the strip is off the map, its row still on the timeline: stage=absent.
 #   UT 1300   run 3: the strip is back: stage=present.
 # The strip is written, not scanned from orbit: how SCANsat sets a cell is its own business,
 # and what Parsek reads is the array.
@@ -28,7 +30,7 @@ tier = "operator"
 # (8) Tier: operator (the install is no nightly one). (9) flight_efficiency.py check owed.
 #
 # AUTHORED 2026-12-23, NEVER FLOWN.
-description = "AUTHORED 2026-12-23, NEVER FLOWN (todo SCANSAT-SCANNERS-AND-MAPS): a SCANsat map across a Rewind-to-Launch on modded-parts: a strip of the Mun scanned at UT 1200 of a pad flight is off the map at the rewind point and back on it once the clock passes the date it was scanned at."
+description = "AUTHORED 2026-12-23, NEVER FLOWN (todo SCANSAT-SCANNERS-AND-MAPS): a SCANsat map across a Rewind-to-Launch on modded-parts: a strip of the Mun scanned at UT 1200, after a pad flight, is off the map at the rewind point and back on it once the clock passes the date it was scanned at."
 instanceProfile = "modded-parts"
 tags = ["SCN-1", "scansat", "mod-progress", "rewind", "rewind-to-launch", "ingame-batch", "modded-parts", "timeline-ops"]
 
@@ -48,15 +50,19 @@ steps = [
   { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
   { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },            expect = "OK" },
 
-  # ---- the pad recording the rewind targets, with the scan inside it ----
+  # ---- the pad recording the rewind targets ----
   { cmd = "WarpToUT",       args = { ut = "1000", maxRate = "50" },                        expect = "OK", budget = 180 },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
-  { cmd = "WarpToUT",       args = { ut = "1200", maxRate = "50" },                        expect = "OK", budget = 120 },
-  { cmd = "RunTests",       args = { category = "ScanSatMaps" },                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "1050", maxRate = "50" },                        expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
   { cmd = "StopRecording",                                                                 expect = "OK" },
-  { cmd = "MissionMark",    args = { label = "scn1-committed" },                           expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                             expect = "OK", budget = 120 },
+
+  # ---- the scan, later than the rewind save ----
+  { cmd = "WarpToUT",       args = { ut = "1200", maxRate = "50" },                        expect = "OK", budget = 120 },
+  { cmd = "RunTests",       args = { category = "ScanSatMaps" },                           expect = "OK", budget = 120 },
+  { cmd = "MissionMark",    args = { label = "scn1-scanned" },                             expect = "OK" },
 
   # ---- the rewind ----
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                              expect = "OK", budget = 300 },
@@ -85,14 +91,13 @@ batchVacuityOptOut = true
 batchVacuityOptOutReason = "The same one-cell category runs three times on purpose, before the rewind, at the rewind point and past the scan's date. Each run is pinned by its own stage line between two MISSIONMARK lines, with the cell count that only a passing run can print, and the first and the last run by their own BATCH_COMPLETE."
 required = [
   "\\[ModProgress\\] SCANsat [0-9.]+ found: its maps are kept on the timeline",
-  "\\[ModProgress\\] SCANsat: progress subject='Mun' owner=NoFlight ut=12[0-9][0-9]\\.[0-9] chars=[0-9]+ label='' \\(poll\\)[\\s\\S]*?MISSIONMARK label=scn1-committed ut=",
-  "\\[TestRunner\\] ScanSatMaps stage=made ut=12[0-9.]+ scannedUT=12[0-9.]+ cells=3600 scene=FLIGHT[\\s\\S]*?MISSIONMARK label=scn1-committed ut=",
+  "\\[ModProgress\\] SCANsat: progress subject='Mun' owner=NoFlight ut=12[0-9][0-9]\\.[0-9] chars=[0-9]+ label='' \\(poll\\)[\\s\\S]*?MISSIONMARK label=scn1-scanned ut=",
+  "\\[TestRunner\\] ScanSatMaps stage=made ut=12[0-9.]+ scannedUT=12[0-9.]+ cells=3600 scene=SPACECENTER[\\s\\S]*?MISSIONMARK label=scn1-scanned ut=",
   "Rewind-to-Launch initiated to UT",
-  "MISSIONMARK label=scn1-rewound ut=[\\s\\S]*?\\[TestRunner\\] ScanSatMaps stage=absent ut=1[01][0-9.]+ scannedUT=12[0-9.]+ cells=0 scene=SPACECENTER[\\s\\S]*?MISSIONMARK label=scn1-later ut=",
+  "MISSIONMARK label=scn1-rewound ut=[\\s\\S]*?\\[TestRunner\\] ScanSatMaps stage=absent ut=(9[0-9][0-9]|1[01][0-9][0-9])\\.[0-9] scannedUT=12[0-9.]+ cells=0 scene=SPACECENTER[\\s\\S]*?MISSIONMARK label=scn1-later ut=",
   "MISSIONMARK label=scn1-rewound ut=[\\s\\S]*?\\[ModProgress\\] SCANsat: map of 'Mun' given back, cells changed=3600",
   "MISSIONMARK label=scn1-later ut=[\\s\\S]*?\\[TestRunner\\] ScanSatMaps stage=present ut=13[0-9.]+ scannedUT=12[0-9.]+ cells=3600 scene=SPACECENTER",
-  # The cell runs in both scenes.
-  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ScanSatMaps",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ScanSatMaps scene=SPACECENTER[\\s\\S]*?MISSIONMARK label=scn1-scanned ut=",
   "MISSIONMARK label=scn1-later ut=[\\s\\S]*?BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=ScanSatMaps scene=SPACECENTER",
 ]
 forbidden = [
