@@ -252,7 +252,7 @@ went.
 | R2-02 | Kerbin fingerprint and the modified-Kerbin... | M | R2-01, R1-10 | - | - | - | in-game | - | merged #3507 |
 | R2-03 | The three terrain patches in every race save | M | R2-01 | - | - | - | in-game | - | merged #3482 |
 | R2-04 | Move the working space center to the home site | M | R2-03 | - | - | - | in-game | - | merged #3482 |
-| R2-05 | Parsek's own home position follows the home... | S | R2-04, P1-01, P1-03 | - | - | - | in-game | - | 3 (in review) |
+| R2-05 | Parsek's own home position follows the home... | S | R2-04, P1-01, P1-03 | - | - | - | in-game | - | in review #3518 |
 | R2-06 | One scenery copy of the KSC, built inert | M | R2-04 | - | - | - | in-game | - | merged #3482 |
 | R2-07 | Copies at every other site, as part of apply | M | R2-06 | - | - | - | in-game | - | merged #3482 |
 | R2-08 | Launch rules: the own site and, when the ra... | M | R2-01, R1-03, R1-10 | - | - | r2 Q2 (answered: greyed) | in-game | - | merged #3489 |
@@ -1259,7 +1259,7 @@ R2-12 and T-50 lands second adds. S3 flies with or after T-53 (wave 8).
 | T-46 | Sites tolerance comparator (`ListHandles kind=sites ... tolerance=`) | 1 |
 | R1-20 | The tree and part-value check at create,... | 2 |
 | R2-04 | Move the working space center to the home site | merged #3482 |
-| R2-05 | Parsek's own home position follows the home... | 3 (in review) |
+| R2-05 | Parsek's own home position follows the home... | in review #3518 |
 | R2-06 | One scenery copy of the KSC, built inert | merged #3482 |
 | R2-11 | Every stock "home" surface at the home site | merged #3506 |
 | T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | 3 |
