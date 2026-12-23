@@ -36,7 +36,7 @@ from typing import Any, List, Optional, Tuple
 
 _TOOLS_DIR = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "tools")
 if _TOOLS_DIR not in _sys.path:
-    _sys.path.insert(0, _TOOLS_DIR)
+    _sys.path.append(_TOOLS_DIR)  # appended, never first: savepatch.py says why
 
 from build_career_pad_craft import child_nodes, find_node, get_value  # noqa: E402
 
@@ -149,6 +149,26 @@ def splice_race_node(save_text: str, node_lines: List[str]) -> str:
         raise RaceOverlayError("persistent.sfs holds neither a SCENARIO nor a FLIGHTSTATE node")
     lines[at:at] = ["\t" + line for line in node_lines]
     return newline.join(lines)
+
+
+def check_handover(save_text: str, slot: int) -> None:
+    """A chained stage starts from the save the previous stage wrote, which already is
+    the race save: it must be the declared seat's."""
+    lines = _split(save_text)
+    game = find_node(lines, "GAME")
+    nodes = _race_nodes(lines, game) if game is not None else []
+    if len(nodes) != 1:
+        raise RaceOverlayError("the save handed over holds %d %s nodes, expected one"
+                               % (len(nodes), RACE_SCENARIO_NAME))
+    seat = get_value(lines, nodes[0], "siteSlot")
+    if seat != str(slot):
+        raise RaceOverlayError("the save handed over is seat %r, the spec declares %d"
+                               % (seat, slot))
+
+
+def names_a_folder(local_text: str) -> bool:
+    """True when `local.cfg` gives sharedFolderPath any value."""
+    return bool(_re.search(r"(?m)^[ \t]*sharedFolderPath[ \t]*=[ \t]*\S", local_text.lstrip("\ufeff")))
 
 
 def resolve_shared_folder(local_text: str, shared: str) -> Tuple[str, int]:

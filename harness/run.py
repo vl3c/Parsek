@@ -2380,7 +2380,12 @@ def stage_race_overlay(spec: Dict, instance_dir: str, target_save: str,
     declared = raceoverlay.declared_race_overlay(spec.get("fixture"))
     race_dir = os.path.join(target_save, *raceoverlay.RACE_SAVE_DIR)
     try:
-        if declared is not None:
+        if declared is not None and _CTX.stage_from:
+            with open(os.path.join(target_save, "persistent.sfs"), "rb") as fh:
+                raceoverlay.check_handover(fh.read().decode("utf-8"), declared[1])
+            logger.info("Stage", "race overlay not laid: the save handed over is the race save "
+                        "slot=%d save=%s" % (declared[1], os.path.basename(target_save)))
+        elif declared is not None:
             name, slot = declared
             source = os.path.join(RACE_OVERLAYS_DIR, name, "slot%d" % slot)
             files = os.path.join(source, raceoverlay.RACE_OVERLAY_FILES_DIR)
@@ -2408,8 +2413,8 @@ def stage_race_overlay(spec: Dict, instance_dir: str, target_save: str,
             local_text = fh.read().decode("utf-8")
         local_text, resolved = raceoverlay.resolve_shared_folder(
             local_text, os.path.abspath(race_shared_root(spec, instance_dir) or ""))
-        if declared is None and resolved == 0:
-            return True  # a campaign handover: the previous stage wrote the folder already
+        if declared is None and resolved == 0 and not raceoverlay.names_a_folder(local_text):
+            return True  # a race save whose player picked no folder yet
         if resolved != 1:
             raise raceoverlay.RaceOverlayError(
                 "%s names %s %d times, expected once"

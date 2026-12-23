@@ -3637,8 +3637,11 @@ slot = 0                                # the seat, 0 to 3
   `Parsek/Race/local.cfg` gets the absolute path of its own `rs/0` over the
   `${raceShared}` token there, so a save harvested with `--race-folder` needs no overlay.
 - Refused before the game starts (`INVALID(staging)`): a missing overlay or seat, a link
-  in it, a node of another seat or another name, a `local.cfg` without the token, and a
-  template that already is a race save.
+  in it, a node of another seat or another name, a `local.cfg` without the token or, in a
+  race save staged without an overlay, one that names any other folder, and a template that
+  already is a race save.
+- A chained stage (see "Campaign chains") starts from the race save the previous stage
+  wrote: the overlay is not laid again, and that save must be the declared seat's.
 
 Code: `harness/lib/raceoverlay.py` (pure), `run.stage_race_overlay`. Layout and rules of
 the overlay files: `fixtures/race-overlay/README.md`.

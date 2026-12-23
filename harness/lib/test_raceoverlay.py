@@ -162,6 +162,31 @@ class StageTests(unittest.TestCase):
         self.assertNotIn("raceShared", self._read(save, "Parsek", "Race", "local.cfg"))
         self.assertEqual(SAVE, self._read(save, "persistent.sfs"))
 
+    def test_a_race_save_that_names_another_folder_is_refused(self):
+        for line in ("sharedFolderPath = D:\\Dropbox\\Race\n", "\tsharedFolderPath=${raceshared}\n"):
+            with self.subTest(line=line):
+                self._write(self.template, "Parsek/Race/local.cfg", line)
+                self.assertFalse(self._stage(overlay=False)[0])
+        self._write(self.template, "Parsek/Race/local.cfg", "sharedFolderPath = \nlook = 1\n")
+        self.assertTrue(self._stage(overlay=False)[0])
+
+    def test_a_chained_stage_keeps_the_race_save_it_was_handed(self):
+        ok, save = self._stage()
+        self.assertTrue(ok)
+        chained = os.path.join(self.tmp, "chain", "campaign")
+        shutil.copytree(save, chained)
+        self._write(chained, "Parsek/Race/local.cfg", "sharedFolderPath = ${raceShared}\n")
+        self._write(chained, "Parsek/Race/race.cfg", "raceId = r1\nflown = 1\n")
+        with mock.patch.object(run._CTX, "stage_from", chained):
+            ok, save = self._stage()
+            self.assertTrue(ok)
+            self.assertIn("flown = 1", self._read(save, "Parsek", "Race", "race.cfg"))
+            self.assertEqual(1, self._read(save, "persistent.sfs").count("ParsekRaceScenario"))
+            self.assertNotIn("raceShared", self._read(save, "Parsek", "Race", "local.cfg"))
+            for text in (SAVE, self._read(chained, "persistent.sfs").replace("siteSlot = 1", "siteSlot = 2")):
+                self._write(chained, "persistent.sfs", text)
+                self.assertFalse(self._stage()[0])
+
     def test_a_plain_lane_is_untouched(self):
         for race in (False, True):
             ok, save = self._stage(overlay=False, race=race)
