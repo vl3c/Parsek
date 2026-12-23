@@ -481,6 +481,12 @@ function runsOld(R, N = 12) {
           L = Tm;
         }
       }
+    } else if (!X.g && R.legs.some((l) => l.Y.g)) {
+      // from a station to the ground below it: the station back at its recorded place, and the ground within 5 degrees
+      const T = rot(X.b),
+        r = oldGround({ day: X.o.T, due, fits: [{ T, tol: T / 72 }] });
+      L = r.L;
+      nf = r.near;
     } else L = X.g && !anyOrbit ? due : Math.ceil(due / X.o.T - 1e-9) * X.o.T;
     let sh = L;
     const lab = (r, x, Tp) => {

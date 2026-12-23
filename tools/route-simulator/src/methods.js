@@ -17,7 +17,7 @@ const HOW = {
     st: "Built for the first two trips.",
   },
   "orbit-to-landing": {
-    old: "Waits for whole turns of the ground below.",
+    old: "Waits until the station and the ground below are both back near their recorded places. Read from the code, not flown.",
     plan: "Leaves when the ship and the landing place are the right distance apart. The path is turned with the ground.",
     st: "Not built.",
   },
