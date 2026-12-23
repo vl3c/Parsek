@@ -18,7 +18,7 @@ steps = [
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Kerbal X" }, expect = "OK", budget = 180 },
   { cmd = "LaunchFromEditor", expect = "OK", budget = 240 },
-  { cmd = "RunTests", args = { category = "SpikeS11" }, expect = "OK", budget = 1500 },
+  { cmd = "RunTests", args = { category = "SpikeS11" }, expect = "OK", budget = 540 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
