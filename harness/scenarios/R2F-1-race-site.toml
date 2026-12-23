@@ -38,7 +38,7 @@ steps = [
   { cmd = "SaveGame", expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   { cmd = "CaptureScreenshot", args = { label = "site1-pad-loaded" }, expect = "OK" },
-  { cmd = "RunTests", args = { category = "RaceSitesFlight" }, expect = "OK", budget = 600 },
+  { cmd = "RunTests", args = { category = "RaceSitesFlight" }, expect = "OK", budget = 540 },
   { cmd = "CaptureScreenshot", args = { label = "site1-on-a-copy" }, expect = "OK" },
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
   { cmd = "RunTests", args = { category = "RaceSites" }, expect = "OK", budget = 240 },

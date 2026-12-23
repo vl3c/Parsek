@@ -31,7 +31,7 @@ steps = [
   { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
   { cmd = "LaunchFromEditor", label = "pa", expect = "OK", budget = 180 },
   { cmd = "CaptureScreenshot", args = { label = "site2-pad" }, expect = "OK" },
-  { cmd = "RunTests", args = { category = "RaceSitesFlight" }, expect = "OK", budget = 600 },
+  { cmd = "RunTests", args = { category = "RaceSitesFlight" }, expect = "OK", budget = 540 },
   { cmd = "CaptureScreenshot", args = { label = "site2-on-a-copy" }, expect = "OK" },
   { cmd = "Recover", args = { pid = "${pa.pid}" }, expect = "OK", budget = 120 },
   { cmd = "RunTests", args = { category = "RaceSites" }, expect = "OK", budget = 240 },
