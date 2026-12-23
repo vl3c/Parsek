@@ -409,7 +409,7 @@ went.
 | T-15 | Race grep gate: no writer of the own model | - | dropped: work moved to R1-06 | - | - | - | - | - | - |
 | T-16 | Generator `RaceFolderBuilder` | M | R3E-04, R1-10 | - | - | - | no | - | 4 (in review, #3502) |
 | T-17 | Committed shared-folder fixtures | S | T-16 | - | - | - | no | - | 5 |
-| T-18 | Two-machine simulator bound to the ports | M | T-02, R3E-04, R3E-16 | - | R3E-20 (self-heal case) | - | no | - | 5 |
+| T-18 | Two-machine simulator bound to the ports | M | T-02, R3E-04, R3E-16 | - | R3E-20 (self-heal case) | - | no | - | 5 (in review) |
 | T-19 | `RaceCommand action=sync` | S | T-12, R3E-17, R3E-18 | - | - | - | no (rides a lane) | - | 6 |
 | T-20 | `ListHandles kind=rivals` | S | R3W-05, R3W-09 | - | - | - | no (rides a lane) | R3W-09 | 7 |
 | T-21 | Race evaluator, part 2: structure facets an... | M | T-05, T-03, R3E-04, T-38 | - | R3E-19 (adds the witness-log facet) | - | no | - | 4 |

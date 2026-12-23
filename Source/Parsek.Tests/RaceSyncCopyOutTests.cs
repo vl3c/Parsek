@@ -293,6 +293,37 @@ namespace Parsek.Tests
             AssertState("UpToDate left=0");
         }
 
+        /// <summary>
+        /// The newest own standing is damaged. Before it went out nobody else has it, so it is said again;
+        /// after that the rivals have it, and an older one that still reads does not say what they know.
+        /// </summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ADamagedNewestStanding_IsSaidAgain_OnlyWhenItNeverWentOut(bool wentOut)
+        {
+            Session();
+            transport.Missing = !wentOut;
+            source.Flights.Add(b);
+            Session();
+            folder.Files["own/standings/000002.pstd"] = new byte[] { 1 };
+            transport.Missing = false;
+            StartGame();
+            Session();
+            Assert.Equal(wentOut ? new[] { "000001.pstd", "000002.pstd" } : new[] { "000001.pstd", "000003.pstd" }, SharedStandings());
+            AssertState("UpToDate left=0");
+
+            // Taken back, and the state is again what standing 1 says.
+            source.Flights.Remove(b);
+            Session();
+            Assert.Equal(new[] { "a" }, OwnMirror.Scan(folder, Me).Latest.Recordings.Select(r => r.Id));
+            if (wentOut)
+            {
+                Assert.Equal(new[] { "000001.pstd", "000002.pstd", "000003.pstd" }, SharedStandings());
+                Assert.Equal(1, OwnMirror.Scan(folder, Me).Latest.PrevSeq);
+            }
+        }
+
         [Fact]
         public void AFileThatIsGoneThere_GoesOutAgainBeforeTheNextStandingThatNamesIt()
         {

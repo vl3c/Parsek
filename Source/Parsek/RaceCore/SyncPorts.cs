@@ -58,8 +58,8 @@ namespace Parsek
         internal int RaceFormat;
         internal StandingLook Look;
         /// <summary>
-        /// The digest of the last standing this PC wrote. Asked only when the own mirror holds no
-        /// standing: with one, the newest says for itself what was shared.
+        /// The digest of the last standing this PC wrote. Asked only when that one is not in the own mirror
+        /// or does not read: otherwise it says for itself what was shared.
         /// </summary>
         internal string LastStandingDigest;
         /// <summary>The scan of the own mirror; <see cref="RaceSync.Run"/> keeps it true to what it writes.</summary>

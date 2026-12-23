@@ -2249,6 +2249,31 @@ computer, a file that was changed there while its name stayed, which nothing not
 Gates: `RaceSyncCopyOutTests`, `RaceMainThreadTransportTests`,
 `RaceExportSourceTests.ASave_GoesOutToTheSharedFolder_ThroughTheHost`.
 
+## MP-TWO-MACHINES: several simulated PCs exchange a race in the tests [BUILT 2026-12-23, branch `mp/t-18-two-machines`; multiplayer T-18, design 6.3, 7.5, 7.6; no player-visible change: tests, and one repair in the export of a race save]
+
+What: `RaceSim.Run(shape, seed)` plays one race on two to four PCs over a synced folder in memory, with the real
+`RaceSyncDriver` on each: delay, wrong order, half files, files kept online, no connection, a folder that is
+away, a full disk, a game killed at any write, older saves, wrong clocks, people who change files. The rules
+of the exchange are asked after every frame, and at rest all PCs have to agree. The number in a failure
+repeats the run.
+
+Repaired in it: with the file of the newest own standing damaged, `RaceSync.Export` compared with an older one.
+A standing that had not gone out was never said again, and a flight taken back since stayed with the
+rivals, both under `state=UpToDate`. Now the digest in `local.cfg` stands in for the damaged file, and one
+that never went out is written again under the next number.
+
+Found and left: a save that keeps `local.cfg` and loses `own/` before its first standing went out says
+`nothing new` and `UpToDate`, though the shared folder has nothing of the player, until his next change.
+Whether it may write number 1 then depends on whether the sync program has brought the folder yet, so it is
+R3E-29's to decide.
+
+Owed: R3E-18 (answers in `RaceSim.Rival` with its verdict, in the place of `PlainRivalReader`); R3E-20 and R3E-29
+(end what `RaceSimChecks.WhatIsOpen` leaves out: one seat on two PCs, a lost race directory); R3E-17 (drops
+the condition in `LookAtOlderSave`); R3E-19 and R1-27 (their cases).
+
+Gates: `RaceSyncSimulatorTests` (with six planted defects that the rules have to find), `FakeSyncedStoreTests`,
+`RaceSyncCopyOutTests.ADamagedNewestStanding_IsSaidAgain_OnlyWhenItNeverWentOut`.
+
 ## MP-STANDING-EXPORT: a player's flights are written as a standing beside the save [BUILT 2026-12-22, branch `mp/r3e-04-write-standing`; multiplayer R3E-04 and R3E-28, design 6.1, 6.3, 6.5, 7.5; no player-visible change: only a race save writes, into its own `Parsek/Race/own/`; what leaves the PC is MP-COPY-OUT]
 
 What: `RaceSync.Run` is one run of the exchange. Its export stage writes the shared files of new
@@ -2262,7 +2287,8 @@ Decided in it:
 - **A standing never names a file that is not there.** A flight has names only while the own index knows
   its files, the index only knows files the folder lists, and a file enters it after its write. A game that
   ends anywhere leaves files the next export uses.
-- **What was shared last is read from the newest own standing**, not from `local.cfg`.
+- **What was shared last is read from the newest own standing**, and from `local.cfg` only when that file is
+  gone or damaged.
 - **A mission that was shared and is not ready is never left out**, or rivals would read it as
   withdrawn: MP-SHARED-STAYS.
 - **Nothing is exported in flight.** A mission flown on, and a quickload into one, take its committed
