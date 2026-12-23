@@ -1,0 +1,337 @@
+using System;
+using System.Collections.Generic;
+using Parsek.Reaim;
+
+namespace Parsek
+{
+    // The builder half of a looped flight to another planet that starts at a moon (todo
+    // REAIM-MOON-LAUNCH, docs/dev/plans/plan-reaim-moon-launch.md). The rules and the arithmetic are
+    // MoonLaunchPlanner's; this finds the vessel line in the unit's members and says what it decided.
+    internal static partial class MissionLoopUnitBuilder
+    {
+        /// <summary>
+        /// The moon-timed schedule of a re-aim unit whose ship starts at a moon, or null (and nothing
+        /// changed) when it does not, or keeps today's look. On success the re-aim plan is the one read
+        /// from the planet on: the plan the classifier already gave when the flight was cut after the
+        /// moon, or the one it refused when the whole flight is a single recording, in which case the
+        /// transfer member is handed back too. <paramref name="cuts"/> are the loiter cuts the schedule
+        /// counts, for the unit to run with. One log line whenever the ship starts at a moon and
+        /// reaches another planet, a flight the classifier refuses for its own reason (another moon on
+        /// the way) included; a flight that stays round the moon's planet logs nothing here.
+        /// </summary>
+        private static ReaimWindowPlanner.ReaimWindowSchedule? ResolveMoonLaunch(
+            Mission mission,
+            IReadOnlyList<Recording> committed,
+            List<int> memberIndices,
+            IBodyInfo bodyInfo,
+            ConstraintExtraction extraction,
+            double spanStartUT,
+            double spanEndUT,
+            double referenceUT,
+            ref ReaimMissionPlan plan,
+            ref List<OrbitSegment> transferSegments,
+            ref int transferMemberIndex,
+            out List<GhostPlaybackLogic.LoopCut> cuts)
+        {
+            cuts = null;
+            int memberIndex = -1;
+            MoonLaunchShape shape = default(MoonLaunchShape);
+            double lineStartUT = double.NaN;
+            int refusedIndex = -1;
+            MoonLaunchShape refused = default(MoonLaunchShape);
+            if (plan.Supported)
+            {
+                memberIndex = transferMemberIndex;
+                shape = ReaimClassifier.ClassifyMoonLaunch(
+                    LineSegmentsUpTo(committed, memberIndices, memberIndex, out lineStartUT), bodyInfo);
+            }
+            else
+            {
+                for (int m = 0; m < memberIndices.Count && !shape.Found; m++)
+                {
+                    int idx = memberIndices[m];
+                    if (idx < 0 || idx >= committed.Count || committed[idx]?.OrbitSegments == null)
+                        continue;
+                    if (!ReaimClassifier.ClassifyMoonLaunch(committed[idx].OrbitSegments, bodyInfo).Found)
+                    {
+                        if (refusedIndex < 0)
+                        {
+                            refused = ReaimClassifier.ClassifyMoonLaunch(
+                                LineSegmentsUpTo(committed, memberIndices, idx, out _), bodyInfo);
+                            if (!refused.Found && !string.IsNullOrEmpty(refused.FlownTo))
+                                refusedIndex = idx;
+                        }
+                        continue;
+                    }
+                    memberIndex = idx;
+                    shape = ReaimClassifier.ClassifyMoonLaunch(
+                        LineSegmentsUpTo(committed, memberIndices, idx, out lineStartUT), bodyInfo);
+                }
+            }
+            if (memberIndex < 0 && refusedIndex >= 0)
+            {
+                memberIndex = refusedIndex;
+                shape = refused;
+            }
+            if (memberIndex < 0 || string.IsNullOrEmpty(shape.LaunchMoon))
+                return null;
+
+            string decline = shape.Found ? null : shape.Reason;
+            ReaimWindowPlanner.ReaimWindowSchedule sched = default(ReaimWindowPlanner.ReaimWindowSchedule);
+            var segments = new List<OrbitSegment>(committed[memberIndex].OrbitSegments);
+            segments.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            ReaimMissionPlan moonPlan = plan.Supported ? plan : shape.Plan;
+            double moonPeriod = bodyInfo.OrbitPeriod(shape.LaunchMoon);
+            bool groundLaunch = false, needsPadDay = false;
+            if (decline == null)
+                decline = MoonLaunchPlanner.DecideDecline(
+                    StationLoopCancel.IsRouteBackingMissionId(mission.Id), spanStartUT, lineStartUT,
+                    shape.LaunchMoon, moonPlan.LaunchBody, moonPlan.TargetBody,
+                    moonPeriod, bodyInfo.RotationPeriod(shape.LaunchMoon),
+                    extraction.Constraints, out groundLaunch, out needsPadDay);
+            if (decline == null
+                && HasAirOrGroundPartAfter(committed, memberIndices, shape.MoonExitUT))
+                decline = MoonLaunchPlanner.DeclineAirOrGround;
+            MoonPadWait pad = null;
+            if (decline == null && needsPadDay)
+                decline = MoonLaunchPlanner.IsGroundWaitOn
+                    ? ResolveMoonPadWait(committed, memberIndices, memberIndex, shape, bodyInfo, out pad)
+                    : MoonLaunchPlanner.DeclineGroundUnproven;
+            if (decline == null)
+            {
+                cuts = ReaimLoiterCompressor.ComputeCuts(segments, bodyInfo.GravParameter);
+                double moonExitUT = shape.MoonExitUT;
+                // A ground launch and the moon exit both need their whole moon orbits (or the pad's day
+                // and the wait), so the parking between them is not cut.
+                if (groundLaunch)
+                    cuts.RemoveAll(c => c.StartUT < moonExitUT);
+                if (GhostPlaybackLogic.TotalCutLength(cuts) >= spanEndUT - spanStartUT)
+                    cuts.Clear();
+                double cutBeforeDeparture = moonPlan.RecordedDepartureUT
+                    - GhostPlaybackLogic.CompressSpanUT(moonPlan.RecordedDepartureUT, cuts);
+                double cutBeforeMoonExit = shape.MoonExitUT
+                    - GhostPlaybackLogic.CompressSpanUT(shape.MoonExitUT, cuts);
+                sched = MoonLaunchPlanner.Plan(
+                    shape.LaunchMoon, moonPeriod,
+                    bodyInfo.OrbitPeriod(moonPlan.LaunchBody), bodyInfo.OrbitPeriod(moonPlan.TargetBody),
+                    moonPlan.RecordedDepartureUT, moonPlan.RecordedTransferTofSeconds,
+                    cutBeforeDeparture, Math.Max(0.0, cutBeforeDeparture - cutBeforeMoonExit),
+                    spanStartUT, spanEndUT, referenceUT, pad);
+                if (!sched.Valid)
+                    decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
+            }
+
+            if (!SuppressLogging)
+            {
+                ParsekLog.Info("Reaim", MoonLaunchPlanner.FormatDecision(
+                    mission.Name, shape.LaunchMoon, moonPlan.LaunchBody ?? shape.Planet,
+                    moonPlan.TargetBody ?? shape.FlownTo,
+                    shape.MoonExitUT, decline, sched.MoonLaunch));
+            }
+            if (decline != null)
+                return null;
+
+            if (!plan.Supported)
+            {
+                plan = moonPlan;
+                transferSegments = segments;
+                transferMemberIndex = memberIndex;
+            }
+            return sched;
+        }
+
+        /// <summary>
+        /// What a launch from the ground of a turning moon waits in: the last whole recorded revolution
+        /// round that moon before the exit that was flown on rails all the way, with nothing on the ground
+        /// from there on (the shift that keeps the burn on its orbit, <c>LoopUnit.LaunchCutForCycle</c>,
+        /// would move it off its spot). That shift goes by the recorded instant, so it cannot tell one lap
+        /// from the next: samples recorded inside the revolution, the ship's or a dropped stage's, would be
+        /// drawn over the ground of the recorded lap on every one. Returns why there is none, or null. Pure.
+        /// </summary>
+        private static string ResolveMoonPadWait(
+            IReadOnlyList<Recording> committed, List<int> memberIndices, int memberIndex,
+            in MoonLaunchShape shape, IBodyInfo bodyInfo, out MoonPadWait pad)
+        {
+            pad = null;
+            List<int> drawn = MembersAndDroppedStages(committed, memberIndices);
+            bool sampled = false;
+            bool OnRails(double fromUT, double toUT)
+            {
+                bool clear = !HasSampledPartIn(committed, drawn, fromUT, toUT);
+                sampled |= !clear;
+                return clear;
+            }
+            List<OrbitSegment> line = LineSegmentsUpTo(committed, memberIndices, memberIndex, out _);
+            line.Sort((a, b) => a.startUT.CompareTo(b.startUT));
+            if (!FindParkingRevolution(
+                    line, shape.LaunchMoon, shape.MoonExitUT, bodyInfo.GravParameter, OnRails,
+                    out double period, out double parkEndUT))
+                return sampled ? MoonLaunchPlanner.DeclineSampledParking : MoonLaunchPlanner.DeclineNoParkingOrbit;
+            if (HasGroundPartIn(committed, drawn, parkEndUT - period, shape.MoonExitUT))
+                return MoonLaunchPlanner.DeclineGroundAfterParking;
+            pad = new MoonPadWait(
+                Math.Abs(bodyInfo.RotationPeriod(shape.LaunchMoon)), period,
+                Math.Min(parkEndUT, shape.MoonExitUT), shape.MoonExitUT);
+            return null;
+        }
+
+        /// <summary>
+        /// The recorded revolution a pad wait repeats: the last whole one the ship flew on rails round
+        /// the launch moon before <paramref name="moonExitUT"/>. One recorded orbit piece that holds a
+        /// whole revolution is taken first (it closes on itself exactly); else pieces of the same orbit
+        /// (0.1%) that hold one together, which the recorder leaves at time-warp changes. A revolution
+        /// <paramref name="onRails"/> refuses is passed over. False when the ship never went round.
+        /// <paramref name="lineSegments"/> are the ship's own, sorted. Pure.
+        /// </summary>
+        internal static bool FindParkingRevolution(
+            IReadOnlyList<OrbitSegment> lineSegments, string launchMoon, double moonExitUT,
+            Func<string, double> gravParameter, Func<double, double, bool> onRails,
+            out double periodSeconds, out double parkEndUT)
+        {
+            periodSeconds = double.NaN;
+            parkEndUT = double.NaN;
+            var atMoon = new List<OrbitSegment>();
+            for (int i = 0; lineSegments != null && i < lineSegments.Count; i++)
+                if (!lineSegments[i].isPredicted && lineSegments[i].bodyName == launchMoon
+                    && lineSegments[i].endUT <= moonExitUT + 1.0)
+                    atMoon.Add(lineSegments[i]);
+            for (int i = atMoon.Count - 1; i >= 0; i--)
+            {
+                double period = ReaimLoiterCompressor.OrbitalPeriod(
+                    atMoon[i].semiMajorAxis, gravParameter(launchMoon));
+                if (!(period <= atMoon[i].endUT - atMoon[i].startUT)
+                    || (onRails != null && !onRails(atMoon[i].endUT - period, atMoon[i].endUT)))
+                    continue;
+                periodSeconds = period;
+                parkEndUT = atMoon[i].endUT;
+                return true;
+            }
+            List<ReaimLoiterCompressor.LoiterRun> runs = ReaimLoiterCompressor.DetectRuns(
+                atMoon, gravParameter, ReaimLoiterCompressor.DefaultSameOrbitRelThreshold);
+            for (int i = runs.Count - 1; i >= 0; i--)
+            {
+                if (onRails != null && !onRails(runs[i].EndUT - runs[i].PeriodSeconds, runs[i].EndUT))
+                    continue;
+                periodSeconds = runs[i].PeriodSeconds;
+                parkEndUT = runs[i].EndUT;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>The members, and the dropped stages drawn on their clock with their shift. Pure.</summary>
+        private static List<int> MembersAndDroppedStages(IReadOnlyList<Recording> committed, List<int> memberIndices)
+        {
+            var drawn = new List<int>(memberIndices);
+            var members = new HashSet<string>(StringComparer.Ordinal);
+            foreach (int m in memberIndices)
+                if (m >= 0 && m < committed.Count && committed[m]?.RecordingId != null)
+                    members.Add(committed[m].RecordingId);
+            for (int i = 0; i < committed.Count; i++)
+                if (committed[i] != null && !memberIndices.Contains(i)
+                    && (memberIndices.Contains(committed[i].LoopSyncParentIdx)
+                        || (committed[i].IsDebris && committed[i].ParentAnchorRecordingId != null
+                            && members.Contains(committed[i].ParentAnchorRecordingId))))
+                    drawn.Add(i);
+            return drawn;
+        }
+
+        /// <summary>True when any of the recordings was sampled frame by frame, not on rails, for some time
+        /// between the two recorded instants (or holds samples and no orbit there, which are then what is
+        /// drawn). Pure.</summary>
+        internal static bool HasSampledPartIn(
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> indices, double fromUT, double toUT)
+        {
+            const double Touching = 0.01; // sections share their end instants with the orbit pieces
+            for (int m = 0; m < indices.Count; m++)
+            {
+                List<TrackSection> sections = indices[m] >= 0 && indices[m] < committed.Count
+                    ? committed[indices[m]]?.TrackSections : null;
+                for (int t = 0; sections != null && t < sections.Count; t++)
+                    if ((sections[t].referenceFrame != ReferenceFrame.OrbitalCheckpoint
+                            || (sections[t].frames?.Count > 0 && !(sections[t].checkpoints?.Count > 0)))
+                        && Math.Min(sections[t].endUT, toUT) - Math.Max(sections[t].startUT, fromUT) > Touching)
+                        return true;
+            }
+            return false;
+        }
+
+        /// <summary>True when any member stood or drove on ground, or flew in air, between the two
+        /// recorded instants. A low pass (Approach) is not asked: a burn out of a low orbit is one. Pure.</summary>
+        internal static bool HasGroundPartIn(
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, double fromUT, double toUT)
+        {
+            for (int m = 0; m < memberIndices.Count; m++)
+            {
+                int idx = memberIndices[m];
+                List<TrackSection> sections = idx >= 0 && idx < committed.Count
+                    ? committed[idx]?.TrackSections : null;
+                for (int t = 0; sections != null && t < sections.Count; t++)
+                {
+                    SegmentEnvironment env = sections[t].environment;
+                    if (sections[t].endUT > fromUT && sections[t].startUT < toUT
+                        && (env == SegmentEnvironment.Atmospheric || env == SegmentEnvironment.SurfaceMobile
+                            || env == SegmentEnvironment.SurfaceStationary))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// True when any member was recorded in air, near the ground or on it after
+        /// <paramref name="moonExitUT"/>: such a part is drawn over a body's turning ground, which a
+        /// launch moved by whole moon orbits does not line up (the timing constraints do not always
+        /// name it). Pure.
+        /// </summary>
+        internal static bool HasAirOrGroundPartAfter(
+            IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, double moonExitUT)
+        {
+            for (int m = 0; m < memberIndices.Count; m++)
+            {
+                int idx = memberIndices[m];
+                List<TrackSection> sections = idx >= 0 && idx < committed.Count
+                    ? committed[idx]?.TrackSections : null;
+                for (int t = 0; sections != null && t < sections.Count; t++)
+                {
+                    SegmentEnvironment env = sections[t].environment;
+                    if (sections[t].endUT > moonExitUT + 1.0
+                        && (env == SegmentEnvironment.Atmospheric || env == SegmentEnvironment.Approach
+                            || env == SegmentEnvironment.SurfaceMobile
+                            || env == SegmentEnvironment.SurfaceStationary))
+                        return true;
+                }
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// The orbit segments of one member's vessel line up to and including that member: the chain
+        /// pieces of the same launch that start no later than it. A line of one is the member itself.
+        /// <paramref name="lineStartUT"/> is the earliest recorded UT of those pieces. Pure.
+        /// </summary>
+        private static List<OrbitSegment> LineSegmentsUpTo(
+            IReadOnlyList<Recording> committed, List<int> memberIndices, int memberIndex, out double lineStartUT)
+        {
+            Recording last = committed[memberIndex];
+            lineStartUT = last.StartUT;
+            var segments = new List<OrbitSegment>(last.OrbitSegments);
+            if (string.IsNullOrEmpty(last.ChainId))
+                return segments;
+            for (int m = 0; m < memberIndices.Count; m++)
+            {
+                int idx = memberIndices[m];
+                if (idx == memberIndex || idx < 0 || idx >= committed.Count)
+                    continue;
+                Recording piece = committed[idx];
+                if (piece == null || piece.ChainId != last.ChainId || piece.StartUT > last.StartUT
+                    || piece.ChainBranch != last.ChainBranch)
+                    continue;
+                lineStartUT = Math.Min(lineStartUT, piece.StartUT);
+                if (piece.OrbitSegments != null)
+                    segments.AddRange(piece.OrbitSegments);
+            }
+            return segments;
+        }
+    }
+}

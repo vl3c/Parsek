@@ -8,7 +8,7 @@
 # WHAT IT IS FOR. No committed save holds a flight that starts at a moon and goes to
 # another planet, so what a loop of such a flight does is pinned on a model flight only.
 # The harvest `minmus-duna-recorded` is the shape the loop planner REFUSES to aim today
-# (loop lane V49M, not built yet). The recording is the product; nothing here loops it.
+# (loop lane V49M). The recording is the product; nothing here loops it.
 #
 # AS FLOWN (read off the harvested recording): Minmus SOI exit 5,290,911, Kerbin periapsis
 # burn 5,475,311, Kerbin SOI exit 5,556,623, Duna SOI 11,556,137, end 11,604,894 in Duna

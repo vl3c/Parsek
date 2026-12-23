@@ -1911,6 +1911,17 @@ namespace Parsek
                 }
             }
 
+            // A flight that starts at a moon (todo REAIM-MOON-LAUNCH): the classifier refuses one whose
+            // whole flight is a single recording, and aims one cut at the planet without knowing the
+            // moon has to be in place.
+            List<GhostPlaybackLogic.LoopCut> moonCuts = null;
+            ReaimWindowPlanner.ReaimWindowSchedule? moonSchedule = forceFaithful
+                ? null
+                : ResolveMoonLaunch(
+                    mission, committed, memberIndices, bodyInfo, extraction,
+                    spanStartUT, spanEndUT, referenceUT,
+                    ref plan, ref transferSegments, ref supportedMemberIndex, out moonCuts);
+
             // Diagnostic: dump the transfer member's segments + the classifier's transfer
             // measurement so a save reload reveals the recorded structure (which segment is the
             // transfer, where any loiter is, what the loiter detector + classifier see). Verbose,
@@ -1958,8 +1969,9 @@ namespace Parsek
                     // shifts LATER by the cut excised before the transfer departure so the launch
                     // still lands ~1 orbit before the (unchanged, absolute) synodic window. Empty
                     // cuts (no compressible loiter) leave the clock byte-identical to faithful.
-                    List<GhostPlaybackLogic.LoopCut> cuts =
-                        ReaimLoiterCompressor.ComputeCuts(transferSegments, bodyInfo.GravParameter);
+                    List<GhostPlaybackLogic.LoopCut> cuts = moonSchedule.HasValue
+                        ? moonCuts
+                        : ReaimLoiterCompressor.ComputeCuts(transferSegments, bodyInfo.GravParameter);
                     // M-MIS-2 P4 (destination-loiter pre-landing trim): partition the transfer
                     // member's loiter runs so a recorded DESTINATION parking loiter can be
                     // re-timed jointly with the arrival hold (DestinationLoiterTrim) instead of
@@ -1993,6 +2005,20 @@ namespace Parsek
                         loiterCuts = cuts;
                     }
 
+                    // A flight that starts at a moon (owner ruling 2026-12-22): its launch goes to the
+                    // whole moon orbit nearest the window. Nothing in it is fixed to the planet's ground
+                    // (MoonLaunchPlanner.DecideDecline), so the pad snap, the landing reserve and the
+                    // launch hold below have nothing to align and stay off.
+                    bool moonLaunchEngaged = moonSchedule.HasValue;
+                    if (moonLaunchEngaged)
+                    {
+                        sched = moonSchedule.Value;
+                        reaimSchedule = sched;
+                        phaseAnchorUT = sched.PhaseAnchorUT; // carries the cuts already
+                        effectiveCadence = sched.CadenceSeconds;
+                        effectiveOverlapCadence = effectiveCadence;
+                    }
+
                     // Launch-pad alignment (option 1, departure side). Snap the (now loiter-shifted)
                     // launch to the launch body's recorded rotation phase so the body-fixed ascent
                     // replays from the pad EXACTLY as recorded and feeds the recorded inertial parking
@@ -2002,10 +2028,12 @@ namespace Parsek
                     // by the same delta so the window-index <-> launch mapping the resolver uses is
                     // preserved. Identity for a non-rotating launch body.
                     double launchRotationPeriod = bodyInfo.RotationPeriod(plan.LaunchBody);
-                    ReaimWindowPlanner.PadAlignResult pad = ReaimWindowPlanner.PadAlignLaunch(
-                        phaseAnchorUT, effectiveCadence,
-                        sched.FirstDepartureUT, sched.SynodicPeriodSeconds,
-                        spanStartUT, launchRotationPeriod, referenceUT);
+                    ReaimWindowPlanner.PadAlignResult pad = moonLaunchEngaged
+                        ? default(ReaimWindowPlanner.PadAlignResult)
+                        : ReaimWindowPlanner.PadAlignLaunch(
+                            phaseAnchorUT, effectiveCadence,
+                            sched.FirstDepartureUT, sched.SynodicPeriodSeconds,
+                            spanStartUT, launchRotationPeriod, referenceUT);
 
                     // Landing room reserve (W1 landings PR M, owner ruling 2026-12-19): a looped
                     // landing on the rotation hold whose whole wait (one target day, plus the
@@ -2020,7 +2048,7 @@ namespace Parsek
                     ReaimWindowPlanner.PadAlignResult preReservePad = pad;
                     double preReserveAnchorUT = phaseAnchorUT;
                     double preReserveCadence = effectiveCadence;
-                    TryReserveLandingHoldRoom(
+                    if (!moonLaunchEngaged) TryReserveLandingHoldRoom(
                         mission.Name, extraction, plan, transitedBodyRotationMode, bodyInfo,
                         launchSideCuts, loiterCuts, span, spanStartUT, referenceUT,
                         launchRotationPeriod, ref sched, ref pad, ref phaseAnchorUT,
@@ -2069,7 +2097,7 @@ namespace Parsek
                         && !double.IsInfinity(plan.RecordedSoiExitUT)
                         && plan.RecordedSoiExitUT > spanStartUT
                         && plan.RecordedSoiExitUT < plan.RecordedArrivalUT;
-                    if (!pad.Applied && plan.Supported && soiExitValid)
+                    if (!pad.Applied && !moonLaunchEngaged && plan.Supported && soiExitValid)
                     {
                         launchHoldEngaged = true;
                         launchHoldRotationPeriod = launchRotationPeriod;
@@ -2088,7 +2116,7 @@ namespace Parsek
                                 $"cadence={effectiveCadence.ToString("R", lic)}");
                         }
                     }
-                    else if (!pad.Applied && plan.Supported && !SuppressLogging)
+                    else if (!pad.Applied && !moonLaunchEngaged && plan.Supported && !SuppressLogging)
                     {
                         var lic = CultureInfo.InvariantCulture;
                         ParsekLog.Verbose("Reaim",

@@ -152,7 +152,8 @@ namespace Parsek
         /// placement): an orbit is read at the drawn UT plus it, everything else at the drawn UT.</summary>
         public double CoastLeadSeconds;
         /// <summary>The body whose conics the placement's trajectory hands out already turned (a
-        /// turned later piece of a re-aimed arrival; null for every other placement).</summary>
+        /// turned later piece of a re-aimed arrival), or that stay where they stand in space (the moon a
+        /// ground launch waits round); null for every other placement.</summary>
         public string TurnedConicBody;
 
         /// <summary>The UT an orbit is read at for a placement drawn at <paramref name="drawnUT"/>. Pure.</summary>
