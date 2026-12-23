@@ -196,11 +196,8 @@ namespace Parsek
                 double launchCutShiftEndUT = double.NaN,
                 Func<double, LaunchSideTurn> launchSideTurnOf = null,
                 Func<long, LaunchSideTurn> arrivalOrbitTurnOf = null,
-<<<<<<< HEAD
-                Func<long, LaunchSideTurn> launchOrbitTurnOf = null)
-=======
+                Func<long, LaunchSideTurn> launchOrbitTurnOf = null,
                 int[] launchSideMemberIndices = null)
->>>>>>> origin/main
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();

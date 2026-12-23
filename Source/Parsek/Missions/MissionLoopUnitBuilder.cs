@@ -797,13 +797,10 @@ namespace Parsek
                 launchSideTurnOf: LaunchSideTurnOf(reaimPlan, reaimSchedule, bodyInfo),
                 arrivalOrbitTurnOf: ArrivalOrbitTurnOf(
                     committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, bodyInfo),
-<<<<<<< HEAD
                 launchOrbitTurnOf: LaunchOrbitTurnOf(
-                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, bodyInfo));
-=======
+                    committed, transferMemberIndex, reaimPlan, reaimSchedule, reaimMemberKeys, bodyInfo),
                 launchSideMemberIndices: SelectLaunchSideMembers(
                     committed, memberIndices, descentMemberIndices, reaimPlan, bodyInfo));
->>>>>>> origin/main
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
