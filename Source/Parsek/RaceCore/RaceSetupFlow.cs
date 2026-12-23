@@ -33,7 +33,7 @@ namespace Parsek
         Singleplayer,
         Multiplayer,
         Create,
-        Join,
+        JoinGame,
         Continue,
         /// <summary>To the second page of Create or Join, once the first one holds.</summary>
         Next,
@@ -68,7 +68,7 @@ namespace Parsek
                     return page == RaceSetupPage.StartNew ? RaceSetupPage.Multiplayer : page;
                 case RaceSetupAct.Create:
                     return page == RaceSetupPage.Multiplayer ? RaceSetupPage.CreateGame : page;
-                case RaceSetupAct.Join:
+                case RaceSetupAct.JoinGame:
                     return page == RaceSetupPage.Multiplayer ? RaceSetupPage.JoinFolder : page;
                 case RaceSetupAct.Next:
                     return page == RaceSetupPage.CreateGame ? RaceSetupPage.CreateRules

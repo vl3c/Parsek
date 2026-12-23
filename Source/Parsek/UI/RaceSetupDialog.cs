@@ -400,7 +400,7 @@ namespace Parsek
             return new List<DialogGUIBase>
             {
                 Choice("Create a game", RaceSetupAct.Create, "Start a new game and invite your friends."),
-                Choice("Join a game", RaceSetupAct.Join, "A friend shared a folder with you."),
+                Choice("Join a game", RaceSetupAct.JoinGame, "A friend shared a folder with you."),
                 Choice("Continue a game", RaceSetupAct.Continue, "Go on with a game you already play."),
                 BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel)),
             };

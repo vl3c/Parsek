@@ -35,7 +35,7 @@ namespace Parsek.Tests
         [InlineData("CreateRules", "Back", "CreateGame")]
         [InlineData("CreateGame", "Back", "Multiplayer")]
         [InlineData("CreateRules", "Started", "Closed")]
-        [InlineData("Multiplayer", "Join", "JoinFolder")]
+        [InlineData("Multiplayer", "JoinGame", "JoinFolder")]
         [InlineData("JoinFolder", "Next", "JoinSeat")]
         [InlineData("JoinSeat", "Back", "JoinFolder")]
         [InlineData("JoinFolder", "Back", "Multiplayer")]
@@ -71,7 +71,7 @@ namespace Parsek.Tests
                 Assert.Contains(Pages, from => from != page && Acts.Any(act => RaceSetupFlow.Next(from, act) == page));
             Assert.True(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Continue));
             Assert.True(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Create));
-            Assert.True(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.Join));
+            Assert.True(RaceSetupFlow.Leads(RaceSetupPage.Multiplayer, RaceSetupAct.JoinGame));
         }
 
         private static T Parse<T>(string name)
@@ -284,7 +284,7 @@ namespace Parsek.Tests
             host.HasArt = true;
             host.Shared = RaceJoinPlanTests.Shared();
             var dialog = new Shown(host);
-            foreach (RaceSetupAct act in new[] { RaceSetupAct.Open, RaceSetupAct.Multiplayer, RaceSetupAct.Join, RaceSetupAct.Next })
+            foreach (RaceSetupAct act in new[] { RaceSetupAct.Open, RaceSetupAct.Multiplayer, RaceSetupAct.JoinGame, RaceSetupAct.Next })
                 dialog.Press(act);
             Assert.Equal(RaceSetupPage.JoinSeat, dialog.Page);
             return dialog;
