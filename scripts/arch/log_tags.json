@@ -2816,12 +2816,12 @@
   },
   "RaceSetupMenuInGame": {
    "levels": {
-    "INFO": 4
+    "INFO": 7
    },
    "modules": {
-    "InGameTests": 4
+    "InGameTests": 7
    },
-   "sites": 4
+   "sites": 7
   },
   "RaceSites": {
    "levels": {
@@ -4295,7 +4295,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12835,
+  "sites": 12842,
   "tags": 365
  }
 }
