@@ -186,8 +186,8 @@ forbidden = [
   "Watch camera roll ease started: [^\\n]*upStepDeg=(?:[3-9]|[1-9][0-9]+)\\.",
   "Watch camera roll ease ended: reason=new-view [^\\n]*context=orbit",
   # 8. A step to another ship eases nothing: no ease or roll starts between the step and the next
-  # Rewatch command, 5 s on.
-  "(?s)\\[Rewatch\\] Step from=#[0-9]+ to=#[0-9]+ via=(?:(?!cmd=Rewatch).)*?Watch camera (?:mode|roll) ease started: ",
+  # Rewatch command, 5 s on (the [ ] keys only: a jump's follow logs the same line, `via=jump-follow`).
+  "(?s)\\[Rewatch\\] Step from=#[0-9]+ to=#[0-9]+ via=[\\[\\]] (?:(?!cmd=Rewatch).)*?Watch camera (?:mode|roll) ease started: ",
   "far watch camera drone at the new ghost: [^\\n]*viewStepDeg=(?:[1-9]|[0-9]{2,})",
   # A segment hand-over mid-ease carries the roll on (the 2026-12-16_1708 flight dropped it 0.76 s in).
   "Watch camera roll ease ended: reason=(?:watch-reset|watch-start|switch-view-lost) [^\\n]*context=orbit",

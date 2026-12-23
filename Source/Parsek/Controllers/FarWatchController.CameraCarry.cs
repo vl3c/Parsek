@@ -471,7 +471,7 @@ namespace Parsek
                 return;
             Vessel active = FlightGlobals.ActiveVessel;
             if (!IsRunning || !droneFrameHoldActive || !host.IsWatchingGhost || active == null || !CameraDrone.Is(active)
-                || cam.mode != FlightCamera.Modes.AUTO || cam.autoMode != FlightCamera.Modes.FREE)
+                || cam.mode != FlightCamera.Modes.AUTO)
             {
                 ghostSwitchFramePending = false;
                 return;
@@ -480,6 +480,13 @@ namespace Parsek
             Quaternion atGhost = FlightGlobals.GetFoR(FoRModes.SRF_NORTH, pivot);
             float turnDeg = FarWatchCameraCarry.AngleBetweenDeg(atDrone * Vector3.up, atGhost * Vector3.up);
             bool arrived = !(turnDeg > FarWatchCameraCarry.GhostSwitchFrameDeg);
+            if (cam.autoMode != FlightCamera.Modes.FREE)
+            {
+                // The stars: nothing to turn, but the new ghost's first reading may still bring
+                // the horizon before the drone is there.
+                ghostSwitchFramePending = !arrived;
+                return;
+            }
             if (!arrived)
                 pivot.rotation = atGhost * Quaternion.Inverse(atDrone) * pivot.rotation;
             Quaternion view = Quaternion.Inverse(atGhost) * pivot.rotation;
