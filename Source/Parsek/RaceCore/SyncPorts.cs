@@ -48,14 +48,17 @@ namespace Parsek
         internal string LoggedShare;
         /// <summary>The files of missions that cannot be read whose bytes were found to be right.</summary>
         internal readonly HashSet<string> Verified = new HashSet<string>(StringComparer.Ordinal);
-        /// <summary>A save was loaded, and <see cref="LoadedContent"/> is not taken yet.</summary>
-        internal bool JustLoaded;
         /// <summary>
         /// The <see cref="IPublicStateSource.ChangeToken"/> of the save as it was loaded, until the player does
-        /// something in it. While it stands, a state that says less than the newest standing is a look at
-        /// an older save (design 7.5). A scene change must not move it.
+        /// something in it. While it stands, a state whose flights were all shared before is a look at another
+        /// save, not news (design 7.5). A scene change must not move it.
         /// </summary>
         internal ulong? LoadedContent;
+        /// <summary>
+        /// The save was loaded with a mission that is flown or waits for its merge. Once it is discarded the
+        /// content is the same again, and yet the player has done something.
+        /// </summary>
+        internal bool LoadedPending;
     }
 
     /// <summary>What one session of the exchange starts from.</summary>
@@ -81,8 +84,8 @@ namespace Parsek
         internal StandingLook Look;
         internal StandingGame Game;
         /// <summary>
-        /// The digest of the last standing this PC wrote. Asked only when the own mirror holds no
-        /// standing: with one, the newest says for itself what was shared.
+        /// The digest of the last standing this PC wrote. Asked only when that one is not in the own mirror
+        /// or does not read: otherwise it says for itself what was shared.
         /// </summary>
         internal string LastStandingDigest;
         /// <summary>What the player was told before this visit of the save; null when nothing ever was on this PC.</summary>

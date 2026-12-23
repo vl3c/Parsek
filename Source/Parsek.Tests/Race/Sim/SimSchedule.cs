@@ -13,6 +13,8 @@ namespace Parsek.Tests.Race.Sim
         Partial,
         PartialLength,
         Placeholder,
+        /// <summary>What a simulated player or machine does next, and to what (<see cref="RaceSim"/>).</summary>
+        Act,
     }
 
     /// <summary>One recorded random draw: what it decided, its range and the value drawn.</summary>

@@ -1,19 +1,29 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Parsek
 {
-    // What holds a withdrawal back, and what holds the import back (design 7.5). Both ask the same: does
+    // What holds a new standing back, and what holds the import back (design 7.5). Both ask the same: does
     // what the save says now say what the player did?
     internal static partial class RaceSync
     {
-        /// <summary>The new standing would take something back, and the player only looked into an older save.</summary>
+        /// <summary>
+        /// The new standing would take flights back, or bring back what was taken back, and the player only
+        /// looked into another save.
+        /// </summary>
         internal const string ReasonWithdrawal = "withdrawal";
         /// <summary>
         /// The shared folder was not asked yet in this visit of the save, so whether a standing there already
         /// has the next number is not known.
         /// </summary>
         internal const string ReasonNotAsked = "not-asked";
+        /// <summary>
+        /// Followed by the name of the newest own standing: the rivals can have it, its file here does not read,
+        /// and the new one could lack something it says. It ends when the file reads, or when the player does something
+        /// while every mission can be read.
+        /// </summary>
+        internal const string OwnNewestPrefix = "own-newest:";
 
         internal const string HoldInFlight = "in-flight";
         internal const string HoldLeaving = "leaving";
@@ -25,48 +35,84 @@ namespace Parsek
         internal const string OwnFlightPrefix = "own-flight:";
 
         /// <summary>
-        /// Notes what a loaded save holds, once per load, and forgets it when the player has done something in
-        /// it. While a mission is flown on or waits for its merge its flights can be out of the committed ones,
-        /// which is no doing yet.
+        /// Notes what a save holds that was just loaded. At once, not when the shared folder has answered: what
+        /// the player does until then is a doing.
         /// </summary>
-        private static void NoteLoadedContent(SyncPorts ports, SyncMemory memory)
+        internal static void NoteLoadedContent(IPublicStateSource own, SyncMemory memory)
         {
-            if (memory.JustLoaded)
-            {
-                memory.JustLoaded = false;
-                memory.LoadedContent = ports.Own.ChangeToken();
-            }
-            else if (memory.LoadedContent.HasValue && memory.LoadedContent != ports.Own.ChangeToken() && !ports.Own.HasPendingFlight())
-                memory.LoadedContent = null;
+            memory.LoadedContent = own.ChangeToken();
+            memory.LoadedPending = own.HasPendingFlight();
         }
 
         /// <summary>
-        /// Whether the next standing says less than the newest: a flight is gone, or ends earlier, as it does
-        /// in a save from before it was flown on.
+        /// Forgets the loaded content when the player has done something in it. While a mission is flown on or
+        /// waits for its merge its flights can be out of the committed ones, which is no doing yet; the end of
+        /// one that the save was loaded with is one, a discard included.
         /// </summary>
-        private static bool SaysLess(Standing latest, Standing next)
+        private static void ForgetLoadedContent(SyncPorts ports, SyncMemory memory)
+        {
+            if (memory.LoadedContent.HasValue && !ports.Own.HasPendingFlight()
+                && (memory.LoadedPending || memory.LoadedContent != ports.Own.ChangeToken()))
+                memory.LoadedContent = null;
+        }
+
+        private static Dictionary<string, double> EndsOf(Standing standing)
         {
             var ends = new Dictionary<string, double>(StringComparer.Ordinal);
-            next.Recordings.ForEach(r => ends[r.Id] = r.EndUT);
-            double end;
-            return latest.Recordings.Exists(r => !ends.TryGetValue(r.Id, out end) || end < r.EndUT);
+            standing?.Recordings.ForEach(r => ends[r.Id] = r.EndUT);
+            return ends;
+        }
+
+        /// <summary>
+        /// Whether a flight is not out: no own standing has it with this end, and neither the newest one, nor
+        /// any where that one lacks it, has it flown further. An older save can hold a flight as it was
+        /// between two shares.
+        /// </summary>
+        private static bool IsNotOut(string id, double end, Dictionary<string, double> newest, OwnMirrorState mirror)
+        {
+            HashSet<double> ends;
+            double last;
+            return !mirror.Flights.TryGetValue(id, out ends)
+                || !ends.Contains(end) && (newest.TryGetValue(id, out last) ? last : ends.Max()) < end;
         }
 
         /// <summary>
         /// Why the new standing is not written; null when it may be. Its flights' files are, so nothing is
         /// made twice when the hold is over.
         /// </summary>
-        private static string HoldNewStanding(SyncPorts ports, SyncInputs inputs, Standing latest, Standing next)
+        private static string HoldNewStanding(SyncPorts ports, SyncInputs inputs, PublicState state, Standing next)
         {
             SharedOwnFiles shared = inputs.Memory.Shared;
-            if (shared != null && shared.HighestSeq > inputs.Mirror.HighestSeq)
+            OwnMirrorState mirror = inputs.Mirror;
+            if (shared != null && shared.HighestSeq > mirror.HighestSeq)
                 return SharedNewerPrefix + RaceFileNames.Standing(shared.HighestSeq);
             if (inputs.InFlight && ports.Transport != null && (shared == null || !shared.Answered))
                 return ReasonNotAsked;
-            // A flight that was never out was flown after the save was: the player had played on in it before,
-            // and the game ended before that could be shared.
-            return inputs.Memory.LoadedContent.HasValue && latest != null && SaysLess(latest, next)
-                && next.Recordings.TrueForAll(r => inputs.Mirror.Flights.Contains(r.Id)) ? ReasonWithdrawal : null;
+            bool isAsLoaded = inputs.Memory.LoadedContent.HasValue;
+            if (mirror.NewestIsUnread && CanBeOut(ports, inputs) && (isAsLoaded || state.NotReadyTrees.Count > 0))
+                return OwnNewestPrefix + RaceFileNames.Standing(mirror.HighestSeq);
+            if (!isAsLoaded || mirror.Latest == null)
+                return null;
+            // A flight that is not out was flown after the save was: the player had played on in it before, and
+            // the game ended before that could be shared.
+            Dictionary<string, double> newest = EndsOf(mirror.Latest);
+            double end;
+            bool differs = next.Recordings.Count != newest.Count
+                || next.Recordings.Exists(r => !newest.TryGetValue(r.Id, out end) || end != r.EndUT);
+            return differs && !next.Recordings.Exists(r => IsNotOut(r.Id, r.EndUT, newest, mirror)) ? ReasonWithdrawal : null;
+        }
+
+        /// <summary>
+        /// Whether the shared folder may hold the standing with the highest own number. Not only by the own
+        /// notes: a game that ends right after a copy has not written them. While the folder does not answer
+        /// nobody knows, and nothing could go there anyway.
+        /// </summary>
+        private static bool CanBeOut(SyncPorts ports, SyncInputs inputs)
+        {
+            string name = RaceFileNames.Standing(inputs.Mirror.HighestSeq);
+            SharedOwnFiles shared = inputs.Memory.Shared;
+            return inputs.Memory.Files.IsCopiedOut(name)
+                || ports.Transport != null && (shared == null || shared.Stop != null || shared.Names.Contains(name));
         }
 
         /// <summary>
@@ -86,11 +132,11 @@ namespace Parsek
                 return HoldNotMerged;
             if (result.Outcome == SyncOutcome.Deriving)
                 return HoldDeriving;
-            var outUntil = new Dictionary<string, double>(StringComparer.Ordinal);
-            inputs.Mirror.Latest?.Recordings.ForEach(r => outUntil[r.Id] = r.EndUT);
+            Dictionary<string, double> newest = EndsOf(inputs.Mirror.Latest);
             foreach (PublicRecording rec in result.PublicState.Recordings)
             {
-                if (IsNotOut(rec, outUntil, inputs.Mirror.Flights))
+                // With nothing new they are all in the newest standing, also when its file does not read.
+                if (result.Outcome != SyncOutcome.Unchanged && IsNotOut(rec.Id, rec.EndUT, newest, inputs.Mirror))
                     return OwnFlightPrefix + result.Reason;
             }
             // Only for what passes: a file that is damaged for good would keep the rivals away for good.
@@ -100,18 +146,11 @@ namespace Parsek
                     continue;
                 foreach (PublicRecording rec in held.Recordings)
                 {
-                    if (IsNotOut(rec, outUntil, inputs.Mirror.Flights))
+                    if (IsNotOut(rec.Id, rec.EndUT, newest, inputs.Mirror))
                         return OwnFlightPrefix + held.Reason;
                 }
             }
             return null;
-        }
-
-        /// <summary>No standing has it, or the newest has it from before it was flown on.</summary>
-        private static bool IsNotOut(PublicRecording rec, Dictionary<string, double> outUntil, HashSet<string> everOut)
-        {
-            double end;
-            return outUntil.TryGetValue(rec.Id, out end) ? end < rec.EndUT : !everOut.Contains(rec.Id);
         }
     }
 }

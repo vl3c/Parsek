@@ -577,6 +577,62 @@ namespace Parsek.Tests
             }
         }
 
+        /// <summary>
+        /// Flight b was landed and shared after a quicksave in it. The player loads that and discards the flight: the
+        /// flights and the ledger are what was loaded, and yet b is gone.
+        /// </summary>
+        [Fact]
+        public void AFlightDiscardedInItsQuicksave_LeavesTheRace()
+        {
+            string save = Path.Combine(Path.GetTempPath(), "parsek-back-" + Guid.NewGuid().ToString("N"));
+            string folder = Path.Combine(save, "Parsek", "Recordings");
+            Directory.CreateDirectory(folder);
+            RecordingPaths.SaveRootOverrideForTesting = save;
+            RaceGate.Clear(out _);
+            RaceFreeze.ResetForTesting();
+            GameScenes scene = HighLogic.LoadedScene;
+            HighLogic.LoadedScene = GameScenes.SPACECENTER;
+            try
+            {
+                Recording b = SavedFlight(folder, "b");
+                RecordingTree ta = AddTree("t-a", SavedFlight(folder, "a")), tb = AddTree("t-b", b);
+                RaceFolder race = RaceFolder.ForSave(save);
+                string reason;
+                Assert.True(race.SafeWriteNew("race.cfg", Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(
+                    InMemoryRaceFolder.RaceCfg(RaceSessionTests.Link().RaceId))), out reason), reason);
+                Assert.True(race.SafeWriteNew("local.cfg", Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(InMemoryRaceFolder.LocalCfg())), out reason), reason);
+                Assert.Equal(2, StartAndShare(Saved(ta, tb), race).Recordings.Count);
+
+                var flown = new RecordingTree { Id = "t-b", TreeName = "Trip", RootRecordingId = "b", ActiveRecordingId = "b" };
+                flown.AddOrReplaceRecording(b);
+                ConfigNode quicksave = Saved(ta, flown);
+                quicksave.GetNodes("RECORDING_TREE")[1].AddValue("isActive", "True");
+                Start(quicksave);
+                var boot = new ParsekRaceBoot();
+                Scene(boot, race, inFlight: true, loadedSave: true);
+                Assert.Equal("t-b", PendingTreeSlot.PendingTree.Id);
+                Scene(boot, race);
+                Assert.Equal(1, NewestOwn(race).Seq);
+                ulong loaded = Source().ChangeToken();
+
+                TreeDiscardService.DiscardPendingTree();
+                EffectiveState.ResetCachesForTesting();
+                Assert.Equal(loaded, Source().ChangeToken());
+                Scene(boot, race);
+                Assert.Equal(2, NewestOwn(race).Seq);
+                Assert.Equal("a", Assert.Single(NewestOwn(race).Recordings).Id);
+            }
+            finally
+            {
+                HighLogic.LoadedScene = scene;
+                SidecarVersionResolution.ResetForTesting();
+                RaceGate.Clear(out _);
+                RaceFreeze.ResetForTesting();
+                RecordingPaths.SaveRootOverrideForTesting = null;
+                Directory.Delete(save, true);
+            }
+        }
+
         /// <summary>Wherever the copy that is flown on is held, and only while the committed one lacks a flight it keeps.</summary>
         [Theory]
         [InlineData("pending")]

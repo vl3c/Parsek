@@ -180,6 +180,15 @@ namespace Parsek.Tests
                 After(driver, 60);
             Assert.Equal(6, transport.Polls);
             Assert.Empty(logLines);
+
+            // Nor of a file that cannot be written, which every poll tries again.
+            source.Flights.Add(b);
+            folder.FailWriteTo = RacePaths.OwnPayload + "/" + RaceFileNames.Payload("b", RaceHash.Name64(b.Bytes("Prec")), RaceFileNames.TrajectorySuffix);
+            After(driver, 60);
+            logLines.Clear();
+            for (int minute = 0; minute < 3; minute++)
+                After(driver, 60);
+            Assert.Empty(logLines);
         }
 
         [Theory]
@@ -296,6 +305,25 @@ namespace Parsek.Tests
             Assert.True(Said("shared folder: state=UpToDate left=0"));
         }
 
+        /// <summary>There is no poll in a flight that would try it again.</summary>
+        [Fact]
+        public void ARunThatFailsInAFlight_IsTriedAgainAtTheNextLook()
+        {
+            Scene();
+            RaceSyncDriver driver = Begin(inFlight: true);
+            Finish(driver);
+            source.Flights.Add(b);
+            source.Faults = 2;
+            After(driver, 1);
+            Assert.Equal("1: a", Newest());
+            Assert.Contains(logLines, l => l.Contains("[ERROR][RaceSync] failed: ") && l.Contains("planted fault"));
+            After(driver, 1);
+            Assert.Equal("1: a", Newest());
+            After(driver, 1);
+            Assert.Equal("2: a b", Newest());
+            Assert.Single(logLines, l => l.Contains("[ERROR]"));
+        }
+
         [Fact]
         public void AFlightFrame_TakesNoMoreThanItsPart_OfTheReading()
         {
@@ -320,6 +348,7 @@ namespace Parsek.Tests
             RaceSyncDriver driver = Begin(inFlight: true);
             Finish(driver);
             Assert.True(Said("not shared: reason=not-asked"));
+            Assert.True(Said("shared folder: state=Held reason=not-asked left=0"));
             Assert.Null(Own().Latest);
             Assert.Equal(2, source.Derived);
             driver.Stop();
@@ -550,6 +579,121 @@ namespace Parsek.Tests
             Assert.Equal("2: a", Newest());
         }
 
+        /// <summary>The quicksave of a flight that was landed and shared since is loaded, and that flight discarded.</summary>
+        [Fact]
+        public void TheEndOfAMission_ThatTheSaveWasLoadedWith_IsPlayingOn()
+        {
+            source.Flights.Add(b);
+            Scene();
+            source.Flights.Remove(b);
+            source.Pending = true;
+            Scene(inFlight: true, loadedSave: true);
+            RaceSyncDriver driver = Begin();
+            Finish(driver);
+            Assert.True(Said("not shared: reason=withdrawal"));
+            After(driver, 60);
+            Assert.Equal("1: a b", Newest());
+            // Discarded: the content is what was loaded.
+            source.Pending = false;
+            After(driver, 1);
+            Assert.Equal("2: a", Newest());
+            Assert.Equal(2, Shared());
+        }
+
+        /// <summary>It leaves the older save as it was, so that is still a look.</summary>
+        [Fact]
+        public void AFlightBegunAndDiscarded_InTheOlderSave_IsNoDoing()
+        {
+            source.Flights.Add(b);
+            Scene();
+            source.Flights.Remove(b);
+            Scene(loadedSave: true);
+            source.Pending = true;
+            Scene(inFlight: true);
+            source.Pending = false;
+            Scene();
+            Assert.True(Said("not shared: reason=withdrawal"));
+            Assert.Equal("1: a b", Newest());
+        }
+
+        /// <summary>The flights that an open Re-Fly would replace are out of the committed ones, whatever is being flown.</summary>
+        [Fact]
+        public void AReFlyThatIsGivenUp_InTheOlderSave_IsNoDoing()
+        {
+            source.Flights.Add(b);
+            source.Flights.Add(c);
+            Scene();
+            source.Flights.Remove(c);
+            Scene(loadedSave: true);
+            source.NotReady = "re-fly";
+            source.Flights.Remove(b);
+            Scene();
+            source.NotReady = null;
+            source.Flights.Add(b);
+            Scene();
+            Assert.True(Said("not shared: reason=withdrawal"));
+            Assert.Equal("1: a b c", Newest());
+        }
+
+        /// <summary>The player goes on from the older save, and then only looks into the one he left.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ALook_BringsNothingBack(bool flownOn)
+        {
+            if (flownOn)
+            {
+                Scene();
+                a.EndUT = 200;
+            }
+            else
+                source.Flights.Add(b);
+            Scene();
+            int seq = Own().HighestSeq;
+            Action today = () => { a.EndUT = 100; source.Flights.Remove(b); };
+            today();
+            RaceSyncDriver driver = Begin(loadedSave: true);
+            Finish(driver);
+            source.Booked++;
+            After(driver, 1);
+            Assert.Equal(seq + 1, Own().HighestSeq);
+
+            Action other = () => { if (flownOn) a.EndUT = 200; else source.Flights.Add(b); };
+            other();
+            Scene(loadedSave: true);
+            Assert.True(Said("not shared: reason=withdrawal"));
+            // Its flights were all out once, so nothing is flown blind.
+            Assert.False(Said("import held"));
+            Scene();
+            Assert.Equal(seq + 1, Own().HighestSeq);
+            today();
+            Scene(loadedSave: true);
+            Assert.True(Said("nothing new: digest="));
+            Assert.Equal(seq + 1, Own().HighestSeq);
+
+            // And when he plays on there after all, it is what counts.
+            other();
+            Scene(loadedSave: true);
+            source.Booked++;
+            Scene();
+            Assert.Equal(seq + 2, Own().HighestSeq);
+            Assert.Equal(flownOn ? 200 : 100, Own().Latest.Recordings.Last().EndUT);
+            Assert.Equal(flownOn ? 1 : 2, Own().Latest.Recordings.Count);
+        }
+
+        /// <summary>The folder can take its time to answer, and the player does not wait for it.</summary>
+        [Fact]
+        public void WhatIsDoneInTheOlderSave_BeforeTheFolderAnswers_IsPlayingOn()
+        {
+            source.Flights.Add(b);
+            Scene();
+            source.Flights.Remove(b);
+            RaceSyncDriver driver = Begin(loadedSave: true);
+            source.Booked++;
+            Finish(driver);
+            Assert.Equal("2: a", Newest());
+        }
+
         [Fact]
         public void AnOlderSave_FromBeforeAFlightWasFlownOn_IsHeldToo()
         {
@@ -581,11 +725,19 @@ namespace Parsek.Tests
             Scene();
             Assert.Equal("4: a c", Newest());
 
-            // The game ended before it could share this: a flight that was never out says it was played on.
+            // The game ended before it could share these: a flight that was never out, or never this far, says that it
+            // was played on.
+            a.EndUT = 300;
+            source.Flights.Remove(c);
+            Scene(loadedSave: true);
+            Assert.Equal("5: a", Newest());
+            source.Flights.Add(c);
+            Scene();
+            a.EndUT = 100;
             source.Flights.Remove(c);
             source.Flights.Add(new FakePublicState.Flight { Id = "d", Tree = "t4" });
             Scene(loadedSave: true);
-            Assert.Equal("5: a d", Newest());
+            Assert.Equal("7: a d", Newest());
         }
 
         // ------------------------------------------------------------------ what holds the import back

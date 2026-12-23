@@ -80,8 +80,12 @@ namespace Parsek.Tests.Race.Sim
             bool isThere = store.Exists(machine, request.SharedPath);
             byte[] bytes = null, there = null;
             string reason = null;
-            if (isThere)
-                Assert(store.TryOpen(machine, request.SharedPath, out there, out reason), reason);
+            // A file kept online that is opened while the sync program has no connection.
+            if (isThere && !store.TryOpen(machine, request.SharedPath, out there, out reason))
+            {
+                Answer(new RaceArrival { SharedPath = request.SharedPath, Reason = "io:IOException" });
+                return;
+            }
             if (request.Direction == RaceCopyDirection.ToLocal)
             {
                 bytes = there;
@@ -111,12 +115,6 @@ namespace Parsek.Tests.Race.Sim
             return bytes.Length > request.MaxBytes ? RaceReadReasons.TooLarge
                 : (request.Proof != null ? request.Proof != RaceHash.Proof256(bytes)
                     : request.Name64 != null && request.Name64 != RaceHash.Name64(bytes)) ? RaceReadReasons.OtherBytes : null;
-        }
-
-        private static void Assert(bool ok, string why)
-        {
-            if (!ok)
-                throw new InvalidOperationException(why);
         }
 
         public void Step()
@@ -154,7 +152,7 @@ namespace Parsek.Tests.Race.Sim
 
         private bool IsPlaceholder(string key)
         {
-            return !Missing && !key.StartsWith("list ") && store.List(machine, "").Any(f => f.Path == PathOf(key) && f.IsPlaceholder);
+            return !Missing && !key.StartsWith("list ") && store.IsPlaceholder(machine, PathOf(key));
         }
 
         private static string PathOf(string key)
