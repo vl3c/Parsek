@@ -29,6 +29,7 @@ const nm = (p) => "stop " + p.o.no,
 const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
   EXR = [
     ["Space Center to station", () => [[ksc(), OR("Kerbin", 150)], false]],
+    ["Same, but the flight waited 5 laps", () => [[{ ...ksc(), wl: 5 }, OR("Kerbin", 150)], false]],
     ["Three stations in a row", () => [[OR("Kerbin", 100), OR("Kerbin", 250), OR("Kerbin", 500)], false]],
     ["Station, Mun station, Mun base", () => [[OR("Kerbin", 100), OR("Mun", 20), GD("Mun", 10, 20)], false]],
     ["Mun base to Mun station", () => [[GD("Mun", 5, 30), OR("Mun", 20)], false]],
@@ -56,7 +57,9 @@ function why2(p) {
     Y = l.Y;
   if (p.k == "load") return "the planned stop";
   if (p.k == "circ")
-    return l.kind == "same" ? `until ${nm(Y)} is in place` : mo == "old" ? "as recorded" : `until ${low(inPlace(l))}`;
+    return l.w && mo == "old"
+      ? "your recorded laps, more or fewer of them so that " + nm(Y) + " is in place"
+      : l.kind == "same" ? `until ${nm(Y)} is in place` : mo == "old" ? "as recorded" : `until ${low(inPlace(l))}`;
   if (p.k == "circ2")
     return r.hold
       ? "today the ship is held far out until the landing site is under it"
@@ -639,9 +642,11 @@ function edit() {
         d = (n) => `data-i="${i}" data-p="${n}"`;
       return `<li><div class="sh"><i style="background:${sc(R && R.P[i] ? R.P[i].o.no - 1 : i)}">${R && R.P[i] ? R.P[i].o.no : i + 1}</i><b>${i ? (last ? "Ends here" : "Stop") : "Starts here"}</b><span class="mv">${i ? `<button type="button" ${d("up")} aria-label="Move place ${i + 1} up">Up</button>` : ""}${ST.length > 2 ? `<button type="button" ${d("del")} aria-label="Remove place ${i + 1}">Remove</button>` : ""}</span></div>
 <div class="sf"><label>Body<select ${d("b")}>${GR.map((g) => g.map((n, z) => `<option value="${n}" ${n == s.b ? "selected" : ""}>${z ? "\u00a0\u00a0" : ""}${n}</option>`).join("")).join("")}</select></label><label>Place<select ${d("g")}><option value="0">Orbit</option>${hasGround(s.b) ? `<option value="1" ${s.g ? "selected" : ""}>Ground</option>` : ""}</select></label></div>
-${s.g ? `<label class="l">Latitude: <output id="rla${i}">${lat(s.lat)}</output><input type="range" min="-85" max="85" step="1" value="${s.lat}" ${d("lat")}></label><label class="l">Longitude: <output id="rlo${i}">${lon(s.lon)}</output><input type="range" min="-180" max="180" step="1" value="${s.lon}" ${d("lon")}></label>` : `<label class="l">Height: <output id="rh${i}">${km(s.h)}</output><input type="range" min="0" max="1000" step="any" value="${h2s(s.b, s.h)}" ${d("h")}></label>`}</li>`;
+${s.g ? `<label class="l">Latitude: <output id="rla${i}">${lat(s.lat)}</output><input type="range" min="-85" max="85" step="1" value="${s.lat}" ${d("lat")}></label><label class="l">Longitude: <output id="rlo${i}">${lon(s.lon)}</output><input type="range" min="-180" max="180" step="1" value="${s.lon}" ${d("lon")}></label>${i || !rising() ? "" : `<label class="l">Your recorded flight waited in a low orbit: <output id="rwl0">${laps(s.wl)}</output><input type="range" min="0" max="10" step="1" value="${s.wl || 0}" ${d("wl")}></label>`}` : `<label class="l">Height: <output id="rh${i}">${km(s.h)}</output><input type="range" min="0" max="1000" step="any" value="${h2s(s.b, s.h)}" ${d("h")}></label>`}</li>`;
     }).join("") + `<li class="ad"><button type="button" id="radd">Add a stop</button></li>`;
 }
+const rising = () => ST[0].g && ST[1] && !ST[1].g && ST[1].b == ST[0].b,
+  laps = (n) => (n ? `${n} lap${n > 1 ? "s" : ""}` : "not at all");
 const lat = (v) => (Math.abs(v) < 0.5 ? "equator" : `${nf(Math.abs(v), v % 1 ? 1 : 0)}° ${v < 0 ? "south" : "north"}`),
   lon = (v) => `${nf(Math.abs(v), v % 1 ? 1 : 0)}° ${v < 0 ? "west" : "east"}`;
 const fixS = () => {
@@ -695,6 +700,9 @@ E("rst").oninput = (e) => {
     const z = ST.find((z) => z != s && !z.g && z.b == s.b && Math.abs(z.h - s.h) < 0.03 * (z.h + s.h));
     if (z) s.h = z.h;
     E("rh" + i).textContent = km(s.h);
+  } else if (p == "wl") {
+    s.wl = +q.value;
+    E("rwl0").textContent = laps(s.wl);
   } else {
     s[p] = +q.value;
     if (s.b == "Kerbin" && Math.abs(s.lat - KSC.lat) < 0.6 && Math.abs(s.lon - KSC.lon) < 0.6) {
