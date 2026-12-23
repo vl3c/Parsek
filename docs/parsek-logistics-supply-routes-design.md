@@ -1010,7 +1010,7 @@ For each resource in stop.DeliveryManifest:
 **What a run delivers, and who pays (AS BUILT 2026-12-23, owner rulings that day: "we should definitely deliver something until B is full", "we check when it arrives, not when it leaves", and the card "S pays at each stop"; replaces the 2026-10-25 rule under which a later stop that filled up lost the rest).** Rules as the player meets them:
 
 1. When the ship docks at a stop, the stop gets its recorded cargo up to the room it has at that moment. Each resource and each stored part counts on its own; less than 0.01 units of room counts as full.
-2. The depot the route starts from pays at each stop, when the ship docks there, and only for what that stop takes. So nothing is ever taken for a station that was full, and nothing has to be put back. A route S to B to C with 200 for B and 300 for C: with B full and room at C, S gives 0 at B and 300 at C.
+2. The depot the route starts from pays at each stop, when the ship docks there, and only for what that stop takes. So nothing is ever taken for a station that was full, and nothing has to be put back. A route S to B to C with 200 for B and 300 for C: with B full and room at C, S gives 0 at B and 300 at C. The fuel a ship burns to circle is a separate payment of the start depot, once a run: 8.3 rule 7.
 3. A stop where the ship picks cargo up gives only what this and the later stops have room for when the ship loads. Cargo the recorded flight took home without delivering it is still taken. Every source gives only its own cargo: with 100 loaded at A for B and 50 loaded at C for D, a nearly full B lowers what A gives and C still gives its 50. The start depot's share is likewise the start depot's.
 4. A run is held as "destination full" only when nothing of its cargo fits at any of its stops.
 5. A run is held for lack of cargo when the depot, or a pickup source, holds less than the stops have room for now. A nearly full station therefore asks for less.
@@ -1177,14 +1177,15 @@ The rule as the player meets it:
 3. The number of laps and the length of a lap are picked so that Station B is at the recorded meeting place when the ship arrives. Of all launches the one that docks soonest is flown, then the one with the least fuel, then with the fewest laps.
 4. It flies the rest as recorded and docks at the real Station B.
 5. The way back to Station A, and the leg on to a third station, work the same way: the ship waits docked for whole laps or circles after its undock, whichever meets the next station sooner.
-6. Two part burns cost what the one recorded burn did, so the laps are free wherever there is room between the two orbits. Where the orbits are almost equally high the ship goes a little lower or higher than both, for at most 2% of Station A's orbital speed (45 m/s at 100 km over Kerbin), and Station A pays that fuel.
-7. One ship at a time: the next one leaves after the last one's run has ended.
+6. Two part burns cost what the one recorded burn did, so the laps are free wherever there is room between the two orbits. Where the orbits are almost equally high the ship goes a little lower or higher than both, for at most 2% of Station A's orbital speed (45 m/s at 100 km over Kerbin), and Station A pays that fuel (rule 7).
+7. The extra fuel is what the recorded ship, with its own engines and the weight it set out with, needs for the extra speed change of all its circling in that run. Station A gives it once per run, when the ship makes its first dock, on top of the cargo. A station that holds too little of it holds the run back, like missing cargo. A station that has no tank for that fuel at all gives nothing, and the ship flies. The Route History shows it as "extra fuel" on the run's Sent row. The fuel of the recorded flight itself stays free.
+8. One ship at a time: the next one leaves after the last one's run has ended.
 
 Why it works for every pair: an orbit in KSP never turns or shrinks. A passes the recorded departure place once per lap of A, and B passes the recorded meeting place once per lap of B. Height, shape and tilt only change those two laps and the length of the trip, so no transfer is solved and no part of the recording is bent.
 
 What it replaces: waiting for the exact moment when both stations stand as recorded, which on some pairs comes only every hundred days or never, and sending ships from a place where Station A is not.
 
-Status 2026-12-23: built and tested, switched off in the game (`StationLadder.CirclingEnabled`) until Station A pays the extra fuel and the test flights are green. Sums, drawing, fuel and saves: `docs/dev/plans/plan-route-catch-up-hop.md`.
+Status 2026-12-23: built and tested, switched off in the game (`StationLadder.CirclingEnabled`) until the test flights are green. The fuel charge (rule 7) is built too. Sums, drawing, fuel and saves: `docs/dev/plans/plan-route-catch-up-hop.md`.
 
 ### 8.4 Two stations round different bodies
 

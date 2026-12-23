@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Parsek.Logistics
 {
@@ -72,6 +73,37 @@ namespace Parsek.Logistics
                     $"ProbeResourceStored({resourceName}) threw {ex.GetType().Name}: {ex.Message}; returning 0");
                 return 0.0;
             }
+        }
+
+        /// <summary>Whether the vessel has a tank this resource can be pumped from, full or empty,
+        /// open or closed.</summary>
+        internal bool HasTankFor(string resourceName)
+        {
+            if (string.IsNullOrEmpty(resourceName) || vessel == null
+                || !RouteOrchestrator.ShouldDeliverToResource(true, RouteOrchestrator.LookupResourceFlowMode(resourceName)))
+                return false;
+            if (isLoaded)
+            {
+                for (int i = 0; i < (vessel.parts?.Count ?? 0); i++)
+                {
+                    PartResource pr = EndpointPartScope.Includes(partScope, i)
+                        ? vessel.parts[i]?.Resources?.Get(resourceName) : null;
+                    if (pr != null && pr.maxAmount > 0.0)
+                        return true;
+                }
+                return false;
+            }
+            List<ProtoPartSnapshot> parts = vessel.protoVessel?.protoPartSnapshots;
+            for (int i = 0; i < (parts?.Count ?? 0); i++)
+            {
+                if (!EndpointPartScope.Includes(partScope, i) || parts[i]?.resources == null)
+                    continue;
+                foreach (ProtoPartResourceSnapshot prs in parts[i].resources)
+                    if (prs != null && prs.maxAmount > 0.0
+                        && string.Equals(prs.resourceName, resourceName, StringComparison.Ordinal))
+                        return true;
+            }
+            return false;
         }
 
         private double ProbeLoadedResourceStored(string resourceName)

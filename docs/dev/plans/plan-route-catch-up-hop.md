@@ -4,8 +4,8 @@ Status: OWNER RULING 2026-12-23 11:31Z (card, "Yes, extra fuel up to 2%"): every
 round one body flies this way. Task T2.7, sequence row R9. It replaces, for such routes, the rulings of 2026-12-19
 "lookahead, else fly at once" (R-1) and "at most +10% or 5 m/s", and it makes rung 4 a last resort. The first design
 of this file (a small hop for stations on nearly one orbit) is in the git history (cb1cf05a); its fuel section is
-carried over below. Steps G1 to G3 and the way back (section 7) are built, with the switch
-`StationLadder.CirclingEnabled` off; G4 to G6 are open. The player's rules are in the design doc,
+carried over below. Steps G1 to G4 and the way back (section 7) are built, with the switch
+`StationLadder.CirclingEnabled` off; G5 and G6 are open. The player's rules are in the design doc,
 `docs/parsek-logistics-supply-routes-design.md` 8.3 and 8.4. Second ruling 2026-12-23 14:00Z (card "Yes, after the
 same-planet routes"): the same rule for routes between planets and moons, section 8.
 
@@ -68,7 +68,7 @@ Rung 4 only when no circling orbit exists at all (named refusal on the build lin
 | G1 | The departure table: the recorded instants of the first leg with their orbit, lap, radius, speed; for a T_p the best P, cost, orbit, refusal. Pure | `Missions/CirclingDeparture.cs` (replaces `CatchUpHop.cs`, whose sums it reuses) |
 | G2 | Rung 3 in the ladder: the pick, spacing, event shifts, pins, save node, signature, log line; later waits (A to B to A, A to B to C) solved after the circling with its seconds as the first leg | `MissionRelaunchSchedule.Ladder.cs`, `StationLadder*.cs`, `MissionLoopUnitBuilder.cs`, `RouteCodec.cs`, `RouteLadderChain.cs` |
 | G3 | Drawing the held ship on the circling orbit in flight, map, Tracking Station, Space Center; engines off while it circles | `GhostPlaybackLogic.LaunchInserts.cs` / `.CoastLead.cs`, `GhostMapPresence.*`, `ParsekFlightGhostPositioner.*`, `ParsekKSC.Playback.cs`, `ShadowRenderDriver.cs` |
-| G4 | The fuel charge (section 5) | `Logistics/RouteCirclingFuel.cs`, debit planner, gate, event row |
+| G4 | The fuel charge (section 5) | `Logistics/RouteCirclingFuel.cs`, the run's gate and payment (`RouteOrchestrator.Debits.cs`), row `RouteFuelDebited` |
 | G5 | Switch on, re-pin the headless numbers of the route lanes, docs, CHANGELOG | |
 | G6 | Lanes: higher, lower, stretched, tilted, almost equal; save and load while circling; warp over the whole wait | |
 
@@ -109,20 +109,25 @@ As built (G3; `GhostPlaybackLogic.Circling.cs`, `LoopCircling.cs`, one `.Circlin
 
 ## 5. Fuel
 
-Not built. It waits for PR 3557 (a stop is filled until it is full and the origin pays for each stop when the ship arrives
-there); agreed with that work on 2026-12-23.
+BUILT (step G4). The rule in player words is design 8.3 rule 7. `RouteCirclingFuel` works out the amount:
 
-Only a lap with a cost is charged; the recorded flight's own fuel stays free, as today. `v_e` = vacuum Isp (from the
-installed part) * 9.80665 over the parts that fired on the leg, `m0` = dry mass of the leg's snapshot plus its start
-manifest, extra propellant = `m0 * (1 - exp(-cost / v_e))`, split as the leg burned it.
-
-- Paid once a run, at its first dock, beside the origin's first share. A run that is held pays nothing.
-- Never in `Route.CostManifest` and never in a row's resource manifest: it has an optional key of its own on the row, which
-  the readers of the manifests skip and a retired row takes along.
-- The gate counts it: `LiveRouteRuntimeEnvironment.OriginHasCargo` adds it to what the first stop asks of the origin, and
-  the escrow reserves it. A source short of it holds the run like short cargo.
+- Only a lap with a cost is charged; the recorded flight's own fuel stays free, as today. Both circlings of a run (the way
+  out and the leg after it, section 7) are one charge.
+- `m0` = the dry parts of the ship's snapshot plus its start manifest, from the ship's recording of that leg
+  (`CirclingDeparture.Ship`; a row the optimizer cut has no manifest, the row before it does). `v_e` = vacuum Isp of the
+  installed part * 9.80665, over the engines that fired between the undock and the approach (RCS only when no engine did),
+  weighted by thrust. Extra propellant = `m0 * (1 - exp(-cost / v_e))`, split by the engines' mass flow and mixture. A
+  propellant without mass (electric charge) and an amount under 0.01 units are not charged.
+- Paid once a run, beside its Sent row, which is written when the run's first dock fires (`PayCirclingFuel`). A run that is
+  held pays nothing. The payment comes before the run's cargo is reserved, so the reservation needs no change.
+- It is a row of its own, `RouteFuelDebited`, never part of `Route.CostManifest` and never of a cargo row: `RouteRunCargo`
+  counts a cargo payment as cargo aboard. A rewind retires and stashes it like a cargo payment (`RetiredRouteCargoStore`).
+  The Route History adds ", extra fuel ..." to the run's Sent row.
+- The gate counts it: `CheckRunEligibility` puts it on `Route.PendingCirclingFuel` and
+  `LiveRouteRuntimeEnvironment.OriginHasCargo` adds it to what the origin has to hold. A source short of it holds the run
+  like short cargo.
 - A source with no tank for that resource, or an engine that does not resolve: the ship flies on what it had aboard and
-  nothing is charged (as the recorded fuel is not).
+  nothing is charged (as the recorded fuel is not); one log line says so.
 
 ## 6. Saves and commitment
 

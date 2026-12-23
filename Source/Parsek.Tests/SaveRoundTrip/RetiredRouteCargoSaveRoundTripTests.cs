@@ -73,9 +73,9 @@ namespace Parsek.Tests.SaveRoundTrip
         }
 
         [Fact]
-        public void CargoTypes_AreTheThreeCargoMovingKinds()
+        public void CargoTypes_AreTheKindsThatChangeTanks()
         {
-            Assert.Equal(3, CargoTypes().Count());
+            Assert.Equal(4, CargoTypes().Count());
         }
 
         [Theory]
