@@ -8,12 +8,12 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 | what | lanes |
 |---|---|
-| lanes | 961 |
+| lanes | 963 |
 | tier daily | 40 |
 | tier nightly | 388 |
-| tier operator | 527 |
+| tier operator | 529 |
 | tier longhaul | 6 |
-| profile stock-minimal | 831 |
+| profile stock-minimal | 833 |
 | profile stock-tree | 68 |
 | profile modded-parts | 17 |
 | profile c1-career | 14 |
@@ -27,10 +27,10 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-sites | 2 |
 | profile modded-discovery | 1 |
 | profile modded-planets | 1 |
-| autopilot (mission) lanes | 192 |
+| autopilot (mission) lanes | 194 |
 | seam-only lanes | 769 |
 | LIVE-PROVEN date in status row | 842 |
-| no LIVE-PROVEN date | 119 |
+| no LIVE-PROVEN date | 121 |
 | no status row | 0 |
 | expectedFail armed | 0 |
 
@@ -51,7 +51,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | ASR | 12 | 7 | 5 | - | - | 5 | 12 |
 | AST | 4 | - | 4 | - | - | 4 | 4 |
 | AT | 1 | - | 1 | - | - | - | 1 |
-| B | 46 | 1 | 13 | 27 | 5 | 45 | 36 |
+| B | 48 | 1 | 13 | 29 | 5 | 47 | 36 |
 | BAY | 1 | - | 1 | - | - | 1 | 1 |
 | BDOCK | 2 | - | 1 | 1 | - | 2 | 2 |
 | BOAT | 1 | - | - | 1 | - | 1 | 1 |
@@ -225,7 +225,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 ## Lanes per host save
 
-The host is the leaf of `fixture.saveTemplate`. 196 hosts serve 961 lanes.
+The host is the leaf of `fixture.saveTemplate`. 196 hosts serve 963 lanes.
 
 | host save | lanes | families |
 |---|---|---|
@@ -270,6 +270,7 @@ The host is the leaf of `fixture.saveTemplate`. 196 hosts serve 961 lanes.
 | parsek-c1 | 6 | RFF 6 |
 | refly-autopilot-recorded | 6 | RF 6 |
 | station-pair-lko | 6 | RDK 3, PHC 2, LSD 1 |
+| b17-duna-pad | 5 | B 4, V 1 |
 | b18-dres-pad | 5 | B 5 |
 | bdock-second-dock-recorded | 5 | CX 2, CI 1, SD 1, TL 1 |
 | cs-career-mun2 | 5 | FW 3, CS 1, RW 1 |
@@ -288,7 +289,6 @@ The host is the leaf of `fixture.saveTemplate`. 196 hosts serve 961 lanes.
 | psub-splashed | 4 | SUB 3, DBR 1 |
 | seat-rover-pad | 4 | SEAT 2, CX 1, PADG 1 |
 | stock-screen-census | 4 | KB 2, GUI 1, TL 1 |
-| b17-duna-pad | 3 | B 2, V 1 |
 | bdock-relative-recorded | 3 | LSD 2, WDK 1 |
 | career-pad-craft-purchase | 3 | RW 2, STR 1 |
 | career-science-pad | 3 | RB 2, L 1 |
@@ -476,13 +476,13 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 659 | 158 | 587 | PP 36, QL 30, B 29, FW 29, RF 29, RW 29, V 29, EVA 23 +137 |
+| Kerbin | 661 | 160 | 587 | PP 36, B 31, QL 30, FW 29, RF 29, RW 29, V 29, EVA 23 +137 |
 | Mun | 105 | 16 | 95 | RW 24, V 9, FW 8, B 6, RSQ 6, CS 5, MRW 5, SOI 5, CT 4 +26 |
 | Minmus | 22 | 8 | 17 | V 9, B 8, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
 | Gilly | 6 | 2 | 4 | V 3, B 2, FAR 1 |
-| Duna | 45 | 15 | 34 | V 17, B 9, FAR 4, TP 3, LH 2, AT 1, CN 1, DUP 1, FLY 1 +6 |
+| Duna | 47 | 17 | 34 | V 17, B 11, FAR 4, TP 3, LH 2, AT 1, CN 1, DUP 1, FLY 1 +6 |
 | Ike | 13 | 3 | 13 | FAR 3, V 3, B 2, CHEAT 1, DUP 1, FLY 1, FW 1, RF 1 |
 | Dres | 8 | 6 | 3 | B 5, FORGE 1, LH 1, V 1 |
 | Jool | 48 | 18 | 42 | V 24, B 18, SPW 2, FAR 1, OC 1, S 1, TP 1 |
@@ -512,7 +512,7 @@ Derived from seam verbs: rewind-to-launch `InvokeRewindToLaunch`; re-fly `Invoke
 | scene-change | 306 | RW 29, V 29, QL 16, MRW 15, CS 11, RF 11, LAB 9, RLH 9, ASR 8 +90 |
 | vessel-switch | 44 | FLY 7, S 4, CI 3, EVA 3, FW 3, RLH 3, ASR 2, MINE 2, RSQ 2, SWC 2 +12 |
 | new-game | 3 | CS 2, SWS 1 |
-| (none) | 243 | H 70, B 38, GUI 22, L 16, V 12, GS 7, S 7, MC 5, PP 5, EVA 4, LT 4 +32 |
+| (none) | 245 | H 70, B 40, GUI 22, L 16, V 12, GS 7, S 7, MC 5, PP 5, EVA 4, LT 4 +32 |
 
 ## Body x timeline operation
 
@@ -520,13 +520,13 @@ Lanes per body (rows) per timeline operation (columns). `-` is zero: a body neve
 
 | body | lanes | rewind-to-launch | re-fly | revert | reload | save | warp | physics-warp | time-jump | scene-change | vessel-switch | new-game |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Kerbin | 659 | 145 | 61 | 21 | 206 | 335 | 419 | 23 | 81 | 252 | 38 | - |
+| Kerbin | 661 | 145 | 61 | 21 | 206 | 335 | 419 | 23 | 81 | 252 | 38 | - |
 | Mun | 105 | 42 | 12 | 7 | 26 | 65 | 78 | - | 23 | 62 | 2 | 1 |
 | Minmus | 22 | - | - | - | 2 | 4 | 11 | 1 | 13 | 2 | - | - |
 | Moho | 3 | - | - | - | - | 1 | 1 | - | 1 | - | - | - |
 | Eve | 12 | - | - | - | 3 | 3 | 2 | - | 6 | 4 | 1 | - |
 | Gilly | 6 | - | - | - | 2 | 2 | 1 | - | 3 | 2 | 1 | - |
-| Duna | 45 | 3 | - | 1 | 9 | 12 | 18 | - | 20 | 9 | 1 | - |
+| Duna | 47 | 3 | - | 1 | 9 | 12 | 18 | - | 20 | 9 | 1 | - |
 | Ike | 13 | 1 | 1 | 1 | 7 | 7 | 6 | - | 3 | 5 | 1 | - |
 | Dres | 8 | - | - | - | - | 6 | 2 | - | 2 | 1 | - | - |
 | Jool | 48 | 2 | - | - | 14 | 9 | 18 | 1 | 16 | 12 | 1 | - |
@@ -552,7 +552,7 @@ Lanes per family (rows) per timeline operation (columns).
 | ASR | 12 | 1 | - | - | 3 | 6 | 8 | 4 | - | 8 | 2 | - |
 | AST | 4 | 2 | 1 | - | 3 | 4 | 4 | - | 1 | 1 | - | - |
 | AT | 1 | - | - | - | - | - | - | - | 1 | - | - | - |
-| B | 46 | - | - | - | - | 5 | - | - | 3 | - | - | - |
+| B | 48 | - | - | - | - | 5 | - | - | 3 | - | - | - |
 | BAY | 1 | 1 | - | - | - | - | 1 | - | - | - | - | - |
 | BDOCK | 2 | - | - | - | - | - | - | - | - | - | - | - |
 | BOAT | 1 | 1 | - | - | - | 1 | 1 | - | - | - | - | - |
@@ -726,7 +726,7 @@ Lanes per family (rows) per timeline operation (columns).
 
 ## Lanes per mission machine
 
-192 autopilot lanes fly 63 mission machines.
+194 autopilot lanes fly 63 mission machines.
 
 | mission | lanes | lane ids |
 |---|---|---|
@@ -739,13 +739,13 @@ Lanes per family (rows) per timeline operation (columns).
 | forge_station | 7 | FORGE-b17-duna-pad, FORGE-b18-dres-pad, FORGE-bdock-station, FORGE-eva3-pad +3 |
 | gs1_auto_chute_booster_career | 7 | L13-career-ground-truth-after-refly-and-f9 +6 |
 | ast_klaw_grab | 6 | AST-1-klaw-grab-rewind, AST-2-klaw-release, AST-3-klaw-mine-route +3 |
+| b17_duna_direct | 5 | B17-duna-direct-orbit, B17A-duna-aerocapture-orbit, B17L-duna-direct-landing +2 |
 | b2_lko_ascent | 5 | B18-dres-lko-ascent, DV-1-ascent-deltav-snapshots, PWR-1-physwarp-ascent-low +2 |
 | b29_jool_kerbin | 4 | B29-jool-kerbin-return, B43-vall-tylo-transfer, B44-laythe-tylo-transfer +1 |
 | b4_reentry | 4 | B4-reentry-splashdown, LAY-1-laythe-reentry-splashdown +2 |
 | eva4_atmo_chute | 4 | EVA-4-atmo-chute, GPOS-2-eva-chute-relative-ghost-position +2 |
 | gs2_orbital_probe_deploy | 4 | GS-2-orbital-probe-deploy, GS-3-switch-nudge-deployed +2 |
 | m3_loop_arrival_dwell | 4 | V2-loop-arrival-dwell, V24W-duna-one-warp-stair, V3F-flight-arrival-faithful +1 |
-| b17_duna_direct | 3 | B17-duna-direct-orbit, B17L-duna-direct-landing, V3C-flight-arrival-companion |
 | b1_pad_hop_career | 3 | QL-2-quickload-career-recovery-not-paid +2 |
 | b23_ike_orbit | 3 | B23-ike-orbit, B36-duna-ike-continuation, RF-21-refly-sibling-crosses-mun-soi |
 | b49_moon_kerbin_planet | 3 | B49-minmus-duna-transfer, B49K-minmus-kerbin-park-duna-transfer +1 |
@@ -798,9 +798,9 @@ Lanes per family (rows) per timeline operation (columns).
 
 | verb | lanes | families |
 |---|---|---|
-| FlushAndQuit | 961 | H 75, V 69, B 46, PP 36, FW 34, RF 32, QL 31, RW 29, GUI 28 +169 |
-| LoadGame | 961 | H 75, V 69, B 46, PP 36, FW 34, RF 32, QL 31, RW 29, GUI 28 +169 |
-| SetSetting | 949 | H 75, V 69, B 46, PP 36, FW 34, QL 31, RF 31, RW 29, GUI 28 +168 |
+| FlushAndQuit | 963 | H 75, V 69, B 48, PP 36, FW 34, RF 32, QL 31, RW 29, GUI 28 +169 |
+| LoadGame | 963 | H 75, V 69, B 48, PP 36, FW 34, RF 32, QL 31, RW 29, GUI 28 +169 |
+| SetSetting | 951 | H 75, V 69, B 48, PP 36, FW 34, QL 31, RF 31, RW 29, GUI 28 +168 |
 | StopRecording | 546 | V 65, FW 29, RW 28, RF 26, RVR 26, EVA 23, B 18, LAB 18, QL 18 +108 |
 | WarpToUT | 509 | FW 34, PP 31, V 31, RW 29, LAB 19, MRW 19, QL 19, EVA 18, MINE 15 +121 |
 | SaveGame | 430 | QL 29, RW 29, MRW 22, RVR 21, V 21, EVA 18, LAB 15, CS 13, MINE 13 +97 |
@@ -1068,9 +1068,9 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 274 lan
 
 | block | lanes present |
 |---|---|
-| logContracts | 960 |
-| recordings | 901 |
-| rewind | 191 |
+| logContracts | 962 |
+| recordings | 903 |
+| rewind | 193 |
 | routes | 48 |
 | renderComposition | 38 |
 | partParity | 36 |
@@ -1184,7 +1184,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 |---|---|---|---|---|---|---|---|
 | AT-1-duna-atmospheric-descent | nightly | duna-park-recorded | seam | Duna | time-jump | - | LIVE-PROVEN 2026-09-26 |
 
-### B (46)
+### B (48)
 
 | lane | tier | host save | driver | bodies | timeline ops | in-game categories | status |
 |---|---|---|---|---|---|---|---|
@@ -1197,7 +1197,9 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | B15-eve-flyby | nightly | b2-lko-craft | b15_eve_flyby | Kerbin, Eve | - | - | SECOND interplanetary destination, and th... |
 | B16-eve-orbit | longhaul | b2-lko-craft | b16_eve_orbit | Kerbin, Eve | - | - | LIVE-PROVEN 2026-07-29 |
 | B17-duna-direct-orbit | nightly | b17-duna-pad | b17_duna_direct | Kerbin, Duna | - | - | THE OPTION-3 PRECONDITION-(a) FIXTURE PRO... |
+| B17A-duna-aerocapture-orbit | operator | b17-duna-pad | b17_duna_direct | Kerbin, Duna | - | - | AUTHORED 2026-12-23, NEVER FLOWN |
 | B17L-duna-direct-landing | nightly | b17-duna-pad | b17_duna_direct | Kerbin, Duna | - | - | LIVE-PROVEN 2026-12-21 |
+| B17P-duna-long-park-landing | operator | b17-duna-pad | b17_duna_direct | Kerbin, Duna | - | - | AUTHORED 2026-12-23, NEVER FLOWN |
 | B18-dres-lko-ascent | operator | b18-dres-pad | b2_lko_ascent | Kerbin, Dres | save | - | FLOWN GREEN 2026-08-11 |
 | B19-dres-orbit | longhaul | b18-dres-pad | b19_dres_orbit | Kerbin, Dres | save | - | FLOWN GREEN 2026-08-12 |
 | B20-moho-orbit | longhaul | b18-dres-pad | b20_moho_orbit | Kerbin, Moho, Dres | save | - | LIVE-PROVEN 2026-08-12 |

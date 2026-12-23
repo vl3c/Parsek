@@ -1,0 +1,211 @@
+schema = 1
+id = "B17P-duna-long-park-landing"
+# =====================================================================================
+# B17P: lane B17L's flight (DD1 from the pad to Duna, park, MechJeb landing) with a LONG
+# park. THE RECORDING IS THE PRODUCT, harvested as `duna-long-park-landing-recorded`:
+#   python3 tools/harvest_bdock_station.py --save-dir results/<runId>_save
+#     --target-name duna-long-park-landing-recorded --keep-parsek --expect-situation LANDED
+# A loop of B17L's own recording never cuts its Duna park (0.6 of a revolution), so
+# nothing flown shows the capture burn before a CUT parking orbit (todo
+# REAIM-LANDING-CAPTURE-BURN-STEP). This one is long enough that every loop cuts it.
+#
+# THE ONE CHANGE is parkDwellSeconds 5700 -> 360000 (parkTimeoutSeconds with it), one rails
+# warp. Derived from the loop's own rule, not from the 300 km park the plan asks for: the
+# recorded flights parked at 864, 875, 1156 and 1220 km. DestinationLoiterTrim keeps
+# r = 1..min(whole revolutions, 10) revolutions (DefaultMaxKeepRevs 10) and may keep more
+# than one to shorten the wait at arrival, so only 12 whole revolutions make a cut of at
+# least 2 certain. One revolution is 5,588 s at 300 km, 14,764 s at 865 km, 21,449 s at
+# 1,200 km and 28,102 s at 1,500 km, the highest orbit the park gate lets through; 12 of
+# those are 337,224 s. Least revolutions cut over 4,000 landing phases (tolerance 5 deg):
+#   dwell      300 km    865 km   1,200 km   1,500 km
+#    30,000    0 of 5    0 of 2    0 of 1     0 of 1
+#   180,000   22 of 32   2 of 12   0 of 8     0 of 6
+#   300,000   43 of 53  10 of 20   3 of 13    3 of 10
+#   360,000   54 of 64  14 of 24   6 of 16    5 of 12
+# Wall cost: rails go at 10,000x above 600 km (36 s) and 1,000x above 300 km (360 s).
+#
+# FAST-LANE CHECKLIST (harness/README.md): the park is on rails, the budgets are measured
+# (B17L 1,268 s wall with a retry in it), one commit, no added dwell. Not applied: reuse of
+# a flight already flown, because the park's length is the thing recorded.
+#
+# EXPECTATIONS are B17L's; structure and points stay report-only until the first green
+# flight is read.
+# =====================================================================================
+tier = "operator"
+description = "B17L with a long Duna park (360,000 s on rails, at least 12 revolutions): produces the duna-long-park-landing-recorded fixture, whose loop has to cut whole parking revolutions before the landing."
+instanceProfile = "stock-minimal"
+tags = ["B17P", "long-park", "interplanetary", "duna", "pad-align", "capture", "landing", "commit", "pending-flight"]
+
+[fixture]
+# The same DD1-on-the-pad save B17 flies (FORGE-b17-duna-pad).
+saveTemplate       = "fixtures/saves/b17-duna-pad"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b17_duna_direct"
+
+# ONE commit, ON THE SURFACE (SURFACE-COMMIT), as B13: no post-mission CommitTree.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 240 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "true" }, expect = "OK" },
+  { phase = "mission",  expect = "MISSION-OK", budget = 4500 },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[driver.missionParams]
+targetApoapsisMeters       = 100000
+targetPeriapsisMeters      = 100000
+apoErrorMeters             = 15000
+periErrorMeters            = 20000
+ascentTimeoutSeconds       = 2400
+circularizeTimeoutSeconds  = 12000
+parkTrimEccMax             = 0.02
+padAlignEjection           = true
+padAlignMarginSeconds      = 1500
+padAlignTimeoutSeconds     = 300
+padAlignWindowGuardSeconds = 21600
+targetBodyName             = "Duna"
+homeBodyName               = "Kerbin"
+interplanetaryTransfer     = true
+viaBodyNames               = ["Sun"]
+returnBodyName             = "Sun"
+transferMinApoapsisMeters  = 0
+ejectionEccFloor           = 1.05
+transferBurnTimeoutSeconds = 20000
+courseCorrectPeriapsisMeters = 300000
+maxCorrectionDvMps         = 450
+correctionTriggerAltsMeters       = []
+correctionTriggerTimeToSoiSeconds = [20000000, 500000]
+planTimeoutSeconds         = 300
+planRetrySeconds           = 10
+planWarpFactor             = 2
+coastTimeoutSeconds        = 9500000
+flybyTimeoutSeconds        = 600000
+coastWarpFactor            = 7
+flybyWarpFactor            = 5
+flybyMaxWarpFactor         = 6
+nodeArrivalMarginSeconds   = 15
+soiLeadSeconds             = 30
+flipPhysicsWarpFactor      = 1
+targetPeriapsisFloorMeters = 55000
+captureEnabled             = true
+capturePlanTimeoutSeconds  = 300
+captureBurnTimeoutSeconds  = 400000
+parkMinPeriapsisMeters     = 120000
+parkMaxApoapsisMeters      = 1500000
+parkMaxEccentricity        = 0.2
+parkMaxAngularVelocityRadPerSec = 0.05
+parkSituations             = ["ORBITING"]
+parkDwellSeconds           = 360000
+parkDwellOnRails           = true
+parkDebounceFrames         = 3
+parkTimeoutSeconds         = 364000
+commitTimeoutSeconds       = 300
+burnStagnantSeconds        = 120
+burnNoStartSeconds         = 600
+correctionThrottle         = 0.25
+correctionCutDvMps         = 2.0
+correctionSettleSeconds    = 10
+maxAttitudeErrorDeg        = 30
+frozenTelemetrySamples     = 10
+
+# LANDING TAIL (the B13 machine, mlib.b5_decide with landingEnabled): after the
+# park, MechJeb's untargeted LandingAutopilot deorbits and flies the DD1 down
+# through Duna's air on the Terrier, the craft holds a settled landed dwell and
+# the tree is committed ON THE SURFACE. The DD1 carries no legs and no chutes:
+# it touches down on the Terrier bell at MechJeb's 0.5 m/s, so both deploy
+# switches are false (a stated vehicle configuration, never a hope). The
+# coast above the air is rails-warped by the machine (descentAirRailsFloorMeters);
+# MechJeb's untargeted landing itself never warps.
+landingEnabled             = true
+# GAME seconds. Half an orbit from the highest park the gate lets through (1500 km)
+# down to the ground is about 6330 s, and the last fall comes on top.
+descentTimeoutSeconds      = 8000
+landingTouchdownSpeedMps   = 0.5
+landingDeployGears         = false
+landingDeployChutes        = false
+landingRcsAdjustment       = false
+# The coast from the deorbit down to 60 km (Duna's air tops out at 50 km) runs on RAILS, as
+# a player who time-warps to the entry flies it. The recording then holds that coast as an
+# orbit segment of the DEORBIT row, a piece after the transfer member: the case W1 step E2
+# turns with the arrival. Without it the coast is sampled as points and the switch-on has
+# nothing to do (the first harvested fixture, run 2026-12-21_1633).
+descentAirRailsFloorMeters = 60000
+landingProgressWindowSeconds = 1800
+landingProgressMinDropMeters = 5000
+landedSituations           = ["LANDED", "SPLASHED"]
+landedMaxVerticalSpeedMps  = 1.0
+landedMaxHorizontalSpeedMps = 0.5
+landedDwellSeconds         = 120
+landedDebounceFrames       = 3
+landedTimeoutSeconds       = 600
+landedSurfaceClassMark     = true
+
+[dimensionsCovered]
+D1  = ["auto-record-launch", "commit-in-foreign-soi", "commit-landed-foreign-body"]
+D3  = ["orbital-checkpoint"]
+D4  = ["atmospheric", "exo-propulsive", "exo-ballistic", "cohesive-cross-body-coast"]
+D14 = ["kerbin", "duna", "warp-rails", "warp-high", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# B17's four (ascent, orbit insertion, the cruise to Duna, booster debris) plus the
+# rows split rule v4 adds on Duna (park, deorbit, descent, surface); a reading-flight
+# window, pinned after the first green flight.
+count = { min = 4, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "Recording started",
+  "Recording stopped",
+  "SOI change boundary suppressed in tree mode: Kerbin to Sun",
+  "SOI change boundary suppressed in tree mode: Sun to Duna",
+  "CommitTreeFlight: starting tree commit at UT=",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Landed terminalOrbitBody=Duna",
+  "Environment transition: \\w+ -> (Surface(?:Stationary|Mobile)) at UT=[^\\n]*\\n(?:(?![^\\n]*Environment transition: )[^\\n]*\\n)*[^\\n]*MISSIONMARK label=b5-landed-expect-(?:\\1|either) ",
+  "Split rules v4: judged lines=[1-9]",
+  "Organized: rows=[1-9][0-9]* \\(judged=[1-9][0-9]* eva-or-debris=[0-9]+\\) still-pending=0",
+]
+forbidden = [
+  "SOI change boundary suppressed in tree mode: \\w+ to Ike",
+  "SOI change boundary suppressed in tree mode: Ike to \\w+",
+  "SOI change boundary suppressed in tree mode: \\w+ to Mun\\b",
+  "SOI change boundary suppressed in tree mode: Mun to \\w+",
+  "SOI change boundary suppressed in tree mode: \\w+ to Minmus",
+  "SOI change boundary suppressed in tree mode: Minmus to \\w+",
+  "terminalOrbitBody=Ike",
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[expectations.rewind]
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight is read.
+trees          = { min = 1, max = 2 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 4, max = 12 }
+terminalStates = { Landed = { min = 1 }, Destroyed = { max = 1 } }
+branchPoints   = { JointBreak = { min = 1, max = 1 } }
+
+[expectations.recordings.points]
+total             = { min = 100 }
+trivialRecordings = { max = 0 }
+
+[runtime]
+# LoadGame 240 + mission 4500 (B17L flies in about 1,300 s; up to 360 s more park at
+# 1,000x) + fast tail verbs + margin.
+budgetSeconds = 5100
+
+[retry]
+# B17's reason (one inbound Ike-shell transit per attempt).
+policy = "once"
+
+[expectedFail]
+bugId = ""

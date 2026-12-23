@@ -1,0 +1,204 @@
+schema = 1
+id = "B17A-duna-aerocapture-orbit"
+# =====================================================================================
+# B17A: the DD1 flies B17's trip and is captured by DUNA'S AIR, then parks. THE RECORDING
+# IS THE PRODUCT, harvested as `duna-aerocapture-recorded`:
+#   python3 tools/harvest_bdock_station.py --save-dir results/<runId>_save
+#     --target-name duna-aerocapture-recorded --keep-parsek --expect-situation ORBITING
+# No recording passes through a planet's air and comes back out, the shape todo
+# REAIM-AEROCAPTURE-ARRIVAL-JUMP turned (docs/dev/plans/plan-reaim-moon-launch.md section
+# 9, which holds the corridor table and what the loop lane must pin).
+#
+# THE FLIGHT (missions/lib/mlib.py, AERO-APPROACH / AERO-PASS / AERO-TRIM / AERO-LIFT):
+#   1. 25,000 km up, inside Duna's sphere: one burn (about 577 m/s) brakes the arrival from
+#      1,479 m/s at infinity (every DD1 arrival recorded) to 900 and puts the periapsis at
+#      20.5 km. Trims at 8,000 and 1,500 km, the last to within 300 m.
+#   2. Engine off and engine first, rails to 150 km, then 1x down through the air and out:
+#      about 300 s below 60 km, 3 to 4 m/s2 at the lowest point.
+#   3. Climbing out: apoapsis over 1,700 km or still unbound -> retrograde burn to 1,500 km
+#      (Ike's sphere starts near 1,730 km up). Then 20 to 50 m/s at apoapsis lifts the
+#      periapsis to 100 km, and the tree is committed in orbit.
+# The aim is high on purpose: too little air costs a small burn afterwards, too much costs
+# the craft. Flown headless with the DD1's drag as measured in duna-direct-landing-recorded
+# (missions/lib/test_aerocapture.py) it parks from 0.3 to 1.9 times that drag, using 600 to
+# 920 of its roughly 1,720 m/s.
+#
+# THE CRAFT is B17's DD1, not `Duna Rocket`: its trip is flown green, its drag is measured
+# and it is five times lighter for the same nose, so it brakes higher up. No heat shield:
+# by the stock heating formulas the braked pass heats a bare skin to about 2,100 K at the
+# very worst against 1,710 K in the landing it survived with all 14 parts, and to about
+# 2,720 K without the edge burn. The aerocapturePass row reports the parts left.
+#
+# FAIL FAST, by name: aero-moon-in-the-way, aero-past-periapsis, aero-node-misaimed,
+# aero-trim-not-converging, aero-corridor-missed (18.8 to 23 km, checked before the pass),
+# aero-fell-in, aero-trim-never-bound, aero-lift-not-converging, aero-warp-thrash.
+#
+# FAST-LANE CHECKLIST (harness/README.md): every wait is a native warp to a computed UT,
+# the park dwell is 60 s, budgets come from B17's 912 s. Not applied: physics warp in the
+# air, because the first pass is flown at 1x to keep the drag and the attitude honest.
+#
+# EXPECTATIONS are a READING FLIGHT's: structure and points are report-only until the first
+# green flight is read; the log lines carry the facts the fixture must hold.
+# =====================================================================================
+tier = "operator"
+description = "The DD1 brakes at the edge of Duna's sphere, passes through Duna's air engine off, lifts its periapsis and commits in orbit: produces the duna-aerocapture-recorded fixture."
+instanceProfile = "stock-minimal"
+tags = ["B17A", "interplanetary", "duna", "pad-align", "aerocapture", "commit", "pending-flight"]
+
+[fixture]
+# The same DD1-on-the-pad save B17 flies (FORGE-b17-duna-pad).
+saveTemplate       = "fixtures/saves/b17-duna-pad"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind    = "autopilot"
+mission = "b17_duna_direct"
+
+# ONE commit, in orbit (ORBIT-COMMIT), as B17: no post-mission CommitTree.
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 240 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "true" }, expect = "OK" },
+  { phase = "mission",  expect = "MISSION-OK", budget = 4500 },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[driver.missionParams]
+targetApoapsisMeters       = 100000
+targetPeriapsisMeters      = 100000
+apoErrorMeters             = 15000
+periErrorMeters            = 20000
+ascentTimeoutSeconds       = 2400
+circularizeTimeoutSeconds  = 12000
+parkTrimEccMax             = 0.02
+padAlignEjection           = true
+padAlignMarginSeconds      = 1500
+padAlignTimeoutSeconds     = 300
+padAlignWindowGuardSeconds = 21600
+targetBodyName             = "Duna"
+homeBodyName               = "Kerbin"
+interplanetaryTransfer     = true
+viaBodyNames               = ["Sun"]
+returnBodyName             = "Sun"
+transferMinApoapsisMeters  = 0
+ejectionEccFloor           = 1.05
+transferBurnTimeoutSeconds = 20000
+courseCorrectPeriapsisMeters = 300000
+maxCorrectionDvMps         = 450
+correctionTriggerAltsMeters       = []
+correctionTriggerTimeToSoiSeconds = [20000000, 500000]
+planTimeoutSeconds         = 300
+planRetrySeconds           = 10
+planWarpFactor             = 2
+coastTimeoutSeconds        = 9500000
+flybyTimeoutSeconds        = 600000
+coastWarpFactor            = 7
+flybyWarpFactor            = 5
+flybyMaxWarpFactor         = 6
+nodeArrivalMarginSeconds   = 15
+soiLeadSeconds             = 30
+flipPhysicsWarpFactor      = 1
+targetPeriapsisFloorMeters = 55000
+captureEnabled             = true
+capturePlanTimeoutSeconds  = 300
+captureBurnTimeoutSeconds  = 400000
+parkMinPeriapsisMeters     = 60000
+parkMaxApoapsisMeters      = 2000000
+parkMaxEccentricity        = 0.85
+parkMaxAngularVelocityRadPerSec = 0.05
+parkSituations             = ["ORBITING"]
+parkDwellSeconds           = 60
+parkDebounceFrames         = 3
+parkTimeoutSeconds         = 1800
+commitTimeoutSeconds       = 300
+burnStagnantSeconds        = 120
+burnNoStartSeconds         = 600
+correctionThrottle         = 0.25
+correctionCutDvMps         = 2.0
+correctionSettleSeconds    = 10
+maxAttitudeErrorDeg        = 30
+frozenTelemetrySamples     = 10
+
+# AEROCAPTURE (see the header; the reasons for each number are in the plan's section 9).
+aerocaptureEnabled                  = true
+aerocapturePeriapsisMeters          = 20500
+aerocaptureMinPeriapsisMeters       = 18800
+aerocaptureMaxPeriapsisMeters       = 23000
+aerocapturePeriapsisToleranceMeters = 300
+aerocaptureApproachSpeedMps         = 900
+aerocaptureTrimAltitudesMeters      = [25000000, 8000000, 1500000]
+aerocaptureAirTopMeters             = 50000
+aerocapturePassStartMeters          = 150000
+aerocaptureTrimApoapsisMeters       = 1500000
+aerocaptureMaxApoapsisMeters        = 1700000
+aerocaptureRaisePeriapsisMeters     = 100000
+aerocaptureApproachTimeoutSeconds   = 60000
+aerocapturePassTimeoutSeconds       = 6000
+
+[dimensionsCovered]
+D1  = ["auto-record-launch", "commit-in-foreign-soi"]
+D3  = ["orbital-checkpoint"]
+D4  = ["atmospheric", "exo-propulsive", "exo-ballistic", "cohesive-cross-body-coast"]
+D14 = ["kerbin", "duna", "warp-rails", "warp-high", "scene-flight", "sandbox"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# B17's four (ascent, orbit insertion, the cruise to Duna, booster debris) plus the
+# rows split rule v4 makes of the pass and the burns after it; a reading-flight window,
+# pinned after the first green flight.
+count = { min = 4, max = 12 }
+
+[expectations.logContracts]
+required = [
+  "Recording started",
+  "Recording stopped",
+  "SOI change boundary suppressed in tree mode: Kerbin to Sun",
+  "SOI change boundary suppressed in tree mode: Sun to Duna",
+  "CommitTreeFlight: starting tree commit at UT=",
+  "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Duna",
+  # The pass itself: into Duna's air and out again, after the arrival, before the commit.
+  "SOI change boundary suppressed in tree mode: Sun to Duna[\\s\\S]*?Environment transition: Exo\\w+ -> Atmospheric at UT=[\\s\\S]*?Environment transition: Atmospheric -> Exo\\w+ at UT=[\\s\\S]*?CommitTreeFlight: starting tree commit at UT=",
+  "Split rules v4: judged lines=[1-9]",
+  "Organized: rows=[1-9][0-9]* \\(judged=[1-9][0-9]* eva-or-debris=[0-9]+\\) still-pending=0",
+]
+forbidden = [
+  "SOI change boundary suppressed in tree mode: \\w+ to Ike",
+  "SOI change boundary suppressed in tree mode: Ike to \\w+",
+  "SOI change boundary suppressed in tree mode: \\w+ to Mun\\b",
+  "SOI change boundary suppressed in tree mode: Mun to \\w+",
+  "SOI change boundary suppressed in tree mode: \\w+ to Minmus",
+  "SOI change boundary suppressed in tree mode: Minmus to \\w+",
+  "terminalOrbitBody=Ike",
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[expectations.rewind]
+rewindPoints  = { max = 0 }
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+
+[expectations.recordings.structure]
+# Report-only until the first green flight is read.
+trees          = { min = 1, max = 2 }
+committedTrees = { min = 1, max = 1 }
+recordings     = { min = 4, max = 12 }
+terminalStates = { Orbiting = { min = 1 }, Destroyed = { max = 1 } }
+branchPoints   = { JointBreak = { min = 1, max = 1 } }
+
+[expectations.recordings.points]
+total             = { min = 100 }
+trivialRecordings = { max = 0 }
+
+[runtime]
+# LoadGame 240 + mission 4500 (B17's 912 s, three aimed burns on the way in and about ten
+# minutes at 1x through the air) + fast tail verbs + margin.
+budgetSeconds = 5100
+
+[retry]
+# B17's reason (one inbound Ike-shell transit per attempt).
+policy = "once"
+
+[expectedFail]
+bugId = ""

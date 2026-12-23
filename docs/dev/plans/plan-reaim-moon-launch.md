@@ -324,13 +324,77 @@ apart, within 7 m of the turned path in space, and the map's legs within 0.1 m. 
 capture burn is read as an air pass (Duna direct, Minmus to Duna over Kerbin, Jool, Eve) join their turned
 approach within 100 m and stay on their ground track.
 
-**Owed live.** No recording of the shape exists. A lane needs a new mission, not a variation of B17: every
-mission here refuses to warp with the periapsis in the air and captures with a burn at the periapsis. It
-needs a correction to a periapsis of 10 to 20 km at Duna, a coast at 1x from 60 km down and back up with the
-engine off, then a burn at the apoapsis that lifts the periapsis over 50 km. `Duna Rocket` on the
-`b18-dres-pad` fixture carries a heat shield (`HeatShield1`, under a Mk1 pod); the DD1 probe has none. The loop
-lane then pins `landing turn ELIGIBLE (Kerbin->Duna)` with ` airPassUT=`, `later piece turned:` with
-`use=landing`, `seam-crossing ... from=Sun to=Duna verdict=clean`, icon-jump 0 and line-blink 0.
+**Owed live.** No recording of the shape exists. Two recorded flights are written, not flown: B17A (the pass)
+and B17P (the landing after a cut parking orbit, todo REAIM-LANDING-CAPTURE-BURN-STEP).
+
+### B17A: the flight and its numbers
+
+The craft is B17's DD1, not `Duna Rocket` on `b18-dres-pad`: its trip is flown green (912 s), its drag is
+measured, and the 12 t `Duna Rocket` would need a pass near the ground (Duna peaks at 8.3 km). All five DD1
+arrivals recorded come in at 1,479 m/s at infinity (about 2,000 m/s at the periapsis), at 2.71 t with about
+1,720 m/s left, and miss the 300 km they aim at by hundreds of km (periapsis 90 to 1,220 km), so a correction
+inside Duna's sphere is not optional.
+
+1. 25,000 km up: 577 m/s brake the arrival to 900 m/s at infinity and put the periapsis at 20.5 km; trims at
+   8,000 and 1,500 km. One m/s across the path moves the periapsis 24, 7.9 and 1.7 km there; the last trim
+   must land within 300 m, and the pass is flown only from 18.8 to 23 km.
+2. Engine off, engine first, at 1x from 150 km down and out again, about 300 s under 60 km.
+3. Unbound, or apoapsis over 1,700 km (Ike's sphere starts near 1,730 km up): a retrograde burn right after
+   the exit, to 1,500 km. Then 20 to 50 m/s at apoapsis lift the periapsis to 100 km, and the tree is
+   committed.
+
+Drag comes from the recorded B17L descent (engine off and first, 50 to 10 km at 1.05 to 1.1 km/s; deceleration
+over speed squared 1.2e-8 /m at 44.6 km, 3.2e-7 at 28.9, 2.0e-6 at 19.1). First pass only, 2.29 t, no
+correction after it; the number is the apoapsis in km, `H` = still unbound, then the burn (m/s) that brings it
+to 1,500 km:
+
+| Periapsis, arrival speed | 0.6x drag | 0.8x | 1.0x | 1.25x | 1.5x | falls in at |
+|---|---|---|---|---|---|---|
+| 19.5 km, 900 m/s | H, 133 | 2,968 | 968 | 321 | 54 | 1.49x |
+| 20.0 km, 900 | H, 154 | 5,538 | 1,428 | 508 | 157 | 1.62x |
+| **20.5 km, 900** | H, 173 | 18,195 | 2,192 | 762 | 299 | 1.77x |
+| 21.0 km, 900 | H, 192 | H, 125 | 3,711 | 1,129 | 483 | 1.92x |
+| 22.0 km, 900 | | | | | | 2.30x |
+| 17 km, 1,479 (no brake) | | | H, 129 | | | 1.69x |
+
+20.5 km is not the altitude that captures best without help, it is the one with room on both sides: too little
+air costs at most about 200 m/s afterwards, too much costs the craft. The lowest periapsis that comes back out
+at 900 m/s is 17.3 km (18.3 at 1.2x drag). The whole tail flown headless from the edge
+(`harness/missions/lib/test_aerocapture.py`, the mission's own decisions, node and attitude errors included):
+
+| Drag | 0.3x | 0.6x | 0.8x | 1.0x | 1.25x | 1.5x | 1.7x | 1.9x |
+|---|---|---|---|---|---|---|---|---|
+| Apoapsis at the exit, km | unbound | unbound | unbound | 5,530 | 1,339 | 543 | 253 | 79 |
+| Parked apoapsis, km | 1,470 | 1,496 | 1,487 | 1,492 | 1,339 | 543 | 253 | 79 |
+| Used of about 1,720 m/s | 915 | 811 | 743 | 674 | 597 | 609 | 618 | 621 |
+
+(The first table lowers the drag with speed as stock does, from its curve as remembered; the second does not.
+They agree inside the corridor.) No shield: by the stock heating formulas a bare skin tends to about 2,100 K in
+the braked pass, 1,710 K in the landing the DD1 survived whole, 2,720 K without the brake; the Terrier is good
+for 2,000 K, the pass is short and the formula reads high. That is the least certain number here, and the
+`aerocapturePass` row says how many parts came out. Ike stays about 2,900 km from the path at the recorded
+arrival times (its sphere is 1,050 km); a moon in the way ends the flight by name.
+
+### B17P: the park
+
+The re-timer keeps 1 to 10 revolutions, whichever leaves the shortest wait, so a cut of two is certain only from
+12 whole revolutions. The recorded parks are 864 to 1,220 km up, where one revolution is 14,700 to 22,000 s, not
+5,588 s: 30,000 s hold two at most and cut nothing. 360,000 s hold 12 or more up to the gate's 1,500 km. The
+dwell is one rails warp (36 s of real time above 600 km, 360 s at 300 km).
+
+### The two loop lanes, to derive after each harvest
+
+Both are V3L2's shape (Jumping Flea on the pad, `StartLoopPlayback`, map to the arrival, far watch, tracers on)
+with V49M's seam census. Read the fixture's tree id and recorded UTs, then take the live stops from the build
+lines of a headless replay, windows 0 and 1.
+
+| | On `duna-aerocapture-recorded` | On `duna-long-park-landing-recorded` |
+|---|---|---|
+| Stops, each window | 300 s either side of Duna's edge and of the end of the wait at 50x; far watch from before the last trim; 1x to 4x from 60 km down to 60 km up; through the lift burn; stop in the parked orbit | the same at the edge and the wait; far watch from 10 min before the capture burn, 1x to 4x through it; 50x to past the end of the cut; 10x through the deorbit burn to the touchdown |
+| Must be there | `landing turn ELIGIBLE (Kerbin->Duna)` ending in ` airPassUT=<recorded UT of the pass>` | `landing turn ELIGIBLE (Kerbin->Duna)`; `target parking orbit cut by <s>s: recorded samples before it shifted to stay on their orbit from arrival=`; `target side before a cut parking orbit: #<i> rec=.. cycle=<n> bodyFixedShift=<s>s`, once per window, `<s>` the same as in the cut line |
+| Must be there, both | `later piece turned:` with `use=landing` when the commit gave the later rows a Duna conic; `seam-crossing ... from=Sun to=Duna verdict=clean` per window; the census with every crossing measured and `jumps=0`; ghost deviation over the watch | same |
+| Must not be there | `cut-at-target`, `not-landing`, any `target parking orbit cut by` (the park beside a pass is whole) | `drawn as before (`, `keepRevs=<n>/<n>` with nothing cut |
+| Must not be there, both | `icon-jump`, `line-blink`, a ghost spawn or teardown between the edge and the end | same |
 
 ## 10. Supply routes (needed from Logistics, not touched here)
 
