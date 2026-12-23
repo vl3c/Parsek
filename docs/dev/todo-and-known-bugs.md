@@ -944,6 +944,8 @@ Built 2026-12-22 (same branch, THE SWITCH-ON, plan section 9.3; players see this
 
 Follow-up 2026-12-22 (branch `claude/loop-checks-local`): a cadence change on a route timed by the station ladder set its interval from the recorded run (`TransitDuration`) where every other branch counts the run the route flies (`Route.RunSeconds`). No route can reach it today (a ladder unit takes no cuts, so its route has no run length); aligned so it stays right when one does. xUnit `RouteStationLadderTests.CadenceChange_OnACutRun_CountsTheRunTheRouteFlies`.
 
+Built 2026-12-23 (branch `claude/wait-plan-local`, inert; sequence step R7, plan `docs/dev/plans/plan-one-wait-schedule.md` commit 1): one search that picks every wait of a launch together, coast laps, laps docked at each station, a ground stop and the hold at a planet's edge (`Missions/WaitPlan.cs`, `Missions/WaitPlanSolver.cs`). Nothing calls it. It gives today's station ladder launch for launch (200 launches on 15 shapes), and a round trip between two different orbits meets the start station again on all twelve traced runs where a docked wait alone loses nine. Next: the clock takes several waits per launch (commit 2), then the round trip is switched on (commit 3, needs the fixture `station-stay-recorded`). xUnit `WaitPlanSolverTests`, `WaitPlanOracleTests`.
+
 ---
 
 ## PARTPARITY-REGEN-MODULE: part parity as one module [OPEN: lane PP-12 is not green]

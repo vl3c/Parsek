@@ -9,7 +9,7 @@
 # watch band of 5, so a compiler that counts a method a decision or two higher
 # cannot red); a method not listed here reds when it reaches 50. A listed method
 # may grow without a red, and a rename or a move into another type needs a re-pin.
-# Pinned from Parsek.dll 2026-12-22
+# Pinned from Parsek.dll 2026-12-23
 
 [crossTypeStaticWrites]
 bound = 56
@@ -73,7 +73,7 @@ keys = [
 ]
 
 [uncalledInAssembly]
-bound = 399
+bound = 406
 keys = [
     "Parsek.BackgroundRecorder::GetOnRailsHasOpenSegment(uint32)",
     "Parsek.BackgroundRecorder::GetOnRailsIsLanded(uint32)",
@@ -346,9 +346,9 @@ keys = [
     "Parsek.ReFlyInvokeHold::Classify(System.Collections.Generic.IReadOnlyList`1<System.ValueTuple`2<uint32,string>>,System.Collections.Generic.ICollection`1<uint32>,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,System.Collections.Generic.IReadOnlyList`1<Parsek.GameAction>,float64,int32&)",
     "Parsek.ReFlyRevertDialog::Show(Parsek.ReFlySessionMarker,System.Action,System.Action,System.Action)",
     "Parsek.Reaim.OrbitDepartureTurn::AngleDeg(Vector3d,Vector3d)",
+    "Parsek.Reaim.OrbitDepartureTurn::DecideEligibility(Parsek.Reaim.OrbitDepartureTurn/EligibilityInputs&)",
     "Parsek.Reaim.OrbitDepartureTurn::Solve(Parsek.Reaim.OrbitDepartureTurn/Inputs&)",
     "Parsek.Reaim.OrbitDepartureTurn::SolveLeg(Parsek.Reaim.OrbitDepartureTurn/Inputs&,Vector3d,Vector3d,Vector3d&,Vector3d&,Parsek.BallisticExtrapolator/TwoBodyOrbit&,string&)",
-    "Parsek.Reaim.OrbitDepartureTurn::TurnedLaunchAdvanceSeconds(float64,float64,float64)",
     "Parsek.Reaim.ReaimTransferSynthesizer::ProjectOntoPlane(Vector3d,Vector3d)",
     "Parsek.Reaim.ReaimedPieceTrajectory::get_TurnDeg()",
     "Parsek.Recording::ApplyParentAnchorContract(Parsek.Recording,Parsek.Recording)",
@@ -472,6 +472,13 @@ keys = [
     "Parsek.VesselSpawner::ResolveLatestStoredOrbitSegmentEndUT(Parsek.Recording,string)",
     "Parsek.VesselSpawner::ShouldAllowExistingSourceDuplicateForReplay(uint32,uint32,uint32)",
     "Parsek.VesselSpawner::TryFindLatestCoastTrajectoryFrame(Parsek.Recording,string,Parsek.TrajectoryPoint&)",
+    "Parsek.WaitPlanSolver/Search::Describe(string)",
+    "Parsek.WaitPlanSolver/Search::OneWaitForTwoPeriods(Parsek.WaitPlanSolver/Leg)",
+    "Parsek.WaitPlanSolver/Search::Prepare(float64)",
+    "Parsek.WaitPlanSolver/Search::StartReads(Parsek.WaitPlace&)",
+    "Parsek.WaitPlanSolver/Search::WhyDropped(Parsek.WaitPlace&,int32,float64)",
+    "Parsek.WaitPlanSolver::EndOf(Parsek.WaitPlace&)",
+    "Parsek.WaitPlanSolver::TrySolve(Parsek.WaitPlanInput,float64,float64,float64,Parsek.WaitChoice&,float64&)",
     "Parsek.WatchModeController::CanRestoreMapFocus(uint32,bool,bool,bool,bool)",
     "Parsek.WatchOverlayBox::get_IsLockHeld()",
 ]
@@ -498,6 +505,7 @@ keys = [
     "Parsek.GhostPlaybackLogic::FindNextWatchTarget",
     "Parsek.GhostPlaybackLogic::TryGetPendingWatchActivationUT",
     "Parsek.GhostVisualBuilder::AddPartVisuals",
+    "Parsek.GhostVisualBuilder::ApplyAnimationRestStates",
     "Parsek.GhostVisualBuilder::ResolveJettisonTransforms",
     "Parsek.GhostVisualBuilder::TryBuildRcsFX",
     "Parsek.HighLogic_LoadScene_Patch::Prefix",
@@ -514,7 +522,6 @@ keys = [
     "Parsek.MapRenderProbe::Sample",
     "Parsek.MissionCompositionBuilder::BuildNode",
     "Parsek.MissionLoopUnitBuilder::ApplyReaim",
-    "Parsek.MissionLoopUnitBuilder::BuildPhasingKnobInput",
     "Parsek.MissionLoopUnitBuilder::TryBuildMissionUnit",
     "Parsek.MissionPeriodicity::ExtractConstraints",
     "Parsek.ParsekFlight::ApplyCapturedLogisticsMetadataToRecording",
@@ -542,6 +549,7 @@ keys = [
     "Parsek.RecordingsTableUI::DrawRecordingsTableHeader",
     "Parsek.Rendering.RenderSessionState::RebuildFromMarker",
     "Parsek.RevertInterceptor::DiscardReFlyHandler",
+    "Parsek.RewatchRecoveryAddon::FinishFolderCore",
     "Parsek.RewatchReturnPoint::Restore",
     "Parsek.RouteProofCapture::TryBindStartDockedOriginAtUndock",
     "Parsek.ScienceHoldings::Diff",
