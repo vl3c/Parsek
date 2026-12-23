@@ -34,6 +34,43 @@ namespace Parsek
             seamShifts.Clear();
             seamCrossingScratch.Clear();
             nextRecordingById.Clear();
+            seedBehindFrames.Clear();
+        }
+
+        // Frames in a row each ghost's orbit has not been the one its fresh seed asks for.
+        private readonly Dictionary<uint, int> seedBehindFrames = new Dictionary<uint, int>();
+
+        /// <summary>
+        /// Pure: does the endpoint census wait, because the drawn orbit is not yet the re-aimed arc the
+        /// Director's seed asks for? The seed is this frame's and the icon drive puts it on the orbit on
+        /// the next physics tick, so on the first frame of a transfer's second arc the orbit is still the
+        /// first one, which ends at the bend and never reaches the destination. Told by the epoch, as the
+        /// crossing census tells it. A wait is short: an orbit that is still another one after
+        /// <see cref="SeamCrossingTracker.LateBodyChangeFrames"/> frames is what the map shows, and is
+        /// measured.
+        /// </summary>
+        internal static bool WaitsForSeedOrbit(
+            double renderedEpoch, OrbitSegment? seed, double loopShift, ref int framesBehind)
+        {
+            if (!seed.HasValue
+                || SeamEndpointOracle.IsEpochOnLiveClock(renderedEpoch, seed.Value.epoch, loopShift, out bool raw)
+                || raw)
+            {
+                framesBehind = 0;
+                return false;
+            }
+            return ++framesBehind <= SeamCrossingTracker.LateBodyChangeFrames;
+        }
+
+        private bool WaitsForSeedOrbit(uint pid, double renderedEpoch, OrbitSegment? seed, double loopShift)
+        {
+            seedBehindFrames.TryGetValue(pid, out int frames);
+            bool waits = WaitsForSeedOrbit(renderedEpoch, seed, loopShift, ref frames);
+            if (frames == 0)
+                seedBehindFrames.Remove(pid);
+            else
+                seedBehindFrames[pid] = frames;
+            return waits;
         }
 
         private void CountSeamEndpointNotOffered(string reason)
@@ -143,6 +180,8 @@ namespace Parsek
                 Segments = rec.OrbitSegments,
             }, seamCrossingScratch);
             EmitSeamCrossings();
+            if (SeamCrossings.TryGetJoin(out SeamCrossingTracker.Join arcs))
+                ParsekLog.Verbose(MapRenderTrace.Tag, SeamCrossingTracker.FormatJoin(arcs));
         }
 
         private void BeginSeamCrossingFrame(HashSet<uint> livePids)

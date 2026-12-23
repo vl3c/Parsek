@@ -1073,6 +1073,9 @@ modClipSampleCache = "process: prefab-derived mod part clip sample cache, cleare
 colorChangerWritesOnlyWhileRamping = "process: resolve-once latch of whether KSPCommunityFixes patches ModuleColorChanger.Update"
 cachedExplosionPuffTexture = "process: the generated lumpy puff texture the hand-built explosion's smoke and fire share, built once"
 waterfallLightFxPlanCache = "process: the Waterfall light effect plan per part name, parsed once from prefab config, cleared with ClearAnimateHeatCache"
+waterfallPlumePlanCache = "process: the Waterfall plume plan per part name and subtype, parsed once from prefab config, cleared with ClearAnimateHeatCache"
+waterfallTemplateCache = "process: Waterfall's shared template node per templateName, looked up once in the config database, cleared with ClearAnimateHeatCache"
+waterfallModelCache = "process: the Waterfall effect model prefab per path, looked up once in the model database, cleared with ClearAnimateHeatCache"
 waterfallShaderLookup = "process: reflection cache of Waterfall's ShaderLoader.GetShader"
 waterfallShaderLookupResolved = "process: resolve-once latch for that reflection cache"
 
@@ -1208,6 +1211,11 @@ automationLoadFaultPhase = "load-transition: the command seam's one-shot load fa
 name = "Parsek.CheatLedgerScope"
 default = "scoped"
 reason = "opened around one debug-menu contract Complete() by ContractDebugCompletePatch, closed by its Finalizer"
+
+[[type]]
+name = "Parsek.ModMoneyScope"
+default = "scoped"
+reason = "opened around one ResearchBodies method that pays or charges, closed by the patch's Finalizer"
 
 [[type]]
 name = "Parsek.Patches.ContractDebugCompleteCallerScopePatch"

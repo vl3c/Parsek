@@ -406,13 +406,18 @@ namespace Parsek
             ReapBoundaryOverlapSecondaryInstances(recIdx, secondaryCycle,
                 reason: "boundary-overlap-secondary-cycle-advanced");
 
+            // The next launch flies its OWN window's orbits (its transfer, and its launch side turned for a
+            // turned departure), never the primary's or the recorded ones.
+            List<OrbitSegment> copyWindowSegments =
+                ResolveCopyWindowSegments(recIdx, rec, currentUT, loopUnits, secondaryCycle);
+
             // Already live for this cycle: nothing to create (only its orbit follows its own clock), but report
             // the live secondary so the reaper spares it.
             if (overlapInstanceVessels.ContainsKey((recIdx, secondaryCycle)))
             {
                 RefreshOverlapCopyOrbit(
                     recIdx, rec, secondaryCycle, secondaryUT, currentUT - secondaryUT,
-                    liveLaunchMatchedAnchorOfActiveMember: false);
+                    liveLaunchMatchedAnchorOfActiveMember: false, copyWindowSegments: copyWindowSegments);
                 return true;
             }
 
@@ -435,7 +440,7 @@ namespace Parsek
             Vessel inst = CreateOverlapInstanceVessel(
                 recIdx, rec, secondaryCycle, secondaryUT, loopEpochShiftSeconds,
                 out TrackingStationGhostSource diagSource, out OrbitSegment diagSegment,
-                liveLaunchMatchedAnchorOfActiveMember: false);
+                liveLaunchMatchedAnchorOfActiveMember: false, copyWindowSegments: copyWindowSegments);
 
             // SEAM-RENDER OBSERVABILITY 2 (docs/dev/design-reaim-launch-hold-seam.md): the secondary's MAP
             // presence (icon + escape conic) first-create truth, INCLUDING the create-returned-null /
@@ -655,7 +660,8 @@ namespace Parsek
         private static Vessel CreateOverlapInstanceVessel(
             int recIdx, Recording rec, long cycle, double effUT, double loopEpochShiftSeconds,
             out TrackingStationGhostSource diagSource, out OrbitSegment diagSegment,
-            bool liveLaunchMatchedAnchorOfActiveMember = false)
+            bool liveLaunchMatchedAnchorOfActiveMember = false,
+            List<OrbitSegment> copyWindowSegments = null)
         {
             diagSource = TrackingStationGhostSource.None;
             diagSegment = default(OrbitSegment);
@@ -681,6 +687,13 @@ namespace Parsek
                 // A live overlap instance always has a non-zero epoch shift, so it is "in window".
                 loopMemberInWindow: true,
                 liveLaunchMatchedAnchorOfActiveMember: liveLaunchMatchedAnchorOfActiveMember);
+
+            if ((source == TrackingStationGhostSource.Segment || source == TrackingStationGhostSource.EndpointTail)
+                && !TrySelectCopyWindowSegment(copyWindowSegments, effUT, segment, out segment))
+            {
+                source = TrackingStationGhostSource.None;
+                skipReason = "own-window-gap";
+            }
 
             // Read-back-only: expose the resolved source + covering segment to the boundary-overlap
             // secondary diagnostic. No control-flow effect (the create decisions below read `source` /

@@ -86,8 +86,7 @@ namespace Parsek.Reaim
         // Departure turn (OrbitDepartureTurn.DecideEligibility, plan-reaim-departure-restitch.md
         // section 6): stamped by MissionLoopUnitBuilder after every hold of the unit is settled, when
         // each window's launch-side orbits may turn by psiD about the launch planet's axis and the
-        // launch move to when the planet stands psiD further round. Independent of both arrival stamps. Read by no
-        // solve and no clock while OrbitDepartureTurn's switch is off.
+        // launch move to when the planet stands psiD further round. Independent of both arrival stamps.
         public bool DepartureTurnEligible;
 
         // The first failing reason when DepartureTurnEligible is false after the stamp ran (null when
@@ -97,6 +96,16 @@ namespace Parsek.Reaim
         // True when an eligible unit's window 0 must keep today's departure
         // (OrbitDepartureTurn.FirstCopyHasRoom is false). Every later window is free of it.
         public bool DepartureTurnNoRoomBeforeFirst;
+
+        // The first copy's launch displacement (anchor minus span start) an eligible unit's untouched
+        // launch advance is worked out from; NaN on a pad-snapped unit, whose untouched advance is 0.
+        // For the engaged line only: every clock reads the loop unit.
+        public double DepartureTurnLaunchOffsetSeconds;
+
+        // The recorded UT every turned window waits its early launch out at
+        // (OrbitDepartureTurn.LaunchHoldUT); NaN on a unit that is not eligible. Carried to the clocks
+        // by the unit's ArrivalTurnSource.
+        public double DepartureTurnHoldUT;
 
         // The loop riders (dropped stages) of a landing-turn plan whose orbit pieces on the target
         // follow the ship (OrbitArrivalTurn.ClassifyLandingRider, todo
@@ -109,6 +118,35 @@ namespace Parsek.Reaim
         // is on for this unit; null when the plan never reached the turn decisions. Not in the window
         // digest: with the switch off it moves no clock and no solve.
         public LaterPieceSet LaterPieces;
+
+        // The launch end's twin (OrbitDepartureTurn.IdentifyLaunchPieces, plan
+        // plan-reaim-departure-restitch.md, P4): every other member and every dropped stage with
+        // orbits about the launch planet, turned by the window's psiD; null when the departure turn is
+        // not eligible. Not in the window digest: a piece turns by the transfer member's solve and
+        // moves none, and its own segments key its own entry (LaterPieceSet.TryGetSubstitutedPiece).
+        public LaterPieceSet LaunchPieces;
+
+        /// <summary>True when either piece set is substituted at playback.</summary>
+        internal bool SubstitutesPieces
+            => (LaterPieces != null && LaterPieces.SwitchOn) || (LaunchPieces != null && LaunchPieces.SwitchOn);
+
+        /// <summary>The switched-on set that turns <paramref name="recordingId"/> (no recording is in
+        /// both: <see cref="OrbitDepartureTurn.IdentifyLaunchPieces"/>), with its cache digest and
+        /// recording; false for every other recording.</summary>
+        internal bool TryGetSubstitutedPiece(
+            string recordingId, out LaterPieceSet set, out ulong digest, out Recording piece)
+        {
+            set = LaterPieces;
+            if (set != null && set.TryGetSubstitutedPiece(recordingId, out digest, out piece))
+                return true;
+            set = LaunchPieces;
+            if (set != null && set.TryGetSubstitutedPiece(recordingId, out digest, out piece))
+                return true;
+            set = null;
+            digest = 0UL;
+            piece = null;
+            return false;
+        }
 
         internal static ReaimMissionPlan Unsupported(string launchBody, string reason)
         {

@@ -501,13 +501,7 @@ namespace Parsek
                 return 0;
             ConfigNode[] parts = partsNode.GetNodes(PartNodeName);
             for (int i = 0; i < parts.Length; i++)
-            {
-                ConfigNode experiment = parts[i].GetNode(ExperimentNodeName);
-                if (experiment != null
-                    && double.TryParse(experiment.GetValue(TotalScienceGeneratedKey), NumberStyles.Float, ic, out double v)
-                    && !double.IsNaN(v) && !double.IsInfinity(v))
-                    sum += v;
-            }
+                sum += PartScienceGenerated(parts[i]);
             return sum;
         }
 
@@ -530,31 +524,65 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Pure: adds to <paramref name="live"/> (a registered cluster's current node) every
-        /// part of <paramref name="remapped"/> it lacks, by part id; the live parts keep their
-        /// own progress. Returns how many were added.
+        /// Pure: brings <paramref name="live"/> (a registered cluster's current node) up to
+        /// <paramref name="remapped"/> (the stored copy, for the parts in the world), by part id:
+        /// a part it lacks is added (<paramref name="added"/>), and a part whose experiment made
+        /// less science there than in the stored copy takes the stored entry
+        /// (<paramref name="progressRestored"/>). The second case is stock's own entry: a part
+        /// that starts loaded and unlinked beside a running station is connected by stock at once
+        /// (<c>ModuleGroundSciencePart.OnStart</c> fires <c>onGroundSciencePartDeployed</c>, and
+        /// <c>DeployedSciencePart.Spawn</c> makes a new experiment with no progress). Progress
+        /// only ever rises, so a part that carries its own keeps it. True when the node changed.
         /// </summary>
-        internal static int MergeMissingClusterParts(ConfigNode live, ConfigNode remapped)
+        internal static bool MergeStoredClusterParts(
+            ConfigNode live, ConfigNode remapped, out int added, out int progressRestored)
         {
-            if (live == null || remapped == null)
-                return 0;
-            ConfigNode fromParts = remapped.GetNode(PartsNodeName);
-            if (fromParts == null)
-                return 0;
+            added = 0;
+            progressRestored = 0;
+            ConfigNode fromParts = remapped?.GetNode(PartsNodeName);
+            if (live == null || fromParts == null)
+                return false;
             ConfigNode liveParts = live.GetNode(PartsNodeName) ?? live.AddNode(PartsNodeName);
-            var have = new HashSet<uint>(ClusterPartIds(live));
-            int added = 0;
+            var have = new Dictionary<uint, ConfigNode>();
+            ConfigNode[] liveNodes = liveParts.GetNodes(PartNodeName);
+            for (int i = 0; i < liveNodes.Length; i++)
+                if (TryReadPartId(liveNodes[i], out uint livePid))
+                    have[livePid] = liveNodes[i];
             ConfigNode[] partNodes = fromParts.GetNodes(PartNodeName);
             for (int i = 0; i < partNodes.Length; i++)
             {
-                if (!uint.TryParse(partNodes[i].GetValue(PartIdKey), NumberStyles.Integer, ic, out uint pid)
-                    || pid == 0 || have.Contains(pid))
+                if (!TryReadPartId(partNodes[i], out uint pid))
                     continue;
-                liveParts.AddNode(partNodes[i].CreateCopy());
-                have.Add(pid);
-                added++;
+                if (have.TryGetValue(pid, out ConfigNode own))
+                {
+                    if (!(PartScienceGenerated(partNodes[i]) > PartScienceGenerated(own)))
+                        continue;
+                    liveParts.RemoveNode(own);
+                    progressRestored++;
+                }
+                else
+                {
+                    added++;
+                }
+                ConfigNode copy = partNodes[i].CreateCopy();
+                liveParts.AddNode(copy);
+                have[pid] = copy;
             }
-            return added;
+            return added > 0 || progressRestored > 0;
+        }
+
+        private static bool TryReadPartId(ConfigNode part, out uint pid)
+            => uint.TryParse(part.GetValue(PartIdKey), NumberStyles.Integer, ic, out pid) && pid != 0;
+
+        /// <summary>The science a cluster part's experiment has generated; 0 with no experiment or
+        /// an unreadable value.</summary>
+        private static double PartScienceGenerated(ConfigNode part)
+        {
+            ConfigNode experiment = part.GetNode(ExperimentNodeName);
+            return experiment != null
+                && double.TryParse(experiment.GetValue(TotalScienceGeneratedKey), NumberStyles.Float, ic, out double v)
+                && !double.IsNaN(v) && !double.IsInfinity(v)
+                ? v : 0;
         }
 
         /// <summary>

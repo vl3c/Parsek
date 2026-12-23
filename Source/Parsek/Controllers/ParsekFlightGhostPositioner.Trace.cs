@@ -357,6 +357,7 @@ namespace Parsek
         {
             expected = Quaternion.identity;
             rotRef = "unresolved";
+            traj = Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(traj, playbackUT);
             double shiftSeconds = state != null ? state.bodyFixedShiftSeconds : 0.0;
             LoopTurnBack turnBack = GhostPlaybackLogic.StateLoopTurnBack(state);
             List<TrackSection> sections = traj.TrackSections;

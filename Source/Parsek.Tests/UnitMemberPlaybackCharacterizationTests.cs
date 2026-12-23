@@ -63,7 +63,7 @@ namespace Parsek.Tests
             ParsekLog.SuppressLogging = true;
         }
 
-        private sealed class InertPositioner : IGhostPositioner
+        internal sealed class InertPositioner : IGhostPositioner
         {
             private readonly List<string> sink;
             internal InertPositioner(List<string> sink) { this.sink = sink; }
@@ -636,19 +636,19 @@ namespace Parsek.Tests
             GhostPlaybackLogic.LoopUnit hold = LaunchHoldUnit();
 
             var live = GhostPlaybackEngine.DecideUnitMemberBoundarySecondary(
-                hold, Ctx(2150, 1f), 0, 500, descentMember: false, out double loopUT, out long cycle);
+                hold, 2150, 0, 500, descentMember: false, out double loopUT, out long cycle);
             Assert.Equal(GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.Render, live);
             Assert.Equal(50.0, loopUT, 6);
             Assert.Equal(2, cycle);
 
             var descent = GhostPlaybackEngine.DecideUnitMemberBoundarySecondary(
-                hold, Ctx(2150, 1f), 0, 500, descentMember: true, out loopUT, out cycle);
+                hold, 2150, 0, 500, descentMember: true, out loopUT, out cycle);
             Assert.Equal(GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.NoSecondary, descent);
             Assert.Equal(0.0, loopUT);
             Assert.Equal(0, cycle);
 
             var notEngaged = GhostPlaybackEngine.DecideUnitMemberBoundarySecondary(
-                SpanUnit(), Ctx(1320, 1f), 1000, 1050, descentMember: false, out loopUT, out cycle);
+                SpanUnit(), 1320, 1000, 1050, descentMember: false, out loopUT, out cycle);
             Assert.Equal(GhostPlaybackLogic.BoundaryOverlapSecondaryDecision.NoSecondary, notEngaged);
             Assert.Equal(1000.0, loopUT);
             Assert.Equal(0, cycle);

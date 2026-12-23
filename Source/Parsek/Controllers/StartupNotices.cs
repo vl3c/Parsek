@@ -36,7 +36,7 @@ namespace Parsek
         private static readonly (string[] prefixes, string feature)[] FeatureRules =
         {
             (new[] { "SwitchIntent", "MapFocusObject", "KscVesselMarkerFly", "AlarmJump", "AlarmAppSwitchTo", "ConsoleSwitch" }, "vessel switch recording"),
-            (new[] { "Ghost", "FlightStateGhostBudget", "SunLateUpdateGuard", "ClaimedVesselDisposal", "ClaimedVesselLaunchSite", "CheatRendezvousTarget", "CheatCometKill" }, "ghost vessels"),
+            (new[] { "Ghost", "MapNodeRefreshHide", "FlightStateGhostBudget", "SunLateUpdateGuard", "ClaimedVesselDisposal", "ClaimedVesselLaunchSite", "CheatRendezvousTarget", "CheatCometKill" }, "ghost vessels"),
             (new[] { "Tech", "RnD", "RDTech", "PartListTooltip" }, "tech tree reservations"),
             (new[] { "Facility" }, "facility upgrade reservations"),
             (new[] { "MilestoneConversionCause", "ContractCompleteConversionCause", "ContractFailConversionCause",
@@ -54,6 +54,7 @@ namespace Parsek
             (new[] { "FlightResultsDialogLog" }, "diagnostic logging"),
             (new[] { "VesselRenameAccept", "PartVesselNamingAccept", "VesselRenameDialog" }, "vessel names"),
             (new[] { "ResourceScan" }, "resource scan recording"),
+            (new[] { "ResearchBodies" }, "ResearchBodies planet discoveries"),
             (new[] { "CanAffordLaunchTest", "EditorLaunchButton", "VesselSpawnDialogLaunch", "LaunchSiteFlyout" }, "launch cost reservations"),
             (new[] { "AllowNegativeCurrencyLock" }, "career settings lock"),
             (new[] { "AutomationFocusLock", "EvaMoveInput" }, "automated testing"),

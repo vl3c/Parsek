@@ -63,6 +63,7 @@ namespace Parsek.Analyzer.Rules
                 ["SpaceCenter/MissionControl"] = 2,
                 ["SpaceCenter/AdministrationFacility"] = 2,
                 ["SpaceCenter/ResearchAndDevelopment"] = 2,
+                ["SpaceCenter/Observatory"] = StockFacilityLevels.LevelCountOf("SpaceCenter/Observatory") - 1,
             };
 
         public IEnumerable<Finding> Evaluate(AnalyzerModel model)

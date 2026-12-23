@@ -9,13 +9,10 @@ tier = "operator"
 # ghosts, compared as a distribution over 16 samples per view. Base skin only (owner ruling
 # R2).
 #
-# MOSTLY REFERENCE (design E.6, owner ruling 2026-11-21: no Waterfall on ghosts). Every
-# Waterfall-patched engine and RCS part draws Waterfall meshes on the real side and the
-# recovered particles on the ghost, so its case is captured, measured and shown with its
-# would-be verdict, but reads `reference`: never `fail`, never gated, counted apart. Parts
-# with no Waterfall module (the solid boosters, six ReStock mini RCS blocks,
-# `smallRadialEngine`), the heat cases and the plate pictures stay judged. The same parts
-# without Waterfall are judged by PP-9 on modded-restock.
+# WATERFALL PLUMES (todo GHOST-WATERFALL-PLUMES, 2026-12-23). Every Waterfall-patched engine
+# and RCS part draws Waterfall meshes on the real side and, since then, on the ghost, so its
+# case is judged like any other. Before, the ghost drew recovered particles and those cases
+# read `reference`. The same parts without Waterfall are judged by PP-9 on modded-restock.
 #
 # WHAT THE LANE FLIES. PP-7's host and setup on `eva2-lko-crewed` (auto-record off, verbose
 # logging, WarpToUT 1900), `op=reset`, FIVE time-boxed `op=run fx=all` steps and quit.
@@ -33,7 +30,7 @@ tier = "operator"
 # finding to file, never a suppression (design 10).
 #
 # READING THE RESULT. As PP-7, from `harness/results/<runId>_partparity/pp8/`; the viewer's
-# Reference filter separates the judged cases.
+# Reference filter separates the reference cases of older sweeps.
 #
 # FAST-LANE CHECKLIST (harness/README.md). As PP-7: (1) considered, not applied (PP-4's steps
 # are its own measurement, E.8); (2) one explicit-UT rails warp; (3) the time box is the
@@ -46,7 +43,7 @@ tier = "operator"
 # PASS attempt 1 (1350 s wall, 453.7 s + 443.4 s + 355.8 s + 1.2 s of sweep, 165 cases,
 # controls ok, press ok, complete, recompute 25 / 0 mismatches; report-only verdicts 27 pass /
 # 21 warn / 20 fail / 2 error / 95 reference). Three steps did the work, two are margin.
-description = "LIVE-PROVEN 2026-11-23 (part ghost parity P8 F6, `2026-11-23_1232`): every working modded-compat part's (ReStock, ReStock+, Waterfall, B9PartSwitch) visual effects (engine plumes and smoke, RCS puffs, throttle and heat glow, lamp light on a plate) beside its Parsek ghosts (event route, start route) on a held test stand in LKO over five PartParitySweep fx=all steps, judged by the partParity verifier row (controls, press, recompute and completeness gates; part verdicts report-only). A part whose plume is Waterfall's reads reference, never judged."
+description = "LIVE-PROVEN 2026-11-23 (part ghost parity P8 F6, `2026-11-23_1232`): every working modded-compat part's (ReStock, ReStock+, Waterfall, B9PartSwitch) visual effects (engine plumes and smoke, RCS puffs, throttle and heat glow, lamp light on a plate) beside its Parsek ghosts (event route, start route) on a held test stand in LKO over five PartParitySweep fx=all steps, judged by the partParity verifier row (controls, press, recompute and completeness gates; part verdicts report-only)."
 instanceProfile = "modded-compat"
 tags = ["part-parity", "ghost-visual", "modded-compat", "flown", "PP-8"]
 

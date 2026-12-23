@@ -479,13 +479,26 @@ namespace Parsek.Reaim
         internal static bool HasGroundEndingPredictedTailAfter(Recording tm, double arrivalUT)
         {
             List<OrbitSegment> segs = tm?.OrbitSegments;
-            if (segs == null || segs.Count == 0)
+            string tailBody = GroundTailBody(tm?.TerminalStateValue, segs);
+            if (tailBody == null)
                 return false;
-            TerminalState? terminal = tm.TerminalStateValue;
+            for (int s = 0; s < segs.Count; s++)
+                if (segs[s].endUT > arrivalUT && IsGroundTailSegment(segs[s], tailBody))
+                    return true;
+            return false;
+        }
+
+        /// <summary>The body whose ground a predicted path of these segments ends on, or null: the
+        /// recording ended Destroyed, Landed or Splashed and its final orbit segment is a predicted
+        /// one. Pure.</summary>
+        internal static string GroundTailBody(TerminalState? terminal, IReadOnlyList<OrbitSegment> segs)
+        {
+            if (segs == null || segs.Count == 0)
+                return null;
             if (terminal != TerminalState.Destroyed
                 && terminal != TerminalState.Landed
                 && terminal != TerminalState.Splashed)
-                return false;
+                return null;
             int finalIdx = 0;
             for (int s = 1; s < segs.Count; s++)
             {
@@ -493,17 +506,13 @@ namespace Parsek.Reaim
                     finalIdx = s;
             }
             OrbitSegment final = segs[finalIdx];
-            if (!final.isPredicted)
-                return false;
-            for (int s = 0; s < segs.Count; s++)
-            {
-                OrbitSegment seg = segs[s];
-                if (seg.isPredicted && seg.endUT > arrivalUT
-                    && string.Equals(seg.bodyName, final.bodyName, StringComparison.Ordinal))
-                    return true;
-            }
-            return false;
+            return final.isPredicted ? final.bodyName : null;
         }
+
+        /// <summary>True for a segment of the predicted path that ends on
+        /// <paramref name="groundTailBody"/> (<see cref="GroundTailBody"/>). Pure.</summary>
+        internal static bool IsGroundTailSegment(OrbitSegment seg, string groundTailBody)
+            => seg.isPredicted && string.Equals(seg.bodyName, groundTailBody, StringComparison.Ordinal);
 
         /// <summary>The members other than <paramref name="tm"/> that continue its vessel line past
         /// the arrival: the same vessel line as later-piece identification reads it

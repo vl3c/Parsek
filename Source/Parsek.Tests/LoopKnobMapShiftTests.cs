@@ -415,10 +415,11 @@ namespace Parsek.Tests
             Assert.Contains("ResolveBodyFixedShiftSeconds(body)",
                 EntryBody(Positioner("OrbitTailContinuity"), "Vector3d TurnContinuityAnchorBack("));
             string world = Positioner("WorldPosition");
-            Assert.Contains("worldPos, state != null ? state.bodyFixedShiftSeconds : 0.0);", world);
-            Assert.Contains("worldPos, state.bodyFixedShiftSeconds);", world);
-            Assert.DoesNotContain("worldPos, 0.0);", world);
-            Assert.Contains("turnBack.KnobShiftSeconds = state.bodyFixedShiftSeconds;", world);
+            // Four sample reads: checkpoint frames, Absolute, flat points, a landing-turned window's.
+            Assert.Equal(4, world.Split(new[] { "worldPos, knobShift);" }, StringSplitOptions.None).Length - 1);
+            Assert.Contains("turnBack.KnobShiftSeconds = knobShift;", world);
+            Assert.Equal(2, world.Split(new[] { "double knobShift = GhostPlaybackLogic.ResolveReadKnobShiftSeconds(" },
+                StringSplitOptions.None).Length - 1);
             Assert.Contains("turnBack.AnchoredBodyFixedShiftFor(anchorRecordingId, bodyName)", world);
         }
 
