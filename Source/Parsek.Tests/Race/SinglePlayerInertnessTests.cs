@@ -263,6 +263,10 @@ namespace Parsek.Tests.Race
                         RaceJoinPlanTests.Plan(RaceJoinPlanTests.Request(), RaceJoinPlanTests.Shared()).Action),
                 }
             },
+            { "RaceSuitPickerSetupPatch.Postfix", new Entry { Invoke = v => WithoutAMark(v, () => RaceSuitPickerSetupPatch.Postfix(null, null)) } },
+            { "RaceSuitPickerInitPatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceSuitPickerInitPatch.Prefix(null))) } },
+            { "RaceSuitPickerChoicePatch.Prefix", new Entry { Invoke = v => WithoutAMark(v, () => Assert.True(RaceSuitPickerChoicePatch.Prefix("another suit", null))) } },
+            { "RaceSuitPickerLabelPatch.Postfix", new Entry { Invoke = v => WithoutAMark(v, () => RaceSuitPickerLabelPatch.Postfix(null)) } },
             {
                 "RaceSitesWorld.TintNewBuilding", new Entry
                 {
@@ -293,6 +297,13 @@ namespace Parsek.Tests.Race
         private static object RunPatch(Type patch, string method, params object[] arguments)
         {
             return patch.GetMethod(method, BindingFlags.Static | BindingFlags.NonPublic).Invoke(null, arguments);
+        }
+
+        /// <summary>A patch that reads the gate first never looks at the null window it is handed.</summary>
+        private static void WithoutAMark(Visit visit, Action patch)
+        {
+            if (visit.Mark == null)
+                patch();
         }
 
         private static void InvokeAll(Visit visit)

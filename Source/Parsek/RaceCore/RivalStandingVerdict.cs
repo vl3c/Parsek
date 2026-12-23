@@ -6,7 +6,10 @@ namespace Parsek
     {
         /// <summary>The rival's newest standing is in effect.</summary>
         Applied,
-        /// <summary>A newer one is still arriving or was refused; the one before it stays in effect.</summary>
+        /// <summary>
+        /// A newer one is still arriving, or something the rival shared was refused; the good one before
+        /// it, if any, stays in effect.
+        /// </summary>
         KeptPrevious,
         /// <summary>The rival plays a race format this build does not read.</summary>
         NewerFormat,

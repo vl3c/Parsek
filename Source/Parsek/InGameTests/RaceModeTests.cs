@@ -398,7 +398,7 @@ namespace Parsek.InGameTests
             return RaceTestContext.RequireRace();
         }
 
-        private static ConfigNode BuildProbeNode()
+        internal static ConfigNode BuildProbeNode()
         {
             var node = new ConfigNode("SCENARIO");
             node.AddValue("name", RaceFormat.ScenarioModuleName);

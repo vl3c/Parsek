@@ -221,7 +221,7 @@ namespace Parsek.Tests
             List<RivalFlightHeader> headers;
             string reason;
             Assert.True(Read(Bytes(FileOf(Rec("a"), Rec("b"), Rec("c"))), standing, out headers, out reason));
-            Assert.Equal(new[] { "Duna One", "Ship b", new string('x', RivalFlightLoader.MaxVesselNameLength) },
+            Assert.Equal(new[] { "Duna One", "Ship b", new string('x', RaceText.MaxVesselNameLength) },
                 headers.Select(h => h.VesselName));
         }
 

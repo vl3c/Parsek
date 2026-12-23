@@ -17,13 +17,13 @@ tier = "operator"
 # this file and matches them against the lines the gate's host writes; a reworded line reds
 # there, not on a flight.
 #
-# WHAT JOINS IT. It hosts the single-player halves of three race categories, each in its
+# WHAT JOINS IT. It hosts the single-player halves of two race categories, each in its
 # scene. None exists yet, so no RunTests step does: each joins in the pull request of its
 # category's first test, `batchVacuityOptOut = true` with its reason (the cells that need a
 # race save skip here), and re-pins this lane's tally with its race host's:
 #   RaceFacts                 FLIGHT        after the LoadGame block (race host RACE-10)
-#   RaceLooks                 SPACECENTER   after ExitToSpaceCenter  (race host RACE-9)
 #   RaceFactsTrackingStation  TRACKSTATION  after GoToTrackingStation (race host RACE-11)
+# RaceLooks (RACE-9) is not hosted: its cells write [RaceLooks] lines, which this lane refuses.
 # RaceFacts starts its own recording, so the recordings pin moves with that step.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no single-player lane may carry the
