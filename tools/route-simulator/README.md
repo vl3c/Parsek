@@ -22,12 +22,14 @@ Edit `src/`, then run `python tools/route-simulator/build.py` and commit `index.
 | File | What it holds |
 |---|---|
 | `src/model.js` | The bodies, the trips and the 2% circling rule for one pair of places |
+| `src/ground.js` | From the ground to a station of any shape and tilt round the same body |
 | `src/route.js` | Whole routes: the recorded flight, the planned rules, today's rules |
 | `src/routes-view.js` | The "Whole routes" view |
 | `src/stations-view.js` | The "Two stations in detail" view |
 | `src/pairs.json` | The table of all pairs of bodies, written by `node check/pairs.js` |
 | `check/flown-lanes.js` | Today's rules against launch and dock times read from KSP.log of green lanes |
+| `check/ground.js` | Ground launches: where the station really is at every dock |
 | `check/random-routes.js` | `node check/random-routes.js 300`: random routes, every place checked at every launch and dock |
 
-Simplified: round orbits in one plane, the cheapest trip between two places, a landing always starts from a low orbit.
+Simplified: round orbits in one plane (the "Two stations in detail" view also has stretched and tilted ones), the cheapest trip between two places, a landing always starts from a low orbit.
 The font is Overpass (SIL Open Font License 1.1).

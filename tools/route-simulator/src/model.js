@@ -472,8 +472,8 @@ function posB(c, s) {
 }
 // ---- one entry point
 const make = (b1, h1, b2, h2) => (b1 == b2 ? same(b1, [h1, h1], [h2, h2]) : cross(b1, h1, b2, h2));
-const gen = (c, d, p) => (c.kind == "same" ? sameGen(c, d, p) : crossGen(c, d, p)),
-  exact = (c, d, p) => (c.kind == "same" ? sameExact(c, d, p) : crossExact(c, d, p)),
+const gen = (c, d, p) => (c.kind == "same" ? sameGen : c.kind == "pad" ? padGen : crossGen)(c, d, p),
+  exact = (c, d, p) => (c.kind == "cross" ? crossExact : sameExact)(c, d, p),
   now = sameNow;
 function chain(f, N, end) {
   let d = 0,
@@ -491,3 +491,26 @@ function mean(c, f, N = 8) {
   const R = chain((d) => f(c, d, c.kind == "same" ? c.tau + 0.37 * c.TB : 0.37 * c.TB), N);
   return R.length < 2 ? Infinity : (R[R.length - 1].dock - R[0].dock) / (R.length - 1);
 }
+// ---- the ground: seconds per turn of each body
+const TROT = {
+  Sun: 432000,
+  Moho: 1210000,
+  Eve: 80500,
+  Gilly: 28255,
+  Kerbin: 21549.425,
+  Mun: 138984.4,
+  Minmus: 40400,
+  Duna: 65517.859,
+  Ike: 65517.862,
+  Dres: 34800,
+  Jool: 36000,
+  Laythe: 52980.88,
+  Vall: 105962.09,
+  Tylo: 211926.36,
+  Bop: 544507.43,
+  Pol: 901902.62,
+  Eeloo: 19460,
+};
+const locked = (b) => !!O[b].par && Math.abs(TROT[b] / O[b].T - 1) < 2e-3,
+  rot = (b) => (locked(b) ? O[b].T : TROT[b]),
+  hasGround = (b) => b != "Sun" && b != "Jool";
