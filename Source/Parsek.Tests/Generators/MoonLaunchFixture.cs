@@ -42,7 +42,8 @@ namespace Parsek.Tests.Generators
             internal Arrival ArriveBy = Arrival.Orbit;
             internal double SearchFromUT = 5.0e6;
             /// <summary>Aerocapture: how often the ship flies through the air before it stays out of it. 0 with
-            /// <see cref="ParkFirstRevs"/> and <see cref="LandInTheEnd"/>: it lands from its parking orbit.</summary>
+            /// <see cref="ParkFirstRevs"/>: it lands from its parking orbit (<see cref="LandInTheEnd"/>), or raises
+            /// that orbit's periapsis at an apoapsis and stays in orbit.</summary>
             internal int AirPasses = 1;
             /// <summary>Aerocapture: above zero, the ship brakes into orbit with its engine first (periapsis
             /// 80 km at Duna, 10 km at a body with no air), goes round this many times, and lowers its periapsis into the air at an
@@ -56,6 +57,8 @@ namespace Parsek.Tests.Generators
             /// <summary>A capture burn low over a body with no air: the engine still runs when the ship is in
             /// orbit, so the second half of the burn is not Approach.</summary>
             internal bool BurnsOnInOrbit;
+            /// <summary>The trip's flight time as a fraction of the Hohmann time; NaN: the cheapest.</summary>
+            internal double FlightTimeOfHohmann = double.NaN;
             /// <summary>Stock's rotation angle of the target at UT 0, which puts the air samples over the
             /// ground they were flown over.</summary>
             internal double TargetGroundAtZeroDeg = 90.0;
@@ -249,7 +252,8 @@ namespace Parsek.Tests.Generators
             double best = double.NaN, bestCost = double.MaxValue, hohmann = HohmannTof("Kerbin", opt.Target);
             double syn = Synodic("Kerbin", opt.Target);
             tof = hohmann;
-            for (double f = 0.70; f <= 1.31; f += 0.05)
+            bool fixedTime = !double.IsNaN(opt.FlightTimeOfHohmann);
+            for (double f = fixedTime ? opt.FlightTimeOfHohmann : 0.70; f <= 1.31; f += fixedTime ? 1.0 : 0.05)
                 for (double t = opt.SearchFromUT; t < opt.SearchFromUT + syn; t += syn / 360.0)
                 {
                     if (!Transfer("Kerbin", opt.Target, t, f * hohmann, out Vector3d a, out Vector3d b)) continue;
@@ -449,9 +453,19 @@ namespace Parsek.Tests.Generators
             double lower = periUT + (Math.Floor(c.Opt.ParkFirstRevs) + 0.5) * 2.0 * Math.PI * Math.Sqrt(a * a * a / mu);
             c.TargetArcs.Add(new Arc { Orbit = park, FromUT = periUT });
             c.Segments.Add(Seg(park, target, periUT, lower));
-            if (c.Opt.AirPasses == 0)
+            if (c.Opt.AirPasses == 0 && c.Opt.LandInTheEnd)
             {
                 AddLanding(c, park, lower, topR, mu);
+                return;
+            }
+            if (c.Opt.AirPasses == 0)
+            {
+                park.GetStateAtUT(lower, out Vector3d top, out Vector3d along);
+                double r0 = Len(top), aHigh = 0.5 * (r0 + topR + 50000.0);
+                var high0 = Conic(top, Unit(along) * Math.Sqrt(mu * (2.0 / r0 - 1.0 / aHigh)), mu, lower);
+                c.EndUT = lower + 0.4 * 2.0 * Math.PI * Math.Sqrt(aHigh * aHigh * aHigh / mu);
+                c.TargetArcs.Add(new Arc { Orbit = high0, FromUT = lower });
+                c.Segments.Add(Seg(high0, target, lower, c.EndUT));
                 return;
             }
             park.GetStateAtUT(lower, out Vector3d high, out Vector3d slow);
@@ -566,9 +580,21 @@ namespace Parsek.Tests.Generators
         /// an entry body-fixed).</summary>
         internal static Recording BuildRecording(Chain c, string id)
         {
+            RecordingBuilder b = Record(c, id, "Moon Launch " + c.Opt.Moon + " " + c.Opt.Target);
+            b.AddPoint(c.LaunchUT, 0.0, 0.0, 10.0, c.StartBody);
+            b.AddPoint(c.EndUT, 0.0, 0.0, 100.0, c.Opt.Target);
+            var rec = new Recording();
+            RecordingTreeRecordCodec.LoadRecordingFrom(b.BuildV3Metadata(), rec);
+            TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(b.BuildTrajectoryNode(), rec);
+            return rec;
+        }
+
+        /// <summary>The chain's sections, orbits and ending on a builder, without its two end points.</summary>
+        internal static RecordingBuilder Record(Chain c, string id, string vesselName)
+        {
             string moon = c.Opt.Moon, target = c.Opt.Target;
             bool airless = !(SplitRuleV4.BodyOf(target).AtmosphereDepth > 0.0);
-            var b = new RecordingBuilder("Moon Launch " + moon + " " + target)
+            var b = new RecordingBuilder(vesselName)
                 .WithRecordingId(id)
                 .WithSegmentBodyName(c.StartBody)
                 .WithTerminalState((int)(c.Opt.ArriveBy == Arrival.DirectEntry || c.Opt.LandInTheEnd
@@ -629,12 +655,7 @@ namespace Parsek.Tests.Generators
             }
             if (!double.IsNaN(c.GroundPartAtUT))
                 Fixed(b, SegmentEnvironment.SurfaceStationary, moon, c.GroundPartAtUT, c.GroundPartAtUT + 60.0, 10.0);
-            b.AddPoint(c.LaunchUT, 0.0, 0.0, 10.0, c.StartBody);
-            b.AddPoint(c.EndUT, 0.0, 0.0, 100.0, target);
-            var rec = new Recording();
-            RecordingTreeRecordCodec.LoadRecordingFrom(b.BuildV3Metadata(), rec);
-            TrajectoryTextSidecarCodec.DeserializeTrajectoryFrom(b.BuildTrajectoryNode(), rec);
-            return rec;
+            return b;
         }
 
         private static bool BurnBetween(Chain c, int i)

@@ -386,6 +386,15 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # RP. Consumer:
                                         # SLE-1-standalone-loop-shows-every-pass.
                                         "standalone-loop-ends",
+                                        # low-capture-orbit: ONE committed recording,
+                                        # low Kerbin orbit to Dres, a capture burn
+                                        # 10 km over the ground, 6.5 turns, then a
+                                        # wider orbit; computed from the stock
+                                        # bodies. `--filter InjectLowCaptureOrbit`;
+                                        # the injector refuses a target save past
+                                        # the flight's start. No RP. Consumer:
+                                        # LCO-1-dres-low-capture-orbit-loop.
+                                        "low-capture-orbit",
                                         # rewind-readback: a crewless two-slot
                                         # rewindable tree (both slots
                                         # Destroyed, slot 1 an open Unfinished

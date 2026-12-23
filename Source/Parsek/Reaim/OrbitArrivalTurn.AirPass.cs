@@ -9,7 +9,9 @@ namespace Parsek.Reaim
     /// pass is recorded over the ground, like a descent, so the landing turn takes it: the clock waits the
     /// turn at the SOI edge, the pass replays over its recorded ground, and every orbit before, between and
     /// after the passes turns by the same angle and meets it. The orbit turn cannot: it waits for nothing, so
-    /// the pass would go over other ground than the rotation hold lines up. Stored data only, pure.
+    /// the pass would go over other ground than the rotation hold lines up. The same for a flight that brakes low
+    /// over a body with no air and stays in orbit (todo REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP): the burn is stored
+    /// as Approach, over the ground, until the ship is in orbit. Stored data only, pure.
     /// </summary>
     internal static partial class OrbitArrivalTurn
     {
@@ -27,10 +29,12 @@ namespace Parsek.Reaim
         /// </summary>
         internal static bool TryFindAirPassBackToSpace(Recording tm, IReadOnlyList<Recording> pieces,
             string target, double arrivalUT, out double firstTouchUT)
-            => TryFindAirPassBackToSpace(tm, pieces, target, arrivalUT, out firstTouchUT, out _);
+            => TryFindAirPassBackToSpace(tm, pieces, target, arrivalUT, false, out firstTouchUT, out _);
 
+        // lowPassToo: a low pass over a body with no air (Approach, a landing's own fall there too) counts as one
+        // through the air.
         private static bool TryFindAirPassBackToSpace(Recording tm, IReadOnlyList<Recording> pieces,
-            string target, double arrivalUT, out double firstTouchUT, out bool touchesGround)
+            string target, double arrivalUT, bool lowPassToo, out double firstTouchUT, out bool touchesGround)
         {
             double touch = double.PositiveInfinity, ground = double.PositiveInfinity;
             int count = 1 + (pieces?.Count ?? 0);
@@ -42,7 +46,8 @@ namespace Parsek.Reaim
                     TrackSection sec = sections[t];
                     if (sec.endUT <= arrivalUT || !IsRecordedOver(sec, target))
                         continue;
-                    if (sec.environment == SegmentEnvironment.Atmospheric)
+                    if (sec.environment == SegmentEnvironment.Atmospheric
+                        || (lowPassToo && sec.environment == SegmentEnvironment.Approach))
                         touch = Math.Min(touch, sec.startUT);
                     else if (sec.environment == SegmentEnvironment.SurfaceMobile
                         || sec.environment == SegmentEnvironment.SurfaceStationary)
@@ -93,7 +98,8 @@ namespace Parsek.Reaim
         }
 
         /// <summary>
-        /// True when the line is an arrival that ends in orbit of <paramref name="target"/> after an air pass
+        /// True when the line is an arrival that ends in orbit of <paramref name="target"/> after an air pass, or a
+        /// low pass over a target with no air
         /// (<see cref="TryFindAirPassBackToSpace(Recording, IReadOnlyList{Recording}, string, double, out double)"/>)
         /// and never stood on its ground: the landing turn takes it. A line that ends sub-orbital counts, which
         /// is how stock names an orbit that still dips into the air. A flight that landed and lifted off again
@@ -102,7 +108,7 @@ namespace Parsek.Reaim
         internal static bool LineEndsInOrbitAfterAirPass(Recording tm, IReadOnlyList<Recording> pieces,
             string target, double arrivalUT, out double firstTouchUT)
         {
-            if (!TryFindAirPassBackToSpace(tm, pieces, target, arrivalUT, out firstTouchUT, out bool touchesGround)
+            if (!TryFindAirPassBackToSpace(tm, pieces, target, arrivalUT, true, out firstTouchUT, out bool touchesGround)
                 || touchesGround)
                 return false;
             Recording last = LastOfLine(tm, pieces);

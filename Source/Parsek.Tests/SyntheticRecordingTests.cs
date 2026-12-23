@@ -7781,6 +7781,81 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// Injects ONLY <see cref="LowCaptureOrbitFixture"/> (the <c>low-capture-orbit</c> preset behind
+        /// <c>LCO-1-dres-low-capture-orbit-loop</c>): one committed recording of a flight to Dres at the UTs
+        /// it was computed for, so a target save whose clock is past the flight's start is refused.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("low-capture-orbit-fixture")]
+        public void InjectLowCaptureOrbit()
+        {
+            string saveName = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_SAVE_NAME")
+                ?? "low-capture-orbit-fixture";
+            string targetSave = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_TARGET_SAVE")
+                ?? "1.sfs";
+            string kspRoot = ResolveKspRoot();
+            string cleanEnv = System.Environment.GetEnvironmentVariable("PARSEK_INJECT_CLEAN_START");
+            bool cleanStart = cleanEnv == null || IsTruthy(cleanEnv);
+
+            string saveDir = Path.Combine(kspRoot, "saves", saveName);
+            string[] targets = { "persistent.sfs", targetSave };
+
+            string targetPath = Path.Combine(saveDir, targetSave);
+            Assert.True(File.Exists(targetPath),
+                "target save vanished after discovery: " + targetPath);
+
+            double saveUT = ReadUTFromSave(targetPath);
+            Assert.True(saveUT < LowCaptureOrbitFixture.BuildChain().LaunchUT,
+                "low-capture-orbit flies after the host's clock; target save UT is "
+                + saveUT.ToString("R", CultureInfo.InvariantCulture));
+
+            var purgeWriter = new ScenarioWriter();
+            if (!purgeWriter.TryPurgeRecordingSidecarsForInject(
+                    cleanStart ? saveDir : null,
+                    Path.Combine(kspRoot, "KSP.log"),
+                    out string refusalMessage))
+                throw new Xunit.Sdk.SkipException(refusalMessage);
+
+            if (cleanStart)
+            {
+                foreach (string file in targets)
+                {
+                    string sp = Path.Combine(saveDir, file);
+                    if (File.Exists(sp))
+                        CleanSaveStart(sp);
+                }
+            }
+
+            var writer = new ScenarioWriter().WithV3Format();
+            LowCaptureOrbitFixture.PopulateWriter(writer);
+
+            foreach (string file in targets)
+            {
+                string savePath = Path.Combine(saveDir, file);
+                if (!File.Exists(savePath))
+                    continue;
+
+                string tempPath = savePath + ".tmp";
+                try
+                {
+                    writer.InjectIntoSaveFile(savePath, tempPath);
+
+                    string content = File.ReadAllText(tempPath);
+                    Assert.Contains("name = ParsekScenario", content);
+                    Assert.Contains("vesselName = " + LowCaptureOrbitFixture.VesselName, content);
+                    Assert.Contains(LowCaptureOrbitFixture.RecordingId, content);
+
+                    File.Copy(tempPath, savePath, overwrite: true);
+                }
+                finally
+                {
+                    if (File.Exists(tempPath))
+                        File.Delete(tempPath);
+                }
+            }
+        }
+
+        /// <summary>
         /// Injects the REWIND-READBACK fixture (<see cref="RewindReadbackFixture"/>, the
         /// <c>rewind-readback</c> preset behind <c>RB-1-rewind-readback-divergence</c> and
         /// <c>RB-3-refly-hold-redrawn-after-reload</c>): a crewless two-slot rewindable tree
