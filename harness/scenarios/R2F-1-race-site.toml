@@ -23,6 +23,8 @@ steps = [
   { cmd = "CaptureScreenshot", args = { label = "site1-ksc" }, expect = "OK" },
   { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
   { cmd = "GoToTrackingStation", expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "RaceSitesTrackingStation" }, expect = "OK", budget = 120 },
+  { cmd = "CaptureScreenshot", args = { label = "site1-tracking" }, expect = "OK" },
   { cmd = "LeaveTrackingStation", expect = "OK", budget = 120 },
   { cmd = "RunTests", args = { category = "RaceSites" }, expect = "OK", budget = 240 },
   { cmd = "WarpToUT", args = { ut = "11200", maxRate = "1000" }, expect = "OK", budget = 120 },
@@ -36,7 +38,7 @@ steps = [
   { cmd = "SaveGame", expect = "OK", budget = 120 },
   { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   { cmd = "CaptureScreenshot", args = { label = "site1-pad-loaded" }, expect = "OK" },
-  { cmd = "RunTests", args = { category = "RaceSitesFlight" }, expect = "OK", budget = 420 },
+  { cmd = "RunTests", args = { category = "RaceSitesFlight" }, expect = "OK", budget = 600 },
   { cmd = "CaptureScreenshot", args = { label = "site1-on-a-copy" }, expect = "OK" },
   { cmd = "ExitToSpaceCenter", expect = "OK", budget = 120 },
   { cmd = "RunTests", args = { category = "RaceSites" }, expect = "OK", budget = 240 },
@@ -86,7 +88,8 @@ count = { min = 0, max = 1 }
 required = [
   "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 ",
   "\\[RaceSites\\] Space Center camera lowered: ",
-  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RaceSitesFlight scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=RaceSitesTrackingStation scene=TRACKSTATION",
+  "BATCH_COMPLETE v1 total=5 passed=5 failed=0 skipped=0 category=RaceSitesFlight scene=FLIGHT",
   "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=RaceSites scene=SPACECENTER",
   "MISSIONMARK label=single-player [\\s\\S]*?\\[RaceSites\\] Sites restored to stock: scene=MAINMENU ",
   "MISSIONMARK label=single-player [\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=RaceSitesStock scene=SPACECENTER",
@@ -103,7 +106,7 @@ forbidden = [
 ]
 
 [runtime]
-budgetSeconds = 2400
+budgetSeconds = 3000
 
 [retry]
 policy = "none"
