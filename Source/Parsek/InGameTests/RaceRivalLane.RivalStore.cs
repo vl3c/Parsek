@@ -127,11 +127,11 @@ namespace Parsek.InGameTests
                 ParsekFlightRivalLane.Drive(ref lane, host, race, -1e9, null);
                 InGameAssert.IsFalse(lane.IsStopped, "The lane must be built");
                 int slot = 0;
-                while (slot < lane.Flights.Count && !lane.Flights[slot].Playable)
+                while (slot < lane.Flights.Count && (!lane.Flights[slot].Playable || lane.Flights[slot].Header.IsDebris))
                     slot++;
                 if (slot == lane.Flights.Count)
                 {
-                    InGameAssert.Skip("Needs a shared flight that this install can play");
+                    InGameAssert.Skip("Needs a shared flight, not debris, that this install can play");
                     yield break;
                 }
                 RivalFlight flight = lane.Flights[slot];
@@ -204,9 +204,11 @@ namespace Parsek.InGameTests
                     int most = 0;
                     for (int frame = 0; frame < 24; frame++)
                     {
-                        // Once around, for the ghost may stand anywhere.
+                        // Once around, tilted at the ghost's height over the horizon: it may stand anywhere.
                         camera.camHdg = heading + frame * (UnityEngine.Mathf.PI / 12f);
-                        camera.camPitch = 0f;
+                        UnityEngine.Vector3 toGhost = state.ghost == null ? UnityEngine.Vector3.zero
+                            : state.ghost.transform.position - FlightGlobals.ActiveVessel.transform.position;
+                        camera.camPitch = -UnityEngine.Mathf.Asin(UnityEngine.Vector3.Dot(toGhost.normalized, FlightGlobals.upAxis));
                         ParsekFlightRivalLane.Drive(ref lane, host, race, ut, null);
                         yield return new UnityEngine.WaitForEndOfFrame();
                         most = Math.Max(most, lane.LabelsShown);
