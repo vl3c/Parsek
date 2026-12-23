@@ -787,7 +787,7 @@ select:focus-visible {
             <div class="seg" id="rmo"></div>
           </fieldset>
           <fieldset>
-            <legend>Orbits at the start and the end</legend>
+            <legend>Orbits in the recorded flight</legend>
             <div id="rsw"></div>
           </fieldset>
         </div>
@@ -836,7 +836,9 @@ select:focus-visible {
         <div class="two">
           <p>
             <span
-              ><b>Optimized.</b> How Parsek 1.0.6 is meant to time a route. Two stations round one body: the ship
+              ><b>Optimized.</b> How Parsek 1.0.6 is meant to time a route. It flies the mission that you flew: the launch, the docks,
+              the landing and every orbit on the way stay. Parsek turns the parts to fit, trims the waits and aims the paths between them.
+              Two stations round one body: the ship
               circles until the next stop is in place. It may use up to 2% extra fuel for it. A planet and its own
               moon: the whole path is turned round the planet to where the moon is now, so the ship leaves whenever both
               ends stand to each other as in the recorded flight. A trip with an end on the ground of the same body is
@@ -862,7 +864,7 @@ select:focus-visible {
               are the same when the check uses the real orbits of the stations.
               Not compared: a landing on Minmus, and a start from a station to another body. The laps you get for your own stations can still differ: this view draws
               every station orbit round, and in the game the ship can start to circle at other moments of your recorded flight too. <b>Looped missions</b> do not circle and are not turned with the ground: between two stations they wait until
-              Station B is back at its recorded place, and the ship can leave where Station A is not. They keep the path as it was flown; only supply routes get the optimized one.</span
+              Station B is back at its recorded place, and the ship can leave where Station A is not. Supply routes and loops both keep the mission as it was flown.</span
             >
           </p>
           <p>
@@ -3037,7 +3039,8 @@ function aimed(l, due, D, A, lim) {
   return null;
 }
 // To a moon of another planet by a low orbit round that planet: two trips in one. The first one no longer has to meet the
-// moon, and the ship circles the planet until the moon is in the right place.
+// moon, and the ship circles the planet until the moon is in the right place. The recorded flight had that orbit, so it costs
+// nothing extra.
 function byPlanet(l, due) {
   if (!l.v) {
     const { X, Y, c, i, ang } = l,
@@ -3064,7 +3067,7 @@ function byPlanet(l, due) {
     b = A && !(Y.g && locked(Y.b)) ? fit(Y.o.T, c.lb[0], c.lb[1], l.e0 - Y.dn - E) : { w: 0, n: 0, Tp: 0 };
   return [
     { ...r, l: u, due },
-    { L: a, G, E, dock: E + b.w + Y.dn, n: 0, Tp: p.T, nb: b.n, Tb: b.Tp, x: u.c.dv + c.dv - l.c.dv, at: p.at, ok: true, l: v, due: a },
+    { L: a, G, E, dock: E + b.w + Y.dn, n: 0, Tp: p.T, nb: b.n, Tb: b.Tp, x: 0, at: p.at, ok: true, l: v, due: a },
   ];
 }
 // one leg flown from `due` on
@@ -3645,9 +3648,9 @@ function today(R, l, i, text) {
 }
 // what a switch at the start or the end of the route changes on its trip
 const SWITCHED = {
-  dep: [" Departure orbit off: leaves straight from its start when that is in the right place.", " Departure orbit on: sets off at once and circles until it can leave."],
-  arr: [" Arrival orbit off: goes straight to its target, on a path aimed so that the target is in place.", " Arrival orbit on: circles its target first."],
-  via: " Goes by a low orbit round the planet and waits there for the moon.",
+  dep: [" Flown without a departure orbit: leaves straight from its start when that is in the right place.", " Flown with a departure orbit: sets off at once and circles until it can leave."],
+  arr: [" Flown without an arrival orbit: goes straight to its target, on a path aimed so that the target is in place.", " Flown with an arrival orbit: circles its target first."],
+  via: " Flown by a low orbit round the planet: circles there until the moon is in place.",
 };
 const switched = (l) =>
   ["dep", "arr"].map((k) => (on(l, k) != ends(l)[k][0] ? SWITCHED[k][+on(l, k)] : "")).join("") + (l.via ? SWITCHED.via : "");
@@ -4267,7 +4270,7 @@ function orbits() {
     b("arr", `Arrival orbit round ${the(z.Y.b)}`, on(z, "arr"), Z[1]) +
     (canVia(z) ? b("via", `Orbit round ${the(z.c.k2)} on the way`, !!z.via, true) : "");
   const say = [];
-  if (old) say.push("The switches change the optimized flights only.");
+  if (old) say.push("The switches say what the recorded flight did. Here they change the optimized flights only.");
   else {
     const no = [!A[1] && "departure", !Z[1] && "arrival"].filter(Boolean);
     if (no.length) say.push(`The ${no.join(" and the ")} orbit cannot be switched on this route.`);

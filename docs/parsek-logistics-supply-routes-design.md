@@ -1169,7 +1169,8 @@ Handles cross-system routes: Mun→Laythe walks up to Kerbin/Jool orbiting Sun, 
 ### 8.2a How timing rules are decided (owner, 2026-12-23)
 
 - The supply route simulator (https://vl3c.github.io/Parsek/, `tools/route-simulator/`) shows what the game does today and what is planned. A rule is decided there first, kept in `docs/dev/route-and-loop-rules.md` (one entry per situation, loops and routes apart), then written here, then built.
-- A route may get a cleaner path than the one flown, within 2% extra; launches, docks and landings stay exact. A looped mission keeps the shape that was flown and is only shifted or turned to fit, so a rule of 8.3 or 8.4 is not a rule for loops unless that file says so (owner, 2026-12-23 19:11 to 19:15, replacing "the same rules by default").
+- **A route flies the mission that the player flew, optimized** (owner, 2026-12-23 20:44). The launch, the landing, the docks and every orbit, slingshot or air braking on the way stay, in the same order. Parsek turns each part to fit, trims waits and aims the arcs between the parts so that everything is in place on arrival; between stations the ship may circle, for up to 2% extra fuel. Parsek never leaves a part out and never invents another route: a player who wants more frequent deliveries flies a better mission. There is no choice of method per route (owner, 20:45). The player has to see the time between two deliveries when he creates a route. Partly built: 8.3 and 8.4 are, the aimed arcs are planned.
+- A looped mission follows the same rule without paying fuel, and without circling between stations, so a rule of 8.3 or 8.4 is not a rule for loops unless that file says so (owner, 2026-12-23 19:11 to 19:15).
 
 ### 8.3 Two stations round one body: the ship circles until the station is in place
 

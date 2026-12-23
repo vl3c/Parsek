@@ -108,9 +108,9 @@ function today(R, l, i, text) {
 }
 // what a switch at the start or the end of the route changes on its trip
 const SWITCHED = {
-  dep: [" Departure orbit off: leaves straight from its start when that is in the right place.", " Departure orbit on: sets off at once and circles until it can leave."],
-  arr: [" Arrival orbit off: goes straight to its target, on a path aimed so that the target is in place.", " Arrival orbit on: circles its target first."],
-  via: " Goes by a low orbit round the planet and waits there for the moon.",
+  dep: [" Flown without a departure orbit: leaves straight from its start when that is in the right place.", " Flown with a departure orbit: sets off at once and circles until it can leave."],
+  arr: [" Flown without an arrival orbit: goes straight to its target, on a path aimed so that the target is in place.", " Flown with an arrival orbit: circles its target first."],
+  via: " Flown by a low orbit round the planet: circles there until the moon is in place.",
 };
 const switched = (l) =>
   ["dep", "arr"].map((k) => (on(l, k) != ends(l)[k][0] ? SWITCHED[k][+on(l, k)] : "")).join("") + (l.via ? SWITCHED.via : "");

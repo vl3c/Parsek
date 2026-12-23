@@ -598,7 +598,7 @@ function orbits() {
     b("arr", `Arrival orbit round ${the(z.Y.b)}`, on(z, "arr"), Z[1]) +
     (canVia(z) ? b("via", `Orbit round ${the(z.c.k2)} on the way`, !!z.via, true) : "");
   const say = [];
-  if (old) say.push("The switches change the optimized flights only.");
+  if (old) say.push("The switches say what the recorded flight did. Here they change the optimized flights only.");
   else {
     const no = [!A[1] && "departure", !Z[1] && "arrival"].filter(Boolean);
     if (no.length) say.push(`The ${no.join(" and the ")} orbit cannot be switched on this route.`);

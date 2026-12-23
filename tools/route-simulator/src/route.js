@@ -324,7 +324,8 @@ function aimed(l, due, D, A, lim) {
   return null;
 }
 // To a moon of another planet by a low orbit round that planet: two trips in one. The first one no longer has to meet the
-// moon, and the ship circles the planet until the moon is in the right place.
+// moon, and the ship circles the planet until the moon is in the right place. The recorded flight had that orbit, so it costs
+// nothing extra.
 function byPlanet(l, due) {
   if (!l.v) {
     const { X, Y, c, i, ang } = l,
@@ -351,7 +352,7 @@ function byPlanet(l, due) {
     b = A && !(Y.g && locked(Y.b)) ? fit(Y.o.T, c.lb[0], c.lb[1], l.e0 - Y.dn - E) : { w: 0, n: 0, Tp: 0 };
   return [
     { ...r, l: u, due },
-    { L: a, G, E, dock: E + b.w + Y.dn, n: 0, Tp: p.T, nb: b.n, Tb: b.Tp, x: u.c.dv + c.dv - l.c.dv, at: p.at, ok: true, l: v, due: a },
+    { L: a, G, E, dock: E + b.w + Y.dn, n: 0, Tp: p.T, nb: b.n, Tb: b.Tp, x: 0, at: p.at, ok: true, l: v, due: a },
   ];
 }
 // one leg flown from `due` on

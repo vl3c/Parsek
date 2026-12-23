@@ -140,7 +140,7 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
           }
           if (z.n && !z.at && Math.abs(z.n * z.Tp - (z.G - z.L - X.up)) > 2) err("laps1", name, 1);
           if (z.nb && Math.abs(z.nb * z.Tb - (z.dock - Y.dn - z.E)) > 2) err("laps2", name, 1);
-          if (c.anc != "Sun" && !tilt(l) && X.o.no && z.x > c.max + 0.01) err("fuel", name, z.x);
+          if (c.anc != "Sun" && !tilt(l) && z.x > c.max + 0.01) err("fuel", name, z.x);
         }
         pd = z.dock + (Y.stay || 0);
       });

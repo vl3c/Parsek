@@ -10,20 +10,36 @@ How to read it:
 - **Decided** is the owner's word, with its date (UTC). Nothing else goes in that row.
 - **Open** is what still needs his word, and proposals.
 - A decision for loops is not copied to routes, or back, until he confirms it.
-- The two columns are two ways to replay a flight (owner, 12-23 19:23). **As flown**: resembles the
-  recorded mission, with waiting added or trimmed at certain points. Looped missions use it.
-  **Optimized**: paths made for the resources delivered and a steady cadence, less for showing the exact
-  flown path. Supply routes use it. Both are built, separately but coordinated: "we can choose between
-  them later (maybe we want the mission loop for a certain route instead of the ideal one)". Every route
-  gets a drop-down with the two, **Optimized** and **As flown**, and "leave it up to the player to choose;
-  each will have their own separate cadence probably" (12-23 19:49). Planned, not built; a new
-  route starts on **Optimized** (12-23 19:51). The simulator shows **Optimized** and **Today's game**.
+- The two columns are looped missions and supply routes. Both replay the flight that was flown.
+  **As flown** is a loop: waits added or trimmed, no fuel to pay. **Optimized** is the route: the same
+  flight, timed so that every dock and landing meets the real place and ships leave as often as they can.
+  The simulator shows **Optimized** and **Today's game**.
+
+## The design rule
+
+A supply route flies the mission that the player flew, optimized. Owner, 12-23 20:43 and 20:44: "isn't it really most
+accurate for what we want to achieve gameplay-wise to set an optimized version of "as-flown" as the default for routes? if
+the player doesn't like how long it takes, they can fly a different profile", and "yes, lets make it a clear design rule".
+
+1. **Kept from the recording:** the launch, the landing and the docks, and every orbit, slingshot or air braking on the way,
+   in the same order.
+2. **Optimized by Parsek:** every part is turned to fit, waits are trimmed, and the arcs between the parts are aimed so that
+   everything is in place on arrival. An orbit is where the ship can wait: when there is nothing to wait for, it flies on
+   without laps. Between stations it may circle, for up to 2% extra fuel.
+3. **Not done:** Parsek never leaves a part out and never invents another route. A player who wants more frequent
+   deliveries flies a better mission.
+4. The player has to see the time between two deliveries when he creates the route: a slingshot route may fly once in 6 years.
+
+There is no drop-down with two methods: "this way we don't need to add both optimized and as-flown in a dropdown, we just
+optimize the as-flown mission" (12-23 20:45, replacing 19:49).
+This replaces the rulings of 12-23 19:23 and 19:51 that routes get an ideal path of their own and start on it. A decision
+below that was made before 20:44 is read with this rule: it says how the arcs between the parts are aimed.
 
 ## Rules for every situation
 
 | | As flown (loops) | Optimized (routes) |
 |---|---|---|
-| **Decided** | Keep the shape that was flown, however odd. Only shift or turn it so that it fits (12-23 19:11). A loop pays no fuel. | May get a cleaner path than the one flown, "with that limited freedom of max 2%". Launches, docks and landings stay exact (12-23 19:12). |
+| **Decided** | Keep the shape that was flown, however odd. Only shift or turn it so that it fits (12-23 19:11). A loop pays no fuel. | Keep the mission that was flown and optimize it: see "The design rule" (12-23 20:44). Launches, docks and landings stay exact, and circling may cost 2% (12-23 19:12). |
 | **Decided** | A loop switched on just after its launch time shows nothing until the next launch (12-23 12:07). | One ship at a time per route (12-23 13:50). A trip longer than the time between two windows launches at every window (12-20, not built). |
 | **Decided** | Long waits are cut: "One lap, for every kind of wait" (12-23 19:16). See `long-wait`. | A stop is cut to the minimum, 10 seconds (12-23 16:28). Every trip goes forward, there is no return leg (12-23 16:29). |
 | **Decided** | | The 2% is "for certain segments like transfers between same-body stations". The new path between two planets is "a special rule", which "can use more or less fuel than what the flown mission did": the two are separate (12-23 19:51). |
@@ -76,8 +92,8 @@ Edge cases, by what the recording shows at each end:
 | Arrives and lands directly, with no orbit | Aims the new path for the landing place, as a route does; the edge only for Moho and windows that cost too much. Decided, 12-23 20:29. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: an orbit before the landing. Decided, 12-23 20:23. See "What aiming costs" below. |
 | Lands on a body that always shows its planet the same side (Mun, Ike; not Minmus, which turns once in 11.2 hours) | Nothing to wait for on arrival from that planet. | The same. |
 | Goes straight to a moon of another planet | Aims the new path so that the moon is in place on arrival. Decided, 12-23 20:36. | The cheapest path of each window that has the moon in place, then laps until the station comes round. Decided, 12-23 20:36. |
-| Goes to a moon of another planet, with an orbit round that planet on the way | Keeps that orbit, and waits there until the moon is in place, then flies on as recorded. The windows no longer depend on the moon. Decided, 12-23 20:36. | Flies straight to the moon and leaves the orbit out: in the page's model the orbit round Duna costs about 640 m/s more on the way to Ike (2,149 against 1,508, without air braking). A dock or a landing on the way is a stop, and stays. Decided, 12-23 20:36. |
-| Passes other planets on the way (a slingshot) | See `fits-no-rule`. | Leaves the slingshot out and flies straight to its target (proposal, 12-23 20:39). |
+| Goes to a moon of another planet, with an orbit round that planet on the way | Keeps that orbit, and waits there until the moon is in place, then flies on as recorded. The windows no longer depend on the moon. Decided, 12-23 20:36. | Keeps that orbit too, and circles there until the moon is in place. Decided, 12-23 20:44 (it replaces 20:36, when a route was to fly straight to the moon). A player who flies straight to Ike saves about 640 m/s against an orbit round Duna on the way (page's model, without air braking). |
+| Passes other planets on the way (a slingshot) | See `fits-no-rule`. | The same as loops. Decided, 12-23 20:44. |
 | Stays round one planet (its stations, its ground, its moons) | Never the edge: it waits before it leaves. | Never the edge: turn, wait docked, or circle. |
 | Two ends that never fit within the search | Takes the closest launch, as today. | The same, open. |
 
@@ -98,8 +114,8 @@ place and a moon together. It is planned, not in the game: today the arrival is 
 and both loops and routes still wait at the edge.
 
 The page has a switch for the orbit at the start of a route, one for the orbit at its end, and one for an orbit round the
-planet on the way to its moon. They show the same route with and without that orbit. A new example starts with what the rules
-say. On the page, an aimed path between two planets may cost at most 100 m/s more than the path with the orbits, or the orbit
+planet on the way to its moon. They say what the recorded flight did: with the switch on it had that orbit, with the switch
+off it had none. On the page, an aimed path between two planets may cost at most 100 m/s more than the path with the orbits, or the orbit
 is flown after all; round one planet the limit is the 2%. The 100 m/s is an assumption of the page, not a ruling (open).
 
 ## 1. `ground-to-orbit`: from the ground to an orbit, no station
@@ -210,8 +226,8 @@ recorded, confirmed on the simulator (example 2, 12-23 19:59).
 | | As flown (loops) | Optimized (routes) |
 |---|---|---|
 | **Today** | As recorded. | Same. |
-| **Decided** | Keeps the mission as it was flown (12-23 19:11). "KSC to Eve slingshot to Duna airbrake to Ike.. we need to be able to loop it trimmed but accurately" (20:39). "We just trim the loitering and do a mid-flight correction to adjust the timing, i think thats the best way to keep the original mission profile" (20:41). | |
-| **Open** | How far the planets may be from where they were. | Leaves the slingshot out and flies straight to its target (proposal). |
+| **Decided** | Keeps the mission as it was flown (12-23 19:11). "KSC to Eve slingshot to Duna airbrake to Ike.. we need to be able to loop it trimmed but accurately" (20:39). "We just trim the loitering and do a mid-flight correction to adjust the timing, i think thats the best way to keep the original mission profile" (20:41). | The same as loops: a slingshot is part of the mission (12-23 20:44). |
+| **Open** | How far the planets may be from where they were. | Same question. |
 
 How it works out for a loop, as put to him before the ruling of 20:41:
 
