@@ -10,6 +10,9 @@ namespace Parsek
     /// </summary>
     internal interface IRaceSitesWorld
     {
+        /// <summary>What the home world is like while no race's sites stand on it.</summary>
+        KerbinReading ReadKerbin();
+
         /// <summary>Lays the flat ground of every given site.</summary>
         string AddGround(IReadOnlyList<SiteRow> sites);
         void RemoveGround();

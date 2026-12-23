@@ -1699,8 +1699,14 @@ Decided in it:
   hand from another save's folder and loaded in flight. When Parsek drops an unchanged recording on the
   way out (`SceneExitInterceptor.SafeWritePersistent`), it writes the flight's own game over the
   `persistent.sfs` stock has just written, so the flight's game is the one that loads.
-- **A failed apply leaves stock Kerbin.** What was laid is taken back, a Warn names the step, and the
-  next scene request tries again.
+- **A race save never loads on stock Kerbin (R2-02).** `Patches/RaceLoadGatePatch.cs`, a prefix on
+  `Game.Start`, sets the sites up before the save's first scene is asked for. When a step fails (what was
+  laid is taken back), when Kerbin is not the stock one (`RaceCore/KerbinFingerprint.cs`: size, turn,
+  gravity, the KSC's placement numbers, ground heights at the pad and at eight points far from every
+  site; or Kopernicus or KSC Switcher is loaded), or when the race mark is a newer build's or damaged, the
+  load is turned back: the player stays at the main menu with one message, `[Race] Race load refused:
+  reason=.. path=.. save=..`. Vessels parked at the home site would otherwise be destroyed. Create and
+  join ask the same (`kerbin-changed <difference>`).
 - **No terrain restart.** Stock starts the terrain for every Space Center and flight after the request and
   reads its patches then (decompiled `PQS.StartSphere`, `SetupMods`); a restart of our own costs 1.3 s and
   can leave two terrain update loops.
@@ -1712,9 +1718,12 @@ Decided in it:
   from the objects again is wrong in a flight near another planet, by hundreds of metres.
 - **The Space Center camera** is lowered in every scene at a higher site, and placed at once: its own update
   does not run while the dialog after a recovery holds it.
-- **A refusal changes nothing.** An unknown site table logs `action=Refuse`; turning the load back is
-  R2-02's.
-
+- **Parts stock holds outside its KSC object** (R2-02). While a Space Center is open, stock takes the carrier
+  of the camera out of the object and puts it back at the scene request. The sites of a race save are set up
+  before that request, so a load straight from one Space Center to a race's left the camera about 120 m low
+  (lane flight of 2026-12-23). `RaceSitesWorld.ReturnLooseParts` puts such parts back before the move.
+  Owed: the flight that proves it.
+- **An unknown site table** is a refused load too, with nothing changed.
 - **A scenery copy (R2-06, `RaceWorld/RaceScenery.cs`)** is the KSC at its top level with every stock
   behaviour, tag and trigger taken off. It is drawn only as near as stock draws the real one: above the
   height where Kerbin's terrain is drawn, nothing would hide a copy on the far side. R2-07
@@ -1724,7 +1733,7 @@ Decided in it:
 Open: the coordinates of sites 1 to 3 are the survey's spots that spikes S4b and S5 flew, until S1b
 picks the final ones. Owed on the PC: one look at the log of a race save and of a single-player save, and
 the in-game categories `RaceSites`, `RaceSitesFlight`, `RaceSitesTrackingStation` and `RaceSitesStock` (never
-flown; lanes RACE-9, RACE-10, RACE-11 and SITES-2).
+flown; lanes RACE-9, RACE-10, RACE-11 and SITES-2), and one refused load at the main menu.
 
 ## MP-SNAPSHOT-UNPACK-LIMIT: a snapshot file cannot unpack to more than its header says [DONE 2026-12-22, multiplayer R3E-30, branch `mp/r3e-30-unpack-limit`; no player-visible change]
 

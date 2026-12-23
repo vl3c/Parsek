@@ -989,7 +989,7 @@ other). R3E-02 lands after both: it waits for R1-03 and R3W-02 through R3E-01 an
   - `RaceWorld/RaceInstallFacts.cs`: the live reads
     (`ExpansionsLoader.IsExpansionInstalled`, the loaded mod list from `AssemblyLoader`,
     `GameSettings.KERBIN_TIME` for the calendar), each in a `NoInlining` core. The Kerbin
-    reads are R2-02's (`RaceWorld/KerbinProbe.cs`).
+    reads are R2-02's (`RaceWorld/RaceSitesWorld.Kerbin.cs`).
   - `Source/Parsek/Controllers/ParsekRaceSetup.cs` (Controllers): `Create(RaceCreateRequest)`
     validates, then makes the save first and writes the shared folder last (full review F11:
     the other way round a crash or a full disk in between leaves a race nobody plays, or takes

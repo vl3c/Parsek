@@ -1165,7 +1165,7 @@ so it is flown last, and only in such a window (2026-12-22).
     and `race-save-slot1`, with their shared folder under `harness/fixtures/race/`; the
     committed-set cell (`test_fixture_set_is_exactly_the_committed_set`) grows by two.
   - Lane `RACE-16-refused-load-modded-kerbin` on `modded-compat` (it loads Kopernicus): load
-    the slot 1 save; R2-02's refusal (`kerbin-modified`) is logged, the race scenario stays
+    the slot 1 save; R2-02's refusal (`kerbin-changed mod:Kopernicus`) is logged, the race scenario stays
     inert and the save is not changed (design edge 24).
   - Lane `RACE-17-unscored-off-at-load` on `stock-minimal`: load a race save whose creator
     turned "allow play without scoring" off; the load is refused with R1-20's reason (edge

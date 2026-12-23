@@ -42,7 +42,7 @@ namespace Parsek.Tests
             RaceSites.Reconcile(SitesState.Stock, "test");
         }
 
-        private string[] SitesLines() => logLines.Where(l => l.Contains("[RaceSites]")).ToArray();
+        private string[] SitesLines() => logLines.Where(l => l.Contains("[RaceSites]") && !l.Contains("Kerbin read:")).ToArray();
 
         // ------------------------------------------------------------------ the decision
 
@@ -133,6 +133,107 @@ namespace Parsek.Tests
             game.Launch();
             AssertSites(RaceSlot2, "the next scene");
             Assert.Equal(new[] { 1, 2, 3 }, kerbin.Ground);
+        }
+
+        // ------------------------------------------------------------------ the refused load
+
+        private static string RefuseStart(Save save) => ParsekRaceBoot.RefuseStart(save.Facts(), "SPACECENTER");
+
+        /// <summary>The start sets the sites up, so that the scene request finds them standing.</summary>
+        [Fact]
+        public void TheStartOfARaceSave_SetsUpItsSites()
+        {
+            Assert.Null(RefuseStart(RaceSlot2));
+            Assert.Equal(2, kerbin.Home);
+            int steps = kerbin.Steps.Count;
+            Assert.Null(RefuseStart(RaceSlot2));
+            Assert.Equal(steps, kerbin.Steps.Count);
+            Assert.False(RaceGate.HasRaceMark);
+        }
+
+        [Fact]
+        public void ASinglePlayerSaveAndAMissionWithAMark_StartUnasked()
+        {
+            Save missionMark = AllSaves.Single(s => s.Name == "mission with a mark");
+            kerbin.Kerbin.PlanetMod = "Kopernicus";
+            Assert.Null(RefuseStart(SinglePlayer));
+            Assert.Null(RefuseStart(Mission));
+            Assert.Null(RefuseStart(missionMark));
+            Assert.Empty(kerbin.Steps);
+            Assert.Empty(logLines);
+        }
+
+        [Fact]
+        public void OnAChangedKerbin_NoRaceSaveStarts_AndNothingIsBuilt()
+        {
+            kerbin.Kerbin.PlanetMod = "Kopernicus";
+            Assert.Equal("kerbin-changed mod:Kopernicus", RefuseStart(RaceSlot0));
+            Assert.Equal("kerbin-changed mod:Kopernicus", RefuseStart(RaceSlot2));
+            Assert.Empty(kerbin.Steps);
+            Assert.Contains(SitesLines(), l => l.Contains("[WARN]") && l.Contains("Reconcile: scene=start-SPACECENTER applied=stock wanted="
+                + Table + "/2 action=Refuse reason=kerbin-changed mod:Kopernicus"));
+        }
+
+        [Fact]
+        public void AKerbinThatDoesNotRead_IsAChangedOne()
+        {
+            kerbin.Kerbin = null;
+            string difference;
+            Assert.False(RaceSites.CheckKerbinStock(out difference));
+            Assert.Equal("unreadable:NullReferenceException", difference);
+        }
+
+        /// <summary>The moved space center is what a race makes of stock Kerbin, not a change of it.</summary>
+        [Fact]
+        public void WhileSitesStand_KerbinPassed()
+        {
+            Assert.Null(RefuseStart(RaceSlot2));
+            kerbin.Kerbin = null;
+            string difference;
+            Assert.True(RaceSites.CheckKerbinStock(out difference));
+            Assert.Null(RefuseStart(RaceSlot1));
+        }
+
+        [Theory]
+        [InlineData("add-ground")]
+        [InlineData("move-home")]
+        [InlineData("build-copies")]
+        public void SitesThatCannotBeSetUp_RefuseTheStart_AndLeaveStockKerbin(string step)
+        {
+            kerbin.Fails = step;
+            Assert.Equal("site-setup-failed " + step + ": refused " + step, RefuseStart(RaceSlot2));
+            kerbin.Fails = null;
+            Assert.Equal(0, kerbin.Home);
+            Assert.Empty(kerbin.Ground);
+            Assert.Empty(kerbin.Copies);
+            Assert.Null(RefuseStart(RaceSlot2));
+        }
+
+        [Fact]
+        public void AMarkThatDoesNotRead_IsRefusedAtTheStart()
+        {
+            Save newer = Race("newer", "race_a", "2");
+            newer.Mark.SetValue(RaceLinkCodec.KeyRaceLinkFormat, "99");
+            Assert.Equal("link-newer", RefuseStart(newer));
+            Save damaged = Race("damaged", "race_a", "2");
+            damaged.Mark.RemoveValue(RaceLinkCodec.KeyRaceId);
+            Assert.StartsWith("link-invalid:", RefuseStart(damaged));
+            Save otherTable = Race("other table", "race_a", "2");
+            otherTable.Mark.SetValue(RaceLinkCodec.KeySiteTableId, "kerbin-equator-9");
+            Assert.Equal("unknown-site-table", RefuseStart(otherTable));
+            Assert.Empty(kerbin.Steps);
+        }
+
+        [Theory]
+        [InlineData("link-newer", "It was made with a newer version of Parsek.")]
+        [InlineData("unknown-site-table", "It was made with a newer version of Parsek.")]
+        [InlineData("kerbin-changed mod:Kopernicus", "A race needs the stock Kerbin, and a mod changes it in this game.")]
+        [InlineData("site-setup-failed move-home: no-space-center", "Its space centers could not be set up.")]
+        [InlineData("link-invalid:raceId", "Its race data cannot be read.")]
+        public void TheMessage_SaysWhy(string reason, string why)
+        {
+            Assert.Equal("This Space Race save was not loaded, and nothing in it was changed. " + why,
+                RaceLoadRefusal.MessageFor(reason));
         }
 
         /// <summary>The camera goes down by the site's height over the stock KSC's, is asked for
