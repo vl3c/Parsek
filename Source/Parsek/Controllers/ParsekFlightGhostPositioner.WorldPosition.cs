@@ -353,7 +353,7 @@ namespace Parsek
                 : new LoopTurnBack(state.loopTurnBackLiveUT - playbackUT, state.loopTurnBackBodies);
             turnBack.KnobShiftSeconds = knobShift;
             turnBack.StartStation = state.startStationPhase;
-            turnBack.TurnedConicBody = state.turnedConicBody;
+            turnBack.TurnedConicBody = GhostPlaybackLogic.TurnedConicBodyOf(state);
             return turnBack;
         }
 

@@ -8,7 +8,7 @@
 #
 # WHAT IT IS FOR. The Mun is the moon whose loop can be put exactly in place (its orbit
 # lies in Kerbin's equator), so it is the first one the planner will aim. The harvest
-# `mun-duna-recorded` is that subject (loop lane V50M, not built yet).
+# `mun-duna-recorded` is that subject (loop lane V50M).
 #
 # THE SHIP. `mun-park-kerbalx` (B30's host): the same Kerbal X upper stage at about 139.5
 # km round the Mun, UT 21,746. LF 592.90 / Ox 724.66 in 13.645 t: 2,263 m/s.

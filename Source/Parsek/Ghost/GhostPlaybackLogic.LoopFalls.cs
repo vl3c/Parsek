@@ -102,6 +102,7 @@ namespace Parsek
                 && (unit.LoiterCuts == null || unit.LoiterCuts.Count == 0)
                 && !(unit.ArrivalHoldSeconds > 0.0)
                 && !unit.LaunchHoldEngaged
+                && unit.MoonLaunch == null
                 && !unit.HasDescentTrigger;
         }
 
@@ -176,7 +177,7 @@ namespace Parsek
                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
                 unit.ArrivalJointMaxWholeHoldPeriods, out double compressedSpan, out double hold,
                 unit.ArrivalTurnSource);
-            liveUT = unit.PhaseAnchorUT + cycle * cadence + compressedSpan + hold;
+            liveUT = unit.PhaseAnchorForCycle(cycle) + cycle * cadence + compressedSpan + hold;
             return !double.IsNaN(liveUT) && !double.IsInfinity(liveUT);
         }
 
