@@ -137,6 +137,14 @@ Rules: `docs/dev/route-and-loop-rules.md`. The detail is in the plan named.
    last. This takes in commits 5 and 6 of `plan-one-wait-schedule.md` (rows R7 and S6). S6 is only the
    mapping from a mission to `WaitPlanInput`; `WaitPlan.cs` and `WaitPlanSolver.cs` are reused, there
    is no second search. Commit 6 needs a recorded planet trip with a docked stop (T5.0d).
+   A direct landing that cannot be aimed for its ground (Moho, costly windows) does not wait at the edge:
+   the recorded way in is turned until it ends at its landing place, "basically identical to how it was
+   recorded, but rotated to align" (owner, 2026-12-23 21:15Z). `OrbitArrivalTurn.SolveShell` already aims
+   at a turned entry point; the turn then comes from the ground instead of the arriving path, and the hold
+   is 0. A corner at the edge is left and costs no extra fuel: "there's really no line which continues, so
+   its easy to hide" (21:20Z). "Don't accept ones which go through the planet" (21:21Z): the planner takes
+   the cheapest path that comes from outside (the code refuses the others today, `not-inbound`); for Moho
+   that is every window with up to 1,300 m/s more.
 2. Planet trips from the real start station and to a real station (`plan-route-catch-up-hop.md`
    section 8, H1 to H5, row R9b). For H2: leave the real A at most one A lap before the window; the
    rest of a lap is no longer spent at the edge.
