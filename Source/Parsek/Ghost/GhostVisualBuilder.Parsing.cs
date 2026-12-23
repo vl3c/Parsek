@@ -99,16 +99,32 @@ namespace Parsek
 
         /// <summary>Whether this install has the part, by the lookups a ghost build uses. Quiet, for a
         /// caller that asks before it builds.</summary>
-        internal static bool IsPartInstalled(string partName) => FindAvailablePart(partName) != null;
+        internal static bool IsPartInstalled(string partName) => FindSetUpPart(partName) != null;
 
         internal static AvailablePart ResolveAvailablePart(string partName)
         {
-            AvailablePart ap = FindAvailablePart(partName);
+            AvailablePart ap = FindSetUpPart(partName);
             if (ap == null && !string.IsNullOrWhiteSpace(partName)
                 && PartLoader.LoadedPartsList != null && PartLoader.LoadedPartsList.Count > 0)
                 ParsekLog.Warn("GhostVisual", $"ResolveAvailablePart failed for '{partName}' — all lookups exhausted (direct, dotted, underscored, brute-force)");
             return ap;
         }
+
+        private static AvailablePart FindSetUpPart(string partName)
+        {
+            AvailablePart ap = FindAvailablePart(partName);
+            return ap != null && ap.partPrefab != null && !IsSetUp(ap.partPrefab) ? null : ap;
+        }
+
+        /// <summary>
+        /// Without the expansions stock still lists the four Vintage and Future kerbals, found by name
+        /// and with a prefab, but never sets them up: they have no PART config, so
+        /// <c>PartLoader.CompileParts</c> never runs <c>Part.Awake</c> on them (decompiled, KSP 1.12.5)
+        /// and <c>Part.FindModulesImplementing</c> throws. They count as absent.
+        /// <c>PartAttributes</c> is written by <c>Awake</c> alone; <c>Modules</c> tells nothing, Unity
+        /// fills that serialized field on a prefab that never awoke.
+        /// </summary>
+        internal static bool IsSetUp(Part prefab) => prefab.PartAttributes != null;
 
         private static AvailablePart FindAvailablePart(string partName)
         {

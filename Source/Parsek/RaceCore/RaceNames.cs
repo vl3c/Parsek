@@ -97,7 +97,7 @@ namespace Parsek
             return name;
         }
 
-        private static string Cut(string text, int length)
+        internal static string Cut(string text, int length)
         {
             if (text.Length <= length)
                 return text;
