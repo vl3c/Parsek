@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
-using System.Reflection;
 using Parsek.Logistics;
 using Xunit;
 using D = Parsek.Tests.StationMeetingDiagnosticTests;
@@ -613,14 +612,11 @@ namespace Parsek.Tests
             InstallLoopSeams();
             BuildBacking(DockFixture(MovedStation()), route);
 
-            const BindingFlags any = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
-            Type row = typeof(LogisticsWindowUI).GetNestedType("RouteLegibility", any);
-            var args = new object[] { route, Activator.CreateInstance(row), (Func<double, string>)(ut => "now") };
-            typeof(LogisticsWindowUI).GetMethod("ApplyStationOffOrbitHold", any).Invoke(null, args);
-
-            Assert.Equal(LogisticsHoldClauses.DestinationStationMovedOffOrbit, row.GetField("HoldShort", any).GetValue(args[1]));
-            Assert.StartsWith("Held: ", (string)row.GetField("HoldText", any).GetValue(args[1]));
-            Assert.False(string.IsNullOrEmpty((string)row.GetField("HoldCellText", any).GetValue(args[1])));
+            var leg = new LogisticsWindowUI.RouteLegibility();
+            LogisticsWindowUI.ApplyStandingEndpointHold(route, ref leg, 1100.0,
+                (RouteEndpoint e, out string reason) => { reason = string.Empty; return true; }, null);
+            Assert.Equal("Held: " + LogisticsHoldClauses.CompactDestinationStationMoved, leg.HoldCellText);
+            Assert.Equal("Held: " + LogisticsHoldClauses.DestinationStationMovedOffOrbit + ".", leg.HoldText);
         }
 
         // catches: a load (or the first tick ever) announcing a hold the save already had, or a
