@@ -847,9 +847,10 @@ select:focus-visible {
               Laythe, Vall and Tylo. To Minmus, whose orbit is tilted, the ship launches at once, changes its plane on
               the way and circles there until its stop is in place. The way back from Minmus is turned like that of the Mun,
               also with a change of plane. The 2% does not count for these. Other moons with a tilted or stretched orbit
-              have to be back at their recorded place first. From the ground to a station, launch and climb are flown as recorded. Then the ship
-              goes straight up to the station, also when the recorded flight waited in a low orbit before. That new path is
-              planned, not built.</span
+              have to be back at their recorded place first. From the ground to a station, launch, climb and the coast to
+              the station are flown as recorded, also when that was a wasteful way. Only laps that the recorded flight waited in a low
+              orbit are left out, which is planned, not built. Between two moons of one planet the path is a new one each time, as
+              between planets. Looped missions follow the same rules, except that they do not circle for extra fuel.</span
             >
           </p>
           <p>
@@ -865,7 +866,7 @@ select:focus-visible {
               are the same when the check uses the real orbits of the stations.
               Not compared: a landing on Minmus, and a start from a station to another body. The laps you get for your own stations can still differ: this view draws
               every station orbit round, and in the game the ship can start to circle at other moments of your recorded flight too. <b>Looped missions</b> do not circle and are not turned with the ground: between two stations they wait until
-              Station B is back at its recorded place, and the ship can leave where Station A is not. Supply routes and loops both keep the mission as it was flown.</span
+              Station B is back at its recorded place, and the ship can leave where Station A is not. </span
             >
           </p>
           <p>
@@ -3544,8 +3545,8 @@ function runsOld(R, N = 12) {
 const HOW = {
   "ground-to-station": {
     old: "Launches when the station passes over the launch site. The whole flight is turned, as recorded with its waiting laps.",
-    plan: "Launches when the station passes over the launch site. Launch and climb as recorded, then straight up to the station.",
-    st: "Built. The straight way up is not built.",
+    plan: "Launches when the station passes over the launch site. Launch, climb and coast to the station as recorded, without the waiting laps.",
+    st: "Built. Leaving out the waiting laps is not built.",
   },
   "station-to-station": {
     old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
@@ -3574,8 +3575,8 @@ const HOW = {
   },
   "moon-to-moon": {
     old: "Waits until both moons are back at their recorded places.",
-    plan: "Turns the whole path when both moons stand to each other as in the flight. Circles until the stations are in place.",
-    st: "Not decided.",
+    plan: "A new path each time both moons are in position, as between planets. Circles until the stations are in place.",
+    st: "Not built.",
   },
   "planet-to-planet": {
     old: "A new path for every launch window, rounded to whole days of the launch site. Waits far out from the target until the place there fits.",
@@ -3590,12 +3591,12 @@ const HOW = {
   "moon-to-planet": {
     old: "A new path for every launch window. The place of the moon it leaves is not timed.",
     plan: "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
-    st: "Not decided.",
+    st: "Not built.",
   },
   "planet-to-far-moon": {
     old: "A new path for every launch window, aimed at the planet. Waits far out until the moon is back at its recorded place. A station round that moon is not timed.",
     plan: "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
-    st: "Not decided.",
+    st: "Not built.",
   },
   "ground-to-ground": {
     old: "Leaves at once, as recorded.",
@@ -3665,7 +3666,7 @@ function methods(R) {
       ...(tilt(l) ? { plan: l.c.k1 ? MINMUS.back : MINMUS.plan, st: MINMUS.st } : {}),
       old: today(R, l, i, HOW[id].old),
       ...(id == "ground-to-station" && !oldTurned(R)
-        ? { st: "Built only for a route with one station that stays round this body. The straight way up is not built." }
+        ? { st: "Built only for a route with one station that stays round this body. Leaving out the waiting laps is not built." }
         : {}),
     };
   }).map((m) => ({ ...m, plan: m.plan + switched(m.l) }));

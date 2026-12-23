@@ -3,8 +3,8 @@
 const HOW = {
   "ground-to-station": {
     old: "Launches when the station passes over the launch site. The whole flight is turned, as recorded with its waiting laps.",
-    plan: "Launches when the station passes over the launch site. Launch and climb as recorded, then straight up to the station.",
-    st: "Built. The straight way up is not built.",
+    plan: "Launches when the station passes over the launch site. Launch, climb and coast to the station as recorded, without the waiting laps.",
+    st: "Built. Leaving out the waiting laps is not built.",
   },
   "station-to-station": {
     old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
@@ -33,8 +33,8 @@ const HOW = {
   },
   "moon-to-moon": {
     old: "Waits until both moons are back at their recorded places.",
-    plan: "Turns the whole path when both moons stand to each other as in the flight. Circles until the stations are in place.",
-    st: "Not decided.",
+    plan: "A new path each time both moons are in position, as between planets. Circles until the stations are in place.",
+    st: "Not built.",
   },
   "planet-to-planet": {
     old: "A new path for every launch window, rounded to whole days of the launch site. Waits far out from the target until the place there fits.",
@@ -49,12 +49,12 @@ const HOW = {
   "moon-to-planet": {
     old: "A new path for every launch window. The place of the moon it leaves is not timed.",
     plan: "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
-    st: "Not decided.",
+    st: "Not built.",
   },
   "planet-to-far-moon": {
     old: "A new path for every launch window, aimed at the planet. Waits far out until the moon is back at its recorded place. A station round that moon is not timed.",
     plan: "A new path for every launch window, the cheapest one with the moon in place. Circles until the stations are in place.",
-    st: "Not decided.",
+    st: "Not built.",
   },
   "ground-to-ground": {
     old: "Leaves at once, as recorded.",
@@ -124,7 +124,7 @@ function methods(R) {
       ...(tilt(l) ? { plan: l.c.k1 ? MINMUS.back : MINMUS.plan, st: MINMUS.st } : {}),
       old: today(R, l, i, HOW[id].old),
       ...(id == "ground-to-station" && !oldTurned(R)
-        ? { st: "Built only for a route with one station that stays round this body. The straight way up is not built." }
+        ? { st: "Built only for a route with one station that stays round this body. Leaving out the waiting laps is not built." }
         : {}),
     };
   }).map((m) => ({ ...m, plan: m.plan + switched(m.l) }));
