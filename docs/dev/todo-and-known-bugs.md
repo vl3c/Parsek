@@ -2939,7 +2939,9 @@ the flight leaves the race. `RaceCommand action=sync` waits for the exchange ins
 `Race6LaneLogTests` plays the lane on two saves and a shared folder on the disk.
 
 **Order.** The lane needs R3E-17 (MP-SYNC-TICKS) and R3E-18 (MP-IMPORT) joined; its branch joins them, and
-where their owner's join differs, the owner's is right. Then its first flight.
+where their owner's join differs, the owner's is right. The milestones (R3E-11, in `multiplayer` since
+2026-12-23) change the same files as the ticks and are not joined there; that join is the owner's too. The
+lane reads no line they change by its end. Then its first flight.
 
 **FOLLOW-UP, the second form (T-28).** Each step waits for what it reads:
 
