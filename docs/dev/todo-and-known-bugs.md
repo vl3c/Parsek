@@ -724,7 +724,7 @@ Not covered by a lane: no lane presses the stock warp gauge during a jump (the s
 
 ---
 
-## ~~REAIM-PARKING-APPROACH-GAPS~~: a looped landing after a park around the Sun can show its ship cut off or missing just before it arrives [FILED 2026-12-22 while building REAIM-PARKING-PATH-ARRIVAL-HOLD; FIXED 2026-12-23, proven headless; no recorded flight of either shape; re-aim, loops, small]
+## ~~REAIM-PARKING-APPROACH-GAPS~~: a looped landing after a park around the Sun can show its ship cut off or missing just before it arrives [FILED 2026-12-22 while building REAIM-PARKING-PATH-ARRIVAL-HOLD; FIXED 2026-12-23, proven headless; M2 re-flight owed; no recorded flight of either shape; re-aim, loops, small]
 
 - Both shapes real, measured through the resolver in windows 0 to 20. A landing on the first pass at `duna-park-recorded`'s speed (no parking revolution at Duna, so no descent trigger): the approach orbits ended 2,860,033 s (33 days) before the descent, with nothing to draw between. A flight faster than the circular estimate (Duna slowed to a 30,500,000 s year): the drawn transfer stopped 32,800 to 41,000 km short of Duna's centre and the ship hopped.
 - The old reason for not using the recorded flight time ("makes a degenerate conic from the park end") is false: from the park end it solves in 21 of 21 windows of `duna-park-recorded`, e 0.19 to 0.22 (the recorded leg: 0.19).
@@ -732,7 +732,9 @@ Not covered by a lane: no lane presses the stock warp gauge during a jump (the s
 - A unit with the trigger (`duna-park-recorded` itself and all its lanes) keeps the geometric time the trigger is built on. No committed fixture has either shape, so no lane moves.
 - Tests: `ParkingApproachGapTests`, `ReaimLaunchAfterSwitchOnTests` (no committed unit takes the new time).
 - Left, never seen: whether a trigger unit gives up its arrival hold is decided once per unit from the build shift, so a window whose own shift falls short of the SOI entry while the build shift does not would start its descent before the held ship is done.
-- Lane owed, and it needs a new recording: a two-burn Duna flight that lands without going round Duna once, looped. `parking path keeps the recorded flight time dest=Duna`, then per window `[parking; recorded tof used]` with `captureShift=0s`, and the ship in view up to the descent.
+- Live check: `Reaim_ParkingApproach_DunaWindows_RunsUpToTheDescent` (lane M2, pinned `total=18 passed=14`, re-flight owed) resolves five windows of `duna-park-recorded`'s own conics as such a landing on the live planets: each ends at Duna and its approach reaches the descent; without the rule it ends 2,860,033 s early. It gives the resolver the plan flag itself; which loops get the flag (`MissionLoopUnitBuilder`) and the ship on screen are proven headless only.
+- Guard lane for the neighbouring shape, which must not change: V25M (`duna-park-recorded` with its descent trigger, on the geometric flight time, watched through the Duna arrival).
+- To see the ship itself takes a new recording: a two-burn Duna flight that lands without going round Duna once, looped. `parking path keeps the recorded flight time dest=Duna`, then per window `[parking; recorded tof used]` with `captureShift=0s`, and the ship in view up to the descent.
 
 ---
 
@@ -770,14 +772,14 @@ Not covered by a lane: no lane presses the stock warp gauge during a jump (the s
 
 ---
 
-## ~~REAIM-LAUNCH-BEFORE-LOOP-ANCHOR~~: the first looped launch of a re-aimed mission can stand before the time the loop was switched on [FILED 2026-12-23 from the review of REAIM-MOON-LAUNCH; FIXED 2026-12-23 for loops switched on from this build; live lane owed; missions, re-aim]
+## ~~REAIM-LAUNCH-BEFORE-LOOP-ANCHOR~~: the first looped launch of a re-aimed mission can stand before the time the loop was switched on [FILED 2026-12-23 from the review of REAIM-MOON-LAUNCH; FIXED 2026-12-23 for loops switched on from this build; lane LH-3's first flight owed; missions, re-aim]
 
 - Real, and common: on 25 of the 26 re-aimed units the committed fixtures build (all but `minmus-duna-recorded`) some switch-on times gave a first launch in the past. Worst per unit: 31,533 s (Moho) to 113,254 s (Eve) on ordinary flights, 279,190 s from Minmus orbit, and 13,814,385 s (160 days) on `duna-park-recorded`, whose launch stands a whole solar park before its departure.
 - Cause: `ReaimWindowPlanner.Plan` floored the departure at the anchor, not the launch, which is one recorded climb and parking orbit earlier.
 - Fix: a loop switched on from this build (`loopTrueWindowsFromUT == loopAnchorUT`) floors the departure at the anchor (or the end of the flight's own first play, when that is later: after a rewind) plus the recorded lead (loiter cuts out) plus 1.5 launch-planet days: half a day for the pad snap, one for an early turned launch (`ReaimWindowPlanner.DepartureNotBeforeUT`). A flight from a moon floors its real launch, the moon shift included (`MoonLaunchTiming.Plan`, `launchNotBeforeUT`), and a first window that only its turn moves too early gives way as before. Cost: a loop switched on less than 9 h (Kerbin) before a launch that would still have made it waits for the next window.
 - Which loops move: none saved by a released build (a loop switched on by a 1.0.6 development build since REAIM-PAD-ALIGNED-WINDOWS-DRIFT carries the key and drops a first copy that stood before its anchor). A saved loop whose first launch stood before its anchor has had that copy in flight or past since it was switched on; moving its anchor a window later would only make that ghost vanish, and every later launch is the same either way. Supply routes never move: their backing mission does not carry the key.
 - Tests: `ReaimLaunchAfterSwitchOnTests` (33 switch-on times per unit: never before the switch-on, never a window later than needed; and at each fixture's own save time no first launch moves, so no committed lane's numbers move).
-- Lane owed: LH-1's drive, with a `TimeJump` to about 5,000 s after the first launch and before its departure ahead of `MissionConfig loop=true`: `StartLoopPlayback`'s `relaunchUt` and the `ENGAGED re-aim` line's `phaseAnchor` must both be after the `anchorUT` of the switch-on.
+- Lane: `LH-3-reaim-switched-on-after-launch`, authored 2026-12-23, first flight owed. LH-1's drive with a `TimeJump` to 5,005 s after the launch LH-1 watches, ahead of `MissionConfig loop=true`: `phaseAnchor=5356612184` and `relaunchUt=5356611390` (the next window; the old rule gives 5336966486 and 5376242916), nothing live at the switch-on, the ship on the pad at that launch. `LaunchAfterSwitchOnLaneSpecTests` recomputes every number and shows the old timing failing the lane.
 
 ---
 
@@ -860,13 +862,13 @@ Not covered by a lane: no lane presses the stock warp gauge during a jump (the s
 
 ---
 
-## ~~SUN-ESCAPE-RUNS-TO-THE-HORIZON~~: a ship left on a path out of the Sun's system gets a predicted path 50 years long and ends as in orbit [FILED 2026-12-22 by code read; FIXED 2026-12-23, proven headless; live lane owed; recording, scene exit, low]
+## ~~SUN-ESCAPE-RUNS-TO-THE-HORIZON~~: a ship left on a path out of the Sun's system gets a predicted path 50 years long and ends as in orbit [FILED 2026-12-22 by code read; FIXED 2026-12-23, proven headless; H9 re-flight owed; recording, scene exit, low]
 
 - `BallisticExtrapolator.ClassifyFinalConicCandidate` ends an open path around a body with no parent on the spot, as SubOrbital (`Terminal reason=final-escape`, owner ruling Q8). It asks for an EMPTY `ParentBodyName`.
 - The live bodies never had one: `IncompleteBallisticSceneExitFinalizer.TryBuildExtrapolationBodies` stored `body.referenceBody.name`, and stock's `CelestialBody.referenceBody` returns the body itself when it has no orbit driver (read in the IL of KSP 1.12.5), so the Sun's parent was "Sun" and the path ran to the 50-year horizon, ending Orbiting (`Terminal reason=horizon-cap: body=Sun`).
 - Fix: `IncompleteBallisticSceneExitFinalizer.ResolveParentBodyName` answers null for a body that is its own reference body. Recordings already stored keep their ending.
 - Test: `FinalConicEndingTests.OpenConicAroundTheLiveSun_EndsAtOnceToo`, on a Sun whose `referenceBody` is itself as in stock, through the builder's own rule (red before: parent "Sun").
-- Lane owed: a ship on an open path round the Sun, left by a scene exit: `Terminal reason=final-escape: body=Sun` and no `horizon-cap`. No committed lane flies one.
+- Live check: `SunEscape_OnTheLiveBodies_EndsAtOnceNotAtTheHorizon` (lane H9, pinned `total=12`, re-flight owed) builds the scene exit's own body table from the live bodies and sends a ship out of the planets' plane at 1.5 times escape speed: `SunEscapeLive: noParent=[Sun] terminal=SubOrbital body=Sun afterSeconds=60.0`, and no `horizon-cap: body=Sun`. No lane flies a real ship out of the Sun's system.
 
 ---
 

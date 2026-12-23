@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using Parsek.Reaim;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace Parsek.Tests
 {
@@ -21,9 +22,11 @@ namespace Parsek.Tests
         private const double FastDunaOrbitPeriod = 30500000.0;
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private readonly List<string> logLines = new List<string>();
+        private readonly ITestOutputHelper output;
 
-        public ParkingApproachGapTests()
+        public ParkingApproachGapTests(ITestOutputHelper output)
         {
+            this.output = output;
             Quiet();
             RecordingStore.SuppressLogging = true;
             OptimizerRepeatPassSweepTests.Reset();
@@ -140,6 +143,28 @@ namespace Parsek.Tests
                 Assert.Contains(logLines, l => l.Contains("parking path keeps the recorded flight time dest=Duna"));
                 Assert.Equal(LastWindow + 1, logLines.Count(l => l.Contains("[parking; recorded tof used]")
                     && l.Contains("captureShift=0s")));
+            }
+        }
+
+        // Lane M2's cell (ParkingApproachInGameTest), over the same conics as the committed flight.
+        // catches: a cell the old flight time would pass, and constants that drift from the fixture.
+        [Fact]
+        public void TheInGameCell_MeasuresTheApproachUpToTheDescent()
+        {
+            using (var stock = new StockReaimBodies(230.0))
+            {
+                InGameTests.ParkingApproachInGameTest.Measured m =
+                    InGameTests.ParkingApproachInGameTest.MeasureWindows(stock["Kerbin"], stock["Duna"], true);
+                InGameTests.ParkingApproachInGameTest.Measured control =
+                    InGameTests.ParkingApproachInGameTest.MeasureWindows(stock["Kerbin"], stock["Duna"], false);
+                output.WriteLine(m.Detail + "\ncontrol" + control.Detail);
+                Assert.Equal(InGameTests.ParkingApproachInGameTest.Windows, m.Resolved);
+                Assert.Equal(InGameTests.ParkingApproachInGameTest.Windows, m.OnRecordedTime);
+                Assert.InRange(m.WorstMissMeters, 0.0, 0.05 * stock["Duna"].sphereOfInfluence);
+                Assert.InRange(m.WorstSeamSeconds, 0.0, 0.5);
+                Assert.InRange(m.WorstEarlySeconds, 0.0, 1e-3);
+                Assert.Equal(0, control.OnRecordedTime);
+                Assert.InRange(control.LeastEarlySeconds, 2.8e6, 2.9e6);
             }
         }
 

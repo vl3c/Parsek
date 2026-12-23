@@ -4279,7 +4279,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     GROUP = {
         "H7-trajectory-math":        ("TrajectoryMath", 8, "FLIGHT"),
         "H8-spawn-rotation":         ("SpawnRotation", 10, "FLIGHT"),
-        "H9-incomplete-ballistic":   ("IncompleteBallistic", 11, "FLIGHT"),
+        "H9-incomplete-ballistic":   ("IncompleteBallistic", 12, "FLIGHT"),
         "H10-finalize-backfill":     ("FinalizeBackfill", 8, "FLIGHT"),
         "H11-pipeline-anchor":       ("Pipeline-Anchor", 7, "FLIGHT"),
         "H12-switch-segment":        ("SwitchSegment", 6, "FLIGHT"),
@@ -11983,6 +11983,11 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
             "REAIM-LOOP-CLIMB-NOT-IN-WINDOW): loop 1 of dres-orbit-recorded far-watched "
             "through its parking burns, the parking orbit cut and the transfer burn; owes its "
             "first flight, not a human call",
+        "LH-3-reaim-switched-on-after-launch.toml":
+            "operator by the reading-run discipline; AUTHORED 2026-12-23, NEVER FLOWN (tag "
+            "`pending-flight`; todo REAIM-LAUNCH-BEFORE-LOOP-ANCHOR): duna-park-recorded's loop "
+            "switched on 5,000 s after a launch starts with the next window's launch, on the pad; "
+            "owes its first flight, not a human call",
         "RF-23-second-refly-hides-first-attempt.toml":
             "operator by the reading-run discipline; LIVE-PROVEN 2026-12-22 on its first flight "
             "(todo SECOND-REFLY-SHOWS-FIRST-ATTEMPT): a second Re-Fly of slot 0 of "

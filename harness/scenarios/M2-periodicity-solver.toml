@@ -156,13 +156,13 @@ count = { min = 0, max = 0 }
 # live line confirmed it token for token. This category is the one where a naive
 # "total=N passed=N skipped=0" pin would be WRONG, so the derivation is kept as the
 # explanation of WHY each number is what it is:
-#  - total=17: exactly 17 [InGameTest(Category = "Periodicity")] methods exist
+#  - total=18: exactly 18 [InGameTest(Category = "Periodicity")] methods exist
 #    (ReaimEndToEndInGameTest 11, CrossParentReaimCanaryInGameTest 1,
 #    ReaimEccentricLoopWindowsInGameTest 1, OrbitArrivalTurnInGameTest 1,
-#    OrbitDepartureTurnInGameTest 1,
+#    OrbitDepartureTurnInGameTest 1, ParkingApproachInGameTest 1,
 #    LandingTurnInGameTest 1, ReaimLandingCoincidenceInGameTest 1 -
 #    and the last one is FLIGHT-scene). Re-derive with `grep -c 'Category = "Periodicity"'` over
-#    those seven files; the 11 + 1 + 1 + 1 + 1 + 1 + 1 must equal the pinned total. BATCH_COMPLETE's
+#    those eight files; the 11 + 1 + 1 + 1 + 1 + 1 + 1 + 1 must equal the pinned total. BATCH_COMPLETE's
 #    total is `allTests.Count(Status != NotRun)`, which counts every filtered test too.
 #  - skipped=4, from TWO different filters applied in order by RunCategory:
 #      * FilterSceneEligibleBatchCandidates first drops the 1 Scene = GameScenes.FLIGHT
@@ -175,13 +175,13 @@ count = { min = 0, max = 0 }
 #        by design; re-measured at HEAD 2026-08-15, having been stale by 35 lines since before this
 #        branch and by 271 after its insertion).
 #    Both filters mark the test Skipped, so all 4 land in the skipped tally.
-#  - passed=13: the remaining 13 batch-eligible SPACECENTER tests execute - the other 8 of
+#  - passed=14: the remaining 14 batch-eligible SPACECENTER tests execute - the other 8 of
 #    ReaimEndToEndInGameTest's 11 (EveryWindowResolvesSaneTransfer, BandEdgeWindows,
 #    ObservedEdgeDeparture, KerbinToMoho / KerbinToEeloo StructuralContract,
 #    KerbinToEve UnreachablePlaneRetainsTiltAndStillEncounters, ParkingDeparture,
 #    KerbinToEeloo BandWalk_AcceptsOutsideTheBaseBand) plus
 #    the CrossParentReaimCanary, the eccentric loop windows cell, the orbit-arrival turn
-#    cell, the departure turn cell and the landing turn cell. Their
+#    cell, the departure turn cell, the landing turn cell and the parking approach cell. Their
 #    InGameAssert.Skip guards fire only on a non-stock body graph, degenerate live orbit
 #    data, a fixture offset that stock eccentricity drift has pushed outside the
 #    stage-B band, or (the Eve cell) a pinned scan band with no retaining departure -
@@ -193,7 +193,16 @@ count = { min = 0, max = 0 }
 # That is the intended behavior. Do NOT relax this back to a bare failed=0 - the whole
 # point of the scenario is that these solvers actually ran.
 required  = [
-  "BATCH_COMPLETE v1 total=17 passed=13 failed=0 skipped=4 category=Periodicity scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=18 passed=14 failed=0 skipped=4 category=Periodicity scene=SPACECENTER",
+
+  # ---- THE APPROACH AFTER A PARK AROUND THE SUN, armed 2026-12-23 BEFORE A FLIGHT. ----
+  # ParkingApproachInGameTest (todo REAIM-PARKING-APPROACH-GAPS) resolves five Kerbin->Duna loop
+  # windows of duna-park-recorded's own conics, as a landing with no descent trigger, and asserts each
+  # keeps the recorded flight time, ends at the live Duna and runs its approach up to the descent; the
+  # same windows without the rule end theirs 2,860,033 s early (the control). Its measurement runs
+  # headless too (ParkingApproachGapTests.TheInGameCell_MeasuresTheApproachUpToTheDescent). Re-pinned
+  # from total=17 passed=13.
+  "parking approach Kerbin->Duna: windows=5 onRecordedTime=5 worstMissM=[0-9]+ worstSeamS=0\\.[0-9]+ worstEarlyS=0\\.000 controlEarlyS=28[0-9]{5} \\|",
 
   # ---- THE DEPARTURE TURN IN THE GAME, armed 2026-12-22 BEFORE A FLIGHT. ----
   # OrbitDepartureTurnInGameTest (todo REAIM-SOI-EDGE-DEPARTURE-JUMP) runs the live departure solve over

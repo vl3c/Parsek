@@ -372,6 +372,55 @@ namespace Parsek.Tests
             }
         }
 
+        // catches: a line lane H9 forbids (the horizon ending on the Sun) written by the batch's own older cell.
+        [Fact]
+        public void TheInGameHandOffCell_WritesNoHorizonEndingOnTheSun()
+        {
+            new InGameTests.IncompleteBallisticRuntimeTests().ExtrapolationIntegration_HyperbolicExit_GhostHandsOffToKerbol();
+            Assert.Contains(logLines, l => l.Contains("Terminal reason="));
+            Assert.DoesNotContain(logLines, l => l.Contains("Terminal reason=horizon-cap: body=Sun"));
+        }
+
+        // The path the in-game cell of lane H9 flies (SunEscape_OnTheLiveBodies_EndsAtOnceNotAtTheHorizon), over
+        // every stock planet. catches: a start that meets a planet, and a cell the old parent would pass.
+        [Fact]
+        public void TheInGameSunEscapeCell_EndsAtOnce_AndRunsOnWithTheOldParent()
+        {
+            using (var stock = new StockReaimBodies())
+            {
+                foreach (bool old in new[] { false, true })
+                {
+                    var bodies = new Dictionary<string, ExtrapolationBody>();
+                    foreach (string name in new[] { "Sun", "Moho", "Eve", "Kerbin", "Mun", "Minmus", "Duna", "Dres", "Jool", "Eeloo" })
+                    {
+                        CelestialBody body = stock[name];
+                        Orbit orbit = body.orbitDriver?.orbit;
+                        bodies[name] = new ExtrapolationBody
+                        {
+                            Name = name, GravitationalParameter = body.gravParameter, Radius = body.Radius,
+                            SphereOfInfluence = body.sphereOfInfluence,
+                            ParentBodyName = old && name == "Sun" ? "Sun" : IncompleteBallisticSceneExitFinalizer.ResolveParentBodyName(body),
+                            ParentFrameState = orbit == null ? null : (ParentFrameStateResolver)((double ut, out Vector3d p, out Vector3d v) =>
+                            {
+                                p = orbit.getRelativePositionAtUT(ut);
+                                v = orbit.getOrbitalVelocityAtUT(ut);
+                            }),
+                        };
+                    }
+                    ExtrapolationResult result = BallisticExtrapolator.Extrapolate(
+                        InGameTests.IncompleteBallisticRuntimeTests.OpenPathOutOfTheSystem(
+                            bodies["Sun"], stock["Kerbin"].orbitDriver.orbit.semiMajorAxis, 5000.0), bodies);
+                    Assert.Equal(old ? TerminalState.Orbiting : TerminalState.SubOrbital, result.terminalState);
+                    Assert.Equal(!old, result.endedOnFinalConic);
+                    if (old)
+                        Assert.True(result.terminalUT > 1.0e8, result.terminalUT.ToString("R"));
+                    else
+                        Assert.Equal(5000.0 + BallisticExtrapolator.FinalConicSettleSeconds, result.terminalUT, 6);
+                }
+                Assert.Contains(logLines, l => l.Contains("Terminal reason=horizon-cap: body=Sun"));
+            }
+        }
+
         [Theory]
         [InlineData(1.0e6, 60.0)]
         [InlineData(100.0, 25.0)]
