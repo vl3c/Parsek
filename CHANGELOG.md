@@ -100,6 +100,10 @@ Not released yet.
   attached to them. (INFERNAL-ROBOTICS-REPLAY)
 - **Kerbal Planetary Base Systems bases replay as you built them:** modules fold out and light up,
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
+- **Bluedog, Tantares, SpaceY, Tundra, OPT, Airplane Plus and similar packs replay as built:**
+  the look you picked, fairings, propellers, wheels, nozzles and dishes. (PART-PACK-SUPPORT)
+- **Airbrakes and flaps already open when a recording starts open the right way in replays,**
+  and a part with two flaps moves both. (PART-PACK-SUPPORT)
 - **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
   a map comes back on the date you scanned it. (SCANSAT-SCANNERS-AND-MAPS)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek

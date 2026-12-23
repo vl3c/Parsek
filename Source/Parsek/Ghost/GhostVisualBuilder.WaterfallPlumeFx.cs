@@ -24,7 +24,7 @@ namespace Parsek
             string part = prefab.partInfo?.name ?? partName ?? "";
             string key = part;
             for (int i = 0; b9Selections != null && i < b9Selections.Count; i++)
-                if (b9Selections[i].SwitchesModules) key += "|" + b9Selections[i].Index.ToString(CultureInfo.InvariantCulture)
+                if (b9Selections[i].ModuleRules.Count > 0) key += "|" + b9Selections[i].Index.ToString(CultureInfo.InvariantCulture)
                     + ":" + b9Selections[i].Subtype;
             if (waterfallPlumePlanCache.TryGetValue(key, out List<WaterfallPlumeModulePlan> plans)) return plans;
 

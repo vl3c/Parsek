@@ -509,7 +509,9 @@ namespace Parsek
             ModuleDeployablePart deployable = prefab.FindModuleImplementing<ModuleDeployablePart>();
             if (deployable != null)
             {
-                var sampledStates = SampleDeployableStates(prefab, deployable);
+                // Where a mod's module poses the part, the deployable's own clip moves nothing drawn.
+                var sampledStates = HasModPartVisualModule(prefab) && ModPartModulePoll.PosesInStockPlace(prefab)
+                    ? null : SampleDeployableStates(prefab, deployable);
                 deployableInfo = ResolveSampledStatesToDeployableInfo(
                     sampledStates, modelNodeTransform, persistentId, partName, "Deployable", logUnresolved: true);
                 // PollDeployables emits at EXTENDED / RETRACTED, the end of stock's clip, which
@@ -588,8 +590,16 @@ namespace Parsek
             }
 
             // A mod's own deploy clip (ModPartModuleTable); null on a part without one.
-            if (deployableInfo == null && HasModPartVisualModule(prefab))
-                deployableInfo = TryBuildModPartDeploy(prefab, modelNodeTransform, persistentId, partName);
+            // A tracking mount leaves an info with the break subtree only.
+            if ((deployableInfo == null || deployableInfo.transforms.Count == 0) && HasModPartVisualModule(prefab))
+            {
+                DeployableGhostInfo modDeploy = TryBuildModPartDeploy(prefab, modelNodeTransform, persistentId, partName);
+                if (modDeploy != null)
+                {
+                    modDeploy.breakSubtreeRoot = deployableInfo?.breakSubtreeRoot;
+                    deployableInfo = modDeploy;
+                }
+            }
 
             // Several standalone ModuleAnimateGeneric modules: each clip follows its own events.
             if (deployableInfo == null && hasStandaloneAnimateGenericDeploy)
@@ -615,7 +625,12 @@ namespace Parsek
 
             // A mod's engine shroud or mode clip, which follows the recorded engine events.
             if (deployableInfo == null && !hasStandaloneAnimateGenericDeploy)
-                deployableInfo = TryBuildModEngineClip(prefab, modelRoot, modelNodeTransform, persistentId, partName);
+                deployableInfo = TryBuildModEngineClip(prefab, partNode, modelRoot, modelNodeTransform, persistentId, partName);
+
+            // Several surface modules on one part: each surface follows its own events.
+            if (deployableInfo == null && (hasAeroSurfaceDeploy || hasControlSurfaceDeploy))
+                deployableInfo = BuildSeveralSurfaceDeployables(
+                    prefab, modelRoot, modelNodeTransform, cloneMap, persistentId, partName);
 
             // Detect ModuleAeroSurface visual transforms (airbrakes/control surfaces).
             if (deployableInfo == null && hasAeroSurfaceDeploy)
@@ -1380,7 +1395,12 @@ namespace Parsek
                 Vector3 stowedPos = ghostT.localPosition;
                 Quaternion stowedRot = ghostT.localRotation;
                 Vector3 stowedScale = ghostT.localScale;
-                Quaternion deployedRot = stowedRot * Quaternion.AngleAxis(deployAngleDegrees, Vector3.right);
+                // A control surface's side comes from its vessel, so an event without a recorded
+                // deflection keeps this pose; an airbrake's is stock's own.
+                Quaternion deployedRot = config.airbrake
+                    ? GhostPlaybackLogic.ComposeSurfaceDeployedRotation(
+                        stowedRot, deployAngleDegrees, SurfaceDeflectionComposition.Fixed)
+                    : stowedRot * Quaternion.AngleAxis(deployAngleDegrees, Vector3.right);
 
                 resolvedTransforms.Add(new DeployableTransformState
                 {

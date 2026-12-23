@@ -50,6 +50,8 @@ namespace Parsek
         /// <summary>Propellers: shown below <see cref="ModPartModuleTable.PropBlurPower"/> / from it on.</summary>
         public List<Transform> standardBlades;
         public List<Transform> blurredBlades;
+        /// <summary>A Firespitter propeller, which has a motion of its own instead of bodies. Null for none.</summary>
+        public PropellerGhostInfo propeller;
         /// <summary>The start snapshot had it turning; a loop cycle restarts from this.</summary>
         public bool spawnSpinning;
         public bool spinning;
@@ -122,6 +124,7 @@ namespace Parsek
         {
             if (info == null || info.spinning == on) return false;
             info.spinning = on;
+            info.propeller?.motion.Set(on, ut, ramped);
             for (int i = 0; i < info.bodies.Count; i++)
             {
                 ModSpinBody b = info.bodies[i];
@@ -147,6 +150,7 @@ namespace Parsek
             if (info == null) return;
             info.spinning = false;
             info.engineRunMask = 0;
+            info.propeller?.motion.Reset();
             for (int i = 0; i < info.bodies.Count; i++)
             {
                 ModSpinBody b = info.bodies[i];
@@ -264,7 +268,8 @@ namespace Parsek
                 ModSpinGhostInfo spin = spins[i];
                 if (!spin.followsEngine || spin.partPersistentId != evt.partPersistentId) continue;
                 bool anyRuns = UpdateEngineRunMask(ref spin.engineRunMask, evt.moduleIndex, running);
-                SetModSpinning(spin, anyRuns, evt.ut, ramped: false);
+                // A propeller's run-up shows, so only an engine running from the start is at speed at once.
+                SetModSpinning(spin, anyRuns, evt.ut, ramped: spin.propeller != null && evt.ut > trajectoryStartUT);
                 if (running || !anyRuns)
                     SetPropBlur(spin, running && evt.value >= ModPartModuleTable.PropBlurPower);
             }
@@ -325,6 +330,11 @@ namespace Parsek
             {
                 ModSpinGhostInfo spin = synth.modSpins[i];
                 if (spin.spinning) turning++;
+                if (spin.propeller != null)
+                {
+                    spin.propeller.motion.At(currentUT, out _, out double blade, out double disc, out bool discShown);
+                    WritePropeller(spin.propeller, blade, disc, discShown);
+                }
                 for (int b = 0; b < spin.bodies.Count; b++)
                 {
                     double angle = ModSpinAngleAt(spin.bodies[b], currentUT);
@@ -365,6 +375,7 @@ namespace Parsek
                     restored++;
                 }
                 spin.blurred = false;
+                if (spin.propeller != null) WritePropeller(spin.propeller, 0.0, 0.0, false);
                 if (spin.followsEngine) WritePropBlur(spin);
             }
             return restored;
