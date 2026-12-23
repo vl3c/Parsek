@@ -195,6 +195,18 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "no-animation" }, r.Exclusions.Select(e => e.Reason));
         }
 
+        [Theory]
+        [InlineData("StationScienceModule", true)]
+        [InlineData("SampleAnalyzer", true)]
+        [InlineData("ModuleSystemHeatConverter", false)]
+        public void AnimateGeneric_WithNoManualControl_NeedsAModuleWithALightsButton(string other, bool pressed)
+        {
+            var r = Enumerate(Part("StnSciLab", "", Mod(0, "ModuleAnimateGeneric", null,
+                "animationName", "lab_lights", "allowManualControl", "false"), Mod(1, other)));
+            Assert.Equal(pressed ? new[] { "deployed/alone" } : new string[0], r.Cases.Select(Pair));
+            Assert.Equal(pressed ? new string[0] : new[] { "no-control" }, r.Exclusions.Select(e => e.Reason));
+        }
+
         [Fact]
         public void Airbrake_IsAKspAction_AndNeverAControlSurfaceCase()
         {

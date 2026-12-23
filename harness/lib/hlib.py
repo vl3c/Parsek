@@ -123,8 +123,10 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-planets is modded-compat plus Outer Planets Mod, the host of the planet
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
-# Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, SCANsat and Kerbal Planetary
-# Base Systems, the host of the mod part parity lanes PP-20 to PP-29, PP-46 and of SCN-1 to SCN-3 (todo PART-MOD-SUPPORT-PRIORITY);
+# Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, Kerbal Planetary Base
+# Systems, SCANsat, KAS, Station Science and Infernal Robotics Next, the host of the mod part
+# parity lanes PP-20 to PP-29 and PP-46 to PP-48 and of SCN-1 to SCN-3
+# (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
 # LAUNCH-SITE-MOD-SUPPORT-PRIORITY);
@@ -482,6 +484,20 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # purges. No RP. Consumer:
                                         # RS-1-relay-route-endpoint-lost-rescan.
                                         "rescan-substitute",
+                                        # old-ground-route: no recording. The
+                                        # two-stop relay route of
+                                        # rover-relay-c-recorded as a build
+                                        # before instant docks saved it, 60 s
+                                        # into a run (launch UT 350.4, pickup
+                                        # flown), with its route event log,
+                                        # APPENDED to the host's own
+                                        # ParsekScenario. `--filter
+                                        # InjectOldGroundRoute`; the injector
+                                        # refuses a save at another UT or one
+                                        # that already holds a route. No RP.
+                                        # Consumer:
+                                        # RVR-28-old-route-drops-docked-wait.
+                                        "old-ground-route",
                                         # leaves-departure: ONE committed
                                         # single-recording tree on
                                         # eva2-lko-crewed: a probe (its own

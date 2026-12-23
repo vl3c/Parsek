@@ -110,9 +110,9 @@ namespace Parsek.Tests
         {
             string sourceDir = Path.GetFullPath(Path.Combine(
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..", "Source", "Parsek"));
-            string code = ParsekFlightGhostPositionerSourceFiles.ReadAll(sourceDir);
+            string code = ParsekFlightGhostPositionerSourceFiles.ReadAll(sourceDir).Replace("\r\n", "\n");
             int query = code.IndexOf("internal bool TryResolvePlaybackWorldPosition(", StringComparison.Ordinal);
-            int conics = code.IndexOf("TryResolveOrbitWorldPosition(traj.OrbitSegments, playbackUT, index * 10000,", query,
+            int conics = code.IndexOf("TryResolveOrbitTailWorldPosition(\n                    traj, playbackUT, index * 10000,", query,
                 StringComparison.Ordinal);
             int section = code.IndexOf("TryResolveLandingTurnSectionWorldPosition(traj, playbackUT, state, out worldPos, knobShift)", query,
                 StringComparison.Ordinal);

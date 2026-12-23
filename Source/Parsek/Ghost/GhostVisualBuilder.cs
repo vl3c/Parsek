@@ -1549,7 +1549,7 @@ namespace Parsek
 
             if (hasRoboticModules)
                 roboticInfos = TryBuildRoboticInfos(
-                    prefab, persistentId, partName, modelRoot, modelNode.transform, cloneMap, partSize.Factor);
+                    prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap, partSize.Factor);
 
             // S3: discovered right after the robotic family and against the SAME resolved
             // hierarchy — needsFullHierarchy above already covers control surfaces and deployable

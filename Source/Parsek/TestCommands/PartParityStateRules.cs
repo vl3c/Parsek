@@ -387,6 +387,7 @@ namespace Parsek.TestCommands
 
         // Config keys and their stock defaults (decompiled KSP 1.12.5 field initializers).
         internal const string KeyAnimationName = "animationName";
+        internal const string KeyAllowManualControl = "allowManualControl";     // ModuleAnimateGeneric, default true
         internal const string AnimateGenericDefaultAnimationName = "default"; // ModuleAnimateGeneric
         internal const string KeyDeployModuleIndex = "DeployModuleIndex";        // ModuleCargoBay, default 0
         internal const string KeyToggleInFlight = "toggleInFlight";              // ModuleColorChanger, default true
@@ -412,6 +413,7 @@ namespace Parsek.TestCommands
         internal const string ExcludeNoAnimation = "no-animation";
         internal const string ExcludeFairingNoContext = "fairing-no-context";
         internal const string ExcludeAutoDeploy = "auto-deploy";
+        internal const string ExcludeNoControl = "no-control";
 
         /// <summary>Every exclusion reason a state run writes.</summary>
         internal static readonly string[] ExclusionReasons =
@@ -419,7 +421,7 @@ namespace Parsek.TestCommands
             ExcludeGroundDeploy, ExcludeNoPose, ExcludeFairingBay, ExcludeBayDeployNotAnimated,
             ExcludeCsDeploySign, ExcludeJettisonBlockedByNode, ExcludeJettisonNodeMissing,
             ExcludeP7Robotics, ExcludeP8Heat, ExcludeP8Fx, ExcludeNotPolled, ExcludeNoAnimation,
-            ExcludeFairingNoContext, ExcludeAutoDeploy,
+            ExcludeFairingNoContext, ExcludeAutoDeploy, ExcludeNoControl,
         };
 
         internal const string ContextFgv1 = "fgv-1-plain-capped";
@@ -712,6 +714,9 @@ namespace Parsek.TestCommands
                 string anim = m.Config != null && m.Config.HasValue(KeyAnimationName)
                     ? m.Value(KeyAnimationName) : AnimateGenericDefaultAnimationName;
                 if (string.IsNullOrEmpty(anim)) acc.Exclude(FamilyAnimateGeneric, m, ExcludeNoAnimation);
+                // Stock's Toggle returns at once then (decompiled), so only another module can play it.
+                else if (!ParseBool(m.Value(KeyAllowManualControl), true) && FirstLightsOwner(mods) < 0)
+                    acc.Exclude(FamilyAnimateGeneric, m, ExcludeNoControl);
                 else acc.Case(FamilyAnimateGeneric, m, StateDeployed, ActionToggle);
             }
 
@@ -985,6 +990,21 @@ namespace Parsek.TestCommands
         {
             for (int i = 0; i < mods.Count; i++)
                 if (mods[i] != null && mods[i].Implements(typeName)) return i;
+            return -1;
+        }
+
+        /// <summary>The Station Science modules with a lights button of their own (<c>LightsMode</c>).
+        /// The mod's SystemHeat patch replaces the first with a stock-like converter, which has none.</summary>
+        internal static readonly string[] LightsOwnerModules = { "StationScienceModule", "SampleAnalyzer" };
+
+        // By type: the configs overwrite moduleName with a display text.
+        private static int FirstLightsOwner(List<PartParityStateModule> mods)
+        {
+            foreach (string type in LightsOwnerModules)
+            {
+                int i = FirstImplementing(mods, type);
+                if (i >= 0) return i;
+            }
             return -1;
         }
 

@@ -155,7 +155,7 @@ namespace Parsek
             memberStartUT = unit.MemberStartUT(recordingIndex, memberStartUT);
             memberEndUT = unit.MemberEndUT(recordingIndex, memberEndUT);
 
-            double span = unit.SpanEndUT - unit.SpanStartUT;
+            double span = GhostPlaybackLogic.PlayedSpanSeconds(unit);
             bool memberHasFall = GhostPlaybackLogic.MemberHasLoopFall(unit, memberEndUT);
 
             // Self-overlap: the mission relaunches every OverlapCadenceSeconds, so watch must pin the
@@ -234,7 +234,7 @@ namespace Parsek
                     unit.RecordedSoiExitUT,
                     unit.ArrivalJointSecondaryPeriodSeconds,
                     unit.ArrivalJointSecondaryToleranceSeconds,
-                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource))
+                    unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch))
             {
                 return false;
             }
@@ -360,7 +360,7 @@ namespace Parsek
                 unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                 unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
+                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
 
             // Cycle-wrap / camera-handoff diagnostics + watch retarget: the first member of the unit
             // to run this frame observes the unit-wide transition and acts once (rate-limited per
@@ -541,6 +541,21 @@ namespace Parsek
             // pose. Contiguous members (StartUT == activationStartUT) are unaffected.
             if (TryHideUnitMemberBeforeActivation(i, traj, f, ctx, unit, unitKey, spanLoopUT, state, ghostActive))
                 return;
+
+            // (4a') A direct hop's extra laps: while the shared clock is held this member's orbit is
+            // read this many seconds ahead (0 for every other launch, member and section). Set
+            // before the warp gate and the first placement, so a zone query and a ghost created
+            // this frame read it too. The station approach carrier reads its own drawn instant's.
+            double coastLead;
+            if (approachFrame.IsActive)
+                coastLead = approachFrame.CoastLeadSeconds != 0.0
+                    && GhostPlaybackLogic.MemberFliesOrbitAt(traj, approachFrame.PositionUT)
+                        ? approachFrame.CoastLeadSeconds : 0.0;
+            else
+                coastLead = descentMember ? 0.0
+                    : GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
+                        unit, ctx.currentUT, spanLoopUT, traj);
+            SetCoastLeadScope(state, coastLead);
 
             // (4b) This member renders. Warp suppression on the live member (edge 12): the unit
             // uses the same per-frame render path, so the same warp gate applies at spanLoopUT.
@@ -1387,7 +1402,7 @@ namespace Parsek
             }
 
             sec.bodyFixedShiftSeconds = launchCutShift;
-            sec.launchCut = unit.LaunchCut;
+            sec.launchCut = unit.LaunchCutForCycle(secondaryCycle);
             PositionBoundaryOverlapSecondaryAt(index, traj, ctx, sec, secondaryLoopUT, suppressVisualFx);
         }
 

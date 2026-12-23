@@ -388,6 +388,9 @@ namespace Parsek.Tests.Logistics
                 "arrivalJointSecondaryTolerance",
                 "arrivalJointMaxWholeHoldPeriods",
                 "arrivalTurnSource",
+                // Not forwarded by the route clock: a mission behind a supply route is never timed to a
+                // moon (MoonLaunchPlanner.DeclineRoute), so its unit carries none.
+                "moonLaunch",
             };
             Assert.Equal(expected, optionalNames);
 
@@ -402,7 +405,7 @@ namespace Parsek.Tests.Logistics
                 Assert.True(eq > 0, "hold-arg token is not key=value: " + pair);
                 described.Add(pair.Substring(0, eq));
             }
-            Assert.Equal(expected.GetRange(2, expected.Count - 2), described);
+            Assert.Equal(expected.GetRange(2, expected.Count - 3), described); // all but moonLaunch
         }
     }
 }

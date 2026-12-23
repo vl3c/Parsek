@@ -212,6 +212,27 @@ namespace Parsek.Tests
             AssertLedgerMatchesStock(s);
         }
 
+        /// <summary>
+        /// Station Science (2.6.2.1): its experiment (<c>StationExperiment</c>) and its sample
+        /// analyzer are stock science containers and pay through <c>SubmitScienceData</c>. The
+        /// ids and caps are the mod's own, the zoology bay's included, whose cap is 300 times
+        /// its base value.
+        /// </summary>
+        [Theory]
+        [InlineData("plantGrowth@KerbinInSpaceLow", 50f)]
+        [InlineData("kuarqsBioproducts@MunInSpaceHigh", 130f)]
+        [InlineData("zoologyBay@MinmusSrfLandedGreatFlats", 300f)]
+        public void StationScienceResults_CreditWhatStockAdded(string subject, float cap)
+        {
+            var s = new StockSubject { Id = subject, Cap = cap };
+            float transmit = s.Submit(0.3f, 1f);
+            CommitRecording("rec-a", 100.0, 200.0,
+                CaptureInFlight(s, transmit, 1f, 150.0, "rec-a"));
+            float recover = s.Submit(0.8f, 1f);
+            CaptureAtKsc(s, recover, 1f, 500.0);
+            AssertLedgerMatchesStock(s);
+        }
+
         // ================================================================
         // Capture core: row units and the frozen multiplier
         // ================================================================

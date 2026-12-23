@@ -5,7 +5,7 @@ using System.Globalization;
 namespace Parsek
 {
     /// <summary>
-    /// The moving-side attach configuration of one Breaking Ground servo part, read from
+    /// The moving-side attach configuration of one servo part: Breaking Ground, read from
     /// its prefab module (<c>BaseServo.servoAttachNodes</c> / <c>servoSrfMeshNames</c>,
     /// both comma-separated <c>[KSPField]</c> strings in the part config).
     /// </summary>
@@ -13,6 +13,17 @@ namespace Parsek
     {
         public HashSet<string> movingNodeIds = new HashSet<string>(StringComparer.Ordinal);
         public HashSet<string> movingSrfMeshNames = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// Infernal Robotics: the servo PART moves against its parent, so its whole subtree
+        /// rides the joint whatever node or surface it hangs on.
+        /// </summary>
+        public bool wholePartMoves;
+
+        internal static ServoAttachConfig ForWholePart()
+        {
+            return new ServoAttachConfig { wholePartMoves = true };
+        }
 
         internal static ServoAttachConfig FromFieldStrings(string servoAttachNodes, string servoSrfMeshNames)
         {
@@ -22,7 +33,7 @@ namespace Parsek
             return config;
         }
 
-        internal bool IsEmpty => movingNodeIds.Count == 0 && movingSrfMeshNames.Count == 0;
+        internal bool IsEmpty => !wholePartMoves && movingNodeIds.Count == 0 && movingSrfMeshNames.Count == 0;
 
         private static void AddCsv(HashSet<string> sink, string csv)
         {
@@ -53,6 +64,12 @@ namespace Parsek
         /// servo carries no followers and its subtree keeps the snapshot pose.
         /// </summary>
         public readonly List<uint> invertedServoPids = new List<uint>();
+        /// <summary>
+        /// Whole-part servos (<see cref="ServoAttachConfig.wholePartMoves"/>) that ride another
+        /// servo: <c>followerPid</c>'s joint is carried by <c>servoPid</c>. Such a servo's own part
+        /// is in <see cref="links"/> as a follower of itself.
+        /// </summary>
+        public readonly List<ServoFollowerLink> carriedJointLinks = new List<ServoFollowerLink>();
     }
 
     /// <summary>
@@ -65,6 +82,11 @@ namespace Parsek
     /// <c>servoSrfMeshNames</c> colliders. A branch on the servo's base side climbs on to
     /// the next servo up, so a part can follow at most one servo directly; nested servos
     /// compose through the follower chain at playback.
+    ///
+    /// A whole-part servo (Infernal Robotics) carries itself and every part below it, so a
+    /// climb stops at the first one it meets; the servo that carries ITS joint is the climb's
+    /// answer from the servo part itself. A whole-part servo that is the root part has no
+    /// parent to move against and carries nothing.
     /// </summary>
     internal static class ServoFollowerPlanner
     {
@@ -123,7 +145,7 @@ namespace Parsek
                 int s = kvp.Key;
                 if (s < 0 || s >= n || kvp.Value == null) continue;
                 int parent = parentOf[s];
-                if (parent >= 0 && HasMovingNodeTo(attachments[s], kvp.Value, parent))
+                if (!kvp.Value.wholePartMoves && parent >= 0 && HasMovingNodeTo(attachments[s], kvp.Value, parent))
                 {
                     inverted.Add(s);
                     if (pidOf[s] != 0) plan.invertedServoPids.Add(pidOf[s]);
@@ -133,6 +155,11 @@ namespace Parsek
             for (int i = 0; i < n; i++)
             {
                 if (pidOf[i] == 0) continue;
+                bool movesItself = parentOf[i] >= 0
+                    && servosByPartIndex.TryGetValue(i, out ServoAttachConfig own)
+                    && own != null && own.wholePartMoves;
+                if (movesItself)
+                    plan.links.Add(new ServoFollowerLink { followerPid = pidOf[i], servoPid = pidOf[i] });
                 int cur = i;
                 // n steps bound a malformed parent cycle.
                 for (int step = 0; step < n; step++)
@@ -142,10 +169,13 @@ namespace Parsek
                     if (!inverted.Contains(p)
                         && servosByPartIndex.TryGetValue(p, out ServoAttachConfig config)
                         && config != null
-                        && IsOnMovingSide(config, p, cur, attachments, srfAttach))
+                        && (config.wholePartMoves
+                            ? parentOf[p] >= 0
+                            : IsOnMovingSide(config, p, cur, attachments, srfAttach)))
                     {
                         if (pidOf[p] != 0)
-                            plan.links.Add(new ServoFollowerLink { followerPid = pidOf[i], servoPid = pidOf[p] });
+                            (movesItself ? plan.carriedJointLinks : plan.links).Add(
+                                new ServoFollowerLink { followerPid = pidOf[i], servoPid = pidOf[p] });
                         break;
                     }
                     cur = p;

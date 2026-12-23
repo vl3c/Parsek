@@ -91,6 +91,10 @@ namespace Parsek
         // stays inside the window's single-line strip.
         internal const string DockedHoverStillWaits = "The route still waits here.";
 
+        /// <summary>A docked row whose recorded wait the loop plays in full (owner ruling O9).</summary>
+        internal const string DockedCargoKept = "waiting time, kept";
+        internal const string DockedHoverKept = "The route keeps this wait.";
+
         internal const string CreateHint =
             "Untick sections from the top to start the route later, or from the bottom to end it earlier. "
             + "Grey lines are never chosen.";
@@ -327,8 +331,11 @@ namespace Parsek
                     DisabledReason = reason,
                     Greyed = !hasBox || !ticked,
                 };
+                if (!startDepot && row.Kind == RouteTrimSectionKind.DockedStop
+                    && IsBetweenTickedLegs(ticks, i) && IsKept(row, preview))
+                    view.Cargo = DockedCargoKept;
                 view.Hover = row.Kind == RouteTrimSectionKind.DockedStop
-                    ? BuildDockedHover(rows, ticks, i, view, startDepot, endpointName)
+                    ? BuildDockedHover(rows, ticks, i, view, startDepot, endpointName, preview)
                     : BuildRowHover(row, view, endpointName);
                 views.Add(view);
             }
@@ -355,9 +362,10 @@ namespace Parsek
         }
 
         // "Docked at X for 10m. Time docked is waiting time: ...", the start depot's cargo
-        // first, and the still-waits note while the legs on both sides are ticked.
+        // first, and what the route does there (DockedWaitText) while the legs on both sides are ticked.
         private static string BuildDockedHover(List<RouteTrimSection> rows, bool[] ticks, int index,
-            RouteTrimRowView view, bool startDepot, Func<RouteEndpoint, string> endpointName)
+            RouteTrimRowView view, bool startDepot, Func<RouteEndpoint, string> endpointName,
+            RouteTrimPreview preview)
         {
             RouteTrimSection row = rows[index];
             var sb = new StringBuilder();
@@ -366,11 +374,34 @@ namespace Parsek
             sb.Append("Docked at ").Append(Name(row.ToEndpoint, endpointName))
               .Append(" for ").Append(RouteCreationFormatters.FormatTransitTime(row.DurationSeconds))
               .Append(". ").Append(DockedHoverRule);
-            bool before = index > 0 && ticks != null && index - 1 < ticks.Length && ticks[index - 1];
-            bool after = ticks != null && index + 1 < ticks.Length && ticks[index + 1];
-            if (before && after)
-                sb.Append(' ').Append(DockedHoverStillWaits);
+            if (IsBetweenTickedLegs(ticks, index))
+                sb.Append(' ').Append(DockedWaitText(row, preview));
             return sb.ToString();
+        }
+
+        private static bool IsBetweenTickedLegs(bool[] ticks, int index)
+        {
+            return ticks != null && index > 0 && index + 1 < ticks.Length && ticks[index - 1] && ticks[index + 1];
+        }
+
+        private static bool IsKept(RouteTrimSection row, RouteTrimPreview preview)
+        {
+            return preview != null && preview.Eligible && RouteTrimService.KeptSecondsIn(row, preview) > 0.0;
+        }
+
+        // What the route does at a stop it leaves again: waits the pause at each dock, or keeps the
+        // recorded wait. The plain sentence for a stay shorter than the pause and while unknown.
+        private static string DockedWaitText(RouteTrimSection row, RouteTrimPreview preview)
+        {
+            if (IsKept(row, preview))
+                return DockedHoverKept;
+            double leftOut = RouteTrimService.LeftOutSecondsIn(row, preview);
+            if (leftOut > 0.0)
+                // Rounded first: the format drops the fraction, and 10 s between two dates of a year
+                // in can come out a hair under 10.
+                return "The route waits " + RouteCreationFormatters.FormatTransitTime(
+                    Math.Round(Math.Max(0.0, row.DurationSeconds - leftOut), 3)) + " here.";
+            return DockedHoverStillWaits;
         }
 
         /// <summary>
@@ -378,7 +409,8 @@ namespace Parsek
         /// real span of <paramref name="preview"/>, the route the sentence describes
         /// (<see cref="RouteTrimService.DockedSecondsInsideSpan"/>), <c>", 35s of it docked
         /// at Depot A"</c> for one stop, <c>", 1h 5m of it docked at stops"</c> for several,
-        /// empty when none or for a null or refused preview. Pure.
+        /// empty when none or for a null or refused preview. A stop whose wait the loop leaves
+        /// out is not named. Pure.
         /// </summary>
         internal static string DockedClause(List<RouteTrimSection> rows, RouteTrimPreview preview,
             Func<RouteEndpoint, string> endpointName)
@@ -491,6 +523,27 @@ namespace Parsek
                 return UpperFirst(lost) + (count > 1 ? " were" : " was")
                     + " unloaded after the new end, so the route no longer delivers " + pronoun + ".";
             return "The route no longer delivers " + lost + ".";
+        }
+
+        /// <summary>
+        /// The amber line for docked time the route has to play as recorded (owner ruling O9):
+        /// <c>"The route keeps the recorded wait at Depot B (56s)."</c>, or for several stops
+        /// <c>"The route keeps the recorded waits at stops (1h 5m)."</c>. Null when none is kept
+        /// or while it is not known. Any other warning goes first. Pure.
+        /// </summary>
+        internal static string KeptStayLine(List<RouteTrimSection> rows, RouteTrimPreview preview,
+            Func<RouteEndpoint, string> endpointName)
+        {
+            if (preview == null || preview.KeptStays == null || preview.KeptStays.Count == 0)
+                return null;
+            var docked = new List<int>();
+            double seconds = RouteTrimService.DockedSecondsInsideSpan(rows, preview, docked);
+            if (docked.Count == 0 || !(seconds > 0.0))
+                return null;
+            return "The route keeps the recorded " + (docked.Count == 1
+                    ? "wait at " + Name(rows[docked[0]].ToEndpoint, endpointName)
+                    : "waits at stops")
+                + " (" + RouteCreationFormatters.FormatTransitTime(seconds) + ").";
         }
 
         private static string FormatLost(RouteTrimPreview preview, Func<string, string> partTitle, out int count)

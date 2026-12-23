@@ -1210,6 +1210,40 @@ namespace Parsek
         public Transform[] pistonSlaves;
         /// <summary>The base transform's local position (<c>baseTransformName</c>), the far end of the sleeve spread.</summary>
         public Vector3 pistonBaseLocalPos;
+        /// <summary>
+        /// Infernal Robotics servos only (null for every other): the joint this part turns or
+        /// slides on. <see cref="servoTransform"/> is then not a mesh of the part but the
+        /// joint's moving frame, a child of <see cref="InfernalJointGhostInfo.pivot"/>, and the
+        /// part itself is one of <see cref="followers"/>.
+        /// </summary>
+        public InfernalJointGhostInfo infernalJoint;
+    }
+
+    /// <summary>
+    /// The ghost side of one Infernal Robotics joint: the pivot its part moves against and the
+    /// two halves of its own mesh (InfernalRoboticsServo has the mod's rules).
+    /// </summary>
+    internal sealed class InfernalJointGhostInfo
+    {
+        /// <summary>What the snapshot says of the joint; its value is the pose every part's snapshot position is in.</summary>
+        public InfernalRoboticsServoState snapshot;
+        /// <summary>The joint axis in the part's frame, unit length.</summary>
+        public Vector3 axis;
+        /// <summary>The joint's fixed frame: a child of the ghost part container standing at the servo part's snapshot pose; rides the servo that carries this one.</summary>
+        public Transform pivot;
+        /// <summary>The half drawn with the part this servo hangs on, moved back as the part moves.</summary>
+        public InfernalMeshHalf parentHalf;
+        /// <summary>The half drawn with the servo part; posed once.</summary>
+        public InfernalMeshHalf ownHalf;
+    }
+
+    internal struct InfernalMeshHalf
+    {
+        public Transform mesh;
+        public Vector3 restPos;
+        public Quaternion restRot;
+        /// <summary>The scale of the mesh's parent chain up to the part: a slide is in metres.</summary>
+        public float parentScale;
     }
 
     /// <summary>

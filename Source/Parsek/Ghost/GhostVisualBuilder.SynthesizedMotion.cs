@@ -914,6 +914,7 @@ namespace Parsek
 
         private static List<RoboticGhostInfo> TryBuildRoboticInfos(
             Part prefab,
+            ConfigNode partNode,
             uint persistentId,
             string partName,
             Transform modelRoot,
@@ -938,6 +939,14 @@ namespace Parsek
 
                 int moduleIndex = roboticModuleIndex;
                 roboticModuleIndex++;
+
+                if (InfernalRoboticsServo.IsServoModuleName(moduleName))
+                {
+                    RoboticGhostInfo joint = TryBuildInfernalJointInfo(prefab, partNode, module, moduleIndex,
+                        persistentId, partName, modelRoot, modelNode, cloneMap);
+                    if (joint != null) infos.Add(joint);
+                    continue;
+                }
 
                 if (!TryResolveRoboticTransform(
                     prefab, module, moduleName, out string servoTransformName, out Vector3 axis, out string transformSource))

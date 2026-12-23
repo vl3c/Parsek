@@ -715,11 +715,10 @@ Done:
 
 - **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects; from 1.0.6 the
   replayed engines draw the Waterfall plume itself), ReStock and
-  ReStock+, Firefly reentry flames, B9PartSwitch subtypes, KSPCommunityFixes, RealChute, TweakScale
-  Rescaled, Station Parts Expansion Redux, the Near Future packs, SystemHeat, DMagic Orbital Science,
-  Kerbal Planetary Base Systems.
-- **Launch sites** - Kerbal Konstructs launch sites and KSC Switcher.
-- **Planets and calendars** - Outer Planets Mod, Kronometer.
+  ReStock+, Firefly reentry flames, B9PartSwitch subtypes, KSPCommunityFixes.
+- **Robotics, links and stations** - Infernal Robotics Next arms move on replays; KAS links and
+  docks are recorded as KSP sees them (its pipes are not drawn on replays); Station Science needs
+  nothing.
 - **Stages** - a stage StageRecovery recovers ends recovered; a RealChute stage is seen under its
   chutes (unit tests only so far, one in-game check owed).
 - **Time and rotation** - Better Time Warp, PersistentRotation; with RemoteTech, which turns

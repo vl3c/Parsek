@@ -93,7 +93,7 @@ namespace Parsek.Tests
                     foreach (TrajectoryPoint p in section.frames.Skip(1).Take(section.frames.Count - 2)
                         .Where(p => p.bodyName == "Kerbin" && p.ut < b.Plan.RecordedSoiExitUT))
                     {
-                        double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(b.Unit, p.ut);
+                        double shift = GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(b.Unit, p.ut, 0);
                         if (p.ut < cutEnd && ++before > 40)
                             continue; // the climb: a sample of it is enough
                         // The tick that crosses the cut still holds the last frame's number.
@@ -101,7 +101,7 @@ namespace Parsek.Tests
                         Assert.True(positioner.TryResolvePlaybackWorldPosition(m, rec, state, p.ut, out Vector3d drawn));
                         Assert.InRange((drawn - Place(kerbin, p, shift)).magnitude, 0.0, 0.05);
                         Assert.True(positioner.TryResolvePlaybackWorldPosition(m, rec, null, p.ut, out Vector3d bare,
-                            GhostPlaybackLogic.ResolveLaunchCutOf(m, rec.LoopSyncParentIdx, units)));
+                            GhostPlaybackLogic.ResolveLaunchCutOf(m, rec.LoopSyncParentIdx, units, null)));
                         Assert.InRange((bare - drawn).magnitude, 0.0, 0.0);
                         // The real flight, which the CommNet node stands for: the recorded place.
                         Assert.True(positioner.TryResolvePlaybackWorldPosition(m, rec, null, p.ut, out Vector3d real));
@@ -229,7 +229,7 @@ namespace Parsek.Tests
                 Assert.Equal(0.0, Turn(turn, null)); // a live or inertial pose
             }
             Assert.Equal(0.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(state, 395.0), "ship"));
-            Assert.Equal(-2000.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(null, 340.0, cut), "ship"));
+            Assert.Equal(-2000.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(null, 340.0, unstampedCut: cut), "ship"));
             Assert.Equal(0.0, Turn(ParsekFlightGhostPositioner.WorldPositionLoopTurnBack(null, 340.0), "ship"));
         }
 
