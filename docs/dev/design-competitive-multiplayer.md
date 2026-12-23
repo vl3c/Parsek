@@ -1986,7 +1986,8 @@ flight that was merged and is not superseded, retired or discarded. So:
   shared is always shared: the player had played on in it, and the game ended before it could be. A date that comes back that
   way keeps the standing it first appeared in (`since`, 7.11). The player is told once, after the
   load: "2 shared flights left the race", because under the no-retakes rule a dropped first may not
-  be retakable (7.11).
+  be retakable (7.11). A flight's standings go out after it, so in a flight nothing is said: what is still
+  gone when it ends is told then.
 - A rewind changes nothing by itself: committed flights in the player's future are still
   theirs and stay shared.
 - A flight whose file cannot be read this session is not a dropped flight: it stays as it was

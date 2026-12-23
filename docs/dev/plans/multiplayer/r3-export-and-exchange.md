@@ -1929,7 +1929,8 @@ Lands in R3E-18's pull request.
   player-visible.
 - **Size:** S. **Depends on:** R3E-04, R3E-27. **PC:** no. **Risk:** low.
 - **As built** (branch `mp/r3e-18-import`): counted in the export, so it is told when the new standing is
-  written into the own mirror and not when it is out. It counts missions: one of three recordings that
+  written into the own mirror and not when it is out. In a flight it waits for the first run after it
+  (`SyncMemory.Left`), and a mission that came back by then is not counted (2026-12-23, found with RACE-6). It counts missions: one of three recordings that
   is gone is `1 shared flight left the race`. A mission that is not ready is not counted, also when none of
   its last shared flights is left to carry: it was flown again and waits for its files. If it is deleted
   before they are ready, nothing is said. The driver posts

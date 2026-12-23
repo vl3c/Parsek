@@ -58,6 +58,8 @@ namespace Parsek
         private ulong? sharedToken;
         /// <summary><see cref="IPublicStateSource.HasPendingFlight"/> at the last run.</summary>
         private bool sharedPending;
+        /// <summary>A flight's files were not saved yet then.</summary>
+        private bool sharedUnsaved;
         /// <summary>What the last run could not share for want of files; null when it wanted none.</summary>
         private ulong? derivedToken;
         /// <summary>The shared folder is being asked, and local.cfg does not say so yet.</summary>
@@ -161,8 +163,9 @@ namespace Parsek
             // These two end in a run, which reads the newest state.
             if (preparing || derive != null || IsAsking)
                 return;
-            // The end of a mission can leave the content as it was, and it frees what waited for it.
-            if (ports.Own.ChangeToken() != sharedToken || sharedPending && !ports.Own.HasPendingFlight())
+            // The end of a mission and a save can leave the content as it was, and they free what waited for them.
+            if (ports.Own.ChangeToken() != sharedToken || sharedPending && !ports.Own.HasPendingFlight()
+                || sharedUnsaved && !ports.Own.HasUnsavedFlight())
                 BeginRun();
             else if (!inputs.InFlight && !HasWork && IsPast(lastPoll, PollEvery))
                 Poll();
@@ -336,6 +339,7 @@ namespace Parsek
         {
             sharedToken = ports.Own.ChangeToken();
             sharedPending = ports.Own.HasPendingFlight();
+            sharedUnsaved = ports.Own.HasUnsavedFlight();
             SyncResult result = last = RaceSync.Run(ports, inputs);
             if (result.Outcome == SyncOutcome.Asking)
                 return;

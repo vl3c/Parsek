@@ -129,6 +129,11 @@ namespace Parsek.Tests.Race.Sim
             return own.HasPendingFlight();
         }
 
+        public bool HasUnsavedFlight()
+        {
+            return own.HasUnsavedFlight();
+        }
+
         public int DiscardsByPlayer()
         {
             return own.DiscardsByPlayer();

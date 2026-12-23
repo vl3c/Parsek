@@ -25,6 +25,7 @@ namespace Parsek
                 return result;
             }
             result.Reason = Export(ports, inputs, result);
+            TellWhatLeft(inputs, result);
             CopyOut(ports, inputs, result);
             result.ImportHold = HoldImport(ports, inputs, result);
             if (result.ImportHold != null)

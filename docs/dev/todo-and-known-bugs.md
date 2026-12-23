@@ -3140,6 +3140,8 @@ Decided in it:
 - **While the file of the newest own standing does not read and rivals can have it, nothing is shared that could
   take a flight from them** (`own-newest:<file>`): not in a save that is as it was loaded, nor while a mission cannot be
   read. The file is read again at every run. Before, one locked file and one unreadable mission withdrew a flight.
+- **A flight that waits for its files goes out within a second after the save that writes them** (`HasUnsavedFlight`), also in a flight,
+  which has no polls. The content number does not move with it: a look at an older save can write files too.
 - **A flight writes the own mirror only**, in parts of 2 ms a frame, and touches nothing of the shared folder.
   In the first scene after the main menu even that waits (`not-asked`): the folder may hold a newer number.
 - **What a rival sent may not be taken in before the own flight is out** (`SyncResult.ImportHold`,

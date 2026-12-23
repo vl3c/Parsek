@@ -141,10 +141,9 @@ namespace Parsek
             next.Trees.ForEach(t => there.Add(t.Id));
             foreach (PublicTreeNotReady held in state.NotReadyTrees)
                 there.Add(held.TreeId);
-            int left = latest != null ? latest.Trees.FindAll(t => !there.Contains(t.Id)).Count : 0;
-            if (left > 0)
-                result.Messages.Add(left == 1 ? "1 shared flight left the race"
-                    : left.ToString(CultureInfo.InvariantCulture) + " shared flights left the race");
+            if (latest != null)
+                latest.Trees.ForEach(t => inputs.Memory.Left.Add(t.Id));
+            inputs.Memory.Left.ExceptWith(there);
             ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture,
                 "exported seq={0} flights={1} trees={2} bytes={3} digest={4} stamp={5} note={6} milestones={7} withoutFlight={8} leftOut={9} mods={10} leftovers={11} flags={12}",
                 next.Seq, next.Recordings.Count, next.Trees.Count, bytes.Length, result.Digest,
@@ -153,6 +152,20 @@ namespace Parsek
                 next.Game.Mods != null ? next.Game.Mods.nodes.Count : 0,
                 next.Leftovers.Count, next.Flags.Count));
             return null;
+        }
+
+        /// <summary>
+        /// Says how many missions are not shared any more. Not in a flight: its standings go to the shared folder after
+        /// it, so nothing left the race yet, and what the player flies next can put a mission back.
+        /// </summary>
+        private static void TellWhatLeft(SyncInputs inputs, SyncResult result)
+        {
+            int left = inputs.Memory.Left.Count;
+            if (left == 0 || inputs.InFlight)
+                return;
+            result.Messages.Add(left == 1 ? "1 shared flight left the race"
+                : left.ToString(CultureInfo.InvariantCulture) + " shared flights left the race");
+            inputs.Memory.Left.Clear();
         }
 
         /// <summary>
