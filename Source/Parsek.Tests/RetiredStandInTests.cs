@@ -124,6 +124,9 @@ namespace Parsek.Tests
             module.PostWalk();
         }
 
+        /// <summary>The player's dismissal of the stand-in, on the timeline.</summary>
+        private static readonly GameAction Fired = Row(GameActionType.KerbalDismissal, 500, Debwig);
+
         /// <summary>Jeb flew A to UT 480; back before it, Debwig stood in for him and flew B to 425.</summary>
         private void JebHeldTo480_DebwigFlewTo425()
         {
@@ -260,13 +263,11 @@ namespace Parsek.Tests
         public void ADismissedStandIn_StaysGone_ThroughEveryLaterRecalculation()
         {
             JebHeldTo480_DebwigFlewTo425();
-            GameAction dismissal = Row(GameActionType.KerbalDismissal, 500, Debwig);
             var roster = new FakeRoster(Jeb);
-            roster.Applicants.Add(Debwig);
 
             for (int i = 0; i < 3; i++)
             {
-                Walk(500 + i, dismissal);
+                Walk(500 + i, Fired);
                 module.ApplyToRoster(roster);
             }
 
@@ -274,7 +275,8 @@ namespace Parsek.Tests
             Assert.Empty(roster.RecreateRequests);
             Assert.Empty(module.RetiredKerbals);
             Assert.False(module.IsManaged(Debwig));
-            // Stock drops an applicant for good through KerbalRoster.Remove: no Parsek dialog.
+            // Stock may give his name to a new applicant, and drops an old one through
+            // KerbalRoster.Remove: no Parsek mark or dialog.
             Assert.False(module.ShouldBlockDismissal(Debwig));
             Assert.Equal(StockUiDecorationKind.None,
                 AstronautRow(Debwig, StockUiDecorationQuery.AstronautApplicantsTab, 502).Kind);
@@ -285,29 +287,31 @@ namespace Parsek.Tests
         {
             JebHeldTo480_DebwigFlewTo425();
             Flight("D", 600, 700, Jeb);
-            GameAction dismissal = Row(GameActionType.KerbalDismissal, 500, Debwig);
             var roster = new FakeRoster(Jeb) { NextGenerated = Zed };
-            roster.Applicants.Add(Debwig);
 
-            Walk(600, dismissal);
+            Walk(600, Fired);
             module.ApplyToRoster(roster);
 
             Assert.Empty(roster.RecreateRequests);
             Assert.Equal(Zed, module.GetActiveOccupant(Jeb));
             Assert.Equal(new[] { Debwig, Zed }, module.Slots[Jeb].Chain);
             Assert.Null(module.FindActiveStandInOwner(Debwig));
+            // Jeb and Zed share one place.
+            var pairs = new List<StandInSeatCount.SeatPair>();
+            StandInSeatCount.CollectSeatSharingPairs(
+                module.SlotsWithoutLeavers().Values, module.IsReservedNow, _ => true, pairs);
+            Assert.Equal(Zed, pairs.Single().StandIn);
         }
 
         [Fact]
         public void RewoundToBeforeTheDismissal_HeStandsInAgain_AndLeavesOnItsDate()
         {
             JebHeldTo480_DebwigFlewTo425();
-            GameAction dismissal = Row(GameActionType.KerbalDismissal, 500, Debwig);
-            Ledger.AddAction(dismissal);
+            Ledger.AddAction(Fired);
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 409;
             var roster = new FakeRoster(Jeb, Debwig);
 
-            Walk(409, dismissal);
+            Walk(409, Fired);
             module.ApplyToRoster(roster);
 
             Assert.Equal(Debwig, module.GetActiveOccupant(Jeb));
@@ -318,12 +322,12 @@ namespace Parsek.Tests
 
             // The owner is back, the date is still ahead: retired, and refused a second firing.
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 490;
-            Walk(490, dismissal);
+            Walk(490, Fired);
             Assert.Contains(Debwig, module.RetiredKerbals);
             Assert.StartsWith("Dismissed on", KerbalDismissalPatch.DescribeDismissalRefusal(module, Debwig));
 
             CommittedFutureIndexCache.NowUtProviderForTesting = () => 500;
-            Walk(500, dismissal);
+            Walk(500, Fired);
             Assert.False(module.IsManaged(Debwig));
         }
 
@@ -333,59 +337,42 @@ namespace Parsek.Tests
             // Back before the dismissal, the player flew him again across its date.
             JebHeldTo480_DebwigFlewTo425();
             Flight("C", 490, 520, Jeb, flownBy: Debwig);
-            GameAction dismissal = Row(GameActionType.KerbalDismissal, 500, Debwig);
 
-            Walk(510, dismissal);
+            Walk(510, Fired);
             Assert.Equal(Debwig, module.GetActiveOccupant(Jeb));
             Assert.True(module.IsManaged(Debwig));
 
-            Walk(520, dismissal);
+            Walk(520, Fired);
             Assert.False(module.IsManaged(Debwig));
             Assert.Empty(module.RetiredKerbals);
         }
 
-        [Fact]
-        public void TheDismissalPass_PassesByAStandInWhoStillFlies_OrIsAboardAShip()
+        [Theory]
+        [InlineData(null, false, false, false)]
+        [InlineData(GameActionType.KerbalStandIn, false, false, false)]
+        [InlineData(GameActionType.KerbalDismissal, false, false, true)]
+        [InlineData(GameActionType.KerbalDismissal, true, false, false)]
+        [InlineData(GameActionType.KerbalDismissal, false, true, false)]
+        // Stock gave a gone stand-in's name to a new kerbal.
+        [InlineData(GameActionType.KerbalHire, true, true, true)]
+        [InlineData(GameActionType.KerbalRescue, false, false, true)]
+        public void LeavesChain_Rule(GameActionType? row, bool reservedNow, bool flightAhead, bool expected)
         {
-            JebHeldTo480_DebwigFlewTo425();
-            Flight("C", 490, 520, Jeb, flownBy: Debwig);
-            GameAction dismissal = Row(GameActionType.KerbalDismissal, 500, Debwig);
-            var demoted = new List<string>();
-            Func<HashSet<string>, int> pass = aboard => KerbalsModule.ApplyReachedCommittedDismissals(
-                new[] { Debwig },
-                _ => ProtoCrewMember.KerbalType.Crew,
-                // A rewind frees everybody: the status says Available either way.
-                _ => ProtoCrewMember.RosterStatus.Available,
-                name => { demoted.Add(name); return true; },
-                name => module.MustDismissalWait(name, aboard.Contains));
-
-            Walk(510, dismissal);
-            Assert.Equal(0, pass(new HashSet<string>()));
-            Walk(520, dismissal);
-            Assert.Equal(0, pass(new HashSet<string> { Debwig }));
-            Assert.Empty(demoted);
-            Assert.Contains(logLines, l => l.Contains(
-                "Committed dismissal reached but 'Debwig Kerman' still stands in or is aboard a ship"));
-
-            Assert.Equal(1, pass(new HashSet<string>()));
-            Assert.Equal(new[] { Debwig }, demoted);
-
-            // A kerbal who never stood in keeps the pass's own rule.
-            Assert.False(module.MustDismissalWait("Bob Kerman", _ => true));
+            Assert.Equal(expected, KerbalsModule.LeavesChain(row, reservedNow, flightAhead));
         }
 
         [Theory]
-        [InlineData(null, false, false, KerbalsModule.StandInExit.None)]
-        [InlineData(GameActionType.KerbalStandIn, false, false, KerbalsModule.StandInExit.None)]
-        [InlineData(GameActionType.KerbalDismissal, false, false, KerbalsModule.StandInExit.Dismissed)]
-        [InlineData(GameActionType.KerbalDismissal, true, false, KerbalsModule.StandInExit.None)]
-        [InlineData(GameActionType.KerbalDismissal, false, true, KerbalsModule.StandInExit.None)]
-        [InlineData(GameActionType.KerbalHire, true, true, KerbalsModule.StandInExit.PlayersOwn)]
-        [InlineData(GameActionType.KerbalRescue, false, false, KerbalsModule.StandInExit.PlayersOwn)]
-        public void DecideStandInExit_Rule(
-            GameActionType? row, bool reservedNow, bool flightAhead, object expected)
+        [InlineData(ProtoCrewMember.KerbalType.Crew, ProtoCrewMember.RosterStatus.Available, 0, true)]
+        [InlineData(ProtoCrewMember.KerbalType.Applicant, ProtoCrewMember.RosterStatus.Available, 0, true)]
+        [InlineData(ProtoCrewMember.KerbalType.Crew, ProtoCrewMember.RosterStatus.Assigned, 0, false)]
+        [InlineData(ProtoCrewMember.KerbalType.Unowned, ProtoCrewMember.RosterStatus.Available, 0, false)]
+        // An applicant stock drew, waiting or hired since: another kerbal of the name.
+        [InlineData(ProtoCrewMember.KerbalType.Applicant, ProtoCrewMember.RosterStatus.Available, 90000, false)]
+        [InlineData(ProtoCrewMember.KerbalType.Crew, ProtoCrewMember.RosterStatus.Available, 90000, false)]
+        public void IsTheDismissedStandIn_Rule(ProtoCrewMember.KerbalType type,
+            ProtoCrewMember.RosterStatus status, double giveUpUT, bool expected)
         {
-            Assert.Equal((KerbalsModule.StandInExit)expected, KerbalsModule.DecideStandInExit(row, reservedNow, flightAhead));
+            Assert.Equal(expected, KerbalsModule.IsTheDismissedStandIn(type, status, giveUpUT));
         }
 
         [Fact]
@@ -456,61 +443,7 @@ namespace Parsek.Tests
             Assert.Equal(new[] { Debwig }, roster.RecreateRequests);
         }
 
-        [Fact]
-        public void WhenTheOwnersCoverEnds_AStandInWhoFlewIsKept()
-        {
-            JebHeldTo480_DebwigFlewTo425();
-            Walk(430);
-            Assert.Equal("flew a committed flight", module.DescribeWhyKept(Debwig));
-            Assert.Null(module.DescribeWhyKept(Zed));
-
-            Walk(560, Row(GameActionType.KerbalDismissal, 500, Debwig), Row(GameActionType.KerbalHire, 550, Debwig));
-            Assert.Equal("hired by the player", module.DescribeWhyKept(Debwig));
-        }
-
         // ---------------- the player's own kerbals ----------------
-
-        [Fact]
-        public void HiredAfterTheDismissal_HeIsThePlayersOwn()
-        {
-            JebHeldTo480_DebwigFlewTo425();
-            GameAction[] rows =
-            {
-                Row(GameActionType.KerbalDismissal, 500, Debwig), Row(GameActionType.KerbalHire, 550, Debwig)
-            };
-            var roster = new FakeRoster(Jeb, Debwig);
-
-            Walk(560, rows);
-            module.ApplyToRoster(roster);
-
-            Assert.True(roster.IsCrew(Debwig));
-            Assert.Empty(module.RetiredKerbals);
-            Assert.False(module.IsManaged(Debwig));
-            Assert.False(module.ShouldFilterFromCrewDialog(Debwig));
-
-            // His own flights are filed under him, not under the owner he once stood in for.
-            foreach (GameAction row in rows)
-                Ledger.AddAction(row);
-            var crew = new List<string> { Debwig };
-            KerbalsModule.ReverseMapCrewNames(crew, new Dictionary<string, string>(), null, 560);
-            Assert.Equal(new[] { Debwig }, crew);
-        }
-
-        [Fact]
-        public void TheRecordersSnapshot_NamesHimHimself_OnlyOnceHeIsHiredBack()
-        {
-            Slot(Jeb, Debwig);
-            Ledger.AddAction(Fired);
-            Ledger.AddAction(HiredBack);
-            foreach (double ut in new[] { 430.0, 560.0 })
-            {
-                var ship = new ConfigNode("VESSEL");
-                ship.AddNode("PART").AddValue("crew", Debwig);
-                KerbalsModule.ReverseMapCrewNamesInSnapshot(ship, new Dictionary<string, string>(), "test", ut);
-                Assert.Equal(new[] { ut < 550 ? Jeb : Debwig }, CrewReservationManager.ExtractCrewFromSnapshot(ship));
-                Assert.Equal(ut < 550, ship.HasNode(KerbalsModule.SeatedStandInNodeName));
-            }
-        }
 
         [Fact]
         public void AHiredKerbalNamedInAChain_WhoNeverFlew_IsNotDeleted()
@@ -523,142 +456,6 @@ namespace Parsek.Tests
             module.ApplyToRoster(roster);
 
             Assert.True(roster.IsCrew(Debwig));
-        }
-
-        // ---------------- whose flight it is ----------------
-
-        private static readonly GameAction Fired = Row(GameActionType.KerbalDismissal, 500, Debwig);
-        private static readonly GameAction HiredBack = Row(GameActionType.KerbalHire, 550, Debwig);
-
-        /// <summary>A flight whose snapshots name the kerbal himself, with no seat record, and
-        /// whose crew end states no build has filled yet.</summary>
-        private static Recording RawFlight(string id, double startUT, double endUT, string name,
-            TerminalState terminal)
-        {
-            Recording rec = Flight(id, startUT, endUT, name);
-            rec.CrewEndStates = null;
-            rec.TerminalStateValue = terminal;
-            return rec;
-        }
-
-        /// <summary>A KSP start: a module that has never walked gets its slots, then the ledger loads.</summary>
-        private static KerbalsModule ColdLoad(double nowUT)
-        {
-            var rows = new List<GameAction>(Ledger.Actions);
-            LedgerOrchestrator.ResetForTesting();
-            LedgerOrchestrator.Initialize();
-            Ledger.ResetForTesting();
-            foreach (GameAction row in rows)
-                Ledger.AddAction(row);
-            LoadSlot(LedgerOrchestrator.Kerbals, Jeb, Debwig);
-            Load(nowUT);
-            return LedgerOrchestrator.Kerbals;
-        }
-
-        private static void Load(double nowUT)
-        {
-            KerbalsModule.LiveClockUTProviderForTesting = () => nowUT;
-            LedgerOrchestrator.OnKspLoad(
-                new HashSet<string>(RecordingStore.CommittedRecordings.Select(r => r.RecordingId)),
-                nowUT, useCurrentUtCutoffForFutureActions: true);
-        }
-
-        private static GameAction CrewRowOf(string recordingId)
-        {
-            return Ledger.Actions.Single(a =>
-                a.Type == GameActionType.KerbalAssignment && a.RecordingId == recordingId);
-        }
-
-        [Theory]
-        [InlineData(600)]
-        // Launched in the seconds a rewind wound the clock back behind the world that holds the hire.
-        [InlineData(540)]
-        public void AfterAKspRestart_AStandInHiredBack_KeepsHisOwnFlight(double startUT)
-        {
-            JebHeldTo480_DebwigFlewTo425();
-            RawFlight("OWN", startUT, 650, Debwig, TerminalState.Landed);
-            Ledger.AddAction(Fired);
-            Ledger.AddAction(HiredBack);
-
-            KerbalsModule loaded = ColdLoad(655);
-
-            Assert.Equal(Debwig, CrewRowOf("OWN").KerbalName);
-            Assert.Equal(KerbalEndState.Aboard, CrewRowOf("OWN").KerbalEndStateField);
-            Assert.True(loaded.IsReservedNow(Debwig));
-            Assert.False(loaded.IsReservedNow(Jeb));
-
-            // Recovered: he is free again, and the owner was never held for his flight.
-            Ledger.AddAction(new GameAction
-            {
-                UT = 660, Type = GameActionType.KerbalRecovered, KerbalName = Debwig, RecordingId = "OWN"
-            });
-            loaded = ColdLoad(661);
-            Assert.False(loaded.IsReservedNow(Debwig));
-            Assert.False(loaded.IsReservedNow(Jeb));
-        }
-
-        [Fact]
-        public void ALoadAfterARewindToBeforeTheHire_StillLeavesHimHisOwnLaterFlight()
-        {
-            // The rewound save maps the held owner to him: he stood in then.
-            JebHeldTo480_DebwigFlewTo425();
-            RawFlight("OWN", 600, 650, Debwig, TerminalState.Landed);
-            Ledger.AddAction(Fired);
-            Ledger.AddAction(HiredBack);
-            CrewReservationManager.SetReplacement(Jeb, Debwig);
-
-            KerbalsModule loaded = ColdLoad(430);
-
-            Assert.Equal(Debwig, CrewRowOf("OWN").KerbalName);
-            Assert.True(loaded.IsReservedNow(Debwig));
-            Assert.Equal(480, loaded.Reservations[Jeb].ReservedUntilUT);
-        }
-
-        [Fact]
-        public void AFlightHeStoodInFor_StaysTheOwners_AfterHeIsHiredBack()
-        {
-            // An old recording names him in the seat itself.
-            Flight("A", 410, 480, Jeb);
-            RawFlight("OLD", 411, 425, Debwig, TerminalState.Recovered);
-            Ledger.AddAction(Fired);
-            Ledger.AddAction(HiredBack);
-
-            ColdLoad(700);
-            Assert.Equal(Jeb, CrewRowOf("OLD").KerbalName);
-            // The walk has seen the hire by now.
-            Load(701);
-            Assert.Equal(Jeb, CrewRowOf("OLD").KerbalName);
-        }
-
-        [Fact]
-        public void AShipHeStoodInOn_RecoveredAfterHeIsHiredBack_FreesTheOwner()
-        {
-            // Back before the dismissal, he flew across both dates; the ship is recovered after them.
-            JebHeldTo480_DebwigFlewTo425();
-            Recording rec = Flight("C", 490, 600, Jeb, flownBy: Debwig, end: KerbalEndState.Aboard);
-            rec.VesselPersistentId = 7001;
-            rec.SpawnedVesselPersistentId = 7002;
-            rec.VesselSpawned = true;
-            Ledger.AddAction(Fired);
-            Ledger.AddAction(HiredBack);
-            KerbalsModule loaded = ColdLoad(605);
-            Assert.True(loaded.IsReservedNow(Jeb));
-
-            KerbalsModule.LiveClockUTProviderForTesting = () => 610;
-            Assert.Equal(1, LedgerOrchestrator.OnRealVesselCrewRecovered(
-                610, 7002, null, "C", new List<string> { Debwig }));
-            Assert.Equal(610, LedgerOrchestrator.Kerbals.Reservations[Jeb].ReservedUntilUT);
-        }
-
-        [Fact]
-        public void TheRecorder_AsksAsOfItsOwnClock()
-        {
-            // The backup needs a live vessel; without the clock a rewind to before the hire
-            // would record him as himself while he stands in.
-            var backup = typeof(FlightRecorder).GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
-                .Single(m => m.Name == "TryBackupSnapshot");
-            Assert.True(ILCallSet.Calls(backup, typeof(KerbalsModule), "ReverseMapCrewNamesInSnapshot"));
-            Assert.True(ILCallSet.Calls(backup, typeof(KerbalsModule), "ReadLiveClockUT"));
         }
 
         // ---------------- a ship that is still to appear ----------------
@@ -784,24 +581,117 @@ namespace Parsek.Tests
             Assert.Null(roster[Zed]);
         }
 
+        /// <summary>The dismissal pass a recalculation makes, over the live roster.</summary>
+        private void DismissalPass(params GameAction[] rows)
+        {
+            typeof(LedgerOrchestrator).GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
+                .Single(m => m.Name == "ApplyReachedCommittedDismissals")
+                .Invoke(null, new object[] { new List<GameAction>(rows), module });
+        }
+
+        /// <summary>What stock's SackAvailable leaves the Harmony postfix: an applicant.</summary>
+        private static void Sack(KerbalRoster roster, string name)
+        {
+            typeof(ProtoCrewMember).GetField("_type", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(roster[name], ProtoCrewMember.KerbalType.Applicant);
+            typeof(KerbalSackPatch).GetMethod("Postfix", BindingFlags.Static | BindingFlags.NonPublic)
+                .Invoke(null, new object[] { roster, roster[name] });
+        }
+
+        private static ProtoVessel ShipCarrying(ProtoCrewMember kerbal)
+        {
+            var part = Blank<ProtoPartSnapshot>();
+            part.protoModuleCrew = new List<ProtoCrewMember> { kerbal };
+            var ship = Blank<ProtoVessel>();
+            ship.protoPartSnapshots = new List<ProtoPartSnapshot> { part };
+            return ship;
+        }
+
         [Fact]
-        public void TheLiveDismissalPass_AsksWhetherHeMustWait()
+        public void ThePlayersDismissal_TakesARetiredStandInOffTheRoster_BeforeTheListIsRefilled()
+        {
+            KerbalRoster roster = StockRoster(Jeb, Debwig, "Bob Kerman");
+            JebHeldTo480_DebwigFlewTo425();
+            Walk(500);
+
+            Sack(roster, "Bob Kerman");
+            Assert.Equal(new[] { "Bob Kerman" }, roster.Applicants.Select(k => k.name));
+            Sack(roster, Debwig);
+            Assert.Null(roster[Debwig]);
+            Assert.Equal(new[] { "Bob Kerman" }, roster.Applicants.Select(k => k.name));
+            Assert.Contains(logLines, l => l.Contains(
+                "Dismissed stand-in 'Debwig Kerman' removed from the roster for good (was Applicant)"));
+        }
+
+        [Fact]
+        public void ARetiredStandInAboardAShip_CannotBeDismissed()
         {
             KerbalRoster roster = StockRoster(Jeb, Debwig);
+            JebHeldTo480_DebwigFlewTo425();
+            Walk(500);
+            Assert.False(module.ShouldBlockDismissal(Debwig));
+            HighLogic.CurrentGame.flightState.protoVessels.Add(ShipCarrying(roster[Debwig]));
+            Assert.True(module.ShouldBlockDismissal(Debwig));
+        }
+
+        [Fact]
+        public void TheLiveDismissalPass_RemovesHim_OnceHisShipHasComeAndHeIsAboardNone()
+        {
+            KerbalRoster roster = StockRoster(Jeb, Debwig, "Bob Kerman");
             Recording rec = ShipDueWithHimAboard();
-            var pass = typeof(LedgerOrchestrator).GetMethods(BindingFlags.Static | BindingFlags.NonPublic)
-                .Single(m => m.Name == "ApplyReachedCommittedDismissals");
-            Action run = () => pass.Invoke(null, new object[] { new List<GameAction> { Fired }, module });
+            GameAction bobFired = Row(GameActionType.KerbalDismissal, 500, "Bob Kerman");
 
             Walk(530, Fired);
-            run();
-            Assert.Equal(ProtoCrewMember.KerbalType.Crew, roster[Debwig].type);
+            DismissalPass(Fired, bobFired);
+            Assert.NotNull(roster[Debwig]);
+            Assert.Contains(logLines, l => l.Contains(
+                "Committed dismissal reached but 'Debwig Kerman' still stands in or is aboard a ship"));
+            // Bob never stood in: stock's own applicant, as before.
+            Assert.Equal(ProtoCrewMember.KerbalType.Applicant, roster["Bob Kerman"].type);
 
+            // The spawn was given up, but a ship on hand carries him.
             rec.VesselSpawned = true;
             rec.SpawnAbandoned = true;
+            HighLogic.CurrentGame.flightState.protoVessels.Add(ShipCarrying(roster[Debwig]));
             Walk(531, Fired);
-            run();
-            Assert.Equal(ProtoCrewMember.KerbalType.Applicant, roster[Debwig].type);
+            DismissalPass(Fired, bobFired);
+            Assert.NotNull(roster[Debwig]);
+
+            HighLogic.CurrentGame.flightState.protoVessels.Clear();
+            DismissalPass(Fired, bobFired);
+            Assert.Null(roster[Debwig]);
+            Assert.NotNull(roster["Bob Kerman"]);
+            Assert.Contains(logLines, l => l.Contains(
+                "Dismissed stand-in 'Debwig Kerman' removed from the roster for good (was Crew)"));
+        }
+
+        [Theory]
+        // A save made inside stock's dismissal call holds him as an applicant.
+        [InlineData(0, false, true)]
+        // Stock drew a new applicant of his name, still waiting or hired by the player.
+        [InlineData(90000, false, false)]
+        [InlineData(90000, true, false)]
+        public void ALoadThatFindsHisName_RemovesTheStandIn_NeverAnotherKerbal(
+            double giveUpUT, bool hired, bool removed)
+        {
+            KerbalRoster roster = StockRoster(Jeb, Debwig);
+            roster[Debwig].UTaR = giveUpUT;
+            if (!hired)
+                typeof(ProtoCrewMember).GetField("_type", BindingFlags.Instance | BindingFlags.NonPublic)
+                    .SetValue(roster[Debwig], ProtoCrewMember.KerbalType.Applicant);
+            JebHeldTo480_DebwigFlewTo425();
+            GameAction[] rows = hired
+                ? new[] { Fired, Row(GameActionType.KerbalHire, 550, Debwig) }
+                : new[] { Fired };
+
+            Walk(560, rows);
+            module.ApplyToRoster(roster);
+            DismissalPass(rows);
+
+            Assert.Equal(removed, roster[Debwig] == null);
+            Assert.False(module.IsManaged(Debwig));
+            Assert.False(module.ShouldFilterFromCrewDialog(Debwig));
+            if (hired) Assert.Equal(ProtoCrewMember.KerbalType.Crew, roster[Debwig].type);
         }
 
         [Fact]
@@ -826,15 +716,6 @@ namespace Parsek.Tests
             Assert.DoesNotContain(WindowRows(Jeb), r => r.Name == Debwig);
         }
 
-        [Fact]
-        public void KerbalsWindow_ListsAHiredFormerStandIn_AsAnOrdinaryKerbal()
-        {
-            JebHeldTo480_DebwigFlewTo425();
-            Walk(560, Row(GameActionType.KerbalDismissal, 500, Debwig), Row(GameActionType.KerbalHire, 550, Debwig));
-            Assert.Contains(WindowRows(Jeb, Debwig), r => r.Name == Debwig && r.Depth == 0 && r.SlotOwnerName == null);
-            Assert.Equal(new[] { Debwig }, module.Slots[Jeb].Chain);
-        }
-
         private List<KerbalsPresentation.RosterRow> WindowRows(params string[] roster)
         {
             var set = KerbalsPresentation.BuildRosterRows(
@@ -851,11 +732,10 @@ namespace Parsek.Tests
                 StockUiOverlayController.BuildLiveAstronautContext(null), ut => "D").Single();
         }
 
-        /// <summary>The stock roster's crew and applicants, by name.</summary>
+        /// <summary>The stock roster's crew, by name.</summary>
         private sealed class FakeRoster : KerbalsModule.IKerbalRosterFacade
         {
             private readonly HashSet<string> crew;
-            internal readonly HashSet<string> Applicants = new HashSet<string>(StringComparer.Ordinal);
             internal readonly List<string> RecreateRequests = new List<string>();
             internal string NextGenerated;
 
@@ -882,7 +762,7 @@ namespace Parsek.Tests
             public bool TryRecreateStandIn(string desiredName, string trait)
             {
                 RecreateRequests.Add(desiredName);
-                return !Applicants.Contains(desiredName) && crew.Add(desiredName);
+                return crew.Add(desiredName);
             }
 
             public bool TryRemove(string name) => crew.Remove(name);

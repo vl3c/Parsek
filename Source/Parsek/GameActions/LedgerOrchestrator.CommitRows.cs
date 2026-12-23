@@ -112,7 +112,7 @@ namespace Parsek
                 bool onPiece = pieceId != null && string.Equals(a.RecordingId, pieceId, StringComparison.Ordinal);
                 if (!onOld && !onPiece)
                     return false;
-                return !IsRecordedDeathRow(a, recordedDeaths, oldTip.StartUT);
+                return !IsRecordedDeathRow(a, recordedDeaths);
             }, "linked-old-tip-predicted-ending");
             for (int i = 0; i < removed.Count; i++)
                 if (removed[i].KerbalEndStateField == KerbalEndState.Dead) deadRetired++;
@@ -152,18 +152,16 @@ namespace Parsek
         /// Whether a KerbalAssignment row is a kerbal's in <paramref name="recordedDeaths"/>, which names
         /// slot owners (as the crew end states do). A row names the kerbal who sat there, a stand-in
         /// who died in the seat included (<c>ResolveCrewRowName</c>), so the row's own name is mapped
-        /// back to its slot owner the way the crew read maps the snapshot, as of
-        /// <paramref name="startUT"/>, the start of the recording that read names.
+        /// back to its slot owner the way the crew read maps the snapshot.
         /// </summary>
-        private static bool IsRecordedDeathRow(
-            GameAction row, ICollection<string> recordedDeaths, double startUT)
+        private static bool IsRecordedDeathRow(GameAction row, ICollection<string> recordedDeaths)
         {
             if (recordedDeaths == null || recordedDeaths.Count == 0 || string.IsNullOrEmpty(row?.KerbalName))
                 return false;
             if (recordedDeaths.Contains(row.KerbalName))
                 return true;
             var owner = new List<string> { row.KerbalName };
-            KerbalsModule.ReverseMapCrewNames(owner, CrewReservationManager.CrewReplacements, null, startUT);
+            KerbalsModule.ReverseMapCrewNames(owner, CrewReservationManager.CrewReplacements, null);
             return recordedDeaths.Contains(owner[0]);
         }
 
@@ -1215,8 +1213,7 @@ namespace Parsek
             KerbalsModule.ReverseMapCrewNames(
                 names,
                 CrewReservationManager.CrewReplacements,
-                null,
-                rec.StartUT);
+                null);
             // The recorder's snapshots already carry the owner in a stand-in's seat
             // (TryBackupSnapshot reverse-maps them), so who sat there is read from the
             // seat record the reverse map left in the snapshot.

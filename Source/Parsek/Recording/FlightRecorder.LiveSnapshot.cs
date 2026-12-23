@@ -83,8 +83,7 @@ namespace Parsek
                 KerbalsModule.ReverseMapCrewNamesInSnapshot(
                     node,
                     CrewReservationManager.CrewReplacements,
-                    logContext,
-                    KerbalsModule.ReadLiveClockUT());
+                    logContext);
                 cost.crewNamesMs = LapMs(ref mark, ticksPerSecond);
                 return node;
             }

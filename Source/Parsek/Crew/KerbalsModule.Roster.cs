@@ -916,21 +916,18 @@ namespace Parsek
         /// (decompiled: <c>type = Applicant</c>, then fire): the ledger row is the record, and
         /// a second event would book a second row. A kerbal already not Crew is left alone
         /// (idempotent: every later pass names him again). A Crew kerbal who is not Available
-        /// (on a flight, or lost) is left alone with a Warn and tried again next pass, and so is
-        /// a stand-in whose dismissal waits (<see cref="MustDismissalWait"/>, asked only about a
-        /// kerbal still on the crew list). Returns the number dismissed.
+        /// (on a flight, or lost) is left alone with a Warn and tried again next pass. Returns
+        /// the number dismissed.
         /// </summary>
         internal static int ApplyReachedCommittedDismissals(
             IList<string> kerbalNames,
             Func<string, ProtoCrewMember.KerbalType?> readType,
             Func<string, ProtoCrewMember.RosterStatus?> readStatus,
-            Func<string, bool> demote,
-            Func<string, bool> mustWait = null)
+            Func<string, bool> demote)
         {
             if (kerbalNames == null || kerbalNames.Count == 0 || readType == null
                 || readStatus == null || demote == null)
                 return 0;
-            int waiting = 0;
             int dismissed = 0, notCrew = 0, missing = 0, notAvailable = 0, failed = 0;
             for (int i = 0; i < kerbalNames.Count; i++)
             {
@@ -951,13 +948,6 @@ namespace Parsek
                     notCrew++;
                     ParsekLog.VerboseRateLimited(Tag, "dismissal-not-crew|" + name,
                         $"Committed dismissal reached: '{name}' already type={type.Value}; nothing to do");
-                    continue;
-                }
-                if (mustWait != null && mustWait(name))
-                {
-                    waiting++;
-                    ParsekLog.VerboseRateLimited(Tag, "dismissal-waits|" + name,
-                        $"Committed dismissal reached but '{name}' still stands in or is aboard a ship; he leaves after it");
                     continue;
                 }
                 ProtoCrewMember.RosterStatus? status = readStatus(name);
@@ -988,8 +978,7 @@ namespace Parsek
                 $"notCrew={notCrew.ToString(CultureInfo.InvariantCulture)} " +
                 $"notAvailable={notAvailable.ToString(CultureInfo.InvariantCulture)} " +
                 $"missing={missing.ToString(CultureInfo.InvariantCulture)} " +
-                $"failed={failed.ToString(CultureInfo.InvariantCulture)}" +
-                (waiting > 0 ? " waiting=" + waiting.ToString(CultureInfo.InvariantCulture) : "");
+                $"failed={failed.ToString(CultureInfo.InvariantCulture)}";
             // A pass that changed nothing (every named kerbal already dismissed) is the
             // standing state of every later recalc: Verbose, rate-limited.
             if (dismissed > 0 || notAvailable > 0 || failed > 0)
@@ -1001,8 +990,7 @@ namespace Parsek
 
         /// <summary>Live wrapper over the pure dismissal core, on the game's roster, with
         /// the crew events suppressed (the type change fires <c>onKerbalTypeChange</c>).</summary>
-        internal static int ApplyReachedCommittedDismissals(
-            KerbalRoster roster, IList<string> kerbalNames, Func<string, bool> mustWait)
+        internal static int ApplyReachedCommittedDismissals(KerbalRoster roster, IList<string> kerbalNames)
         {
             if (roster == null)
             {
@@ -1034,8 +1022,7 @@ namespace Parsek
                         if (pcm == null) return false;
                         pcm.type = ProtoCrewMember.KerbalType.Applicant;
                         return pcm.type == ProtoCrewMember.KerbalType.Applicant;
-                    },
-                    mustWait);
+                    });
             }
         }
 
@@ -1326,7 +1313,7 @@ namespace Parsek
                     for (int i = slot.Chain.Count - 1; i >= 0; i--)
                     {
                         string standIn = slot.Chain[i];
-                        // One who left the chain is an applicant or the player's own kerbal.
+                        // One who left the chain is gone, or a kerbal the player hired.
                         if (standIn == null || HasLeftChain(standIn)) continue;
 
                         bool isReserved = IsReservedNow(standIn);

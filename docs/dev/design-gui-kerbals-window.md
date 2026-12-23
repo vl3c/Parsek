@@ -66,8 +66,8 @@ window, both tabs, no Basic-specific variant.
     he is in no stock list the player can open. `KerbalsPresentation.IsDeletedStandIn`.
     Since the owner ruling of 2026-12-22 (game-actions design 9.4) a RETIRED stand-in the stock
     roster no longer carries is omitted the same way (an older build deleted him, and already
-    gone stays gone), and a stand-in who was dismissed or hired since is not listed under the
-    owner (`KerbalsModule.SlotsWithoutLeavers`).
+    gone stays gone), and a stand-in who was dismissed is not listed under the owner
+    (`KerbalsModule.SlotsWithoutLeavers`).
 12. **There is no Since column** (rec 3). It would be `-` for most statuses, a reservation's
     date can read in the future after a rewind, and it would date a mission by its END while
     the Flights tab dates it by its START. When a kerbal died is in the Lost hover text.

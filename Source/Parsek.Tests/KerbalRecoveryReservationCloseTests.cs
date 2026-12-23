@@ -305,7 +305,7 @@ namespace Parsek.Tests
             };
 
             var rows = CrewRecoveryReservationClose.BuildClosureRows(
-                new List<Recording> { tip }, _ => new List<string> { Jeb }, actions,
+                new List<Recording> { tip }, new List<string> { Jeb }, actions,
                 new List<Recording> { tip, loopSegment }, 250.0);
             Assert.Single(rows);
             Assert.Equal(2, rows[0].ClosedHolds);    // the tip and the looped segment
@@ -596,7 +596,7 @@ namespace Parsek.Tests
             };
 
             var rows = CrewRecoveryReservationClose.BuildClosureRows(
-                new List<Recording> { tip }, _ => names, actions, recs, 250.0);
+                new List<Recording> { tip }, names, actions, recs, 250.0);
 
             // A looped recording in the owner's tree is closed like any flight
             // (LOOP-RECORDING-CREW-NEVER-RESERVED: the loop is visual only, design 12.7).

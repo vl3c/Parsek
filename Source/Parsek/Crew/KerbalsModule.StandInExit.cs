@@ -4,7 +4,9 @@ using System.Globalization;
 
 namespace Parsek
 {
-    // How a stand-in's part in an owner's chain ends (design 9.4): who flew, read from the seat record; the reached dismissal or hire that takes him out of the chain; and what a retired stand-in still owes the timeline.
+    // How a stand-in's part in an owner's chain ends (design 9.4): who flew, read from the seat
+    // record; the reached dismissal that takes him out of the chain and off the roster for good;
+    // and what a retired stand-in still owes the timeline.
     internal partial class KerbalsModule : IResourceModule
     {
         /// <summary>Recording id -> the stand-ins its seat record names. The recorder writes the
@@ -21,11 +23,8 @@ namespace Parsek
         private readonly Dictionary<string, GameAction> latestReachedRosterRow =
             new Dictionary<string, GameAction>(StringComparer.Ordinal);
 
-        /// <summary>Chain members who are no stand-ins any more: dismissed, or the player's own.</summary>
+        /// <summary>Chain names that stand in for nobody any more (<see cref="LeavesChain"/>).</summary>
         private readonly HashSet<string> leftChain = new HashSet<string>(StringComparer.Ordinal);
-
-        /// <summary>The leavers the player hired (or rescued) after they stood in.</summary>
-        private readonly HashSet<string> playersOwnChainMembers = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>Stand-in -> the effective flights of his that ended with crew aboard (or
         /// unknown).</summary>
@@ -39,7 +38,6 @@ namespace Parsek
             seatedFlightEndUT.Clear();
             latestReachedRosterRow.Clear();
             leftChain.Clear();
-            playersOwnChainMembers.Clear();
         }
 
         /// <summary>
@@ -91,25 +89,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Whether a kerbal was the player's own at <paramref name="asOfUT"/> although a chain
-        /// lists him: his latest hire, rescue or dismissal by then is no dismissal. Read from the
-        /// ledger, not from the last walk: a load files the crew rows before its first walk, and
-        /// a flight's date, not the clock, says whose seat he sat in. A rewind winds the clock
-        /// back behind the world it loads, so a hire that many seconds later is in that world.
-        /// </summary>
-        internal static bool FliesForHimself(string kerbalName, double asOfUT)
-        {
-            GameAction row = LedgerOrchestrator.FindLatestCommittedRosterRow(
-                kerbalName, asOfUT + RecordingStore.RewindToLaunchLeadTimeSeconds);
-            if (row == null || DecideStandInExit(row.Type, true, true) != StandInExit.PlayersOwn)
-                return false;
-            ParsekLog.VerboseRateLimited(Tag, "flies-for-himself|" + kerbalName,
-                $"'{kerbalName}' is in a stand-in chain but flies for himself: {row.Type} " +
-                $"ut={FormatClockUT(row.UT)} asOfUT={FormatClockUT(asOfUT)}");
-            return true;
-        }
-
-        /// <summary>
         /// Keeps the latest roster row the ledger's now has reached for its kerbal. Rows arrive
         /// in ledger order, so <see cref="RecalculationEngine.CompareWalkOrder"/> decides, as in
         /// the pass that makes reached dismissals.
@@ -126,29 +105,18 @@ namespace Parsek
                 latestReachedRosterRow[action.KerbalName] = action;
         }
 
-        /// <summary>What a chain member's latest reached roster row makes of him.</summary>
-        internal enum StandInExit
-        {
-            /// <summary>Still a member: no such row, or a dismissal that waits.</summary>
-            None,
-            Dismissed,
-            PlayersOwn
-        }
-
         /// <summary>
-        /// The chain-exit rule (design 9.4). A stand-in the player hired or rescued since is the
-        /// player's own. A dismissed one is gone, but not while a committed flight still has him
-        /// aboard: a rewind can put a flight across the dismissal's date, and he leaves when it
-        /// is over and the ship it left him in has appeared or never will. Pure.
+        /// The chain-exit rule (design 9.4). A dismissed stand-in is gone, but not while a
+        /// committed flight still has him aboard: a rewind can put a flight across the
+        /// dismissal's date, and he leaves when it is over and the ship it left him in has
+        /// appeared or never will. A hire or rescue of the name is a new kerbal stock gave a gone
+        /// stand-in's name to, whom no chain rule may touch. Pure.
         /// </summary>
-        internal static StandInExit DecideStandInExit(
-            GameActionType? latestReachedRow, bool reservedNow, bool flightAhead)
+        internal static bool LeavesChain(GameActionType? latestReachedRow, bool reservedNow, bool flightAhead)
         {
-            if (latestReachedRow == GameActionType.KerbalHire || latestReachedRow == GameActionType.KerbalRescue)
-                return StandInExit.PlayersOwn;
-            if (latestReachedRow == GameActionType.KerbalDismissal && !reservedNow && !flightAhead)
-                return StandInExit.Dismissed;
-            return StandInExit.None;
+            return latestReachedRow == GameActionType.KerbalHire
+                || latestReachedRow == GameActionType.KerbalRescue
+                || (latestReachedRow == GameActionType.KerbalDismissal && !reservedNow && !flightAhead);
         }
 
         /// <summary>Decides every chain member's exit. Runs before any chain is walked.</summary>
@@ -161,19 +129,18 @@ namespace Parsek
                     string name = slot.Chain[i];
                     GameAction row;
                     if (string.IsNullOrEmpty(name) || !latestReachedRosterRow.TryGetValue(name, out row)) continue;
-                    StandInExit exit = DecideStandInExit(row.Type, IsReservedNow(name),
+                    bool leaves = LeavesChain(row.Type, IsReservedNow(name),
                         HasSeatedFlightAhead(name) || HasShipStillToAppear(name));
-                    if (exit != StandInExit.None) leftChain.Add(name);
-                    if (exit == StandInExit.PlayersOwn) playersOwnChainMembers.Add(name);
+                    if (leaves) leftChain.Add(name);
                     ParsekLog.Verbose(Tag,
                         $"Stand-in exit: '{name}' of slot '{slot.OwnerName}' depth={i.ToString(CultureInfo.InvariantCulture)} " +
-                        $"-> {exit} (row={row.Type} rowUT={FormatClockUT(row.UT)} walkClockUT={FormatClockUT(walkClockUT)})");
+                        $"left={leaves} (row={row.Type} rowUT={FormatClockUT(row.UT)} walkClockUT={FormatClockUT(walkClockUT)})");
                 }
             }
         }
 
         /// <summary>True while a flight he is recorded in ends after the walk's clock. An unknown
-        /// clock answers false: he may be an applicant already, and must not be made again.</summary>
+        /// clock answers false: he may be gone already, and must not be made again.</summary>
         private bool HasSeatedFlightAhead(string kerbalName)
         {
             double endUT;
@@ -197,62 +164,103 @@ namespace Parsek
             return true;
         }
 
-        /// <summary>True for a chain member who is no stand-in any more at this walk's clock:
-        /// dismissed, or hired by the player since. Every chain walk passes him by.</summary>
+        /// <summary>True for a chain name that stands in for nobody at this walk's clock
+        /// (<see cref="LeavesChain"/>). Every chain walk passes him by.</summary>
         internal bool HasLeftChain(string kerbalName)
         {
             return !string.IsNullOrEmpty(kerbalName) && leftChain.Contains(kerbalName);
         }
 
-        /// <summary>True for a one-time stand-in the player hired since: Parsek never removes him
-        /// from the roster and his flights are his own.</summary>
-        internal bool IsPlayersOwnChainMember(string kerbalName)
-        {
-            return !string.IsNullOrEmpty(kerbalName) && playersOwnChainMembers.Contains(kerbalName);
-        }
-
         /// <summary>
-        /// Whether the pass that makes a reached dismissal must leave him on the crew list for
-        /// now: he is still a stand-in (<see cref="DecideStandInExit"/>), or he is aboard a ship.
-        /// His roster status does not say the second after a rewind. Only for chain members.
+        /// Whether a reached dismissal must leave him where he is for now: he is still a
+        /// stand-in (<see cref="LeavesChain"/>), or he is aboard a ship, whose seat would lose its
+        /// kerbal. His roster status does not say the second after a rewind.
         /// </summary>
         internal bool MustDismissalWait(string kerbalName, Func<string, bool> isAboardAnyVessel)
         {
-            if (FindSlotListing(kerbalName) == null) return false;
-            return !HasLeftChain(kerbalName) || (isAboardAnyVessel != null && isAboardAnyVessel(kerbalName));
+            return !HasLeftChain(kerbalName) || isAboardAnyVessel(kerbalName);
         }
 
-        /// <summary>The slot whose chain lists the name, whether or not he left it; or null.</summary>
-        private KerbalSlot FindSlotListing(string kerbalName)
+        /// <summary>
+        /// Whether the roster entry carrying a dismissed stand-in's name is that stand-in, there
+        /// to be removed. Stock gives every applicant it draws the date he gives up waiting
+        /// (<c>KerbalRoster.AddApplicant</c> sets <c>UTaR</c>) and keeps it when he is hired; a
+        /// stand-in is made as crew and has none. An applicant without one is the stand-in too: a
+        /// save made inside stock's dismissal call holds him so. Pure.
+        /// </summary>
+        internal static bool IsTheDismissedStandIn(
+            ProtoCrewMember.KerbalType type, ProtoCrewMember.RosterStatus status, double giveUpUT)
         {
-            if (string.IsNullOrEmpty(kerbalName)) return null;
+            return giveUpUT <= 0
+                && (type == ProtoCrewMember.KerbalType.Applicant
+                    || (type == ProtoCrewMember.KerbalType.Crew && status == ProtoCrewMember.RosterStatus.Available));
+        }
+
+        /// <summary>
+        /// Takes the stand-ins off the roster whose dismissal the clock has reached, and their
+        /// names off <paramref name="dismissedNames"/>. Every other name is left to the pass that
+        /// makes ordinary dismissals (<see cref="ApplyReachedCommittedDismissals"/>).
+        /// </summary>
+        internal void RemoveDismissedStandIns(KerbalRoster roster, List<string> dismissedNames)
+        {
+            HashSet<string> aboard = null;
+            for (int i = dismissedNames.Count - 1; i >= 0 && roster != null; i--)
+            {
+                string name = dismissedNames[i];
+                ProtoCrewMember pcm = IsInAnyChain(name) ? roster[name] : null;
+                if (pcm == null) continue;
+                if (MustDismissalWait(name, n => (aboard ?? (aboard = KspStatePatcher.ReadCrewAboardAnyVessel())).Contains(n)))
+                {
+                    ParsekLog.VerboseRateLimited(Tag, "dismissal-waits|" + name,
+                        $"Committed dismissal reached but '{name}' still stands in or is aboard a ship; he leaves after it");
+                    dismissedNames.RemoveAt(i);
+                }
+                else if (IsTheDismissedStandIn(pcm.type, pcm.rosterStatus, pcm.UTaR))
+                {
+                    RemoveForGood(roster, pcm);
+                    dismissedNames.RemoveAt(i);
+                }
+            }
+        }
+
+        /// <summary>The player's own dismissal, right after stock made him an applicant: removed
+        /// when he is a retired stand-in (the only chain member stock may dismiss).</summary>
+        internal void RemoveIfDismissedStandIn(KerbalRoster roster, ProtoCrewMember dismissed)
+        {
+            if (roster != null && dismissed != null && dismissed.type == ProtoCrewMember.KerbalType.Applicant
+                && retiredKerbals.Contains(dismissed.name) && roster[dismissed.name] == dismissed)
+                RemoveForGood(roster, dismissed);
+        }
+
+        private static void RemoveForGood(KerbalRoster roster, ProtoCrewMember pcm)
+        {
+            using (SuppressionGuard.Crew())
+                roster.Remove(pcm);
+            ParsekLog.Info(Tag, $"Dismissed stand-in '{pcm.name}' removed from the roster for good (was {pcm.type})");
+        }
+
+        /// <summary>Whether a slot's chain lists the name, left it or not.</summary>
+        private bool IsInAnyChain(string kerbalName)
+        {
             foreach (var slot in slots.Values)
-                if (slot != null && slot.Chain != null && slot.Chain.Contains(kerbalName)) return slot;
-            return null;
+                if (slot?.Chain != null && slot.Chain.Contains(kerbalName)) return true;
+            return false;
         }
 
         /// <summary>
         /// Whether a retired stand-in's part is over, so the player may dismiss him: no committed
-        /// flight he is recorded in still lies ahead, and no ship he is aboard has still to appear. A flight filed under his own name holds him
+        /// flight he is recorded in still lies ahead, no ship he was left aboard has still to
+        /// appear, and he is aboard none. A flight filed under his own name holds him
         /// (<see cref="IsReservedNow"/>), and a held kerbal is not retired.
         /// </summary>
         private bool IsRetiredAndDone(string kerbalName)
         {
             return retiredKerbals.Contains(kerbalName) && !HasSeatedFlightAhead(kerbalName)
-                && !HasShipStillToAppear(kerbalName);
+                && !HasShipStillToAppear(kerbalName)
+                && !KspStatePatcher.ReadCrewAboardAnyVessel().Contains(kerbalName);
         }
 
-        /// <summary>Why the end of a stand-in's cover must leave him on the roster, or null: he
-        /// flew a committed flight, or the player hired him since.</summary>
-        internal string DescribeWhyKept(string kerbalName)
-        {
-            if (IsPlayersOwnChainMember(kerbalName)) return "hired by the player";
-            return !string.IsNullOrEmpty(kerbalName) && IsKerbalInAnyRecording(kerbalName)
-                ? "flew a committed flight"
-                : null;
-        }
-
-        /// <summary>The slots as the Kerbals window lists them: without the members who left.</summary>
+        /// <summary>The slots without the chain members who left, for the Kerbals window and the crew count.</summary>
         internal IReadOnlyDictionary<string, KerbalSlot> SlotsWithoutLeavers()
         {
             if (leftChain.Count == 0) return slots;

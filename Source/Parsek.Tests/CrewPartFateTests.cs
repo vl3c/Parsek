@@ -309,10 +309,10 @@ namespace Parsek.Tests
         {
             var snapshot = Snapshot((PodPid, new[] { Jeb }), (CabinPid, new[] { Bob }));
             var map = KerbalsModule.ExtractCrewPartPids(
-                snapshot, new Dictionary<string, string>(), 100);
+                snapshot, new Dictionary<string, string>());
             Assert.Equal(PodPid, map[Jeb]);
             Assert.Equal(CabinPid, map[Bob]);
-            Assert.Empty(KerbalsModule.ExtractCrewPartPids(null, new Dictionary<string, string>(), 100));
+            Assert.Empty(KerbalsModule.ExtractCrewPartPids(null, new Dictionary<string, string>()));
         }
 
         [Fact]
@@ -320,7 +320,7 @@ namespace Parsek.Tests
         {
             var snapshot = Snapshot((PodPid, new[] { "Leia Kerman" }));
             var map = KerbalsModule.ExtractCrewPartPids(
-                snapshot, new Dictionary<string, string> { { Jeb, "Leia Kerman" } }, 100);
+                snapshot, new Dictionary<string, string> { { Jeb, "Leia Kerman" } });
             Assert.Equal(PodPid, map[Jeb]);
             Assert.False(map.ContainsKey("Leia Kerman"));
         }

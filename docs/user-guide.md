@@ -356,7 +356,7 @@ Click the "Kerbals" button in the main Parsek window to open the Kerbals window.
 
 When Parsek takes a reserved kerbal out of a craft you launched and seats his stand-in, a short on-screen message says so. Trying to dismiss a kerbal Parsek manages (reserved or standing in) shows an "Action Blocked" dialog explaining why.
 
-When the original kerbal is back, a stand-in who never flew leaves. One who flew a recorded mission stays in the Astronaut Complex as `Retired`: he cannot fly, takes no crew place, and does not make the next hire dearer. Dismiss him there whenever you like. The dismissal stays on your timeline: rewind to before it and he is back until that date, after it he never returns.
+When the original kerbal is back, a stand-in who never flew leaves. One who flew a recorded mission stays in the Astronaut Complex as `Retired`: he cannot fly, takes no crew place, and does not make the next hire dearer. Dismiss him there whenever you like. He leaves for good: he does not join the applicants, so you cannot hire him back. The dismissal stays on your timeline: rewind to before it and he is back until that date.
 
 In the Astronaut Complex and the VAB/SPH crew dialog, a reserved kerbal's row and tooltip use the same words as this window.
 

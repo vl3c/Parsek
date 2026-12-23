@@ -687,7 +687,7 @@ namespace Parsek
         /// <summary>
         /// Drops the stand-in mapping of a kerbal named in <paramref name="snapshot"/> and
         /// removes his stand-in from the roster when he is unused: Available, in no committed
-        /// flight, not hired by the player, not seated in the snapshot and aboard no ship.
+        /// flight, not seated in the snapshot and aboard no ship.
         /// The status alone does not say that: a rewind frees
         /// everybody (<see cref="RescueOrphanedCrew"/>), and stock makes the crew of a ship
         /// created outside the launch flow Assigned only at the next save
@@ -734,10 +734,11 @@ namespace Parsek
 
             string seat = null;
             if (replacement.rosterStatus == ProtoCrewMember.RosterStatus.Available)
-                seat = LedgerOrchestrator.Kerbals?.DescribeWhyKept(replacementName)
-                    ?? (ExtractCrewFromSnapshot(snapshot).Contains(replacementName)
+                seat = LedgerOrchestrator.Kerbals?.IsKerbalInAnyRecording(replacementName) == true
+                    ? "flew a committed flight"
+                    : ExtractCrewFromSnapshot(snapshot).Contains(replacementName)
                         ? "seated in this snapshot"
-                        : DescribeShipCarrying(replacementName));
+                        : DescribeShipCarrying(replacementName);
 
             if (replacement.rosterStatus == ProtoCrewMember.RosterStatus.Available && seat == null)
             {

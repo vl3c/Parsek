@@ -67,14 +67,13 @@ namespace Parsek
         internal static string SeatSharingStandIn(
             KerbalsModule.KerbalSlot slot,
             Func<string, bool> isReserved,
-            Func<string, bool> isStockCounted,
-            Func<string, bool> hasLeftChain = null)
+            Func<string, bool> isStockCounted)
         {
             if (slot == null || slot.Chain == null || string.IsNullOrEmpty(slot.OwnerName))
                 return null;
             if (isStockCounted == null)
                 return null;
-            int index = KerbalsModule.ResolveActiveChainIndex(slot.OwnerName, slot, isReserved, hasLeftChain);
+            int index = KerbalsModule.ResolveActiveChainIndex(slot.OwnerName, slot, isReserved);
             // ActiveOwnerIndex (owner in his own seat), NoActiveChainOccupant (owner
             // permanently gone) and Count (every chain member reserved) have no stand-in.
             if (index < 0 || index >= slot.Chain.Count)
@@ -98,15 +97,14 @@ namespace Parsek
             IEnumerable<KerbalsModule.KerbalSlot> slots,
             Func<string, bool> isReserved,
             Func<string, bool> isStockCounted,
-            List<SeatPair> pairsOut,
-            Func<string, bool> hasLeftChain = null)
+            List<SeatPair> pairsOut)
         {
             if (slots == null) return 0;
             int pairs = 0;
             HashSet<string> paired = null;
             foreach (var slot in slots)
             {
-                string standIn = SeatSharingStandIn(slot, isReserved, isStockCounted, hasLeftChain);
+                string standIn = SeatSharingStandIn(slot, isReserved, isStockCounted);
                 if (standIn == null) continue;
                 if (paired == null) paired = new HashSet<string>(StringComparer.Ordinal);
                 if (paired.Contains(slot.OwnerName) || paired.Contains(standIn)) continue;
@@ -159,12 +157,11 @@ namespace Parsek
             string standInName,
             IEnumerable<KerbalsModule.KerbalSlot> slots,
             Func<string, bool> isReserved,
-            Func<string, bool> isStockCounted,
-            Func<string, bool> hasLeftChain = null)
+            Func<string, bool> isStockCounted)
         {
             if (string.IsNullOrEmpty(standInName)) return null;
             var pairs = new List<SeatPair>();
-            CollectSeatSharingPairs(slots, isReserved, isStockCounted, pairs, hasLeftChain);
+            CollectSeatSharingPairs(slots, isReserved, isStockCounted, pairs);
             for (int i = 0; i < pairs.Count; i++)
             {
                 if (string.Equals(pairs[i].StandIn, standInName, StringComparison.Ordinal))
@@ -223,7 +220,7 @@ namespace Parsek
             Func<string, bool> isCounted = StockCountedPredicate(roster);
             var pairList = kerbals.RetiredKerbals.Count > 0 ? new List<SeatPair>() : null;
             int pairs = CollectSeatSharingPairs(
-                slots.Values, kerbals.IsReservedNow, isCounted, pairList, kerbals.HasLeftChain);
+                kerbals.SlotsWithoutLeavers().Values, kerbals.IsReservedNow, isCounted, pairList);
             int retired = CountRetired(kerbals.RetiredKerbals, isCounted, pairList);
             int result = ApplySeatSharing(rawCount, pairs, retired);
             ParsekLog.VerboseRateLimited(Tag, "active-crew-count-" + pairs.ToString(CultureInfo.InvariantCulture)
@@ -241,8 +238,8 @@ namespace Parsek
             var slots = kerbals.Slots;
             if (slots == null || slots.Count == 0) return null;
             var roster = HighLogic.CurrentGame != null ? HighLogic.CurrentGame.CrewRoster : null;
-            return SeatSharedOwner(standInName, slots.Values, kerbals.IsReservedNow, StockCountedPredicate(roster),
-                kerbals.HasLeftChain);
+            return SeatSharedOwner(standInName, kerbals.SlotsWithoutLeavers().Values, kerbals.IsReservedNow,
+                StockCountedPredicate(roster));
         }
     }
 }

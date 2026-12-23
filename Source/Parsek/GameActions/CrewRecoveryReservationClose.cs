@@ -119,21 +119,20 @@ namespace Parsek
         /// <see cref="KerbalsModule.RecoveryClosesHold"/> puts in the owner's scope. A kerbal with nothing open-ended in scope (a
         /// Recovered flight, a death, a hold from another mission) gets no row.
         ///
-        /// <para><paramref name="recoveredOwnerNamesAt"/> gives the recovered crew
-        /// reverse-mapped to reservation owners as of a recording's start (a seated stand-in
-        /// reads as the kerbal he stood in for then, the name that recording's assignment rows
-        /// carry).</para>
+        /// <para><paramref name="recoveredOwnerNames"/> are the recovered crew ALREADY
+        /// reverse-mapped to reservation owners (a seated stand-in reads as the kerbal he
+        /// stands in for, the name the assignment rows carry).</para>
         /// </summary>
         internal static List<ClosureRow> BuildClosureRows(
             IReadOnlyList<Recording> owners,
-            Func<double, IList<string>> recoveredOwnerNamesAt,
+            IReadOnlyList<string> recoveredOwnerNames,
             IReadOnlyList<GameAction> effectiveActions,
             IReadOnlyList<Recording> effectiveRecordings,
             double recoveryUT)
         {
             var result = new List<ClosureRow>();
             if (owners == null || owners.Count == 0) return result;
-            if (recoveredOwnerNamesAt == null) return result;
+            if (recoveredOwnerNames == null || recoveredOwnerNames.Count == 0) return result;
             if (effectiveActions == null || effectiveRecordings == null) return result;
 
             var recordingsById = new Dictionary<string, Recording>(StringComparer.Ordinal);
@@ -142,6 +141,13 @@ namespace Parsek
                 var rec = effectiveRecordings[i];
                 if (rec != null && !string.IsNullOrEmpty(rec.RecordingId))
                     recordingsById[rec.RecordingId] = rec;
+            }
+
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < recoveredOwnerNames.Count; i++)
+            {
+                if (!string.IsNullOrEmpty(recoveredOwnerNames[i]))
+                    names.Add(recoveredOwnerNames[i]);
             }
 
             for (int o = 0; o < owners.Count; o++)
@@ -156,13 +162,14 @@ namespace Parsek
                 {
                     var action = effectiveActions[a];
                     if (!IsOpenEndedHoldRow(action)) continue;
+                    if (!names.Contains(action.KerbalName)) continue;
+
                     Recording held;
                     if (!recordingsById.TryGetValue(action.RecordingId, out held)) continue;
                     if (!KerbalsModule.RecoveryClosesHold(
                             held.RecordingId, held.TreeId, OwnerEndUT(held),
                             owner.RecordingId, owner.TreeId, recoveryUT))
                         continue;
-                    if (!recoveredOwnerNamesAt(held.StartUT).Contains(action.KerbalName)) continue;
 
                     int count;
                     holdsByName.TryGetValue(action.KerbalName, out count);

@@ -137,17 +137,6 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AStandInWhoLeftTheChain_SharesNoSeat_TheNextOneDoes()
-        {
-            var slots = new[] { Slot("Jeb", "Hanley", "Kirrim") };
-            var pairs = new List<StandInSeatCount.SeatPair>();
-            int n = StandInSeatCount.CollectSeatSharingPairs(slots, Set("Jeb"), Set("Jeb", "Hanley", "Kirrim"),
-                pairs, Set("Hanley"));
-            Assert.Equal(1, n);
-            Assert.Equal("Kirrim", pairs[0].StandIn);
-        }
-
-        [Fact]
         public void DeeperDisplacedMember_IsNotSubtracted()
         {
             // Jeb held -> Hanley active -> Kirrim displaced metadata (still on the roster).

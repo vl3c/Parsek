@@ -34,16 +34,25 @@ namespace Parsek
         /// <summary>
         /// Replaces stand-in names in a crew list with their original kerbal names (#254).
         /// The replacements dict maps original→stand-in; this reverses the lookup.
-        /// <paramref name="asOfUT"/> is when these kerbals took their seats (the start of the
-        /// recording): a former stand-in the player had hired by then flew for himself
-        /// (<see cref="FliesForHimself"/>).
         /// </summary>
         internal static void ReverseMapCrewNames(List<string> crew,
-            IReadOnlyDictionary<string, string> replacements, string vesselNameForLog, double asOfUT)
+            IReadOnlyDictionary<string, string> replacements, string vesselNameForLog)
         {
             for (int i = 0; i < crew.Count; i++)
             {
-                string originalName = ResolveSeatOwner(crew[i], replacements, asOfUT);
+                string originalName = null;
+                foreach (var kvp in replacements)
+                {
+                    if (kvp.Value == crew[i])
+                    {
+                        originalName = kvp.Key;
+                        break;
+                    }
+                }
+
+                if (originalName == null)
+                    originalName = TryReverseMapCrewNameFromSlots(crew[i]);
+
                 if (originalName == null)
                     continue;
 
@@ -56,28 +65,6 @@ namespace Parsek
 
                 crew[i] = originalName;
             }
-        }
-
-        /// <summary>The kerbal <paramref name="name"/> stood in for at <paramref name="asOfUT"/>,
-        /// from the replacements map or else the slots, or null.</summary>
-        private static string ResolveSeatOwner(
-            string name, IReadOnlyDictionary<string, string> replacements, double asOfUT)
-        {
-            string owner = null;
-            if (replacements != null)
-            {
-                foreach (var kvp in replacements)
-                {
-                    if (string.Equals(kvp.Value, name, System.StringComparison.Ordinal))
-                    {
-                        owner = kvp.Key;
-                        break;
-                    }
-                }
-            }
-            if (owner == null)
-                owner = TryReverseMapCrewNameFromSlots(name);
-            return owner != null && FliesForHimself(name, asOfUT) ? null : owner;
         }
 
         private static string TryReverseMapCrewNameFromSlots(string crewName)
@@ -205,19 +192,33 @@ namespace Parsek
             return null;
         }
 
-        /// <summary><see cref="ReverseMapCrewNames"/> over the seats and captured inventories of a
-        /// snapshot taken at <paramref name="asOfUT"/>, with a seat record for each stand-in. The
-        /// default reads every roster row of the ledger. Returns the crew entries rewritten.</summary>
         internal static int ReverseMapCrewNamesInSnapshot(
             ConfigNode snapshot,
             IReadOnlyDictionary<string, string> replacements,
-            string contextForLog,
-            double asOfUT = double.PositiveInfinity)
+            string contextForLog)
         {
             if (snapshot == null)
                 return 0;
 
-            string ResolveOriginal(string name) => ResolveSeatOwner(name, replacements, asOfUT);
+            string ResolveOriginal(string name)
+            {
+                string found = null;
+                if (replacements != null)
+                {
+                    foreach (var kvp in replacements)
+                    {
+                        if (string.Equals(kvp.Value, name, System.StringComparison.Ordinal))
+                        {
+                            found = kvp.Key;
+                            break;
+                        }
+                    }
+                }
+
+                if (found == null)
+                    found = TryReverseMapCrewNameFromSlots(name);
+                return found;
+            }
 
             int rewritten = 0;
             foreach (ConfigNode partNode in snapshot.GetNodes("PART"))
@@ -429,9 +430,6 @@ namespace Parsek
                 }
             }
             double recEndUT = rec.EndUT;
-            // The children's names are compared with this recording's, so they are read as of
-            // its start too.
-            double recStartUT = rec.StartUT;
 
             for (int b = 0; b < tree.BranchPoints.Count; b++)
             {
@@ -458,12 +456,12 @@ namespace Parsek
                     var crew = CrewReservationManager.ExtractCrewFromSnapshot(child.GhostVisualSnapshot);
                     if (crew.Count == 0 && !string.IsNullOrEmpty(child.EvaCrewName))
                         crew.Add(child.EvaCrewName);
-                    ReverseMapCrewNames(crew, replacements, null, recStartUT);
+                    ReverseMapCrewNames(crew, replacements, null);
                     for (int k = 0; k < crew.Count; k++)
                         result.Add(crew[k]);
                     if (bp.Type == BranchPointType.Breakup || bp.Type == BranchPointType.JointBreak)
                     {
-                        foreach (var seat in ExtractCrewPartPids(child.GhostVisualSnapshot, replacements, recStartUT))
+                        foreach (var seat in ExtractCrewPartPids(child.GhostVisualSnapshot, replacements))
                             breakupSeats.Add(CrewSeatKey(seat.Key, seat.Value));
                     }
                 }
@@ -479,11 +477,11 @@ namespace Parsek
 
         /// <summary>
         /// Each kerbal of a vessel snapshot mapped to the persistentId of the first PART that
-        /// lists him, stand-ins reverse-mapped to their originals as of the recording's start. A part with no readable
+        /// lists him, stand-ins reverse-mapped to their originals. A part with no readable
         /// persistentId maps to 0. Empty for a null snapshot.
         /// </summary>
         internal static Dictionary<string, uint> ExtractCrewPartPids(
-            ConfigNode snapshot, IReadOnlyDictionary<string, string> replacements, double asOfUT)
+            ConfigNode snapshot, IReadOnlyDictionary<string, string> replacements)
         {
             var result = new Dictionary<string, uint>(StringComparer.Ordinal);
             if (snapshot == null)
@@ -505,7 +503,7 @@ namespace Parsek
                         crew.Add(names[i]);
                 }
                 if (replacements != null)
-                    ReverseMapCrewNames(crew, replacements, null, asOfUT);
+                    ReverseMapCrewNames(crew, replacements, null);
                 for (int i = 0; i < crew.Count; i++)
                 {
                     if (!result.ContainsKey(crew[i]))
@@ -994,12 +992,11 @@ namespace Parsek
             // committed and swapped crew on the live vessel. Without this reverse-map, the
             // stand-in gets reserved too, triggering a cascading chain of replacements.
             var replacements = CrewReservationManager.CrewReplacements;
-            double startUT = rec.StartUT;
-            ReverseMapCrewNames(startingCrew, replacements, rec.VesselName, startUT);
+            ReverseMapCrewNames(startingCrew, replacements, rec.VesselName);
 
             // Extract end-of-recording crew from vessel snapshot (if available)
             var endCrew = CrewReservationManager.ExtractCrewFromSnapshot(rec.VesselSnapshot);
-            ReverseMapCrewNames(endCrew, replacements, null, startUT);
+            ReverseMapCrewNames(endCrew, replacements, null);
             var endCrewSet = new HashSet<string>(endCrew);
             bool useGhostOnlyChainHandoffFallback = ShouldUseGhostOnlyChainHandoffEndState(rec);
             // The tree that owns the recording: a commit preview passes its pending tree, whose
@@ -1028,8 +1025,8 @@ namespace Parsek
             // kerbal it does not list keeps his start seat. A seat a breakup piece took is not
             // on this vessel any more, whatever an older end snapshot says, and a part KSP
             // destroyed is a death for the kerbal in it.
-            Dictionary<string, uint> startSeats = ExtractCrewPartPids(rec.GhostVisualSnapshot, replacements, startUT);
-            Dictionary<string, uint> endSeats = ExtractCrewPartPids(rec.VesselSnapshot, replacements, startUT);
+            Dictionary<string, uint> startSeats = ExtractCrewPartPids(rec.GhostVisualSnapshot, replacements);
+            Dictionary<string, uint> endSeats = ExtractCrewPartPids(rec.VesselSnapshot, replacements);
             HashSet<uint> destroyedParts = CollectDestroyedPartPids(rec);
             // The crew stock recovered with the vessel (read from the recovered vessel at the
             // recovery, when the end snapshot that names the last seats was dropped): a kerbal
@@ -1038,7 +1035,7 @@ namespace Parsek
             if (rec.TerminalStateValue == TerminalState.Recovered && rec.RecoveredCrewNames != null)
             {
                 var recoveredList = new List<string>(rec.RecoveredCrewNames);
-                ReverseMapCrewNames(recoveredList, replacements, null, startUT);
+                ReverseMapCrewNames(recoveredList, replacements, null);
                 stockRecovered = new HashSet<string>(recoveredList);
             }
             for (int i = 0; i < startingCrew.Count; i++)
@@ -1161,8 +1158,7 @@ namespace Parsek
         private void EnsureChainDepth(KerbalSlot slot)
         {
             // Start with the owner. If reserved, need a stand-in at depth 0.
-            // If that stand-in is also reserved, need depth 1, etc.
-            // A stand-in who left the chain (dismissed, hired) leaves the seat to the next one.
+            // If that stand-in is also reserved, or left the chain, need depth 1, etc.
             string currentOccupant = slot.OwnerName;
             int depth = 0;
 
@@ -1219,15 +1215,14 @@ namespace Parsek
             if (startingCrew.Count == 0)
                 return result;
             var replacements = CrewReservationManager.CrewReplacements;
-            double startUT = rec.StartUT;
-            ReverseMapCrewNames(startingCrew, replacements, rec.VesselName, startUT);
+            ReverseMapCrewNames(startingCrew, replacements, rec.VesselName);
             var endCrew = CrewReservationManager.ExtractCrewFromSnapshot(rec.VesselSnapshot);
-            ReverseMapCrewNames(endCrew, replacements, null, startUT);
+            ReverseMapCrewNames(endCrew, replacements, null);
             var endCrewSet = new HashSet<string>(endCrew);
             HashSet<string> breakupSeats;
             HashSet<string> carriedAway = CollectCrewCarriedAwayBySplit(
                 rec, crewTree ?? RecordingStore.FindCommittedTreeById(rec.TreeId), replacements, out breakupSeats);
-            Dictionary<string, uint> endSeats = ExtractCrewPartPids(rec.VesselSnapshot, replacements, startUT);
+            Dictionary<string, uint> endSeats = ExtractCrewPartPids(rec.VesselSnapshot, replacements);
             HashSet<uint> destroyedParts = CollectDestroyedPartPids(rec);
             for (int i = 0; i < startingCrew.Count; i++)
             {

@@ -138,8 +138,8 @@ namespace Parsek.Tests
             try
             {
                 CrewReservationManager.SetReplacement("Jebediah Kerman", "Leia Kerman");
-                Assert.Equal("Jebediah Kerman", LedgerOrchestrator.CrewSlotOwnerName("Leia Kerman", 100));
-                Assert.Equal("Bob Kerman", LedgerOrchestrator.CrewSlotOwnerName("Bob Kerman", 100));
+                Assert.Equal("Jebediah Kerman", LedgerOrchestrator.CrewSlotOwnerName("Leia Kerman"));
+                Assert.Equal("Bob Kerman", LedgerOrchestrator.CrewSlotOwnerName("Bob Kerman"));
             }
             finally
             {

@@ -259,27 +259,22 @@ namespace Parsek
                 return 0;
             }
 
-            // A hold is filed under the name the crew read gave at its recording's start, so the
-            // recovered crew are named as of that start: a stand-in hired while the ship was out
-            // still closes the hold of the owner he flew for.
-            Func<double, IList<string>> ownerNamesAt = asOfUT =>
+            var ownerNames = new List<string>(liveCrewNames.Count);
+            for (int i = 0; i < liveCrewNames.Count; i++)
             {
-                var names = new List<string>(liveCrewNames.Count);
-                for (int i = 0; i < liveCrewNames.Count; i++)
-                    if (!string.IsNullOrEmpty(liveCrewNames[i]))
-                        names.Add(liveCrewNames[i]);
-                KerbalsModule.ReverseMapCrewNames(names, CrewReservationManager.CrewReplacements, null, asOfUT);
-                return names;
-            };
+                if (!string.IsNullOrEmpty(liveCrewNames[i]))
+                    ownerNames.Add(liveCrewNames[i]);
+            }
+            KerbalsModule.ReverseMapCrewNames(ownerNames, CrewReservationManager.CrewReplacements, null);
 
             var rows = CrewRecoveryReservationClose.BuildClosureRows(
-                owners, ownerNamesAt, EffectiveState.ComputeELS(), ers, ut);
+                owners, ownerNames, EffectiveState.ComputeELS(), ers, ut);
             if (rows.Count == 0)
             {
                 ParsekLog.Verbose(Tag,
                     $"Recovery crew reservation close: vessel='{vesselText}' ut={utText} " +
                     $"owners={owners.Count.ToString(CultureInfo.InvariantCulture)} " +
-                    $"crew='{string.Join(",", ownerNamesAt(ut))}' - no open-ended hold in scope");
+                    $"crew='{string.Join(",", ownerNames.ToArray())}' - no open-ended hold in scope");
                 return 0;
             }
 

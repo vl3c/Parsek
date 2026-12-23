@@ -240,7 +240,7 @@ namespace Parsek
             if (retiredKerbals.Contains(kerbalName)) return true;
 
             // Check if they're a stand-in in any chain
-            return FindSlotListing(kerbalName) != null && !HasLeftChain(kerbalName);
+            return IsInAnyChain(kerbalName) && !HasLeftChain(kerbalName);
         }
 
         /// <summary>
@@ -259,12 +259,12 @@ namespace Parsek
         /// rewind before his recovery that must re-reserve him) naming a kerbal the roster
         /// no longer has, so dismissal stays blocked for him. A retired stand-in whose flights
         /// are over may be dismissed (owner ruling 2026-12-22, design 9.4): nothing on the
-        /// timeline needs him again, and a rewind to before the dismissal has him back. One
-        /// already dismissed is an applicant, whom stock may drop.
+        /// timeline needs him again, and a rewind to before the dismissal has him back. Whoever
+        /// carries the name of one who is gone is somebody else (stock drops old applicants).
         /// </summary>
         internal bool ShouldBlockDismissal(string kerbalName)
         {
-            if (HasLeftChain(kerbalName) && !IsPlayersOwnChainMember(kerbalName)) return false;
+            if (HasLeftChain(kerbalName) && !IsReservedNow(kerbalName)) return false;
             if (IsRetiredAndDone(kerbalName)) return false;
             return IsManaged(kerbalName) || IsNamedByCommittedFlight(kerbalName);
         }
@@ -359,7 +359,8 @@ namespace Parsek
 
         internal int GetActiveChainIndex(string slotOwnerName, KerbalSlot slot)
         {
-            return ResolveActiveChainIndex(slotOwnerName, slot, IsReservedNow, HasLeftChain);
+            return ResolveActiveChainIndex(slotOwnerName, slot,
+                name => IsReservedNow(name) || (name != slotOwnerName && HasLeftChain(name)));
         }
 
         /// <summary>
@@ -377,11 +378,8 @@ namespace Parsek
         /// <param name="isReserved">Whether a kerbal name currently holds a reservation.
         /// Null is read as "nothing is reserved", which answers
         /// <see cref="ActiveOwnerIndex"/> - the owner is in his own seat.</param>
-        /// <param name="hasLeftChain">Whether a member is no stand-in any more
-        /// (<see cref="HasLeftChain"/>); he is passed by. Null: nobody left.</param>
         internal static int ResolveActiveChainIndex(
-            string slotOwnerName, KerbalSlot slot, Func<string, bool> isReserved,
-            Func<string, bool> hasLeftChain = null)
+            string slotOwnerName, KerbalSlot slot, Func<string, bool> isReserved)
         {
             if (slot != null && slot.OwnerPermanentlyGone)
                 return NoActiveChainOccupant;
@@ -397,8 +395,7 @@ namespace Parsek
             for (int i = 0; i < slot.Chain.Count; i++)
             {
                 string standIn = slot.Chain[i];
-                if (standIn == null
-                    || (!isReserved(standIn) && (hasLeftChain == null || !hasLeftChain(standIn))))
+                if (standIn == null || !isReserved(standIn))
                     return i;
             }
 

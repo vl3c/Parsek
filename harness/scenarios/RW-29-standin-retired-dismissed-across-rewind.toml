@@ -21,11 +21,13 @@ id = "RW-29-standin-retired-dismissed-across-rewind"
 #   B         the same craft: the seat goes to Debwig; recorded to UT 425, committed, recovered.
 #   crossing  warp to UT 500, past A's end: Jeb is free. THE SUBJECT.
 #   retired   Astronaut Complex: Debwig reads Retired stand-in, Dismiss live, not counted (5 -> 4).
-#   dismissal at UT ~500 through stock's SackAvailable: one KerbalDismissal row.
+#   dismissal at UT ~500 through stock's SackAvailable: one KerbalDismissal row, and he leaves
+#             the roster at once (no applicant, nobody to hire back).
 #   rewind 2  to B's launch, before all of it. Jeb is held again: Debwig is back as his stand-in,
 #             whatever the timeline dismisses later.
-#   crossing  warp to UT 540: Jeb is free at A's end, and the dismissal is applied at its date.
-#   reload    a save and a load: he is still an Applicant, never made again.
+#   crossing  warp to UT 540: Jeb is free at A's end, and Debwig leaves the roster on the
+#             dismissal's date.
+#   reload    a save and a load: he is still gone, never made again.
 #
 # RED ON THE OLD CODE (the commit that adds this lane, and main at 4f3faca0b), between
 # rw29-b-recovered and rw29-owner-back:
@@ -36,7 +38,9 @@ id = "RW-29-standin-retired-dismissed-across-rewind"
 #   [CrewCount] Active crew count: raw=5 seatSharingPairs=0 result=4 retired=1
 #   record label=rw29-ac-retired ... item=Debwig Kerman kind=KerbalRetiredStandIn marked=true blocked=false
 #   Game state: CrewDismissed 'Debwig Kerman'
-#   [KerbalsModule] Committed dismissal applied: 'Debwig Kerman' Crew -> Applicant ...   (after rewind 2)
+#   [KerbalsModule] Dismissed stand-in 'Debwig Kerman' removed from the roster for good (was Applicant)
+#   [KerbalsModule] Dismissed stand-in 'Debwig Kerman' removed from the roster for good (was Crew)   (after rewind 2)
+#   kscaction refused action=sack-kerbal reason=unknown-kerbal target=Debwig Kerman   (after the reload)
 #
 # FIRST-FLIGHT READINGS: (1) B must leave the editor before UT 480 (rewind 1 lands ~85 s earlier);
 # (2) the Space Center clock runs at 1x through the screens: after rewind 2 the capture must come
@@ -141,12 +145,14 @@ required = [
   # The dismissal goes through stock's own path and is on the timeline.
   "MISSIONMARK label=rw29-owner-back ut=(?:(?!MISSIONMARK label=rw29-dismissed )[\\s\\S])*?Game state: CrewDismissed 'Debwig Kerman'",
   "MISSIONMARK label=rw29-owner-back ut=(?:(?!MISSIONMARK label=rw29-dismissed )[\\s\\S])*?kscaction action=sack-kerbal target=Debwig Kerman applied=true",
+  # Stock made him an applicant; he is off the roster before the call returns.
+  "MISSIONMARK label=rw29-owner-back ut=(?:(?!MISSIONMARK label=rw29-dismissed )[\\s\\S])*?\\[KerbalsModule\\] Dismissed stand-in 'Debwig Kerman' removed from the roster for good \\(was Applicant\\)",
   # Rewound to before B: Jeb's seat needs him, so he stands in again.
   "MISSIONMARK label=rw29-b-rewound ut=(?:(?!MISSIONMARK label=rw29-before-crossing )[\\s\\S])*?record label=rw29-ac-active screen=AstronautComplex tab=Available item=Debwig Kerman kind=KerbalStandIn marked=true blocked=true ",
   # Home, no longer needed, dismissed at the same date as before.
-  "MISSIONMARK label=rw29-before-crossing ut=(?:(?!MISSIONMARK label=rw29-crossed )[\\s\\S])*?Committed dismissal applied: 'Debwig Kerman' Crew -> Applicant as the clock reached its row",
-  # Still an Applicant after the load.
-  "MISSIONMARK label=rw29-reloaded ut=[\\s\\S]*?kscaction refused action=sack-kerbal reason=kerbal-not-dismissable target=Debwig Kerman",
+  "MISSIONMARK label=rw29-before-crossing ut=(?:(?!MISSIONMARK label=rw29-crossed )[\\s\\S])*?\\[KerbalsModule\\] Dismissed stand-in 'Debwig Kerman' removed from the roster for good \\(was Crew\\)",
+  # Still gone after the load.
+  "MISSIONMARK label=rw29-reloaded ut=[\\s\\S]*?kscaction refused action=sack-kerbal reason=unknown-kerbal target=Debwig Kerman",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -155,7 +161,7 @@ forbidden = [
   "Removed replacement 'Debwig Kerman'",
   # A dismissed stand-in nobody needs is never made again.
   "MISSIONMARK label=rw29-crossed ut=[\\s\\S]*?Recreated stand-in 'Debwig Kerman'",
-  "MISSIONMARK label=rw29-crossed ut=[\\s\\S]*?Committed dismissal applied: 'Debwig Kerman'",
+  "MISSIONMARK label=rw29-crossed ut=[\\s\\S]*?Dismissed stand-in 'Debwig Kerman' removed",
   "Failed to recreate stand-in",
   "Game state: CrewDismissed 'Debwig Kerman'[\\s\\S]*Game state: CrewDismissed 'Debwig Kerman'",
   "invokerewindtolaunch refused",
