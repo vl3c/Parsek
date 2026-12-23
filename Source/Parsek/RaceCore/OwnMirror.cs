@@ -12,14 +12,18 @@ namespace Parsek
         /// <summary>The SHA-256 of every standing file that reads as this player's, by its number.</summary>
         internal readonly SortedDictionary<int, string> Standings = new SortedDictionary<int, string>();
 
-        /// <summary>The flights in every one of <see cref="Standings"/> by id, each with the ends it was shared with.</summary>
-        internal readonly Dictionary<string, HashSet<double>> Flights = new Dictionary<string, HashSet<double>>(StringComparer.Ordinal);
+        /// <summary>The stamps of <see cref="Standings"/>.</summary>
+        internal readonly Dictionary<int, DateTime> Stamps = new Dictionary<int, DateTime>();
+
+        /// <summary>Of <see cref="Standings"/> and of those that were deleted since.</summary>
+        internal readonly OwnHistory History = new OwnHistory();
+
+        internal Dictionary<string, HashSet<double>> Flights => History.Flights;
+
+        internal IReadOnlyDictionary<string, int> FirstShared => History.FirstShared;
 
         /// <summary>The newest of <see cref="Standings"/>; null when there is none.</summary>
         internal Standing Latest;
-
-        /// <summary>The lowest number any of <see cref="Standings"/> gives for a date, by <see cref="MilestoneTable.KeyOf(StandingMilestone)"/>.</summary>
-        internal readonly Dictionary<string, int> FirstShared = new Dictionary<string, int>(StringComparer.Ordinal);
 
         /// <summary>
         /// The highest number any standing's NAME here carries, a file that does not read included:
@@ -53,21 +57,16 @@ namespace Parsek
         internal void Add(Standing standing, string proof)
         {
             Standings[standing.Seq] = proof;
-            foreach (StandingRecording rec in standing.Recordings)
-            {
-                HashSet<double> ends;
-                if (!Flights.TryGetValue(rec.Id, out ends))
-                    Flights.Add(rec.Id, ends = new HashSet<double>());
-                ends.Add(rec.EndUT);
-            }
+            Stamps[standing.Seq] = standing.ExportedRealTime;
+            History.Add(standing);
             Latest = standing;
-            foreach (StandingMilestone row in standing.Milestones)
-            {
-                string key = MilestoneTable.KeyOf(row);
-                int since;
-                if (!FirstShared.TryGetValue(key, out since) || row.Since < since)
-                    FirstShared[key] = row.Since;
-            }
+        }
+
+        /// <summary>A standing's file was deleted. What it said stays in <see cref="History"/>.</summary>
+        internal void Forget(int seq)
+        {
+            Standings.Remove(seq);
+            Stamps.Remove(seq);
         }
     }
 
@@ -152,6 +151,13 @@ namespace Parsek
             if (!folder.TryRead(RacePaths.OwnStanding(seq), StandingCodec.MaxBytes, out bytes, out reason))
                 return reason;
             proof = RaceHash.Proof256(bytes);
+            return Check(bytes, seq, playerId, out standing);
+        }
+
+        /// <summary>Null, or why the bytes are no standing of this player with this number.</summary>
+        internal static string Check(byte[] bytes, int seq, string playerId, out Standing standing)
+        {
+            string reason;
             if (!StandingCodec.TryRead(bytes, out standing, out reason))
                 return reason;
             return standing.PlayerId != playerId ? ReasonOtherPlayer : standing.Seq != seq ? ReasonOtherSeq : null;

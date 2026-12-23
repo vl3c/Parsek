@@ -77,6 +77,12 @@ namespace Parsek
         /// <summary>Polls in a row in which something of this rival could not be read for a reason that is not in its files.</summary>
         internal int FailedPolls;
 
+        /// <summary>The standings of the cache that were read beside the two above, by number; null for one that does not read.</summary>
+        internal readonly Dictionary<int, Standing> Older = new Dictionary<int, Standing>();
+        /// <summary>Which files of the cache are kept, and the standings that this was worked out from.</summary>
+        internal KeepRule Kept;
+        internal string KeptOf;
+
         // ----- of one poll
 
         /// <summary>The first answers that are not in yet.</summary>

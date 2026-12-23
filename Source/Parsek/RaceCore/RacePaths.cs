@@ -25,6 +25,14 @@ namespace Parsek
         /// <summary>The shared <c>race.cfg</c> as it was last read, to tell whose folder it is.</summary>
         internal const string SharedRaceCopy = "incoming/" + RaceManifestCodec.RaceFileName;
 
+        /// <summary>A standing of the own history on its way back, before it was judged.</summary>
+        internal static string OwnIncoming(int seq)
+        {
+            return "incoming/own/" + RaceFileNames.Standing(seq);
+        }
+
+        internal const string OwnIncomingPlayer = "incoming/own/" + RaceManifestCodec.PlayerFileName;
+
         /// <summary>
         /// What <c>RaceFolder</c>'s safe write adds to a name while it writes: a dot, eight digits and
         /// <c>.tmp</c>. Longer than <see cref="RaceFileNames.PartSuffix"/>.

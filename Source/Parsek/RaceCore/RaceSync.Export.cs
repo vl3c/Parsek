@@ -165,7 +165,7 @@ namespace Parsek
             OwnMirrorState mirror = inputs.Mirror;
             if (mirror.NewestIsUnread)
                 return CanBeOut(ports, inputs) ? inputs.LastStandingDigest : null;
-            return mirror.Latest != null ? StandingCodec.Digest(mirror.Latest) : inputs.LastStandingDigest;
+            return mirror.Latest != null ? StandingCodec.Digest(mirror.Latest) : null;
         }
 
         /// <summary>

@@ -33,6 +33,7 @@ namespace Parsek
         private sealed class Job
         {
             internal bool IsListing;
+            internal bool IsDeletion;
             internal int MaxEntries;
             internal RaceCopyRequest Copy;
             internal string SharedFile, LocalFile;
@@ -112,13 +113,18 @@ namespace Parsek
             Add(new Job { Copy = request });
         }
 
+        public void RequestDeletion(string sharedPath)
+        {
+            Add(new Job { IsDeletion = true, Copy = new RaceCopyRequest { SharedPath = sharedPath } });
+        }
+
         private void Add(Job job)
         {
             if (!open.Add(KeyOf(job)))
                 return;
             string reason;
             if (!RaceFolder.TryResolve(sharedRoot, job.Path, out job.SharedFile, out reason)
-                || !job.IsListing && !local.TryResolve(job.Copy.LocalPath, out job.LocalFile, out reason))
+                || !job.IsListing && !job.IsDeletion && !local.TryResolve(job.Copy.LocalPath, out job.LocalFile, out reason))
                 Answer(job, reason);
             else
                 jobs.Add(job);
@@ -141,7 +147,7 @@ namespace Parsek
 
         private static string KeyOf(Job job)
         {
-            return (job.IsListing ? "list " : IsToShared(job) ? "out " : "in ") + job.Path;
+            return (job.IsListing ? "list " : job.IsDeletion ? "delete " : IsToShared(job) ? "out " : "in ") + job.Path;
         }
 
         public List<RaceArrival> Drain()
@@ -224,6 +230,8 @@ namespace Parsek
                     FailAll(RaceReadReasons.Offline);
                 else if (job.IsListing)
                     List(job);
+                else if (job.IsDeletion)
+                    Delete(job);
                 else if (!job.IsOpen)
                     OpenFiles(job);
                 else
@@ -247,6 +255,13 @@ namespace Parsek
                 TryAgain(job, reason);
             else
                 Finish(job, reason);
+        }
+
+        private void Delete(Job job)
+        {
+            if (File.Exists(job.SharedFile))
+                File.Delete(job.SharedFile);
+            Finish(job, null);
         }
 
         private void OpenFiles(Job job)
@@ -418,7 +433,7 @@ namespace Parsek
         private void Answer(Job job, string reason, string[] names = null, string proof = null)
         {
             open.Remove(KeyOf(job));
-            arrivals.Add(new RaceArrival { SharedPath = job.Path, IsListing = job.IsListing, Reason = reason, Names = names, Proof = proof });
+            arrivals.Add(new RaceArrival { SharedPath = job.Path, IsListing = job.IsListing, IsDeletion = job.IsDeletion, Reason = reason, Names = names, Proof = proof });
         }
 
         private void FailAll(string reason)

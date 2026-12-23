@@ -892,6 +892,32 @@ namespace Parsek.Tests
             Assert.Equal(0, Heard("rival's standing refused"));
         }
 
+        /// <summary>The real one is back under a later one: what "no retakes" reads of it is what its owner wrote.</summary>
+        [Fact]
+        public void TheRealFile_TakesThePlaceOfTheChangedOne_AlsoForTheDates()
+        {
+            me.Race = race.Manifest;
+            me.Race.NoRetakes = true;
+            ana.Fly(RaceFolderBuilder.Flight("ana4", 400, 420)).Reaches("Kerbin/Orbit", 410, "ana4").Share("2026-12-22T18:34:00Z");
+            Deliver();
+            string real = ProofOf(4);
+            bo.Says(s => { s.Seen[Ana] = 4; s.SeenProofs[Ana] = real; });
+            ana.With(RaceFault.EditedNewest);
+            Deliver();
+            Poll();
+            Assert.Equal("Applied 4", Said(Ana));
+            Assert.NotEqual(real, RaceHash.Proof256(me.Files.Files[AnaCache + "standings/000004.pstd"]));
+
+            ana.Repair();
+            FliesAndShares(ana, 5);
+            Deliver();
+            Poll(3);
+            Assert.Equal("Applied 5", Said(Ana));
+            Assert.Equal(4, me.VerdictOf(Ana).Value.Shared.Milestones.Single().Since);
+            Assert.Equal(real, RaceHash.Proof256(me.Files.Files[AnaCache + "standings/000004.pstd"]));
+            Assert.Equal(4, me.VerdictOf(Ana).Value.Kept(4).Seq);
+        }
+
         /// <summary>Somebody who changes a file can write his own receipt to it. He moves nobody who saw the real one.</summary>
         [Fact]
         public void AReceiptThatFitsAChangedFile_DoesNotMoveWhoSawTheRealOne()
@@ -972,7 +998,7 @@ namespace Parsek.Tests
             me.NewGame();
             Poll(3);
             string whole = Witness();
-            me.Files.HeldFile = AnaCache + RacePaths.WitnessFileName;
+            me.Files.FailReadOf = AnaCache + RacePaths.WitnessFileName;
             for (int scene = 0; scene < 2; scene++)
             {
                 me.NewGame();
@@ -984,7 +1010,7 @@ namespace Parsek.Tests
                 me.Files.Files.Remove(AnaCache + "standings/000003.pstd");
             }
             Assert.False(me.Files.Files.ContainsKey(AnaCache + "standings/000003.pstd"));
-            me.Files.HeldFile = null;
+            me.Files.FailReadOf = null;
             Poll();
             Assert.Equal("KeptPrevious 2 two-versions", Said(Ana));
         }
