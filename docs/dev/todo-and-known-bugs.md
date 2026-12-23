@@ -1491,6 +1491,20 @@ Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the de
 and the no-tree answer of the three reads). In-game `GhostPlayback` and `Pipeline-Anchor`, lanes
 S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 
+## MP-OWN-CREW-SUITS: in a race save the player's own kerbals wear his suit, `RaceLooks` [BUILT 2026-12-23, branch `mp/r5-11-own-suits`; multiplayer R5-10 and R5-11, design 7.4]
+
+Every crew kerbal is put in the player's race look when a scene loads, and every later one as he joins
+the crew (`RaceLooks`, owned by the race session). Applicants, tourists and kerbals waiting for rescue
+keep their suit until they join. Nothing is kept in the save. Without the look's expansion the crew
+wears stock's blue or orange base suit (MP-RIVAL-DRESSER).
+
+Gates: `RaceLookDressTests`; in game `RaceLooks` `OwnCrewWearsTheLook` (never flown; RACE-9 hosts it).
+
+**Open: the inside view.** Stock shows the white suit in the cockpit and on the crew portrait for every
+base suit, so without the expansion those views do not match the kerbal outside. A postfix on
+`Kerbal.SetupKerbalModel` could paint the material, if the model inside is laid out like the one
+outside; that has to be looked at in the game first.
+
 ## MP-RIVAL-DRESSER: a rival's ghost kerbals wear the rival's suit, `RaceLookDresser` [BUILT 2026-12-23, branch `mp/r5-12-suit-sets`; multiplayer R5-08 and R5-12, design 7.4; no player-visible change, nothing calls it in play until R5-09]
 
 - **Colors (S3a).** White for the base suit, green (0x4FA83A) for the slim suit, whose cloth is a dark
