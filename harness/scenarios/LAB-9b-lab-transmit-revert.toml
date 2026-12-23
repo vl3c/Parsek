@@ -43,8 +43,8 @@ tier = "operator"
 # SCIENCE_SANDBOX) is unproven and left out; a later step may add it once LAB-4 or this lane
 # flies green.
 #
-# NOT HERE: the F9 half (an in-flight quickload after a transmit; the seam has no
-# `allowLiveRecorder=quickload`, plan Q6); Revert to VAB (a fixture cannot carry it).
+# NOT HERE: the F9 half (an in-flight quickload after a transmit; it needs the later
+# `allowLiveRecorder=quickload` opt-in, lane QL-22); Revert to VAB (a fixture cannot carry it).
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - LAB-4 and LAB-14 share the host but end
 # the flight differently; the revert must come right after a tagged transmit, so it is its own

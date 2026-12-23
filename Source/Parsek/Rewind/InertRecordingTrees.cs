@@ -23,7 +23,14 @@ namespace Parsek
     /// Nothing writes to an inert node, so the matching Parsek build reads the save exactly as it
     /// wrote it.</para>
     ///
-    /// <para>Scope: COMMITTED trees only. A rejected active (isActive) or pending (isPending) node is
+    /// <para>Held flights (todo LOAD-UNREADABLE-FILE-DROPS-RECORDING): an active or pending tree
+    /// whose ROOT recording's file could not be read at a cold load is kept here too, its marker
+    /// replaced by <see cref="HeldFlightKey"/> (<see cref="HoldFlight"/>). Unlike every other entry
+    /// it leaves: <c>ParsekScenario.ReturnHeldFlights</c> commits it as its own mission on a later
+    /// cold load that can read the root (<see cref="Release"/>). Rules:
+    /// <c>docs/dev/design-load-restores-the-save.md</c> 4.4.</para>
+    ///
+    /// <para>Scope otherwise: COMMITTED trees only. A schema-rejected active (isActive) or pending (isPending) node is
     /// an uncommitted flight and stays dropped (a partly rejected one keeps the per-recording prune,
     /// <c>RecordingTree.PruneRejectedRecordingReferences</c>). A committed current-generation tree
     /// with only SOME recordings of another generation is set aside whole, like a fully rejected one
@@ -39,8 +46,8 @@ namespace Parsek
     /// readable restores the tree. A MISSING trajectory sidecar keeps the load's own handling (the
     /// recording loads empty with its named hashes and is retried), a failing Re-Fly provisional
     /// (<c>NotCommitted</c>) keeps the per-recording drop the load sweep expects, and so does every
-    /// unreadable recording of a tree whose active or pending node the same save also holds (a
-    /// restore attempt or a resumed Re-Fly session restores against the committed original, and
+    /// unreadable recording of a tree whose active or pending node the same save also
+    /// holds with a readable root (a restore attempt or a resumed Re-Fly session restores against the committed original, and
     /// <see cref="AppendTo"/> would skip the inert node once the clone commits under its id;
     /// <c>ParsekScenario.ResolveUnreadableSidecarSetAside</c>).</para>
     ///
@@ -65,6 +72,24 @@ namespace Parsek
                 && reason.StartsWith(UnreadableSidecarReasonPrefix, StringComparison.Ordinal);
         }
 
+        /// <summary>
+        /// The tree-node key that marks a held flight: <c>active</c> or <c>pending</c>, the marker
+        /// the node had when its root could not be read. Additive: a build that does not know it
+        /// reads the node as a committed tree.
+        /// </summary>
+        internal const string HeldFlightKey = "heldFlight";
+        internal const string HeldActiveKind = "active";
+        internal const string HeldPendingKind = "pending";
+
+        /// <summary>Prefix of the reason of a held flight's entry.</summary>
+        internal const string HeldFlightReasonPrefix = "held-flight-";
+
+        /// <summary>Pure: true for a RECORDING_TREE node that carries <see cref="HeldFlightKey"/>.</summary>
+        internal static bool IsHeldFlightNode(ConfigNode treeNode)
+        {
+            return treeNode != null && !string.IsNullOrEmpty(treeNode.GetValue(HeldFlightKey));
+        }
+
         /// <summary>Tree ids listed in the load summary line before "and N more".</summary>
         private const int MaxListedTrees = 20;
 
@@ -80,6 +105,11 @@ namespace Parsek
             public ConfigNode Node;
             public List<string> RecordingIds = new List<string>();
             public List<string> GroupNames = new List<string>();
+            /// <summary><see cref="HeldActiveKind"/> / <see cref="HeldPendingKind"/> for a held
+            /// flight, null for every other entry.</summary>
+            public string HeldFlightKind;
+            /// <summary>The flight was held by this very load, so this load does not return it.</summary>
+            public bool HeldThisLoad;
         }
 
         // The save-scoped state: the held trees and their notice latch. Every reset (the Cold
@@ -117,6 +147,78 @@ namespace Parsek
         internal static bool ContainsTreeId(string treeId)
         {
             return !string.IsNullOrEmpty(treeId) && treeIds.Contains(treeId);
+        }
+
+        /// <summary>
+        /// True when a committed tree with this id was set aside because its sidecar could not be
+        /// read (the committed original of a parked copy the same save holds).
+        /// </summary>
+        internal static bool HoldsUnreadableCommittedTree(string treeId)
+        {
+            if (!ContainsTreeId(treeId))
+                return false;
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (IsUnreadableSidecarReason(entries[i].Reason)
+                    && string.Equals(entries[i].TreeId, treeId, StringComparison.Ordinal))
+                    return true;
+            }
+            return false;
+        }
+
+        // ---------------------------------------------------------------- held flights
+
+        /// <summary>
+        /// Holds the flight of an active / pending tree node whose root could not be read: a copy
+        /// of the node with its <c>isActive</c> / <c>isPending</c> marker replaced by
+        /// <see cref="HeldFlightKey"/>, everything else as the save held it.
+        /// </summary>
+        internal static Entry HoldFlight(ConfigNode treeNode, string kind, string reason)
+        {
+            if (treeNode == null)
+                return null;
+            ConfigNode held = treeNode.CreateCopy();
+            held.RemoveValues("isActive");
+            held.RemoveValues("isPending");
+            held.RemoveValues(HeldFlightKey);
+            held.AddValue(HeldFlightKey, kind);
+            Entry entry = SetAside(held, HeldFlightReasonPrefix + (reason ?? "unknown"));
+            entry.HeldThisLoad = true;
+            return entry;
+        }
+
+        /// <summary>
+        /// Takes a held flight out of the holder (its return is committing it) and rebuilds the
+        /// known-id sets from the entries left.
+        /// </summary>
+        internal static bool Release(Entry entry)
+        {
+            if (entry == null || !entries.Remove(entry))
+                return false;
+            RebuildIds();
+            return true;
+        }
+
+        /// <summary>Puts an entry <see cref="Release"/> took out back (its commit did not happen).</summary>
+        internal static void PutBack(Entry entry)
+        {
+            if (entry == null || entries.Contains(entry))
+                return;
+            entries.Add(entry);
+            RebuildIds();
+        }
+
+        private static void RebuildIds()
+        {
+            treeIds.Clear();
+            recordingIds.Clear();
+            for (int i = 0; i < entries.Count; i++)
+            {
+                if (!string.IsNullOrEmpty(entries[i].TreeId))
+                    treeIds.Add(entries[i].TreeId);
+                for (int r = 0; r < entries[i].RecordingIds.Count; r++)
+                    recordingIds.Add(entries[i].RecordingIds[r]);
+            }
         }
 
         // ---------------------------------------------------------------- classification
@@ -255,6 +357,7 @@ namespace Parsek
                 Reason = reason ?? "unknown",
                 Generation = treeNode.GetValue("recordingSchemaGeneration") ?? "(missing)",
                 Node = treeNode.CreateCopy(),
+                HeldFlightKind = IsHeldFlightNode(treeNode) ? treeNode.GetValue(HeldFlightKey) : null,
             };
 
             ConfigNode[] recNodes = treeNode.GetNodes("RECORDING");
@@ -315,8 +418,9 @@ namespace Parsek
 
         /// <summary>
         /// The Info lines after a load that set trees aside: one for the trees of another schema
-        /// generation (count, tree ids and generations) and one for the trees held back by an
-        /// unreadable sidecar (count, tree ids and reasons). No line for a kind with no tree.
+        /// generation (count, tree ids and generations), one for the trees held back by an
+        /// unreadable sidecar (count, tree ids and reasons) and one for the held flights. No line
+        /// for a kind with no tree.
         /// </summary>
         internal static void LogLoadSummary()
         {
@@ -325,9 +429,12 @@ namespace Parsek
             var ic = CultureInfo.InvariantCulture;
             var schema = new List<Entry>();
             var unreadable = new List<Entry>();
+            var flights = new List<Entry>();
             for (int i = 0; i < entries.Count; i++)
             {
-                if (IsUnreadableSidecarReason(entries[i].Reason))
+                if (entries[i].HeldFlightKind != null)
+                    flights.Add(entries[i]);
+                else if (IsUnreadableSidecarReason(entries[i].Reason))
                     unreadable.Add(entries[i]);
                 else
                     schema.Add(entries[i]);
@@ -348,6 +455,13 @@ namespace Parsek
                     $"(recordings={CountRecordingIds(unreadable).ToString(ic)}): {DescribeEntries(unreadable, false)}. " +
                     "Their nodes are written back verbatim, their recording ids count as known, and the next " +
                     "cold load reads them again");
+            }
+            if (flights.Count > 0)
+            {
+                ParsekLog.Info(Tag,
+                    $"{flights.Count.ToString(ic)} held flight(s) in this save " +
+                    $"(recordings={CountRecordingIds(flights).ToString(ic)}): {DescribeEntries(flights, false)}. " +
+                    "Their nodes are written back verbatim until a cold load outside flight can read their root");
             }
         }
 
@@ -522,7 +636,8 @@ namespace Parsek
         /// The load notice for the trees of another schema generation the last
         /// <c>LoadRecordingTrees</c> set aside, at most once per load (a second call returns null),
         /// or null when none. A tree held back by an unreadable sidecar posts no notice: it is
-        /// read again on the next cold load, and its Warn and summary lines are in the log.
+        /// read again on the next cold load, and its Warn and summary lines are in the log. Nor
+        /// does a held flight.
         /// </summary>
         internal static string TakeLoadNotice()
         {
@@ -531,7 +646,7 @@ namespace Parsek
             int schemaCount = 0;
             for (int i = 0; i < entries.Count; i++)
             {
-                if (!IsUnreadableSidecarReason(entries[i].Reason))
+                if (entries[i].HeldFlightKind == null && !IsUnreadableSidecarReason(entries[i].Reason))
                     schemaCount++;
             }
             string notice = BuildLoadNotice(schemaCount);

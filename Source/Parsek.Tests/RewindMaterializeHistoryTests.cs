@@ -956,6 +956,23 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Wiring_StaleWorld_RescuedKerbalsLeaveTheirPods_AfterTheRemovals()
+        {
+            AssertInOrder(
+                MethodBodyOf(ReadParsekSource("Controllers", "ParsekScenario.RewindVesselHold.cs"),
+                    "internal static int ApplyRestoredWorldStaleVessels("),
+                "ApplyStaleWorldPlan(plan,",
+                "return removed + ApplyStaleRescues(");
+            AssertInOrder(
+                MethodBodyOf(ReadParsekSource("Controllers", "ParsekScenario.RewindVesselHold.cs"),
+                    "private static int ApplyStaleRescues("),
+                "RewindSpawnScope.ResolveStaleRescues(",
+                "proto.vesselType == VesselType.EVA",
+                "ClaimedVesselRemoval.Remove(",
+                "ClaimedVesselRemoval.ReleaseRescuedCrew(");
+        }
+
+        [Fact]
         public void Wiring_DiscardReFly_ParksAfterTheLoad_BeforeTheSplice_ReconcilesBeforeTheHold_StaleAfter()
         {
             AssertInOrder(

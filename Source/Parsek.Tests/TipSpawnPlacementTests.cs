@@ -644,7 +644,7 @@ namespace Parsek.Tests
         public void EndOfRecordingDeOverlap_SecondDeliveryOnOneSpot_IsPlacedClear()
         {
             // TSS-3's spot: the first delivery already stands there as an unloaded proto.
-            var existing = new List<(double lat, double lon)> { (-0.1000, -74.8300) };
+            var existing = new List<LandedSpot> { new LandedSpot(-0.1000, -74.8300) };
             var result = SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
                 -0.1000, -74.8300, existing,
                 SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters, R);
@@ -724,7 +724,7 @@ namespace Parsek.Tests
             Assert.Contains("ReFloorNudgedSurfaceSpawnAltitude(rec, index, body,", helper);
 
             string gather = ExtractMethodBody(eor,
-                "internal static List<(double lat, double lon)> GatherExistingLandedVesselPositions(");
+                "internal static List<LandedSpot> GatherExistingLandedVesselPositions(");
             Assert.Contains("if (!includeLoadedVessels && v.loaded)", gather);
 
             // The Space Center spawn keeps every landed vessel, loaded ones included.

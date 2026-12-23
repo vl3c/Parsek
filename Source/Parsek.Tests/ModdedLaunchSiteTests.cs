@@ -275,7 +275,7 @@ namespace Parsek.Tests
         private static LiveHomeSpaceCenter.Reading StockReading(double metersOff = 0.0)
             => ReadingAt(HomeSpaceCenter.StockPadLatitude + Degrees(metersOff, KerbinRadius),
                 HomeSpaceCenter.StockPadLongitude,
-                HomeSpaceCenter.StockRunwayThresholdLatitude, HomeSpaceCenter.StockRunwayThresholdLongitude);
+                HomeSpaceCenter.StockRunwayStartLatitude, HomeSpaceCenter.StockRunwayStartLongitude);
 
         [Theory]
         [InlineData(0.0)]
@@ -301,12 +301,12 @@ namespace Parsek.Tests
             HomeSpaceCenter moved = LiveHomeSpaceCenter.Resolve(
                 ReadingAt(28.6, -80.6, double.NaN, double.NaN), HomeSpaceCenter.Stock, 1);
             Assert.Equal(1, moved.Version);
-            Assert.True(double.IsNaN(moved.RunwayThresholdLatitude));
+            Assert.True(double.IsNaN(moved.RunwayStartLatitude));
             LiveHomeSpaceCenter.CurrentOverrideForTesting = () => moved;
             Assert.Equal(KscExclusionZone.Pad, SpawnCollisionDetector.ClassifyKscExclusionZone(
                 28.6, -80.6, KerbinRadius, Excl));
             Assert.Equal(KscExclusionZone.None, SpawnCollisionDetector.ClassifyKscExclusionZone(
-                HomeSpaceCenter.StockRunwayThresholdLatitude, HomeSpaceCenter.StockRunwayThresholdLongitude,
+                HomeSpaceCenter.StockRunwayStartLatitude, HomeSpaceCenter.StockRunwayStartLongitude,
                 KerbinRadius, Excl));
         }
 

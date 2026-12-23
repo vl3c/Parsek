@@ -179,6 +179,8 @@ namespace Parsek
                 CrewFlightLogSnapshot.RestoreForSpawnLive(spawnNode, "RespawnVessel");
 
                 GameEvents.onNewVesselCreated.Fire(pv.vesselRef);
+                ContractVesselIdentity.OnVesselSpawned(spawnNode.GetValue("pid"), pv.vesselRef.persistentId,
+                    "RespawnVessel");
                 ScanSatProgressAdapter.Instance.OnVesselSpawned(pv.vesselRef, "RespawnVessel");
 
                 // #615 P1 review (fourth pass): now that pv.vesselRef has a
@@ -285,6 +287,8 @@ namespace Parsek
             var uidMap = new Dictionary<uint, uint>();
             // Vessel-level identity
             string oldGuid = VesselLaunchIdentity.TryReadVesselGuid(spawnNode);
+            uint.TryParse(spawnNode.GetValue("persistentId"), NumberStyles.Integer,
+                CultureInfo.InvariantCulture, out uint oldVesselPid);
             string newPid = Guid.NewGuid().ToString("N");
             spawnNode.SetValue("pid", newPid, true);
             spawnNode.SetValue("persistentId", "0", true);
@@ -314,6 +318,9 @@ namespace Parsek
                 () => FlightGlobals.GetUniquepersistentId(),
                 () => ShipConstruction.GetUniqueFlightID(game.flightState),
                 missionId, launchId, uidMap);
+
+            // Stock contracts keep vessels and parts by these ids.
+            SpawnIdentityMap.Add(newPid, oldGuid ?? linkTarget, oldVesselPid, uidMap, pidMap);
 
             // Ground-science parts name their controller part by persistentId: unlink them and
             // queue the cluster for registration (todo REWIND-RESTORED-WORLD-PHASE-3).

@@ -776,7 +776,7 @@ namespace Parsek
         /// state entry, which is what a Space Center or editor landing reads. The kerbals of a
         /// removed vessel go back to the roster as Available (<see cref="ClaimedVesselRemoval"/>);
         /// callers run the orphaned-crew rescue and the ledger recalc after this. Returns the
-        /// number of vessels removed. Never throws.
+        /// number of vessels removed or emptied of a rescued kerbal. Never throws.
         /// </summary>
         internal static int ApplyRestoredWorldStaleVessels(
             RewindSpawnScope.RewindSaveInventory inventory,
@@ -818,7 +818,9 @@ namespace Parsek
                     EffectiveState.ComputeLiveTimelineInactiveRecordingIds(recordings).Keys,
                     exemptTreeId, EffectiveState.ComputeELS(), dockClaims, context,
                     StaleWorldReplaceEndSpawnRefusal);
-                return ApplyStaleWorldPlan(plan, protoVessels, recordings, landingUT, liveWorld, context);
+                int removed = ApplyStaleWorldPlan(plan, protoVessels, recordings, landingUT, liveWorld, context);
+                return removed + ApplyStaleRescues(
+                    protoVessels, recordings, inventory, landingUT, exemptTreeId, excludedPids, liveWorld, context);
             }
             catch (Exception ex)
             {
@@ -826,6 +828,52 @@ namespace Parsek
                     ex.GetType().Name + ": " + ex.Message);
                 return 0;
             }
+        }
+
+        /// <summary>
+        /// The other half of the stale-vessel pass (todo REWIND-STALE-WORLD-RESCUE-BEFORE-LANDING):
+        /// a stranded pod the restored save holds whose kerbal a flight the save does not know
+        /// picked up at or before the landing. No recording says the pod left (it did not), so
+        /// the pass above keeps it as saved, with the kerbal aboard, while the rescuer's own end
+        /// spawn has to leave him out. He is taken out of it here, as the rescue pickup hold's
+        /// release does for a pickup after the landing. A kerbal stranded on EVA IS his vessel,
+        /// so that one is removed. Runs after the plan's removals. Returns the vessels changed.
+        /// </summary>
+        private static int ApplyStaleRescues(
+            List<ProtoVessel> protoVessels, IReadOnlyList<Recording> recordings,
+            RewindSpawnScope.RewindSaveInventory inventory, double landingUT, string exemptTreeId,
+            ICollection<uint> excludedPids, bool liveWorld, string context)
+        {
+            var scenario = Instance;
+            Func<string, bool> skip = BuildStaleWorldDockClaimantFilter(
+                object.ReferenceEquals(null, scenario) ? null : scenario.RecordingSupersedes);
+            List<RewindSpawnScope.StaleRescue> rescues = RewindSpawnScope.ResolveStaleRescues(
+                ReadVesselCrews(protoVessels), EffectiveState.ComputeELS(), recordings, landingUT, inventory,
+                EffectiveState.ComputeLiveTimelineInactiveRecordingIds(recordings).Keys, skip,
+                exemptTreeId, excludedPids, context);
+            int changed = 0;
+            for (int i = 0; i < rescues.Count; i++)
+            {
+                RewindSpawnScope.StaleRescue r = rescues[i];
+                int index = FindHeldProtoVesselIndex(protoVessels, r.Pid, r.Guid);
+                if (index < 0)
+                    continue;
+                ProtoVessel proto = protoVessels[index];
+                Vessel live = liveWorld ? FindLiveStaleWorldVessel(r.Pid, r.Guid) : null;
+                if (proto.vesselType == VesselType.EVA)
+                {
+                    ClaimedVesselRemoval.Remove(
+                        new LiveClaimedVesselRemovalTarget(live, proto, protoVessels),
+                        "restored-world-rescued-eva " + context);
+                    changed++;
+                }
+                else if (ClaimedVesselRemoval.ReleaseRescuedCrew(
+                             live, proto, r.Kerbals, "restored-world-rescued " + context) > 0)
+                {
+                    changed++;
+                }
+            }
+            return changed;
         }
 
         /// <summary>

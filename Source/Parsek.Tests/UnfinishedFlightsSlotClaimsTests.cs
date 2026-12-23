@@ -159,6 +159,47 @@ namespace Parsek.Tests
             Assert.Null(RecordingsTableUI.CollectUnfinishedFlightsForTreeGroup("Unrelated", members));
         }
 
+        // Todo REWATCH-LOG-SCAN-2026-12-12 c: with the Recordings window open the list is computed
+        // on every draw. An unchanged verdict is written once, a changed one again.
+        [Fact]
+        public void ARepeatedPassWithNothingChanged_WritesOnlyTheSummary()
+        {
+            Recording open = Crashed("open", "tree_a");
+            Recording noSlot = Crashed("no_slot", "tree_a");
+            Recording noPoint = Crashed("no_point", "tree_b");
+            Recording sealedTip = Crashed("sealed", "tree_c");
+            sealedTip.MergeState = MergeState.Immutable;
+            RealCareerShape.InstallScenario(new List<RecordingSupersedeRelation>(),
+                new List<RewindPoint> { PointFor("tree_a", "open"), PointFor("tree_c", "sealed") });
+
+            var lines = new List<string>();
+            double clock = 1000.0;
+            ParsekLog.ClockOverrideForTesting = () => clock;
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = line => lines.Add(line);
+
+            Assert.Equal(new[] { open }, UnfinishedFlightsGroup.ComputeMembers());
+            foreach (string id in new[] { "open", "no_slot", "no_point", "sealed" })
+                Assert.Contains(lines, l => l.Contains("[UnfinishedFlights]") && l.Contains(" rec=" + id + " reason="));
+            Assert.Contains(lines, l => l.Contains("rec=sealed reason=sealedTipClosed"));
+
+            lines.Clear();
+            for (int draw = 0; draw < 10; draw++)
+            {
+                clock += 6.0;
+                UnfinishedFlightsGroup.ComputeMembers();
+            }
+            Assert.DoesNotContain(lines, l => l.Contains(" rec="));
+            Assert.Equal(10, lines.Count(l => l.Contains("recompute: 1 entries")));
+
+            lines.Clear();
+            open.TerminalStateValue = TerminalState.Landed;
+            clock += 6.0;
+            Assert.Empty(UnfinishedFlightsGroup.ComputeMembers());
+            Assert.Single(lines, l => l.Contains(" rec="));
+            Assert.Contains(lines, l => l.Contains("IsUnfinishedFlight=false rec=open reason=stableTerminal"));
+        }
+
         // Nothing outlives a pass: a supersede row and a merge state that change between two
         // draws are in the next draw's list, with no version bump at all.
         [Fact]
