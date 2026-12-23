@@ -550,7 +550,7 @@ namespace Parsek.Tests
             File.WriteAllBytes(DiscardPointPath, RewindFileContainer.Encode(
                 System.Text.Encoding.UTF8.GetBytes("GAME\n{\n\tversion = 1.12.5\n}\n")));
             File.WriteAllText(PersistentPath, SessionWorld);
-            Prefix(typeof(RevertInterceptor).GetMethod("FindParsekScenarioProtoNode", S), nameof(FakeNode));
+            Prefix(typeof(ScenarioNodeLookup).GetMethod("FindInProtoList", S), nameof(FakeNode));
             Prefix(typeof(GamePersistence).GetMethod("LoadGame",
                 new[] { typeof(string), typeof(string), typeof(bool), typeof(bool) }), nameof(LoadsTheStagedFile));
             Prefix(typeof(GamePersistence).GetMethod("SaveGame",

@@ -83,7 +83,9 @@ namespace Parsek.Tests
             var state = new GhostPlaybackState { bodyFixedShiftSeconds = fromACut ? 0.0 : shift };
             if (fromACut)
                 state.launchCut = new LaunchCutClock(new[] { 1100.0 }, new[] { -shift }, 5000.0);
-            Assert.True(new ParsekFlightGhostPositioner(null).TryResolvePlaybackWorldPosition(
+            var positioner = new ParsekFlightGhostPositioner(
+                null, new ParsekFlightPlaybackLane(null, null, RecordingPlaybackCatalog.Own));
+            Assert.True(positioner.TryResolvePlaybackWorldPosition(
                 0, window, state, 1515.75, out Vector3d world));
             double lon = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(0.0, shift, eve);
             Assert.InRange((world - eve.GetWorldSurfacePosition(0.0, lon, 1.45e6)).magnitude, 0.0, 0.01);

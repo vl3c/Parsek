@@ -111,7 +111,8 @@ namespace Parsek.Tests
             Assert.Equal(PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(rec),
                 PlaybackTrajectoryBoundsResolver.ResolveGhostActivationStartUT(window));
 
-            var positioner = new ParsekFlightGhostPositioner(null);
+            var positioner = new ParsekFlightGhostPositioner(
+                null, new ParsekFlightPlaybackLane(null, null, RecordingPlaybackCatalog.Own));
             int read = 0;
             foreach (TrackSection section in rec.TrackSections)
             {

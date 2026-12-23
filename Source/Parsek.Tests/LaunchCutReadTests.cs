@@ -83,7 +83,8 @@ namespace Parsek.Tests
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { b.Unit.OwnerIndex, b.Unit } },
                 b.Unit.MemberIndices.ToDictionary(i => i, i => b.Unit.OwnerIndex));
             double cutEnd = b.Unit.LoiterCuts[0].EndUT;
-            var positioner = new ParsekFlightGhostPositioner(null);
+            var positioner = new ParsekFlightGhostPositioner(
+                null, new ParsekFlightPlaybackLane(null, null, RecordingPlaybackCatalog.Own));
             int read = 0, before = 0;
             double worst = 0.0;
             foreach (int m in b.Unit.MemberIndices)
@@ -164,7 +165,8 @@ namespace Parsek.Tests
         {
             CelestialBody kerbin = InstallKerbin();
             Recording rec = Drawn(kind);
-            var positioner = new ParsekFlightGhostPositioner(null);
+            var positioner = new ParsekFlightGhostPositioner(
+                null, new ParsekFlightPlaybackLane(null, null, RecordingPlaybackCatalog.Own));
             var cut = new LaunchCutClock(new[] { 100.0, 330.0 }, new[] { 2000.0, 500.0 }, 390.0);
             void Reads(double ut, GhostPlaybackState state, LaunchCutClock named, double shift, string tag)
             {
@@ -200,7 +202,9 @@ namespace Parsek.Tests
                 loopTurnBackBodies = new LoopTurnBackBodies(new HashSet<string>(), new[] { "piece" }, null),
                 loopTurnBackLiveUT = 5340.0,
             };
-            Assert.True(new ParsekFlightGhostPositioner(null).TryResolvePlaybackWorldPosition(
+            var positioner = new ParsekFlightGhostPositioner(
+                null, new ParsekFlightPlaybackLane(null, null, RecordingPlaybackCatalog.Own));
+            Assert.True(positioner.TryResolvePlaybackWorldPosition(
                 0, Drawn("absolute"), state, 340.0, out Vector3d world));
             Assert.InRange((world - Place(kerbin, Samples()[1], 5000.0)).magnitude, 0.0, 0.01);
         }
@@ -237,9 +241,6 @@ namespace Parsek.Tests
         public void TheRelativeDraw_TurnsTheAnchorPose_AndOpensTheCutForItsFallback()
         {
             CelestialBody kerbin = InstallKerbin();
-            ParsekFlight flight = GhostSeamHandoverTests.Uninitialized<ParsekFlight>();
-            FieldInfo logged = AccessTools.Field(typeof(ParsekFlight), "loggedRecordedRelativeStart");
-            logged.SetValue(flight, Activator.CreateInstance(logged.FieldType));
             harmony.Patch(AccessTools.Method(typeof(ParsekFlightGhostPositioner), "InterpolateAndPositionRecordedRelative"),
                 prefix: new HarmonyMethod(typeof(Seen), nameof(Seen.Relative)));
             var state = new GhostPlaybackState
@@ -249,7 +250,8 @@ namespace Parsek.Tests
                 loopTurnBackBodies = Loop, loopTurnBackLiveUT = 90000.0,
             };
             Recording rec = Drawn("beside-an-anchor");
-            var positioner = new ParsekFlightGhostPositioner(flight);
+            var positioner = new ParsekFlightGhostPositioner(
+                null, new ParsekFlightPlaybackLane(null, null, RecordingPlaybackCatalog.Own));
             Seen.Shift = double.NaN;
             ((IGhostPositioner)positioner).InterpolateAndPositionRelative(
                 0, rec, state, 340.0, true, new RelativeSectionPlaybackTarget("piece", 0, rec.TrackSections[0]));
@@ -284,7 +286,7 @@ namespace Parsek.Tests
                 0, new[] { 0 }, 0, 1000, 1000, 5000, 1000, null, null, null, null,
                 loiterCuts: new[] { new GhostPlaybackLogic.LoopCut { StartUT = 100, LengthSeconds = 200 } }, launchCutShiftEndUT: 600);
             ParsekFlight flight = GhostSeamHandoverTests.Uninitialized<ParsekFlight>();
-            flight.cachedLoopUnits = new GhostPlaybackLogic.LoopUnitSet(
+            flight.Lane.cachedLoopUnits = new GhostPlaybackLogic.LoopUnitSet(
                 new Dictionary<int, GhostPlaybackLogic.LoopUnit> { { 0, unit } }, new Dictionary<int, int> { { 0, 0 } });
             Assert.NotNull(unit.LaunchCut);
             Assert.Same(unit.LaunchCut, flight.LaunchCutForFarWatch(0, new Recording()));
@@ -379,7 +381,8 @@ namespace Parsek.Tests
             {
                 ghost = GhostSeamHandoverTests.Uninitialized<GameObject>(), bodyFixedShiftSeconds = -1234.5,
             };
-            var positioner = new ParsekFlightGhostPositioner(null);
+            var positioner = new ParsekFlightGhostPositioner(
+                null, new ParsekFlightPlaybackLane(null, null, RecordingPlaybackCatalog.Own));
             // The engine's own call: no orbit of the window covers this time.
             ((IGhostPositioner)positioner).PositionFromOrbit(0, window, state, 340.0);
             Assert.Same(window.Inner, Seen.Source);
