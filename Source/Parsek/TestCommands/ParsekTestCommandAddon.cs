@@ -978,6 +978,13 @@ namespace Parsek.TestCommands
                 TryCompleteMapCamera(now);
                 return;
             }
+            // RaceCommand action=sync, in the .RaceCommand.cs partial: the race's exchange has
+            // nothing left to do.
+            if (completionVerb == TestCommandRaceCommand.Verb)
+            {
+                TryCompleteRaceSync(now);
+                return;
+            }
             // PartParitySweep, in the .PartParitySweep.cs partial: the step's coroutine
             // reports through its callback; the poll answers OK with its payload or ERROR.
             if (completionVerb == TestCommandPartParitySweep.VerbName)
@@ -1936,7 +1943,7 @@ namespace Parsek.TestCommands
         void ITestCommandExecutor.MenusKey(ParsedCommand cmd) => MenusKeyImpl(cmd);
         // SetVesselOrbit: body in ParsekTestCommandAddon.SetVesselOrbit.cs.
         void ITestCommandExecutor.SetVesselOrbit(ParsedCommand cmd) => SetVesselOrbitImpl(cmd);
-        // RaceCommand: body in ParsekTestCommandAddon.RaceCommand.cs (single-phase).
+        // RaceCommand: body in ParsekTestCommandAddon.RaceCommand.cs (action=sync two-phase).
         void ITestCommandExecutor.RaceCommand(ParsedCommand cmd) => RaceCommandImpl(cmd);
         // RaceSetup: body in ParsekTestCommandAddon.RaceSetup.cs, two-phase completion NewGame's.
         void ITestCommandExecutor.RaceSetup(ParsedCommand cmd) => RaceSetupImpl(cmd);

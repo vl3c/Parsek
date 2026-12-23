@@ -20816,6 +20816,16 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
         # An ERROR names no refusal: the verb acted and failed.
         self.assertEqual("", hlib.classify_seam_refusal_subkind(hlib.RACECOMMAND_ERROR_REASON))
 
+    def test_the_sync_reasons_mirror_the_c_sharp(self):
+        with open(self.PATH, encoding="utf-8-sig") as fh:
+            consts = dict(re.findall(r'internal const string (\w+) = "([^"]*)";', fh.read()))
+        self.assertEqual("sync", consts["ActionSync"])
+        self.assertEqual(hlib.RACECOMMAND_IN_FLIGHT_REASON, consts["InFlightReason"])
+        self.assertEqual("driver-gate", hlib.classify_seam_refusal_subkind(consts["InFlightReason"]))
+        # An ERROR names no refusal: the verb waited in vain.
+        self.assertEqual(hlib.RACECOMMAND_SYNC_TIMEOUT_REASON, consts["SyncTimeoutReason"])
+        self.assertEqual("", hlib.classify_seam_refusal_subkind(consts["SyncTimeoutReason"]))
+
     def test_the_role_is_the_changing_actions(self):
         self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE["RaceCommand"])
         self.assertFalse(hlib.post_mission_step_gates("RaceCommand"))
@@ -20823,6 +20833,8 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
     def test_the_step_check(self):
         check = hlib.validate_race_command_step
         self.assertEqual([], check(3, {"action": "status"}))
+        self.assertEqual([], check(3, {"action": "sync"}))
+        self.assertIn("args.path", check(3, {"action": "sync", "path": "${raceShared}"})[0])
         self.assertIn("missing-arg", check(3, {})[0])
         self.assertIn("unknown-action", check(3, {"action": "Status"})[0])
         self.assertIn("args.folder", check(3, {"action": "status", "folder": "x"})[0])

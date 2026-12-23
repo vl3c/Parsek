@@ -1242,6 +1242,9 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #     race's shared folder. OK also in a save that is no race (`mark=false`).
     #   RaceCommand action=set-folder path=${raceShared} (T-12), in a running race: the shared
     #     folder named again, as in Settings. SINGLE-PHASE; writes the save's own local.cfg.
+    #   RaceCommand action=sync (T-19), outside a flight, TWO-PHASE: answers when the exchange of
+    #     this scene has nothing left to do, with the newest own standing and each rival's
+    #     (`ownSeq= ownFlights= rivals= rival1=<id>,<seq>,<flights>,<files>/<of>`). Starts nothing.
     "RaceCommand",
     # ADDITIVE (77 -> 78 implemented, reserved unchanged at 4), multiplayer plan R1-10:
     #   RaceSetup action=create race= name= folder= mode= preset= [look= sites= noRetakes=
@@ -6763,10 +6766,16 @@ SETVESSELORBIT_REASONS: Tuple[str, ...] = (
 # RaceCommand: mirrored from TestCommands/TestCommandRaceCommand.cs (RaceCommandSourceSyncTests).
 # `action` is not a closed-arg row (RouteCommand and KscAction own the key too).
 RACECOMMAND_VERB = "RaceCommand"
-RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status", "set-folder")
+RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status", "set-folder", "sync")
 # Each action's own args; every one of them is REQUIRED.
-RACECOMMAND_ACTION_KEYS: Dict[str, Tuple[str, ...]] = {"status": (), "set-folder": ("path",)}
+RACECOMMAND_ACTION_KEYS: Dict[str, Tuple[str, ...]] = {"status": (), "set-folder": ("path",),
+                                                 "sync": ()}
 RACECOMMAND_NO_RACE_REASON = "racecommand-no-race"
+# sync: a flight leaves the shared folder alone, so there is nothing to wait for. Its other
+# refusals are RaceSetup's folder-missing and race-frozen (followed by why).
+RACECOMMAND_IN_FLIGHT_REASON = "racecommand-in-flight"
+# sync's ERROR: the exchange was not done in 60 s, or never reached the shared folder.
+RACECOMMAND_SYNC_TIMEOUT_REASON = "racecommand-sync-timeout"
 # set-folder's own refusals beside RACESETUP_REASONS: no race runs, the folder is another race's,
 # the save has lost the copy that a folder without the race file needs, or a newer Parsek wrote
 # local.cfg.
@@ -17128,8 +17137,9 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "newgame-switch-segment-session": "driver-gate",
     "newgame-merge-journal": "driver-gate",
     "newgame-as-arg-invalid": "driver-arg",
-    # RaceCommand action=set-folder; its other refusals are RaceSetup's, below.
+    # RaceCommand action=set-folder and action=sync; their other refusals are RaceSetup's, below.
     "racecommand-no-race": "driver-gate",
+    "racecommand-in-flight": "driver-gate",
     "other-race": "driver-gate",
     "own-files-unreadable": "driver-gate",
     "local-format-newer": "driver-gate",
