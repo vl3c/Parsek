@@ -2913,19 +2913,19 @@
   "Race": {
    "helperSites": 2,
    "levels": {
-    "ERROR": 9,
+    "ERROR": 10,
     "INFO": 34,
     "VERBOSE": 4,
     "WARN": 10,
     "mixed": 2
    },
    "modules": {
-    "Controllers": 29,
+    "Controllers": 30,
     "Patches": 2,
     "RaceCore": 5,
     "RaceWorld": 23
    },
-   "sites": 59
+   "sites": 60
   },
   "RaceBoard": {
    "levels": {
@@ -4562,7 +4562,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13285,
+  "sites": 13286,
   "tags": 389
  }
 }
