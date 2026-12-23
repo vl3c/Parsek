@@ -43,9 +43,12 @@ One launch planner serves both (12-23 19:09). Recordings themselves are never ch
 | | As flown (loops) | Optimized (routes) |
 |---|---|---|
 | **Today** | Waits for a day when the station is back at its recorded place. May add up to 10 laps in the parking orbit. | Launches whenever the station passes over the launch site, with the whole flight turned. No extra fuel. The old windows stay for a second station, a stop on the ground on the way, or a flight that leaves the body. |
-| **Decided** | | Launches whenever the station passes over the launch site, with the whole flight turned. No circling (12-23 17:13 and 17:31), confirmed on the simulator (12-23 19:17). Built. The launch and the ascent are flown as recorded; then "we probably need a synthetic trajectory from space coasting to the destination, in case the original mission was more inefficient with the encounter" (12-23 19:17). The new path is not built. |
+| **Decided** | | Launches whenever the station passes over the launch site, with the whole flight turned. No circling (12-23 17:13 and 17:31), confirmed on the simulator (12-23 19:17, and as example 1 at 19:59). Built. The launch and the ascent are flown as recorded; then "we probably need a synthetic trajectory from space coasting to the destination, in case the original mission was more inefficient with the encounter" (12-23 19:17). The new path is not built. |
 | **Open** | Turn the flight in the same way? It fits the general rule for loops. | Where the recorded docking takes over from the new path. When the recorded path is already good enough to keep. Whether a run is then charged the fuel that was flown or the fuel of the new path. |
 | **Open** | | A station whose orbit is tilted: how far the ship may be moved sideways. The 16 km used now is not his ruling. |
+
+A flight from the ground to another place on the ground of the same body leaves at once and flies as
+recorded, confirmed on the simulator (example 2, 12-23 19:59).
 
 ## 3. `station-to-station`: from Station A to Station B round one body
 
@@ -75,7 +78,7 @@ One launch planner serves both (12-23 19:09). Recordings themselves are never ch
 | | As flown (loops) | Optimized (routes) |
 |---|---|---|
 | **Today** | Waits until the moon is back at its recorded place and the launch site fits. | Same. Station A is not timed. |
-| **Decided** | | Turn the whole path to where the moon is now (12-23 17:08). The 2% rule holds here too (12-23 14:00). Not built. |
+| **Decided** | | Turn the whole path to where the moon is now (12-23 17:08). The 2% rule holds here too (12-23 14:00). Confirmed on the simulator from the ground to a Mun station and a Mun base (examples 3 and 4, 12-23 19:59). Not built. |
 | **Open** | Turn the path, or keep waiting for the moon? | Minmus: its orbit is tilted, so a turned path does not meet it exactly. |
 
 ## 7. `moon-to-moon`: between two moons of one planet
