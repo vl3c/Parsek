@@ -156,9 +156,9 @@ function fly(l, due) {
       ? { L: (S ? L : due) - l.s0, dock: (S ? L : due) - l.s0 + l.off, n: 0, Tp: 0, x: 0, ok: true }
       : sameGen(l.x, due - l.s0, l.e0 - l.s0);
     if (!r) return null;
-    r = { nb: 0, ...r, L: r.L + l.s0, dock: r.dock + l.s0 };
+    r = { ...r, L: r.L + l.s0, dock: r.dock + l.s0, nb: 0 };
     r.G = r.L + l.X.up + r.n * r.Tp;
-    r.E = r.nb ? r.G + l.c.tau : r.dock - l.Y.dn;
+    r.E = r.dock - l.Y.dn;
   } else if (turns(l)) r = turned(l, due);
   else r = crossGen(l.c, due, 0, l.x);
   return r && { ...r, l, due };
@@ -383,13 +383,14 @@ function runsOld(R, N = 12) {
       const c = F.c,
         Y = F.Y;
       at = parked;
-      if (c.turn) {
+      if (c.turn && c.anc == "Sun") {
         L = oldPlanet({ syn: c.syn, span, due, day: X.g && X.o.T });
         hold = c.k2 && !(Y.g && locked(Y.b)) ? oldHold(L, Y.o.T, Y.g && O[c.k2].T) : 0;
       } else {
-        const m = c.k2 || c.k1,
-          tm = O[m].T,
-          fits = [{ T: tm, tol: O[m].soi / ((TAU * O[m].a) / tm), still: 1 }];
+        // the moon back at its recorded place; between two moons both of them
+        const ms = [c.k1, c.k2].filter(Boolean),
+          fits = ms.map((m) => ({ T: O[m].T, tol: (O[m].soi * O[m].T) / (TAU * O[m].a), still: 1 })),
+          tm = fits[0].T;
         R.P.forEach((p, z) => {
           if (z && p.g && !(X.g && p.b == X.b) && !fits.some((f) => f.g == p.b))
             fits.push({ T: p.o.T, tol: p.o.T / 72, g: p.b });

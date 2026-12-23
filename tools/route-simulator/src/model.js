@@ -56,14 +56,14 @@ const per = (mu, a) => TAU * Math.sqrt((a * a * a) / mu),
 const TOL = 1 / 120,
   LIM = 0.02;
 // ---- both stations round one body. A, Bo: [lowest, highest] km. The ship leaves A at A's lowest point D and meets B at M,
-// half way round. tilt: B's plane against A's, about the line D to M. turn: how far B's highest point lies past M (degrees).
-function same(body, A, Bo, tilt = 0, turn = 0) {
+// half way round. leave: the height (km) of D, when the ship left a stretched A elsewhere. tilt: B's plane against A's, about the line D to M. turn: how far B's highest point lies past M (degrees).
+function same(body, A, Bo, tilt = 0, turn = 0, leave = A[0]) {
   const { mu, R, atm } = O[body],
     aA = R + (A[0] + A[1]) * 500,
     aB = R + (Bo[0] + Bo[1]) * 500,
     eB = ((Bo[1] - Bo[0]) * 500) / aB,
     nM = Math.PI - (turn * TAU) / 360,
-    D = A[0],
+    D = leave,
     rD = R + D * 1e3,
     rM = (aB * (1 - eB * eB)) / (1 + eB * Math.cos(nM)),
     M = Math.round((rM - R) / 1e3),
@@ -108,20 +108,16 @@ function same(body, A, Bo, tilt = 0, turn = 0) {
   c.lim = lims(c);
   return c;
 }
-// Where on the way the ship can circle: at D, on any orbit between A's and the trip's, or on the trip itself just before
-// M. A change of speed moves the lap most where the ship is fastest, so of the whole trip only its two ends matter.
-// lo, hi: the speeds of the recorded flight there. la: the laps it allows, each burn changing the speed by half the limit,
-// on an orbit that stays out of the air (or above the mountains).
-function places(c) {
-  const vM = Math.sqrt(c.mu * (2 / c.rM - 1 / c.at));
-  return [
-    { r: c.rD, lo: Math.min(c.vA, c.vt), hi: Math.max(c.vA, c.vt) },
-    { r: c.rM, lo: vM, hi: vM },
-  ].map((p) => reach(c, p));
-}
+// Where the ship can circle: at D, on any orbit between A's and the trip's. Not at the other end: the trip is one half lap,
+// and there the ship is beside B's place already. (A flight recorded with whole laps on the way has one more place, see
+// check/flown-lanes.js.) lo, hi: the speeds of the recorded flight at the place.
+const places = (c) => [reach(c, { r: c.rD, lo: Math.min(c.vA, c.vt), hi: Math.max(c.vA, c.vt) })];
+// la: the laps a place allows, each burn changing the speed by half the limit, on an orbit that stays out of the air. As in
+// the game, a body without air has no lower limit but its ground.
+const AIR = ["Sun", "Eve", "Kerbin", "Duna", "Jool", "Laythe"];
 function reach(c, p) {
   const f = (v) => per(c.mu, 1 / (2 / p.r - (v * v) / c.mu)),
-    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + c.atm)));
+    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + (AIR.includes(c.body) ? c.atm : 0))));
   p.la = [f(Math.max(p.lo - c.max / 2, Math.min(low, p.lo))), f(p.hi + c.max / 2)];
   return p;
 }
@@ -133,14 +129,14 @@ function lims(c) {
 function smaOf(c, T) {
   return Math.cbrt(c.mu * (T / TAU) ** 2);
 }
-// the extra fuel of an orbit with a lap of Tp, and at which end of the trip it is flown
+// the extra fuel of an orbit with a lap of Tp; null when no place allows it
 function cost(c, Tp) {
   let b = null;
-  c.pl.forEach((p, i) => {
+  c.pl.forEach((p) => {
     if (Tp < p.la[0] - 1e-6 || Tp > p.la[1] + 1e-6) return;
     const v = Math.sqrt(c.mu * (2 / p.r - 1 / smaOf(c, Tp))),
       x = Math.round(200 * Math.max(0, p.lo - v, v - p.hi)) / 100;
-    if (!b || x < b[0]) b = [x, i];
+    if (b == null || x < b) b = x;
   });
   return b;
 }
@@ -155,7 +151,7 @@ function sameGen(c, due, ph) {
     for (let k = Math.floor((dock - c.tau + e0) / c.TA); k >= k0; k--) {
       const E = dock - c.tau - k * c.TA;
       if (Math.abs(E) <= e0) {
-        b = { x: 0, n: 0, k, Tp: 0, at: 0 };
+        b = { x: 0, n: 0, k, Tp: 0 };
         break;
       }
       const n0 = Math.max(1, Math.ceil(E / lim[1] - 1e-12));
@@ -163,16 +159,13 @@ function sameGen(c, due, ph) {
       for (let n = n0; n <= Math.min(400, Math.floor(E / lim[0] + 1e-12)); n++) {
         const x = cost(c, E / n);
         // the least fuel, then the fewest laps, then the latest launch
-        if (x && (!b || x[0] < b.x || (x[0] == b.x && n < b.n))) b = { x: x[0], n, k, Tp: E / n, at: x[1] };
-        if (x && !x[0]) break;
+        if (x != null && (!b || x < b.x || (x == b.x && n < b.n))) b = { x, n, k, Tp: E / n };
+        if (x === 0) break;
       }
     }
     if (!b) continue;
-    const L = b.k * c.TA,
-      r = { L, dock, x: b.x, ok: true };
-    if (!b.n) return { ...r, G: L, E: dock, n: 0, Tp: 0, nb: 0 };
-    if (b.at) return { ...r, G: L, E: L + c.tau, n: 0, Tp: 0, nb: b.n, Tb: b.Tp };
-    return { ...r, G: dock - c.tau, E: dock, n: b.n, Tp: b.Tp, nb: 0 };
+    const L = b.k * c.TA;
+    return { L, G: b.n ? dock - c.tau : L, E: dock, dock, n: b.n, x: b.x, Tp: b.Tp, nb: 0, ok: true };
   }
   return null;
 }

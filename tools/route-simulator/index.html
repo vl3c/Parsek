@@ -799,8 +799,7 @@ select:focus-visible {
           <p>
             <span
               ><b>Planned rules.</b> How Parsek 1.0.6 is meant to time a route. Two stations round one body: the ship
-              circles until the next stop is in place, right after it leaves or near the height of the next stop. It may
-              use up to 2% extra fuel for it. A planet and its own
+              circles until the next stop is in place. It may use up to 2% extra fuel for it. A planet and its own
               moon: the whole path is turned round the planet to where the moon is now, so the ship leaves whenever both
               ends stand to each other as in the recorded flight. A trip with an end on the ground of the same body is
               turned in the same way, so every takeoff and landing stays on its recorded ground. This works for the Mun,
@@ -814,12 +813,22 @@ select:focus-visible {
               the ship circles as in the planned rules, and again on the way to a third station. On every other route
               the first station, or the moon or planet the ship flies to, is timed. Everything after it is flown as
               recorded, so later stops can be missed. When no launch fits, the game takes the closest one. These rules were compared with recorded test flights of the game. In ten of them all launch and dock times
-              agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here. In six
-              more, between two stations, the launches the game planned, the circling laps
-              and the docks are the same when the page gets their real orbits.
-              Not compared: a landing on Minmus, and a start from a station to another body. The laps you get for your own stations can still differ, because this view draws
-              every station orbit round. <b>Looped missions</b> do not circle between two stations yet: they wait until
-              both stations stand as recorded.</span
+              agree within 20 seconds, except the wait before one Duna landing, which is 19 minutes shorter here. In five
+              more, between two stations, the launches the game planned and the number of laps
+              are the same when the check uses the real orbits of the stations.
+              Not compared: a landing on Minmus, and a start from a station to another body. The laps you get for your own stations can still differ: this view draws
+              every station orbit round, and in the game a flight recorded with waiting laps on the way can also circle there. <b>Looped missions</b> do not circle: between two stations they wait until
+              Station B is back at its recorded place, and the ship can leave where Station A is not.</span
+            >
+          </p>
+          <p>
+            <span
+              ><b>Planned for looped missions.</b> This page draws supply routes. A looped mission is meant to keep the
+              shape that was flown and only be shifted or turned to fit. Between two stations it waits until both stand to
+              each other as in the flight, then the whole flight is turned, with no circling. If they never line up, only
+              Station B is timed. Every long wait in orbit is cut to about one lap, and a wait on the ground to about 10
+              seconds, unless a landing, a dock or a launch window needs more. All rules, situation by situation, are in
+              docs/dev/route-and-loop-rules.md of the Parsek repository.</span
             >
           </p>
           <p>
@@ -941,8 +950,8 @@ select:focus-visible {
           </p>
           <p>
             <span
-              ><b>Between two moons, or two planets.</b> The whole flight is turned to follow the bodies, as the game
-              does for planets today. There is one departure each time the two bodies are in the right position to each
+              ><b>Between two moons, or two planets.</b> The whole flight is turned to follow the bodies. The game
+              does this for planets today. Between two moons it still waits until both are back at their recorded places. There is one departure each time the two bodies are in the right position to each
               other.</span
             >
           </p>
@@ -1059,14 +1068,14 @@ const per = (mu, a) => TAU * Math.sqrt((a * a * a) / mu),
 const TOL = 1 / 120,
   LIM = 0.02;
 // ---- both stations round one body. A, Bo: [lowest, highest] km. The ship leaves A at A's lowest point D and meets B at M,
-// half way round. tilt: B's plane against A's, about the line D to M. turn: how far B's highest point lies past M (degrees).
-function same(body, A, Bo, tilt = 0, turn = 0) {
+// half way round. leave: the height (km) of D, when the ship left a stretched A elsewhere. tilt: B's plane against A's, about the line D to M. turn: how far B's highest point lies past M (degrees).
+function same(body, A, Bo, tilt = 0, turn = 0, leave = A[0]) {
   const { mu, R, atm } = O[body],
     aA = R + (A[0] + A[1]) * 500,
     aB = R + (Bo[0] + Bo[1]) * 500,
     eB = ((Bo[1] - Bo[0]) * 500) / aB,
     nM = Math.PI - (turn * TAU) / 360,
-    D = A[0],
+    D = leave,
     rD = R + D * 1e3,
     rM = (aB * (1 - eB * eB)) / (1 + eB * Math.cos(nM)),
     M = Math.round((rM - R) / 1e3),
@@ -1111,20 +1120,16 @@ function same(body, A, Bo, tilt = 0, turn = 0) {
   c.lim = lims(c);
   return c;
 }
-// Where on the way the ship can circle: at D, on any orbit between A's and the trip's, or on the trip itself just before
-// M. A change of speed moves the lap most where the ship is fastest, so of the whole trip only its two ends matter.
-// lo, hi: the speeds of the recorded flight there. la: the laps it allows, each burn changing the speed by half the limit,
-// on an orbit that stays out of the air (or above the mountains).
-function places(c) {
-  const vM = Math.sqrt(c.mu * (2 / c.rM - 1 / c.at));
-  return [
-    { r: c.rD, lo: Math.min(c.vA, c.vt), hi: Math.max(c.vA, c.vt) },
-    { r: c.rM, lo: vM, hi: vM },
-  ].map((p) => reach(c, p));
-}
+// Where the ship can circle: at D, on any orbit between A's and the trip's. Not at the other end: the trip is one half lap,
+// and there the ship is beside B's place already. (A flight recorded with whole laps on the way has one more place, see
+// check/flown-lanes.js.) lo, hi: the speeds of the recorded flight at the place.
+const places = (c) => [reach(c, { r: c.rD, lo: Math.min(c.vA, c.vt), hi: Math.max(c.vA, c.vt) })];
+// la: the laps a place allows, each burn changing the speed by half the limit, on an orbit that stays out of the air. As in
+// the game, a body without air has no lower limit but its ground.
+const AIR = ["Sun", "Eve", "Kerbin", "Duna", "Jool", "Laythe"];
 function reach(c, p) {
   const f = (v) => per(c.mu, 1 / (2 / p.r - (v * v) / c.mu)),
-    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + c.atm)));
+    low = Math.sqrt(c.mu * (2 / p.r - 2 / (p.r + c.R + (AIR.includes(c.body) ? c.atm : 0))));
   p.la = [f(Math.max(p.lo - c.max / 2, Math.min(low, p.lo))), f(p.hi + c.max / 2)];
   return p;
 }
@@ -1136,14 +1141,14 @@ function lims(c) {
 function smaOf(c, T) {
   return Math.cbrt(c.mu * (T / TAU) ** 2);
 }
-// the extra fuel of an orbit with a lap of Tp, and at which end of the trip it is flown
+// the extra fuel of an orbit with a lap of Tp; null when no place allows it
 function cost(c, Tp) {
   let b = null;
-  c.pl.forEach((p, i) => {
+  c.pl.forEach((p) => {
     if (Tp < p.la[0] - 1e-6 || Tp > p.la[1] + 1e-6) return;
     const v = Math.sqrt(c.mu * (2 / p.r - 1 / smaOf(c, Tp))),
       x = Math.round(200 * Math.max(0, p.lo - v, v - p.hi)) / 100;
-    if (!b || x < b[0]) b = [x, i];
+    if (b == null || x < b) b = x;
   });
   return b;
 }
@@ -1158,7 +1163,7 @@ function sameGen(c, due, ph) {
     for (let k = Math.floor((dock - c.tau + e0) / c.TA); k >= k0; k--) {
       const E = dock - c.tau - k * c.TA;
       if (Math.abs(E) <= e0) {
-        b = { x: 0, n: 0, k, Tp: 0, at: 0 };
+        b = { x: 0, n: 0, k, Tp: 0 };
         break;
       }
       const n0 = Math.max(1, Math.ceil(E / lim[1] - 1e-12));
@@ -1166,16 +1171,13 @@ function sameGen(c, due, ph) {
       for (let n = n0; n <= Math.min(400, Math.floor(E / lim[0] + 1e-12)); n++) {
         const x = cost(c, E / n);
         // the least fuel, then the fewest laps, then the latest launch
-        if (x && (!b || x[0] < b.x || (x[0] == b.x && n < b.n))) b = { x: x[0], n, k, Tp: E / n, at: x[1] };
-        if (x && !x[0]) break;
+        if (x != null && (!b || x < b.x || (x == b.x && n < b.n))) b = { x, n, k, Tp: E / n };
+        if (x === 0) break;
       }
     }
     if (!b) continue;
-    const L = b.k * c.TA,
-      r = { L, dock, x: b.x, ok: true };
-    if (!b.n) return { ...r, G: L, E: dock, n: 0, Tp: 0, nb: 0 };
-    if (b.at) return { ...r, G: L, E: L + c.tau, n: 0, Tp: 0, nb: b.n, Tb: b.Tp };
-    return { ...r, G: dock - c.tau, E: dock, n: b.n, Tp: b.Tp, nb: 0 };
+    const L = b.k * c.TA;
+    return { L, G: b.n ? dock - c.tau : L, E: dock, dock, n: b.n, x: b.x, Tp: b.Tp, nb: 0, ok: true };
   }
   return null;
 }
@@ -1956,7 +1958,7 @@ function why() {
   let s;
   if (c.kind == "pad") s = whyPad(c);
   else if (c.kind == "same")
-    s = `The ship circles on its way until B is in place: right after leaving A, or near the height of B, whichever takes less fuel. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
+    s = `After leaving A the ship circles until B is in place. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
   else {
     const w = c.turn
       ? `${c.k1 ? The(c.k1) : "A"} and ${c.k2 ? the(c.k2) : "B"} are in the right position to each other once every <b>${dur(c.syn)}</b>.`
@@ -2030,15 +2032,8 @@ function frSame(c, { i, r, s }) {
     S = pos(c.mu, c.rD, r2, t - r.L);
     cir = path(c.rD, r2, 0, TAU, (q) => V.pr(q));
     say = `Ship ${i + 1} circles, lap ${k} of ${r.n}, ${dur(r.Tp)} each, while B moves into place.`;
-  } else if (s[0] == "b") {
-    const r2 = 2 * smaOf(c, r.Tb) - c.rM,
-      k = Math.min(r.nb, Math.floor((t - r.E) / r.Tb) + 1),
-      half = (q) => [-q[0], -q[1]];
-    S = half(pos(c.mu, c.rM, r2, t - r.E));
-    cir = path(c.rM, r2, 0, TAU, (q) => V.pr(half(q)));
-    say = `Ship ${i + 1} circles close to the height of B, lap ${k} of ${r.nb}, ${dur(r.Tb)} each, while B moves into place.`;
   } else {
-    S = pos(c.mu, c.rD, c.rM, Math.max(0, t - (r.nb ? r.L : r.dock - c.tau)));
+    S = pos(c.mu, c.rD, c.rM, Math.max(0, t - (r.dock - c.tau)));
     say = r.ok
       ? `Ship ${i + 1} flies to B and docks at M.`
       : `Ship ${i + 1} flies to B, but it started at D while A was somewhere else.`;
@@ -2323,7 +2318,7 @@ function runs() {
     R.slice(0, 5)
       .map(
         (r, i) =>
-          `<tr><td class="l">${i + 1}</td><td>${r.ok ? ck(r.L) : "A is not there"}</td><td>${g ? off(r) : x ? r.n : `${r.n + r.nb} lap${r.n + r.nb == 1 ? "" : "s"}${r.nb ? " near B" : ""}`}</td>${x ? `<td>${r.nb}</td>` : ""}<td>${ck(r.dock)}</td><td>${r.x >= 0.05 ? nf(r.x, r.x < 10 ? 1 : 0) + " m/s" : "none"}</td></tr>`,
+          `<tr><td class="l">${i + 1}</td><td>${r.ok ? ck(r.L) : "A is not there"}</td><td>${g ? off(r) : r.n + (x ? "" : r.n == 1 ? " lap" : " laps")}</td>${x ? `<td>${r.nb}</td>` : ""}<td>${ck(r.dock)}</td><td>${r.x >= 0.05 ? nf(r.x, r.x < 10 ? 1 : 0) + " m/s" : "none"}</td></tr>`,
       )
       .join("") +
     "</tbody>";
@@ -2801,9 +2796,9 @@ function fly(l, due) {
       ? { L: (S ? L : due) - l.s0, dock: (S ? L : due) - l.s0 + l.off, n: 0, Tp: 0, x: 0, ok: true }
       : sameGen(l.x, due - l.s0, l.e0 - l.s0);
     if (!r) return null;
-    r = { nb: 0, ...r, L: r.L + l.s0, dock: r.dock + l.s0 };
+    r = { ...r, L: r.L + l.s0, dock: r.dock + l.s0, nb: 0 };
     r.G = r.L + l.X.up + r.n * r.Tp;
-    r.E = r.nb ? r.G + l.c.tau : r.dock - l.Y.dn;
+    r.E = r.dock - l.Y.dn;
   } else if (turns(l)) r = turned(l, due);
   else r = crossGen(l.c, due, 0, l.x);
   return r && { ...r, l, due };
@@ -3028,13 +3023,14 @@ function runsOld(R, N = 12) {
       const c = F.c,
         Y = F.Y;
       at = parked;
-      if (c.turn) {
+      if (c.turn && c.anc == "Sun") {
         L = oldPlanet({ syn: c.syn, span, due, day: X.g && X.o.T });
         hold = c.k2 && !(Y.g && locked(Y.b)) ? oldHold(L, Y.o.T, Y.g && O[c.k2].T) : 0;
       } else {
-        const m = c.k2 || c.k1,
-          tm = O[m].T,
-          fits = [{ T: tm, tol: O[m].soi / ((TAU * O[m].a) / tm), still: 1 }];
+        // the moon back at its recorded place; between two moons both of them
+        const ms = [c.k1, c.k2].filter(Boolean),
+          fits = ms.map((m) => ({ T: O[m].T, tol: (O[m].soi * O[m].T) / (TAU * O[m].a), still: 1 })),
+          tm = fits[0].T;
         R.P.forEach((p, z) => {
           if (z && p.g && !(X.g && p.b == X.b) && !fits.some((f) => f.g == p.b))
             fits.push({ T: p.o.T, tol: p.o.T / 72, g: p.b });

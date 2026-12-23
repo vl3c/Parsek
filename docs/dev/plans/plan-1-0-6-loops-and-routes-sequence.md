@@ -32,7 +32,9 @@ for the how:
   (https://vl3c.github.io/Parsek/, `tools/route-simulator/`) first, then the design docs, then the
   game. A PR that changes route or loop timing updates the simulator with it.
 - 2026-12-23 17:36Z: "loops and route should always use the same rules by default, because routes
-  are built on loops". A route rule is a loop rule too; loops pay no fuel.
+  are built on loops". Replaced the same evening (19:09Z to 19:16Z): one launch planner, but loops
+  keep the shape that was flown and routes may get a cleaner path within 2%. The rules per
+  situation are in `docs/dev/route-and-loop-rules.md`.
 
 ## 2. Questions answered on 2026-12-20
 

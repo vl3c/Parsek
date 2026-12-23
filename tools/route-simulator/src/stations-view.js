@@ -331,7 +331,7 @@ function why() {
   let s;
   if (c.kind == "pad") s = whyPad(c);
   else if (c.kind == "same")
-    s = `The ship circles on its way until B is in place: right after leaving A, or near the height of B, whichever takes less fuel. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
+    s = `After leaving A the ship circles until B is in place. Extra fuel limit: ${nf(c.max, c.max < 10 ? 1 : 0)} m/s, 2% of the speed of A.`;
   else {
     const w = c.turn
       ? `${c.k1 ? The(c.k1) : "A"} and ${c.k2 ? the(c.k2) : "B"} are in the right position to each other once every <b>${dur(c.syn)}</b>.`
@@ -405,15 +405,8 @@ function frSame(c, { i, r, s }) {
     S = pos(c.mu, c.rD, r2, t - r.L);
     cir = path(c.rD, r2, 0, TAU, (q) => V.pr(q));
     say = `Ship ${i + 1} circles, lap ${k} of ${r.n}, ${dur(r.Tp)} each, while B moves into place.`;
-  } else if (s[0] == "b") {
-    const r2 = 2 * smaOf(c, r.Tb) - c.rM,
-      k = Math.min(r.nb, Math.floor((t - r.E) / r.Tb) + 1),
-      half = (q) => [-q[0], -q[1]];
-    S = half(pos(c.mu, c.rM, r2, t - r.E));
-    cir = path(c.rM, r2, 0, TAU, (q) => V.pr(half(q)));
-    say = `Ship ${i + 1} circles close to the height of B, lap ${k} of ${r.nb}, ${dur(r.Tb)} each, while B moves into place.`;
   } else {
-    S = pos(c.mu, c.rD, c.rM, Math.max(0, t - (r.nb ? r.L : r.dock - c.tau)));
+    S = pos(c.mu, c.rD, c.rM, Math.max(0, t - (r.dock - c.tau)));
     say = r.ok
       ? `Ship ${i + 1} flies to B and docks at M.`
       : `Ship ${i + 1} flies to B, but it started at D while A was somewhere else.`;
@@ -698,7 +691,7 @@ function runs() {
     R.slice(0, 5)
       .map(
         (r, i) =>
-          `<tr><td class="l">${i + 1}</td><td>${r.ok ? ck(r.L) : "A is not there"}</td><td>${g ? off(r) : x ? r.n : `${r.n + r.nb} lap${r.n + r.nb == 1 ? "" : "s"}${r.nb ? " near B" : ""}`}</td>${x ? `<td>${r.nb}</td>` : ""}<td>${ck(r.dock)}</td><td>${r.x >= 0.05 ? nf(r.x, r.x < 10 ? 1 : 0) + " m/s" : "none"}</td></tr>`,
+          `<tr><td class="l">${i + 1}</td><td>${r.ok ? ck(r.L) : "A is not there"}</td><td>${g ? off(r) : r.n + (x ? "" : r.n == 1 ? " lap" : " laps")}</td>${x ? `<td>${r.nb}</td>` : ""}<td>${ck(r.dock)}</td><td>${r.x >= 0.05 ? nf(r.x, r.x < 10 ? 1 : 0) + " m/s" : "none"}</td></tr>`,
       )
       .join("") +
     "</tbody>";
