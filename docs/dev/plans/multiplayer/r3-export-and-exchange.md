@@ -1856,6 +1856,9 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     exchange's is left alone; a `.parsek-part` file goes with the whole name it stands for.
   - A deleted standing is not fetched again in the same visit (`RivalState.AfterEnd`). In a later one it is not
     asked for either: the import asks for the newest one and, after the end, for the last one before it.
+  - **The import also fetches what "no retakes" asks for:** in a race with that rule, every standing that a date
+    of the rival's newest or counting one names as `since`, when this PC never had it (`IsFirstOfADate`). Its
+    flights' files may be gone; only one that could count at the end waits for them.
   - `RivalStandingVerdict.BeforeEnd` and `.Kept` are filled from the same standings, each read once in a visit.
 - **Registers:** none. **Size:** M. **Depends on:** R3E-11, R3E-18. **PC:** no.
 - **Risk:** low.

@@ -1093,6 +1093,15 @@ after the end date are T-37 (wave 12).
 - **Registers:** none.
 - **Size:** M. **Depends on:** T-16, T-18, R4-04. **PC:** no.
 - **Risk:** low.
+- **As built** (2026-12-23, branch `mp/r6-07-final-board`): `Source/Parsek.Tests/SameFilesSameBoardPropertyTests.cs`,
+  200 races in ten cases of about 5 s. It has the inputs of R4-05, R6-01, R6-02 and R6-03 from the start.
+  - The files come from T-16's builder and are given to T-18's machines share by share. A PC whose
+    save holds none of its flights shares nothing new itself, as a look at an older save does.
+  - Every PC's present and final board are compared with the board worked out from the builder's
+    standings, so they cannot all be wrong together. `CannotWatchHere` is left out: it is about this PC.
+  - The shared folder is cleared by `KeepRule` before the end, and in half the races one PC looks only then.
+  - Found by it: a PC that never had a rival's older standing marked his dates "history incomplete"
+    under "no retakes", and with R3E-19's receipts it would have scored them otherwise than the rest.
 
 ### T-32 Lane RACE-7-holder-change-folder-update
 

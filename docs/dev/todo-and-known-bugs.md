@@ -3259,11 +3259,11 @@ What: the save's copy of a rival's shares keeps what the rival's own shared fold
 date was first shared in, the one that counts at the race's end, and the flights' files of the 3 newest and of that
 one. The rest is deleted once per look at the shared folder, never in a flight, at most 100 files at a time.
 Nothing of a rival goes while one of the shares that decide cannot be read. The board gets the older shares
-with it, which "no retakes" and the final board read.
+with it, which "no retakes" and the final board read. A PC that never had them fetches them.
 
 Log: `[RaceSync] rival's old files deleted: player=.. standings=N others=M first=..`.
 
-Gates: `RaceSyncImportTests`; the simulator's `LongRace` runs, in which weeks pass, look for old files on every PC.
+Gates: `RaceSyncImportTests`, `SameFilesSameBoardPropertyTests`; the simulator's `LongRace` runs, in which weeks pass, look for old files on every PC.
 
 ## MP-TWO-MACHINES: several simulated PCs exchange a race in the tests [BUILT 2026-12-23, branch `mp/t-18-two-machines`; multiplayer T-18, design 6.3, 7.5, 7.6; no player-visible change: tests, and one repair in the export of a race save]
 

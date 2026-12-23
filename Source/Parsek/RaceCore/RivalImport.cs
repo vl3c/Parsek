@@ -14,6 +14,8 @@ namespace Parsek
         internal bool IsNewcomer;
         /// <summary>The race's own file was read. Without it nobody knows whether there is an end.</summary>
         internal bool HasRules;
+        /// <summary>The house rule asks for the standing in which a date was first shared (design 7.11).</summary>
+        internal bool NoRetakes;
         /// <summary>Null: the race has no end date.</summary>
         internal DateTime? EndRealTime;
         internal OwnMirrorState Mirror;
@@ -356,19 +358,37 @@ namespace Parsek
 
         /// <summary>
         /// The next standing to look at: down to the one in effect, and below it only for the last one before
-        /// the race's end. 0: there is none.
+        /// the race's end and for those that <see cref="IsFirstOfADate"/> names. 0: there is none.
         /// </summary>
         private int NextSeq(RivalState rival)
         {
             for (int i = rival.Seqs.Count - 1; i >= 0; i--)
             {
                 int seq = rival.Seqs[i];
-                if (seq < rival.AppliedSeq && (!IsAfterEnd(rival.Shared) || seq <= (rival.BeforeEnd?.Seq ?? 0)))
-                    return 0;
-                if (!rival.Tried.Contains(seq) && !rival.Cached.Contains(seq) && !rival.AfterEnd.Contains(seq))
+                if (rival.Tried.Contains(seq) || rival.Cached.Contains(seq))
+                    continue;
+                bool isPassed = seq < rival.AppliedSeq
+                    && (!IsAfterEnd(rival.Shared) || seq <= (rival.BeforeEnd?.Seq ?? 0) || rival.AfterEnd.Contains(seq));
+                if (!isPassed || IsFirstOfADate(rival, seq))
                     return seq;
             }
             return 0;
+        }
+
+        /// <summary>
+        /// Whether "no retakes" asks what this standing says was seen: a PC that never had it would come to another
+        /// board than the others. The rival's folder keeps it for that (<see cref="KeepRule"/>).
+        /// </summary>
+        private bool IsFirstOfADate(RivalState rival, int seq)
+        {
+            return self.NoRetakes && seq < rival.AppliedSeq
+                && (rival.Shared.Milestones.Exists(m => m.Since == seq) || rival.BeforeEnd != null && rival.BeforeEnd.Milestones.Exists(m => m.Since == seq));
+        }
+
+        /// <summary>Whether a standing older than the one in effect is a later one before the end than the one known.</summary>
+        private bool IsLastBeforeEnd(RivalState rival, Standing standing)
+        {
+            return standing.Seq < rival.AppliedSeq && standing.Seq > (rival.BeforeEnd?.Seq ?? 0) && IsAfterEnd(rival.Shared) && !IsAfterEnd(standing);
         }
 
         /// <summary>Null, or why the file is still there.</summary>
@@ -399,8 +419,18 @@ namespace Parsek
             if (bytes != null)
             {
                 rival.Withdrawn.Remove(seq);
-                switch (RivalStandingCheck.Judge(bytes, rival.PlayerId, seq, name => rival.Listed.Contains(name) || rival.Here.Contains(name),
-                    out standing, out reason))
+                RivalStandingUse use = RivalStandingCheck.Judge(bytes, rival.PlayerId, seq, name => rival.Listed.Contains(name) || rival.Here.Contains(name),
+                    out standing, out reason);
+                Standing old;
+                // The rival may have deleted the files that it names. Only the final board waits for them.
+                if (use == RivalStandingUse.StillArriving && IsFirstOfADate(rival, seq)
+                    && RivalStandingCheck.Judge(bytes, rival.PlayerId, seq, name => true, out old, out _) == RivalStandingUse.Applies && !IsLastBeforeEnd(rival, old))
+                {
+                    use = RivalStandingUse.Applies;
+                    standing = old;
+                    reason = null;
+                }
+                switch (use)
                 {
                     case RivalStandingUse.Applies:
                         Apply(rival, standing, path);
@@ -433,12 +463,11 @@ namespace Parsek
 
         private void Apply(RivalState rival, Standing standing, string path)
         {
-            bool isNewest = standing.Seq > rival.AppliedSeq;
+            bool isNewest = standing.Seq > rival.AppliedSeq, isLast = IsLastBeforeEnd(rival, standing);
             if (!isNewest && IsAfterEnd(standing))
-            {
                 rival.AfterEnd.Add(standing.Seq);
+            if (!isNewest && !isLast && !IsFirstOfADate(rival, standing.Seq))
                 return;
-            }
             if (!Keep(rival, standing.Seq, path))
                 return;
             if (isNewest)
@@ -446,10 +475,12 @@ namespace Parsek
                 rival.Shared = standing;
                 FindBeforeEnd(rival);
             }
-            else
+            else if (isLast)
                 rival.BeforeEnd = standing;
+            else
+                rival.Older[standing.Seq] = standing;
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture, "rival's standing applied: player={0} seq={1} flights={2} stamp={3}{4}",
-                rival.PlayerId, standing.Seq, standing.Recordings.Count, RaceTimestamp.Format(standing.ExportedRealTime), isNewest ? "" : " as the last before the end"));
+                rival.PlayerId, standing.Seq, standing.Recordings.Count, RaceTimestamp.Format(standing.ExportedRealTime), isNewest ? "" : isLast ? " as the last before the end" : " for its dates"));
         }
 
         /// <summary>Moves a standing to where the next scene load finds it.</summary>

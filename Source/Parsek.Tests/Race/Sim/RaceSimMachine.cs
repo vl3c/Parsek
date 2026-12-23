@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using Parsek.Tests.Generators;
 
 namespace Parsek.Tests.Race.Sim
@@ -183,8 +184,10 @@ namespace Parsek.Tests.Race.Sim
         internal readonly FakeClock Clock;
         internal readonly InMemoryRaceFolder Files = new InMemoryRaceFolder().With(RaceManifestCodec.LocalFileName, InMemoryRaceFolder.LocalCfg());
         private readonly FakeSyncedStore store;
-        /// <summary>Without an end.</summary>
-        private readonly RaceManifest race;
+        /// <summary>The race as this PC reads it; without an end, unless a test says another one.</summary>
+        internal RaceManifest Race;
+        /// <summary>The bodies of this PC's game; null: not known.</summary>
+        internal ICollection<string> KnownBodies;
 
         // The save.
         internal List<FakePublicState.Flight> Flights = new List<FakePublicState.Flight>();
@@ -235,8 +238,8 @@ namespace Parsek.Tests.Race.Sim
             Name = name;
             PlayerId = playerId;
             Clock = new FakeClock(now);
-            RaceManifestCodec.TryReadRace(InMemoryRaceFolder.RaceCfg(), out race, out _);
-            race.EndRealTime = null;
+            RaceManifestCodec.TryReadRace(InMemoryRaceFolder.RaceCfg(), out Race, out _);
+            Race.EndRealTime = null;
             NewGame();
         }
 
@@ -246,6 +249,9 @@ namespace Parsek.Tests.Race.Sim
         internal bool InFlight { get; private set; }
         /// <summary>The save is loaded, and its scenes follow each other.</summary>
         internal bool IsLoaded { get; private set; }
+        /// <summary>What the scene's last run of the exchange came to; null outside a scene.</summary>
+        internal SyncResult Result => driver != null
+            ? (SyncResult)typeof(RaceSyncDriver).GetField("last", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(driver) : null;
         /// <summary>How the copy to the shared folder stands, as the game last said it.</summary>
         internal string Share => memory.LoggedShare;
 
@@ -305,7 +311,7 @@ namespace Parsek.Tests.Race.Sim
             driver.OnSessionStart(source, Clock, transport, new SyncInputs
             {
                 SharedThrough = SharedThrough,
-                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = race, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
+                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = Race, KnownBodies = KnownBodies, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
                 Look = new StandingLook { DisplayName = Name, Look = Seat, SiteSlot = Seat }, LastStandingDigest = local.LastStandingDigest,
             });
             IsLoaded = true;
