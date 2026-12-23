@@ -8935,6 +8935,33 @@ class RaceSharedFolderStagingSmokeTests(unittest.TestCase):
         with open(os.path.join(run.RESULTS_DIR, result["runId"] + ".json"), encoding="utf-8") as fh:
             self.assertEqual(snap, json.load(fh)["raceSnapshot"])
 
+    def test_an_overlay_makes_the_staged_save_a_race_save_for_the_whole_run(self):
+        # Multiplayer T-48: the save snapshot after the run holds the race; the campaign
+        # template and the overlay hold what they held.
+        overlays = os.path.join(self.tmp, "fixtures", "race-overlay")
+        slot = os.path.join(overlays, "duo", "slot0")
+        os.makedirs(os.path.join(slot, "Race"))
+        with open(os.path.join(self.template, "persistent.sfs"), "w", newline="\n") as fh:
+            fh.write("GAME\n{\n\tFLIGHTSTATE\n\t{\n\t}\n}\n")
+        with open(os.path.join(slot, "race-scenario.cfg"), "w", newline="\n") as fh:
+            fh.write("SCENARIO\n{\n\tname = ParsekRaceScenario\n\tsiteSlot = 0\n}\n")
+        with open(os.path.join(slot, "Race", "local.cfg"), "w", newline="\n") as fh:
+            fh.write("sharedFolderPath = ${raceShared}\n")
+        before = (self._tree(self.template), self._tree(overlays))
+        spec = self._spec("empty")
+        spec["fixture"]["raceOverlay"] = {"from": "fixtures/race-overlay/duo", "slot": 0}
+        with mock.patch.object(run, "RACE_OVERLAYS_DIR", overlays):
+            result = run.run_attempt(spec, self.instance, self.tmp, FakeRuntime("pass"), attempt=1,
+                                     prior_boot_crashed=False, logger=self.logger)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("note"))
+        save = os.path.join(run.RESULTS_DIR, result["snapshot"]["path"])
+        with open(os.path.join(save, "persistent.sfs"), encoding="utf-8") as fh:
+            self.assertIn("ParsekRaceScenario", fh.read())
+        with open(os.path.join(save, "Parsek", "Race", "local.cfg"), encoding="utf-8") as fh:
+            self.assertEqual("sharedFolderPath = %s\n"
+                             % os.path.abspath(os.path.join(self.instance, "rs", "0")), fh.read())
+        self.assertEqual(before, (self._tree(self.template), self._tree(overlays)))
+
     def test_an_empty_folder_wipes_every_prior_race_folder(self):
         self._plant("rs/0/stale.cfg")
         self._plant("rs/7/old/other.cfg")
