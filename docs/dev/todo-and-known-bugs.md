@@ -947,7 +947,8 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 ## ~~WATCH-PIVOT-JUMPS-AT-STAGING: the watched ghost jumps a few metres on screen at a decouple~~ DONE 2026-12-22, flight owed
 
 - Built: the watch camera glides to the new middle of the ship over 0.5 s (`WatchPivotEaseTests`).
-- Owed: any watch through a staging. `LH-1` (exists, operator, stock-minimal) watches the booster drop. Proof: `Watch camera centre ease started: ghost=#N "..." move=`; add it to the spec when it flies.
+- Owed: `PVS-1` (exists, operator, stock-minimal), which watches the Kerbal X With Probe drop its core stage at 1x; the middle of the ship moves 7.24 m there, and the spec now requires the line. `LH-1` cannot show it: its ship drops two opposite boosters, so the middle stays put.
+- Proof: `Watch camera centre ease started: ghost=#N "Kerbal X With Probe" move=7.24m`.
 
 Full history: `done/todo-and-known-bugs-v13.md`.
 
