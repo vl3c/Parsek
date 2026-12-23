@@ -74,7 +74,7 @@ namespace Parsek.Tests
                 Assert.Equal(jumps, Stops(spec, "TimeJump"));
                 Assert.Equal(untils, Stops(spec, "WarpToUT"));
                 Assert.Contains("saveTemplate       = \"fixtures/saves/duna-park-recorded\"", spec);
-                Assert.Equal(2, Regex.Matches(spec, Regex.Escape("{ cmd = \"FarWatch\", args = { op = \"start\", tree = \"" + tree + "\", mode = \"follow\" }")).Count);
+                Assert.Equal(2, Regex.Matches(spec, Regex.Escape("{ cmd = \"FarWatch\", args = { op = \"start\", rec = \"aa48920e43fb4bf483940e0d8191a1ce\", mode = \"follow\" }")).Count);
                 List<string> want = DepartureTurnLaneSyncTests.Patterns(spec, "required").Skip(SwitchOnPatterns).Where(p => !FlightOnly.Any(p.StartsWith)).ToList(),
                     forbidden = DepartureTurnLaneSyncTests.Patterns(spec, "forbidden");
                 Assert.Equal(12, want.Count);
