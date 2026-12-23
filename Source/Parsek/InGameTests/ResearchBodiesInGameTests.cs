@@ -316,6 +316,8 @@ namespace Parsek.InGameTests
             private readonly float science;
             private readonly ConfigNode reference = new ConfigNode("STOCK_POOL_REFERENCE_SNAPSHOT");
             private readonly Action<GameAction> priorSink;
+            private readonly IDictionary vesselsAtPlanets;
+            private readonly bool hadVessels;
 
             internal Undo(ResearchBodiesLive live, CelestialBody planet)
             {
@@ -326,6 +328,11 @@ namespace Parsek.InGameTests
                 funds = Funding.Instance.Funds;
                 science = ResearchAndDevelopment.Instance.Science;
                 StockPoolReference.SaveTo(reference);
+                Type database = HarmonyLib.AccessTools.TypeByName("ResearchBodies.Database");
+                vesselsAtPlanets = database.GetField("VesselsInSOI").GetValue(
+                    database.GetField("instance", BindingFlags.Static | BindingFlags.Public).GetValue(null)) as IDictionary;
+                InGameAssert.IsNotNull(vesselsAtPlanets, "Database.VesselsInSOI was not found");
+                hadVessels = vesselsAtPlanets.Contains(this.planet);
                 priorSink = KspStatePatcher.StockPoolAdjustmentSinkForTesting;
                 KspStatePatcher.StockPoolAdjustmentSinkForTesting = Adjustments.Add;
             }
@@ -348,6 +355,10 @@ namespace Parsek.InGameTests
             {
                 try
                 {
+                    // Left behind, the test's vessel would be billed for research each month, and
+                    // research on a hidden planet hangs the mod.
+                    if (!hadVessels)
+                        vesselsAtPlanets.Remove(planet);
                     live.SetForTesting(planet, default(ResearchBodiesProgress));
                     using (SuppressionGuard.Resources())
                     {

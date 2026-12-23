@@ -229,14 +229,61 @@ namespace Parsek.Tests
             Assert.Empty(Decide(Breaks((10, 50)), kept, repeat, refund));
         }
 
-        // catches: a refund of a cost the walk never charged paying out money.
-        [Fact]
-        public void Refund_PaysAtMostWhatTheGroupCharged()
+        // catches: the refund of a plan the mod never charged for (a fly-by's free research, or
+        // bills paid before this version) taken away by any rewind, before it or after it.
+        [Theory]
+        [InlineData(20, 5)]   // paid long before the rewind to 50
+        [InlineData(80, 13)]  // paid after it
+        [InlineData(80, 5)]   // paid on the abandoned timeline, kept
+        public void Refund_OfAPlanNeverCharged_IsPaidInFull(double ut, long capture)
         {
-            GameAction refund = Row(StockPool.Funds, 80, 13, 70000, Duna + ModMoneyScope.RefundSuffix);
-            var d = Assert.Single(Decide(Breaks((10, 50)), refund));
+            Assert.Empty(Decide(Breaks((10, 50)), Refund(ut, capture)));
+        }
+
+        [Fact]
+        public void Refund_LargerThanTheBills_IsPaidInFull()
+        {
+            Assert.Empty(Decide(Breaks((10, 50)), Row(StockPool.Funds, 20, 5, -45000), Refund(80, 13)));
+        }
+
+        // The plan was running at the rewind; both timelines stop it.
+        [Theory]
+        [InlineData(80, 100)]
+        [InlineData(100, 80)]
+        public void Refund_BothTimelinesGot_IsPaidOnce(double newUT, double keptUT)
+        {
+            GameAction repeat = Refund(newUT, 13);
+            GameAction kept = Refund(keptUT, 6);
+            var d = Assert.Single(Decide(Breaks((10, 50)), Row(StockPool.Funds, 20, 5, -70000), repeat, kept));
+            Assert.Same(newUT > keptUT ? repeat : kept, d.Row);
             Assert.Equal(0.0, d.Credited, 3);
-            Assert.Equal(70000.0, d.TakeBack, 3);
+            Assert.Equal(newUT > keptUT ? 70000.0 : 0.0, d.TakeBack, 3);
+        }
+
+        // catches: a monthly bill of the running plan taken for a new plan, whose stop is then
+        // paid again although the kept stop already paid it.
+        [Fact]
+        public void Refund_OfAPlanThatRanPastTheKeptStop_IsPaidOnce()
+        {
+            GameAction stop = Refund(300, 15);
+            List<LiveOnlyAbsorbDecision> all = Decide(Breaks((10, 50)),
+                Row(StockPool.Funds, 100, 5, -70000), Refund(200, 6),
+                Row(StockPool.Funds, 150, 13, -70000), Row(StockPool.Funds, 210, 14, -45000), stop);
+            Assert.Equal(new[] { 13L, 15L }, all.Select(d => d.Row.CaptureSequence));
+            Assert.All(all, d => Assert.Equal(0.0, d.Credited, 3));
+        }
+
+        [Fact]
+        public void Refund_OfANewPlanAfterTheKeptStop_IsPaidToo()
+        {
+            Assert.Empty(Decide(Breaks((10, 50)),
+                Row(StockPool.Funds, 100, 5, -70000), Refund(200, 6),
+                Row(StockPool.Funds, 300, 13, -70000), Refund(400, 14)));
+        }
+
+        private static GameAction Refund(double ut, long capture)
+        {
+            return Row(StockPool.Funds, ut, capture, 70000, Duna + ModMoneyScope.RefundSuffix);
         }
 
         [Fact]

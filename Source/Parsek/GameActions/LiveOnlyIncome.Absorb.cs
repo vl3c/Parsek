@@ -40,9 +40,12 @@ namespace Parsek
     // Costs. A mod's cost (IsModCostRow, filed only inside a ModMoneyScope) is counted once by
     // the same rule, in its own group: the walk charges the most any one timeline had paid by
     // then, and stock's repeat of a charge is given back (a negative take-back). A refund
-    // (ModMoneyScope.IsRefundReason) is the mod undoing what its reason cost: it credits its
-    // amount, at most what the group has charged, and the group starts again at 0 on every
-    // timeline, so a cost after a refund is a new cost.
+    // (ModMoneyScope.IsRefundReason) is a group of its own by the same rule, so it is absorbed
+    // only against a refund another timeline got, never against missing costs: ResearchBodies
+    // refunds a plan it never charged for (a fly-by's free research). A refund that credits
+    // anything starts its cost group again at 0 on every timeline. A cost that opens a plan (its
+    // own timeline paid nothing since its last refund) starts the refunds again: the new plan has
+    // a refund of its own. A later bill of a running plan does not.
     //
     // Pure over the rows, their capture order and the breaks, all saved with the ledger,
     // so a re-walk and a reload decide the same.
@@ -148,6 +151,8 @@ namespace Parsek
                 return decisions;
             int current = breaks.Count;
             var totals = new Dictionary<string, double[]>(StringComparer.Ordinal);
+            // Per plan, what each timeline paid since its own last refund.
+            var running = new Dictionary<string, double[]>(StringComparer.Ordinal);
             for (int i = 0; i < sorted.Count; i++)
             {
                 GameAction row = sorted[i];
@@ -157,10 +162,10 @@ namespace Parsek
                 if (!(amount > 0.0) || double.IsInfinity(amount))
                     continue;
                 string costReason = null;
-                bool isRefund = !IsModCostRow(row) && ModMoneyScope.IsRefundReason(row.IncomeReason, out costReason);
-                string key = isRefund || IsModCostRow(row)
-                    ? "cost|" + (costReason ?? row.IncomeReason) + "|" + CurrencyOf(row)
-                    : row.IncomeReason + "|" + CurrencyOf(row);
+                bool isCost = IsModCostRow(row);
+                bool isRefund = !isCost && ModMoneyScope.IsRefundReason(row.IncomeReason, out costReason);
+                string plan = (costReason ?? row.IncomeReason) + "|" + CurrencyOf(row);
+                string key = isCost ? "cost|" + plan : isRefund ? "refund|" + plan : plan;
                 double[] sums;
                 if (!totals.TryGetValue(key, out sums))
                 {
@@ -171,21 +176,24 @@ namespace Parsek
                 double moment = LedgerHeldWindow.CaptureMomentUT(row);
                 double before = MaxTotal(sums);
                 double otherBefore = MaxTotalExcept(sums, own);
-                double credited;
-                if (isRefund)
+                double[] paid = null;
+                if ((isCost || isRefund) && !running.TryGetValue(plan, out paid))
                 {
-                    credited = before;
-                    Array.Clear(sums, 0, sums.Length);
+                    paid = new double[current + 1];
+                    running[plan] = paid;
                 }
-                else
+                bool opensPlan = isCost && paid[own] <= 0.0;
+                for (int t = own; t <= current; t++)
                 {
-                    for (int t = own; t <= current; t++)
-                    {
-                        if (IsOnTimeline(moment, own, t, breaks))
-                            sums[t] += amount;
-                    }
-                    credited = MaxTotal(sums) - before;
+                    if (!IsOnTimeline(moment, own, t, breaks))
+                        continue;
+                    sums[t] += amount;
+                    if (paid != null)
+                        paid[t] = isRefund ? 0.0 : paid[t] + amount;
                 }
+                double credited = MaxTotal(sums) - before;
+                if (credited > MinAmount && (isRefund || opensPlan))
+                    totals.Remove((isRefund ? "cost|" : "refund|") + plan);
                 if (credited < 0.0) credited = 0.0;
                 if (credited > amount) credited = amount;
                 double absorbed = amount - credited;

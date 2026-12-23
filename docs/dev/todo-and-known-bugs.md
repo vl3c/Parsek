@@ -877,9 +877,9 @@ Accepted: the money stays on the timeline when a Re-Fly replaces the flight that
 
 ---
 
-## ~~MOD-CONTRACT-ACCEPT-FEE-GIVEN-BACK: a contract that charges for accepting it gave the money back~~ [DONE 2026-12-23, found by the code reading for RESEARCHBODIES-SUPPORT; career, mods, small]
+## MOD-CONTRACT-ACCEPT-FEE-NOT-HELD-BACK: the fee of a contract that charges for accepting it is not held back ahead of its date [OPEN, found 2026-12-23 by the review of RESEARCHBODIES-SUPPORT; career, mods, small]
 
-Contract packs charge for an accept with a negative advance (Contract Configurator's `advanceFunds`; ResearchBodies' research contracts take 50,000 or 100,000 funds), and stock's `Contract.AwardAdvance` takes it from the pool. The accept row carried the amount, but `FundsModule` skipped any advance that was not positive, so the next recalculation set the pool back to what it was before the accept. Now the walk charges it as a cost the player chose: kept back ahead of its date like a purchase. A career saved with such an accept is charged for it once it is loaded with this version, because the row was right all along. xUnit `FundsModuleTests`. Read from the code and stock's decompiled `AwardAdvance`, not flown. Left as it is: Mission Control does not refuse an accept whose fee would dip into funds kept back for a later purchase.
+Contract packs charge for an accept with a negative advance (Contract Configurator's `advanceFunds`; ResearchBodies' research contracts take 50,000 or 100,000 funds). `FundsModule` skips it on purpose: stock takes the money and the stock pool reference files what it took as a kept `StockPoolAdjustment`, so the total is right and comes back at its date after a rewind. What is missing: after a rewind the fee is not held back from spending ahead of its date like a purchase, and the Timeline does not name it. A fix must tell accepts of older saves apart (they already have their adjustment, so charging the row takes the fee twice) and charge only what stock took (stock's `Funding.AddFunds` stops at 0).
 
 ---
 

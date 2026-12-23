@@ -265,32 +265,6 @@ namespace Parsek.Tests
             Assert.Equal(0.0, module.GetTotalEarnings());
         }
 
-        // Contract packs charge for an accept with a negative advance (todo
-        // MOD-CONTRACT-ACCEPT-FEE-GIVEN-BACK); stock's AwardAdvance takes it from the pool.
-        [Fact]
-        public void ContractAccept_NegativeAdvance_IsAFeeTheWalkCharges()
-        {
-            GameAction accept = MakeContractAccept(100, "contract-1", -50000f);
-            module.ProcessAction(MakeSeed(0, 60000f));
-            module.ProcessAction(accept);
-
-            Assert.Equal(10000.0, module.GetRunningBalance());
-            Assert.Equal(0.0, module.GetTotalEarnings());
-            Assert.True(FundsModule.IsFundsCostRow(accept));
-            Assert.False(FundsModule.IsFundsCostRow(MakeContractAccept(100, "contract-2", 5000f)));
-        }
-
-        [Fact]
-        public void ContractAccept_NegativeAdvance_IsKeptBackAheadOfItsDate()
-        {
-            var seed = MakeSeed(0, 60000f);
-            module.PrePass(new List<GameAction> { seed, MakeContractAccept(100, "contract-1", -50000f) });
-            module.ProcessAction(seed);
-
-            Assert.Equal(60000.0, module.GetRunningBalance());
-            Assert.Equal(10000.0, module.GetAvailableFunds());
-        }
-
         [Fact]
         public void ContractComplete_Effective_AddsFundsReward()
         {
@@ -397,14 +371,14 @@ namespace Parsek.Tests
             Assert.Equal(22000.0, module.GetRunningBalance());
         }
 
-        // The four non-positive early returns (milestone award, contract reward,
-        // contract penalty, strategy setup cost) are written <= 0.0, but
+        // The five non-positive early returns (milestone award, contract advance,
+        // contract reward, contract penalty, strategy setup cost) are written <= 0.0, but
         // the suite only ever probes EXACTLY zero. A <= to == slip would let a negative
-        // row through: a negative award would DEBIT the balance, and a negative penalty or
-        // setup cost would CREDIT it, in both cases silently. A negative contract advance is
-        // real, a contract pack's fee (ContractAccept_NegativeAdvance_IsAFeeTheWalkCharges).
+        // row through: a negative award or advance would DEBIT the balance, and a negative
+        // penalty or setup cost would CREDIT it, in both cases silently.
         [Theory]
         [InlineData("milestone")]
+        [InlineData("contract-advance")]
         [InlineData("contract-reward")]
         [InlineData("contract-penalty")]
         [InlineData("strategy-setup-cost")]
@@ -417,6 +391,9 @@ namespace Parsek.Tests
             {
                 case "milestone":
                     action = MakeMilestone(50, "FirstLaunch", -5000f, effective: true);
+                    break;
+                case "contract-advance":
+                    action = MakeContractAccept(100, "contract-1", -5000f);
                     break;
                 case "contract-reward":
                     action = MakeContractComplete(200, "contract-1", -5000f, effective: true);

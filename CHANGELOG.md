@@ -246,7 +246,6 @@ Not released yet.
 
 ### Space Center and career
 
-- **Contracts from contract packs that charge for accepting them no longer give the money back.**
 - **Kerbals still out on a mission when you rewind keep the experience they had earned on it** once
   their ship is back and you recover it. (REWIND-LOSES-OPEN-CREW-XP)
 - **A ship that comes back at its flight's end now has the kerbals who flew it aboard,** also when

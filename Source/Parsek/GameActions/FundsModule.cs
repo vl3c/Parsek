@@ -397,15 +397,7 @@ namespace Parsek
         /// </summary>
         internal static bool IsFundsCostRow(GameAction action)
         {
-            return action != null && !IsLiveOnlyFundsLoss(action)
-                && (IsFundsCostRow(action.Type) || IsContractAcceptFee(action));
-        }
-
-        /// <summary>A contract that charges for its accept (a contract pack's negative advance): a
-        /// cost the player chose, reserved ahead like a purchase.</summary>
-        internal static bool IsContractAcceptFee(GameAction action)
-        {
-            return action != null && action.Type == GameActionType.ContractAccept && action.AdvanceFunds < 0f;
+            return action != null && IsFundsCostRow(action.Type) && !IsLiveOnlyFundsLoss(action);
         }
 
         /// <summary>
@@ -498,7 +490,6 @@ namespace Parsek
             int facilityCostCount = 0;
             int hireCostCount = 0;
             int setupCostCount = 0;
-            int acceptFeeCount = 0;
             for (int i = 0; i < actions.Count; i++)
             {
                 var a = actions[i];
@@ -529,20 +520,12 @@ namespace Parsek
                         totalCommittedSpendings += (double)a.SetupCost;
                         setupCostCount++;
                         break;
-                    case GameActionType.ContractAccept:
-                        if (a.AdvanceFunds < 0f)
-                        {
-                            totalCommittedSpendings -= (double)a.AdvanceFunds;
-                            acceptFeeCount++;
-                        }
-                        break;
                 }
             }
 
             ParsekLog.Verbose(Tag,
                 $"ComputeTotalSpendings: spendings={spendingCount}, penalties={penaltyCount}, " +
                 $"facilityCosts={facilityCostCount}, hireCosts={hireCostCount}, setupCosts={setupCostCount}, " +
-                (acceptFeeCount > 0 ? $"acceptFees={acceptFeeCount}, " : "") +
                 $"totalCommittedSpendings={totalCommittedSpendings.ToString("R", IC)}");
         }
 
@@ -725,26 +708,17 @@ namespace Parsek
         /// <summary>
         /// Processes ContractAccept: advance payment adds to running balance.
         /// Advance payments are unconditional — they are always credited on accept.
-        /// A negative advance is a fee: stock's <c>Contract.AwardAdvance</c> passes any
-        /// non-zero advance to <c>Funding.AddFunds</c>, and contract packs (Contract
-        /// Configurator's <c>advanceFunds</c>) use that to charge for an accept.
+        /// A negative advance (a contract pack's fee) is not charged here: stock takes it, and
+        /// the stock pool reference files what it took as an adjustment row, in every saved
+        /// career since 0.10.6. Charging it here too would take it twice.
         /// </summary>
         private void ProcessContractAccept(GameAction action)
         {
             double advance = (double)action.AdvanceFunds;
-            if (advance == 0.0)
+            if (advance <= 0.0)
                 return;
 
             runningBalance += advance;
-            if (advance < 0.0)
-            {
-                // Counted as a spending by ComputeTotalSpendings.
-                ParsekLog.Verbose(Tag,
-                    $"ContractAccept fee: {advance.ToString("R", IC)}, " +
-                    $"contractId={action.ContractId ?? "(none)"}, " +
-                    $"runningBalance={runningBalance.ToString("R", IC)}");
-                return;
-            }
             totalEarnings += advance;
 
             ParsekLog.Verbose(Tag,
