@@ -56,6 +56,22 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ReturnPointPaths_ResolveTheGameFolder_SoTheCopyFitsWindowsPathLimit()
+        {
+            // KSP names its folder through KSP_x64_Data/../; those characters count against the
+            // Windows limit of 259 for a file path (first seen at 260: the visit was refused).
+            string game = Path.Combine(tempDir, "Kerbal Space Program");
+            string asKspNamesIt = game + "/KSP_x64_Data/../";
+
+            string root = RewatchReturnPoint.ReturnPointsRootUnder(asKspNamesIt);
+            string save = RewatchReturnPoint.SaveDirUnder(asKspNamesIt, "career");
+
+            Assert.Equal(Path.Combine(game, "GameData", "Parsek", "PluginData", "Rewatch"), root);
+            Assert.Equal(Path.Combine(game, "saves", "career"), save);
+            Assert.DoesNotContain("..", root + save);
+        }
+
+        [Fact]
         public void EntryGate_AllowsTheSpaceCenterWithALaunchSave()
         {
             RewatchEntryVerdict v = RewatchDecisions.EvaluateEntry(AllowedInputs());
