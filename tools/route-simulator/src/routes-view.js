@@ -127,7 +127,7 @@ function why2(p) {
       : Y.g && locked(Y.b)
         ? "once round before the landing"
       : Y.g
-        ? "until the landing site has turned under the ship"
+        ? r.at2 ? "until the landing site is under the ship" : "until the landing site has turned under the ship"
         : `until ${nm(Y)} comes round`;
   if (p.k == "wait")
     return mo == "old"

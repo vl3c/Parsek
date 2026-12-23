@@ -131,7 +131,7 @@ Edge cases, by what the recording shows at each end:
 | Leaves a station for another planet | Leaves the real station: waits docked for whole laps. Same as routes, without circling (12-23 21:04). | Circles beside the station. Decided, 12-23 20:21. |
 | Leaves a moon for another planet | The moon has to be back in its place first. From Minmus decided, 12-22 18:03. | Same as loops (12-23 21:04). The simulator takes the cheapest path of each window that has the moon in place. |
 | Arrives in orbit, then docks | Laps in that orbit, the rest at the edge of the target's space. Decided, 12-23 20:21. | Laps until the station comes round. Decided, 12-23 20:17. |
-| Arrives in orbit, then lands | The same. | Laps until the landing place has turned under the ship. Decided, 12-23 20:17 (example 8). |
+| Arrives in orbit, then lands | The same. | From a level orbit: lands within one lap, on the first pass over the landing place (12-23 23:15, replaces the laps of 12-23 20:17). A tilted orbit: laps until the landing place has turned under the ship; where that takes longer than a day (Moho), the way in is turned instead (proposed). |
 | Arrives and lands directly, with no orbit | Same as routes. Decided, 12-23 20:29. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: there the recorded way in is turned to the landing place (line 5). Decided, 12-23 20:23 and 21:15. See "What aiming costs" below. |
 | Lands on a body that always shows its planet the same side (Mun, Ike and all five moons of Jool; not Minmus and Gilly, which turn once in 11.2 and 7.8 hours) | Nothing to wait for on arrival: once the moon is in place, so is the landing place, also from another planet (Tylo). | The same. |
 | Goes straight to a moon of another planet | Same as routes: the new path is aimed so that the moon is in place on arrival. Decided, 12-23 20:36. | The cheapest path of each window that has the moon in place, then laps until the station comes round. Decided, 12-23 20:36. |
@@ -280,7 +280,7 @@ about 110 years when each planet may be 10 degrees off, 75 years at 15 degrees a
 
 More edge cases, none decided: `docs/dev/research/route-and-loop-edge-cases-2026-12-23.md`.
 
-### Rare alignments (line 4 decided 12-23 22:23, the other lines proposed)
+### Rare alignments (line 4 decided 12-23 22:23 and 23:15, the other lines proposed)
 
 Asked by him, 12-23 21:54 and 21:55: "how do we loop a fly-by of 2-3 Jool moons which were aligned?", "lets find some rules to
 make the best of a bad situation".
@@ -290,7 +290,8 @@ make the best of a bad situation".
 2. The arcs round the Sun between the pieces are aimed anew for every launch, and may take more or less time than recorded.
 3. What still does not fit is hidden at the edge of a planet's space, as at Moho: a corner, and above about 90 degrees the icon
    jumps. The speed there may differ too. No fuel is counted, and no path goes through a planet.
-4. A loop flies every launch that fits cleanly (corner of at most 10 degrees). When none comes within 10 years, it flies the best one
+4. A loop flies every launch that fits cleanly: a corner of at most 10 degrees and speeds that differ by at most 1,000 m/s in all
+   (12-23 23:15 "ok, reasonable"). When none comes within 10 years, it flies the best one
    of those 10 years. So every loop flies, and no part is left out. Decided by card, 12-23 22:23: "At most 10 years".
 5. A pass that hardly bent the path (less than about 5 degrees) does not hold up a launch.
 6. There and back in one recording: the stay is cut only as far as the way home still works. With two planets only, such a

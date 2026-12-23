@@ -1,7 +1,7 @@
 # Routes and loops: edge cases that are weird or need a rule (12-23)
 
 Asked by the owner, 12-23 22:25 UTC: "check more edge cases and combinations of paths, stops etc. write down what you find weird
-or requires new rules". Nothing here is decided. A line he decides moves to `docs/dev/route-and-loop-rules.md`.
+or requires new rules". Lines marked DECIDED are his, the rest are proposals. A line he decides moves to `docs/dev/route-and-loop-rules.md`.
 
 How it was checked: 628 random routes of 2 to 4 stops, some with the way back, through the simulator's ideal view (`runsNew` in
 `tools/route-simulator/src/route.js`, round and flat orbits), and separate searches for the slingshot tours. The lines marked
@@ -16,10 +16,10 @@ How it was checked: 628 random routes of 2 to 4 stops, some with the way back, t
 2. **A small corner is not enough to call a launch clean.** For Eve then Duna, launches with a corner under 10 degrees come every 2 years on
    average, but in most of them the speeds at the edges differ by 1,000 to 4,000 m/s and an arc may take nearly twice as long. The launches that
    really look like the recording come every 6.4 years.
-   Proposal: clean means a corner of at most 10 degrees, and speeds that differ by at most 1,000 m/s in all. The page uses this (examples 39 to 41).
+   DECIDED 12-23 23:15 ("ok, reasonable"): clean means a corner of at most 10 degrees, and speeds that differ by at most 1,000 m/s in all. The page uses this (examples 39 to 41).
 3. **Waiting in orbit for a landing place that turns slowly.** After a trip from another planet the page circles until the
    place has turned to one fixed spot: up to 56 days at Moho. A ship in a level, round orbit passes over the place on every lap.
-   Proposal: from a level orbit it lands within one lap. Only a tilted orbit has to wait for the ground to turn, and where that takes
+   DECIDED 12-23 23:15 ("okay"): from a level orbit it lands within one lap. The page does this now. Still a proposal: Only a tilted orbit has to wait for the ground to turn, and where that takes
    longer than a day (Moho), the way in is turned instead, as for a direct landing.
 4. **Slow moons cost fuel or time.** Between a moon of one planet and a moon of another, both have to be in place. Minmus (50 days round),
    Pol (42) and Bop (25) are seldom right at the window: up to about 420 m/s more than the cheapest path. Mun, Laythe, Vall and Tylo are quick.
@@ -72,7 +72,7 @@ the plain interval, so a target that has moved is missed.
 | Past several moons of Jool | 41 | Waits at Jool's edge until Laythe, Vall and Tylo stand as recorded, at most 9.8 days. With Bop or Pol nothing is found, and it is flown as recorded. | Arrives when they are in place, without a wait at the edge. |
 | Way back in the same recording | | As recorded, for the same reason as a slingshot. | Each trip aimed by itself. |
 | Jool, then Eeloo | 42 | The way to Jool is aimed, the second trip is not. | A new path for every window; the 10-year limit is proposal A1. |
-| Moho base after an orbit | 43 | Aimed for every window. It waits at the edge until the landing place fits. | Circles until the place is under the ship, see A3. |
+| Moho base after an orbit | 43 | Aimed for every window. It waits at the edge until the landing place fits. | Lands within one lap, see A3. |
 | Moon of one planet to a moon of another | 44 | The path is aimed at the planet, and the second moon is waited for at the edge. A station that orbits the second moon is not matched. | Both moons in place, on an aimed path. |
 | Recording starts or ends on the way round the Sun | | As recorded. | B4 and B5. |
 | Trip longer than its window | | Launches at every 2nd, 3rd or 5th window (Jool 3rd, Eeloo 5th). There is no 10-year limit. | A ship at every window (ruling of 12-20). |

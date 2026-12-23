@@ -86,8 +86,8 @@ Object.assign(HOW, {
   },
   "fits-no-rule": {
     old: "Not aimed: flown as recorded, again and again, with the planets where they happen to be. The ship jumps from one path to the next.",
-    plan: "Keeps every pass as recorded and aims new arcs between them. Flies every launch that fits closely, or the best one of 10 years.",
-    st: "Not built. The limit of 10 years is decided, the rest is a proposal.",
+    plan: "Keeps every pass as recorded and aims new arcs between them. Flies every launch with corners of at most 10 degrees and speeds within 1,000 m/s, or the best one of 10 years.",
+    st: "Not built.",
   },
   "moons-of-jool": {
     old: "Waits far out from Jool, at most 9.8 days, until the three moons are in place, then flies the recorded path.",

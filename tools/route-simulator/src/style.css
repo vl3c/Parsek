@@ -83,6 +83,16 @@ svg text {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr));
   gap: 20px 32px;
 }
+.short ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.short li {
+  margin: 0 0 8px;
+}
+.short p {
+  margin-bottom: 10px;
+}
 .six {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
@@ -548,6 +558,7 @@ th.l {
   padding-top: 10px;
 }
 .sh {
+  min-height: 40px;
   display: flex;
   align-items: center;
   gap: 10px;

@@ -370,7 +370,7 @@ function byPlanet(l, due) {
     b = A && !(Y.g && locked(Y.b)) ? fit(Y.o.T, c.lb[0], c.lb[1], l.e0 - Y.dn - E) : { w: 0, n: 0, Tp: 0 };
   const o = { L: a, G, E, dock: E + b.w + Y.dn, n: 0, Tp: p.T, nb: b.n, Tb: b.Tp, x: 0, at: p.at, ok: true, l: v, due: a };
   if (Y.g && !A && !locked(Y.b)) o.bend = corner(l, o.dock);
-  return [{ ...r, l: u, due }, o];
+  return [{ ...r, l: u, due }, { ...level({ ...v, e0: l.e0, E0: l.E0 }, o), l: v }];
 }
 // To a station round a planet by a slingshot past one of its moons (l.past): the moon has to be in place on arrival, so this
 // is a trip to that moon and one from it, without a stop. The ship comes in along a hyperbola that touches the moon's orbit
@@ -507,6 +507,19 @@ function comesIn({ e, a, t }, s, g, M) {
     w = g - 2 * Math.atan(Math.sqrt((e + 1) / (e - 1)) * Math.tanh(F / 2));
   return [r * Math.cos(w), r * Math.sin(w)];
 }
+// A landing from a low orbit after a trip from another body: the page draws that orbit level, so it passes over the landing place
+// on every lap and the ship lands within one. Where it arrives over the ground follows the side it comes from: the angle of
+// the moon or planet the way in is timed by, as in the recorded flight. Bodies that always show one side need no wait.
+function level(l, r) {
+  const Y = l.Y;
+  if (l.kind != "cross" || !Y.g || locked(Y.b) || r.bend || !(r.dock - Y.dn - r.E > 1)) return r;
+  const m = O[l.c.anc == Y.b ? l.c.k1 : Y.b],
+    p0 = park(Y.b, Y.o.r, 0, 0),
+    f = l.ang(Y.o, l.e0) - Y.sd - p0.w * (l.e0 - Y.dn - l.E0) + (TAU * (r.E - l.E0)) / m.T,
+    p = park(Y.b, Y.o.r, r.E, f),
+    w = mod(l.ang(Y.o, r.E + Y.dn) - Y.sd - f, TAU) / (p.w - TAU / Y.o.T);
+  return { ...r, dock: r.E + w + Y.dn, nb: 1, Tb: p.T, at2: p.at };
+}
 // one leg flown from `due` on
 function fly(l, due) {
   let r;
@@ -557,7 +570,7 @@ function fly(l, due) {
   }
   // the mission's own mother ship is wherever the ship arrives: nothing to circle for
   if (r && l.Y.own && l.kind == "cross") r = { ...r, dock: r.E, nb: 0 };
-  return r && { ...r, l, due };
+  return r && { ...level(l, r), l, due };
 }
 // how far the recorded way in is turned for a landing at `dock` (degrees)
 const corner = (l, dock) => (360 * near(dock - l.e0, l.Y.o.T)) / l.Y.o.T;

@@ -102,6 +102,13 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
           if (!z.at && Math.abs(z.n * (z.Tp || 0) - (z.G - z.L - X.up)) > 2) err("laps", name, z.n * z.Tp - (z.G - z.L - X.up));
           if (l.c.anc != "Sun" && z.x > l.c.max + 0.01) err("fuel", name, z.x);
         }
+        // a landing from a level orbit: within one lap, over the landing place
+        const lev = l.kind == "cross" && z.at2;
+        if (lev) {
+          if (z.dock - Y.dn - z.E > 1.1 * z.Tb * (1 / (1 - z.Tb / Y.o.T))) err("lap", name, z.dock - Y.dn - z.E);
+          const da = near(z.at2(z.dock - Y.dn) + Y.sd - w(Y.o, z.dock), TAU);
+          if (Math.abs(da) > 2e-3) err("land", name, da);
+        } else if (l.kind == "cross" && Y.g && !locked(Y.b) && z.dock - Y.dn - z.E > 2) err("level", name, z.dock - Y.dn - z.E);
         if (l.kind == "cross") {
           const c = l.c,
             s1 = near(z.L - l.s0, X.o.T),
@@ -116,8 +123,8 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
               da = c.k2 ? near(g1 + Math.PI - moon(z.E), TAU) : l.G0 ? near(g1 - moon(z.G) - w(X.o, l.s0) - X.sw + moon(l.G0), TAU) : 0;
             if (Math.abs(da) > (c.k2 ? half : 2e-3)) err("far", name, da);
             if (z.at && !z.aim && z.G - z.L - X.up > 1.5 * z.Tp) err("tilt", name, z.G - z.L);
-            if (c.k1 && Math.abs(near(w(Y.o, z.dock) - Y.sd - moon(z.G) - Math.PI, TAU)) > half) err("home", name, 1);
-            if (c.k2 && l.G0 && !(Y.g && locked(Y.b))) {
+            if (c.k1 && !lev && Math.abs(near(w(Y.o, z.dock) - Y.sd - moon(z.G) - Math.PI, TAU)) > half) err("home", name, 1);
+            if (c.k2 && l.G0 && !lev && !(Y.g && locked(Y.b))) {
               const s = near(z.dock - l.e0 - (Y.o.T * (z.aim ? z.E - l.E0 : z.G - l.G0)) / m.T, Y.o.T);
               if (Math.abs(s) > 2) err("tend", name, s);
             }
@@ -129,7 +136,7 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
             // a way in that is turned to the landing place: the corner says by how much
             const s3 = near(s2 - ((z.bend || 0) / 360) * Y.o.T, Y.o.T);
             if (z.bend && !Y.g) err("bend", name, z.bend);
-            if (!(Y.g && locked(Y.b)) && Math.abs(s3) > 2) err("end", name, s3);
+            if (!lev && !(Y.g && locked(Y.b)) && Math.abs(s3) > 2) err("end", name, s3);
             if (!c.turn && Math.abs(near(z.G - c.W0, c.P)) > 2) err("moon", name, 1);
           } else {
             const sp = (TAU * (z.L - l.s0)) / O[c.k1 || c.k2].T;
@@ -138,11 +145,11 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
               Math.abs(X.o.T / O[c.k1 || c.k2].T - 1) > 1e-5
             )
               err("tstart", name, 1);
-            if (!(Y.g && locked(Y.b)) && Math.abs(near((TAU * (z.dock - l.e0)) / Y.o.T - sp, TAU)) > 2e-3)
+            if (!lev && !(Y.g && locked(Y.b)) && Math.abs(near((TAU * (z.dock - l.e0)) / Y.o.T - sp, TAU)) > 2e-3)
               err("tend", name, near((TAU * (z.dock - l.e0)) / Y.o.T - sp, TAU));
           }
           if (z.n && !z.at && Math.abs(z.n * z.Tp - (z.G - z.L - X.up)) > 2) err("laps1", name, 1);
-          if (z.nb && Math.abs(z.nb * z.Tb - (z.dock - Y.dn - z.E)) > 2) err("laps2", name, 1);
+          if (z.nb && !lev && Math.abs(z.nb * z.Tb - (z.dock - Y.dn - z.E)) > 2) err("laps2", name, 1);
           if (c.anc != "Sun" && !tilt(l) && z.x > c.max + 0.01) err("fuel", name, z.x);
         }
         pd = z.dock + (Y.stay || 0);
