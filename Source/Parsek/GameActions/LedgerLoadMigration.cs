@@ -104,6 +104,8 @@ namespace Parsek
                 case GameActionType.MilestoneKindAchieved:
                 // MilestoneRecordReached records an unpaid world record; no pool moves.
                 case GameActionType.MilestoneRecordReached:
+                // ModProgress records another mod's own progress; no pool moves.
+                case GameActionType.ModProgress:
                 case GameActionType.FacilityDestruction:
                 case GameActionType.StrategyDeactivate:
                 case GameActionType.FundsInitial:

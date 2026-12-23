@@ -23,7 +23,8 @@ namespace Parsek
         /// <summary>The part's other modules playing this module's deploy clip, each with its state
         /// member; null for none (<see cref="ModPartModuleRow.SharedClipState"/>).</summary>
         internal List<KeyValuePair<PartModule, ModPartMember>> sharers;
-        /// <summary>The shared clip's playing speed; null, or a null answer, when it cannot be read.</summary>
+        /// <summary>The clip's playing speed, for a shared clip and a
+        /// <see cref="ModPartModuleRow.clipSpeedIsState"/> row; null, or a null answer, when it cannot be read.</summary>
         internal Func<float?> sharedClipSpeed;
 
         /// <summary>The module's state now. A broken part has no opinion of its deploy state.</summary>
@@ -38,6 +39,8 @@ namespace Parsek
                     any = row.Classify(sharers[i].Value.ReadText(sharers[i].Key)) == ModPartStateRead.On;
                 return ModPartModuleRow.SharedClipState(any, sharedClipSpeed?.Invoke());
             }
+            if (row.clipSpeedIsState)
+                return ModPartModuleRow.SentClipState(row.Classify(state.ReadText(module)), sharedClipSpeed?.Invoke());
             return row.WithPresence(row.Classify(state.ReadText(module)),
                 present != null ? present.ReadText(module) : null);
         }
@@ -151,6 +154,7 @@ namespace Parsek
                 {
                     if (!ModPartModuleTable.TryGetOwningRow(
                         names, m, rows[r].family, stockDeploy, out ModPartModuleRow row)) continue;
+                    if (row.clipSpeedIsState && IsOneWay(row, module)) continue;
                     ModPartModuleEntry entry = BuildEntry(module, row, out string failure);
                     if (entry == null)
                     {
@@ -180,7 +184,12 @@ namespace Parsek
         /// </summary>
         private static void BindSharers(Part p, List<string> names, ModPartModuleEntry entry, string logTag)
         {
-            if (!entry.row.startMarked || entry.row.ownClip) return;
+            if (!entry.row.startMarked || entry.row.ownClip)
+            {
+                if (entry.row.clipSpeedIsState)
+                    entry.sharedClipSpeed = BindClipSpeed(p, ModPartMember.ReadText(entry.module, entry.row.clipField));
+                return;
+            }
             string clip = ModPartMember.ReadText(entry.module, entry.row.clipField);
             int left = 0;
             for (int m = entry.moduleIndex + 1; m < names.Count; m++)
@@ -331,9 +340,11 @@ namespace Parsek
         private static bool ReadsTrue(object module, string field)
             => string.Equals(ModPartMember.ReadText(module, field), "True", StringComparison.OrdinalIgnoreCase);
 
-        /// <summary>Whether the module only ever plays its clip once and never deploys.</summary>
+        /// <summary>Whether the module has no deploy pose: it only ever plays its clip once, or it is of a
+        /// <see cref="ModPartModuleRow.clipSpeedIsState"/> row and names no clip.</summary>
         internal static bool IsOneWay(ModPartModuleRow row, object module)
-            => row.oneWayField != null && ReadsTrue(module, row.oneWayField);
+            => (row.oneWayField != null && ReadsTrue(module, row.oneWayField))
+                || (row.clipSpeedIsState && string.IsNullOrEmpty(ModPartMember.ReadText(module, row.clipField)));
 
         /// <summary>The second clip the module's deploy plays with its first
         /// (<see cref="ModPartModuleRow.secondClipField"/>); null for none.</summary>
