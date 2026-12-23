@@ -2083,6 +2083,9 @@ stock Resume Saved AND from Start New, Multiplayer).
   - The shared folder is asked for one row a frame, on the main thread. A folder on a network (`\\pc\..`
     or a mapped drive) is not asked for and gets no note: Windows can hold the question for many seconds,
     and rule 6 of the README gives no thread to ask it on (Q-18). The log counts them (`networkNotAsked=`).
+    What a drive letter is comes from Windows' `GetDriveTypeW` for that one letter; a letter nothing has is
+    a folder not found. .NET's `DriveInfo` is not used: Mono's asks every drive of the PC for its format
+    first, so one mapped drive whose PC is off held the menu once per row, and it throws for a free letter.
   - "Shared 21 Dec, 20:14" shows once something writes `lastSyncRealTime` (the sync driver).
   - A missing race folder still says "Some of its multiplayer files are missing."; R3E-29 brings the
     question for the folder and with it the note of the table.

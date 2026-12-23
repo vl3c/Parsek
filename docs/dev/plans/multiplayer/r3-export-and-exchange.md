@@ -27,7 +27,7 @@ Built by this plan:
   oldest first, copy-in of rival standings and their
   payload, completeness, the witness log, the chain and receipt checks, the neutral mark,
   self-heal of the own subfolder, the own history rebuilt from the folder, the keep rule and
-  pruning, the "flights left the race"
+  pruning, the "flights left the game"
   message, and the just-joined exception.
 - **`RaceExport`**: `RaceExportSource` over ERS and ELS through `EffectiveState`, the tree
   projection, the public ghost snapshot, the derived public trajectory, the own payload reader, the
@@ -1639,9 +1639,9 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     `RaceSlots.ResolveClashes` over the player manifests read in this tick and hands the
     result to R1-08's `RaceSession`; a "same site" or changed-look outcome becomes one
     message in `SyncResult.Messages`, posted by R3E-22's driver site.
-  - Joined (design 7.2, "Dan joined the race"): when this tick applies the first standing of
+  - Joined (design 7.2, "Dan joined the game"): when this tick applies the first standing of
     a rival whose cache has no `rivals/<short>/player.cfg` yet, one message "<display name>
-    joined the race" in `SyncResult.Messages`, posted by R3E-22's site. Not on the player's
+    joined the game" in `SyncResult.Messages`, posted by R3E-22's site. Not on the player's
     own first import (`firstImportDone` false: every rival is new to a newcomer, and the
     board shows them). A rival is involved, so the message fits the ruling that messages
     come only when a rival is involved (Q-14, owner, 2026-11-15).
@@ -1658,7 +1658,7 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   it never seen (fetched), a `player.cfg` that does not parse (the cached one stays), late
   joiner, export
   before import, a later joiner taking a seen look gets the clash outcome once, a joiner
-  seen by an older player gives one "joined the race" message and the next tick none, and
+  seen by an older player gives one "joined the game" message and the next tick none, and
   a newcomer's own first import gives none; a rival named `<size=80><color=red>Ana` with a line
   break reads as one plain short line in the verdict; a `player.cfg` that arrives late with an
   earlier join time than four players who have shared: they keep their seats and its owner is the
@@ -1853,20 +1853,20 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 - **Registers:** none. **Size:** M. **Depends on:** R3E-11, R3E-18. **PC:** no.
 - **Risk:** low.
 
-### R3E-22 "N shared flights left the race"
+### R3E-22 "N shared flights left the game"
 
 Lands in R3E-18's pull request.
 
 - **Change:** at a successful export, count tree ids present in the previous own standing
   and absent from the new one (a Re-Fly inside a tree is not counted, and neither is a tree
   R3E-27 carried forward because it could not be read); when above
-  zero, one message ("2 shared flights left the race") in `SyncResult.Messages`.
+  zero, one message ("2 shared flights left the game") in `SyncResult.Messages`.
   - The driver's one screen-message site lands here, in the first task with a message to
     post (OV-38): after each sync tick the driver posts every entry of
     `SyncResult.Messages` with `ParsekLog.ScreenMessage` and logs one Info line per message,
     `[RaceSync] Message posted: <text>` (a screen message writes no log line of its own;
     T-32's `logContract` reads this one). Every later race message
-    (R3E-18's clash note and "<name> joined the race", R3E-20's heal and two-computers
+    (R3E-18's clash note and "<name> joined the game", R3E-20's heal and two-computers
     messages, R4-07's holder changes, R6-08's end-of-race messages) is appended to that list
     and uses this site; no other task adds one.
 - **Proof:** tests for quickload-shaped, Re-Fly-shaped and unreadable-sidecar differences (the
@@ -1878,7 +1878,7 @@ Lands in R3E-18's pull request.
 - **Size:** S. **Depends on:** R3E-04, R3E-27. **PC:** no. **Risk:** low.
 - **As built** (branch `mp/r3e-18-import`): counted in the export, so it is told when the new standing is
   written into the own mirror and not when it is out. It counts missions: one of three recordings that
-  is gone is `1 shared flight left the race`. A mission that is not ready is not counted, also when none of
+  is gone is `1 shared flight left the game`. A mission that is not ready is not counted, also when none of
   its last shared flights is left to carry: it was flown again and waits for its files. If it is deleted
   before they are ready, nothing is said. The driver posts
   after the export and after each part of the import (`RaceSyncDriver.Post`), 10 s each. R4-07's news of
@@ -2297,7 +2297,7 @@ and the reset allowlist (R3E-06); the threads allowlist (R3E-23).
   `LoadReconcilePolicy` row for the race facts child (OV-28).
 - **GUI gates:** no new surface. Screen messages: one site, the driver's (R3E-22), the one
   producer of race messages (OV-38); the heal and two-computers messages (R3E-20), the "left
-  the race" message (R3E-22), the clash note and the "joined the race" message (R3E-18),
+  the game" message (R3E-22), the clash note and the "joined the game" message (R3E-18),
   R4-07's holder changes and R6-08's end-of-race messages are listed under it in
   `design-gui-inventory.md` (README, "Race screen messages", lists every race message).
 - **Logs:** tags entered in R1-06's tag list (OV-57); `scripts/arch/log_tags.json` refreshed

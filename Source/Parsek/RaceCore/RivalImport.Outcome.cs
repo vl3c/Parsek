@@ -113,7 +113,7 @@ namespace Parsek
                 if (!rival.IsNew || unseated.Contains(rival.PlayerId))
                     continue;
                 rival.IsNew = false;
-                result.Messages.Add(NameOf(AsNow(rival)) + " joined the race");
+                result.Messages.Add(NameOf(AsNow(rival)) + " joined the game");
             }
             if (own != null && seated.Contains(own))
                 NoteClashes(seated, own, result);

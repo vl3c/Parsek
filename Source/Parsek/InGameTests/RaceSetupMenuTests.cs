@@ -631,7 +631,7 @@ namespace Parsek.InGameTests
                     var request = new RaceCreateRequest
                     {
                         RaceName = "Mun or <b>Bust</b>", DisplayName = name == "good" ? GoodPlayer : "Bill",
-                        SharedFolderPath = name == "offline" ? Path.Combine(saves, ProbePrefix + "gone") : saves,
+                        SharedFolderPath = name == "offline" ? GoneFolder(saves) : saves,
                     };
                     InGameAssert.IsTrue(RaceCreatePlan.TryBuild(request, install, out plan, out reason), "the probe race: " + reason);
                 }
@@ -653,6 +653,24 @@ namespace Parsek.InGameTests
                 File.WriteAllBytes(Path.Combine(files, RaceManifestCodec.RaceFileName), plan.RaceFile);
                 File.WriteAllBytes(Path.Combine(files, RaceManifestCodec.LocalFileName), plan.LocalFile);
             }
+        }
+
+        /// <summary>
+        /// A folder on a drive letter nothing has, so that the row's note also proves what Windows answers
+        /// for such a letter. A folder gone from a drive that stands is checked beside it.
+        /// </summary>
+        private static string GoneFolder(string saves)
+        {
+            string gone = Path.Combine(saves, ProbePrefix + "gone");
+            InGameAssert.AreEqual((bool?)false, RaceSharedFolder.IsThere(gone), "a folder that is gone from a drive that stands");
+            for (char letter = 'Z'; letter > 'C'; letter--)
+            {
+                if (RaceSharedFolder.KindOfDrive(letter) != RaceSharedFolder.DriveNoRoot)
+                    continue;
+                ParsekLog.Info(Tag, "no drive has the letter " + letter);
+                return letter + ":\\" + ProbePrefix + "gone";
+            }
+            return gone;
         }
 
         /// <summary>A shared folder with one race and its creator, who has the third look.</summary>

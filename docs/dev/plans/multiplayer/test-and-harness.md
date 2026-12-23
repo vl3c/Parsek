@@ -899,8 +899,10 @@ keeps the structure facets.
     over it (T-24).
   - RACE-8 (T-25): `gaps = 0`, `brokenLinks = 0`, `latestSeq` exact (nothing exported by the
     second sync), and after the heal `changedFiles = 0`, `missingFiles = 0`, `mirrorDiffs = 0`.
-  - RACE-6 (T-28): slots 0 and 1, the same five and `links = { min = 1 }`; `mirrorDiffs`
-    reads the `-a` and `-b` `snapshotSaves`.
+  - RACE-6 (T-28), declared since 2026-12-23, report-only until its reading runs: slot 0 (Ana) every
+    facet, three shares or more and no fault; slot 1 (Bob) one share, so `links = 0`, no `brokenLinks`
+    and no payload facet (nothing to read). `mirrorDiffs` reads the `-a` and `-b` `snapshotSaves`. Every
+    window holds over the folder and the saves that `Race6LaneLogTests` makes with the game's own exchange.
   - RACE-12 (T-33): the whole row for the flown rival, and the harvest refuses the folder if
     it does not hold together.
   - The board oracle (T-51): `racestructure.read_standing` and `measure` find the newest whole
@@ -1014,7 +1016,7 @@ for: todo MP-RACE6-SECOND-FORM.
   ghost launches from site 0 (`ListHandles kind=rivals`), A's board row is present and A holds it
   (a test game, so A's flight scores; `ListHandles kind=board`), B's ledger untouched (`RunTests
   LedgerGroundTruth`). Then A loads the pre-flight quicksave and exports: R3E-22's message "1
-  shared flight left the race" is logged once on A's side (`[RaceSync] Message posted:`); B syncs:
+  shared flight left the game" is logged once on A's side (`[RaceSync] Message posted:`); B syncs:
   the ghost and the row are gone. (Since R3E-17 a loaded save takes a flight back only once the player
   has done something in it, so A upgrades a building between the load and the export: T-39.) Then A opens a Mission Rewatch of that flight and issues
   `RaceCommand action=sync`: nothing is shared or imported while it runs and the log names the
@@ -1301,7 +1303,7 @@ so it is flown last, and only in such a window (2026-12-22).
   `RaceCommand status` shows the last export); A quicksaves before the flight. Save B joins
   (`as=`) and imports at Space Center entry (R3E-17's tick, R3E-18's import line;
   `RaceCommand status` shows A's latest seq). A loads the quicksave and exports: R3E-22's
-  "1 shared flight left the race" is logged once (`[RaceSync] Message posted:`); B syncs and
+  "1 shared flight left the game" is logged once (`[RaceSync] Message posted:`); B syncs and
   A's recording is gone from B's import. No ghost and no board line: those join with T-28.
 - **Proof:** the lane; T-38's leak scan gated; a source-sync cell for each log literal the
   lane pins.
@@ -1997,7 +1999,7 @@ in every campaign stage.
 | Lane | Single-player lane | Host | Extra race assertion |
 |---|---|---|---|
 | RCI-1 | RW-15-earlier-milestone | cs-career-mun4 | `MILESTONES` lists both dates; the board takes the earlier |
-| RCI-2 | RW-3-save-reload-takeback | cs-career-mun4 | "shared flights left the race" once; the next standing drops the flight |
+| RCI-2 | RW-3-save-reload-takeback | cs-career-mun4 | "shared flights left the game" once; the next standing drops the flight |
 | RCI-3 | RW-5-rewind-refly-discard | cs-career-mun4 | `sync` during the session exports nothing (`notReady`) |
 | RCI-4 | RW-6-refly-science-discard-merge | cs-career-mun4 | after the merge the superseded recording is absent from the standing |
 | RCI-5 | RW-11-refly-cheap-debris-recovery | cs-career-mun4 | the ledger is unchanged by the rival |

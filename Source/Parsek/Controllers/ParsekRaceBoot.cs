@@ -247,7 +247,7 @@ namespace Parsek
             if (key != syncKey)
             {
                 syncMemory = new SyncMemory();
-                exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree, HasOwnVessel);
+                exportSource = new RaceExportSource(syncMemory.Files, GravParameterOf, FlownTree, OwnVesselForTesting ?? HasOwnVessel);
                 syncKey = key;
             }
             // It knows which files their sync program was asked to bring, so it lasts as long as its folder.
@@ -280,6 +280,9 @@ namespace Parsek
         {
             return ParsekFlight.Instance?.ActiveTreeForSerialization;
         }
+
+        /// <summary>Stands for <see cref="HasOwnVessel"/> in a test, which has no world.</summary>
+        internal Func<bool> OwnVesselForTesting;
 
         /// <summary>
         /// A craft of the player is in the loaded game's world. An asteroid or comet is nobody's, and a ghost

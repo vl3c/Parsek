@@ -25,7 +25,7 @@ namespace Parsek.Tests.Race
 
         private readonly List<string> log = new List<string>();
         private readonly List<string> messages = new List<string>();
-        private readonly ParsekRaceBoot boot = new ParsekRaceBoot();
+        private readonly ParsekRaceBoot boot = new ParsekRaceBoot { OwnVesselForTesting = () => false };
         private readonly string root = Path.Combine(Path.GetTempPath(), "parsek-race6-" + Guid.NewGuid().ToString("N"));
         private RaceSession session;
         private string save;
@@ -306,7 +306,7 @@ namespace Parsek.Tests.Race
             ListHandles(ListHandlesKind.Board);
             Label("race6-b-lost-it");
             session.Sync.Stop();
-            Assert.Equal(new[] { "Bob joined the race", "1 shared flight left the race" }, messages);
+            Assert.Equal(new[] { "Bob joined the game", "1 shared flight left the game" }, messages);
             return string.Join("\n", log) + "\n";
         }
 
@@ -395,7 +395,7 @@ namespace Parsek.Tests.Race
         public void EveryForbiddenPattern_ReadsItsOwnLine()
         {
             string p = "p_" + new string('0', 32);
-            string message = "Message posted: 1 shared flight left the race";
+            string message = "Message posted: 1 shared flight left the game";
             string committed = "listhandles kind=" + TestCommandListHandles.KindToken(ListHandlesKind.Committed) + " count=1 truncated=false";
             var cases = new[]
             {

@@ -9,7 +9,7 @@
 # WHAT IT PROVES. A multiplayer game in which the base game's parts count loads without a question
 # on an install that does not differ. Its player launches the stock Jumping Flea with a MechJeb case
 # on the booster. On the pad nothing is said; as the rocket leaves it the player is told once that
-# this flight will not score, and the case alone is named: the nine other parts are counted ones,
+# this flight will not score, and the case alone is named: the eight other parts are counted ones,
 # with the values the table has (`changed=none`).
 #
 # WHY stock-tree and not the plan's stock-minimal: there the warning about the install itself comes

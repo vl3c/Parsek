@@ -281,7 +281,7 @@ went.
 | R3E-19 | Witness log, chain, receipts and the neutra... | M | R3E-18, T-18 | - | - | - | no | - | 2 |
 | R3E-20 | Self-heal of the own subfolder | M | R3E-16, R3E-19, R3E-22, R3E-29, T-18 | - | - | r3e Q1 (answered: b) | no | - | 3 |
 | R3E-21 | Keep and prune | M | R3E-11, R3E-18 | - | - | - | no | - | 2 |
-| R3E-22 | "N shared flights left the race" | S | R3E-04, R3E-27 | - | - | - | no | R3E-18 | merged #3525 |
+| R3E-22 | "N shared flights left the game" | S | R3E-04, R3E-27 | - | - | - | no | R3E-18 | merged #3525 |
 | R3E-23 | The copy worker (only with the owner's yes) | M | R3E-16 | S8a, S8b | - | r3e Q2 (yes) | in-game | - | 6 |
 | R3E-24 | In-game exchange check | S | R3E-18, R3E-20 | - | - | - | in-game | - | 4 |
 | R3E-25 | Uncounted parts, save marks and `contentDi... | M | R3E-03, R3E-04, R3E-08, R3E-09, R3E-10, R3E-15, R3E-18, R3E-19, R1-20, R1-22 | - | - | - | no | - | 3 |
@@ -1060,7 +1060,7 @@ T-52's real-ledger cells; R3E-22's driver tests; R3E-26's, R3E-27's and R3E-28's
 | R3E-27 | A flight that cannot be read stays as it was last shared | 0 (in review, #3525) |
 | T-52 | Real-ledger board, headless | 0 (in review, #3541) |
 | R3E-18 | Import: copy-in, completeness and the verdict | 1 (built, branch `mp/r3e-18-import`) |
-| R3E-22 | "N shared flights left the race" | 1 (built, branch `mp/r3e-18-import`) |
+| R3E-22 | "N shared flights left the game" | 1 (built, branch `mp/r3e-18-import`) |
 | T-18 | Two-machine simulator bound to the ports | 1 (built, branch `mp/r3e-17-sync-ticks`) |
 | T-31 | "Same files, same board" (early half; T-37 is the late half) | 2 (built, branch `mp/r3e-11-milestones`) |
 

@@ -2585,7 +2585,10 @@ The rest of R1-26 (2026-12-23, branch `mp/r1-26-continue-notes`):
   folder is asked for once per row, one a frame, after the rows are up. No file says which of two such
   saves is the copy, so each names the other; the paused sharing is R3E-20's.
 - **A folder on a network is not asked for and gets no note.** Windows can hold the question for many
-  seconds, Parsek starts no thread, and the plan allows none before Q-18 is answered.
+  seconds, Parsek starts no thread, and the plan allows none before Q-18 is answered. Windows is asked what
+  that one drive letter is (`GetDriveTypeW`): Mono's `DriveInfo` asks every drive first, also one whose PC
+  is off, and throws for a letter nothing has, so that save looked in order. RACE-21's save with the missing
+  folder now names a free letter.
 - **"Check again" still had about 3 px a side:** 8 is what stock leaves on both sides together. A button
   now gets the room stock's Cancel has around its word, and RACE-21 compares the two.
 - **A save cut off while `local.cfg` was swapped is read right:** the old file is read under its `.bak.`
@@ -3199,7 +3202,7 @@ date carries the teleport's mark, so nobody holds the row and it gives no points
   which may score in a test game. That is a flown orbit (the kRPC mission of CS-4).
 - Bob's ledger against stock's own save (`RunTests LedgerGroundTruth`).
 - A Mission Rewatch in Ana's save, a refused `action=sync` in it (`race-frozen`) and a share after it (R1-25).
-- The structure facets of the race evaluator (T-21).
+- The structure facets of the race evaluator (T-21): declared, report-only; to be armed after two reading runs.
 - `RaceCommand action=offline|online` (T-19's other half) is not built: RACE-8 (T-25) needs it, RACE-6 does not.
 
 ## MP-RACE6-FINDINGS: a message in flight about flights that have not left yet, and a saved flight that waits [OPEN, found 2026-12-23 with RACE-6; multiplayer R3E-17, R3E-22; race saves only]
@@ -3207,7 +3210,7 @@ date carries the teleport's mark, so nobody holds the row and it gives no points
 Both are pinned as they are today by a `Today_...` test in `RaceSyncImportTests.Joined.cs`, to be turned round
 with the fix.
 
-1. **"N shared flights left the race" is shown in a flight.** `RaceSync.Export.cs` adds it whenever a new own
+1. **"N shared flights left the game" is shown in a flight.** `RaceSync.Export.cs` adds it whenever a new own
    standing without them is written, and `RaceSyncDriver.Post` shows every message in every scene. A player who
    loads a quicksave in flight and commits there reads it during the flight, while the shared folder still has
    the flights until the flight scene ends. Design 7.5: told once, after the load.
@@ -3294,7 +3297,7 @@ Decided in it:
 - **The fifth player shares nothing** (`no-seat`) and is told once.
 - **A look that an earlier joiner has is changed**, in `local.cfg` and in the next standing. A shared space
   center is only told, once nobody will move.
-- **"N shared flights left the race" counts missions**, so a Re-Fly is none, also while its new files are not
+- **"N shared flights left the game" counts missions**, so a Re-Fly is none, also while its new files are not
   ready.
 
 - **Nothing is taken in while `ImportHold` says no** (MP-SYNC-TICKS). An answer that comes then is dropped and

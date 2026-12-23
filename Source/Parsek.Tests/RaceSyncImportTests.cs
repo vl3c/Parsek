@@ -828,7 +828,7 @@ namespace Parsek.Tests
             Poll();
             Assert.Contains("<size=80>", VerdictOf(Ana).Shared.Look.DisplayName);
             string said = Assert.Single(messages);
-            Assert.Equal("size=80color=redAna bFirst/b joined the race", said);
+            Assert.Equal("size=80color=redAna bFirst/b joined the game", said);
         }
 
         // ------------------------------------------------------------------ what holds it, and the board after it
@@ -1142,8 +1142,8 @@ namespace Parsek.Tests
             Assert.Empty(messages);
             WriteShared();
             Poll();
-            Assert.Equal(new[] { "Ana joined the race", "Bo joined the race" }, messages);
-            Assert.Contains(logLines, l => l.Contains("[INFO][RaceSync] Message posted: Ana joined the race"));
+            Assert.Equal(new[] { "Ana joined the game", "Bo joined the game" }, messages);
+            Assert.Contains(logLines, l => l.Contains("[INFO][RaceSync] Message posted: Ana joined the game"));
             Poll();
             StartGame();
             Poll();
@@ -1178,7 +1178,7 @@ namespace Parsek.Tests
             foreach (SyncedFileInfo file in store.List(Pc, "players/" + Ana + "/standings").ToArray())
                 store.Delete(Pc, file.Path);
             Poll();
-            Assert.Equal(new[] { "Bo joined the race" }, messages);
+            Assert.Equal(new[] { "Bo joined the game" }, messages);
             Assert.Equal("KeptPrevious 0 0/0", Said(Ana));
             Assert.Equal("Ana", VerdictOf(Ana).Manifest.DisplayName);
         }
@@ -1379,13 +1379,13 @@ namespace Parsek.Tests
             source.Flights.RemoveRange(1, 2);
             source.Flights.Add(new FakePublicState.Flight { Id = "v4", Tree = "t4" });
             Poll();
-            Assert.Equal(new[] { "2 shared flights left the race" }, messages);
-            Assert.Equal(1, logLines.Count(l => l.Contains("[INFO][RaceSync] Message posted: 2 shared flights left the race")));
+            Assert.Equal(new[] { "2 shared flights left the game" }, messages);
+            Assert.Equal(1, logLines.Count(l => l.Contains("[INFO][RaceSync] Message posted: 2 shared flights left the game")));
             Poll();
             Assert.Single(messages);
             source.Flights.RemoveAt(0);
             Poll();
-            Assert.Equal("1 shared flight left the race", messages[1]);
+            Assert.Equal("1 shared flight left the game", messages[1]);
         }
 
         [Fact]

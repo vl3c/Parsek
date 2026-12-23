@@ -8,13 +8,13 @@ tier = "operator"
 # Join cells: the cell counted stock's own
 # "MenuNavigation" lock (todo MP-START-NEW-WINDOW); fixed. LIVE-PROVEN 2026-12-23
 # (`2026-12-23_1011` at 422c41a58b, 3 of 3 cells, 64 s, 27 pictures); the checks added since have not
-# flown: the notes on Continue, which save it picks, and the room beside "Check again".
+# flown: the notes on Continue, which save it picks, the free drive letter, and the room beside "Check again".
 #
 # WHAT IT PROVES. At the live main menu, Start New opens Parsek's Singleplayer / Multiplayer
 # window; Singleplayer leads to stock's own new game window with stock's lock; Multiplayer to
 # the page with Create, Join and Continue; Continue lists the
 # multiplayer saves (six the cell writes and removes: one without its files, one whose shared
-# folder is gone, two of the same game and player, one of a newer Parsek, and a good one, played
+# folder is on a drive letter nothing has, two of the same game and player, one of a newer Parsek, and a good one, played
 # before the others) and opens with the good one picked; Back, Cancel, Escape and a mod closing every popup each leave the
 # menu awake with no lock behind; every page fits 1280x720 at UI scale 1, 1.5 and 2.
 #
@@ -87,6 +87,7 @@ required = [
   "\\[StartNew\\] Setup page: from=StartNew to=Multiplayer act=Multiplayer",
   "\\[StartNew\\] Setup page: from=Multiplayer to=Continue act=Continue",
   "\\[Race\\] Continue: saves=[0-9]+ rows=[0-9]+",
+  "\\[RaceSetupMenuInGame\\] no drive has the letter [D-Z]",
   "\\[Race\\] Continue: save=parsek-r114-probe-offline loads=True note=\\[Shared folder not found\\.",
   "\\[Race\\] Continue: shared folders=[0-9]+ missing=[1-9][0-9]* networkNotAsked=[0-9]+",
 ]

@@ -233,6 +233,31 @@ namespace Parsek.Tests
             Assert.Equal(expected, RaceSharedFolder.IsThere(path));
         }
 
+        // GetDriveTypeW's numbers: 0 unknown, 1 no such drive, 2 a stick, 3 a disk, 4 a network folder.
+        [Theory]
+        [InlineData(0u, null)]
+        [InlineData(1u, false)]
+        [InlineData(2u, false)]
+        [InlineData(3u, false)]
+        [InlineData(4u, null)]
+        public void TheKindOfADriveIsAskedForItsLetterOnly(uint kind, bool? expected)
+        {
+            var asked = new List<char>();
+            Assert.Equal(expected, RaceSharedFolder.IsThere("Q:\\" + Path.GetFileName(root), letter =>
+            {
+                asked.Add(letter);
+                return kind;
+            }));
+            Assert.Equal(new[] { 'Q' }, asked);
+        }
+
+        [Fact]
+        public void NothingOfTheRaceAsksForEveryDrive()
+        {
+            foreach (string file in Directory.GetFiles(Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek", "RaceWorld"), "*.cs"))
+                Assert.False(SourceTextCache.ReadAllText(file).Contains("new DriveInfo"), Path.GetFileName(file));
+        }
+
         [Fact]
         public void AFolderOfThisPcIsAskedFor()
         {

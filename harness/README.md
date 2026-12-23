@@ -1864,7 +1864,7 @@ Unarmed, the windows only report. Armed, one that does not hold reds
 could not be read whole, or a save that could not while `mirrorDiffs` is declared, is
 `INVALID(race-parse)`. A lane arms its windows after two report-only reading runs and
 names itself in `RACE_STRUCTURE_ARMED_SPECS` in `lib/test_hlib.py` in that commit; no
-lane has yet. The witness log gets its facet with R3E-19.
+lane has yet (RACE-6 declares its windows, report-only). The witness log gets its facet with R3E-19.
 
 ## The machine lock (one PC owner at a time)
 
