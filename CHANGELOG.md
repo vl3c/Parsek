@@ -14,6 +14,8 @@ Not released yet.
   day earlier and waits at the edge of that planet's space. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
   they leave, not hours before it. (REAIM-UNTURNED-WAIT-LEAVES-PLANET)
+- **A loop to Moho, Eve or Duna that you switch on now keeps to the true transfer windows.** Older
+  loops do after you switch them off and on; routes do not. (REAIM-PAD-ALIGNED-WINDOWS-DRIFT)
 - **A looped landing no longer waits in open space and jumps to its planet** on the few missions
   where it did: it waits at the edge of that planet's space. (REAIM-ARRIVAL-WAIT-READS-AS-JUMP)
 - **A looped flight to another planet now keeps its ship in view above the air and in the burns**

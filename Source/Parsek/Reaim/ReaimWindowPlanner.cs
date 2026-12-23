@@ -256,6 +256,30 @@ namespace Parsek.Reaim
             return r;
         }
 
+        /// <summary>How long after the whole launch-planet day the first launch of a loop on the true
+        /// windows is set. Its advance is that remainder; at exactly a whole day rounding could read it
+        /// as a day less a hair, a launch a day early. A pad moves 0.2 m in it at Kerbin.</summary>
+        internal const double TrueWindowFirstLaunchSlackSeconds = 0.001;
+
+        /// <summary>
+        /// The true transfer windows of a loop the pad snap would give whole-day spacing
+        /// (<paramref name="pad"/>; todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT): the snapped first launch
+        /// and departure, at most half a day off, with the spacing left at the synodic period, so
+        /// window k stays that far off instead of k rounding errors more. The later launches then need
+        /// the launch hold, as a loop that flies every Nth window does; the returned result is not
+        /// applied, which is what engages it. Pure.
+        /// </summary>
+        internal static PadAlignResult KeepTrueWindows(PadAlignResult pad, double synodicPeriodSeconds)
+        {
+            pad.PhaseAnchorUT += TrueWindowFirstLaunchSlackSeconds;
+            pad.FirstDepartureUT += TrueWindowFirstLaunchSlackSeconds;
+            pad.DeltaSeconds += TrueWindowFirstLaunchSlackSeconds;
+            pad.SynodicPeriodSeconds = synodicPeriodSeconds;
+            pad.CadenceSeconds = synodicPeriodSeconds;
+            pad.Applied = false;
+            return pad;
+        }
+
         /// <summary>The largest window multiple a landing's room reserve may raise the cadence to
         /// (<see cref="ReserveLandingHoldRoom"/>): past it the mission keeps today's cadence and look.</summary>
         internal const int MaxReservedCadenceMultiple = 4;

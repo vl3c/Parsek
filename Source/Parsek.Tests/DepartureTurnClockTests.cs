@@ -902,6 +902,165 @@ namespace Parsek.Tests
             Assert.Equal(90.0, Turn(0));
         }
 
+        // Loops on the true transfer windows (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT). As a player switches one on.
+        private static void AsNew(Mission m, RecordingTree tree) => m.LoopTrueWindowsFromUT = m.LoopAnchorUT = 1.0;
+
+        // As an older save holds it, or a supply route builds it.
+        private static void AsOld(Mission m, RecordingTree tree) => m.LoopAnchorUT = 1.0;
+
+        /// <summary>
+        /// Every committed unit whose windows were whole days, switched on anew, with the turns the resolver
+        /// solves: window 0 leaves when it does today (to 2 ms), window k exactly k synodic periods after it,
+        /// from the pad, under a day early, with the ship beside the planet through the wait. The older loop
+        /// leaves k rounding errors further off. No other unit has a clock reading move.
+        /// </summary>
+        [Fact]
+        public void ALoopSwitchedOnAnew_LeavesAtTheTrueWindows_AndNoOtherLoopMoves()
+        {
+            const long last = 100;
+            var rows = new List<string>();
+            int others = 0;
+            using (new StockReaimBodies())
+                foreach (string fx in FixtureCorpus.FixturesWithTrees())
+                {
+                    List<Built> old = CommittedUnits(fx, false, null, AsOld).ToList(), now = CommittedUnits(fx, false, null, AsNew).ToList();
+                    Assert.Equal(old.Count, now.Count);
+                    for (int i = 0; i < old.Count; i++)
+                    {
+                        GhostPlaybackLogic.LoopUnit a = old[i].Unit, u = now[i].Unit;
+                        if (a.ArrivalTurnSource == null || !a.ArrivalTurnSource.UnturnedLaunchIsAligned)
+                        {
+                            others++;
+                            Assert.True(Readings(old[i]).SequenceEqual(Readings(now[i])), now[i].Name);
+                            Assert.Equal(a.ReaimSchedule?.SynodicPeriodSeconds, u.ReaimSchedule?.SynodicPeriodSeconds);
+                            continue;
+                        }
+                        ReaimWindowPlanner.ReaimWindowSchedule s = u.ReaimSchedule.Value, was = a.ReaimSchedule.Value;
+                        IBodyInfo bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies();
+                        double synodic = TransferWindowMath.SynodicPeriodSeconds(
+                            bodies.OrbitPeriod(u.ReaimPlan.Value.LaunchBody), bodies.OrbitPeriod(u.ReaimPlan.Value.TargetBody));
+                        Assert.Equal(synodic, u.CadenceSeconds, 6);
+                        Assert.Equal(synodic, s.SynodicPeriodSeconds, 6);
+                        Assert.Equal(u.CadenceSeconds, u.OverlapCadenceSeconds);
+                        Assert.False(u.ArrivalTurnSource.UnturnedLaunchIsAligned);
+                        Assert.Equal(a.RecordedSoiExitUT, u.RecordedSoiExitUT);
+                        Assert.InRange(s.FirstDepartureUT - was.FirstDepartureUT, 0.0005, 0.0015);
+                        Func<long, double> psi = SolvedTurns(now[i]), psiOld = SolvedTurns(old[i]);
+                        var o = new Oracle(u, psi, false);
+                        double exit = GhostPlaybackLogic.CompressSpanUT(u.ReaimPlan.Value.RecordedSoiExitUT, u.LoiterCuts) - u.SpanStartUT,
+                            stand = GhostPlaybackLogic.CompressSpanUT(u.RecordedSoiExitUT, u.LoiterCuts), longest = 0.0;
+                        Assert.InRange(o.Launch(0) - new Oracle(a, psiOld, true).Launch(0), -0.002, 0.002);
+                        for (long n = 0; n <= Windows; n++)
+                        {
+                            string at = now[i].Name + " window " + n.ToString(IC);
+                            double launch = o.Launch(n), leaves = o.Nominal(n) + exit;
+                            Assert.True(Math.Abs(s.DepartureUTForWindow(n) - leaves) < 0.05, at + " leaves " + (leaves - s.DepartureUTForWindow(n)).ToString("R", IC));
+                            Assert.Equal(launch, MissionsWindowUI.ComputeNextRelaunchUT(u, launch - 100.0), 2);
+                            // The pad has turned to where it was at the recorded launch, and by the window's own turn past it.
+                            double pad = Mod(launch - u.SpanStartUT - psi(n) / 360.0 * Day, Day);
+                            Assert.True(Math.Min(pad, Day - pad) < 0.01, at + " pad off " + pad.ToString("R", IC));
+                            longest = Math.Max(longest, o.Advance(n));
+                            Assert.Equal(u.SpanStartUT + 1.0, Shown(u, launch + 1.0, n, at).LoopUT, 2);
+                            Assert.Equal(stand, GhostPlaybackLogic.CompressSpanUT(Shown(u, leaves - 61.0 - 0.5 * o.Advance(n), n, at).LoopUT, u.LoiterCuts), 2);
+                            Assert.Equal(u.ReaimPlan.Value.RecordedSoiExitUT + 1.0, Shown(u, leaves + 1.0, n, at).LoopUT, 1);
+                        }
+                        Assert.InRange(longest, 1.0, Day);
+                        double driftOld = was.DepartureUTForWindow(last) - was.FirstDepartureUT - last * synodic,
+                            driftNew = s.DepartureUTForWindow(last) - s.FirstDepartureUT - last * synodic;
+                        Assert.InRange(driftNew, -0.01, 0.01);
+                        rows.Add(string.Format(IC, "{0} {1:F1}", now[i].Name, driftOld / synodic * 360.0));
+                    }
+                }
+            Assert.True(others > 100, "others " + others);
+            // Degrees off the true window at the hundredth, as an older loop still flies.
+            Assert.Equal(new[]
+            {
+                "duna-direct-landing-recorded d7c1c298 13.5", "duna-direct-recorded ccb5e4af 13.5", "duna-ike-recorded ccb5e4af 13.5",
+                "duna-ike-recorded-career ccb5e4af 13.5", "duna-ike-recorded-replay-scope ccb5e4af 13.5", "duna-one-recorded 1ccdb192 13.5",
+                "eve3-landing-stock 2361705a 23.7", "interbody-route-recorded 54c5efe5 13.5", "interbody-route-recorded 3daf0cff 13.5",
+                "moho-orbit-recorded da917056 -113.2",
+            }, rows);
+        }
+
+        // catches: a reader of the new clock left behind (the oracle's own launch, turned and unturned windows).
+        // An unturned window 0 launches at its start: exactly on a whole day rounding could read a day early.
+        [Fact]
+        public void TheTrueWindowClock_NeverReadsItsFirstLaunchADayEarly()
+        {
+            foreach (string fx in OrbitDepartureTurnEligibilityTests.EligibleFixtures())
+            {
+                FakeWindows(w => 0.0);
+                foreach (Built b in CommittedUnits(fx, true, null, AsNew))
+                    Assert.True(b.Unit.PhaseAnchorUT - GhostPlaybackLogic.ComputeFirstLoopInstanceStartUT(b.Unit) < Day - 1.0
+                        && (b.Unit.CadenceSeconds != b.Unit.ReaimSchedule.Value.SynodicPeriodSeconds
+                            || GhostPlaybackLogic.ComputePerLoopLaunchAdvanceSeconds(b.Unit.PhaseAnchorUT, b.Unit.SpanStartUT, 0,
+                                b.Unit.CadenceSeconds, Day, b.Unit.ArrivalTurnSource) < 0.002), b.Name);
+            }
+        }
+
+        // The one line, and the units that keep whole days, clock and all.
+        [Theory]
+        [InlineData("new", "flies the TRUE WINDOWS: every ")]
+        [InlineData("old", "keeps whole-day windows reason=not-asked: they drift ")]
+        [InlineData("re-enabled by an older build", "keeps whole-day windows reason=not-asked: they drift ")]
+        [InlineData("fall", "keeps whole-day windows reason=fall-past-span: they drift ")]
+        [InlineData("tight", "keeps whole-day windows reason=no-room: they drift ")]
+        [InlineData("tight for the wait at Duna", "landing cadence RESERVED dest=Duna every 2 windows ")] // which has no drift
+        [InlineData("turn off", "keeps whole-day windows reason=departure-turn-off: they drift ")]
+        public void TheBuilder_SaysWhichWindowsALoopFlies(string how, string says)
+        {
+            OrbitDepartureTurn.SwitchOffForTesting = how == "turn off";
+            bool landing = how == "tight for the wait at Duna";
+            string flight = landing ? "duna-direct-landing-recorded" : DunaDirect;
+            GhostPlaybackLogic.LoopUnit plain = CommittedUnits(flight, true).Single().Unit;
+            double free = plain.ReaimSchedule.Value.SynodicPeriodSeconds - (plain.SpanEndUT - plain.SpanStartUT)
+                + (plain.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>()).Where(c => c.EndUT < plain.ReaimPlan.Value.RecordedSoiExitUT).Sum(c => c.LengthSeconds);
+            void Mutate(List<Recording> recs)
+            {
+                Recording last = recs.OrderBy(x => x.EndUT).Last();
+                if (landing) // it stands on the ground longer: a launch day and a half left, less than one day at Duna
+                {
+                    last.ExplicitEndUT = last.EndUT + free - 1.5 * Day;
+                    return;
+                }
+                OrbitSegment seg = last.OrbitSegments[last.OrbitSegments.Count - 1];
+                if (how == "fall")
+                {
+                    seg.startUT = seg.endUT;
+                    seg.isPredicted = true;
+                    seg.endUT += 5000.0;
+                    last.OrbitSegments.Add(seg);
+                }
+                if (how == "tight") // half a launch day left in the window: the loop itself still fits
+                {
+                    seg.endUT += free - 0.5 * Day;
+                    last.OrbitSegments[last.OrbitSegments.Count - 1] = seg;
+                    last.ExplicitEndUT = seg.endUT;
+                }
+            }
+            void Asked(Mission m, RecordingTree tree)
+            {
+                AsNew(m, tree);
+                if (how == "old")
+                    m.LoopTrueWindowsFromUT = double.NaN;
+                if (how == "re-enabled by an older build")
+                    m.LoopAnchorUT = 2.0; // it writes a new anchor and carries the key along
+            }
+            FakeWindows(w => 90.0);
+            var lines = new List<string>();
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            GhostPlaybackLogic.LoopUnit unit = CommittedUnits(flight, true, Mutate, Asked).Single().Unit;
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            string line = Assert.Single(lines, l => l.Contains(" windows") || l.Contains("TRUE WINDOWS"));
+            Assert.Contains("[INFO][Reaim]", line);
+            Assert.True(line.Contains(landing ? says : "Kerbin->Duna " + says), line + " free=" + free.ToString("R", IC) + " cuts="
+                + string.Join(",", (plain.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>()).Select(c => c.LengthSeconds.ToString("R", IC))));
+            GhostPlaybackLogic.LoopUnit old = CommittedUnits(flight, true, Mutate, AsOld).Single().Unit;
+            Assert.Equal(how != "new", unit.CadenceSeconds == old.CadenceSeconds && unit.PhaseAnchorUT == old.PhaseAnchorUT
+                && unit.LaunchHoldEngaged == old.LaunchHoldEngaged);
+        }
+
         // Where a unit that launches early and may not turn waits, and the line that says it. The committed Eve
         // flight goes by the Mun; what is added plays on a stage that is not the transfer member.
         // catches: a wait on the planet's leg over data the planet still carries (the wait would tear it from
