@@ -34145,6 +34145,11 @@ class RaceParseRowSpecTests(unittest.TestCase):
     RACEPARSE_REPORT_ONLY_SPECS = {"RACE-19-setup-screens.toml", "SITES-1-four-sites.toml",
                                    "SITES-2-sites-restore.toml", "SITES-3-launch-rules.toml"}
 
+    # The committed specs that arm the structure facets (`[expectations.race.structure]
+    # gating = true`, T-21). A lane arms them after its report-only reading runs, and names
+    # itself here with their run ids in the commit that does.
+    RACE_STRUCTURE_ARMED_SPECS = set()
+
     def _spec(self, race_exp=None, race_fixture=True):
         spec = {
             "schema": hlib.SCHEMA_VERSION, "id": "RACE-x", "tier": "operator",
@@ -34182,6 +34187,8 @@ class RaceParseRowSpecTests(unittest.TestCase):
     def test_a_malformed_block_is_refused_before_launch(self):
         for block, needle in (({"gating": "yes"}, "must be true or false"),
                               ({"leakScan": True}, "unknown key 'leakScan'"),
+                              ({"structure": {"gating": True}}, "asserts nothing"),
+                              ({"structure": {"players": 1, "chain": 0}}, "unknown key 'chain'"),
                               ("on", "must be a table")):
             with self.subTest(block=block):
                 errs = self._race_lines(self._validate(self._spec(block)).errors)
@@ -34204,7 +34211,15 @@ class RaceParseRowSpecTests(unittest.TestCase):
         v = self._validate(self._spec(race_fixture=False))
         self.assertEqual([], self._race_lines(v.errors + v.warnings))
 
-    def test_the_three_subkinds_are_in_the_verdict_tables(self):
+    def test_armed_structure_windows_validate_and_leave_the_leak_scan_warning(self):
+        v = self._validate(self._spec({"structure": {
+            "gating": True, "players": 2, "player": [{"slot": 0, "gaps": 0}]}}))
+        self.assertEqual([], self._race_lines(v.errors))
+        self.assertEqual(1, len(self._race_lines(v.warnings)), v.warnings)
+
+    def test_the_subkinds_are_in_the_verdict_tables(self):
+        self.assertEqual("race-structure", hlib.RACE_STRUCTURE_SUBKIND)
+        self.assertIn(hlib.RACE_STRUCTURE_SUBKIND, hlib.PARSEK_FAIL_SUBKINDS)
         self.assertEqual("race-folder-leak", hlib.RACE_FOLDER_LEAK_SUBKIND)
         self.assertIn(hlib.RACE_FOLDER_LEAK_SUBKIND, hlib.PARSEK_FAIL_SUBKINDS)
         self.assertEqual("race-isolation", hlib.RACE_ISOLATION_SUBKIND)
@@ -34255,6 +34270,23 @@ class RaceParseRowSpecTests(unittest.TestCase):
                 self.assertEqual(hlib.RACE_FOLDER_LEAK_SUBKIND,
                                  self._classify(dict(leak, **{other: True})).subkind)
 
+    def test_an_armed_structure_window_reds_after_what_can_cause_it(self):
+        flag = {raceparse.FLAG_STRUCTURE: True}
+        alone = self._classify(flag)
+        self.assertEqual((hlib.VERDICT_PARSEK_FAIL, hlib.RACE_STRUCTURE_SUBKIND),
+                         (alone.verdict, alone.subkind))
+        self.assertFalse(hlib.should_retry(alone, 1, "once"))
+        for others, first in (
+                ((raceparse.FLAG_LEAK, raceparse.FLAG_FOLDER_LEAK, "log_validate_failed",
+                  "expectation_mismatch", "save_structure_mismatch"), False),
+                (("ledger_drift", "unmet_step", "snapshot_save_missing",
+                  raceparse.FLAG_UNEVALUABLE), True)):
+            for other in others:
+                with self.subTest(other=other):
+                    v = self._classify(dict(flag, **{other: True}))
+                    self.assertEqual(hlib.VERDICT_PARSEK_FAIL, v.verdict)
+                    self.assertEqual(first, v.subkind == hlib.RACE_STRUCTURE_SUBKIND, v.subkind)
+
     def test_an_unevaluable_armed_scan_only_turns_a_pass(self):
         alone = self._classify({raceparse.FLAG_UNEVALUABLE: True})
         self.assertEqual((hlib.VERDICT_INVALID, hlib.RACE_PARSE_INVALID_SUBKIND),
@@ -34281,6 +34313,12 @@ class RaceParseRowSpecTests(unittest.TestCase):
                          "the spec in RACEPARSE_ARMED_SPECS in the commit that arms it, "
                          "citing its first armed flight")
 
+    def test_no_committed_spec_arms_the_structure_facets_unlisted(self):
+        armed = {name for name in os.listdir(SCENARIOS_DIR) if name.endswith(".toml")
+                 and raceparse.race_structure_armed(
+                     load_toml(os.path.join(SCENARIOS_DIR, name)).get("expectations") or {})}
+        self.assertEqual(self.RACE_STRUCTURE_ARMED_SPECS, armed)
+
     def test_only_the_race_lanes_run_the_row(self):
         # The row runs only for a spec with [fixture.race]: the lanes that arm it, and the
         # paired-lane proof pair (multiplayer T-54, on the pair folder), where it runs
@@ -34298,7 +34336,10 @@ class RaceParseRowSpecTests(unittest.TestCase):
                 else:
                     self.assertIsNone(hlib.spec_race_fixture(spec))
                 if name not in self.RACEPARSE_ARMED_SPECS:
-                    self.assertFalse(raceparse.race_block_declared(spec.get("expectations")))
+                    # Such a lane may still declare structure windows.
+                    self.assertFalse(raceparse.race_gating_armed(spec.get("expectations")))
+                    if hlib.spec_race_fixture(spec) is None:
+                        self.assertFalse(raceparse.race_block_declared(spec.get("expectations")))
 
 
 class RelaunchStepTests(unittest.TestCase):

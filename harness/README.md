@@ -46,6 +46,10 @@ Everything the harness fetches or generates lives UNDER `harness/`:
   + `racefolder.py`, the other half of that row (T-38): `scan_folder` reads the
   shared folder and names everything private in it, by lists of the files, nodes
   and keys that the exporter may write and by what the lane's own saves hold,
+  + `racestructure.py`, the structure facets of that row (T-21): whether what
+  each player shared holds together (the chain of standings, the newest whole
+  one, the files it names, the save's own copy), held against the windows of
+  `[expectations.race.structure]`,
   + `rendercompose.py`, the M-A7 pure render-composition parser / clock-math
   re-derivation / RC-* rule set behind the `renderCompose` verifier row
   (`[expectations.renderComposition]`, evaluated over the produced
@@ -1773,7 +1777,7 @@ typed (it goes out as typed). A lane that shares a flight and then loads an olde
 save in which that flight is still open would red `recording`; such a lane stays
 report-only.
 
-Arming: `[expectations.race] gating = true` (the only key; `[expectations.race]`
+Arming the leak scan: `[expectations.race] gating = true` (`[expectations.race]`
 needs `[fixture.race]`, and a race lane that leaves it unarmed validates with a
 warning). Unarmed, the row reports and never moves the verdict. Armed, a rival
 id in any save reds `PARSEK-FAIL(race-isolation)` and anything private in the
@@ -1792,6 +1796,54 @@ is pinned by `RACEPARSE_ARMED_SPECS` in `lib/test_hlib.py`
 there in the commit that arms it. `tools/mutation_check.py --race-only` (the
 `race-leak` mutator) proves an armed lane's scan still bites over its archived
 runs.
+
+#### The structure facets (`[expectations.race.structure]`)
+
+The third thing the row reads (multiplayer T-21, `racestructure.py`): whether what
+each player shared holds together. Every facet is measured for every player on every
+run, from the folder snapshot and the `Parsek/Race/own/` of the lane's saves, and
+lands under `verifiers.raceParse.structure` (`status`, `gating`, `declared`, one
+entry per player, `mismatches`, `errors`). A lane declares windows for the players
+it knows by their site slot (slots are given out in joining order; player ids are
+new in every run):
+
+```toml
+[expectations.race.structure]
+gating = true                 # its own key: the leak scan is armed apart
+players = 2                   # player folders
+[[expectations.race.structure.player]]
+slot = 0                      # the creator
+latestSeq = { min = 2 }       # a bare number is an exact pin
+brokenLinks = 0
+```
+
+| Facet | What it counts | Read from |
+|---|---|---|
+| `standings` | standings the game can use | - |
+| `latestSeq` | the highest share number | - |
+| `latestComplete` | the highest usable standing with every file it names | - |
+| `links` | standings that name the one before them with the bytes it has | - |
+| `behind` | standing files newer than `latestComplete` | standing files |
+| `brokenLinks` | standings that do not follow the one before: other bytes, none named, or one passed over | standings that name one that is there |
+| `gaps` | numbers missing between 1 and the highest | standing files |
+| `unusable` | standings the game refuses (half there, another player's, a newer format) | standing files |
+| `missingFiles` | files a usable standing names that are not there | files named |
+| `changedFiles` | such files with other bytes than their name, the standing or the mission file says | named files that are there |
+| `mirrorDiffs` | the join record and the standings differ between the save's own copy and the folder, a payload file differs, or one that a standing names is only in the save | files of the own copy |
+
+The first four count what is there: 0 reds unless the window says 0. The others
+count faults: one that was read from nothing reds as `nothing to read`, so a clean
+0 always had something behind it (a player's single first standing has no link:
+declare `links = 0` there, not `brokenLinks`). A slot that nobody or two players
+have reds. Conflict copies and cut-off writes are not read; a standing whose
+predecessor is gone is counted as `unlinked` and shows in `gaps`.
+
+Unarmed, the windows only report. Armed, one that does not hold reds
+`PARSEK-FAIL(race-structure)`, checked right after `save-structure`; a folder that
+could not be read whole, or a save that could not while `mirrorDiffs` is declared, is
+`INVALID(race-parse)`. A lane arms its windows after two report-only reading runs and
+names itself in `RACE_STRUCTURE_ARMED_SPECS` in `lib/test_hlib.py` in that commit; no
+lane has yet. The witness log gets its facet with R3E-19.
 
 ## The machine lock (one PC owner at a time)
 
@@ -3750,10 +3802,11 @@ python tools/harvest_bdock_station.py --save-dir results/<runId>_save \
   under `players/<id>/`, a payload name with no content hash, a player with no
   `player.cfg`, no player at all. Safe-write leftovers (`.tmp`, `.bak.<guid>`)
   are skipped and logged. The copy is file by file and checked byte for byte.
-- Not checked yet: the standing chain (chain intact, latest complete seq, gaps,
-  payload completeness). That is T-21's structure facets; the harvest logs
-  `race folder chain: unchecked (...)` from `race_chain_facets`, where they plug
-  in.
+- Refused unless `--force` too: what a player shared does not hold together
+  (`race_chain_facets`, over the structure facets of the raceParse row): a broken
+  chain, a standing the game refuses, a named file that is missing or has other
+  bytes, a player folder whose name is no player id. Gaps and a newest standing that
+  is not whole are normal in a shared folder and only logged (`race folder chain:`).
 - The save half prunes the rival cache `Parsek/Race/rivals/` from EVERY
   `--keep-parsek` harvest, with or without the flag (see "What a fixture must NOT
   carry"); the rest of `Parsek/Race/` (`local.cfg`, `race.cfg`, `own/`) is kept,
@@ -4482,6 +4535,8 @@ added here in the same commit.
 `test_raceparse.RaceMarkSourceSyncTests` reads `Source/Parsek/RaceCore/RaceFormat.cs` and `RaceLink.cs` (comment-stripped) so `raceparse.RACE_MARK_SCENARIO` / `RACE_MARK_PLAYER_KEY` stay `RaceFormat.ScenarioModuleName` / `RaceLinkCodec.KeyPlayerId`; rename either and it reds instead of every race row reading no mark.
 
 `test_racefolder.WriterSourceSyncTests` reads the C# writers of the shared race files under `Source/Parsek/RaceCore/` and `Source/Parsek/RaceExport/`, and `GoldenFolderTests` the folders `Source/Parsek.Tests/Fixtures/FormatGolden/v4` and `v5`, so every key a writer shares is on `racefolder.py`'s list and a clean exported folder reads clean. A new shared key is added there in the same commit.
+
+`test_racestructure.RaceSourceSyncTests` reads `StandingCodec*.cs`, `RaceManifest.cs`, `RaceLink.cs`, `RaceFormat.cs`, `RaceFileNames.cs`, `OwnMirror.cs` and `RaceLookTable.cs` under `Source/Parsek/RaceCore/` and `RaceExport/RaceExportSource.cs` for the names and limits `racestructure.py` reads a standing by; its other cells read the race and the save of `Source/Parsek.Tests/Fixtures/FormatGolden/v5`. A new race format updates the reader in the same commit.
 
 `test_lanecatalog.CommittedDocSyncTests` regenerates the GENERATED lane catalog `docs/dev/flight-profiles.md` from the specs, `harness/coverage/registry.toml`, the `[InGameTest]` categories under `Source/Parsek` and the lane rows of `docs/dev/autotest-status.md`, and reds while the committed copy differs: adding or removing an in-game category, or editing a lane's status row, needs `python harness/tools/lane_catalog.py` in the same commit.
 

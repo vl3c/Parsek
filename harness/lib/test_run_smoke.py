@@ -9869,6 +9869,73 @@ class RaceParseRowSmokeTests(unittest.TestCase):
         row = result["verifiers"]["raceParse"]
         self.assertEqual((raceparse.STATUS_ERROR, True), (row["status"], row["unevaluable"]))
 
+    VERA = "p_d97b2b29bc9c4d5b8abc438a748281a8"
+    TORN = {"rs/0/players/%s/standings/000003.pstd" % VERA: "STANDING\n"}
+
+    def _structure(self, gating=True, saves=None, **row):
+        """The race of the golden format folder and its player's own copy, with one row of
+        structure windows. The leak scan stays unarmed: the two halves are armed apart."""
+        golden = os.path.join(os.path.dirname(os.path.dirname(HERE)), "Source", "Parsek.Tests",
+                              "Fixtures", "FormatGolden", "v5")
+        race = os.path.join(self.fixtures, "golden")
+        if not os.path.isdir(race):
+            shutil.copytree(os.path.join(golden, "shared"), race)
+            shutil.copytree(os.path.join(golden, "Parsek", "Race", "own"),
+                            os.path.join(self.template, "Parsek", "Race", "own"))
+            with open(os.path.join(self.template, "persistent.sfs"), "w") as fh:
+                fh.write(self._sfs(self.VERA))
+        spec = self._spec(gating=None, shared="fixtures/race/golden", saves=saves)
+        spec["expectations"]["race"] = {"structure": {"gating": gating, "player": [
+            dict(row, slot=0)]}}
+        return spec
+
+    def test_an_armed_structure_window_that_holds_passes(self):
+        spec = self._structure(standings=2, latestSeq=2, latestComplete=2, links=1, behind=0,
+                               brokenLinks=0, gaps=0, unusable=0, missingFiles=0, changedFiles=0,
+                               mirrorDiffs=0)
+        result = self._attempt(spec)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("note"))
+        row = result["verifiers"]["raceParse"]
+        self.assertEqual(("PASS", True, []), (row["structure"]["status"],
+                                              row["structure"]["gating"],
+                                              row["structure"]["mismatches"]))
+        (player,) = row["structure"]["players"]
+        self.assertTrue(all(player["read"].values()), player["read"])
+
+    def test_an_armed_structure_window_that_does_not_hold_reds_race_structure(self):
+        result = self._attempt(self._structure(behind=0, mirrorDiffs=0), self.TORN)
+        self.assertEqual((hlib.VERDICT_PARSEK_FAIL, hlib.RACE_STRUCTURE_SUBKIND),
+                         (result["verdict"], result["subkind"]), result.get("note"))
+        structure = result["verifiers"]["raceParse"]["structure"]
+        self.assertEqual(["race.structure.slot0.behind", "race.structure.slot0.mirrorDiffs"],
+                         [m.split(" ")[0] for m in structure["mismatches"]])
+
+    def test_an_unarmed_structure_window_is_reported_and_moves_no_verdict(self):
+        result = self._attempt(self._structure(gating=False, behind=0), self.TORN)
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("note"))
+        structure = result["verifiers"]["raceParse"]["structure"]
+        self.assertEqual(("REPORT", 1), (structure["status"], len(structure["mismatches"])))
+
+    def test_an_armed_structure_window_over_an_unread_save_reads_invalid(self):
+        spec = self._structure(saves=["${runSave}-b"], mirrorDiffs=0)
+        result = self._attempt(spec, {
+            "saves/%s-b/persistent.sfs" % self.RUN_SAVE: "GAME\n{\n"})
+        self.assertEqual((hlib.VERDICT_INVALID, hlib.RACE_PARSE_INVALID_SUBKIND),
+                         (result["verdict"], result["subkind"]), result.get("note"))
+
+    def test_the_plan_says_which_half_is_armed(self):
+        for gating, needle in ((True, "raceStructure(armed: "), (False, "raceStructure(report-only"),
+                               (None, "")):
+            spec = self._structure(gating=gating is True, gaps=0)
+            if gating is None:
+                spec["expectations"].pop("race")
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                run.print_dry_run_plan([spec], lambda p: self.instance, self.logger)
+            self.assertIn("raceParse(report-only leak scan)", out.getvalue())
+            self.assertEqual(bool(needle), "raceStructure(" in out.getvalue())
+            self.assertIn(needle, out.getvalue())
+
     def test_a_spec_without_the_race_fixture_has_no_row(self):
         result = self._attempt(self._spec(gating=None, race=False))
         self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("note"))

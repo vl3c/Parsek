@@ -833,11 +833,39 @@ keeps the structure facets.
   `[expectations.race]`. Structure windows are report-only until armed per spec
   (`PARSEK-FAIL(race-structure)`), armed through the same allowlist discipline as
   `saveParse`; the leak scan stays gated (T-38).
+  As built (2026-12-23): a module of its own, `harness/lib/racestructure.py`, joined into
+  the row by `raceparse.evaluate_race_parse`, as T-38's folder half is. The windows are
+  `[expectations.race.structure]` with a `gating` key of their own, one
+  `[[...structure.player]]` row per player, named by site slot because player ids are new
+  in every run. Eleven facets (`harness/README.md` "The structure facets"); one read from
+  nothing reds. The armed set is `RACE_STRUCTURE_ARMED_SPECS` in `test_hlib.py`, empty: a
+  `*ARMED_ALLOWLIST` name is taken by the saveParse roster. T-59's harvest calls the same
+  facets. No facet reads the rival cache; the importer's own lines say what it applied.
+  What the waiting lanes can declare:
+  - RACE-2 (T-24), over `three-rivals-faults` with the lane's own player at slot 3: slot 0
+    `latestComplete = 2, links = 1, unusable = 0`; slot 1 `latestSeq = 2, latestComplete = 1,
+    behind = 1, unusable = 1`; slot 2 `latestSeq = 3, latestComplete = 2, brokenLinks = 1,
+    unusable = 1`. That is the folder unchanged by the import. See T-24 for the leak scan.
+  - RACE-8 (T-25): `gaps = 0`, `brokenLinks = 0`, `latestSeq` exact (nothing exported by the
+    second sync), and after the heal `changedFiles = 0`, `missingFiles = 0`, `mirrorDiffs = 0`.
+  - RACE-6 (T-28): slots 0 and 1, the same five and `links = { min = 1 }`; `mirrorDiffs`
+    reads the `-a` and `-b` `snapshotSaves`.
+  - RACE-12 (T-33): the whole row for the flown rival, and the harvest refuses the folder if
+    it does not hold together.
+  - The board oracle (T-51): `racestructure.read_standing` and `measure` find the newest whole
+    standing of each player.
+  - The integration variants (T-55) and RACE-13 (T-34): "folder well-formed" is `players`,
+    and per slot `brokenLinks = 0, unusable = 0, missingFiles = 0, changedFiles = 0`.
 - **Proof:** `test_raceparse.py` over folders the T-16 writer produced (copied in as text
   test data); a currency cell that the copied test data equals what T-16's writer produces
   today (the T-17 pattern: rebuilt into a temp folder by the env-gated writer and compared,
   so a format change in R3 reds here, not in a lane); a smoke run with `_fake_ksp`; a cell
-  that every verdict subkind is in hlib's verdict table.
+  that every verdict subkind is in hlib's verdict table. As built: `test_racestructure.py`
+  over T-17's committed races and the golden race of the format tests, not over copies:
+  T-17's `RaceFolderBuilderTests.ACommittedFolder_IsWhatTheWritersMakeToday` already is the
+  currency cell. Each facet is reddened alone by one spoiled thing, and once over nothing;
+  `RaceSourceSyncTests` holds the reader's names and limits to the C# readers'. Row, verdict
+  and smoke cells in `test_raceparse`, `test_hlib` and `test_run_smoke`.
 - **Registers:** `harness/README.md` verifier list; `design-autotest-harness-core.md`
   verdict subkinds; `ARMED_ALLOWLIST` grows a race block entry when one is armed.
 - **Size:** M. **Depends on:** T-05, T-03, R3E-04, T-38; soft: R3E-19 (the witness-log
@@ -862,7 +890,10 @@ Dropped: replaced by R3W-29 (OV-20).
   the last good state kept; `ListHandles kind=rivals`. R3W-20's pull request adds the
   Tracking Station step (`LoadGame scene=trackstation` with the rival map objects present
   and guarded), so the refusals fly three waves earlier.
-- **Proof:** lane; `raceParse` leak scan gated.
+- **Proof:** lane; `raceParse` structure windows armed (T-21 lists them). The leak scan
+  cannot be armed over this folder as T-38 stands (found 2026-12-23): Ada's conflict copies
+  red `race-folder-leak` as `file`, and Bela's half standing is an error. The lane leaves it
+  report-only, or T-38's scan learns to pass over what the lane staged itself.
 - **Registers:** catalog, D19 `import`, `refusal`, status.
 - **Size:** S. **Depends on:** T-17, T-19, T-20, T-21; soft: R3W-20 (the Tracking Station
   step). **PC:** yes.
@@ -1690,7 +1721,8 @@ In MS-3, not MS-1d (2026-12-22): the variants say more once rivals live in the w
   the cache under `fixtures/saves/`; the default mode already drops `Parsek/` whole). The
   folder is checked against its `_race.listing.txt` and the folder grammar
   (`raceparse.collect_rival_ids`); the chain is logged `unchecked` by
-  `race_chain_facets` in the tool, the one place T-21's facets plug in. Committing a race
+  `race_chain_facets` in the tool, the one place T-21's facets plug in (they do since
+  2026-12-23: a broken chain is refused unless `--force`). Committing a race
   fixture regenerates the `TrajectoryCodecFixtureIdentityTests` manifest (its `.prec`
   payload sits under `harness/fixtures/`), and T-17's `fixtures/race/README.md` list
   when that lands. The same `--keep-parsek` harvest resets `Parsek/Race/local.cfg`'s

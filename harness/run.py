@@ -65,6 +65,7 @@ import krpcdocs  # noqa: E402  (hides kRPC's doc XML from the boot: about 4 s a 
 import provlib  # noqa: E402
 import raceoverlay  # noqa: E402  (the pure half of `[fixture.raceOverlay]`, multiplayer T-48)
 import raceparse  # noqa: E402  (the race evaluator behind the raceParse row, multiplayer T-38)
+import racestructure  # noqa: E402  (its structure facets, multiplayer T-21)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling behind the renderCompose row)
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]])
 import sharedboot  # noqa: E402
@@ -4763,7 +4764,10 @@ def _race_parse_skipped_row(expectations: Dict, reason: str) -> Dict:
             "gating": raceparse.race_gating_armed(expectations), "leaked": False,
             "folderLeaked": False, "folder": None, "unevaluable": False,
             "raceSnapshot": None, "folderFiles": 0, "folderErrors": [],
-            "unrecognised": [], "saves": [], "mismatches": []}
+            "unrecognised": [], "saves": [], "mismatches": [],
+            "structure": {"status": "SKIPPED", "declared": False, "players": [],
+                          "gating": raceparse.race_structure_armed(expectations),
+                          "mismatches": [], "errors": []}}
 
 
 def _machine_names() -> Tuple[str, ...]:
@@ -4781,7 +4785,8 @@ def _race_parse_row(rp: "raceparse.RaceParseResult", drive: DriveResult) -> Dict
             "folderFiles": rp.folder_files, "folderErrors": list(rp.folder_errors),
             "unrecognised": list(rp.unrecognised[:raceparse.ROW_FINDINGS_CAP]),
             "saves": [r.to_dict() for r in rp.saves],
-            "mismatches": rp.mismatches[:raceparse.ROW_FINDINGS_CAP]}
+            "mismatches": rp.mismatches[:raceparse.ROW_FINDINGS_CAP],
+            "structure": rp.structure.to_dict()}
 
 
 def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir: str,
@@ -4838,6 +4843,20 @@ def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir:
                        if rp.folder_leaked
                        else "proved nothing -> INVALID(%s)" % hlib.RACE_PARSE_INVALID_SUBKIND,
                        mismatches[:raceparse.ROW_FINDINGS_CAP]))
+    structure = rp.structure
+    logger.info("Verify", "verify raceStructure status=%s gating=%s declared=%s players=%s"
+                % (structure.status, structure.gating, structure.declared,
+                   " ".join("slot%s:%s" % (p.slot, ",".join(
+                       "%s=%d" % kv for kv in p.values.items())) for p in structure.players) or "-"))
+    wrong = structure.mismatches + structure.errors
+    if wrong:
+        logger.warn("Verify", "raceStructure %s: %s" % (
+            "recorded %d report-only finding(s) (not gating; arm with [expectations.race."
+            "structure] gating = true)" % len(wrong) if not structure.gating
+            else "(armed) does not hold -> PARSEK-FAIL(%s)" % hlib.RACE_STRUCTURE_SUBKIND
+            if structure.failed
+            else "(armed) not read -> INVALID(%s)" % hlib.RACE_PARSE_INVALID_SUBKIND,
+            list(wrong[:raceparse.ROW_FINDINGS_CAP])))
     return rp
 
 
@@ -5888,7 +5907,10 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
     # private copy on the pipelined path), never the live shared folder. Report-only
     # unless [expectations.race] gating = true; armed, a leak reds
     # PARSEK-FAIL(race-isolation) or PARSEK-FAIL(race-folder-leak) and a scan that
-    # proved nothing is INVALID(race-parse).
+    # proved nothing is INVALID(race-parse). The same row holds the structure facets
+    # (T-21) over the snapshot and the saves' own mirrors, always measured; armed by
+    # [expectations.race.structure] gating = true, a window that does not hold reds
+    # PARSEK-FAIL(race-structure).
     if hlib.spec_race_fixture(spec) is not None:
         if not driver_valid:
             detail["raceParse"] = _race_parse_skipped_row(expectations, "driver-invalid")
@@ -9144,6 +9166,11 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
                                    hlib.RACE_PARSE_INVALID_SUBKIND))
             else:
                 verify_line += ", raceParse(report-only leak scan)"
+            if raceparse.race_structure_armed(exp):
+                verify_line += (", raceStructure(armed: a window that does not hold -> "
+                                "PARSEK-FAIL(%s))" % hlib.RACE_STRUCTURE_SUBKIND)
+            elif racestructure.structure_block(exp.get(raceparse.RACE_BLOCK)) is not None:
+                verify_line += ", raceStructure(report-only windows)"
         print(verify_line)
         print("")
     print("=== end plan ===")

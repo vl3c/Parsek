@@ -880,7 +880,8 @@ class RaceParseRowTests(unittest.TestCase):
                                  {f.leak for f in res.folder.findings})
                 self.assertTrue(any("private in the race folder" in m for m in res.mismatches))
                 self.assertEqual({rp.FLAG_LEAK: False, rp.FLAG_FOLDER_LEAK: True,
-                                  rp.FLAG_UNEVALUABLE: False}, rp.verdict_flags(res))
+                                  rp.FLAG_UNEVALUABLE: False,
+                                  rp.FLAG_STRUCTURE: False}, rp.verdict_flags(res))
 
     def test_an_unarmed_folder_leak_raises_no_flag(self):
         res = self.evaluate(("a", _marked(_base_save(), OWN)), expectations={},
@@ -892,6 +893,45 @@ class RaceParseRowTests(unittest.TestCase):
         res = self.evaluate(("a", None), folder=self._with_joined_time("C:\\Users\\x"))
         self.assertEqual(rp.STATUS_FAIL, res.status)
         self.assertFalse(res.unevaluable)
+
+    def test_the_structure_facets_have_a_key_a_status_and_a_flag_of_their_own(self):
+        golden = os.path.join(os.path.dirname(os.path.dirname(HERE)), "Source", "Parsek.Tests",
+                              "Fixtures", "FormatGolden", "v5")
+        folder, _ = rp.read_save_tree(os.path.join(golden, "shared"), skip_race=False)
+        save, _ = rp.read_save_tree(golden)
+        # A rival cache is listed and not read; the own mirror is read.
+        self.assertTrue(save["Parsek/Race/own/player.cfg"])
+        (own, _) = rp.own_player_id(save["persistent.sfs"].decode("utf-8"))
+        torn = {p: d[:-9] if p.endswith("000002.pstd") else d for p, d in folder.items()}
+        row = {"slot": 0, "latestComplete": 2, "mirrorDiffs": 0}
+        for leak_armed in (True, False):
+            for armed in (True, False):
+                with self.subTest(leak_armed=leak_armed, armed=armed):
+                    block = {"race": {"gating": leak_armed,
+                                      "structure": {"gating": armed, "player": [row]}}}
+                    self.assertEqual([], rp.validate_race_expectations(block["race"]))
+                    self.assertEqual((leak_armed, armed), (rp.race_gating_armed(block),
+                                                           rp.race_structure_armed(block)))
+                    clean = self.evaluate(("a", save), folder=folder, expectations=block)
+                    self.assertEqual((), clean.structure.mismatches)
+                    self.assertFalse(rp.verdict_flags(clean)[rp.FLAG_STRUCTURE])
+                    self.assertEqual(own, clean.structure.players[0].player)
+                    bad = self.evaluate(("a", save), folder=torn, expectations=block)
+                    self.assertEqual(2, len(bad.structure.mismatches), bad.structure.mismatches)
+                    self.assertEqual(armed, rp.verdict_flags(bad)[rp.FLAG_STRUCTURE])
+                    # A save that does not read leaves the armed half that needs it unproved.
+                    lost = self.evaluate(("a", None), folder=folder, expectations=block)
+                    self.assertEqual({rp.FLAG_LEAK: False, rp.FLAG_FOLDER_LEAK: False,
+                                      rp.FLAG_UNEVALUABLE: leak_armed or armed,
+                                      rp.FLAG_STRUCTURE: False}, rp.verdict_flags(lost))
+        self.assertTrue(any("gap" in e for e in rp.validate_race_expectations(
+            {"structure": {"player": [{"slot": 0, "gap": 0}]}})))
+
+    def test_an_unread_folder_is_no_structure_either(self):
+        res = rp.evaluate_race_parse({"race": {"structure": {"gating": True, "players": 1}}},
+                                     None, ("cannot read x",), [])
+        self.assertTrue(rp.verdict_flags(res)[rp.FLAG_UNEVALUABLE])
+        self.assertEqual(("race folder: cannot read x",), res.structure.errors)
 
     def test_the_row_dict_caps_findings_but_keeps_the_count(self):
         files = _marked(_base_save(), OWN)
