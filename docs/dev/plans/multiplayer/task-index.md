@@ -294,7 +294,7 @@ went.
 | R3E-22 | "N shared flights left the race" | S | R3E-04, R3E-27 | - | - | - | no | R3E-18 | merged #3525 |
 | R3E-23 | The copy worker (only with the owner's yes) | M | R3E-16 | S8a, S8b | - | r3e Q2 (yes) | in-game | - | 11 |
 | R3E-24 | In-game exchange check | S | R3E-18, R3E-20 | - | - | - | in-game | - | 8 |
-| R3E-25 | Uncounted parts, save marks and `contentDi... | M | R3E-03, R3E-04, R3E-08, R3E-09, R3E-10, R3E-15, R3E-18, R3E-19, R1-20, R1-22 | - | - | - | no | - | 7 |
+| R3E-25 (built, branch `mp/r3e-15b-race-facts`; the import check is open) | Uncounted parts, save marks and `contentDi... | M | R3E-03, R3E-04, R3E-08, R3E-09, R3E-10, R3E-15, R3E-18, R3E-19, R1-20, R1-22 | - | - | - | no | - | 7 |
 | R3E-26 | The derived public trajectory | M | R3E-02 | - | - | - | no | - | merged #3491 |
 | R3E-27 | A flight that cannot be read stays as it was last shared | S-M | R3E-04 | - | - | - | no | - | merged #3525 |
 | R3E-28 | The self-proof line of a standing | S | R3E-01 | - | - | - | no | R3E-04 | merged #3497 |

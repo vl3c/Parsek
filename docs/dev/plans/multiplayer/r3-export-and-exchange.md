@@ -2094,6 +2094,46 @@ made while it differs; a node bought while it differs marks the save from its da
   single-player save and a race without differences serialize byte-identical to today. Logs:
   `[RaceExport] uncounted: recordings=N parts=M`, `[RaceSync] uncounted check failed player=..
   name=..`.
+- **As built, the writer** (2026-12-23, branch `mp/r3e-15b-race-facts`; todo id `MP-UNCOUNTED-IN-STANDING`).
+  The import check is OPEN: nothing reruns the walk on a rival's payload yet. Where the text above is wrong
+  or silent:
+  - Capture. `ParsekRaceBoot.ReconcileSession` tells `FactCapture` what differs, in the host's pass one frame
+    after each load and not as the race module loads, when the game is not whole yet. A race without a content
+    table never asks the install. The recorder's own handler of `onVesselWasModified`
+    (`FlightRecorder.OnVesselWasModified`) looks at the parts again. It is not told of the ship an EVA engineer
+    builds on, because the kerbal is the recorded vessel then, so `ParsekFlightSurfaceCapture` notes the part on
+    that ship's recording when it is one of the mission's. A detail names the part, never its variant.
+  - A child recorded in the background starts without `NoteToolsOnAtStart`, so it says nothing of the tree. That
+    changes no date: a `TOOL` marks the whole mission (`FlightTools`).
+  - `FactCapture.NoteSaveMark` and the `SAVE_MARK` rows came with this task, not with R3E-09. A stock free
+    unlock (a debug action or a gift) is no purchase and is not marked here; the debug half is R3E-09's.
+  - Marks and the test tooling reach the standing alike: as the exchange of a scene begins
+    (`SyncInputs.SaveMarks`), so a node bought in a scene is shared from the next one on. No flight can lie in
+    between.
+  - The walk goes through ALL recordings of the tree, also superseded ones, and gives marks to the visible ones.
+    A Re-Fly's branch point can name the replaced half (TIP) as its parent, and the kept half with the launch
+    (HEAD) is before that one in its chain. What was flown in the replaced half stays out by the next rule.
+  - Through a branch point an ancestor counts only up to that branch point's date. A recording can go on past a
+    separation, and what its vessel took on afterwards was never aboard what had left.
+  - A branch point of the type `InventoryTransfer` is no ancestry: a foreign ship that a kerbal moved a part on
+    joins the tree as a child of the kerbal, and did not come from him. Every other type is followed.
+  - A merge whose branch point names ONE parent (the other vessel was in no recording of the mission) is
+    followed like a split, whichever vessel the parent was: it is the only flight of this mission that led there.
+  - A part attached by an engineer sits in the one ghost snapshot of the whole recording, which each piece of a
+    later optimizer cut has, and the event is in one piece only. So the first attach or detach of a part is looked
+    up over its whole chain: attached first, it counts from the attach; detached first, from the start. What is
+    stowed in an attached container comes with it.
+  - Two rows are never made for one name; of two reasons at one date `outside` stands, which everybody can check.
+  - Snapshots. The committed recordings keep their ghost snapshot in memory (only the craft's can be dropped), so
+    no file is read. The parts that do not count are kept per snapshot content for as long as the exporter lives.
+    A mission whose files did not load is not shared at all.
+  - The log line is `[RaceExport] uncounted parts: tree=.. recordings=N marked=M`, for a mission that has any.
+  - `contentDiffers` of the standing, the board and the window are R4-10's and R6-12's half, not this one.
+  - For the import check, when it is built: a payload does NOT show everything the writer saw. The shared ghosts
+    keep no `STOREDPARTS` except a kerbal's, and a tree file holds neither replaced recordings nor the branch
+    points that name one. So only a name that the payload shows and the standing does not list can be held
+    against a player; a listed name that the payload does not show proves nothing, against the text above. The
+    tree file has `recordedVesselGuid` for it since this task (`vesselPersistentId` was there).
 - **Registers:** the post-change checklist for the new `ToolKind` member (R3E-07's codec,
   generators); `headless_pins.toml` (`UncountedPathWalk`); `log_tags.json`.
 - **Size:** M. **Depends on:** R3E-03, R3E-04, R3E-08, R3E-09, R3E-10, R3E-15, R3E-18,

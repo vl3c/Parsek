@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.Serialization;
 using System.Text.RegularExpressions;
 using Xunit;
 
@@ -312,6 +313,194 @@ namespace Parsek.Tests
             Assert.False(FactCapture.TestToolingUsed);
             Assert.False(ParsekRaceBoot.TestToolingUsed);
             Assert.Null(FactsIn(older));
+        }
+
+        // ------------------------------------------------------------------ what the install differs in
+
+        private static string Differs()
+        {
+            return string.Join(" ", new[]
+            {
+                FactCapture.ContentTreeDiffers ? "tree" : null, FactCapture.ContentPhysicsDiffers ? "physics" : null,
+                FactCapture.ContentPlanetsDiffer ? "planets" : null,
+                FactCapture.ChangedPartNames != null ? string.Join(",", FactCapture.ChangedPartNames.OrderBy(n => n, StringComparer.Ordinal)) : null,
+            }.Where(s => s != null));
+        }
+
+        [Fact]
+        public void WhatTheInstallDiffersIn_IsOfARaceSaveAlone_SaidWholeEachTime_AndGoesWithTheSwitch()
+        {
+            FactCapture.NoteContentDiffers(true, true, true, new[] { "rtg" });
+            Assert.Equal("", Differs());
+            Assert.Empty(Lines());
+
+            FactCapture.ArmForLoadedSave(true, "race");
+            Lines();
+            FactCapture.NoteContentDiffers(false, false, false, new string[0]);
+            Assert.Null(FactCapture.ChangedPartNames);
+            Assert.Empty(Lines());
+            FactCapture.NoteContentDiffers(true, false, true, new[] { "rtg", "adapter:Solid" });
+            Assert.Equal("tree planets adapter:Solid,rtg", Differs());
+            FactCapture.NoteContentDiffers(true, false, true, new[] { "adapter:Solid", "rtg" });
+            Assert.Equal(new[] { "[FactCapture] Install differs from the race: tree=True physics=False planets=True changedParts=2" }, Lines());
+            FactCapture.NoteContentDiffers(false, true, false, null);
+            Assert.Equal("physics", Differs());
+            FactCapture.NoteContentDiffers(true, true, true, new[] { "rtg" });
+            FactCapture.ArmForLoadedSave(false, "no-mark");
+            Assert.Equal("", Differs());
+        }
+
+        [Fact]
+        public void TheRaceHost_SaysWhatTheInstallDiffersIn_AfterTheLoad_AndTheResetForgetsIt()
+        {
+            RaceContentTables.ExtraForTesting = Generators.SyntheticRaceContent.Table();
+            RaceContentSeen install = Generators.SyntheticRaceContent.Seen();
+            install.Nodes.RemoveAt(0);
+            install.Parts.Single(p => p.Name == "rtg").Values = install.Parts.Single(p => p.Name == "probeCore").Values;
+            RaceWorldReading world = Generators.SyntheticRaceContent.World();
+            ContentProbe.ResetForTesting();
+            ContentProbe.ReadForTesting = () => install;
+            ContentProbe.ReadWorldForTesting = () => world;
+            HighLogic.fetch = BackgroundRecorderCharacterizationSupport.Alive<HighLogic>();
+            var game = (Game)FormatterServices.GetUninitializedObject(typeof(Game));
+            game.Parameters = (GameParameters)FormatterServices.GetUninitializedObject(typeof(GameParameters));
+            game.Parameters.Difficulty = new GameParameters.DifficultyParams();
+            HighLogic.CurrentGame = game;
+            try
+            {
+                ConfigNode mark = RaceLinkCodecTests.BuildLinkNode();
+                mark.AddValue(RaceLinkCodec.KeyContentTableId, Generators.SyntheticRaceContent.TableId);
+                ParsekRaceBoot.GameFacts race = Facts(race: true);
+                race.RaceNode = mark;
+                ParsekScenario.ResetSaveScopedSessionState("boot");
+                AfterLoad(race);
+                Assert.Equal("tree rtg", Differs());
+
+                // A scene later the session is kept, and the physics settings are asked for again.
+                world.Physics["KerbalCrewMass"][0] = 2;
+                AfterLoad(race);
+                Assert.Equal("tree physics rtg", Differs());
+
+                ParsekScenario.ResetSaveScopedSessionState("save-file");
+                Assert.Equal("", Differs());
+                AfterLoad(Facts(race: true));
+                Assert.Equal("", Differs());
+            }
+            finally
+            {
+                HighLogic.fetch = null;
+                ContentProbe.ResetForTesting();
+                RaceContentTables.ExtraForTesting = null;
+            }
+        }
+
+        // ------------------------------------------------------------------ the save's dated marks
+
+        private const string Research = FactCapture.ResearchUnderOtherTree;
+
+        private static string Marks()
+        {
+            return string.Join(" ", FactCapture.SaveMarks().Select(m =>
+                m.Kind + "/" + m.Detail + "@" + m.UT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)));
+        }
+
+        [Fact]
+        public void ASaveMark_IsKeptOncePerKindAndDetail_AtItsFirstDate_InARaceSaveAlone()
+        {
+            FactCapture.NoteSaveMark(Research, "start", 5);
+            Assert.Equal("", Marks());
+            Assert.Empty(Lines());
+
+            FactCapture.ArmForLoadedSave(true, "race");
+            Lines();
+            FactCapture.NoteSaveMark(Research, "start", 50.5);
+            FactCapture.NoteSaveMark(Research, "start", 60);
+            FactCapture.NoteSaveMark(Research, "aviation", 7);
+            FactCapture.NoteSaveMark(Research, "heavy", double.NaN);
+            FactCapture.NoteSaveMark(Research, null, 1);
+            FactCapture.NoteSaveMark(null, "start", 1);
+            Assert.Equal(Research + "/aviation@7 " + Research + "/start@50.5", Marks());
+            Assert.Equal(new[]
+            {
+                "[FactCapture] Save marked: kind=" + Research + " detail=start ut=50.5",
+                "[FactCapture] Save marked: kind=" + Research + " detail=aviation ut=7",
+            }, Lines());
+            FactCapture.NoteSaveMark(Research, "start", 6);
+            Assert.Equal(Research + "/start@6 " + Research + "/aviation@7", Marks());
+
+            // Of the save, not of the switch.
+            FactCapture.ArmForLoadedSave(false, "inert");
+            Assert.Equal(2, FactCapture.SaveMarks().Count);
+            ParsekScenario.ResetSaveScopedSessionState("save-file");
+            Assert.Empty(FactCapture.SaveMarks());
+        }
+
+        private static ParsekRaceScenario LoadMarked(string detail, double ut)
+        {
+            var scenario = new ParsekRaceScenario();
+            scenario.OnAwake();
+            ConfigNode node = RaceLinkCodecTests.BuildLinkNode();
+            ConfigNode mark = node.AddNode("RACE_FACTS").AddNode("SAVE_MARK");
+            mark.AddValue("kind", Research);
+            mark.AddValue("detail", detail);
+            mark.AddValue("ut", ut);
+            scenario.OnLoad(node);
+            return scenario;
+        }
+
+        private static string MarksIn(ParsekRaceScenario scenario)
+        {
+            var saved = new ConfigNode("SCENARIO");
+            scenario.OnSave(saved);
+            return string.Join(" ", (saved.GetNode("RACE_FACTS")?.GetNodes("SAVE_MARK") ?? new ConfigNode[0])
+                .Select(m => m.GetValue("detail") + "@" + m.GetValue("ut")));
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void TheMarksOfASave_AreKnownAfterAColdLoad_WhicheverModuleTheSaveNamesFirst(bool raceModuleFirst)
+        {
+            ParsekRaceScenario scenario = null;
+            if (raceModuleFirst)
+                scenario = LoadMarked("start", 12.5);
+            ParsekScenario.ResetSaveScopedSessionState("boot");
+            if (!raceModuleFirst)
+                scenario = LoadMarked("start", 12.5);
+            Assert.Equal("start@12.5", MarksIn(scenario));
+            AfterLoad(Facts(race: true));
+            Assert.Equal(Research + "/start@12.5", Marks());
+            Assert.Equal("start@12.5", MarksIn(scenario));
+        }
+
+        [Fact]
+        public void AMark_StaysThroughARewindToBeforeIt_AndAColdLoadOfThatSaveHasItNot()
+        {
+            LoadMarked("start", 12.5);
+            AfterLoad(Facts(race: true));
+            FactCapture.NoteSaveMark(Research, "aviation", 40);
+            ParsekRaceScenario rewound = LoadMarked("start", 20);
+            AfterLoad(Facts(race: true));
+            Assert.Equal(new[] { "start@12.5", "aviation@40" }, MarksIn(rewound).Split(' '));
+            Assert.Equal(new[] { "start", "aviation" }, ParsekRaceBoot.SaveMarks().Select(m => m.Detail));
+
+            ParsekScenario.ResetSaveScopedSessionState("save-file");
+            ParsekRaceScenario older = LoadRaceModule();
+            AfterLoad(Facts(race: true));
+            Assert.Empty(ParsekRaceBoot.SaveMarks());
+            Assert.Equal("", MarksIn(older));
+        }
+
+        /// <summary>After the check for a success, in the one handler of a node bought with science.</summary>
+        [Fact]
+        public void ANodeBoughtUnderAnotherTree_MarksTheSave()
+        {
+            string handler = Collapse(Body(Prepared("GameActions/GameStateRecorder.Handlers.cs"),
+                "private void OnTechResearched(GameEvents.HostTargetAction<RDTech, RDTech.OperationResult> data)"));
+            int mark = handler.IndexOf("if (FactCapture.ContentTreeDiffers) FactCapture.NoteSaveMark("
+                + "FactCapture.ResearchUnderOtherTree, techId, evt.ut);", StringComparison.Ordinal);
+            Assert.True(mark > handler.IndexOf("if (IsReplayingActions)", StringComparison.Ordinal));
+            Assert.True(mark > handler.IndexOf("data.target != RDTech.OperationResult.Successful", StringComparison.Ordinal));
         }
 
         // ------------------------------------------------------------------ the order in the source

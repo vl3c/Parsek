@@ -1684,6 +1684,18 @@ Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the de
 and the no-tree answer of the three reads). In-game `GhostPlayback` and `Pipeline-Anchor`, lanes
 S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 
+## MP-UNCOUNTED-IN-STANDING: a shared flight says which of its parts keep it from scoring [BUILT 2026-12-23, branch `mp/r3e-15b-race-facts`; multiplayer R3E-25, design 7.12; the import check is open; not seen in game]
+
+Each flight a player shares lists the parts on the way to its vessel that are outside the race's part sets or
+have changed values, each from its first date (`RaceCore/UncountedPathWalk.cs`,
+`RaceExport/RaceExportSource.Uncounted.cs`). A flight recorded while the tree, the physics settings or the
+planets differ carries a `ContentDiffers` tool use, and a node bought under another tree marks the save.
+Single player records none of it. As built: `docs/dev/plans/multiplayer/r3-export-and-exchange.md`, R3E-25.
+- Open: a rival's game does not check the list against the files it copied. The plan says what that check
+  cannot see (stowed parts, replaced flights).
+- Open: a launch clamp of a mod whose module is not named `LaunchClamp` counts as a part of the ship in the list,
+  though the warning before the flight knows it by its class.
+
 ## MP-SUIT-CHOICE-BLOCKED: in a race save stock's suit window offers no other suit [BUILT 2026-12-23, branch `mp/r5-14-suit-picker`; multiplayer R5-14, design 7.4]
 
 The window opens as always and the helmet, neck ring and suit light stay the player's. The suit buttons

@@ -26,6 +26,7 @@ namespace Parsek.Tests
         private readonly FakePublicState.Flight b = new FakePublicState.Flight { Id = "b", Tree = "t2" };
         private StandingLook look = new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 2 };
         private StandingGame game;
+        private StandingMark[] saveMarks = new StandingMark[0];
         private int raceFormat = 1;
         private RaceManifest race;
         private SyncMemory memory;
@@ -70,7 +71,7 @@ namespace Parsek.Tests
             var driver = new RaceSyncDriver(folder);
             driver.OnSessionStart(source, clock, null, new SyncInputs
             {
-                PlayerId = Me, RaceFormat = raceFormat, Race = race, Look = look, Game = game, Memory = memory, LastStandingDigest = local?.LastStandingDigest,
+                PlayerId = Me, RaceFormat = raceFormat, Race = race, Look = look, Game = game, SaveMarks = saveMarks, Memory = memory, LastStandingDigest = local?.LastStandingDigest,
             });
             return driver;
         }
@@ -768,7 +769,41 @@ namespace Parsek.Tests
             AssertNothingWritten("nothing new: digest=");
         }
 
+        [Fact]
+        public void AnUncountedPart_IsSharedWithItsFlight_AndOneFoundLaterIsAChange()
+        {
+            SessionAt(At(18, 0));
+            source.Flights.Add(b);
+            source.Held["t2"] = "files-dirty";
+            SessionAt(At(19, 58));
+            source.Held.Clear();
+            a.Uncounted = new[] { new StandingMark { MarkKind = "outside", Detail = "mod.engine", UT = 30.25 } };
+            Standing shared = SessionAt(At(20, 3));
+            Assert.Equal(At(20, 3), shared.ExportedRealTime);
+            Assert.Equal(a.Uncounted, shared.Recordings.Single(r => r.Id == a.Id).Uncounted);
+            Assert.Empty(shared.Recordings.Single(r => r.Id == b.Id).Uncounted);
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+        }
+
         // --- what the game runs with ---
+
+        [Fact]
+        public void TheMarksOfTheSave_AreShared_AndANewOneIsAChange()
+        {
+            Assert.Empty(SessionAt(At(18, 0)).SaveMarks);
+            // A flight that waited since before gives the standing no earlier time than the mark has.
+            source.Flights.Add(b);
+            source.Held["t2"] = "files-dirty";
+            SessionAt(At(18, 58));
+            source.Held.Clear();
+            saveMarks = new[] { new StandingMark { MarkKind = "research-under-other-tree", Detail = "start", UT = 0.1 } };
+            Standing marked = SessionAt(At(19, 0));
+            Assert.Equal(At(19, 0), marked.ExportedRealTime);
+            Assert.Equal(saveMarks, marked.SaveMarks);
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+        }
 
         [Fact]
         public void ThatTestToolsRan_IsShared_AndIsAChange()
