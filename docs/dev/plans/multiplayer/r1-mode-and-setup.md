@@ -1848,7 +1848,7 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
   (the race scenario's load, the difficulty window shown, the window closed): sets the nine back to
   the race's values and greys their controls, with the reason after the control's own stock tooltip.
   A change it finds when the window closes is set back with one screen message ("Progression
-  settings stay as this race was created"). The held settings follow `RaceGate.HasRaceMark`, so they
+  settings stay as this game was created"). The held settings follow `RaceGate.HasRaceMark`, so they
   stay held while Parsek is inert (R1-24). `AllowNegativeCurrency` is not one of the nine and has an
   owner already: single player's `Patches/AllowNegativeCurrencyLockPatch.cs` greys it once a career
   runs, race saves included, so this task leaves that key alone.
@@ -2072,11 +2072,23 @@ stock Resume Saved AND from Start New, Multiplayer).
   | its `Parsek/Race/` folder, or `local.cfg` in it, is missing | yes, named after the save | yes | "Asks for the shared folder after loading." (design 15.7; R3E-29 brings the history back) |
   | the mark was written by a newer Parsek | yes, greyed | no | "Made by a newer Parsek. Update Parsek to play it." |
   | the mark cannot be read | yes, greyed | no | "Its multiplayer data cannot be read." |
-  | a copy of another save here with the same race and player | yes | yes | "A copy of <save>.
-  Sharing is paused in it." (R3E-20) |
+  | a copy of another save here with the same race and player | yes | yes | "Same game and player as <save>. Play only one." (R3E-20 brings the paused sharing) |
   | a changed Kerbin or tech tree | yes | asks stock, then the load gate answers (R2-02, R1-20) | - |
   | no `persistent.sfs`, or a pre-Parsek backup copy | no | - | - |
 
+- **As built (2026-12-23, branch `mp/r1-26-continue-notes`).**
+  - The page opens with the last played save that has no note picked, or none; stock's own list picks
+    none. A folder found missing later does not move the pick: the game can be played, its sharing waits.
+  - No file says which of two such saves is the copy until R3E-20 writes `saveFolder`, so each names
+    the other.
+  - The shared folder is asked for one row a frame, on the main thread. A folder on a network (`\\pc\..`
+    or a mapped drive) is not asked for and gets no note: Windows can hold the question for many seconds,
+    and rule 6 of the README gives no thread to ask it on (Q-18). The log counts them (`networkNotAsked=`).
+  - "Shared 21 Dec, 20:14" shows once something writes `lastSyncRealTime` (the sync driver).
+  - A missing race folder still says "Some of its multiplayer files are missing."; R3E-29 brings the
+    question for the folder and with it the note of the table.
+  - A `local.cfg` cut off in its swap is read from the old file under its `.bak.` name and put right only
+    when the game starts: the main menu writes nothing.
 - **Change:**
   - `RaceCore/RaceSaveListing.cs`: pure, directory facts in (folder name, write time, the mark's
     text, parsed `local.cfg`, parsed local `race.cfg`, folder reachable), rows out.

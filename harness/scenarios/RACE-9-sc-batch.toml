@@ -4,8 +4,7 @@ tier = "operator"
 # =====================================================================================
 # THE SPACE CENTER'S RACE CATEGORIES, RUN IN A REAL RACE SAVE AT SLOT 1
 # (multiplayer T-29, docs/dev/plans/multiplayer/test-and-harness.md). LIVE-PROVEN
-# 2026-12-23 at c8b362f65 with its first fourteen cells (13 passed, 1 skipped). The twenty below have
-# not flown together yet.
+# 2026-12-23 at 422c41a58b with all twenty cells below (`2026-12-23_1006`, 51 s, 19 passed, 1 skipped).
 #
 # WHAT IT IS. The host of every in-game race category whose scene is the Space Center. Most of
 # their cells need a race save and skip in any other, so the lane makes one: Ana creates a test
@@ -29,14 +28,12 @@ tier = "operator"
 #   RaceLooks     2 cells. The crew wears each of the four looks, and Bob's before that; stock's suit
 #                 window offers no other suit under a race mark and every suit without one.
 #
-# PREDICTED: 9 / 4 / 2 / 2 / 2 passed and 1 skipped (`SharedFilesAreDerivedInSteps`), multi:5 total 20
-# passed 19. Until all twenty have flown the split is interim
-# (`MultiCategoryBatchWiringGroupTests.INTERIM_PIN_IDS`) and the cells' own lines stand in for it:
-# each of the 19 is required below, so any other skipped cell is red already.
+# MEASURED, and pinned whole: 9 / 4 / 2 / 2 / 2 passed and 1 skipped (`SharedFilesAreDerivedInSteps`),
+# multi:5 total 20 passed 19. The cells' own lines are required as well, so a red one is named.
 #
 # A CATEGORY OR CELL ADDED LATER, in the pull request that brings it: its name in the RunTests list
 # and in the `runtests start` line, its own BATCH_COMPLETE line, the aggregate's count and total,
-# `multi=`, its row in MultiCategoryBatchWiringGroupTests.GROUP (once this lane has flown, also in
+# `multi=`, its row in MultiCategoryBatchWiringGroupTests.GROUP (and, until it has flown, in
 # INTERIM_PIN_IDS with INTERIM_CONSTITUENTS), and the cell's own line when it writes one.
 #
 # WHAT IT DOES NOT SHOW. `[TestBatch] kept Parsek/Race/` never prints here: a Space Center batch
@@ -57,7 +54,7 @@ tier = "operator"
 #   - `absentBodies=` above 0: the install has a planet pack; wrong profile.
 #
 # TIME. One load and two trips through the main menu to a new save (RACE-1 has five and three
-# loads): about 80 to 95 s.
+# loads): 51 s flown.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-1's flight is this one's prefix, but it
 # ends in no race save it could run a batch in without more loads, and a red setup check there must
@@ -111,14 +108,14 @@ required = [
   # ---- where the cells run: the race Ana made, in Bob's save at slot 1, a test game ----
   "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=(p_[0-9a-f]{32}) save=fresh-career-b slot=1 [\\s\\S]*?Gate: race save raceId=\\1 playerId=\\2 slot=1 scene=SPACECENTER mark=True active=True reason=race[\\s\\S]*?racecommand status: mark=true active=true reason=race raceId=\\1 playerId=\\2 slot=1 session=true race=Mun or Bust testGame=true name=Bob look=1 lastSync=none folder=ok seats=2 [\\s\\S]*?MISSIONMARK label=race9-race ut=",
 
-  # ---- the batch, INTERIM until its first flight ----
+  # ---- the batch, as flown ----
   "runtests start category=RaceMode,RaceSites,RaceExchange,SpaceRace,RaceLooks isolated=false strict=false multi=5",
-  "BATCH_COMPLETE v1 total=9 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceMode scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceSites scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceExchange scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=SpaceRace scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=2 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceLooks scene=SPACECENTER",
-  "BATCH_COMPLETE v1 total=20 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=multi:5 scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=9 passed=9 failed=0 skipped=0 category=RaceMode scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=4 passed=4 failed=0 skipped=0 category=RaceSites scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=RaceExchange scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=SpaceRace scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=2 passed=2 failed=0 skipped=0 category=RaceLooks scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=20 passed=19 failed=0 skipped=1 category=multi:5 scene=SPACECENTER",
 
   # ---- RaceMode: each cell writes its line after its last check, so a skipped one has none ----
   "\\[Race\\] Join: raceId=(race_[0-9a-f]{32}) [\\s\\S]*?MarkSurvivesSaveLoad: live module instantiated and verbatim, raceId=\\1",

@@ -256,9 +256,9 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("link-newer", "It was made with a newer version of Parsek.")]
         [InlineData("unknown-site-table", "It was made with a newer version of Parsek.")]
-        [InlineData("kerbin-changed mod:Kopernicus", "A race needs the stock Kerbin, and a mod changes it in this game.")]
+        [InlineData("kerbin-changed mod:Kopernicus", "A mod changes Kerbin in this KSP. A multiplayer game needs KSP's own Kerbin.")]
         [InlineData("site-setup-failed move-home: no-space-center", "Its space centers could not be set up.")]
-        [InlineData("link-invalid:raceId", "Its race data cannot be read.")]
+        [InlineData("link-invalid:raceId", "Its multiplayer data cannot be read.")]
         [InlineData("content-table-unknown", "It was made with a newer version of Parsek.")]
         [InlineData("content-differs Mun is made of cheese.", "This KSP is not the one this game was made for: "
             + "Mun is made of cheese.")]
@@ -266,7 +266,7 @@ namespace Parsek.Tests
             + "Open it from the main menu to choose.")]
         public void TheMessage_SaysWhy(string reason, string why)
         {
-            Assert.Equal("This Space Race save was not loaded, and nothing in it was changed. " + why,
+            Assert.Equal("This multiplayer save was not loaded, and nothing in it was changed. " + why,
                 RaceLoadRefusal.MessageFor(reason));
         }
 

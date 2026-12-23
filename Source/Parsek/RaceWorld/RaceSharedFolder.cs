@@ -27,6 +27,31 @@ namespace Parsek
             return RacePathRules.CheckRoot(path) ? new RaceSharedFolder(path) : null;
         }
 
+        /// <summary>
+        /// Whether the folder stands, answered at once. Null for one on a network: Windows can hold that
+        /// question for many seconds when the other PC does not answer, and Parsek has no thread to ask it
+        /// on (design 15.9). The kind of a drive is known without asking the drive itself.
+        /// </summary>
+        internal static bool? IsThere(string path)
+        {
+            if (!RacePathRules.CheckRoot(path))
+                return false;
+            if (IsSeparator(path[0]) && path.Length > 1 && IsSeparator(path[1]))
+                return null;
+            if (!IsSeparator(path[0]))
+            {
+                DriveType kind = new DriveInfo(path.Substring(0, 1)).DriveType;
+                if (kind == DriveType.Network || kind == DriveType.Unknown)
+                    return null;
+            }
+            return Directory.Exists(path);
+        }
+
+        private static bool IsSeparator(char c)
+        {
+            return c == '/' || c == '\\';
+        }
+
         public bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason)
         {
             return RaceFolder.TryListNames(root, relativeDirectory, maxEntries, out names, out reason);

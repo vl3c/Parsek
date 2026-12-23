@@ -23,8 +23,8 @@ namespace Parsek
     /// </summary>
     internal static class RaceDifficultyHold
     {
-        internal const string RestoredMessage = "Progression settings stay as this race was created";
-        internal const string ControlTooltip = "Locked for this race: it stays as the race was created.";
+        internal const string RestoredMessage = "Progression settings stay as this game was created";
+        internal const string ControlTooltip = "Locked for this game: it stays as the game was created.";
 
         /// <summary>Of <c>GameParameters.DifficultyParams</c>.</summary>
         internal static readonly string[] DifficultyKeys = { "BypassEntryPurchaseAfterResearch", "ResourceAbundance" };

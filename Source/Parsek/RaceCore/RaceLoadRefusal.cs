@@ -13,7 +13,7 @@ namespace Parsek
 
         internal static string MessageFor(string reason)
         {
-            return "This Space Race save was not loaded, and nothing in it was changed. " + Why(reason);
+            return "This multiplayer save was not loaded, and nothing in it was changed. " + Why(reason);
         }
 
         private static string Why(string reason)
@@ -22,14 +22,14 @@ namespace Parsek
                 || reason == RaceSetupReasons.ContentTableUnknown)
                 return "It was made with a newer version of Parsek.";
             if (reason.StartsWith(RaceSitesPlan.ReasonKerbinChanged, StringComparison.Ordinal))
-                return "A race needs the stock Kerbin, and a mod changes it in this game.";
+                return RaceSetupText.ForReason(RaceSetupReasons.KerbinChanged);
             if (reason.StartsWith(RaceSitesPlan.ReasonSetupFailed, StringComparison.Ordinal))
                 return "Its space centers could not be set up.";
             if (reason.StartsWith(RaceSetupReasons.ContentDiffers, StringComparison.Ordinal))
                 return RaceSetupText.ForReason(reason);
             if (reason == RaceSetupReasons.ContentNotConfirmed)
                 return RaceSetupText.ForReason(reason) + " Open it from the main menu to choose.";
-            return "Its race data cannot be read.";
+            return RaceSaveListing.NoteUnreadable;
         }
     }
 }

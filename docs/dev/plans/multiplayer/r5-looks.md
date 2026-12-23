@@ -646,7 +646,7 @@ light color stay the player's (owner, 2026-11-15).
   while Parsek is off in the save). The Astronaut Complex and the VAB and SPH crew dialog open and
   fill that one window, so the four cover every place.
   - `SetupSuitTypeButtons`, after stock: every suit, color and arrow button is greyed. These buttons
-    carry no tooltip, so the reason "Set by your race look" goes on the window's own
+    carry no tooltip, so the reason "Your suit in this game" goes on the window's own
     suit label (`UpdateDisplayName`), which stock rewrites after each helmet or light click.
   - `OnComboSelected`, before stock: any suit but the one he wears is refused. The worn one has to pass,
     because the helmet and the light button of its panel send it too.

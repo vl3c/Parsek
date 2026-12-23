@@ -102,8 +102,8 @@ namespace Parsek.Tests.Race
             Assert.Equal("day 19", Text(view, "Mun/Flyby", Ana));
             Assert.Equal("", Text(view, "Mun/Flyby", Carol));
             Assert.Equal("", Hover(view, "Mun/Flyby", Carol));
-            Assert.Equal("Ana, day 20, 1:00:00. First: 2.00 points. A race day is 6 hours.", Hover(view, "Mun/Orbit", Ana));
-            Assert.Equal("Bogdan, day 20, 1:01:00. A race day is 6 hours.", Hover(view, "Mun/Orbit", Bogdan));
+            Assert.Equal("Ana, day 20, 1:00:00. First: 2.00 points. A game day is 6 hours.", Hover(view, "Mun/Orbit", Ana));
+            Assert.Equal("Bogdan, day 20, 1:01:00. A game day is 6 hours.", Hover(view, "Mun/Orbit", Bogdan));
         }
 
         [Fact]
@@ -111,7 +111,7 @@ namespace Parsek.Tests.Race
         {
             SpaceRaceView view = View(new BoardFixture().Reached(Ana, "ReachedSpace", 500).Reached(Bogdan, "ReachedSpace", 500.5)
                 .Reached(Carol, "ReachedSpace", 500.9));
-            Assert.Equal("Bogdan, day 1, 0:08:20. First in the same second as Ana and Carol: 0.33 points each. A race day is 6 hours.",
+            Assert.Equal("Bogdan, day 1, 0:08:20. First in the same second as Ana and Carol: 0.33 points each. A game day is 6 hours.",
                 Hover(view, "ReachedSpace", Bogdan));
             Assert.All(new[] { Ana, Bogdan, Carol }, p => Assert.True(CellOf(view, "ReachedSpace", p).Date.Holds));
         }
@@ -173,7 +173,7 @@ namespace Parsek.Tests.Race
             RivalFlightSight seen = WatchCellDecision.Decide(date, view.Players[date.Player], inFlight, Day(day));
             Assert.Equal((RivalFlightSight)sight, seen);
             Assert.Equal(sentence, SpaceRaceText.SightSentence(seen, date.FlightDay));
-            Assert.EndsWith("points. " + sentence + " A race day is 6 hours.", SpaceRaceText.DateHover(view, date, seen));
+            Assert.EndsWith("points. " + sentence + " A game day is 6 hours.", SpaceRaceText.DateHover(view, date, seen));
         }
 
         [Fact]

@@ -17,8 +17,8 @@ namespace Parsek
         internal const string ReasonExpansionMissing = "expansion-missing";
         internal const string ReasonUnknownSite = "unknown-site";
 
-        internal const string RefusedMessage = "Not launched: this race does not use that launch site";
-        internal const string OptionTooltip = "Locked for this race: it was created without the other launch sites.";
+        internal const string RefusedMessage = "Not launched: this game does not use that launch site";
+        internal const string OptionTooltip = "Locked for this game: it was created without the other launch sites.";
 
         /// <summary>
         /// The sites of Making History's own bundle, as they are named in <c>PSystemSetup.LaunchSites</c>

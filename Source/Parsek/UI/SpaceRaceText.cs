@@ -149,7 +149,7 @@ namespace Parsek
                 text.Append(" Not checked here: a newer Parsek wrote it.");
             if ((marks & ClaimStatus.CannotWatchHere) != 0)
                 text.Append(" Cannot be watched here: your game does not have this body.");
-            string dayLength = date.When.IsKnown ? "A race day is " + DayLength(view.Calendar) + "." : null;
+            string dayLength = date.When.IsKnown ? "A game day is " + DayLength(view.Calendar) + "." : null;
             string allowedTool = tool != null && (marks & ClaimStatus.ToolMarked) == 0 ? "Flown with " + tool + "." : null;
             foreach (string extra in new[] { allowedTool, SightSentence(sight, date.FlightDay), others, dayLength })
             {

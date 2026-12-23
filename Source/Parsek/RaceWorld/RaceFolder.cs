@@ -89,6 +89,20 @@ namespace Parsek
                 FileIOUtils.SweepStaleSafeWriteTemp(path, "Race");
         }
 
+        /// <summary>
+        /// The name to read <paramref name="relativePath"/> under when nothing may be written: its own, or
+        /// while a cut-off <see cref="Replace"/> has left none there, that of the old file which
+        /// <see cref="RepairReplace"/> would put back.
+        /// </summary>
+        internal string StandingName(string relativePath)
+        {
+            string path;
+            if (!TryResolve(root, relativePath, out path, out _) || File.Exists(path))
+                return relativePath;
+            string old = FileIOUtils.FindSingleSwapBackup(path);
+            return old == null ? relativePath : relativePath + Path.GetFileName(old).Substring(Path.GetFileName(path).Length);
+        }
+
         public bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason)
         {
             return TryListNames(root, relativeDirectory, maxEntries, out names, out reason);
