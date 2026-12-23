@@ -99,37 +99,102 @@ namespace Parsek
         }
 
         /// <summary>
-        /// At least what the reader charges for loading the flight (<c>RivalWorkBudget</c>): a pass or
-        /// more over everything, and the two steps that multiply. An own flight that is dearer than a
-        /// reader pays for would be taken by nobody.
+        /// At least what the reader charges for loading the flight (<c>RivalWorkBudget</c>). An own flight
+        /// that is dearer than a reader pays for would be taken by nobody.
         /// </summary>
-        /// <param name="flatStored">The file holds the flat points itself. The reader holds each against
-        /// every relative section, and against each sample of one that shares its time.</param>
-        /// <param name="parentAnchored">The reader asks at every edge of a section whether the piece is
-        /// drawn there, which walks all of them.</param>
+        /// <param name="flatStored">The file holds the flat points itself. The reader looks for each in
+        /// every relative section whose time holds it.</param>
+        /// <param name="parentAnchored">The reader asks between every two edges of a section or a segment
+        /// whether the piece is drawn there, which walks all of them.</param>
         internal static long LoadWork(RecordingTrajectoryPayload flight, bool flatStored, bool parentAnchored)
         {
-            const int Passes = 6;
+            // A sample is checked once and can end one line of a hole; a span is checked and cut out.
+            const int UnitsPerSample = 12, UnitsPerSpan = 6;
+            // Holding a flat point against a section's time.
+            const int SpanTestsPerUnit = 16;
+            // One question walks the sections twice, the segments four times and the flat points twice.
+            const int SectionWalks = 2, SegmentWalks = 4, PointWalks = 2;
             long points = Count(flight.Points), samples = points;
             long segments = Count(flight.OrbitSegments), sections = Count(flight.TrackSections), checkpoints = 0;
-            long shared = 0, edges = 4 + 2 * segments + 2 * sections;
+            double[] times = flatStored ? Times(flight.Points) : new double[0];
+            Array.Sort(times);
+            var edges = new HashSet<double>();
+            AddEnds(edges, flight.Points);
+            foreach (OrbitSegment segment in flight.OrbitSegments)
+            {
+                edges.Add(segment.startUT);
+                edges.Add(segment.endUT);
+            }
             bool noSamples = false;
+            long placing = 0;
             foreach (TrackSection s in flight.TrackSections)
             {
                 samples += Count(s.frames) + Count(s.bodyFixedFrames);
                 checkpoints += Count(s.checkpoints);
-                edges += (Count(s.frames) > 0 ? 2 : 0) + (Count(s.bodyFixedFrames) > 0 ? 2 : 0);
+                edges.Add(s.startUT);
+                edges.Add(s.endUT);
+                AddEnds(edges, s.frames);
+                AddEnds(edges, s.bodyFixedFrames);
                 if (s.referenceFrame != ReferenceFrame.Relative)
                     continue;
-                shared += SamplesSharingATime(s.frames);
+                placing += points / SpanTestsPerUnit + 1 + PointsInside(times, s)
+                    * (SearchSteps(s.frames) + SearchSteps(s.bodyFixedFrames) + SamplesSharingATime(s.frames));
                 noSamples = noSamples || Count(s.frames) == 0;
             }
-            long work = Passes * (samples + segments + sections + checkpoints);
+            long work = UnitsPerSample * samples + UnitsPerSpan * (segments + sections + checkpoints);
             if (flatStored)
-                work += points * shared;
+                work += placing;
+            // The header's own start and end are two more edges.
             if (parentAnchored)
-                work += edges * (segments + sections + (noSamples ? points : 0));
+                work += (edges.Count + 2) * (SegmentWalks * segments + SectionWalks * sections + (noSamples ? PointWalks * points : 0));
             return work;
+        }
+
+        private static double[] Times(List<TrajectoryPoint> points)
+        {
+            var times = new double[Count(points)];
+            for (int i = 0; i < times.Length; i++)
+                times[i] = points[i].ut;
+            return times;
+        }
+
+        private static void AddEnds(HashSet<double> edges, List<TrajectoryPoint> points)
+        {
+            if (Count(points) == 0)
+                return;
+            edges.Add(points[0].ut);
+            edges.Add(points[points.Count - 1].ut);
+        }
+
+        // A section that ends before it starts counts as still open there.
+        private static long PointsInside(double[] times, TrackSection section)
+        {
+            int from = FirstAt(times, section.startUT - 2.0 * FlatPointFrameDispatch.UtToleranceSeconds);
+            int to = section.endUT >= section.startUT
+                ? FirstAt(times, section.endUT + 2.0 * FlatPointFrameDispatch.UtToleranceSeconds) : times.Length;
+            return to - from;
+        }
+
+        private static int FirstAt(double[] times, double ut)
+        {
+            int low = 0, high = times.Length;
+            while (low < high)
+            {
+                int middle = (low + high) / 2;
+                if (times[middle] < ut)
+                    low = middle + 1;
+                else
+                    high = middle;
+            }
+            return low;
+        }
+
+        private static int SearchSteps(List<TrajectoryPoint> points)
+        {
+            int steps = 1;
+            for (int count = Count(points); count > 0; count >>= 1)
+                steps++;
+            return steps;
         }
 
         private static int SamplesSharingATime(List<TrajectoryPoint> frames)

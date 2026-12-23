@@ -86,7 +86,7 @@ namespace Parsek.Tests
         /// <summary>The end of the commit's pass: rows organized, none left pending.</summary>
         internal const string OrganizedToken = "Organized: rows=[1-9][0-9]* \\(judged=[1-9][0-9]* eva-or-debris=[0-9]+\\) still-pending=0";
         /// <summary>A version-4 cut placed by the split scan.</summary>
-        internal const string CutPlacedToken = "Maneuver cut placed: rec=\\w+ ut=[0-9.]+ rule=\\S+ placed=";
+        internal const string CutPlacedToken = "Maneuver cut placed: rec=[\\w-]+ ut=[0-9.]+ rule=\\S+ placed=";
         /// <summary>The descent row of a Mun landing (design 3.4, Orbit > Descent).</summary>
         internal const string DescentRowToken = "Split roles: '\\w+'=\\w+ '\\w+'=descent \\(cut";
 

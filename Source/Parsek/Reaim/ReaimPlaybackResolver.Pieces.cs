@@ -16,8 +16,8 @@ namespace Parsek.Reaim
         /// The playback trajectory of one later piece this frame: a
         /// <see cref="ReaimedPieceTrajectory"/> turned by the transfer member's window psi, or
         /// <paramref name="piece"/> itself (faithful). <paramref name="transfer"/> and
-        /// <paramref name="transferSegments"/> are the unit's transfer member key and segments; the
-        /// clock arguments are the unit's, so the window is the one the transfer resolves.
+        /// <paramref name="transferSegments"/> are the unit's transfer member key and segments;
+        /// <paramref name="window"/> is the drawn copy's, the one the transfer resolves.
         /// </summary>
         internal IPlaybackTrajectory ResolvePieceForFrame(
             in ReaimMemberKey transfer,
@@ -25,23 +25,21 @@ namespace Parsek.Reaim
             IPlaybackTrajectory piece,
             ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule,
-            double unitPhaseAnchorUT, double unitSpanStartUT, double unitSpanEndUT, double unitCadenceSeconds,
-            double currentUT,
+            long window,
             out long windowIndex)
         {
             windowIndex = -1;
             if (piece == null)
                 return null;
             if (!TryResolvePieceEntry(transfer, transferSegments, piece, plan, schedule,
-                    unitPhaseAnchorUT, unitSpanStartUT, unitSpanEndUT, unitCadenceSeconds, currentUT,
-                    out CacheEntry entry, out windowIndex))
+                    window, out CacheEntry entry, out windowIndex))
                 return piece;
             return new ReaimedPieceTrajectory(piece, entry.PieceSurface, entry.OrbitArrivalTurnDeg, plan.TargetBody);
         }
 
         /// <summary>
         /// The turned orbit segments of the later piece <paramref name="pieceRecordingId"/> for the
-        /// window the live clock is in, for the map / Tracking Station orbit path (the piece's
+        /// drawn copy's <paramref name="window"/>, for the map / Tracking Station orbit path (the piece's
         /// recording comes from the unit's set, so the entry is the one the flight builds); false
         /// (keep the recorded segments) wherever <see cref="ResolvePieceForFrame"/> hands the
         /// recorded piece back.
@@ -52,8 +50,7 @@ namespace Parsek.Reaim
             string pieceRecordingId,
             ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule,
-            double unitPhaseAnchorUT, double unitSpanStartUT, double unitSpanEndUT, double unitCadenceSeconds,
-            double currentUT,
+            long window,
             out List<OrbitSegment> segments, out long windowIndex)
         {
             segments = null;
@@ -63,8 +60,7 @@ namespace Parsek.Reaim
                 || piece == null)
                 return false;
             if (!TryResolvePieceEntry(transfer, transferSegments, piece, plan, schedule,
-                    unitPhaseAnchorUT, unitSpanStartUT, unitSpanEndUT, unitCadenceSeconds, currentUT,
-                    out CacheEntry entry, out windowIndex))
+                    window, out CacheEntry entry, out windowIndex))
                 return false;
             segments = entry.PieceSurface.Segments;
             return segments != null;
@@ -76,8 +72,7 @@ namespace Parsek.Reaim
             IPlaybackTrajectory piece,
             ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule,
-            double unitPhaseAnchorUT, double unitSpanStartUT, double unitSpanEndUT, double unitCadenceSeconds,
-            double currentUT,
+            long window,
             out CacheEntry entry, out long windowIndex)
         {
             entry = default(CacheEntry);
@@ -86,8 +81,7 @@ namespace Parsek.Reaim
             if (piece == null || set == null || !set.TryGetSubstitutedPiece(piece.RecordingId, out ulong pieceDigest))
                 return false;
             if (!TryResolveWindowEntry(transfer, transferSegments, plan, schedule,
-                    unitPhaseAnchorUT, unitSpanStartUT, unitSpanEndUT, unitCadenceSeconds, currentUT,
-                    out CacheEntry transferEntry, out windowIndex)
+                    window, out CacheEntry transferEntry, out windowIndex)
                 || transferEntry.Segments == null)
                 return false;
             double psi = transferEntry.OrbitArrivalTurnDeg;
@@ -120,8 +114,26 @@ namespace Parsek.Reaim
                 return false;
             }
 
+            if (!OrbitArrivalTurn.PieceTurnHasRotationPeriod(set.Use, set.TargetRotationPeriodSeconds))
+            {
+                // Fail closed: a landing piece with no known target day is played faithful, never
+                // turned with a zero wait (which would move its touchdown by psi).
+                failedBuilds.Add(key);
+                string skip =
+                    $"later piece not turned: piece={pieceId} use={OrbitArrivalTurn.PieceUseToken(set.Use)} " +
+                    $"window={window.ToString(CultureInfo.InvariantCulture)} reason=rotation-period-unknown " +
+                    $"period={set.TargetRotationPeriodSeconds.ToString("R", CultureInfo.InvariantCulture)}";
+                if (ParsekLog.SuppressLogging)
+                    HoldBackLogLines(new List<ParsekLog.CapturedLine>
+                    {
+                        new ParsekLog.CapturedLine("INFO", "Reaim", skip)
+                    });
+                else
+                    ParsekLog.Info("Reaim", skip);
+                entry = default(CacheEntry);
+                return false;
+            }
             double holdDeltaSeconds = set.Use == LaterPieceUse.Landing
-                && !(double.IsNaN(set.TargetRotationPeriodSeconds) || set.TargetRotationPeriodSeconds <= 0.0)
                 ? psi / 360.0 * set.TargetRotationPeriodSeconds
                 : 0.0;
             double bodyFixedTurn;

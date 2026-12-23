@@ -25,10 +25,12 @@ namespace Parsek.Tests
             ParsekLog.VerboseOverrideForTesting = true;
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             FacilityDisplayNames.FacilityNameLookupForTesting = null;
+            RecordingStore.ResetForTesting();
         }
 
         public void Dispose()
         {
+            RecordingStore.ResetForTesting();
             FacilityDisplayNames.FacilityNameLookupForTesting = null;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
@@ -874,6 +876,8 @@ namespace Parsek.Tests
         [Fact]
         public void ScrollToRecording_LeavesACareerViewForOverview()
         {
+            RecordingStore.AddRecordingWithTreeForTesting(
+                new Recording { RecordingId = "rec-1", VesselName = "V" });
             var window = new TimelineWindowUI(null);
             window.TierFilterModeIndexForTesting = (int)TimelineWindowUI.TimelineTierFilterMode.Milestones;
             window.ScrollToRecording("rec-1");
@@ -881,7 +885,7 @@ namespace Parsek.Tests
             Assert.Equal((int)TimelineWindowUI.TimelineTierFilterMode.Overview,
                 window.TierFilterModeIndexForTesting);
             Assert.Contains(logLines, l => l.Contains("[Timeline]")
-                && l.Contains("recordingId=rec-1") && l.Contains("leftCareerView=True"));
+                && l.Contains("recordingId=rec-1") && l.Contains("filtersOpened=view:Milestones->Overview"));
         }
 
         [Fact]

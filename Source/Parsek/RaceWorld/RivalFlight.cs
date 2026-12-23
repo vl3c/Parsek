@@ -85,6 +85,8 @@ namespace Parsek
         /// <summary>Stretches the loader could not place: a relative stretch with no body-fixed copy, and
         /// where a decoupled piece's own samples do not cover the time.</summary>
         public List<RivalUtWindow> NotDrawnWindows;
+        /// <summary>See <see cref="RivalFlight.MissingParts"/>. Null for none.</summary>
+        public List<string> MissingParts;
     }
 
     /// <summary>
@@ -125,8 +127,10 @@ namespace Parsek
         private List<TrackSection> trackSections = new List<TrackSection>();
         private List<PartEvent> partEvents = new List<PartEvent>();
         private readonly List<FlagEvent> flagEvents = new List<FlagEvent>();
+        // In order of time, no two of them overlapping.
         private List<RivalUtWindow> notDrawnWindows = new List<RivalUtWindow>();
         private ConfigNode ghostVisualSnapshot;
+        private IReadOnlyList<string> missingParts = new string[0];
 
         internal RivalFlight(RivalFlightHeader header)
         {
@@ -145,6 +149,10 @@ namespace Parsek
         internal RivalFlightHeader Header => header;
 
         internal bool HasPayload => attached;
+
+        /// <summary>The names, each once, of the parts of this craft that this install lacks and the ghost
+        /// is drawn without. Empty, never null.</summary>
+        internal IReadOnlyList<string> MissingParts => missingParts;
 
         /// <summary>False when the header says this install cannot play the flight, and from the
         /// moment its payload failed to load.</summary>
@@ -210,11 +218,14 @@ namespace Parsek
                 newNotDrawn = open;
             }
             newNotDrawn.AddRange(coast.NotDrawn);
+            // Asked in every frame. Two windows that only touch stay two: the sample between them is drawn.
+            newNotDrawn = RivalSpanCover.SortAndMerge(newNotDrawn, joinTouching: false);
 
             points = newPoints;
             trackSections = newSections;
             partEvents = payload.PartEvents ?? partEvents;
             ghostVisualSnapshot = payload.GhostVisualSnapshot;
+            missingParts = payload.MissingParts ?? missingParts;
             orbitSegments = UnrecordedCoastBridge.MergeForPlayback(recorded, coast.Bridges);
             notDrawnWindows = newNotDrawn;
             attached = true;
@@ -242,10 +253,18 @@ namespace Parsek
         /// </summary>
         internal bool IsNotDrawnAt(double ut)
         {
-            for (int i = 0; i < notDrawnWindows.Count; i++)
-                if (ut > notDrawnWindows[i].StartUT && ut < notDrawnWindows[i].EndUT)
-                    return true;
-            return false;
+            // The last window that starts before the time: they are in order and none reaches into the next.
+            int low = 0;
+            int high = notDrawnWindows.Count;
+            while (low < high)
+            {
+                int middle = (low + high) / 2;
+                if (notDrawnWindows[middle].StartUT < ut)
+                    low = middle + 1;
+                else
+                    high = middle;
+            }
+            return low > 0 && ut < notDrawnWindows[low - 1].EndUT;
         }
 
         private static bool HasRelativeSection(List<TrackSection> sections)

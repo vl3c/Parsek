@@ -37,7 +37,7 @@ namespace Parsek.Logistics
         /// <summary>Not folded: a port dock and a claw grab (fallback, clause 2).</summary>
         internal const string ReasonKind = "kind";
 
-        /// <summary>Not folded: the transport is not the same craft, e.g. a re-dock flown from the other half (fallback, clause 4).</summary>
+        /// <summary>Not folded: the transport is not the same craft (fallback, clause 4).</summary>
         internal const string ReasonTransport = "transport";
 
         /// <summary>Not folded: the vessel docked to is somewhere else at the second dock (fallback, clause 6).</summary>
@@ -199,6 +199,162 @@ namespace Parsek.Logistics
             if (w.TransferTargetVesselPid != 0u)
                 return w.TransferTargetVesselPid;
             return w.EndpointAtDock.HasValue ? w.EndpointAtDock.Value.VesselPersistentId : 0u;
+        }
+
+        /// <summary>
+        /// What tells the route's ship from the station when two docks of the pair were flown
+        /// from different halves: facts of the recording the flight starts on. Empty when it
+        /// says nothing.
+        /// </summary>
+        internal struct ShipEvidence
+        {
+            /// <summary>The ship's pid and parts, of a start that was not docked.</summary>
+            public uint Pid;
+            public List<uint> Parts;
+
+            /// <summary>The two root part flightIDs of a start docked at a depot.</summary>
+            public uint RootPartUId;
+            public uint DepotRootPartUId;
+        }
+
+        /// <summary>
+        /// True when the two docks joined the same two vessels but were flown from different
+        /// halves: each one's transport parts are the other's endpoint parts and neither
+        /// side repeats (owner ruling 2026-12-20 "Same station stop"). Pure.
+        /// </summary>
+        internal static bool IsCrossed(RouteConnectionWindow a, RouteConnectionWindow b)
+        {
+            return a != null && b != null
+                && PartSetsIntersect(a.TransportPartPersistentIds, b.EndpointPartPersistentIds)
+                && PartSetsIntersect(a.EndpointPartPersistentIds, b.TransportPartPersistentIds)
+                && !PartSetsIntersect(a.TransportPartPersistentIds, b.TransportPartPersistentIds)
+                && !PartSetsIntersect(a.EndpointPartPersistentIds, b.EndpointPartPersistentIds);
+        }
+
+        /// <summary>
+        /// Finds the docks flown from the station's half: per window of
+        /// <paramref name="ordered"/> the index of the crossed window that names the station
+        /// as its endpoint, or -1. Null when no two windows are crossed, which is every flight
+        /// with no such dock. Which side of a crossed pair is the ship is read, in order, from
+        /// the other windows (the ship is in all of them, the station only in its own), from
+        /// <paramref name="ship"/>, from which side flew more of the docks, and last the
+        /// earlier dock counts as flown by the ship. Pure.
+        /// </summary>
+        internal static int[] FindFlipped(IList<RouteConnectionWindow> ordered, ShipEvidence ship)
+        {
+            if (ordered == null || ordered.Count < 2)
+                return null;
+            int[] partner = null;
+            bool[] normal = null;
+            for (int j = 1; j < ordered.Count; j++)
+            {
+                for (int i = 0; i < j; i++)
+                {
+                    if (!IsCrossed(ordered[i], ordered[j]))
+                        continue;
+                    if (partner == null)
+                    {
+                        partner = new int[ordered.Count];
+                        for (int k = 0; k < partner.Length; k++)
+                            partner[k] = -1;
+                        normal = new bool[ordered.Count];
+                    }
+                    if ((partner[i] >= 0 || normal[i]) && (partner[j] >= 0 || normal[j]))
+                        continue;
+                    bool laterFlipped = normal[i] || partner[j] >= 0
+                        || (partner[i] < 0 && !normal[j] && EarlierFlewFromShip(ordered, i, j, ship));
+                    int flipped = laterFlipped ? j : i;
+                    int other = laterFlipped ? i : j;
+                    if (partner[flipped] < 0)
+                        partner[flipped] = other;
+                    normal[other] = true;
+                }
+            }
+            return partner;
+        }
+
+        private static bool EarlierFlewFromShip(
+            IList<RouteConnectionWindow> ordered, int i, int j, ShipEvidence ship)
+        {
+            RouteConnectionWindow a = ordered[i];
+            RouteConnectionWindow b = ordered[j];
+            List<uint> sideA = a.TransportPartPersistentIds;
+            List<uint> sideB = b.TransportPartPersistentIds;
+            int elsewhere = 0;
+            int flown = 0;
+            for (int k = 0; k < ordered.Count; k++)
+            {
+                RouteConnectionWindow w = ordered[k];
+                if (k == i || k == j || w == null)
+                    continue;
+                int fromA = PartSetsIntersect(w.TransportPartPersistentIds, sideA) ? 1 : 0;
+                int fromB = PartSetsIntersect(w.TransportPartPersistentIds, sideB) ? 1 : 0;
+                bool holdsA = fromA == 1 || PartSetsIntersect(w.EndpointPartPersistentIds, sideA);
+                bool holdsB = fromB == 1 || PartSetsIntersect(w.EndpointPartPersistentIds, sideB);
+                flown += fromA - fromB;
+                elsewhere += (holdsA && !holdsB ? 1 : 0) - (holdsB && !holdsA ? 1 : 0);
+            }
+            if (elsewhere != 0)
+                return elsewhere > 0;
+
+            uint rootA = RootPartUIdOf(a);
+            uint rootB = RootPartUIdOf(b);
+            if (IsKnownAs(rootB, ship.RootPartUId) || IsKnownAs(rootA, ship.DepotRootPartUId))
+                return true;
+            if (IsKnownAs(rootA, ship.RootPartUId) || IsKnownAs(rootB, ship.DepotRootPartUId))
+                return false;
+            bool shipIsA = PartSetsIntersect(ship.Parts, sideA);
+            if (shipIsA != PartSetsIntersect(ship.Parts, sideB))
+                return shipIsA;
+            if (IsKnownAs(TargetPidOf(b), ship.Pid))
+                return true;
+            if (IsKnownAs(TargetPidOf(a), ship.Pid))
+                return false;
+            return flown >= 0;
+        }
+
+        private static bool IsKnownAs(uint id, uint known) => known != 0u && id == known;
+
+        /// <summary>
+        /// <paramref name="flipped"/> as the ship would have recorded it: a copy with the two
+        /// sides swapped, so what the station gave reads as the ship's load and the reverse.
+        /// The station's identity comes from <paramref name="station"/>, the crossed window
+        /// that names it; where it stood is this dock's own place. The recorded window is not
+        /// touched. Pure.
+        /// </summary>
+        internal static RouteConnectionWindow SwapSides(
+            RouteConnectionWindow flipped, RouteConnectionWindow station)
+        {
+            RouteConnectionWindow w = flipped.DeepClone();
+            Swap(ref w.TransportPartPersistentIds, ref w.EndpointPartPersistentIds);
+            Swap(ref w.DockTransportResources, ref w.DockEndpointResources);
+            Swap(ref w.UndockTransportResources, ref w.UndockEndpointResources);
+            Swap(ref w.DockTransportInventory, ref w.DockEndpointInventory);
+            Swap(ref w.UndockTransportInventory, ref w.UndockEndpointInventory);
+            w.TransferTargetVesselPid = station.TransferTargetVesselPid;
+            w.EndpointRootPartUId = station.EndpointRootPartUId;
+            if (station.EndpointAtDock.HasValue)
+            {
+                RouteEndpoint endpoint = station.EndpointAtDock.Value;
+                if (flipped.EndpointAtDock.HasValue)
+                {
+                    RouteEndpoint here = flipped.EndpointAtDock.Value;
+                    endpoint.BodyName = here.BodyName;
+                    endpoint.Latitude = here.Latitude;
+                    endpoint.Longitude = here.Longitude;
+                    endpoint.Altitude = here.Altitude;
+                    endpoint.IsSurface = here.IsSurface;
+                }
+                w.EndpointAtDock = endpoint;
+            }
+            return w;
+        }
+
+        private static void Swap<T>(ref T a, ref T b)
+        {
+            T t = a;
+            a = b;
+            b = t;
         }
 
         internal static bool PartSetsIntersect(List<uint> a, List<uint> b)

@@ -13,6 +13,20 @@ namespace Parsek
         private const string Tag = "UnfinishedFlights";
         internal const string RecordingActionReasonPrefix = "recordingAction:";
 
+        /// <summary>What the player reads in place of a <c>recordingAction:</c> token.</summary>
+        internal const string EarnedAfterSeparationText =
+            "This flight earned something after the separation, so it stays as flown.";
+
+        /// <summary>
+        /// A refusal reason as the player reads it. Display sites only: the log and the command
+        /// seam keep the token.
+        /// </summary>
+        internal static string PlayerReason(string reason)
+            => reason != null
+                && reason.StartsWith(RecordingActionReasonPrefix, StringComparison.Ordinal)
+                ? EarnedAfterSeparationText
+                : reason;
+
         /// <summary>
         /// Non-qualifying verdict for an EVA kerbal recording. Re-Fly is for
         /// vessel separations only, so an EVA kerbal never becomes an
@@ -745,7 +759,8 @@ namespace Parsek
             Recording rec,
             out RewindPoint rp,
             out int slotListIndex,
-            out string rejectReason)
+            out string rejectReason,
+            EffectiveState.RewindSlotClaims claims = null)
         {
             rp = null;
             slotListIndex = -1;
@@ -779,6 +794,7 @@ namespace Parsek
                 rec,
                 childBp,
                 supersedes,
+                claims,
                 ref matchedRp,
                 ref matchedRps,
                 out rp,
@@ -792,6 +808,7 @@ namespace Parsek
                     rec,
                     parentBp,
                     supersedes,
+                    claims,
                     ref matchedRp,
                     ref matchedRps,
                     out rp,
@@ -806,7 +823,8 @@ namespace Parsek
                     scenario.RewindPoints,
                     supersedes,
                     out rp,
-                    out slotListIndex))
+                    out slotListIndex,
+                    claims))
             {
                 return true;
             }
@@ -836,7 +854,8 @@ namespace Parsek
             IReadOnlyList<RewindPoint> rewindPoints,
             IReadOnlyList<RecordingSupersedeRelation> supersedes,
             out RewindPoint rp,
-            out int slotListIndex)
+            out int slotListIndex,
+            EffectiveState.RewindSlotClaims claims = null)
         {
             rp = null;
             slotListIndex = -1;
@@ -851,7 +870,7 @@ namespace Parsek
                 var candidate = rewindPoints[i];
                 if (candidate == null) continue;
                 int resolved = EffectiveState.ResolveRewindPointSlotIndexForRecording(
-                    candidate, rec, supersedes);
+                    candidate, rec, supersedes, claims);
                 if (resolved < 0)
                     continue;
 
@@ -871,6 +890,7 @@ namespace Parsek
             Recording rec,
             string branchPointId,
             IReadOnlyList<RecordingSupersedeRelation> supersedes,
+            EffectiveState.RewindSlotClaims claims,
             ref bool matchedRp,
             ref List<string> matchedRps,
             out RewindPoint rp,
@@ -897,7 +917,7 @@ namespace Parsek
                     matchedRps = new List<string>();
                 matchedRps.Add($"{candidate.RewindPointId ?? "<no-rp>"}@{candidate.BranchPointId ?? "<no-bp>"}");
                 int resolved = EffectiveState.ResolveRewindPointSlotIndexForRecording(
-                    candidate, rec, supersedes);
+                    candidate, rec, supersedes, claims);
                 if (resolved < 0)
                     continue;
 
@@ -1024,6 +1044,7 @@ namespace Parsek
                 rec,
                 branchPointId,
                 supersedes,
+                null,
                 ref matchedRp,
                 ref matchedRps,
                 out rp,

@@ -557,6 +557,24 @@ namespace Parsek.Tests
         /// both read back to the same lists, and to what the original file read as.</summary>
         private LosslessTally RunLosslessOverFiles(IEnumerable<string> files)
         {
+            string scratch = MemoryDiskScratch() ?? tempDir;
+            try { return RunLosslessOverFiles(files, scratch); }
+            finally { if (scratch != tempDir) Directory.Delete(scratch, true); }
+        }
+
+        /// <summary>A scratch folder on Linux's memory disk, or null. Production flushes every write
+        /// to the device, which is 960 waits for the disk here: 12 to 19 s on a PC whose disk
+        /// is busy, 3 s without them. Each file is deleted before the next is written.</summary>
+        private static string MemoryDiskScratch()
+        {
+            if (!Directory.Exists("/dev/shm")) return null;
+            string dir = "/dev/shm/parsek-trajectory-v2-tests-" + Guid.NewGuid().ToString("N");
+            try { return Directory.CreateDirectory(dir).FullName; }
+            catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException) { return null; }
+        }
+
+        private static LosslessTally RunLosslessOverFiles(IEnumerable<string> files, string scratch)
+        {
             var tally = new LosslessTally();
             foreach (string file in files)
             {
@@ -570,8 +588,8 @@ namespace Parsek.Tests
                 var original = new Recording();
                 TrajectorySidecarBinary.Read(file, original, probe);
                 string name = Path.GetFileNameWithoutExtension(file) + "-" + tally.Files;
-                string v1 = Path.Combine(tempDir, name + "-v1.prec");
-                string v2 = Path.Combine(tempDir, name + "-v2.prec");
+                string v1 = Path.Combine(scratch, name + "-v1.prec");
+                string v2 = Path.Combine(scratch, name + "-v2.prec");
                 original.RecordingFormatVersion = 1;
                 TrajectorySidecarBinary.Write(v1, original, 1);
                 original.RecordingFormatVersion = TrajectorySidecarV2.FormatVersion;

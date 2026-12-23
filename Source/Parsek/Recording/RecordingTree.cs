@@ -117,6 +117,7 @@ namespace Parsek
                 Id = source.Id,
                 UT = source.UT,
                 Type = source.Type,
+                UnknownTypeNumber = source.UnknownTypeNumber,
                 ParentRecordingIds = source.ParentRecordingIds != null
                     ? new List<string>(source.ParentRecordingIds)
                     : new List<string>(),
@@ -898,7 +899,7 @@ namespace Parsek
 
             bpNode.AddValue("id", bp.Id ?? "");
             bpNode.AddValue("ut", bp.UT.ToString("R", ic));
-            bpNode.AddValue("type", ((int)bp.Type).ToString(ic));
+            bpNode.AddValue("type", (bp.UnknownTypeNumber ?? (int)bp.Type).ToString(ic));
 
             for (int i = 0; i < bp.ParentRecordingIds.Count; i++)
                 bpNode.AddValue("parentId", bp.ParentRecordingIds[i] ?? "");
@@ -978,8 +979,10 @@ namespace Parsek
                 else
                 {
                     ParsekLog.Warn("RecordingTree",
-                        $"LoadBranchPoint: unknown type integer {typeInt} for id={bp.Id}, defaulting to Undock(0)");
+                        $"LoadBranchPoint: unknown type integer {typeInt} for id={bp.Id}, " +
+                        "read as Undock(0) and written back unchanged");
                     bp.Type = BranchPointType.Undock;
+                    bp.UnknownTypeNumber = typeInt;
                 }
             }
 

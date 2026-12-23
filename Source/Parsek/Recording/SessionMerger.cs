@@ -1917,7 +1917,7 @@ namespace Parsek
             {
                 ut = boundaryUT,
                 latitude = Lerp(prevPoint.latitude, nextPoint.latitude, t),
-                longitude = Lerp(prevPoint.longitude, nextPoint.longitude, t),
+                longitude = TrajectoryMath.LerpLongitudeDegrees(prevPoint.longitude, nextPoint.longitude, t),
                 altitude = Lerp(prevPoint.altitude, nextPoint.altitude, t),
                 rotation = LerpRotation(prevPoint.rotation, nextPoint.rotation, tf),
                 velocity = Vector3.Lerp(prevPoint.velocity, nextPoint.velocity, tf),

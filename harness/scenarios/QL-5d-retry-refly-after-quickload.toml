@@ -166,7 +166,9 @@ D14 = ["scene-flight", "scene-ksc"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 1 }
+# RE-PINNED 2026-12-22 (lane review) from {1, none}: the last archived PASS
+# `2026-12-13_0506` read 4; this window holds on its last 6 PASS runs.
+count = { min = 4, max = 4 }
 
 [expectations.logContracts]
 required  = ["Re-Fly \\(Rewind-to-Separation\\) StartInvoke", "Invocation complete",
@@ -224,7 +226,8 @@ forbidden = ["\\[Parsek\\]\\[ERROR\\]",
              "Deleted rewind quicksave rp=rp_b9_root"]
 
 [expectations.rewind]
-gating        = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0506`; every bound inverted reds.
+gating        = true
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 rewindPoints  = { min = 1 }

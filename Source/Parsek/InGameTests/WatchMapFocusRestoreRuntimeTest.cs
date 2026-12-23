@@ -89,6 +89,7 @@ namespace Parsek.InGameTests
                 priorObserver?.Invoke(line);
             };
             bool enteredMap = false;
+            FlightUIMode? uiModeBefore = null;
             try
             {
                 flight.EnterWatchMode(index);
@@ -142,9 +143,28 @@ namespace Parsek.InGameTests
                     "WatchMapFocusRestore: map focus held on watched ghost #{0} '{1}' ghostPid={2} " +
                     "after {3} frames",
                     index, ghostVessel.vesselName, ghostVessel.persistentId, HoldFrames));
+
+                // Stock clears every control lock when docking mode is picked on the map (the
+                // mode button and its key). The watch goes on, so its lock has to come back.
+                FlightUIModeController modes = FlightUIModeController.Instance;
+                if (modes != null)
+                {
+                    uiModeBefore = modes.Mode;
+                    modes.SetMode(FlightUIMode.DOCKING);
+                    bool heldRightAfter = WatchLockHeld();
+                    for (int i = 0; i < 3; i++)
+                        yield return null;
+                    ParsekLog.Info("WatchTest", string.Format(IC,
+                        "WatchMapFocusRestore: docking mode on the map: mode={0} watchLockRightAfter={1} " +
+                        "watchLockAfterFrames={2}", modes.Mode, heldRightAfter, WatchLockHeld()));
+                    InGameAssert.IsTrue(WatchLockHeld(),
+                        "docking mode on the map left the watched flight's controls unlocked");
+                }
             }
             finally
             {
+                if (uiModeBefore.HasValue && FlightUIModeController.Instance != null)
+                    FlightUIModeController.Instance.SetMode(uiModeBefore.Value);
                 ParsekLog.TestObserverForTesting = priorObserver;
                 try
                 {
@@ -213,6 +233,9 @@ namespace Parsek.InGameTests
             }
             return index >= 0;
         }
+
+        private static bool WatchLockHeld()
+            => InputLockManager.lockStack.ContainsKey(WatchModeController.WatchModeLockId);
 
         private static Vessel ResolveWatchedGhostMapVessel(int index)
         {

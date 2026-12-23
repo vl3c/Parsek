@@ -163,6 +163,7 @@ contractParameterStateField = "process: reflection cache of a stock field"
 contractParameterStateReflectionWarnEmitted = "process: once-per-process Warn latch"
 contractDateFinishedField = "process: reflection cache of a stock field"
 contractStateField = "process: reflection cache of a stock field"
+partTestTargetPartField = "process: reflection cache of a stock field"
 contractStateReflectionWarnEmitted = "process: once-per-process Warn latch"
 ContractReEvaluationDeferForTesting = "test-hook"
 IC = "process: constant culture"
@@ -250,6 +251,11 @@ reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
 launchIdentityHydrateRuleInstalled = "process: write-once marker of the type initialiser"
 SkipSidecarCurrencyCheckForTesting = "test-hook"
 WriteReadableSidecarMirrorsOverrideForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.SidecarLockRetry"
+default = "scoped"
+reason = "the shared lock-wait budget of one save (SaveTreeRecordings) or one load (OnLoad): opened by BeginScope and closed by EndScope in the finally of OnLoad and of SaveTreeRecordings; 0 between them"
 
 [[type]]
 name = "Parsek.SidecarVerifiedStamps"
@@ -423,6 +429,12 @@ default = "load-transition"
 reason = "armed by DiscardReFlyHandler after its LoadGame, consumed scene-checked by the next OnLoad"
 
 [[type]]
+name = "Parsek.StockActionIntentLoadTie"
+reason = "the Fly click on its way to the FLIGHT load it started"
+[type.fields]
+current = "load-transition: armed by a stock Fly click, dropped by any scene load that is not the click's own, cleared when the intent is spent"
+
+[[type]]
 name = "Parsek.InSessionStagedStateHandoff"
 default = "load-transition"
 reason = "captured by ParsekScenario.OnDestroy, consumed once by every OnLoad"
@@ -587,6 +599,14 @@ reason = "the time jump's record of its last clock set, read only by the map ren
 LastClockSetFrame = "scene: the frame the last jump set the clock; stamped by every jump path, cleared by ForgetLastClockSet on every scene switch (ParsekScenario.OnGameSceneSwitchClearEscrow, the event on which the map render probe drops its samples)"
 LastClockSetPreJumpUT = "scene: the clock before the last jump; stamped and cleared with LastClockSetFrame"
 LastClockSetUT = "scene: the clock the last jump left; stamped and cleared with LastClockSetFrame"
+ShipHeldRule = "process: dependency-inversion rule installed once by ClaimedVesselJumpHoldInstaller.Install"
+ShipLostNote = "process: dependency-inversion note installed once by ClaimedVesselJumpHoldInstaller.Install"
+
+[[type]]
+name = "Parsek.WarpToTimeController"
+reason = "the save Warp to Time makes before it leaves a flight"
+[type.fields]
+SaveBeforeLeaving = "process: dependency-inversion rule installed once by ClaimedVesselJumpHoldInstaller.Install"
 
 [[type]]
 name = "Parsek.GhostAudioCensus"
@@ -761,7 +781,13 @@ placedFinalPoseHoldPids = "scene: map icons step 9, the Placed map vessels held 
 flightPlacedMapVessels = "scene: map icons step 8, the flight map vessels in Placed mode by committed index; cleared with each ghost map vessel, by ClearFlightMapPresenceState and by ResetForTesting, shifted with the committed list"
 flightLoopKeptMapVessels = "scene: map icons step 10, the committed indices whose flight map vessel was kept across a loop unit member's ghost destroy; cleared with each ghost map vessel, by ClearFlightMapPresenceState, RemoveAllGhostVessels and ResetForTesting, shifted with the committed list"
 trackingStationPlacedTrajectories = "scene: map icons step 8, the Tracking Station map vessels in Placed mode by committed index; cleared with each ghost map vessel, by RemoveAllGhostVessels and by ResetForTesting, shifted with the committed list"
+overlapCopyByPid = "scene: the pid index of the per-launch overlap map vessels (OVERLAP-COPIES-FOLLOW-ONE-ORBIT-ON-MAP); written with the vessel map it mirrors, cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting, shifted with the committed list"
+overlapReseedDeclinedByPid = "scene: the recorded segment each overlap map vessel's orbit re-seed was last declined for; dropped with the vessel, cleared by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
+overlapScheduleByIndex = "process: the overlap schedules resolved this frame by committed index; an entry answers only for the same recording object and loop-unit set, and the first ask of another frame empties it"
+overlapScheduleFrame = "process: the frame overlapScheduleByIndex was filled in"
+lastOverlapSweepGameSeconds = "scene: the game seconds the last overlap sweep spanned, written by every sweep; zeroed by RemoveAllGhostVessels, ResetBetweenTestRuns and ResetForTesting"
 keptHiddenRateKeys = "process: map icons step 10, the composed rate key of each committed index's kept-hidden log line, built once per index; each entry is a pure function of its index, so no load or list shift makes it wrong"
+mapLoopUnits = "scene: the loop units of the latest map lifecycle pass, read by the conic seeds for a member's phasing knob; every lifecycle pass overwrites it before it seeds a conic, cleared by RemoveAllGhostVessels and by ResetForTesting"
 placedModePassKeys = "scoped: the key list RunFlightMapPlacedModePass reuses each frame; taken out of the field for the pass and handed back empty in its finally"
 
 [[type]]
@@ -934,6 +960,13 @@ ic = "process: constant culture"
 SeamStepPendingProvider = "process: installed once by the armed command seam's Awake, null in every player build"
 
 [[type]]
+name = "Parsek.ClaimedVesselHoldGhost"
+default = "save"
+reason = "the stand-in ghosts of vessels a rewind or Re-Fly holds back"
+[type.fields]
+rewindSaveVessels = "save: the last Rewind-to-Launch's vessel copies; dropped by the Cold reset (ResetSaveScopedSessionState) and at a Re-Fly's load"
+
+[[type]]
 name = "Parsek.Rendering.TerrainCacheBuckets"
 reason = "the terrain height cache"
 [type.fields]
@@ -1095,10 +1128,26 @@ default = "process"
 reason = "the Mission Rewatch session's entry points for the far watch and the Missions window, installed once by the session's static initialiser and never changed"
 
 [[type]]
+name = "Parsek.RewatchPutBackGate"
+default = "process"
+reason = "the save folders a crashed rewatch left that are not put back yet (design-mission-rewatch.md 6.4), keyed by folder name and of no loaded save; every main menu rebuilds the list"
+
+[[type]]
 name = "Parsek.RewatchReturnPoint"
 reason = "the Mission Rewatch return point I/O; only the static below is tagged"
 [type.fields]
 RootOverrideForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.RewatchInUseLock"
+default = "process"
+reason = "the open handle on the running rewatch's return point (design-mission-rewatch.md 6.4), taken at the entry and let go wherever the point is deleted or moved; never of a loaded save"
+
+[[type]]
+name = "Parsek.RewatchOwnSave"
+reason = "the return point's copy as a save of its own; only the static below is tagged"
+[type.fields]
+StepForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.FarWatchAwardScope"
@@ -1336,6 +1385,12 @@ reason = "the multiplayer race gate: one answer for the whole process, about whi
 current = "process: the race gate's decision; recomputed at every scene request and again after the load, cleared at every main menu return, never owned by a load"
 
 [[type]]
+name = "Parsek.RaceSites"
+reason = "Kerbin's objects outlive a save, so what a race changed on them does too"
+[type.fields]
+applied = "process: the sites that stand; reconciled with the entered game's race mark at every scene request, the main menu included"
+
+[[type]]
 name = "Parsek.RaceFreeze"
 reason = "the multiplayer race freeze: the rewatch's answer, the leftover return point's, and the freeze as last logged"
 [type.fields]
@@ -1350,6 +1405,11 @@ name = "Parsek.RaceSession"
 reason = "the race of the loaded save, one session per scene"
 [type.fields]
 Current = "scene: attached by the race scenario's OnLoad, detached in its OnDestroy (and by the race host's correction after the load when the race is no longer active)"
+
+[[type]]
+name = "Parsek.FactCapture"
+default = "save"
+reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); the race host sets it for the loaded save after every load"
 
 [[type]]
 name = "Parsek.ParsekTimeFormat"

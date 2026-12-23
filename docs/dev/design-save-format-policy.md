@@ -170,6 +170,12 @@ An older build opening a save from a newer one keeps what it cannot read and wri
   Warn) and writes it back, and every consumer reads it as a final, non-spawnable ending (no end
   spawn, no tail trim, no overwrite by a later recovery). Builds before that fix dropped it to
   null on load, so the ending was lost once they saved and the tail trim could cut the trajectory.
+  A branch point's type number and the enum numbers of a ledger row are held the same way
+  (`BranchPoint.UnknownTypeNumber`, `GameAction.AddEnum`): they read as the default (Undock, member 0)
+  with one Warn, and the save writes the original number back.
+- **Optional nodes in a recorded vessel snapshot** (`PARSEK_CREW_INVENTORY`, `PARSEK_CREW_FLIGHT_LOG`)
+  are additive: an older build and stock `ProtoVessel` ignore them, and a snapshot without the node
+  spawns as it did before the node existed.
 
 ### 4.1 Damaged data is held too (crash safety, owner ruling 2026-12-05)
 
@@ -186,6 +192,15 @@ data a crash or another program damaged, so a load never saves a half-read store
   UNREADABLE-SIDECAR-DROPS-MISSION-FOR-GOOD). Exception: when the same save also holds the tree's
   active or pending node, the unreadable recording is dropped as before, because that clone
   restores against the committed original. A missing trajectory sidecar still loads empty.
+  A recording of a flight in progress (an active or pending tree) whose file cannot be read is
+  kept in its tree with the epoch and hashes its save named and is not written over: once
+  something is recorded into it, its write first reads the named bytes again and keeps them, cut
+  where the new data starts, under the new data. The next save names the same files and a later load reads them (todo
+  LOAD-UNREADABLE-FILE-DROPS-RECORDING). The commit reads the files once more; a recording whose
+  file is damaged for good, and into which nothing was recorded since, leaves the flight there, so
+  the merged mission never names a file no load can read. The tree's root still drops the whole flight. A save
+  writes an active or pending tree even when one of its recordings' files cannot be written,
+  naming that recording by its last good files (todo SAVE-LOCKED-FILE-DROPS-FLIGHT).
 - **A cold load that throws partway.** Before the routes (the last save-scoped store) load, the
   throw arms the pre-Parsek backup hold with kind `LoadFault`: Parsek is inert in that save, every
   save writes back the node it was handed verbatim, one screen message says so, and a load from

@@ -137,7 +137,7 @@ namespace Parsek
                 // M6 candidate intent helper: pure UI-intent mutation (no route /
                 // ledger effect, always reversible). RouteStore logs the
                 // authoritative Info line with tree id + display name. On success
-                // both derivation caches are dirtied so the tree vanishes from the
+                // the derivation cache is dirtied so the tree vanishes from the
                 // candidates AND near-miss lists this second, not after ~1s.
                 bool ok = RouteStore.DismissCandidateTree(pendingDismissTreeId, pendingDismissLabel);
                 ParsekLog.Info("UI",
@@ -146,7 +146,6 @@ namespace Parsek
                 if (ok)
                 {
                     lastCandidateComputeRealtime = -1f;
-                    lastNearMissComputeRealtime = -1f;
                 }
             }
             if (pendingRestoreTreeId != null)
@@ -158,7 +157,6 @@ namespace Parsek
                 if (ok)
                 {
                     lastCandidateComputeRealtime = -1f;
-                    lastNearMissComputeRealtime = -1f;
                 }
             }
 

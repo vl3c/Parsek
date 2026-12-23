@@ -23,12 +23,19 @@ namespace Parsek
         /// decompiled): this format, of the kerbal's first name and one of the ten words below.
         /// </summary>
         internal const string RescueShipFormat = "#autoLOC_6100052";
-        private const int FirstRescueShipWord = 6100036, RescueShipWords = 10;
+        private const int FirstRescueShipWord = 6100036;
 
-        /// <summary>Stock gives the format the name with the kerbal's gender, which some languages use.</summary>
-        private static readonly string[] Genders = { "^m", "^f" };
+        /// <summary>
+        /// Stock gives the format the name with the kerbal's gender, in capitals for a name
+        /// (<c>LingoonaGrammarExtensions.LocalizeNoun</c>, decompiled): the grammar reads both.
+        /// </summary>
+        private static readonly string[] Genders = { "^M", "^F" };
 
         private readonly Func<string, string[], string> localize;
+        /// <summary>As stock hands them to the format: with a grammar mark in two languages ("Nave^f").</summary>
+        private readonly string[] rescueShipWords = new string[10];
+        /// <summary>First names, longest first: one kerbal's name can be a part of another's.</summary>
+        private readonly List<string> firstNames = new List<string>();
         private readonly HashSet<string> kerbals = new HashSet<string>(StringComparer.Ordinal);
 
         /// <param name="missions">Whole: a mission can be named after a flight that is not shared.</param>
@@ -36,6 +43,8 @@ namespace Parsek
         internal RacePublicNames(IEnumerable<RecordingTree> missions, Func<string, string[], string> localize)
         {
             this.localize = localize;
+            for (int i = 0; i < rescueShipWords.Length; i++)
+                rescueShipWords[i] = localize("#autoLOC_" + (FirstRescueShipWord + i).ToString(CultureInfo.InvariantCulture), new string[0]);
             // The crew end states name the kerbal a stand-in stands in for, never the stand-in.
             foreach (KeyValuePair<string, string> pair in CrewReservationManager.CrewReplacements)
             {
@@ -47,6 +56,14 @@ namespace Parsek
                 foreach (Recording rec in mission.Recordings.Values)
                     AddKerbalsOf(rec);
             }
+            foreach (string kerbal in kerbals)
+            {
+                int lastName = kerbal.LastIndexOf(' ');
+                string first = lastName > 0 ? kerbal.Substring(0, lastName) : kerbal;
+                if (!firstNames.Contains(first))
+                    firstNames.Add(first);
+            }
+            firstNames.Sort((a, b) => a.Length != b.Length ? b.Length - a.Length : string.CompareOrdinal(a, b));
         }
 
         private void AddKerbalsOf(Recording rec)
@@ -104,30 +121,40 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The name of a rescued kerbal's ship without the kerbal. What stock or a folder put after it
-        /// stays. A ship the player named after a kerbal keeps its name: that was the player's choice.
+        /// The name of a rescued kerbal's ship without the kerbal. The rest stays: a folder's number, and
+        /// the word for debris that stock puts after the ship's name or, in six languages, before it. A
+        /// ship the player named after a kerbal keeps its name: that was the player's choice.
         /// </summary>
         private string WithoutTheRescued(string name)
         {
-            foreach (string kerbal in kerbals)
+            foreach (string word in rescueShipWords)
             {
-                int lastName = kerbal.LastIndexOf(' ');
-                string first = lastName > 0 ? kerbal.Substring(0, lastName) : kerbal;
                 // Asked first, because the texts below cost too much to make for every name.
-                if (name.IndexOf(first, StringComparison.Ordinal) < 0)
+                if (name.IndexOf(Stem(word), StringComparison.OrdinalIgnoreCase) < 0)
                     continue;
-                for (int i = 0; i < RescueShipWords; i++)
+                foreach (string first in firstNames)
                 {
-                    string word = localize("#autoLOC_" + (FirstRescueShipWord + i).ToString(CultureInfo.InvariantCulture), new string[0]);
                     foreach (string gender in Genders)
                     {
                         string ship = localize(RescueShipFormat, new[] { first + gender, word });
-                        if (ship.Contains(first) && name.StartsWith(ship, StringComparison.Ordinal))
-                            return localize(RescueShipFormat, new[] { "Kerbal", word }) + name.Substring(ship.Length);
+                        int at = name.IndexOf(ship, StringComparison.Ordinal);
+                        if (at >= 0)
+                            return name.Substring(0, at) + localize(RescueShipFormat, new[] { "Kerbal^M", word })
+                                + name.Substring(at + ship.Length);
                     }
                 }
             }
             return name;
+        }
+
+        /// <summary>
+        /// The start of a word, without its mark, which the finished text never holds. The grammar can
+        /// change a word's end.
+        /// </summary>
+        private static string Stem(string word)
+        {
+            string bare = word.Split('^')[0];
+            return bare.Length > 3 ? bare.Substring(0, 3) : bare;
         }
 
         internal string OfVessel(Recording rec, string name)

@@ -285,7 +285,14 @@ namespace Parsek
                 // that vessel's current name (not a copy of the closed parent leg's name).
                 liveParentName: parentVessel != null
                     ? Recording.ResolveLocalizedName(parentVessel.vesselName)
+                    : null,
+                liveParentSnapshot: parentVessel != null
+                    ? FlightRecorder.TryBackupSnapshot(parentVessel)
                     : null);
+            if (parentContRec != null)
+                ParsekLog.Verbose("BgRecorder",
+                    $"Parent continuation snapshot: recId={parentContRec.RecordingId} " +
+                    $"hasSnapshot={(parentContRec.VesselSnapshot != null ? "true" : "false")}");
             return parentContRec;
         }
 
@@ -923,7 +930,7 @@ namespace Parsek
             RecordingTree tree, BranchPoint bp, Recording parentRec, uint parentPid,
             double branchUT, bool parentVesselAlive, string continuationRecordingId,
             string liveParentGuid, List<ControllerInfo> controllers,
-            string liveParentName = null)
+            string liveParentName = null, ConfigNode liveParentSnapshot = null)
         {
             if (!parentVesselAlive) return null;
 
@@ -952,16 +959,18 @@ namespace Parsek
                 Generation = parentRec.Generation,
                 Controllers = controllers,
                 // Launch-unique identity, stamped AT THE WRITE SITE rather than left to
-                // the RecordingSidecarStore load-time backfill: the continuation captures
-                // no VesselSnapshot (nothing below assigns one), so the backfill has
-                // nothing to read and a continuation left blank here stays blank. A
+                // the RecordingSidecarStore load-time backfill, which can only read a
+                // VesselSnapshot and the capture of one can fail. A
                 // guid-less continuation chained to a stamped pre-split segment is a
                 // MIXED survivor set at the recovery correlator, which reads
                 // corroboration=unknown-launch-guid and makes the KERBAL XP leg refuse an
                 // ordinary single-launch recovery
                 // (KERBAL-XP-RECOVERY-PICK-IS-NAME-AND-UT-ONLY stage 2).
                 RecordedVesselGuid = ResolveSplitRecordingLaunchGuid(
-                    liveParentGuid, parentRec.RecordedVesselGuid)
+                    liveParentGuid, parentRec.RecordedVesselGuid),
+                // The parent as it is after the split; without it the ghost is a plain sphere.
+                GhostVisualSnapshot = liveParentSnapshot,
+                VesselSnapshot = liveParentSnapshot != null ? liveParentSnapshot.CreateCopy() : null
             };
             // Recorded: the live parent's name; without one the continuation copies the
             // parent leg's recorded name (its display name may be a later decision's).

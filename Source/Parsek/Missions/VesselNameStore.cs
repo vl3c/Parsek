@@ -121,6 +121,7 @@ namespace Parsek
         internal const string RefusalNoGuid = "no-guid";
         internal const string RefusalNoRecording = "no-recording";
         internal const string RefusalResolveFailed = "resolve-failed";
+        internal const string RefusalConfigNodeComment = "holds-double-slash";
 
         private static readonly List<VesselNameDecision> decisions = new List<VesselNameDecision>();
         private static readonly Dictionary<string, VesselNameDecision> byGuid =
@@ -278,6 +279,13 @@ namespace Parsek
             else if (!string.IsNullOrEmpty(rec.EvaCrewName)) refusal = RefusalEva;
             else if (refuseUnchangedRow && string.Equals(trimmed, rec.VesselName, StringComparison.Ordinal))
                 refusal = RefusalUnchanged;
+            // A name typed in Parsek's own rows holding "//" would come back cut on the next load
+            // (stock's ConfigNode reader starts a comment there; todo FOLDER-NAME-DOUBLE-SLASH).
+            // A stock rename is captured as stock already applied it: stock's own save cuts it the
+            // same way, so refusing it would only make the two disagree.
+            else if (source == VesselNameSource.ParsekRename
+                && RecordingGroupStore.ContainsConfigNodeComment(trimmed))
+                refusal = RefusalConfigNodeComment;
             if (refusal != null) return false;
 
             if (res == null || !res.TryGetIdentity(rec.RecordingId, out VesselIdentity.Identity identity))

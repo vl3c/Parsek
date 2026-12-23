@@ -214,7 +214,8 @@ namespace Parsek
             GUILayout.BeginHorizontal();
             GUILayout.Space(MissionsWindowUI.InteractCellInset);
             LogisticsRoutePresentation.ArmedLine1 line1 =
-                LogisticsRoutePresentation.ResolveArmedLine1(sendingOnce, pausingAfterRun, route.Status);
+                LogisticsRoutePresentation.ResolveArmedLine1(
+                    sendingOnce, pausingAfterRun, RouteOrchestrator.IsSendRunLaunched(route));
             switch (line1)
             {
                 case LogisticsRoutePresentation.ArmedLine1.Cancel:
@@ -398,7 +399,7 @@ namespace Parsek
                     intervalEditRouteId = route.Id;
                     intervalEditText = newText;
                     intervalEditFocused = true;
-                    intervalEditRect = GUILayoutUtility.GetLastRect();
+                    intervalEditRect = default;
                     ParsekLog.Verbose("UI",
                         $"Logistics: interval edit started route={ShortId(route.Id)} value='{newText}'");
                 }
@@ -412,7 +413,7 @@ namespace Parsek
 
                 GUI.SetNextControlName(controlName);
                 string newText = GUILayout.TextField(intervalEditText, GUILayout.Width(64f));
-                intervalEditRect = GUILayoutUtility.GetLastRect();
+                EditFieldClickAway.CaptureLastControl(ref intervalEditRect);
                 if (newText != intervalEditText)
                     intervalEditText = newText;
 
@@ -673,15 +674,18 @@ namespace Parsek
                 ?? LogisticsDeliveryPresentation.FormatWouldDeliver(
                     candidate.Analysis.ResourceDeliveryManifest,
                     candidate.Analysis.InventoryDeliveryManifest);
-            string wouldDeliverTip =
-                "A finished supply run: what it would deliver each run. Create route makes it a Paused route you can Send or Activate.";
+            string wouldDeliverTip = candidate.OfferedTrim != null
+                ? LogisticsRoutePresentation.PartOfFlightTooltip
+                : "A finished supply run: what it would deliver each run. Create route makes it a Paused route you can Send or Activate.";
             GUILayout.Label(
                 new GUIContent(wouldDeliverText, wouldDeliverTip),
                 wrapCellStyle, GUILayout.Width(ColW_WouldDeliver));
 
             // Transit: read-only, under the route tables' Every column.
             GUILayout.Label(new GUIContent(FormatDuration(CandidateTransit(candidate)),
-                    LogisticsRoutePresentation.CandidateTransitTooltip),
+                    candidate.OfferedTrim != null
+                        ? LogisticsRoutePresentation.PartOfFlightTransitTooltip
+                        : LogisticsRoutePresentation.CandidateTransitTooltip),
                 GUILayout.Width(ColW_Interval));
 
             DrawCandidateInteractCell(candidate, name);

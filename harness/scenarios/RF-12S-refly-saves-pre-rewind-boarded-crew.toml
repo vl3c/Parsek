@@ -118,7 +118,9 @@ allowedAnomalies = []
 
 [expectations.recordings]
 # RF-10 pins the cold-boot census at exactly 11; the re-fly adds its provisional.
-count = { min = 11, max = 30 }
+# RE-PINNED 2026-12-22 (lane review) from {11, 30}: the last archived PASS
+# `2026-11-24_0536` read 13; this window holds on its last 6 PASS runs.
+count = { min = 12, max = 30 }
 
 [expectations.logContracts]
 # THREE FAMILIES: the re-fly happened, the merge retired the straddling deaths (THE

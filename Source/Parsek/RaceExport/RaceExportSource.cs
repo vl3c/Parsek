@@ -52,12 +52,19 @@ namespace Parsek
             this.gravParameterOf = gravParameterOf;
         }
 
-        /// <summary>Stock's text of a tag. A field because no test has stock's texts.</summary>
+        /// <summary>Stock's text of a tag; the tag itself where stock has no texts, as in a test, which sets its own.</summary>
         internal Func<string, string[], string> Localize = StockText;
 
         private static string StockText(string tag, string[] arguments)
         {
-            return KSP.Localization.Localizer.Format(tag, arguments);
+            try
+            {
+                return KSP.Localization.Localizer.Format(tag, arguments);
+            }
+            catch (NullReferenceException)
+            {
+                return tag;
+            }
         }
 
         public PublicStateResult Snapshot()

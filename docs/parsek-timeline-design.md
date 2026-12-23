@@ -359,7 +359,9 @@ future row holds, the row kind's terms) show in the help strip. Empty state:
 it jumps the game clock to the entered date (rewinding first when the target is in the past)
 via `WarpToTimeController`, after a `Confirm: Warp to Time` dialog. In flight the warp is
 deferred to the next Space Center arrival so the scene-exit merge dialog handles the live
-recording first.
+recording first. The game is saved before the flight is left (stock's scene load saves nothing),
+so the warp starts from the moment of the press; if that save fails, the player stays in flight
+and the warp is cancelled with one message.
 
 **Zone 4: Footer** - the single-line help strip, then `Close`.
 

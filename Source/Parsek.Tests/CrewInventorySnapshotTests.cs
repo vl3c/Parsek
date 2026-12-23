@@ -508,40 +508,30 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void KscStandInSwap_TheStandInGetsTheSeatsRecordedInventory()
+        public void SeatGivenBackToTheStandIn_TheInventoryOfTheSeatFollows()
         {
-            ConfigNode snap = CrewedSnapshotWithInventory();
-            var replacements = new Dictionary<string, string> { { "Jebediah Kerman", "Kirrim Kerman" } };
+            // Kirrim flew Jeb's seat: the capture renamed seat and inventory key to Jeb, and the
+            // spawn copy gives both back (KerbalsModule.SeatStandInsWhoFlew).
+            ConfigNode snap = new VesselSnapshotBuilder()
+                .AddPart("mk1-3pod", crew: "Kirrim Kerman")
+                .AddPart("landerCabinSmall", crew: "Bill Kerman")
+                .WithCrewInventory("Kirrim Kerman", "evaChute", "groundExperimentPack")
+                .WithCrewInventory("Bill Kerman")
+                .Build();
+            KerbalsModule.ReverseMapCrewNamesInSnapshot(snap,
+                new Dictionary<string, string> { { "Jebediah Kerman", "Kirrim Kerman" } }, "test");
+            Assert.True(CrewInventorySnapshot.ReadFromSnapshot(snap).ContainsKey("Jebediah Kerman"));
 
-            int swapped = CrewReservationManager.SwapReservedCrewInSnapshot(
-                snap, replacements, name => ProtoCrewMember.RosterStatus.Available, out int cleared);
+            Assert.Equal(1, KerbalsModule.SeatStandInsWhoFlew(snap, "test"));
             var appliedNames = new Dictionary<string, int>();
-            CrewInventorySnapshot.RestoreForSpawn(snap,
+            CrewInventoryRestoreResult result = CrewInventorySnapshot.RestoreForSpawn(snap,
                 (name, inv) => { appliedNames[name] = CrewInventorySnapshot.CountStoredParts(inv); return true; },
                 "test");
 
-            Assert.Equal(1, swapped);
-            Assert.Equal(0, cleared);
             Assert.Equal(2, appliedNames["Kirrim Kerman"]);
             Assert.False(appliedNames.ContainsKey("Jebediah Kerman"));
             Assert.Equal(0, appliedNames["Bill Kerman"]);
-        }
-
-        [Fact]
-        public void KscStandInSwap_ClearedSeat_KeepsTheOriginalKey_ReportedUnseated()
-        {
-            ConfigNode snap = CrewedSnapshotWithInventory();
-            var replacements = new Dictionary<string, string> { { "Jebediah Kerman", "Kirrim Kerman" } };
-
-            CrewReservationManager.SwapReservedCrewInSnapshot(
-                snap, replacements, name => ProtoCrewMember.RosterStatus.Assigned, out int cleared);
-            var appliedNames = new List<string>();
-            CrewInventoryRestoreResult result = CrewInventorySnapshot.RestoreForSpawn(snap,
-                (name, inv) => { appliedNames.Add(name); return true; }, "test");
-
-            Assert.Equal(1, cleared);
-            Assert.Equal(new[] { "Bill Kerman" }, appliedNames);
-            Assert.Equal(1, result.Unseated);
+            Assert.Equal(0, result.Unseated);
         }
 
         #endregion

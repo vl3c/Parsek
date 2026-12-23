@@ -144,7 +144,8 @@ namespace Parsek
             for (int i = end; i != near; i += inward)
             {
                 Vector3d at = At(frames[i], body.Radius);
-                if (!((at + frameMove - expected).magnitude <= frameLength * 0.1))
+                if (!((at + frameMove - expected).magnitude <= frameLength * 0.1)
+                    || !((at + frameMove).magnitude <= StockOrbitLimits.MaxReachMeters))
                     continue;
                 frames[i] = Moved(frames[i], at + frameMove, body.Radius);
                 repaired++;
@@ -280,7 +281,10 @@ namespace Parsek
             end.longitude = c.longitude + lonRate * ahead;
             end.altitude = c.altitude + altRate * ahead;
             end.flags = 0;
-            return true;
+            // Two samples a microsecond apart can give any rate.
+            return Math.Abs(end.latitude) <= StockOrbitLimits.MaxReachMeters
+                && Math.Abs(end.longitude) <= StockOrbitLimits.MaxReachMeters
+                && Math.Abs(end.altitude) <= StockOrbitLimits.MaxReachMeters;
         }
 
         private static int EarlierSample(List<TrajectoryPoint> frames, int index)

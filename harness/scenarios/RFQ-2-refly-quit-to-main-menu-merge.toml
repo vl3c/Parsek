@@ -82,7 +82,9 @@ D14 = ["sandbox", "scene-flight"]
 allowedAnomalies = []
 
 [expectations.recordings]
-count = { min = 1 }
+# RE-PINNED 2026-12-22 (lane review) from {1, none}: the last archived PASS
+# `2026-12-13_0128` read 4; this window holds on its last 4 PASS runs.
+count = { min = 4, max = 4 }
 
 [expectations.logContracts]
 required = [
@@ -111,8 +113,9 @@ forbidden = [
 ]
 
 [expectations.rewind]
-# Report-only until a reading run.
-gating        = false
+# Report-only until 2026-12-22.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0128`; every bound inverted reds.
+gating        = true
 supersedeRows = { max = 0 }
 tombstones    = { max = 0 }
 

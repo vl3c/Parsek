@@ -149,7 +149,7 @@ namespace Parsek.Logistics
             }
 
             // Collect the recording ids that separated at the route's TERMINAL
-            // Undock branch point (the one at/nearest segmentEndUT). Keying the trim on
+            // Undock branch point (the first one at or after segmentEndUT). Keying the trim on
             // these (rather than a pure StartUT scan) is robust against
             // structural-peel edge clamping: MissionComposition clamps a peel UT
             // into [runStart, runEnd], so a leg's StartUT can drift; the
@@ -160,13 +160,14 @@ namespace Parsek.Logistics
             // Scoped to the terminal undock (Phase 1 review carry-forward): an
             // earlier in-flight undock (a mid-mission separation BEFORE the route's
             // dock cycle) must NOT trim the survivor that continues on to the dock.
-            // We pick the Undock branch point whose UT is closest to segmentEndUT.
+            // An undock before segmentEndUT is therefore never picked, however short the
+            // hop from it to the last dock was beside the stay that follows the dock.
             // WalkAndClassify excludes on StartUT >= boundary OR roots-at-undock-
             // child (the disjunction is deliberate: the undock-child disjunct is
             // belt-and-suspenders for post-undock survivor legs whose StartUT
             // drifted before the boundary; member through-line keys base at the
             // head leg and never at undock children, so it cannot drop them).
-            var undockChildLegIds = CollectTerminalUndockChildLegIds(tree, segmentEndUT);
+            var undockChildLegIds = CollectUndockChildLegIdsFrom(tree, segmentEndUT, segmentEndUT - BoundaryEpsilonSeconds);
 
             // --- Walk every selectable interval; exclude post-undock ones. ---
             int scanned = 0;
@@ -352,8 +353,8 @@ namespace Parsek.Logistics
             }
 
             // The legs that separated at the ORIGIN undock (the Undock branch point
-            // nearest segmentStartUT — the same nearest-UT picker the end trim uses
-            // for its terminal undock). Through-line intervals key off the run HEAD
+            // nearest segmentStartUT, none earlier than the edge slack: the picker the
+            // end trim uses for its terminal undock). Through-line intervals key off the run HEAD
             // and are never caught by this set, so the transport's own post-undock
             // transit leg stays kept; what it catches is the depot-side offshoot
             // line, which starts AT the origin undock (EndUT past the boundary) and
@@ -361,7 +362,8 @@ namespace Parsek.Logistics
             // where the window-carrying transit leg itself is the offshoot line
             // (the recorder followed the depot) gets over-excluded here and is
             // rejected by the RouteBuilder span check — fail closed.
-            var originUndockChildLegIds = CollectTerminalUndockChildLegIds(tree, segmentStartUT);
+            var originUndockChildLegIds = CollectUndockChildLegIdsFrom(
+                tree, segmentStartUT, segmentStartUT - OriginUndockEdgeSlackSeconds);
 
             // The composition's origin-undock edge sits at the peeled child's
             // StartUT, which is its first committed sample: a background child
@@ -506,7 +508,8 @@ namespace Parsek.Logistics
                 return excluded;
             }
 
-            HashSet<string> originUndockChildLegIds = CollectTerminalUndockChildLegIds(tree, segmentStartUT);
+            HashSet<string> originUndockChildLegIds = CollectUndockChildLegIdsFrom(
+                tree, segmentStartUT, segmentStartUT - OriginUndockEdgeSlackSeconds);
             double edgeUT = ResolveOriginUndockEdgeUT(tree, originUndockChildLegIds, segmentStartUT);
 
             // The start undock's depot side. With the transporter's line known (the
@@ -745,10 +748,11 @@ namespace Parsek.Logistics
         // harvest windows from (RouteAnalysisEngine.CarrierLineOf): walked back from
         // each arrival recording with the transport scope of its cargo window
         // nearest lastDockUT (none: a merge with several parents ends the walk).
-        private static HashSet<string> CollectHarvestCarrierLine(
+        internal static HashSet<string> CollectHarvestCarrierLine(
             RecordingTree tree, IList<string> arrivalRecordingIds, double lastDockUT)
         {
             var line = new HashSet<string>(StringComparer.Ordinal);
+            HashSet<string> flippedWindowIds = RouteAnalysisEngine.CollectFlippedWindowIds(tree);
             for (int i = 0; i < arrivalRecordingIds.Count; i++)
             {
                 Recording arrival = FindRecording(tree, arrivalRecordingIds[i]);
@@ -768,7 +772,9 @@ namespace Parsek.Logistics
                     }
                 }
                 line.UnionWith(RouteHarvestAnalysis.CollectCarrierLineIds(tree, arrival,
-                    RouteHarvestAnalysis.ToScopeSet(window?.TransportPartPersistentIds), out string stopReason));
+                    RouteHarvestAnalysis.ToScopeSet(IsFlipped(window, flippedWindowIds)
+                        ? window.EndpointPartPersistentIds
+                        : window?.TransportPartPersistentIds), out string stopReason));
                 ParsekLog.Verbose(Tag,
                     $"CollectHarvestCarrierLine: tree={tree.Id ?? "<null>"} arrival={arrival.RecordingId} " +
                     $"window={window?.WindowId ?? "<none>"} legs={line.Count.ToString(CultureInfo.InvariantCulture)} " +
@@ -905,21 +911,7 @@ namespace Parsek.Logistics
             MissionThroughLineView view, List<MissionCompositionNode> roots, HashSet<string> legIds,
             double fromUT, HashSet<string> into)
         {
-            var heads = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var line in view.ByHeadId)
-            {
-                List<string> members = line.Value?.MemberLegIds;
-                if (members == null)
-                    continue;
-                for (int m = 0; m < members.Count; m++)
-                {
-                    if (members[m] != null && legIds.Contains(members[m]))
-                    {
-                        heads.Add(line.Key);
-                        break;
-                    }
-                }
-            }
+            HashSet<string> heads = LineHeadsHoldingLegs(view, legIds);
             for (int r = 0; r < roots.Count; r++)
                 CollectStationLineKeys(roots[r], heads, fromUT, into);
         }
@@ -935,7 +927,9 @@ namespace Parsek.Logistics
         /// the transport docks back into does not pull the depot's own legs onto the line.
         /// When that does not single one parent out, every parent is followed and the dock
         /// counts in <paramref name="unresolvedMerges"/>; the callers then refuse to tell
-        /// an undock's children apart where more than one of them is on the line. Null
+        /// an undock's children apart where more than one of them is on the line. A dock
+        /// flown from the station's half (<see cref="RouteAnalysisEngine.CollectFlippedWindowIds"/>)
+        /// names the transport as its target, so there the target's parent is followed. Null
         /// when there is no such branch point. Pure.
         /// </summary>
         private static HashSet<string> ResolveTransporterLine(
@@ -949,9 +943,10 @@ namespace Parsek.Logistics
             if (lastDock == null)
                 return null;
 
+            HashSet<string> flippedWindowIds = RouteAnalysisEngine.CollectFlippedWindowIds(tree);
             var line = new HashSet<string>(StringComparer.Ordinal);
             var stack = new Stack<string>();
-            PushTransportParents(tree, lastDock, stack, ref unresolvedMerges);
+            PushTransportParents(tree, lastDock, stack, flippedWindowIds, ref unresolvedMerges);
             while (stack.Count > 0)
             {
                 string id = stack.Pop();
@@ -965,7 +960,7 @@ namespace Parsek.Logistics
                     stack.Push(prev.RecordingId);
                 BranchPoint bp = FindParentBranchPoint(tree, rec);
                 if (bp != null)
-                    PushTransportParents(tree, bp, stack, ref unresolvedMerges);
+                    PushTransportParents(tree, bp, stack, flippedWindowIds, ref unresolvedMerges);
             }
             if (lastDock.ChildRecordingIds != null)
             {
@@ -980,7 +975,8 @@ namespace Parsek.Logistics
         // the one whose vessel is not the dock target; otherwise (or when the target does
         // not single one out, counted as unresolved) every parent.
         private static void PushTransportParents(
-            RecordingTree tree, BranchPoint bp, Stack<string> stack, ref int unresolvedMerges)
+            RecordingTree tree, BranchPoint bp, Stack<string> stack, HashSet<string> flippedWindowIds,
+            ref int unresolvedMerges)
         {
             if (bp?.ParentRecordingIds == null)
                 return;
@@ -993,13 +989,15 @@ namespace Parsek.Logistics
                 int candidates = 0;
                 if (bp.TargetVesselPersistentId != 0u)
                 {
+                    bool transportIsTarget = IsFlippedDock(tree, bp, flippedWindowIds);
                     for (int p = 0; p < bp.ParentRecordingIds.Count; p++)
                     {
                         string id = bp.ParentRecordingIds[p];
                         if (string.IsNullOrEmpty(id))
                             continue;
                         Recording rec = FindRecording(tree, id);
-                        if (rec != null && rec.VesselPersistentId == bp.TargetVesselPersistentId)
+                        bool isTarget = rec != null && rec.VesselPersistentId == bp.TargetVesselPersistentId;
+                        if (isTarget != transportIsTarget)
                             continue;
                         transport = id;
                         candidates++;
@@ -1336,7 +1334,7 @@ namespace Parsek.Logistics
                 return members;
             }
 
-            var undockChildLegIds = CollectTerminalUndockChildLegIds(tree, segmentEndUT);
+            var undockChildLegIds = CollectUndockChildLegIdsFrom(tree, segmentEndUT, segmentEndUT - BoundaryEpsilonSeconds);
             double boundary = segmentEndUT - BoundaryEpsilonSeconds;
             int kept = 0;
             for (int i = 0; i < roots.Count; i++)
@@ -1746,36 +1744,35 @@ namespace Parsek.Logistics
             return undockChildLegIds.Contains(StripSegMarker(headLegId));
         }
 
-        // The child recording ids of the route's TERMINAL Undock branch point: the
-        // Undock branch point whose UT is at/nearest <paramref name="segmentEndUT"/>.
-        // These are the legs that separated at the route's undock — both the
-        // survivor continuation and the undocked offshoot — so both end up
-        // post-undock-excluded.
+        // The child recording ids of the Undock branch point nearest <paramref name="ut"/>
+        // among those at or after <paramref name="earliestUT"/>: the survivor continuation
+        // and the undocked offshoot. Empty when there is none.
         //
-        // Scoping to the single terminal undock (Phase 1 review carry-forward)
-        // prevents an EARLIER in-flight undock (a mid-mission separation before the
-        // route's dock cycle) from wrongly trimming a survivor that continues on to
-        // the dock. The terminal undock's children start at/after segmentEndUT by
-        // construction, so the StartUT>=boundary OR in WalkAndClassify still catches
-        // them even when MissionComposition clamps a child's StartUT slightly below
-        // the boundary.
-        private static HashSet<string> CollectTerminalUndockChildLegIds(
-            RecordingTree tree, double segmentEndUT)
+        // The end trim passes the route's last DOCK and accepts nothing before it. The
+        // undock that ends the last stay comes after that dock, while the undock the last
+        // hop started from comes before it and is the nearer of the two whenever the stay
+        // is longer than the hop; cutting its children would cut the hop itself and leave
+        // the last stop outside the loop. With no undock after the dock the StartUT
+        // boundary in WalkAndClassify trims alone. The start trims pass the origin
+        // window's UNDOCK UT, which is that branch point's own UT, with the edge slack.
+        private static HashSet<string> CollectUndockChildLegIdsFrom(
+            RecordingTree tree, double ut, double earliestUT)
         {
             var ids = new HashSet<string>();
             if (tree.BranchPoints == null)
                 return ids;
 
-            // Pick the Undock branch point closest to segmentEndUT. Ties (exact-UT
-            // duplicates, which a well-formed tree should not have) keep the first.
+            // Ties (exact-UT duplicates, which a well-formed tree should not have) keep
+            // the first.
             BranchPoint terminal = null;
             double bestDelta = double.PositiveInfinity;
             for (int i = 0; i < tree.BranchPoints.Count; i++)
             {
                 BranchPoint bp = tree.BranchPoints[i];
-                if (bp == null || bp.Type != BranchPointType.Undock || bp.ChildRecordingIds == null)
+                if (bp == null || bp.Type != BranchPointType.Undock || bp.ChildRecordingIds == null
+                    || !(bp.UT >= earliestUT))
                     continue;
-                double delta = Math.Abs(bp.UT - segmentEndUT);
+                double delta = Math.Abs(bp.UT - ut);
                 if (delta < bestDelta)
                 {
                     bestDelta = delta;
@@ -2246,65 +2243,10 @@ namespace Parsek.Logistics
 
             if (stationLegsByUndock.Count > 0)
             {
-                // The station leg is not always its own through-line: when the docked recording
-                // carries the STATION's identity (KSP keeps the dominant vessel's), the station's
-                // leg after the undock continues that line as a "/segN" interval whose key names
-                // the docked recording. So the keys are found by line, not by key name: every
-                // selectable interval of a through-line holding one of the stop's station legs
-                // that starts at or after that stop's undock. The transporter's continuation is
-                // the undock's other child, so it is never on such a line.
                 MissionStructure structure = MissionStructureBuilder.Build(tree);
-                List<MissionCompositionNode> roots = MissionCompositionBuilder.Build(structure);
-                MissionThroughLineView view = MissionThroughLineBuilder.Build(structure);
-                if (roots != null && view != null)
-                {
-                    for (int k = 0; k < stationLegsByUndock.Count; k++)
-                    {
-                        var stationHeads = new HashSet<string>(StringComparer.Ordinal);
-                        foreach (var line in view.ByHeadId)
-                        {
-                            List<string> members = line.Value?.MemberLegIds;
-                            if (members == null)
-                                continue;
-                            for (int m = 0; m < members.Count; m++)
-                            {
-                                if (members[m] != null && stationLegsByUndock[k].Value.Contains(members[m]))
-                                {
-                                    stationHeads.Add(line.Key);
-                                    break;
-                                }
-                            }
-                        }
-                        double undockUT = stationLegsByUndock[k].Key;
-                        double fromUT = undockUT - BoundaryEpsilonSeconds;
-                        // A vessel is drawn over one unbroken window, so a line that carries the
-                        // transport again after this undock (it docked back into the station and
-                        // the merged stack is on the station's line) cannot be cut here at all:
-                        // the station's leg stays drawn rather than the transport disappearing.
-                        int linesKept = RemoveLinesCarryingTransport(
-                            tree, roots, stationHeads, transporterLine, fromUT, last.RecordedDockUT);
-                        if (linesKept > 0)
-                            ParsekLog.Verbose(Tag,
-                                $"IntermediateStopRender: route={rid} station line carries the transport again after " +
-                                $"the undock at {undockUT.ToString("R", ic)} -> not cut there, lines={linesKept.ToString(ic)}");
-                        var keys = new HashSet<string>(StringComparer.Ordinal);
-                        for (int r = 0; r < roots.Count; r++)
-                            CollectStationLineKeys(roots[r], stationHeads, fromUT, keys);
-                        keys.ExceptWith(result.ExcludedIntervalKeys);
-                        if (keys.Count == 0)
-                            continue;
-                        if (CutTakesDockOutOfLoop(tree, view, roots, result.ExcludedIntervalKeys, keys,
-                                routeExcludedKeys, last.RecordedDockUT))
-                        {
-                            ParsekLog.Verbose(Tag,
-                                $"IntermediateStopRender: route={rid} cutting the station's leg after the undock at " +
-                                $"{undockUT.ToString("R", ic)} would take the last dock out of the loop " +
-                                $"(dockUT={last.RecordedDockUT.ToString("R", ic)}) -> not cut");
-                            continue;
-                        }
-                        result.ExcludedIntervalKeys.UnionWith(keys);
-                    }
-                }
+                CutStationLegs(tree, structure, MissionCompositionBuilder.Build(structure), stationLegsByUndock,
+                    transporterLine, last.RecordedDockUT, routeExcludedKeys, result.ExcludedIntervalKeys,
+                    $"IntermediateStopRender: route={rid}");
             }
 
             ParsekLog.Verbose(Tag,
@@ -2316,6 +2258,142 @@ namespace Parsek.Logistics
                 $"hiddenPartRecordings={result.HiddenPartPidsByRecordingId.Count.ToString(ic)} " +
                 $"unresolvedMerges={unresolvedMerges.ToString(ic)}");
             return result;
+        }
+
+        /// <summary>
+        /// Adds to <paramref name="into"/> the interval keys of the station legs a transport left
+        /// behind at the undocks of <paramref name="legsByUndock"/> (undock UT, that undock's
+        /// station-side recordings).
+        /// The station leg is not always its own through-line: when the docked recording
+        /// carries the STATION's identity (KSP keeps the dominant vessel's), the station's
+        /// leg after the undock continues that line as a "/segN" interval whose key names
+        /// the docked recording. So the keys are found by line, not by key name: every
+        /// selectable interval of a through-line holding one of the undock's station legs
+        /// that starts at or after that undock. The transporter's continuation is
+        /// the undock's other child, so it is never on such a line.
+        /// A line that carries the transport again before <paramref name="lastDockUT"/>, and a
+        /// cut that would end the loop before that dock, are left alone and logged.
+        /// </summary>
+        private static void CutStationLegs(
+            RecordingTree tree, MissionStructure structure, List<MissionCompositionNode> roots,
+            List<KeyValuePair<double, HashSet<string>>> legsByUndock, HashSet<string> transporterLine,
+            double lastDockUT, ICollection<string> routeExcludedKeys, HashSet<string> into, string logPrefix)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            MissionThroughLineView view = MissionThroughLineBuilder.Build(structure);
+            if (roots == null || view == null)
+                return;
+            for (int k = 0; k < legsByUndock.Count; k++)
+            {
+                HashSet<string> stationHeads = LineHeadsHoldingLegs(view, legsByUndock[k].Value);
+                double undockUT = legsByUndock[k].Key;
+                double fromUT = undockUT - BoundaryEpsilonSeconds;
+                // A vessel is drawn over one unbroken window, so a line that carries the
+                // transport again after this undock (it docked back into the station and
+                // the merged stack is on the station's line) cannot be cut here at all:
+                // the station's leg stays drawn rather than the transport disappearing.
+                int linesKept = RemoveLinesCarryingTransport(
+                    tree, roots, stationHeads, transporterLine, fromUT, lastDockUT);
+                if (linesKept > 0)
+                    ParsekLog.Verbose(Tag,
+                        $"{logPrefix} station line carries the transport again after " +
+                        $"the undock at {undockUT.ToString("R", ic)} -> not cut there, lines={linesKept.ToString(ic)}");
+                var keys = new HashSet<string>(StringComparer.Ordinal);
+                for (int r = 0; r < roots.Count; r++)
+                    CollectStationLineKeys(roots[r], stationHeads, fromUT, keys);
+                keys.ExceptWith(into);
+                if (keys.Count == 0)
+                    continue;
+                if (CutTakesDockOutOfLoop(tree, view, roots, into, keys, routeExcludedKeys, lastDockUT))
+                {
+                    ParsekLog.Verbose(Tag,
+                        $"{logPrefix} cutting the station's leg after the undock at " +
+                        $"{undockUT.ToString("R", ic)} would take the last dock out of the loop " +
+                        $"(dockUT={lastDockUT.ToString("R", ic)}) -> not cut");
+                    continue;
+                }
+                into.UnionWith(keys);
+            }
+        }
+
+        // The heads of the through-lines that hold one of legIds.
+        private static HashSet<string> LineHeadsHoldingLegs(MissionThroughLineView view, HashSet<string> legIds)
+        {
+            var heads = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var line in view.ByHeadId)
+            {
+                List<string> members = line.Value?.MemberLegIds;
+                if (members == null)
+                    continue;
+                for (int m = 0; m < members.Count; m++)
+                {
+                    if (members[m] != null && legIds.Contains(members[m]))
+                    {
+                        heads.Add(line.Key);
+                        break;
+                    }
+                }
+            }
+            return heads;
+        }
+
+        /// <summary>
+        /// The legs of the depots an untrimmed route from a depot leaves behind before its last
+        /// dock (the depot it starts at included): the live depot is there, so a drawn copy is
+        /// wrong, and a leg recorded past the last dock would run the loop on to its end. Read
+        /// from every Undock branch point before <paramref name="lastDockUT"/>: the children off
+        /// the transporter's line (<see cref="ResolveTransporterLine"/>), cut by
+        /// <see cref="CutStationLegs"/>. An undock with no child on that line, or more than one,
+        /// cannot be told apart and is left; so is everything when the tree has no Dock branch
+        /// point at the last dock. <paramref name="routeExcludedKeys"/> are the keys the route
+        /// excludes already; only keys beyond them are returned. For new builds only: the
+        /// auto-exclude of a saved route does not re-derive it, so no saved loop shortens. Pure.
+        /// </summary>
+        internal static HashSet<string> ComputeDepotLegExcludedIntervalKeys(
+            RecordingTree tree, double lastDockUT, ICollection<string> routeExcludedKeys)
+        {
+            var keys = new HashSet<string>();
+            HashSet<string> transporterLine = ResolveTransporterLine(tree, lastDockUT, out int unresolvedMerges);
+            if (transporterLine == null)
+                return keys;
+            var legsByUndock = new List<KeyValuePair<double, HashSet<string>>>();
+            int unresolved = 0;
+            for (int i = 0; i < tree.BranchPoints.Count; i++)
+            {
+                BranchPoint bp = tree.BranchPoints[i];
+                if (bp == null || bp.Type != BranchPointType.Undock || bp.ChildRecordingIds == null
+                    || !(bp.UT < lastDockUT - BoundaryEpsilonSeconds))
+                    continue;
+                if (CountOnLine(bp.ChildRecordingIds, transporterLine) != 1)
+                {
+                    unresolved++;
+                    continue;
+                }
+                var legs = new HashSet<string>(StringComparer.Ordinal);
+                for (int c = 0; c < bp.ChildRecordingIds.Count; c++)
+                {
+                    string childId = bp.ChildRecordingIds[c];
+                    if (!string.IsNullOrEmpty(childId) && !transporterLine.Contains(childId))
+                        CollectOffshootDescendants(tree, childId, transporterLine, legs);
+                }
+                if (legs.Count > 0)
+                    legsByUndock.Add(new KeyValuePair<double, HashSet<string>>(bp.UT, legs));
+            }
+            if (legsByUndock.Count > 0)
+            {
+                MissionStructure structure = MissionStructureBuilder.Build(tree);
+                CutStationLegs(tree, structure, MissionCompositionBuilder.Build(structure), legsByUndock,
+                    transporterLine, lastDockUT, routeExcludedKeys, keys,
+                    $"ComputeDepotLegExcludedIntervalKeys: tree={tree.Id ?? "<null>"}");
+                if (routeExcludedKeys != null)
+                    keys.ExceptWith(routeExcludedKeys);
+            }
+            var ic = CultureInfo.InvariantCulture;
+            ParsekLog.Verbose(Tag,
+                $"ComputeDepotLegExcludedIntervalKeys: tree={tree.Id ?? "<null>"} lastDockUT={lastDockUT.ToString("R", ic)} " +
+                $"undocks={legsByUndock.Count.ToString(ic)} unresolvedUndocks={unresolved.ToString(ic)} " +
+                $"unresolvedMerges={unresolvedMerges.ToString(ic)} added={keys.Count.ToString(ic)}");
+            return keys;
         }
 
         // Drops from lineHeads every line whose run holds a recording of the transporter that
@@ -2420,7 +2498,8 @@ namespace Parsek.Logistics
             }
 
             // Station parts the docked stretch hides.
-            HashSet<uint> stationParts = FindStationPartPids(docked, dockUT);
+            HashSet<uint> stationParts = FindStationPartPids(
+                docked, dockUT, RouteAnalysisEngine.CollectFlippedWindowIds(tree));
             if (stationParts != null && stationParts.Count > 0)
             {
                 for (int d = 0; d < docked.Count; d++)
@@ -2742,10 +2821,37 @@ namespace Parsek.Logistics
             }
         }
 
+        private static bool IsFlipped(RouteConnectionWindow window, HashSet<string> flippedWindowIds)
+        {
+            return flippedWindowIds != null && !string.IsNullOrEmpty(window?.WindowId)
+                && flippedWindowIds.Contains(window.WindowId);
+        }
+
+        // True when the window recorded at this Dock branch point was flown from the station's half.
+        private static bool IsFlippedDock(RecordingTree tree, BranchPoint dock, HashSet<string> flippedWindowIds)
+        {
+            if (flippedWindowIds == null || dock.ChildRecordingIds == null)
+                return false;
+            for (int c = 0; c < dock.ChildRecordingIds.Count; c++)
+            {
+                List<RouteConnectionWindow> windows =
+                    FindRecording(tree, dock.ChildRecordingIds[c])?.RouteConnectionWindows;
+                for (int w = 0; windows != null && w < windows.Count; w++)
+                {
+                    if (IsFlipped(windows[w], flippedWindowIds)
+                        && Math.Abs(windows[w].DockUT - dock.UT) <= StopDockMatchToleranceSeconds)
+                        return true;
+                }
+            }
+            return false;
+        }
+
         // The station part pids of the docked stretch: the endpoint part set of the route
-        // connection window recorded at this dock, less any transport part. Null when no
-        // window names the station's parts.
-        private static HashSet<uint> FindStationPartPids(List<Recording> docked, double dockUT)
+        // connection window recorded at this dock, less any transport part (the other way
+        // round when the dock was flown from the station's half). Null when no window names
+        // the station's parts.
+        private static HashSet<uint> FindStationPartPids(
+            List<Recording> docked, double dockUT, HashSet<string> flippedWindowIds)
         {
             for (int d = 0; d < docked.Count; d++)
             {
@@ -2759,9 +2865,12 @@ namespace Parsek.Logistics
                         continue;
                     if (!double.IsNaN(win.DockUT) && Math.Abs(win.DockUT - dockUT) > StopDockMatchToleranceSeconds)
                         continue;
-                    var pids = new HashSet<uint>(win.EndpointPartPersistentIds);
-                    if (win.TransportPartPersistentIds != null)
-                        pids.ExceptWith(win.TransportPartPersistentIds);
+                    bool flipped = IsFlipped(win, flippedWindowIds);
+                    List<uint> station = flipped ? win.TransportPartPersistentIds : win.EndpointPartPersistentIds;
+                    List<uint> transport = flipped ? win.EndpointPartPersistentIds : win.TransportPartPersistentIds;
+                    var pids = new HashSet<uint>(station);
+                    if (transport != null)
+                        pids.ExceptWith(transport);
                     return pids;
                 }
             }
