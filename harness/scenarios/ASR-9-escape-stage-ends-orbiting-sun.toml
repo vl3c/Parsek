@@ -51,7 +51,7 @@ tier = "daily"
 # terminal:` ParsekFlight.MergeFlow.cs; `Spawn not needed for` ParsekKSC.cs with the reason of
 # GhostPlaybackLogic.SpawnDecision.cs; `escape terminal orbit for rec=` VesselSpawner.TerminalOrbit.cs;
 # `vessel spawn for #` VesselSpawner.EndOfRecording.cs; `Tracking-station handoff spawned`
-# GhostMapPresence.TrackingStationLifecycle.cs. NOT RE-FLOWN since; about 60 s more.
+# GhostMapPresence.TrackingStationLifecycle.cs. Flown green 2026-12-23 (`_0801`, 99 s).
 #
 # FAST-LANE CHECKLIST. 1 No host flight leaves Kerbin's SOI without a burn verb, so a
 # by-construction fixture makes it seam only (SOI-3's / ASR-3's precedent). 2 The one

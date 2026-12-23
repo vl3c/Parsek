@@ -6061,6 +6061,8 @@ rewritten and pause its route. It errs toward pausing, never toward replaying ch
 
 ## NEXT-TESTS-TO-BUILD-2026-11-11: the ranked list merging the moon matrix and the test gap audit, plus the new ideas of the 2026-11-11 review [FILED 2026-11-11 (owner asked to update the list), checked against main b5877e51f (1.0.2), reviewed the same day by a clean-context agent. OPEN; test program, no known defect]
 
+- Space Center ghost position: built 2026-12-23 and flown green in `AIR-2` `2026-12-23_0813` (PR 3532): `KscGhostPosition summary: ... compared=30 ok=30 bad=0 ... worstHorizM=0.01`.
+
 - Moved 2026-12-22 (todo close-out): history only. What is left is open under the same id in `docs/dev/todo-and-known-bugs.md`.
 - Space Center ghost position built 2026-12-23 (branch `closeout/round3`, 1.0.6): category `KscGhostPosition` (`KscGhostPositionInGameTests`, one cell) compares each Space Center ghost with its recorded place; AIR-2 runs it at UT 200 in place of `LeafVesselPlacement`, which BOAT-1 and SUB-1 keep.
 
@@ -11772,6 +11774,43 @@ Full history: further up in this file.
 - Every exit now finishes a split that still waits its one frame (`SplitBrancherUnitTests.SceneExit*`).
 - Owed: `ASR-8d` (new, daily, stock-minimal): `ASR-8c` without the inert step that waits out the frame. ASR-8b and ASR-8c stay the guards of the other order.
 - Proof: `Scene exit inside a split's one-frame deferral`, then `RewindPoint begin` and the child's recording.
+
+Full history: further up in this file.
+
+---
+
+## ~~FAR-GHOST-KEEPS-DROPPED-STAGES: a ghost 10 to 50 km away keeps the stages it dropped until it comes near or is hidden~~ DONE 2026-12-23
+
+- Closed 2026-12-23: flown green in LDL-1 `2026-12-23_0805`, with LF-4 `2026-12-23_0810` unchanged (PR 3532).
+
+- A far ghost now drops its parts on the frame they separate (`PartEventApplyCharacterizationTests`).
+- Owed: `LDL-1` (operator, stock-minimal), unchanged: its unwatched pass stages at 11.7 km, 40 to 26 parts.
+- Proof: `Reduced tier: ghost #N "..." caught up on its parts at ut=`.
+
+Full history: further up in this file.
+
+---
+
+## ~~WATCH-HOLD-END-MISSES-RELAUNCHED-COPY: when a watched mission loop starts again during the 3 s hold at its end, the watch never takes the new copy~~ DONE 2026-12-23
+
+- Closed 2026-12-23: flown green in V15M `2026-12-23_0803` and V17M `2026-12-23_0804` (PR 3532).
+
+- At the hold's end the watch now follows the copy that took the slot (`UnitMemberPlaybackCharacterizationTests`).
+- Seen live 2026-12-23: `V15M` (`2026-12-23_0655`) and `V17M` (`_0655`) logged the proof line; the watch then went on into a far watch, which refuses their next `TimeJump` (INVALID). Both now end it with `FarWatch op=stop`, and are green. `V7M` `_0654` PASS.
+- Left as is: on `V7M` a clock jump lands past the first stage of the next launch, so a mission of several ships waits for the launch after it (`through-line root #0 not spawned yet`). It takes a jump over a whole first stage inside the 3 s hold, and the next launch puts it right.
+- Proof: `hold ended, now following cycle=`.
+
+Full history: further up in this file.
+
+---
+
+## ~~SPAWN-ESCAPE-TRAJECTORY-NEVER-SPAWNS: a probe left on an escape trajectory becomes a real vessel at the end of its replay~~ DONE 2026-12-23
+
+- Closed 2026-12-23: flown green in ASR-9 `2026-12-23_0801`: `Tracking-station handoff spawned #2 "Kerbal X"` (PR 3532).
+
+- The fix is on main with `EscapeTrajectorySpawnTests`. Since 2026-12-23 `ASR-9` (daily, stock-minimal) also brings its crewed Kerbal X on an escape orbit back in the Tracking Station.
+- Proof: `Spawn not needed for #N "Kerbal X": orbital vessel deferred to flight scene (terminal=SubOrbital on an escape trajectory)`, then `Tracking-station handoff spawned #N "Kerbal X" pid=P`.
+- Seen on the way, harmless, left: flying on for two frames after a commit leaves a 0.02 s chain piece of its own; ASR-9 accepts it.
 
 Full history: further up in this file.
 

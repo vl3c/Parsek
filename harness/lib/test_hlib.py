@@ -5228,6 +5228,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # AIR-2-runway-circuit-ksc-ghost RE-ENTERED on 2026-12-23 (todo
     # NEXT-TESTS-TO-BUILD-2026-11-11: its batch is now the new KscGhostPosition category,
     # `total=1` literal with the split regexed). It leaves on its next flight.
+    # AIR-2-runway-circuit-ksc-ghost LEFT again on run 2026-12-23_0813, pinned whole.
     # RBD-1-hidden-planet-finds ENTERED on 2026-12-23 (todo RESEARCHBODIES-SUPPORT: the new
     # ResearchBodies category, `total=5` literal with the split regexed; every cell skips without
     # the mod). Not an H-series id. LEFT the same day (`_0200`), pinned whole.
@@ -5235,7 +5236,6 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # ScanSatParts category, `total=3` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. LEFT the same day (`_0134`), pinned whole.
     INTERIM_PIN_IDS: set = {
-        "AIR-2-runway-circuit-ksc-ghost",
         "FGV-1-fairing-ghost-visual",
         "RW-28-cheat-rows-kept-on-rewind",
     }

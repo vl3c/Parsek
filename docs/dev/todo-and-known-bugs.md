@@ -54,16 +54,6 @@ Left as it is:
 - Why the tests missed it: the in-game reuse test (`Bug406_ReusePrimaryGhostAcrossCycle_PreservesGhostIdentity`) built a ghost without the container. It now builds the real hierarchy and hides it first.
 - Proof: `SLE-1-standalone-loop-shows-every-pass` red without the fix (`2026-12-23_0006`: both ghosts missing, `no-visible-parts`) and PASS with it (`2026-12-23_0009`).
 
-## ~~FAR-GHOST-KEEPS-DROPPED-STAGES: a ghost 10 to 50 km away keeps the stages it dropped until it comes near or is hidden~~ DONE 2026-12-23, flight owed
-
-- A far ghost now drops its parts on the frame they separate (`PartEventApplyCharacterizationTests`).
-- Owed: `LDL-1` (operator, stock-minimal), unchanged: its unwatched pass stages at 11.7 km, 40 to 26 parts.
-- Proof: `Reduced tier: ghost #N "..." caught up on its parts at ut=`.
-
-Full history: `done/todo-and-known-bugs-v13.md`.
-
----
-
 ## ~~FLIGHT-GHOST-CENSUS-READING-RUNS: the flight ghost census is report-only until its lanes are read~~ [FILED 2026-12-22; CLOSED 2026-12-23, PR 3484; test tooling]
 
 - Built 2026-12-22 (`docs/dev/plans/flight-ghost-census.md`, branch `claude/project-thread-75fbhs`): the `[GhostCensus]` log line and the harness row `flightCensus`, declared without `gating` on GS-8, GS-9, GS-12, GS-13, LDL-1, V12, V22M and V23M (not WL-1: a generated watch lane, and LDL-1 is its loop).
@@ -145,17 +135,6 @@ Design, two ways to launch on whole days without drift:
 - Found by `V17M-laythe-vall-player-loop` (`2026-12-22_2111`, `_2112_a2` INVALID(driver-verdict-mismatch): Watch refused). The ghost was at Vall, 110 km from the ship there; the log reads `Watch same-body term: sameBody=F evidence=cache-current ghostBody=Jool activeBody=Vall cached=Jool zone=Visual`.
 - Cause: an unwatched ghost is hidden from 50 km on (`GhostPlaybackLogic.ApplyDistanceLodPolicy`) and a hidden ghost is not positioned, so its cached body stays what it was. The Watch check trusted that cache everywhere inside the Visual zone, which reaches 120 km. Past 120 km the ghost's own path already answered (WATCH-ENTRY-REFUSED-INSIDE-QUOTED-RANGE).
 - Fix: the zone pass stores whether it hid the ghost (`GhostPlaybackState.hiddenByZone`), and `WatchModeController.IsWatchBodyReadingCurrent` reads the cache only for a ghost that is not hidden. The same-body log line ends in `hidden=T|F`.
-
----
-
-## ~~WATCH-HOLD-END-MISSES-RELAUNCHED-COPY: when a watched mission loop starts again during the 3 s hold at its end, the watch never takes the new copy~~ DONE 2026-12-23, flight owed
-
-- At the hold's end the watch now follows the copy that took the slot (`UnitMemberPlaybackCharacterizationTests`).
-- Seen live 2026-12-23: `V15M` (`2026-12-23_0655`) and `V17M` (`_0655`) logged the proof line; the watch then went on into a far watch, which refuses their next `TimeJump` (INVALID). Both now end it with `FarWatch op=stop`, re-flight owed. `V7M` `_0654` PASS.
-- Left as is: on `V7M` a clock jump lands past the first stage of the next launch, so a mission of several ships waits for the launch after it (`through-line root #0 not spawned yet`). It takes a jump over a whole first stage inside the 3 s hold, and the next launch puts it right.
-- Proof: `hold ended, now following cycle=`.
-
-Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
@@ -1274,15 +1253,6 @@ Each background vessel refreshes its cache (a full tail guess) every 5 s, now wi
 
 ---
 
-## SPAWN-ESCAPE-TRAJECTORY-NEVER-SPAWNS: a probe left on an escape trajectory becomes a real vessel at the end of its replay [fixed; OPEN: one flight]
-
-- The fix is on main with `EscapeTrajectorySpawnTests`. Since 2026-12-23 `ASR-9` (daily, stock-minimal) also brings its crewed Kerbal X on an escape orbit back in the Tracking Station; not re-flown.
-- Proof: `Spawn not needed for #N "Kerbal X": orbital vessel deferred to flight scene (terminal=SubOrbital on an escape trajectory)`, then `Tracking-station handoff spawned #N "Kerbal X" pid=P`.
-
-Full history: `done/todo-and-known-bugs-v13.md`.
-
----
-
 ## ~~SAME-FRAME-SEPARATION-DROPPED~~: two separations in the same frame kept only one [FILED 2026-11-18 by the recording split / trim / merge review (draft H2), code reading. FIXED 2026-11-20, branch `rsr-wp1-separations`; xUnit; no lane flies it yet; high (one vessel never recorded)]
 
 Cause. One action group firing a decoupler and a docking port, or releasing two docked
@@ -1432,9 +1402,8 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
-## NEXT-TESTS-TO-BUILD-2026-11-11: the ranked list of tests worth building [OPEN: two tests and one flight; no known defect]
+## NEXT-TESTS-TO-BUILD-2026-11-11: the ranked list of tests worth building [OPEN: two tests; no known defect]
 
-- Space Center ghost position: built 2026-12-23, flight owed: `AIR-2` (operator, stock-minimal). Proof: `KscGhostPosition summary: scene=SPACECENTER ... compared=N ok=N bad=0 looped=0` after `air2-mid-circuit`.
 - Without KSPCommunityFixes: every profile carries it, and it changes stock behaviour Parsek reads (strategies, colour changers, the loader). Left: a profile with only Harmony, ModuleManager, ClickThroughBlocker, ToolbarControl, Parsek and the test stack, then a few daily lanes on it.
 - Career reward sliders: the behaviour is fixed and ruled (REPLAY-AUDIT-T2-TOP-UP), but no lane changes a slider. Left, optional: a lane plus a seam step that sets a career multiplier.
 - The route row of the list is item B8 of ROUTES-FINISH-1-0-6 and the looped mission work, not here.

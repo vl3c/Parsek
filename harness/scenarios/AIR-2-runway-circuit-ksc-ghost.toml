@@ -56,7 +56,7 @@ id = "AIR-2-runway-circuit-ksc-ghost"
 #   - the KSC absolute playback resolved the Mallard's pose on Kerbin;
 #   - the ghost left range at the end of its timeline and the real vessel spawned
 #     SPLASHED (or LANDED) at the end;
-#   - BY POSITION, during the replay (added 2026-12-23, not re-flown; todo
+#   - BY POSITION, during the replay (added 2026-12-23, flown green `_0813`; todo
 #     NEXT-TESTS-TO-BUILD-2026-11-11): at UT 200, mid circuit, the `KscGhostPosition` category
 #     compares the live ghost's place with the recorded latitude / longitude / altitude at the
 #     same UT (3 m plus one frame of motion). The Space Center positions its ghosts with its own
@@ -70,7 +70,7 @@ id = "AIR-2-runway-circuit-ksc-ghost"
 # record nothing new (nothing launches in the Space Center).
 # =====================================================================================
 tier = "operator"
-description = "AUTHORED 2026-11-16, LIVE-PROVEN 2026-11-17 (run 2026-11-17_1402); re-shaped before its first flight to fly AIR-1's circuit itself, because AIR-1's harvest carries no rewind save. Flies the stock Mallard from the Runway around AIR-1's circuit to a splashdown (mission air1_runway_circuit, AIR-1's parameters), commits, Rewinds-to-Launch and lets the Space Center replay it: the Mallard's KSC ghost enters range, plays its absolute pose on Kerbin and leaves range at its Splashed end, and the real Mallard spawns there. Changed 2026-12-23, not re-flown: mid circuit the KscGhostPosition category reads where the ghost stands against the recorded latitude, longitude and altitude."
+description = "AUTHORED 2026-11-16, LIVE-PROVEN 2026-11-17 (run 2026-11-17_1402); re-shaped before its first flight to fly AIR-1's circuit itself, because AIR-1's harvest carries no rewind save. Flies the stock Mallard from the Runway around AIR-1's circuit to a splashdown (mission air1_runway_circuit, AIR-1's parameters), commits, Rewinds-to-Launch and lets the Space Center replay it: the Mallard's KSC ghost enters range, plays its absolute pose on Kerbin and leaves range at its Splashed end, and the real Mallard spawns there. Changed 2026-12-23, flown green (`2026-12-23_0813`): mid circuit the KscGhostPosition category reads where the ghost stands against the recorded latitude, longitude and altitude."
 instanceProfile = "stock-minimal"
 tags = ["AIR2", "aircraft", "ksc-ghost", "rewind-to-launch", "ghost-position", "ingame-batch"]
 
@@ -157,7 +157,7 @@ required  = [
   "KSC SURFACE playback resolved: recording=rec\\[[0-9a-f]{8}\\|Mallard\\|[^\\r\\n]*body=Kerbin ",
   # Mid circuit the ghost is where the recording says the plane was.
   "MISSIONMARK label=air2-mid-circuit ut=20[0-9]\\.[\\s\\S]*?KscGhostPosition summary: scene=SPACECENTER frames=[0-9]+ ghosts=[1-9][0-9]* compared=[1-9][0-9]* ok=[1-9][0-9]* bad=0 looped=0 [^\\r\\n]*bodies=\\[Kerbin\\][\\s\\S]*?MISSIONMARK label=air2-past-end ",
-  "BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=KscGhostPosition scene=SPACECENTER",
+  "BATCH_COMPLETE v1 total=1 passed=1 failed=0 skipped=0 category=KscGhostPosition scene=SPACECENTER",
   "\\[KSCGhost\\] Ghost #[0-9]+ \"Mallard\" exited range at UT ",
   "\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Mallard\" pid=[0-9]+ sit=(?:SPLASHED|LANDED) ",
 ]
