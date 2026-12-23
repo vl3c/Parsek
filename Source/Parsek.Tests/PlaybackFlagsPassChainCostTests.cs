@@ -68,7 +68,7 @@ namespace Parsek.Tests
             RelativeAnchorResolver.FrameProviderForTesting = () => 9;
             GhostPlaybackLogic.ResetVesselCacheForTesting();
             GhostPlaybackLogic.SetVesselExistsOverrideForTesting(pid => false);
-            GhostPlaybackLogic.SetLiveSameCraftOverrideForTesting(rec => false);
+            GhostPlaybackLogic.SetLiveVesselsOverrideForTesting(Array.Empty<(uint, string)>);
             StockDebrisSettings.MaxPersistentDebrisForTesting = StockDebrisSettings.UnlimitedBudget;
         }
 
@@ -82,7 +82,7 @@ namespace Parsek.Tests
             RelativeAnchorResolver.ResetForTesting();
             GhostPlaybackLogic.ResetVesselExistsOverride();
             StockDebrisSettings.MaxPersistentDebrisForTesting = null;
-            GhostPlaybackLogic.ResetLiveSameCraftOverrideForTesting();
+            GhostPlaybackLogic.ResetLiveVesselsOverrideForTesting();
             GhostPlaybackLogic.ResetVesselCacheForTesting();
             FlightRecorder.FrameCountProviderForTesting = null;
             ParsekLog.ResetTestOverrides();

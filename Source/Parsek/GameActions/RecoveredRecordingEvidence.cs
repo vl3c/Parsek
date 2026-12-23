@@ -93,13 +93,27 @@ namespace Parsek
         }
 
         /// <summary>
+        /// True for a <see cref="GameActionType.VesselDestroyed"/> row whose lost ship is the one
+        /// <paramref name="recordingId"/> left in the world (<see cref="GameAction.LostRecordingId"/>;
+        /// the row's own <see cref="GameAction.RecordingId"/> is the flight that destroyed it).
+        /// </summary>
+        internal static bool IsVesselDestroyedRow(GameAction action, string recordingId)
+        {
+            return action != null
+                && action.Type == GameActionType.VesselDestroyed
+                && !string.IsNullOrEmpty(recordingId)
+                && string.Equals(action.LostRecordingId, recordingId, StringComparison.Ordinal);
+        }
+
+        /// <summary>
         /// Pure predicate, the termination twin of <see cref="IsRecoveredByLedgerRow"/>: the
         /// recording's terminal left the vessel in the world
         /// (<see cref="ResurrectionRetirementEligibility.VesselOutlivedTerminal"/>) and
         /// <paramref name="ledger"/> holds a <see cref="GameActionType.VesselTerminated"/> row
-        /// tagged to it. No UT filter, as for a recovery: a terminated vessel never spawns
-        /// again, also after a rewind to before the termination. Only a tombstone (a Re-Fly
-        /// supersede of the owner) retires the evidence.
+        /// tagged to it, or a <see cref="GameActionType.VesselDestroyed"/> row that names it as
+        /// the lost ship. No UT filter, as for a recovery: a terminated or destroyed vessel never
+        /// spawns again, also after a rewind to before it. Only a tombstone (a Re-Fly supersede
+        /// of the owner, or of the flight that destroyed it) retires the evidence.
         /// </summary>
         internal static bool IsTerminatedByLedgerRow(Recording rec, IReadOnlyList<GameAction> ledger)
         {
@@ -108,7 +122,8 @@ namespace Parsek
                 return false;
             for (int i = 0; i < ledger.Count; i++)
             {
-                if (IsVesselTerminatedRow(ledger[i], rec.RecordingId, double.NegativeInfinity))
+                if (IsVesselTerminatedRow(ledger[i], rec.RecordingId, double.NegativeInfinity)
+                    || IsVesselDestroyedRow(ledger[i], rec.RecordingId))
                     return true;
             }
             return false;

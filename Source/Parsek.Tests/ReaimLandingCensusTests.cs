@@ -309,7 +309,9 @@ namespace Parsek.Tests
             // fraction of its period and not its sphere over its speed: b4ad9adfe13b5649 (129 units), ecd303999551630e (133). The game's
             // own values move 19 loops that wait for a moon (a Mun trip repeats every 280,143 s, not
             // every 15,149,246 s); the others read the same bits.
-            Assert.Equal("133 units digest=7546e10a8b9535d5", Got(0));
+            // 134 units since the derived fixture career-earned-ksc-jeb-home (one pad flight); without it
+            // the other 133 read 7546e10a8b9535d5 unchanged.
+            Assert.Equal("134 units digest=eadb8c6e86301036", Got(0));
             // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
             // bare recorded span and one aimed as a Kerbin launch).
             Assert.Equal("3 units digest=9c8970cf06b233d2", Got(1));

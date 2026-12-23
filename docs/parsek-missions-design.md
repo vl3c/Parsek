@@ -368,7 +368,7 @@ The host pushes a fresh `LoopUnitSet` once per frame: `MissionLoopUnitBuilder.Bu
 4. Sort members by trimmed start; timing span = `[min start, max recorded end]` (`ComputeTimingSpanEndUT`), drawn span end = `max end`.
 5. Derive the two cadences (Section 4.2).
 6. Owner = earliest-start member.
-7. Phase anchor: `LoopAnchorUT` (NaN -> spanStart), then the FIRST-PLAY FLOOR clamps it to `>= spanEndUT` so a looped mission never relaunches before its first real play completes.
+7. Phase anchor: `LoopAnchorUT` (NaN -> spanStart), then the FIRST-PLAY FLOOR clamps it to `>= spanEndUT` so a looped mission never relaunches before its first real play completes. A load that puts the clock back before `LoopAnchorUT` (a rewind, a Re-Fly, a revert, F9) moves it to the loaded clock (`MissionStore.RestampLoopsAheadOfClock`, one log line per loop; not during a Mission Rewatch), else the loop would stay silent until the date its box was ticked on.
 8. Periodicity / re-aim when `bodyInfo != null` (Section 7.4 / 7.5). Strict superset: no body-info or unsupported config keeps the raw cadences byte-identical.
 9. Construct the `LoopUnit`.
 
@@ -504,8 +504,9 @@ is `docs/dev/design-ui-basic-advanced.md` section 4.5. In short:
   relaunch after a confirm dialog; drawn in every Advanced state and greyed with its reason
   until the mission loops, has a built unit and a relaunch ahead, in a warp-capable scene.
 - The countdown on the summary targets the engine's ACTUAL next relaunch (off the real
-  `LoopUnitSet`, not the next faithful P-window); a warned countdown ends in `(!)` with the
-  warning in the summary's hover.
+  `LoopUnitSet`, not the next faithful P-window), also for a free loop and one that cannot line
+  up (`BuildSummaryNextLaunchText`); a warned countdown and an unaligned one end in `(!)` with
+  the reason in the summary's hover. No countdown while a station loop waits for its line-up.
 
 - `Profile` (both modes, at the right end of the title line, `Log` under it): opens the
   mission's Mission Profile window, a read-only tree of the flight's phases, burns and events

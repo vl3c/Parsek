@@ -291,8 +291,10 @@ namespace Parsek.Tests
             // The draw passes it through and turns the filled points (both fills).
             Assert.Contains("seamSpinSeconds: p.seamSpinSeconds, anchorSegments: p.anchorSegments,", main);
             string draw = Body(legDraw, "internal static bool TryDrawLeg(");
-            Assert.Equal(2, Count(draw, "SeamTurnedLongitude("));
-            Assert.Equal(2, Count(draw, "LegPointSpinSeconds(leg, i, seamSpinSeconds, inSpaceHeadUT), rotationPeriod),"));
+            Assert.Equal(2, Count(draw, "LegDrawPosition(leg, i, turnBackSeconds, turnBack,"));
+            Assert.Equal(2, Count(draw, "LegPointSpinSeconds(leg, i, seamSpinSeconds, inSpaceHeadUT), body);"));
+            Assert.Contains("SeamTurnedLongitude(drawnLonDeg, spinSeconds, body.rotationPeriod);",
+                Body(legDraw, "internal static void LegDrawPlace("));
             // The bridge logs the turn it measured against.
             Assert.Contains("seamTurnDeg={13:F2}", main);
         }

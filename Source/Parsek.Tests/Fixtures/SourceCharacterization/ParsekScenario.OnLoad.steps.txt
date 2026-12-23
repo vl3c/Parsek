@@ -150,6 +150,7 @@ phase routes
 call RouteStore.LoadRoutesFrom
 call RouteLoadReconcile.ReconcileColdLoadAfterDiscard
 call RouteStore.RevalidateSources
+call RouteRunPrompt.ResumeUnseenOffer
 phase route-loop-reconcile
 call RouteTreeGuard.BoundTreeIds
 phase deferred-seed
@@ -182,6 +183,8 @@ phase quit-without-saving-reap
 call NoSaveSceneExit.ReapDroppedFlightSidecars
 phase file-collection
 call ParsekFileCollector.RunAtLoad
+call KerbalsModule.ReadLoadedSaveUT
+call MissionStore.RestampLoopsAheadOfClock
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
@@ -289,6 +292,7 @@ call ParsekScenario.ForgetStockHeldVesselsAfterTimeTravel
 phase rewind
 call ParsekScenario.HandleRewindOnLoad
 coroutine ApplyRewindResourceAdjustment
+call MissionStore.RestampLoopsAheadOfClock
 call ParsekScenario.DropStaleLoadedSwitchSegmentSession
 call ParsekScenario.ReconcileReadableSidecarMirrorsOnLoadIfDisabled
 phase vessel-names-apply
@@ -469,6 +473,8 @@ phase chain-head-duplicate-repair
 call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
+call KerbalsModule.ReadLoadedSaveUT
+call MissionStore.RestampLoopsAheadOfClock
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
@@ -653,6 +659,8 @@ phase chain-head-duplicate-repair
 call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
+call KerbalsModule.ReadLoadedSaveUT
+call MissionStore.RestampLoopsAheadOfClock
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
@@ -848,6 +856,8 @@ phase chain-head-duplicate-repair
 call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
+call KerbalsModule.ReadLoadedSaveUT
+call MissionStore.RestampLoopsAheadOfClock
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
@@ -1026,6 +1036,8 @@ phase chain-head-duplicate-repair
 call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
+call KerbalsModule.ReadLoadedSaveUT
+call MissionStore.RestampLoopsAheadOfClock
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll
@@ -1204,6 +1216,8 @@ phase chain-head-duplicate-repair
 call ParsekScenario.RunChainHeadDuplicateRepairOnLoad
 phase file-collection
 call ParsekFileCollector.RunAtLoad
+call KerbalsModule.ReadLoadedSaveUT
+call MissionStore.RestampLoopsAheadOfClock
 phase vessel-names-apply
 call VesselNameStore.RunSpawnLinkBackfill
 call VesselNameStore.ApplyAll

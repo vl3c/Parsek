@@ -3148,6 +3148,8 @@ namespace Parsek
             StaleVesselReplacement staleReplacement = null;
             try
             {
+                if (VesselSpawner.TryHoldEndSpawnForMissingParts(rec, recIdx, "SPACECENTER"))
+                    return;
                 staleReplacement = ChainTipStaleVessel.TryReplaceStaleSourceBeforeSpawn(
                     rec, "SPACECENTER", recIdx);
                 if (KscEndSpawnBodyOverrideForTesting != null)

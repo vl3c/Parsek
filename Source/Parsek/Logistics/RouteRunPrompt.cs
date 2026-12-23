@@ -19,7 +19,12 @@ namespace Parsek.Logistics
     /// via the RouteStore-persisted prompted-tree-id set
     /// (<see cref="RouteStore.PromptedCandidateTreeIds"/>, the sparse
     /// <c>PROMPTED_ROUTE_CANDIDATES</c> sibling of the dismissed set - NOT a
-    /// RecordingTree schema field). A dismissed tree
+    /// RecordingTree schema field). A tree counts as prompted once the player has
+    /// SEEN the offer (the message was posted, or he acted on the banner): the
+    /// commit usually runs around a scene load, which drops the message, so it
+    /// waits for the next scene, and a save written in between keeps the unseen
+    /// offer (<see cref="UnseenOfferTreeId"/>) for
+    /// <see cref="ResumeUnseenOffer"/>. A dismissed tree
     /// (<see cref="RouteStore.DismissedCandidateTreeIds"/>) is never prompted;
     /// the banner's Dismiss also adds to the dismissed set so the tree leaves
     /// the Candidates section too. No prompt fires during an in-game test
@@ -28,7 +33,7 @@ namespace Parsek.Logistics
     /// <see cref="RecordingStore.HasCommittedTreeRestoreAttempt"/>).
     ///
     /// ERS/ELS gate-safe: reads only the committed tree handed in by the
-    /// commit hook plus RouteStore accessors and the gate-safe
+    /// commit hook (or found by id at a load) plus RouteStore accessors and the gate-safe
     /// <see cref="RouteCandidateFinder"/>; no raw committed-recording-list or
     /// ledger-action read anywhere in this file.
     /// </summary>
@@ -193,13 +198,57 @@ namespace Parsek.Logistics
             }
 
             string label = MissionStore.DisplayNameForTree(tree) ?? "<unnamed>";
-            RouteStore.MarkCandidatePrompted(treeId, label);
             PendingPromptTreeId = treeId;
             PendingPromptLabel = label;
             ParsekLog.Info(Tag,
                 $"RouteRunPrompt armed tree={treeId} name='{label}' reason={reason}");
-            ParsekLog.ScreenMessage(
-                "This flight qualifies as a Supply Route - open Logistics to create it", 5f);
+            ColdResetState armedIn = state;
+            SettledSceneNotices.Post(
+                "This flight qualifies as a Supply Route - open Logistics to create it", 5f,
+                // Not at the main menu, where nothing can act on it, and not in another save.
+                stillWanted: scene => scene != GameScenes.MAINMENU
+                    && object.ReferenceEquals(armedIn, state)
+                    && !RouteStore.IsCandidatePrompted(treeId)
+                    && !RouteStore.IsCandidateDismissed(treeId),
+                shown: () => RouteStore.MarkCandidatePrompted(treeId, label));
+        }
+
+        /// <summary>
+        /// The tree whose offer is armed but not seen yet, or null. Saved as
+        /// <see cref="UnseenOfferValueName"/> so a crash before the next scene settles does not
+        /// lose the offer.
+        /// </summary>
+        internal static string UnseenOfferTreeId =>
+            HasPendingPrompt
+            && !RouteStore.IsCandidatePrompted(PendingPromptTreeId)
+            && !RouteStore.IsCandidateDismissed(PendingPromptTreeId)
+                ? PendingPromptTreeId
+                : null;
+
+        /// <summary>Value in the <c>PROMPTED_ROUTE_CANDIDATES</c> node, absent when no offer waits.</summary>
+        internal const string UnseenOfferValueName = "unseenTreeId";
+
+        /// <summary>
+        /// Makes the offer the loaded save carries as unseen again. Runs on a Cold load after the
+        /// routes have loaded; the finder and the prompted / dismissed gates decide anew. The
+        /// batch and restore gates already let this offer through when it was first made.
+        /// </summary>
+        internal static void ResumeUnseenOffer(ConfigNode parent)
+        {
+            string treeId = parent?.GetNode(RouteStore.PromptedCandidatesNodeName)?.GetValue(UnseenOfferValueName);
+            if (string.IsNullOrEmpty(treeId))
+                return;
+            RecordingTree tree = null;
+            foreach (RecordingTree candidate in RecordingStore.CommittedTrees)
+            {
+                if (string.Equals(candidate?.Id, treeId, System.StringComparison.Ordinal))
+                    tree = candidate;
+            }
+            ParsekLog.Info(Tag,
+                $"RouteRunPrompt: the save carries an offer the player has not seen tree={treeId} " +
+                $"found={(tree != null ? "yes" : "no")}");
+            if (tree != null)
+                NotifyTreeCommittedCore(tree, testBatchActive: false, restoreWindowActive: false);
         }
 
         /// <summary>
@@ -213,6 +262,9 @@ namespace Parsek.Logistics
                 return;
             ParsekLog.Info(Tag,
                 $"RouteRunPrompt cleared tree={PendingPromptTreeId} reason={reason ?? "<none>"}");
+            // He saw the banner, so a message still waiting for its scene is not needed.
+            if (!RouteStore.IsCandidatePrompted(PendingPromptTreeId))
+                RouteStore.MarkCandidatePrompted(PendingPromptTreeId, PendingPromptLabel);
             PendingPromptTreeId = null;
             PendingPromptLabel = null;
         }
