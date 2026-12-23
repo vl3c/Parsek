@@ -2782,7 +2782,8 @@ Station (owner, 2026-11-15).
   for a counted part whose values differ. A date that fails the test of 7.8 for several
   reasons lists every one. A player whose game differs from the race content table, in a
   race that allows play without scoring, shows "not scoring" in their header block, with
-  what differs in its hover (7.2). A points column shows what the row is worth.
+  what differs in its hover (7.2). So does a player whose game has come to a mark on the whole
+  save, because nothing from its date on scores. A points column shows what the row is worth.
 - **Parts that do not count here:** the header says how many installed parts do not count
   in this game ("12 installed parts do not count"), and its hover names them (the first
   ten and a count), so a player can see them before building with them.
