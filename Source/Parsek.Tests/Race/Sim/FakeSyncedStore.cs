@@ -46,7 +46,7 @@ namespace Parsek.Tests.Race.Sim
     /// - Paths are relative, '/'-separated and case-sensitive (ordinal); a '\' is read as '/'.
     /// - The cloud versions every path with a store-wide counter. An upload is accepted when
     ///   it was based on the cloud's current version of that path (or the path is new or
-    ///   deleted and the upload never saw it); otherwise a write becomes a conflict copy
+    ///   deleted and the upload never saw it, or the bytes are the same); otherwise a write becomes a conflict copy
     ///   <c>name (conflict &lt;machine&gt; &lt;n&gt;).ext</c> in the cloud and the writer's own
     ///   file goes back to the cloud's, and a delete is lost (the file comes back).
     /// - A machine's later write to a path whose upload is still queued replaces that upload.
@@ -271,6 +271,24 @@ namespace Parsek.Tests.Race.Sim
         {
             ViewEntry e;
             return Get(machine).View.TryGetValue(NormalizePath(path), out e) && !e.Deleted;
+        }
+
+        /// <summary>Whether the file is there by name and size only.</summary>
+        public bool IsPlaceholder(string machine, string path)
+        {
+            ViewEntry e;
+            return Get(machine).View.TryGetValue(NormalizePath(path), out e) && !e.Deleted && e.Placeholder;
+        }
+
+        /// <summary>
+        /// What a read of the file would give now, for assertions: it opens nothing. False when the file is
+        /// not there or is a placeholder. The bytes are the store's own, not to be changed.
+        /// </summary>
+        public bool TryPeek(string machine, string path, out byte[] content)
+        {
+            ViewEntry e;
+            content = Get(machine).View.TryGetValue(NormalizePath(path), out e) && !e.Deleted && !e.Placeholder ? e.Content : null;
+            return content != null;
         }
 
         /// <summary>
@@ -618,16 +636,19 @@ namespace Parsek.Tests.Race.Sim
                 return;
             }
 
-            if (accept)
+            // Two machines wrote the same bytes: sync programs compare contents, and nobody has to give way.
+            bool isSame = live && SameBytes(c.Content, d.Content);
+            if (accept || isSame)
             {
-                long v = SetCloud(d.Path, d.Content);
+                long v = isSame ? current : SetCloud(d.Path, d.Content);
                 if (ownIsThisChange)
                 {
                     own.Version = v;
                     own.Dirty = false;
                 }
                 Schedule.Record(Tick, SimEventKind.UploadApplied, m.Id, d.Path, v, d.Seq);
-                QueueDownloadsToAll(d.Path, m);
+                if (!isSame)
+                    QueueDownloadsToAll(d.Path, m);
                 return;
             }
 
@@ -638,6 +659,16 @@ namespace Parsek.Tests.Race.Sim
             if (ownIsThisChange)
                 own.Dirty = false;
             QueueDownload(m, d.Path, false, null, 0);
+        }
+
+        private static bool SameBytes(byte[] a, byte[] b)
+        {
+            for (int i = 0; i < a.Length && a.Length == b.Length; i++)
+            {
+                if (a[i] != b[i])
+                    return false;
+            }
+            return a.Length == b.Length;
         }
 
         private void ApplyDownload(Delivery d)

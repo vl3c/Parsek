@@ -11,6 +11,15 @@ tier = "operator"
 # scene and no other race line. The gate says why (`reason=no-mark`), so a gate that never
 # ran cannot pass for one that found no race.
 #
+# On the pad it runs the RaceFacts batch (multiplayer R3E-08, 2026-12-23): a recording started
+# under the armed seam and a running batch, then teleported, keeps no tool use in memory or in
+# its node, and the race-only fact switch never logs a line. The same cell reads the marks in a
+# race save on RACE-10. The funds cell skips here: `b1-pad-craft` is a sandbox save. Two cells of
+# R3E-13 (2026-12-23) commit a recording of an unloaded copy of the pad craft and let stock
+# destroy the copy, and unload it: neither leaves a VesselEnded row here. In the Tracking Station
+# the RaceFactsTrackingStation batch deletes such a copy by stock's own confirm: main's
+# VesselTerminated row is the only one.
+#
 # This lane carries the tag `race`, so the lane-health rule that holds every single-player
 # lane to the same contract (`tools/run_index.py race-leaks`) skips it: the forbidden list
 # below is its own contract. SinglePlayerInertnessTests.LaneRace20_* reads the patterns of
@@ -18,20 +27,19 @@ tier = "operator"
 # there, not on a flight.
 #
 # WHAT JOINS IT. It hosts the single-player halves of two race categories, each in its
-# scene. None exists yet, so no RunTests step does: each joins in the pull request of its
-# category's first test, `batchVacuityOptOut = true` with its reason (the cells that need a
-# race save skip here), and re-pins this lane's tally with its race host's:
-#   RaceFacts                 FLIGHT        after the LoadGame block (race host RACE-10)
+# scene (the cells that need a race save skip here). The first step is the one the batch cells
+# check; the second is pinned in the same pattern below and needs `batchVacuityOptOut`.
+#   RaceFacts                 FLIGHT        before ExitToSpaceCenter (race host RACE-10)
 #   RaceFactsTrackingStation  TRACKSTATION  after GoToTrackingStation (race host RACE-11)
 # RaceLooks (RACE-9) is not hosted: its cells write [RaceLooks] lines, which this lane refuses.
-# RaceFacts starts its own recording, so the recordings pin moves with that step.
+# The cells drop every recording they start or commit, so the recordings pin stays {0,0}.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no single-player lane may carry the
 # `race` tag or host a race category, so KEY-1's route (the same pad craft) is not extended;
 # (2)-(5) no waits, dwells, burns or coasts; (6) the read is deterministic, retry none;
 # (7) recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed.
 # =====================================================================================
-description = "Single-player host of the race (multiplayer T-44): a sandbox save with no race mark goes from the pad to the Space Center to the Tracking Station, and the log holds the race gate's idle line for each scene and no other race line."
+description = "Single-player host of the race (multiplayer T-44): a sandbox save with no race mark goes from the pad to the Space Center to the Tracking Station, and the log holds the race gate's idle line for each scene and no other race line; on the pad a recording made under the test tools and teleported keeps no tool mark and a destroyed leftover gets main's one record and no race row (RaceFacts, R3E-08 and R3E-13), and a leftover deleted in the Tracking Station gets main's one row (RaceFactsTrackingStation)."
 instanceProfile = "stock-minimal"
 tags = ["race", "RACE-20", "single-player"]
 
@@ -45,8 +53,10 @@ kind = "seam"
 steps = [
   { cmd = "LoadGame",            args = { save = "${runSave}", name = "persistent" },       expect = "OK", budget = 300 },
   { cmd = "SetSetting",          args = { name = "autoRecordOnLaunch", value = "false" },   expect = "OK" },
+  { cmd = "RunTests",            args = { category = "RaceFacts" },                         expect = "OK", budget = 120 },
   { cmd = "ExitToSpaceCenter",                                                              expect = "OK", budget = 120 },
   { cmd = "GoToTrackingStation",                                                            expect = "OK", budget = 120 },
+  { cmd = "RunTests",            args = { category = "RaceFactsTrackingStation" },          expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit",                                                                   expect = "OK" },
 ]
 
@@ -60,18 +70,29 @@ allowedAnomalies = []
 count = { min = 0, max = 0 }
 
 [expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "two categories batched in one boot, each in its scene; one pattern requires both batch lines in order, and the lines the cells write are required too"
 required = [
   "\\[Parsek\\]\\[INFO\\]\\[Race\\] Gate: not a race save reason=no-mark scene=FLIGHT mark=False active=False",
   "\\[Parsek\\]\\[INFO\\]\\[Race\\] Gate: not a race save reason=no-mark scene=SPACECENTER mark=False active=False",
   "\\[Parsek\\]\\[INFO\\]\\[Race\\] Gate: not a race save reason=no-mark scene=TRACKSTATION mark=False active=False",
   # In the order the lane visits them.
   "(?s)\\[Race\\] Gate: not a race save [^\\n]* scene=FLIGHT .*?\\[Race\\] Gate: not a race save [^\\n]* scene=SPACECENTER .*?\\[Race\\] Gate: not a race save [^\\n]* scene=TRACKSTATION ",
+  # Never flown: totals exact, the splits a regex until the first flight (3 / 1 and 1 / 0 predicted).
+  "(?s)BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceFactsTrackingStation scene=TRACKSTATION",
+  # The cell read the single-player half, so the teleport itself was taken.
+  "RaceFactsInGame: armed=0 uses=none",
+  "RaceFactsInGame: leftover destroyed armed=0 ended=0 terminated=0",
+  "RaceFactsInGame: leftover unloaded armed=0 ended=0 terminated=0",
+  "RaceFactsInGame: leftover deleted armed=0 ended=0 terminated=1",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
   # Any other line of the race's own tag, and any line under another race tag.
   "\\[Parsek\\]\\[[A-Z]+\\]\\[Race\\] (?!Gate: not a race save reason=no-mark scene=\\w+ mark=False active=False)",
   "\\[Parsek\\]\\[[A-Z]+\\]\\[(?:Race|Rival)\\w+\\]",
+  # The race-only facts stay off, whatever test tool ran.
+  "\\[Parsek\\]\\[[A-Z]+\\]\\[FactCapture\\]",
 ]
 
 [runtime]

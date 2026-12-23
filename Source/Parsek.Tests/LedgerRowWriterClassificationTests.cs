@@ -61,6 +61,8 @@ namespace Parsek.Tests
                 // A player termination: the row moves no pool; it records an action stock already
                 // carried out (the vessel is gone), like the recovery row beside it.
                 ["GameActions/LedgerOrchestrator.Recovery.cs::OnRealVesselTerminated"] = new[] { Stock },
+                // A vessel stock destroyed outside any recording (race saves only): moves no pool.
+                ["GameActions/LedgerOrchestrator.VesselEnded.cs::AddVesselEndedRow"] = new[] { Stock },
                 // A recorded ship destroyed with no flight recording: moves no pool; stock already
                 // removed the ship.
                 ["GameActions/LedgerOrchestrator.Recovery.cs::OnUnrecordedFlightDestroyedVessel"] = new[] { Stock },

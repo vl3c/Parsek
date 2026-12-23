@@ -232,6 +232,9 @@ namespace Parsek
         /// </summary>
         public static ParsekScenario Instance => s_instance;
 
+        /// <summary>What kind of load this instance came from; null before its OnLoad knows.</summary>
+        internal LoadKind? LoadedAs { get; private set; }
+
         /// <summary>Clears the <see cref="Instance"/> back-reference. Unit tests only.</summary>
         internal static void ResetInstanceForTesting()
         {
@@ -1485,7 +1488,8 @@ namespace Parsek
             // return each reach the session here (design-mission-rewatch.md 5.3, 6.3).
             RewatchSession.OnScenarioLoad(HighLogic.LoadedScene, coldReason);
             if (earlyLoadKind != EarlyLoadKind.InSession)
-                LogLoadClassification(earlyLoadKind, LoadReconcilePolicy.ToLoadKind(earlyLoadKind), classification);
+                LogLoadClassification(earlyLoadKind,
+                    (LoadedAs = LoadReconcilePolicy.ToLoadKind(earlyLoadKind)).Value, classification);
 
             // A save-file load replaces everything from the save (design 4.1): the cold
             // branch below runs, and the handoff the torn-down scenario captured is not
@@ -1861,6 +1865,7 @@ namespace Parsek
             LoadKind refinedLoadKind = LoadReconcilePolicy.ClassifyRefined(
                 earlyLoadKind, isRevert, isFlightToFlight, utWentBackwards);
             ctx.RefinedLoadKind = refinedLoadKind;
+            LoadedAs = refinedLoadKind;
             if (earlyLoadKind == EarlyLoadKind.InSession)
                 LogLoadClassification(earlyLoadKind, refinedLoadKind, classification);
 
@@ -1884,6 +1889,9 @@ namespace Parsek
             // backwards load undoes only the cheats made after that state was saved.
             LiveOnlyIncome.DropAfterTimeTravelLoad(refinedLoadKind, loadedWorldUT,
                 ResolveRowsHeldByLoadedState(refinedLoadKind, revertKind, node));
+            // And the vessels a race save noted as destroyed outside a recording since that state.
+            ReconcileVesselEndsAtLoad(refinedLoadKind, loadedWorldUT,
+                () => ResolveRowsHeldByLoadedState(refinedLoadKind, revertKind, node));
             // The same load forgets the player's flag removals after the loaded UT.
             ReconcileRemovedReplayFlagsAtLoad(refinedLoadKind, loadedWorldUT);
             // A stock revert forgets the unrecorded departures of the reverted flight.

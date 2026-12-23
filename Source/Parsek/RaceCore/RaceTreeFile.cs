@@ -17,6 +17,13 @@ namespace Parsek
         internal const string NodeTerminalPosition = "TERMINAL_POSITION";
         internal const string NodeSurfacePosition = "SURFACE_POSITION";
 
+        /// <summary>
+        /// Beside the tree: one <see cref="NodeProof"/> per flight with the SHA-256 of its two files, under
+        /// the keys a standing gives their hashes (<see cref="StandingCodec.KeyPrec"/> and <see cref="StandingCodec.KeyGhost"/>).
+        /// </summary>
+        internal const string NodeProofs = "PROOFS";
+        internal const string NodeProof = "P";
+
         /// <summary>The keys and child nodes that are shared, by the node they are in. The five from
         /// <c>splitRuleVersion</c> on say whether a flight was flown on from its end
         /// (<c>LinkedOldTip</c>), so that no reader plays a crash that never happened.</summary>

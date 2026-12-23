@@ -65,13 +65,13 @@ namespace Parsek.Tests.Race
         [InlineData(FarAway, "day ?")]
         public void ADateIsADayAndATimeOfTheRacesCalendar(double ut, string text)
         {
-            Assert.Equal(text, SpaceRaceText.DayAndTime(RaceDate.Of(ut, GameCalendar.StockKerbin)));
+            Assert.Equal(text, RaceText.DayAndTime(RaceDate.Of(ut, GameCalendar.StockKerbin)));
         }
 
         [Fact]
         public void AnEarthRace_HasEarthDays()
         {
-            Assert.Equal("day 2, 0:00:01", SpaceRaceText.DayAndTime(RaceDate.Of(86401, GameCalendar.StockEarth)));
+            Assert.Equal("day 2, 0:00:01", RaceText.DayAndTime(RaceDate.Of(86401, GameCalendar.StockEarth)));
         }
 
         // --- the table ---

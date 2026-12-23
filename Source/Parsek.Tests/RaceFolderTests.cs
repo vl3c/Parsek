@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using Xunit;
@@ -403,6 +404,30 @@ namespace Parsek.Tests
             held.Dispose();
             Assert.True(trail.Undo());
             Assert.Empty(Entries());
+        }
+
+        /// <summary>A vanished drive or network share has no folder above it: the way up ends at a null.</summary>
+        [Theory]
+        [InlineData(null)]
+        [InlineData("")]
+        [InlineData("parsek-no-such-folder/a/b")]
+        public void AFolderWithNothingAboveIt_IsNotMade(string directory)
+        {
+            var made = new List<string>();
+            Assert.Throws<IOException>(() => RaceFolder.MakeDirectories(directory, made, null));
+            Assert.Empty(made);
+            Assert.False(Directory.Exists("parsek-no-such-folder"));
+        }
+
+        [Fact]
+        public void ASharedFolderThatIsGone_IsNotMadeByAWriteIntoIt()
+        {
+            string gone = Path.Combine(root, "sync"), reason;
+            var trail = new RaceWriteTrail(gone);
+            Assert.False(RaceFolder.TryWriteNewFile(Path.Combine(gone, "players", "a"), Bytes, trail, out reason));
+            Assert.Equal("io:IOException", reason);
+            Assert.Empty(Entries());
+            Assert.Empty(trail.Directories);
         }
 
         [Fact]

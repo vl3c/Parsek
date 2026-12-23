@@ -85,8 +85,8 @@ namespace Parsek.Tests
 
         /// <summary>
         /// What the readers of this build say of one player: the newest standing that reads, the newest whose
-        /// files are all there, then every fault, each under the number or the file it is about. R3E-18's import takes this
-        /// place.
+        /// files are all there, then every fault, each under the number or the file it is about. What a rival's
+        /// game makes of it is <see cref="RaceSyncImportTests.Expected"/>.
         /// </summary>
         private string Verdict(InMemoryRaceFolder folder, RacePlayerBuilder player)
         {
@@ -139,7 +139,12 @@ namespace Parsek.Tests
                     RecordingTree loaded = RecordingTree.Load(file.GetNode("RECORDING_TREE"));
                     foreach (StandingRecording rec in s.Recordings.Where(r => r.TreeId == tree.Id))
                     {
-                        ConfigNode proofs = file.GetNode("PROOFS").GetNodes("P").Single(p => p.GetValue("id") == rec.Id);
+                        if (!loaded.Recordings.ContainsKey(rec.Id))
+                        {
+                            faults.Add(rec.Id + ":not-in-tree");
+                            continue;
+                        }
+                        ConfigNode proofs = file.GetNode("PROOFS")?.GetNodes("P").Single(p => p.GetValue("id") == rec.Id) ?? new ConfigNode();
                         string fault = FlightFault(folder, home, rec, loaded.Recordings[rec.Id], proofs);
                         if (fault != null)
                             faults.Add(rec.Id + fault);
@@ -373,6 +378,24 @@ namespace Parsek.Tests
             { RaceFault.ConflictCopies, "3/3 000003 (1).pstd:conflict-copy 000003 (Ana's conflicted copy 2026-12-22).pstd:conflict-copy"
                 + " 000003-conflict-20261222-200000.pstd:conflict-copy" },
             { RaceFault.TooManyFiles, "0/0 too-many-entries" },
+            { RaceFault.EmptyJoinRecord, "3/3 player.cfg:empty" },
+            { RaceFault.StandingNotText, "2/2 000003.pstd:not-text" },
+            { RaceFault.TooManyLines, "2/2 000003.pstd:too-many-lines" },
+            { RaceFault.TooDeep, "2/2 000003.pstd:too-deep" },
+            { RaceFault.OlderRaceFormat, "2/2 000003.pstd:format-older" },
+            { RaceFault.NoPlayerId, "2/2 000003.pstd:missing:playerId" },
+            { RaceFault.OlderRecording, "3/3" },
+            { RaceFault.WrongTree, "3/3" },
+            { RaceFault.NoProofs, "3/3 a4.prec:proof" },
+            { RaceFault.NotInTree, "3/3 a4:not-in-tree" },
+            { RaceFault.TwiceInTree, "3/3" },
+            { RaceFault.EndsBeforeItBegins, "3/3" },
+            { RaceFault.OrbitOfNoShape, "3/3 a4:bad-number" },
+            { RaceFault.UnknownBody, "3/3" },
+            { RaceFault.WrongRecording, "3/3 a4:wrong-recording" },
+            { RaceFault.EmptyTrajectory, "3/3 a4:empty" },
+            { RaceFault.TooMuchWork, "3/3 a4:too-much-work" },
+            { RaceFault.GhostWithoutParts, "3/3 a4:no-parts" },
         };
 
         public static IEnumerable<object[]> EveryFault()
@@ -401,8 +424,12 @@ namespace Parsek.Tests
             Assert.All(honest, file => Assert.True(file.Value.SequenceEqual(folder.Files[file.Key]), file.Key));
         }
 
-        /// <summary>Where the readers declare why they refuse a file of another player. R3E-18's import adds its own.</summary>
-        private static readonly Type[] ReasonTables = { typeof(RaceReadReasons), typeof(StandingCodec), typeof(OwnMirror) };
+        /// <summary>Where the readers declare why they refuse a file of another player. </summary>
+        private static readonly Type[] ReasonTables =
+        {
+            typeof(RaceReadReasons), typeof(RaceCfgText), typeof(RaceLinkCodec), typeof(StandingCodec), typeof(OwnMirror),
+            typeof(RivalStandingCheck), typeof(RivalFlightLoader),
+        };
 
         /// <summary>Reasons that no content of a shared folder can cause.</summary>
         private static readonly string[] NotOfTheContent =
@@ -411,6 +438,9 @@ namespace Parsek.Tests
             RaceReadReasons.UnsafePath, // an unsafe id is refused before a path is made of it
             RaceReadReasons.AlreadyExists, RaceReadReasons.CannotDelete, RaceReadReasons.FrozenPrefix, // writing
             RaceReadReasons.IoPrefix, // the disk
+            RaceReadReasons.Offline, RaceReadReasons.OtherBytes, // the copy: the folder is away, or the file is not the one asked for
+            RaceLinkCodec.ReasonNoNode, // a file that reads has one
+            RivalFlightLoader.ReasonUnsafeId, // the standing's reader refuses it before a flight is asked for
         };
 
         [Fact]
@@ -423,8 +453,8 @@ namespace Parsek.Tests
             Assert.Contains(StandingCodec.UnsafeIdPrefix, reasons);
             Assert.Contains(OwnMirror.IgnoredSeqTooHigh, reasons);
             Assert.All(NotOfTheContent, r => Assert.Contains(r, reasons));
-            Func<string, bool> given = reason => Expected.Values.Any(v => (v + " ").Contains(":" + reason + (reason.EndsWith(":") ? "" : " "))
-                || v.EndsWith(" " + reason));
+            string said = string.Join(" ", Expected.Values.Concat(RaceSyncImportTests.Expected.Values));
+            Func<string, bool> given = reason => Regex.IsMatch(said, "(?<![a-z-])" + Regex.Escape(reason) + (reason.EndsWith(":") ? "" : "(?![a-z:-])"));
             Assert.Equal("", string.Join(", ", reasons.Except(NotOfTheContent).Where(r => !given(r))));
         }
 

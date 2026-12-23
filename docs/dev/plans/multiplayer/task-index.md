@@ -272,32 +272,32 @@ went.
 |---|---|---|---|---|---|---|---|---|---|
 | R3E-01 | Exchange vocabulary and the own-mirror scan | M | P7-01, P12-01, R1-03, R1-06, R1-07, R1-08, R1-10 | - | - | - | no | - | merged #3485 |
 | R3E-02 | Public state from the own model | M | R3E-01 | - | R3W-03 (key list) | - | no | R3E-01 | merged #3485 |
-| R3E-03 | The public ghost snapshot | M | R3E-02 | - | - | - | no | - | 2 (in review, #3491) |
-| R3E-04 | Write a standing to the own mirror; golden v5 | M (golden may be a 2nd PR) | R3E-03, R1-03, R1-08, R1-12, T-01, R3E-26 | - | - | - | no | - | 3 (in review, #3497) |
+| R3E-03 | The public ghost snapshot | M | R3E-02 | - | - | - | no | - | merged #3491 |
+| R3E-04 | Write a standing to the own mirror; golden v5 | M (golden may be a 2nd PR) | R3E-03, R1-03, R1-08, R1-12, T-01, R3E-26 | - | - | - | no | - | merged #3497 |
 | R3E-05 | Synthetic shared-folder builder (test only) | - | dropped: work moved to T-16, R1-08, T-02, R3E-16 tests | - | - | - | - | - | - |
 | R3E-06 | The capture switch for race-only facts | S | R1-04, R1-08 | - | - | - | no | - | merged #3486 |
 | R3E-07 | The tool-use fact on a recording (A3 data) | S | go | - | - | - | no | - | merged #2661 |
-| R3E-08 | Capture the tools Parsek already detects (A3) | M | R3E-06, R3E-07 | - | - | - | in-game | - | 1 |
+| R3E-08 | Capture the tools Parsek already detects (A3) | M | R3E-06, R3E-07 | - | - | - | in-game | - | merged #3525 |
 | R3E-09 | Stock cheat switches and debug actions (A3) | S-M | R3E-08, R3E-15 | S9 | - | - | in-game | - | 5 |
-| R3E-10 | Tools in the standing | S | R3E-04, R3E-07 | - | - | - | no | - | 4 (built with R6-01, branch `mp/r6-01-tool-marks`) |
-| R3E-11 | Milestone reach rows (A1) and the MILESTONE... | M | R3E-04 | - | - | - | no | - | 4 (built, branch `mp/r3e-11-milestones`) |
+| R3E-10 | Tools in the standing | S | R3E-04, R3E-07 | - | - | - | no | - | merged #3541 |
+| R3E-11 | Milestone reach rows (A1) and the MILESTONE... | M | R3E-04 | - | - | - | no | - | merged #3541 |
 | R3E-12 | The vessel-ended ledger row type (A2 data) | M | go | - | - | - | no | - | merged #2671 |
-| R3E-13 | Record a vessel's end outside a recording (... | M | R3E-06, R3E-12 | - | - | - | in-game | - | 1 |
+| R3E-13 | Record a vessel's end outside a recording (... | M | R3E-06, R3E-12 | - | - | - | in-game | - | merged #3525 |
 | R3E-14 | The stand query (A2) and the LEFTOVERS block | M | R3E-04, R3E-12 | - | - | - | no | - | 4 |
 | R3E-15 (mods and settings built 2026-12-23; the test tooling waits for R3E-08) | Disclosure facts | S | R3E-04, R3E-06, R1-03, R1-10 | - | - | - | no | - | 4 |
-| R3E-16 | The main-thread transport and the copy-out | M | R3E-04, R1-08, R1-10, T-02 | - | - | - | no | - | 4 |
-| R3E-17 | Sync ticks, and what holds an import or a withdrawal back | M | R3E-16, R3E-27, R1-25 | - | - | - | no | - | 5 |
-| R3E-18 | Import: copy-in, completeness and the verdict | M | R3E-16, R3E-22, R1-08, R1-09, T-16 | - | R1-11 (writes the false; `RaceText`) | - | no | - | 5 |
+| R3E-16 | The main-thread transport and the copy-out | M | R3E-04, R1-08, R1-10, T-02 | - | - | - | no | - | merged #3525 |
+| R3E-17 | Sync ticks, and what holds an import or a withdrawal back | M | R3E-16, R3E-27, R1-25 | - | - | - | no | - | merged #3525 |
+| R3E-18 | Import: copy-in, completeness and the verdict | M | R3E-16, R3E-22, R1-08, R1-09, T-16 | - | R1-11 (writes the false; `RaceText`) | - | no | - | merged #3525 |
 | R3E-19 | Witness log, chain, receipts and the neutra... | M | R3E-18, T-18 | - | - | - | no | - | 6 |
 | R3E-20 | Self-heal of the own subfolder | M | R3E-16, R3E-19, R3E-22, R3E-29, T-18 | - | - | r3e Q1 (answered: b) | no | - | 7 |
 | R3E-21 | Keep and prune | M | R3E-11, R3E-18 | - | - | - | no | - | 6 |
-| R3E-22 | "N shared flights left the race" | S | R3E-04, R3E-27 | - | - | - | no | R3E-18 | 5 |
+| R3E-22 | "N shared flights left the race" | S | R3E-04, R3E-27 | - | - | - | no | R3E-18 | merged #3525 |
 | R3E-23 | The copy worker (only with the owner's yes) | M | R3E-16 | S8a, S8b | - | r3e Q2 (yes) | in-game | - | 11 |
 | R3E-24 | In-game exchange check | S | R3E-18, R3E-20 | - | - | - | in-game | - | 8 |
 | R3E-25 | Uncounted parts, save marks and `contentDi... | M | R3E-03, R3E-04, R3E-08, R3E-09, R3E-10, R3E-15, R3E-18, R3E-19, R1-20, R1-22 | - | - | - | no | - | 7 |
-| R3E-26 | The derived public trajectory | M | R3E-02 | - | - | - | no | - | 2 (in review, #3491) |
-| R3E-27 | A flight that cannot be read stays as it was last shared | S-M | R3E-04 | - | - | - | no | - | 4 |
-| R3E-28 | The self-proof line of a standing | S | R3E-01 | - | - | - | no | R3E-04 | 3 (in review, #3497) |
+| R3E-26 | The derived public trajectory | M | R3E-02 | - | - | - | no | - | merged #3491 |
+| R3E-27 | A flight that cannot be read stays as it was last shared | S-M | R3E-04 | - | - | - | no | - | merged #3525 |
+| R3E-28 | The self-proof line of a standing | S | R3E-01 | - | - | - | no | R3E-04 | merged #3497 |
 | R3E-29 | The own shared history comes back from the folder | S | R3E-11, R3E-16, R3E-18 | - | - | - | no | - | 6 |
 | R3E-30 | A shared file cannot unpack to more than it says | S | go | - | - | - | no | - | merged #3440 |
 
@@ -349,7 +349,7 @@ went.
 | R4-04 | The board: shapes, exact points and the bas... | M | R4-01, R4-02, R4-03, R1-08, R3E-01, R3E-04, R3E-18 | - | - | - | no | - | 6 (built, branch `mp/r4-04-board`) |
 | R4-05 | The replay is the proof: claim checks and t... | S | R4-04 | - | - | - | no | - | 7 (built, branch `mp/r4-04-board`) |
 | R4-06 | Rows this install cannot fully read | S | R4-05 | - | - | - | no | R4-05 | 7 (built, branch `mp/r4-04-board`) |
-| R4-07 | Holder-change events, message text and posting | S | R4-04, R1-08, R3E-04, R3E-22 | - | - | r4 Q2 (answered: a) | no | - | 7 |
+| R4-07 | Holder-change events, message text and posting | S | R4-04, R1-08, R3E-04 | - | - | r4 Q2 (answered: a) | no | - | merged #3525 |
 | R4-08 | Shared table-window chrome (A6) | S | go | - | - | - | lanes (optional census) | - | merged #2710 |
 | R4-09 | The Space Race window: skeleton and registr... | M | R4-04, R4-08, P11-01, P11-02, R1-04, R1-08, R1-14, R1-18, R3E-17, R1-23 | - | - | - | in-game (R4-13) | - | 7 (built, branch `mp/r4-04-board`; Sync now owed) |
 | R4-10 | The row model and the drawn board | M | R4-09, R4-05, R4-06, R5-07, R1-10, R2-01 | - | - | - | in-game (R4-13) | - | 8 (built, branch `mp/r4-04-board`) |
@@ -408,9 +408,9 @@ went.
 | T-13 | Lane RACE-1-setup-create-join | M | T-03, T-04, R1-10, R1-11, R1-23 | - | R2-01 (merged first; its `Reconcile:` lines are in the lane) | - | flight | - | 2 (in review, branch `mp/r1-screens-and-rules`) |
 | T-14 | Lane RACE-5-stock-kerbin-after-race | - | dropped: work moved to R2-13 | - | - | - | - | - | - |
 | T-15 | Race grep gate: no writer of the own model | - | dropped: work moved to R1-06 | - | - | - | - | - | - |
-| T-16 | Generator `RaceFolderBuilder` | M | R3E-04, R1-10 | - | - | - | no | - | 4 (in review, #3502) |
-| T-17 | Committed shared-folder fixtures | S | T-16 | - | - | - | no | - | 5 (in review) |
-| T-18 | Two-machine simulator bound to the ports | M | T-02, R3E-04, R3E-16 | - | R3E-20 (self-heal case) | - | no | - | 5 |
+| T-16 | Generator `RaceFolderBuilder` | M | R3E-04, R1-10 | - | - | - | no | - | merged #3502 |
+| T-17 | Committed shared-folder fixtures | S | T-16 | - | - | - | no | - | merged #3552 |
+| T-18 | Two-machine simulator bound to the ports | M | T-02, R3E-04, R3E-16 | - | R3E-20 (self-heal case) | - | no | - | merged #3525 |
 | T-19 | `RaceCommand action=sync` | S | T-12, R3E-17, R3E-18 | - | - | - | no (rides a lane) | - | 6 |
 | T-20 | `ListHandles kind=rivals` | S | R3W-05, R3W-09 | - | - | - | no (rides a lane) | R3W-09 | merged #3533 |
 | T-21 | Race evaluator, part 2: structure facets an... | M | T-05, T-03, R3E-04, T-38 | - | R3E-19 (adds the witness-log facet) | - | no | - | 4 (in review, branch `mp/t-21-race-structure`) |
@@ -666,7 +666,7 @@ PRs at the same time unless the row says the edits are disjoint.
 | `RacePorts.cs`, `RaceFolder.cs`, `RaceIds.cs`, `RaceTimestamp.cs`, `RaceManifest.cs` | R1-08, R1-09, R1-10, R1-11, R1-19 (the content keys in the manifest and link codecs), then R3E-01 | r1 :846-848; r3e :957-958 |
 | `RaceCore/RaceSlots.cs` | R1-09, then R1-27 (`MoveToSlot`) | r1 R1-27 |
 | `UI/RaceSetupDialog.cs`, `ParsekRaceMenu.cs` | R1-14, then R1-15, R1-17, R1-26 (one method per page, side by side), then R1-18 (the folder-only mode) and R1-20 (the content warning, whichever lands last adds it) | r1 section 5 |
-| `RaceFolderCheck.cs`, `RaceSharedFolder.cs` | R1-10, R3E-01, R3E-16 | r3e :958-959 |
+| `RaceFolderCheck.cs`, `RaceSharedFolder.cs` | R1-10, R3E-01 | r3e :958-959 |
 | `RaceWorld/RaceRuntime.cs` | R1-08, R3W-08, R4-09, R4-10, R4-11 or R3W-26 (first to land), R6-06, R6-12 | r4 :812-814 |
 | `RaceSync.cs`, `RaceSyncDriver.cs` (and `RaceSync.Import.cs`) | R3E-01, R3E-02, R3E-04, R3E-27, R3E-16, R3E-18 (with R3E-22), R3E-17, R3E-29, R3E-20, R3E-25 (the import check), then R4-04, R4-07, R4-09, R6-10 | r3e :955-956; r4 :817-819 |
 | the standing codec (`StandingCodec.cs`, `Standing.cs`, `PublicState.cs`, `StandingRows.cs`) | R3E-01 (with R3E-02), R3E-04 (with R3E-28), R3E-27, the block tasks R3E-10, R3E-11, R3E-14, R3E-15, R3E-22 one at a time, R3E-09, R3E-25, then R6-01 (the tool view) | r3e :951-952, :957; r4 :818 |
@@ -689,7 +689,7 @@ PRs at the same time unless the row says the edits are disjoint.
 | R2-08's difficulty hold and greying (`ParsekRaceLaunchHold`) | R2-08, then R1-21 (the nine progression settings, `ParsekRaceDifficultyHold`) | r2 R2-08; r1 R1-21 |
 | `Config/FactCapture.cs`, `FlightRecorder.ToolUse.cs`, `GameStateRecorder.Handlers.cs` | R3E-06, R3E-08, R3E-09, R3E-15, then R3E-25 | r3e section 5 |
 | `RaceCore/ClaimChecks.cs`, `UI/SpaceRaceText.cs`, `RaceBoardPresentation.cs` | R4-05, R4-10, R6-01, R6-05, R6-06, then R6-12 | r4 section 5 |
-| T-16's `RaceFolderBuilder` | T-16, then R3W-05, R6-12 (the uncounted-parts and save-mark writers) | r4 R6-12 |
+| T-16's `RaceFolderBuilder` | T-16, then R3W-05, R6-12 (the uncounted-parts and save-mark writers) | merged #3502 |
 | `ParsekUI.cs`, `UI/ParsekWindowSet.cs` | P11-02, R4-08, R4-09 | small :742 |
 | `ParsekKSC.cs` | R3E-17 (poll at scene entry), R4-09 (draw call), R5-09 only if rivals show at the KSC | r3e :785-786; r4 :807; r5 :733 |
 | `InGameTestRunner.cs` | R1-07, R3E-08 (tool mark at the runner) | r1 :824; r3e R3E-08 |
@@ -1124,17 +1124,17 @@ T-52's real-ledger cells; R3E-22's driver tests; R3E-26's, R3E-27's and R3E-28's
 | T-59 | Race harvest flag on `harvest_bdock_station.py` | merged #2672 |
 | R4-01 | The race calendar and the date rule | 1 |
 | R4-02 | The ladder table standard-1 | 1 |
-| R3E-03 | The public ghost snapshot | 2 |
-| R3E-26 | The derived public trajectory | 2 |
-| R3E-04 | Write a standing to the own mirror; golden v5 | 3 (in review, #3497) |
-| R3E-28 | The self-proof line of a standing | 3 |
-| R3E-11 | Milestone reach rows (A1) and the MILESTONE... | 4 (built, branch `mp/r3e-11-milestones`) |
-| R3E-16 | The main-thread transport and the copy-out | 4 |
-| R3E-27 | A flight that cannot be read stays as it was last shared | 4 |
-| T-16 | Generator `RaceFolderBuilder` | 4 |
-| R3E-18 | Import: copy-in, completeness and the verdict | 5 |
-| R3E-22 | "N shared flights left the race" | 5 |
-| T-18 | Two-machine simulator bound to the ports | 5 |
+| R3E-03 | The public ghost snapshot | merged #3491 |
+| R3E-26 | The derived public trajectory | merged #3491 |
+| R3E-04 | Write a standing to the own mirror; golden v5 | merged #3497 |
+| R3E-28 | The self-proof line of a standing | merged #3497 |
+| R3E-11 | Milestone reach rows (A1) and the MILESTONE... | merged #3541 |
+| R3E-16 | The main-thread transport and the copy-out | merged #3525 |
+| R3E-27 | A flight that cannot be read stays as it was last shared | merged #3525 |
+| T-16 | Generator `RaceFolderBuilder` | merged #3502 |
+| R3E-18 | Import: copy-in, completeness and the verdict | merged #3525 |
+| R3E-22 | "N shared flights left the race" | merged #3525 |
+| T-18 | Two-machine simulator bound to the ports | merged #3525 |
 | R4-03 | The ladder filter at board time | 6 |
 | R4-04 | The board: shapes, exact points and the bas... | 6 |
 | T-30 | `ListHandles kind=board` | 6 |
@@ -1182,9 +1182,9 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | T-12 | Seam action `RaceCommand action=set-folder`... | 2 |
 | T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | 3 |
 | T-21 | Race evaluator, part 2: structure facets an... | 4 (in review, branch `mp/t-21-race-structure`) |
-| R3E-17 | Sync ticks, and what holds an import or a withdrawal back | 5 |
+| R3E-17 | Sync ticks, and what holds an import or a withdrawal back | merged #3525 |
 | R3W-05 | `RivalStore` | merged #3533 |
-| T-17 | Committed shared-folder fixtures | 5 (in review) |
+| T-17 | Committed shared-folder fixtures | merged #3552 |
 | R3W-08 | `RaceRuntime` scene calls | merged #3533 |
 | T-19 | `RaceCommand action=sync` | 6 |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | 6 |
@@ -1310,7 +1310,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | R3W-21 | Missing parts | merged #3476 |
 | R3W-33 | A foreign lane's ghost gives its own map pose | merged #3413 |
 | R5-04 | Ghost map vessels carry the style (A5) | merged #3451 |
-| R3E-13 | Record a vessel's end outside a recording (... | 1 |
+| R3E-13 | Record a vessel's end outside a recording (... | merged #3525 |
 | R3E-14 | The stand query (A2) and the LEFTOVERS block | 4 |
 | T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | 5 |
 | T-47 | Rival fixture content for hosted cells | 5 |
@@ -1350,7 +1350,7 @@ Exit proof: lane RACE-7-holder-change-folder-update (T-32); R4-13's `SpaceRace` 
 | Id | Title | Wave |
 |---|---|---|
 | R1-16 | Lift the load-and-start route beside P10's... | merged #2674 |
-| R4-07 | Holder-change events, message text and posting | 7 |
+| R4-07 | Holder-change events, message text and posting | merged #3525 |
 | T-32 | Lane RACE-7-holder-change-folder-update | 8 |
 | R4-11 | Click to watch | 9 |
 | R4-12 | Gallery mock states and the census | 9 |
@@ -1374,10 +1374,10 @@ and T16 (R6-12).
 | Id | Title | Wave |
 |---|---|---|
 | R3E-07 | The tool-use fact on a recording (A3 data) | merged #2661 |
-| R3E-08 | Capture the tools Parsek already detects (A3) | 1 |
+| R3E-08 | Capture the tools Parsek already detects (A3) | merged #3525 |
 | R1-21 | The progression settings are held | 2 |
 | R1-22 | The launch warning | 3 |
-| R3E-10 | Tools in the standing | 4 |
+| R3E-10 | Tools in the standing | merged #3541 |
 | R3E-15 | Disclosure facts | 4 |
 | T-41 | Lane RACE-15-content-check-launch-warning (stock-minimal) | 4 |
 | R3E-09 | Stock cheat switches and debug actions (A3) | 5 |

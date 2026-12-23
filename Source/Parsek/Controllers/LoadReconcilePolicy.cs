@@ -131,6 +131,10 @@ namespace Parsek
         /// the committed ship it absorbs, so no replay spawns that ship again; saved on the
         /// recording's row (todo DOCK-MARK-SURVIVES-UNDONE-DOCK).</summary>
         DockSupersedeMarks,
+        /// <summary><c>VesselEnded</c> ledger rows (race saves only: a vessel destroyed outside any
+        /// recording). They name their owner recording, so the prune of the untagged rows never
+        /// reaches them.</summary>
+        VesselEndedRows,
     }
 
     /// <summary>What a load does with one category today.</summary>
@@ -603,6 +607,7 @@ namespace Parsek
                 case LoadStateCategory.LiveOnlyLedgerRows:
                 case LoadStateCategory.UninstallGapDetection:
                 case LoadStateCategory.DockSupersedeMarks:
+                case LoadStateCategory.VesselEndedRows:
                     return false;
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
@@ -670,6 +675,7 @@ namespace Parsek
                 case LoadStateCategory.UninstallGapDetection: return DecideUninstallGapDetection(kind);
                 case LoadStateCategory.RaceLink: return DecideRaceLink(kind);
                 case LoadStateCategory.DockSupersedeMarks: return DecideDockSupersedeMarks(kind);
+                case LoadStateCategory.VesselEndedRows: return DecideVesselEndedRows(kind);
             }
             throw new ArgumentOutOfRangeException(nameof(category), category, "unknown LoadStateCategory");
         }
@@ -1579,6 +1585,41 @@ namespace Parsek
                 case LoadKind.InSessionOther:
                     return InSessionOtherOnly(LoadReconcileAction.Memory,
                         "the committed rows stay in memory with their marks: a scene change undoes no docking");
+            }
+            throw UnknownKind(kind);
+        }
+
+        private const string VesselEndsUndone =
+            "ParsekScenario.OnLoad in-session branch -> ReconcileVesselEndsAtLoad drops the "
+            + "rows the loaded state did not hold (ResolveRowsHeldByLoadedState; the UT decides when that is "
+            + "unknown): the vessel stands again";
+        private const string VesselEndsKept =
+            "the timeline is append-only on Parsek's own time travel, so the row stays, as a recovery row does "
+            + "(design-competitive-multiplayer.md 6.2)";
+
+        private static LoadReconcileDecision DecideVesselEndedRows(LoadKind kind)
+        {
+            switch (kind)
+            {
+                case LoadKind.Cold:
+                    return Today(LoadReconcileAction.Save,
+                        "the cold branch reads the save's own GAME_STATE/LEDGER (LedgerOrchestrator.OnKspLoad): a "
+                        + "loss after that save is not in it");
+                case LoadKind.PlainRewind:
+                    return Today(LoadReconcileAction.Keep, VesselEndsKept);
+                case LoadKind.ReFlyStart:
+                    return Today(LoadReconcileAction.Keep, VesselEndsKept
+                        + "; RewindInvoker.ConsumePostLoad's bundle restore puts the same ledger back");
+                case LoadKind.DiscardReFly:
+                    return Today(LoadReconcileAction.Keep, VesselEndsKept
+                        + "; a Re-Fly session writes none of its own (VesselEndCaptureDecision.ReFlySession)");
+                case LoadKind.StockRevert:
+                    return Today(LoadReconcileAction.Prune, VesselEndsUndone);
+                case LoadKind.QuickloadFlight:
+                    return QuickloadOnly(LoadReconcileAction.Prune, VesselEndsUndone);
+                case LoadKind.InSessionOther:
+                    return InSessionOtherOnly(LoadReconcileAction.Keep,
+                        "the ledger stays in memory: a scene change undoes no loss");
             }
             throw UnknownKind(kind);
         }

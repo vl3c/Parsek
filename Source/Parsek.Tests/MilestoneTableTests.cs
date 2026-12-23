@@ -9,6 +9,7 @@ namespace Parsek.Tests
     public class MilestoneTableTests
     {
         private readonly Dictionary<string, int> firstShared = new Dictionary<string, int>();
+        private readonly List<StandingMilestone> carried = new List<StandingMilestone>();
 
         private static PublicMilestone Row(string id, double ut, string flight = "")
         {
@@ -27,7 +28,7 @@ namespace Parsek.Tests
 
         private MilestoneTable Build(PublicState state, int seq)
         {
-            return MilestoneTable.Build(state, firstShared, seq);
+            return MilestoneTable.Build(state, carried, firstShared, seq);
         }
 
         /// <summary>As the export does it: what the standing says is remembered.</summary>
@@ -53,6 +54,19 @@ namespace Parsek.Tests
             Assert.Equal("Mun/Landing@50:a/3 Mun/Landing@90:b/3 Pack Moon/Orbit@20:a/3", Share(3,
                 new[] { Row("Pack Moon/Orbit", 20, "a"), Row("Mun/Landing", 90, "b"), Row("Mun/Landing", 50, "a") },
                 Flight("a", 0, 60), Flight("b", 80, 100)));
+        }
+
+        [Theory]
+        [InlineData("a")]
+        [InlineData("")]
+        public void ADateOfAFlightThatStaysAsItWas_StaysToo_AndIsThereOnce(string bookedTo)
+        {
+            carried.Add(new StandingMilestone { MilestoneId = "Mun/Landing", UT = 50, RecordingId = "a", Since = 2 });
+            MilestoneTable table = Build(State(new[] { Row("Mun/Landing", 50, bookedTo), Row("Mun/Orbit", 40, "a"), Row("Mun/Flyby", 95, "b") },
+                new[] { Flight("b", 80, 100) }, new PublicTreeNotReady { TreeId = "t", Reason = "inert" }), 5);
+            Assert.Equal("Mun/Flyby@95:b/5 Mun/Landing@50:a/2", Text(table));
+            // The orbit: the flight that shows it is shared as it was, without it.
+            Assert.Equal(1, table.LeftOut);
         }
 
         [Fact]

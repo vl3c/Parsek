@@ -14,7 +14,7 @@ namespace Parsek.Tests
     /// Everything runs through the driver, as a session does it.
     /// </summary>
     [Collection("Sequential")]
-    public class RaceSyncExportTests : IDisposable
+    public partial class RaceSyncExportTests : IDisposable
     {
         private const string Me = InMemoryRaceFolder.LocalPlayerId;
         private static readonly DateTime Eight = new DateTime(2026, 12, 22, 20, 0, 0, DateTimeKind.Utc);
@@ -67,7 +67,7 @@ namespace Parsek.Tests
             if (folder.Files.TryGetValue("local.cfg", out bytes) && RaceCfgText.TryParse(bytes, out node, out _))
                 RaceManifestCodec.TryReadLocal(node, out local, out _);
             var driver = new RaceSyncDriver(folder);
-            driver.OnSessionStart(source, clock, new SyncInputs
+            driver.OnSessionStart(source, clock, null, new SyncInputs
             {
                 PlayerId = Me, RaceFormat = raceFormat, Race = race, Look = look, Game = game, Memory = memory, LastStandingDigest = local?.LastStandingDigest,
             });
@@ -278,10 +278,11 @@ namespace Parsek.Tests
             RaceSyncDriver driver = Begin();
             rewatching = true;
             Assert.False(driver.Step());
-            AssertNothingWritten("deriving stopped, reason=frozen:rewatch");
+            AssertNothingWritten("stopped, reason=frozen:rewatch");
+            // And what waited comes in the first frame after it.
             rewatching = false;
-            Assert.False(driver.Step());
-            Session();
+            Assert.True(driver.Step());
+            while (driver.Step()) { }
             Assert.Equal(1, Newest().Seq);
         }
 
@@ -297,7 +298,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void AMissionThatIsNotReady_WaitsAlone_UntilItWasShared()
+        public void AMissionThatIsNotReady_WaitsAlone()
         {
             source.Flights.Add(b);
             source.Held["t2"] = "files-dirty";
@@ -306,15 +307,6 @@ namespace Parsek.Tests
             source.Held.Clear();
             Session();
             Assert.Equal(new[] { "a", "b" }, Ids(Newest()));
-
-            // Left out now, it would read as taken back.
-            source.Held["t2"] = "not-merged";
-            a.Name = "Other";
-            Session();
-            AssertNothingWritten("not shared: reason=shared-tree:not-merged");
-            source.Held.Clear();
-            Session();
-            Assert.Equal(3, Newest().Seq);
         }
 
         [Fact]
@@ -669,6 +661,27 @@ namespace Parsek.Tests
             source.Held.Clear();
             Reach("Mun/Landing", 50, "a");
             Assert.Equal(At(20, 3), SessionAt(At(20, 3)).ExportedRealTime);
+        }
+
+        [Theory]
+        [InlineData("files-dirty")]
+        [InlineData("inert")]
+        [InlineData("not-merged")]
+        public void DatesOfAMissionThatStaysAsItWas_StayWithTheirNumbers(string reason)
+        {
+            source.Flights.Add(b);
+            Reach("Mun/Orbit", 40, "a");
+            Session();
+            source.Held["t1"] = reason;
+            Reach("Mun/Flyby", 30, "b");
+            Session();
+            Assert.Equal("Mun/Flyby@30:b/2 Mun/Orbit@40:a/1", Dates());
+            Assert.Contains(logLines, l => l.Contains("carried trees=1 reasons=" + reason));
+            Session();
+            AssertNothingWritten("nothing new: digest=");
+            source.Held.Clear();
+            Session();
+            AssertNothingWritten("nothing new: digest=");
         }
 
         [Fact]
