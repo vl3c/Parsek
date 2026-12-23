@@ -1192,7 +1192,9 @@ namespace Parsek
 
             return TryClassifyAnimateGenericStateFromFieldValues(
                 new LegacyPartModuleFieldValues(animateModule), animateModule.animTime,
-                out isDeployed, out isRetracted);
+                out isDeployed, out isRetracted,
+                ResolveAnimateGenericDeployLimitStop(animateModule.allowDeployLimit, animateModule.deployPercent,
+                    animateModule.revClampPercent, animateModule.revClampSpeed));
         }
 
         /// <summary>

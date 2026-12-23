@@ -75,6 +75,27 @@ namespace Parsek
             return false;
         }
 
+        /// <summary>
+        /// Whether a mod builds the part's mesh from the numbers this module saves: Procedural Parts,
+        /// Procedural Fairings and B9 Procedural Wings. The names of <c>ProceduralPartShape</c>, which
+        /// the module that shares a craft may not call.
+        /// </summary>
+        internal static bool IsProceduralShapeModule(string moduleName)
+        {
+            switch (moduleName)
+            {
+                case "ProceduralPart":
+                case "ProceduralSRB":
+                case "ProceduralHeatshield":
+                case "ProceduralFairingBase":
+                case "ProceduralFairingSide":
+                case "WingProcedural":
+                    return true;
+                default:
+                    return moduleName != null && moduleName.StartsWith("ProceduralShape", StringComparison.Ordinal);
+            }
+        }
+
         // The Windows runtime refuses a number past the double range where mono reads infinity.
         private static bool IsOverflow(string number)
         {

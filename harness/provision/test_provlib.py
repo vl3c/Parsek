@@ -269,7 +269,7 @@ class ModdedPartsProfileTests(unittest.TestCase):
 
 class PartPackProfileTests(unittest.TestCase):
     """modded-planes, modded-rockets and modded-bluedog (todo PART-PACK-SUPPORT, lanes PP-30 to
-    PP-35) are each modded-restock plus EXACTLY their own part packs and the plugins those need,
+    PP-35) and modded-procedural (todo PROCEDURAL-PART-SUPPORT, PP-49 and PP-50) are each modded-restock plus EXACTLY their own part packs and the plugins those need,
     appended after modded-restock's own optional mods."""
 
     ADDED = {
@@ -281,6 +281,8 @@ class PartPackProfileTests(unittest.TestCase):
                            "firespitter", "tundraexploration", "kerbalreusabilityexpansion",
                            "kspcommunitypartmodules"],
         "modded-bluedog": ["bluedogdesignbureau"],
+        "modded-procedural": ["proceduralparts", "proceduralfairings", "b9proceduralwings",
+                              "routils", "serializationfix"],
     }
     # GameData entries the packs need beside their own part folders.
     NEEDED = {
@@ -291,6 +293,7 @@ class PartPackProfileTests(unittest.TestCase):
         "modded-bluedog": {"DMagicScienceAnimate", "SimpleAdjustableFairings",
                            "DeployableEngines", "SystemHeat", "Waterfall",
                            "CommunityResourcePack"},
+        "modded-procedural": {"ROUtils", "000_SerializationFix"},
     }
 
     def _load(self, name):

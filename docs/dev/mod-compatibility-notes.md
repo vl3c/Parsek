@@ -413,6 +413,26 @@ Known gaps. Bluedog's three scan platforms that turn to the planet beside their 
 
 **Status:** xUnit-proven (`PartPackModuleTests`, both recorders over stand-in modules). In-game cells `PartPacks` (8, FLIGHT, each over every loaded part that carries its modules) and lanes PP-30 to PP-35 on the installs `modded-planes`, `modded-rockets` and `modded-bluedog`, all green 2026-12-23. No whole flight with these packs is recorded yet.
 
+## Procedural Parts, Procedural Fairings and B9 Procedural Wings - shapes built from saved numbers
+Todo PROCEDURAL-PART-SUPPORT. Read 2026-12-23 from the mods' source: KSP-RO Procedural Parts 2.8.0, KSP-RO Procedural Fairings 6.8.1, B9-PWings-Modified 0.46.1 (not the older BrettRyland fork). Procedural Parts is CC-BY-SA: its code is called, never copied.
+
+The part's mesh is built when the part starts, from fields saved on it, so the prefab a ghost is cloned from has the default shape. `ProceduralPartShape` (pure) names the modules that shape a part and makes the shape key of a snapshot part; `ProceduralPartCopy` (live) makes one hidden copy of the prefab per key (at most 200 kept), loads the saved fields with stock `PartModule.Load`, runs the mod's own builder by reflection and switches the copy off in the same call, so stock never starts it. The ghost builder then reads the copy in place of the prefab, and every pose cache is keyed by the copy's name.
+
+| Module | What runs on the copy | Traps |
+| --- | --- | --- |
+| `ProceduralPart` with its `ProceduralShape*` | `InitializeObjects`, `InitializeShapes`, the shape's `UpdateShape` and `InitializeAttachmentNodes`, `UpdateTexture` | `InitializeShapes` drops a shape whose tech is not researched, so the saved shape's tech limits are cleared on the copy first |
+| `ProceduralSRB` | its `OnLoad`: picks, sizes and tilts the bell and hides the others | the bell's size follows `thrust` and `attachedEndSize`; only in flight does the mod move the thrust transform to the bell's end, before the bell takes its size, so the copy repeats that move |
+| `ProceduralHeatshield` | its `OnStart`, which builds the skirt | before the attach nodes move, as in game: the skirt ends at the config's bottom node |
+| `ProceduralFairingBase`, `ProceduralFairingAdapter`, thrust plates | `UpdatePartProperties`: one uniform scale of the model | |
+| `ProceduralFairingSide` | `rebuildMesh(false)` with the collider pool `OnStart` would make | the petal hinge is off by default, and the mod then sets the deploy limit to 0 in flight; with it on the petal stops at 50% |
+| `WingProcedural` | `SetupMeshFilters`, `SetupMeshReferences`, `UpdateMaterials`, `UpdateGeometry(false)` | `isMirrored` is a plain field saved as `mirrorTexturing`; `OnStart` starts a coroutine that walks the vessel, so it is not run |
+
+A part whose builder throws logs `ProceduralShape failed part='..'` once per shape and keeps the default shape. Fairing sides leave through stock `Part.decouple()`, so they are recorded as ordinary debris.
+
+In a multiplayer game a shared flight carries every number and switch of these modules, and of their text only the names of a shape, a bell or a paint (`PublicGhostProjection.IsShape`); a rival's value that is no usable number is left out before the mod's code sees it (`RivalFlightLoader.DropBadShapes`).
+
+Known gaps. Textures Unlimited recolours of these parts show the default colours. With Realism Overhaul's RealFuels the booster's bell is sized through that mod, which is not tested. Ferram Aerospace's own control surface module on the wings is not recorded.
+
 ## SCANsat - scanners that unfold and maps that follow the timeline
 Todos SCANSAT-SCANNERS-AND-MAPS and MOD-PROGRESS-RETURNS-ON-ITS-DATE, version 22.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. It needs ModuleManager and KSPTextureLoader 1.0.36 or newer; with an older one KSP does not load SCANsat at all. CKAN lists its licence as restricted and some models are all rights reserved: nothing of it is committed here.
 

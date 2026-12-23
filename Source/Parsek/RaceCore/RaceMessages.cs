@@ -89,7 +89,7 @@ namespace Parsek
                 BoardEntry mine = row.Cells[me].Counting;
                 if (mine == null)
                     return Names(board, has) + (has.Count == 1 ? " now holds " : " now hold ") + first + ": " + RaceText.Day(held);
-                RaceDate late = RaceDate.Of(mine.Claim.UT, calendar);
+                RaceDate late = RaceDate.Of(mine.Reached.UT, calendar);
                 return Names(board, has) + " took " + first + ": " + Of(held, late) + (has.Count == 1 ? " beats" : " beat")
                     + " your " + Of(late, held);
             }
@@ -106,11 +106,11 @@ namespace Parsek
             if (wasMine && row.HeldUT >= Math.Floor(before.UT))
                 return Names(board, gone) + (gone.Count == 1 ? " no longer shares " : " no longer share ") + first + " with you";
             // The earliest of those who held it is the one to beat.
-            int beaten = gone.OrderBy(p => row.Cells[p].Counting?.Claim.UT ?? double.PositiveInfinity).First();
+            int beaten = gone.OrderBy(p => row.Cells[p].Counting?.Reached.UT ?? double.PositiveInfinity).First();
             BoardEntry theirs = row.Cells[beaten].Counting;
             if (theirs == null)
                 return first + " is yours now: " + RaceText.Day(held);
-            RaceDate later = RaceDate.Of(theirs.Claim.UT, calendar);
+            RaceDate later = RaceDate.Of(theirs.Reached.UT, calendar);
             return first + " is yours: " + Of(held, later) + " beats " + Name(board, beaten) + "'s " + Of(later, held);
         }
 

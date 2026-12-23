@@ -1224,6 +1224,29 @@ namespace Parsek.Tests
             Assert.Equal(name, part.GetNode("MODULE").GetValue("vesselName"));
         }
 
+        [Theory]
+        [InlineData("ProceduralShapeCylinder", "diameter", "NaN", false)]
+        [InlineData("WingProcedural", "sharedBaseLength", "1e20", false)]
+        [InlineData("ProceduralFairingSide", "curve", "0,1e999,0,0,0", false)]
+        [InlineData("ProceduralShapeCylinder", "diameter", "2.5", true)]
+        [InlineData("ModuleTest", "diameter", "NaN", true)]
+        public void ABadSizeOfAProceduralPart_IsLeftOut(string module, string key, string value, bool stays)
+        {
+            Recording rec = Recorded(1, Flown(T0, T0 + 10));
+            ConfigNode craft = Craft("proceduralTank");
+            ConfigNode saved = craft.GetNode("PART").GetNode("MODULE");
+            saved.SetValue("name", module);
+            saved.AddValue(key, value);
+            saved.AddValue("length", "4");
+            Write(rec, craft);
+            RivalFlight flight = FlightFor(rec);
+            Assert.True(Load(flight, out string reason), reason);
+            saved = flight.GhostVisualSnapshot.GetNode("PART").GetNode("MODULE");
+            Assert.Equal(module, saved.GetValue("name"));
+            Assert.Equal(stays ? value : null, saved.GetValue(key));
+            Assert.Equal("4", saved.GetValue("length"));
+        }
+
         [Fact]
         public void ABadCentreOfMass_IsRefused_AndABadPieceOfAPartFallsBack()
         {

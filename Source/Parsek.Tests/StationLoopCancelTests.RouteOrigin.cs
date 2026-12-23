@@ -442,7 +442,7 @@ namespace Parsek.Tests
         }
 
         // catches: the origin hold reading as the destination's text, or as the generic "origin
-        // vessel not found" (which points the player at Re-scan), and the Route History row
+        // vessel not found" (which says to look for another vessel), and the Route History row
         // keeping the live-route advice.
         [Theory]
         [InlineData("origin-endpoint-station-off-orbit:Moved", "OriginStationMovedOffOrbit", "CompactOriginStationMoved")]
@@ -459,8 +459,7 @@ namespace Parsek.Tests
             string history = LogisticsHoldPresentation.DescribeHoldForHistory(EndpointLost, detail, 0.0, null);
             Assert.DoesNotContain(" - ", history);
             Assert.StartsWith("origin station ", history);
-            Assert.NotEqual(LogisticsHoldClauses.OriginVesselNotFound,
-                LogisticsHoldPresentation.DescribeHold(EndpointLost, detail, 0.0));
+            Assert.DoesNotContain("could not be found", LogisticsHoldPresentation.DescribeHold(EndpointLost, detail, 0.0));
         }
 
         // catches: no message when a route stops delivering because its depot moved, a message

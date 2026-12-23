@@ -614,14 +614,28 @@ namespace Parsek.Patches
     [HarmonyPatch(typeof(SpaceTracking), "Awake")]
     internal static class GhostTrackingStationInitPatch
     {
+        // A void prefix: Harmony always runs stock Awake after it, unless it throws (Harmony does
+        // not catch a prefix's exception). Stock Awake (decompiled, KSP 1.12.5) sets
+        // SpaceTracking.Instance, adds its eight GameEvents and creates the vessel widget list, so
+        // a throw here would leave the Tracking Station with no working vessel list (todo PAT-3).
         static void Prefix()
         {
-            if (ParsekGameModeGate.CheckInert("GhostTrackingStationInitPatch.Prefix")) return; // S9 game-mode gate
-            int created = GhostMapPresence.CreateGhostVesselsFromCommittedRecordings();
-            if (created > 0)
-                ParsekLog.Info("GhostMap",
-                    $"Pre-created {created} ghost vessel(s) before SpaceTracking.Awake — " +
-                    "ensures map icon click handlers are registered");
+            try
+            {
+                if (ParsekGameModeGate.CheckInert("GhostTrackingStationInitPatch.Prefix")) return; // S9 game-mode gate
+                int created = GhostMapPresence.CreateGhostVesselsFromCommittedRecordings();
+                if (created > 0)
+                    ParsekLog.Info("GhostMap",
+                        $"Pre-created {created} ghost vessel(s) before SpaceTracking.Awake — " +
+                        "ensures map icon click handlers are registered");
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Error("GhostMap",
+                    "Ghost pre-create before SpaceTracking.Awake threw, stock Awake still runs and the "
+                    + "lifecycle tick creates the ghosts later: " + ex.GetType().Name + ": " + ex.Message
+                    + "\n" + ex.StackTrace);
+            }
         }
     }
 

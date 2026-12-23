@@ -134,12 +134,16 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # packs each (spaceplanes and aircraft; rockets; Bluedog Design Bureau), the hosts of the part
 # parity lanes PP-30 to PP-35 (todo PART-PACK-SUPPORT).
 # modded-discovery is stock-minimal plus ResearchBodies and Contract Configurator, the host
-# of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT).
+# of the hidden planet lane RBD-1 (todo RESEARCHBODIES-SUPPORT);
+# modded-procedural is modded-restock plus Procedural Parts, Procedural Fairings and B9
+# Procedural Wings, the host of the part parity lanes PP-49 and PP-50 (todo
+# PROCEDURAL-PART-SUPPORT).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
                                       "modded-realchute", "modded-parts", "modded-planets",
                                       "modded-sites", "modded-planes", "modded-rockets",
-                                      "modded-bluedog", "modded-discovery")
+                                      "modded-bluedog", "modded-discovery",
+                                      "modded-procedural")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -1414,7 +1418,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:584"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:590"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1454,7 +1458,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
     ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2979"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3000"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -4054,13 +4058,13 @@ UIACTION_AWAIT_VALUES: Tuple[str, ...] = ("true", "false")
 # only when Unity's focused control name ALREADY matches, so writing their two fields
 # would draw an unfocused text box - a picture no click can produce. Filed in
 # docs/dev/todo-and-known-bugs.md rather than faked.
-# `RouteCommand action=`: the eleven the C# KnownActions carries, in its order. NOT a
+# `RouteCommand action=`: the thirteen the C# KnownActions carries, in its order. NOT a
 # VERB_SCOPED_CLOSED_ARGS row - that table admits one owner verb per arg key and `action`
 # is also KscAction's - so nothing else would catch a spec naming an action the seam does
 # not know. Mirrored here so a cell can compare the two mechanically.
 ROUTECOMMAND_ACTIONS: Tuple[str, ...] = (
     "create", "send-once", "pause", "activate", "link", "unlink", "set-cadence", "rescan",
-    "delete", "trim", "sections")
+    "delete", "trim", "sections", "goto", "watch")
 
 # `KscAction action=`: the sub-actions the C# `TestCommandKscAction.ParseKind` accepts, in
 # its order. NOT a VERB_SCOPED_CLOSED_ARGS row for the same reason as ROUTECOMMAND_ACTIONS
@@ -7466,7 +7470,7 @@ PARTPARITY_ARG_KEYS: Tuple[str, ...] = (
     "views", "tile", "shard", "limit", "controls", "maxSeconds",
 )
 PARTPARITY_OP_VALUES: Tuple[str, ...] = ("reset", "run")
-PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all", "scaled")
+PARTPARITY_SKINS_VALUES: Tuple[str, ...] = ("default", "all", "scaled", "shaped")
 PARTPARITY_CONTROLS_VALUES: Tuple[str, ...] = ("true", "false")
 PARTPARITY_VIEWS_TOKENS: Tuple[str, ...] = ("required", "all")
 # states= / contexts= (design-part-ghost-parity.md D.2; TryParseStates / TryParseContexts
@@ -7786,7 +7790,7 @@ def validate_part_parity_sweep_step(index: int, step_args: Dict,
     delegates to); every other arg is optional and, when present, must parse exactly as
     ``TestCommandPartParitySweep.TryParseArgs`` parses it: ``op`` reset|run, ``filter`` a
     1..128-char glob of ``[A-Za-z0-9._-*?]``, ``source`` a csv of ``[A-Za-z0-9._-]`` names,
-    ``skins`` default|all|scaled, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
+    ``skins`` default|all|scaled|shaped, ``states`` none|all|a csv of state words, ``contexts`` none|a csv
     of contexts (``air`` alone), ``fx`` none|all|a csv of FX words (no ``states`` and at most
     ``contexts=air`` beside it; a burst csv with exactly ``contexts=air`` and ``fx=dust`` with
     exactly ``contexts=ground``, the one context only a dust run names; a well-formed burst or

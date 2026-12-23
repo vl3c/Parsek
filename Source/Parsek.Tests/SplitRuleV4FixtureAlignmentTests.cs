@@ -338,7 +338,7 @@ namespace Parsek.Tests
             output.WriteLine(report.ToString());
         }
 
-        /// <summary>One walk over every fixture save, loaded with its snapshots and forced to
+        /// <summary>One walk over half of the fixture saves, loaded with their snapshots and forced to
         /// version 3, then loaded again and forced to version 4 (every row pending, the commit's
         /// marker: the commit's pass) and passed a second time (a later load): the pass times,
         /// the judgment summaries of the two version-4 passes and the row counts.</summary>
@@ -354,19 +354,27 @@ namespace Parsek.Tests
             internal readonly List<(string Name, int V3, int V4)> Rows = new List<(string, int, int)>();
         }
 
-        private static PassWalk passWalk;
+        /// <summary>The walks: every second save of the inventory each, because one walk over all of
+        /// them runs past the 10 s a test may take on a busy box.</summary>
+        private const int PassWalkParts = 2;
+        private static readonly PassWalk[] passWalks = new PassWalk[PassWalkParts];
 
-        /// <summary>The walk, run once per test process by whichever of its two cells comes first.
+        private static IEnumerable<string> PassWalkSaveDirs(int part)
+            => OptimizerRepeatPassSweepTests.FixtureSaveDirs().Where((dir, i) => i % PassWalkParts == part);
+
+        private static string FolderName(string saveDir) => Path.GetFileName(saveDir.TrimEnd('/', '\\'));
+
+        /// <summary>One part's walk, run once per test process by whichever of its two cells comes first.
         /// Counts, times and strings only, so no loaded recording outlives it; a walk that throws
         /// is not kept, so both cells throw. The judgment runs outside the encounter memo: its
         /// time is one of the numbers R8 reports.</summary>
-        private PassWalk Version3AgainstVersion4Walk()
-            => passWalk ?? (passWalk = EncounterMemo.Bypass(WalkVersion3AgainstVersion4));
+        private PassWalk Version3AgainstVersion4Walk(int part)
+            => passWalks[part] ?? (passWalks[part] = EncounterMemo.Bypass(() => WalkVersion3AgainstVersion4(part)));
 
-        private PassWalk WalkVersion3AgainstVersion4()
+        private PassWalk WalkVersion3AgainstVersion4(int part)
         {
             var walk = new PassWalk();
-            foreach (string saveDir in OptimizerRepeatPassSweepTests.FixtureSaveDirs())
+            foreach (string saveDir in PassWalkSaveDirs(part))
             {
                 OptimizerRepeatPassSweepTests.Reset();
                 if (OptimizerRepeatPassSweepTests.LoadFixture(saveDir) == 0) continue;
@@ -380,7 +388,7 @@ namespace Parsek.Tests
 
                 Assert.True(LoadAndPassTimed(saveDir, out double first));
                 walk.V4Ms += first;
-                walk.Rows.Add((Path.GetFileName(saveDir.TrimEnd('/', '\\')), v3Rows, RecordingStore.CommittedRecordings.Count));
+                walk.Rows.Add((FolderName(saveDir), v3Rows, RecordingStore.CommittedRecordings.Count));
                 List<string> summaries = logLines.Where(l => l.Contains("Split rules v4: judged lines=")).ToList();
                 if (summaries.Count > 1)
                     walk.SummaryProblems.Add(Rel(saveDir) + ": " + summaries.Count + " judgment summaries in one pass");
@@ -416,20 +424,22 @@ namespace Parsek.Tests
         // commit costs no judgment) and the first pass judges once at most.
         // catches: a later pass that re-judges organized rows (the cost would repeat on every
         // load of a large career).
-        [Fact]
-        public void R8_PassTime_ForcedVersion3AgainstVersion4AndASecondPass()
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void R8_PassTime_ForcedVersion3AgainstVersion4AndASecondPass(int part)
         {
-            PassWalk walk = Version3AgainstVersion4Walk();
+            PassWalk walk = Version3AgainstVersion4Walk(part);
             Assert.True(walk.SummaryProblems.Count == 0, string.Join("; ", walk.SummaryProblems));
-            Assert.True(walk.Fixtures >= 50, "fixtures=" + walk.Fixtures);
+            Assert.True(walk.Fixtures >= 50 / PassWalkParts, "fixtures=" + walk.Fixtures);
             var report = new StringBuilder();
             report.AppendLine(string.Format(Ic,
-                "R8 over {0} fixture saves: pass forced v3 {1:F0} ms, forced v4 {2:F0} ms (judgment {3:F0} ms over {4} lines), second v4 pass {5:F0} ms",
-                walk.Fixtures, walk.V3Ms, walk.V4Ms, walk.JudgedMs, walk.JudgedLines, walk.V4SecondMs));
+                "R8 part {6} over {0} fixture saves: pass forced v3 {1:F0} ms, forced v4 {2:F0} ms (judgment {3:F0} ms over {4} lines), second v4 pass {5:F0} ms",
+                walk.Fixtures, walk.V3Ms, walk.V4Ms, walk.JudgedMs, walk.JudgedLines, walk.V4SecondMs, part));
             foreach (KeyValuePair<double, string> k in walk.JudgmentMs.OrderByDescending(k => k.Key).Take(5))
                 report.AppendLine(string.Format(Ic, "  judgment {0:F1} ms  {1}", k.Key, k.Value));
             output.WriteLine(report.ToString());
-            SplitRuleV4Phase0Tests.WriteScratch("r8-pass-time", report);
+            SplitRuleV4Phase0Tests.WriteScratch("r8-pass-time-" + part.ToString(Ic), report);
         }
 
         // The lane prediction table (todo PROFILE-SECTION-EDGE-UNKNOWN-ORBIT, "Lanes whose produced
@@ -441,10 +451,12 @@ namespace Parsek.Tests
         // THESE counts. Report-only (output and the scratch dir); asserted: the inventory is
         // covered and the counts of the lanes above agree with the window cell's.
         // catches: a todo or spec count quoted from the snapshot-less row pins.
-        [Fact]
-        public void RowCounts_ForcedVersion3AgainstVersion4_EveryFixtureWithItsSnapshots()
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        public void RowCounts_ForcedVersion3AgainstVersion4_EveryFixtureWithItsSnapshots(int part)
         {
-            PassWalk walk = Version3AgainstVersion4Walk();
+            PassWalk walk = Version3AgainstVersion4Walk(part);
             var report = new StringBuilder();
             int changed = 0;
             var v4Counts = new Dictionary<string, int>(StringComparer.Ordinal);
@@ -457,12 +469,16 @@ namespace Parsek.Tests
                     report.AppendLine(string.Format(Ic, "  {0} {1} -> {2}", name, v3, v4));
                 }
             }
-            Assert.True(walk.Fixtures >= 50, "fixtures=" + walk.Fixtures);
+            Assert.True(walk.Fixtures >= 50 / PassWalkParts, "fixtures=" + walk.Fixtures);
+            // A host of the other part is that part's to cover; one that is in neither fails both.
+            var otherParts = new HashSet<string>(Enumerable.Range(0, PassWalkParts).Where(p => p != part)
+                .SelectMany(PassWalkSaveDirs).Select(FolderName), StringComparer.Ordinal);
             foreach (Lane lane in Lanes)
-                Assert.True(v4Counts.ContainsKey(lane.Host), lane.Host + " is not in the fixture inventory");
-            report.Insert(0, string.Format(Ic, "row counts with snapshots over {0} fixture saves, {1} change (forced v3 -> forced v4):\n", walk.Fixtures, changed));
+                Assert.True(v4Counts.ContainsKey(lane.Host) || otherParts.Contains(lane.Host),
+                    lane.Host + " is not in the fixture inventory");
+            report.Insert(0, string.Format(Ic, "row counts with snapshots, part {2}, over {0} fixture saves, {1} change (forced v3 -> forced v4):\n", walk.Fixtures, changed, part));
             output.WriteLine(report.ToString());
-            SplitRuleV4Phase0Tests.WriteScratch("row-counts-v3-v4", report);
+            SplitRuleV4Phase0Tests.WriteScratch("row-counts-v3-v4-" + part.ToString(Ic), report);
         }
 
         /// <summary><see cref="LoadAndPass"/> forced to version 4, with the log cleared before

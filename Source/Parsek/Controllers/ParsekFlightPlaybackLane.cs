@@ -86,6 +86,9 @@ namespace Parsek
             // The pair is drawn on its coast arc (CoastArc); LateUpdate rebuilds the arc from
             // the two positions it re-reads.
             public bool coastArc;
+            // A turn that tilts, when both ends take the same one: the ends then stay as recorded and
+            // the point between them is turned whole, as every read of the place turns it.
+            public BodyFixedTurn pairTurn;
             public Quaternion interpolatedRot;
             public Vector3 velocityBefore;
             public Vector3 velocityAfter;

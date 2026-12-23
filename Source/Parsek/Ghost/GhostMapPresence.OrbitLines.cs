@@ -67,6 +67,8 @@ namespace Parsek
         // ShadowRenderDriver's chainHasReaimedSegments flag both rely on this). A re-aimed window returns the
         // synthesized list with windowIndex set to the drawn copy's window. <paramref name="copyCycle"/> names
         // the copy a reader draws when it is not the primary (the early second ghost asks for its own).
+        // A route ship that circles gets its circling list, also with windowIndex = -1: a cache key adds
+        // CirclingDigest for it.
         internal static List<OrbitSegment> ResolveEffectiveMapOrbitSegments(
             int committedIndex, string recordingId, List<OrbitSegment> recorded,
             double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out long windowIndex,
@@ -77,6 +79,10 @@ namespace Parsek
                 return recorded;
             if (!loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit))
                 return recorded;
+            if (copyCycle == GhostPlaybackLogic.PrimaryCopyCycle
+                && TryResolveCirclingSegments(
+                    committedIndex, liveCurrentUT, loopUnits, out List<OrbitSegment> circling, out _, out _))
+                return circling;
             if (!unit.IsReaim)
                 return recorded;
             long drawnWindow = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
@@ -108,12 +114,12 @@ namespace Parsek
 
         /// <summary>
         /// The re-aimed segment list of committed member <paramref name="committedIndex"/> when its
-        /// window this frame is a LANDING-TURNED one (the target conics turned by psi and the clock
-        /// held psi / 360 of a target day: <c>ReaimPlaybackResolver.LandingTurnSectionsBody</c>), with
+        /// window this frame turned its target conics by psi, for a landing or for an arrival that stays
+        /// in orbit (<c>ReaimPlaybackResolver.LandingTurnSectionsBody</c>), with
         /// the target body in <paramref name="targetBody"/>; null (and a null body) for every other
         /// member and window. The polyline's conic anchor brackets a target-body leg with this list,
         /// so the leg meets the turned conics the map draws instead of the recorded ones (todo
-        /// MAP-REAIM-LANDING-LEG-UNTURNED). The window is the one the map draws
+        /// MAP-REAIM-LANDING-LEG-UNTURNED, REAIM-MAP-LEG-TURN-LEFTOVERS). The window is the one the map draws
         /// (<see cref="ResolveEffectiveMapOrbitSegments(int, string, List{OrbitSegment}, double, GhostPlaybackLogic.LoopUnitSet, out long)"/>'s
         /// resolver read) and its decision is the cached entry every reader shares.
         /// </summary>
@@ -129,7 +135,7 @@ namespace Parsek
                 || !unit.IsReaim || !unit.ReaimPlan.HasValue || !unit.ReaimSchedule.HasValue)
                 return null;
             Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
-            if (!Parsek.Reaim.ReaimPlaybackResolver.ShouldSolveLandingTurn(plan))
+            if (!Parsek.Reaim.ReaimPlaybackResolver.MayTurnArrival(plan))
                 return null;
             long drawnWindow = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
             Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
@@ -161,24 +167,26 @@ namespace Parsek
         /// The launch end's twin of <see cref="ResolveLandingTurnedMapOrbitSegments"/>: the drawn
         /// segment list of member <paramref name="committedIndex"/> when its window turned its launch
         /// orbits by psiD (<c>OrbitDepartureTurn</c>), with the launch planet in
-        /// <paramref name="launchBody"/>; null (and a null body) for every other member and window, and
+        /// <paramref name="launchBodies"/> (and the launch moon, on a flight that starts at one, whose
+        /// orbits turn with it); null (and no bodies) for every other member and window, and
         /// for all of them while the switch is off. A launch burn's line is anchored to the orbits
         /// either side of it, so it must read the turned ones or it swings psiD off them. A window can
         /// turn both ends: the two lists are then the same one, asked for with two bodies.
         /// </summary>
         internal static List<OrbitSegment> ResolveLaunchTurnedMapOrbitSegments(
             int committedIndex, string recordingId, List<OrbitSegment> recorded,
-            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out string launchBody,
+            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits,
+            out Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchBodies,
             long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
-            launchBody = null;
+            launchBodies = default(Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies);
             if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn
                 || string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null
                 || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
                 || !unit.IsReaim || !unit.ReaimPlan.HasValue || !unit.ReaimSchedule.HasValue)
                 return null;
             Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
-            if (!plan.DepartureTurnEligible)
+            if (!plan.DepartureTurnEligible && !plan.MoonTurnEligible)
                 return null;
             long window = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
             Parsek.Reaim.ReaimPlaybackResolver resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
@@ -204,11 +212,12 @@ namespace Parsek
                     || decision.DepartureTurnDeg == 0.0)
                     return null;
             }
-            launchBody = plan.LaunchBody;
+            launchBodies.Planet = plan.LaunchBody;
+            launchBodies.Moon = plan.MoonTurnEligible ? unit.MoonLaunch?.LaunchMoon : null;
             return turned;
         }
 
-        // A switched-on later piece of a landing-turned window (W1 step E2): its turned segment list
+        // A switched-on later piece of an arrival-turned window (W1 step E2): its turned segment list
         // and the target body, read from the TRANSFER member's window decision (the piece turns by
         // that window's psi), so the polyline anchors a piece's target-body legs on the turned conics
         // the map draws, not on its recorded ones (the MAP-REAIM-LANDING-LEG-UNTURNED class, for

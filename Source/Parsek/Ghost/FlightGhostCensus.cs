@@ -84,6 +84,7 @@ namespace Parsek
         internal const string ReasonDestroyedEarly = "destroyed-early";
         internal const string ReasonExploded = "exploded";
         internal const string ReasonLoopPause = "loop-pause";
+        internal const string ReasonPlaybackFailed = "playback-failed";
         internal const string ReasonNoVisibleParts = "no-visible-parts";
 
         /// <summary>

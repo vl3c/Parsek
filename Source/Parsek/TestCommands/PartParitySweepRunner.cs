@@ -344,15 +344,15 @@ namespace Parsek.TestCommands
             if (!motionRun && TestCommandPartParitySweep.IsStateRun(ctx.Args)) stateKeys = EnumerateStates(ctx);
             // An FX run (design Appendix E.5) plans ONLY its FX keys.
             List<PartParityCaseKey> fxKeys = !motionRun && TestCommandPartParitySweep.IsFxRun(ctx.Args) ? EnumerateFx(ctx) : null;
-            if (ctx.Args.Skins == PartParitySkinSelection.Scaled)
+            if (ctx.Args.Skins == PartParitySkinSelection.Scaled || ctx.Args.Skins == PartParitySkinSelection.Shaped)
             {
                 Func<string, PartParityPartEntry> entryOf = name => ctx.EntriesByName.TryGetValue(name, out PartParityPartEntry e) ? e : null;
-                if (motionKeys != null) motionKeys = PartParitySkinRules.AtScaledSizes(motionKeys, entryOf);
-                if (stateKeys != null) stateKeys = PartParitySkinRules.AtScaledSizes(stateKeys, entryOf);
-                // A burst or dust case authors its own vessels: none is offered at a size.
+                if (motionKeys != null) motionKeys = PartParitySkinRules.AtSelectedSkins(motionKeys, entryOf, ctx.Args.Skins);
+                if (stateKeys != null) stateKeys = PartParitySkinRules.AtSelectedSkins(stateKeys, entryOf, ctx.Args.Skins);
+                // A burst or dust case authors its own vessels: none is offered at a size or shape.
                 if (fxKeys != null)
-                    fxKeys = PartParitySkinRules.AtScaledSizes(TestCommandPartParitySweep.IsBurstDustRun(ctx.Args)
-                        ? new List<PartParityCaseKey>() : fxKeys, entryOf);
+                    fxKeys = PartParitySkinRules.AtSelectedSkins(TestCommandPartParitySweep.IsBurstDustRun(ctx.Args)
+                        ? new List<PartParityCaseKey>() : fxKeys, entryOf, ctx.Args.Skins);
             }
             ctx.Planned = motionKeys != null
                 ? TestCommandPartParitySweep.PlanCases(keys, stateKeys, ctx.Args, fxKeys, motionKeys)
@@ -805,7 +805,8 @@ namespace Parsek.TestCommands
             var sizes = new List<double>();
             for (int i = cursor; i < cursor + candidates; i++)
                 sizes.Add(queue[i].Entry != null
-                    ? queue[i].Entry.SizeMeters * (queue[i].SkinOption?.ScaleFactor ?? 1f) : 0.0);
+                    ? queue[i].SkinOption?.Shape?.SizeMeters
+                        ?? queue[i].Entry.SizeMeters * (queue[i].SkinOption?.ScaleFactor ?? 1f) : 0.0);
             List<double> offsets = PartParitySweepPlan.PlanWave(sizes);
             var wave = new List<WaveCase>();
             for (int i = 0; i < offsets.Count; i++)

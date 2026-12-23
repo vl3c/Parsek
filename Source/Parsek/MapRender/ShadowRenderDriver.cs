@@ -681,6 +681,9 @@ namespace Parsek.MapRender
 
             ulong windowDigest = GhostMapPresence.ResolveReaimWindowDigest(
                 idx, traj.RecordingId, recorded, units, windowIndex);
+            // Another list without a window is a circling ship's, which no recorded count tells.
+            if (chainHasReaimedSegments && windowIndex < 0)
+                windowDigest = GhostMapPresence.CirclingDigest(effective);
             ChainSignatureKey key = ChainSignatureKey.Of(traj, wStart, wEnd, windowIndex, bridgeCount, windowDigest);
             if (chainByPid.TryGetValue(pid, out CachedChain cached) && cached.Key.Matches(key))
             {

@@ -3125,23 +3125,25 @@ namespace Parsek
                 case TimelineEntryType.MilestoneAchievement:
                     return TimelineRowHover.RecordPartlyCounted(entry.Action);
                 case TimelineEntryType.RecordingStart:
-                {
-                    Recording rec = FindRecordingById(entry.RecordingId);
-                    if (rec == null) return null;
-                    var crew = CrewReservationManager.ExtractCrewFromSnapshot(
-                        rec.GhostVisualSnapshot ?? rec.VesselSnapshot);
-                    if (crew.Count == 0 && !string.IsNullOrEmpty(rec.EvaCrewName))
-                        crew.Add(rec.EvaCrewName);
-                    Recording end = TimelineRowHover.ResolveLaunchEnd(rec, cachedTimelineRecordings);
-                    Mission mission = string.IsNullOrEmpty(rec.TreeId)
-                        ? null
-                        : MissionStore.FindOriginalMission(rec.TreeId);
-                    return TimelineRowHover.Launch(
-                        crew, TimelineRowHover.LaunchEnd(end), mission != null ? mission.Name : null);
-                }
+                    return LaunchDetails(FindRecordingById(entry.RecordingId), cachedTimelineRecordings);
                 default:
                     return null;
             }
+        }
+
+        /// <summary>The hover of a launch row: who flew, how the flight ended, its mission.</summary>
+        internal static string LaunchDetails(Recording rec, IReadOnlyList<Recording> recordings)
+        {
+            if (rec == null) return null;
+            var crew = new List<string>();
+            foreach (KerbalsModule.CrewSeat seat in KerbalsModule.ReadCrewSeats(rec))
+                crew.Add(seat.Flier);
+            Recording end = TimelineRowHover.ResolveLaunchEnd(rec, recordings);
+            Mission mission = string.IsNullOrEmpty(rec.TreeId)
+                ? null
+                : MissionStore.FindOriginalMission(rec.TreeId);
+            return TimelineRowHover.Launch(
+                crew, TimelineRowHover.LaunchEnd(end), mission != null ? mission.Name : null);
         }
 
         /// <summary>Whether stock has the strategy active now (the Administration gate's own

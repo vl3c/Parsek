@@ -520,6 +520,9 @@ namespace Parsek.Reaim
             /// <summary>Null when the body-fixed turn is 0 (delegated), else the flat points on the
             /// target shifted.</summary>
             public List<TrajectoryPoint> Points;
+            /// <summary>What the orbits were turned about when that is not the body's pole (a launch piece
+            /// from a moon with a tilted orbit), else null.</summary>
+            public LaunchTurnAxis Axis;
         }
 
         /// <summary>
@@ -533,18 +536,20 @@ namespace Parsek.Reaim
         /// wrapper delegates the lists. No Relative section reaches here with a body-fixed turn
         /// (identification declines them). <paramref name="groundTailBody"/> (a launch piece,
         /// <see cref="GroundTailBody"/>) keeps the predicted path that ends on that body's ground as
-        /// recorded: the playback turns it with the planet. Pure.
+        /// recorded: the playback turns it with the planet. <paramref name="launchTurnAxis"/> (a launch piece
+        /// from a moon with a tilted orbit) turns the orbits about that axis instead of the pole. Pure.
         /// </summary>
         internal static TurnedPieceSurface TurnPieceSurface(
             IReadOnlyList<OrbitSegment> segments, List<TrackSection> sections, List<TrajectoryPoint> points,
-            string targetBody, double psiDeg, double bodyFixedTurnDeg, string groundTailBody = null)
+            string targetBody, double psiDeg, double bodyFixedTurnDeg, string groundTailBody = null,
+            LaunchTurnAxis launchTurnAxis = null)
         {
-            var result = new TurnedPieceSurface();
+            var result = new TurnedPieceSurface { Axis = launchTurnAxis };
             var segs = new List<OrbitSegment>(segments != null ? segments.Count : 0);
             if (segments != null)
                 for (int s = 0; s < segments.Count; s++)
                     segs.Add(groundTailBody != null && IsGroundTailSegment(segments[s], groundTailBody)
-                        ? segments[s] : TurnIfTarget(segments[s], targetBody, psiDeg));
+                        ? segments[s] : TurnIfTarget(segments[s], targetBody, psiDeg, launchTurnAxis));
             result.Segments = segs;
 
             bool shift = bodyFixedTurnDeg != 0.0;
@@ -558,7 +563,7 @@ namespace Parsek.Reaim
                     {
                         var cps = new List<OrbitSegment>(sec.checkpoints.Count);
                         for (int c = 0; c < sec.checkpoints.Count; c++)
-                            cps.Add(TurnIfTarget(sec.checkpoints[c], targetBody, psiDeg));
+                            cps.Add(TurnIfTarget(sec.checkpoints[c], targetBody, psiDeg, launchTurnAxis));
                         sec.checkpoints = cps;
                     }
                     if (shift && sec.referenceFrame == ReferenceFrame.Absolute)
@@ -574,9 +579,10 @@ namespace Parsek.Reaim
             return result;
         }
 
-        private static OrbitSegment TurnIfTarget(OrbitSegment seg, string targetBody, double psiDeg)
+        private static OrbitSegment TurnIfTarget(
+            OrbitSegment seg, string targetBody, double psiDeg, LaunchTurnAxis launchTurnAxis)
             => string.Equals(seg.bodyName, targetBody, StringComparison.Ordinal)
-                ? ReaimSegmentAssembler.RotateLanForParkRephase(seg, psiDeg)
+                ? ReaimSegmentAssembler.TurnLaunchConic(seg, psiDeg, launchTurnAxis)
                 : seg;
 
         private static bool SectionsNeedTurn(List<TrackSection> sections, string targetBody, bool shift)

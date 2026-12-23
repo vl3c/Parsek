@@ -229,6 +229,44 @@ namespace Parsek.Tests
                 true, false, true, false, MapRenderTrace.IconJumpFloorMeters, double.NaN));
         }
 
+        [Theory]
+        [InlineData(true, "OBJ", true)]
+        [InlineData(true, "NONE", true)]
+        // A loop member outside its run's window: the flag is cleared a frame after the hide.
+        [InlineData(false, "NONE", true)]
+        [InlineData(false, "OBJ", false)]
+        [InlineData(false, "ALL", false)]
+        // No renderer read: judged, never skipped.
+        [InlineData(false, "(no-renderer)", false)]
+        public void IsIconHidden_ReadsTheFlagAndTheDrawnState(bool suppressed, string drawIcons, bool hidden)
+        {
+            Assert.Equal(hidden, MapRenderTrace.IsIconHidden(suppressed, drawIcons));
+        }
+
+        [Fact]
+        public void Probe_JudgesAnIconStepOnlyBetweenTwoDrawnSamples()
+        {
+            // Lane TP-1 2026-12-23_0758: the icon was off the screen (drawIcons=NONE, flag cleared) at
+            // the sample before the time jump, and the step to its first drawn place read as 95,955 km.
+            string src = StripComments(ReadParsekSource("MapRender/MapRenderProbe.cs"));
+            int reveal = src.IndexOf(
+                "bool iconRevealed = hiddenLastSample.Contains(pid) && !iconHiddenNow;", StringComparison.Ordinal);
+            int conic = src.IndexOf("MapRenderTrace.IsIconJump(", StringComparison.Ordinal);
+            int raise = src.IndexOf("PassesJumpRateLimit(pid, realtime)", conic, StringComparison.Ordinal);
+            Assert.True(reveal >= 0 && conic > reveal && raise > conic);
+            string gate = src.Substring(conic, raise - conic);
+            Assert.Contains("suppressionLifted: iconRevealed", gate);
+            Assert.Contains("&& !iconHiddenNow", gate);
+            int placed = src.IndexOf("CheckPlacedIconMotion(", reveal, StringComparison.Ordinal);
+            Assert.Contains("iconHiddenNow, iconRevealed", src.Substring(placed, conic - placed));
+            // The off-orbit raise too: lane TP-4 counted 38 of them on an icon that was not drawn.
+            Assert.Contains("if (offOrbitAngle && !timeJumpSettling && !iconHiddenNow", src);
+            // Every sample stamps the drawn state for the next one.
+            Assert.Contains(
+                "if (MapRenderTrace.IsIconHidden(GhostMapPresence.IsIconSuppressed(pid), drawIcons)) hiddenLastSample.Add(pid); else hiddenLastSample.Remove(pid);",
+                System.Text.RegularExpressions.Regex.Replace(src, @"\s+", " "));
+        }
+
         [Fact]
         public void Probe_ComparesALiftTheDriveDidNotPlaceThisFrame()
         {
@@ -237,7 +275,7 @@ namespace Parsek.Tests
             int check = src.IndexOf("CheckUndrivenLift(", lift, StringComparison.Ordinal);
             Assert.True(lift >= 0 && check > lift);
             string gate = src.Substring(lift, check - lift);
-            Assert.Contains("if (suppressionLifted", gate);
+            Assert.Contains("if (iconRevealed", gate);
             // A Placed lift (map icons step 6) sits at its record pose, never on a seed conic: the
             // Placed re-apply records no propagate UT, so without this conjunct every Placed lift
             // with a fresh StockConic seed would be judged against that seed.

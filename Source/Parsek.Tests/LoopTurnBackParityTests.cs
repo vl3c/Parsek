@@ -119,9 +119,9 @@ namespace Parsek.Tests
             return true;
         }
 
-        private static bool SphereTurn(string bodyName, double shiftSeconds, out GhostPlaybackLogic.TailPlanetTurn turn)
+        private static bool SphereTurn(string bodyName, BodyFixedTurn shiftSeconds, out GhostPlaybackLogic.TailPlanetTurn turn)
         {
-            double turnedLon = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(0.0, shiftSeconds, FakeBody());
+            double turnedLon = TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(0.0, shiftSeconds.Seconds, FakeBody());
             return GhostPlaybackLogic.TryBuildTailPlanetTurn(
                 new Vector3d(0, SphereRadius, 0), Sphere(0.0, 0.0), Sphere(0.0, turnedLon), out turn);
         }
@@ -145,13 +145,23 @@ namespace Parsek.Tests
 
         // ---- polyline ----
 
+        // Where the map line draws the recorded longitude (latitude 0: a pole turn keeps it).
+        private static double LegLongitude(double lon, string[] mask, int i, BodyFixedTurn turn, LoopTurnBack turnBack,
+            string bodyName, CelestialBody body)
+        {
+            GhostTrajectoryPolylineRenderer.LegDrawPlace(0.0, lon, mask, i, turn, turnBack, bodyName, 0.0, body,
+                out double lat, out double drawn);
+            Assert.Equal(0.0, lat);
+            return drawn;
+        }
+
         [Fact]
         public void Polyline_LegDrawLongitude_ZeroIsTheRecordedLongitude_ElseTheTurnedOne()
         {
             CelestialBody body = FakeBody();
-            Assert.Equal(37.25, GhostTrajectoryPolylineRenderer.LegDrawLongitude(
+            Assert.Equal(37.25, LegLongitude(
                 37.25, null, 0, 0.0, default(LoopTurnBack), "Kerbin", body));
-            double turned = GhostTrajectoryPolylineRenderer.LegDrawLongitude(
+            double turned = LegLongitude(
                 37.25, null, 0, LoopOffsetSeconds, default(LoopTurnBack), "Kerbin", body);
             Assert.Equal(
                 TrajectoryMath.FrameTransform.ShiftLongitudeDegrees(37.25, LoopOffsetSeconds, body), turned);
@@ -167,17 +177,17 @@ namespace Parsek.Tests
             var mask = new[] { null, "other-tree-station", "" };
             LoopTurnBack turnBack = TurnBackFor(KerbinOrbitOnlyRecording(), LoopOffsetSeconds);
             Assert.Equal(0.0, GhostTrajectoryPolylineRenderer.LegPointTurnBackSeconds(
-                mask, 1, LoopOffsetSeconds, turnBack, "Kerbin"));
+                mask, 1, LoopOffsetSeconds, turnBack, "Kerbin").Seconds);
             Assert.Equal(0.0, GhostTrajectoryPolylineRenderer.LegPointTurnBackSeconds(
-                mask, 2, LoopOffsetSeconds, turnBack, "Kerbin"));
+                mask, 2, LoopOffsetSeconds, turnBack, "Kerbin").Seconds);
             Assert.Equal(LoopOffsetSeconds, GhostTrajectoryPolylineRenderer.LegPointTurnBackSeconds(
-                mask, 0, LoopOffsetSeconds, turnBack, "Kerbin"));
-            Assert.Equal(12.0, GhostTrajectoryPolylineRenderer.LegDrawLongitude(
+                mask, 0, LoopOffsetSeconds, turnBack, "Kerbin").Seconds);
+            Assert.Equal(12.0, LegLongitude(
                 12.0, mask, 1, LoopOffsetSeconds, turnBack, "Kerbin", body));
             // An anchor inside the replay set (here the recording itself) turns with it.
             var self = new[] { "orbit-piece" };
             Assert.Equal(LoopOffsetSeconds, GhostTrajectoryPolylineRenderer.LegPointTurnBackSeconds(
-                self, 0, 0.0, turnBack, "Kerbin"));
+                self, 0, 0.0, turnBack, "Kerbin").Seconds);
         }
 
         [Fact]
@@ -273,7 +283,7 @@ namespace Parsek.Tests
             LoopTurnBack loop = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                 0, 150.0 + LoopOffsetSeconds, 150.0, list, GhostPlaybackLogic.LoopUnitSet.Empty, cache);
             Assert.True(loop.IsActive);
-            Assert.Equal(LoopOffsetSeconds, loop.BodyFixedShiftFor("Kerbin"), 6);
+            Assert.Equal(LoopOffsetSeconds, loop.BodyFixedShiftFor("Kerbin").Seconds, 6);
         }
 
         // ---- Space Center ----
@@ -383,7 +393,7 @@ namespace Parsek.Tests
         public void Gate_PolylineDrawsEveryLegSampleThroughTheTurnBack()
         {
             string legDraw = Src("Display", "GhostTrajectoryPolylineRenderer.LegDraw.cs");
-            Assert.Equal(2, Count(legDraw, "LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body)"));
+            Assert.Equal(2, Count(legDraw, "LegDrawPosition(leg, i, turnBackSeconds, turnBack,"));
             Assert.Equal(0, Count(legDraw, "leg.lats[i], leg.lons[i], leg.alts[i]"));
             string main = Src("Display", "GhostTrajectoryPolylineRenderer.cs");
             Assert.Equal(3, Count(main, "turnBackSeconds = ResolveLegTurnBackSeconds("));
@@ -391,7 +401,7 @@ namespace Parsek.Tests
             Assert.Equal(2, Count(main, "turnBackSeconds: p.turnBackSeconds, turnBack: p.turnBack"));
             string head = Src("Display", "GhostTrajectoryPolylineRenderer.HeadPublish.cs");
             Assert.Contains("p.turnBackSeconds, p.turnBack, p.anchorSegments,", head);
-            Assert.Contains("LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body)", head);
+            Assert.Contains("LegDrawPosition(leg, i, turnBackSeconds, turnBack,", head);
             Assert.Contains("StampRelativeShadowMasks(legs, rec.TrackSections)",
                 Src("Display", "GhostTrajectoryPolylineRenderer.Builder.cs"));
             Assert.Contains("turnBackSeconds: turnBackSeconds,", Src("MapRender", "TracedPathTreatment.cs"));

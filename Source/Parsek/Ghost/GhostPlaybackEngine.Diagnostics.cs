@@ -149,16 +149,28 @@ namespace Parsek
                 var iterFlags = flags[i];
                 if (engineIterBuilder.Length > 0)
                     engineIterBuilder.Append(',');
-                engineIterBuilder.Append(FormatEngineIterEntry(
-                    index: i,
-                    recordingId: iterTraj?.RecordingId,
-                    skipReason: iterFlags.skipGhost
-                        ? iterFlags.skipReason
-                        : GhostPlaybackSkipReason.None,
-                    anchorReFlyUnstable: iterFlags.anchorReFlyUnstable,
-                    hasRenderableData: HasRenderableGhostData(iterTraj),
-                    inGhostStates: ghostStates.ContainsKey(i),
-                    endUT: iterTraj?.EndUT ?? double.NaN));
+                try
+                {
+                    engineIterBuilder.Append(FormatEngineIterEntry(
+                        index: i,
+                        recordingId: iterTraj?.RecordingId,
+                        skipReason: iterFlags.skipGhost
+                            ? iterFlags.skipReason
+                            : GhostPlaybackSkipReason.None,
+                        anchorReFlyUnstable: iterFlags.anchorReFlyUnstable,
+                        hasRenderableData: HasRenderableGhostData(iterTraj),
+                        inGhostStates: ghostStates.ContainsKey(i),
+                        endUT: iterTraj?.EndUT ?? double.NaN));
+                }
+                catch (Exception ex)
+                {
+                    // The recording that threw in its turn can throw here again. This trace runs
+                    // before the frame's events are handed out (and in every Re-Fly session), so
+                    // it must not cost the frame its completions (todo GPE2-5).
+                    engineIterBuilder.Append('#').Append(i.ToString(CultureInfo.InvariantCulture))
+                        .Append(":threw=").Append(ex.GetType().Name);
+                    continue;
+                }
 
                 GhostPlaybackState iterState;
                 ghostStates.TryGetValue(i, out iterState);

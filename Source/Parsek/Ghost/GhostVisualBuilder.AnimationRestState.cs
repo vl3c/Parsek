@@ -163,7 +163,7 @@ namespace Parsek
                 CollectAnimationRestCandidates(prefab.partInfo?.partConfig, partNode);
             if (candidates.Count == 0) return;
 
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             Renderer[] modelRenderers = null;
             Transform[] modelTransforms = null;
             var owned = CollectPartOwnedMaterialProperties(heatInfo, lightInfo, colorChangerInfos);
@@ -396,7 +396,7 @@ namespace Parsek
             if (prefab == null || string.IsNullOrEmpty(animName)) return null;
             Transform modelRoot = FindModelRoot(prefab);
             if (modelRoot == null) return null;
-            string partKey = prefab.partInfo?.name ?? prefab.name;
+            string partKey = ProceduralPartCopy.CacheName(prefab);
             AnimationRestSample sample = GetAnimationRestSample(prefab, modelRoot, partKey, animName, 0f);
             if (sample == null || !sample.found) return null;
             return sample.movesTransforms;

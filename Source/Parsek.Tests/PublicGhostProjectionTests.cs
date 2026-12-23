@@ -333,6 +333,7 @@ namespace Parsek.Tests
             { "PART/crew", "a kerbal's name; the relay of an own ghost counts its pilots, a rival's has no relay" },
             { "PART/state", "the literal is a module's key" },
             { "MODULE/deployAltitude", "the recorder's, for a chute it watches" },
+            { "MODULE/isEnabled", "read of a procedural part's shapes, which share it" },
         };
 
         private static string TextOf(string path)
@@ -429,16 +430,17 @@ namespace Parsek.Tests
         /// Read from a part's config, or not for the ghost's look. A new name goes here only when no saved craft
         /// has it; else it goes into <see cref="PublicGhostProjection"/>'s list, or a rival's craft shows the
         /// part's first look where the owner chose another. The one exception is <c>crew</c>, a kerbal's name: a
-        /// rival kerbal's chute pack shows as if the kerbal may use it.
+        /// rival kerbal's chute pack shows as if the kerbal may use it. <c>isEnabled</c> is read of a procedural
+        /// part's modules alone, which share it (<see cref="AProceduralPart_KeepsItsShape"/>).
         /// </summary>
         private static readonly string[] NotOfASavedCraft = (
             "BaseTransformName CANOPY_MODEL CANOPY_TEXTURE CAP CASE_TEXTURE CModuleLinkedMesh COLOR CONE "
             + "CONSTRAINLOOKFX DATA DangerousFuel ExtenderMax ExtenderMin ExtenderTransformName FLOAT FeetPointOutwards "
             + "FootTransformName IDENTIFIER PARAMETERS ResourceName SUBTYPE SafeFuel ScalarModuleID TEXTURE WALL "
             + "WALL_BASE allowInvert alphaCurve alphaOnly animRate animationExponent animationName axis baseTransform "
-            + "blueColor blueCurve blurredRotorName blurredRotorRPM brakeDeployInvert count crew ctrlSurfaceRange "
+            + "blueColor blueCurve blurredRotorName blurredRotorRPM brakeDeployInvert count crew ctrlSurfaceRange displayName "
             + "deployAltitude deploymentAlt diameter displaceVelocity duplicatedBlades emission enabled energy "
-            + "excludedRenderer fixedMesh fuelModuleID greenColor greenCurve includedRenderer isLocal maskTransform "
+            + "excludedRenderer fixedMesh fuelModuleID greenColor greenCurve includedRenderer isEnabled isLocal maskTransform "
             + "materialsNames maximumRatio moduleActive moversName movingMesh numSlices positionOffset propellerName "
             + "redColor redCurve resourceName responseSpeed rootOffset rotationOffset rotatorsName rotorDiscFadeInStart "
             + "rotorDiscName rotorDiscSpeed rotorRPM rotorRotationAxis rotorTransformName runningEffectName scale "
@@ -619,6 +621,50 @@ namespace Parsek.Tests
             Assert.Contains("Rotating = False", shared);
             Assert.DoesNotContain("other", shared);
             Assert.DoesNotContain("Deployed", module("ModuleScienceExperiment"));
+        }
+
+        /// <summary>
+        /// Procedural Parts 2.8.0, Procedural Fairings 6.8.1 and B9-PWings-Modified 0.46.1: the shape key the
+        /// ghost builder makes of the shared craft is the owner's own, and no other text of the modules is in it.
+        /// </summary>
+        [Theory]
+        [InlineData((int)ProceduralPartKind.ProceduralPart, "ProceduralPart",
+            "shapeName = Bezier Cone;textureSet = Saturn;forceLegacyTextures = False;costPerkL = 1.5E+01")]
+        [InlineData((int)ProceduralPartKind.ProceduralPart, "ProceduralShapeBezierCone",
+            "isEnabled = True;topDiameter = 1.25;length = 3.5;selectedShape = Custom;shapePoints = 0.3,0.3,0.7,-0.7")]
+        [InlineData((int)ProceduralPartKind.ProceduralPart, "ProceduralSRB", "selectedBellName = Vacuum;thrust = 250;thrustDeflection = -5")]
+        [InlineData((int)ProceduralPartKind.ProceduralPart, "ProceduralHeatshield", "fairingTextureSet = Original")]
+        [InlineData((int)ProceduralPartKind.FairingBase, "ProceduralFairingBase", "mode = Adapter;baseSize = 2.5;topSize = 1.25;height = 4")]
+        [InlineData((int)ProceduralPartKind.FairingSide, "ProceduralFairingSide",
+            "maxRad = 1.7;cylEnd = 4;noseHeightRatio = 2;inlineHeight = 0;meshPos = 0,1,0;meshRot = 0,0,0,1;usePreset = True;shapePreset = Conic")]
+        [InlineData((int)ProceduralPartKind.Wing, "WingProcedural", "sharedBaseLength = 4;sharedColorEdgeHue = 0.2;mirrorTexturing = True")]
+        public void AProceduralPart_KeepsItsShape(int kind, string module, string fields)
+        {
+            string main = ((ProceduralPartKind)kind) == ProceduralPartKind.ProceduralPart && module != "ProceduralPart"
+                ? "MODULE\n{\nname = ProceduralPart\nshapeName = Bezier Cone\n}\n" : "";
+            string own = Snapshot("PART\n{\nname = tank\n" + main + "MODULE\n{\nname = " + module + "\n"
+                + fields.Replace(";", "\n") + "\nEVENTS\n{\nactive = True\n}\n}\n}");
+            string reason;
+            string shared = Project(own.Replace("EVENTS", "note = my secret\nplayer1 = Bob 1\nEVENTS"), out reason);
+            Assert.Null(reason);
+            Assert.DoesNotContain("secret", shared);
+            Assert.DoesNotContain("Bob", shared);
+            string Key(string text) => ProceduralPartShape.ShapeKey((ProceduralPartKind)kind, "tank", Craft(text).GetNodes("PART")[0]);
+            Assert.NotNull(Key(own));
+            Assert.Equal(Key(own), Key(shared));
+            Assert.True(RacePayloadLimits.IsProceduralShapeModule(module));
+            Assert.DoesNotContain("selectedBellName", Project(own.Replace("name = " + module, "name = ModuleOther"), out reason));
+        }
+
+        [Fact]
+        public void TheModulesThatShapeAPart_AreTheGhostBuildersOwn()
+        {
+            foreach (string module in typeof(ProceduralPartShape).GetFields(System.Reflection.BindingFlags.Static
+                    | System.Reflection.BindingFlags.NonPublic).Where(f => f.IsLiteral && f.Name.Contains("Module"))
+                .Select(f => (string)f.GetRawConstantValue()))
+                Assert.True(RacePayloadLimits.IsProceduralShapeModule(module), module);
+            Assert.False(RacePayloadLimits.IsProceduralShapeModule("ModuleProceduralFairing"));
+            Assert.False(RacePayloadLimits.IsProceduralShapeModule(null));
         }
 
         // ------------------------------------------------------------------ the jobs, the pass and the names

@@ -230,7 +230,7 @@ namespace Parsek.Tests
                 {
                     double near = double.MaxValue, far = 0.0, moved = 0.0, into = 0.0, outOf = 0.0, longest = 0.0, left = 0.0;
                     // Its approach is moved weeks earlier and the descent trigger times the landing from the parking
-                    // orbit; nothing is drawn from the ship's orbits where this clock waits (REAIM-PARKING-APPROACH-GAPS).
+                    // orbit; nothing is drawn from the ship's orbits where this clock waits.
                     bool parking = x.Plan.DepartedFromHeliocentricPark;
                     for (long w = 0; w <= 20; w++)
                     {

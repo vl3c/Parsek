@@ -285,8 +285,24 @@ namespace Parsek
 
             // Read before the removal scrubs the endpoint lists: only a branch point that
             // named a removed recording may be dropped for an empty side afterwards.
+            // The segment recording itself is named too, so a branch point that still names it
+            // after the recording left the tree (the walk found nothing to own) goes as well.
+            HashSet<string> namedForRemoval = ownedIds;
+            if (!string.IsNullOrEmpty(session.ActiveSegmentRecordingId)
+                && !ownedIds.Contains(session.ActiveSegmentRecordingId))
+            {
+                namedForRemoval = new HashSet<string>(ownedIds, StringComparer.Ordinal)
+                {
+                    session.ActiveSegmentRecordingId,
+                };
+            }
             HashSet<string> bpIdsNamingRemoved = CollectBranchPointIdsNamingRecordings(
-                segmentTree, ownedIds);
+                segmentTree, namedForRemoval);
+            // A branch point new since the switch that names no removed recording belongs to
+            // another ship of the flight (a member that broke up while the segment was open):
+            // it, its links and its rewind point stay.
+            sessionAuthoredBpIds = NarrowSessionBranchPointsToDiscardedRecordings(
+                sessionAuthoredBpIds, bpIdsNamingRemoved, segmentTree.Id, sessionIdStr);
             int removedRecordings = RemoveRecordingIdsFromTree(segmentTree, ownedIds);
             int removedBranchPoints = RemoveSessionAuthoredBranchPointsFromTree(
                 segmentTree, sessionAuthoredBpIds);
@@ -1010,6 +1026,48 @@ namespace Parsek
                 ids.Add(bp.Id);
             }
             return ids;
+        }
+
+        /// <summary>
+        /// The branch points the scoped discard removes: the session-authored ones
+        /// (<see cref="CollectSessionAuthoredBranchPointIds"/>, current minus baseline) that name a
+        /// recording the discard removes (<paramref name="bpIdsNamingRemoved"/>, read before the
+        /// removal). A branch point new since the switch that names none of them is another ship's
+        /// (a member of the same flight that broke up or separated while the segment was open) and
+        /// is kept, with its links and its rewind point. A branch point joining the segment and
+        /// another ship (that ship docking to the segment's vessel) names a removed recording and
+        /// goes; the other ship's link to it is repaired by
+        /// <see cref="RepairBranchPointLinksAfterSegmentDiscard"/>. One Info line names the kept
+        /// ones. Never null.
+        /// </summary>
+        internal static HashSet<string> NarrowSessionBranchPointsToDiscardedRecordings(
+            HashSet<string> sessionAuthoredBpIds, HashSet<string> bpIdsNamingRemoved,
+            string treeId, string sessionIdStr)
+        {
+            var narrowed = new HashSet<string>(StringComparer.Ordinal);
+            if (sessionAuthoredBpIds == null || sessionAuthoredBpIds.Count == 0)
+                return narrowed;
+            List<string> kept = null;
+            foreach (string id in sessionAuthoredBpIds)
+            {
+                if (bpIdsNamingRemoved != null && bpIdsNamingRemoved.Contains(id))
+                {
+                    narrowed.Add(id);
+                    continue;
+                }
+                if (kept == null) kept = new List<string>();
+                kept.Add(id);
+            }
+            if (kept != null)
+            {
+                kept.Sort(StringComparer.Ordinal);
+                ParsekLog.Info("SwitchSegment",
+                    $"TryDiscardActiveSwitchSegmentAttempt: kept {kept.Count.ToString(CultureInfo.InvariantCulture)} " +
+                    $"branch point(s) made since the switch that name no discarded recording " +
+                    $"(another ship of the flight) ids=[{string.Join(",", kept)}] " +
+                    $"treeId={treeId ?? "<null>"} sessionId={sessionIdStr ?? "<null>"}");
+            }
+            return narrowed;
         }
 
         internal static int RemoveRecordingIdsFromTree(

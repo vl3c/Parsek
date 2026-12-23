@@ -103,7 +103,7 @@ namespace Parsek.TestCommands
             {
                 foreach (BoardEntry entry in row.Cells[player].Entries)
                 {
-                    string date = board.Players[player].PlayerId + "@" + Ut(entry.Claim.UT) + ":";
+                    string date = board.Players[player].PlayerId + "@" + Ut(entry.Reached.UT) + ":";
                     if ((entry.Marks & ClaimStatus.BadDate) != 0)
                         marks.Add(date + BadDateMark);
                     if ((entry.Marks & ClaimStatus.Unverified) != 0)

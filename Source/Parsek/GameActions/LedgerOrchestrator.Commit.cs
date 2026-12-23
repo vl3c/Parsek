@@ -276,7 +276,8 @@ namespace Parsek
             build.CrewSource = crewSource;
 
             // 3c. KerbalAssignment actions from vessel crew data
-            var kerbalActions = BuildKerbalAssignmentActions(crewSource, recordingId, startUT, endUT);
+            var kerbalActions = BuildKerbalAssignmentActions(
+                crewSource, recordingId, startUT, endUT, ledgerActions);
             actions.AddRange(kerbalActions);
             build.KerbalCount = kerbalActions.Count;
 
