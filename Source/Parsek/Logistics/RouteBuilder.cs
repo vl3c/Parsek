@@ -664,9 +664,7 @@ namespace Parsek.Logistics
                     $"spanEndUT={recordedDockUT.ToString("R", ic)} " +
                     $"stops={stops.Count.ToString(ic)}");
             }
-            // Measured only (plan-route-instant-docks.md step 1a): the docked stays inside
-            // the run, one line; nothing reads them.
-            LogDockedStays(routeId, analysis, committedTree, spanStartUT, recordedDockUT);
+            LogDockedStays(route.Id, analysis, committedTree, spanStartUT, recordedDockUT);
 
             return new RouteBuildOutcome { Route = route };
         }
@@ -679,7 +677,8 @@ namespace Parsek.Logistics
         /// </summary>
         internal static List<RouteDockedStay> ReadDockedStays(
             RouteAnalysisResult analysis, RecordingTree tree, double spanStartUT, double spanEndUT,
-            Func<string, double> bodyGravParameter, Func<string, double> bodyRotationPeriod)
+            Func<string, double> bodyGravParameter, Func<string, double> bodyRotationPeriod,
+            Func<string, double> bodyRadius = null)
         {
             if (analysis == null || !analysis.IsEligible)
                 return new List<RouteDockedStay>();
@@ -687,15 +686,17 @@ namespace Parsek.Logistics
                 ResolveAnalysisStops(analysis),
                 tree?.Recordings,
                 tree != null ? RouteAnalysisEngine.CollectSourcePathRecordingIds(tree) : null,
-                spanStartUT, spanEndUT, bodyGravParameter, bodyRotationPeriod);
+                spanStartUT, spanEndUT, bodyGravParameter, bodyRotationPeriod, bodyRadius);
         }
 
         /// <summary>
-        /// The build's one <c>Docked stays:</c> Info line (plan-route-instant-docks.md step
-        /// 1a). Skipped while logging is suppressed: the Trim window's Quiet scratch builds
-        /// and dry probes run inside <see cref="ParsekLog.SuppressScope"/>, so only a real
-        /// build (create, Trim Apply) reads and writes. Body data from the live bodies. Never
-        /// throws: a reader fault is one Warn and the build is unchanged.
+        /// The build's <c>Docked stays:</c> Info line (plan-route-instant-docks.md): the stays as
+        /// the analysis holds them. What the loop leaves out of them is planned from the stored
+        /// route (<see cref="RouteBackingMission.ResolveStayCutPlan"/>), which writes its own
+        /// line. Skipped while logging is suppressed: the Trim window's Quiet scratch builds and
+        /// dry probes run inside <see cref="ParsekLog.SuppressScope"/>, so only a real build
+        /// (create, Trim Apply) reads and writes. Body data from the live bodies. Never throws: a
+        /// reader fault is one Warn and the build is unchanged.
         /// </summary>
         private static void LogDockedStays(
             string routeId, RouteAnalysisResult analysis, RecordingTree tree, double spanStartUT, double spanEndUT)
@@ -706,7 +707,7 @@ namespace Parsek.Logistics
             {
                 IBodyInfo bodies = FlightGlobalsBodyInfo.Instance;
                 List<RouteDockedStay> stays = ReadDockedStays(analysis, tree, spanStartUT, spanEndUT,
-                    bodies.GravParameter, bodies.RotationPeriod);
+                    bodies.GravParameter, bodies.RotationPeriod, bodies.Radius);
                 ParsekLog.Info(Tag, RouteDockedStays.FormatLogLine(routeId, spanStartUT, spanEndUT, stays));
             }
             catch (Exception ex)

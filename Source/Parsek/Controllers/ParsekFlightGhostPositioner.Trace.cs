@@ -9,6 +9,26 @@ namespace Parsek
     internal sealed partial class ParsekFlightGhostPositioner
     {
         /// <summary>
+        /// A ghost placed during a direct hop's extra laps, about every 5 s: the held loop time,
+        /// how far into the hold it is, its height, and how far the map icon of the same recording
+        /// is from it this frame. Nothing outside a hold.
+        /// </summary>
+        private void LogCoastExtraLap(
+            string recordingId, double heldUT, Orbit orbit, double altitude, Vector3d worldPos)
+        {
+            double leadSeconds = activeLoopTurnBack.CoastLeadSeconds;
+            if (leadSeconds == 0.0 || !ParsekLog.WritesVerbose || Planetarium.fetch == null)
+                return;
+            ParsekLog.VerboseRateLimited("Playback", "coast-extra-lap|" + (recordingId ?? "<no-rec>"),
+                () => GhostPlaybackLogic.FormatCoastExtraLap(
+                    ShortRecordingId(recordingId), heldUT, leadSeconds, orbit.period, altitude,
+                    GhostMapPresence.TryGetMapIconWorldPos(
+                        recordingId, orbit.epoch, Planetarium.GetUniversalTime(), out Vector3d iconPos)
+                        ? (iconPos - worldPos).magnitude : double.NaN),
+                5.0);
+        }
+
+        /// <summary>
         /// Trace-Sep playback row for a parent-anchored debris ghost positioned from its
         /// body-fixed primary: bracketing samples, lerp alpha, predicted vs rendered world
         /// position and the rendered / recorded parent distances. Called only while ghost
@@ -360,7 +380,7 @@ namespace Parsek
             {
                 if (TryFindCheckpointOrbitSegment(section, playbackUT, out OrbitSegment checkpoint, out _))
                     return TryResolveOrbitAttitudeForTrace(
-                        checkpoint, playbackUT, "checkpoint-", aligned,
+                        checkpoint, turnBack.OrbitUT(playbackUT), "checkpoint-", aligned,
                         SignedAlignedOfrForTrace(seams, traj, aligned, forwardOfr, reversedOfr, noseLocal, playbackUT, checkpoint),
                         out expected, out rotRef);
                 return TryResolveSurfaceAttitudeForTrace(
@@ -403,7 +423,7 @@ namespace Parsek
                 OrbitSegment? seg = ParsekFlight.FindOrbitSegment(traj.OrbitSegments, playbackUT);
                 if (seg.HasValue && TrajectoryMath.HasUsableOrbitSegmentElements(seg.Value))
                     return TryResolveOrbitAttitudeForTrace(
-                        seg.Value, playbackUT, "", aligned,
+                        seg.Value, turnBack.OrbitUT(playbackUT), "", aligned,
                         SignedAlignedOfrForTrace(seams, traj, aligned, forwardOfr, reversedOfr, noseLocal, playbackUT, seg.Value),
                         out expected, out rotRef);
             }

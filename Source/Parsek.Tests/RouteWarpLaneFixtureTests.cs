@@ -41,6 +41,8 @@ namespace Parsek.Tests
         private static void ResetAll()
         {
             RouteOrchestrator.LoopUnitResolverForTesting = null;
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
+            RecordingStore.ResetForTesting();
             RouteOrchestrator.DeliveryApplierForTesting = null;
             RouteOrchestrator.OriginDebitApplierForTesting = null;
             RouteOrchestrator.DeliveryRowEmitterForTesting = null;
@@ -72,7 +74,7 @@ namespace Parsek.Tests
             RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) =>
             {
                 string key = r.LoopAnchorUT.ToString("R", IC) + "|" + r.LastObservedLoopCycleIndex.ToString(IC)
-                    + "|" + r.LadderBaseCycle.ToString(IC);
+                    + "|" + r.LadderBaseCycle.ToString(IC) + "|" + r.RunLengthSeconds.ToString("R", IC);
                 if (built != key)
                 {
                     unit = MissionLoopUnitBuilder.Build(new List<Mission> { RouteBackingMission.BuildMission(r, ut) },
@@ -200,14 +202,22 @@ namespace Parsek.Tests
             env.Stored[roverB] = RoverBStock();
             env.FreeSlots[roverA] = 6;
             env.InstallMultiStop(roverB, roverA);
+            // The game's own state: the source tree committed and Kerbin loaded, so the route
+            // leaves out the docked wait at B beyond 10 s from its activation on.
+            foreach (Recording rec in f.Tree.Recordings.Values)
+                RecordingStore.AddCommittedInternal(rec);
+            RecordingStore.CommittedTrees.Add(f.Tree);
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = f.Source;
             Route route = StartRoute(f, press);
-            TickTo(press + 1.0, 500.0, 1.0, 1.0, env);
-            TickTo(501.0, press + 345.0, 5.0, 100.0, env);
+            Assert.Equal(116.02, route.RunLengthSeconds, 3);
+            // The lane's first warp ends in the middle of the pause at B (44.38 .. 54.38).
+            TickTo(press + 1.0, press + 49.0, 1.0, 1.0, env);
+            TickTo(press + 50.0, press + 255.0, 5.0, 100.0, env);
             lines.AddRange(History(route));
             Dump("rvr22");
 
             Assert.Equal(2, route.Stops.Count);
-            Assert.Equal(new[] { "44.38", "162.74", "207.12", "325.48" },
+            Assert.Equal(new[] { "44.38", "116.02", "160.40", "232.04" },
                 RouteEventLog.StoredRows.Where(r => r.Type == RouteEventType.RouteCargoPickedUp
                     || r.Type == RouteEventType.RouteCargoDelivered)
                     .Select(r => (r.HistoryUT - press).ToString("F2", IC)));
