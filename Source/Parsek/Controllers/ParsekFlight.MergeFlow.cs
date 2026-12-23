@@ -37,6 +37,8 @@ namespace Parsek
             StashActiveTreeAsPendingLimbo(commitUT);
         void IMergeFlowHost.ClearSceneChangeTransientState() => ClearSceneChangeTransientState();
         void IMergeFlowHost.FlushPendingSplits(string reason) => SplitBrancher.FlushPendingSplits(reason);
+        bool IMergeFlowHost.CompleteDeferredSplitBeforeSceneExit(string reason) =>
+            SplitBrancher.CompleteDeferredSplitBeforeSceneExit(reason);
         int IMergeFlowHost.CompletePendingRewindPointWrites(string reason) =>
             SplitBrancher.CompletePendingRewindPointWrites(reason);
         int IMergeFlowHost.lastPlaybackIndex { get => lastPlaybackIndex; set => lastPlaybackIndex = value; }

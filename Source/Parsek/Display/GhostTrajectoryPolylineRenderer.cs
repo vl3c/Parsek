@@ -361,8 +361,8 @@ namespace Parsek.Display
         private static readonly Dictionary<string, BridgeLineEntry> bridgeLineByRecording =
             new Dictionary<string, BridgeLineEntry>(StringComparer.Ordinal);
 
-        private static readonly Dictionary<string, BridgeConicSamples> bridgeConicSampleCache =
-            new Dictionary<string, BridgeConicSamples>(StringComparer.Ordinal);
+        private static readonly Dictionary<BridgeConicKey, BridgeConicSamples> bridgeConicSampleCache =
+            new Dictionary<BridgeConicKey, BridgeConicSamples>();
 
         /// <summary>Cap for <see cref="bridgeConicSampleCache"/>; on overflow the whole cache is
         /// dropped (entries are cheap to resample).</summary>
@@ -2724,14 +2724,11 @@ namespace Parsek.Display
                 int frameDeactivated = lastSweepDeactivatedCount;
 
                 ParsekLog.VerboseRateLimited(DriverTag, "polyline.frame.summary",
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Polyline frame: scene={0} drawn={1} warp={10:F0}x suppressed={2} hidden={3} staticSkip={4} noLegs={5} noBody={6} headUtGated={7} deactivated={8} cached={9} fwdLegs={11} fwdArcs={12} fwdGapHold={13} fwdCached={14} ghostHidden={15} notStarted={16}",
-                        scene, frameDrawn, frameSkippedSuppressed, frameSkippedHidden,
-                        frameSkippedStatic, frameSkippedNoLegs, frameSkippedNoBody,
-                        frameLegsHeadUtGated, frameDeactivated, polylineCache.Count,
-                        TimeWarp.CurrentRate,
-                        frameForwardLegs, frameForwardArcs, frameForwardSkippedGapHold,
-                        forwardArcCache.Count, frameSkippedGhostHidden, frameSkippedNotStarted),
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"Polyline frame: scene={scene} drawn={frameDrawn} warp={TimeWarp.CurrentRate:F0}x suppressed={frameSkippedSuppressed} hidden={frameSkippedHidden} " +
+                    $"staticSkip={frameSkippedStatic} noLegs={frameSkippedNoLegs} noBody={frameSkippedNoBody} headUtGated={frameLegsHeadUtGated} " +
+                    $"deactivated={frameDeactivated} cached={polylineCache.Count} fwdLegs={frameForwardLegs} fwdArcs={frameForwardArcs} " +
+                    $"fwdGapHold={frameForwardSkippedGapHold} fwdCached={forwardArcCache.Count} ghostHidden={frameSkippedGhostHidden} notStarted={frameSkippedNotStarted}",
                     5.0);
 
                 // DOUBLE-DRAW PIN (Bug 3): the 5 s rate-limited summary hides transient drawn>=2 frames
@@ -3005,9 +3002,8 @@ namespace Parsek.Display
                     LogCurrentArcsOnHiddenLine(fwdScene, currentArcsShown, currentArcsLeftToStock);
                 if (fwdArcsDrawn > 0 || stayEllipsesDrawn > 0)
                     ParsekLog.VerboseRateLimited(DriverTag, "fwd-arc-draw",
-                        string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                            "Forward arcs drawn: scene={0} count={1} legsDrawn={2} warp={3:F0}x stays={4}",
-                            fwdScene, fwdArcsDrawn, drawn, TimeWarp.CurrentRate, stayEllipsesDrawn),
+                        System.Globalization.CultureInfo.InvariantCulture,
+                        $"Forward arcs drawn: scene={fwdScene} count={fwdArcsDrawn} legsDrawn={drawn} warp={TimeWarp.CurrentRate:F0}x stays={stayEllipsesDrawn}",
                         5.0);
 
                 // Deactivation sweep MOVES here so it runs in the same slot as the draws: a leg drawn
@@ -3035,12 +3031,9 @@ namespace Parsek.Display
                 // reaching / clearing TryDrawLeg), and its absence while the decide side logs "Render run"
                 // means onPreCull early-returned (the draw never ran this frame).
                 ParsekLog.VerboseRateLimited(DriverTag, "polyline-precull-draw",
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "onPreCull draw: scene={0} totalLegsDrawn={1} runLegs={2}/{3} (noCache={4} badIdx={5}) " +
-                        "arcsDrawn={6} bridge={7} legsDeact={8} arcsDeact={9} frame={10} warp={11:F0}x",
-                        HighLogic.LoadedScene, drawn, runDrawn, runEnq, runSkipNoCache, runSkipBadIndex,
-                        fwdArcsDrawn, bridgeDrawn, lastSweepDeactivatedCount, fwdArcsDeactivated, frame,
-                        TimeWarp.CurrentRate),
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"onPreCull draw: scene={HighLogic.LoadedScene} totalLegsDrawn={drawn} runLegs={runDrawn}/{runEnq} (noCache={runSkipNoCache} badIdx={runSkipBadIndex}) " +
+                    $"arcsDrawn={fwdArcsDrawn} bridge={bridgeDrawn} legsDeact={lastSweepDeactivatedCount} arcsDeact={fwdArcsDeactivated} frame={frame} warp={TimeWarp.CurrentRate:F0}x",
                     2.0);
 
                 // Render-EVENT diff (map-render-event-logging): emit PolylineForwardArc appear/disappear per
