@@ -1815,7 +1815,7 @@ kerbals. A look is therefore always available and always distinct, with or witho
   dialog both show, so one block covers every place (found by decompile; the task that
   blocks the picker, plan, looks phase, re-checks it). The block is a stock-control
   annotation under the standing exception: the suit buttons' own disabled state, with the
-  reason "Race suits are locked to your race look" on those same controls, and a click-block
+  reason "Set by your race look" on those same controls, and a click-block
   on the suit choice that reads the same predicate, so a click that reaches it anyway changes
   nothing.
   In a single-player save the picker is untouched.

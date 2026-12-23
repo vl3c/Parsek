@@ -1494,7 +1494,7 @@ S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 ## MP-SUIT-CHOICE-BLOCKED: in a race save stock's suit window offers no other suit [BUILT 2026-12-23, branch `mp/r5-14-suit-picker`; multiplayer R5-14, design 7.4]
 
 The window opens as always and the helmet, neck ring and suit light stay the player's. The suit buttons
-are grey, stock's suit label says "Race suits are locked to your race look", and a choice that gets
+are grey, stock's suit label says "Set by your race look", and a choice that gets
 through anyway is refused (`RaceSuitPickerPatches`). Opening the window also no longer puts a race
 kerbal who has never been outside in the first suit of the list, which stock does by itself.
 

@@ -5,7 +5,7 @@ Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are r
 
 SURFACE CHANGE 2026-12-23, race suits are locked (multiplayer R5-14, todo MP-SUIT-CHOICE-BLOCKED): no
 producer, window, dialog or control joins, and nothing changes in single player. In a race save stock's
-suit window greys its suit, color and arrow buttons and adds `Race suits are locked to your race look`
+suit window greys its suit, color and arrow buttons and adds `Set by your race look`
 under stock's own suit name; the helmet, neck ring and suit light stay live.
 
 SURFACE CHANGE 2026-12-22, both saves are kept (todo REWATCH-PUT-BACK-KEEP-BOTH,
