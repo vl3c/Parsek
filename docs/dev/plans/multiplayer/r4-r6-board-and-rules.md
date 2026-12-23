@@ -274,7 +274,7 @@ RacePlayerRecord                 (one per player, own included; built by R4-04 f
   string FolderNote                      (the tamper mark of 7.15, display only; "" if none)
 
 BoardRules                        (from RaceLink and the manifest)
-  string LadderId; RaceCalendarKind Calendar (Kerbin, Earth); string DateUnit;
+  string LadderId; GameCalendar Calendar (read by RaceCalendar.TryRead); string DateUnit;
   bool NoRetakes; DateTime? EndRealTimeUtc; string ManifestModDigest;
   IReadOnlyList<(string, string)> ManifestMods; string ManifestDifficultyDigest;
   IReadOnlyList<(string key, string value)> ManifestDifficulty  (the manifest's `DIFFICULTY`)
@@ -310,16 +310,19 @@ the one test of design 7.8.
   reason (OV-30, A4): `TryAcceptDateRule(dateUnit, out reason)` refuses any
   `dateUnit` other than `SECOND` with reason `date-unit-not-second` (this task adds the
   `calendar` argument); `RaceInstallCheck` calls it. The `dateUnit` key stays so a later format could
-  add a unit. This task's pull request extends the rule only:
-  `RaceCalendarKind { Kerbin, Earth }` and a refusal of any calendar other than `KERBIN` /
-  `EARTH` with reason `calendar-unknown`; the `date-unit-not-second` rule and its reason
+  add a unit. As built (2026-12-22): the calendar is `GameCalendar` (`Core`), so a planet
+  pack's day and year travel too. `RaceCalendar.Write` makes the `calendar` value: `KERBIN`,
+  `EARTH`, or the seconds of a minute, an hour, a day and a year (`60 3600 36000 15768000`);
+  `TryRead` takes only what `Write` makes, and anything else is refused with
+  `calendar-unknown`, by a create and by a join (both run `RaceInstallCheck`). The
+  `date-unit-not-second` rule and its reason
   string stay as R1-10 wrote them (one rule, one reason). The arithmetic is specified
   here and lands with its first production caller (A1, uncalled-method ratchet), each as
   an edit to this file: `SameSecond(a, b)` (floor(a) == floor(b): two dates are the same
   when they fall in the same whole second) and `IsValidDate(ut)` (finite, not negative)
-  with R4-04's board; for display only, `SecondsPerDay(kind)` (21600, 86400),
-  `DayIndex(ut, kind)` = floor(ut / day) (day 1 is index 0) and `DayNumber` = index + 1
-  with R4-07's message text; `TimeOfDay(ut, kind, out h, out m, out s)` with R4-07's
+  with R4-04's board; for display only, over the calendar's own lengths,
+  `DayIndex(ut, calendar)` = floor(ut / day) (day 1 is index 0) and `DayNumber` = index + 1
+  with R4-07's message text; `TimeOfDay(ut, calendar, out h, out m, out s)` with R4-07's
   message text and R4-10's cells and date hover. No game type, no culture-sensitive formatting.
 - **Proof:** `RaceCalendarTests`: the `calendar-unknown` refusal (R1-10's cell for
   `date-unit-not-second` stays); each arithmetic member's cells land with it: 43300.2 and
@@ -336,6 +339,9 @@ the one test of design 7.8.
 
 Lands in R4-01's pull request (2026-12-22): two small tables with the same start.
 
+- **As built (2026-12-22):** the file and type are `RaceCore/RaceLadder.cs` / `RaceLadder` (the name
+  `Ladder` is a part kind in the module scan), a row's members are `StockIds`, and a join refuses an
+  unknown ladder with the same `ladder-unknown` as a create.
 - **Change:** `RaceCore/Ladder.cs` (`LadderMilestone`: `Id` ("Mun/Landing"), `Body`,
   `Step`, `DisplayName` ("Mun Landing"), `Points` (int), `MemberStockIds`, `Order`;
   `Ladder.TryGet(ladderId, out Ladder)`, `Ladder.IsKnown`, `Ladder.MemberOf(stockId)`) and

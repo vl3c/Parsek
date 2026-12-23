@@ -285,7 +285,7 @@ namespace Parsek
             try
             {
                 reason = null;
-                return RaceInstallFacts.Read(mode, parameters);
+                return RaceInstallFacts.Read(mode, parameters, ParsekTimeFormat.Calendar);
             }
             catch (Exception ex)
             {

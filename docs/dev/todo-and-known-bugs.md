@@ -2041,6 +2041,50 @@ one. The running session uses the folder at once. Whatever is refused changes no
 Gates: `RacePlayerSettingsTests`, `RaceFolderWriteTests`, `TestCommandRaceCommandTests`, harness
 `RaceCommandSourceSyncTests`. Owed: the first flight of lane RACE-1-setup-create-join (T-13).
 
+## MP-RACE-CALENDAR: the race's dates are shown in its creator's calendar, a planet pack's too [BUILT 2026-12-22, branch `mp/r4-01-calendar-ladder`; multiplayer R4-01, design 6.6; no player-visible change until the board (R4-07, R4-10)]
+
+What: `race.cfg` and the race mark carry `calendar`, read from `ParsekTimeFormat.Calendar` when the
+race is created: `KERBIN`, `EARTH`, or a mod's lengths of a minute, an hour, a day and a year in whole
+seconds (`60 3600 36000 15768000`). `RaceCore/RaceCalendar.cs` writes and reads it, and the install
+check, which a create and a join both run, refuses a race whose calendar it cannot read
+(`calendar-unknown`).
+
+Decided in it:
+
+- **Dates are compared as seconds of game time**, never through a calendar, so neither the race's
+  calendar nor a player's own clock setting can change who is first.
+- **The lengths travel in the file**, not the name of a mod: a player without the creator's calendar
+  mod still reads the same days. Equal lengths are one text, stock's name first.
+- The day number and the time of day land with their first reader, the message text (R4-07).
+
+Gates: `RaceCalendarTests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harness `RaceSetupSourceSyncTests`.
+
+## MP-RACE-LADDER: the milestones a race is scored by, as data [BUILT 2026-12-22, branch `mp/r4-01-calendar-ladder`; multiplayer R4-02, design 7.9; no player-visible change until the board (R4-04)]
+
+What: `RaceCore/LadderStandard1.cs`, 89 rows and 488 whole points, each row the stock milestone ids that
+reach it. The install check refuses a race with another ladder (`ladder-unknown`).
+
+Every row can be judged from the ledger. Read in the decompiled stock code and in
+`GameStateRecorder.OnProgressComplete`, and every step has been booked in a flown lane or fixture
+(Landing, SurfaceEVA, FlagPlant and ReturnFromSurface on the Mun by lane CS-7; a splashdown on Kerbin
+only). The ledgers of the committed fixtures hold 29 of the 89 rows: most flybys and orbits, a landing on
+the Mun and on Duna, the return from Mun orbit. The other 60 use the same stock nodes at another body and
+have never been booked in one: every kerbal on the surface, every return but the Mun's from orbit, and
+all of Minmus, Moho, Eve, Dres, Jool and Eeloo past the flyby. What a player may not expect, and what
+R3E-11 has to handle:
+
+- **A crew that changes ships in orbit does not earn "return from the surface".** Stock reads the log of
+  the parts that touch down on Kerbin, and the lander that holds the landing stayed behind.
+- **A flyby can happen with no flight running**: a ship coasting into a sphere of influence while the
+  player is in the Tracking Station. The row then names no flight, and R3E-11 has to find one that covers
+  the date, or it stays unverified at 0 points. Its own test case there; the other steps need a flight.
+- **Another ship's flyby during a flight names the flight being flown**, not the ship that did it.
+- R3E-11 reads a flight's range from `Recording.StartUT` / `EndUT`. The save's `explicitEndUT` alone ends
+  before the moon rows of the seven Jool, Duna and Eve moon-hop fixtures.
+
+Gates: `LadderStandard1Tests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harness `RaceSetupSourceSyncTests`. Owed: the
+in-game cell `SpaceRace.LadderMembersExistInStock` (Space Center, any save), hosted by RACE-9 (T-29).
+
 ## MP-RACE-JOIN: a player joins a race, or starts over in his seat [BUILT 2026-12-22, branch `mp/r1-11-join-race`; multiplayer R1-11, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=join` reaches it until the setup dialog (R1-15)]
 
 What: `ParsekRaceSetup.Join` makes the save of a race that is already in the shared folder.

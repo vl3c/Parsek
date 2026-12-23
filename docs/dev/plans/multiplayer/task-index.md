@@ -343,8 +343,8 @@ went.
 
 | id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
 |---|---|---|---|---|---|---|---|---|---|
-| R4-01 | The race calendar and the date rule | S | R1-08, R1-10 | - | - | - | no | - | 1 (built) |
-| R4-02 | The ladder table standard-1 | S | R1-08, R1-10 | - | - | - | no | R4-01 | 1 (built) |
+| R4-01 | The race calendar and the date rule | S | R1-08, R1-10 | - | - | - | no | - | 1 (in review) |
+| R4-02 | The ladder table standard-1 | S | R1-08, R1-10 | - | - | - | no | R4-01 | 1 (in review) |
 | R4-03 | The ladder filter at board time | S | R4-02, R3E-11 | - | - | - | no | R4-04 | 6 |
 | R4-04 | The board: shapes, exact points and the bas... | M | R4-01, R4-02, R4-03, R1-08, R3E-01, R3E-04, R3E-18 | - | - | - | no | - | 6 |
 | R4-05 | The replay is the proof: claim checks and t... | S | R4-04 | - | - | - | no | - | 7 |

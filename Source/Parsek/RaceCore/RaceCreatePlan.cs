@@ -33,7 +33,8 @@ namespace Parsek
         /// <summary>The <see cref="RaceDifficulty"/> keys with their values, in order.</summary>
         internal ConfigNode Difficulty;
         internal string[] PartSets;
-        internal bool KerbinDays;
+        /// <summary>What the creator's game counts days in (<c>ParsekTimeFormat.Calendar</c>).</summary>
+        internal GameCalendar Calendar;
         internal string ParsekVersion;
         internal ConfigNode ModList;
         /// <summary>Characters in the full path of the <c>saves</c> folder.</summary>
@@ -99,7 +100,7 @@ namespace Parsek
                 DifficultyDigest = RaceDifficulty.Digest(install.Difficulty),
                 LadderId = RaceFormat.LadderStandard1,
                 DateUnit = RaceFormat.DateUnitSecond,
-                Calendar = install.KerbinDays ? RaceCalendar.Kerbin : RaceCalendar.Earth,
+                Calendar = RaceCalendar.Write(install.Calendar),
                 AlternateSites = request.AlternateSites,
                 EndRealTime = request.EndRealTime,
                 NoRetakes = request.NoRetakes,

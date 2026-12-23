@@ -264,9 +264,20 @@ namespace Parsek.Tests
                 Refused(Request(), Shared().With("race.cfg", whole.Replace("raceFormat = 1", "raceFormat = 2"))));
             Assert.Equal("ladder-unknown",
                 Refused(Request(), Shared().With("race.cfg", whole.Replace("standard-1", "standard-9"))));
+            Assert.Equal("calendar-unknown",
+                Refused(Request(), Shared().With("race.cfg", whole.Replace("calendar = KERBIN", "calendar = MARS"))));
             Assert.Equal("making-history-missing",
                 Refused(Request(), Shared().With("race.cfg", whole.Replace("alternateSites = False", "alternateSites = True"))));
             Assert.Equal("save-path-too-long", Refused(Request(), Shared(), i => i.SavesRootLength = 120));
+        }
+
+        [Fact]
+        public void ThePlanetPacksCalendarOfTheRace_IsTheSeatsToo()
+        {
+            string whole = System.Text.Encoding.UTF8.GetString(Shared().Files["race.cfg"]);
+            InMemoryRaceFolder shared = Shared().With("race.cfg",
+                whole.Replace("calendar = KERBIN", "calendar = 60 3600 36000 15768000"));
+            Assert.Equal("60 3600 36000 15768000", Plan(Request(), shared).Link.Calendar);
         }
 
         [Fact]
