@@ -43,6 +43,12 @@ id = "RW-29-standin-retired-dismissed-across-rewind"
 #   Game state: CrewDismissed 'Debwig Kerman'
 #   [KerbalsModule] Dismissed stand-in 'Debwig Kerman' removed from the roster for good (was Applicant)
 #   [KerbalsModule] Stand-in hold: 'Debwig Kerman' flew recording '<B>' ...              (after rewind 2)
+#
+# ADDED 2026-12-23, NOT FLOWN WITH IT YET (todo DESIGN-REVIEW-2026-12-23, S4-G1): between
+# rw29-a-rewound and rw29-b-recovered, `Crew row: 'Debwig Kerman' flew recording '<B>' in the seat
+# of 'Jebediah Kerman'` and `Crew reservation closed by recovery: 'Debwig Kerman' ...`. Before that
+# fix the row and the recovery named Jeb.
+#
 #   [CrewCount] Active crew count: raw=6 seatSharingPairs=1 result=4 heldStandIns=1      (after rewind 2)
 #   [KerbalsModule] Dismissed stand-in 'Debwig Kerman' removed from the roster for good (was Crew)   (after rewind 2)
 #   kscaction refused action=sack-kerbal reason=unknown-kerbal target=Debwig Kerman   (after the reload)
@@ -149,6 +155,9 @@ count = { min = 4, max = 4 }
 required = [
   # The stand-in boards B in Jeb's place.
   "MISSIONMARK label=rw29-a-rewound ut=(?:(?!MISSIONMARK label=rw29-b-recovered )[\\s\\S])*?\\[CrewAutoAssign\\] Swapped reserved 'Jebediah Kerman' -> stand-in 'Debwig Kerman' in part",
+  # B is the stand-in's flight in the crew books too (DESIGN-REVIEW-2026-12-23, S4-G1): its row
+  # names Debwig, and recovering B ends his booking, not Jeb's, whose own flight A is still ahead.
+  "MISSIONMARK label=rw29-a-rewound ut=(?:(?!MISSIONMARK label=rw29-b-recovered )[\\s\\S])*?\\[LedgerOrchestrator\\] Crew row: 'Debwig Kerman' flew recording '([0-9a-f]{32})' in the seat of 'Jebediah Kerman'(?:(?!MISSIONMARK label=rw29-b-recovered )[\\s\\S])*?Crew reservation closed by recovery: 'Debwig Kerman' recoveryUT=[0-9.]+ recordingId=\\1 ",
   # THE SUBJECT: Jeb is home, and the stand-in who flew B stays.
   "MISSIONMARK label=rw29-b-recovered ut=(?:(?!MISSIONMARK label=rw29-owner-back )[\\s\\S])*?\\[KerbalsModule\\] Stand-in 'Debwig Kerman' displaced -> retired \\(used in recording\\)",
   # He takes no crew place, his row says why he does not fly, and its Dismiss button is live.
@@ -169,6 +178,8 @@ required = [
   "MISSIONMARK label=rw29-reloaded ut=[\\s\\S]*?kscaction refused action=sack-kerbal reason=unknown-kerbal target=Debwig Kerman",
 ]
 forbidden = [
+  # B's recovery must not end the booking of Jeb, who is not in it.
+  "MISSIONMARK label=rw29-a-rewound ut=(?:(?!MISSIONMARK label=rw29-b-recovered )[\\s\\S])*?Crew reservation closed by recovery: 'Jebediah Kerman' ",
   "\\[Parsek\\]\\[ERROR\\]",
   # The defect: the first load deletes the host's idle stand-in on both builds, so scoped.
   "MISSIONMARK label=rw29-b-recovered ut=[\\s\\S]*?Stand-in 'Debwig Kerman' displaced -> deleted",
