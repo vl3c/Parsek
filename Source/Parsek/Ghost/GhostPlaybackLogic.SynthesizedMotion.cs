@@ -1208,10 +1208,6 @@ namespace Parsek
         {
             if (synth.sunTrackers == null || synth.sunTrackers.Count == 0) return;
 
-            CelestialBody sun = Planetarium.fetch?.Sun;
-            if (sun == null) return;
-            Vector3d sunPosition = sun.position;
-
             for (int i = 0; i < synth.sunTrackers.Count; i++)
             {
                 SunTrackingGhostInfo s = synth.sunTrackers[i];
@@ -1259,6 +1255,8 @@ namespace Parsek
                 }
 
                 Transform pivot = s.pivotTransform;
+                CelestialBody target = ResolveTrackingBody(state, s.target);
+                if (target == null) continue;
 
                 // BOTH the axis and the reference are read in the PIVOT'S OWN NEUTRAL FRAME, and
                 // that is the whole of the 2026-08-11 H36 fix. ApplySunTrackingAngle POST-multiplies
@@ -1285,7 +1283,7 @@ namespace Parsek
                 Quaternion neutralWorld = parentRotation * s.neutralRotation;
                 Vector3 axisWorld = neutralWorld * ResolveSunTrackingAxisLocal(s.axisLocal);
                 Vector3 referenceForward = neutralWorld * ResolveSunTrackingReferenceLocal(s.axisLocal);
-                Vector3 toSun = (Vector3)(sunPosition - (Vector3d)pivot.position);
+                Vector3 toSun = (Vector3)(target.position - (Vector3d)pivot.position);
 
                 if (!TryComputeAimAngleDegrees(
                         toSun, axisWorld, referenceForward,
@@ -1311,10 +1309,35 @@ namespace Parsek
                 }
 
                 s.currentAngleDegrees = SlewTowardDegrees(
-                    s.currentAngleDegrees, aim, SunTrackingSlewDegPerSec, deltaSeconds);
+                    s.currentAngleDegrees, WithAlignmentOffset(aim, s.alignmentOffsetDegrees),
+                    SunTrackingSlewDegPerSec, deltaSeconds);
                 s.hasAimed = true;
                 ApplySunTrackingAngle(s);
             }
+        }
+
+        /// <summary>
+        /// The body a tracker turns to, as stock's <c>ModuleDeployablePart.OnStart</c> picks it from
+        /// <c>trackingMode</c>; CURRENT follows the ship to its next planet.
+        /// </summary>
+        private static CelestialBody ResolveTrackingBody(
+            GhostPlaybackState state, ModuleDeployablePart.TrackingMode mode)
+        {
+            switch (mode)
+            {
+                case ModuleDeployablePart.TrackingMode.HOME: return Planetarium.fetch?.Home;
+                case ModuleDeployablePart.TrackingMode.CURRENT: return ResolveCachedGhostBody(state);
+                default: return Planetarium.fetch?.Sun;
+            }
+        }
+
+        /// <summary>Pure: an aim angle turned by the module's offset, kept within half a turn.</summary>
+        internal static float WithAlignmentOffset(float aimDegrees, float offsetDegrees)
+        {
+            float angle = aimDegrees + offsetDegrees;
+            while (angle > 180f) angle -= 360f;
+            while (angle < -180f) angle += 360f;
+            return angle;
         }
 
         private static void ApplySunTrackingAngle(SunTrackingGhostInfo s)
@@ -1391,15 +1414,15 @@ namespace Parsek
             Transform pivot = s.pivotTransform;
             if (pivot == null) return gate + " pivot=null";
 
-            CelestialBody sun = Planetarium.fetch?.Sun;
-            if (sun == null) return gate + " sun=absent";
+            CelestialBody target = ResolveTrackingBody(state, s.target);
+            if (target == null) return gate + $" target={s.target} absent";
 
             Quaternion parentRotation =
                 pivot.parent != null ? pivot.parent.rotation : Quaternion.identity;
             Quaternion neutralWorld = parentRotation * s.neutralRotation;
             Vector3 axisWorld = neutralWorld * ResolveSunTrackingAxisLocal(s.axisLocal);
             Vector3 referenceForward = neutralWorld * ResolveSunTrackingReferenceLocal(s.axisLocal);
-            Vector3 toSun = (Vector3)(sun.position - (Vector3d)pivot.position);
+            Vector3 toSun = (Vector3)(target.position - (Vector3d)pivot.position);
 
             bool resolved = TryComputeAimAngleDegrees(
                 toSun, axisWorld, referenceForward,

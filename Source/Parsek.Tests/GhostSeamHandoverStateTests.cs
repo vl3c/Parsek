@@ -199,7 +199,7 @@ namespace Parsek.Tests
             { typeof(WheelDamageGhostInfo), "damaged:InGame partPersistentId:Built damagedTransforms:Built undamagedTransforms:Built" },
             { typeof(GimbalGhostInfo), "currentDeflection:Reset lookAtDeflection:InGame partPersistentId:Built gimbalTransforms:Built neutralRotations:Built gimbalRangeDegrees:Built lookAtConstraints:Built" },
             { typeof(ControlSurfaceGhostInfo), "currentDeflection:Reset moduleIndex:Built partPersistentId:Built surfaceTransforms:Built neutralRotations:Built rangeDegrees:Built ignorePitch:Built ignoreYaw:Built ignoreRoll:Built" },
-            { typeof(SunTrackingGhostInfo), "currentAngleDegrees:Reset hasAimed:Reset partPersistentId:Built pivotTransform:Built neutralRotation:Built axisLocal:Built" },
+            { typeof(SunTrackingGhostInfo), "currentAngleDegrees:Reset hasAimed:Reset partPersistentId:Built pivotTransform:Built neutralRotation:Built target:Built alignmentOffsetDegrees:Built axisLocal:Built" },
             { typeof(ConverterLoopGhostInfo), "active:InGame activeSinceUT:InGame partPersistentId:Built transforms:Built clipLengthSeconds:Built followsDeploy:Built" },
             { typeof(SynthesizedMotionGhostInfos), "gimbals:Built controlSurfaces:Built sunTrackers:Built converterLoops:Built modSpins:Built modClips:Built attachedMeshes:Built" },
             { typeof(ModClipGhostInfo), "spawnDeployed:InGame spawnLevel:InGame deployed:InGame level:InGame deployReadyUT:InGame segmentStartUT:InGame segmentStartPosition:InGame segmentTarget:InGame looping:InGame writtenPosition:Written partPersistentId:Built slot:Built kind:Built onlyWhileDeployed:Built seconds:Built returnSeconds:Built deployDelay:Built limit:Built transforms:Built colors:Built" },

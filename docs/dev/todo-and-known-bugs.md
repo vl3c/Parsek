@@ -1038,6 +1038,12 @@ PP-32 (2026-12-23, `2026-12-23_0242`, PASS, 1775 of 1958 cases alike) found five
 
 Seen there and left: renderers with no mesh (colliders) count as a difference on four parts; two SpaceY tank cones miss their pack's own colour patches; Kerbal Reusability's fourth landing leg was still moving when photographed; three Tundra pods stay nearly black because KSPCommunityPartModules' `ModuleDepthMask` throws on start on the real part.
 
+PP-33 (2026-12-23, `2026-12-23_0312`, 283 of 338 cases alike) was PARSEK-FAIL on the in-game cell `EveryClipModuleMovesItsPart` (TE.19.F9.S1.Interstage), and right: the interstage's clip pushes its rams out and draws them back, and a clip that ends where it began was taken for one that moves nothing. Three fixes:
+- A mod module's clip that returns to its start is played (`AddMovesThatReturn`); the cell looks at the ghost during the clip too.
+- An antenna or dish that tracks the home planet or the planet it is at (`trackingMode` HOME / CURRENT: a Tantares dish and about 25 Bluedog modules) turned to the Sun; it turns to its own target, with the module's `TrackingAlignmentOffset`.
+- A tracking panel whose clip moves nothing (Tantares' `eridani.solar.srf.3.2B`) never started to track.
+The sweep also skips a stack node a pack parks far from its part (SpaceY's adapter plates, 1 km), which had left eight cases unbuilt. Left: `TT.G1.AFT`'s lamp clip has no colour on the ghost and no visible difference; the feet of three Kerbal Reusability legs turn on the live part (`ModuleWheelBogey`, as on stock legs); two SpaceY plates carry two shrouds at once in the sweep only.
+
 Still open: a flap already open on a ship that splits off and is flown at once gets no angle event, so its replay keeps the side its config names.
 
 Not a replay defect: OPT's `opt_vtol_hc1` shows the plume of its unlit second engine mode on the real part.

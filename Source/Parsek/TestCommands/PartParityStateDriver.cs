@@ -248,7 +248,9 @@ namespace Parsek.TestCommands
             }
             if (prefab.attachNodes != null)
                 foreach (AttachNode n in prefab.attachNodes)
-                    if (n != null && n.nodeType == AttachNode.NodeType.Stack && !string.IsNullOrEmpty(n.id))
+                    // A pack parks a node it does not use far away (SpaceY's adapter plates: 1 km).
+                    if (n != null && n.nodeType == AttachNode.NodeType.Stack && !string.IsNullOrEmpty(n.id)
+                        && n.position.magnitude < 100f)
                         sp.StackNodes.Add(n.id);
             sp.LightCount = prefab.GetComponentsInChildren<Light>(true).Length;
             return sp;

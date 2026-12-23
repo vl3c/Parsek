@@ -692,8 +692,8 @@ namespace Parsek
                     state.normalizedTime = scoredDeployedTime;
                     anim.Sample();
 
-                    result = CollectTransformDeltas(allTransforms, tempClone.transform, stowedStates,
-                        ClipHoldsCount(label) ? defaultStates : null);
+                    // Moves only: the robot arm picks its clip by how many transforms each moves.
+                    result = CollectTransformDeltas(allTransforms, tempClone.transform, stowedStates, null);
 
                     if (result.Count == 0)
                     {
@@ -727,6 +727,9 @@ namespace Parsek
 
                     result = CollectTransformDeltas(allTransforms, tempClone.transform, stowedStates,
                         ClipHoldsCount(label) ? defaultStates : null);
+                    if (result.Count == 0 && ClipMayReturn(label))
+                        AddMovesThatReturn(anim, state, allTransforms, tempClone.transform, stowedStates,
+                            result, stowedTime, deployedTime);
 
                     if (result.Count == 0)
                     {
@@ -1297,6 +1300,44 @@ namespace Parsek
         internal static bool ClipHoldsCount(string label)
         {
             return !string.Equals(label, "Gear", System.StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// Pure: whether a clip that ends where it began is still this family's motion. A mod's
+        /// module names its clip, so there is no other it could be (Tundra's Falcon 9 interstage
+        /// pushes its rams out and draws them back); for the stock families "moves nothing from end
+        /// to end" stays the sign of a clip that is no deploy.
+        /// </summary>
+        internal static bool ClipMayReturn(string label)
+            => string.Equals(label, "ModPart", System.StringComparison.Ordinal);
+
+        /// <summary>
+        /// Adds each transform a clip moves in between and brings back, at the clip's own end pose;
+        /// <see cref="AttachDeployPoseTrack"/> then gives it the shape of the move. Leaves the clip
+        /// sampled at the deployed end, as it found it.
+        /// </summary>
+        private static void AddMovesThatReturn(
+            Animation anim, AnimationState state, Transform[] allTransforms, Transform root,
+            Dictionary<string, (Vector3 pos, Quaternion rot, Vector3 scale)> stowedStates,
+            List<(string path, Vector3 sPos, Quaternion sRot, Vector3 sScale,
+                Vector3 dPos, Quaternion dRot, Vector3 dScale)> result,
+            float stowedTime, float deployedTime)
+        {
+            const int steps = 32;
+            var moving = new HashSet<string>();
+            for (int k = 1; k < steps; k++)
+            {
+                state.normalizedTime = stowedTime + (deployedTime - stowedTime) * k / steps;
+                anim.Sample();
+                foreach (var moved in CollectTransformDeltas(allTransforms, root, stowedStates, null))
+                    moving.Add(moved.path);
+            }
+            state.normalizedTime = deployedTime;
+            anim.Sample();
+            foreach (var end in SnapshotTransformStates(allTransforms, root))
+                if (moving.Contains(end.Key))
+                    result.Add((end.Key, end.Value.pos, end.Value.rot, end.Value.scale,
+                        end.Value.pos, end.Value.rot, end.Value.scale));
         }
 
         /// <summary>

@@ -763,6 +763,12 @@ namespace Parsek
             // ModuleDeployablePart), so a tracker whose config sets the speed to 0 stands still.
             if (TryGetModuleFloatField(module, "trackingSpeed", out float trackingSpeed) && trackingSpeed == 0f)
                 return null;
+            // Stock tracks nothing with mode NONE; a vessel is named by its live id, which a replay
+            // cannot follow. Either stands still.
+            var deployable = (ModuleDeployablePart)module;
+            if (deployable.trackingMode == ModuleDeployablePart.TrackingMode.NONE
+                || deployable.trackingMode == ModuleDeployablePart.TrackingMode.VESSEL)
+                return null;
             if (!TryGetModuleStringField(module, "pivotName", out string pivotName))
                 return null;
 
@@ -777,6 +783,8 @@ namespace Parsek
                 partPersistentId = persistentId,
                 pivotTransform = ghostPivot,
                 neutralRotation = ghostPivot.localRotation,
+                target = deployable.trackingMode,
+                alignmentOffsetDegrees = deployable.TrackingAlignmentOffset,
                 // Stock ModuleDeployableSolarPanel rotates its pivot about the pivot's local up.
                 axisLocal = Vector3.up
             };

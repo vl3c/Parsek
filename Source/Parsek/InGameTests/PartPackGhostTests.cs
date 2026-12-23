@@ -113,9 +113,15 @@ namespace Parsek.InGameTests
                         }
                         Play(rec, state, t0 + 99.0);
                         Dictionary<Transform, (Vector3, Quaternion, Vector3)> before = Poses(state);
-                        Play(rec, state, t0 + 400.0);
+                        // Some clips end where they began (Tundra's Falcon 9 interstage).
+                        int moved = 0;
+                        foreach (double after in new[] { 101.0, 103.0, 107.0, 400.0 })
+                        {
+                            Play(rec, state, t0 + after);
+                            moved += MovedSince(before);
+                        }
                         bool coloured = info?.colors != null && info.colors.Count > 0;
-                        if (MovedSince(before) == 0 && !coloured)
+                        if (moved == 0 && !coloured)
                             problem = $"the event of module {module.moduleIndex} moves nothing";
                     });
                 }

@@ -740,6 +740,53 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AnObjectAClipOnlyHolds_IsToldFromOneItMoves()
+        {
+            var held = new DeployableTransformState
+            {
+                stowedRot = Quaternion.identity, deployedRot = Quaternion.identity,
+                stowedPos = Vector3.up, deployedPos = Vector3.up,
+                curvePos = new[] { Vector3.up, Vector3.up },
+            };
+            Assert.True(GhostVisualBuilder.OnlyHolds(held));
+            DeployableTransformState moved = held, movedBetween = held;
+            moved.deployedPos = Vector3.zero;
+            movedBetween.curvePos = new[] { Vector3.up, Vector3.zero, Vector3.up };
+            Assert.False(GhostVisualBuilder.OnlyHolds(moved));
+            Assert.False(GhostVisualBuilder.OnlyHolds(movedBetween));
+        }
+
+        /// <summary>Tantares' eridani.solar.srf.3.2B: its clip moves nothing, so its info holds the
+        /// break subtree alone, and the tracker waits for the fraction to reach the deployed end.</summary>
+        [Fact]
+        public void APanelWhoseClipMovesNothing_StillCountsAsDeployed()
+        {
+            var info = new DeployableGhostInfo { transforms = new System.Collections.Generic.List<DeployableTransformState>() };
+            var state = new GhostPlaybackState
+            {
+                deployableInfos = new System.Collections.Generic.Dictionary<uint, DeployableGhostInfo> { { 5u, info } },
+            };
+            GhostPlaybackLogic.ApplyDeployableState(state, new PartEvent { partPersistentId = 5u, ut = 1.0 }, deployed: true);
+            Assert.True(info.currentDeployed);
+            Assert.Equal(1f, info.deployFraction);
+        }
+
+        [Theory]
+        [InlineData(10f, 0f, 10f)]
+        [InlineData(100f, 180f, -80f)]
+        [InlineData(-100f, -180f, 80f)]
+        public void ATrackersOffset_TurnsItsAim(float aim, float offset, float expected)
+            => Assert.Equal(expected, GhostPlaybackLogic.WithAlignmentOffset(aim, offset), 1e-3f);
+
+        [Fact]
+        public void OnlyAModsOwnClip_MayEndWhereItBegan()
+        {
+            Assert.True(GhostVisualBuilder.ClipMayReturn("ModPart"));
+            foreach (string family in new[] { "AnimateGeneric", "Ladder", "CargoBay", "Deployable", "Gear" })
+                Assert.False(GhostVisualBuilder.ClipMayReturn(family));
+        }
+
+        [Fact]
         public void AClipsHeldPoses_CountForEveryFamilyButTheWheels()
         {
             Assert.False(GhostVisualBuilder.ClipHoldsCount("Gear"));

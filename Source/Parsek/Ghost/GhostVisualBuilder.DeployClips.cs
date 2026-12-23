@@ -78,6 +78,16 @@ namespace Parsek
             return result;
         }
 
+        /// <summary>Pure: whether a clip leaves this object at one pose from end to end.</summary>
+        internal static bool OnlyHolds(DeployableTransformState state)
+        {
+            return state.stowedPos == state.deployedPos && state.stowedRot == state.deployedRot
+                && state.stowedScale == state.deployedScale
+                && (state.curvePos == null || System.Array.TrueForAll(state.curvePos, p => p == state.stowedPos))
+                && (state.curveRot == null || System.Array.TrueForAll(state.curveRot, q => q == state.stowedRot))
+                && (state.curveScale == null || System.Array.TrueForAll(state.curveScale, s => s == state.stowedScale));
+        }
+
         /// <summary>
         /// Adds the second clip a module's deploy plays (<see cref="ModPartModuleRow.secondClipField"/>,
         /// a bay door) to the first one's info: one event moves both, each over its own part of the
@@ -120,12 +130,15 @@ namespace Parsek
             for (int i = 0; i < second.transforms.Count; i++)
             {
                 DeployableTransformState state = second.transforms[i];
-                if (info.transforms.FindIndex(0, own, o => o.t == state.t) >= 0)
+                state.span = secondSpan;
+                int first = info.transforms.FindIndex(0, own, o => o.t == state.t);
+                if (first >= 0)
                 {
-                    shared++;
+                    // An object the first clip only holds in place belongs to the clip that moves it.
+                    if (OnlyHolds(info.transforms[first]) && !OnlyHolds(state)) info.transforms[first] = state;
+                    else shared++;
                     continue;
                 }
-                state.span = secondSpan;
                 info.transforms.Add(state);
             }
             info.firstClipSpan = firstSpan;

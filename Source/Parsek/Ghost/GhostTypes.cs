@@ -678,6 +678,11 @@ namespace Parsek
         public uint partPersistentId;
         public Transform pivotTransform;
         public Quaternion neutralRotation;
+        /// <summary>What the module turns to (<c>trackingMode</c>): the Sun, the home planet or the
+        /// planet the ship is at.</summary>
+        public ModuleDeployablePart.TrackingMode target;
+        /// <summary>The module's <c>TrackingAlignmentOffset</c>, added to the angle to the target.</summary>
+        public float alignmentOffsetDegrees;
         /// <summary>The pivot's rotation axis, in the pivot's own local frame.</summary>
         public Vector3 axisLocal = Vector3.up;
         /// <summary>Current slewed angle in degrees about <see cref="axisLocal"/> from neutral.</summary>

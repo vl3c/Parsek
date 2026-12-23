@@ -278,9 +278,11 @@ namespace Parsek
                 applied = true;
             }
 
+            // Also with nothing to pose (an info that holds a panel's break subtree alone, its clip
+            // moving nothing): tracking starts by it, IsDeployablePoseFullyDeployedForPart.
+            info.deployFraction = fraction;
             if (applied)
             {
-                info.deployFraction = fraction;
                 if (shared != null)
                     WriteSharedDeployTransforms(info);
                 ApplyLookAtConstraints(info.lookAtConstraints);
