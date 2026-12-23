@@ -267,8 +267,9 @@ decisions behind it.
 - 12-23 17:08 a planet and its own moon: the whole path is turned to where the moon is now.
 - 12-23 20:02 to 20:07 Minmus and back: tilt corrected on the way, at most 41 m/s, no 2% limit. 12-22
   18:03 a loop from Minmus leaves when Minmus is back in place, once per window.
-- 12-23 20:19 to 20:29 waits between planets: turn, laps in a flown orbit, aim, the edge last; routes
-  never at the edge. 20:36, 20:44 an orbit flown round a planet on the way to its moon is kept.
+- 12-23 20:19 to 20:29 waits between planets: turn, laps in a flown orbit, aim, the edge last. For
+  routes he said never at the edge; the rules file reads that together with "the same rules" (21:04) as
+  last resort for both, because no orbit is drawn that was not flown. Not his words. 20:36, 20:44 an orbit flown round a planet on the way to its moon is kept.
 - 12-23 21:05 (card) a new path may be aimed between two moons, like between planets.
 - 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight.
 - 12-22 18:03 no jump on leaving the launch planet. 18:04 a small bend on the way to a tilted planet.
