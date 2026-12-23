@@ -859,7 +859,7 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 897 | 1% | 0% | 1% | 51,509 | 2% | 0% | 0 |
+| RaceCore * | 898 | 1% | 0% | 1% | 51,620 | 2% | 0% | 0 |
 | Core * | 318 | 5% | 2% | 3% | 15,945 | 6% | 2% | 14 |
 | LogIO | 331 | 8% | 5% | 3% | 13,060 | 12% | 8% |  |
 | Trajectory * | 377 | 17% | 13% | 3% | 27,298 | 19% | 8% | 80 |
@@ -878,7 +878,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Rendering | 218 | 24% | 15% | 9% | 17,441 | 44% | 21% |  |
 | Display | 386 | 23% | 18% | 5% | 34,442 | 48% | 42% |  |
 | Ghost | 4,691 | 34% | 25% | 9% | 362,234 | 56% | 45% |  |
-| UI | 2,728 | 37% | 25% | 12% | 151,669 | 57% | 43% |  |
+| UI | 2,728 | 37% | 25% | 12% | 151,707 | 57% | 43% |  |
 | Config | 134 | 34% | 15% | 19% | 4,187 | 63% | 12% |  |
 | Controllers | 5,520 | 42% | 29% | 14% | 403,546 | 64% | 47% |  |
 | Patches | 1,320 | 66% | 49% | 17% | 59,168 | 79% | 65% |  |
