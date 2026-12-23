@@ -193,30 +193,8 @@ namespace Parsek
         internal static void UpdateEngineThrustFractions(GhostPlaybackState state)
         {
             if (!HasLitThrustDrivenFx(state)) return;
-            string bodyName = state.lastInterpolatedBodyName;
-            double altitude = state.lastInterpolatedAltitude;
-            if (string.IsNullOrEmpty(bodyName) || double.IsNaN(altitude)) return;
-            bool speedKnown = state.lastInterpolatedSurfaceVelocitySource != GhostSurfaceVelocitySource.None;
-            float speed = speedKnown ? state.lastInterpolatedSurfaceVelocity.magnitude : 0f;
-
+            if (!RefreshEngineAir(state)) return;
             GhostEngineAir air = state.engineAir;
-            float mach = ResolveEngineMach(speedKnown, speed, air.soundSpeed, air.mach);
-            bool machKnown = speedKnown || air.machKnown;
-            if (machKnown != air.machKnown
-                || !CanReuseEngineAir(air.bodyName, air.altitude, air.mach, bodyName, altitude, mach))
-            {
-                float lastMach = air.mach;
-                if (!TryReadEngineAir(bodyName, altitude, state.ghost, out air))
-                {
-                    ParsekLog.VerboseRateLimited("GhostVisual", $"engine-air-nobody-{bodyName}",
-                        $"Engine FX power: body '{bodyName}' not resolved; thrust share left as is", 30.0);
-                    return;
-                }
-                air.mach = ResolveEngineMach(speedKnown, speed, air.soundSpeed, lastMach);
-                air.machKnown = machKnown;
-                state.engineAir = air;
-                state.engineAirSerial++;
-            }
 
             foreach (EngineGhostInfo info in state.engineInfos.Values)
             {
@@ -242,6 +220,39 @@ namespace Parsek
                     $"airTemp={air.temperature.ToString("F1", CultureInfo.InvariantCulture)}K " +
                     $"sunOffset={air.temperatureOffset.ToString("F1", CultureInfo.InvariantCulture)}K", 5.0);
             }
+        }
+
+        /// <summary>
+        /// The air at the ghost (<c>state.engineAir</c>), read again only when it moved. False, and
+        /// left as it was, where the ghost's place is unknown.
+        /// </summary>
+        private static bool RefreshEngineAir(GhostPlaybackState state)
+        {
+            string bodyName = state.lastInterpolatedBodyName;
+            double altitude = state.lastInterpolatedAltitude;
+            if (string.IsNullOrEmpty(bodyName) || double.IsNaN(altitude)) return false;
+            bool speedKnown = state.lastInterpolatedSurfaceVelocitySource != GhostSurfaceVelocitySource.None;
+            float speed = speedKnown ? state.lastInterpolatedSurfaceVelocity.magnitude : 0f;
+
+            GhostEngineAir air = state.engineAir;
+            float mach = ResolveEngineMach(speedKnown, speed, air.soundSpeed, air.mach);
+            bool machKnown = speedKnown || air.machKnown;
+            if (machKnown != air.machKnown
+                || !CanReuseEngineAir(air.bodyName, air.altitude, air.mach, bodyName, altitude, mach))
+            {
+                float lastMach = air.mach;
+                if (!TryReadEngineAir(bodyName, altitude, state.ghost, out air))
+                {
+                    ParsekLog.VerboseRateLimited("GhostVisual", $"engine-air-nobody-{bodyName}",
+                        $"Engine FX power: body '{bodyName}' not resolved; thrust share left as is", 30.0);
+                    return false;
+                }
+                air.mach = ResolveEngineMach(speedKnown, speed, air.soundSpeed, lastMach);
+                air.machKnown = machKnown;
+                state.engineAir = air;
+                state.engineAirSerial++;
+            }
+            return true;
         }
 
         /// <summary>The mach to read the curves at: from a known ground speed, else the last one.

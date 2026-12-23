@@ -22,6 +22,17 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## GHOST-WATERFALL-PLUMES: replayed engines and thrusters show the Waterfall plume the real part shows [BUILT 2026-12-23 on the owner's go of 2026-12-22, which reverses his ruling of 2026-11-21; flights owed]
+
+What it does: in flight, a ghost of a part with `ModuleWaterfallFX` builds that part's own Waterfall effects and drives them from the recorded engine and thruster power, the air, the speed and Waterfall's own randomness. Contract: `docs/dev/mod-compatibility-notes.md`, "Waterfall plumes on ghosts".
+
+Left out on purpose, each named in the `Waterfall plume plan` log line of the part where it applies:
+- An effect with a particle asset, a scrolling texture or a `custom` / `velocity` controller is not drawn. No effect of the installs `modded-compat` and `steam-mirror` has one (538 and 539 effects parsed, 0 left out).
+- An engine started again after a cut to zero throttle shows its ignition flash again, because the recording holds its power and not its on / off switch. Gimbal-driven bends stay straight.
+- The Space Center view and the VAB preview keep the particle flame, as Waterfall itself draws only in flight.
+
+---
+
 ## END-HEIGHT-COUNTS-THE-SPACE-CENTER-GROUNDS: a craft that lands at the Space Center is drawn up to 4 m too low as its replay ends [FILED 2026-12-22 by the review of TERRAIN-HEIGHT-AT-END-HOLDS-HEIGHT-ABOVE-GROUND, read and computed, not flown; playback, low]
 
 - Cause: `ParsekFlight.CaptureTerminalPosition` stores the surface under the ship, which at the Space Center is the built grounds, about 3 m above the bare terrain. The tail lift (`ParsekFlightGhostPositioner.TailLift.cs`) compares it with the bare terrain and takes the difference for ground that sank.

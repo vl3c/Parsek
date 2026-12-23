@@ -2174,7 +2174,8 @@ Owner rulings, 2026-11-22:
 - R5 (reentry). Yes to a vessel-scale reentry reference lane photographed from the flight
   camera, AFTER the P8 core (E.9 piece R1).
 - R6 (Waterfall-free profile). Yes to a modded profile without Waterfall and its config packs,
-  so ReStock's own plumes are judged (E.6). The Waterfall install's cases stay reference-only.
+  so ReStock's own plumes are judged (E.6). The Waterfall install's cases were reference-only
+  until 2026-12-23.
 
 Three facts shape the plan:
 
@@ -3289,6 +3290,13 @@ the sidecar carried it. Definitions, which a Python recompute transcribes:
     whenever the plume is longer than the body.
 
 ### E.6 Waterfall installs and the Waterfall-free profile
+
+SUPERSEDED 2026-12-23 for the engine and RCS cases (owner go 2026-12-22, todo GHOST-WATERFALL-PLUMES):
+a ghost now draws the part's own Waterfall plume, so the sweep writes `fx.reference = null` and those
+cases are judged like any other. The analyzer still reads `reference` in older sweeps. During the
+warm-up and the samples the driver runs the plume pass on the case's ghosts every frame
+(`PartParityFxDriver.AdvanceWaterfallPlumes`), as playback does. The profile and the rest of this
+section stand. What follows is the rule as it was:
 
 Owner ruling 2026-11-21 (todo RESTOCK-GHOST-SKIRT-AND-CHUTE): no Waterfall on ghosts. On
 modded-compat the real plume of every Waterfall-patched engine and RCS part is Waterfall meshes,

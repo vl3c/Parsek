@@ -66,6 +66,8 @@ Not released yet.
   landing's 3D ghost keeps moving after it arrives. (MAP-ICON-STALE-FLIGHT-MESH-POSE)
 - **RealChute chutes open on replays,** each canopy when you deployed, cut or repacked it, with
   the case size, textures and canopy models you picked in the VAB. (REALCHUTE-SUPPORT)
+- **With Waterfall, replayed engines and thrusters now show their Waterfall plume,** the same
+  one the real engine shows, instead of the original flame. (GHOST-WATERFALL-PLUMES)
 - **Parts you resize with TweakScale now keep their size on replays,** with either version of the
   mod; their engine plumes grow or shrink the way that version does it. (TWEAKSCALE-SUPPORT)
 - **Station Parts, Near Future and SystemHeat parts move and glow on replays:** habitats inflate,

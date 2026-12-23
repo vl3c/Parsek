@@ -37,6 +37,7 @@ namespace Parsek
             to.heatInfos = from.heatInfos;
             to.lightInfos = from.lightInfos;
             to.waterfallAirLightFxCount = from.waterfallAirLightFxCount;
+            to.waterfallPlumes = from.waterfallPlumes;
             to.colorChangerInfos = from.colorChangerInfos;
             to.fairingInfos = from.fairingInfos;
             to.snapshotBaselines = from.snapshotBaselines;

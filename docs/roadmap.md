@@ -710,7 +710,8 @@ differs. Per-mod contracts and status: [`docs/dev/mod-compatibility-notes.md`](d
 
 Done:
 
-- **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects), ReStock and
+- **Visual and parts mods on ghosts** - Waterfall (and Stock Waterfall Effects; from 1.0.6 the
+  replayed engines draw the Waterfall plume itself), ReStock and
   ReStock+, Firefly reentry flames, B9PartSwitch subtypes, KSPCommunityFixes.
 - **Stages** - a stage StageRecovery recovers ends recovered; a RealChute stage is seen under its
   chutes (unit tests only so far, one in-game check owed).

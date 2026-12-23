@@ -114,6 +114,7 @@ namespace Parsek.Tests
             { "lightInfos", Decision.Carry },
             { "lightPlaybackStates", Decision.Derive },
             { "waterfallAirLightFxCount", Decision.Carry },
+            { "waterfallPlumes", Decision.Carry },
             { "colorChangerInfos", Decision.Carry },
             { "fairingInfos", Decision.Carry },
             { "snapshotBaselines", Decision.Carry },
@@ -205,6 +206,11 @@ namespace Parsek.Tests
             { typeof(LightGhostInfo), "level:InGame lensFlareWritten:Written lensFlareWrittenOn:Written partPersistentId:Built lights:Built lensMaterials:Built lensOnColor:Built flareMaterials:Built stockDriven:Built onIntensities:Built brightenSpeed:Built dimSpeed:Built animationDim:Built waterfallFx:Built" },
             { typeof(WaterfallLightFxSet), "appliedLight:Redriven appliedAir:Redriven airInput:Redriven drives:Built roots:Built materials:Built usesAir:Built controllerLightDriven:Built controllerLightAuthoredIntensity:Built" },
             { typeof(WaterfallLightFxDrive), "written:Redriven lastValue:Redriven lastDrawn:Redriven renderer:Built material:Built property:Built testIntensity:Built initial:Built steps:Built" },
+            { typeof(GhostWaterfallPlumes), "sets:Built usesAir:Built hidden:Carry hdr:Carry ticks:LogOnce worstTicks:LogOnce frames:LogOnce written:LogOnce lastReport:LogOnce" },
+            { typeof(WaterfallPlumeSet), "snap:Redriven anyVisible:Redriven random:Redriven partPersistentId:Built partName:Built plan:Built controllers:Built instances:Built materials:Built sorted:Built mixedBlend:Built" },
+            { typeof(WaterfallPlumeController), "values:Redriven eventReady:Redriven eventTime:Redriven plan:Built engine:Built rcs:Built nozzles:Built engineModuleIndex:Built rcsModuleIndex:Built speedX:Built speedY:Built seed:Built" },
+            { typeof(WaterfallPlumeInstance), "groupHidden:Redriven groupStale:Redriven visible:Redriven hidden:Redriven plan:Built index:Built lightScale:Built root:Built intensity:Built others:Built plainRenderers:Built plainLights:Built" },
+            { typeof(WaterfallPlumeDrive), "last:Redriven written:Redriven drawn:Redriven plan:Built transform:Built renderer:Built material:Built light:Built propertyId:Built initial:Built" },
             { typeof(ColorChangerGhostInfo), "peakCharIntensity:Reset partPersistentId:Built shaderProperty:Built isCabinLight:Built isAblationChar:Built materials:Built throttleGlow:Built throttleGlowUnder:Built" },
             { typeof(HeatGhostInfo), "partPersistentId:Built transforms:Built materialStates:Built nozzleGlows:Built throttleGlowsOnly:Built heatClipMissing:Built" },
             { typeof(JettisonGhostInfo), "shroudHidden:InGame partPersistentId:Built jettisonTransforms:Built spawnHiddenTransforms:Built partName:Built carrierAttachIndex:Built carrierPartPersistentId:Built carriedTransforms:Built carriedShroudNames:Built" },
@@ -229,6 +235,8 @@ namespace Parsek.Tests
             typeof(CanopyBonePose), typeof(CanopyGrowthCurve), typeof(CanopyBoneCurve),
             typeof(NozzlePoseTrack), typeof(FairingStructureNodeGhostInfo), typeof(DeploySharedTransform),
             typeof(ModClipTransform), typeof(ModClipColor), typeof(AttachedMeshGhostInfo), typeof(AttachedMeshGroup),
+            typeof(WaterfallPlumeModulePlan), typeof(WaterfallPlumeEffectPlan), typeof(WaterfallPlumeDrivePlan),
+            typeof(WaterfallControllerPlan),
         };
 
         public GhostSeamHandoverStateTests()
@@ -333,8 +341,9 @@ namespace Parsek.Tests
             var behindFlag = new HashSet<string>();
             foreach (var kvp in PartInfoFields)
             {
-                // Entry glow and launch dust run on over a seam and are not compared.
-                if (kvp.Key == typeof(ReentryFxInfo) || kvp.Key == typeof(LaunchDustInfo)) continue;
+                // Entry glow, launch dust and Waterfall plumes run on over a seam and are not compared.
+                if (kvp.Key == typeof(ReentryFxInfo) || kvp.Key == typeof(LaunchDustInfo)
+                    || kvp.Key == typeof(GhostWaterfallPlumes) || kvp.Key.Name.StartsWith("WaterfallPlume", StringComparison.Ordinal)) continue;
                 foreach (FieldInfo field in FieldsOf(kvp.Key))
                 {
                     // Whether a Unity object is there cannot be asked headless.
