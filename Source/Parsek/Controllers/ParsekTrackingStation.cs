@@ -93,8 +93,6 @@ namespace Parsek
         private readonly GhostMapPlacementResolver placementResolver =
             new GhostMapPlacementResolver(Tag, "TS marker", "ts-marker-", null);
 
-        private readonly HashSet<string> markerLoopingChainIds =
-            new HashSet<string>(System.StringComparer.Ordinal);
         // Loop turn-back bodies per committed index (todo LOOP-BODY-FIXED-PHASE-MISMATCH).
         private readonly LoopTurnBackBodiesCache markerLoopTurnBackCache =
             new LoopTurnBackBodiesCache();
@@ -497,8 +495,9 @@ namespace Parsek
                     {
                         TimelineInactiveReason reason = TimelineInactiveReason.None;
                         if (inactive != null) inactive.TryGetValue(rec.RecordingId, out reason);
-                        double activationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
-                        bool loopingLike = rec.LoopPlayback || cachedLoopUnits.IsMember(i);
+                        GhostReplayScope replayScope = GhostPlaybackLogic.ResolveReplayScope(
+                            rec, rec.LoopPlayback || cachedLoopUnits.IsMember(i), currentUT,
+                            SessionSuppressionState.ActiveMarker, notePlayhead: false);
                         input.HasRenderableData = GhostPlaybackEngine.HasRenderableGhostData(rec);
                         input.SupersededByRelation = reason == TimelineInactiveReason.SupersededByRelation;
                         input.RewindRetired = reason == TimelineInactiveReason.RewindRetired;
@@ -507,13 +506,8 @@ namespace Parsek
                         input.ExternalVesselSuppressed = GhostPlaybackLogic.ShouldSkipExternalVesselGhost(rec, false);
                         input.RealVesselRelays = !input.ExternalVesselSuppressed
                             && GhostPlaybackLogic.RealVesselRelaysForRecording(rec);
-                        input.HistoricalNeverReplayed = GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
-                            loopingLike,
-                            GhostPlaybackLogic.IsInReFlySessionTree(SessionSuppressionState.ActiveMarker, rec),
-                            PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                                rec.RecordingId, currentUT, activationStartUT),
-                            forSpawn: true);
-                        input.ActivationStartUT = activationStartUT;
+                        input.HistoricalNeverReplayed = replayScope.HoldsSpawn;
+                        input.ActivationStartUT = replayScope.ActivationStartUT;
                         input.EndUT = rec.EndUT;
                         input.VesselSpawned = rec.VesselSpawned;
                         input.SpawnAbandoned = rec.SpawnAbandoned;
@@ -808,7 +802,6 @@ namespace Parsek
             // Update, never rebuilt here). Empty => the substitution below is inert.
             var loopUnits = cachedLoopUnits;
             markerLoopTurnBackCache.BeginFrame();
-            GhostPlaybackLogic.CollectLoopingChainIds(committed, markerLoopingChainIds);
 
             bool traceOn = MapRenderTrace.IsEnabled;
             for (int i = 0; i < committed.Count; i++)
@@ -957,7 +950,7 @@ namespace Parsek
                 }
 
                 MapLineGhostHideReason ghostHide = GhostMapPresence.ResolveMapLineGhostHideReasonNow(
-                    rec, i, committed, loopUnits, currentUT, markerLoopingChainIds);
+                    rec, i, committed, loopUnits, currentUT);
                 AtmosphericMarkerSkipReason skipReason =
                     ClassifyAtmosphericMarkerSkip(rec, i, effUT, suppressed, ghostHide);
                 if (skipReason != AtmosphericMarkerSkipReason.None)

@@ -2609,18 +2609,14 @@ namespace Parsek
                 && batch != null
                 && !loopMemberInWindow
                 && !rec.LoopPlayback
-                && !GhostPlaybackLogic.IsInReFlySessionTree(SessionSuppressionState.ActiveMarker, rec))
+                && GhostPlaybackLogic.ResolveReplayScope(
+                    rec, onLoopClock: false, currentUT,
+                    SessionSuppressionState.ActiveMarker, notePlayhead: true).HidesGhost)
             {
-                double historicalActivationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
-                PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, historicalActivationStartUT);
-                if (PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                        rec.RecordingId, currentUT, historicalActivationStartUT))
-                {
-                    source = TrackingStationGhostSource.None;
-                    segment = default(OrbitSegment);
-                    stateVectorPoint = default(TrajectoryPoint);
-                    skipReason = "historical-not-replayed";
-                }
+                source = TrackingStationGhostSource.None;
+                segment = default(OrbitSegment);
+                stateVectorPoint = default(TrajectoryPoint);
+                skipReason = "historical-not-replayed";
             }
 
             LogTrackingStationGhostSourceDecision(

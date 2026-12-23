@@ -610,8 +610,9 @@ namespace Parsek
             // own tree is exempt (IsInReFlySessionTree). Orbital recordings whose extrapolated tail extends past the
             // live UT would otherwise draw a duplicate ghost of the player's
             // still-live vessel at the Space Center.
-            bool historicalNeverReplayed = NotePlayheadAndResolveHistorical(
-                rec, currentUT, SessionSuppressionState.ActiveMarker);
+            GhostReplayScope replayScope = GhostPlaybackLogic.ResolveReplayScope(
+                rec, currentLoopUnits.IsMember(i) || rec.LoopPlayback, currentUT,
+                SessionSuppressionState.ActiveMarker, notePlayhead: true);
 
             TimelineInactiveReason inactiveReason = TimelineInactiveReason.None;
             if (!string.IsNullOrEmpty(rec.RecordingId)
@@ -634,7 +635,7 @@ namespace Parsek
             // With a ghost still up, its own timeline-complete exit walks them this frame.
             if (!kscGhosts.ContainsKey(i))
                 flagCatchUp.Tick(rec, currentUT,
-                    replays: !historicalNeverReplayed
+                    replays: !replayScope.HoldsSpawn
                         && (SessionSuppressionState.ActiveMarker == null
                             || !SessionSuppressionState.IsSuppressedRecordingIndex(i)));
 
@@ -644,7 +645,7 @@ namespace Parsek
                 rec,
                 currentLoopUnits.IsMember(i) || rec.LoopPlayback,
                 currentUT,
-                historicalNeverReplayed,
+                replayScope.HoldsSpawn,
                 out KscStructuralRoute structuralRoute,
                 out string structuralReason);
             structuralPass.Count(structuralRoute);
@@ -661,7 +662,7 @@ namespace Parsek
                 }
                 DestroyAllKscOverlapGhosts(i);
                 RunKscSpawnOnlyDispatch(
-                    structuralDispatch, i, rec, currentUT, historicalNeverReplayed, structuralReason);
+                    structuralDispatch, i, rec, currentUT, replayScope.HoldsSpawn, structuralReason);
                 return;
             }
 
@@ -683,7 +684,7 @@ namespace Parsek
                 // BUG-B: a historical (never-replayed) recording must not spawn its
                 // terminal vessel even when playback-disabled — the career-effect
                 // spawn is only due once the recording has actually been replayed.
-                if (currentUT > rec.EndUT && !historicalNeverReplayed)
+                if (currentUT > rec.EndUT && !replayScope.HoldsSpawn)
                 {
                     LogPlaybackDisabledPastEndSpawnAttemptOnce(
                         rec,
@@ -701,7 +702,7 @@ namespace Parsek
             // timeline-complete spawn, so a looping recording's first run (its own UT
             // window) fires its one real terminal spawn here.
             if (currentLoopUnits.IsMember(i) || rec.LoopPlayback)
-                TryLoopFirstRunSpawnKsc(i, rec, currentUT, historicalNeverReplayed);
+                TryLoopFirstRunSpawnKsc(i, rec, currentUT, replayScope.HoldsSpawn);
 
             // === Mission loop-unit follower interception (Phase E parity) ===
             // HOISTED above the per-recording LoopPlayback gate (mirrors Phase D in flight):
@@ -774,7 +775,7 @@ namespace Parsek
                 // window still straddles the live UT renders a duplicate ghost of
                 // the player's still-live vessel (and exits-range into a spurious
                 // terminal spawn) during a normal forward playthrough.
-                if (historicalNeverReplayed)
+                if (replayScope.HidesGhost)
                 {
                     if (kscGhosts.ContainsKey(i))
                     {
@@ -2513,22 +2514,6 @@ namespace Parsek
             SpawnOnlyNone,
             SpawnOnlyLoopFirstRun,
             SpawnOnlyPastEnd,
-        }
-
-        /// <summary>
-        /// Notes the playhead for <paramref name="rec"/> and answers whether it is a flight the
-        /// player only ever passed in normal play, never went back to: outside a loop such a
-        /// recording draws no ghost here and spawns no vessel. The tree
-        /// <paramref name="activeReFlyMarker"/> re-flies is exempt.
-        /// </summary>
-        internal static bool NotePlayheadAndResolveHistorical(
-            Recording rec, double currentUT, ReFlySessionMarker activeReFlyMarker)
-        {
-            double activationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
-            PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, activationStartUT);
-            return !GhostPlaybackLogic.IsInReFlySessionTree(activeReFlyMarker, rec)
-                && PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                    rec.RecordingId, currentUT, activationStartUT);
         }
 
         /// <summary>

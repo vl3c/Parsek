@@ -105,62 +105,28 @@ namespace Parsek.Tests
             Recording rec = Probe();
             rec.LoopPlayback = true;
             Assert.Equal(MapLineGhostHideReason.None, Resolve(rec, 1000.0, r => true));
-            Assert.Equal(MapLineGhostHideReason.None,
-                GhostPlaybackLogic.ResolveMapLineGhostHideReason(
-                    loopingLike: true, inReFlySessionTree: false, scopeHistorical: true,
-                    externalVesselSuppressed: true, predictedTailLiveVessel: true));
         }
 
-        // Todo PER-FRAME-COSTS-2026-12-22: a map pass asks which chains loop once, up front. The set
-        // equals the per-chain walk for every chain and shape (a loop on a dock branch does not
-        // loop the chain, a chain-less loop is no chain, null rows are skipped).
+        // A career of a real one's shape: a loop switched on for one piece of a flight shows that
+        // piece's line and no other piece's.
         [Fact]
-        public void CollectLoopingChainIds_EqualsTheWalkPerChain()
-        {
-            var rows = new List<Recording>
-            {
-                new Recording { ChainId = "head", ChainIndex = 0, LoopPlayback = true },
-                new Recording { ChainId = "head", ChainIndex = 1 },
-                new Recording { ChainId = "last", ChainIndex = 0 },
-                new Recording { ChainId = "last", ChainIndex = 1, LoopPlayback = true },
-                new Recording { ChainId = "branch", ChainIndex = 0 },
-                new Recording { ChainId = "branch", ChainIndex = 0, ChainBranch = 1, LoopPlayback = true },
-                new Recording { ChainId = "still", ChainIndex = 0 },
-                new Recording { LoopPlayback = true },
-            };
-            var looping = new HashSet<string>(StringComparer.Ordinal) { "left over" };
-            GhostPlaybackLogic.CollectLoopingChainIds(rows, looping);
-            foreach (string chain in new[] { "head", "last", "branch", "still", "left over", "" })
-                Assert.Equal(RecordingChainQueries.IsChainLoopingWalk(chain, rows), looping.Contains(chain));
-            Assert.Equal(2, looping.Count);
-
-            rows.Insert(0, null);
-            GhostPlaybackLogic.CollectLoopingChainIds(rows, looping);
-            Assert.Equal(2, looping.Count);
-            GhostPlaybackLogic.CollectLoopingChainIds(null, looping);
-            Assert.Empty(looping);
-        }
-
-        // A career of a real one's shape: every recording's answer with the pass's set equals the
-        // answer without it, and a loop toggled between two passes is in the next pass's answer.
-        [Fact]
-        public void HideReason_WithThePassSet_EqualsTheSingleAnswer_AndSeesALoopToggle()
+        public void HideReason_ALoopToggle_ShowsThatPieceOnly()
         {
             RealCareerShape.Install(1);
             try
             {
                 IReadOnlyList<Recording> rows = RecordingStore.CommittedRecordings;
-                var looping = new HashSet<string>(StringComparer.Ordinal);
-                Dictionary<MapLineGhostHideReason, int> idle = ComparePass(rows, looping);
-                Assert.True(idle[MapLineGhostHideReason.HistoricalNotReplayed] > 0);
+                List<string> idle = ShownRecordings(rows);
+                Assert.True(idle.Count < rows.Count);
 
                 Recording head = null;
                 foreach (Recording rec in rows)
-                    if (rec.IsChainRecording && rec.ChainBranch == 0) { head = rec; break; }
+                    if (rec.IsChainRecording && rec.ChainBranch == 0 && !idle.Contains(rec.RecordingId))
+                    { head = rec; break; }
                 head.LoopPlayback = true;
-                Dictionary<MapLineGhostHideReason, int> after = ComparePass(rows, looping);
-                Assert.True(after[MapLineGhostHideReason.None]
-                    > (idle.TryGetValue(MapLineGhostHideReason.None, out int shown) ? shown : 0) + 1);
+                List<string> after = ShownRecordings(rows);
+                after.RemoveAll(idle.Contains);
+                Assert.Equal(new[] { head.RecordingId }, after);
             }
             finally { ParsekScenario.ResetInstanceForTesting(); }
         }
@@ -222,21 +188,15 @@ namespace Parsek.Tests
             Assert.True(gate > 0 && ask > gate && hash > ask, $"gate={gate} ask={ask} hash={hash}");
         }
 
-        private static Dictionary<MapLineGhostHideReason, int> ComparePass(
-            IReadOnlyList<Recording> rows, HashSet<string> looping)
+        private static List<string> ShownRecordings(IReadOnlyList<Recording> rows)
         {
-            var counts = new Dictionary<MapLineGhostHideReason, int>();
-            GhostPlaybackLogic.CollectLoopingChainIds(rows, looping);
+            var shown = new List<string>();
             for (int i = 0; i < rows.Count; i++)
-            {
-                MapLineGhostHideReason single = GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording(
-                    rows[i], i, rows, GhostPlaybackLogic.LoopUnitSet.Empty, RealCareerShape.NowUT, null, r => false);
-                Assert.Equal(single, GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording(
-                    rows[i], i, rows, GhostPlaybackLogic.LoopUnitSet.Empty, RealCareerShape.NowUT, null, r => false,
-                    looping));
-                counts[single] = counts.TryGetValue(single, out int n) ? n + 1 : 1;
-            }
-            return counts;
+                if (GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording(
+                        rows[i], i, rows, GhostPlaybackLogic.LoopUnitSet.Empty, RealCareerShape.NowUT, null, r => false)
+                    == MapLineGhostHideReason.None)
+                    shown.Add(rows[i].RecordingId);
+            return shown;
         }
 
         // The recording's remembered tree position is only a first guess: after trees are removed,
@@ -295,13 +255,13 @@ namespace Parsek.Tests
         public void Composition_FollowsTheEngineOrder()
         {
             Assert.Equal(MapLineGhostHideReason.HistoricalNotReplayed,
-                GhostPlaybackLogic.ResolveMapLineGhostHideReason(false, false, true, true, true));
+                GhostPlaybackLogic.ResolveMapLineGhostHideReason(true, true, true));
             Assert.Equal(MapLineGhostHideReason.ExternalVesselSuppressed,
-                GhostPlaybackLogic.ResolveMapLineGhostHideReason(false, false, false, true, true));
+                GhostPlaybackLogic.ResolveMapLineGhostHideReason(false, true, true));
             Assert.Equal(MapLineGhostHideReason.PredictedTailLiveVessel,
-                GhostPlaybackLogic.ResolveMapLineGhostHideReason(false, false, false, false, true));
+                GhostPlaybackLogic.ResolveMapLineGhostHideReason(false, false, true));
             Assert.Equal(MapLineGhostHideReason.None,
-                GhostPlaybackLogic.ResolveMapLineGhostHideReason(false, true, true, false, false));
+                GhostPlaybackLogic.ResolveMapLineGhostHideReason(false, false, false));
         }
 
         // A chain run is refused when the member holding the head is hidden, even if the walk

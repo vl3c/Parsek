@@ -1354,16 +1354,9 @@ namespace Parsek
                 ShouldSkipTrackingStationDuplicateSpawn(rec, realVesselExists);
             if (!wouldAdoptExistingVessel)
             {
-                double activationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
-                PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, activationStartUT);
-                bool loopingLike = rec.LoopPlayback || loopUnits.IsMember(i);
-                if (GhostPlaybackLogic.ResolveHistoricalNeverReplayed(
-                        loopingLike,
-                        inReFlySessionTree: GhostPlaybackLogic.IsInReFlySessionTree(
-                            SessionSuppressionState.ActiveMarker, rec),
-                        scopeHistorical: PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                            rec.RecordingId, currentUT, activationStartUT),
-                        forSpawn: true))
+                if (GhostPlaybackLogic.ResolveReplayScope(
+                        rec, rec.LoopPlayback || loopUnits.IsMember(i), currentUT,
+                        SessionSuppressionState.ActiveMarker, notePlayhead: true).HoldsSpawn)
                 {
                     ParsekLog.VerboseRateLimited(Tag,
                         "ts-spawn-historical-" + i.ToString(ic),
