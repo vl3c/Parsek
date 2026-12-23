@@ -2798,23 +2798,25 @@
   },
   "RaceExchangeInGame": {
    "levels": {
-    "INFO": 2
+    "INFO": 4
    },
    "modules": {
-    "InGameTests": 2
+    "InGameTests": 4
    },
-   "sites": 2
+   "sites": 4
   },
   "RaceExport": {
    "levels": {
     "ERROR": 1,
-    "INFO": 2,
-    "VERBOSE": 1
+    "INFO": 3,
+    "VERBOSE": 2,
+    "WARN": 1
    },
    "modules": {
+    "RaceExport": 3,
     "RaceWorld": 4
    },
-   "sites": 4
+   "sites": 7
   },
   "RaceLooks": {
    "levels": {
@@ -4304,7 +4306,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12830,
+  "sites": 12835,
   "tags": 366
  }
 }
