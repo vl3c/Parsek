@@ -63,6 +63,22 @@ namespace Parsek
             int index, IPlaybackTrajectory traj, GhostPlaybackState state,
             double playbackUT, out Vector3d worldPos, LaunchCutClock unstampedCut = null)
         {
+            LoopCircling circling = ResolveQueryCircling(index, traj, playbackUT, out bool shadowSections);
+            if (!TryResolveRecordedWorldPosition(
+                    index, traj, state, playbackUT, out worldPos, unstampedCut, shadowSections))
+                return false;
+            if (circling != null && TryResolveCirclingCarry(
+                    circling, WorldPositionLoopTurnBack(state, playbackUT, unstampedCut: unstampedCut),
+                    out CelestialBody body, out LoopCirclingCarry carry))
+                worldPos = carry.Place(body.position, worldPos);
+            return true;
+        }
+
+        // The place at the recorded time alone, before a circling orbit carries the ghost on.
+        private bool TryResolveRecordedWorldPosition(
+            int index, IPlaybackTrajectory traj, GhostPlaybackState state,
+            double playbackUT, out Vector3d worldPos, LaunchCutClock unstampedCut, bool shadowSections)
+        {
             worldPos = Vector3d.zero;
             if (traj == null)
                 return false;
@@ -118,9 +134,12 @@ namespace Parsek
                             sectionIdx,
                             section);
                         LoopTurnBack relativeTurnBack = WorldPositionLoopTurnBack(state, playbackUT, unstampedCut: unstampedCut);
+                        relativeTurnBack.ShadowSections = shadowSections;
                         // A foreign-anchored section names no recording to compose against:
                         // its body-fixed frames below are its world position.
                         if (!skipRecordedRelativeResolverForAuthoredFrameGap
+                            && !(shadowSections && ParsekFlight.BodyFixedPrimaryCoversPlaybackUT(
+                                section, playbackUT, out _, out _))
                             && !GhostPlaybackEngine.IsForeignAnchoredRelativeDraw(traj, section)
                             && TryResolveRelativeWorldPosition(
                                 section.frames ?? traj.Points,

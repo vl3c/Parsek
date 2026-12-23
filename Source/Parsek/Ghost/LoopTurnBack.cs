@@ -151,6 +151,14 @@ namespace Parsek
         /// began, GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds; 0 for every other
         /// placement): an orbit is read at the drawn UT plus it, everything else at the drawn UT.</summary>
         public double CoastLeadSeconds;
+        /// <summary>The circling orbit the placement is carried round while the clock stands
+        /// (GhostPlaybackLogic.TryGetCirclingOrbit); null for every other placement. Its coast lead is
+        /// then 0: the member is drawn where it was recorded and carried from there.</summary>
+        public LoopCircling Circling;
+        /// <summary>True once the launch has begun to circle away from its start station
+        /// (GhostPlaybackLogic.HasCircledAwayFromStart): a Relative section is placed from its
+        /// body-fixed shadow, turned like an Absolute one.</summary>
+        public bool ShadowSections;
         /// <summary>The body whose conics the placement's trajectory hands out already turned (a
         /// turned later piece of a re-aimed arrival), or that stay where they stand in space (the moon a
         /// ground launch waits round); null for every other placement.</summary>
@@ -276,6 +284,8 @@ namespace Parsek
         /// <summary><see cref="ResolveAnchoredShiftSeconds"/> over this turn-back. Pure.</summary>
         internal BodyFixedTurn AnchoredShiftFor(string anchorRecordingId, string bodyName, double knobShiftSeconds)
         {
+            if (ShadowSections)
+                return ShiftFor(bodyName, knobShiftSeconds);
             double shift = ResolveAnchoredShiftSeconds(
                 anchorRecordingId, bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies);
             return LaunchTurn == null
