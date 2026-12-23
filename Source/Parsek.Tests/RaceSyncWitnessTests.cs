@@ -502,6 +502,94 @@ namespace Parsek.Tests
             Assert.DoesNotContain("REFUSED", Witness());
         }
 
+        /// <summary>
+        /// Somebody edits a proof in a standing that nobody has seen yet: its tree's, or in the tree file that of a
+        /// flight. The file itself is right, and no other standing is refused for it.
+        /// </summary>
+        [Theory]
+        [InlineData(false, false)]
+        [InlineData(false, true)]
+        [InlineData(true, false)]
+        [InlineData(true, true)]
+        public void AWrongProof_IsHeldAgainstNoOtherStanding(bool ofAFlight, bool putBackFirst)
+        {
+            Deliver();
+            Poll();
+            FliesAndShares(ana, 4);
+            Deliver();
+            string path = AnaStandings + "000004.pstd";
+            string treePath = race.Files().Keys.Single(p => p.Contains("/payload/trees/tree-ana4."));
+            byte[] edited = null, editedTree = null;
+            Action edit = () =>
+            {
+                store.ForeignEdit(path, edited);
+                if (editedTree != null)
+                    store.ForeignEdit(treePath, editedTree);
+                store.RunUntilQuiet();
+            };
+            byte[] bytes;
+            Standing fourth = null;
+            Assert.True(store.TryReadCloud(path, out bytes) && StandingCodec.TryRead(bytes, out fourth, out _));
+            int at = fourth.Trees.FindIndex(t => t.Id == "tree-ana4");
+            StandingTree tree = fourth.Trees[at];
+            tree.Proof = RaceHash.Proof256(new byte[] { 9 });
+            if (ofAFlight)
+            {
+                Assert.True(store.TryReadCloud(treePath, out bytes));
+                string text = Encoding.UTF8.GetString(bytes);
+                string proof = System.Text.RegularExpressions.Regex.Match(text, "prec = ([0-9a-f]{64})").Groups[1].Value;
+                Assert.Equal(64, proof.Length);
+                editedTree = Encoding.UTF8.GetBytes(text.Replace(proof, tree.Proof));
+                tree.Proof = RaceHash.Proof256(editedTree);
+            }
+            fourth.Trees[at] = tree;
+            edited = StandingCodec.Write(fourth, 1);
+            edit();
+            Poll(5);
+            Assert.Equal("KeptPrevious 3 changed", Said(Ana));
+            // The one right after it says that the fourth was another one than was seen here.
+            for (int next = 5; next <= 6; next++)
+            {
+                FliesAndShares(ana, next);
+                Deliver();
+                if (!putBackFirst)
+                    edit();
+                Poll(5);
+            }
+            Assert.Equal(ofAFlight && !putBackFirst ? "KeptPrevious 3 changed chain" : "Applied 6", Said(Ana));
+            Deliver();
+            Poll(2);
+            Assert.Equal("Applied 6", Said(Ana));
+            me.NewGame();
+            Poll();
+            Assert.Equal("Applied 6", Said(Ana));
+            Assert.DoesNotContain("REFUSED", Witness());
+        }
+
+        /// <summary>What a flight's file must be is known by its tree file, also when that one came later than the refusal.</summary>
+        [Fact]
+        public void ALaterStandingWithTheSameBadFlight_IsNotTaken_WhenItsTreeFileIsNotHere()
+        {
+            string flight = race.Files().Keys.First(p => p.Contains("/payload/ana3.") && p.EndsWith(RaceFileNames.TrajectorySuffix));
+            Deliver();
+            Spoil(flight);
+            Poll(5);
+            Assert.Equal("KeptPrevious 2 changed", Said(Ana));
+            me.Files.Files.Keys.Where(p => p.Contains("tree-ana3.")).ToList().ForEach(p => me.Files.Files.Remove(p));
+            FliesAndShares(ana, 4);
+            Deliver();
+            Spoil(flight);
+            for (int poll = 0; poll < 5; poll++)
+            {
+                Poll();
+                Assert.Equal("KeptPrevious 2 changed", Said(Ana));
+            }
+            Assert.Equal(0, Heard("rival's standing applied: player=" + Ana + " seq=4"));
+            Deliver();
+            Poll(2);
+            Assert.Equal("Applied 4", Said(Ana));
+        }
+
         /// <summary>One that comes together with the repaired file does not wait for another poll.</summary>
         [Fact]
         public void ALaterStandingThatComesWithTheRepair_IsTakenAtOnce()

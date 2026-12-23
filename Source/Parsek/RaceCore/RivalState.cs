@@ -31,8 +31,11 @@ namespace Parsek
         internal readonly HashSet<int> Cached = new HashSet<int>();
         /// <summary>The flights' and tree files in the cache. A file gets its name there only with the right bytes.</summary>
         internal readonly HashSet<string> Here = new HashSet<string>(StringComparer.Ordinal);
-        /// <summary>Those whose bytes were found right in this visit: a disk or another program can have damaged one since it was copied.</summary>
-        internal readonly HashSet<string> Proven = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>
+        /// Those whose bytes were found right in this visit, and by which proof: a disk or another program can have damaged one
+        /// since it was copied.
+        /// </summary>
+        internal readonly Dictionary<string, string> Proven = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>Standings older than <see cref="Shared"/> that are stamped after the end too.</summary>
         internal readonly HashSet<int> AfterEnd = new HashSet<int>();
@@ -53,7 +56,8 @@ namespace Parsek
 
         /// <summary>What the opened tree files prove, by the name of the flight's file.</summary>
         internal readonly Dictionary<string, string> Proofs = new Dictionary<string, string>(StringComparer.Ordinal);
-        internal readonly HashSet<string> OpenedTrees = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>The tree files that were opened, and by which proof each was right then.</summary>
+        internal readonly Dictionary<string, string> OpenedTrees = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>Every file <see cref="Shared"/> names, which are the first <see cref="SharedFiles"/>, and then <see cref="BeforeEnd"/>.</summary>
         internal readonly List<RivalFile> Named = new List<RivalFile>();
         internal int SharedFiles;
