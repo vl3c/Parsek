@@ -1,0 +1,106 @@
+// ---- how each trip of a route is timed: the situation it is, today's rule and the optimized one, in the words and under the
+// names of docs/dev/route-and-loop-rules.md. Change both together.
+const HOW = {
+  "ground-to-station": {
+    old: "Waits for a day when the station is back at its recorded place. May add up to 10 laps in a low orbit.",
+    plan: "Launches when the station passes over the launch site. Launch and climb as recorded, then straight up to the station.",
+    st: "Being built. The straight way up is not built.",
+  },
+  "station-to-station": {
+    old: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
+    plan: "Leaves the real station and circles until the next one is in place, with up to 2% extra fuel.",
+    st: "Built for the first two trips of a route round one body.",
+  },
+  "next-station": {
+    old: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
+    plan: "Waits docked, then circles until the next station is in place, with up to 2% extra fuel.",
+    st: "Built for the first two trips of a route round one body.",
+  },
+  "orbit-to-landing": {
+    old: "Waits until the station and the ground below are both back near their recorded places. Read from the code, not flown.",
+    plan: "Leaves when the ship and the landing place are the right distance apart. The path is turned with the ground.",
+    st: "Not built.",
+  },
+  "planet-to-own-moon": {
+    old: "Waits until the moon is back at its recorded place.",
+    plan: "Turns the whole path to where the moon is now.",
+    st: "Not built.",
+  },
+  "planet-to-tilted-moon": {
+    old: "Waits until the moon is back at its recorded place.",
+    plan: "Waits for the moon too, and circles until the stations are in place, with up to 2% extra fuel.",
+    st: "Not decided: this moon's orbit is tilted or stretched.",
+  },
+  "moon-to-moon": {
+    old: "Waits until both moons are back at their recorded places.",
+    plan: "Turns the whole path when both moons stand to each other as in the flight. Circles until the stations are in place.",
+    st: "Not decided.",
+  },
+  "planet-to-planet": {
+    old: "A new path for every launch window, rounded to whole days of the launch site. Waits far out from the target until the place there fits.",
+    plan: "A new path for every launch window. Circles at the target until the place there fits, with up to 2% extra fuel.",
+    st: "Not built.",
+  },
+  "station-to-planet": {
+    old: "A new path for every launch window. Waits far out from the target until the place there fits.",
+    plan: "Leaves the real station: circles beside it until the window opens, with up to 2% extra fuel.",
+    st: "Not decided. The other idea: leave up to one lap early and wait far out from the planet, with no extra fuel.",
+  },
+  "moon-to-planet": {
+    old: "A new path for every launch window. The place of the moon it leaves is not timed.",
+    plan: "Waits for a window with the moon in place, and circles until the stations are in place, with up to 2% extra fuel.",
+    st: "Not decided.",
+  },
+  "planet-to-far-moon": {
+    old: "A new path for every launch window, aimed at the planet. Waits far out until the moon is back at its recorded place. A station round that moon is not timed.",
+    plan: "Waits for a window with the moon in place, and circles until the stations are in place, with up to 2% extra fuel.",
+    st: "Not decided.",
+  },
+  "ground-to-ground": {
+    old: "Leaves at once, as recorded.",
+    plan: "Leaves at once, as recorded.",
+    st: "Built.",
+  },
+};
+function situation(l, i) {
+  const { X, Y, c } = l;
+  if (l.kind == "hop") return "ground-to-ground";
+  if (l.kind == "same")
+    return X.g ? "ground-to-station" : Y.g ? "orbit-to-landing" : i ? "next-station" : "station-to-station";
+  if (c.anc == "Sun")
+    return c.m1 ? "moon-to-planet" : c.m2 ? "planet-to-far-moon" : X.g ? "planet-to-planet" : "station-to-planet";
+  if (c.turn) return "moon-to-moon";
+  return EVEN[c.k1 || c.k2] ? "planet-to-own-moon" : "planet-to-tilted-moon";
+}
+// Today's game times only a part of a route: the trip to the first other body, else the first station, or the first two trips
+// between stations. The rest is flown as recorded. This says for one trip what runsOld does.
+function today(R, l, i, text) {
+  const l0 = R.legs[0],
+    X = l0.X,
+    F = R.legs[R.cr],
+    both = (l) => l.kind == "same" && !l.X.g && !l.Y.g,
+    none = "As recorded, not timed.",
+    // on a trip to a moon the launch waits for the first station and for every ground elsewhere too (fits in runsOld)
+    st1 = R.P.find((s, j) => j && !s.g && s.o != X.o),
+    fits = (p) => F.c.anc != "Sun" && (p.g ? !(X.g && p.b == X.b) : p === st1 && !(p.b == X.b && !X.g));
+  if (l.kind == "hop")
+    return i || R.legs.every((z) => z.kind == "hop") ? text : "As recorded. The launch waits for a later trip.";
+  if (F) {
+    if (l === F)
+      return l.X.g || l.c.m1 || R.P.some((p) => p.o == l.X.o && fits(p)) ? text : text + " The station it leaves is not timed.";
+    return fits(l.Y) ? `The launch also waits until ${l.Y.g ? "this ground" : "this station"} is back at its recorded place.` : none;
+  }
+  if (both(l0)) return i < 2 && both(l) ? text : none;
+  const ti = R.P.findIndex((s, j) => j && !s.g && s.o != X.o && s.b == X.b);
+  if (ti < 0) return !X.g && l.Y.g ? (i ? "The launch also waits for this ground." : text) : none;
+  if (i < ti - 1) return `As recorded. The launch waits until ${ti < 9 ? "stop " + R.P[ti].o.no : "a later stop"} is in place.`;
+  if (i == ti - 1)
+    return X.g ? text : "Leaves after whole laps of the first station, and adds laps until this station is in place.";
+  return i == ti && both(l) && !X.g ? "Waits docked, then adds laps until the next station is in place." : none;
+}
+function methods(R) {
+  return R.legs.map((l, i) => {
+    const id = situation(l, i);
+    return { l, id, ...HOW[id], old: today(R, l, i, HOW[id].old) };
+  });
+}

@@ -1,8 +1,11 @@
 // ---- whole routes: takeoff, stops, landing. One recorded flight, then the runs that repeat it.
 const RAD = Math.PI / 180;
 // stop: {b, g: on the ground, h km, lat, lon, stay s}
+// wl, only at the start: the laps this recording waited in a low orbit before it flew up to a station round the same body.
 const keyOf = (s) => (s.g ? `${s.b} g ${s.lat} ${s.lon}` : `${s.b} o ${s.h}`);
-function build(stops, back) {
+const waits = (S) => (S[0].g && S[1] && !S[1].g && S[1].b == S[0].b ? S[0].wl || 0 : 0);
+// at: the places of the stations at time 0, when another recording has set them already
+function build(stops, back, wl = waits(stops), at = null) {
   const S = back ? [...stops, { ...stops[0] }] : stops,
     ob = {},
     P = S.map((s, i) => {
@@ -35,6 +38,7 @@ function build(stops, back) {
     });
   const ang = (o, t) => (o.th == null ? (o.th = ((o.no * 137.5) % 360) * RAD) : o.th) + (TAU * t) / o.T,
     legs = [];
+  if (at) for (const k in ob) ob[k].th = at[k];
   let t = 0;
   for (let i = 0; i < P.length - 1; i++) {
     const X = P[i],
@@ -59,17 +63,18 @@ function build(stops, back) {
         l.kind = "same";
         l.c = c;
         l.off = X.up + c.tau + Y.dn;
+        l.w = i ? 0 : wl * X.o.quarter * 4;
         const C = X.sw + Math.PI + Y.sd,
           wx = TAU / X.o.T,
           wy = TAU / Y.o.T;
         l.s0 = t;
-        if (Y.o.th == null) Y.o.th = ang(X.o, t) + C - wy * (t + l.off);
+        if (Y.o.th == null) Y.o.th = ang(X.o, t) + C - wy * (t + l.off + l.w);
         else if (Math.abs(wx - wy) > 1e-9) {
           const f = ang(X.o, t) + C - ang(Y.o, t + l.off),
             d = wx - wy;
           l.s0 = t + mod(d > 0 ? -f : f, TAU) / Math.abs(d);
         }
-        l.e0 = l.s0 + l.off;
+        l.e0 = l.s0 + l.off + l.w;
         l.x = { ...c, TA: X.o.T, TB: Y.o.T, tau: l.off };
       }
     } else {
@@ -120,7 +125,10 @@ function build(stops, back) {
   }
   for (const k in ob) ang(ob[k], 0);
   const cr = legs.findIndex((l) => l.kind == "cross");
-  return { P, legs, ob: Object.values(ob), ang, cr, end0: legs[legs.length - 1].e0 };
+  const R = { P, legs, ob: Object.values(ob), ang, cr, end0: legs[legs.length - 1].e0 };
+  // the same stations, met by a flight that goes up at once
+  if (wl) R.best = build(stops, back, 0, Object.fromEntries(R.ob.map((o) => [o.key, o.th])));
+  return R;
 }
 // Which legs are flown on a turned path: the whole leg is turned round the axis of its planet to where the moon, or the
 // ground, is now. A trip between a planet and its own moon, when that moon's orbit is round and not tilted; and a trip
@@ -219,9 +227,10 @@ function phases(R, o) {
   });
   return p;
 }
-function runsNew(R, N = 12) {
-  const o = [];
-  let d = R.end0,
+function runsNew(R0, N = 12) {
+  const o = [],
+    R = R0.best || R0;
+  let d = R0.end0,
     g = -1;
   for (let i = 0; i < N; i++) {
     const r = runNew(R, d, g);
@@ -232,7 +241,7 @@ function runsNew(R, N = 12) {
     if (R.cr >= 0 && r.end - r.L > R.legs[R.cr].c.P) {
       d = r.L + 1;
       g = r.o[R.cr].G + 1;
-      R.over = true;
+      R0.over = true;
     }
   }
   return o;
@@ -241,7 +250,7 @@ function runsNew(R, N = 12) {
 function lost(l, F, sh) {
   const c = l.c;
   if (l.kind != "cross") return false;
-  if (c.m1 || c.m2) return true;
+  if (l !== F && (c.m1 || c.m2)) return true;
   if (c.turn) return l !== F && !(F.c.turn && [c.k1, c.k2].sort().join() == [F.c.k1, F.c.k2].sort().join());
   const m = c.k1 || c.k2;
   return Math.abs(near(sh, O[m].T)) > O[m].soi / ((TAU * O[m].a) / O[m].T);
@@ -423,7 +432,8 @@ function runsOld(R, N = 12) {
       at = parked;
       if (c.turn && c.anc == "Sun") {
         L = oldPlanet({ syn: c.syn, span, due, day: X.g && X.o.T });
-        hold = c.k2 && !(Y.g && locked(Y.b)) ? oldHold(L, Y.o.T, Y.g && O[c.k2].T) : 0;
+        // aimed at the planet, then a wait at its edge: for its moon, else for the place on or round it
+        hold = c.m2 ? mod(-L, O[c.m2].T) : c.k2 && !(Y.g && locked(Y.b)) ? oldHold(L, Y.o.T, Y.g && O[c.k2].T) : 0;
       } else {
         // the moon back at its recorded place; between two moons both of them
         const ms = [c.k1, c.k2].filter(Boolean),
@@ -486,7 +496,7 @@ function runsOld(R, N = 12) {
         tol = T / 120;
       at = tl;
       if (X.g) {
-        const r = oldGround({ day: X.o.T, due, fits: [{ T, tol, st: 1 }], lap, hi: 10 });
+        const r = oldGround({ day: X.o.T, due, fits: [{ T, tol, st: 1 }], lap, lo: Math.min(0, 1 - tl.w / lap), hi: 10 });
         if (!r) break;
         L = r.L;
         nf = r.near;
@@ -510,6 +520,12 @@ function runsOld(R, N = 12) {
           L = Tm;
         }
       }
+    } else if (!X.g && R.legs.some((l) => l.Y.g)) {
+      // from a station to the ground below it: the station back at its recorded place, and the ground within 5 degrees
+      const T = rot(X.b),
+        r = oldGround({ day: X.o.T, due, fits: [{ T, tol: T / 72 }] });
+      L = r.L;
+      nf = r.near;
     } else L = X.g && !anyOrbit ? due : Math.ceil(due / X.o.T - 1e-9) * X.o.T;
     let sh = L;
     const lab = (r, x, Tp) => {
@@ -524,7 +540,12 @@ function runsOld(R, N = 12) {
       const r = { l, x: 0, n: 0, nb: 0, due: 0 };
       r.L = l.s0 + sh;
       r.G = r.L + (l.kind == "hop" ? 0 : l.X.up);
-      if (l === at) lab(r, ex, X.g ? lap : l.c.Tt);
+      if (l.w) {
+        r.G += l.w + ex;
+        r.n = Math.round((l.w + ex) / lap);
+        r.Tp = lap;
+        sh += ex;
+      } else if (l === at) lab(r, ex, X.g ? lap : l.c.Tt);
       if (l === cl) lab(r, co, l.c.Tt);
       r.E = l.kind == "cross" ? l.E0 + sh : l.e0 + sh - (l.kind == "hop" ? 0 : l.Y.dn);
       if (l === F && hold > 1) {
@@ -537,7 +558,7 @@ function runsOld(R, N = 12) {
       const T = l.Y.o.T,
         e = near(r.dock - l.e0, T);
       r.off = (Math.abs(e) / T) * 360;
-      const aim = l === F && hold > 1;
+      const aim = l === F && hold > 1 && !(l.c.m2 && !l.Y.g);
       r.miss = lost(l, F, sh)
         ? 1e9
         : l.kind == "hop" || aim
@@ -552,6 +573,12 @@ function runsOld(R, N = 12) {
           (Math.abs(u) / X.o.T) * 360 > 3.01 && l.kind != "hop"
             ? ((Math.abs(u) * TAU) / X.o.T) * (X.g ? O[X.b].R : X.o.r)
             : 0;
+      }
+      // a trip from a moon to another planet leaves where the moon was
+      if (l === F && l.c.anc == "Sun" && l.c.m1) {
+        const m = O[l.c.m1],
+          u = (Math.abs(near(r.L - l.s0, m.T)) * TAU * m.a) / m.T;
+        if (u > m.soi) r.miss0 = u;
       }
       return r;
     });

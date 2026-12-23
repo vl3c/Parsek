@@ -56,8 +56,9 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
   }
   if (st.some((s, i) => i && keyOf(s) == keyOf(st[i - 1]))) continue;
   const bk = Math.random() < 0.5 && keyOf(st[0]) != keyOf(st[st.length - 1]);
+  if (st[0].g) st[0].wl = pick([0, 0, 1, 4]);
   const R = build(st, bk),
-    name = st.map(keyOf).join(" > ") + (bk ? " back" : "");
+    name = st.map(keyOf).join(" > ") + (st[0].wl ? ` wl ${st[0].wl}` : "") + (bk ? " back" : "");
   if (!R) {
     console.log("nobuild", name);
     continue;

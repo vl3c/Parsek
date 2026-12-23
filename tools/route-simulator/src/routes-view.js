@@ -27,16 +27,53 @@ const nm = (p) => "stop " + p.o.no,
   OR = (b, h, stay = 10) => ({ b, h, stay, lat: 0, lon: 0 }),
   GD = (b, lat, lon, stay = 10) => ({ b, g: 1, lat, lon, h: O[b].lo, stay });
 const ksc = () => ({ ...KSC, h: 100, stay: 10 }),
+  KS = (h = 150) => OR("Kerbin", h),
+  MS = () => OR("Mun", 20),
+  MB = () => GD("Mun", 10, 20),
+  NS = () => OR("Minmus", 20),
+  NB = () => GD("Minmus", 0, 10),
+  DS = () => OR("Duna", 60),
+  DB = () => GD("Duna", 10, 40),
+  // The numbers are how the owner names a route when he gives feedback: a new one goes to the end of the last group.
   EXR = [
-    ["Space Center to station", () => [[ksc(), OR("Kerbin", 150)], false]],
-    ["Three stations in a row", () => [[OR("Kerbin", 100), OR("Kerbin", 250), OR("Kerbin", 500)], false]],
-    ["Station, Mun station, Mun base", () => [[OR("Kerbin", 100), OR("Mun", 20), GD("Mun", 10, 20)], false]],
-    ["Mun base to Mun station", () => [[GD("Mun", 5, 30), OR("Mun", 20)], false]],
-    ["Space Center, station, Minmus base", () => [[ksc(), OR("Kerbin", 100), GD("Minmus", 0, 10)], false]],
-    ["Space Center to Duna base", () => [[ksc(), GD("Duna", 10, 40)], false]],
-    ["Duna and Ike tour", () => [[ksc(), OR("Kerbin", 100), OR("Duna", 60), GD("Ike", 0, 0)], false]],
-    ["Laythe base to Vall station", () => [[GD("Laythe", 5, 60), OR("Laythe", 70), OR("Vall", 20)], false]],
-    ["Kerbin hop", () => [[ksc(), GD("Kerbin", 20, 10)], false]],
+    ["From the Space Center (KSC)"],
+    ["KSC to Kerbin station", () => [ksc(), KS()]],
+    ["KSC to Kerbin base", () => [ksc(), GD("Kerbin", 20, 10)]],
+    ["KSC to Mun station", () => [ksc(), MS()]],
+    ["KSC to Mun base", () => [ksc(), MB()]],
+    ["KSC to Minmus station", () => [ksc(), NS()]],
+    ["KSC to Minmus base", () => [ksc(), NB()]],
+    ["KSC to Duna station", () => [ksc(), DS()]],
+    ["KSC to Duna base", () => [ksc(), DB()]],
+    ["KSC to Ike station", () => [ksc(), OR("Ike", 20)]],
+    ["From a Kerbin station at 150 km"],
+    ["Kerbin station to a higher station", () => [KS(), KS(500)]],
+    ["Kerbin station to a lower station", () => [KS(), KS(100)]],
+    ["Kerbin station to KSC", () => [KS(), ksc()]],
+    ["Kerbin station to Mun station", () => [KS(), MS()]],
+    ["Kerbin station to Mun base", () => [KS(), MB()]],
+    ["Kerbin station to Minmus station", () => [KS(), NS()]],
+    ["Kerbin station to Minmus base", () => [KS(), NB()]],
+    ["Kerbin station to Duna station", () => [KS(), DS()]],
+    ["Kerbin station to Duna base", () => [KS(), DB()]],
+    ["From other places"],
+    ["Mun base to Mun station", () => [MB(), MS()]],
+    ["Mun station to Mun base", () => [MS(), MB()]],
+    ["Mun station to Kerbin station", () => [MS(), KS()]],
+    ["Mun station to Minmus station", () => [MS(), NS()]],
+    ["Minmus base to Kerbin station", () => [NB(), KS()]],
+    ["Minmus station to Duna station", () => [NS(), DS()]],
+    ["Laythe base to Vall station", () => [GD("Laythe", 5, 60), OR("Vall", 20)]],
+    ["With stops on the way"],
+    ["KSC, Kerbin station, higher station", () => [ksc(), KS(), KS(500)]],
+    ["Three Kerbin stations", () => [KS(), KS(250), KS(500)]],
+    ["KSC, Kerbin station, Mun station", () => [ksc(), KS(), MS()]],
+    ["KSC, Mun station, Mun base", () => [ksc(), MS(), MB()]],
+    ["KSC, Minmus station, Minmus base", () => [ksc(), NS(), NB()]],
+    ["KSC, Kerbin station, Mun station, Mun base", () => [ksc(), KS(), MS(), MB()]],
+    ["KSC, Duna station, Duna base", () => [ksc(), DS(), DB()]],
+    ["KSC, Kerbin station, Duna station, Duna base", () => [ksc(), KS(), DS(), DB()]],
+    ["KSC, Kerbin station, Duna station, Ike base", () => [ksc(), KS(), DS(), GD("Ike", 0, 0)]],
   ];
 // ---- why a wait happens
 const inPlace = (l) => {
@@ -56,10 +93,12 @@ function why2(p) {
     Y = l.Y;
   if (p.k == "load") return "the planned stop";
   if (p.k == "circ")
-    return l.kind == "same" ? `until ${nm(Y)} is in place` : mo == "old" ? "as recorded" : `until ${low(inPlace(l))}`;
+    return l.w && mo == "old"
+      ? "your recorded laps, more or fewer of them so that " + nm(Y) + " is in place"
+      : l.kind == "same" ? `until ${nm(Y)} is in place` : mo == "old" ? "as recorded" : `until ${low(inPlace(l))}`;
   if (p.k == "circ2")
     return r.hold
-      ? "today the ship is held far out until the landing site is under it"
+      ? `today the ship is held far out until ${l.c.m2 ? the(l.c.m2) + " is back at its recorded place" : Y.g ? "the landing site is under it" : nm(Y) + " comes round"}`
       : Y.g
         ? "until the landing site has turned under the ship"
         : `until ${nm(Y)} comes round`;
@@ -407,11 +446,22 @@ function one() {
           ms =
             mo == "old" && k && z.miss
               ? `<br><b>${z.miss >= 1e9 ? `${The(z.l.c.k2 || z.l.c.k1 || z.l.Y.b)} is somewhere else` : `${cap(nm(z.l.Y))} is ${km(Math.round(z.miss / 1e3))} away`}</b>`
-              : mo == "old" && !j && z.miss0
+              : mo == "old" && z.miss0 && (!j || r.ph[j - 1].r !== z)
                 ? `<br><b>${cap(nm(z.l.X))} is ${km(Math.round(z.miss0 / 1e3))} away</b>`
                 : "";
         return `<tr data-j="${j}"><td class="l"><button type="button" class="ln">${what(p)}</button>${w ? `<br><small>${w}</small>` : ""}${ms}</td><td>${ck(p.a - T0)}</td><td>${dur(p.b - p.a)}</td></tr>`;
       })
+      .join("") +
+    "</tbody>";
+}
+function how() {
+  E("rhow").innerHTML =
+    "<thead><tr><th>Trip</th><th>Today's game</th><th>Optimized</th><th>State</th></tr></thead><tbody>" +
+    methods(R)
+      .map(
+        (m) =>
+          `<tr><td><b>${cap(nm(m.l.X))} to ${nm(m.l.Y)}</b><br><small>${m.id}</small></td><td>${m.old}</td><td>${m.plan}</td><td>${m.st}</td></tr>`,
+      )
       .join("") +
     "</tbody>";
 }
@@ -506,7 +556,7 @@ function solve() {
 function show() {
   if (!R) {
     E("rorb").innerHTML = '<text x="280" y="250" text-anchor="middle">No flight found between these places</text>';
-    E("rtl").innerHTML = E("rone").innerHTML = E("rtab").innerHTML = E("rfig").innerHTML = "";
+    E("rtl").innerHTML = E("rone").innerHTML = E("rtab").innerHTML = E("rfig").innerHTML = E("rhow").innerHTML = "";
     E("rsay").textContent = "";
     E("rbad").textContent = "";
     return;
@@ -519,6 +569,7 @@ function show() {
   lines();
   nums();
   one();
+  how();
   tickR();
 }
 function tickR() {
@@ -639,9 +690,11 @@ function edit() {
         d = (n) => `data-i="${i}" data-p="${n}"`;
       return `<li><div class="sh"><i style="background:${sc(R && R.P[i] ? R.P[i].o.no - 1 : i)}">${R && R.P[i] ? R.P[i].o.no : i + 1}</i><b>${i ? (last ? "Ends here" : "Stop") : "Starts here"}</b><span class="mv">${i ? `<button type="button" ${d("up")} aria-label="Move place ${i + 1} up">Up</button>` : ""}${ST.length > 2 ? `<button type="button" ${d("del")} aria-label="Remove place ${i + 1}">Remove</button>` : ""}</span></div>
 <div class="sf"><label>Body<select ${d("b")}>${GR.map((g) => g.map((n, z) => `<option value="${n}" ${n == s.b ? "selected" : ""}>${z ? "\u00a0\u00a0" : ""}${n}</option>`).join("")).join("")}</select></label><label>Place<select ${d("g")}><option value="0">Orbit</option>${hasGround(s.b) ? `<option value="1" ${s.g ? "selected" : ""}>Ground</option>` : ""}</select></label></div>
-${s.g ? `<label class="l">Latitude: <output id="rla${i}">${lat(s.lat)}</output><input type="range" min="-85" max="85" step="1" value="${s.lat}" ${d("lat")}></label><label class="l">Longitude: <output id="rlo${i}">${lon(s.lon)}</output><input type="range" min="-180" max="180" step="1" value="${s.lon}" ${d("lon")}></label>` : `<label class="l">Height: <output id="rh${i}">${km(s.h)}</output><input type="range" min="0" max="1000" step="any" value="${h2s(s.b, s.h)}" ${d("h")}></label>`}</li>`;
+${s.g ? `<label class="l">Latitude: <output id="rla${i}">${lat(s.lat)}</output><input type="range" min="-85" max="85" step="1" value="${s.lat}" ${d("lat")}></label><label class="l">Longitude: <output id="rlo${i}">${lon(s.lon)}</output><input type="range" min="-180" max="180" step="1" value="${s.lon}" ${d("lon")}></label>${i || !rising() ? "" : `<label class="l">Your recorded flight waited in a low orbit: <output id="rwl0">${laps(s.wl)}</output><input type="range" min="0" max="10" step="1" value="${s.wl || 0}" ${d("wl")}></label>`}` : `<label class="l">Height: <output id="rh${i}">${km(s.h)}</output><input type="range" min="0" max="1000" step="any" value="${h2s(s.b, s.h)}" ${d("h")}></label>`}</li>`;
     }).join("") + `<li class="ad"><button type="button" id="radd">Add a stop</button></li>`;
 }
+const rising = () => ST[0].g && ST[1] && !ST[1].g && ST[1].b == ST[0].b,
+  laps = (n) => (n ? `${n} lap${n > 1 ? "s" : ""}` : "not at all");
 const lat = (v) => (Math.abs(v) < 0.5 ? "equator" : `${nf(Math.abs(v), v % 1 ? 1 : 0)}° ${v < 0 ? "south" : "north"}`),
   lon = (v) => `${nf(Math.abs(v), v % 1 ? 1 : 0)}° ${v < 0 ? "west" : "east"}`;
 const fixS = () => {
@@ -695,6 +748,9 @@ E("rst").oninput = (e) => {
     const z = ST.find((z) => z != s && !z.g && z.b == s.b && Math.abs(z.h - s.h) < 0.03 * (z.h + s.h));
     if (z) s.h = z.h;
     E("rh" + i).textContent = km(s.h);
+  } else if (p == "wl") {
+    s.wl = +q.value;
+    E("rwl0").textContent = laps(s.wl);
   } else {
     s[p] = +q.value;
     if (s.b == "Kerbin" && Math.abs(s.lat - KSC.lat) < 0.6 && Math.abs(s.lon - KSC.lon) < 0.6) {
@@ -723,15 +779,24 @@ E("rst").onclick = (e) => {
   else ST.splice(i - 1, 0, ...ST.splice(i, 1));
   redo();
 };
-E("rex").innerHTML = EXR.map(([n], i) => `<button type="button" data-i="${i}">${n}</button>`).join("");
+{
+  let n = 0;
+  E("rex").innerHTML =
+    EXR.map(([t, f], i) =>
+      f
+        ? `<button type="button" data-i="${i}">${++n}. ${t}</button>`
+        : `${i ? "</div></div>" : ""}<div><p class="l">${t}</p><div class="exg">`,
+    ).join("") + "</div></div>";
+}
 function load(i) {
-  [ST, BK] = EXR[i][1]();
+  ST = EXR[i][1]();
+  BK = false;
   vw = "auto";
   solve();
   edit();
   E("rex")
     .querySelectorAll("button")
-    .forEach((b, j) => b.setAttribute("aria-pressed", i == j));
+    .forEach((b) => b.setAttribute("aria-pressed", i == b.dataset.i));
 }
 E("rex").onclick = (e) => {
   const b = e.target.closest("button");
@@ -765,7 +830,7 @@ seg(
   "r",
   view,
 );
-load(2);
+load(1);
 {
   const p = K()[1].ph.find((z) => z.k == "trip");
   T = p.a + 0.45 * (p.b - p.a);
