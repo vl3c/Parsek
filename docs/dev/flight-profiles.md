@@ -27,7 +27,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | seam-only lanes | 736 |
 | LIVE-PROVEN date in status row | 799 |
 | no LIVE-PROVEN date | 123 |
-| no status row | 1 |
+| no status row | 0 |
 | expectedFail armed | 0 |
 
 ## Never used by any lane
@@ -2246,7 +2246,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RACE-1-setup-create-join | operator | fresh-career | seam | Kerbin | reload, scene-change, new-game | - | AUTHORED 2026-12-22, NEVER FLOWN |
 | RACE-20-single-player-hosts | operator | b1-pad-craft | seam | Kerbin | scene-change | - | AUTHORED 2026-12-22, NEVER FLOWN |
 | RACE-21-start-new-window | operator | eva2-lko-crewed | seam | Kerbin | scene-change | RaceSetupMenu | AUTHORED 2026-12-22, FLOWN RED ONCE (2026... |
-| RACE-9-sc-batch | operator | fresh-career | seam | Kerbin | new-game | RaceMode, RaceExchange, SpaceRace | no status row |
+| RACE-9-sc-batch | operator | fresh-career | seam | Kerbin | new-game | RaceMode, RaceExchange, SpaceRace | AUTHORED 2026-12-23, NEVER FLOWN |
 
 ### RB (4)
 
