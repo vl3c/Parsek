@@ -1715,7 +1715,8 @@ either (vintage: orange sleeves, future: white-gray; seen 2026-12-23), so this i
 
 - **Colors (S3a).** Light purple (0xE0B0FF) for the white base suit (owner, 2026-12-23; white before), green (0x4FA83A) for the slim suit, whose cloth is a dark
   olive gray, blue for the vintage one, orange for the future one. Read off the suits and stock's own
-  picker, kept apart in hue and for color-blind players.
+  picker, kept apart in hue. Light purple is close to the blue for a red-blind player, so a rival's
+  name stands beside the color.
 - **Without an expansion** the vintage look is stock's blue base suit and the future look stock's orange
   one (`default_<gender>_3`, `_0`). Seen on the PC on 2026-12-23 on a copy without the expansions: stock
   lists both and the base game holds their textures. No art is made, nothing ships.
@@ -2067,7 +2068,51 @@ A rival's kerbals wear the suit of the rival's look, whatever suit they flew in 
 `mp/r5-09-rival-looks`, `RivalStyleSource` with `RaceLookDresser`); its cell `RivalEvaGhostInRivalLook` is not flown. A rival whose orbit dips below the ground has an icon and no
 line: stock's line is held there for every ghost, and the path an own ghost draws instead is the recording's. Owed: a
 flight in which a rival's ghost of many parts is built to the end and seen (RACE-3), suits and colors on the ghosts
-(R5-09), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).
+(R5-09), the lanes RACE-3 and RACE-10 (T-26, T-35).
+
+## MP-RIVAL-LEFTOVERS: the stations and landers a rival left behind are shown [BUILT 2026-12-23, branch `mp/r3w-23-rival-flags`; multiplayer R3W-11 and R3W-12, design 7.3, 7.7]
+
+What: a craft that a rival's flight left in orbit or on the ground stays visible from the flight's end until the date the
+rival's own game gives. On the map and in the Tracking Station it has its icon at once, of the type its owner
+gave it, with no file opened; in flight its files are opened within 80 km. Nothing left in a launch area is
+shown: the pads and runways of the four space centers and stock's other four launch sites, in every race.
+`RivalLeftover` decides, `RivalFlight` carries it, `RivalLeftoverRange` opens it, `SiteTable.IsInLaunchArea` keeps the pads clear.
+
+Log: `[RivalStore] built ... leftovers=N notLeft[reason]=N`; lane verdict `far`. Gates: `RivalLeftoverTests`, `RivalStoreBuildTests`, `RivalFlightLoaderPayloadTests`.
+In-game cells `RaceRivalLane.LeftoverStaysInOrbit` and `LeftoverStandsOnSurface`: red on their first flight
+(2026-12-23), both on what the cells expected (a mesh at 80 km, a new ghost visible in its first frame); corrected,
+both passed the same day, the ghost and the icon within 0.1 m of their place.
+
+Known limits, each minor:
+
+- A craft that leaves a planet's or moon's reach is gone at its edge, where its owner's game shows it go on. An
+  encounter with a moon is not seen either: the craft stays on the old orbit. Next: follow it with
+  `BallisticExtrapolator`, once, when the store is built.
+- The two airfields' circles hide what a rival parked up to 2 km from the strip. Next: measure the strips' ends in the
+  game and use strips, as for the runways.
+- Above 50x warp, a lander left on the ground counts as a moving ghost, so with more than three ghosts near the
+  player it is hidden with them until the warp is over (`GhostPlaybackLogic.IsSurfaceStationaryAtPlaybackUT` knows
+  a parked ghost by its track section, and a leftover is past its last one).
+- At most 300 leftovers of one rival are shown (`notLeft[too-many]`).
+
+## MP-RIVAL-FLAGS: a rival's flags stand in the player's game and can be read [BUILT 2026-12-23, branch `mp/r3w-23-rival-flags`; multiplayer R3W-23 to R3W-25, design 7.7]
+
+What: a flag of a rival's shared file is drawn within 2.5 km of the active vessel, from the date it was planted until the
+date it was taken away. It is a copy of the stock flag's model with no vessel, no collider and nothing in the save. A left
+or right click within 50 m opens stock's own plaque dialog. `RivalFlag` reads it and cleans its texts, `RivalStore.Flags`
+holds it, `RivalFlags` draws it and reads the pointer.
+
+Log: `[RivalStore] built ... flags=N notPlanted[no-body|no-place|launch-area|too-many]=N`, `[RivalFlight] flag up` and
+`plaque opened`. Gates: `RivalFlagRecordTests`, `RivalStoreBuildTests`. In-game cells `RaceRivalLane.RivalFlagRecordsFromStanding`,
+`RivalPlaqueOpensStockDialog` and `RivalFlagIsNotAVessel` (red on its first flight: it wanted a flag taller than stock's
+1.4 m; corrected), all three passed on 2026-12-23.
+
+Known limits, each minor:
+
+- A flag stands at the height it was recorded at. Where the two players' terrain detail settings differ, it can stand a little too
+  high or too low.
+- A rival's own flag picture shows only where this install has a picture at the same path; else it is stock's default flag.
+- At most 40 flags are drawn at once, the nearest ones, and 300 of one rival are kept.
 
 ## GHOST-ROW-MET-FROM-BUILD: a ghost's Tracking Station row counts its mission time from the moment its icon was built [OPEN, minor; seen on a rival's row, 2026-12-23; read in the code to hold for the player's own ghosts too]
 
@@ -2420,7 +2465,7 @@ Decided in it:
   folder is read again before the question, since the player can have shared a flight meanwhile.
 - **Every button reads the fields first,** the difficulty button too. A field without a hint gets a
   blank one: stock would show the text it opened with, so a cleared field looked filled in.
-- **The colors come from `RaceLookTable` alone,** each with a dark edge: near-white and green show on
+- **The colors come from `RaceLookTable` alone,** each with a dark edge: light purple and green show on
   a light tile as on a dark one.
 - **A page higher than the screen scrolls, its buttons do not.**
 

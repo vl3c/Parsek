@@ -263,6 +263,17 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ManyNewVessels_AreListedEveryThreeSeconds_AndAtTheEnd()
+        {
+            RivalMapPresence map = NewMap(Enumerable.Range(0, 30).Select(i => Mission("m" + i)).ToArray());
+            var listed = new List<int>();
+            for (double real = 10.0; real < 20.0; real += RivalMapPresence.TickSeconds)
+                if (map.Tick(250, real))
+                    listed.Add(map.Count);
+            Assert.Equal(new[] { 2, 26, 30 }, listed);
+        }
+
+        [Fact]
         public void AVesselThatCannotBeBuilt_IsTriedOnce()
         {
             vessels.Refuse = true;

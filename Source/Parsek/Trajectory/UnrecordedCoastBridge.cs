@@ -88,6 +88,8 @@ namespace Parsek
             public TrajectoryMath.BoundaryFrame.BodyRotation Rotation;
             /// <summary>Stock <c>inverseRotThresholdAltitude</c>: the velocity-frame resolver's tie prior.</summary>
             public double InverseRotThresholdAltitude;
+            /// <summary>Infinite for the sun; 0 when not known. Read for what a rival left in orbit alone.</summary>
+            public double SphereOfInfluence;
         }
 
         /// <summary>One hole's outcome.</summary>

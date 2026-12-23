@@ -1738,9 +1738,11 @@ pad (a circle around the pad's spawn point) and the runway (the whole strip, not
 threshold), and for each stock alternate site its pad or airstrip, each with a margin.
 Proposed sizes: 100 m around a pad; the strip's own length and width plus 50 m around a
 runway. Because they are in
-the site table, every game agrees on them. (The table built first, 2026-12-22, holds the four sites'
-areas only; the task that keeps launch areas clear, R3W-12, decides how the stock alternate sites'
-areas join it.) They are the exclusion areas of section 7.7.
+the site table, every game agrees on them. The alternate sites' areas count in every race, also in one
+that does not use those sites and in a game without the expansion. The two pads (desert, Woomerang) have
+the 100 m circle. The far ends of the two airfields' strips are not measured, so the Dessert airfield and
+the Island airfield each have a circle of 2 km around the point a plane starts from, wide enough for the
+whole strip and some land around it. They are the exclusion areas of section 7.7.
 
 **Equal science at every site.** The KSC area and its buildings are science locations of
 their own (the KSC biome and the building mini-biomes), worth real science in the first hours
@@ -2146,6 +2148,19 @@ Rival ghosts play at the game dates they were recorded, against the local player
   only flyable vessels a rival left behind (landers, stations, rovers, bases) leave a
   leftover, and the exporter lists no debris in `LEFTOVERS`, so a rival's spent stages do
   not clutter the sky. Debris still plays with its parent while the flight itself replays.
+
+  How it is built (R3W-11, R3W-12), as rules for the player:
+  - The map and the Tracking Station show every leftover from the moment its flight is over, wherever it is.
+    Nothing is loaded for that: the mission's file says the last orbit or the last place on the ground.
+  - In flight, a leftover is drawn as a ghost when the player comes near: its files are opened from 150 km on, and a
+    ghost is drawn from 120 km on.
+  - A craft on its way out of a planet's or moon's reach is shown until it crosses the edge of that reach
+    (the sphere of influence) and is gone from there: no shared file says where it goes next. A moon it
+    would meet on its orbit is not seen either; its owner's game shows both.
+  - When a scene holds as many ghosts as it may (24), eight places are kept for flights under way, so parked
+    stations never keep a launch from being seen.
+  - A craft whose last recorded place is more than 1 km from the place where it came to rest has its icon at the
+    right place and no ghost, rather than a ghost in the wrong one.
 - **Flags** are the exception the owner asked for: a rival's flag can be walked up to and read. It
   goes at the date a kerbal took it down, or the owner removed it in the Tracking Station, or it was
   knocked over in a flight that is shared. A
@@ -2159,13 +2174,14 @@ Rival ghosts play at the game dates they were recorded, against the local player
   stock lets a player switch to, recover and target, and whose stock states re-enable taking it
   down. A replica has none of those problems by construction: nothing to strip at save, nothing in
   the vessel list, nothing a contract or a stock action can find, and no collider to trip over. The
-  model is a ghost clone of the stock `flag` part (stock's own `FlagSite.CreateFlag` instantiates
-  that part's prefab; decompiled, KSP 1.12.5), painted by the code that already paints flag
-  textures on ghosts. The stock plaque dialog's entry `FlagPlaqueDialog.Spawn(string, string,
-  Callback)` is public and shows exactly the text it is given, so it is expected to serve; spike S7
-  confirms both by eye and sets the click range. If the dialog cannot, a rival's plaque is read in
-  one small stock-styled Parsek popup opened by the same click: the fourth new-window exception the
-  owner allows, and only in that case (owner, 2026-11-15; section 0).
+  model is a copy of the stock `flag` part's own, posed as stock's planting animation leaves it (spike
+  S7; as built, R3W-24).
+  - It is drawn within 2.5 km of the player's vessel. A left or right click on it from up to 50 m opens the
+    stock plaque dialog, with the rival's name for the place, the text without formatting tags, and a last
+    line that says which kerbal of which player planted it. The controls answer again when it is closed.
+  - The Parsek popup that was allowed in case the stock dialog could not show the text is not needed.
+  - It stands at the height it was planted at, so with other terrain detail settings than the rival's it can be a
+    little too high or too low.
 - **Launch areas stay clear** (owner ruling 2026-11-14). Whatever a rival left inside a launch
   area (section 7.3) is not shown to other players: no leftover, no map icon, no orbit or
   surface marker, no flag. The rule is: a rival leftover whose position is inside a launch

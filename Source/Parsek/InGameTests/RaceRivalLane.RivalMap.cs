@@ -51,14 +51,14 @@ namespace Parsek.InGameTests
                 }
                 InGameAssert.AreEqual(0, lane.Map.Count, "No rival is on the map before its flight");
 
-                double ut = flight.StartUT + 0.3 * (flight.EndUT - flight.StartUT);
+                double ut = flight.StartUT + 0.3 * (flight.FlightEndUT - flight.StartUT);
                 double giveUp = Time.realtimeSinceStartup + 20.0;
                 while (lane.Map.PidOf(flight) == 0u && Time.realtimeSinceStartup < giveUp)
                 {
                     ParsekFlightRivalLane.Drive(ref lane, host, race, ut, null);
                     InGameAssert.IsFalse(lane.IsStopped, "The lane must not stop");
                     if (flight.HasPayload && flight.IsNotDrawnAt(ut))
-                        ut += 0.1 * (flight.EndUT - ut);
+                        ut += 0.1 * (flight.FlightEndUT - ut);
                     yield return null;
                 }
                 uint pid = lane.Map.PidOf(flight);
