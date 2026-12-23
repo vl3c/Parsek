@@ -29,7 +29,8 @@ id = "S0.17-switch-discard-keeps-other-ship-split"
 #
 # FIRST FLIGHT `2026-12-23_1300` (92 s, DLL sha256 prefix b745f5c2b958): the ship's branch
 # point was the one kept and its rewind point was promoted, red on one spec error (the armed
-# line's `sourcePid` reads 0, not the ship's pid). Re-pinned below.
+# line's `sourcePid` reads 0, not the ship's pid). Re-pinned; LIVE-PROVEN on the second,
+# `2026-12-23_1315` (PASS attempt 1, 66 s, same DLL).
 #
 # FAST-LANE CHECKLIST: (1) no existing lane has a second ship separate inside a segment;
 # (2) explicit-UT waits only; (3) the wait after the decouple covers the 0.5 s coalescing
@@ -38,7 +39,7 @@ id = "S0.17-switch-discard-keeps-other-ship-split"
 tier = "daily"
 description = "A separation of another ship of the flight survives the discard of an unchanged switch segment: on gs2-orbital-stack, record the Kerbal X, send Valentina outside, switch to the ship and back to the kerbal, decouple the ship's probe core while the kerbal is flown, then switch to the ship: the kerbal's segment is discarded, the ship's JointBreak branch point and its rewind point stay and are promoted by the scene-exit commit."
 instanceProfile = "stock-minimal"
-tags = ["switch-segment", "stock-click", "S0.17", "pre-switch-auto-resolve", "background-recording", "rewind-point", "reading-run"]
+tags = ["switch-segment", "stock-click", "S0.17", "pre-switch-auto-resolve", "background-recording", "rewind-point", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/gs2-orbital-stack"
@@ -94,7 +95,7 @@ allowedAnomalies = []
 # Read 5 on `2026-12-23_1300`: the ship's three legs, the probe core, the kerbal.
 count = { min = 5, max = 5 }
 
-# REPORT-ONLY until a second green flight reads the same; read on `2026-12-23_1300`: the JointBreak is the background ship's; the one
+# REPORT-ONLY, the same on both flights: the JointBreak is the background ship's; the one
 # VesselSwitchContinuation is the last click's, the discarded segment's is gone.
 [expectations.recordings.structure]
 gating         = false
