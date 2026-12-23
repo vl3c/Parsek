@@ -202,7 +202,7 @@ namespace Parsek
                 ReaimWindowPlanner.ReaimWindowSchedule unturned = whole;
                 ReaimMemberKey key = ReaimMemberKey.Compute(
                     transfer.RecordingId, transfer.OrbitSegments, plan, unturned);
-                turns = new MoonLaunchTurns(unturned.MoonLaunch, unturned.FirstDepartureUT,
+                turns = unturned.MoonLaunch.TurnsFrom(unturned.FirstDepartureUT,
                     ut => ReaimPlaybackResolver.Shared.SolveMoonTurnAt(key, transfer.OrbitSegments, plan, unturned, ut));
                 first = turns.For(0);
                 if (start > 0 || whole.FirstDepartureUT + first.ShiftSeconds >= whole.MoonLaunch.NotBeforeUT)

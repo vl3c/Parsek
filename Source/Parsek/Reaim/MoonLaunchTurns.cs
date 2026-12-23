@@ -39,8 +39,8 @@ namespace Parsek.Reaim
     }
 
     /// <summary>
-    /// The turns of one unit's windows, each solved when first asked for and kept, so every reader of
-    /// <see cref="MoonLaunchTiming.WindowAt"/> gets one answer. A window whose solve declines or does not
+    /// The turns of one unit's windows, each solved when first asked for and kept, so every reader of the
+    /// unit's launch times (<c>MoonLaunchTiming.WindowAt</c>) gets one answer. A window whose solve declines or does not
     /// settle keeps its whole-orbit launch, turn 0.
     /// </summary>
     internal sealed class MoonLaunchTurns
@@ -51,19 +51,23 @@ namespace Parsek.Reaim
         /// metre at the planet's edge for the Mun.</summary>
         internal const double SettledSeconds = 1e-4;
 
-        private readonly MoonLaunchTiming wholeOrbits;
-        private readonly double firstDepartureUT;
+        private readonly Func<long, double> wholeDepartureUT;
+        private readonly Func<long, double> wholeOffBestSeconds;
+        private readonly double moonPeriodSeconds;
         private readonly Func<double, MoonTurnAnswer> solveAt;
         private readonly Dictionary<long, MoonWindowTurn> byWindow = new Dictionary<long, MoonWindowTurn>();
 
-        /// <param name="wholeOrbits">The launches without turns.</param>
-        /// <param name="firstDepartureUT">The planet departure of its window 0.</param>
+        /// <param name="wholeDepartureUT">Each window's planet departure without a turn.</param>
+        /// <param name="wholeOffBestSeconds">How far that is from the window's best day.</param>
+        /// <param name="moonPeriodSeconds">One orbit of the moon.</param>
         /// <param name="solveAt">The departure turn wanted for a planet departure at a live UT.</param>
         internal MoonLaunchTurns(
-            MoonLaunchTiming wholeOrbits, double firstDepartureUT, Func<double, MoonTurnAnswer> solveAt)
+            Func<long, double> wholeDepartureUT, Func<long, double> wholeOffBestSeconds,
+            double moonPeriodSeconds, Func<double, MoonTurnAnswer> solveAt)
         {
-            this.wholeOrbits = wholeOrbits;
-            this.firstDepartureUT = firstDepartureUT;
+            this.wholeDepartureUT = wholeDepartureUT;
+            this.wholeOffBestSeconds = wholeOffBestSeconds;
+            this.moonPeriodSeconds = moonPeriodSeconds;
             this.solveAt = solveAt;
         }
 
@@ -73,9 +77,7 @@ namespace Parsek.Reaim
                 return default(MoonWindowTurn);
             if (!byWindow.TryGetValue(window, out MoonWindowTurn turn))
             {
-                turn = Settle(
-                    firstDepartureUT + window * wholeOrbits.CadenceSeconds + wholeOrbits.DepartureOffsetSeconds(window),
-                    wholeOrbits.OffBestSeconds(window), wholeOrbits.MoonPeriodSeconds, solveAt);
+                turn = Settle(wholeDepartureUT(window), wholeOffBestSeconds(window), moonPeriodSeconds, solveAt);
                 byWindow[window] = turn;
             }
             return turn;

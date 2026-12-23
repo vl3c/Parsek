@@ -122,6 +122,14 @@ namespace Parsek.Reaim
                 firstLaunchShift = PadLaunchShiftSeconds(pad, firstExitShiftSeconds, out _, out firstWait);
         }
 
+        /// <summary>The turns of these launches, whose window 0 leaves the planet at
+        /// <paramref name="firstDepartureUT"/>; <paramref name="solveAt"/> answers the departure turn wanted
+        /// for a planet departure at a live UT. Pure.</summary>
+        internal MoonLaunchTurns TurnsFrom(double firstDepartureUT, Func<double, MoonTurnAnswer> solveAt)
+            => new MoonLaunchTurns(
+                k => firstDepartureUT + k * CadenceSeconds + DepartureOffsetSeconds(k),
+                OffBestSeconds, MoonPeriodSeconds, solveAt);
+
         /// <summary>The same launches with their turns; the caller moves the unit's anchor and first
         /// departure by window 0's own shift (<see cref="WindowAt"/> counts from there). Pure.</summary>
         internal MoonLaunchTiming WithTurns(MoonLaunchTurns turns)

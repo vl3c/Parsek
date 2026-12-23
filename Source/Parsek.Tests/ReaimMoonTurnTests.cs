@@ -289,8 +289,8 @@ namespace Parsek.Tests
                 // The eligible unit's own plan, with every window's solve refused.
                 OrbitArrivalTurnFixtureTests.LoadedUnit none = off;
                 none.Plan.MoonTurnEligible = true;
-                none.Schedule.MoonLaunch = off.Schedule.MoonLaunch.WithTurns(new MoonLaunchTurns(
-                    off.Schedule.MoonLaunch, off.Schedule.FirstDepartureUT, ut => new MoonTurnAnswer { Decline = "some-reason", Detail = "why" }));
+                none.Schedule.MoonLaunch = off.Schedule.MoonLaunch.WithTurns(off.Schedule.MoonLaunch.TurnsFrom(
+                    off.Schedule.FirstDepartureUT, ut => new MoonTurnAnswer { Decline = "some-reason", Detail = "why" }));
                 Recording t = none.Committed[none.TransferMemberIndex];
                 ReaimMemberKey key = ReaimMemberKey.Compute(t.RecordingId, t.OrbitSegments, none.Plan, none.Schedule);
                 Listen();
@@ -405,7 +405,7 @@ namespace Parsek.Tests
             const double first = 5.0e6;
             int asked = 0;
             double third = first + 3 * 19645699.0 + whole.DepartureOffsetSeconds(3);
-            var turns = new MoonLaunchTurns(whole, first, ut =>
+            var turns = whole.TurnsFrom(first, ut =>
             {
                 asked++;
                 return Math.Abs(ut - third) < 1.0 ? new MoonTurnAnswer { Decline = "x" } : new MoonTurnAnswer { PsiDeg = 36.0 };
