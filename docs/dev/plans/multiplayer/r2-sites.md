@@ -1023,6 +1023,13 @@ Logging (tag `RaceSites`, design section 10):
 - **Size:** S to M. **Depends on:** R2-08, R2-12.
 - **PC:** yes.
 - **Risk:** low.
+- **As built** (2026-12-23, never flown): `LaunchFromEditor` had its `site` argument already, so no
+  verb changed. The category is R2-08's own `RaceLaunch` (its Space Center cells and its editor cell),
+  not `RaceSitesEditor`. The forced launch behind the seam's own check is that category's
+  `OtherSiteLaunchRefused`, which calls stock's launch straight; the seam's desert launch in the editor
+  is turned down one step earlier, because the site is no longer in the list. The player joins, so
+  the pad that stock finds occupied is site 1's. A folder holds one race, so two `raceFolder` steps take
+  the first race out before the second is created.
 
 #### R2-15 Fold the findings into the design and the plan of record
 

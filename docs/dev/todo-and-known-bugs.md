@@ -1669,7 +1669,7 @@ not have it). The rule goes by the race mark, so it holds while Parsek is off in
 `RaceCore/RaceLaunchRules.cs` decides, `Controllers/ParsekRaceLaunchHold.cs` holds the option,
 `Patches/RaceLaunchGuardPatch.cs` guards the launch and the lists. Proof: xUnit `RaceLaunchRulesTests`.
 The in-game category `RaceLaunch` (two Space Center cells, one editor cell) passed by hand on the PC on
-2026-12-23; lane SITES-3 (R2-14) will host it.
+2026-12-23; lane SITES-3 (R2-14) hosts it, its first flight is owed.
 
 ## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466), R2-03 (#3473), R2-04 (#3474), R2-06 (#3479), R2-07 (#3482), R2-05 (branch `mp/r2-05-home-position`), R2-09 and R2-11 (#3506) and R2-02 (#3507), design 7.3; open for the items at the end]
 

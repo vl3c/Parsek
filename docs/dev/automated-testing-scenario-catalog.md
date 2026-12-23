@@ -138,6 +138,8 @@ report; headline values only here.
   line in flight, at the Space Center and in the Tracking Station. SITES-1 (R2-12)
   claims `player-sites`: the same reading in a race save of each of the four sites,
   before a launch, in the flight and after a full-value recovery at the player's own pad.
+  SITES-3 (R2-14) claims `launch-rules`: where a race lets a player launch from, with
+  and without the other launch sites.
 
 The existing 68 in-game test categories are the canary layer over these
 dimensions; the full list is in the mining report and in
