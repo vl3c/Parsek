@@ -54,6 +54,8 @@ namespace Parsek.Tests.SaveRoundTrip
                         "StaySwitch")
                     .NotPersisted("looked at once per loaded route: a load must look again",
                         "OldLaunchCapChecked")
+                    .NotPersisted("lives from a run's gate to its dispatch, inside one tick",
+                        "PendingCirclingFuel")
                     // The codec keeps a station ladder point only with a known rung (1 to 4;
                     // 0 for a virtual base), so the filler writes known rungs. Rung 2 flies laps
                     // and no circling; Route_CirclingLaunch_RoundTrips builds the other shape.

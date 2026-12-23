@@ -202,6 +202,11 @@ namespace Parsek.Logistics
         /// <summary>Stop due at <see cref="PendingDeliveryUT"/>, or -1 when current boundary has no stop.</summary>
         public int PendingStopIndex = -1;
 
+        /// <summary>What the run that is being checked and sent burns to circle
+        /// (<see cref="RouteCirclingFuel"/>), units per resource; null when it does not. Set from the
+        /// run's gate, which takes out what the origin has no tank for, to its dispatch. Never saved.</summary>
+        internal Dictionary<string, double> PendingCirclingFuel;
+
         // --- Linking ---
 
         /// <summary>Paired route for round-trip; null if standalone.</summary>
