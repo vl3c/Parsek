@@ -183,10 +183,10 @@ namespace Parsek
         }
 
         private static void LogTailLiftSurfaceMiss(string recordingId, double delta)
-            => ParsekLog.VerboseRateLimited("Pipeline-Terrain", "tail-lift-surface-miss-" + recordingId,
-                () => string.Format(CultureInfo.InvariantCulture,
-                    "TailLift ground not read: rec={0} no scenery loaded at its end; delta={1:F2}m from the bare terrain",
-                    recordingId, delta), 30.0);
+            => ParsekLog.VerboseRateLimited("Pipeline-Terrain", $"tail-lift-surface-miss-{recordingId}",
+                CultureInfo.InvariantCulture,
+                $"TailLift ground not read: rec={recordingId} no scenery loaded at its end; delta={delta:F2}m from the bare terrain",
+                30.0);
 
         private static void CacheInactiveTailLiftPlanIfStable(
             string recordingId, string terminalBodyName, string reason)

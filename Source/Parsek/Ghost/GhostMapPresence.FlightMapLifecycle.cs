@@ -127,7 +127,7 @@ namespace Parsek
 
             Vector3d worldPos = resolution.WorldPos;
             Vector3d vel = ResolveStateVectorSeedVelocity(
-                traj, point, body, resolution, "overlap", -1, rateLimit: true);
+                traj, point, body, resolution, "overlap", -1);
             if (RefuseDegenerateStateVectorSeed(
                     "overlap", -1, traj, point, effUT, 0u, body, resolution.Branch, worldPos, vel))
                 return null;
@@ -384,10 +384,10 @@ namespace Parsek
                             // the Re-Fly session ends.
                             if (retryLater && ghost == null)
                             {
-                                ParsekLog.Verbose("Policy", string.Format(CultureInfo.InvariantCulture,
-                                    "CheckPendingMapVessels: kept pending entry for #{0} \"{1}\" — " +
-                                    "map ghost creation requested retryLater, will retry next tick",
-                                    idx, traj.VesselName ?? "(null)"));
+                                ParsekLog.VerboseRateLimited("Policy", $"pending-map-kept-{traj.RecordingId}",
+                                    CultureInfo.InvariantCulture,
+                                    $"CheckPendingMapVessels: kept pending entry for #{idx} \"{traj.VesselName ?? "(null)"}\" — map ghost creation requested retryLater, will retry next tick",
+                                    5.0);
                                 continue;
                             }
                             flightPendingMapVessels.Remove(idx);

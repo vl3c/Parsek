@@ -265,6 +265,27 @@ namespace Parsek.Tests
             Assert.Equal(1f, candidates[2].restNormalizedTime);
         }
 
+        [Theory]
+        [InlineData("True", 1f)]
+        [InlineData("False", 0f)]
+        [InlineData(null, 0f)]
+        public void AnimationRest_Candidates_AnimationGroupHoldsItsDeployClip(string isDeployed, float rest)
+        {
+            var config = new ConfigNode("PART");
+            var group = config.AddNode("MODULE");
+            group.AddValue("name", "ModuleAnimationGroup");
+            group.AddValue("deployAnimationName", "LEDinit");
+            group.AddValue("activeAnimationName", "LEDpulse");
+            var snapshot = new ConfigNode("PART");
+            var saved = snapshot.AddNode("MODULE");
+            saved.AddValue("name", "ModuleAnimationGroup");
+            if (isDeployed != null) saved.AddValue("isDeployed", isDeployed);
+
+            var candidate = Assert.Single(GhostVisualBuilder.CollectAnimationRestCandidates(config, snapshot));
+            Assert.Equal(("ModuleAnimationGroup", "LEDinit", rest),
+                (candidate.moduleName, candidate.animationName, candidate.restNormalizedTime));
+        }
+
         [Fact]
         public void AnimationRest_Candidates_SameClipListedOnce_NoAnimationNameSkipped()
         {

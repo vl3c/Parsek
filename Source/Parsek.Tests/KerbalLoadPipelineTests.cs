@@ -80,6 +80,8 @@ namespace Parsek.Tests
             });
 
             InvokeLoadCrewAndGroupState(scenarioNode, initialLoadDoneValue: false);
+            // A readable clock: both flights are over (without one every hold stands).
+            KerbalsModule.LiveClockUTProviderForTesting = () => 100.0;
             LedgerOrchestrator.OnKspLoad(CollectRecordingIds(), 100.0);
 
             Assert.NotNull(LedgerOrchestrator.Kerbals);

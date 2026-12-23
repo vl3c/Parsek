@@ -22,6 +22,9 @@ namespace Parsek
         internal bool SceneIsSpaceCenter;
         internal bool SessionActive;
         internal bool HasRoot;
+        /// <summary>The root's ghost is never drawn (<c>LaunchSiteOnlyGhost</c>, owner ruling
+        /// 2026-10-25), so a visit would show an empty pad.</summary>
+        internal bool RootNeverLeftLaunchSite;
         internal bool CanRewind;
         internal string CanRewindReason;
         internal bool ReFlyMarkerLive;
@@ -210,6 +213,7 @@ namespace Parsek
         internal const string TokenWrongScene = "wrong-scene";
         internal const string TokenSessionActive = "rewatch-active";
         internal const string TokenNoRoot = "no-root";
+        internal const string TokenNeverLaunched = "never-launched";
         internal const string TokenNoLaunchSave = "no-launch-save";
         internal const string TokenReFly = "refly-active";
         internal const string TokenMergeUnfinished = "merge-unfinished";
@@ -220,6 +224,7 @@ namespace Parsek
         internal const string HoverWrongScene = "Rewatch works from the Space Center";
         internal const string HoverSessionActive = "A rewatch is already running";
         internal const string HoverNoRoot = "Nothing of this mission was recorded";
+        internal const string HoverNeverLaunched = "This flight never left the launch site";
         internal const string HoverReFly = "Finish the Re-Fly first";
         internal const string HoverMergeUnfinished = "A merge is still being finished";
         internal const string HoverPendingTree = "Merge or discard your last flight first";
@@ -228,8 +233,8 @@ namespace Parsek
         internal const string HoverNoLaunchSaveFallback = "This mission has no launch save";
 
         /// <summary>
-        /// The entry gate (5.1), in order: scene, a running session, the mission root, the
-        /// Re-Fly marker, an unfinished merge journal, a pending tree, Rewind-to-Launch's own
+        /// The entry gate (5.1), in order: scene, a running session, the mission root, a root that
+        /// never left the launch site, the Re-Fly marker, an unfinished merge journal, a pending tree, Rewind-to-Launch's own
         /// gate on the root's rewind owner (its reason text reused as the hover), a leftover
         /// marker, then disk space.
         /// </summary>
@@ -241,6 +246,8 @@ namespace Parsek
                 return RewatchEntryVerdict.Refuse(TokenSessionActive, HoverSessionActive);
             if (!i.HasRoot)
                 return RewatchEntryVerdict.Refuse(TokenNoRoot, HoverNoRoot);
+            if (i.RootNeverLeftLaunchSite)
+                return RewatchEntryVerdict.Refuse(TokenNeverLaunched, HoverNeverLaunched);
             if (i.ReFlyMarkerLive)
                 return RewatchEntryVerdict.Refuse(TokenReFly, HoverReFly);
             if (i.MergeJournalUnfinished)

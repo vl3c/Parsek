@@ -94,6 +94,9 @@ namespace Parsek
             return objects;
         }
 
+        /// <summary>The live primary KSC ghosts by committed-list index (in-game tests only).</summary>
+        internal IReadOnlyDictionary<int, GhostPlaybackState> PrimaryGhostStatesForTesting => kscGhosts;
+
         /// <summary>
         /// Tears down every KSC ghost, primary and overlap, the way an inactive timeline
         /// does, so the next playback frame builds each one again from the current part
@@ -151,6 +154,9 @@ namespace Parsek
         // before its first loop instance is left out, so its first run plays as an ordinary
         // recording), and the per-recording loop just reads that.
         private GhostPlaybackLogic.LoopUnitSet currentLoopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
+
+        /// <summary>Whether a mission loop drives that recording's ghost (in-game tests only).</summary>
+        internal bool IsLoopUnitMemberForTesting(int index) => currentLoopUnits.IsMember(index);
         // Bumped whenever currentLoopUnits is replaced, so a loop part mask reaches built ghosts.
         private int loopPartMaskGeneration;
 
@@ -1075,7 +1081,7 @@ namespace Parsek
                             $"cycle={cycleIndex} loop={rec.LoopPlayback} " +
                             $"terminal={rec.TerminalStateValue}");
                 }
-                else if (!state.ghost.activeSelf)
+                else if (!state.ghost.activeSelf && !IsPastKscCullDistance(state.ghost))
                 {
                     state.ghost.SetActive(true);
                     if (loggedReshow.Add(recIdx))
@@ -2731,7 +2737,9 @@ namespace Parsek
             ghost.transform.rotation = pose.WorldRot;
             if (state != null)
                 state.deferVisibilityUntilPlaybackSync = false;
-            if (!ghost.activeSelf) ghost.SetActive(true);
+            // A culled ghost is moved while it is off: switched on here it would be off again after
+            // the caller's IsGhostInCullRange, a whole hierarchy on and off on every frame.
+            if (!ghost.activeSelf && !IsPastKscCullDistance(ghost)) ghost.SetActive(true);
             return true;
         }
 
@@ -2834,6 +2842,15 @@ namespace Parsek
             return (ghost.transform.position - cam.transform.position).magnitude;
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        static bool IsPastKscCullDistance(GameObject ghost)
+        {
+            Camera cam = PlanetariumCamera.Camera;
+            // Null camera during scene transitions — process all ghosts rather than skip
+            return cam != null
+                && (ghost.transform.position - cam.transform.position).sqrMagnitude > GhostCullDistanceSq;
+        }
+
         /// <summary>
         /// Check if a ghost is within rendering distance of the KSC camera.
         /// Ghosts beyond 25km are deactivated to skip expensive part event processing.
@@ -2841,11 +2858,7 @@ namespace Parsek
         static bool IsGhostInCullRange(GameObject ghost)
         {
             if (ghost == null) return false;
-            Camera cam = PlanetariumCamera.Camera;
-            // Null camera during scene transitions — process all ghosts rather than skip
-            if (cam == null) return true;
-            float sqrDist = (ghost.transform.position - cam.transform.position).sqrMagnitude;
-            if (sqrDist > GhostCullDistanceSq)
+            if (IsPastKscCullDistance(ghost))
             {
                 if (ghost.activeSelf) ghost.SetActive(false);
                 return false;
@@ -3149,6 +3162,8 @@ namespace Parsek
             StaleVesselReplacement staleReplacement = null;
             try
             {
+                if (VesselSpawner.TryHoldEndSpawnForMissingParts(rec, recIdx, "SPACECENTER"))
+                    return;
                 staleReplacement = ChainTipStaleVessel.TryReplaceStaleSourceBeforeSpawn(
                     rec, "SPACECENTER", recIdx);
                 if (KscEndSpawnBodyOverrideForTesting != null)
@@ -3327,11 +3342,12 @@ namespace Parsek
                         footprint);
                     if (deOverlap.Nudged)
                     {
-                        // The new spot's terrain or sea floor may sit above the recorded
-                        // altitude: re-run the floor there (Landed: PQS terrain; Splashed: the
-                        // recorded depth, never into the sea floor).
+                        // The ground at the new spot is higher or lower: a Landed ship moves
+                        // with it, a Splashed one keeps its depth, never into the sea floor.
                         double nudgedAlt = VesselSpawner.ReFloorNudgedSurfaceSpawnAltitude(
-                            rec, recIdx, body, deOverlap.Latitude, deOverlap.Longitude, spawnAlt,
+                            rec, recIdx, body, spawnLat, spawnLon,
+                            deOverlap.Latitude, deOverlap.Longitude, spawnAlt,
+                            VesselSpawner.ResolveSpawnWorldRotation(rec, spawnSnapshot, lastPt, body),
                             "ksc-de-overlap");
                         ParsekLog.Info("KSCSpawn",
                             $"De-overlap for #{recIdx} \"{rec.VesselName}\": " +

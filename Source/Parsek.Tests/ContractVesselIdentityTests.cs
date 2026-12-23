@@ -356,6 +356,17 @@ namespace Parsek.Tests
             Assert.Null(DecideAtEnd(rec, false));
         }
 
+        // The spawner refuses a recording whose load failed three times, in every scene.
+        [Fact]
+        public void NoHold_ForASpawnThatRanOutOfAttempts()
+        {
+            Recording rec = OrbitingStation();
+            rec.SpawnAttempts = VesselSpawner.MaxSpawnAttempts - 1;
+            Assert.NotNull(DecideAtEnd(rec, false));
+            rec.SpawnAttempts = VesselSpawner.MaxSpawnAttempts;
+            Assert.Null(DecideAtEnd(rec, false));
+        }
+
         [Fact]
         public void AVesselALaterFlightContinues_IsHeldForThatFlightsTipOnly()
         {

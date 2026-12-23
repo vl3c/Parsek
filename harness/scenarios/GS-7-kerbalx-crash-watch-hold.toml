@@ -104,8 +104,8 @@ id = "GS-7-kerbalx-crash-watch-hold"
 #     `GS1 Auto-Chute Booster` (`probeCoreOcto2.v2` on the booster stage,
 #     `minimumCrew = 0`, its own craft pid 2200110033, the GS-1 craft the shared-ship
 #     overlay already stages into this fixture's VAB). NOT the fixture's `Kerbal X
-#     Sweep` (probe-cored too, but it shares the Kerbal X's baked pid 3620499050 and
-#     `ResolveRewindSuppressionLiveLaunchPresence` is pid-only by design).
+#     Sweep` (probe-cored too, but it shares the Kerbal X's baked pid 3620499050, and
+#     one pid per vessel keeps this lane's log reading simple).
 # (4) THE CRASH COALESCER, MEASURED IN TWO SHAPES. Round 1's slow, near-vertical
 #     impact closed as `Coalescer emitted split branch point: ut=127.96, type=Breakup,
 #     cause=CRASH, debris=2` and went through `OnVesselWillDestroy`'s post-destruction

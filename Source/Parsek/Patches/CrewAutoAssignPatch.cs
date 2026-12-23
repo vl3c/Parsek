@@ -80,8 +80,9 @@ namespace Parsek.Patches
                 return SlotAction.Swap;
             }
 
-            standInName = null;
-            return SlotAction.Clear;
+            // A stand-in held for his own flight gives the seat to the one who covers it now.
+            standInName = kerbals.ResolveHeldStandInReplacement(crewName);
+            return standInName != null ? SlotAction.Swap : SlotAction.Clear;
         }
 
         /// <summary>

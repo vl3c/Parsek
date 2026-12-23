@@ -989,8 +989,9 @@ namespace Parsek
 
             // Reverse-map stand-in names back to originals (#254). The recording snapshot
             // may contain stand-in kerbals (e.g., Leia instead of Jeb) if a prior recording
-            // committed and swapped crew on the live vessel. Without this reverse-map, the
-            // stand-in gets reserved too, triggering a cascading chain of replacements.
+            // committed and swapped crew on the live vessel. The end states, and the crew rows
+            // made from them, are keyed by the owner of the seat; who sat there is held for the
+            // flight from the seat record and the raw crew (NoteSeatHolds).
             var replacements = CrewReservationManager.CrewReplacements;
             ReverseMapCrewNames(startingCrew, replacements, rec.VesselName);
 

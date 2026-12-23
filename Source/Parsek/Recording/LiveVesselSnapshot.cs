@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Parsek
@@ -34,6 +35,9 @@ namespace Parsek
 
         internal static ResolveBodyIndexDelegate BodyIndexResolverForTesting;
 
+        /// <summary>Test seam for stock <c>ProtoVessel.Save</c>, which needs the running game.</summary>
+        internal static Action<ProtoVessel, ConfigNode> WriteSavedShipForTesting;
+
         // KSP keeps Vessel.vesselName as a raw "#autoLOC_..." token until UI display time,
         // and ProtoVessel.Save inherits that token into VESSEL.name. Without this wrap the
         // _vessel.craft sidecar ships the token and any consumer that respawns the vessel
@@ -51,6 +55,21 @@ namespace Parsek
             if (string.IsNullOrEmpty(resolved) || resolved == raw)
                 return;
             snapshot.SetValue("name", resolved, true);
+        }
+
+        /// <summary>Writes one vessel of the loaded save as its VESSEL node.</summary>
+        internal static void WriteSavedShip(ProtoVessel ship, ConfigNode node)
+        {
+            if (WriteSavedShipForTesting != null)
+                WriteSavedShipForTesting(ship, node);
+            else
+                WriteSavedShipCore(ship, node);
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static void WriteSavedShipCore(ProtoVessel ship, ConfigNode node)
+        {
+            ship.Save(node);
         }
 
         /// <summary>

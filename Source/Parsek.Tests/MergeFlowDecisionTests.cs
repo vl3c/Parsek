@@ -83,6 +83,12 @@ namespace Parsek.Tests
 
         public RecordingTree TreeAtRewindPointWrite;
 
+        public bool CompleteDeferredSplitBeforeSceneExit(string reason)
+        {
+            Calls.Add("CompleteDeferredSplitBeforeSceneExit:" + reason);
+            return false;
+        }
+
         public void FlushPendingSplits(string reason)
         {
             Calls.Add("FlushPendingSplits:" + reason);
@@ -487,6 +493,9 @@ namespace Parsek.Tests
             flow.FinalizeTreeOnSceneChangeForCallback(GameScenes.MAINMENU);
 
             int flush = host.IndexOf("FlushPendingSplits:FinalizeTreeOnSceneChangeForCallback:MAINMENU");
+            // A split still in its one-frame deferral is finished first: the flush cannot feed it.
+            int split = host.IndexOf("CompleteDeferredSplitBeforeSceneExit:FinalizeTreeOnSceneChangeForCallback:MAINMENU");
+            Assert.True(split >= 0 && split < flush);
             int write = host.IndexOf("CompletePendingRewindPointWrites:FinalizeTreeOnSceneChangeForCallback:MAINMENU");
             int clear = host.IndexOf("ClearSceneChangeTransientState");
             Assert.True(flush >= 0 && write > flush && clear > write);

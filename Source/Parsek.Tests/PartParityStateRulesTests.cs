@@ -599,7 +599,10 @@ namespace Parsek.Tests
         {
             Assert.Equal(20.0, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), double.NaN, 1.0));
             Assert.Equal(8.0, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), 3.0, 1.0));
-            Assert.Equal(20.0, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), 30.0, -1.0));
+            Assert.Equal(20.0, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), 15.0, -1.0));
+            // A clip that runs longer than the 20 s gets its own length (Skylab's wing, 21.67 s).
+            Assert.Equal(23.67, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), 21.67, 1.0), 9);
+            Assert.Equal(45.0, PartParityStateRules.StateTimeoutSeconds(Opt("deployable"), 90.0, 1.0));
             Assert.Equal(5.0, PartParityStateRules.StateTimeoutSeconds(Opt("light", "lit"), 3.0, 1.0));
             Assert.Equal(5.0, PartParityStateRules.StateTimeoutSeconds(Opt("airbrake"), 3.0, 1.0));
             Assert.Equal(10.0, PartParityStateRules.StateTimeoutSeconds(Opt("parachute", "semi"), 3.0, 1.0));
@@ -662,14 +665,14 @@ namespace Parsek.Tests
             // A folding radiator (trackingSpeed 0.1) holds the long wave for its 62.5 s cap.
             Assert.Equal(109.2, PartParitySweepPlan.WaveWorstCaseSeconds(PartParityStateBucket.Long, 4,
                 PartParityStateRules.SunTrackerCapSecondsFor(0.1)), 6);
-            // The airbrake's and the cabin light's 5 s settle caps bound a quick wave holding one.
-            Assert.Equal(36.2, PartParitySweepPlan.WaveWorstCaseSeconds(PartParityStateBucket.Quick, 4, 0.0,
+            // The airbrake's 7 s and the cabin light's 5 s settle caps bound a quick wave holding one.
+            Assert.Equal(38.2, PartParitySweepPlan.WaveWorstCaseSeconds(PartParityStateBucket.Quick, 4, 0.0,
                 new[] { "light", "airbrake" }), 6);
             Assert.Equal(36.2, PartParitySweepPlan.WaveWorstCaseSeconds(PartParityStateBucket.Quick, 4, 0.0,
                 new[] { "cabin-light" }), 6);
             Assert.Equal(60.0, PartParitySweepPlan.WaveWorstCaseSeconds(PartParityStateBucket.Air, 5, 0.0,
                 new[] { "parachute" }), 6);
-            Assert.Equal(5.0, PartParityStateRules.SettleCapSeconds("airbrake"));
+            Assert.Equal(7.0, PartParityStateRules.SettleCapSeconds("airbrake"));
             Assert.Equal(5.0, PartParityStateRules.SettleCapSeconds("cabin-light"));
             Assert.Equal(5.0, PartParityStateRules.SettleCapSeconds("light"));
             Assert.True(PartParitySweepPlan.ShouldStartStateWave(0.0, 480, 1000.0));
@@ -853,8 +856,10 @@ namespace Parsek.Tests
                 .Select(f => StripComments(SourceTextCache.ReadAllText(f))));
             string bay = MethodBody(text, "internal static bool HasDedicatedAnimateHandler(Part p)");
             string body = MethodBody(text, "private static bool HasDedicatedAnimateHandlerBesideBay(Part p)");
-            Assert.True(bay != null && body != null, "FlightRecorder.HasDedicatedAnimateHandler moved; this cell is vacuous");
-            body += bay;
+            string others = MethodBody(text, "private static bool HasFixedDeployHandler(Part p)");
+            Assert.True(bay != null && body != null && others != null,
+                "FlightRecorder.HasDedicatedAnimateHandler moved; this cell is vacuous");
+            body += others + bay;
             var types = System.Text.RegularExpressions.Regex.Matches(body, @"FindModuleImplementing<(?:\w+\.)*(\w+)>")
                 .Cast<System.Text.RegularExpressions.Match>().Select(m => m.Groups[1].Value).ToArray();
             var names = System.Text.RegularExpressions.Regex.Matches(body, @"moduleName, ""(\w+)""")

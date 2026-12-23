@@ -369,6 +369,44 @@ namespace Parsek
             }
         }
 
+        /// <summary>
+        /// <see cref="CaptureFromLiveVessel"/> for a vessel of the loaded save, whose crew sit in its
+        /// part snapshots: inside OnLoad no live vessel exists, and the save's own write moved every
+        /// inventory to the roster.
+        /// </summary>
+        internal static int CaptureFromSavedVessel(ProtoVessel ship, ConfigNode snapshot)
+        {
+            if (ship == null || snapshot == null)
+                return 0;
+            try
+            {
+                return CaptureFromSavedVesselCore(ship, snapshot);
+            }
+            catch (Exception ex)
+            {
+                snapshot.RemoveNodes(NodeName);
+                ParsekLog.Warn(Tag,
+                    $"CaptureFromSavedVessel: failed for pid={ship.persistentId}: " +
+                    $"{ex.GetType().Name}: {ex.Message}; snapshot keeps no crew inventory");
+                return -1;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static int CaptureFromSavedVesselCore(ProtoVessel ship, ConfigNode snapshot)
+        {
+            var entries = new List<KeyValuePair<string, ConfigNode>>();
+            foreach (ProtoCrewMember pcm in ship.GetVesselCrew())
+            {
+                ConfigNode inventory = pcm != null && !string.IsNullOrEmpty(pcm.name)
+                    ? SelectCapturedInventory(null, ReadRosterBackingField(pcm))
+                    : null;
+                if (inventory != null)
+                    entries.Add(new KeyValuePair<string, ConfigNode>(pcm.name, inventory));
+            }
+            return entries.Count > 0 ? WriteToSnapshot(snapshot, entries) : 0;
+        }
+
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static int CaptureFromLiveVesselCore(Vessel vessel, ConfigNode snapshot)
         {
