@@ -124,7 +124,7 @@ namespace Parsek.Tests
             string turn = BodyOf(src, "private void UpdateKscRecordingPlayback(");
             Assert.DoesNotMatch(new Regex(@"\bcontinue\s*;"), turn);
             Assert.DoesNotMatch(new Regex(@"\b(for|foreach|while)\s*\("), turn);
-            Assert.Contains("PlaybackScopeTracker.NotePlayhead(", turn);
+            Assert.Contains("NotePlayheadAndResolveHistorical(", turn);
             Assert.Contains("RunKscSpawnOnlyDispatch(", turn);
             Assert.Contains("TrySpawnAtRecordingEnd(i, rec, loopFirstRun: rec.LoopPlayback);", turn);
             Assert.Contains("TryLoopFirstRunSpawnKsc(", turn);

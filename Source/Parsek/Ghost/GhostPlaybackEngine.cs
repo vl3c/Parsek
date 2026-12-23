@@ -1203,9 +1203,10 @@ namespace Parsek
             // a same-frame immediate build). Shares the created stopwatch so the #414 budget
             // breakdown keeps accounting for the map-presence enqueue without a new phase field.
             // Each delivery is guarded on its own: a subscriber that throws for one event must
-            // not lose the events after it. A completion is never sent again (its slot is
-            // already marked completed, and the policy may have spawned the vessel before it
-            // threw), so the failure is logged and delivery goes on (todo GPE2-5).
+            // not lose the events after it, so the failure is logged and delivery goes on (todo
+            // GPE2-5). The failed delivery is not repeated. A slot whose ghost is then cleaned up
+            // past its end completes once more, as after any ghost destroy; its flags are fresh by
+            // then, so a vessel the policy spawned before it threw is not spawned again.
             for (int i = 0; i < deferredSpawnPendingEvents.Count; i++)
             {
                 try { OnGhostSpawnPending?.Invoke(deferredSpawnPendingEvents[i]); }

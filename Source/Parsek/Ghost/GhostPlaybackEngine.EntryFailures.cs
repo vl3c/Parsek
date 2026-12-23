@@ -151,7 +151,7 @@ namespace Parsek
 
         /// <summary>
         /// A subscriber threw while one deferred event was delivered; the events after it are still
-        /// delivered and this one is not sent again.
+        /// delivered and this delivery is not repeated.
         /// </summary>
         private static void LogDeferredEventHandlerFailure(string kind, GhostLifecycleEvent evt, Exception ex)
         {
@@ -161,7 +161,7 @@ namespace Parsek
                 + (evt != null ? evt.Index.ToString(CultureInfo.InvariantCulture) : "?")
                 + " id=" + (id ?? "(none)") + " vessel='" + (vessel ?? "?") + "' "
                 + (ex != null ? ex.GetType().Name + ": " + ex.Message : "(null exception)")
-                + " - this event is not sent again";
+                + " - this delivery is not repeated";
             string key = "deferred-" + kind + "-threw-" + (id ?? "none");
             if (ParsekLog.TryClaimRateLimitSlot("W|Engine|" + key + "|first", double.PositiveInfinity, out _))
                 ParsekLog.Warn("Engine", line + (ex != null && !string.IsNullOrEmpty(ex.StackTrace) ? "\n" + ex.StackTrace : string.Empty));

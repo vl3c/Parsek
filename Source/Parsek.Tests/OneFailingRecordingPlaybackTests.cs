@@ -137,7 +137,7 @@ namespace Parsek.Tests
         }
 
         [UnityEntryFact]
-        public void WithTheGhostCensusOn_AFailedFlightIsARow_AndTheFrameKeepsItsEvents()
+        public void WithGhostTracingOn_AFailedFlightIsInTheTraces_AndTheFrameKeepsItsEvents()
         {
             ParsekSettings.CurrentOverrideForTesting = new ParsekSettings { ghostRenderTracing = true };
             var trajs = new List<IPlaybackTrajectory> { Flight("a"), Flight("b") };
@@ -149,6 +149,7 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "b" }, h.Completions);
             Assert.Contains(logLines, l => l.Contains("[GhostCensus] ut=500.0")
                 && l.Contains(FlightGhostCensus.ReasonPlaybackFailed));
+            Assert.Contains(logLines, l => l.Contains("#0:threw=InvalidOperationException"));
         }
 
         [UnityEntryFact]
@@ -297,7 +298,7 @@ namespace Parsek.Tests
         // ---- the frame tail: one throwing handler loses no later event --------------------
 
         [UnityEntryFact]
-        public void AHandlerThatThrowsForOneCompletion_LosesNoLaterCompletion_AndItIsNotSentAgain()
+        public void AHandlerThatThrowsForOneCompletion_LosesNoLaterCompletion_AndTheDeliveryIsNotRepeated()
         {
             var trajs = new List<IPlaybackTrajectory> { Flight("a"), Flight("b"), Flight("c") };
             var flags = new[] { Flags("a"), Flags("b"), Flags("c") };
@@ -315,9 +316,31 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("[WARN][Engine]") && l.Contains("Deferred completed event handler threw")
                 && l.Contains("id=a") && l.Contains("NullReferenceException: policy failed for a"));
 
-            // The completion was handed out once; the next frame does not send it again.
+            // With no ghost left to clean up, the next frame does not complete it again.
             Assert.Null(Record.Exception(() => engine.UpdatePlayback(trajs, flags, Frame(501))));
             Assert.Equal(new[] { "a", "b", "c" }, seen);
+        }
+
+        [UnityEntryFact]
+        public void AHandlerThatThrows_WhileTheGhostIsStillThere_CompletesOnceMoreAfterTheCleanup_AndThenNoMore()
+        {
+            var trajs = new List<IPlaybackTrajectory> { Flight("a"), Flight("b") };
+            var flags = new[] { Flags("a"), Flags("b") };
+            var engine = new GhostPlaybackEngine(new NoopPositioner()) { DestroyGhostResourcesOverrideForTesting = s => { } };
+            engine.ghostStates[0] = new GhostPlaybackState { recordingId = "a", vesselName = "Ship a" };
+            var seen = new List<string>();
+            engine.OnPlaybackCompleted += e =>
+            {
+                seen.Add(e.Flags.recordingId);
+                if (e.Flags.recordingId == "a")
+                    throw new NullReferenceException("policy failed for a");
+            };
+
+            for (int frame = 0; frame < 5; frame++)
+                Assert.Null(Record.Exception(() => engine.UpdatePlayback(trajs, flags, Frame(500 + frame))));
+
+            Assert.False(engine.ghostStates.ContainsKey(0));
+            Assert.Equal(new[] { "a", "b", "a" }, seen);
         }
 
         // ---- leftovers ---------------------------------------------------------------------
