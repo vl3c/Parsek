@@ -550,11 +550,11 @@ namespace Parsek.Tests.Race
             third.PrevHash = RaceHash.Proof256(Shared("standings/000002.pstd"));
             store.Write(Pc, Mine + "standings/000003.pstd", StandingCodec.Write(third, 1));
             Scene();
-            AssertSaid("shared folder: state=Held reason=shared-newer:000003.pstd");
-            Assert.Equal(2, Here("standings").Length);
+            // It is followed by a standing of this game instead (R3E-20).
+            Assert.Equal(new[] { "000001.pstd", "000002.pstd", "000004.pstd" }, Here("standings"));
             StartGame();
             Scene();
-            AssertSameHistory();
+            Assert.Equal(new[] { "000001.pstd", "000002.pstd", "000004.pstd" }, Here("standings"));
         }
 
         [Fact]

@@ -2078,7 +2078,9 @@ stock Resume Saved AND from Start New, Multiplayer).
 
 - **As built (2026-12-23, branch `mp/r1-26-continue-notes`).**
   - The page opens with the last played save that has no note picked, or none; stock's own list picks
-    none. A folder found missing later does not move the pick: the game can be played, its sharing waits.
+    none. The folders answer after the rows are up; once they have, the page picks again by the same rule,
+    unless the player has picked a row himself. With no game in order the pick stays: a game whose folder is
+    missing can be played, its sharing waits.
   - No file says which of two such saves is the copy until R3E-20 writes `saveFolder`, so each names
     the other.
   - The shared folder is asked for one row a frame, on the main thread. A folder on a network (`\\pc\..`

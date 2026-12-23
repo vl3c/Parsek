@@ -254,7 +254,7 @@ RACE = _allowed(
     DIFFICULTY=DIFFICULTY, PART_SETS=_allowed("SET"), MOD_LIST=MOD_LIST)
 PLAYER = _allowed("raceFormat raceId playerId displayName kind look siteSlot joinedRealTime")
 
-# StandingCodec.Write. MILESTONES and the two lists of DISCLOSURE are the milestone and
+# StandingCodec.Write and AddStands. MILESTONES and the two lists of DISCLOSURE are the milestone and
 # disclosure tasks' (R3E-11, R3E-15), named ahead of them from design 6.1.
 _MARK = _allowed("kind detail ut")
 _NAMED = _allowed("id name")
@@ -266,6 +266,9 @@ STANDING = _allowed(STANDING=_allowed(
         TOOL=_MARK, UNCOUNTED=_allowed("why name ut"))),
     TREES=_allowed(TREE=_allowed("id hash proof")),
     MILESTONES=_allowed(M=_allowed("id ut recordingId since")),
+    LEFTOVERS=_allowed(L=_allowed("recordingId fromUT untilUT vtype")),
+    FLAGS=_allowed(F=_allowed(
+        "recordingId site placedBy plaque flagUrl body lat lon alt rot ut pickupUT")),
     NAMES=_allowed(VESSEL=_NAMED, MISSION=_NAMED),
     DISCLOSURE=_allowed(SAVE_MARK=_MARK, MOD_LIST=MOD_LIST, DIFFICULTY=DIFFICULTY),
     SEEN=_allowed(RIVAL=_allowed("playerId seq hash"))))
@@ -1082,7 +1085,10 @@ class _Scan:
                     and not (is_half and (player or "").startswith(line.text)):
                 self.add(path, LEAK_RIVAL, "%s: it says it is another player's" % where, line.number)
             self.text(path, line.text, where, line.number,
-                      typed_name=bool(_TYPED_NAME_RE.search(line.where)))
+                      typed_name=bool(_TYPED_NAME_RE.search(line.where)),
+                      # The text on a flag is public, and names the kerbal who planted it.
+                      on_flag=line.parents[-2:] == ("FLAGS", "F")
+                      and line.key in ("site", "placedBy", "plaque"))
         self.loose(path, self.torn.get(path, ""))
 
     def is_newer_binary(self, path: str, known: int) -> bool:

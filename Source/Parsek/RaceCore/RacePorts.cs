@@ -24,7 +24,7 @@ namespace Parsek
 
         /// <summary>
         /// Writes a file whole in the place of the one that is there, if any: its reader finds the old
-        /// one or the new one. For this PC's own notes alone; a shared file is written once.
+        /// one or the new one. For this PC's own notes alone.
         /// </summary>
         bool Replace(string relativePath, byte[] bytes, out string reason);
 
@@ -105,6 +105,8 @@ namespace Parsek
         internal const string Offline = "offline";
         /// <summary>The file does not have the bytes it was asked for by.</summary>
         internal const string OtherBytes = "other-bytes";
+        /// <summary>Only the file's name is on this PC, so it was not opened.</summary>
+        internal const string KeptOnline = "kept-online";
         /// <summary>Followed by the reason of <see cref="RaceFreeze"/>.</summary>
         internal const string FrozenPrefix = "frozen:";
         /// <summary>Followed by the exception's type name.</summary>

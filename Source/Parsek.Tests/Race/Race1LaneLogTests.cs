@@ -160,6 +160,32 @@ namespace Parsek.Tests.Race
             return session;
         }
 
+        /// <summary>What a game does soon after it started: it shares, though nothing has been flown yet.</summary>
+        private void Share(Player player, int seq = 1)
+        {
+            RaceLink link = player.Plan.Link;
+            now = now.AddSeconds(4);
+            RaceLocal local = RaceSession.Open(link, player.Save.Folder).Local;
+            var standing = new Standing
+            {
+                RaceFormat = 1, Seq = seq, PlayerId = link.PlayerId, ExportedRealTime = now,
+                Look = new StandingLook { DisplayName = local.DisplayName, Look = player.Plan.Look, SiteSlot = link.SiteSlot },
+            };
+            if (seq > 1)
+            {
+                standing.PrevSeq = seq - 1;
+                standing.PrevHash = RaceHash.Proof256(shared.Files[StandingPath(link, seq - 1)]);
+            }
+            shared.Files[StandingPath(link, seq)] = StandingCodec.Write(standing, 1);
+            local.LastSyncRealTime = RaceTimestamp.Format(now);
+            player.Save.Folder.With(RaceManifestCodec.LocalFileName, RaceManifestCodec.WriteLocal(local));
+        }
+
+        private static string StandingPath(RaceLink link, int seq)
+        {
+            return RacePaths.SharedStandings(link.PlayerId) + "/" + RaceFileNames.Standing(seq);
+        }
+
         private void NoRecordings()
         {
             var payload = TestCommandListHandles.BuildCommittedPayload(new List<IReadOnlyList<CommittedRow>>());
@@ -185,8 +211,10 @@ namespace Parsek.Tests.Race
             RefusedJoin(new RaceJoinRequest { DisplayName = "Bob" });
 
             Player ana = Create();
-            RaceSession session = Status(ana);
+            Status(ana);
             NoRecordings();
+            Share(ana);
+            RaceSession session = RaceSession.Open(ana.Plan.Link, ana.Save.Folder);
             Label("race1-a");
             Refused(RaceFolderCheck.CheckForCreate(shared, SharedPath.Length));
             RefusedJoin(new RaceJoinRequest { DisplayName = "ana" });
@@ -205,12 +233,15 @@ namespace Parsek.Tests.Race
                 bob = bob ?? player;
                 Status(player);
                 NoRecordings();
+                Share(player);
                 Label("race1-" + letter);
             }
             RefusedJoin(new RaceJoinRequest { DisplayName = "Eve" });
             Label("race1-full");
-            Status(Joined(new RaceJoinRequest { StartOverPlayerId = bob.Plan.Link.PlayerId }, "fresh-career-b2"));
+            Player again = Joined(new RaceJoinRequest { StartOverPlayerId = bob.Plan.Link.PlayerId }, "fresh-career-b2");
+            Status(again);
             NoRecordings();
+            Share(again, 2);
             Label("race1-b2");
 
             Enter("fresh-career", null);
@@ -262,6 +293,9 @@ namespace Parsek.Tests.Race
         [InlineData("another player's home site", "wanted=(\\S+)/2 ", "wanted=$1/1 ")]
         [InlineData("a mark in the single-player save", "mark=false active=false reason=no-mark", "mark=true active=false reason=inert")]
         [InlineData("a recording", "count=0", "count=1")]
+        [InlineData("nobody shares after the setup", "late=true", "late=false")]
+        [InlineData("a taken name nobody shared under", "(reason=display-name-taken p_\\w+)", "$1 nothing-shared")]
+        [InlineData("Ana's game forgets that it shared", "name=Ana look=0 lastSync=2\\S+", "name=Ana look=0 lastSync=none")]
         [InlineData("a fifth player let in", ".*reason=race-full.*", "")]
         [InlineData("a second race", ".*reason=folder-has-race.*", "")]
         [InlineData("a taken name", ".*reason=display-name-taken.*", "")]
@@ -310,7 +344,9 @@ namespace Parsek.Tests.Race
 
             // A setup that fails, by each of its three names.
             RaceJoinPlan join, startOver;
-            shared.Files.Remove(shared.Files.Keys.Last(k => k.StartsWith("players/", StringComparison.Ordinal)));
+            string lastJoined = shared.Files.Keys.Last(k => k.EndsWith("/player.cfg", StringComparison.Ordinal)).Split('/')[1];
+            foreach (string path in shared.Files.Keys.Where(k => k.Contains(lastJoined)).ToArray())
+                shared.Files.Remove(path);
             Assert.Null(Join(new RaceJoinRequest { DisplayName = "Eve" }, "fresh-career-x", out join));
             string someone = shared.Files.Keys.First(k => k.StartsWith("players/", StringComparison.Ordinal)).Split('/')[1];
             Assert.Null(Join(new RaceJoinRequest { StartOverPlayerId = someone }, "fresh-career-y", out startOver));

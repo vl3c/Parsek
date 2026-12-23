@@ -125,6 +125,8 @@ namespace Parsek
         internal string LastStandingDigest;
         /// <summary>Null when the key is absent.</summary>
         internal bool? FirstImportDone;
+        /// <summary>The folder name of the save this file was last played in, which tells a copy of the save from it; null when absent.</summary>
+        internal string SaveFolder;
         /// <summary>
         /// The <c>SHOW</c> node as read; null when absent
         /// (<see cref="RaceManifestCodec.ReadHiddenRivals"/>).
@@ -179,6 +181,7 @@ namespace Parsek
         internal const string KeyLastSyncRealTime = "lastSyncRealTime";
         internal const string KeyLastStandingDigest = "lastStandingDigest";
         internal const string KeyFirstImportDone = "firstImportDone";
+        internal const string KeySaveFolder = "saveFolder";
         internal const string NodeShow = "SHOW";
         /// <summary>In <see cref="NodeShow"/>, one per rival the player has set: his id and <see cref="KeyShow"/>.</summary>
         internal const string NodeShowRival = "RIVAL";
@@ -194,7 +197,7 @@ namespace Parsek
         /// <summary>The values <see cref="WriteLocal"/> writes from a <see cref="RaceLocal"/>.</summary>
         private static readonly string[] LocalKeys =
         {
-            KeySharedFolderPath, KeyDisplayName, KeyLook, KeyLastSyncRealTime, KeyLastStandingDigest, KeyFirstImportDone,
+            KeySharedFolderPath, KeyDisplayName, KeyLook, KeyLastSyncRealTime, KeyLastStandingDigest, KeyFirstImportDone, KeySaveFolder,
         };
 
         internal const string KindHuman = "HUMAN";
@@ -317,6 +320,8 @@ namespace Parsek
                     return false;
                 l.FirstImportDone = done;
             }
+            if (HasValue(node, KeySaveFolder))
+                l.SaveFolder = node.GetValue(KeySaveFolder);
             l.Show = node.GetNode(NodeShow);
             l.Told = node.GetNode(NodeTold);
             l.Moved = node.GetNode(NodeMoved);
@@ -421,6 +426,7 @@ namespace Parsek
             AddIfSet(node, KeyLastStandingDigest, local.LastStandingDigest);
             if (local.FirstImportDone.HasValue)
                 node.AddValue(KeyFirstImportDone, Text(local.FirstImportDone.Value));
+            AddIfSet(node, KeySaveFolder, local.SaveFolder);
             if (local.Show != null)
                 local.Show.CopyTo(node.AddNode(NodeShow));
             if (local.Told != null)

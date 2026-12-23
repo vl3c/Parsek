@@ -170,57 +170,5 @@ namespace Parsek.Tests
             check(scene, "a commit while the folder is away");
             scene.Leave();
         }
-
-        /// <summary>
-        /// What the code does today, and not what it should: a player who loads a quicksave in a flight reads
-        /// in that flight that shared flights left the game, while the shared folder still has them
-        /// (todo MP-RACE6-FINDINGS). Turn it round with the fix.
-        /// </summary>
-        [Fact]
-        public void Today_WhatLeftTheRace_IsSaidInTheFlight_BeforeItLeft()
-        {
-            Joined(true);
-            source.Flights.AddRange(new[] { Own(1), Own(2) });
-            WriteShared();
-            Poll();
-            Assert.Equal(1, CopiedOut());
-            source.Flights.RemoveAt(1);
-            RaceSyncDriver driver = Begin(inFlight: true);
-            source.Flights.Add(Own(3));
-            Seconds(driver, 3);
-            Assert.Equal(new[] { "1 shared flight left the game" }, messages);
-            Assert.Equal(1, CopiedOut());
-            driver.Stop();
-        }
-
-        /// <summary>
-        /// What the code does today, and not what it should: the token does not know that a flight's files
-        /// were saved, so what was held for them is not shared before the scene ends, or outside a flight before the
-        /// next poll (todo MP-RACE6-FINDINGS). Turn it round with the fix.
-        /// </summary>
-        [Fact]
-        public void Today_AFlightWhoseFilesAreSavedLater_WaitsForTheNextScene()
-        {
-            var flight = new Recording { RecordingId = "v1", ExplicitStartUT = 10, ExplicitEndUT = 20, FilesDirty = true };
-            ulong unsaved = EffectiveState.ContentToken(new[] { flight }, new GameAction[0]);
-            flight.FilesDirty = false;
-            Assert.Equal(unsaved, EffectiveState.ContentToken(new[] { flight }, new GameAction[0]));
-
-            Joined(true);
-            WriteShared();
-            Poll();
-            RaceSyncDriver driver = Begin(inFlight: true);
-            source.Held["t1"] = "files-dirty";
-            source.Flights.Add(Own(1));
-            Seconds(driver, 2);
-            int before = Exported();
-            // The game saves, as at every quicksave.
-            source.Held.Clear();
-            Seconds(driver, 200);
-            Assert.Equal(before, Exported());
-            driver.Stop();
-            Poll();
-            Assert.Equal(before + 1, Exported());
-        }
     }
 }

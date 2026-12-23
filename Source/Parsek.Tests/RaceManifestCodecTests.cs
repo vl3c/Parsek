@@ -280,12 +280,14 @@ namespace Parsek.Tests
             Assert.Null(l.LastSyncRealTime);
             Assert.Null(l.LastStandingDigest);
             Assert.Null(l.FirstImportDone);
+            Assert.Null(l.SaveFolder);
             Assert.Null(l.Show);
 
             node.AddValue("sharedFolderPath", "D:\\Sync\\Mun or Bust");
             node.AddValue("lastSyncRealTime", "2026-12-22T19:00:00Z");
             node.AddValue("lastStandingDigest", "abc");
             node.AddValue("firstImportDone", "False");
+            node.AddValue("saveFolder", "Mun or Bust 2");
             node.AddNode("SHOW").AddValue("flags", "True");
             node.AddNode("SOMETHING_NEW");
             l = Local(node);
@@ -293,6 +295,8 @@ namespace Parsek.Tests
             Assert.Equal("2026-12-22T19:00:00Z", l.LastSyncRealTime);
             Assert.Equal("abc", l.LastStandingDigest);
             Assert.False(l.FirstImportDone);
+            Assert.Equal("Mun or Bust 2", l.SaveFolder);
+            Assert.Equal("Mun or Bust 2", RaceManifestCodec.WriteLocal(l).GetValue("saveFolder"));
             Assert.Equal("True", l.Show.GetValue("flags"));
         }
 

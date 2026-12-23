@@ -113,6 +113,7 @@ namespace Parsek
         private bool opening;
         private RaceSaveScan scan;
         private RaceSaveRow picked;
+        private bool pickedByPlayer;
 
         internal RaceSetupDialog(IRaceSetupHost host)
         {
@@ -552,6 +553,7 @@ namespace Parsek
                 if (!scan.Done)
                     return;
                 picked = RaceSaveListing.FirstToOffer(scan.Rows);
+                pickedByPlayer = false;
             }
             catch (Exception ex)
             {
@@ -561,11 +563,22 @@ namespace Parsek
             ShowOrStock(Popup);
         }
 
-        /// <summary>One folder in each of the window's updates; what is picked stays picked.</summary>
+        /// <summary>
+        /// One folder in each of the window's updates. After the last, a game that is in order takes the pick
+        /// from one whose folder is gone, unless the player picked that himself.
+        /// </summary>
         internal void AskFolder()
         {
-            if (AsksFolders && !opening)
-                scan.AskNextFolder();
+            if (!AsksFolders || opening)
+                return;
+            scan.AskNextFolder();
+            if (scan.AsksFolders || pickedByPlayer)
+                return;
+            RaceSaveRow first = RaceSaveListing.FirstToOffer(scan.Rows);
+            if (first == null || first == picked)
+                return;
+            picked = first;
+            ShowOrStock(Popup);
         }
 
         private DialogGUIToggleButton SaveRow(RaceSaveRow row)
@@ -589,6 +602,8 @@ namespace Parsek
         {
             if (!on || !row.Loads)
                 return;
+            // Stock's toggle group turns a row on by itself only when none is picked.
+            pickedByPlayer |= row != picked;
             picked = row;
             if (CanLoad && AskedToLoad())
                 Press(RaceSetupAct.Load);
@@ -599,7 +614,7 @@ namespace Parsek
         /// Kept out of its caller, which a test runs without Unity.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private bool AskedToLoad()
+        protected virtual bool AskedToLoad()
         {
             return Mouse.Left.GetDoubleClick(true) || (keys != null && keys.SumbmitOnSelectedToggle());
         }

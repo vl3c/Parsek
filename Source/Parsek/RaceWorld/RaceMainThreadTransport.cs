@@ -34,6 +34,8 @@ namespace Parsek
         {
             internal bool IsListing;
             internal bool IsDeletion;
+            internal bool IsProof;
+            internal bool WithStamps;
             internal int MaxEntries;
             internal RaceCopyRequest Copy;
             internal string SharedFile, LocalFile;
@@ -109,14 +111,19 @@ namespace Parsek
             onlineMs = 0;
         }
 
-        public void RequestListing(string sharedDirectory, int maxEntries)
+        public void RequestListing(string sharedDirectory, int maxEntries, bool withStamps = false)
         {
-            Add(new Job { IsListing = true, MaxEntries = maxEntries, Copy = new RaceCopyRequest { SharedPath = sharedDirectory } });
+            Add(new Job { IsListing = true, WithStamps = withStamps, MaxEntries = maxEntries, Copy = new RaceCopyRequest { SharedPath = sharedDirectory } });
         }
 
         public void RequestCopy(RaceCopyRequest request)
         {
             Add(new Job { Copy = request });
+        }
+
+        public void RequestProof(RaceCopyRequest request)
+        {
+            Add(new Job { IsProof = true, Copy = request });
         }
 
         public void RequestDeletion(string sharedPath)
@@ -130,7 +137,7 @@ namespace Parsek
                 return;
             string reason;
             if (!RaceFolder.TryResolve(sharedRoot, job.Path, out job.SharedFile, out reason)
-                || !job.IsListing && !job.IsDeletion && !local.TryResolve(job.Copy.LocalPath, out job.LocalFile, out reason))
+                || !job.IsListing && !job.IsDeletion && !job.IsProof && !local.TryResolve(job.Copy.LocalPath, out job.LocalFile, out reason))
                 Answer(job, reason);
             else
                 jobs.Add(job);
@@ -153,7 +160,7 @@ namespace Parsek
 
         private static string KeyOf(Job job)
         {
-            return (job.IsListing ? "list " : job.IsDeletion ? "delete " : IsToShared(job) ? "out " : "in ") + job.Path;
+            return (job.IsListing ? "list " : job.IsDeletion ? "delete " : job.IsProof ? "proof " : IsToShared(job) ? "out " : "in ") + job.Path;
         }
 
         public List<RaceArrival> Drain()
@@ -251,12 +258,13 @@ namespace Parsek
 
         private void List(Job job)
         {
-            string[] names;
+            string[] names, stamps = null;
             string reason;
-            if (RaceFolder.TryListNames(sharedRoot, job.Path, job.MaxEntries, out names, out reason))
-                Finish(job, null, names);
+            if (job.WithStamps ? RaceFolder.TryListStamped(sharedRoot, job.Path, job.MaxEntries, out names, out stamps, out reason)
+                : RaceFolder.TryListNames(sharedRoot, job.Path, job.MaxEntries, out names, out reason))
+                Finish(job, null, names, null, stamps);
             else if (reason == RaceReadReasons.NotFound)
-                Finish(job, null, new string[0]);
+                Finish(job, null, new string[0], null, new string[0]);
             else if (reason.StartsWith(RaceReadReasons.IoPrefix, StringComparison.Ordinal))
                 TryAgain(job, reason);
             else
@@ -281,14 +289,28 @@ namespace Parsek
             }
             int attributes;
             bool isThere = files.TryGetAttributes(job.SharedFile, out attributes);
-            if (isThere && !MayOpen(job, (attributes & RaceFileCalls.OnlineOnly) != 0))
+            if (job.IsProof)
+            {
+                if (isThere && (attributes & RaceFileCalls.OnlineOnly) == 0)
+                    BeginRead(job, job.SharedFile);
+                else
+                    Finish(job, isThere ? RaceReadReasons.KeptOnline : RaceReadReasons.NotFound);
+                return;
+            }
+            if (isThere && toShared && job.Copy.IfThere == RaceIfThere.Leave)
+            {
+                Finish(job, RaceReadReasons.AlreadyExists);
+                return;
+            }
+            bool replaces = isThere && toShared && job.Copy.IfThere == RaceIfThere.Replace;
+            if (isThere && !replaces && !MayOpen(job, (attributes & RaceFileCalls.OnlineOnly) != 0))
                 return;
             if (toShared ? !File.Exists(job.LocalFile) : !isThere)
             {
                 Finish(job, RaceReadReasons.NotFound);
                 return;
             }
-            job.Compares = toShared && isThere;
+            job.Compares = toShared && isThere && !replaces;
             job.LocalProof = null;
             if (!BeginRead(job, toShared ? job.LocalFile : job.SharedFile) || job.Compares)
                 return;
@@ -392,6 +414,8 @@ namespace Parsek
             else if (job.Copy.Proof != null && proof != job.Copy.Proof
                 || job.NameSha != null && RaceHash.EndName(job.NameSha) != job.Copy.Name64)
                 Finish(job, RaceReadReasons.OtherBytes, null, proof);
+            else if (job.IsProof)
+                Finish(job, null, null, proof);
             else if (job.Compares)
             {
                 job.LocalProof = proof;
@@ -411,7 +435,8 @@ namespace Parsek
             // A power cut or a drive pulled out after the rename must not leave the name with nothing behind it.
             files.FlushToDisk((FileStream)job.Output);
             CloseStreams(job);
-            if (!toShared && !RaceWriteTrail.TryDeleteFile(job.LocalFile))
+            string taken = !toShared ? job.LocalFile : job.Copy.IfThere == RaceIfThere.Replace ? job.SharedFile : null;
+            if (taken != null && !RaceWriteTrail.TryDeleteFile(taken))
                 throw new IOException();
             // It fails when the name was taken meanwhile, and the next try then compares.
             File.Move(job.PartFile, toShared ? job.SharedFile : job.LocalFile);
@@ -429,17 +454,18 @@ namespace Parsek
                 job.NotBefore = nowMs() + RetryAfterMs[job.Tries++];
         }
 
-        private void Finish(Job job, string reason, string[] names = null, string proof = null)
+        private void Finish(Job job, string reason, string[] names = null, string proof = null, string[] stamps = null)
         {
             Close(job);
             jobs.Remove(job);
-            Answer(job, reason, names, proof);
+            Answer(job, reason, names, proof, stamps);
         }
 
-        private void Answer(Job job, string reason, string[] names = null, string proof = null)
+        private void Answer(Job job, string reason, string[] names = null, string proof = null, string[] stamps = null)
         {
             open.Remove(KeyOf(job));
-            arrivals.Add(new RaceArrival { SharedPath = job.Path, IsListing = job.IsListing, IsDeletion = job.IsDeletion, Reason = reason, Names = names, Proof = proof });
+            arrivals.Add(new RaceArrival { SharedPath = job.Path, IsListing = job.IsListing, IsDeletion = job.IsDeletion, IsProof = job.IsProof,
+                Reason = reason, Names = names, Stamps = job.WithStamps ? stamps : null, Proof = proof });
         }
 
         private void FailAll(string reason)

@@ -93,7 +93,7 @@ namespace Parsek.Tests
         public void ThePartsThatARivalUsesAndThisGameLacks_AreKnownInTheNextScene()
         {
             var memory = new SyncMemory();
-            Action<RaceRuntime> start = r => r.Session.StartSync(new FakePublicState(memory.Files), null, memory, null, default(StandingGame), false, false);
+            Action<RaceRuntime> start = r => r.Session.StartSync(new FakePublicState(memory.Files), null, memory, null, default(StandingGame), false, false, null);
             RaceRuntime race = Open();
             Assert.Empty(race.MissingPartsOf(ana.Id));
             start(race);

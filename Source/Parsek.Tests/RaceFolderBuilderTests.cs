@@ -440,6 +440,7 @@ namespace Parsek.Tests
             RaceReadReasons.AlreadyExists, RaceReadReasons.CannotDelete, RaceReadReasons.FrozenPrefix, // writing
             RaceReadReasons.IoPrefix, // the disk
             RaceReadReasons.Offline, RaceReadReasons.OtherBytes, // the copy: the folder is away, or the file is not the one asked for
+            RaceReadReasons.KeptOnline, // the PC: the sync program has not brought the file
             RaceLinkCodec.ReasonNoNode, // a file that reads has one
             RivalFlightLoader.ReasonUnsafeId, // the standing's reader refuses it before a flight is asked for
         };
