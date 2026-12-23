@@ -33524,6 +33524,15 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
         return [e for e in self._errors(spec, race_fixtures)
                 if "race" in e.lower() or hlib.RACE_SHARED_TOKEN in e]
 
+    def test_the_readme_lists_the_committed_folders(self):
+        root = os.path.join(HARNESS_ROOT, "fixtures", "race")
+        there = sorted(n for n in os.listdir(root) if os.path.isdir(os.path.join(root, n)))
+        with open(os.path.join(root, "README.md"), encoding="utf-8") as f:
+            listed = re.findall(r"^\| `([^`]+)` \|", f.read(), re.M)
+        self.assertEqual(there, listed)
+        for name in there:
+            self.assertTrue(hlib.is_race_fixture_path(hlib.RACE_FIXTURE_PREFIX + name), name)
+
     def test_the_two_accepted_forms_validate(self):
         base = self._errors(self._spec())
         self.assertEqual(base, self._errors(self._spec({"sharedFolder": "empty"})))

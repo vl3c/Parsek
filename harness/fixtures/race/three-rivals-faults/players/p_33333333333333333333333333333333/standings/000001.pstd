@@ -1,0 +1,61 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_33333333333333333333333333333333
+	exportedRealTime = 2026-12-22T18:45:00Z
+	frontierUT = 460
+	LOOK
+	{
+		displayName = Cora
+		look = 2
+		siteSlot = 2
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = cora-hop
+			tree = tree-cora-hop
+			startUT = 60
+			endUT = 460
+			prec = 5f90d988f3895599
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = tree-cora-hop
+			hash = cca4bb7d5d616bf9
+			proof = 03d9fa0a2642efd92f6862d50cb1ae85b450e967bbf2c57517f537f6064186c4
+		}
+	}
+	MILESTONES
+	{
+		M
+		{
+			id = ReachedSpace
+			ut = 220
+			recordingId = cora-hop
+			since = 1
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = cora-hop
+			name = Cora Hopper
+		}
+		MISSION
+		{
+			id = tree-cora-hop
+			name = Cora Hopper
+		}
+	}
+}
+// parsek-proof 811 ebf7213bf0e6b04008074f062eb7ae0474076ace0f1bd4e31cf2d3c435478f16
