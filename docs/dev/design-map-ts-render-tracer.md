@@ -1003,7 +1003,9 @@ sites in `GhostOrbitLinePatch`. Source-gated by `LineBlinkWindowExitExemptionTes
     map are settled before the frame's ghosts are read, so a vessel replaced within one frame keeps its
     change. A map vessel's offset is registered each half second, so while its clock waits the recorded
     instant read from it runs on and falls back (25 s at 50x): on one map vessel the loop's own token
-    alone names the flight then, as long as the live clock has not run back.
+    names the flight across a fall of up to 60 s (twice the reseed interval), as long as the live clock
+    has not run back. A longer fall is a loop restart, under the same token too: the token changes with
+    the live clock, a few frames before the offset does.
   - A RE-AIMED loop's legs do not meet at the recorded instants, so its drawn body, not its clock, says
     which leg it is on. The changes up to the first leg ahead around that body are counted when it is
     drawn, read on that frame (`readAt=frame`) against the ghost's fresh seed; a step over 600 s is

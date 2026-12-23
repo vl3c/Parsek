@@ -986,6 +986,7 @@ namespace Parsek
             }
             if (double.IsNaN(oldFunds)) return;
             double delta = newFunds - oldFunds;
+            if (IsModMoneyChange(reason, StockPool.Funds, delta)) return;
             RecoveryPayoutScope.FundsEventSource source = RecoveryPayoutScope.Current;
             if (IsFundsDeltaBelowThreshold(delta, reason, source))
             {
@@ -1160,6 +1161,7 @@ namespace Parsek
             if (double.IsNaN(oldScience)) return;
             double delta = newScience - oldScience;
             double ut = Planetarium.GetUniversalTime();
+            if (IsModMoneyChange(reason, StockPool.Science, delta)) return;
             string reasonKey = reason.ToString();
 
             // STRATEGY-ECHO-CAPTURE-WIPE: the threshold check runs FIRST, so a
@@ -1380,6 +1382,24 @@ namespace Parsek
             return LiveOnlyIncome.CaptureCheatChange(pool, delta, ut);
         }
 
+        /// <summary>
+        /// True when a funds or science change belongs to a supported mod's open
+        /// <see cref="ModMoneyScope"/>: the currency query door has already filed its live-only
+        /// row (<see cref="LiveOnlyIncome.CaptureModQuery"/>), and the changed handler emits no
+        /// event for it, so no channel that pairs on stock's own reason (<c>Progression</c> is a
+        /// milestone's) meets a mod's money.
+        /// </summary>
+        private static bool IsModMoneyChange(TransactionReasons reason, StockPool pool, double delta)
+        {
+            string modReason = ModMoneyScope.CurrentReason;
+            if (modReason == null || IsReplayingActions || IsCheatCurrencyReason(reason))
+                return false;
+            ParsekLog.Verbose("GameStateRecorder",
+                $"{pool} change {delta.ToString("+0.###;-0.###", CultureInfo.InvariantCulture)} ({reason}) is " +
+                $"'{modReason}' money, filed from its currency query - no changed event");
+            return true;
+        }
+
         /// <summary>Pure: the currency word of a cheat log line.</summary>
         internal static string DescribeCheatCurrency(StockPool pool)
         {
@@ -1449,7 +1469,10 @@ namespace Parsek
             // Income no ledger channel converts (design 3.15 step 9): filed at its own UT,
             // live-only. Independent of the strategy legs below, which carry any diversion.
             double ut = Planetarium.GetUniversalTime();
-            LiveOnlyIncome.Capture(qry.reason, snapshot, ut);
+            if (ModMoneyScope.CurrentReason != null && !LiveOnlyIncome.IsCheatReason(qry.reason))
+                LiveOnlyIncome.CaptureModQuery(snapshot, ut, ModMoneyScope.CurrentReason);
+            else
+                LiveOnlyIncome.Capture(qry.reason, snapshot, ut);
 
             var legs = StrategyConversionCapture.EvaluateLegs(snapshot);
             if (legs.Count == 0)

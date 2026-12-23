@@ -229,6 +229,8 @@ namespace Parsek
         // Lamps whose Waterfall light effects read the air (GhostPlaybackLogic.UpdateWaterfallLightFxAir's
         // work list); 0 on every ghost without one, so the per-frame drive returns at once.
         internal int waterfallAirLightFxCount;
+        // The Waterfall engine and thruster plumes; null on a ghost with none (every stock install).
+        internal GhostWaterfallPlumes waterfallPlumes;
         public Dictionary<uint, List<ColorChangerGhostInfo>> colorChangerInfos;
         public Dictionary<uint, FairingGhostInfo> fairingInfos;
         // M1 build-time module baselines read from the ghost snapshot, keyed by
@@ -433,6 +435,7 @@ namespace Parsek
             lightInfos = null;
             lightPlaybackStates = null;
             waterfallAirLightFxCount = 0;
+            waterfallPlumes = null;
             colorChangerInfos = null;
             fairingInfos = null;
             snapshotBaselines = null;

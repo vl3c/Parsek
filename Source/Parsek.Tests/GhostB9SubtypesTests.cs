@@ -523,5 +523,40 @@ namespace Parsek.Tests
                 GhostB9Subtypes.Describe(GhostB9Subtypes.Resolve(part, SnapshotPart((null, "b")))));
             Assert.Equal("<none>", GhostB9Subtypes.Describe(null));
         }
+
+        // B9PartSwitch's plumeSwitch on the stock Vector: a subtype loads its own TEMPLATE nodes into
+        // the part's ModuleWaterfallFX, which the plume build reads (GHOST-WATERFALL-PLUMES).
+        [Fact]
+        public void ASubtypesModuleRule_GivesItsDataToTheModuleItNames()
+        {
+            var part = new ConfigNode("PART");
+            ConfigNode m = B9Module(part, "plumeSwitch");
+            Subtype(m, "kerolox");
+            ConfigNode rule = Subtype(m, "hydrolox").AddNode("MODULE");
+            ConfigNode id = rule.AddNode("IDENTIFIER");
+            id.AddValue("name", "ModuleWaterfallFX");
+            id.AddValue("moduleID", "VectorFX");
+            rule.AddNode("DATA").AddNode("TEMPLATE").AddValue("templateName", "hydrolox-1");
+            var plume = new ConfigNode("MODULE");
+            plume.AddValue("name", "ModuleWaterfallFX");
+            plume.AddValue("moduleID", "VectorFX");
+
+            List<B9ModuleSelection> shown = GhostB9Subtypes.Resolve(part, SnapshotPart(("plumeSwitch", "hydrolox")));
+            Assert.True(shown[0].Modelled);
+            ConfigNode data = GhostB9Subtypes.FindModuleData(shown, plume, out bool active);
+            Assert.True(active);
+            Assert.Equal("hydrolox-1", data.GetNode("TEMPLATE").GetValue("templateName"));
+
+            plume.SetValue("moduleID", "OtherFX");
+            Assert.Null(GhostB9Subtypes.FindModuleData(shown, plume, out active));
+            plume.SetValue("moduleID", "VectorFX");
+            rule.AddValue("moduleActive", "false");
+            GhostB9Subtypes.FindModuleData(shown, plume, out active);
+            Assert.False(active);
+
+            shown = GhostB9Subtypes.Resolve(part, SnapshotPart(("plumeSwitch", "kerolox")));
+            Assert.Null(GhostB9Subtypes.FindModuleData(shown, plume, out active));
+            Assert.True(active);
+        }
     }
 }

@@ -44,6 +44,11 @@ namespace Parsek.MapRender
         /// map vessel its new recording, a frame or two late).</summary>
         internal const int LateBodyChangeFrames = 30;
 
+        /// <summary>How far (seconds) a ghost's recorded clock may fall back within one launch: twice the
+        /// game time between two registrations of its offset
+        /// (<see cref="ParsekPlaybackPolicy.MapOrbitReseedMaxGameSecondsPerTick"/>).</summary>
+        internal const double MaxFallInHoldSeconds = 2.0 * ParsekPlaybackPolicy.MapOrbitReseedMaxGameSecondsPerTick;
+
         private const int MaxGoneFlights = 512;
         private const int MaxNextRecordings = 64;
 
@@ -335,13 +340,15 @@ namespace Parsek.MapRender
         // One launch: the recorded clock has not run back, and it is offset from the live one as
         // before, or the loop names the launch the same (a hold moves the offset, a restart count is
         // per map vessel). A map vessel's offset is registered each half second only, so in a hold its
-        // recorded clock runs on with the live one and then falls back: there the loop's name decides,
-        // as long as the live clock has not run back.
+        // recorded clock runs on with the live one and then falls back by that much: there the loop's name
+        // decides, as long as the live clock has not run back. A longer fall is a restart, under the same
+        // name too: the name changes with the live clock, frames before the offset does.
         private static bool SameLaunch(in Sample a, in Sample b)
         {
             bool sameName = string.Equals(a.Cycle, b.Cycle, StringComparison.Ordinal);
             bool loopName = sameName && !string.IsNullOrEmpty(a.Cycle) && !SeamCycleTokens.IsRestartCount(a.Cycle);
-            if (loopName && a.Pid == b.Pid && b.HeadUT + b.Shift >= a.HeadUT + a.Shift - 1.0)
+            if (loopName && a.Pid == b.Pid && b.HeadUT >= a.HeadUT - MaxFallInHoldSeconds
+                && b.HeadUT + b.Shift >= a.HeadUT + a.Shift - 1.0)
                 return true;
             return b.HeadUT >= a.HeadUT - 1.0
                 && (Math.Abs(a.Shift - b.Shift) <= 1.0 || (sameName && (a.Pid == b.Pid || !SeamCycleTokens.IsRestartCount(a.Cycle))));
