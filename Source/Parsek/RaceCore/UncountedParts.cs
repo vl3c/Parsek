@@ -9,7 +9,7 @@ namespace Parsek
         /// <summary>As the game or a snapshot writes it (<see cref="UncountedParts.NameOf"/>).</summary>
         internal string Name;
         /// <summary>Null when the part has none.</summary>
-        internal string Variant;
+        internal string VariantName;
         /// <summary>What a player calls it.</summary>
         internal string Title;
         /// <summary>It carries stock's <c>LaunchClamp</c>: it stays on the ground.</summary>
@@ -56,10 +56,9 @@ namespace Parsek
                 part.Name = NameOf(flown.Name);
                 if (part.IsClamp || part.Name == null || listed.Contains(part.Name))
                     continue;
-                RaceContentPart known;
                 List<FlownPart> list =
-                    !table.Parts.TryGetValue(part.Name, out known) || !known.IsCounted(partSets) ? uncounted
-                    : changedNames.Contains(part.Name) || changedNames.Contains(RaceContentDiff.VariantKey(part.Name, part.Variant)) ? changed
+                    table.CountedPart(part.Name, partSets) == null ? uncounted
+                    : changedNames.Contains(part.Name) || changedNames.Contains(RaceContentDiff.VariantKey(part.Name, part.VariantName)) ? changed
                     : null;
                 if (list == null)
                     continue;

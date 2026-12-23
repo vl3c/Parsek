@@ -13,7 +13,7 @@ namespace Parsek.Tests
 
         private static FlownPart Part(string name, string variant = null, bool clamp = false)
         {
-            return new FlownPart { Name = name, Variant = variant, Title = "The " + name, IsClamp = clamp };
+            return new FlownPart { Name = name, VariantName = variant, Title = "The " + name, IsClamp = clamp };
         }
 
         private static string Classify(string[] sets, string[] changedNames, params FlownPart[] parts)

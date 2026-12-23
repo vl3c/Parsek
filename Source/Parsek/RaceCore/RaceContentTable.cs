@@ -37,9 +37,6 @@ namespace Parsek
         internal string Set;
         internal readonly List<RacePartVersion> Versions = new List<RacePartVersion>();
 
-        /// <summary>The base game's always count.</summary>
-        internal bool IsCounted(ICollection<string> partSets) => Set == RaceContentTable.BaseSet || partSets.Contains(Set);
-
         /// <summary>
         /// The version this install's part is. Every version counts, whatever sets the race counts and
         /// whatever else is installed (owner, 2026-12-22), and a version is taken whole: values of one
@@ -156,6 +153,13 @@ namespace Parsek
         internal readonly Dictionary<string, string> Bodies = new Dictionary<string, string>(StringComparer.Ordinal);
         /// <summary>Each stock resource's <see cref="ResourceValues"/> by name.</summary>
         internal readonly Dictionary<string, string> Resources = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>The part of this name when it counts in a race with these part sets, else null. The base game's always count.</summary>
+        internal RaceContentPart CountedPart(string name, ICollection<string> partSets)
+        {
+            RaceContentPart part;
+            return Parts.TryGetValue(name, out part) && (part.Set == BaseSet || partSets.Contains(part.Set)) ? part : null;
+        }
 
         /// <summary>
         /// What a resource is, as a line of the dump and the table holds it behind the name: the loaded

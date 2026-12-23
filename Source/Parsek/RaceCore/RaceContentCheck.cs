@@ -46,7 +46,7 @@ namespace Parsek
         NodeRules,
         Upgrade,
         Experiment,
-        Body,
+        BodyScience,
         Resource,
         PartNode,
         PartEntryCost,
@@ -59,7 +59,7 @@ namespace Parsek
     /// <summary>One thing that is not as the race content table has it.</summary>
     internal sealed class RaceContentDifference
     {
-        internal readonly RaceContentDifferenceKind Kind;
+        internal readonly RaceContentDifferenceKind What;
         internal readonly string Id;
         internal readonly string Title;
         /// <summary>What it is in this install and in the table, where a line of text can say it.</summary>
@@ -67,7 +67,7 @@ namespace Parsek
 
         internal RaceContentDifference(RaceContentDifferenceKind kind, string id, string title, string here = null, string there = null)
         {
-            Kind = kind;
+            What = kind;
             Id = id;
             Title = title;
             Here = here;
@@ -75,7 +75,7 @@ namespace Parsek
         }
 
         /// <summary>For the log.</summary>
-        public override string ToString() => Kind + ":" + Id;
+        public override string ToString() => What + ":" + Id;
     }
 
     /// <summary>How an install differs from a race's content table.</summary>
@@ -147,7 +147,7 @@ namespace Parsek
                     id => seen.TitleOf(TitleUpgrade, id), values => entryCosts ? values : values.Split('|')[0]);
                 CompareRest(diff, RaceContentDifferenceKind.Experiment, table.Experiments, seen.Experiments,
                     id => seen.TitleOf(TitleExperiment, id), values => values);
-                CompareRest(diff, RaceContentDifferenceKind.Body, table.Bodies, seen.Bodies, id => id, values => values);
+                CompareRest(diff, RaceContentDifferenceKind.BodyScience, table.Bodies, seen.Bodies, id => id, values => values);
                 diff.TreeDiffers = diff.Any;
             }
 
@@ -156,8 +156,8 @@ namespace Parsek
             var used = new HashSet<string>(StringComparer.Ordinal);
             foreach (RaceSeenPart part in seen.Parts)
             {
-                RaceContentPart known;
-                if (table.Parts.TryGetValue(part.Name, out known) && known.IsCounted(partSets))
+                RaceContentPart known = table.CountedPart(part.Name, partSets);
+                if (known != null)
                     ComparePart(part, known.Match(part.Values, tree ? part.Node : null, entryCosts ? part.EntryCost : (int?)null, changedResources),
                         known, seen, diff, parts, used);
             }

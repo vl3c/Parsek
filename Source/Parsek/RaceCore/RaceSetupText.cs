@@ -115,7 +115,7 @@ namespace Parsek
         {
             string name = RaceText.CleanName(d.Title);
             const string inStock = " in stock KSP.";
-            switch (d.Kind)
+            switch (d.What)
             {
                 case RaceContentDifferenceKind.NodeMissing:
                     return "The tech tree has no " + name + ".";
@@ -127,7 +127,7 @@ namespace Parsek
                     return "The upgrade " + name + " is not the one" + inStock;
                 case RaceContentDifferenceKind.Experiment:
                     return name + " gives other science than" + inStock;
-                case RaceContentDifferenceKind.Body:
+                case RaceContentDifferenceKind.BodyScience:
                     return "Science from " + name + " is worth something else than" + inStock;
                 case RaceContentDifferenceKind.PartNode:
                     return string.IsNullOrEmpty(d.Here) ? name + " is not in the tech tree here."

@@ -106,7 +106,8 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         private static FlownVessel Read(Vessel vessel)
         {
-            var read = new FlownVessel { IsActive = vessel != null && vessel == FarWatchPlayerVessel.Resolve() };
+            // While a far watch's camera is the active vessel, the ship is parked: nothing changes on it.
+            var read = new FlownVessel { IsActive = vessel != null && !CameraDroneIdentity.Exists && vessel == FlightGlobals.ActiveVessel };
             if (!read.IsActive)
                 return read;
             read.Name = vessel.vesselName;
@@ -131,14 +132,14 @@ namespace Parsek
         {
             return new FlownPart
             {
-                Name = info?.name, Variant = variant, IsClamp = isClamp,
+                Name = info?.name, VariantName = variant, IsClamp = isClamp,
                 Title = string.IsNullOrEmpty(info?.title) ? info?.name : info.title,
             };
         }
 
         private void HandleFlightReady()
         {
-            FlightReady(Read(FarWatchPlayerVessel.Resolve()));
+            FlightReady(Read(FlightGlobals.ActiveVessel));
         }
 
         // Not onLaunch: a rover drives off, and a plane may take off, without a stage.

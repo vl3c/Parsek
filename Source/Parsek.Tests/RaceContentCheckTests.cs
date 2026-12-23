@@ -90,7 +90,7 @@ namespace Parsek.Tests
                 new RaceTechNode { Id = "general", Cost = "1", Parents = new[] { "start" } })) };
             yield return new object[] { "Upgrade:moreThrust", (Action<RaceContentSeen>)(s => s.Upgrades["moreThrust"] = "general|500") };
             yield return new object[] { "Experiment:look", (Action<RaceContentSeen>)(s => s.Experiments["look"] = "30|6|1") };
-            yield return new object[] { "Body:Mun", (Action<RaceContentSeen>)(s => s.Bodies["Mun"] = "40|1|1|1|3|2|2") };
+            yield return new object[] { "BodyScience:Mun", (Action<RaceContentSeen>)(s => s.Bodies["Mun"] = "40|1|1|1|3|2|2") };
         }
 
         [Theory]
@@ -198,7 +198,7 @@ namespace Parsek.Tests
         [InlineData("NodeMissing", "Rockets", null, null, "The tech tree has no Rockets.")]
         [InlineData("Upgrade", "More Thrust", null, null, "The upgrade More Thrust is not the one in stock KSP.")]
         [InlineData("Experiment", "Look", null, null, "Look gives other science than in stock KSP.")]
-        [InlineData("Body", "Mun", null, null, "Science from Mun is worth something else than in stock KSP.")]
+        [InlineData("BodyScience", "Mun", null, null, "Science from Mun is worth something else than in stock KSP.")]
         [InlineData("Resource", "Fuel", null, null, "Fuel has other values than in stock KSP.")]
         [InlineData("PartNode", "Stayputnik", "Survivability", "Basic Science", "Stayputnik unlocks in Survivability here, in Basic Science in stock KSP.")]
         [InlineData("PartNode", "Stayputnik", "", "Basic Science", "Stayputnik is not in the tech tree here.")]
