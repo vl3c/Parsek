@@ -275,15 +275,35 @@ Design, two ways to launch on whole days without drift:
 
 ---
 
-## LANE-REVIEW-CONFIRM-FLIGHTS: confirm the merges and tightened gates of the 2026-12-22 lane review by flight [FILED 2026-12-22, FLOWN 2026-12-22 but for the lanes named below; PR 3417]
+## ~~LANE-REVIEW-CONFIRM-FLIGHTS~~: confirm the merges and tightened gates of the 2026-12-22 lane review by flight [FILED 2026-12-22, CLOSED 2026-12-23: every changed lane has flown green; PRs 3417, 3464, 3512]
 
 - Flown 2026-12-22: 184 stock-minimal lanes, all green on their last flight (AST-3 after its save was corrected). Of the changed stock-tree lanes RFN-1, RSQ-5, CS-1, CS-2, CS-3, CS-6, RW-25, SCI-1, CPR-1, RW-7 and WR-1 are green, and MC-5 on modded-compat. CS-5 landed but red on its row count alone (18 against 17); the window is corrected.
 - Done: 12 lanes merged into hosts, 135 count windows re-pinned, 230 report-only save blocks armed on 169 lanes, seven expectations corrected. Full tables and the list of what was not checked: `docs/dev/research/lane-review-2026-12-22.md`.
 - Wrong expectations found: EVA-15, KSS-2, SPW-7, SPW-9 and SPW-10 expected the pad debris of the host save after a Rewind to Launch. Stock deletes it at the Space Center load, so the reload focuses the orbiting Kerbal X Probe, not a landed debris. SPW-7 therefore does not cover a LANDED recorder during an orbital end spawn, and no other lane does.
 - B48's count floor was 7 while its fixture now gives 6: the next flight would have failed on a sound build.
-- Left to do: fly CS-6c, CS-7, RW-11, RW-16 and CS-5 on their corrected specs (stock-tree); settle the lanes whose spec changed after their last green run (section 2.5: MRW-6 and 20 GUI lanes pinning `windows=13`); arm the 15 blocks with a single green reading after a second one.
+- Flown 2026-12-23: CS-5 (1,116 s), CS-6c (1,405 s, was 2,342 s), CS-7 (second try, 4,084 s for both), RW-11 and RW-16 green on their corrected specs. What is left moved to LANE-REVIEW-LEFTOVERS.
 - Next saving, not applied: 94 pure batch lanes on 15 shared hosts cost about 63 s of boot and quit each (section 1.3).
-- For the owner (section 3): of the three operator lanes over 1,800 s CS-7 is now longhaul, B47 now takes 1,694 s (`2026-12-22_1649`), CS-6c waits for a flight to show its time after the December wait cuts, B16 stays on request (it claims nothing a daily or nightly lane does not), and 19 cheap green operator lanes moved to nightly on 2026-12-22 (28 registry values no daily or nightly lane claimed); DBR-1 and LFH-1 (two more values) wait for a second green flight.
+- For the owner (section 3): of the three operator lanes over 1,800 s CS-7 is now longhaul, B47 now takes 1,694 s (`2026-12-22_1649`), CS-6c is down to 1,405 s, B16 stays on request (it claims nothing a daily or nightly lane does not), and 19 cheap green operator lanes moved to nightly on 2026-12-22 (28 registry values no daily or nightly lane claimed); DBR-1 and LFH-1 (two more values) wait for a second green flight.
+
+---
+
+## LANE-REVIEW-LEFTOVERS: small items the 2026-12-22 lane review left [FILED 2026-12-23; test lanes, low]
+
+- `windows=13` has not been seen in flight by GUI-2, 3, 5, 7, 8, 9, 10, 12, 15, 17, 18, 19 and 21 (last green at 12, 24 November to 12 December); GUI-1, 6, 13, 14, 20, 22 and 24 are green on it since 22 December. MRW-6 last flew 2026-12-15, green. Read them off the next run that has them; no flight of their own is needed.
+- 15 report-only save blocks have a single green reading: arm them after a second one (`docs/dev/research/lane-review-2026-12-22.md`).
+- The results archive has small gaps, so "latest run" read from `index.jsonl` can miss a flight: about 35 `.<runId>.archive-tmp` folders since 5 December are copies whose last step, the rename, Windows refused ("Access is denied"). `run.py` now tries that six times (`_replace_dir_patiently`); `archive_results.py --from <results>` copies an older run in. Provisional shared-boot runs are left out of the index on purpose.
+- The next saving: 94 pure batch lanes on 15 shared hosts, about 63 s of boot and quit each (section 1.3). `run.py --shared-boot` is built and off by default; a wider flight comes before any tier uses it.
+
+---
+
+## ~~SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN~~: the map's sphere-of-influence check measured a replayed ghost on an orbit it leaves by a burn, and passed over ghosts on an orbit stored in two pieces [FILED and FIXED 2026-12-23 from the lane review; map render tracer (developer check, no player effect), low; flown green 2026-12-23, PR 3512]
+
+- Seen in the first flights of V16M, V29M, V30M (`2026-12-23_0216`, `_0239`, `_0211`) and V8F (`_0212`) since #3427, each red on one seam-endpoint line. Every copy of a looped mission now has its own clock, so most are far from the seam: V30M's copy 2, in its Jool parking orbit two burns before Pol, read `ratio=508`. On the map all copies were on the right orbit.
+- Cause 1: `MapRenderProbe.ComputeSeamEndpointGeometry` walked over every later orbit around the same body to find the next body, burns included, and read the orbit of now at that far instant. V8F had pinned such readings since August (its `Kerbin to Mun` raise is the Kerbin parking orbit).
+- Cause 2: the recorder can store one coast in two pieces with different epochs; the map joins them (`CoalesceSameOrbitFragments`), the check looked up the single piece. A ghost on the second piece then read `skip.seed-not-at-clock` for good, and the faithful-parity lens (same comparison) passed over it as `reaimed-or-foreign-seed`.
+- Fix: both lenses look the leg up among the drawn ones (`MapRenderProbe.DrawnLegs`), and the seam lens skips a recorded leg with another orbit before the seam (`skip.orbit-changes-before-seam`). A re-aimed arc is always measured. Every ghost now waits for the orbit its seed asks for (`skip.orbit-behind-seed`, until now re-aimed ones only): a new copy's first frame carries the stored piece's epoch, and OC-2 read `ratio=319.8` on the orbit of before a clock jump. Tests: `SeamEndpointDrawnLegTests` at the clocks of those flights.
+- Lanes: V8F keeps the one raise that was real (copy 0, seamUT 31437181.8 or 182.0), OC-2 raises for copy 0 alone, V16M, V29M and V30M also require the new skip, and those three and V28M wait 6 s at the seam. GS-13 loses its phase-lock allowance pin: it had been read two corrections before the Mun, and the lane never draws the last leg as an orbit; V7M now requires the phase-locked crossing at Minmus measured on all three loops.
+- Flown 2026-12-23: V16M, V8F, OC-2, V28M, V29M, V30M, GS-13 and V7M green on their corrected pins, V21M, V4 and V14M as guards.
 
 ---
 

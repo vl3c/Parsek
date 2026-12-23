@@ -7254,6 +7254,19 @@ def _rmtree_quiet(path: str) -> None:
 _DLL_SHA_FROM_INSTANCE = object()
 
 
+def _replace_dir_patiently(src: str, dst: str, attempts: int = 6, delay_seconds: float = 0.5) -> None:
+    """``os.replace`` for a directory that was just written: on Windows a scanner
+    may still hold one of its files open, and the rename is refused until it lets go."""
+    for attempt in range(1, attempts + 1):
+        try:
+            os.replace(src, dst)
+            return
+        except PermissionError:
+            if attempt == attempts:
+                raise
+            time.sleep(delay_seconds)
+
+
 def archive_run_results(run_id: str, results_dir: str, archive_root: str,
                         harness_log_path: Optional[str], logger,
                         instance_dir: Optional[str] = None,
@@ -7346,8 +7359,8 @@ def archive_run_results(run_id: str, results_dir: str, archive_root: str,
         # A directory rename cannot replace an existing dir on Windows, so move
         # the old copy aside first and drop it once the new one is in place.
         if os.path.isdir(final):
-            os.replace(final, old)
-        os.replace(tmp, final)
+            _replace_dir_patiently(final, old)
+        _replace_dir_patiently(tmp, final)
         _rmtree_quiet(old)
         logger.info("Archive", "results archived run=%s files=%d bytes=%d missing=%d -> %s"
                     % (run_id, len(files), manifest["totalBytes"], len(missing), final))
