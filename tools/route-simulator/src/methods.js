@@ -1,4 +1,4 @@
-// ---- how each trip of a route is timed: the situation it is, today's rule and the optimized one, in the words and under the
+// ---- how each trip of a route is timed: the situation it is, today's rule and the ideal one, in the words and under the
 // names of docs/dev/route-and-loop-rules.md. Change both together.
 const HOW = {
   "ground-to-station": {

@@ -1,7 +1,7 @@
 // ---- whole routes: the page part
 const E = (i) => document.getElementById(i),
   MO = [
-    ["plan", "Optimized"],
+    ["plan", "Ideal"],
     ["old", "Today's game"],
   ];
 let ST = [],
@@ -462,7 +462,7 @@ function one() {
 }
 function how() {
   E("rhow").innerHTML =
-    "<thead><tr><th>Trip</th><th>Today's game</th><th>Optimized</th><th>State</th></tr></thead><tbody>" +
+    "<thead><tr><th>Trip</th><th>Today's game</th><th>Ideal</th><th>State</th></tr></thead><tbody>" +
     methods(R)
       .map(
         (m) =>
@@ -598,7 +598,7 @@ function orbits() {
     b("arr", `Arrival orbit round ${the(z.Y.b)}`, on(z, "arr"), Z[1]) +
     (canVia(z) ? b("via", `Orbit round ${the(z.c.k2)} on the way`, !!z.via, true) : "");
   const say = [];
-  if (old) say.push("The switches say what the recorded flight did. Here they change the optimized flights only.");
+  if (old) say.push("The switches say what the recorded flight did. Here they change the ideal flights only.");
   else {
     const no = [!A[1] && "departure", !Z[1] && "arrival"].filter(Boolean);
     if (no.length) say.push(`The ${no.join(" and the ")} orbit cannot be switched on this route.`);

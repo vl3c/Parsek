@@ -560,7 +560,7 @@ function oldPlanet({ syn, span, due, day }) {
   return L;
 }
 const oldHold = (shift, T, Tb) => mod(-shift + (Tb ? (T * shift) / Tb : 0), T);
-// Between two stations round one body today's game circles as the optimized view does, and circles again on the leg to a
+// Between two stations round one body today's game circles as the ideal view does, and circles again on the leg to a
 // third station. Every place after those two is flown as recorded.
 function oldCircling(R, d) {
   const o = [];
