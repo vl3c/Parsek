@@ -136,8 +136,10 @@ required = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
-  # C#-DEPENDENT: an escape the finalizer did not close on a stable solar conic.
-  "Terminal reason=(?:final-escape|horizon-cap|soi-transition-cap): body=Sun ",
+  # C#-DEPENDENT: an escape the finalizer did not close on a stable solar conic. The horizon cap
+  # counts only with the final-conic stop on: act 2's spawn path search runs with it off, to its
+  # horizon by design (`BallisticExtrapolator.IsHorizonCapUnexpected`).
+  "Terminal reason=(?:(?:final-escape|soi-transition-cap): body=Sun |horizon-cap: body=Sun [^\\r\\n]*finalConicStop=True)",
   "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=(?:Destroyed|SubOrbital) terminalOrbitBody=Sun",
   # ACT 2.
   "escape path refused for rec=",
