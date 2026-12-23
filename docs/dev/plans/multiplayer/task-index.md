@@ -1185,7 +1185,7 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | P2b-09 | The catalog moves onto the lane | 0 |
 | P2b-10 | The lane owns its resets | 0 |
 | R3W-04 | Payload loader and the flattening of relati... | merged #3470 |
-| R3W-03 | Header loader from the tree file | 2 |
+| R3W-03 | Header loader from the tree file | 0 (in review) |
 | T-12 | Seam action `RaceCommand action=set-folder`... | 2 |
 | T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | 3 |
 | T-21 | Race evaluator, part 2: structure facets an... | 4 |
