@@ -203,6 +203,20 @@ class DecideTests(unittest.TestCase):
         path = "docs/dev/done/todo-and-known-bugs-v11.md"
         self.assertEqual(dm.decide("h", "base", self.doc_merge(path, base, ours, theirs, merged))[0], "skip")
 
+    def test_a_recounted_lane_total_skips(self):
+        # Both sides added a lane (3 -> 4 each); the merge says 5. The harness job checks the number.
+        head = "## Test cases (all %d committed scenarios)\n## Rest\n"
+        path = "docs/dev/autotest-status.md"
+        ops = self.doc_merge(path, head % 3, head % 4, head % 4, head % 5)
+        self.assertEqual(dm.decide("h", "base", ops)[0], "skip")
+
+    def test_a_doubled_or_dropped_lane_total_runs(self):
+        head = "## Test cases (all %d committed scenarios)\n"
+        path = "docs/dev/autotest-status.md"
+        for merged in (head % 4 + head % 5, "## Rest\n"):
+            ops = self.doc_merge(path, head % 3, head % 4, head % 4, merged)
+            self.assertEqual(dm.decide("h", "base", ops)[0], "run", merged)
+
     def test_an_overlong_changelog_entry_runs(self):
         base = changelog("- **Old.** a")
         ours = changelog("- **Mine.** a", "- **Old.** a")

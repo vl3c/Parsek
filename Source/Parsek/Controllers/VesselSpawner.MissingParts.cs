@@ -58,7 +58,7 @@ namespace Parsek
                     announce ? "now" : "earlier"),
                 MissingPartsLogIntervalSeconds);
             if (announce)
-                ParsekLog.ScreenMessage(
+                SettledSceneNotices.Post(
                     FormatMissingPartsMessage(rec.VesselName, missing), MissingPartsMessageSeconds);
             return true;
         }

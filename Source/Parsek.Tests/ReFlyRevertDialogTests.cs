@@ -1524,7 +1524,7 @@ namespace Parsek.Tests
             }
             // The one bare return follows the test hook that stands in for a started invocation.
             Assert.Equal(1, bare);
-            Assert.Equal(13, parts.Length - 1);
+            Assert.Equal(14, parts.Length - 1);
         }
 
         // ---------- Interceptor gate ------------------------------------

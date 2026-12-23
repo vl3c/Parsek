@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace Parsek
+{
+    // The launch-side loiter cut's body-fixed shift (todo REAIM-CUT-PARKING-BURN-OFF-ORBIT).
+    //
+    // A re-aimed loop skips whole revolutions of a long parking orbit (LoopUnit.LoiterCuts). An orbit
+    // is inertial, so skipping whole periods is seamless, but the planet has turned that much less at
+    // the live clock, and recorded body-fixed samples ride the planet: the departure burn flown after
+    // the parking orbit was drawn up to thousands of km off the orbit it leaves. The samples after a
+    // cut are derotated by the time the cut removed, through the same per-placement shift the M4b
+    // phasing knob uses (GhostPlaybackState.bodyFixedShiftSeconds): at the launch side that knob's own
+    // formula, (live - launch) - (loopUT - spanStart), is exactly minus the removed time.
+    //
+    // Before the first cut (the climb) the removed time is 0, so the launch stays on its pad. Past the
+    // sphere-of-influence exit nothing is shifted: destination-side cuts and holds have their own rule.
+    internal static partial class GhostPlaybackLogic
+    {
+        /// <summary>
+        /// The body-fixed shift (seconds, at most 0) of recorded time <paramref name="loopUT"/> on the
+        /// launch side of <paramref name="unit"/>: minus the loiter time cut before it, 0 before the
+        /// first cut, past <see cref="LoopUnit.LaunchCutShiftEndUT"/> and on every unit without one. Pure.
+        /// </summary>
+        internal static double ResolveLaunchCutShiftSeconds(in LoopUnit unit, double loopUT)
+        {
+            LaunchCutClock cut = unit.LaunchCut;
+            return cut != null ? cut.ShiftAt(loopUT) : 0.0;
+        }
+
+        /// <summary>The unit's cuts and shift end as one object; null for a NaN end (no shift). Pure.</summary>
+        private static LaunchCutClock BuildLaunchCutClock(IReadOnlyList<LoopCut> cuts, double shiftEndUT)
+        {
+            if (double.IsNaN(shiftEndUT))
+                return null;
+            int count = cuts != null ? cuts.Count : 0;
+            var ends = new double[count];
+            var lengths = new double[count];
+            for (int i = 0; i < count; i++)
+            {
+                ends[i] = cuts[i].EndUT;
+                lengths[i] = cuts[i].LengthSeconds;
+            }
+            return new LaunchCutClock(ends, lengths, shiftEndUT);
+        }
+
+        /// <summary>
+        /// The launch cut committed index <paramref name="index"/> is drawn with when it has no ghost
+        /// state to ask: its own loop unit's, or its parent's for a loop-synced dropped stage
+        /// (<paramref name="loopSyncParentIdx"/>), as the engine stamps them. Null when it is drawn by
+        /// no loop unit that carries one. Pure.
+        /// </summary>
+        internal static LaunchCutClock ResolveLaunchCutOf(int index, int loopSyncParentIdx, LoopUnitSet units)
+        {
+            if (units == null)
+                return null;
+            if (units.TryGetUnitForMember(index, out LoopUnit unit)
+                || (loopSyncParentIdx >= 0 && units.TryGetUnitForMember(loopSyncParentIdx, out unit)))
+                return unit.LaunchCut;
+            return null;
+        }
+
+        /// <summary>
+        /// The launch cut's shift (seconds) of the map marker of one launch of loop member
+        /// <paramref name="index"/> at its own head <paramref name="headUT"/>: the early second ghost
+        /// of a re-aimed loop, which the engine draws with the same shift. 0 for every other copy. Pure.
+        /// </summary>
+        internal static double ResolveCopyMarkerShiftSeconds(int index, double headUT, LoopUnitSet units)
+            => ResolveLaunchCutOf(index, -1, units)?.ShiftAt(headUT) ?? 0.0;
+
+        /// <summary>
+        /// The knob shift (seconds) a position read of <paramref name="state"/> at recorded time
+        /// <paramref name="playbackUT"/> takes, so it answers where the ghost is drawn: the launch cut's
+        /// shift of that time when the engine stamped one, else the shift it stamped for the frame. A
+        /// null state has no stamp, so its caller names the cut (<see cref="ResolveLaunchCutOf"/>) or
+        /// reads the recorded place. Pure.
+        /// </summary>
+        internal static double ResolveReadKnobShiftSeconds(
+            GhostPlaybackState state, LaunchCutClock unstampedCut, double playbackUT)
+        {
+            LaunchCutClock cut = state != null ? state.launchCut : unstampedCut;
+            if (cut != null)
+                return cut.ShiftAt(playbackUT);
+            return state != null ? state.bodyFixedShiftSeconds : 0.0;
+        }
+
+        /// <summary>
+        /// Where the launch-side shift ends for a re-aimed loop: the recorded sphere-of-influence exit,
+        /// or NaN (no shift, today's look) with <paramref name="reason"/> when no cut ends before it
+        /// (<c>no-launch-cut</c>) or a member touches air or ground between the first cut and the exit
+        /// (<c>surface-after-cut</c>: a landing must stay on its recorded ground). Debris is not asked:
+        /// a dropped stage moves with the ship that dropped it. Pure.
+        /// </summary>
+        internal static double DecideLaunchCutShiftEndUT(
+            IReadOnlyList<LoopCut> cuts, double soiExitUT, IReadOnlyList<Recording> committed,
+            IReadOnlyList<int> memberIndices, out double removedSeconds, out string reason)
+        {
+            removedSeconds = 0.0;
+            reason = "no-launch-cut";
+            double firstEnd = double.NaN;
+            for (int i = 0; cuts != null && i < cuts.Count; i++)
+            {
+                if (!(cuts[i].EndUT < soiExitUT) || !(cuts[i].LengthSeconds > 0.0))
+                    continue;
+                removedSeconds += cuts[i].LengthSeconds;
+                if (double.IsNaN(firstEnd) || cuts[i].EndUT < firstEnd)
+                    firstEnd = cuts[i].EndUT;
+            }
+            if (double.IsNaN(firstEnd))
+                return double.NaN;
+
+            for (int m = 0; memberIndices != null && m < memberIndices.Count; m++)
+            {
+                int index = memberIndices[m];
+                Recording rec = committed != null && index >= 0 && index < committed.Count ? committed[index] : null;
+                if (rec == null || rec.IsDebris || rec.TrackSections == null)
+                    continue;
+                for (int s = 0; s < rec.TrackSections.Count; s++)
+                {
+                    TrackSection section = rec.TrackSections[s];
+                    if (section.endUT <= firstEnd || section.startUT >= soiExitUT
+                        || !(section.environment == SegmentEnvironment.Atmospheric
+                            || section.environment == SegmentEnvironment.SurfaceMobile
+                            || section.environment == SegmentEnvironment.SurfaceStationary))
+                        continue;
+                    reason = "surface-after-cut rec=" + rec.RecordingId + " env=" + section.environment
+                        + " at=" + section.startUT.ToString("F0", CultureInfo.InvariantCulture);
+                    return double.NaN;
+                }
+            }
+            reason = null;
+            return soiExitUT;
+        }
+    }
+}

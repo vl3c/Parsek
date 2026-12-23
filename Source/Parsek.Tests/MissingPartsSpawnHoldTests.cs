@@ -60,6 +60,7 @@ namespace Parsek.Tests
             ParsekFlight.LeafSpawnOverrideForTesting = null;
             GhostMapPresence.ResetForTesting();
             VesselSpawner.ResetMissingPartsAnnouncedForTesting();
+            SettledSceneNotices.Clear();
             VesselSpawner.ResetMaterializedSourceVesselExistsOverrideForTesting();
             ChainTipStaleVessel.ResetForTesting();
             PlaybackScopeTracker.ResetForTesting();
@@ -267,6 +268,21 @@ namespace Parsek.Tests
             Assert.False(GhostPlaybackLogic.IsNearbySpawnCandidateEligible(rec, 1200, null));
             modInstalled = true;
             Assert.True(GhostPlaybackLogic.IsNearbySpawnCandidateEligible(rec, 1200, null));
+        }
+
+        // The Space Center and the Tracking Station ask in their first frame, when stock still drops
+        // every message: the line must wait, not be used up.
+        [Fact]
+        public void Message_WhileTheSceneLoads_WaitsForTheSettledScene()
+        {
+            Recording rec = Commit("loading", KnownPart, LostPart);
+
+            using (SettledSceneNotices.SceneChangeFollows())
+                Assert.True(VesselSpawner.TryHoldEndSpawnForMissingParts(rec, 0, "SPACECENTER"));
+
+            Assert.Empty(messages);
+            Assert.Equal("\"Duna Hauler\" stays away until its missing parts are installed: " + LostPart,
+                Assert.Single(SettledSceneNotices.TakePending()).Text);
         }
 
         [Fact]
