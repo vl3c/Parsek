@@ -123,6 +123,9 @@ namespace Parsek
         }
 
         private readonly List<CirclingInstant> instants = new List<CirclingInstant>();
+        // 1 / a of every instant and of the one it is linked to (not a number for none): what every
+        // pick walks.
+        private double[] inverseAxes, linkedFrom;
         private readonly List<Reach> reaches = new List<Reach>();
         private readonly List<KeyValuePair<OrbitSegment, TwoBodyOrbit>> coasts =
             new List<KeyValuePair<OrbitSegment, TwoBodyOrbit>>();
@@ -188,6 +191,13 @@ namespace Parsek
                 CirclingInstant p = instants[i];
                 p.InverseAxis = InverseAxisOf(p.Position, p.Velocity);
                 instants[i] = p;
+            }
+            inverseAxes = new double[instants.Count];
+            linkedFrom = new double[instants.Count];
+            for (int i = 0; i < instants.Count; i++)
+            {
+                inverseAxes[i] = instants[i].InverseAxis;
+                linkedFrom[i] = i > 0 && instants[i].LinkedToPrevious ? inverseAxes[i - 1] : double.NaN;
             }
             StartUT = instants[0].UT;
             EndUT = instants[instants.Count - 1].UT;
@@ -470,10 +480,9 @@ namespace Parsek
                 return new CirclingPick { Refusal = CirclingRefusal.UnusableInput };
             double wanted = InverseAxisFor(lapSeconds);
             CirclingPick pick;
-            for (int i = 1; i < instants.Count; i++)
+            for (int i = 1; i < inverseAxes.Length; i++)
             {
-                if (!instants[i].LinkedToPrevious
-                    || (instants[i - 1].InverseAxis < wanted) == (instants[i].InverseAxis < wanted))
+                if (double.IsNaN(linkedFrom[i]) || (linkedFrom[i] < wanted) == (inverseAxes[i] < wanted))
                     continue;
                 pick = Bend(Between(i, ShareAt(i, wanted)), wanted);
                 pick.LapSeconds = lapSeconds;

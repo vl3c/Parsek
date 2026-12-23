@@ -183,7 +183,7 @@ namespace Parsek.Tests
 
         private static double DockAt(GhostPlaybackLogic.LoopUnit u, double dockUT, long cycle, double launch)
         {
-            Assert.True(RouteLoopClock.TryGetDockInstant(u, dockUT, cycle, launch, launch + 40000.0,
+            Assert.True(RouteLoopClock.TryGetDockInstant(u, dockUT, cycle, launch, launch + 40000.0 + Math.Max(0.0, Extra(u, cycle)),
                 out double at, out _, out DockInstantRefusal why), "no dock instant for " + N(dockUT) + ": " + why
                 + " span=" + N(u.SpanStartUT) + ".." + N(u.SpanEndUT));
             return at;
@@ -204,6 +204,44 @@ namespace Parsek.Tests
         private static string Moves() => string.Join(" ", RouteEventLog.Events
             .Where(e => e.Type == RouteEventType.RouteDispatched || e.Type == RouteEventType.RouteCargoDelivered)
             .Select(e => N(e.RunUT) + ":" + e.Type.ToString().Replace("Route", "") + "@" + e.RouteStopIndex));
+
+        // Rung 3 (plan-route-catch-up-hop.md) on the recorded round trip: wherever Station B is, the
+        // runs circle until it is in place, wait at it until Station A is, and meet both.
+        [Theory]
+        [InlineData(0.0)]
+        [InlineData(10.0)]
+        [InlineData(50.0)]
+        [InlineData(180.0)]
+        public void WithCircling_EveryRunMeetsBothStations(double degrees)
+        {
+            StationLadder.CirclingEnabledForTesting = true;
+            try
+            {
+                F.Loaded f = LoadLane();
+                MoveB(f, f.Source.Live[StationBPid], degrees);
+                Route route = CreateAndActivate(f);
+                GhostPlaybackLogic.LoopUnit unit = Build(f, route, ActivateUT);
+                double dockB = route.Stops[0].RecordedDockUT, dockA = f.Tree.BranchPoints.Where(b => b.Type == BranchPointType.Dock).Max(b => b.UT);
+                int circled = 0;
+                for (long c = 0; c < 4; c++)
+                {
+                    LadderLaunch l = Launch(unit, c);
+                    string where = degrees + " cycle " + c + " " + One(l) + " [" + l.Circling + "]";
+                    Assert.True(l.Rung == 1 || l.Rung == 3, where);
+                    circled += l.Circling != null ? 1 : 0;
+                    Assert.True(Math.Abs(l.DestinationErrorSeconds) <= (l.Rung == 3 ? 1e-4 : 16.0), where);
+                    Assert.True(Math.Abs(l.ReturnErrorSeconds) <= 16.5, where);
+                    double circling = l.Circling?.Seconds ?? 0.0;
+                    Assert.Equal(l.LaunchUT + dockB - unit.SpanStartUT + circling, DockAt(unit, dockB, c, l.LaunchUT), 1);
+                    Assert.Equal(l.LaunchUT + dockA - unit.SpanStartUT + Extra(unit, c), DockAt(unit, dockA, c, l.LaunchUT), 1);
+                }
+                Assert.True(circled > 0);
+            }
+            finally
+            {
+                StationLadder.CirclingEnabledForTesting = null;
+            }
+        }
 
         // What the first run does when Station B is moved along its own orbit: past B's tolerance
         // the route goes on B's grid, rung 4, and past the return's its docked wait is either all
