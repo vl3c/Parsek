@@ -57,6 +57,8 @@ namespace Parsek.Tests
             typeof(ClaimedPlayerVesselLeave),
             // SCN-1: the rewind-save copies the held vessels' stand-in ghosts draw.
             typeof(ClaimedVesselHoldGhost),
+            // Multiplayer R3E-06: the race-only fact switch, armed by the race host after the load.
+            typeof(FactCapture),
         };
 
         private readonly List<string> logLines = new List<string>();
@@ -1013,7 +1015,7 @@ namespace Parsek.Tests
             ParsekScenario.ResetSaveScopedSessionState("main-menu");
 
             Assert.Contains(logLines, l => l.Contains("[Scenario]")
-                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=18"));
+                && l.Contains("Save-scoped session state reset: reason=main-menu pendingTreeDropped=false storesReset=19"));
             Assert.Equal(1, ParsekScenario.ColdLoadsThisProcessForTesting);
         }
 
