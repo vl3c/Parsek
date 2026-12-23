@@ -135,6 +135,9 @@ namespace Parsek.InGameTests
                     int drawn = window.DatesDrawnForTesting;
                     InGameAssert.IsTrue(mock.View.Dates.Count == 0 ? drawn == 0 : drawn > 0,
                         state.Id + " drew " + drawn + " of " + mock.View.Dates.Count + " dates");
+                    InGameAssert.IsTrue(Mathf.Abs(window.ColumnsOffForTesting) <= 0.5f,
+                        state.Id + " has its columns " + window.ColumnsOffForTesting.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " px off their headers");
+                    InGameAssert.AreEqual(0, window.CutForTesting.Count, state.Id + " cuts: " + string.Join(" | ", window.CutForTesting));
                     boards++;
                     dates += drawn;
                 }

@@ -58,7 +58,7 @@ namespace Parsek
             DateTime now = ports.Clock.UtcNow;
             Standing latest = inputs.Mirror.Latest;
             MilestoneTable milestones = MilestoneTable.Build(state, inputs.Mirror.FirstShared, inputs.Mirror.HighestSeq + 1);
-            List<string> changes = NoteChanges(state, milestones, latest, inputs.Look, inputs.Memory, now);
+            List<string> changes = NoteChanges(state, milestones, latest, inputs, now);
             foreach (PublicRecording rec in state.Recordings)
             {
                 if (rec.PrecName != null && rec.GhostName != null)
@@ -73,7 +73,7 @@ namespace Parsek
                     return SharedTreePrefix + held.Reason;
             }
 
-            Standing next = Compose(state, inputs.Look);
+            Standing next = Compose(state, inputs.Look, inputs.Game);
             next.Milestones.AddRange(milestones.Rows);
             next.Seq = inputs.Mirror.HighestSeq + 1;
             next.PlayerId = inputs.PlayerId;
@@ -119,10 +119,11 @@ namespace Parsek
                 inputs.Memory.FirstSeenUtc.Remove(change);
             result.Outcome = SyncOutcome.Exported;
             ParsekLog.Info("RaceSync", string.Format(CultureInfo.InvariantCulture,
-                "exported seq={0} flights={1} trees={2} bytes={3} digest={4} stamp={5} note={6} milestones={7} withoutFlight={8} leftOut={9}",
+                "exported seq={0} flights={1} trees={2} bytes={3} digest={4} stamp={5} note={6} milestones={7} withoutFlight={8} leftOut={9} mods={10}",
                 next.Seq, next.Recordings.Count, next.Trees.Count, bytes.Length, result.Digest,
                 RaceTimestamp.Format(next.ExportedRealTime), next.ShareNote ?? "none",
-                next.Milestones.Count, milestones.WithoutFlight, milestones.LeftOut));
+                next.Milestones.Count, milestones.WithoutFlight, milestones.LeftOut,
+                next.Game.Mods != null ? next.Game.Mods.nodes.Count : 0));
             return null;
         }
 
@@ -171,9 +172,9 @@ namespace Parsek
         }
 
         /// <summary>What a standing of this state says of the player; its number, stamp and chain are the caller's.</summary>
-        internal static Standing Compose(PublicState state, StandingLook look)
+        internal static Standing Compose(PublicState state, StandingLook look, StandingGame game)
         {
-            var s = new Standing { FrontierUT = state.FrontierUT, Look = look };
+            var s = new Standing { FrontierUT = state.FrontierUT, Look = look, Game = game };
             foreach (PublicRecording rec in state.Recordings)
             {
                 var row = new StandingRecording
@@ -198,15 +199,17 @@ namespace Parsek
         /// other or gone and one for all the rest, and notes when each was first seen. A flight of a mission
         /// that cannot be shared yet is noted too, for the day it can, and is not in the list.
         /// </summary>
-        private static List<string> NoteChanges(PublicState state, MilestoneTable milestones, Standing latest, StandingLook look,
-            SyncMemory memory, DateTime now)
+        private static List<string> NoteChanges(PublicState state, MilestoneTable milestones, Standing latest, SyncInputs inputs,
+            DateTime now)
         {
+            SyncMemory memory = inputs.Memory;
             var changes = new List<string>();
             var before = new Dictionary<string, StandingRecording>(StringComparer.Ordinal);
             var changedTrees = new HashSet<string>(StringComparer.Ordinal);
             if (latest != null)
                 latest.Recordings.ForEach(r => before[r.Id] = r);
-            bool other = latest != null && !SameLook(latest.Look, look);
+            bool other = latest != null && (!SameLook(latest.Look, inputs.Look)
+                || TextOf(latest.Game.Mods) != TextOf(inputs.Game.Mods) || TextOf(latest.Game.Difficulty) != TextOf(inputs.Game.Difficulty));
             foreach (PublicRecording rec in state.Recordings)
             {
                 StandingRecording was;
@@ -290,6 +293,11 @@ namespace Parsek
         private static bool SameLook(StandingLook a, StandingLook b)
         {
             return a.DisplayName == b.DisplayName && a.Look == b.Look && a.SiteSlot == b.SiteSlot;
+        }
+
+        private static string TextOf(ConfigNode node)
+        {
+            return node == null ? null : RaceCfgText.Text(node, "\n");
         }
 
         private static string NameOf(Dictionary<string, string> names, string id)

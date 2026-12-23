@@ -2680,6 +2680,20 @@ dates until then (MP-MILESTONE-DATES); the messages (R4-07) wait for the same.
 Gates: `RaceBoardTests`, `TestCommandBoardReadbackTests`, `RaceSyncExportTests`, harness
 `ListHandlesSourceSyncTests`.
 
+## MP-OTHER-MODS-AND-SETTINGS: the Space Race window names what a player's game differs in [BUILT 2026-12-23, branch `mp/r3e-15-disclosure`; multiplayer R3E-15 and R6-05, their mods and settings; design 7.12]
+
+The player's rules it builds:
+
+- Every share says which mods the player's game has and what its difficulty settings are now.
+- A `!` stands before the name of a player whose mods or settings are not those the multiplayer game was
+  made with, and the hover names them. It blocks nothing and changes no points.
+- Only stock's difficulty settings count, never those of Parsek or another mod.
+
+Owed: that the test tools ran in the save (with R3E-08, PR 3520), the milestones completed from the debug menu
+(R3E-09), parts this game does not have and a newer Parsek (R6-06, after the import).
+
+Gates: `RaceDisclosureTests`, `RaceSyncExportTests`, `StandingCodecTests`, `RaceDifficultyTests`.
+
 ## MP-TOOL-MARKS: a flight flown with a cheat, debug or test tool scores nothing [BUILT 2026-12-23, branch `mp/r6-01-tool-marks`; multiplayer R6-01 with R3E-10, design 7.12; nothing notes a tool yet]
 
 The player's rules it builds:

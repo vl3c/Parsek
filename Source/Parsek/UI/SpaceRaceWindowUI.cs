@@ -41,6 +41,20 @@ namespace Parsek
             first = Mathf.Clamp(Mathf.FloorToInt(scrollY / rowHeight), 0, Mathf.Max(0, count - 1));
             last = Mathf.Min(count - 1, Mathf.FloorToInt((scrollY + viewHeight) / rowHeight));
         }
+
+        /// <summary>The text, or its beginning and three dots when it is wider than <paramref name="width"/>.</summary>
+        internal static string Shortened(string text, float width, Func<string, float> measure)
+        {
+            if (measure(text) <= width)
+                return text;
+            for (int kept = text.Length - 1; kept > 0; kept--)
+            {
+                string shorter = text.Substring(0, kept).TrimEnd() + "...";
+                if (measure(shorter) <= width)
+                    return shorter;
+            }
+            return "...";
+        }
     }
 
     /// <summary>
@@ -56,7 +70,7 @@ namespace Parsek
         internal const string WindowIdKey = "ParsekSpaceRace";
         private const string InputLockId = "Parsek_SpaceRaceWindow";
 
-        internal const float DefaultWindowWidth = 760f;
+        internal const float DefaultWindowWidth = 900f;
         private const float DefaultWindowHeight = 420f;
         internal const float MinWindowWidth = 480f;
         internal const float MinWindowHeight = 200f;
@@ -64,9 +78,9 @@ namespace Parsek
 
         private const float RowHeight = 20f;
         private const int HeaderLines = 4;
-        private const float ViewButtonWidth = 92f;
+        private const float ViewButtonWidth = 130f;
         private const float CellInset = 4f, StepIndent = 12f;
-        private const float HeldAlpha = 0.45f, SharedAlpha = 0.22f;
+        private const float HeldAlpha = 0.8f, SharedAlpha = 0.22f;
         private const float RuleAlpha = 0.25f;
 
         private readonly TableWindowChrome chrome;
@@ -79,10 +93,10 @@ namespace Parsek
         private float scrollViewHeight;
 
         private StockSkin skin;
-        private GUIStyle title, cell, muted, bold, right, nameLine;
+        private GUIStyle title, cell, muted, onHeld, bold, right, nameLine;
 
         private SpaceRaceView view;
-        /// <summary>The text and hover of each date of <see cref="view"/> drawn since <see cref="textsSince"/>.</summary>
+        /// <summary>The text and hover of each player and date of <see cref="view"/> drawn since <see cref="textsSince"/>.</summary>
         private readonly Dictionary<object, GUIContent> texts = new Dictionary<object, GUIContent>();
         /// <summary>Real time in seconds: a hover says what flies now.</summary>
         private float textsSince;
@@ -128,6 +142,17 @@ namespace Parsek
         internal int DatesDrawnForTesting { get; private set; }
 
         private int datesDrawn;
+
+        /// <summary>
+        /// How far the last repaint had the table's columns from their headers, or beyond what shows of
+        /// them, in pixels.
+        /// </summary>
+        internal float ColumnsOffForTesting { get; private set; }
+
+        /// <summary>The texts of a synthetic board that the last repaint cut off.</summary>
+        internal readonly List<string> CutForTesting = new List<string>();
+
+        private float headerLeft;
 
         /// <summary>
         /// Opens the window on a synthetic board, also outside a race; null goes back to the running one.
@@ -196,7 +221,10 @@ namespace Parsek
         {
             bool repaint = Event.current.type == EventType.Repaint;
             if (repaint)
+            {
                 DatesDrawnForTesting = -1;
+                CutForTesting.Clear();
+            }
             datesDrawn = 0;
             DrawBoard();
             if (repaint)
@@ -229,6 +257,7 @@ namespace Parsek
             Rect header = GUILayoutUtility.GetRect(0f, HeaderLines * RowHeight, GUILayout.ExpandWidth(true));
             header.width -= ScrollbarWidth();
             SpaceRaceColumns columns = SpaceRaceColumns.For(header.width, view.Players.Count);
+            headerLeft = GUIUtility.GUIToScreenPoint(header.position).x;
             GUI.BeginGroup(header);
             DrawHeader(columns, race);
             GUI.EndGroup();
@@ -267,48 +296,72 @@ namespace Parsek
         {
             DrawTabButton(new Rect(0f, 0f, ViewButtonWidth, RowHeight), SpaceRaceTab.Milestones,
                 SpaceRaceText.ByMilestone, SpaceRaceText.ByMilestoneHover);
-            DrawTabButton(new Rect(ViewButtonWidth, 0f, ViewButtonWidth, RowHeight), SpaceRaceTab.Dates,
+            DrawTabButton(new Rect(0f, RowHeight, ViewButtonWidth, RowHeight), SpaceRaceTab.Dates,
                 SpaceRaceText.ByDate, SpaceRaceText.ByDateHover);
-            GUI.Label(new Rect(0f, 2f * RowHeight, SpaceRaceColumns.MilestoneWidth, RowHeight),
+            Text(new Rect(0f, (HeaderLines - 1) * RowHeight, SpaceRaceColumns.MilestoneWidth, RowHeight),
                 SpaceRaceText.OpenFirsts(view.OpenFirsts), cell);
-            GUI.Label(new Rect(columns.PointsX, (HeaderLines - 1) * RowHeight, SpaceRaceColumns.PointsWidth, RowHeight),
+            Text(new Rect(columns.PointsX, (HeaderLines - 1) * RowHeight, SpaceRaceColumns.PointsWidth, RowHeight),
                 new GUIContent(SpaceRaceText.PointsHeader, SpaceRaceText.PointsHover), right);
             for (int i = 0; i < view.Players.Count; i++)
                 DrawPlayer(new Rect(columns.PlayerX(i), 0f, columns.PlayerWidth, RowHeight), view.Players[i], race);
         }
 
+        private void Text(Rect at, string text, GUIStyle style)
+        {
+            Text(at, new GUIContent(text), style);
+        }
+
+        private void Text(Rect at, GUIContent text, GUIStyle style)
+        {
+            NoteIfCut(at, text, style);
+            GUI.Label(at, text, style);
+        }
+
+        private void NoteIfCut(Rect at, GUIContent text, GUIStyle style)
+        {
+            if (galleryView != null && Event.current.type == EventType.Repaint && style.CalcSize(text).x > at.width + 0.5f)
+                CutForTesting.Add(text.text);
+        }
+
+        private static string Shortened(string text, float width, GUIStyle style)
+        {
+            return SpaceRaceColumns.Shortened(text, width, t => style.CalcSize(new GUIContent(t)).x);
+        }
+
         private void DrawTabButton(Rect at, SpaceRaceTab which, string text, string hover)
         {
+            NoteIfCut(at, new GUIContent(text), GUI.skin.button);
             if (GUI.Toggle(at, tab == which, new GUIContent(text, hover), GUI.skin.button) && tab != which)
                 SelectTab(which);
         }
 
         private void DrawPlayer(Rect line, RacePlayerBlock player, RaceRuntime race)
         {
-            var name = new GUIContent(SpaceRaceText.Name(player), SpaceRaceText.NameHover(player, DateTime.UtcNow));
+            GUIContent name = TextOf(player, line.width);
             Color before = GUI.contentColor;
             GUI.contentColor = ColorOf(player.Look, 1f);
             if (player.IsLocal)
-                GUI.Label(line, name, nameLine);
+                Text(line, name, nameLine);
             else
                 DrawShowSwitch(line, name, player, race);
             GUI.contentColor = before;
             line.y += RowHeight;
-            GUI.Label(line, SpaceRaceText.Score(player), cell);
+            Text(line, SpaceRaceText.Score(player), cell);
             line.y += RowHeight;
-            GUI.Label(line, new GUIContent(SpaceRaceText.Frontier(player), SpaceRaceText.FrontierHover), cell);
+            Text(line, new GUIContent(SpaceRaceText.Frontier(player), SpaceRaceText.FrontierHover), cell);
             line.y += RowHeight;
-            GUI.Label(line, new GUIContent(SpaceRaceText.Site(player), SpaceRaceText.SiteHover), cell);
+            Text(line, new GUIContent(SpaceRaceText.Site(player), SpaceRaceText.SiteHover), cell);
         }
 
         /// <param name="race">Null for a synthetic board, whose switches do nothing.</param>
-        private static void DrawShowSwitch(Rect at, GUIContent name, RacePlayerBlock player, RaceRuntime race)
+        private void DrawShowSwitch(Rect at, GUIContent name, RacePlayerBlock player, RaceRuntime race)
         {
             string freeze = RaceFreeze.ReasonNone;
             bool may = race == null || RaceFreeze.WritesAllowed(out freeze);
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && may;
             at.height = StockSkin.ToggleHeight;
+            NoteIfCut(at, name, GUI.skin.toggle);
             bool shown = GUI.Toggle(at, player.FlightsShown, name);
             GUI.enabled = enabled;
             DisabledHoverEcho.Carry(at, may, RaceSettingsText.WhyBlocked(freeze));
@@ -324,7 +377,9 @@ namespace Parsek
         {
             bool dates = tab == SpaceRaceTab.Dates;
             int lines = dates ? view.Dates.Count : view.Lines.Count;
-            scroll = GUILayout.BeginScrollView(scroll, false, true, GUILayout.ExpandHeight(true));
+            // No frame of the skin's own: its padding would move the columns off their headers.
+            scroll = GUILayout.BeginScrollView(scroll, false, true, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none,
+                GUILayout.ExpandHeight(true));
             if (lines == 0)
             {
                 GUILayout.Label(SpaceRaceText.NoMilestones, muted);
@@ -332,6 +387,8 @@ namespace Parsek
                 return;
             }
             Rect all = GUILayoutUtility.GetRect(0f, lines * RowHeight, GUILayout.ExpandWidth(true));
+            if (Event.current.type == EventType.Repaint)
+                ColumnsOffForTesting = Mathf.Max(Mathf.Abs(GUIUtility.GUIToScreenPoint(all.position).x - headerLeft), columns.Width - all.width);
             int first, last;
             SpaceRaceColumns.VisibleRows(scroll.y, scrollViewHeight, RowHeight, lines, out first, out last);
             for (int i = first; i <= last; i++)
@@ -351,11 +408,11 @@ namespace Parsek
         {
             if (row.Row == null)
             {
-                GUI.Label(line, row.World, bold);
+                Text(line, row.World, bold);
                 Rule(new Rect(line.x, line.yMax - 1f, line.width, 1f));
                 return;
             }
-            GUI.Label(new Rect(line.x + StepIndent, line.y, SpaceRaceColumns.MilestoneWidth - StepIndent, line.height),
+            Text(new Rect(line.x + StepIndent, line.y, SpaceRaceColumns.MilestoneWidth - StepIndent, line.height),
                 SpaceRaceText.Step(row.Row.LadderRow.Id), cell);
             for (int i = 0; i < row.Cells.Length; i++)
             {
@@ -363,7 +420,7 @@ namespace Parsek
                     DrawCell(new Rect(line.x + columns.PlayerX(i), line.y, columns.PlayerWidth, line.height),
                         row.Cells[i].Date, TextOf(row.Cells[i]));
             }
-            GUI.Label(new Rect(line.x + columns.PointsX, line.y, SpaceRaceColumns.PointsWidth, line.height),
+            Text(new Rect(line.x + columns.PointsX, line.y, SpaceRaceColumns.PointsWidth, line.height),
                 RacePoints.FromWhole(row.Row.LadderRow.Points).ToDisplay(), right);
         }
 
@@ -374,24 +431,25 @@ namespace Parsek
             DrawCell(new Rect(line.x, line.y, SpaceRaceColumns.DateWidth, line.height), date, text);
             Color before = GUI.contentColor;
             GUI.contentColor = ColorOf(player.Look, 1f);
-            GUI.Label(new Rect(line.x + SpaceRaceColumns.DateWidth, line.y, SpaceRaceColumns.NameWidth, line.height),
-                SpaceRaceText.Name(player), cell);
+            Text(new Rect(line.x + SpaceRaceColumns.DateWidth, line.y, SpaceRaceColumns.NameWidth, line.height),
+                Shortened(SpaceRaceText.Name(player), SpaceRaceColumns.NameWidth, cell), cell);
             GUI.contentColor = before;
             float at = SpaceRaceColumns.DateWidth + SpaceRaceColumns.NameWidth;
-            GUI.Label(new Rect(line.x + at, line.y, Mathf.Max(0f, columns.PointsX - at), line.height),
+            Text(new Rect(line.x + at, line.y, Mathf.Max(0f, columns.PointsX - at), line.height),
                 SpaceRaceText.Milestone(date.Row.LadderRow.Id), cell);
             if (date.Holds)
-                GUI.Label(new Rect(line.x + columns.PointsX, line.y, SpaceRaceColumns.PointsWidth, line.height),
+                Text(new Rect(line.x + columns.PointsX, line.y, SpaceRaceColumns.PointsWidth, line.height),
                     date.Row.Share.ToDisplay(), right);
         }
 
-        /// <summary>A date, on its player's color when it holds the first, dimmed when the first is shared.</summary>
+        /// <summary>A date, on its player's color when it holds the first (every one of them is light enough for black), dimmed when the first is shared.</summary>
         private void DrawCell(Rect at, RaceDateView date, GUIContent text)
         {
+            bool alone = date.Holds && date.Row.Holders.Count == 1;
             if (date.Holds)
                 Fill(new Rect(at.x + 1f, at.y + 1f, at.width - 2f, at.height - 2f),
-                    ColorOf(view.Players[date.Player].Look, date.Row.Holders.Count > 1 ? SharedAlpha : HeldAlpha));
-            GUI.Label(at, text, date.Entry.Scores ? cell : muted);
+                    ColorOf(view.Players[date.Player].Look, alone ? HeldAlpha : SharedAlpha));
+            Text(at, text, alone ? onHeld : date.Entry.Scores ? cell : muted);
             datesDrawn++;
         }
 
@@ -400,6 +458,17 @@ namespace Parsek
             GUIContent text;
             if (!texts.TryGetValue(cellView, out text))
                 texts[cellView] = text = new GUIContent(SpaceRaceText.Cell(cellView), SpaceRaceText.CellHover(view, cellView, SightOf(cellView.Date)));
+            return text;
+        }
+
+        /// <param name="width">Of the player's column.</param>
+        private GUIContent TextOf(RacePlayerBlock player, float width)
+        {
+            GUIContent text;
+            if (!texts.TryGetValue(player, out text))
+                texts[player] = text = new GUIContent(
+                    Shortened(SpaceRaceText.HeaderName(player), width - CellInset, player.IsLocal ? nameLine : GUI.skin.toggle),
+                    SpaceRaceText.NameHover(player, DateTime.UtcNow));
             return text;
         }
 
@@ -439,11 +508,13 @@ namespace Parsek
             title = new GUIStyle(cell) { fontStyle = FontStyle.Bold, fontSize = cell.fontSize > 0 ? cell.fontSize + 2 : 0 };
             muted = new GUIStyle(cell);
             muted.normal.textColor = MutedText;
+            onHeld = new GUIStyle(cell);
+            onHeld.normal.textColor = Color.black;
             right = new GUIStyle(cell) { alignment = TextAnchor.MiddleRight };
         }
 
         /// <summary>A date that does not count. Darker than <see cref="ParsekUI.MutedTextColor"/>, which is too near white here.</summary>
-        private static readonly Color MutedText = new Color(0.6f, 0.6f, 0.6f);
+        private static readonly Color MutedText = new Color(0.68f, 0.68f, 0.68f);
 
         private static Color ColorOf(int look, float alpha)
         {

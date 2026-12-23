@@ -68,6 +68,8 @@ namespace Parsek.Tests
             Assert.Equal("Mun Rocket", s.VesselNames[RecId(1)]);
             Assert.Equal("First Mun flight", s.MissionNames[TreeId]);
             Assert.Equal("unwatched  99.5", Text(Assert.Single(s.SaveMarks)));
+            Assert.Null(s.Game.Mods);
+            Assert.Null(s.Game.Difficulty);
         }
 
         private static string Text(StandingMark mark)

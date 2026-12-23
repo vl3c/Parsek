@@ -60,7 +60,7 @@ namespace Parsek
         /// </summary>
         /// <param name="memory">Of this save and player.</param>
         /// <param name="knownBodies"><see cref="SyncInputs.KnownBodies"/>.</param>
-        internal void StartSync(IPublicStateSource source, SyncMemory memory, ICollection<string> knownBodies)
+        internal void StartSync(IPublicStateSource source, SyncMemory memory, ICollection<string> knownBodies, StandingGame game)
         {
             Sync.OnSessionStart(source, new RaceClock(), new SyncInputs
             {
@@ -69,6 +69,7 @@ namespace Parsek
                 Race = Manifest,
                 KnownBodies = knownBodies,
                 Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot },
+                Game = game,
                 LastStandingDigest = Local?.LastStandingDigest,
                 Memory = memory,
             });

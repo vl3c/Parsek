@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace Parsek
@@ -50,6 +52,10 @@ namespace Parsek
             "requireSignalForControl", "plasmaBlackout", "rangeModifier", "DSNModifier",
             "occlusionMultiplierVac", "occlusionMultiplierAtm", "enableGroundStations",
         };
+
+        /// <summary>All of them, in the order of the digest.</summary>
+        internal static IEnumerable<string> Keys =>
+            FlightKeys.Concat(DifficultyKeys).Concat(CareerKeys).Concat(AdvancedKeys).Concat(CommNetKeys);
 
         /// <summary>
         /// Adds each key with the value <paramref name="read"/> gives it. Throws for a value that is

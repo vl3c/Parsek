@@ -1085,18 +1085,19 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 
 ### R3E-15 Disclosure facts
 
-- **Change:** `RaceExportSource.Disclosure.cs`: the loaded assemblies' names and versions, sorted,
-  and their digest; the digest of the save's difficulty settings and a copy of them, both over
-  R1-10's race difficulty list (`RaceDifficulty.Keys`: an explicit, ordered list of stock
-  difficulty settings only, named field by field, forty-three keys from `DifficultyParams`,
-  `CareerParams`, three of `FlightParams` and the two stock custom nodes `AdvancedParams` and
-  `CommNetParams`; never the whole `GameParameters` node, and a `CustomParameterNode` only when it
-  is one of those two stock types, never Parsek's own or another mod's), with the same digest R1-10
-  writes as `race.cfg`'s `difficultyDigest`, so a rival can be told which settings changed (owner,
-  2026-11-15: a player may change their own difficulty mid-game; nothing is blocked and a mark
-  names the changed settings, R6-05; apart from the progression settings, which are locked, R1-21 /
-  design 7.12); `testTooling` from `FactCapture.TestToolingUsed` (key `testTooling`, member
-  `TestToolingUsed`, OV-28 / OV-32; R4 adds nothing to the wire). Persistence: a race facts child
+- **Change, first half (built 2026-12-23 with R6-05's mods and settings):** the standing's
+  `DISCLOSURE` gets the loaded plugins (`MOD_LIST { MOD { id version } }`, sorted) and the save's
+  difficulty settings (`DIFFICULTY`, the forty-three keys of `RaceDifficulty.Keys` in order), both
+  exactly as `race.cfg` writes the creator's. There is no digest of either: the window compares the
+  values, so a digest would say the same twice. `RaceInstallFacts.ReadRunning` reads them once per
+  exchange session and hands them in as `SyncInputs.Game`, as the look is; `RaceExportSource` reads
+  only the recorded model. A change of either is a change of its own, with the time it was first
+  seen. Both nodes are optional: a standing without them says nothing. (Owner, 2026-11-15: a player
+  may change their own difficulty mid-game; nothing is blocked and a mark names the changed settings,
+  R6-05; apart from the progression settings, which are locked, R1-21 / design 7.12.)
+- **Change, second half (open, waits for R3E-08):** `testTooling` from
+  `FactCapture.TestToolingUsed` (key `testTooling`, member `TestToolingUsed`, OV-28 / OV-32; R4 adds
+  nothing to the wire). Persistence: a race facts child
   (`RACE_FACTS { testTooling }`, later R3E-09's `DEBUG_COMPLETION` rows), an `IRaceScenarioChild`
   (R1-03's child Save / Load hook, A4) registered on the race scenario node, whose `Load` restores
   `FactCapture` through a restore member added here (its first caller) and whose `Save` writes it,
@@ -1106,16 +1107,10 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   quickload take the loaded save's own copy (section 9 item 8). This is the first
   `IRaceScenarioChild` handler, so it first closes R1-03's open point: `ParsekRaceScenario.OnLoad`
   clears `held` before the handlers run, and a handler that throws would let the next save overwrite
-  its child with half-loaded facts. Codec `DISCLOSURE { modDigest difficultyDigest testTooling MOD {
-  name version } DIFFICULTY { <the keys of RaceDifficulty.Keys, in order, and their values> } }`;
-  the `DIFFICULTY` child is additive (an older standing without it reads as digest only). Showing it
-  is R6.
-- **Proof:** digest stability tests; changing a `ParsekSettings` value (a
-  `CustomParameterNode` of the same `GameParameters`) leaves the copy and the digest
-  unchanged, and so does a mod's custom node; changing an `AdvancedParams` value changes
-  both; export block test, the `DIFFICULTY` child
-  included, exactly the keys of `RaceDifficulty.Keys` in order, and read back key for key;
-  a standing without the child reads; the facts child round trips
+  its child with half-loaded facts.
+- **Proof:** first half: `RaceSyncExportTests` (both lists shared and read back, a change of either
+  shared once with its own time), `StandingCodecTests` (a standing without them), `RaceDifficultyTests`
+  (the keys and their order), `RaceDisclosureTests`. Second half: the facts child round trips
   through the hooks; a handler that throws in `Load` leaves the child as it was in the next save;
   `LoadReconcilePolicyTests` cover the new row (union for the three in-session
   loads, the save's own copy for the other two).

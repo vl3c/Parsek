@@ -169,7 +169,7 @@ namespace Parsek.Tests
             // strip; floor 0 - its hovers are RouteTrimPresentation consts and runtime row
             // hovers; RouteTrimHovers_FitTheirStrips pins the consts.
             yield return new object[] { "UI/RouteTrimWindowUI.cs", RouteTrimWindowUI.DefaultWindowWidth, 0, TooltipEchoBox.SingleLine };
-            // Space Race (SpaceRaceWindowUI): first-open DefaultWindowWidth = 760. Two-line strip;
+            // Space Race (SpaceRaceWindowUI): first-open DefaultWindowWidth = 900. Two-line strip;
             // floor 0 - its words are SpaceRaceText's; SpaceRaceHovers_FitTheirStrips pins them.
             yield return new object[] { "UI/SpaceRaceWindowUI.cs", SpaceRaceWindowUI.DefaultWindowWidth, 0, TooltipEchoBox.DoubleLine };
             // Test runner (Settings-launched) and the global Ctrl+Shift+T twin: 440.

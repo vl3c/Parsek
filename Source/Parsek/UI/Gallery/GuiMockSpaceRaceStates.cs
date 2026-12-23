@@ -20,7 +20,7 @@ namespace Parsek.UI.Gallery
     /// </summary>
     internal static class GuiMockSpaceRaceStates
     {
-        private const int RectW = 760, RectH = 640;
+        private const int RectW = 900, RectH = 640;
         private const double DaySeconds = 21600;
         private const string Milestones = "milestones", Dates = "dates";
         private const string Own = "p2";
@@ -86,7 +86,7 @@ namespace Parsek.UI.Gallery
                 .Reached("p3", "Mun/Landing", 31, 8045).Claimed("p1", "Mun/Landing", 28, 100)
                 .Reached("p3", "Mun/FlagPlant", 31, 9100).Claimed("p4", "Kerbin/Orbit", 99999999999, 0)
                 .Newer("p4").HereWithout("Minmus").Reached("p1", "Minmus/Flyby", 52, 1200).Reached("p1", "Minmus/Orbit", 53, 1200)
-                .Reached("p3", "Kerbin/Orbit", 1, 7000).Cheated("p3");
+                .Reached("p3", "Kerbin/Orbit", 1, 7000).Cheated("p3").WithMod("p3", "MechJeb2");
         }
 
         private static RaceInputs JointLead()
@@ -138,6 +138,15 @@ namespace Parsek.UI.Gallery
                 return this;
             }
 
+            /// <summary>The player's game has a mod that the race was not made with.</summary>
+            internal RaceInputs WithMod(string player, string mod)
+            {
+                var mods = new ConfigNode("MOD_LIST");
+                mods.AddNode("MOD").AddValue("id", mod);
+                Of(player).Game.Mods = mods;
+                return this;
+            }
+
             /// <summary>A date without a flight.</summary>
             internal RaceInputs Claimed(string player, string milestone, double day, double secondOfDay)
             {
@@ -170,6 +179,7 @@ namespace Parsek.UI.Gallery
                 var race = new RaceManifest
                 {
                     LadderId = RaceFormat.LadderStandard1,
+                    ModList = new ConfigNode(),
                     Calendar = RaceCalendar.Write(GameCalendar.StockKerbin),
                     SiteTableId = RaceFormat.SiteTableKerbinEquator1,
                 };

@@ -824,9 +824,12 @@ Standing (players/<id>/standings/<seq>.pstd, immutable, written LAST)
                               text, from when (ut) and until when (pickupUT, empty
                               while it stands; 7.7)
   NAMES { }                                  - mission and vessel names
-  DISCLOSURE { modDigest, MOD ..., difficultyDigest, DIFFICULTY { }, testTooling,
+  DISCLOSURE { MOD_LIST { MOD id version ... }, DIFFICULTY { }, testTooling,
                DEBUG_COMPLETION ..., SAVE_MARK ..., contentDiffers }
-                            - DIFFICULTY: the save's current values of the same
+                            - MOD_LIST and DIFFICULTY are written as in race.cfg and
+                              compared with it value by value, so neither needs a
+                              digest here (2026-12-23); DIFFICULTY: the save's
+                              current values of the same
                               ordered list of stock settings, so the window can name
                               which settings differ from the manifest's (7.12);
                               testTooling: Parsek's test tooling ran in this save
@@ -2416,13 +2419,13 @@ for good (6.3), so the rule is computed from the local copy even when the folder
 Each standing carries facts that are shown next to the player's name in the Space Race window
 when they differ from the race's:
 
-- **Mods:** a digest of the mod list, with the list.
+- **Mods:** the list of loaded plugins with their versions.
 - **Difficulty:** a player may change their own difficulty settings mid-game, and nothing is
   blocked (owner, 2026-11-15), apart from the options a race holds: stock's "allow other launch
-  sites" (7.3) and the progression settings below. The standing carries a digest of the save's
-  difficulty settings and the settings themselves (`DIFFICULTY` in `DISCLOSURE`, 6.1); the digest
-  differs from the manifest's when the player changed them in game, and the mark next to the
-  player's name names which settings changed. "The difficulty settings" are an explicit, ordered
+  sites" (7.3) and the progression settings below. The standing carries the save's difficulty
+  settings (`DIFFICULTY` in `DISCLOSURE`, 6.1). A `!` stands before the player's name in the window
+  when a value is not the manifest's or a mod is not in its list in that version, and the name's
+  hover names the settings and the mods; what does not fit is a count. "The difficulty settings" are an explicit, ordered
   list of STOCK difficulty settings only, named field by field, every one a gameplay setting of the
   stock difficulty panel: the eleven fields of stock's difficulty block
   (`GameParameters.DifficultyParams`); three switches of `GameParameters.FlightParams` that the

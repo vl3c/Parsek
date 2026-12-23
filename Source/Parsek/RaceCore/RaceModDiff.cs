@@ -15,8 +15,13 @@ namespace Parsek
         /// <summary>This install has them and the creator does not.</summary>
         internal readonly List<string> Extra = new List<string>();
 
-        /// <summary><c>&lt;name&gt; &lt;creator's version&gt; (here &lt;own&gt;)</c>.</summary>
+        /// <summary>Both have them, in another version.</summary>
+        internal readonly List<string> OtherVersion = new List<string>();
+
+        /// <summary>The same with the versions: <c>&lt;name&gt; &lt;creator's version&gt; (here &lt;own&gt;)</c>.</summary>
         internal readonly List<string> Changed = new List<string>();
+
+        internal int Count => Missing.Count + Extra.Count + OtherVersion.Count;
 
         /// <summary>Compares two <c>MOD_LIST</c> nodes; the creator's is null when the race file has none.</summary>
         internal static RaceModDiff Compare(ConfigNode creators, ConfigNode own)
@@ -29,7 +34,10 @@ namespace Parsek
                 if (!ours.TryGetValue(mod.Key, out version))
                     diff.Missing.Add(mod.Key);
                 else if (version != mod.Value)
+                {
+                    diff.OtherVersion.Add(mod.Key);
                     diff.Changed.Add(mod.Key + " " + mod.Value + " (here " + version + ")");
+                }
             }
             foreach (string mod in ours.Keys)
             {

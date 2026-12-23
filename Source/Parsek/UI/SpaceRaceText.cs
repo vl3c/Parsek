@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Text;
 
 namespace Parsek
@@ -22,10 +23,12 @@ namespace Parsek
         internal const string UnknownDay = "day ?";
 
         /// <summary>What the window's two-line hover strip holds at its first width.</summary>
-        internal const int HoverMost = 208;
+        internal const int HoverMost = 248;
 
         /// <summary>The other dates a hover names; the rest is a count.</summary>
         private const int OthersNamed = 3;
+        /// <summary>A player's file can hold thousands of mods.</summary>
+        private const int DifferencesNamed = 8;
         /// <summary>A player's name inside a sentence.</summary>
         private const int NameInHover = 24;
 
@@ -249,8 +252,38 @@ namespace Parsek
         internal static string NameHover(RacePlayerBlock player, DateTime utcNow)
         {
             string shared = player.SharedAt == null ? NeverShared : "Shared " + Ago(utcNow - player.SharedAt.Value) + ".";
-            return player.IsLocal ? "You. " + shared
+            string text = player.IsLocal ? "You. " + shared
                 : shared + " Tick to see " + ShortName(player) + "'s flights, from the next scene on.";
+            RaceDisclosure differs = player.Disclosure;
+            List<string> mods = differs.Mods.Extra.Select(m => m + " added").Concat(differs.Mods.Missing.Select(m => m + " missing"))
+                .Concat(differs.Mods.OtherVersion.Select(m => m + " other version")).Take(DifferencesNamed).ToList();
+            int modCount = differs.Mods.Count;
+            List<string> settings = RaceSettingNames.Of(differs.Settings);
+            string modsAtLeast = Some("Other mods: ", mods, modCount, 0);
+            text += Some("Other settings: ", settings, settings.Count, HoverMost - text.Length - modsAtLeast.Length);
+            return text + Some("Other mods: ", mods, modCount, HoverMost - text.Length);
+        }
+
+        /// <summary>The name above a column. The mark stands first: a long name is cut at its end.</summary>
+        internal static string HeaderName(RacePlayerBlock player)
+        {
+            return (player.Disclosure.IsAny ? "! " : "") + Name(player);
+        }
+
+        /// <summary>
+        /// A space, <paramref name="label"/> and as many of the names as <paramref name="room"/> holds, the rest
+        /// of <paramref name="count"/> as a number; the number alone when not even one fits. Empty for no name.
+        /// </summary>
+        private static string Some(string label, List<string> names, int count, int room)
+        {
+            for (int named = names.Count; named > 0; named--)
+            {
+                string text = " " + label + string.Join(", ", names.GetRange(0, named))
+                    + (named < count ? " +" + (count - named).ToString(Ic) : "") + ".";
+                if (text.Length <= room)
+                    return text;
+            }
+            return count == 0 ? "" : " " + label + count.ToString(Ic) + ".";
         }
 
         /// <summary>Real time, in days of 24 hours. The other PC's clock may be ahead of this one.</summary>

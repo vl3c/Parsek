@@ -1824,7 +1824,7 @@ gone, and on a scene change. Rewatch: every tick and confirm refuses through the
 
 `UI/SpaceRaceWindowUI.cs`, one instance owned by `ParsekUI` (`ISpaceRaceWindow`), on
 `TableWindowChrome` (position log `SpaceRace`, input lock `Parsek_SpaceRaceWindow`; first opens 40 px
-right of and below the main window's edge, 760 x 420, floor 480 x 200), drawn by both scene hosts after the
+right of and below the main window's edge, 900 x 420, floor 480 x 200), drawn by both scene hosts after the
 log-table windows, closed by Esc (row `space-race`), remembered by the window layout like the others.
 It is there while `RaceGate.IsRaceActive` holds and a race session is open, and closes itself when
 not. Owner rulings 2026-11-14 (the window) and 2026-12-22 (the look), design
@@ -1832,7 +1832,8 @@ not. Owner rulings 2026-11-14 (the window) and 2026-12-22 (the look), design
 
 **The look.** The window and everything in it are drawn with `UI/StockSkin.cs`: a skin that wears the
 pictures, fonts and text colors of stock's own dialogs (`HighLogic.UISkin`), with the on/off switch
-put together from the box and the check mark of stock's toggle prefab. It is made at the window's
+put together from the box and the check mark of stock's toggle prefab, and the window's picture made
+solid, as on every Parsek window. It is made at the window's
 first draw in a scene and freed with the scene. If a piece is missing the whole window wears
 `HighLogic.Skin`, stock's older skin.
 
@@ -1841,8 +1842,8 @@ Top to bottom:
 | part | what it shows |
 |---|---|
 | title line | the game's name, `<name> - Test game` for a test game |
-| first column of the header | `By milestone` / `By date` (the chosen one stays pressed), and how many firsts nobody holds (`41 firsts open`) |
-| one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held); `12.50 points, 5 firsts`; `at day 61`; `site 2, 520 m` (the stock site reads `KSC`) |
+| first column of the header | `By milestone` above `By date` (the chosen one stays pressed), and how many firsts nobody holds (`41 firsts open`) |
+| one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held), after a `!` when that player's game has other mods or difficulty settings than the multiplayer game was made with; `12.50 points, 5 firsts`; `at day 61`; `site 2, 520 m` (the stock site reads `KSC`) |
 | by milestone | every first of the ladder under its body's name, one cell per player, and what the first is worth |
 | by date | every date of every player in the order of game time: date, player, milestone, points; `No milestone reached yet.` when there is none |
 | hover strip | two lines (`TooltipEchoBox`), then `Close` |
@@ -1854,16 +1855,25 @@ not read, `The rules of this game could not be read, so there is no board.`
 
 A cell reads `day 31`, with the time of day (`day 31, 2:14:05`) when another player's date in the row
 is on the same day, and `+2` when the player has two more dates there. The date that holds the first
-stands on the player's color, paler when the first is shared. A date that does not count is grey. Marks:
+stands in black on the player's color, and in white on a pale one when the first is shared. A date that does not count is grey. Marks:
 `?` nothing shared proves it, `!` flown with a cheat, debug or test tool, `~` written by a newer Parsek and
 not checked here, `*` cannot be watched here because this game lacks the body. (SURFACE CHANGE 2026-12-23:
 `!`, with the hover `0 points: flown with changed gravity.` and the like, multiplayer R6-01.)
 
-The hover says all of it in words, with the time of day to the second and why a date counts or not. For
+The hover of a player's name says when they shared last and names what differs (SURFACE CHANGE
+2026-12-23, multiplayer R6-05): `Other settings: reentry heat, CommNet. Other mods: MechJeb2 added, FAR
+missing, Parsek other version.`, and a count for what does not fit.
+
+The hover of a date says all of it in words, with the time of day to the second and why a date counts or not. For
 a rival's date it adds how to see that flight: `It flies on day 30.`, `Flying now: look for it on the
 map.` (`Flying now: in a flight, look for it on the map.` at the Space Center), or `Rewind, or rewatch
 one of your flights from day 30, to see it.`; nothing while that rival's flights are hidden. A cell is
-not a button. What does not fit the strip's 208 characters is left out, the least useful first.
+not a button. What does not fit the strip's 248 characters is left out, the least useful first.
+
+A name too long for its column ends in dots. (SURFACE CHANGE 2026-12-23, after the first pictures: 900
+instead of 760 wide, the table's columns under their headers, black on the holder's color, a solid
+background, a title in stock's own color.) `RACE-9` checks on the five sample boards that no text is cut
+and no column is off its header.
 
 The words are `UI/SpaceRaceText.cs`, the numbers `RaceCore/RaceBoardPresentation.cs`, the show or hide
 choice `RaceCore/RaceShow.cs` (kept in this PC's `local.cfg`). Only rows in view are drawn: a rival's
