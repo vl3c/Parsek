@@ -1018,11 +1018,12 @@ staged race in their own pull requests (R3W-09, R3W-20).
   - **RACE-9-sc-batch**, SPACECENTER, 5 categories:
     `RaceMode,RaceSites,RaceExchange,SpaceRace,RaceLooks`.
   The other two hosts, for the record of all three:
-  - **RACE-10-flight-batch** (T-35), FLIGHT, 6 categories:
-    `RaceSitesFlight,RaceFacts,RaceRivalLane,RaceRivalIsolation,SpaceRaceFlight,RaceLooksFlight`.
-  - **RACE-11-ts-batch** (T-36), TRACKSTATION, 4 categories: `RaceSitesTrackingStation`,
-    `RaceFactsTrackingStation`, `RaceRivalLaneTrackingStation`,
-    `RaceRivalIsolationTrackingStation`.
+  - **RACE-10-flight-batch** (T-35), FLIGHT, 4 categories:
+    `RaceSitesFlight,RaceFacts,SpaceRaceFlight,RaceLooksFlight`.
+  - **RACE-11-ts-batch** (T-36), TRACKSTATION, 3 categories: `RaceSitesTrackingStation`,
+    `RaceFactsTrackingStation`, `RaceRivalIsolationTrackingStation`.
+  The rival categories `RaceRivalLane`, `RaceRivalIsolation` and `RaceRivalLaneTrackingStation` need
+  no race save and have hosts of their own, RACE-23 and RACE-24 (T-35's as-built note).
   Each host creates a race (`RaceSetup action=create`, a test game) and joins it as a second
   player (`action=join as=`), so it runs in a race save at slot 1 (the moved space center,
   the patches and the copies exist there once R2 lands), and the race categories run with
@@ -1174,6 +1175,20 @@ so it is flown last, and only in such a window (2026-12-22).
   `RaceRivalLane` cells join then), R3W-30 (`RaceRivalIsolation` joins when it lands) and the
   first test of each other FLIGHT category (R2-09, R3E-08, R3E-13, R4-13, R5-09). **PC:** yes.
 - **Risk:** medium, as T-29.
+- **As built, the rival half (2026-12-23, branch `mp/t-35-rival-lanes`):** two lanes of their own,
+  because the rival cells make their rivals from the loaded save or in the cell and need no race save,
+  but do need a place the race save has not: a ghost has a mesh only within 50 km, so some cells want
+  the player in orbit and some on the ground.
+  - **RACE-23-rival-cells-pad:** `gloops-airshow-career` with `all-synthetic`, on the pad, one batch
+    `RaceRivalLane,RaceRivalIsolation` (23 cells). A career, so the isolation cells compare records and
+    contracts too; their lines must read `records=True contracts=True`.
+  - **RACE-24-rival-cells-orbit:** `bdock-recorded`, the player's ship in orbit: `RaceRivalLane`, then
+    the Tracking Station and `RaceRivalLaneTrackingStation` (T-36's rival half). Two batches in one
+    boot, so it takes `batchVacuityOptOut` as RACE-20 does. A boot's tally keeps every cell it has run, so
+    the second line reads 21, not 1.
+  - Each cell writes one line after its last check and the lanes require those lines, so between them no
+    cell can be skipped unseen. RACE-23 flew green on 2026-12-23; RACE-24 still owes a green flight.
+  - Still open: RACE-10 for `RaceSitesFlight`, `RaceFacts`, `SpaceRaceFlight` and `RaceLooksFlight`.
 
 ### T-36 Lane RACE-11-ts-batch (the TRACKSTATION host)
 
@@ -1191,6 +1206,9 @@ so it is flown last, and only in such a window (2026-12-22).
   join in their own pull requests), R3W-20 (moves it onto the staged race) and R3W-30 (their
   categories join when they land). **PC:** yes.
 - **Risk:** low; a short batch in one scene.
+- **As built, the rival half (2026-12-23):** `RaceRivalLaneTrackingStation` runs at the end of RACE-24
+  (T-35's as-built note). Still open: RACE-11 for `RaceSitesTrackingStation`,
+  `RaceFactsTrackingStation` and `RaceRivalIsolationTrackingStation`.
 
 ### T-37 The changed-file scenario and the keep rule after the end date (late half of T-31)
 
@@ -1435,6 +1453,12 @@ so it is flown last, and only in such a window (2026-12-22).
   second pull request of this task, after both). **PC:** yes, for the flown folder.
 - **Risk:** low; the scale folder is the largest committed fixture of the race work, so its
   size is checked when it is written.
+- **As built** (branch `mp/t-47-coast-and-quiet-end`): the two in-game cells, with the flights made in the cell
+  instead of a flown folder. That a coast without a record and `quietEnd` come through the exported file is held headless
+  (`RivalFlightLoaderPayloadTests` over flown saves, `RivalFlightLoaderHeaderTests`, `RaceExportSourceTests`); what was open is what
+  the game shows of them. No other folder is waited for: `RivalEvaGhostInRivalLook` (R5-09), the missing-part test of R3W-21,
+  the leftover cells (R3W-11) and the cost cell (R3W-32) make their own rivals. Written when a lane needs it: the look
+  change at a later standing (edge 29) and the scale folder.
 
 ### T-48 Race overlay at staging (`[fixture.raceOverlay]`)
 
