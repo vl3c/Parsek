@@ -278,6 +278,8 @@ How it works out for a loop, as put to him before the ruling of 20:41:
 Kerbin, Eve and Duna come back to almost the same places every 6.4 years, with long gaps when they drift apart: the longest is
 about 110 years when each planet may be 10 degrees off, 75 years at 15 degrees and 50 years at 20 (circular orbits).
 
+More edge cases, none decided: `docs/dev/research/route-and-loop-edge-cases-2026-12-23.md`.
+
 ### Rare alignments (line 4 decided 12-23 22:23, the other lines proposed)
 
 Asked by him, 12-23 21:54 and 21:55: "how do we loop a fly-by of 2-3 Jool moons which were aligned?", "lets find some rules to

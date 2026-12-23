@@ -1,0 +1,61 @@
+# Routes and loops: edge cases that are weird or need a rule (12-23)
+
+Asked by the owner, 12-23 22:25 UTC: "check more edge cases and combinations of paths, stops etc. write down what you find weird
+or requires new rules". Nothing here is decided. A line he decides moves to `docs/dev/route-and-loop-rules.md`.
+
+How it was checked: 628 random routes of 2 to 4 stops, some with the way back, through the simulator's ideal view (`runsNew` in
+`tools/route-simulator/src/route.js`, round and flat orbits), and separate searches for the slingshot tours. The lines marked
+"by thought" were reasoned through and not run.
+
+## A. Found by running it
+
+1. **Windows rarer than 10 years.** Only one pair of planets has them: Jool and Eeloo, one window in 34 years. Dres and Jool have one in 9.6 years,
+   Dres and Eeloo one in 7.5. A route KSC, Jool, Eeloo waits up to 34 years at a stop.
+   Proposal: the 10-year limit of 12-23 22:23 holds for every trip. Between Jool and Eeloo the best path of any 10
+   years costs at most about 750 m/s more than the window.
+2. **A small corner is not enough to call a launch clean.** For Eve then Duna, launches with a corner under 10 degrees come every 2 years on
+   average, but in most of them the speeds at the edges differ by 1,000 to 4,000 m/s and an arc may take nearly twice as long. The launches that
+   really look like the recording come every 6.4 years.
+   Proposal: clean means a corner of at most 10 degrees, and speeds that differ by at most 1,000 m/s in all.
+3. **Waiting in orbit for a landing place that turns slowly.** After a trip from another planet the page circles until the
+   place has turned to one fixed spot: up to 56 days at Moho. A ship in a level, round orbit passes over the place on every lap.
+   Proposal: from a level orbit it lands within one lap. Only a tilted orbit has to wait for the ground to turn, and where that takes
+   longer than a day (Moho), the way in is turned instead, as for a direct landing.
+4. **Slow moons cost fuel or time.** Between a moon of one planet and a moon of another, both have to be in place. Minmus (50 days round),
+   Pol (42) and Bop (25) are seldom right at the window: up to about 420 m/s more than the cheapest path. Mun, Laythe, Vall and Tylo are quick.
+   Proposal: accept it, no fuel is counted for a loop. A route shows the time between deliveries, as already ruled.
+5. **Years of waiting at a stop in the middle.** Dres or Eeloo as a stop, with another planet after it, means waits of 3 to 34 years. With one ship at a
+   time such a route delivers once in 7 to 35 years.
+   Proposal: a route whose trip is longer than its window starts a ship at every window (his ruling of 12-20, not built), also when the
+   time is spent waiting at a stop.
+6. **Trips of very different length.** In routes with two or more far planets one replay may take three times as long as the next
+   (13 to 48 years). Nothing to decide, but the time between deliveries is then an average.
+
+## B. By thought: these need a rule
+
+1. **Laps with the engine on** (ion ships that spiral out, or a departure in several burns). They look like waiting laps and must not be trimmed.
+   Proposal: only laps without a burn or braking count as waiting.
+2. **Several passes through the air** to slow down. Each lap is lower than the one before. Proposal: all passes stay as flown; laps are added
+   after the last one only.
+3. **A turned or new path that runs into a moon** that was elsewhere in the recording. Proposal: its pull is ignored, but a path through
+   the moon itself is not flown: the ship takes the next lap or launch.
+4. **The recording starts on the way** (the player switched to a ship that was already between two planets). There is no
+   start to put in place. Proposal: it is timed from its end, and appears where the recording begins.
+5. **The recording stops on the way** (left between two planets). Proposal: only its start is put in place, and it ends where it ended.
+6. **A station in a tilted or polar orbit, reached from another planet.** The side the ship comes from changes with every window (35 degrees
+   at Jool), the plane of the station does not. Proposal: the way in is turned into the station's plane and the
+   corner is hidden at the edge, as at Moho. From the ground: launch when the plane passes over the launch site, twice a day.
+7. **A station in a stretched orbit.** The same: its lowest point stays where it is while the ship comes from another side. Same proposal.
+8. **Two ships that meet on the way round the Sun.** Of one mission: they stay together. A ship of another mission counts as a
+   station round the Sun.
+9. **A target that has moved to another planet since.** The rule for a station that is gone should hold: no new flight is invented.
+10. **There and back past a moon without a stop** (KSC, round the Mun, land at KSC). Nothing to add: it fits whenever KSC stands to the Mun as in the
+    recording, about every 6.2 hours, and then the landing fits too.
+11. **Past the Mun and Minmus in one flight.** The two stand to each other as before every 7.4 days. KSC then has to fit as
+    well: laps before leaving, or up to half a turn earlier or later.
+
+## C. Mistakes of the page, not of the rules
+
+1. Some routes with two rare windows show one launch only (for example Pol, Tylo, Eeloo), because later ships wait for the same window and
+   replace each other.
+2. The slingshot tours are not on the page yet. `tools/route-simulator/check/tours.js` finds their launches (work in progress).
