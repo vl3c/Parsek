@@ -1,6 +1,6 @@
 schema = 1
 id = "RW-29-standin-retired-dismissed-across-rewind"
-# NIGHTLY (seam lane on a committed career fixture). AUTHORED 2026-12-22, NEVER FLOWN (todo
+# NIGHTLY (seam lane on a committed career fixture). LIVE-PROVEN 2026-12-23 (todo
 # STAND-IN-WHO-FLEW-IS-DELETED, owner ruling 2026-12-22: a stand-in who flew a committed mission
 # stays on the roster once the original kerbal is back, greyed, free of charge, dismissable).
 #
@@ -9,10 +9,11 @@ id = "RW-29-standin-retired-dismissed-across-rewind"
 # recovered too. When A's end passes Jeb is home. The recorder writes Jeb's name in the seat his
 # stand-in flew (PARSEK_SEATED_STANDINS names him beside it), so the stand-in read as unused.
 #
-# HOST: career-earned-ksc (vessel-less Space Center, UT 409.56, crew Jeb / Bill / Bob / Val). Its
-# KERBAL_SLOTS already name Debwig Kerman as Jeb's stand-in, so the generated name is FIXED: he is
-# deleted at the first load on both builds (he flew nothing and Jeb is home) and made again under
-# the same name when A is rewound.
+# HOST: career-earned-ksc-jeb-home (vessel-less Space Center, UT 409.56, crew Jeb / Bill / Bob /
+# Val). Its base career-earned-ksc holds Jeb for ever (a save from before the KerbalRecovered row);
+# the one added row brings him home. Its KERBAL_SLOTS already name Debwig Kerman as Jeb's
+# stand-in, so the generated name is FIXED: he is deleted at the first load on both builds (he flew
+# nothing and Jeb is home) and made again under the same name when A is rewound.
 #
 # PLAN
 #   A         the stock Jumping Flea on the pad, Jeb aboard, recorded to UT 480, committed,
@@ -46,7 +47,11 @@ id = "RW-29-standin-retired-dismissed-across-rewind"
 #   [KerbalsModule] Dismissed stand-in 'Debwig Kerman' removed from the roster for good (was Crew)   (after rewind 2)
 #   kscaction refused action=sack-kerbal reason=unknown-kerbal target=Debwig Kerman   (after the reload)
 #
-# FIRST-FLIGHT READINGS: (1) B must leave the editor before UT 480 (rewind 1 lands ~85 s earlier);
+# FLOWN 2026-12-23 on stock-tree from an uncommitted copy of this spec with the same added row:
+# red on a2903a3f2 (`_0705`, both attempts: deleted, then unknown-kerbal), PASS on d74642a01
+# (`_0657`, attempt 1; A's recovery at UT 480.4). With the acts after the second rewind
+# (todo STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT) PASS on d729f50735 (`_0702`, attempt 1).
+# TIMING: (1) B must leave the editor before UT 480 (rewind 1 lands ~85 s earlier);
 # (2) the Space Center clock runs at 1x through the screens: after rewind 2 (about UT 396) the
 # capture must come before UT 440, when Debwig's booking ends; (3) raw=5 is the host's four plus Debwig,
 # raw=6 those and the one who covers for him.
@@ -60,13 +65,13 @@ id = "RW-29-standin-retired-dismissed-across-rewind"
 # node this host owns, and stock then refuses the launch.
 
 tier = "nightly"
-description = "A stand-in who flew a committed mission is retired, not deleted, and can be dismissed for good: on career-earned-ksc Jeb's pad flight is committed, recovered and rewound, his stand-in Debwig Kerman flies the next one, and when Jeb is home again Debwig stays on the roster as a retired stand-in outside the crew count; he is dismissed, comes back after a rewind to before that and is booked for his own flight while another stand-in covers the seat, leaves again on the dismissal's date, and stays gone through a save and a load."
+description = "A stand-in who flew a committed mission is retired, not deleted, and can be dismissed for good: on career-earned-ksc-jeb-home Jeb's pad flight is committed, recovered and rewound, his stand-in Debwig Kerman flies the next one, and when Jeb is home again Debwig stays on the roster as a retired stand-in outside the crew count; he is dismissed, comes back after a rewind to before that and is booked for his own flight while another stand-in covers the seat, leaves again on the dismissal's date, and stays gone through a save and a load."
 instanceProfile = "stock-tree"
 tags = ["RW-29", "career", "kerbals", "stand-in", "kerbal-dismissal", "rewind-to-launch",
         "ksc-marker", "editor-route", "stock-ui", "timeline-ops"]
 
 [fixture]
-saveTemplate = "fixtures/saves/career-earned-ksc"
+saveTemplate = "fixtures/saves/career-earned-ksc-jeb-home"
 injectedRecordings = "none"
 craft = []
 
