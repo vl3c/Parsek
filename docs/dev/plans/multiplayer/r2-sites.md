@@ -91,12 +91,12 @@ Test and harness tasks:
   each one `RunTests` over a comma list of categories in a joined race save, which run R2's
   in-game categories `RaceSites`, `RaceSitesFlight` and `RaceSitesTrackingStation`.
 
-Spikes. S4a, S4b and S5 are answered (2026-12-22) and hold nothing back any more; S1b and S2 are
-still to fly:
+Spikes. All five are answered (S4a, S4b and S5 on 2026-12-22, S1b and S2 on 2026-12-23) and hold nothing
+back any more:
 
 | Spike | What it says, or the outcome this plan assumes | Tasks |
 |-------|-------------------------------------|---------------------------------|
-| S1b (finer scan), open | Exact centre longitude for sites 1 to 3 at the KSC footprint latitude, each with the whole footprint on dry ground at the KSC orientation; heights about 135, 520, 676 m. S4b found the provisional centres dry over 3 x 3 km and within 30 m of the building level | R2-12 pins the final numbers; R2-01 starts on the provisional ones, and a changed row before any release is an edit of R2-01's table |
+| S1b (finer scan), done | Sites 1 and 2 stay at 106.7 E, 135 m and 18.8 E, 520 m; site 3 moves from 162.3 W, 676 m to 166.56 W, 716 m (`r0-spikes.md`, S1b, Result) | R2-12 pins the final numbers; R2-01 starts on the provisional ones, and a changed row before any release is an edit of R2-01's table |
 | S2 (science), settled by R2-09's flight (2026-12-23) | At sites 1, 2 and 3 a craft on the own pad is at `LaunchPad` and one on the space center's ground at `KSC`, both from the tags; on a copy it is landed at nothing and gets the biome map's own (Shores at site 0, Grasslands elsewhere). No override is needed, so R2-10 is not built | R2-09, R2-10, R2-15 |
 | S4a (probe), done | The scene load request comes before the space center is set up on every way in. At a request into FLIGHT `HighLogic.CurrentGame` is still the old game: the entered one is in `FlightDriver.FlightStateCache`, which R1-04 already reads. A race save can be turned back at the main menu | R2-01, R2-02 |
 | S4b (move), done | The move is a change of fields at that request (under 1 ms); launch, recovery and Space Center work at all three sites; the camera must be lowered by the height difference; moving back is exact to the bit; a live move fails | R2-03, R2-04, R2-08, R2-11, R2-15 |
@@ -412,7 +412,7 @@ Logging (tag `RaceSites`, design section 10):
     while Kerbin is stock and stays so. An unknown table logs `action=Refuse`; the turn-back is R2-02's (built since).
   - After each load `CheckLoadedGame` warns `Loaded game wants other sites` when a scene was built for
     the wrong game. No known way in causes it.
-  - Provisional until S1b: the places of sites 1 to 3. The runway's half width stays 35 m, the paved
+  - The places of sites 1 to 3 were provisional until S1b's scan, which moved site 3 (2026-12-23). The runway's half width stays 35 m, the paved
     strip; its solid box is 190 m wide (S4a). Its two ends are S4a's measured ones (R2-03).
   - **The areas of stock's other launch sites are NOT in the site table.** `SiteRow.LaunchAreas` is the
     pad and the runway of the four space centers. What a rival's leftover on one of the other sites does

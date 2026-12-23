@@ -1735,7 +1735,8 @@ Decided in it:
 pictures of the space center, both launch areas and every copy; a race save with an unknown site table is
 turned back at the main menu. Lanes that will host them: RACE-9, RACE-10, RACE-11, SITES-2.
 
-Open: S1b's scan of the same day moves site 3; sites 1 and 2 stay.
+S1b's scan of the same day moved site 3 from 162.3 W to 166.56 W, 716 m, after those flights; sites 1 and 2
+stay. Owed: site 3's round at its new place.
 
 ## MP-SNAPSHOT-UNPACK-LIMIT: a snapshot file cannot unpack to more than its header says [DONE 2026-12-22, multiplayer R3E-30, branch `mp/r3e-30-unpack-limit`; no player-visible change]
 
