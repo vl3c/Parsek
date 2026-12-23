@@ -1737,8 +1737,8 @@ run save plus each `snapshotSaves` save from the post-quit copy (the live
 instance on the serial path), so a next lane that has already wiped the shared
 folder and re-staged the saves changes nothing. For each save it takes the
 save's own player from the race mark in its `persistent.sfs` (one `SCENARIO`
-node named `ParsekRaceScenario` with one `playerId`; no mark means the save is
-in no race and every player of the folder is a rival), collects the ids of
+node named `ParsekRaceScenario` with one `playerId`; no mark, or one that names
+neither a race nor a player, means the save is in no race and every player of the folder is a rival), collects the ids of
 every OTHER player of the folder (`raceparse.collect_rival_ids`) and runs the
 leak scan over the save, skipping `Parsek/Race/` and the harness-written
 `analysis/` folder. So two saves of one lane each see the other's player as a
@@ -2840,10 +2840,13 @@ python tools/campaign_runner.py run --lease --ladder race-mun --name <run>
   (`raceparse.host_flight_ids`); a rival's own flight still reds.
 - **A lane that has not flown** (`status` holds NEVER FLOWN) requires `passed=[1-9][0-9]*` of its batch
   and is in `INTERIM_PIN_IDS`; once the status in the schedule says otherwise the CS spec's own
-  split is written.
+  split is written. `countSlack` widens such a lane's recording count, where the site may change how
+  the CS flight ends; the parser refuses it once the lane has flown.
+- **All files are out** when the folder's state at the mark is `UpToDate left=0`. `copied out ... files=`
+  counts the files of that share, `of=` those of the whole standing, so they differ after the first share.
 
 xUnit `RaceCampaignLaneLogTests` matches every race pattern with lines the game's own code makes for
-the three turns, and proves that 15 kinds of defect turn a lane red.
+the three turns, and proves that 16 kinds of defect turn a lane red.
 
 ### Reviewing a run
 

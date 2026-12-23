@@ -746,6 +746,9 @@ class RaceParseRowTests(unittest.TestCase):
         text = _marked(_base_save(), OWN)["persistent.sfs"].decode("utf-8")
         self.assertEqual((OWN, ""), rp.own_player_id(text))
         self.assertEqual((None, ""), rp.own_player_id(BASE_SFS))  # in no race
+        no_id = text.replace("\t\tplayerId = %s\n" % OWN, "")
+        self.assertNotEqual(text, no_id)
+        self.assertEqual((None, ""), rp.own_player_id(no_id.replace("\t\traceId = race_1\n", "")))
         two = text.replace("raceId = race_1", "raceId = race_1\n\t\tplayerId = %s" % RIVAL)
         empty = text.replace("playerId = %s" % OWN, "playerId =")
         twice = text.replace("\tSCENARIO\n\t{\n\t\tname = %s" % rp.RACE_MARK_SCENARIO,
@@ -753,6 +756,7 @@ class RaceParseRowTests(unittest.TestCase):
                              "\t\tname = %s" % (rp.RACE_MARK_SCENARIO, rp.RACE_MARK_SCENARIO))
         for bad, needle in ((None, "no persistent.sfs"), (text[:len(text) // 2], "does not parse"),
                             (two, "2 non-empty playerId"), (empty, "0 non-empty playerId"),
+                            (no_id, "0 non-empty playerId"),
                             (twice, "2 SCENARIO nodes")):
             with self.subTest(needle=needle):
                 own, problem = rp.own_player_id(bad)
@@ -1101,6 +1105,9 @@ class RaceMarkSourceSyncTests(unittest.TestCase):
 
     def test_the_player_key_is_the_c_sharp_constant(self):
         self.assertEqual(self._const("RaceLink.cs", "KeyPlayerId"), rp.RACE_MARK_PLAYER_KEY)
+
+    def test_the_race_key_is_the_c_sharp_constant(self):
+        self.assertEqual(self._const("RaceLink.cs", "KeyRaceId"), rp.RACE_MARK_RACE_KEY)
 
     def test_the_witness_facets_names_are_the_c_sharp_constants(self):
         for file_name, const_name, mirrored in (

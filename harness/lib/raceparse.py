@@ -802,6 +802,7 @@ RACE_BLOCK_KEYS: Tuple[str, ...] = (GATING_KEY, racestructure.STRUCTURE_BLOCK)
 # and RaceLinkCodec.KeyPlayerId (test_raceparse.RaceMarkSourceSyncTests).
 RACE_MARK_SCENARIO = "ParsekRaceScenario"
 RACE_MARK_PLAYER_KEY = "playerId"
+RACE_MARK_RACE_KEY = "raceId"
 
 # Save-relative directories the HARNESS writes into a produced save (the offline
 # analyzer's analysis/ folder). Never the game's output, so the scan skips them; a
@@ -852,10 +853,11 @@ def validate_race_expectations(block) -> List[str]:
 def own_player_id(save_text: Optional[str]) -> Tuple[Optional[str], str]:
     """``(own player id, problem)`` from a produced save's persistent.sfs text.
 
-    No race mark: ``(None, "")``, a save that is in no race, so every player of the
-    shared folder is a rival to it. One mark with one non-empty ``playerId``: that
-    id. Anything else (no file, a file that does not parse, two marks, a mark with no
-    or two ids) is a problem: the scan cannot tell own ids from rival ids."""
+    No race mark, or a node that names neither a race nor a player:
+    ``(None, "")``, a save that is in no race, so every player of the shared folder is a
+    rival to it. One mark with one non-empty ``playerId``: that
+    id. Anything else (no file, a file that does not parse, two marks, a mark of a race
+    with no id, an empty one or two) is a problem: the scan cannot tell own ids from rival ids."""
     if save_text is None:
         return None, "no %s" % SAVE_FILE
     parsed = saveparse.parse_sfs(save_text)
@@ -868,6 +870,8 @@ def own_player_id(save_text: Optional[str]) -> Tuple[Optional[str], str]:
         return None, ""
     if len(marks) > 1:
         return None, "%d SCENARIO nodes named %s" % (len(marks), RACE_MARK_SCENARIO)
+    if not any(marks[0].values_named(key) for key in (RACE_MARK_PLAYER_KEY, RACE_MARK_RACE_KEY)):
+        return None, ""
     ids = [v for v in marks[0].values_named(RACE_MARK_PLAYER_KEY) if v]
     if len(ids) != 1:
         return None, ("the %s node carries %d non-empty %s values"
