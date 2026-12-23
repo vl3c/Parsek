@@ -225,13 +225,15 @@ class ModdedRealchuteProfileTests(unittest.TestCase):
 
 
 class ModdedPartsProfileTests(unittest.TestCase):
-    """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-27) is modded-restock
+    """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, SCN-1) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
              "nearfutureelectrical", "nearfuturesolar", "nearfuturepropulsion",
              "nearfuturespacecraft", "nearfutureconstruction", "nearfuturelaunchvehicles",
-             "nearfutureaeronautics", "nearfutureexploration", "dmagicorbitalscience"]
+             "nearfutureaeronautics", "nearfutureexploration", "dmagicorbitalscience",
+             "kerbalplanetarybasesystems", "ksptextureloader", "scansat", "kas", "stationscience",
+             "infernalroboticsnext", "irconnectionsystem", "dockingfunctions"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -257,8 +259,79 @@ class ModdedPartsProfileTests(unittest.TestCase):
         for key in set(mr) | set(mp):
             if key in ("name", "instanceDir", "optionalMods"):
                 continue
-            self.assertEqual(mr.get(key), mp.get(key),
+            want = mr.get(key)
+            if key == "devSourcedMods":
+                # Pinned here: SCANsat needs a newer one than the dev install has.
+                want = [m for m in want if m != "KSPTextureLoader"]
+            self.assertEqual(want, mp.get(key),
                              "modded-parts differs from modded-restock at %r" % key)
+
+
+class PartPackProfileTests(unittest.TestCase):
+    """modded-planes, modded-rockets and modded-bluedog (todo PART-PACK-SUPPORT, lanes PP-30 to
+    PP-35) are each modded-restock plus EXACTLY their own part packs and the plugins those need,
+    appended after modded-restock's own optional mods."""
+
+    ADDED = {
+        "modded-planes": ["mk2expansion", "mk3expansion", "markivsystem", "optreconfig",
+                          "optcontinued", "optlegacy", "airplaneplus", "firespitter",
+                          "interstellarfuelswitch"],
+        "modded-rockets": ["tantares", "tantareslv", "tantaressp", "tantaressaf",
+                           "simpleadjustablefairings", "spaceylifters", "spaceyexpanded",
+                           "firespitter", "tundraexploration", "kerbalreusabilityexpansion",
+                           "kspcommunitypartmodules"],
+        "modded-bluedog": ["bluedogdesignbureau"],
+    }
+    # GameData entries the packs need beside their own part folders.
+    NEEDED = {
+        "modded-planes": {"CommunityResourcePack", "NearFutureProps", "OPT_Reconfig",
+                          "Firespitter", "999_Scale_Redist.dll"},
+        "modded-rockets": {"SimpleAdjustableFairings", "SpaceY/SpaceYLifters", "SpaceY/SpaceYCorp",
+                           "Firespitter", "KerbalReusabilityExpansion", "KSPCommunityPartModules"},
+        "modded-bluedog": {"DMagicScienceAnimate", "SimpleAdjustableFairings",
+                           "DeployableEngines", "SystemHeat", "Waterfall",
+                           "CommunityResourcePack"},
+    }
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_each_adds_exactly_its_part_pack_pins(self):
+        mr = self._load("modded-restock.toml")
+        n = len(mr["optionalMods"])
+        for name, want in self.ADDED.items():
+            with self.subTest(profile=name):
+                prof = self._load(name + ".toml")
+                self.assertEqual(mr["optionalMods"], prof["optionalMods"][:n])
+                added = prof["optionalMods"][n:]
+                self.assertEqual(want, [o["pin"] for o in added])
+                self.assertTrue(all(o["required"] for o in added))
+                # What the packs need from the dev install.
+                for dep in ("B9PartSwitch", "ReStock", "ModuleManager.4.2.3.dll",
+                            "CommunityTechTree", "000_Harmony"):
+                    self.assertIn(dep, prof["devSourcedMods"])
+
+    def test_each_matches_modded_restock_everywhere_else(self):
+        mr = self._load("modded-restock.toml")
+        for name in self.ADDED:
+            prof = self._load(name + ".toml")
+            self.assertEqual(name, prof["name"])
+            self.assertEqual("automation/" + name, prof["instanceDir"])
+            for key in set(mr) | set(prof):
+                if key in ("name", "instanceDir", "optionalMods"):
+                    continue
+                self.assertEqual(mr.get(key), prof.get(key),
+                                 "%s differs from modded-restock at %r" % (name, key))
+
+    def test_each_installs_what_its_packs_need_and_no_tweakscale(self):
+        with open(os.path.join(os.path.dirname(PROFILES_DIR), "pins.toml"), "rb") as fh:
+            pins = tomllib.load(fh)
+        for name, want in self.NEEDED.items():
+            folders = {f for _n, key in provlib.profile_pinned_mods(self._load(name + ".toml"))
+                       for f in pins[key]["gamedataFolders"]}
+            self.assertEqual(set(), want - folders, name)
+            self.assertNotIn("TweakScale", folders)
 
 
 class ModdedPlanetsProfileTests(unittest.TestCase):
@@ -292,6 +365,68 @@ class ModdedPlanetsProfileTests(unittest.TestCase):
                 continue
             self.assertEqual(mc.get(key), pl.get(key),
                              "modded-planets differs from modded-compat at %r" % key)
+
+
+class ModdedSitesProfileTests(unittest.TestCase):
+    """modded-sites (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, lanes KKS-1 / KSW-1) is stock-minimal
+    plus EXACTLY the two launch-site mods, the library one of them needs and this repository's
+    test sites."""
+
+    ADDED = [("KerbalKonstructs", "kerbalkonstructs"),
+             ("CustomPreLaunchChecks", "customprelaunchchecks"),
+             ("KSCSwitcher", "kscswitcher"), ("ParsekTestLaunchSites", None)]
+
+    def _load(self, name):
+        with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+            return tomllib.load(fh)
+
+    def test_it_adds_exactly_the_launch_site_mods_to_stock_minimal(self):
+        sm, ms = self._load("stock-minimal.toml"), self._load("modded-sites.toml")
+        self.assertEqual(self.ADDED, [(o["name"], o.get("pin")) for o in ms["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in ms["optionalMods"]))
+        self.assertEqual("automation/modded-sites", ms["instanceDir"])
+        for key in set(sm) | set(ms):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), ms.get(key), key)
+
+    def test_the_repository_folder_is_valid_and_committed(self):
+        ms = self._load("modded-sites.toml")
+        self.assertEqual([("ParsekTestLaunchSites", "gamedata/ParsekTestLaunchSites")],
+                         provlib.profile_repo_mods(ms))
+        for name, rel in provlib.profile_repo_mods(ms):
+            self.assertIsNone(provlib.validate_repo_mod(name, rel))
+            self.assertTrue(os.path.isdir(os.path.join(os.path.dirname(PROFILES_DIR), rel)))
+
+    def test_a_repository_folder_outside_gamedata_is_refused(self):
+        for name, rel in (("A", "../x"), ("A", "gamedata"), ("A", "gamedata/../x"),
+                          ("A/B", "gamedata/A"), ("", "gamedata/A"), ("A", "profiles/A")):
+            self.assertIsNotNone(provlib.validate_repo_mod(name, rel), (name, rel))
+
+    def test_the_source_rule_puts_a_pin_before_the_repository_and_that_before_the_dev_copy(self):
+        d = provlib.decide_optional_mod_source
+        self.assertEqual("repo-folder", d({"name": "A", "repoFolder": "gamedata/A"}, True))
+        self.assertEqual("pinned", d({"name": "A", "pin": "a", "repoFolder": "gamedata/A"}, True))
+
+
+class ModdedDiscoveryProfileTests(unittest.TestCase):
+    """modded-discovery (todo RESEARCHBODIES-SUPPORT, lane RBD-1) is stock-minimal plus EXACTLY
+    ResearchBodies and the Contract Configurator it needs."""
+
+    def test_it_adds_exactly_the_mod_and_its_dependency_to_stock_minimal(self):
+        loaded = []
+        for name in ("stock-minimal.toml", "modded-discovery.toml"):
+            with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
+                loaded.append(tomllib.load(fh))
+        sm, md = loaded
+        self.assertEqual([("ContractConfigurator", "contractconfigurator"),
+                          ("ResearchBodies", "researchbodies")],
+                         [(o["name"], o.get("pin")) for o in md["optionalMods"]])
+        self.assertTrue(all(o["required"] for o in md["optionalMods"]))
+        self.assertEqual("modded-discovery", md["name"])
+        self.assertEqual("automation/modded-discovery", md["instanceDir"])
+        for key in set(sm) | set(md):
+            if key not in ("name", "instanceDir", "optionalMods"):
+                self.assertEqual(sm.get(key), md.get(key), key)
 
 
 class C1CareerProfileTests(unittest.TestCase):

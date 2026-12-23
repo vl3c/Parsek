@@ -215,17 +215,17 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The longitude shift (seconds) a Relative section's body-fixed sample on
+        /// The turn a Relative section's body-fixed sample on
         /// <paramref name="body"/> resolves with: the replay offset when the section's anchor
         /// <paramref name="anchorRecordingId"/> is drawn turned (LoopTurnBack.AnchoredShiftFor),
         /// else the knob shift. Logs the turn-back (rate-limited) when it applies.
         /// </summary>
-        private double ResolveAnchoredBodyFixedShiftSeconds(CelestialBody body, string anchorRecordingId)
+        private BodyFixedTurn ResolveAnchoredBodyFixedShiftSeconds(CelestialBody body, string anchorRecordingId)
         {
             double knob = activeBodyFixedShiftSeconds;
             if (!activeLoopTurnBack.IsActive || body == null)
                 return knob;
-            double shift = activeLoopTurnBack.AnchoredShiftFor(anchorRecordingId, body.bodyName, knob);
+            BodyFixedTurn shift = activeLoopTurnBack.AnchoredShiftFor(anchorRecordingId, body.bodyName, knob);
             if (shift != knob)
                 LogLoopTurnBack(body, shift);
             return shift;
@@ -238,29 +238,30 @@ namespace Parsek
         /// else by the phasing knob's shift, as that recording's own ghost is
         /// (LoopTurnBack.AnchoredBodyFixedShiftFor, the rule of the section's body-fixed primary).
         /// A rigid turn about the body's spin axis, the same as shifting the samples' longitudes
-        /// and surface attitudes. Identity outside a loop, for an inertial or live pose, and,
-        /// without a retimed coast, for an anchor drawn on the live clock.
+        /// and surface attitudes. The knob's shift is a launch cut's too (a re-aimed loop past its cut
+        /// parking orbit). Identity outside a loop, for an inertial or live pose, and, without a
+        /// retimed coast, for an anchor drawn on the live clock.
         /// </summary>
         private void TurnRecordedAnchorPoseBack(LoopTurnBack turnBack, AnchorPose source,
             string recordingId, ref Vector3d worldPos, ref Quaternion worldRotation)
         {
-            double seconds = RecordedAnchorTurnSeconds(turnBack, source);
-            if (seconds == 0.0)
+            BodyFixedTurn shift = RecordedAnchorTurnSeconds(turnBack, source);
+            if (shift.IsNone)
                 return;
             CelestialBody body = ParsekFlight.FindBodyForAnchorResolver(source.BodyFixedBodyName);
             if (body == null
-                || !GhostPlaybackLogic.TryResolveTailPlanetTurn(body, seconds, out GhostPlaybackLogic.TailPlanetTurn turn))
+                || !GhostPlaybackLogic.TryResolveTailPlanetTurn(body, shift, out GhostPlaybackLogic.TailPlanetTurn turn))
                 return;
             worldPos = turn.Apply(body.position, worldPos);
             worldRotation = turn.ApplyRotation(worldRotation);
             if (ParsekLog.IsVerboseEnabled)
                 GhostPlaybackLogic.LogLoopTurnBackApplied(turnBack.Bodies, "flight-anchor",
-                    recordingId, body.bodyName, seconds, turn.AngleRad * (180.0 / System.Math.PI));
+                    recordingId, body.bodyName, shift.Seconds, turn.AngleRad * (180.0 / System.Math.PI));
         }
 
-        /// <summary>The seconds of spin <see cref="TurnRecordedAnchorPoseBack"/> turns a recorded
+        /// <summary>The turn <see cref="TurnRecordedAnchorPoseBack"/> turns a recorded
         /// anchor pose back by; 0 for a pose no body-fixed sample built. Pure.</summary>
-        internal static double RecordedAnchorTurnSeconds(LoopTurnBack turnBack, AnchorPose source)
+        internal static BodyFixedTurn RecordedAnchorTurnSeconds(LoopTurnBack turnBack, AnchorPose source)
         {
             return string.IsNullOrEmpty(source.BodyFixedRecordingId)
                 ? 0.0
@@ -268,32 +269,32 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The longitude shift (seconds) an Absolute body-fixed point on <paramref name="body"/>
+        /// The turn an Absolute body-fixed point on <paramref name="body"/>
         /// resolves with in the call on the stack: the knob shift, or the loop's replay offset for
-        /// an orbit-only body (GhostPlaybackLogic.ResolveLoopBodyFixedShiftSeconds). Logs the
+        /// an orbit-only body (LoopTurnBack.ResolveShiftSeconds). Logs the
         /// turn-back (rate-limited) when it applies.
         /// </summary>
-        private double ResolveBodyFixedShiftSeconds(CelestialBody body)
+        private BodyFixedTurn ResolveBodyFixedShiftSeconds(CelestialBody body)
         {
             if (activeRelativeAnchorRecordingId != null)
                 return ResolveAnchoredBodyFixedShiftSeconds(body, activeRelativeAnchorRecordingId);
             double knob = activeBodyFixedShiftSeconds;
             if (!activeLoopTurnBack.IsActive || body == null)
                 return knob;
-            double shift = activeLoopTurnBack.ShiftFor(body.bodyName, knob);
+            BodyFixedTurn shift = activeLoopTurnBack.ShiftFor(body.bodyName, knob);
             if (shift != knob)
                 LogLoopTurnBack(body, shift);
             return shift;
         }
 
-        private void LogLoopTurnBack(CelestialBody body, double shiftSeconds)
+        private void LogLoopTurnBack(CelestialBody body, BodyFixedTurn shift)
         {
             if (!ParsekLog.IsVerboseEnabled)
                 return;
             GhostPlaybackLogic.LogLoopTurnBackApplied(activeLoopTurnBackLogBodies, "flight",
-                activeLoopTurnBackRecordingId, body.bodyName, shiftSeconds,
+                activeLoopTurnBackRecordingId, body.bodyName, shift.Seconds,
                 GhostPlaybackLogic.LoopTurnBackDegrees(
-                    shiftSeconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
+                    shift.Seconds, TrajectoryMath.FrameTransform.ResolveRotationPeriod(body)));
         }
 
         private void InterpolateAndPositionEntryCore(int index, IPlaybackTrajectory traj,

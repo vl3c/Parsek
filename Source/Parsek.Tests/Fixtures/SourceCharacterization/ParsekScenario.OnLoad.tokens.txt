@@ -28,6 +28,7 @@ C:PreRewindWorldCapture.OnScenarioLoad
 S:"OnLoad"
 C:GroundScienceClusterRestore.OnScenarioLoad
 C:ParsekRemovalContractGuard.ResetForLoad
+C:ModProgressKeeper.OnScenarioLoad
 C:KerbalOccupancyAudit.OnScenarioLoad
 C:ResolveRestoredWorldAuditContext
 C:InFlightRecoveryRequest.Clear
@@ -225,6 +226,8 @@ C:ForgetStockHeldVesselsAfterTimeTravel
 A:ctx.Phase
 S:"rewind"
 C:HandleRewindOnLoad
+C:MissionStore.RestampLoopsAheadOfClock
+S:"onload:plain-rewind"
 C:DropStaleLoadedSwitchSegmentSession
 S:"onload:plain-rewind"
 C:ReconcileReadableSidecarMirrorsOnLoadIfDisabled
@@ -438,7 +441,6 @@ A:revertPruneCutoffUTForRoutes
 A:ctx.Phase
 S:"revert-milestones"
 C:MilestoneStore.RestoreMutableState
-A:hadPendingTree
 C:PendingTreeSlot.UnstashPendingTreeOnRevert
 A:editorBoundaryUT
 C:ResolveEditorRevertBoundaryUT
@@ -455,8 +457,6 @@ S:$"{(pruneInclusive ? "at/after" : "after")} launchUT="
 S:$"{pruneCutoffUT.ToString("R", CultureInfo.InvariantCulture)} "
 S:"(launch-pad/PRELAUNCH currency earned before auto-record)"
 C:LedgerOrchestrator.PruneRevertedFlightStrategyConversionRows
-C:ParsekLog.ScreenMessage
-S:"Recording unstashed (revert)"
 C:ParsekLog.Verbose
 S:"Scenario"
 S:"Scheduling budget deduction coroutine (singletons may not be ready yet)"
@@ -589,6 +589,9 @@ A:earlyLoadKind
 A:ctx.Phase
 S:"file-collection"
 C:ParsekFileCollector.RunAtLoad
+C:MissionStore.RestampLoopsAheadOfClock
+C:KerbalsModule.ReadLoadedSaveUT
+S:"onload-tail"
 A:ctx.Phase
 S:"vessel-names-apply"
 C:VesselNameStore.RunSpawnLinkBackfill
@@ -768,6 +771,7 @@ A:ctx.SaveScopedStoresLoaded
 C:ParsekLog.Verbose
 S:"Scenario"
 S:"OnLoad: every save-scoped store loaded (cold)"
+C:RouteRunPrompt.ResumeUnseenOffer
 A:ctx.Phase
 S:"route-loop-reconcile"
 A:reconcileUtForLoops
@@ -869,6 +873,9 @@ S:"resume/restore flow will run instead"
 C:AutoCommitPendingTreeOutsideFlight
 S:"cold-load uninstall gap"
 S:"cold-load outside-flight"
+A:ctx.Phase
+S:"held-flight-return"
+C:ReturnHeldFlights
 A:node
 A:recordings
 A:ctx.Phase
@@ -904,6 +911,9 @@ A:earlyLoadKind
 A:ctx.Phase
 S:"file-collection"
 C:ParsekFileCollector.RunAtLoad
+C:MissionStore.RestampLoopsAheadOfClock
+C:KerbalsModule.ReadLoadedSaveUT
+S:"onload-tail"
 A:ctx.Phase
 S:"vessel-names-apply"
 C:VesselNameStore.RunSpawnLinkBackfill

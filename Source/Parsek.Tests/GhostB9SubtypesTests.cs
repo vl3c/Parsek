@@ -101,6 +101,28 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Resolve_ModulesThatShareAnId_TakeTheirSnapshotNodesInOrder()
+        {
+            // Bluedog's docking node adapter names both of its end cap switches meshSwitchForwardEndcap.
+            var part = new ConfigNode("PART");
+            for (int end = 1; end <= 2; end++)
+            {
+                ConfigNode m = B9Module(part, "endcap");
+                Subtype(m, "0.625m").AddValue("transform", "port" + end + "_0625");
+                Subtype(m, "0.9375").AddValue("transform", "port" + end + "_09375");
+            }
+            List<B9ModuleSelection> sel = GhostB9Subtypes.Resolve(part,
+                SnapshotPart(("endcap", "0.9375"), ("other", "x"), ("endcap", "0.625m")));
+            Assert.Equal(new[] { "0.9375", "0.625m" }, sel.Select(s => s.Subtype));
+            Assert.Equal(new[] { "port1_0625", "port2_09375" }, GhostB9Subtypes.HiddenTransformNames(sel,
+                new[] { "port1_0625", "port1_09375", "port2_0625", "port2_09375" }).OrderBy(n => n));
+            // One saved node only: the second switch shows its default.
+            sel = GhostB9Subtypes.Resolve(part, SnapshotPart(("endcap", "0.9375")));
+            Assert.Equal(new[] { "0.9375", "0.625m" }, sel.Select(s => s.Subtype));
+            Assert.Equal(GhostB9Subtypes.PathDefault, sel[1].ResolutionPath);
+        }
+
+        [Fact]
         public void Resolve_NoSnapshotValue_TakesTheFirstHighestPriority()
         {
             List<B9ModuleSelection> sel = GhostB9Subtypes.Resolve(UtilityWeightConfig(), SnapshotPart());
@@ -522,6 +544,42 @@ namespace Parsek.Tests
             Assert.Equal("b9=b(snapshot,unmodelled)",
                 GhostB9Subtypes.Describe(GhostB9Subtypes.Resolve(part, SnapshotPart((null, "b")))));
             Assert.Equal("<none>", GhostB9Subtypes.Describe(null));
+        }
+
+        // B9PartSwitch's plumeSwitch on the stock Vector: a subtype loads its own TEMPLATE nodes into
+        // the part's ModuleWaterfallFX, which the plume build reads (GHOST-WATERFALL-PLUMES).
+        [Fact]
+        public void ASubtypesModuleRule_GivesItsDataToTheModuleItNames()
+        {
+            var part = new ConfigNode("PART");
+            ConfigNode m = B9Module(part, "plumeSwitch");
+            Subtype(m, "kerolox");
+            ConfigNode rule = Subtype(m, "hydrolox").AddNode("MODULE");
+            ConfigNode id = rule.AddNode("IDENTIFIER");
+            id.AddValue("name", "ModuleWaterfallFX");
+            id.AddValue("moduleID", "VectorFX");
+            rule.AddNode("DATA").AddNode("TEMPLATE").AddValue("templateName", "hydrolox-1");
+            var plume = new ConfigNode("MODULE");
+            plume.AddValue("name", "ModuleWaterfallFX");
+            plume.AddValue("moduleID", "VectorFX");
+
+            List<B9ModuleSelection> shown = GhostB9Subtypes.Resolve(part, SnapshotPart(("plumeSwitch", "hydrolox")));
+            Assert.True(shown[0].Modelled);
+            ConfigNode data = GhostB9Subtypes.FindModuleData(shown, plume, out bool active);
+            Assert.True(active);
+            Assert.Equal("hydrolox-1", data.GetNode("TEMPLATE").GetValue("templateName"));
+
+            plume.SetValue("moduleID", "OtherFX");
+            Assert.Null(GhostB9Subtypes.FindModuleData(shown, plume, out active));
+            plume.SetValue("moduleID", "VectorFX");
+            rule.AddValue("moduleActive", "false");
+            shown = GhostB9Subtypes.Resolve(part, SnapshotPart(("plumeSwitch", "hydrolox")));
+            GhostB9Subtypes.FindModuleData(shown, plume, out active);
+            Assert.False(active);
+
+            shown = GhostB9Subtypes.Resolve(part, SnapshotPart(("plumeSwitch", "kerolox")));
+            Assert.Null(GhostB9Subtypes.FindModuleData(shown, plume, out active));
+            Assert.True(active);
         }
     }
 }

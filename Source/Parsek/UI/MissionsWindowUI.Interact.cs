@@ -442,7 +442,8 @@ namespace Parsek
         /// in the order the player would have to fix them. Pure for unit testing.
         /// </summary>
         internal static string MissionWarpToDisabledReason(
-            bool warpScene, bool looping, bool routeBound, bool unitBuilt, bool relaunchAhead, bool rewatching = false)
+            bool warpScene, bool looping, bool routeBound, bool unitBuilt, bool relaunchAhead, bool rewatching = false,
+            bool kerbalOnLadder = false)
         {
             // A running rewatch comes first (design-mission-rewatch.md 2): the jump would move
             // the rewound world's clock under the visit.
@@ -458,6 +459,8 @@ namespace Parsek
                 return "This mission does not repeat on a schedule yet";
             if (!relaunchAhead)
                 return "The next launch is not ahead of you";
+            if (kerbalOnLadder)
+                return ForwardJumpLadderGate.HoverText;
             return string.Empty;
         }
 
@@ -481,7 +484,8 @@ namespace Parsek
 
             double now = periodicity.Solved ? periodicity.NowUT : Planetarium.GetUniversalTime();
             bool rewatching = RewatchHooks.CallIsRunning();
-            bool actionable = warpScene && !rewatching && ShouldEnableWarpToWindow(
+            bool kerbalOnLadder = inFlight && ForwardJumpLadderGate.KerbalOnLadderNow();
+            bool actionable = warpScene && !rewatching && !kerbalOnLadder && ShouldEnableWarpToWindow(
                 looping,
                 periodicity.UnitBuilt,
                 periodicity.NextRelaunchUT,
@@ -492,7 +496,8 @@ namespace Parsek
             // before every relaunch (the gate needs now + 1.0) and for a NaN/Inf relaunch UT.
             string disabledReason = MissionWarpToDisabledReason(
                 warpScene, looping, routeBound, periodicity.UnitBuilt,
-                ShouldEnableWarpToWindow(true, true, periodicity.NextRelaunchUT, now), rewatching);
+                ShouldEnableWarpToWindow(true, true, periodicity.NextRelaunchUT, now), rewatching,
+                kerbalOnLadder);
             LogMissionWarpStateTransition(mission, actionable, disabledReason);
 
             GUI.enabled = actionable;

@@ -51,10 +51,10 @@ namespace Parsek
             // unconditional SetActive(true) at the end of the frame would
             // re-show the just-hidden ghost at its stale (0,0,0) transform.
             // Loop turn-back (todo LOOP-BODY-FIXED-PHASE-MISMATCH): the recorded anchor pose turns
-            // iff its anchor is drawn turned, and the body-fixed fallback with it. A retimed coast's
-            // knob shift goes with both: the fallback reads the ambient, the anchor pose reads
-            // LoopTurnBack.KnobShiftSeconds. The caller's ambient is restored, as in the body-fixed
-            // primary entry.
+            // iff its anchor is drawn turned, and the body-fixed fallback with it. The knob shift of a
+            // retimed coast or a cut parking orbit goes with both: the fallback reads the ambient,
+            // the anchor pose reads LoopTurnBack.KnobShiftSeconds. The caller's ambient is restored,
+            // as in the body-fixed primary entry.
             double savedBodyFixedShiftSeconds = activeBodyFixedShiftSeconds;
             activeBodyFixedShiftSeconds = state.bodyFixedShiftSeconds;
             BeginLoopTurnBack(state, ut, traj.RecordingId);
@@ -407,12 +407,7 @@ namespace Parsek
             }
 
             ParsekLog.VerboseRateLimited("Flight", "recorded-relative-offset-applied",
-                BuildRecordedRelativeOffsetAppliedLog(
-                    recordingFormatVersion,
-                    dx,
-                    dy,
-                    dz,
-                    target.AnchorRecordingId),
+                $"{BuildRecordedRelativeOffsetAppliedLog(recordingFormatVersion, dx, dy, dz, target.AnchorRecordingId)}",
                 2.0);
 
             string bodyName = before.bodyName ?? "Kerbin";

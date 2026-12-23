@@ -409,7 +409,9 @@ steps = [
   { cmd = "TimeJump", args = { ut = "26527600" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
   { cmd = "RecordingState",                                                  expect = "OK" },
-  # Kerbin->Sun escape bracket (-188 / -58 / +152 around 26,616,877.9).
+  # Kerbin->Sun escape bracket (-188 / -58 / +152 around 26,616,877.9). This flight went by the Mun, so its
+  # departure never turns, but it launches early like any other and waits 60 s before the exit: the first two
+  # steps read the Kerbin leg (at -188 the ship is still waiting) and the third is the one jump.
   { cmd = "TimeJump", args = { ut = "26616690" }, expect = "OK", budget = 300 },
   { cmd = "TimeJump", args = { ut = "26616820" }, expect = "OK", budget = 300 },
   { cmd = "RecordingState",                                                  expect = "OK" },
@@ -531,6 +533,20 @@ required  = [
   "SetLoopEnabled: loop ON",
   "startloopplayback initiated:",
   "ENGAGED re-aim Kerbin->Eve via Sun",
+  # THE BEND ITSELF (S8), measured in the game as a hand-over between the two Sun arcs: both read at the
+  # instant they meet, at most 1000 m apart. It is read when the ghost changes arc, over a jump too.
+  "seam-join pid=\\d+ recId=[\\w-]+ cycle=[uo]0 body=Sun verdict=clean gap=[0-9]+m tol=1000m",
+  # THE WAIT BESIDE KERBIN (todo REAIM-UNTURNED-WAIT-LEAVES-PLANET): the ship is still on its Kerbin leg 58 s
+  # before the departure and jumps one sphere of influence at it, once. Waiting on the exit itself it left
+  # Kerbin when the wait began, somewhere inside the long step from the Mun, and the line read
+  # verdict=unmeasured. PREDICTED offline (DepartureHoldSeamTests), not flown yet.
+  "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Kerbin to=Sun verdict=jump ratio=(0\\.9|1\\.0)[0-9]+ [^\\r\\n]*soiBody=Kerbin",
+  # THE MID-COURSE BEND (S8, plan-reaim-transfer-plane.md, owner ruling 2026-12-22). Window 0
+  # flies two arcs, and that is what turns its arrival: with one arc it stays on the planet's centre
+  # (arriveAnchor=centre(...)). Every arrival jump is on the second arc.
+  # FLOWN GREEN 2026-12-22 (build 1ca784aa75, PASS), still held coarse: the exact values are in that run's log.
+  "transfer plane: member=[\\w-]+ window=0 legs=two reason=fold-turns-arrival foldUT=28[0-9]{6}\\.[0-9] mid=[12]\\.[0-9]{2} arrive=[12]\\.[0-9]{2} depart=0\\.[0-9]{2}",
+  "window=0 re-aimed transfer ready: .* arriveAnchor=shell",
   "FastForwardToEventUT: jumping to UT=",
   "loiterCuts=1 cutSeconds=11819849",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",
@@ -542,6 +558,8 @@ required  = [
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
+  # The two Sun arcs apart at the bend, or not readable there.
+  "seam-join [^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
   "timejump refused reason=backward-jump",
   # No knob step in this spec, so a faithful-mode fallback would be a silent
   # change of subject (V4's rationale, safe to gate now that iteration 1

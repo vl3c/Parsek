@@ -1108,11 +1108,11 @@ head, not where it is at the seam.
 - Only forward legs turn (`PendingLegDraw.seamSpinSeconds`, set at the one forward enqueue; every other
   leg passes 0 and draws byte-identically). An anchored leg ignores it (the anchor recaptures from the
   raw points).
-- The mirror, not changed: a leg with an orbit after it and none before (an ascent, a deorbit burn the
-  head is on) stays at the live rotation, glued to the ghost and the ground it stands on; its END is
-  then omega * (end - head) from the next conic's start and the bridge spans that (lane MAPBR-1 read
-  10.4 to 10.1 deg, 124 to 120 km on the B4 deorbit leg). Turning it rigidly to its end seam would only
-  move the gap to the ghost; the open item is todo MAP-HEAD-LEG-END-BEFORE-ORBIT.
+- The mirror: a leg with an orbit after it (an ascent, a deorbit burn the head is on) is not turned
+  rigidly. At the live rotation its END is omega * (end - head) from the next conic's start (lane
+  MAPBR-1 read 10.4 to 10.1 deg, 124 to 120 km on the B4 deorbit leg), and turning it rigidly to its
+  end seam would only move the gap to the ghost. A grouped run draws it in space instead, sample by
+  sample (3.8); a run with no group (a loop, 2.8) keeps the live rotation and the bridge.
 - Logs: `Forward leg turned to its seam: rec= leg= [start,end] body= seamUT= headUT= spinS= turnDeg=`
   (rate-limited per recording), and every seam bridge skip and draw line ends with `seamTurnDeg=`, the
   turn of the leg as it was measured.
@@ -1144,11 +1144,12 @@ The architecture doc's section 14 said `line-blink` carries THREE exemptions
 (`design-map-ts-render-architecture.md:734`); the code has four (`MapRenderTrace.cs:1115-1149`).
 Fixed in step 8: it now names all four.
 
-### 3.8 A coast flown under physics lies on its orbit
+### 3.8 A coast flown under physics lies on its orbit, and a climb or a burn ends on the orbit after it
 
 The rule in player words: a stretch of a coast that was recorded point by point (a kerbal outside, a
 moment out of time warp) is the same path as the coast around it, so it is drawn on that orbit, and
-the kerbal's icon and the ship's icon share the one line.
+the kerbal's icon and the ship's icon share the one line. And (owner ruling 2026-12-22): the line of a
+ghost that climbs or burns into an orbit runs smoothly from its icon into that orbit.
 
 A traced leg is body-fixed: drawn at the live rotation of the planet, only the point at the head is
 where the ship is, and the rest is off its orbit by the planet's spin over the time to it (at Duna
@@ -1158,9 +1159,17 @@ whose own recording has a conic on both sides; a ship cut into short recordings 
 - Which legs (`DecideLegInSpace`, pure): a leg of a grouped run whose group's nearest conic before it
   and nearest conic after it, on its body and whichever recordings hold them, are the same orbit
   (`MapLineGroups.IsCoastOnOneOrbit` over `MapLineGroup.Conics`,
-  `TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay`) and which its own recording's conics do
-  not already bracket (the anchor places that one). A burn (another orbit after it), a launch or a
-  landing (no orbit on one side) and a run with no group answer no and draw as before.
+  `TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay`), or a leg of the group that leads into an
+  orbit the group draws after it (`MapLineGroups.LeadsIntoOrbit`: a conic on its body starts at or
+  after its end and none lies inside it, whatever came before; todo MAP-HEAD-LEG-END-BEFORE-ORBIT).
+  Neither when its own recording's conics bracket it (the anchor places that one).
+- What the second rule covers: the climb from the pad to the first orbit of the launch group (its end
+  was 39 to 70 km from that orbit seen from the pad on the committed launches), a deorbit or injection
+  burn whose orbit before it lies in another recording or group, and every stretch of a climb split
+  over several recordings, so the pieces still meet. The cost, accepted with the
+  ruling of 2026-12-22: that line no longer lies over the ground the ship will pass.
+- What it leaves: a landing or a reentry (no orbit after it: seam-turned, 3.6), a climb whose group
+  ends with it (the orbit after it is not drawn yet), a surface stay, and a run with no group.
 - How: each sample is turned by `its own UT - head` seconds of the body's spin
   (`LegPointSpinSeconds`), so it stands where the ship was in space at that moment. The turn is 0 at
   the head, so the line passes through the icon. No seam turn (3.6) is added on top. The same turned
@@ -1169,15 +1178,15 @@ whose own recording has a conic on both sides; a ship cut into short recordings 
   ship's run (`ParentRecordingId`) has an answer for the same head and his stretch lies on that
   coast, his leg is drawn in space too, from the head on. He gets no line ahead of his own: the
   ship's line passes through him, so there are never two different lines at one spot.
-- Not covered: a stretch with an orbit on one side only (an EVA straight after a capture burn, as
-  cs-career-mun4 at UT 151275.8). The line runs on past it (2.6); the short stretch itself keeps the
-  body-fixed or seam-turned draw (todo MAP-HEAD-LEG-END-BEFORE-ORBIT).
+- An EVA straight after a capture burn (cs-career-mun4 at UT 151275.8: an orbit after it, the burn
+  before it) is covered by the second rule. Not covered: a stretch with an orbit before it only.
 - Logs (tag `GhostMap`, InvariantCulture, composed, every 2 s per recording, only while true):
   `Line runs past its branch points: rec= headPiece= (<i>/<n>) headUT= ownMembers= added= groupEnd=`;
   `Forward pass skipped (line piece not reached): rec= headPiece= (<i>/<n>) headUT=`; and
   `Leg clipped:` ends with ` inSpace=1` for a leg drawn this way.
-- Cells: `MapLinePiecesTests`, `MissionProfileSectionsMapTests.Line_*`, the wiring gates of
-  `MapGroupDrawGateTests`. Lane: FRM-5 (7.3).
+- Cells: `MapLinePiecesTests`, `MissionProfileSectionsMapTests.Line_*` and
+  `Climb_SeenFromThePad_EndsOnTheOrbitAfterIt`, the wiring gates of `MapGroupDrawGateTests`. Lanes:
+  FRM-5 (7.3), MAPBR-1 (the deorbit burn's end on its orbit).
 
 ## 4. Worked shapes
 
@@ -1332,6 +1341,7 @@ FRM-2's pins hold the same way (7.3).
 | High time warp | Groups the head jumps over are never drawn; the hand-over is one frame; counted in `skipped=` | R5 and R7 leave nothing to catch up. |
 | Performance with many ghosts | Per drawn recording per frame: one dictionary read for the slice, one for the line's groups, one binary search; per proto ghost in the arc Prefix: the same; zero per-frame allocations. A tree is built through `BuildAnalyzedLines` (no rows), lazily, at most one per frame, when `RecordingSectionCacheKey` moves | The rule draws fewer lines than today; the analyzer run is the only cost and it is bounded and cached. |
 | The Director's phase labels (`PhaseKind`: Ascent, DepartureLoiter, SoiDeparture, ...) | Unchanged; groups do not read them and they do not read groups | They are cosmetic, outside the parity set. |
+| A ghost the player cannot see (the flight engine would not show it now, for example because its vessel is the live one) | No line at all | `GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording`; `design-map-ts-render-architecture.md`, "No ghost line for a ghost the player cannot see". |
 | EVA kerbals | Fallback | The Profile's EVA lines group differently (`GroupEva`); nothing in the ruling names them. A kerbal out in the middle of his ship's coast is drawn on that coast (3.8). |
 | Debris | Fallback unless the debris recording is a piece of a drawn line | Debris has no line of its own in most trees (`not-on-a-line`); the debris rule is not moved. |
 

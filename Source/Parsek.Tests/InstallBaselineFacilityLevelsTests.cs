@@ -195,9 +195,9 @@ namespace Parsek.Tests
         [InlineData(7, 1f)]
         public void NormalizedFromLedgerLevel_IsTheInverseOfTheLedgerMapping(int ledger, float expected)
         {
-            float norm = StockFacilityLevels.NormalizedFromLedgerLevel(ledger);
+            float norm = StockFacilityLevels.NormalizedFromLedgerLevel("SpaceCenter/LaunchPad", ledger);
             Assert.Equal(expected, norm);
-            Assert.Equal(Math.Max(1, Math.Min(3, ledger)), FacilitiesModule.LedgerLevelFromNormalized(norm));
+            Assert.Equal(Math.Max(1, Math.Min(3, ledger)), FacilitiesModule.LedgerLevelFromNormalized("SpaceCenter/LaunchPad", norm));
         }
 
         // The capture line's facility clause (MCI-1 reads it): the upgraded facilities named,

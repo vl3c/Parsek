@@ -12,7 +12,7 @@ namespace Parsek.Tests
 
         // Keep this count in sync with CreateAction's switch below so a new
         // GameActionType cannot land without an explicit fuzzer payload.
-        private const int ExpectedGameActionTypeCount = 45;
+        private const int ExpectedGameActionTypeCount = 47;
         private readonly bool priorSuppressLogging;
 
         public RecalculationFuzzerTests()
@@ -341,9 +341,21 @@ namespace Parsek.Tests
                     action.RecoveredVesselName = "Jumping Flea " + iteration;
                     action.RecoveredVesselPid = 100000u + (uint)iteration;
                     break;
+                case GameActionType.VesselDestroyed:
+                    action.RecoveredVesselName = "Mun Base " + iteration;
+                    action.RecoveredVesselPid = 100000u + (uint)iteration;
+                    action.LostRecordingId = "rec-lost-" + iteration;
+                    action.LostVesselGuid = "0123456789abcdef0123456789abcdef";
+                    break;
                 case GameActionType.MilestoneRecordReached:
                     action.MilestoneId = "RecordsDepth";
                     action.MilestoneRecordReach = 0.5 + (iteration % 3);
+                    break;
+                case GameActionType.ModProgress:
+                    action.ModId = "SCANsat";
+                    action.ModSubject = iteration % 2 == 0 ? "Mun" : "Minmus";
+                    action.ModPayload = "p" + iteration;
+                    action.ModProgressClear = iteration % 5 == 0;
                     break;
                 case GameActionType.MilestoneKindAchieved:
                     action.MilestoneId = "Mun/Flyby";

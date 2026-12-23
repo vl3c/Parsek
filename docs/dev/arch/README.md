@@ -845,28 +845,28 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Core * | 301 | 5% | 2% | 3% | 15,258 | 6% | 2% | 14 |
-| LogIO | 280 | 7% | 4% | 3% | 10,242 | 13% | 8% |  |
-| Trajectory * | 370 | 17% | 14% | 3% | 26,716 | 19% | 8% | 80 |
-| Missions * | 1,337 | 12% | 4% | 8% | 122,094 | 24% | 4% | 175 |
-| Timeline * | 121 | 9% | 0% | 9% | 9,249 | 26% | 0% | 5 |
-| GameActions | 2,724 | 19% | 9% | 10% | 193,897 | 30% | 16% |  |
-| Recording | 4,347 | 21% | 14% | 7% | 344,346 | 31% | 18% |  |
-| SwitchIntent | 74 | 22% | 3% | 19% | 8,383 | 32% | 1% |  |
-| Logistics | 1,407 | 17% | 7% | 10% | 130,017 | 32% | 11% |  |
-| MapRender | 753 | 15% | 7% | 8% | 30,992 | 34% | 20% |  |
-| Rewind | 1,344 | 19% | 8% | 11% | 119,448 | 34% | 11% |  |
-| Reaim * | 376 | 10% | 4% | 6% | 25,008 | 35% | 16% | 42 |
-| Crew | 358 | 22% | 15% | 6% | 29,117 | 36% | 19% |  |
+| Core * | 314 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
+| LogIO | 298 | 6% | 3% | 3% | 10,685 | 12% | 7% |  |
+| Trajectory * | 389 | 16% | 13% | 3% | 27,661 | 19% | 8% | 80 |
+| Missions * | 1,447 | 11% | 4% | 6% | 132,155 | 21% | 4% | 180 |
+| Timeline * | 127 | 9% | 0% | 9% | 9,678 | 26% | 0% | 5 |
+| Reaim * | 503 | 10% | 5% | 5% | 35,757 | 31% | 16% | 63 |
+| GameActions | 2,924 | 20% | 9% | 10% | 205,932 | 31% | 16% |  |
+| SwitchIntent | 95 | 25% | 5% | 20% | 9,174 | 32% | 1% |  |
+| Logistics | 1,625 | 18% | 6% | 12% | 146,265 | 32% | 10% |  |
+| Recording | 4,634 | 22% | 14% | 8% | 363,648 | 33% | 19% |  |
+| MapRender | 846 | 15% | 7% | 9% | 35,540 | 34% | 19% |  |
+| Rewind | 1,438 | 21% | 8% | 13% | 124,920 | 35% | 12% |  |
+| Crew | 425 | 24% | 17% | 6% | 34,279 | 36% | 21% |  |
 | Rendering | 219 | 24% | 15% | 9% | 17,554 | 44% | 20% |  |
-| Display | 356 | 24% | 20% | 4% | 31,922 | 49% | 44% |  |
-| Ghost | 4,044 | 33% | 25% | 9% | 317,080 | 56% | 45% |  |
-| UI | 2,393 | 36% | 23% | 13% | 134,615 | 57% | 42% |  |
-| Controllers | 4,943 | 41% | 28% | 13% | 369,809 | 63% | 48% |  |
-| Config | 122 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
-| Patches | 1,234 | 67% | 49% | 17% | 55,585 | 80% | 65% |  |
-At the pin: 316 leaks in 142 methods, 36 seam calls.
-The live things leaked to most: `UnityEngine.Object` 52, `CelestialBody` 50, `Orbit` 43, `Vessel` 23, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
+| Display | 388 | 23% | 18% | 5% | 34,610 | 48% | 42% |  |
+| Ghost | 4,651 | 34% | 25% | 9% | 362,403 | 56% | 45% |  |
+| UI | 2,450 | 36% | 23% | 13% | 137,628 | 56% | 41% |  |
+| Controllers | 5,322 | 42% | 28% | 13% | 396,020 | 63% | 47% |  |
+| Config | 123 | 37% | 16% | 20% | 4,018 | 66% | 13% |  |
+| Patches | 1,289 | 66% | 49% | 17% | 58,256 | 79% | 65% |  |
+At the pin: 342 leaks in 156 methods, 49 seam calls.
+The live things leaked to most: `CelestialBody` 62, `UnityEngine.Object` 54, `Orbit` 53, `Vessel` 24, `Contracts.Contract` 13, `KSP.UI.Screens.MissionControl` 10, `ProtoVessel` 10, `VesselNaming` 9, `PatchedConicSolver` 6, `UnityEngine.UI.Button` 6.
 
 **What is declared, and why.** The choice reads each module's description
 (`atlas.toml`) first and the share second: a module whose job is the live
@@ -881,7 +881,7 @@ rules is headless however long its leak list.
   vocabulary. Its live parts are by name: `PatchedConicSnapshot` (reads the
   stock patched-conic solver) and `OrbitReseed`; the leak list names them.
 - **Missions**: the Missions tab model (composition trees, structure,
-  periodicity, per-vessel rows). 85% of its methods cannot reach the game; the
+  periodicity, per-vessel rows). 90% of its methods cannot reach the game; the
   rest sit mostly in four types whose job is live and that were placed here by
   file name: `MissionControlStockUi` (the stock Mission Control annotation),
   `FlightGlobalsBodyInfo` (the live `IBodyInfo`), `VesselNameLiveSync` and
@@ -1519,11 +1519,12 @@ and revert machinery to Rewind, sidecar I/O and recorder policy to Recording,
 playback and spawn support to Ghost, scene-level control including the
 `WarpToTime` family to Controllers, dialogs and Unity-instantiated overlays to
 UI, and in-game test support to a new `Harness` module in `[tooling]`. R0
-rules sit above R1 and win on first match. The 9 files that stay in `Core`
+rules sit above R1 and win on first match. The 14 files that stay in `Core`
 are the kernel vocabulary (`BranchPoint`, `IPlaybackTrajectory`,
 `VesselLaunchIdentity`, `VesselSnapshotOps`, `MilestoneStore`,
 `GroupHierarchyStore`, `InventoryManifest`, `PlaybackTrajectoryBoundsResolver`,
-and the far-watch camera drone's plain ids `CameraDroneIdentity`):
+the far-watch camera drone's plain ids `CameraDroneIdentity`, `Crc32`,
+`LiveStationIdentity`, `GameCalendar`, `HomeSpaceCenter` and `LaunchArea`):
 used across many modules, so no owner has a majority, and that is the intended
 meaning of Core from here on.
 

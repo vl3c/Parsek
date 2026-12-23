@@ -1,11 +1,11 @@
 # Design: Unified Trajectory & Map/TS Render Architecture
 
 > **STATUS: CURRENT** — the single design for Parsek's trajectory/phase model and the map +
-> Tracking-Station ghost render. This doc **fully supersedes** the former
-> `design-map-ts-render-tracer.md`, `parsek-ghost-trajectory-rendering-design.md`, and the
-> `docs/dev/plans/maprender-*` / `map-ts-render-rewrite-phases.md` plans (the two design docs are
-> marked SUPERSEDED in place pointing here; the maprender plans remain as historical implementation
-> records). **Scope this cycle:** map + Tracking-Station implementation; the model is
+> Tracking-Station ghost render. It replaces the MAP and Tracking Station part of
+> `parsek-ghost-trajectory-rendering-design.md` (that doc stays the authority for ghost placement in
+> the flight scene) and the design body of `design-map-ts-render-tracer.md` (that doc's Appendix A
+> stays the authority for the tracer). The `docs/dev/done/plans/maprender-*` and
+> `map-ts-render-rewrite-phases.md` plans are history. **Scope this cycle:** map + Tracking-Station implementation; the model is
 > designed to be flight-adoptable, with the flight 3D-mesh path as an explicit later phase (§17).
 > Derived from a read-only research sweep, a code-fidelity + architecture review, and a
 > gameplay-completeness review. The detailed phased **migration plan is a separate follow-up doc**;
@@ -19,7 +19,7 @@
 > the `rigid-seam-tangent-discontinuity` raise are live at the draw site. The per-phase as-built
 > record, including the two executed re-scopes (5a: fenced legacy fallback for undriven populations
 > plus the retained icon floor; 5b: the polyline Driver walk retained as the fenced single draw
-> host), is `docs/dev/plans/map-ts-render-overhaul-migration.md`. Statements below written in the
+> host), is `docs/dev/done/plans/map-ts-render-overhaul-migration.md`. Statements below written in the
 > present tense about the pre-cutover pipeline carry dated notes where the cutover changed them.
 
 > **Template map** (per `development-workflow.md` §3): Problem = §1 · Terminology = §2 · Mental
@@ -168,13 +168,13 @@ provenance. Adding a new phase or treatment becomes one new subclass, not a five
 
 | Area | Decision | Rationale |
 |---|---|---|
-| **Scenes** | **Map + Tracking Station only.** Flight 3D-mesh untouched; model designed flight-adoptable. | Map+TS already share the pure pipeline; flight is a different world (live GameObject in floating-origin space) whose geometry source (`.pann`) is unimplemented. |
+| **Scenes** | **Map + Tracking Station only.** Flight 3D-mesh untouched; model designed flight-adoptable. | Map+TS already share the pure pipeline; flight is a different world (live GameObject in floating-origin space) with its own placement code (`docs/parsek-ghost-trajectory-rendering-design.md`). |
 | **Cutover** | **Full collapse of OWNED surfaces.** TracedPath polyline + IMGUI markers + the 430-line line-visibility cascade become thin `scene.Apply(intent)` shims; delete `tracedPathByPid` + `drewNonOrbitalLegRecordings`. **StockConic stays permanently MANAGED**: keep `seedByPid` (re-homed as the re-assert channel) and `ghostsWithSuppressedIcon` (re-homed as the `SuppressedMarker` tier). (Cutover 2026-07-04: executed with one re-scope - `tracedPathByPid` was deleted at 5b, but `drewNonOrbitalLegRecordings` was RETAINED as the actual-draw ownership signal per the 8e S3b re-scope, and the autonomous Driver walk survives as the FENCED single draw host for populations the spine does not yet model.) | KSP re-propagates the stock icon at the live clock every FixedUpdate; the per-frame re-seed is structurally unavoidable. "Full collapse" applies to surfaces Parsek itself draws. |
 | **Phase model** | **Polymorphic `TrajectoryPhase` hierarchy.** Replaces the struct+enum+switch+predicates. **No object pooling in v1.** | Chains are cached by `BuildChainSignature` (not rebuilt per frame), so phase-object allocation is an amortized chain-build cost, not a frame-loop cost. Add pooling only if a profile shows chain churn. |
 | **Substrate** | **Out of scope.** Keep `Recording` / `TrackSection` / `OrbitSegment` / `TrajectoryPoint` as-is. | Their struct value-copy semantics are load-bearing for `RecordingOptimizer.SplitAtUT` and the Re-Fly `RecordingTreeSplitter` rollback. The phase layer reads them via a typed *view*; no retype needed. God-object split is a separate later effort. |
 | **Descent re-stitch** | **v1 BUILD.** First-class `Descent` phase + a **minimal cross-member seam-stitcher** for the G1 orbit↔landing join. Full `MissionComposite` is *defined* in the model; only the minimal stitcher is *built*. | Highest-value visible fix (every landing). The seam is cross-member; the minimal stitcher is the smallest owner that makes it buildable, absorbable by the future `MissionComposite`. |
 | **Cross-SOI ~62° kink** | **Define-only, no v1 fix.** Define `SoiCrossing`; render current `FlexibleSoi` behavior. | No bad bugs observed in current state; out of scope for this overhaul. The real whole-patched-conic-chain synthesis is a separate test-gated effort (built+reverted #1169–#1171; needs a clean direct no-park no-moon Kerbin→Duna validatable recording first). |
-| **Nested-SOI / Jool** | **Define `NestedSoiSubtree`; v1 fail-closed-to-faithful.** | Recorded Jool tours already render faithfully; the only thing fail-closed disables is synthetic moon-to-moon re-aim, which doesn't exist. Generalize the 1-hop / `MaxConstrainedMoons=1` / 8-patch caps later. |
+| **Nested-SOI / Jool** | **Define `NestedSoiSubtree`; v1 fail-closed-to-faithful.** | Recorded Jool tours already render faithfully; the only thing fail-closed disables is synthetic moon-to-moon re-aim, which doesn't exist. Generalize the 1-hop and 8-patch caps later. |
 | **Station rendezvous** | **Define the moving-target phase; v1 fail-closed-to-faithful.** | Least-supported phase; the classifier requires a body target. Recorded approaches render faithfully; build the synthetic moving-target producer later. |
 
 **Also built in v1 (not a row above):** the heliocentric-park→planet re-aim variant (§6) — a shipped
@@ -231,7 +231,8 @@ invariants):
   endpoint range**; an out-of-range UT must **RETIRE** the ghost — never clamp to a stale child offset.
 - **`RecordedAnchorTrajectory` under loop / re-aim:** the contract splits — a **non-loop** Relative
   section resolves through the recorded anchor trajectory (`TrackSection.anchorRecordingId`), while a
-  **loop** Relative section stays on the live-PID contract (`Recording.LoopAnchorVesselId`). When a
+  **loop** Relative section with the old live-vessel anchor (`Recording.LoopAnchorVesselId`, set by no
+  player action today) stays on the live-PID contract. When a
   re-aimed/looped mission shifts the anchor recording's UT out from under a dependent member, the member
   **fails closed to faithful** (rendezvous/station-approach re-fly needs Relative on — do not blanket
   disable it).
@@ -389,8 +390,9 @@ PlaybackResolver.RunFrame(ghost):                       (= ShadowRenderDriver.Ru
 - **`TracedPath` (OWNED):** the adapter draws the Vectrosity polyline directly (the `onPreCull` host
   stays the sanctioned shared draw site). No `tracedPathByPid` dict.
 - **`SuppressedMarker` (OWNED):** the adapter draws the IMGUI marker. This is the promoted
-  `ghostsWithSuppressedIcon` floor — the permanent fallback for no-conic ghosts (below-atmosphere
-  descent, off-arc/window-clamp, no-bounds loiter/terminal/atmospheric). Kept, re-homed, not deleted.
+  `ghostsWithSuppressedIcon` floor: the permanent fallback. Since map icons step 9 a no-conic ghost
+  (below-atmosphere descent, off-arc/window-clamp, no-bounds loiter/ending) keeps its stock icon, and
+  this marker shows only in a frame with no placement (Appendix A). Kept, re-homed, not deleted.
 - **`StockConic` (MANAGED):** the adapter re-asserts the seed each frame via `SeedAndDriveLive`
   (epoch-bake) so KSP's live-clock icon re-propagation lands on the loop-shifted orbit. **`seedByPid`
   is KEPT — and so is its consume side:** the `GhostOrbitLinePatch` prefix still reads
@@ -454,7 +456,7 @@ ownership). Defined in the model; built later.
 - **`SoiCrossing` / cross-SOI kink** — defined (§10), rendered as today's `FlexibleSoi` G0 seam. No
   geometry fix. The whole-patched-conic-chain synthesis is a separate test-gated effort.
 - **`NestedSoiSubtree` / Jool** — defined (§10). Recorded Jool tours render faithfully; no synthetic
-  moon-to-moon re-aim (`ReaimClassifier` single-hop guard, `MaxConstrainedMoons=1`, 8-patch cap stay).
+  moon-to-moon re-aim (`ReaimClassifier` single-hop guard and 8-patch cap stay).
 - **Station rendezvous** — the moving-target phase is defined: a `HeliocentricTransferPhase` whose
   arrival `AnchorFrame` is `LiveVesselAnchor` (a moving vessel, not a body center), joined by a
   `PhaseSeam { FlexibleSoi, G0 }` to an arrival-side **`HoldPhase`** that hosts the station-period hold
@@ -502,7 +504,7 @@ The render model sees a mission as N member chains sequenced by the span clock; 
 the others are sequenced by the span clock and the existing presence lifecycle.
 
 - **Debris / breakup pieces (`IsDebris = true`) are excluded from the render pipeline entirely.** The
-  `GhostMapPresence` `IsDebris` early-returns (`GhostMapPresence.cs:13198`, `:4932`) keep booster /
+  `GhostMapPresence` `IsDebris` early-returns keep booster /
   breakup ghosts out of map/TS presence; the `PhaseFactory`/`PlaybackResolver` is **never invoked** for
   them. This is a preserved invariant — the new pipeline must keep skipping `IsDebris`, not synthesize a
   chain.
@@ -549,9 +551,9 @@ the others are sequenced by the span clock and the existing presence lifecycle.
   mid-segment must **not** one-frame-blank (model the proto re-seed settle); **flight-map↔TS render
   parity** is a v1 requirement (carried forward from the superseded doc). The proto-vessel
   re-seed-latency vs make-before-break atomicity question is carried to §17.
-- **Camera focus / watch-mode / set-as-target on a ghost** across a treatment swap or scene change: a
-  `SuppressedMarker` has **no ProtoVessel** to focus/target, so the adapter must persist/re-home a
-  focus-anchor or explicitly log that a `SuppressedMarker` is not targetable.
+- **Camera focus / watch-mode / set-as-target on a ghost** across a treatment swap: the ghost keeps the
+  same map vessel for its whole life (Appendix A, "What the player sees"), so focus and target survive
+  the swap.
 
 ### 11.3 Composition & playback
 
@@ -595,8 +597,9 @@ the others are sequenced by the span clock and the existing presence lifecycle.
 
 ### 11.4 Environment & rendering
 
-- **No-conic ghosts:** below-atmosphere descent, off-arc/window-clamp, no-bounds loiter/terminal →
-  `SuppressedMarker`. Never a blank icon.
+- **No-conic ghosts:** below-atmosphere descent, off-arc/window-clamp, no-bounds loiter or ending: the
+  stock icon, moved to the recorded position (`Placed`, Appendix A). The plain marker (`SuppressedMarker`)
+  shows only in a frame that has no placement. Never a blank icon.
 - **Single-recording interplanetary:** `ReaimedTrajectory.Points` is empty by design, dropping the
   ascent for a single-recording re-aim — a **deferred known gap** (the `AscentPhase` class exists to host
   the eventual re-time fix; producer fail-opens, §4).
@@ -604,7 +607,7 @@ the others are sequenced by the span clock and the existing presence lifecycle.
   2D/3D swap) rather than re-implement it — folded into the treatment.
 - **Suborbital hop:** Ascent→ballistic→Descent within one body — `TracedPath` for the atmospheric
   portions, `StockConic` only for an above-atmosphere ExoBallistic arc; `FlexibleSoi` never engages.
-  Prelaunch/landed/splashed/rover initial states are `SurfacePhase` + `SuppressedMarker` (terrain-aware
+  Prelaunch/landed/splashed/rover states are `SurfacePhase` + a `Placed` stock icon (terrain-aware
   altitude is a flight-adapter concern, out of v1).
 - **`BodyAnchor` resolution failure** (a renamed/removed modded body absent from `FlightGlobals.Bodies`)
   must **fail-closed** (`SuppressedMarker` or hide), never NRE. Discovery level does **not** block
@@ -638,7 +641,7 @@ Demonstrates completeness; "where" names the owning phase/treatment/seam/lifecyc
 | Cold load, Planetarium UT=0 | gap→addressed | defer-render guard `liveUt <= 0` (§11.2) |
 | Load a different save / new game | out-of-scope-ok | ProtoVessel teardown + schema-compat reject (stated) |
 | Scene transition mid-segment / mid-seam | gap→addressed | no one-frame blank; flight-map↔TS parity (§11.2) |
-| Camera focus / target a ghost across swap | partial | `SuppressedMarker` not targetable; re-home focus anchor (§11.2) |
+| Camera focus / target a ghost across swap | covered | one map vessel for the ghost's whole life (section 11.2) |
 | Warp through HoldPhase / loiter / descent re-anchor | gap→addressed | `HoldPhase.CoversUt` warp-step-safe (§11.3) |
 | Warp-reseed-lag at SOI / orbit-raise gaps | covered | `InInteriorGap` hold + SOI-block + CoMD re-snap (§11.4) |
 | Warp across a re-aim synodic window boundary | covered | `\|w{window}` chain-signature token, with the window's plan digest (a loop started again counts windows from 0) |
@@ -654,7 +657,7 @@ Demonstrates completeness; "where" names the owning phase/treatment/seam/lifecyc
 | Debris shed on a re-aimed/generated transfer leg | out-of-scope-ok | `ParentGeneratedConicAnchor` fail-closed in v1 (§11.3) |
 | BG-on-rails recorded vessel | covered | all-orbital chain, no Descent/Surface phase (§11.3) |
 | Atmospheric descent to landing/splashdown | covered | `DescentPhase` + cross-member stitcher (§9.1) |
-| Prelaunch / landed / splashed / rover | covered | `SurfacePhase` + `SuppressedMarker` (§11.4) |
+| Prelaunch / landed / splashed / rover | covered | `SurfacePhase` + `Placed` icon (section 11.4) |
 | Suborbital hop | covered | Ascent→ballistic→Descent, no `FlexibleSoi` (§11.4) |
 | Aerobraking (many periapsis grazes) | covered | alternating conic/traced (efficiency note only) |
 | Escape / hyperbolic / Sun-escape | covered | `StockConic` + `FlexibleSoi` at SOI |
@@ -726,8 +729,8 @@ open in-game probe (dossier).
 **Full logging coverage through the existing tracer is non-negotiable** — the KSP.log is the primary
 debugging tool; if it didn't get logged, it didn't happen. Every new abstraction **integrates with the
 existing `MapRenderTrace` / `MapRenderProbe` observability** (off by default behind the `mapRenderTracing`
-setting), NOT ad-hoc `ParsekLog` calls. This section **supersedes the separate tracer design doc**
-(`design-map-ts-render-tracer.md`), folding its model in. The tracer + probe stay read-only — they never
+setting), NOT ad-hoc `ParsekLog` calls. This section replaces the design body of the separate tracer doc
+(`design-map-ts-render-tracer.md`; its Appendix A stays valid). The tracer + probe stay read-only - they never
 mutate render/orbit/line/icon/marker state.
 
 The tracer's tiered model is the contract every new component emits through:
@@ -812,7 +815,8 @@ code paths executed and logged the expected data; classes touching shared static
   flight-map↔TS parity across a scene toggle.
 - descent re-stitch renders the deorbit arc and lands with a continuous G1 seam (zero
   `rigid-seam-tangent-discontinuity`).
-- `SuppressedMarker` fires for below-atmosphere / no-bounds ghosts (never a blank icon).
+- A below-atmosphere / no-bounds ghost keeps its stock icon, or the plain marker in a frame with no
+  placement (never a blank icon).
 - fail-closed-to-faithful for Jool / station / transfer-leg debris.
 - the **parity oracle** reports zero geometry drift on a faithful mission AND on a re-aimed loop.
 - lifecycle: dock-merge retires the absorbed-side ghost at `dockUT`; undock/EVA split renders N child
@@ -833,7 +837,7 @@ plus an injected synthetic recording for end-to-end coverage (per the post-chang
 High-level sequencing only — the full phased migration plan is the next document.
 
 > (Cutover 2026-07-04: this outline is EXECUTED. The detailed plan it promised was written and
-> carried out as `docs/dev/plans/map-ts-render-overhaul-migration.md`; see its per-phase
+> carried out as `docs/dev/done/plans/map-ts-render-overhaul-migration.md`; see its per-phase
 > IMPLEMENTED notes for the as-built record, including the step-4 re-scope (the Driver walk was
 > retained as a fenced draw host; the cascade, ownership logic, and side-channel were deleted) and
 > the step-7 parity oracle, which landed with the cutover instruments and read 58 -> 0 false
@@ -849,7 +853,7 @@ High-level sequencing only — the full phased migration plan is the next docume
    validated separately by the §15 phase-factory tests + the §14 oracle.
 3. **Re-home the side-channels into `scene.Apply(intent)`** surface by surface (TracedPath, then
    markers), each behind the parity oracle; keep StockConic's `seedByPid` as the MANAGED re-assert.
-   Preserve the flight-view `currentUt == 0` secondary-head sentinel (`GhostMapPresence.cs:12203`, the
+   Preserve the flight-view `currentUt == 0` secondary-head sentinel (the
    inert-secondary-marker convention) as an explicit `ISceneAdapter` scene-input contract — or replace it
    with an `IsSecondaryHeadActive` flag — when re-homing presence.
 4. **Delete** the autonomous polyline Driver ownership logic + the 430-line cascade once parity holds.
@@ -879,7 +883,7 @@ oracle is green on it.
 - The synthetic moving-target station-rendezvous producer.
 - **Flight-mesh fold-in as a third `ISceneAdapter`** — explicitly out of model. The three flight
   positioners (`GhostPlaybackEngine.ghostStates`, `overlapGhosts`, `ParsekFlight.PositionChainGhosts`)
-  and the unimplemented `.pann` anchor-correction pipeline are out-of-model unknowns; the shared
+  and the `.pann` anchor corrections (live only in a Re-Fly) are outside this model; the shared
   contract is limited to the already-verified seams (span clock, `IPlaybackTrajectory`,
   `ReaimPlaybackResolver.Shared`).
 - Substrate retype (god-object split, typed `TrackSegment` subtypes, killing the dual orbital
@@ -946,10 +950,13 @@ or `TracedPathTreatment`.
   body-fixed capture, or, when the conic anchor's inputs accept the leg, its inertial re-capture
   rotated by the same slerp with the shared fraction rule `PolylineHeadMath.AnchorSlerpFraction`),
   then the chord. The anchor (draw and head alike) brackets and takes its seam conics from ONE
-  list, the enqueued leg's `anchorSegments`: a landing-turned re-aim window's turned list for a
-  leg on the target body (`GhostMapPresence.ResolveLandingTurnedMapOrbitSegments` +
+  list, the enqueued leg's `anchorSegments`: the turned list of a re-aim window with a turned
+  arrival, in orbit or landing, for a leg on the target body (`GhostMapPresence.ResolveLandingTurnedMapOrbitSegments` +
   `SelectLegAnchorSegments`, so the leg meets the turned conics the map draws, todo
-  MAP-REAIM-LANDING-LEG-UNTURNED), null otherwise, which reads `rec.OrbitSegments` as before.
+  MAP-REAIM-LANDING-LEG-UNTURNED), null otherwise, which reads `rec.OrbitSegments` as before. A
+  leg between turned conics is first turned about the body's pole by the window's angle
+  (`AnchorPoleTurnDegrees`, todo REAIM-MAP-LEG-TURN-LEFTOVERS): read as motion along a tilted
+  orbit, that angle would slide the leg off its path.
   It is body-relative in doubles (`Body.position + BodyRelative` is world), so
   no ScaledSpace offset or floating origin enters it. The dictionary is cleared at the top of
   every `LateUpdate` (before any early return), on a level load and on a game-state load, and
@@ -1062,6 +1069,8 @@ The rules the map icon steps (2 to 12) build, as the owner ruled them on the 202
 - Set As Target works on a ghost in the air or on the ground like on a real ship (it keeps a map
   vessel off its orbit since step 8); the closest-approach marks are hidden while the ghost is off
   a drawn conic (`GhostTargetApproachMarksPatch`).
+- A ghost's orbit shows its icon and its line, and no Ap, Pe, AN or DN markers (owner ruling
+  2026-12-17, todo GHOST-ORBIT-NODE-MARKERS).
 
 ### One placement record per ghost per frame (map icons step 6, 2026-12-07)
 
@@ -1638,7 +1647,7 @@ reseeded tail IS the same conic continuing and one arc is the correct picture.
 The two neighbouring helpers keep the guard for different reasons and must not be
 "made consistent" with it: `CoalesceSameOrbitFragments` REWRITES the recording, and
 `TryExpandStoredSingleSegmentWindow` must identify one AUTHORED fragment from a
-stored window. Pinned by `TrajectoryMathMapDisplayWindowTests`.
+stored window. Pinned by `PredictedTailMapPresenceTests`.
 
 **The coast and the descent stay two segments in every consumer** (todo
 FAR-WATCH-PREDICTED-COAST-MAP-LINE, measured on FW-23 `2026-11-30_1802`). Player
@@ -1701,9 +1710,9 @@ member's segments cover - in the measured session the HEAD's ghost sat at UT 191
 between the HEAD's end and the TIP's first conic at UT 216.7, and still resolves to
 the state-vector path there. Whether a chain should hand map presence to its TIP's
 own ghost at that point is a chain-visibility question, filed as
-PREDICTED-TAIL-CHAIN-HEAD-HOLDS-MAP-PRESENCE in `docs/dev/todo-and-known-bugs.md`. For a
-chain whose tip is map-ineligible (a crash) the ending rule above answers it: no
-member without its own segments shows a stock map vessel at all.
+PREDICTED-TAIL-CHAIN-HEAD-HOLDS-MAP-PRESENCE and fixed 2026-11-07
+(`docs/dev/done/todo-and-known-bugs-v11.md`). Since map icons step 9 a crash chain shows its map
+vessel on every member ("Ground endings and split flights").
 
 **Defect sites this section closes** (line numbers as measured on main c3d844ebe):
 
@@ -1723,9 +1732,9 @@ publishes nothing, and the icon floor / `ghostsWithSuppressedIcon` /
 `IsIconSuppressed` fallback is untouched. No new `MapRenderTrace` stamp site is
 added.
 
-**The icon and the line past the last recorded point (2026-11-21).** A flight whose
-ending the map-presence terminal gate refuses (Destroyed, Landed, Splashed) never has
-a map ProtoVessel, so two things stock would otherwise do for it did not happen
+**The icon and the line past the last recorded point (2026-11-21; before map icons step 9).** Until
+2026-12-08 a flight whose ending the terminal gate then refused (Destroyed, Landed, Splashed) had
+no map ProtoVessel, so two things stock would otherwise do for it did not happen
 during its tail:
 
 - The icon. The flight-map marker (`ParsekFlightMapMarkers.TryComputeGhostWorldPosition`)
@@ -1830,3 +1839,27 @@ knob's shift (`LoopTurnBack.KnobShiftSeconds`, the only part a fall's own body t
 So the conics, the markers, the polyline fill and the flight mesh agree. A surface that takes the
 knob by parameter (the markers' samples) must not add the struct's. Stored segments,
 seeds and every identity comparison stay raw. Orbiting tails are unchanged.
+A leg flown past a moon between two turned legs takes the same turn, and the fall body's shift,
+when that moon stands over the planet's ground (`ResolveTailTurnBody`, Ike over Duna;
+2026-12-22, todo ABANDONED-STAGE-ASTEROID-AND-MULTI-SOI-LOOP): the turned legs meet the moon where
+it is now. Any other leg around another body stays unturned.
+
+**The coast lead (a direct hop's extra laps, todo ROUTES-FINISH-1-0-6 C3).** During such a run the
+loop clock waits at one recorded instant of a coast while the ship flies whole laps of its orbit.
+Which segment, section or window applies is asked at the held loop time; only the place on the orbit
+is read at loop time plus the lead. On the map the lead goes into the epoch shift
+(`GhostMapPresence.ResolveMapLoopEpochShift`, `live - (effUT + lead)`), for a vessel on a recorded
+segment or endpoint tail only: one value through the whole hold, one hold longer after it, so the
+icon glides at the live rate with no re-seed. The stored bounds take the whole hold in
+(`WidenCoastHoldBounds`), the same two live instants before, in and after it; a window of a lap or
+more draws the stock full ellipse. Every segment refresh goes through `DriveGhostOrbitForLoopSample`
+(source gate `CoastLeadDrawingTests`). The plain markers, the icon placement pass and the Space
+Center take the lead with the loop turn-back (`ResolveSampleLoopTurnBack`, `LoopTurnBack.OrbitUT`).
+A station approach's carrier is drawn ahead of or behind the loop clock (its skew), inside the hold
+too, where every instant reads the same recorded UT. So its lead is the corrected instant's: the
+sample is exactly the held UT and the lead carries the skew. The caller names the clock it sampled
+(`CoastLeadClock`): `Map` (default, the skew in 0.25 s steps, `ResolveStationApproachMapUT`), `Flight`
+(the flight ghost's own instant) or `Plain` (the Space Center, no skew). The epoch shift then moves
+only by those steps. A caller that moves a loop UT itself before it asks gets no lead.
+The probe's recorded-segment parity check finds no segment at `live - shift` during a hold and stands
+down there; its other checks run.

@@ -458,16 +458,9 @@ namespace Parsek
 
             ParsekLog.VerboseRateLimited(
                 "Anchor",
-                "body-fixed-primary-route-" + index.ToString(CultureInfo.InvariantCulture),
-                "body-fixed-primary-route: ghost #"
-                + index.ToString(CultureInfo.InvariantCulture)
-                + " \"" + (traj?.VesselName ?? state?.vesselName ?? "(unknown)") + "\" "
-                + " phase=" + (phase ?? "(unknown)")
-                + " playbackUT=" + playbackUT.ToString("R", CultureInfo.InvariantCulture)
-                + " bracketBeforeUT=" + bracketBeforeUT.ToString("R", CultureInfo.InvariantCulture)
-                + " bracketAfterUT=" + bracketAfterUT.ToString("R", CultureInfo.InvariantCulture)
-                + " sectionIndex=" + sectionIndex.ToString(CultureInfo.InvariantCulture)
-                + " bodyFixedFrames=" + section.bodyFixedFrames.Count.ToString(CultureInfo.InvariantCulture),
+                $"body-fixed-primary-route-{index}",
+                CultureInfo.InvariantCulture,
+                $"body-fixed-primary-route: ghost #{index} \"{traj?.VesselName ?? state?.vesselName ?? "(unknown)"}\"  phase={phase ?? "(unknown)"} playbackUT={playbackUT:R} bracketBeforeUT={bracketBeforeUT:R} bracketAfterUT={bracketAfterUT:R} sectionIndex={sectionIndex} bodyFixedFrames={section.bodyFixedFrames.Count}",
                 1.0);
 
             return true;
@@ -731,6 +724,7 @@ namespace Parsek
             string callsite,
             DebrisRelativePlaybackPolicy.ParentAnchoredDebrisCoverageDiagnostic diagnostic)
         {
+            NoteCensusReason(FlightGhostCensusState.Hidden, FlightGhostCensus.ReasonCoverageRetired);
             GameObject ghost = state != null ? state.ghost : null;
             if (!ReferenceEquals(ghost, null))
                 GhostPlaybackLogic.HideGhostForRetire(ghost);

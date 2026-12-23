@@ -21,6 +21,7 @@ namespace Parsek
         internal void ProcessPendingSplitChecks()
         {
             RunPendingSplitChecks();
+            CompletePendingMemberDocks("update");
             if (separationWindows.Count > 0)
                 TickBackgroundSeparationWindows(Planetarium.GetUniversalTime());
         }
@@ -757,6 +758,45 @@ namespace Parsek
         }
 
         /// <summary>
+        /// What a recording born at a branch reads once off its live vessel: the snapshots, the
+        /// start resources, inventory and crew, the controllers and the launch guid.
+        /// </summary>
+        private static void CaptureChildStartState(Recording child, Vessel childVessel)
+        {
+            child.VesselSnapshot = FlightRecorder.TryBackupSnapshot(childVessel);
+            child.GhostVisualSnapshot = child.VesselSnapshot != null
+                ? child.VesselSnapshot.CreateCopy() : null;
+            child.StartResources = VesselSnapshotOps.ExtractResourceManifest(child.VesselSnapshot);
+            int bgChildInvSlots;
+            child.StartInventory = VesselSnapshotOps.ExtractInventoryManifest(child.VesselSnapshot, out bgChildInvSlots);
+            child.StartInventorySlots = bgChildInvSlots;
+            child.StartCrew = VesselSpawner.ExtractCrewManifest(child.VesselSnapshot);
+            // Pin start-of-recording controller identity from the live child vessel
+            // at split moment. Forwarded by Recording copy/clone paths so a later
+            // BG go-on-rails identity-loss check can detect destructive crash.
+            child.Controllers = ControllerInfo.CaptureFromVessel(childVessel);
+            // Launch-unique identity from the CHILD's own live vessel. A split child
+            // is a NEW KSP vessel with a fresh Vessel.id, so the parent's guid is
+            // never a valid answer here - inheriting it would assert that the child
+            // and the parent are one launch, which is the opposite of what the split
+            // just established. The fallback is the child's OWN snapshot `pid`, the
+            // same value the RecordingSidecarStore load-time backfill would have read
+            // (doing it here means the guid exists before the first save, which is
+            // what the recovery correlator's corroboration needs).
+            child.RecordedVesselGuid = ResolveSplitRecordingLaunchGuid(
+                AnchorDetector.TryReadLiveVesselGuid(childVessel),
+                VesselLaunchIdentity.TryReadVesselGuid(child.VesselSnapshot));
+            ParsekLog.Verbose("BgRecorder",
+                $"Captured snapshot for child vessel: pid={child.VesselPersistentId} " +
+                $"name='{child.VesselName}' hasSnapshot={child.VesselSnapshot != null} " +
+                $"startResources={child.StartResources?.Count ?? 0} type(s) " +
+                $"startInventory={child.StartInventory?.Count ?? 0} item(s) " +
+                $"startCrew={child.StartCrew?.Count ?? 0} trait(s) " +
+                $"controllers={child.Controllers?.Count ?? 0} part(s) " +
+                $"launchGuid={child.RecordedVesselGuid ?? "(none)"}");
+        }
+
+        /// <summary>
         /// Registers child recordings from a vessel split: captures snapshots, adds to tree
         /// and BackgroundMap, initializes tracking state, and sets TTL for debris children.
         ///
@@ -802,37 +842,7 @@ namespace Parsek
                 Vessel childVessel = FlightRecorder.FindVesselByPid(child.VesselPersistentId);
                 if (childVessel != null)
                 {
-                    child.VesselSnapshot = FlightRecorder.TryBackupSnapshot(childVessel);
-                    child.GhostVisualSnapshot = child.VesselSnapshot != null
-                        ? child.VesselSnapshot.CreateCopy() : null;
-                    child.StartResources = VesselSnapshotOps.ExtractResourceManifest(child.VesselSnapshot);
-                    int bgChildInvSlots;
-                    child.StartInventory = VesselSnapshotOps.ExtractInventoryManifest(child.VesselSnapshot, out bgChildInvSlots);
-                    child.StartInventorySlots = bgChildInvSlots;
-                    child.StartCrew = VesselSpawner.ExtractCrewManifest(child.VesselSnapshot);
-                    // Pin start-of-recording controller identity from the live child vessel
-                    // at split moment. Forwarded by Recording copy/clone paths so a later
-                    // BG go-on-rails identity-loss check can detect destructive crash.
-                    child.Controllers = ControllerInfo.CaptureFromVessel(childVessel);
-                    // Launch-unique identity from the CHILD's own live vessel. A split child
-                    // is a NEW KSP vessel with a fresh Vessel.id, so the parent's guid is
-                    // never a valid answer here - inheriting it would assert that the child
-                    // and the parent are one launch, which is the opposite of what the split
-                    // just established. The fallback is the child's OWN snapshot `pid`, the
-                    // same value the RecordingSidecarStore load-time backfill would have read
-                    // (doing it here means the guid exists before the first save, which is
-                    // what the recovery correlator's corroboration needs).
-                    child.RecordedVesselGuid = ResolveSplitRecordingLaunchGuid(
-                        AnchorDetector.TryReadLiveVesselGuid(childVessel),
-                        VesselLaunchIdentity.TryReadVesselGuid(child.VesselSnapshot));
-                    ParsekLog.Verbose("BgRecorder",
-                        $"Captured snapshot for child vessel: pid={child.VesselPersistentId} " +
-                        $"name='{child.VesselName}' hasSnapshot={child.VesselSnapshot != null} " +
-                        $"startResources={child.StartResources?.Count ?? 0} type(s) " +
-                        $"startInventory={child.StartInventory?.Count ?? 0} item(s) " +
-                        $"startCrew={child.StartCrew?.Count ?? 0} trait(s) " +
-                        $"controllers={child.Controllers?.Count ?? 0} part(s) " +
-                        $"launchGuid={child.RecordedVesselGuid ?? "(none)"}");
+                    CaptureChildStartState(child, childVessel);
                 }
                 else
                 {

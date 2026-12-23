@@ -148,6 +148,7 @@ GapAcceptedContractsForTesting = "test-hook"
 GapContractTypeRegisteredForTesting = "test-hook"
 GapResearchedTechForTesting = "test-hook"
 GapFacilityLevelsForTesting = "test-hook"
+GapBuildingsForTesting = "test-hook"
 GapStrategiesForTesting = "test-hook"
 GapRosterForTesting = "test-hook"
 GapLiveReputationForTesting = "test-hook"
@@ -215,6 +216,16 @@ s_instance = "scene: the live scenario instance"
 name = "Parsek.InertRecordingTrees"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
+
+[[type]]
+name = "Parsek.LiveBookedRows"
+default = "save"
+reason = "reset by ResetSaveScopedSessionState through LedgerOrchestrator (SaveScopedSessionResetTests)"
+
+[[type]]
+name = "Parsek.BackwardPointRepair"
+default = "load-transition"
+reason = "points dropped by one load's file reads, written and cleared by LoadRecordingTrees' summary"
 
 [[type]]
 name = "Parsek.RewindContext"
@@ -312,6 +323,11 @@ RewindWritePersistentForTesting = "test-hook"
 # --- Stores the Cold branch loads directly (clear, then decode the save) -----------
 
 [[type]]
+name = "Parsek.SpawnIdentityMap"
+default = "save"
+reason = "persisted in VESSEL_NAMES with the link rows: VesselNameStore.Load clears it (ClearLinkState) and decodes SPAWN_IDS; the neighbour indexes are rebuilt from the rows after every change"
+
+[[type]]
 name = "Parsek.VesselNameStore"
 default = "save"
 reason = "Load clears the state (ClearState) and decodes the VESSEL_NAMES node"
@@ -348,6 +364,14 @@ eventsViewVersion = "save: the StateVersion eventsView was built at; cleared wit
 catchUpUT = "save: the warp catch-up under way, stamped on its runs' rows; LoadFrom ends it"
 
 [[type]]
+name = "Parsek.Logistics.RouteEndpointNames"
+reason = "recorded vessel names by launch guid, root part and pid"
+[type.fields]
+index = "process: rebuilt when the effective recording list is another instance or DisplayNames.Version moved, so another save never reads it"
+indexSource = "process: the list instance the index was built from, its cache key"
+indexNamesVersion = "process: the DisplayNames.Version the index was built under, its cache key"
+
+[[type]]
 name = "Parsek.Logistics.RouteOrchestrator"
 reason = "the route tick's caches"
 [type.fields]
@@ -382,6 +406,12 @@ reason = "LoadFrom (called by the ledger load) replaces it from the save"
 name = "Parsek.LedgerHeldWindow"
 default = "save"
 reason = "InstallAfterLoad replaces it from the loaded save on every load kind"
+
+[[type]]
+name = "Parsek.SavedFlightHold"
+reason = "which saved flights use a missing ship, read from the committed timeline"
+[type.fields]
+memo = "process: the claims read for one state of the committed timeline, dropped when the effective recording list is another instance, or RecordingStore.StateVersion, the tree count, the hold count or VesselLaunchIdentity.LinkRowsVersion moved, and after 120 frames, so another save never reads it"
 
 [[type]]
 name = "Parsek.RewindVesselHold"
@@ -553,7 +583,25 @@ reason = "index cache keyed on the ERS / ELS list identity, a generation and Dis
 [[type]]
 name = "Parsek.LaunchSiteOnlyGhost"
 default = "process"
-reason = "hidden-id cache keyed on RecordingStore.StateVersion and the tree count"
+reason = "hidden-id cache keyed on RecordingStore.StateVersion, the tree count, the home center's version and the launch site list's version"
+
+[[type]]
+name = "Parsek.LaunchSiteExclusionZones"
+reason = "the runtime read of the game's launch sites and its cache"
+[type.fields]
+cachedRuntimeCircles = "process: a cache of site positions keyed on the home center's version and the site list's version, dropped at the main menu"
+cachedRuntimeCirclesHomeVersion = "process: a version key of cachedRuntimeCircles, dropped with it"
+cachedRuntimeCirclesListVersion = "process: a version key of cachedRuntimeCircles, dropped with it"
+
+[[type]]
+name = "Parsek.LaunchSiteRegistry"
+default = "process"
+reason = "a cache of the game's launch site list keyed on the identity and length of the game's own lists, and the version number other caches key on"
+
+[[type]]
+name = "Parsek.LiveHomeSpaceCenter"
+default = "process"
+reason = "the last read of the space center's position, re-read from the game every frame it is asked for, and the version number caches key on"
 
 [[type]]
 name = "Parsek.RewindPointDiskUsage"
@@ -1021,6 +1069,12 @@ LiveHomeBodyReaderForTesting = "test-hook"
 BodyNameReaderForTesting = "test-hook"
 
 [[type]]
+name = "Parsek.SessionMerger"
+reason = "the commit merge of a tree's sections; pure but for the live body radius read"
+[type.fields]
+LiveBodyRadiusReaderForTesting = "test-hook"
+
+[[type]]
 name = "Parsek.StockExplosionPrefabCache"
 reason = "silent copies of stock's explosion prefabs kept from the flight scene"
 [type.fields]
@@ -1047,6 +1101,10 @@ modClipSampleCache = "process: prefab-derived mod part clip sample cache, cleare
 colorChangerWritesOnlyWhileRamping = "process: resolve-once latch of whether KSPCommunityFixes patches ModuleColorChanger.Update"
 cachedExplosionPuffTexture = "process: the generated lumpy puff texture the hand-built explosion's smoke and fire share, built once"
 waterfallLightFxPlanCache = "process: the Waterfall light effect plan per part name, parsed once from prefab config, cleared with ClearAnimateHeatCache"
+waterfallPlumePlanCache = "process: the Waterfall plume plan per part name and subtype, parsed once from prefab config, cleared with ClearAnimateHeatCache"
+waterfallTemplateCache = "process: Waterfall's shared template node per templateName, looked up once in the config database, cleared with ClearAnimateHeatCache"
+waterfallModelCache = "process: the Waterfall effect model prefab per path, looked up once in the model database, cleared with ClearAnimateHeatCache"
+laterNamesakesCache = "process: per part model the transforms whose name an earlier one has, prefab-derived, cleared with ClearAnimateHeatCache"
 waterfallShaderLookup = "process: reflection cache of Waterfall's ShaderLoader.GetShader"
 waterfallShaderLookupResolved = "process: resolve-once latch for that reflection cache"
 
@@ -1184,6 +1242,11 @@ default = "scoped"
 reason = "opened around one debug-menu contract Complete() by ContractDebugCompletePatch, closed by its Finalizer"
 
 [[type]]
+name = "Parsek.ModMoneyScope"
+default = "scoped"
+reason = "opened around one ResearchBodies method that pays or charges, closed by the patch's Finalizer"
+
+[[type]]
 name = "Parsek.Patches.ContractDebugCompleteCallerScopePatch"
 default = "scoped"
 reason = "opened around one debug-menu contract handler call, closed by its Finalizer"
@@ -1317,6 +1380,16 @@ default = "save"
 reason = "the links (recorded vessel and part -> new part and vessel) of the Parsek spawns made in this save and the stations queued from them; every load of the same save (scene change, F9, pause-menu load, stock revert) keeps them, a new save session (cold load, another save folder) or a restored-world load clears them (OnScenarioLoad -> ResetForLoad)"
 
 [[type]]
+name = "Parsek.ModProgressHooks"
+default = "process"
+reason = "the keeper's subscriptions, made once in its static constructor"
+
+[[type]]
+name = "Parsek.ModProgressKeeper"
+default = "scene"
+reason = "what the keeper knows of each other mod's live progress and the poll clock; every OnLoad clears them (OnScenarioLoad), because the mod reads its own save again at the same load"
+
+[[type]]
 name = "Parsek.ParsekRemovalContractGuard"
 default = "scene"
 reason = "the launch guids of vessels Parsek removed in this scene, for the stock contract triggers their removal fires; every OnLoad clears them (ResetForLoad)"
@@ -1367,3 +1440,17 @@ name = "Parsek.ParsekTimeFormat"
 reason = "the calendar is read live on every call; only the log latch is kept"
 [type.fields]
 loggedModLengths = "process: the mod formatter's lengths last written to the log, so each calendar is logged once"
+
+[[type]]
+name = "Parsek.VesselSpawner"
+reason = "only the missing-parts message latch is tagged"
+[type.fields]
+missingPartsAnnounced = "process: recording ids whose missing parts the player was told about; the installed parts change only with a game restart, so the message is once per ship and game start"
+
+[[type]]
+name = "Parsek.SettledSceneNotices"
+reason = "the screen messages that wait for the next settled scene"
+[type.fields]
+pending = "process: the queue the poster coroutine empties once a scene has settled; a message that belongs to one save checks that itself when it is about to post (SettledSceneNotice.StillWanted)"
+sceneChangesAhead = "scoped: SceneChangeFollows raises it and its Dispose lowers it"
+startPoster = "process: installed once by ParsekHarmony, the process-lifetime addon that runs the poster coroutine"

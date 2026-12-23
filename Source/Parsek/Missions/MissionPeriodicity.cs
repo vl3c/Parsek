@@ -303,7 +303,9 @@ namespace Parsek
         /// or a body with no orbit).</summary>
         double OrbitPeriod(string bodyName);
 
-        /// <summary>The parent (reference) body's name, or null for the root (Sun) / unknown.</summary>
+        /// <summary>The parent (reference) body's name, or null for the root (Sun) / unknown. An
+        /// implementation over stock bodies has to make that null itself: the live root's
+        /// <c>referenceBody</c> is the root.</summary>
         string ReferenceBodyName(string bodyName);
 
         /// <summary>Sphere-of-influence radius in metres (for the Phase 2 tolerance formula).</summary>
@@ -1650,7 +1652,9 @@ namespace Parsek
             bool loneStation = false,
             StationLadderBase ladderBase = default,
             string ladderTag = null,
-            StationLadderCoast ladderCoast = null)
+            StationLadderCoast ladderCoast = null,
+            double ladderBuildUT = double.NaN,
+            StationLadderStay ladderStay = default)
         {
             schedule = null;
             if (support != Support.Supported)
@@ -1665,7 +1669,7 @@ namespace Parsek
             if (StationLadder.IsLadderConstraintSet(constraints))
                 return StationLadder.TryBuildSchedule(
                     constraints, ut0, floorUT, out schedule, minSpacingSeconds,
-                    committedLaunches, ladderBase, ladderTag, ladderCoast);
+                    committedLaunches, ladderBase, ladderTag, ladderCoast, ladderBuildUT, ladderStay);
             // The lone station (lock plan gap 5, rung 4 and owner ruling Q6): a locked station
             // that is the mission's only constraint builds a schedule anchored on that station,
             // ahead of the two-constraint guards below, so no other input reaches this branch.
@@ -3280,6 +3284,10 @@ namespace Parsek
         public double ExtensionSeconds;        // d > 0 ? d * T_park : 0
         public double ExtensionWrapStartUT;    // RunEndUT - T_park (recorded; valid when ExtensionSeconds > 0)
         public double ExtensionWrapPeriod;     // T_park
+        /// <summary>The recorded instant the clock waits at for the whole extension while the ship
+        /// flies on round its orbit (a direct hop's extra laps, <see cref="StationLadderCoast.HoldUT"/>);
+        /// NaN for the wrap.</summary>
+        public double HoldUT;
         public double EffectiveSpanSeconds;    // span - totalCut + extension (per-launch spacing)
     }
 
@@ -3324,6 +3332,10 @@ namespace Parsek
         /// <summary>Station ladder only: <see cref="GridOriginUT"/> holds the grid origin. Clear
         /// (the default, a launch seeded from the save) allows a pin no move beyond 1 ms.</summary>
         public bool GridOriginKnown;
+
+        /// <summary>Station ladder only: the lap of the coast <see cref="ShiftRevs"/> counts, 0
+        /// when it counts none or a launch seeded from the save does not know it.</summary>
+        public double CoastLapSeconds;
     }
 
     /// <summary>
@@ -4042,8 +4054,8 @@ namespace Parsek
         }
 
         // Materializes the per-launch timing for a chosen rev shift d: static cuts plus the phasing
-        // cut for d < 0 (appended - static cuts all end before the phasing run starts, so order is
-        // preserved), or the last-rev extension for d > 0 (the wrap window [RunEnd - T, RunEnd) is
+        // cut for d < 0 (put in recorded order: a static cut may lie after the phasing run),
+        // or the last-rev extension for d > 0 (the wrap window [RunEnd - T, RunEnd) is
         // cut-free by construction). EffectiveSpanSeconds drives the per-launch spacing and the
         // clock's tail boundary.
         private LaunchTimingEntry BuildTimingEntry(long d, double residualSeconds, bool withinTolerance)
@@ -4054,11 +4066,13 @@ namespace Parsek
         }
 
         // The timing of one launch that flies d more whole laps of a recorded run than the
-        // recording did: the phasing knob's and the station ladder's rung 2 alike.
+        // recording did: the phasing knob's and the station ladder's rung 2 alike. With a
+        // `holdUT` the extra laps are flown while the clock waits there (no lap was recorded to
+        // repeat, so there is no wrap start).
         private static LaunchTimingEntry ComposeTimingEntry(
             double runStartUT, double runEndUT, double periodSeconds, long recordedRevs,
             IReadOnlyList<GhostPlaybackLogic.LoopCut> staticCuts, double spanSeconds,
-            long d, double residualSeconds, bool withinTolerance)
+            long d, double residualSeconds, bool withinTolerance, double holdUT = double.NaN)
         {
             IReadOnlyList<GhostPlaybackLogic.LoopCut> cuts = staticCuts;
             double extension = 0.0;
@@ -4073,6 +4087,9 @@ namespace Parsek
                     StartUT = runStartUT,
                     LengthSeconds = -d * periodSeconds,
                 });
+                // The clock walks the cuts in recorded order; a ladder's docked wait lies after
+                // the coast.
+                merged.Sort((a, b) => a.StartUT.CompareTo(b.StartUT));
                 cuts = merged;
             }
             else if (d > 0)
@@ -4087,8 +4104,9 @@ namespace Parsek
                 WithinTolerance = withinTolerance,
                 Cuts = cuts,
                 ExtensionSeconds = extension,
-                ExtensionWrapStartUT = runEndUT - periodSeconds,
+                ExtensionWrapStartUT = double.IsNaN(holdUT) ? runEndUT - periodSeconds : double.NaN,
                 ExtensionWrapPeriod = periodSeconds,
+                HoldUT = holdUT,
                 EffectiveSpanSeconds = spanSeconds - totalCut + extension,
             };
         }
@@ -4099,12 +4117,13 @@ namespace Parsek
 
         /// <summary>True when launch <paramref name="cycleIndex"/> flies more or fewer laps than
         /// the recording: every launch of a knob-engaged schedule (d = 0 included, today's rule)
-        /// and a station ladder launch with extra laps. The body-fixed shift is computed only
+        /// and a station ladder launch with extra laps or a shortened docked wait. The body-fixed shift is computed only
         /// then, so every other launch keeps it at exactly 0.</summary>
         internal bool LaunchRetimesCoast(long cycleIndex)
         {
             return knob != null
-                || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l) && l.Laps != 0);
+                || (ladder != null && TryGetLadderLaunch(cycleIndex, out LadderLaunch l)
+                    && (l.Laps != 0 || ladderStayCuts != null));
         }
 
         /// <summary>
@@ -4117,7 +4136,8 @@ namespace Parsek
         internal bool TryGetLaunchTiming(long cycleIndex, out LaunchTimingEntry entry)
         {
             entry = default;
-            // A station ladder has an entry only for a launch with extra or fewer laps (rung 2).
+            // A station ladder has an entry only for a launch with extra or fewer laps (rung 2), or
+            // for every launch when the docked waiting is shortened.
             if (ladder != null)
                 return TryGetLadderLaunch(cycleIndex, out _)
                     && ladderTimings.TryGetValue(cycleIndex, out entry);
@@ -4323,8 +4343,20 @@ namespace Parsek
         public string ReferenceBodyName(string bodyName)
         {
             CelestialBody b = Find(bodyName);
-            return b != null && b.referenceBody != null ? b.referenceBody.bodyName : null;
+            return b != null && b.referenceBody != null
+                ? ParentNameOrNull(b.bodyName, b.referenceBody.bodyName) : null;
         }
+
+        /// <summary>
+        /// The parent name of a live body by the <see cref="IBodyInfo.ReferenceBodyName"/> contract:
+        /// null for the root. Stock has no null there. <c>CelestialBody.referenceBody</c> (1.12.5 IL)
+        /// returns <c>this</c> for a body with no OrbitDriver, so the Sun names itself, and a caller
+        /// that walks up by "has a parent" takes every moon for a moon of a moon. Pure.
+        /// </summary>
+        internal static string ParentNameOrNull(string bodyName, string referenceBodyName)
+            => string.IsNullOrEmpty(referenceBodyName)
+                || string.Equals(referenceBodyName, bodyName, StringComparison.Ordinal)
+                ? null : referenceBodyName;
 
         public double SoiRadius(string bodyName)
         {
@@ -4373,8 +4405,12 @@ namespace Parsek
             // a pid whose guid conclusively differs with no link is a DIFFERENT launch and never
             // resolves. FlightGlobals.Vessels scan with the ghost-map / drone guard, so a Parsek
             // map proto ghost never reads as a live anchor. Loaded and packed/on-rails vessels
-            // both carry a usable Orbit (design D1).
-            Vessel v = FindStationVessel(vesselPid, recordedVesselGuid, out _);
+            // both carry a usable Orbit (design D1). Between two scenes the last reading holds, so a
+            // unit first built before the scene's vessels load keeps its station.
+            if (TryHoldBetweenScenes(vesselPid, recordedVesselGuid, out StationLiveOrbit held))
+                return TryAsPhaseAnchor(held, out periodSeconds, out orbitBodyName);
+            Vessel v = FindStationVessel(vesselPid, recordedVesselGuid, out LiveStationMatch match);
+            NoteStationReading(vesselPid, recordedVesselGuid, v, match);
             if (v == null)
                 return false;
             // Surface pre-check, ahead of the orbit read purely so the log can name the reason:

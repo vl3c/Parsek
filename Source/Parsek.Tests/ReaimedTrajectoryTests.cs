@@ -203,7 +203,7 @@ namespace Parsek.Tests
         {
             Recording rec = LandingMember();
             var segs = new List<OrbitSegment>(rec.OrbitSegments);
-            // Today's constructors (faithful-shaped, orbit-arrival turn) name nothing.
+            // A window handed no body names nothing.
             Assert.False(new ReaimedTrajectory(rec, segs).TryFindLandingTurnSection(1300.0, out _));
             var orbitTurn = new ReaimedTrajectory(rec, segs, null, 30.0, "Eve");
             Assert.Null(orbitTurn.LandingTurnBody);
@@ -227,18 +227,21 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void LandingTurnSectionsBody_OnlyAnEngagedLandingTurnOnTheRecordedClock()
+        public void LandingTurnSectionsBody_OnlyAnEngagedArrivalTurnOnTheRecordedClock()
         {
             var landing = new ReaimMissionPlan { TargetBody = "Eve", LandingTurnEligible = true };
             Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBody(landing, 30.0, 0.0));
             Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBody(landing, -85.0, 0.0));
-            // A declined window (psi 0), a re-timed capture, an orbit-arrival plan, no turn at all.
+            // A declined window (psi 0), a re-timed capture, no turn at all.
             Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBody(landing, 0.0, 0.0));
             Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBody(landing, double.NaN, 0.0));
             Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBody(landing, 30.0, -100.0));
             var orbit = landing;
             orbit.OrbitArrivalTurnEligible = true;
-            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBody(orbit, 30.0, 0.0));
+            orbit.LandingTurnEligible = false;
+            // An arrival that stays in orbit is drawn on its recorded sections too.
+            Assert.Equal("Eve", ReaimPlaybackResolver.LandingTurnSectionsBody(orbit, 30.0, 0.0));
+            Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBody(orbit, 0.0, 0.0));
             var none = landing;
             none.LandingTurnEligible = false;
             Assert.Null(ReaimPlaybackResolver.LandingTurnSectionsBody(none, 30.0, 0.0));
@@ -264,7 +267,8 @@ namespace Parsek.Tests
             Assert.True(found > core, "the found-segment branch not found");
             string beforeFound = code.Substring(core, found - core);
             Assert.Matches(new Regex(
-                @"if \(!foundSegment\)\s*\{\s*TryPositionLandingTurnSection\(index, traj, state, ut\);\s*return;\s*\}\s*$"),
+                @"if \(!foundSegment\)\s*\{\s*if \(!TryPositionRecordedLaunch\(index, traj, state, ut\)\)"
+                + @"\s*TryPositionLandingTurnSection\(index, traj, state, ut\);\s*return;\s*\}\s*$"),
                 beforeFound);
 
             int fallback = code.IndexOf("private bool TryPositionLandingTurnSection(", StringComparison.Ordinal);

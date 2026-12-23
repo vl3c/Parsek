@@ -209,6 +209,9 @@ namespace Parsek.Tests
             // VesselTerminated (SPAWNED-VESSEL-TERMINATED-RESPAWNS): the same record for a
             // terminated vessel; retired the same way.
             yield return new object[] { GameActionType.VesselTerminated, true, false };
+            // VesselDestroyed (S2-G1): a ship the flight destroyed, a loss row (design
+            // section 2.12); the merge retires it, so neither gate blocks.
+            yield return new object[] { GameActionType.VesselDestroyed, false, false };
             // ResourceScanUnlocked (RESOURCE-SCAN-UNLOCKS-NOT-LEDGERED): a record of a scan
             // stock already applied; the merge retires it via IsSupersedeTombstoneEligible
             // and the rewind quicksave predates the scan. The strict gate does not block; the value gate seals.
@@ -220,6 +223,9 @@ namespace Parsek.Tests
             // MilestoneRecordReached (REPLAY-RECORD-UNPAID-REACH-LOST): an unpaid world record
             // stock already holds; the merge retires it via IsSupersedeTombstoneEligible.
             yield return new object[] { GameActionType.MilestoneRecordReached, true, false };
+            // ModProgress (MOD-PROGRESS-RETURNS-ON-ITS-DATE): retired with its flight, never
+            // blocks a merge.
+            yield return new object[] { GameActionType.ModProgress, true, false };
             // ScienceLabEarning (LAB-SCIENCE-NEVER-LEDGERED): the lab's subject-less credit;
             // the merge retires it via IsSupersedeTombstoneEligible. The strict gate does not block; the value gate seals.
             yield return new object[] { GameActionType.ScienceLabEarning, true, false };

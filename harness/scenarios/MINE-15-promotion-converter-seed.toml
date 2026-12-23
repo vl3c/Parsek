@@ -41,7 +41,10 @@ steps = [
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                 expect = "OK" },
   { cmd = "DiscardTree",                                                   expect = "OK" },
+  # The flight-ready setup watches a ship no saved flight owns and records from its first
+  # change (S1-G1). This lane works on that ship and needs it unrecorded, so both are off.
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" },  expect = "OK" },
   { cmd = "PartAction", args = { button = "deploy", part = "MiniDrill", all = "true" }, expect = "OK" },
   # The drills' deploy animation must finish before stock shows their Start button.

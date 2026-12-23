@@ -387,13 +387,7 @@ namespace Parsek
                 // (e.g. a sub-1s stale-UT seam from a recording made before the
                 // foreground recorder gained its monotonicity guard) so it loads
                 // clean instead of tripping CommittedRecordingsHaveValidData.
-                int droppedNonMonotonic = TrajectoryTextSidecarCodec.DropNonMonotonicTrajectoryPoints(rec.Points);
-                if (droppedNonMonotonic > 0)
-                {
-                    ParsekLog.Warn("RecordingStore",
-                        $"ReadBinaryTrajectoryFile: recording={rec.RecordingId} dropped {droppedNonMonotonic} " +
-                        "non-monotonic flat trajectory point(s) on load (#419-class)");
-                }
+                TrajectoryTextSidecarCodec.DropBackwardPointsAfterRead(rec, "ReadBinaryTrajectoryFile");
             }
         }
 

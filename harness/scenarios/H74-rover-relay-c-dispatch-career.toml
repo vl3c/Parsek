@@ -60,6 +60,10 @@ tier = "nightly"
 # FAST-LANE CHECKLIST item 9, flight_efficiency.py (flight 1, `2026-10-21_2017`):
 # pre-launch 10.9 s, boot 25.6 s, seam steps 8.8 s (LoadGame 8.27 s), gaps 1.2 s, quit
 # 0.7 s, post-quit 10.8 s, retries 0. Nothing to trim: boot and the load are the cost.
+#
+# CHECKED 2026-12-22 (todo ROUTE-DOCKED-TIME-IN-RUN): a run of this route is now 116.02 s
+# (162.74 s recorded; the docked wait at B beyond 10 s is left out). The jumps here send
+# one run far past its end, so no pin moves; `cMin` (regexed) counts more, shorter runs.
 description = "RVR-7-rover-relay-c-dispatch-career style: RVR-7's create + one send-once + TimeJump 1100 over rover-relay-c-recorded-career, the same relay save converted to CAREER by build_route_career.py, gating that the route builds with mode=CAREER, that the ledger seeds funds 500000 and science 100 off the career save, and that no Parsek pool write, drawdown clamp or ledger-oracle pool drift happens across the dispatch, debit and delivery. FLOWN GREEN 2026-10-21 on its first flight (2026-10-21_2017, PASS attempt 1, ledger oracle PASS)."
 instanceProfile = "stock-minimal"
 tags = ["seam-verbs", "logistics", "route-create", "route-delivery", "route-pickup",

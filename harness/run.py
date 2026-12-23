@@ -48,6 +48,7 @@ for _p in (LIB_DIR, PROVISION_DIR):
         sys.path.insert(0, _p)
 
 import ghostlife  # noqa: E402  (the pure sibling behind the ghostLifecycle row)
+import flightcensus  # noqa: E402  (the pure sibling behind the flightCensus row)
 import careercmp  # noqa: E402  (the pure career comparer behind the careerCompare row)
 import soakcheck  # noqa: E402  (the pure leak-soak judge behind the soak row)
 import hlib  # noqa: E402
@@ -187,6 +188,8 @@ RP_SIDECAR_BY_PRESET = {
     "overlap-cap": None,
     # SLM-1's standalone non-overlap orbital loop: one committed tree, no RP.
     "standalone-loop-map": None,
+    # SLE-1's two standalone loops (a crash, a wait): two committed trees, no RP.
+    "standalone-loop-ends": None,
     # RB-1 / RB-3's resurrection RP: the two-slot tree under rp_rb_root, whose
     # quicksave re-admits the host's own Jumping Flea.
     "rewind-readback": "rp_rb_root",
@@ -202,12 +205,18 @@ RP_SIDECAR_BY_PRESET = {
     "launch-site-claim": None,
     # RS-1's substitute: one committed tree APPENDED to a recorded host, no RP.
     "rescan-substitute": None,
+    # RVR-28's old supply route: a ROUTE and its event log APPENDED to a recorded host, no
+    # recording and no RP.
+    "old-ground-route": None,
     # RSC-2's leaves-departure recording: one committed single-recording tree, no RP.
     "leaves-departure": None,
     # RSC-3's spawn-room recording: one committed single-recording tree, no RP.
     "spawn-room": None,
-    # TSS-3's two landed deliveries on one spot: two committed single-recording trees, no RP.
+    # TSS-3's two landed deliveries on one spot and two long planes 20 m apart: four committed
+    # single-recording trees, no RP.
     "spawn-stack": None,
+    # CI-13's landed ship with a part no install has: one committed tree, no RP.
+    "spawn-missing-part": None,
     # FRM-1's one recording that starts after the save's clock: one committed tree, no RP.
     "future-recording-map": None,
     # FRM-2's ghost that leaves its parking orbit: one committed tree, no RP.
@@ -234,6 +243,8 @@ INJECTION_PRESETS = tuple(RP_SIDECAR_BY_PRESET)
 # construction, so the proof is the preset's own tree id in the staged persistent.sfs.
 SAVE_TOKEN_BY_METADATA_ONLY_PRESET = {
     "drill-harvest-route": "tree-drill-harvest-m2",
+    # No recording at all: the route's own id (OldGroundRouteLaneTests.RouteId).
+    "old-ground-route": "0c1d9b7a4e5f46d2a3b8c7e6f5041327",
 }
 
 # Presets that APPEND a tree to a RECORDED host, whose own Parsek/Recordings/ is
@@ -270,6 +281,10 @@ KILL_EXIT_WAIT_SECONDS = 30.0
 # down) before refusing instance-busy. The serial path's verifier chain used to
 # cover this window.
 PIPELINED_PRIOR_KSP_EXIT_WAIT_SECONDS = 180.0
+# Slot and lease runs only: how long the zombie preflight probes again while every
+# KSP that blocks it has an unreadable exe path. A sibling copy's KSP that is starting
+# or exiting hides its path for a moment (todo PARALLEL-RUNNER-INSTANCE-BUSY).
+UNREADABLE_KSP_REPROBE_SECONDS = 10.0
 
 
 # ---------------------------------------------------------------------------
@@ -424,8 +439,13 @@ class Runtime:
         Serial runs: any KSP on the machine. Slot children
         (``scope_ksp_to_instance``): only a KSP whose exe lives in this instance,
         or whose path cannot be read (slotrun.blocking_ksp_pid)."""
-        procs = self.list_ksp_processes()
-        return slotrun.blocking_ksp_pid(procs, instance_dir, bool(self.scope_ksp_to_instance))
+        blocker = self.ksp_blocker(instance_dir)
+        return None if blocker is None else blocker.pid
+
+    def ksp_blocker(self, instance_dir: str) -> Optional["slotrun.KspBlocker"]:
+        """``ksp_running`` with whether the blocker's exe path was readable."""
+        return slotrun.find_ksp_blocker(self.list_ksp_processes(), instance_dir,
+                                        bool(self.scope_ksp_to_instance))
 
     def list_ksp_processes(self) -> List[Tuple[int, Optional[str]]]:
         """Every live KSP_x64.exe as (pid, exe path or None). Windows: pids by
@@ -2625,6 +2645,36 @@ def _wait_for_prior_ksp_exit(runtime: "Runtime", instance_dir: str, pid,
     return pid
 
 
+def _reprobe_unreadable_blocker(runtime: "Runtime", instance_dir: str,
+                                blocker: Optional["slotrun.KspBlocker"],
+                                logger: "HarnessLogger",
+                                bound: Optional[float] = None
+                                ) -> Optional["slotrun.KspBlocker"]:
+    """Probe again while the only thing blocking this copy is a KSP whose exe path
+    cannot be read, up to ``bound`` seconds: it exits (clear), or its path reads and
+    says whose it is. Still unreadable at the bound stays busy (fail closed). A KSP
+    known to be this copy's returns at once."""
+    if blocker is None or not blocker.path_unreadable:
+        return blocker
+    if bound is None:
+        bound = UNREADABLE_KSP_REPROBE_SECONDS
+    start = runtime.now()
+    first = blocker.pid
+    probes = 0
+    logger.info("Preflight", "KSP pid=%s has an unreadable exe path (a sibling copy starting or "
+                             "exiting?); probing again for up to %.0fs" % (first, bound))
+    while blocker is not None and blocker.path_unreadable and runtime.now() - start < bound:
+        runtime.sleep(POLL_INTERVAL_SECONDS)
+        blocker = runtime.ksp_blocker(instance_dir)
+        probes += 1
+    logger.info("Preflight", "KSP pid=%s re-probed %d time(s) in %.1fs: %s" % (
+        first, probes, runtime.now() - start,
+        "no longer blocks this copy" if blocker is None
+        else "path still unreadable" if blocker.path_unreadable
+        else "pid=%s runs from this copy" % blocker.pid))
+    return blocker
+
+
 def _ksp_log_identity(path: str) -> Optional[Tuple[int, int]]:
     """``(size, mtime_ns)`` of KSP.log, or None when it does not exist / cannot be
     stat'ed. Taken once before launch (the stale-log baseline) and on every boot poll."""
@@ -3777,6 +3827,24 @@ def _career_compare_skipped(expectations: Dict, reason: str) -> Dict:
             "knownButClean": [], "comparedMin": {}}
 
 
+def _flight_census_unjudged(expectations: Dict, log_text: Optional[str], status: str,
+                            reason: str) -> Dict:
+    """The flightCensus row where the run is not judged: the facets, no verdict."""
+    snap = flightcensus.parse_flight_census(log_text)
+    return {"status": status, "reason": reason, "gating": False,
+            "declared": flightcensus.declared_flight_census_block(expectations),
+            "mismatches": [], "observed": flightcensus.observed_flight_census_facets(snap),
+            "parsed": snap.parsed, "parseError": snap.error}
+
+
+def _flight_census_summary(observed: Dict) -> str:
+    facets = observed.get(flightcensus.FLIGHT_CENSUS_BLOCK) or {}
+    return "lines=%s peakExpected=%s missing=%s neverDrawn=%s partsShort=%s malformed=%s" % (
+        facets.get("lines", "-"), facets.get("peakExpected", "-"),
+        facets.get("missing", "-"), len(facets.get("neverDrawn", [])),
+        facets.get("partsShort", "-"), facets.get("malformed", "-"))
+
+
 def _soak_skipped(expectations: Dict, reason: str) -> Dict:
     """The soak row's shape on every non-evaluating path."""
     return {"status": "SKIPPED", "reason": reason, "gating": False,
@@ -4319,6 +4387,11 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                        killed_gl_facets.get("spawnLines", "-"),
                        killed_gl_facets.get("destroyLines", "-"),
                        len(killed_gl_facets.get("unbalanced", []) or [])))
+        # The flight census is triage-only on a killed attempt, for the same reason.
+        detail["flightCensus"] = _flight_census_unjudged(
+            expectations, ghostlife_log_text, flightcensus.STATUS_REPORT, "killed-triage-only")
+        logger.info("Verify", "verify flightCensus status=REPORT (killed-triage-only) %s"
+                    % _flight_census_summary(detail["flightCensus"]["observed"]))
         # The career-compare row reads named saves out of the produced save folder;
         # a killed attempt may have written none of them, or half of one.
         detail["careerCompare"] = _career_compare_skipped(
@@ -4867,6 +4940,30 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                                   "(not gating; arm with gating = true inside the "
                                   "declared block after reading report-only runs): %s"
                         % (len(gl_report_only), gl_report_only))
+
+    # 7d2. Flight-scene ghost census: the [GhostCensus] lines (what should be drawn beside
+    # what is) against [expectations.flightCensus]. Same rules as 7d: read off the log text
+    # already in hand, facets always recorded, REPORT-ONLY unless the block is armed.
+    if not driver_valid:
+        detail["flightCensus"] = _flight_census_unjudged(
+            expectations, ghostlife_log_text, "SKIPPED", "driver-invalid")
+        logger.info("Verify", "verify flightCensus status=SKIPPED reason=driver-invalid")
+    else:
+        fc = flightcensus.evaluate_flight_census(
+            expectations, flightcensus.parse_flight_census(ghostlife_log_text))
+        if fc.gating:
+            verifiers["flight_census_mismatch"] = fc.status == flightcensus.STATUS_FAIL
+        detail["flightCensus"] = {
+            "status": fc.status, "reason": "", "gating": fc.gating, "declared": fc.declared,
+            "mismatches": list(fc.mismatches), "observed": fc.observed,
+            "parsed": fc.parsed, "parseError": fc.parse_error}
+        logger.info("Verify", "verify flightCensus status=%s gating=%s %s mismatches=%d "
+                              "declared=%s"
+                    % (fc.status, fc.gating, _flight_census_summary(fc.observed),
+                       len(fc.mismatches), fc.declared if fc.declared is not None else "-"))
+        if fc.mismatches and not fc.gating:
+            logger.warn("Verify", "flightCensus recorded %d report-only mismatch(es): %s"
+                        % (len(fc.mismatches), list(fc.mismatches)))
 
     # 7e. Part ghost parity verifier (docs/dev/design-part-ghost-parity.md sections 6
     # and 10). Active iff the spec drives a PartParitySweep step; judges the sweep
@@ -5652,11 +5749,18 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
             # after a lane whose KSP the harness killed: any other live KSP is
             # foreign and refuses at once, as on the serial path.
             zombie_pid = _wait_for_prior_ksp_exit(runtime, instance_dir, zombie_pid, logger)
+        whose = "is running on this machine; a serial run needs the only KSP"
+        if zombie_pid is not None and runtime.scope_ksp_to_instance:
+            blocker = _reprobe_unreadable_blocker(
+                runtime, instance_dir, runtime.ksp_blocker(instance_dir), logger)
+            zombie_pid = None if blocker is None else blocker.pid
+            if blocker is not None:
+                whose = ("may run from this instance: its exe path is unreadable"
+                         if blocker.path_unreadable else "runs from this instance")
         if zombie_pid is not None:
-            logger.warn("Preflight", "instance-busy: a live KSP_x64.exe (pid=%s) is running on this machine; "
-                        "the probe cannot tell which install it belongs to, so refusing before %s "
-                        "(INVALID instance-busy). Close KSP, or check for an orphan from a killed run."
-                        % (zombie_pid, instance_dir))
+            logger.warn("Preflight", "instance-busy: a live KSP_x64.exe (pid=%s) %s, so refusing "
+                        "before %s (INVALID instance-busy). Close KSP, or check for an orphan "
+                        "from a killed run." % (zombie_pid, whose, instance_dir))
             return _refuse(hlib.Verdict(hlib.VERDICT_INVALID, "instance-busy", False,
                                         "a live KSP is bound to the instance"),
                            admission_rec)
@@ -5808,7 +5912,9 @@ def run_attempt(spec: Dict, instance_dir: str, umbrella_root: str, runtime: Runt
         if shared is not None and joined is None:
             shared.launched(proc, run_id, instance_dir)
         limits_fn = getattr(runtime, "boot_watchdog_limits", None)
-        boot_limits = limits_fn() if callable(limits_fn) else hlib.BootWatchdogLimits()
+        boot_limits = hlib.boot_limits_for_profile(
+            limits_fn() if callable(limits_fn) else hlib.BootWatchdogLimits(),
+            spec.get("instanceProfile"))
         on_ready = None
         if _CTX.window_mode != slotrun.WINDOW_NORMAL:
             def on_ready(p=proc, path=ksp_log_path):
@@ -7935,6 +8041,12 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
                             % (", ".join(gl_declared), gl_assertions))
         else:
             verify_line += ", ghostLifecycle(facets only, no block declared)"
+        # flightCensus (row 7d2): only for a lane that declares the block.
+        fc_block = flightcensus.declared_flight_census_block(exp)
+        if fc_block is not None:
+            verify_line += (", flightCensus(%s; declared: %s)"
+                            % ("armed -> PARSEK-FAIL(flight-census) on a mismatch"
+                               if flightcensus.gating_armed(exp) else "report-only", fc_block))
         # careerCompare (row 7f): only for a lane that declares the block.
         cc_block = careercmp.declared_career_compare_block(exp)
         if cc_block is not None:

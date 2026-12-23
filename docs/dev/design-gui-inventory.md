@@ -3,6 +3,55 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-23, the countdown of a loop with no launch window (todo
+DESIGN-REVIEW-2026-12-23, S9-G6): the mission row's `Next launch T-` countdown now also shows for a
+free loop and for one that does not line up (with the existing `(!)`); before, the row said nothing
+although `Warp to...` knew the time. No new control or text.
+
+SURFACE CHANGE 2026-12-23, a saved ship whose parts are not installed (todo
+DESIGN-REVIEW-2026-12-23, S14-G1): one screen message producer joins (3.14, **110** producers), no
+window, dialog or control. `"X" stays away until its missing parts are installed: ...` shows once per
+ship and game start (`VesselSpawner.TryHoldEndSpawnForMissingParts`, through
+`SettledSceneNotices`), in place of stock's loading error window.
+
+SURFACE CHANGE 2026-12-23, messages raised while a scene loads (todo DESIGN-REVIEW-2026-12-23,
+S12-G5): one screen message producer leaves (3.14, **109** producers, was 110), the revert's
+`Recording unstashed (revert)`; one joins with S14-G1 below, so the count is 110 again; no window, dialog, overlay or control. Stock drops a screen message
+from the load request until the scene has loaded, so the end of a flight said nothing. Four existing
+producers now wait and post once the next scene has been current for 3 s, for 6 s
+(`LogIO/SettledSceneNotices.cs`, on the startup notices' poster): the supply route offer
+(`RouteRunPrompt`), the Re-Fly losses line, `Re-Fly slot sealed` with its failure line, and the
+ledger guard's line. With no load running or following they show at once, as before. The merge lines
+(`Merged to timeline ...`) stay unseen after an ordinary scene exit on purpose: the owner wants no
+message there.
+
+SURFACE CHANGE 2026-12-22, a Discard Re-Fly while its save is in use (owner ruling 2026-12-22, todo
+REWIND-FAILURE-LEFTOVERS): no new producer, window or control. `Cannot discard the Re-Fly: a save file
+is in use by another program. Try again in a moment.` goes through the existing
+`RevertInterceptor.PostScreenMessage`, one per click that found the rewind point's save held to the end
+of the short wait; the Re-Fly goes on.
+
+SURFACE CHANGE 2026-12-23, a route that lost an end (todo DESIGN-REVIEW-2026-12-23 S7-G3): wording
+and colour only (3.6). A running route whose origin or destination is gone reads `Broken: origin
+lost` / `Broken: destination lost` in red in its Status cell (was `Held: destination vessel lost` in
+yellow), and the main window's Logistics button tints red for it, as for a stopped route. The hover
+and the detail line say what happens next (`... could not be found - each run looks again within
+100 m of its place; delete this route if it is gone for good`, in orbit `... - create the route again
+from a new flight`) and name Re-scan only for a stopped route, the one whose detail block draws the
+button; a stopped route with no stop on the ground is told to create the route again. No new window,
+dialog, overlay, message or control.
+
+SURFACE CHANGE 2026-12-23, a route end held back for a saved flight (todo
+DESIGN-REVIEW-2026-12-23 X1-G1 and GAP4-1): wording only, in the route row's existing Status cell,
+hover and detail line (3.6) and the Route History held row (3.7). After a rewind or a Re-Fly start
+a route whose origin or destination a saved flight still uses reads `Held: destination back on
+<date>` (`origin back on <date>`; `destination used by a later flight` when the return is already
+due), and the hover and detail read `destination is used by a later flight until <date> -
+deliveries resume when it is back`, in place of `destination vessel lost` with its `delete this
+route` advice and of the older `destination is a ghost`. The row says it at once, before the next
+run comes due, and the station-off-its-orbit reason now shows at once too. No new window, dialog,
+overlay, message or control.
+
 SURFACE CHANGE 2026-12-22, both saves are kept (todo REWATCH-PUT-BACK-KEEP-BOTH,
 `docs/dev/design-mission-rewatch.md` 6.4): no producer, window, dialog or control joins; the main
 menu's rewatch messages (3.14) name a save where they named a folder. `'<save>' was played on after an
@@ -84,8 +133,8 @@ window, dialog, overlay, message or control.
   compared in screen space; the renames commit on the Layout pass after the press). Escape cancels the edit, except in the three loop period boxes
   (Recordings, Missions, Settings), where it only takes the keyboard off the field. The Missions and
   Settings period boxes open with the exact stored value and an unchanged text writes nothing.
-- Timeline: a preset keeps its real range, only the `Custom` sliders are held inside the recorded
-  span. A jump from Kerbals lands on the flight's start row (`TimelineRecordingJump.Resolve`) and
+- Timeline: a preset keeps its real range, only the `Custom` sliders are held inside the span
+  of the flights and the rows (2026-12-22: Space Center rows before the first flight included). A jump from Kerbals lands on the flight's start row (`TimelineRecordingJump.Resolve`) and
   opens the view, the `Recordings` filter or the range only when they hide that row.
 - First-open heights are cut to the room under the window's top edge
   (`WideWindowLayout.CapFirstOpenHeight`): Recordings, Timeline, Kerbals, Structure, Mission
@@ -529,7 +578,7 @@ player can reach at all.
 
 It is a MEASUREMENT, not a proposal. Nothing here recommends a redesign, a new surface or a
 reworked flow; the analysis phase comes after, and it starts from this file. The one forward
-looking section is section 7 (coverage plan), which is tooling work: how to photograph the
+looking section is section 6 (coverage plan), which is tooling work: how to photograph the
 surfaces the census could not reach.
 
 Load this before touching any file under `UI/`, `ParsekUI.cs`, the dialog producers, or the
@@ -551,7 +600,7 @@ structure:
 
 | grep over `Source/Parsek` | result |
 |---|---|
-| `ClickThruBlocker.GUILayoutWindow(` / `GUILayout.Window(` / `GUI.Window(` | 14 sites since the Gloops removal (2026-10-05): 13 player-facing hosts drawing **15 distinct windows** since the Route Trim window (2026-12-12; the main window has two hosts, and `LogTableWindowFrame`'s one site draws the Log, the Route History, the Profile and the Route Trim window), 1 test-only probe at `InGameTests/GuiTreeDumpImguiTest.cs:484`. 16 sites and 14 windows at `4eb427e9e` |
+| `ClickThruBlocker.GUILayoutWindow(` / `GUILayout.Window(` / `GUI.Window(` | 14 sites since the Gloops removal (2026-10-05): 13 player-facing hosts drawing **14 distinct windows** since the Route Trim window (2026-12-12; the main window has two hosts, and `LogTableWindowFrame`'s one site draws the Log, the Route History, the Profile and the Route Trim window), 1 test-only probe at `InGameTests/GuiTreeDumpImguiTest.cs:484`. 16 sites and 14 windows at `4eb427e9e` |
 | `PopupDialog.SpawnPopupDialog(` excluding `InGameTests/` + `TestCommands/` | **21** modal dialogs (21 at `4eb427e9e`; the two Settings wipe confirmations were removed 2026-09-26; the flight map ghost marker menu was added 2026-11-29 and shares the Tracking Station ghost popup's one spawn site in `Controllers/GhostMarkerPopup.cs`, so the grep read 18 production sites for 19 production dialogs; the Mission Rewatch confirm was added 2026-12-01 with its own site, 19 sites for 20; the Create Supply Route confirm's site left 2026-12-12 when the Route Trim window's create form replaced it) |
 | `void OnGUI()` in production | **5** hosts: `ParsekFlight.cs:2087`, `ParsekKSC.cs:227`, `ParsekTrackingStation.cs:350`, `CurrencyReservationOverlay.cs:87`, `InGameTests/TestRunnerShortcut.cs:177` (`OverlayBadge.cs` was the sixth until 2026-09-25, when the stock-UI badges moved to stock mechanisms and the file was deleted) |
 | IMGUI draw calls outside `UI/` | 6 files: `CurrencyReservationOverlay.cs`, `MapMarkerRenderer.cs`, `ParsekFlight.cs`, `ParsekKSC.cs`, `ParsekUI.cs`, `WatchModeController.cs` (`OverlayBadge.cs` deleted 2026-09-25) |
@@ -771,7 +820,7 @@ the second instance of row 8's class, the Mission Profile row 8c (owner ruling 2
 | 7 | Logistics round-trip link picker (`Link round-trip partner`) | `UI/LogisticsWindowUI.cs` (`DrawLinkPicker`) | as its host | excluded `TestCommandUiAction.cs:374-377`; reached by `op=picker picker=link` | `ib-logistics-linkpicker-advanced` (GUI-3, 198 nodes, `windows=4`) |
 | 8 | `Parsek - Log: <mission>` (bare `Parsek - Log` untargeted) | `UI/StructureListWindowUI.cs` (`BuildWindowTitle`) | FLIGHT, SPACECENTER | `structure` (`op=target mission=`) | `ib-structure-route-log-advanced`, `ib-structure-mission-advanced` (GUI-3), `ksc-structure-advanced` (GUI-1) |
 | 8b | `Parsek - Route History: <route>` | `UI/StructureListWindowUI.cs` (second instance, `RouteHistoryWindowIdKey`) | FLIGHT, SPACECENTER | `routehistory` (`op=target route=`) | `ib-routehistory-advanced` (GUI-3) |
-| 8c | `Parsek - Profile: <mission>` (bare `Parsek - Profile` untargeted) | `UI/MissionProfileWindowUI.cs` (frame `UI/LogTableWindowFrame.cs`) | FLIGHT, SPACECENTER | `profile` (`op=target mission=`; `op=mock` states `profile.mission.mun-return`, `profile.mission.empty`) | `ksc-profile-mission-advanced/basic` (GUI-1), `bd-profile-mission-advanced/basic`, `mock-profile-mission-mun-return-advanced`, `mock-profile-mission-empty-advanced` (GUI-4); none flown yet |
+| 8c | `Parsek - Profile: <mission>` (bare `Parsek - Profile` untargeted) | `UI/MissionProfileWindowUI.cs` (frame `UI/LogTableWindowFrame.cs`) | FLIGHT, SPACECENTER | `profile` (`op=target mission=`; `op=mock` states `profile.mission.mun-return`, `profile.mission.empty`) | `ksc-profile-mission-advanced/basic` (GUI-1), `bd-profile-mission-advanced/basic`, `mock-profile-mission-mun-return-advanced`, `mock-profile-mission-empty-advanced` (GUI-4); flown 2026-11-23 (GUI-4) and 2026-11-24 (GUI-1) |
 | 8d | `Parsek - Trim Route: <route>` (a route's `Trim...`) / `Parsek - Create Route: <name>` (a candidate's `Create Route`) | `UI/RouteTrimWindowUI.cs` (frame `UI/LogTableWindowFrame.cs`, pure `UI/RouteTrimPresentation.cs`) | FLIGHT, SPACECENTER | `routetrim` (`op=target route=` or `mission=`; driven by `op=trim`) | `rr-routetrim-create` (GUI-26); not flown yet |
 | 9 | `Parsek - Settings` | `UI/SettingsWindowUI.cs:128` | FLIGHT, SPACECENTER | `settings` | `ksc-settings-advanced/basic` |
 | 10 | `Parsek - Real Spawn Control` | `UI/SpawnControlUI.cs` | FLIGHT only | `spawncontrol` | `rsc-spawncontrol-before-warp` (RSC-1, one candidate row) |
@@ -808,10 +857,10 @@ stock toolbar button handlers and the window's `Close`. Both hosts draw the wind
 `GUILayout.Width(250)` and reset its height to 0 each frame, so it is always exactly as tall as
 its content; it has no resize handle. The title `Parsek` uses `GetMainWindowStyle()`, the
 shared opaque window style, bold and 2 px larger than every sub-window title. No `UiSurface`
-key gates the window itself. After it, the flight host draws eight sub-windows (Missions,
-Timeline, Kerbals, Logistics, Log, Settings, Real Spawn Control, Test Runner) and the
-KSC host seven (the same minus Real Spawn Control). The flight host also draws the
-ghost map markers and the in-world ghost labels outside the `showUI` gate (3.13).
+key gates the window itself. After it, the flight host draws eleven sub-windows (Missions,
+Timeline, Kerbals, Logistics, Log, Route History, Mission Profile, Route Trim, Settings,
+Real Spawn Control, Test Runner) and the KSC host ten (the same minus Real Spawn Control).
+The flight host also draws the ghost map markers outside the `showUI` gate (3.13).
 
 Contents, top-down (`ParsekUI.DrawWindow`): a 10 px gap, the launcher column, the Supply
 Route candidate banner between `Missions` and `Logistics` while one is pending, the two-line
@@ -945,8 +994,9 @@ The summary line (line 2) is the title's font size in a muted colour
 joined by middle dots (`MissionPresentation.SummarySeparator`). In Advanced a looping mission's summary also
 carries the amber `Next launch T- <countdown>` (the house countdown,
 `ParsekTimeFormat.FormatCountdown`: `T- `, then the two largest units, in
-`ParsekUI.CountdownTextColor` #ffcc66); a WARNED countdown (station drift, an arrival
-refusal, a launch outside its alignment tolerance) ends in `(!)` inside the same amber segment
+`ParsekUI.CountdownTextColor` #ffcc66), whenever the loop has a next launch, lined up or not; a
+WARNED countdown (station drift, an arrival refusal, a launch outside its alignment tolerance, or a
+loop that does not line up) ends in `(!)` inside the same amber segment
 (`MissionPresentation.SummaryCountdownWarningMarker`), and the warning's explanation rides the
 summary's hover with the two state words' explanations. The marker's appearance and clearing
 are logged once per transition (`next-launch countdown warned=`).
@@ -1051,7 +1101,7 @@ and `Warp to...`). No picture: loop ON with a locked period, `Route`, `Forward`,
 **Recordings tab.** A pinned header row outside the scroll view (`DrawRecordingsTableHeader`),
 then a body of four row kinds. Columns, left to right, with the shared header / body width
 constants: merged [toggle + `#`] 58 (`ColW_Enable` 20 + `ColW_Index` 30 + 8), `Name` expand,
-`Phase` 120, `Site` 80, `Launch` 110, `Duration` 85, `Status` 120, `Group` 60, `Loop` 80,
+`Phase` 120, `Site` 80, `Launch` 110, `Duration` 85, `Status` 120, `Loop` 80,
 `Period` 90, `Watch` 50 (flight only), `Rewind` 60, `Re-Fly` 90, `Archive` 95. The table uses
 the house table styles: the pinned header opens with `GetTableHeaderRowStyle()` (the scrollbar
 gutter is its right padding), the four row kinds with `GetTableRowStyle()`, the list area with
@@ -1072,7 +1122,7 @@ green while it flies, then its ending word.
 Row kinds and what each blanks: GROUP HEADER (`DrawGroupTree`; Period and Re-Fly always blank),
 CHAIN BLOCK and GROUPED BLOCK (`DrawRecordingBlock`; Phase, Period, Watch, Re-Fly, Archive
 blank), the virtual STASH group (the Unfinished Flights group, `UI/UnfinishedFlightsGroup.cs`;
-Group, Loop, Period, Watch, Rewind, Re-Fly blank), and the RECORDING leaf (all columns). There
+Loop, Period, Watch, Rewind, Re-Fly blank), and the RECORDING leaf (all columns). There
 is no separate detail row: expansion is a caret that renders CHILD rows of the same kinds,
 with box-drawing connectors and per-level indents.
 
@@ -1424,7 +1474,7 @@ state). Every row is two lines tall:
 | 4 | Every | 150 | read-only `4m 42s` / `2nd window` (game time, every non-zero y d h m s part) | inline `[-] field [+] Nx` stepper | a Send-armed route shows the read-only form in both modes |
 | 5 | Runs | 80 | no | yes | `3` or `3, 1 held` |
 | 6 | Next | 135 | yes | yes | the house countdown: amber `ParsekTimeFormat.FormatCountdown` (`T- 2d 4h`), ` (!)` when the last run was held; grey `-` when no run is scheduled (a Paused route). A Send-armed route counts down to its window, then to the arrival. Hover: the exact date |
-| 7 | Status | 260 | yes | yes | ONE colour-coded word + short reason (`LogisticsRoutePresentation.ClassifyStatus`): `Delivering` green, `Scheduled` white, `Held: ...` yellow (in either table), `Paused` grey, `New` cyan, `Sending one run` / `Pausing after this run` cyan, `Broken: destination lost` / `origin lost` / `flight missing` / `flight changed` red. Hover: one dated sentence, never the raw enum |
+| 7 | Status | 260 | yes | yes | ONE colour-coded word + short reason (`LogisticsRoutePresentation.ClassifyStatus`): `Delivering` green, `Scheduled` white, `Held: ...` yellow (in either table), `Paused` grey, `New` cyan, `Sending one run` / `Pausing after this run` cyan, `Broken: destination lost` / `origin lost` (a stopped route, or a running one whose last run found the end gone) / `flight missing` / `flight changed` red. Hover: one dated sentence, never the raw enum |
 | 8 | Interact | measured | yes | yes | a 2x2 grid, below |
 
 **Interact grid.** Every cell is the same width: the widest grid label (`Activate`, `Pause`,
@@ -1546,7 +1596,7 @@ the same `FormatFromTo` arrow: the origin in the route rows' short form, the doc
 live vessel name or its place, never coordinates; hover `From KSC to Depot Mun
 (surface) 1.00,2.00.`, cut with `...` to the strip); `Would deliver` 260 (wraps; the manifest, then `; picks up ... at
 <place>` for a run that loads cargo, or that alone for a pure pickup run; no cost, since
-supply routes carry no money); `Transit` 150 (read-only, under the route tables' Every column; hover `How long
+supply routes carry no money); `Transit` 150 (read-only, the run without the docked time the route leaves out, under the route tables' Every column; hover `How long
 one run takes, from launch to undock.`); since 2026-12-22 a candidate only a part of which can be a
 route hovers `Only part of this flight can be a route. Create route opens with that part ticked.` on
 `Would deliver` and `How long one run of that part of the flight takes.` on `Transit`; Interact, the route tables' measured column under the
@@ -1670,7 +1720,7 @@ Route History rows (N is the run's position in dispatch order):
 | RouteDispatched | `Run N: Sent`, or `Run N: Sent once` for a run armed by Send, plus the cargo the launch took from an origin vessel: `, cost 257.8 LiquidFuel, 315.1 Oxidizer` (`RouteHistoryBuilder.SentCostSuffix`); a Space Center launch is free and shows no cost | the origin (`KSC` / `-`) |
 | RouteCargoPickedUp | `Run N: Picked up <amounts>` (`(the source was short)` when it was) | the pickup stop's place and vessel |
 | RouteCargoDelivered | `Run N: Delivered <amounts>` (`40.0 of 150.0 LiquidFuel (110.0 did not fit)` when short); the row that finishes a run | the stop's place and vessel |
-| RouteHeld | `Held: <reason>`, the Logistics window's hold sentence without its live-route advice (`- delivers when ...`, `- use Re-scan ...`, `- it may have moved ...`): `Held: origin is short 108.8 LiquidFuel`, `Held: destination has no room for LiquidFuel`, `Held: Depot B is short 20.0 Ore`, `Held: destination has no free inventory slot for stored part 'EVA Science Kit'` (stored parts by title, `StructureListWindowUI.ResolvePartTitle`; a linked-route wait names the partner's current name from the stored partner id, `RouteHistoryBuilder.HeldDetailForDisplay`); no run number; plain `Held` when the row's kind did not read back (`LogisticsHoldPresentation.DescribeHoldForHistory` / `FormatHistoryHeldRow`) | the origin for an origin-cargo hold (an old save's funds hold reads `-`); a pickup source hold names that source's vessel (live name first); `-` otherwise |
+| RouteHeld | `Held: <reason>`, the Logistics window's hold sentence without its live-route advice (`- delivers when ...`, `- use Re-scan ...`, `- each run looks again ...`, `- create the route again ...`, `- it may have moved ...`): `Held: origin is short 108.8 LiquidFuel`, `Held: destination has no room for LiquidFuel`, `Held: Depot B is short 20.0 Ore`, `Held: destination has no free inventory slot for stored part 'EVA Science Kit'` (stored parts by title, `StructureListWindowUI.ResolvePartTitle`; a linked-route wait names the partner's current name from the stored partner id, `RouteHistoryBuilder.HeldDetailForDisplay`); no run number; plain `Held` when the row's kind did not read back (`LogisticsHoldPresentation.DescribeHoldForHistory` / `FormatHistoryHeldRow`) | the origin for an origin-cargo hold (an old save's funds hold reads `-`); a pickup source hold names that source's vessel (live name first); `-` otherwise |
 | RoutePaused | `Paused` (a player Pause), `Paused after the run` (delivered, partly delivered, or delivered on a replayed crossing), `Paused after a held run`, `Stopped: flight missing` / `flight changed` | `-` |
 | RouteResumed | `Activated` (player), `Resumed` (automatic) | `-` |
 | RouteEndpointLost | `Stopped: destination lost` / `origin lost` | `-` |
@@ -1715,8 +1765,8 @@ not in the Basic close set. Design: `docs/dev/design-mission-profile.md` section
 Columns: `Time` 130 (the launch date on the first line row, `T+2y 371d h:mm:ss` after, years and
 days only once reached), `Element` expand
 (depth indent, then a caret on phases and vessel lines, then the label; the Summary block,
-the line headers and each line's main phases bold), `Location` 150, `Duration` 80, `Spent` 74 (in the house orange
-`StatusColorKind.Orange` #ff9940 when it holds a figure, the `~` estimate included), `Left` 74
+the line headers and each line's main phases bold), `Location` 150, `Duration` 80, `Spent` 80 (in the house orange
+`StatusColorKind.Orange` #ff9940 when it holds a figure, the `~` estimate included), `Left` 80
 (an `Orbit / result` column stood last until 2026-12-21; its text is in the hover). Rows are `MissionProfileBuilder.BuildProfile`'s: the Summary block, then
 one vessel line per vessel with its phases and events. Every cell carries the row's hover
 sentence, read in the single-line strip above `Close`. Carets: `Collapse this element.` /
@@ -1761,14 +1811,14 @@ they arrive (owner ruling R15, 2026-12-13): the launch leg (`Launch from KSC, lo
 <stop>`), each leg between stops (`Deliver by docking at <stop>`, `Deliver and load by docking at
 <stop>`, `... by grappling <vessel>` for a claw), a mining stretch (`Load by mining on <body>`),
 each with a tick box; and grey lines with no box (an empty Use cell): the docked time at a stop a
-leg leaves again (`Docked at <stop>`, Cargo `waiting time`; `Start depot: <stop>` / `gives <cargo>
+leg leaves again (`Docked at <stop>`, Cargo `waiting time`, or `waiting time, kept` when the route plays the recorded wait in full; `Start depot: <stop>` / `gives <cargo>
 each run` above the first ticked leg of a stop start that can start a route) and the time from the last dock on (`After
 docking at <stop>`). A create form starts with every leg ticked (a flight that
 qualifies only in part: with that part ticked); a trim form with the route's
 current trim. Under the rows: `Now: ...`
 (trim form), then `After trim: ...` / `Route: ...` (origin -> destination, what it picks up and
-delivers where, one run's time and the docked time inside its real span) or the selection's refusal, then at most one amber warning (a
-delivery the trim drops, said by the cut that drops it), then a muted hint, the hover strip
+delivers where, one run's time without the docked time it leaves out, and the docked time it keeps inside its real span) or the selection's refusal, then at most one amber warning (a
+delivery the trim drops, said by the cut that drops it; else `The route keeps the recorded wait at <stop> (<time>).`), then a muted hint, the hover strip
 (the other windows' `TooltipEchoBox`, one line, always drawn, empty while nothing is hovered) and
 the buttons. An invalid selection, or (trim form) one equal to the current trim, greys the
 confirm buttons with the reason as their hover. The window closes itself when a trim form's
@@ -1777,7 +1827,7 @@ gone, and on a scene change. Rewatch: every tick and confirm refuses through the
 
 ### 3.8 Parsek - Settings
 
-Purpose: the eight settings that still have a control and the complexity toggle itself. Five
+Purpose: the nine settings that still have a control and the complexity toggle itself. Five
 sections drawn top to bottom in one pass; no tabs, no scroll view.
 
 Hosts: `ParsekFlight`, `ParsekKSC`. `UiSurface.MainButtonSettings` is visible in both modes by
@@ -1974,7 +2024,7 @@ The three cursor ghost menus are exempt and leave the windows drawn.
 | `Action Blocked` | `ParsekResourceBlock` | `CommittedActionDialog` | the stock-control click-blocks (3.13) | 1: `OK` |
 | `Confirm: Re-Fly` | `ParsekRewindInvoke` | `RewindInvoker` | the Recordings-table, Missions-tab and Timeline `Fly` buttons | 2: `Fly`, `Cancel` |
 | `Save failed` | `ParsekSceneExitSaveFailed` | `SceneExitInterceptor` | a throwing `SaveGame` on a flight -> main-menu exit | 1: `OK` |
-| ghost icon context menu (title = vessel name) | `ParsekGhostIconMenu` | `Patches/GhostVesselLoadPatch.cs` | left-click on a ghost orbit node in map view | 3: `Focus`, `Set As Target`, one dynamic third (2 in a Mission Rewatch flight: no `Set As Target`) |
+| ghost icon context menu (title = vessel name) | `ParsekGhostIconMenu` | `Patches/GhostVesselLoadPatch.cs` | left-click on a ghost orbit node in map view | 3: `Focus`, `Set As Target`, one dynamic third (2 while the camera drone is the active vessel, in a far watch or a Mission Rewatch flight: no `Set As Target`) |
 | `Ghost` (Tracking Station popup) | `ParsekTrackingStationGhostMenu` | `ParsekTrackingStation` (spawned through `GhostMarkerPopup.Show`) | TS ghost selection (`UpdateSelectedGhostPopup`) | 1: `Warp to Spawn` or a duration-suffixed label |
 | flight map ghost marker menu (title = ghost name; owner ruling 2026-11-29) | `ParsekFlightGhostMarkerMenu` | `ParsekFlightMapMarkers.GhostMenu.cs` (spawned through `GhostMarkerPopup.Show`) | left-click on a Parsek-drawn ghost marker (no map ProtoVessel) in map view; closes on an outside press, Escape, the pause menu, the map closing, a scene change, the marker going away or its committed slot shifting | 1: the map Watch entry (`Watch`, `Stop Watching`, `Watch (Inactive)`, `Refresh Watch`), greyed with the far-watch reason as its hover |
 | `Confirm: Seal Unfinished Flight` | - | `UnfinishedFlightSealHandler` | any `Seal` button | 2: `Seal Permanently`, `Cancel` |
@@ -2015,9 +2065,9 @@ pointer parked off the map carries icons and no label text.
 | Watch Mode overlay | `WatchModeController`, called from `ParsekFlight.OnGUI`; position, drag and click block in `Controllers/WatchOverlayBox.cs` | FLIGHT | LEFT drag moves the box (right drag stays the camera's), a double-click puts it back at the default spot; while the pointer is over it the box holds its own `ALLBUTCAMERAS` lock `ParsekWatchOverlay` (the `ParsekUiScale.DecideLock` rule), freed on watch exit, under the pause menu, whenever the box is not drawn and on scene change | the ghost-to-vessel distance and the `[Horizon]` / `[Free]` camera mode; during a Mission Rewatch (design-mission-rewatch.md 11.17) the title reads `Rewatching: <mission>, <vessel>, T+<time>` (no distance: there is no ship) and the hint `[ ] vessel  |  V camera  |  F forward  |  Esc leave` (`warp held: mission ends in N s  |  Esc leave` in the end approach), and the box is not drawn under the entry curtain, during the end countdown and the leave, or while F2 hides the UI; a 300 wide box (50 tall, 72 with a two-line title, 94 with a rewatch's three-line one: mission, vessel, clock; +18 with the far-watch clause) whose default spot is centred in the LEFT half of the screen but never left of stock's time-warp widget (x >= 250 x `UI_SCALE_TIME` + 20, scaled-root units); the dragged spot is kept in `settings.cfg` (`watchOverlayX` / `watchOverlayY`, scaled-root units, written on drag end) and the whole box is clamped onto the screen at every draw |
 | Currency reservation tooltip | `CurrencyReservationOverlay.OnGUI` | SPACECENTER + FLIGHT + EDITOR (EDITOR added 2026-10-24, owner ruling) | hover only | the Total / Reserved split, the `Short by` overdraw and the `Debt` line on the stock funds / science widgets, on Parsek's opaque window background (2026-12-09); the stock bar shows only Available. Reputation is deliberately undecorated. Unconditional |
 | Stock-control annotations (the D1 exception) | Harmony patches: `Patches/RnDStockDecorationPatches.cs`, `PartPurchaseBlockPatches.cs`, `AstronautComplexDecorationPatches.cs`, `CrewDialogReservationPatches.cs`, `FlightCrewReservationPatches.cs`, `MissionControlStockUiPatches.cs`, `StrategyReservationPatch.cs`, `FacilityMenuDecorationPatch.cs` / `FacilityRepairBlock.cs` / `FacilityRebuildBlock.cs`, `ClaimedVesselDisposalPatches.cs` / `ClaimedVesselLaunchSitePatches.cs` (a vessel a committed future flight holds, `ClaimedVesselDisposalGate`); refresh host `StockUiOverlayController`; marks from `StockUiDecorationQuery`, text from `ReservationExplanation` | R&D, Mission Control, Administration, the facility menus (SPACECENTER); the Astronaut Complex and the VAB / SPH crew dialog in any scene that opens them; the flight crew portraits and hatch dialog | the tint, row labels and greyed buttons are always visible; the explanation is in the stock hover tooltip, description or reason field | a tinted R&D node icon; greyed Research / part Purchase / hire / dismiss / Accept / Cancel / Activate / facility Upgrade, Repair and Rebuild buttons, the Tracking Station's and the Space Center vessel marker's Fly / Recover (and Delete), the launch-site dialog's go-to / proceed and the Alarm Clock app's Switch To for a held vessel, and a held kerbal's EVA / Transfer in flight; the stock row label of a kerbal (`Reserved ...`, `Lost ...`, `Stand-in for <owner>`, retired stand-in) or of a contract (a committed completion on an Active contract); the reservation explanation appended to the stock tooltip, description or reason. Every click-blocked control carries a mark read from the same predicate, and a refused click raises `Action Blocked` with the same text. No Parsek-drawn box, badge or panel. Text and colour are one convention: every block reason is one participle-first sentence with the exact date (`Researched on Y1, D06, 14:05, blocked by timeline until then.`; a kerbal reads `Reserved by timeline for 'Mun Lander' until ...`) in stock's own reason orange `#f97306`, including the Mission Control detail panel; the Mission Control row status (`- Accepted on Y1, D03`, the detail panel's date form without the time) is the one blue `#8fd3ff` mark, an informational fact. A crew hover's bold title carries no date (`Reserved`, `Hired later`; the caption under it does). The VAB / SPH crew dialog's greyed row shows its status (`Reserved until Y1, D07`) in place of the trait line; the trait stays in stock's hover title. A dismissal refusal names the flight and its date (`Flown in 'Kerbal X' until ...`, `Retired after standing in for <owner> in 'X' until ...`, `Kept as a stand-in for <owner>, reserved by timeline for 'X' until ...`). A Research button the live science pool covers but later research on the timeline holds back is greyed over the click gate's own predicate (stock never greys it for science) with `Reserved for later research, blocked by timeline. Needs N science, M free.`; a plain shortage stays stock's. No stock text names the mod (the unmarked dismiss lock reads `Kept on the roster`) |
-| Ghost map markers (flight map) | `MapMarkerRenderer` via `ParsekFlightMapMarkers.DrawMapMarkers` | FLIGHT map | LEFT click falls through to stock; RIGHT click toggles a sticky label | a marker for a ghost with no ProtoVessel; `ParsekFlightMapMarkers.DrawMapMarkers` decides absence through its skip conditions |
+| Ghost map markers (flight map) | `MapMarkerRenderer` via `ParsekFlightMapMarkers.DrawMapMarkers` | FLIGHT map | LEFT click opens the ghost marker menu (one Watch entry, 3.12); RIGHT click toggles a sticky label | a marker for a ghost with no ProtoVessel; `ParsekFlightMapMarkers.DrawMapMarkers` decides absence through its skip conditions |
 | Ghost map markers (Tracking Station) | `ParsekTrackingStation.DrawAtmosphericMarkers` | TRACKSTATION | LEFT click opens the `Ghost` popup; RIGHT click pins | the same, plus a click-block while the popup is open |
-| In-world ghost labels | `ParsekFlight.DrawGhostLabels` | FLIGHT | none | a 250 x 40 two-line label per chain ghost: `Ghost -- spawn blocked` (also after an exhausted walkback) / `chain terminated` / `spawns at UT=n` (`SpawnWarningUI`) |
+| In-world ghost labels (never drawn: the ghost object they hang on is always null) | `ParsekFlight.DrawGhostLabels` | FLIGHT | none | would be a 250 x 40 two-line label per chain ghost: `Ghost -- spawn blocked` (also after an exhausted walkback) / `chain terminated` / `spawns at UT=n` (`SpawnWarningUI`) |
 | Logistics launcher tint | `ParsekUI.DrawWindow` | wherever the main window draws | none | the ONLY at-a-glance broken-route signal (red), and the cyan pending-candidate hint |
 | Mission Rewatch entry curtain (owner approval 2026-12-01 17:14Z) | `FarWatchController.DrawRewatchCurtain`, called first in `ParsekFlight.OnGUI` (`GUI.DrawTexture`, so in no `.gui.json`) | FLIGHT, the rewatch visit's flight only | none | nothing: a black screen over the view from the visit's first frame until the pad framing is on screen (at most 20 s), so the drone's parking orbit is never seen (design-mission-rewatch.md 11 item 16) |
 
@@ -2032,12 +2082,13 @@ Photographed by lane MMV-1.
 Photographed: the Watch Mode overlay (`play-main-watchmode-advanced`) and the flight-map ghost
 markers (`play-mapview-ghostmarkers-advanced`, PNG only). Not photographed: the currency
 tooltip and the annotations' tooltip text (hover-only, and hover does not paint, 6.2), the
-Tracking Station markers, the in-world ghost labels, the Logistics tint.
+Tracking Station markers, the Logistics tint.
 
 **The hover strip.** `TooltipEchoBox` (`UI/TooltipEchoBox.cs`) is the permanently visible one-
-or two-line help strip in 10 windows: single-line in Missions, Timeline, Logistics, Log and Real
-Spawn Control; two-line in the main window, Kerbals, Settings and both Test Runners.
-The group picker and the Logistics link picker have none. It draws exactly one `Space` plus one
+or two-line help strip in 13 windows: single-line in Missions, Timeline, Logistics, Log, Route
+History, Mission Profile, Route Trim and Real Spawn Control; two-line in the main window,
+Kerbals, Settings and both Test Runners.
+The Logistics link picker has none. It draws exactly one `Space` plus one
 `Label` per pass at a probe-measured fixed height (23 px single-line, 38 px two-line), so the
 control count and the window height never move on hover, and it marquee-scrolls overflowing
 text at 60 px/s rather than clipping (`UI/TooltipMarquee.cs`). It sits directly above the
@@ -2051,9 +2102,9 @@ slot. At most one carrier paints per frame.
 window's strip shows without scrolling: `budget = floor(lines * (firstOpenWidth - 30) / 7)`
 characters (`TooltipEchoBox.BudgetChars`; 30 px of chrome and padding, a pessimistic 7 px
 average advance). The `StripWindows` rows are the main window 250 px (two lines), Settings 280
-(two), Kerbals 760 (two), Timeline 820 (one), Missions / Recordings 1355
-(one), Logistics 1556 (one), Real Spawn Control 750 (one), Log 900 (one) and both Test Runners
-440 (two). The scan covers every `new GUIContent(label, tooltip)` whose tooltip is a literal or
+(two), Kerbals 760 (two), Timeline 940 (one), Missions / Recordings 1355
+(one), Logistics 1556 (one), Real Spawn Control 750 (one), Log 900 (one), Mission Profile 1160
+(one), Route Trim 980 (one) and both Test Runners 440 (two). The scan covers every `new GUIContent(label, tooltip)` whose tooltip is a literal or
 a same-file `const string`; each row pins a minimum literal count so a parser regression cannot
 make the gate vacuous; hard newlines are rejected; and each row's line count must match the
 window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells on their pure
@@ -2062,7 +2113,7 @@ texts).
 
 ### 3.14 Screen messages (110 producers)
 
-The whole non-window notification budget, grouped by trigger class: 91 producing call sites of
+The whole non-window notification budget, grouped by trigger class: 110 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
 `TestCommands/` (the sink itself and one forwarding wrapper excluded). Full per-site table with
 exact text: research note appendix 2 (its 2026-09-11 reading, 95 producers). Eight have left
@@ -2125,30 +2176,32 @@ ruling): `Lost on the way: ...` (`TimeJumpManager`), one per clock jump that los
 joined (109, 2026-12-22, design-mission-rewatch.md 6.4): the main menu's Load of a save a crashed
 rewatch left (`RewatchPutBackGate.TryAgain`), one per click, for a refused load or a finished put-back.
 One has joined (110, 2026-12-22, owner ruling): a rewind refused because another program holds the
-save file (`RewindLauncher.AnnounceSaveFileInUse`), one per click.
+save file (`RewindLauncher.AnnounceSaveFileInUse`), one per click. One has left (109, 2026-12-23,
+todo DESIGN-REVIEW-2026-12-23): the revert's `Recording unstashed (revert)`. One has joined (110,
+2026-12-23, S14-G1): a saved ship waits for parts that are not installed, once per ship and game start.
 
 | trigger class | producers | notes |
 |---|---|---|
-| Recorder lifecycle | 7 (`FlightRecorder` 4, `ParsekFlight` 1, `ParsekScenario` 2) | `Recording STARTED`, `Recording STOPPED: N points`, `Recording stopped - vessel changed`, `Cannot record while paused`, `Recording unstashed (revert)`, `Recording discarded - vessel idle on pad` |
-| Commit / merge | 11 (`ParsekFlight` 3, `ParsekScenario` 1, `MergeDialog.Commit` 7) | auto-commit IS announced |
+| Recorder lifecycle | 6 (`FlightRecorder` 4, `ParsekFlight` 1, `ParsekScenario` 1) | `Recording STARTED`, `Recording STOPPED: N points`, `Recording stopped - vessel changed`, `Cannot record while paused`, `Recording discarded - vessel idle on pad` |
+| Commit / merge | 11 (`ParsekFlight` 3, `ParsekScenario` 1, `MergeDialog.Commit` 7) | auto-commit is announced in flight; an ordinary scene exit commits during the load, when stock drops screen messages, and stays silent on purpose (2026-12-23). `Re-Fly slot sealed` and its failure line wait for the next settled scene |
 | Re-Fly / rewind | 13 (`MergeDialog.ReFlyDiscard` 5, `RecordingStore` 2, `ParsekFlight` 1, `RewindInvoker` 2, `RevertInterceptor` 1, `RewindLauncher` 2) | the `RewindLauncher` ones are the damaged compressed launch save and the save file in use (2026-12-22), and the second `RewindInvoker` one the damaged compressed Re-Fly point (one per click each, 2026-12-09) |
 | Stock switch-to interception | 6 (`Patches/MapFocusObjectOnSelectPatch.cs`) | |
 | Ghost click refusals (map + TS) | 10 (`Patches/GhostVesselLoadPatch.cs` 6, `Patches/GhostTrackingStationPatch.cs` 4) | the main REFUSAL surface that is not log-only |
 | Mission Rewatch | 5 (`RewatchSession`, four through `ParsekLog.ReplaceScreenMessage`) | `Preparing the rewatch...` on the press (11.19), the end countdown at 1x (the mission's end or a pause-menu exit, 11.17), `Restoring your save...` on every leave, `Warping to <row> (<body>), T+<time>` when a jump starts (13), and `Next: <vessel> in N` before the camera moves to the next mission vessel (14); the rewatch's failure notices (copy failed, save not put back) and the main menu's recovery message predate this count and are not in it |
 | Mission Rewatch, the main menu after a crash | 1 (`RewatchPutBackGate`) | the refused Load (`'<save>' is still being put back after a rewatch: ...`) and the put-back that a later click finishes, with the name of the save the copy became |
 | Warp / fast-forward | 13 (`WarpToTimeController` 7, `ParsekFlight` 3, `ParsekTrackingStation` 2, `TimeJumpManager` 1) | the `TimeJumpManager` one names the ships a clock jump lost (2026-12-22) |
-| Watch mode | 7 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1, `WatchWarpCapController` 1) | the 300 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01); the watch warp cap message `Cannot warp faster than 1000x while ...` (2026-12-13) |
+| Watch mode | 7 (`WatchModeController` 4, `ParsekFlight` 1, `FarWatchController` 1, `WatchWarpCapController` 1) | the 200 km entry refusal, `Your vessel continues unattended`, `Camera: Horizon Locked`; the end-spawn notice `<vessel> is now a real vessel ...`, near and far (2026-12-01); the watch-end countdown `Watch ending: back to <ship> in N` (2026-12-01); the watch warp cap message `Cannot warp faster than 100x while ...` (2026-12-13) |
 | Logistics | 10 (`RouteOrchestrator` 4, `RouteStore`, `RouteRunPrompt`, `RouteEndpointTransfer`, `RouteEndpointPartAdoption`, `UI/LogisticsWindowUI.cs` 2) | `RouteEndpointPartAdoption`: the `Add docked modules` press notice, one per confirmed `Update`, changed or not (owner request 2026-12-12) |
 | Missions tab | 3 (`UI/MissionsWindowUI.cs`) | the loop-moved notice, the double-clock advisory, the `Warp to...` landing |
 | Looped station dock | 4 (`Missions/StationLoopCancel.cs`: `Observe` 2, `ObserveRouteHold` 2) | `Loop stopped: ...` when the loop of a mission that docks with a station outside it stops because the station left the recorded orbit (naming the cause and the fix, 2026-12-12), `Loop resumed: ...` when it is back; one per transition, at most one per mission every 10 s (a transition inside it is not posted, then or later), none on the first reading after a load (2026-12-11). `Supply route <route> paused: ...` / `resumed: ...` the same for a loop route held for its station, one per route every 10 s, none on the first tick after a load or a pause (2026-12-12) |
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
-| Spawning / proximity | 4 (`VesselSpawner` 2, `ParsekFlight` 2) | the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
+| Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
 | Teleport test mode | 2 (`CheatTeleportTestMode`) | a refused player teleport (one line naming why) and the outcome of the teleport replayed after the entry reload |
 | Claimed vessel leave | 1 (`ClaimedPlayerVesselLeave`) | posted at the Space Center after a flight load outside Re-Fly onto a claimed vessel left FLIGHT; names the vessel and the date it becomes flyable |
 | Crew | 1 (`CrewReservationManager`) | posted only when a reserved kerbal is actually swapped out of a seat |
 | Save lifecycle / pre-Parsek backup | 2 (`PreParsekBackup`) | the backup hold's, the load-fault hold's and the backup folder's notices are texts queued through the `ParsekHarmony` settled-scene site, one per load that arms the hold |
-| Ledger | **1** (`GameActions/KspStatePatcher.cs`, latched once per session) | the only player-visible signal that the reconstructed ledger disagreed with the live pool |
+| Ledger | **1** (`GameActions/KspStatePatcher.cs`, latched once per session) | the only player-visible signal that the reconstructed ledger disagreed with the live pool; raised in a load it waits for the next settled scene |
 | Playback seam | 1 (`ParsekPlaybackPolicy`) | throttled |
 | Startup problems | 2 (`ParsekHarmony`, text from `StartupNotices`): failed Harmony patches (count + affected features), misplaced install | queued at `Startup.Instantly`, posted once per process after a playable scene has been current 3 s, re-queued while stock drops posts during a scene load; silent on a correct install |
 
@@ -2164,10 +2217,10 @@ appendix 3 lists it with per-site citations at its 2026-09-11 reading; the load-
 | group | example | why it matters |
 |---|---|---|
 | every disabled-control reason | `No recorded craft is passing nearby` (main window), `A supply route already drives one of these flights` (Recordings tab), the five rewind refusals, the three spawn refusals, the four `Warp to...` refusals, `A warp is already running` (Timeline) | the control itself is only greyed; the reason has no other surface |
-| the meaning of one- and two-letter buttons | `W`, `FF`, `R`, `G`, `S`, `X` | every glyph's meaning is hover-only |
+| the meaning of one- and two-letter buttons | `W`, `FF`, `R` | every glyph's meaning is hover-only |
 | scope statements on bulk controls | the two Recordings-tab header select-alls IGNORE the active filters | the visible position implies otherwise |
 | filter-vs-write distinctions | the Recordings tab's `Archive` header toggle is a FILTER and archives nothing | it sits where a select-all would |
-| numeric constants | the 300 km watch range, the launch-to-launch period definition and its overlap consequence (Recordings `Period` header), the interval grammar `30m / 2h / 1d` (`Logistics/LogisticsIntervalPresentation.cs`) | no label carries any of them |
+| numeric constants | the 200 km watch range, the launch-to-launch period definition and its overlap consequence (Recordings `Period` header), the interval grammar `30m / 2h / 1d` (`Logistics/LogisticsIntervalPresentation.cs`) | no label carries any of them |
 | status-word definitions | `static` and `stationary` (Recordings tab), the STASH group's entire meaning (`UI/UnfinishedFlightsGroup.cs`), a locked loop period's qualifier (`Mun window, varies`) | the word alone is not self-describing |
 | cross-window side effects | the Recordings tab's `Clear` of the time filter also resets the Timeline sliders | the click changes something off-screen |
 | full values a cell shortens | an event cell's dock partner (`Docked with <partner>`), the full crew roster and span dates of a mission, endpoint coordinates in Logistics, the untruncated hold clause | the cell shows a capped form |
@@ -2305,7 +2358,7 @@ the full rows; the per-subsystem row counts are in the table above.
 |---|---|---|
 | H16 | The recalc-and-patch pipeline rewrites funds, science, reputation, the tech tree, facility levels, progress nodes and the live `ContractSystem` with exactly ONE player-facing message in the subsystem | `GameActions/LedgerOrchestrator.cs:1837`+ (14 sites), `GameActions/KspStatePatcher.cs:61`, message `:3514` |
 | H19 | Crew-reservation swap refusals and VAB seat clears are Info/Verbose only, so the player ends up with the wrong kerbal seated and no cause given | `CrewReservationManager.cs:273-296`, `:946`; `Patches/CrewAutoAssignPatch.cs:246`, `:258` |
-| H20 | Stock kerbal dismissal is refused silently, while its four sibling committed-action blocks all raise a dialog | `Patches/KerbalDismissalPatch.cs:27`, `:37` |
+| H20 | ~~Stock kerbal dismissal is refused silently, while its four sibling committed-action blocks all raise a dialog~~ FIXED: it raises the same dialog | `Patches/KerbalDismissalPatch.cs:27`, `:37` |
 | D7 | `CanAffordFundsSpending` has no production caller (the route dispatch gate of PR #2159 called it until logistics-without-money phase 1 removed that gate); `Patches/FacilityUpgradePatch.cs:36` states funds affordability is deliberately unchecked while science IS enforced | `GameActions/LedgerOrchestrator.cs:6500`, `Patches/TechResearchPatch.cs:78` |
 | D13 | `GameActionDisplay.GetCategory` (zero references anywhere) and `KerbalsModule.IsKerbalAvailable` are orphaned | `GameActions/GameActionDisplay.cs:17`, `KerbalsModule.cs:1033` |
 | P5 | `Wipe All Game Actions (N)` and its dialog name the ledger; `MilestoneStore.ClearAll` clears milestones only and leaves `Ledger.Actions` untouched | `UI/SettingsWindowUI.cs:758`, `ParsekUI.cs:1543`, `MilestoneStore.ClearAll:509` |
@@ -2323,7 +2376,7 @@ the full rows; the per-subsystem row counts are in the table above.
 | H12 | 20 playback skip reasons; one has a control | `GhostPlaybackEvents.cs:5-56`, counters `:110-133`, log `GhostPlaybackEngine.cs:893-914` |
 | H13 | `historical-not-replayed`: a recording the player only moved forward past is completely inert - no ghost, no map icon, no terminal spawn | `PlaybackScopeTracker.cs:34` |
 | H14 | 15 + 6 spawn refusals, and `TerminalOrbitSpawnSafety` can latch a recording permanently unspawnable | `GhostPlaybackLogic.cs:8031-8215`; `VesselSpawner.cs:1921`+; `TerminalOrbitSpawnSafety.cs:273`, `:296` |
-| H15 | Every watch-mode auto-exit and 4 of 5 entry refusals are silent; only the 300 km case posts | `WatchModeController.cs:2672`, `:2695`, `:2773`, `:3652`, `:3730`, `:1788`, `:1800`, `:1816`, message `:1839` |
+| H15 | Every watch-mode auto-exit and 4 of 5 entry refusals are silent; only the watch range case (200 km) posts | `WatchModeController.cs:2672`, `:2695`, `:2773`, `:3652`, `:3730`, `:1788`, `:1800`, `:1816`, message `:1839` |
 | D2 | `SpawnWarningUI.ShouldShowWarning` / `FormatWarningText` and `SpawnCollisionDetector.CheckWarningProximity` are dead, so the pre-spawn collision warning does not exist in game | `SpawnWarningUI.cs:23`, `:40`; `SpawnCollisionDetector.cs:973` |
 | D3 | `GhostCommNetRelay` is dead while a live Harmony patch cites it as the justification for destroying each ghost's `CommNetVessel` | `GhostCommNetRelay.cs:35`, `:207`, `:239`, `:389`; `Patches/GhostVesselLoadPatch.cs:446`, `:459` |
 | D10 | `IsOverlapPerInstanceGateOn()` returns a constant; the documented OFF branch cannot execute | `GhostMapPresence.cs:76`, branch `:11416-11433` |
@@ -2503,7 +2556,7 @@ One line each for the rest:
 | P10 | The mission `Log` is built from the tree and ignores the mission's include set, so clones render identical logs under different titles: is that the intended contract? DECIDED + FIXED 2026-10-01: no; the Log follows the mission's include set (MISSION-LOG-REWORK) |
 | P11 | `Merged, but could not seal - seal it from the Timeline window` names a control that cannot exist in exactly that state: reword, or make the control exist? DECIDED + FIXED 2026-10-24: reworded to `Merged, but the Re-Fly slot could not be sealed` |
 | P19 | The Candidates empty-state sentence tells the player to do what the near-miss list below shows they already did: reword, or suppress it when near-misses exist? DECIDED + FIXED 2026-10-24: reworded to point at the near-miss list when it has rows |
-| P20 | Four route cells read `Stops[0]` only while `RouteBuilder` builds multi-stop routes: is multi-stop display in scope, or should the labels be scoped to the first stop? |
+| P20 | Four route cells read `Stops[0]` only while `RouteBuilder` builds multi-stop routes: is multi-stop display in scope, or should the labels be scoped to the first stop? CLOSED 2026-10-01: every stop is shown (section 4, P20) |
 | D3 | `GhostCommNetRelay` is dead while `GhostCommNetVesselPatch` cites it as the justification for destroying each ghost's `CommNetVessel`: do ghost relays contribute to CommNet or not? RULED A 2026-09-26: yes; rebuilt as `GhostCommNet` / `GhostCommNetManager` (design 15.6, todo GUI-D3) |
 | D6 | `MissionSelection` and `Mission.ExcludedThroughLineHeadIds` are persisted but never written: removal touches the mission save schema, so does it go now or wait for a generation bump? DECIDED + DONE 2026-11-06: deleted now, no bump (retired-key rule); the key is consumed and dropped on save |
 | D8 | The legacy `SupersedeCommit` public surfaces are kept alive only by their in-game tests, which therefore prove something the product does not run: delete both, or re-point the tests? DECIDED + DONE 2026-11-06: test-only seams allowed, named `*ForTesting`; seven key Re-Fly commit cells re-pointed at `MergeJournalOrchestrator.RunMerge` |
@@ -2513,7 +2566,7 @@ One line each for the rest:
 | tooling | the `StockUiOverlay` stock-control annotations (R&D, Astronaut Complex, Mission Control; badges until 2026-09-25) are invisible to the GuiTree recorder (uGUI) and their explanation text is hover-only: is a uGUI capture path worth building? |
 
 The eight empty-surface captures, the 21 unphotographed dialogs and the 7 unphotographed
-overlays are covered by section 7 and carry no todo entry of their own.
+overlays are covered by section 6 and carry no todo entry of their own.
 
 ## 6. Coverage plan
 
@@ -2707,7 +2760,7 @@ These need only a different `saveTemplate` and the existing `open` / `rect` / `t
 | Timeline `R` greyed | any recorded fixture | capture with a pending tree, or delete one `RewindPoints/<id>.sfs` from the staged save | UNCLAIMED. Wants a STAGED save edit (delete one `RewindPoints/<id>.sfs`), which no lane does today - the harness stages a fixture verbatim |
 | Timeline `FF` and the countdown time label | an `injectedRecordings` preset whose recording `StartUT` is ahead of the save UT | one capture buys both | UNCLAIMED. Wants a preset whose recording `StartUT` is ahead of the save clock; `part-showcase` starts at UT 50 and GUI-6 jumps PAST it to 55, so its Timeline is behind rather than ahead |
 | Real Spawn Control (a GUI-3 flight lane) | `bdock-recorded` / `bdock-station-craft` / `bdock-station-pad` - anything with a recorded craft inside 250 m at under 2 m/s | `op=open window=spawncontrol` now returns OK; then `op=rect` + capture + dump. Closes `GUI-CENSUS-SPAWN-CONTROL-NEEDS-A-CANDIDATE-HOST` | PAID by RSC-1 `rsc-spawncontrol-before-warp` (the `spawn-control-target` preset: one probe 129 m from the pad, a `Ready` row at the first-open size). GUI-6 `play-spawncontrol-advanced` paid it first on LT-5's showcase host, whose only nearby ghost is a rover about 450 m out; since the Model 1 redesign hides craft beyond the 250 m spawn radius, GUI-6 asserts the window's self-close there instead |
-| In-world ghost labels, flight status non-`Idle`, `Active Ghosts > 0` | `mun-landing-recorded` / `b2-lko-craft` / `b1-pad-craft` | PNG only for the labels; the status block needs `StartRecording` before the dump | TWO OF THREE PAID, the third refuted. GUI-6 `play-main-ghosts-advanced` shows `Active Ghosts: 156` (and 243 in the later captures of the same run), and GUI-7 `b1-main-recording-advanced` / `b1-main-ready-advanced` show `State: RECORDING` + `Recorded Points: 1` + `Duration: 0.0s` and `State: Ready (has recording)` (`PREVIEWING` needs the still-RESERVED `StopPlayback`). The status block itself was removed on 2026-09-22 (section 3.1), so these are historical captures. THE IN-WORLD LABELS DID NOT DRAW: no `SpawnWarningUI` producer fired on either flight lane (zero `spawn abandoned` / `spawn blocked` / `chain terminated` lines), and no root-level label other than the watch overlay's two appears in any of the 20 flight dumps. That surface still has no picture and needs a host where a ghost's spawn is actually abandoned or blocked |
+| In-world ghost labels, flight status non-`Idle`, `Active Ghosts > 0` | `mun-landing-recorded` / `b2-lko-craft` / `b1-pad-craft` | PNG only for the labels; the status block needs `StartRecording` before the dump | TWO OF THREE PAID, the third refuted. GUI-6 `play-main-ghosts-advanced` shows `Active Ghosts: 156` (and 243 in the later captures of the same run), and GUI-7 `b1-main-recording-advanced` / `b1-main-ready-advanced` show `State: RECORDING` + `Recorded Points: 1` + `Duration: 0.0s` and `State: Ready (has recording)` (`PREVIEWING` needs the still-RESERVED `StopPlayback`). The status block itself was removed on 2026-09-22 (section 3.1), so these are historical captures. THE IN-WORLD LABELS DID NOT DRAW: no `SpawnWarningUI` producer fired on either flight lane (zero `spawn abandoned` / `spawn blocked` / `chain terminated` lines), and no root-level label other than the watch overlay's two appears in any of the 20 flight dumps. That surface is never drawn (3.13), so it can have no picture |
 | Tracking Station scene (markers, the ghost popup) | any `*-recorded` fixture | `LoadGame` with `scene=TRACKSTATION` then capture; no `UiAction` is possible there, so the driver needs a branch that skips the `op=rect` it currently sequences before every label | UNCLAIMED AND BLOCKED. `ParsekTrackingStation.OnGUI` draws MARKERS ONLY and hosts no Parsek window, so every `UiAction` there answers `REJECTED ui-host-unavailable` - a TS lane could take a full-screen PNG and could not even open `main` to make the surface visible. The driver branch this row asks for is necessary and not sufficient |
 
 Fixtures named by the research note but not present in the tree, so a NEW FIXTURE is required:
@@ -2822,6 +2875,9 @@ instance and a 1920x1080 player screen. "First-open" rects are seeded only when
 | Kerbals | 586 x 150 (`KerbalsWindowUI.MinWindowWidth` / `MinWindowHeight`) | 760 x 400, cut to the screen | yes | yes | yes |
 | Logistics | **1410** x 500 (`UI/LogisticsWindowUI.cs:390-391`) | 1556 x 500 | yes | capped to 1280, its section stack keeps its 1410 layout and scrolls sideways in its own scroll view | yes, unchanged |
 | Structure | 420 x 160 (`StructureListWindowUI.MinWindowWidth` / `MinWindowHeight`) | 900 x 320, cut to the screen | yes | yes | yes |
+| Route History | as Structure (same class) | 900 x 320, cut to the screen | yes | yes | yes |
+| Mission Profile | 480 x 160 (`MissionProfileWindowUI.MinWindowWidth` / `MinWindowHeight`) | 1160 x 640, cut to the screen | yes | yes | yes |
+| Route Trim | 684 x 240 (`RouteTrimWindowUI.MinWindowWidth` / `MinWindowHeight`) | 980 x 400, cut to the screen | yes | yes | yes |
 | Settings | none | 280 x 600 (the 600 is replaced by a height fit on first open and on every mode change) | NO handle; height is fixed between fits | yes | yes |
 | Real Spawn Control | 350 x 150 (`SpawnControlUI.MinWindowWidth` / `MinWindowHeight`) | 750 x rows (`SpawnControlPresentation.FirstOpenHeight`, 191 for one row) | yes | yes | yes |
 | Test Runner (Settings) | 320 x 600 (`TestRunnerUI.MinWindowWidth` / `MinWindowHeight`) | 440 x 600 | yes | yes, 600 of 720 | yes |
@@ -2829,7 +2885,8 @@ instance and a 1920x1080 player screen. "First-open" rects are seeded only when
 | Logistics link picker | 260 x 200 (`LogisticsWindowUI.LinkPickerMinW` / `LinkPickerMinH`) | 360 x 320 (`LinkPickerDefaultW` / `LinkPickerDefaultH`), next to the click or centred over the Logistics window, clamped on screen (`PickerWindowLayout.PlaceOnOpen`) | yes | yes | yes |
 
 Two windows are laid out wider than a 1280 px screen: Logistics (1410) and Missions (1355).
-Every other window's minimum and first-open default fit 1024 px. A window with a resize handle
+Every other window's minimum and first-open default fit 1024 px, except the Mission Profile's
+1160 first-open width. A window with a resize handle
 that cannot fit the screen at its own width is fitted before each draw (`UI/WideWindowLayout.cs`) (`ParsekUI.HandleResizeDrag` -> `FitWindowToScreen`):
 its width is capped to `Screen.width` (and raised back to `min(MinWindowWidth, Screen.width)`
 once a wider screen allows), it is moved fully on-screen horizontally and top-on-screen
@@ -2851,20 +2908,20 @@ class of defect the Milestones `Rewards` overflow belongs to:
 
 | window | pins |
 |---|---|
-| Recordings tab | `ColW_*` 20 / 30 / expand / 120 / 80 / 110 / 70 / 120 / 60 / 60 / 90 / 50 / 60 / 90 / 80 (header order; `UI/RecordingsTableUI.cs`); `ColHeaderHeight` 32; body row height 29 measured |
-| Missions tab | 20 / 30 / expand / 120 / 110 / 85 / 120 / 116 (`ColW_*`; Interact = `InteractButtonWidth` 100 + 2 x `InteractCellInset` 8); Interact pair halves 48 + gap 4; loop grid column A 70 (`ColW_HeaderButton`), column B 92, Log slot 100, `LoopCellWidth` 192; `ColHeaderHeight` 32; `CompositionRowMinHeight` 22 |
+| Recordings tab | `ColW_*` 20 / 30 / expand / 120 / 80 / 110 / 85 / 120 / 80 / 90 / 50 / 60 / 90 / 95 (header order; `UI/RecordingsTableUI.cs`); `ColHeaderHeight` 32; body row height 29 measured |
+| Missions tab | 20 / 30 / expand / 120 / 110 / 85 / 120 / 116 (`ColW_*`; Interact = `InteractButtonWidth` 100 + 2 x `InteractCellInset` 8); Interact pair halves 48 + gap 4; loop grid column B 150 (`LoopGridColumnBWidth`, also `LoopCellWidth`), column C 72 (`LoopGridColumnCWidth`); `ColHeaderHeight` 32; `CompositionRowMinHeight` 22 |
 | Timeline | `timeColumnWidth` fits the widest date in the list or the countdown label (since 2026-12-12, dates printed without commas; was measured from `Y999, D999, 00:00`, before that a fixed 160), every row action (`W`, `FF`, `R`, `Fly`, `Seal`, `Go to`) 48 (`MissionsWindowUI.InteractPairButtonWidth`), warp button 186, warp fields 36; the six filter / preset cells are responsive at `Max(93, (width - 50) / 6)` (`ComputeFilterCellWidth`) |
 | Kerbals | Roster 210 / 220 / expand; Flights 130 / expand / 110 (`KerbalsWindowUI.ColW_*`) |
-| Logistics | routes 30 / expand / 95 / 180 / 150 / 80 / 135 / 240 / 120 / 190 = 1220 fixed; candidates 30 / expand / 95 / 180 / 260 / 80 / 190 = 835 fixed (`UI/LogisticsWindowUI.cs:343-372`). The `MinWindowWidth` comment at `:383-389` is stale: it still totals a 90 px Next column and claims about 1175 |
-| Structure | 28 / 110 / expand / 95 / 185 / 140 (`UI/StructureListWindowUI.cs:62-67`) |
+| Logistics | routes 30 / expand / 200 / 150 / 80 (Advanced only) / 135 / 260 / Interact (measured, at least 116) = 891 fixed in Basic, 971 in Advanced; candidates 30 / expand / 260 / 150 / Interact = 556 fixed (`UI/LogisticsWindowUI.cs`, `ColW_*`) |
+| Structure | 130 / expand / 185 / 160 (`StructureListWindowUI.ColW_*`; Log and Route History) |
 | Settings | 45 auto-loop field, 40 unit button, 85 audio label, 35 percent label |
 | Real Spawn Control | expand / 60 / 70 / 90 / 110 / 70 / 100 (`SpawnControlUI.SpawnColW_*`); `Close` 132 |
 | Test Runner | status icon 20, `Run` 40, `Run+` 44, play 24, search label 48, clear 24; `ErrorIndent` 40, `ErrorMaxWidth` 380 |
-| overlays | watch box 300x50 pinned; currency tooltip 147 wide; stock-control annotations draw no Parsek box; map icon 20 with 6 px click and 24 px toggle pads; ghost label 250x40 |
+| overlays | watch box 300x50 pinned; currency tooltip 147 wide; stock-control annotations draw no Parsek box; map icon 20 with 6 px click and 24 px toggle pads |
 
-The tooltip echo strip is 23 px in single-line windows (Timeline, Logistics, Log, Missions,
-Real Spawn Control) and 38 px in two-line windows (main, Kerbals, Settings,
-both Test Runners); its height is pinned to a probe measurement so the window never changes
+The tooltip echo strip is 23 px in single-line windows (Timeline, Logistics, Log, Route
+History, Mission Profile, Route Trim, Missions, Real Spawn Control) and 38 px in two-line
+windows (main, Kerbals, Settings, both Test Runners); its height is pinned to a probe measurement so the window never changes
 height on hover (`TooltipEchoBox`'s probe lines).
 
 **Table row inset.** A column-header row and its body rows share a left origin only when
@@ -2891,8 +2948,7 @@ style by the pure `ComposeTableCellPadding` (vertical padding stays the label's)
 header-to-cell text delta is 0. Built once per skin with a
 `Table cell style built: colHdr.padding=... cell.padding=...` Verbose line, which is the
 number a dump measurement adds to each rect's x. The Recordings tab, Kerbals, Real Spawn
-Control and the Log window use it (pinned by `TableRowInsetAlignmentTests`), and so do the
-group picker's entries (`PickerWindowLayoutTests`).
+Control and the Log window use it (pinned by `TableRowInsetAlignmentTests`).
 
 **The gutter itself is TWO skin terms, not the scrollbar width.** Both are read off the live
 skin by `ParsekUI.VerticalScrollbarFootprintWidth()` + `TableCellHorizontalMarginPx()`,

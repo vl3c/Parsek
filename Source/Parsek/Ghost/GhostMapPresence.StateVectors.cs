@@ -875,8 +875,7 @@ namespace Parsek
             CelestialBody body,
             StateVectorWorldFrame resolution,
             string site,
-            int recordingIndex,
-            bool rateLimit)
+            int recordingIndex)
         {
             OrbitReseed.RecordedSampleSeedVelocity v = OrbitReseed.ResolveRecordedSampleSeedVelocityInSession(
                 body,
@@ -884,8 +883,8 @@ namespace Parsek
                 traj?.TrackSections,
                 point,
                 resolution.WorldPos);
-            // The update path runs per ghost per reseed tick: build the line, its key and the
-            // closure only when verbose logging is on.
+            // The update path runs per ghost per reseed tick, and a waiting create every frame:
+            // build the line, its key and the closure only when verbose logging is on.
             if (!ParsekLog.IsVerboseEnabled)
                 return v.VelocityYup;
             System.Func<string> line = () => OrbitReseed.FormatRecordedSampleSeedVelocityLine(
@@ -896,22 +895,18 @@ namespace Parsek
                     point,
                     v)
                 + string.Format(ic, " recIndex={0} branch={1}", recordingIndex, resolution.Branch ?? "(null)");
-            if (rateLimit)
-            {
-                // The update runs per ghost per reseed tick: one line per recording, outcome
-                // and decline reason, so a changed outcome still prints at once.
-                ParsekLog.VerboseRateLimited(Tag,
-                    "sv-seed-velocity-" + site + "-" + (traj?.RecordingId ?? "(null)")
-                        + "-" + v.Source + "-" + (v.DeclineReason ?? "(none)"),
-                    line,
-                    5.0);
-            }
-            else
-            {
-                ParsekLog.Verbose(Tag, line());
-            }
+            // One line per recording, outcome and decline reason, so a changed outcome still
+            // prints at once.
+            ParsekLog.VerboseRateLimited(Tag,
+                "sv-seed-velocity-" + site + "-" + (traj?.RecordingId ?? "(null)")
+                    + "-" + v.Source + "-" + (v.DeclineReason ?? "(none)"),
+                line,
+                5.0);
             return v.VelocityYup;
         }
+
+        // A create that waits for its anchor is asked again on every flight frame.
+        private const double StateVectorCreateRetryLogSeconds = 5.0;
 
         internal static bool ShouldRetryStateVectorCreationAfterResolutionMiss(
             StateVectorWorldFrame resolution)
@@ -1208,7 +1203,9 @@ namespace Parsek
                 deferred.Reason = string.Format(ic,
                     "active-refly-deferred-session session={0} retryLater=true",
                     deferredSessionKey);
-                ParsekLog.Info(Tag, BuildGhostMapDecisionLine(deferred));
+                // The flight map's pending pass asks again every frame while the session runs.
+                ParsekLog.InfoRateLimited(Tag, $"sv-create-deferred-{traj.RecordingId}-{deferredSessionKey}",
+                    BuildGhostMapDecisionLine(deferred), StateVectorCreateRetryLogSeconds);
                 return null;
             }
 
@@ -1228,7 +1225,8 @@ namespace Parsek
                 intent.StateVecSpeed = point.velocity.magnitude;
                 intent.UT = ut;
                 intent.Reason = stateVectorCreateReason;
-                ParsekLog.Verbose(Tag, BuildGhostMapDecisionLine(intent));
+                ParsekLog.VerboseRateLimited(Tag, "sv-create-intent-" + traj.RecordingId,
+                    BuildGhostMapDecisionLine(intent), StateVectorCreateRetryLogSeconds);
             }
 
             CelestialBody body = FindBodyByName(point.bodyName);
@@ -1273,7 +1271,8 @@ namespace Parsek
                 skip.Reason = retryResolutionLater
                     ? string.Format(ic, "{0} retryLater=true", resolution.FailureReason ?? "(null)")
                     : (resolution.FailureReason ?? "(null)");
-                ParsekLog.Warn(Tag, BuildGhostMapDecisionLine(skip));
+                ParsekLog.WarnRateLimited(Tag, "sv-create-skip-" + traj.RecordingId + "-" + resolution.FailureReason,
+                    BuildGhostMapDecisionLine(skip), StateVectorCreateRetryLogSeconds);
                 return null;
             }
 
@@ -1375,7 +1374,7 @@ namespace Parsek
 
             Vector3d worldPos = resolution.WorldPos;
             Vector3d vel = ResolveStateVectorSeedVelocity(
-                traj, point, body, resolution, "create", recordingIndex, rateLimit: false);
+                traj, point, body, resolution, "create", recordingIndex);
 
             // A degenerate seed would build a NaN conic that stock removes with the OrbitDriver:
             // create nothing this tick; a later point seeds the ghost.
@@ -1562,7 +1561,7 @@ namespace Parsek
             if (!inertialPathFired)
             {
                 bodyFixedSeedVelocity = ResolveStateVectorSeedVelocity(
-                    traj, point, body, resolution, "update", recordingIndex, rateLimit: true);
+                    traj, point, body, resolution, "update", recordingIndex);
                 if (RefuseDegenerateStateVectorSeed(
                         "update", recordingIndex, traj, point, ut, vessel.persistentId, body,
                         resolution.Branch, worldPos, bodyFixedSeedVelocity.Value))
@@ -1954,7 +1953,7 @@ namespace Parsek
             // it back into the body-fixed frame; the body-fixed seed still runs for every other
             // reason and as the safety fallback when the inertial reconstruction declined.
             Vector3d vel = seedVelocity ?? ResolveStateVectorSeedVelocity(
-                traj, point, body, resolution, "update", recordingIndex, rateLimit: true);
+                traj, point, body, resolution, "update", recordingIndex);
             if (OrbitReseed.ClassifyDegenerateStateVectorSeed(worldPos - body.position, vel) != null)
                 return;
             OrbitReseed.FromWorldPosAndRecordedVelocity(

@@ -1,8 +1,11 @@
 # Plan: launch sites, bases and colonies mods to support (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 
-Status: list settled by the owner 2026-12-16 ("we will see later what we build"). Nothing built.
+Status: list settled by the owner 2026-12-16 ("we will see later what we build"). Ranks 1 and 2 were
+started on the owner's word 2026-12-22 ("ok, start work on them"), are built and flew green that day
+(lanes KKS-1 and KSW-1): section 9. Ranks 3 to 7
+are not started. Sections 2 to 7 are the analysis as it stood before that work.
 The gaps are read from Parsek's code on main a101804 and from the mods' public pages and source
-where it was readable; nothing is flown. Working copy of the same list:
+where it was readable; nothing was flown when this was written. Working copy of the same list:
 https://claude.ai/artifact/UvpiDA1bUaLGDj7rZ81aG9
 
 ## 1. Owner rulings (2026-12-16)
@@ -64,8 +67,8 @@ totals (section 6).
 
 | Rank | Mod or family | CKAN downloads | What a player sees wrong today | Work |
 | --- | --- | --- | --- | --- |
-| 1 | Kerbal Konstructs launch sites, with site packs (KerbinSide Remastered, KSC Extended, KSC++, Water Launch Sites) | 0.68M; packs 0.04M to 0.20M | Never flown. Expected: the site name is kept; a ship parked on a mod pad comes back as a real vessel on it; site purchases are not booked on the timeline | Small to medium |
-| 2 | KSC Switcher (moves the KSC; mostly used with Real Solar System) | 0.56M | Never flown. Expected: ships parked on the moved pad come back as real vessels, and the put-away circle sits on empty ground where the KSC used to be | Small |
+| 1 | Kerbal Konstructs launch sites, with site packs (KerbinSide Remastered, KSC Extended, KSC++, Water Launch Sites) | 0.68M; packs 0.04M to 0.20M | BUILT 2026-12-22 (section 9; lane KKS-1 green). Before: the site name was kept; a ship parked on a mod pad came back as a real vessel on it; site purchases are not booked on the timeline | Small to medium |
+| 2 | KSC Switcher (moves the KSC; mostly used with Real Solar System) | 0.56M | BUILT 2026-12-22 (section 9; lane KSW-1 green). Before: ships parked on the moved pad came back as real vessels, and the put-away circle sat on empty ground where the KSC used to be | Small |
 | 3 | Extraplanetary Launchpads and Simple Construction (one shared builder) | 0.12M + 0.16M (+0.04M Not So Simple Construction) | Never flown. A ship built at a base is not linked to the base, so a rewind to before the build may let the same parts be built twice; an orbital build couples the new ship to the station | Medium |
 | 4 | Colony mods: MKS and USI Konstruction, Pathfinder, Kerbal Colonies | 0.52M / 0.48M / 0.08M / 0.03M | Never flown. MKS catches up its production and its own logistics network on load, outside Parsek's timeline; Konstruction welds two ships into one through docking ports; Kerbal Colonies builds colonies from scenery with no vessel, so routes cannot deliver to them | Medium, measure first |
 | 5 | Kerbal Konstructs facilities: hangars, barracks, fuel tanks, merchants, research and business buildings | in the 0.68M | A hangar takes a ship out of the world without destroying it and brings it back later, so a rewind could leave the ship both stored and replayed; merchant purchases are not booked | Medium to large |
@@ -174,3 +177,22 @@ Extraplanetary Launchpads source (https://github.com/taniwha/Extraplanetary-Laun
 `Source/BuildControl.cs`), Simple Construction (https://spacedock.info/mod/59), Kerbal Colonies
 (https://spacedock.info/mod/3896), Ground Construction (https://spacedock.info/mod/1123), KSC
 Switcher (https://github.com/KSP-RO/KSCSwitcher), and the Kerbal Konstructs and MKS forum threads.
+
+## 9. Ranks 1 and 2 as built (2026-12-22)
+
+Flown green 2026-12-22: lanes KKS-1 (Kerbal Konstructs pads on Kerbin and the Mun) and KSW-1 (KSC
+Switcher), on the install `modded-sites`.
+
+Rules in the design docs: `docs/parsek-flight-recorder-design.md` 13.1 "Which launch sites" and
+`docs/parsek-logistics-supply-routes-design.md` "Launch sites". Corrections to the analysis above:
+
+- Kerbal Konstructs registers its sites as `PSystemSetup.SpaceCenterFacilities`, not in
+  `PSystemSetup.LaunchSites`; both lists are read.
+- A ship that launched straight from a mod site already kept the name. The new part is the other
+  direction: a name whose site stands on another body is refused, because stock never clears the last one.
+- KerbinSide Remastered is not on the test install: three small test pads (Kerbin, the Mun and Duna) in
+  `harness/provision/gamedata/ParsekTestLaunchSites` show the same registration without its models.
+- Opening costs: they are booked, as a Cheat row, because the mod charges them under stock's Cheating
+  reason. The limit after a rewind is todo KK-SITE-OPENING-PAID-TWICE-AFTER-REWIND.
+- The put-away rule now holds on every body (a ship parked on a Mun pad is put away when its replay
+  ends), which is this list's "on every body a site sits on".

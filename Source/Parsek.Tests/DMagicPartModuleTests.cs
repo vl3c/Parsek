@@ -123,9 +123,9 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void OnlyDMagicStartsAtTheEvent_AndTheOthersKeepTheirClipEnd()
+        public void OnlyDMagicSharesOneClip_AndTheOlderRowsKeepTheirClipEnd()
         {
-            Assert.All(ModPartModuleTable.Rows.Where(r => r.startMarked), r => Assert.StartsWith("DM", r.moduleName));
+            Assert.All(ModPartModuleTable.Rows.Where(r => r.startMarked && !r.ownClip), r => Assert.StartsWith("DM", r.moduleName));
             Assert.False(DeployRow(ModPartModuleTable.HabitatModuleName).startMarked);
             Assert.False(DeployRow(ModPartModuleTable.CurvedSolarPanelModuleName).startMarked);
         }
@@ -491,11 +491,14 @@ namespace Parsek.Tests
         public void ASecondModuleWithAnotherClip_DoesNotSpeakForTheFirst()
         {
             ScienceStub[] pair = SensorPair(secondClip: "otherClip");
-            ModPartModuleEntry owner = Assert.Single(ModPartModulePoll.Cache(MakeVessel("dmOther", pair), "Recorder"));
-            Assert.Null(owner.sharers);
+            // Each has a clip, so each is recorded under its own index.
+            List<ModPartModuleEntry> owners = ModPartModulePoll.Cache(MakeVessel("dmOther", pair), "Recorder");
+            Assert.Equal(new[] { (0, "Take 001"), (1, "otherClip") }, owners.Select(o => (o.moduleIndex, o.deployClip)));
+            Assert.All(owners, o => Assert.Null(o.sharers));
             Assert.Contains(logLines, l => l.Contains("Mod part clip 'Take 001'") && l.Contains("1 left out"));
             pair[1].IsDeployed = true;
-            Assert.Equal(ModPartStateRead.Off, owner.ReadState());
+            Assert.Equal(ModPartStateRead.Off, owners[0].ReadState());
+            Assert.Equal(ModPartStateRead.On, owners[1].ReadState());
         }
 
         [Theory]
@@ -516,7 +519,10 @@ namespace Parsek.Tests
             }
             SnapshotPartBaseline baseline = GhostVisualBuilder.TryParseSnapshotPartBaseline(part);
             Assert.Equal(expected, baseline?.animateGenericDeployed);
-            Assert.Null(baseline?.deployModuleStates);
+            // Both are listed, as a saved part does not say whether they play one clip; a ghost with
+            // one clip reads only the state above.
+            Assert.Equal(new[] { (0, first == "True"), (1, second == "True") },
+                baseline?.deployModuleStates.Select(s => (s.Key, s.Value)));
         }
 
         [Theory]

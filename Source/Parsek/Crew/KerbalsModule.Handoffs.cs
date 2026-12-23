@@ -252,7 +252,7 @@ namespace Parsek
         /// effective ledger, so a superseded docked recording carries nobody). Returns the
         /// branch-point claims collected (the joined-vessel claims log their own count).
         /// </summary>
-        private int CollectDockClaims(IReadOnlyList<RecordingTree> trees, List<GameAction> actions)
+        private int CollectDockClaims(IReadOnlyList<RecordingTree> trees, IReadOnlyList<GameAction> actions)
         {
             if (actions != null)
             {
@@ -269,6 +269,7 @@ namespace Parsek
                         rowKerbalsByRecording[a.RecordingId] = set;
                     }
                     set.Add(a.KerbalName);
+                    foreach (string alias in OtherNamesOfTheSeat(a)) set.Add(alias);
                 }
             }
 
@@ -503,9 +504,11 @@ namespace Parsek
         /// Fills <see cref="splitHandoffs"/> from the walk's KerbalAssignment rows whose
         /// recording is a child of a branch point, looped or not (the child row is what carries
         /// the kerbal on, under the same reverse-mapped name the parent's row uses). Rows that
-        /// hold nobody (<see cref="RoleHoldsKerbal(string)"/>) are skipped. Returns the rows recorded.
+        /// hold nobody (<see cref="RoleHoldsKerbal(string)"/>) are skipped. A row counts for the
+        /// other names of its seat too (<see cref="OtherNamesOfTheSeat"/>). Returns the rows
+        /// recorded.
         /// </summary>
-        private int CollectSplitHandoffs(List<GameAction> actions)
+        private int CollectSplitHandoffs(IReadOnlyList<GameAction> actions)
         {
             if (actions == null) return 0;
             int collected = 0;
@@ -522,20 +525,47 @@ namespace Parsek
                     || string.IsNullOrEmpty(meta.TreeId))
                     continue;
 
-                string key = SplitHandoffKey(meta.TreeId, meta.ParentBranchPointId, a.KerbalName);
-                SplitHandoff existing;
-                if (splitHandoffs.TryGetValue(key, out existing) && existing.ChildStartUT <= meta.StartUT)
-                    continue;
-                splitHandoffs[key] = new SplitHandoff
-                {
-                    ChildRecordingId = a.RecordingId,
-                    ChildStartUT = meta.StartUT,
-                    AtMerge = mergeBranchPointKeys.Contains(
-                        MergeBranchPointKey(meta.TreeId, meta.ParentBranchPointId))
-                };
-                collected++;
+                bool recorded = AddSplitHandoff(meta, a.RecordingId, a.KerbalName);
+                foreach (string alias in OtherNamesOfTheSeat(a))
+                    recorded |= AddSplitHandoff(meta, a.RecordingId, alias);
+                if (recorded) collected++;
             }
             return collected;
+        }
+
+        private bool AddSplitHandoff(RecordingMeta child, string childRecordingId, string kerbalName)
+        {
+            string key = SplitHandoffKey(child.TreeId, child.ParentBranchPointId, kerbalName);
+            SplitHandoff existing;
+            if (splitHandoffs.TryGetValue(key, out existing) && existing.ChildStartUT <= child.StartUT)
+                return false;
+            splitHandoffs[key] = new SplitHandoff
+            {
+                ChildRecordingId = childRecordingId,
+                ChildStartUT = child.StartUT,
+                AtMerge = mergeBranchPointKeys.Contains(
+                    MergeBranchPointKey(child.TreeId, child.ParentBranchPointId))
+            };
+            return true;
+        }
+
+        /// <summary>
+        /// The other names the seat of a crew row can go by in the rows of the same flight, so an
+        /// earlier row still finds the recording that carried its kerbal on when only one of the two
+        /// recordings says who sat there: the owner's for a stand-in's row, and his stand-ins' for a
+        /// row of the owner whose recording says nothing about the seat (an older build's).
+        /// </summary>
+        private IEnumerable<string> OtherNamesOfTheSeat(GameAction row)
+        {
+            string owner = FindChainOwner(row.KerbalName);
+            if (owner != null)
+                yield return owner;
+            KerbalSlot slot;
+            if (!slots.TryGetValue(row.KerbalName, out slot) || slot.Chain == null) yield break;
+            List<CrewSeat> seats = RecordedSeatsOf(row.RecordingId);
+            if (seats != null && seats.Exists(s => s.Recorded && s.Owner == row.KerbalName)) yield break;
+            for (int i = 0; i < slot.Chain.Count; i++)
+                if (!string.IsNullOrEmpty(slot.Chain[i])) yield return slot.Chain[i];
         }
     }
 }

@@ -2,7 +2,7 @@
 
 Status: P1a built and live-proven; the P1b core (analyzer, lines, builder, row model) built
 2026-11-22 and the window, buttons, seam op, gallery states and census captures built 2026-11-23
-(sections 10.1, 10.2); the census captures and the mirror epochs owe their flights. The section
+(sections 10.1, 10.2); GUI-4 captured it and set the mirror epochs the same day. The section
 edges of 4.8 (owner request 2026-12-03) are built: maneuvers, stays and legs, descents read back
 from the landing, the Rendezvous read back from the dock and the measured orbit tier (10.3, 10.4).
 Built on the same plan: the Recordings table section headers (4.9, 2026-12-03), the map and
@@ -33,10 +33,9 @@ This is an owner ruling for a new window, an exception to the `.claude/CLAUDE.md
 player-facing UI surfaces", in the same shape as the Route History window: the Profile is a log-table
 window built from the Mission Log's chrome (`StructureListWindowUI`: the same table styles, column
 header row, body box, row style, single-line hover strip and Close button), opened only from a
-button on a mission row. It is not a precedent for other new windows. When the build lands, the
-exception bullet goes into `.claude/CLAUDE.md` next to the Route History one (then
-`cp .claude/CLAUDE.md AGENTS.md` and refresh the umbrella mirrors by hand if the merge is docs-only),
-and `docs/dev/design-gui-inventory.md` gains the window (14 windows).
+button on a mission row. It is not a precedent for other new windows. The exception is
+listed in `.claude/CLAUDE.md` next to the Route History one, and its full ruling is
+`docs/dev/design-gui-inventory.md` section 8.
 
 Owner design note (2026-11-22): the classifier cannot be a simple conditional forward pass, because
 a phase depends on more than the span in front of it; coming from deep space and touching the
@@ -154,7 +153,7 @@ Click: `ParsekLog.Info("UI", "Mission Profile button: tree=... mission=... name=
 | Element | expands | The tree: indent + caret (phases and vessel headers) + the element label (section 3). |
 | Location | 150 | Where it happens, never a repeat of the label; on an event only when it differs from its phase's location or names a site or biome (owner decision 2026-11-22): `Kerbin, Launch Pad`, `Kerbin`, `Mun`, `Kerbin, Shores`, `Kerbin -> Mun` for a transfer (the Log's `StructureLocationFormatter` words). An orbit phase is labelled `Kerbin orbit` and located `Kerbin`. |
 | Duration | 80 | Phases and burns: `3m 52s`, `2h 26m`, `4d 2h`, `2y 371d` (the top two units, same calendar as Time). Instant events: empty. |
-| Spent (header `Spent \u0394v`, the Greek capital delta) | 80 | Drawn in the house orange, a new palette entry `ParsekUI.StatusColorKind.Orange` = (1, 0.6, 0.25), #ff9940, between the countdown amber #ffcc66 and the error red (owner decision 2026-11-22: "use an orange color for the spent deltav values"); the `~` of an estimate in the same orange. Delta-v spent: per burn, per phase (the sum of its burns, ascent and landing included) and per vessel line, from the game's own delta-v recorded at each step (section 8.1). Flights recorded before that: burns only, `~` estimate (4.6) or `-`. |
+| Spent (header `Spent \u0394v`, the Greek capital delta) | 80 | Drawn in the house orange, a new palette entry `ParsekUI.StatusColorKind.Orange` = (1, 0.6, 0.25), #ff9940, between the countdown amber #ffcc66 and the error red (owner decision 2026-11-22: "use an orange color for the spent deltav values"); the `~` of an estimate in the same orange. Delta-v spent: per burn, per phase (the sum of its burns, ascent and landing included) and per vessel line, from the game's own delta-v recorded at each step (section 8.1). A phase or a vessel with an engine burn whose Spent was not recorded reads `-`, never the sum of the rest. Flights recorded before that: burns only, `~` estimate (4.6) or `-`. |
 | Left (header `Left \u0394v`) | 80 | Delta-v left after the burn, at the phase end, at a staging that dropped fuel, and at the line's end (8.1). Empty for flights recorded before that. |
 
 There is no `Orbit / result` column any more (owner report 2026-12-21: "I'm not sure if the last
@@ -173,7 +172,7 @@ InvariantCulture (a unit test reads them).
 ### 2.4 Hover text
 
 Every row carries a one-line tooltip shown in the strip: the full sentence behind the clipped cells
-and, for an interpreted element, the rule and evidence that named it. Every timed row's hover starts
+and, for an orbit no recorded conic gives, that it was inferred or measured. Every timed row's hover starts
 with the game date and time the row happened at, to the second (`Y1, D32, 03:22:15 - Touchdown...`;
 owner request 2026-12-01: the calendar time of a touchdown should not need the Timeline). The Log's
 hover does the same. Examples (date prefix left out):
@@ -182,9 +181,9 @@ hover does the same. Examples (date prefix left out):
 - burn group: `Landing burns (4): 1m 8s of engine time over 2m 58s, 211 m/s spent. Open it to see each burn. Orbit after: ...` (the last burn's orbit, when known)
 - phase: `Mun orbit: 2h 26m, 229 x 229 km then 45 x 30 km, 2 burns, 2 EVAs.`; a transfer says where it arrives (`..., into Mun orbit, 2 burns.`), a dock which ship was absorbed, an orbit left on an escape or an encounter says so
 - SOI change, touchdown: `Entered Mun SOI: Pe 140 km.`, `Touchdown: landed 3,854 m.`
-- inferred: `Capture burn: 23 s at periapsis. Orbit after inferred from the altitude holding at 140 km for 3 minutes; no orbit sample, so no delta-v.`
+- inferred: `Capture burn: 23 s at periapsis. Orbit after inferred from the altitude holding at 140 km; no orbit sample, so no delta-v.`
 - data gap: `Orbit after the burn is unknown: the vessel stayed in physics range and no orbit sample was recorded.`
-- vessel header: `Kerbal X Probe: separated at T+0:05:01 (decoupled); 1 phase; ends Orbiting Kerbin. Aboard: probe x1.`
+- vessel header: `Kerbal X Probe: separated (decoupled) at T+0:05:01; 1 phase; ends Orbiting Kerbin. Aboard: probe x1.`
   (the line's final composition, the Missions tab's `Aboard:` label of the vessel row's last interval;
   a re-flown line reads the fork's row; an EVA line has none)
 - re-flown: `Flown again from here (Re-Fly at T+0:05:01). The first attempt is not shown.`
@@ -296,7 +295,7 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
 
 | Kind | Label | Starts | Ends |
 |---|---|---|---|
-| Prelaunch | (folded into Launch) | recording start on a launch site | liftoff |
+| Prelaunch | (folded into Launch) | recording start on a launch site; a launch that drove (a Drive below) and docked or ended without taking off, a rover, is a Surface stay instead, and so is what follows an undock | liftoff, or a dock |
 | Ascent | `Ascent` | liftoff | atmosphere exit (atmosphere body); on an airless body the low-band exit, or the burn that reaches orbit when it ends inside the band |
 | Circularization | `Circularization` | the ascent's end with the orbit still falling | end of the burn that reaches orbit |
 | Injection | `Injection` | the ascent's end | end of the burn that leaves the SOI or makes an encounter with no parking orbit (v3 role `injection`) |
@@ -311,8 +310,8 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
 | Aerocapture | `Aerocapture` | first atmosphere entry on an escaping orbit | end of the raise burn that lifts Pe out of the atmosphere (or the next phase) |
 | Aerobraking | `Aerobraking` (one event per pass) | start of the `Periapsis lowering` maneuver out of a clear orbit (4.8.4); else the first braking pass from a bound orbit with Pe in the atmosphere | end of the raise burn, or the final pass's entry (then Reentry) |
 | Atmosphere pass | `Atmospheric flyby` / `Atmosphere pass` | a pass that exits still escaping, or whose orbit after nothing decides | atmosphere exit |
-| Surface stay | `On the surface` | touchdown | liftoff, or the line's end |
-| Drive (sub-phase) | `Drive` | surface motion over 30 s and 50 m inside a Surface stay, with Surface on both sides (a takeoff or landing roll is not a drive); stop-go runs within 60 s merge | stop |
+| Surface stay | `On the surface` | touchdown, or a recording start or an undock on the ground | liftoff, a dock, or the line's end |
+| Drive (sub-phase) | `Drive` | surface motion over 30 s and 50 m inside a Surface stay; a roll that touches the landing before the stay or the takeoff after it is not a drive, one that starts at the launch or an undock or ends at a dock is; stop-go runs within 60 s merge | stop |
 | Flight | `Flight` | takeoff on an atmosphere body that never reaches space | landing |
 | Suborbital hop | `Suborbital flight` | liftoff that reaches space (or, airless, leaves the low band) but never an orbit, with no injection | landing or entry |
 | EVA | `EVA`, `On the surface (EVA)`, `Jetpack flight` | the EVA kerbal line's start | boarding, or the line's end (EVA lines use their own small rule set, 4.3) |
@@ -331,7 +330,7 @@ emitter `MissionProfileBuilder.Rows.cs` changes):
 | Atmosphere exit / entry | `Atmosphere exit` / `Atmosphere entry` | env boundary (physics sections) or the conic crossing the atmosphere top (on-rails sections) |
 | SOI change | `Entered Mun SOI` / `Left Mun SOI` | body change between sections; never at a cross-body teleport (below) |
 | Docking / Undocking | `Docked: <partner>` / `Undocked: <partner>` | Dock / Undock branch points (partner names via the Log's partner resolver) |
-| Docked by another mission | `Docked: <partner> (<other mission>)` / `Undocked: <partner> (<other mission>)` | a dock another mission recorded onto this mission's vessel: it lives in the other tree, so the line builder reads it from the same source the Missions tab's `Docked partner` rows read; named, never expanded (default taken 2026-11-22, owner may override). Built: `MissionCrossTreeDock.FindLinks` plus the partner journey walk for the undock, over the request's `CommittedTrees` / `TreeMissionName` (filled by the UI; null: none); placed at its UT in the deepest phase covering it, or after the line's End row with the hover `<label>: docked by another mission after this recording ended; not recorded here.` when this recording had stopped; an excluded interval drops it; a Board claim reads `Boarded: <kerbal> (mission '<m>')` |
+| Docked by another mission | `Docked: <partner> (mission '<other mission>')` / `Undocked: <partner> (mission '<other mission>')` | a dock another mission recorded onto this mission's vessel: it lives in the other tree, so the line builder reads it from the same source the Missions tab's `Docked partner` rows read; named, never expanded (default taken 2026-11-22, owner may override). Built: `MissionCrossTreeDock.FindLinks` plus the partner journey walk for the undock, over the request's `CommittedTrees` / `TreeMissionName` (filled by the UI; null: none); placed at its UT in the deepest phase covering it, or after the line's End row with the hover `<label>: docked by another mission after this recording ended; not recorded here.` when this recording had stopped; an excluded interval drops it; a Board claim reads `Boarded: <kerbal> (mission '<m>')` |
 | Switched to | `Switched to <vessel>` | the first recording of a vessel that joined the tree at a vessel switch (`VesselSwitchContinuation`); its line starts there, top level unless its identity already has a line, which it then continues |
 | EVA / Board | `EVA: <kerbal>` / `Boarded: <kerbal>` | EVA / Board branch points |
 | Ground parts | `Part placed: <part>` / `Inventory transfer` | `GroundPartPlaced` / `InventoryTransfer` branch points, on the EVA line that made them; a part that only stayed where it was put is this row alone with its outcome (`Landed`), a part that did more keeps its own line under it (section 3, R1) |
@@ -427,7 +426,13 @@ de-duplicated by UT, the later piece winning. Facts:
   `OrbitalCheckpoint` section is always a coast (a packed vessel cannot thrust), and its Air / Coast
   split comes from its conic against the atmosphere top, never from its environment label, because a
   background on-rails span carries one fixed label (`packedInsideAtmosphere`, CLAUDE.md "On-rails BG
-  vessels").
+  vessels"). A bounce is ground (`ReadGroundHops`): stock calls a vessel flying as soon as nothing
+  of it touches the ground, so an `Air` or `Low` stretch of at most 3 s between two `Surface` ones,
+  or at the line's start before one, is read as `Surface` (a wheel over a bump, the jolt of an
+  undock). The recorder's landing debounce is taken off a stretch that opens a recording. A stretch
+  with no sample at all counts up to 10 s, because nothing in it shows a flight. A longer hop is a
+  Flight, a vessel lost in the air keeps its liftoff, and a kerbal's jump keeps the EVA rules. Only
+  the Profile's reading changes, never the recorded section or where a row is cut.
 - Body: from the section's first checkpoint (`checkpoints[0].bodyName`) or first frame point
   (`frames[0].bodyName`), the optimizer's own rule (`RecordingOptimizer.cs:2954`); `TrackSection` has
   no body field.
@@ -501,13 +506,13 @@ nothing is order-dependent inside a stratum:
 
   | Rule | Before the first pass | How the group ends | Reads as |
   |---|---|---|---|
-  | direct-entry | any | one pass, no exit: touchdown, splashdown, destruction | Reentry (or Impact) from the first entry |
+  | direct-entry | any | one pass, no exit: touchdown, splashdown, destruction | Reentry from the first entry |
   | skip-entry | any | every hop out under 2 minutes, then the ground | Reentry from the first entry, each hop a `Skip` event |
   | aerocapture | escaping | exits bound (stored, measured with its margin, or structural: the next pass recurs with no burn), then a raise burn or the line's end in space | `Aerocapture` from the first entry to the end of the raise burn, then `<Body> orbit` |
   | aerobraking | bound, Pe in-air (a capture burn or an earlier pass put it there) | exits bound, passes recur, then a raise burn | `Aerobraking` (one `Pass n` event each) to the end of the raise burn, then `<Body> orbit` |
   | brake-then-land | escaping or bound in-air | passes with long hops out, the last one has no exit | `Aerocapture` / `Aerobraking` for the passes before the last, Reentry from the last entry |
   | braking-flyby | escaping | exits still escaping | `Atmospheric flyby` (sub-phase of the transfer) |
-  | unknown-pass | any | exits, orbit after unknown, nothing later decides | `Atmosphere pass` (neutral; the hover says why) |
+  | unknown-pass | any | exits, orbit after unknown, nothing later decides | `Atmosphere pass` (neutral) |
 
   The owner's example reads directly off this table: the first touch coming from deep space is a
   capture (aerocapture), an adjustment (braking-flyby, or aerobraking when the orbit was already
@@ -523,15 +528,15 @@ rules of the SAME priority (the longer match wins). A span claimed by a rule is 
 totality check runs after (e): every span is claimed exactly once, else the leftover becomes
 `In space` with a logged reason. Rules are data (one table of rule objects: name, stratum, priority,
 `Match(facts, i)`, `Apply`), each unit-tested alone, and every claim records rule and evidence tier
-for the hover and the log.
+for the log.
 
 Stage 3, grouping into phases (stratum e). Interpreted spans merge into the phases of 3.1: a launch's
 Surface + Air spans become Ascent; consecutive braking passes become one Aerobraking phase with one
 event per pass; skip dips fold into the Reentry; a transfer collects its injection, corrections,
 flyby sub-phases and SOI changes up to its end; burns and the events of 3.2 are placed in the phase
 that covers their UT. Phases tile the line at each level. Endings that are not a landing: a line
-destroyed during ascent or descent ends that phase with `End: Destroyed` (and an `Impact` phase when
-it fell from space); a breakup with survivors is an event whose survivors' lines open there.
+destroyed during ascent or descent ends that phase with `End: Destroyed`; a
+breakup with survivors is an event whose survivors' lines open there.
 
 The line's two ends. The first phase reaches back to the line's start only over a recorder start gap
 of at most 2 s (a child line's first half second before its first section); a longer lead, such as a
@@ -583,8 +588,8 @@ A Dock branch point involving this line makes stratum (d) look back inside the O
 with the dock: the Rendezvous starts at the first burn in that phase after the partner exists in the
 same SOI (its own line's start, or its launch UT for a cross-tree partner). When no burn exists (the
 partner came to us), there is no Rendezvous, only the Docking event. Known limit: an unrelated orbit
-change between the partner's arrival and the dock folds into the Rendezvous; P2's closest approach
-from the two recorded trajectories fixes it.
+change between the partner's arrival and the dock folds into the Rendezvous; the walk back from
+the dock (below) narrows it.
 
 Read back from the dock (owner ruling 2026-12-03 22:07Z, decision card "Only when it reaches the
 target": a Rendezvous section exists only if it ends in a dock or arriving beside the target;
@@ -725,6 +730,10 @@ with no behaviour change, because the Recording module may not call up into Reai
   measurement serves both. With two pairs, one under 60 s is dropped and the other is still
   tried (supervisor decision 2026-12-04); when only one slot is measured it serves both, as one
   checkpoint does on a stored coast.
+- A firing inside the coast (an RCS burn never leaves the coast label) can make two orbits of it, so
+  it cuts the measurement (todo MEASURED-COAST-HOLDS-A-FIRING, the rules in 10.4): the start orbit
+  is read before the first firing and the end orbit after the last one, and a side that cannot be
+  read is unknown, never the other side's.
 - The solver's velocity at the first point, with that point, gives the semi-major axis, the
   eccentricity and the inclination.
 
@@ -1208,8 +1217,8 @@ Conclusions, which the rest of the design follows:
    COULD be a section edge (the orbit kind changes across it), and the Profile, reading back from
    the end, says which cuts are edges. A cut inside a section costs nothing (two rows under one
    header); an edge with no cut is the only miss. The version-4 design measures itself by that:
-   the share of phase edges of each kind that have a candidate cut. Design (not built):
-   `docs/dev/design-split-rule-v4.md`.
+   the share of phase edges of each kind that have a candidate cut. Built, current since
+   2026-12-06: `docs/dev/design-split-rule-v4.md`.
 4. The Recordings table groups rows by section without touching a row (below), for old flights
    too. Owner's go given on the same card: built after the 4.8 steps, before version 4.
 5. The predicted tail should be read by the Profile as what it is: phases from the predicted conic
@@ -1269,7 +1278,8 @@ for debris and ids no line holds, `partner-leg`, `collapsed-to-event`, `merged-i
 `hidden-line`, `no-plan`, `line-has-no-section`, `tree-not-committed`, `build-failed`). A
 `RecordingSection` carries its line id, index, start and end UT, the Profile window's label
 (`ProfileLabels.PhaseLabel`), kind, body and target body; a Prelaunch phase folds into the section
-after it, as the window folds it into Launch. A recording that is a piece of several drawn lines (a
+after it, as the window folds it into Launch (a rover's drive off its launch site is a Surface stay,
+3.1, and so its own section). A recording that is a piece of several drawn lines (a
 docked leg) reads the line whose pieces share its vessel pid most. A tree is built on its first
 question after an invalidation and every later question is a dictionary read; every tree is
 dropped together when the key moves: `RecordingStore.StateVersion`, the supersede version
@@ -1445,8 +1455,8 @@ later change.
   (structure, launch index, ELS career sums), which such a cache would not have covered.
 - A target tree that no longer exists closes the window with an Info line (the Route History's
   deleted-route rule). A scene change closes it (2.2).
-- Loops, clones and supply routes: the Profile describes the recorded flight once; a looped mission
-  says `Loops every <period>` in the root hover only.
+- Loops, clones and supply routes: the Profile describes the recorded flight once and says
+  nothing about its loop.
 - Basic and Advanced: the same window and columns.
 
 ### 6.1 The rewatch's row action (2026-12-02, owner rulings 2026-12-01)
@@ -1504,11 +1514,11 @@ events, branch points, terminal state and orbit, launch site, biomes, names, and
 listed in 4.3. No format bump, no ledger row, nothing the replay reads.
 The collapse state is window memory only.
 
-Stored data comes only with P2 (F3): one trajectory sidecar format bump adding an extensible
+Not built (P2 is closed, owner ruling 2026-12-16). The plan was: one trajectory sidecar format bump adding an extensible
 per-section extension block (raw osculating Pe / Ap / inc / ecc and the stock patch-end transition at
 space-section open and close; delta-v expended and mass per powered section), with the upgrade step
 and a new `FormatGolden` folder per `docs/dev/design-save-format-policy.md`. That is a separate design
-and PR; the Profile reads the stamps when present and falls back to 4.6 when not.
+and PR; the Profile was to read the stamps when present and fall back to 4.6 when not.
 
 Cost: sections, checkpoints, part events and a handful of points per section. A 6-hour Mun flight is
 about 60 sections and 300 part events: microseconds, once per build.
@@ -1568,7 +1578,7 @@ game's own delta-v readout (the stock Delta-V app, `Vessel.VesselDeltaV`) as sna
 - What: UT, the trigger kind, total vacuum delta-v, total delta-v at the current pressure, and per
   stage the stage number with its vacuum delta-v (and burn time). Vacuum figures drive Spent and Left,
   because the at-pressure figure changes with altitude while no fuel is spent; the at-pressure total
-  rides along for the ascent hover.
+  is stored and nothing shows it.
 - Which vessels: every recorded vessel the game computes delta-v for (owner decision). Decompiled
   fact (KSP 1.12.5, `VesselDeltaV.FixedUpdate`): the stock calculation returns early unless the vessel
   is `FlightGlobals.ActiveVessel`, loaded and `FlightGlobals.ready`, so in practice only the vessel
@@ -1584,8 +1594,15 @@ game's own delta-v readout (the stock Delta-V app, `Vessel.VesselDeltaV`) as sna
   complete pair (flights recorded before the pre-staging read, an Unknown or late settled read, a
   separation fired outside staging) has an unknown drop, and every Spent across it is unknown (`-`,
   gap `delta-v unknown (no reading just before a staging)`) rather than a split of the fall in Left
-  between burned and dropped fuel; a burn then falls back to the estimate of 4.6. The stock Delta-V app can be switched off in
+  between burned and dropped fuel; a burn then falls back to the estimate of 4.6. A total is never
+  the sum of the readable parts alone: a phase with an engine burn whose Spent is unknown (or an
+  ascent, a flight or a suborbital hop that fired an engine and has no reading at one of its ends)
+  is `-`, and so is the vessel's total. Estimates are not added into either. A phase that fired no
+  engine spent nothing: its cell stays empty and it never makes the total unknown (RCS alone counts
+  as no engine, because the game's figures leave RCS out). The stock Delta-V app can be switched off in
   the game settings; then no figures exist and the Profile falls back to the estimate of 4.6.
+  Known limit: an engine with two modes (the RAPIER) changes the game's vacuum figure when it
+  switches mode, with no fuel used and no reading taken at the switch, so the change counts as Spent.
 - Storage: an optional `DELTAV` child node of each recording's metadata node, one `SNAPSHOT` value
   line per snapshot (`ut,trigger,Ok,vacuum,seaLevel,actual,stage:vacuum:burnTime;...` or
   `ut,trigger,Unknown`, invariant culture). A new optional child node is ADDITIVE under
@@ -1609,11 +1626,13 @@ section 10): every flight flown after it ships carries real figures.
   4.8.6 the maneuver and measured-orbit counts (10.3, 10.4), `mergedPiecesLeft=N` (section 5), and
   `quietParts=N lonePhasesDropped=N evaFolded=N` (section 3, R1, R3 and R4), and
   `measureBurnPoints=N` (4.8.1: points left out of a measured coast only because they lie in a
-  firing span).
+  firing span) and `measureCutCoasts=N` (coasts with a firing inside, each side read apart).
 - `[Profile]` Verbose per merged piece a line leaves to the run that reached it first (section 5):
   `Profile line stops at a merge: line= owner= piece= origin= pieceStart= rowEnd=`.
 - `[Profile]` Verbose per line (bounded by the line count, under 20 in practice): line id, pieces,
-  first and last UT, phase kinds in order with the rule that named each, gaps by reason.
+  first and last UT, phase kinds in order with the rule that named each, gaps by reason, and the
+  recorded Spent total (`spent=<m/s>`, `none`, or `unknown(<phases>)` naming what has the hole),
+  and the bounces read as ground (`groundHops=N`, 4.3).
 - `[Profile]` InfoRateLimited when a line has an `In space` phase, keyed by line id and reason.
 - Recorder: one `[DeltaV]` Verbose line per snapshot (recording id, trigger, UT, vacuum total,
   stage count, ready or timed out) and one Info summary per recording at commit (snapshots, unknowns).
@@ -1637,7 +1656,7 @@ section 10): every flight flown after it ships carries real figures.
 The Missions code receives body facts, the effective id set, a date formatter and a part-title
 resolver from the UI, so it adds no headless leak (`scripts/arch/headless_pins.toml`).
 
-Phases:
+Phases (P1a and P1b are built; P2 and P3 are closed and P4 is dropped, owner ruling 2026-12-16):
 - P1a (lands first): delta-v snapshots in the recorder and the `DELTAV` node (8.1), with its unit
   tests, the generator support and one harness lane that flies to orbit and checks the snapshots.
 - P1b: analyzer, line builder, profile builder, window, buttons, tests, docs. Reads snapshots when
@@ -1754,8 +1773,8 @@ A.3's approach burns and final orbit read the stored terminal orbit (`117 x 102 
   `profile.mission.mun-return` (one detached recording through the real builder with recorded
   delta-v snapshots) and `profile.mission.empty`, installed by `op=mock window=profile`.
 - Census: GUI-1 and GUI-4 capture the Profile in Advanced and Basic; GUI-4 also photographs the
-  two gallery states; the mirror's `missions` and `profile` epochs are placeholders until those
-  flights.
+  two gallery states; the mirror's `missions` and `profile` epochs are GUI-4's runs of
+  2026-11-23.
 
 ### 10.3 As built: maneuvers, build step 1 of 4.8.6 (2026-12-03)
 
@@ -1915,8 +1934,18 @@ As built: measured orbit core (not yet wired), part of build step 3 of 4.8.6 (20
   (`SplitRuleV4.Measured.cs`), which does not read spans. In a recording from 1.0.0 to 1.0.3 (the
   toggle-based RCS recorder) an `RCSActivated` with power whose firing faded under the 0.05 step
   stays open to the module's next throttle or stop event: points are dropped and a measurement may
-  be refused, never misread. A part that leaves while firing and docks back later can do the same. Not changed: a coast that holds a firing is still one coast, and a pair may
-  straddle a short firing (todo MEASURED-COAST-HOLDS-A-FIRING).
+  be refused, never misread. A part that leaves while firing and docks back later can do the same.
+- A firing inside the coast (2026-12-22, todo MEASURED-COAST-HOLDS-A-FIRING;
+  `CoastMeasurement.CutByFiring`, `TryMeasureSide`). Each side is read (1) from the firing-free
+  stretch at that end, a firing under way at the end itself belonging to the maneuver beside it;
+  else (2) from a pair of the coast read as a whole, when no more than
+  `MaxTapSecondsBesidePair` (2 s at full power, each firing at its peak power) of RCS and no engine
+  fired between that end and the pair. Rule 2 keeps the orbit of a docking approach with taps all
+  along it (`bdock-redock-transfer-recorded`, the tug's coast from UT 640 to 958); a firing inside
+  such a pair is judged by the pair's half-arc check. Otherwise the side is refused
+  (`across-a-firing`) and falls to the held altitude and the structural tier. The analyzer keeps a
+  flag per side (`Item.HasMeasuredFirst` / `HasMeasuredLast`); without a firing one measured slot
+  still serves both. Split rule version 4 is unchanged (its frozen copy reads no spans).
 - Tier: `ProfileEvidenceTier.Measured` sits between `Inferred` and `Stored` (a burn's tier is the
   weaker side). `ProfileOrbit` carries `HasMeasured` / `Measured` (no node, argument of periapsis
   or anomaly, so it never stands in for `Elements`), `HasShape` (stored or measured: the row prints

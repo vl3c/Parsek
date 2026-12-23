@@ -1058,6 +1058,10 @@ def phase_clone(ctx: ProvisionContext):
             log(ctx, "Info", "Clone",
                 "optional mod %s pinned (pin=%s) -> INSTALL extracts it from the artifact cache"
                 % (oname, opt.get("pin")))
+        elif source == provlib.OPTIONAL_MOD_SOURCE_REPO:
+            log(ctx, "Info", "Clone",
+                "optional mod %s from this repository (%s) -> INSTALL copies it"
+                % (oname, opt.get("repoFolder")))
         elif source == provlib.OPTIONAL_MOD_SOURCE_DEV_COPY:
             log(ctx, "Info", "Clone", "optional mod %s present -> copy" % oname)
             copy_mods.append(oname)
@@ -1549,11 +1553,13 @@ def phase_install(ctx: ProvisionContext) -> None:
                 "(autoStartServers=True/autoAcceptConnections=True/confirmRemoveClient=False) "
                 "and record krpcSettingsSha256")
         _install_pinned_mods(ctx)
+        _install_repo_mods(ctx)
         return
     _install_stack(ctx, stack)
     if ctx.aborted:
         return
     _install_pinned_mods(ctx)
+    _install_repo_mods(ctx)
 
 
 def phase_mm_cache(ctx: ProvisionContext) -> None:
@@ -2497,7 +2503,7 @@ def _precheck_free_space(ctx: ProvisionContext) -> bool:
     import shutil
     copy_mods = list(ctx.profile.get("devSourcedMods", []) or [])
     for opt in ctx.profile.get("optionalMods", []) or []:
-        if opt.get("pin"):
+        if opt.get("pin") or opt.get("repoFolder"):
             continue
         if os.path.isdir(os.path.join(ctx.dev_install, "GameData", opt.get("name", ""))):
             copy_mods.append(opt.get("name", ""))
@@ -2536,7 +2542,7 @@ def _pinned_mod_unpacked_bytes(ctx: ProvisionContext, key: str) -> Optional[int]
     except (OSError, zipfile.BadZipFile):
         return None
     return sum(sizes[e] for e, _dest in provlib.plan_pinned_mod_install(
-        list(sizes), pin.get("gamedataFolders") or []))
+        list(sizes), pin.get("gamedataFolders") or [], pin.get("gamedataRoot")))
 
 
 def _clone_mutable_surface(ctx: ProvisionContext) -> None:
@@ -3113,7 +3119,7 @@ def _install_pinned_mods(ctx: ProvisionContext) -> None:
         gd_instance = os.path.join(ctx.instance_dir, "GameData")
         with zipfile.ZipFile(io.BytesIO(data)) as zf:
             names = zf.namelist()
-        plan = provlib.plan_pinned_mod_install(names, folders)
+        plan = provlib.plan_pinned_mod_install(names, folders, pin.get("gamedataRoot"))
         missing = provlib.pinned_mod_missing_entries(plan, folders)
         if missing:
             abort(ctx, "Install", "EC-3", "pinned mod %s: zip carries nothing for the declared %s "
@@ -3145,10 +3151,40 @@ def _install_pinned_mods(ctx: ProvisionContext) -> None:
                               "treeHash": tree}
             log(ctx, "Info", "Install", "pinned mod %s installed GameData/%s tree-hash=%s (files=%d)"
                 % (name, folder, tree,
-                   sum(1 for w in written if w.split("/")[1] == folder)))
+                   sum(1 for w in written if provlib.pinned_mod_dest_in_entry(w, folder))))
     if dry_run_bytes:
         log(ctx, "Info", "Install", "pinned mods unpacked bytes=%d over %d cached zip(s)"
             % (sum(dry_run_bytes), len(dry_run_bytes)))
+
+
+def _install_repo_mods(ctx: ProvisionContext) -> None:
+    """Copy each optional mod committed in this repository (``provlib.profile_repo_mods``)
+    into the instance GameData, replacing what an earlier provision left. Recorded beside the
+    pinned mods, so VERIFY re-hashes it the same way."""
+    import shutil
+    if ctx.aborted:
+        return
+    for name, rel in provlib.profile_repo_mods(ctx.profile):
+        src = os.path.join(SCRIPT_DIR, *rel.replace("\\", "/").split("/"))
+        reason = provlib.validate_repo_mod(name, rel)
+        if reason is None and not os.path.isdir(src):
+            reason = "%s does not exist" % src
+        if reason is not None:
+            abort(ctx, "Install", "EC-13", "repository mod %s: %s" % (name, reason))
+            return
+        if ctx.dry_run:
+            log(ctx, "Info", "Install", "would copy repository mod %s from %s" % (name, rel))
+            continue
+        dst = os.path.join(ctx.instance_dir, "GameData", name)
+        if os.path.isdir(dst) and not _scoped_delete_instance_subtree(ctx, dst):
+            abort(ctx, "Install", "EC-3",
+                  "repository mod %s: stale %s could not be cleared" % (name, dst))
+            return
+        shutil.copytree(src, _long(dst))
+        tree = _content_tree_hash(dst, ctx)
+        ctx.pinned_mods[name] = {"repoFolder": rel, "treeHash": tree}  # type: ignore[attr-defined]
+        log(ctx, "Info", "Install", "repository mod %s installed GameData/%s tree-hash=%s"
+            % (name, name, tree))
 
 
 def _krpc_settings_path(ctx: ProvisionContext) -> str:

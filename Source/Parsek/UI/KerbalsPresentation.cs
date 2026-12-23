@@ -372,8 +372,9 @@ namespace Parsek
             string standIn = null;
             for (int s = 0; s < segments.Count && standIn == null; s++)
             {
-                standIn = ResolveStandIn(kerbalName, segments[s].RecordingId,
-                    rawCrewByRecordingId, replacements, slots);
+                List<string> fliers = ResolveFliers(
+                    segments[s], rawCrewByRecordingId, replacements, slots);
+                if (!fliers.Contains(kerbalName)) standIn = fliers[0];
             }
 
             return new FlightRow
@@ -488,15 +489,59 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Who actually flew one recording in an owner's seat, or null when the owner
-        /// flew it himself.
+        /// The segments filed under the kerbals who flew them, not under the owner of the seat
+        /// (a copy of an entry per kerbal who sat there). What holds or killed a kerbal is a flight
+        /// he sat in himself, so the Roster tab's hovers read the rows built from these; the
+        /// Flights tab and the Last flight cell stay with the owner. Pure.
+        /// </summary>
+        internal static List<KerbalsWindowUI.CrewEndStateEntry> SegmentsByWhoFlew(
+            IReadOnlyList<KerbalsWindowUI.CrewEndStateEntry> endStates,
+            IReadOnlyDictionary<string, IReadOnlyCollection<string>> rawCrewByRecordingId,
+            IReadOnlyDictionary<string, string> replacements,
+            IReadOnlyDictionary<string, KerbalsModule.KerbalSlot> slots)
+        {
+            var flown = new List<KerbalsWindowUI.CrewEndStateEntry>();
+            for (int i = 0; endStates != null && i < endStates.Count; i++)
+                foreach (string flier in ResolveFliers(endStates[i], rawCrewByRecordingId, replacements, slots))
+                {
+                    KerbalsWindowUI.CrewEndStateEntry his = endStates[i];
+                    his.KerbalName = flier;
+                    his.WhoSatThere = null;
+                    flown.Add(his);
+                }
+            return flown;
+        }
+
+        /// <summary>The kerbals who sat in the seat of one segment's owner: the flight's seat
+        /// record when it names somebody else (<c>KerbalsModule.WhoSatInSeatOf</c>), else
+        /// <see cref="ResolveStandIn"/>, else the owner. Never empty.</summary>
+        private static List<string> ResolveFliers(
+            KerbalsWindowUI.CrewEndStateEntry segment,
+            IReadOnlyDictionary<string, IReadOnlyCollection<string>> rawCrewByRecordingId,
+            IReadOnlyDictionary<string, string> replacements,
+            IReadOnlyDictionary<string, KerbalsModule.KerbalSlot> slots)
+        {
+            string ownerName = segment.KerbalName;
+            List<string> recorded = segment.WhoSatThere;
+            if (recorded != null && recorded.Exists(n => !string.Equals(n, ownerName, StringComparison.Ordinal)))
+                return recorded;
+            return new List<string>
+            {
+                ResolveStandIn(ownerName, segment.RecordingId, rawCrewByRecordingId, replacements, slots)
+                    ?? ownerName
+            };
+        }
+
+        /// <summary>
+        /// Who actually flew one recording in an owner's seat, for a flight without a seat
+        /// record (<see cref="ResolveFliers"/>), or null when the owner flew it himself.
         ///
-        /// <para>PRIMARY source: the recording's OWN raw crew. That is per-flight truth -
-        /// the names the recorder wrote into that flight's snapshot - and it is the only
-        /// source that can distinguish "Lars covered Jeb on this flight" from "Lars
-        /// covers Jeb right now". A raw name counts only when it is one of the owner's
-        /// chain members, so an unrelated crewmate on a multi-seat flight is never read
-        /// as a stand-in.</para>
+        /// <para>PRIMARY source: the recording's OWN raw crew, the names in that flight's
+        /// snapshot. A flight recorded today has the owner's name there (its seat record says
+        /// who sat in the seat); one from before that kept the stand-in's, so it can
+        /// distinguish "Lars covered Jeb on this flight" from "Lars covers Jeb right now".
+        /// A raw name counts only when it is one of the owner's chain members, so an
+        /// unrelated crewmate on a multi-seat flight is never read as a stand-in.</para>
         ///
         /// <para>FALLBACK: the persisted replacement map, used ONLY when the recording has
         /// no raw-crew entry at all (raw crew reads the ghost snapshot, then the vessel
@@ -582,9 +627,12 @@ namespace Parsek
         /// </summary>
         /// <param name="roster">The stock roster as gathered (see
         /// <see cref="RosterKerbal"/>). Kerbals Parsek created that the stock list no
-        /// longer carries are added from the slots / retired set below.</param>
-        /// <param name="flights">The Flights tab's groups, for the "Last flight" cell and
-        /// the flight a Lost / Reserved status names. May be null.</param>
+        /// longer carries are added from the slots below.</param>
+        /// <param name="flights">The Flights tab's groups, for the "Last flight" cell.
+        /// May be null.</param>
+        /// <param name="flownFlights">The same flights grouped by who flew them
+        /// (<see cref="SegmentsByWhoFlew"/>), for the flight a Lost / Reserved status names;
+        /// null reads <paramref name="flights"/>.</param>
         internal static RosterRowSet BuildRosterRows(
             IReadOnlyList<RosterKerbal> roster,
             IReadOnlyDictionary<string, KerbalsModule.KerbalSlot> slots,
@@ -593,7 +641,8 @@ namespace Parsek
             IReadOnlyList<FlightGroup> flights,
             KerbalsWindowUI.ActiveChainIndexFunc activeChainIndexOf,
             Func<double, string> formatDate,
-            Func<string, bool> lossReFlyReachable = null)
+            Func<string, bool> lossReFlyReachable = null,
+            IReadOnlyList<FlightGroup> flownFlights = null)
         {
             var set = new RosterRowSet
             {
@@ -660,8 +709,7 @@ namespace Parsek
                         string member = chain[c].Name;
                         if (string.Equals(member, owner, StringComparison.Ordinal)) continue;
                         bool reserved = reservations != null && reservations.ContainsKey(member);
-                        if (IsDeletedStandIn(chain[c].Status, inRoster.Contains(member),
-                                retiredSet.Contains(member), reserved))
+                        if (IsDeletedStandIn(chain[c].Status, inRoster.Contains(member), reserved))
                         {
                             set.OmittedStandIns++;
                             continue;
@@ -677,14 +725,12 @@ namespace Parsek
                 }
             }
 
-            // Every name that needs a row: the gathered roster, plus every slot owner,
-            // kept chain member and retiree the roster does not carry.
+            // Every name that needs a row: the gathered roster, plus every slot owner and
+            // kept chain member the roster does not carry.
             for (int i = 0; i < owners.Count; i++)
                 if (seen.Add(owners[i])) names.Add(owners[i]);
             foreach (var pair in memberOwnerOf)
                 if (seen.Add(pair.Key)) names.Add(pair.Key);
-            foreach (string name in retiredSet)
-                if (seen.Add(name)) names.Add(name);
             names.Sort(StringComparer.Ordinal);
 
             // Per-kerbal flight facts.
@@ -697,26 +743,27 @@ namespace Parsek
                 {
                     FlightGroup group = flights[g];
                     if (group.Rows == null || group.Rows.Count == 0) continue;
-                    groupOf[group.KerbalName] = group;
                     // "Latest flight" is the latest-ENDING mission, picked explicitly
                     // rather than as the last row: the rows are ordered by the Date column
                     // (the mission START), and two missions can overlap.
                     FlightRow latest = group.Rows[0];
-                    FlightRow latestDeath = default(FlightRow);
-                    bool haveDeath = false;
                     for (int r = 0; r < group.Rows.Count; r++)
-                    {
-                        FlightRow row = group.Rows[r];
-                        if (row.EndUT > latest.EndUT) latest = row;
-                        if (row.EndState != KerbalEndState.Dead) continue;
-                        if (!haveDeath || row.EndUT > latestDeath.EndUT)
-                        {
-                            latestDeath = row;
-                            haveDeath = true;
-                        }
-                    }
+                        if (group.Rows[r].EndUT > latest.EndUT) latest = group.Rows[r];
                     lastFlightOf[group.KerbalName] = latest;
-                    if (haveDeath) deathFlightOf[group.KerbalName] = latestDeath;
+                }
+            }
+            IReadOnlyList<FlightGroup> flown = flownFlights ?? flights;
+            for (int g = 0; flown != null && g < flown.Count; g++)
+            {
+                FlightGroup group = flown[g];
+                if (group.Rows == null || group.Rows.Count == 0) continue;
+                groupOf[group.KerbalName] = group;
+                for (int r = 0; r < group.Rows.Count; r++)
+                {
+                    FlightRow row = group.Rows[r], known;
+                    if (row.EndState == KerbalEndState.Dead
+                        && (!deathFlightOf.TryGetValue(group.KerbalName, out known) || row.EndUT > known.EndUT))
+                        deathFlightOf[group.KerbalName] = row;
                 }
             }
 
@@ -898,10 +945,11 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A saved chain member who no longer exists as a kerbal: his chain position is
-        /// displaced, the stock roster does not carry him, and he is neither retired nor
-        /// reserved. That is exactly the set <c>KerbalsModule.ApplyToRoster</c> deletes
-        /// ("Stand-in '...' displaced -> deleted (unused)"): the slot keeps the NAME so a
+        /// A saved chain member who no longer exists as a kerbal: he is not the seat's active
+        /// stand-in, the stock roster does not carry him, and he is not reserved. That is the
+        /// set <c>KerbalsModule.ApplyToRoster</c> deletes
+        /// ("Stand-in '...' displaced -> deleted (unused)") and a stand-in who flew and was
+        /// deleted by an older build, who stays gone (owner ruling 2026-12-22): the slot keeps the NAME so a
         /// later rewind can reuse it, and the window used to re-add it as an
         /// <c>Available</c> row - telling the player a kerbal was available who is in no
         /// stock list (the c1 capture: Lars Kerman, Jebediah's stand-in after Jebediah
@@ -911,12 +959,10 @@ namespace Parsek
         internal static bool IsDeletedStandIn(
             KerbalsWindowUI.ChainMemberStatus memberStatus,
             bool inStockRoster,
-            bool retired,
             bool reserved)
         {
-            return memberStatus == KerbalsWindowUI.ChainMemberStatus.Displaced
+            return memberStatus != KerbalsWindowUI.ChainMemberStatus.Active
                    && !inStockRoster
-                   && !retired
                    && !reserved;
         }
 
@@ -983,8 +1029,7 @@ namespace Parsek
 
         /// <summary>
         /// The recorded flight that holds a reserved kerbal, for the status cell and its
-        /// hover text, or null when the kerbal has no flight of his own (a reserved
-        /// stand-in: his flights are filed under the owner he covered).
+        /// hover text, or null when no recorded flight had the kerbal aboard at its end.
         ///
         /// <para>An open-ended hold (<c>ReservedUntilUT</c> = +inf) comes from a flight
         /// that ends with the kerbal ABOARD (or with no recorded ending), so the latest

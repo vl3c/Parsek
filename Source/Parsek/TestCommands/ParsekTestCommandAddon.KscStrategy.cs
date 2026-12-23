@@ -22,8 +22,9 @@ namespace Parsek.TestCommands
     /// </para>
     ///
     /// <para>
-    /// LIFETIME. One command. The KscAction executor releases it after the stock call, and a
-    /// scene change releases it too (the canvas is parented under the persistent
+    /// LIFETIME. One command. The KscAction executor releases it after the stock call, a head
+    /// that ends without executing (REJECTED / TIMEOUT / INTERRUPTED) releases it at that
+    /// terminal, and a scene change releases it too (the canvas is parented under the persistent
     /// <c>UIMasterController</c> main canvas, so it would otherwise outlive the scene). A
     /// fresh screen per command matters: stock's screen counts active strategies once, in
     /// Start, so a screen kept across an activation would report a stale slot count.

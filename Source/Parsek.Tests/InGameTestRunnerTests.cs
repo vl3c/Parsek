@@ -345,6 +345,132 @@ namespace Parsek.Tests
             }
         }
 
+        // One live Parsek folder ("live"), one captured baseline ("baseline") and a mover that
+        // refuses like Windows does while another program holds a file inside the folder.
+        private static void WithStagedBaseline(
+            Action<InGameTestRunner.StagedBatchFlightParsekSaveSnapshot, string, List<int>> body)
+        {
+            string root = Path.Combine(Path.GetTempPath(), "parsek-staging-test-" + Guid.NewGuid().ToString("N"));
+            string currentDirectory = Path.Combine(root, "Parsek");
+            string snapshotDirectory = Path.Combine(root, "ParsekSnapshot");
+            try
+            {
+                Directory.CreateDirectory(currentDirectory);
+                Directory.CreateDirectory(snapshotDirectory);
+                File.WriteAllText(Path.Combine(currentDirectory, "state.txt"), "live");
+                File.WriteAllText(Path.Combine(snapshotDirectory, "state.txt"), "baseline");
+                var waits = new List<int>();
+                var staged = InGameTestRunner.CreateBatchFlightParsekSaveSnapshotStaging(
+                    currentDirectory, snapshotDirectory);
+                staged.Wait = waits.Add;
+                body(staged, currentDirectory, waits);
+            }
+            finally
+            {
+                if (Directory.Exists(root))
+                    Directory.Delete(root, recursive: true);
+            }
+        }
+
+        private static string State(string directory) =>
+            File.ReadAllText(Path.Combine(directory, "state.txt"));
+
+        [Theory]
+        [InlineData(true)]   // the step that moves the live folder aside is refused
+        [InlineData(false)]  // the step that moves the baseline in is refused
+        public void StagedBaselineActivate_AFolderHeldForAMoment_IsTriedAgain(bool holdLiveFolder)
+        {
+            WithStagedBaseline((staged, current, waits) =>
+            {
+                int refusals = 2;
+                staged.MoveDirectory = (from, to) =>
+                {
+                    if ((from == current) == holdLiveFolder && refusals-- > 0)
+                        throw new UnauthorizedAccessException("Access to the path is denied.");
+                    Directory.Move(from, to);
+                };
+
+                staged.Activate();
+                staged.Dispose();
+
+                Assert.Equal("baseline", State(current));
+                Assert.Equal(2, waits.Count);
+            });
+        }
+
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void StagedBaselineActivate_AFolderHeldToTheEnd_NamesThePathsAndKeepsTheLiveFolder(bool holdLiveFolder)
+        {
+            WithStagedBaseline((staged, current, waits) =>
+            {
+                string refusedFrom = null, refusedTo = null;
+                staged.MoveDirectory = (from, to) =>
+                {
+                    // The rollback (the aside "backup" folder to the live path) is not refused.
+                    if ((from == current) == holdLiveFolder
+                        && Path.GetFileName(from).IndexOf("backup", StringComparison.OrdinalIgnoreCase) < 0)
+                    {
+                        refusedFrom = from;
+                        refusedTo = to;
+                        throw new UnauthorizedAccessException("Access to the path is denied.");
+                    }
+                    Directory.Move(from, to);
+                };
+
+                Exception ex = Assert.ThrowsAny<Exception>(() => staged.Activate());
+                staged.Dispose();
+
+                Assert.NotNull(refusedFrom);
+                Assert.Contains("'" + refusedFrom + "'", ex.Message);
+                Assert.Contains("'" + refusedTo + "'", ex.Message);
+                Assert.Contains("Access to the path is denied.", ex.Message);
+                Assert.Equal("live", State(current));
+            });
+        }
+
+        [Fact]
+        public void StagedBaselineActivate_AsideFolderThatCannotBeDeleted_LeavesTheBaselineInPlace()
+        {
+            WithStagedBaseline((staged, current, waits) =>
+            {
+                staged.DeleteDirectory = path =>
+                {
+                    if (Directory.Exists(path))
+                        throw new IOException("Sharing violation on path " + path);
+                };
+
+                staged.Activate();
+
+                Assert.Equal("baseline", State(current));
+            });
+        }
+
+        [Fact]
+        public void StagedBaselineActivate_RollbackRefused_KeepsTheAsideFolderThroughDispose()
+        {
+            WithStagedBaseline((staged, current, waits) =>
+            {
+                string aside = null;
+                staged.MoveDirectory = (from, to) =>
+                {
+                    if (from != current)
+                        throw new UnauthorizedAccessException("Access to the path is denied.");
+                    aside = to;
+                    Directory.Move(from, to);
+                };
+
+                Exception ex = Assert.ThrowsAny<Exception>(() => staged.Activate());
+                staged.Dispose();
+
+                // The only copy of the live data left: deleting it here would lose it.
+                Assert.True(Directory.Exists(aside), "the aside folder was deleted");
+                Assert.Equal("live", State(aside));
+                Assert.Contains("'" + aside + "'", ex.Message);
+            });
+        }
+
         [Fact]
         public void ActivateStagedBatchFlightBaselineRestore_PreparesOnlyAfterActivation()
         {

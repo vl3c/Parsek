@@ -278,8 +278,9 @@ namespace Parsek
         /// vessel as a spawn death and spawned it again. Read by
         /// <see cref="RecoveredRecordingEvidence.IsVesselTerminatedRow"/>: the end spawn is
         /// refused and the spawn-death check clears the claim without counting a death. A
-        /// vessel destroyed any other way (a crash, an arrival explosion) writes nothing and
-        /// stays a spawn death, retried within <c>VesselSpawner.MaxSpawnDeathCycles</c>.</para>
+        /// vessel destroyed in play gets a <see cref="VesselDestroyed"/> row instead; only one
+        /// that breaks up right after Parsek put it back writes nothing and stays a spawn death,
+        /// retried within <c>VesselSpawner.MaxSpawnDeathCycles</c>.</para>
         ///
         /// <para>Player terminations only: refused during a Re-Fly session and while crew
         /// events are suppressed. Not resource-impacting, not a strict-block for a supersede,
@@ -314,7 +315,35 @@ namespace Parsek
         /// Zero money, not resource-impacting, retired with its owner by a Re-Fly supersede.
         /// Explicitly numbered and append-only; an older build keeps it as an unknown type.
         /// </summary>
-        MilestoneRecordReached = 44
+        MilestoneRecordReached = 44,
+
+        /// <summary>
+        /// Progress another mod keeps in its own save data (a SCANsat map, a ResearchBodies
+        /// find), kept as a dated row so it returns on its date after a rewind (todo
+        /// MOD-PROGRESS-RETURNS-ON-ITS-DATE). Carries <see cref="GameAction.ModId"/>,
+        /// <see cref="GameAction.ModSubject"/> and an absolute <see cref="GameAction.ModPayload"/>;
+        /// <see cref="ModProgressKeeper"/> writes the rows and merges them back add-only, never
+        /// before their date. Moves no pool. A row no flight made is untagged; a tagged one is
+        /// retired with its owner by a Re-Fly supersede. 45 is taken on the multiplayer branch.
+        /// Explicitly numbered and append-only; an older build keeps it as an unknown type.
+        /// </summary>
+        ModProgress = 46,
+
+        /// <summary>
+        /// A ship a committed recording left in the world was destroyed by a flight that does not
+        /// record it (S2-G1: a base rammed by a lander). <see cref="GameAction.RecordingId"/> is
+        /// the recording of the ship that DID it, not of the one the player controls (empty when
+        /// nothing recorded; <see cref="RecordedShipLosses"/>), so the row goes with that ship's
+        /// flight: a revert or a dropped flight never files it, and a Re-Fly of it retires it.
+        /// The ship's own committed recording is <see cref="GameAction.LostRecordingId"/>; <see cref="GameAction.RecoveredVesselPid"/>,
+        /// <see cref="GameAction.LostVesselGuid"/> and <see cref="GameAction.RecoveredVesselName"/>
+        /// name the lost ship. Read as removal evidence for the ship's recording exactly like
+        /// <see cref="VesselTerminated"/>: never spawned again, and after a rewind to before the
+        /// row's UT held as a ghost until it.
+        /// No value, not resource-impacting, a loss row for the Re-Fly value gate. Explicitly
+        /// numbered and append-only; an older build keeps it as an unknown type.
+        /// </summary>
+        VesselDestroyed = 47
     }
 
     /// <summary>
@@ -1116,8 +1145,39 @@ namespace Parsek
 
         internal const string MilestoneRecordReachKey = "milestoneRecordReach";
 
+        internal const string LostRecordingIdKey = "lostRecordingId";
+        internal const string LostVesselGuidKey = "lostVesselGuid";
+
         internal const string MilestoneMannedUTKey = "milestoneMannedUT";
         internal const string MilestoneUnmannedUTKey = "milestoneUnmannedUT";
+
+        // ---- Mod progress fields (ModProgress) ----
+
+        /// <summary><see cref="GameActionType.ModProgress"/> rows: the adapter that reads the
+        /// payload (<see cref="IModProgressAdapter.ModId"/>).</summary>
+        internal string ModId;
+
+        /// <summary><see cref="GameActionType.ModProgress"/> rows: what the progress is about in
+        /// the mod's own words (a body name).</summary>
+        internal string ModSubject;
+
+        /// <summary><see cref="GameActionType.ModProgress"/> rows: the adapter's text of the
+        /// progress made. An absolute level or set, never an increment, so a row merges twice
+        /// without harm.</summary>
+        internal string ModPayload;
+
+        /// <summary><see cref="GameActionType.ModProgress"/> rows: the player reset this subject;
+        /// the payload is everything that was left, and older rows of the subject end here.</summary>
+        internal bool ModProgressClear;
+
+        /// <summary><see cref="GameActionType.ModProgress"/> rows: the Timeline text; null for a
+        /// row the Timeline does not list.</summary>
+        internal string ModLabel;
+
+        /// <summary><see cref="GameActionType.ModProgress"/> rows no flight made: the Re-Fly
+        /// session it was made in, so a discarded attempt takes its rows with it. Null outside a
+        /// session.</summary>
+        internal string ModReFlySessionId;
 
         // ---- Contract fields ----
 
@@ -1243,6 +1303,22 @@ namespace Parsek
         /// 0 on every other action type.
         /// </summary>
         public uint RecoveredVesselPid;
+
+        // ---- Lost ship fields (VesselDestroyed) ----
+
+        /// <summary>
+        /// The committed recording whose ship was destroyed, on a
+        /// <see cref="GameActionType.VesselDestroyed"/> row; the row's
+        /// <see cref="RecordingId"/> is the ship that destroyed it. Null on every other type.
+        /// </summary>
+        public string LostRecordingId;
+
+        /// <summary>
+        /// Launch guid of the destroyed ship on a <see cref="GameActionType.VesselDestroyed"/>
+        /// row. A ship Parsek put back has its own pid and guid; a restored world is searched by
+        /// these and by <see cref="LostRecordingId"/>'s ship. Null on every other type.
+        /// </summary>
+        public string LostVesselGuid;
 
         // ---- Resource scan fields (ResourceScanUnlocked) ----
 
@@ -1471,7 +1547,8 @@ namespace Parsek
         /// Count it once (owner ruling 2026-12-11): the part of a mission or mod income row's
         /// captured amount (its own units: funds, science, NOMINAL reputation) the walk does not
         /// credit because another timeline already earned that much under the same reason and
-        /// currency (<see cref="LiveOnlyIncome.DecideAbsorb"/>). Set before the module walk, reset with
+        /// currency, or of a mod's cost it does not charge because another timeline already paid
+        /// that much (<see cref="LiveOnlyIncome.DecideAbsorb"/>). Set before the module walk, reset with
         /// <see cref="Effective"/>, NOT serialized: the ledger rows, their capture order and the
         /// saved timeline breaks decide it again on every walk. Declared last: the codec golden
         /// fills fields in declaration order.
@@ -1484,6 +1561,18 @@ namespace Parsek
 
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private static readonly NumberStyles NS = NumberStyles.Float;
+
+        /// <summary>
+        /// A copy of this row under another kerbal's name, same <see cref="ActionId"/>: how a crew
+        /// row filed under the owner of a seat is read (<c>KerbalsModule.RowsByWhoFlew</c>). Never
+        /// filed.
+        /// </summary>
+        internal GameAction CopyForKerbal(string kerbalName)
+        {
+            var copy = (GameAction)MemberwiseClone();
+            copy.KerbalName = kerbalName;
+            return copy;
+        }
 
         /// <summary>
         /// Serializes this action into a GAME_ACTION ConfigNode under the given parent.
@@ -1599,6 +1688,11 @@ namespace Parsek
                 case GameActionType.VesselTerminated:
                     SerializeVesselRecovered(node);
                     break;
+                case GameActionType.VesselDestroyed:
+                    SerializeVesselRecovered(node);
+                    if (LostRecordingId != null) node.AddValue(LostRecordingIdKey, LostRecordingId);
+                    if (LostVesselGuid != null) node.AddValue(LostVesselGuidKey, LostVesselGuid);
+                    break;
                 case GameActionType.ResourceScanUnlocked:
                     SerializeResourceScanUnlocked(node);
                     break;
@@ -1610,6 +1704,9 @@ namespace Parsek
                     if (MilestoneId != null) node.AddValue("milestoneId", MilestoneId);
                     if (!double.IsNaN(MilestoneRecordReach) && !double.IsInfinity(MilestoneRecordReach))
                         node.AddValue(MilestoneRecordReachKey, MilestoneRecordReach.ToString("R", IC));
+                    break;
+                case GameActionType.ModProgress:
+                    SerializeModProgress(node);
                     break;
                 case GameActionType.ScienceLabEarning:
                     SerializeScienceLabEarning(node);
@@ -1795,6 +1892,11 @@ namespace Parsek
                 case GameActionType.VesselTerminated:
                     DeserializeVesselRecovered(node, a);
                     break;
+                case GameActionType.VesselDestroyed:
+                    DeserializeVesselRecovered(node, a);
+                    a.LostRecordingId = node.GetValue(LostRecordingIdKey);
+                    a.LostVesselGuid = node.GetValue(LostVesselGuidKey);
+                    break;
                 case GameActionType.ResourceScanUnlocked:
                     DeserializeResourceScanUnlocked(node, a);
                     break;
@@ -1805,6 +1907,9 @@ namespace Parsek
                 case GameActionType.MilestoneRecordReached:
                     a.MilestoneId = node.GetValue("milestoneId");
                     a.MilestoneRecordReach = ParseOptionalUT(node, MilestoneRecordReachKey);
+                    break;
+                case GameActionType.ModProgress:
+                    DeserializeModProgress(node, a);
                     break;
                 case GameActionType.ScienceLabEarning:
                     DeserializeScienceLabEarning(node, a);
@@ -2381,6 +2486,29 @@ namespace Parsek
             a.ScanBodyName = n.GetValue("scanBody");
             string biome = n.GetValue("scanBiome");
             a.ScanBiomeName = string.IsNullOrEmpty(biome) ? null : biome;
+        }
+
+        private void SerializeModProgress(ConfigNode n)
+        {
+            if (ModId != null) n.AddValue("modId", ModId);
+            if (ModSubject != null) n.AddValue("modSubject", ModSubject);
+            if (ModPayload != null) n.AddValue("modPayload", ModPayload);
+            if (ModProgressClear) n.AddValue("modClear", "True");
+            if (!string.IsNullOrEmpty(ModLabel)) n.AddValue("modLabel", ModLabel);
+            if (!string.IsNullOrEmpty(ModReFlySessionId)) n.AddValue("modReFlySession", ModReFlySessionId);
+        }
+
+        private static void DeserializeModProgress(ConfigNode n, GameAction a)
+        {
+            a.ModId = n.GetValue("modId");
+            a.ModSubject = n.GetValue("modSubject");
+            a.ModPayload = n.GetValue("modPayload");
+            bool clear;
+            a.ModProgressClear = bool.TryParse(n.GetValue("modClear"), out clear) && clear;
+            string label = n.GetValue("modLabel");
+            a.ModLabel = string.IsNullOrEmpty(label) ? null : label;
+            string session = n.GetValue("modReFlySession");
+            a.ModReFlySessionId = string.IsNullOrEmpty(session) ? null : session;
         }
 
         // ScienceLabEarning: the pool credit and how the lab paid it out; no subject. An

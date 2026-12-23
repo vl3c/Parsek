@@ -318,7 +318,8 @@ namespace Parsek
                     // Without this the create writes shift=0 bounds and the next lifecycle pass
                     // (up to LifecycleCheckIntervalSec later) refreshes them, producing an
                     // orbit-line blackout at TS entry for any loop-shifted member.
-                    double tsLoopEpochShift = currentUT - effUT;
+                    double tsLoopEpochShift = ResolveMapLoopEpochShift(
+                        i, rec, source, currentUT, effUT, loopUnits);
                     ChainRepointDecision chainDecision = TryRepointTrackingStationChainGhost(
                         i, rec, source, segment, stateVectorPoint, effUT, currentUT, loopUnits,
                         deferredChainRemovals);
@@ -340,6 +341,9 @@ namespace Parsek
 
                     if (v != null)
                     {
+                        if (IsLoopSampleSegmentSource(source)
+                            && WidenCoastHoldBounds(i, segment, currentUT, effUT, loopUnits))
+                            ForceImmediateIconDrive(v, "create-in-coast-hold");
                         lifecycleCreated++;
                         if (IsStateVectorGhostSource(source))
                             trackingStationStateVectorOrbitTrajectories[i] = rec;
@@ -604,7 +608,7 @@ namespace Parsek
 
             return RefreshTrackingStationSegmentGhost(
                 idx, rec, effUT, coveringSegment, hasOrbitBounds, bounds, tsLoopEpochShift,
-                effectiveSegments, acceptTerminalOrbitForLoopSynthesis);
+                effectiveSegments, acceptTerminalOrbitForLoopSynthesis, loopUnits);
         }
 
         /// <summary>
@@ -1030,7 +1034,8 @@ namespace Parsek
             (double startUT, double endUT) bounds,
             double tsLoopEpochShift,
             List<OrbitSegment> effectiveSegments,
-            bool acceptTerminalOrbitForLoopSynthesis)
+            bool acceptTerminalOrbitForLoopSynthesis,
+            GhostPlaybackLogic.LoopUnitSet loopUnits = null)
         {
             // A ghost with no stored orbit bounds is normally skipped (it is not a live
             // segment ghost). EXCEPTION: when a covering OrbitSegment exists at effUT we must
@@ -1058,10 +1063,15 @@ namespace Parsek
             // seg.Value carries the raw recorded UTs, so this comparison stays true and the
             // orbit re-applies each tick (re-snapping the per-cycle shift); for non-loop members
             // (shift 0) it skips an unchanged orbit exactly as before.
-            if (bounds.startUT != seg.Value.startUT + tsLoopEpochShift
-                || bounds.endUT != seg.Value.endUT + tsLoopEpochShift)
-                UpdateGhostOrbitForRecording(idx, seg.Value, orbitUpdateSource,
-                    loopEpochShiftSeconds: tsLoopEpochShift,
+            // A coast a direct hop holds in is stored with the whole hold in its bounds, so it
+            // re-applies each tick too.
+            double currentUT = effUT + tsLoopEpochShift;
+            double segmentShift = ResolveMapLoopEpochShift(
+                idx, rec, orbitUpdateSource, currentUT, effUT, loopUnits);
+            if (bounds.startUT != seg.Value.startUT + segmentShift
+                || bounds.endUT != seg.Value.endUT + segmentShift)
+                DriveGhostOrbitForLoopSample(
+                    idx, rec, seg.Value, orbitUpdateSource, currentUT, effUT, loopUnits,
                     effectiveOrbitSegments: effectiveSegments);
             return null;
         }
@@ -1333,6 +1343,10 @@ namespace Parsek
             bool reselectSpawnedVessel = false)
         {
             Recording rec = committed[index];
+            // Before the adoption and the stale-vessel replacement below: a chain tip this
+            // install cannot build must not settle on, or remove, its pre-claim vessel.
+            if (VesselSpawner.TryHoldEndSpawnForMissingParts(rec, index, "TRACKSTATION"))
+                return;
             TrackingStationSpawnHandoffState handoffState =
                 CaptureTrackingStationSpawnHandoffState(index);
             bool realVesselExists = rec.VesselPersistentId != 0
@@ -1877,7 +1891,8 @@ namespace Parsek
                     // so the orbit-line and arc-clip patches see correctly-shifted bounds on the very first
                     // frame, matching the lifecycle create pass. Zero shift for non-loop members (effUT ==
                     // currentUT), so their seed is byte-identical to before.
-                    double tsLoopEpochShift = currentUT - effUT;
+                    double tsLoopEpochShift = ResolveMapLoopEpochShift(
+                        i, rec, source, currentUT, effUT, loopUnits);
                     Vessel v = CreateGhostVesselFromSource(
                         i,
                         rec,
@@ -1889,6 +1904,9 @@ namespace Parsek
 
                     if (v != null)
                     {
+                        if (IsLoopSampleSegmentSource(source)
+                            && WidenCoastHoldBounds(i, segment, currentUT, effUT, loopUnits))
+                            ForceImmediateIconDrive(v, "create-in-coast-hold");
                         created++;
                         if (IsStateVectorGhostSource(source))
                         {

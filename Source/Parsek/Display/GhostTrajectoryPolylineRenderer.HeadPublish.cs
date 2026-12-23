@@ -71,7 +71,7 @@ namespace Parsek.Display
         internal static PolylineHeadPoint ComputeLegHead(
             Recording rec, LegPolyline leg, int legIndex, CelestialBody body, double headUT,
             double drawFromUT, double drawToUT, int frame, ref Orbit conicBefore, ref Orbit conicAfter,
-            double turnBackSeconds = 0.0, LoopTurnBack turnBack = default(LoopTurnBack),
+            BodyFixedTurn turnBackSeconds = default(BodyFixedTurn), LoopTurnBack turnBack = default(LoopTurnBack),
             List<OrbitSegment> anchorSegments = null, double inSpaceHeadUT = double.NaN)
         {
             var head = new PolylineHeadPoint
@@ -143,18 +143,20 @@ namespace Parsek.Display
 
             double liveUT = Planetarium.GetUniversalTime();
             double rotationPeriod = body.rotationPeriod;
-            Vector3d first = InertialBodyRelative(body, bodyPos, leg, 0, liveUT, rotationPeriod);
-            Vector3d last = InertialBodyRelative(body, bodyPos, leg, m - 1, liveUT, rotationPeriod);
+            double poleTurn = anchorSegments != null
+                ? AnchorPoleTurnDegrees(rec, segs[beforeIdx]) : 0.0;
+            Vector3d first = InertialBodyRelative(body, bodyPos, leg, 0, liveUT, rotationPeriod, turnBack, poleTurn);
+            Vector3d last = InertialBodyRelative(body, bodyPos, leg, m - 1, liveUT, rotationPeriod, turnBack, poleTurn);
             if (!PolylineHeadMath.AnchorAcceptsRadii(first.magnitude, last.magnitude,
                     seamStart.magnitude, seamEnd.magnitude, ScaledSpace.InverseScaleFactor))
                 return false;
 
             HeadRotation rotStart = PolylineHeadMath.FromToRotation(first, seamStart);
             HeadRotation rotEnd = PolylineHeadMath.FromToRotation(last, seamEnd);
-            Vector3d a = idx == 0 ? first : InertialBodyRelative(body, bodyPos, leg, idx, liveUT, rotationPeriod);
+            Vector3d a = idx == 0 ? first : InertialBodyRelative(body, bodyPos, leg, idx, liveUT, rotationPeriod, turnBack, poleTurn);
             Vector3d b = idx + 1 == m - 1
                 ? last
-                : InertialBodyRelative(body, bodyPos, leg, idx + 1, liveUT, rotationPeriod);
+                : InertialBodyRelative(body, bodyPos, leg, idx + 1, liveUT, rotationPeriod, turnBack, poleTurn);
             double fa = PolylineHeadMath.AnchorSlerpFraction(leg.recordedUTs, m, idx, leg.startUT, leg.endUT);
             double fb = PolylineHeadMath.AnchorSlerpFraction(leg.recordedUTs, m, idx + 1, leg.startUT, leg.endUT);
             head = PolylineHeadMath.AnchoredHead(a, fa, b, fb, rotStart, rotEnd, frac);
@@ -165,23 +167,22 @@ namespace Parsek.Display
         /// body centre (the live spin, or the sample's own for a leg drawn in space, as
         /// <see cref="TryDrawLeg"/>).</summary>
         private static Vector3d LiveBodyRelative(
-            CelestialBody body, Vector3d bodyPos, LegPolyline leg, int i, double turnBackSeconds,
+            CelestialBody body, Vector3d bodyPos, LegPolyline leg, int i, BodyFixedTurn turnBackSeconds,
             LoopTurnBack turnBack, double inSpaceHeadUT)
-            => body.GetWorldSurfacePosition(
-                leg.lats[i],
-                SeamTurnedLongitude(LegDrawLongitude(leg, i, turnBackSeconds, turnBack, body),
-                    LegPointSpinSeconds(leg, i, 0.0, inSpaceHeadUT), body.rotationPeriod),
-                leg.alts[i]) - bodyPos;
+            => LegDrawPosition(leg, i, turnBackSeconds, turnBack,
+                LegPointSpinSeconds(leg, i, 0.0, inSpaceHeadUT), body) - bodyPos;
 
         /// <summary>Sample <paramref name="i"/> on its own recorded rotation basis, minus the body
         /// centre: the conic anchor's inertial re-capture (<see cref="TryAnchorLegToConicSeam"/>).</summary>
         private static Vector3d InertialBodyRelative(
-            CelestialBody body, Vector3d bodyPos, LegPolyline leg, int i, double liveUT, double rotationPeriod)
+            CelestialBody body, Vector3d bodyPos, LegPolyline leg, int i, double liveUT, double rotationPeriod,
+            LoopTurnBack turnBack, double poleTurnDegrees)
         {
             int m = leg.PointCount;
             double basisUT = ResolveAnchoredPointBasisUT(leg.recordedUTs, i, m, leg.startUT);
-            double lonAtBasis = BodyFixedLongitudeAtUT(leg.lons[i], basisUT, liveUT, rotationPeriod);
-            return body.GetWorldSurfacePosition(leg.lats[i], lonAtBasis, leg.alts[i]) - bodyPos;
+            LegAnchorPlace(leg, i, basisUT, turnBack, poleTurnDegrees, out double lat, out double lon);
+            double lonAtBasis = BodyFixedLongitudeAtUT(lon, basisUT, liveUT, rotationPeriod);
+            return body.GetWorldSurfacePosition(lat, lonAtBasis, leg.alts[i]) - bodyPos;
         }
 
         /// <summary>

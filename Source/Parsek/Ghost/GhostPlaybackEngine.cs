@@ -496,6 +496,7 @@ namespace Parsek
 
             frameFlags = flags;
             loopTurnBackCache.BeginFrame();
+            BeginGhostCensusFrame(trajectories.Count);
             frameEntriesFailed = 0;
             frameEntriesFailurePaused = 0;
             try
@@ -503,11 +504,15 @@ namespace Parsek
                 for (int i = 0; i < trajectories.Count; i++)
                 {
                     trajectoriesIterated++;
+                    censusEntryIndex = i;
                     // One recording that throws stays alone (todo GPE2-5): it is paused, and
                     // the later ones still get their frame.
                     if (entryFailurePause.Count > 0
                         && IsPlaybackEntryPausedAfterFailure(trajectories[i], flags[i], ctx))
+                    {
+                        NoteCensusReason(FlightGhostCensusState.Missing, FlightGhostCensus.ReasonPlaybackFailed);
                         continue;
+                    }
                     try
                     {
                         UpdatePlaybackEntry(
@@ -517,6 +522,7 @@ namespace Parsek
                     catch (Exception ex)
                     {
                         ContainFailedPlaybackEntry(i, trajectories[i], flags[i], ctx, ex);
+                        NoteCensusReason(FlightGhostCensusState.Missing, FlightGhostCensus.ReasonPlaybackFailed);
                         continue;
                     }
                     if (entryFailurePause.Count > 0)
@@ -529,6 +535,7 @@ namespace Parsek
                 frameFlags = null;
             }
             LogContainedPlaybackEntries(ctx);
+            EmitGhostCensusForFrame(trajectories, ctx);
 
             CompletePlaybackFrame(
                 trajectories, flags, ctx, engineIterTraceEnabled, ghostsProcessed, trajectoriesIterated);

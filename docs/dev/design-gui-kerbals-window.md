@@ -64,6 +64,10 @@ window, both tabs, no Basic-specific variant.
     `Available` kerbal the player cannot find anywhere. Omitted rather than shown as retired: "retired" has a
     meaning (flew a committed flight, then displaced) that this kerbal does not have, and
     he is in no stock list the player can open. `KerbalsPresentation.IsDeletedStandIn`.
+    Since the owner ruling of 2026-12-22 (game-actions design 9.4) a RETIRED stand-in the stock
+    roster no longer carries is omitted the same way (an older build deleted him, and already
+    gone stays gone), and a stand-in who was dismissed is not listed under the owner
+    (`KerbalsModule.SlotsWithoutLeavers`).
 12. **There is no Since column** (rec 3). It would be `-` for most statuses, a reservation's
     date can read in the future after a rewind, and it would date a mission by its END while
     the Flights tab dates it by its START. When a kerbal died is in the Lost hover text.
@@ -128,8 +132,8 @@ list no longer carries.
 |---|---|
 | `HighLogic.CurrentGame.CrewRoster.Crew` | every one, always |
 | `.Applicants`, `.Tourist` | only when `KerbalsModule.IsManaged(name)` - a hiring pool of forty applicants is not what this window is for |
-| `KerbalsModule.Slots` (owners AND chain members) | added when the stock list does not carry the name - EXCEPT a deleted stand-in (ruling 11: displaced, not in the stock roster, not retired, not reserved), which is omitted and counted in the VM summary's `omittedStandIns=` |
-| `KerbalsModule.GetRetiredKerbals()` | added when the stock list does not carry the name |
+| `KerbalsModule.Slots` (owners AND chain members) | added when the stock list does not carry the name - EXCEPT a deleted stand-in (ruling 11: displaced or retired, not in the stock roster, not reserved), which is omitted and counted in the VM summary's `omittedStandIns=` |
+| `KerbalsModule.GetRetiredKerbals()` | adds no row: it only gives the `Retired` status |
 
 Sort: GROUPED BY SLOT (ruling 14). Top-level rows by kerbal name, `StringComparer.Ordinal`
 ascending, within each partition; each slot owner's row is followed directly by his chain
@@ -263,11 +267,20 @@ Empty state: `No recorded flights with crew yet.`
 
 `KerbalsModule.PopulateCrewEndStates` reverse-maps a stand-in's name back to the OWNER before
 writing `Recording.CrewEndStates`, so the owner-keyed end states alone cannot say who flew a
-given flight. Two sources can:
+given flight. The recording can:
+
+0. **The flight's seat record** (`PARSEK_SEATED_STANDINS`, since 2026-11-03; read here since
+   2026-12-23). The recorder writes the owner's name in a stand-in's seat, so the crew names of
+   a flight recorded today never name him; the record beside them does. `BuildEndStates` asks
+   `KerbalsModule.WhoSatInSeatOf(recording, owner)`, the one helper this window, the Timeline's
+   `Lost:` row and the respawn read at a death share, and carries the answer on the entry
+   (`CrewEndStateEntry.WhoSatThere`).
+
+For a flight that has no seat record, two more sources:
 
 1. **PRIMARY - the recording's own raw crew**, `KerbalsModule.RawRecordingCrewByRecordingId`
-   (a read-only view of the walk's `rawRecordingCrew`, added for this window). That is
-   per-flight truth: the names the recorder wrote into that flight's snapshot. A raw name
+   (a read-only view of the walk's `rawRecordingCrew`, added for this window): the names in that
+   flight's snapshot, where a flight from before the record kept the stand-in's own. A raw name
    counts as a stand-in only when it is a chain member of that owner's slot, and the owner
    being aboard means no stand-in whatever else flew along - so an unrelated crewmate on a
    multi-seat flight is never read as one.
@@ -279,6 +292,13 @@ given flight. Two sources can:
    recording that lost both sidecars and already plays no ghost. This map answers the
    CURRENT stand-in, so on such a flight it can name the wrong one; that is a strictly better
    answer than silence, and the Mission cell reads "(flown by &lt;name&gt;)" either way.
+
+**What holds or killed a kerbal is a flight he sat in himself** (2026-12-23). The Roster tab's
+Lost and Reserved hovers, and a `Reserved: aboard <vessel>` cell, read the same flights filed
+under who flew them (`KerbalsPresentation.SegmentsByWhoFlew`), not under the owner: a stand-in
+who died reads `Lost on <mission> (launched <date>).` with the Re-Fly remedy when it reaches his
+death, and an owner is never told that his stand-in's ship holds him. The Flights tab and the
+Last flight cell stay with the owner of the seat, with the note.
 
 The choice is the primary one BECAUSE the fallback is time-blind: the reverse-map's own order
 (`ReverseMapCrewNames` first, slot chains second) is about names, not about which flight.
@@ -384,10 +404,10 @@ Census captures of the window (PNG plus `.gui.json`), all read against the rulin
 | `fs-kerbals-roster-fresh-advanced` / `fs-kerbals-outcomes-empty-advanced` | GUI-8 (fresh science save) | the header plus one fold row `Available, no recorded flights (4)`; `No recorded flights with crew yet.` |
 | `play-kerbals-roster-precrew-advanced` / `-postcrew-advanced` / `play-kerbals-flights-postcrew-advanced` | GUI-6 (FLIGHT) | the live-crew column before and after one real `EvaExit` with no ledger write between, i.e. the live-crew refresh; the EVA kerbal reads as his own vessel |
 
-No picture: the `(flown by <stand-in>)` note (no committed fixture has a flight flown BY a
-stand-in; the logic is covered by unit cells), `Retired`, `Lost until <date>`, `Reserved for
-<owner> until <date>`, and `Assigned` beside a reservation on one host. The crew-swap screen
-message, the dismissal dialog and the Astronaut Complex labels (rulings 18, 19) are drawn by no
+No picture: the `(flown by <stand-in>)` note (`bdock-relative-recorded` holds three such flights,
+read by `NamesWhoReallyFlewTests`; no census lane opens the window on it), `Retired`,
+`Lost until <date>`, `Reserved for <owner> until <date>`, and `Assigned` beside a reservation
+on one host. The crew-swap screen message, the dismissal dialog and the Astronaut Complex labels (rulings 18, 19) are drawn by no
 census lane; their wording is pinned by `KerbalCrewNoticeTests`,
 `ReservationExplanationTests` and `StockUiDecorationQueryTests`. The Astronaut Complex labels
 read the shared reservation explanation (`ReservationExplanation.KerbalOnFlight` /
@@ -403,15 +423,19 @@ read the shared reservation explanation (`ReservationExplanation.KerbalOnFlight`
 - **No Tracking Station host.** The window draws in FLIGHT and SPACECENTER only.
 - The `Assigned (<vessel>)` cell names the vessel but does not link to it; the window has no
   navigation affordance and gaining one would be a new control.
-- **A stand-in's own flight is filed under the OWNER, always.** The producer is
-  `KerbalsModule.ReverseMapCrewNames` (`KerbalsModule.cs:479-507`): before
+- **A stand-in's own flight is filed under the OWNER in this window.** The ledger files a
+  death under the stand-in (owner ruling 2026-11-04); the end states this window reads do not.
+  The producer is `KerbalsModule.ReverseMapCrewNames` (`KerbalsModule.CrewEndStates.cs`): before
   `PopulateCrewEndStates` writes `Recording.CrewEndStates` it maps EVERY chain member's name
   back to the slot owner, with no per-flight test at all - the reverse map and then
   `TryReverseMapCrewNameFromSlots` answer purely off names. So a stand-in who flew a whole
-  mission of his own gets it filed under the kerbal he covers, contributes to that kerbal's
+  mission of his own gets it listed under the kerbal he covers, contributes to that kerbal's
   bucket summary, and can FILL the owner's `Last flight` cell with a flight the owner never
-  took; the stand-in's own group does not carry it at all. That filing is the reservation
-  model (#254: the owner's slot is what a stand-in's flight holds) and the per-owner grouping
-  is the operator ruling of 2026-09-15, so it stays. What the player reads is labelled: the
-  `(flown by <stand-in>)` note rides the Mission cell and, since 2026-11-07, the owner's Last
-  flight cell too (KERBALS-WINDOW-RESIDUE-2026-09-15 item 5, closed).
+  took; the stand-in's own group does not carry it at all. The per-owner grouping is the
+  operator ruling of 2026-09-15, so it stays. It is a listing only: the flight HOLDS the
+  stand-in who flew it and not the owner (2026-12-23, game actions design 9.2 and 9.5; that
+  supersedes the reservation half of this note, #254, which held the owner alone), and he reads
+  `Reserved for <owner>`. What the player reads is labelled: the `(flown by <stand-in>)` note
+  rides the Mission cell and, since 2026-11-07, the owner's Last flight cell too
+  (KERBALS-WINDOW-RESIDUE-2026-09-15 item 5, closed). Until 2026-12-23 the note could not
+  appear for a flight with a seat record, that is every flight recorded since 2026-11-03.

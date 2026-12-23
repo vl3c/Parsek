@@ -94,24 +94,7 @@ namespace Parsek
         /// </summary>
         internal static string ReadSeatedStandIn(ConfigNode snapshot, string ownerName)
         {
-            if (snapshot == null || string.IsNullOrEmpty(ownerName))
-                return null;
-            ConfigNode seats = snapshot.GetNode(SeatedStandInNodeName);
-            if (seats == null)
-                return null;
-            string[] values = seats.GetValues(SeatedStandInValueName);
-            if (values == null)
-                return null;
-            for (int i = 0; i < values.Length; i++)
-            {
-                string v = values[i];
-                if (string.IsNullOrEmpty(v)) continue;
-                int bar = v.IndexOf('|');
-                if (bar <= 0 || bar >= v.Length - 1) continue;
-                if (string.Equals(v.Substring(0, bar), ownerName, System.StringComparison.Ordinal))
-                    return v.Substring(bar + 1);
-            }
-            return null;
+            return TakeStandInOf(ReadSeatRecord(snapshot), ownerName);
         }
 
         private static void RecordSeatedStandIn(ConfigNode snapshot, string ownerName, string standInName)
@@ -140,18 +123,9 @@ namespace Parsek
         /// </summary>
         internal static int SeatStandInsWhoFlew(ConfigNode snapshot, string contextForLog)
         {
-            string[] record = snapshot?.GetNode(SeatedStandInNodeName)?.GetValues(SeatedStandInValueName);
-            if (record == null || record.Length == 0)
+            List<KeyValuePair<string, string>> seatsToGive = ReadSeatRecord(snapshot);
+            if (seatsToGive.Count == 0)
                 return 0;
-
-            var seatsToGive = new List<KeyValuePair<string, string>>(record.Length);
-            for (int i = 0; i < record.Length; i++)
-            {
-                int bar = record[i] == null ? -1 : record[i].IndexOf('|');
-                if (bar > 0 && bar < record[i].Length - 1)
-                    seatsToGive.Add(new KeyValuePair<string, string>(
-                        record[i].Substring(0, bar), record[i].Substring(bar + 1)));
-            }
             var inventoriesToGive = new List<KeyValuePair<string, string>>(seatsToGive);
 
             // One pass over the names as recorded: a stand-in who owns a slot of his own is
@@ -175,6 +149,208 @@ namespace Parsek
             CrewInventorySnapshot.RenameKerbals(snapshot, name => TakeStandInOf(inventoriesToGive, name));
             snapshot.RemoveNodes(SeatedStandInNodeName);
             return seated;
+        }
+
+        /// <summary>One crew seat of a recorded flight: whose seat it is and who sat in it.</summary>
+        internal struct CrewSeat
+        {
+            /// <summary>The kerbal the seat belongs to: himself, or the slot owner he stood in
+            /// for. The name crew end states are keyed by.</summary>
+            public string Owner;
+
+            /// <summary>The kerbal who sat there.</summary>
+            public string Flier;
+
+            /// <summary>The recording itself says who sat there: a seat record, or an EVA, which
+            /// names its kerbal. False for a flight an older build recorded without one; its crew
+            /// rows stay as they are.</summary>
+            public bool Recorded;
+        }
+
+        /// <summary>
+        /// The seats of a recorded flight, in the order of its crew
+        /// (<see cref="ExtractRawCrewFromRecording"/>). The recorder writes the slot owner's name in
+        /// a stand-in's seat and keeps the seat record beside it (2026-11-03). The record names no
+        /// seat: when the owner was aboard as well, his name is there once more than he has
+        /// stand-ins recorded, each stand-in takes one seat, in order, and the owner keeps the last
+        /// (as <see cref="SeatStandInsWhoFlew"/> gives them back). The start snapshot's record wins,
+        /// as its crew does; a stand-in seated after it is only in the end snapshot's.
+        /// <para>Pass <paramref name="rawCrew"/> when it is already read.</para>
+        /// </summary>
+        internal static List<CrewSeat> ReadCrewSeats(Recording rec, List<string> rawCrew = null)
+        {
+            var seats = new List<CrewSeat>();
+            if (rec == null) return seats;
+            rawCrew = rawCrew ?? ExtractRawCrewFromRecording(rec);
+            if (rawCrew.Count == 0) return seats;
+
+            var owners = new List<string>(rawCrew);
+            ReverseMapCrewNames(owners, CrewReservationManager.CrewReplacements, null);
+
+            List<KeyValuePair<string, string>> record = ReadSeatRecord(rec.GhostVisualSnapshot);
+            int atStart = record.Count;
+            foreach (KeyValuePair<string, string> atEnd in ReadSeatRecord(rec.VesselSnapshot))
+                if (record.FindIndex(0, atStart, s => s.Key == atEnd.Key) < 0) record.Add(atEnd);
+            var recordedOwners = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < record.Count; i++) recordedOwners.Add(record[i].Key);
+
+            bool eva = rawCrew.Count == 1 && !string.IsNullOrEmpty(rec.EvaCrewName)
+                && string.Equals(LedgerOrchestrator.CrewSlotOwnerName(rec.EvaCrewName), owners[0], StringComparison.Ordinal);
+            for (int i = 0; i < rawCrew.Count; i++)
+                seats.Add(new CrewSeat
+                {
+                    Owner = owners[i],
+                    Flier = eva ? rec.EvaCrewName : TakeStandInOf(record, rawCrew[i]) ?? rawCrew[i],
+                    Recorded = eva || recordedOwners.Contains(rawCrew[i])
+                });
+            return seats;
+        }
+
+        /// <summary>
+        /// Who sat in the seat of <paramref name="owner"/> on this flight, for a reader of the crew
+        /// end states, which are keyed by the owner, that says who flew or who died.
+        /// Both of them when the owner and his stand-in were aboard; the owner himself when the
+        /// recording does not say. Never empty.
+        /// </summary>
+        internal static List<string> WhoSatInSeatOf(Recording rec, string owner)
+        {
+            var fliers = new List<string>();
+            foreach (CrewSeat seat in ReadCrewSeats(rec))
+                if (string.Equals(seat.Owner, owner, StringComparison.Ordinal) && !fliers.Contains(seat.Flier))
+                    fliers.Add(seat.Flier);
+            if (fliers.Count == 0) fliers.Add(owner);
+            return fliers;
+        }
+
+        /// <summary>The seat record of one snapshot, as owner and stand-in pairs in recorded
+        /// order. Empty when there is none.</summary>
+        private static List<KeyValuePair<string, string>> ReadSeatRecord(ConfigNode snapshot)
+        {
+            var seats = new List<KeyValuePair<string, string>>();
+            string[] values = snapshot?.GetNode(SeatedStandInNodeName)?.GetValues(SeatedStandInValueName);
+            for (int i = 0; values != null && i < values.Length; i++)
+            {
+                int bar = values[i] == null ? -1 : values[i].IndexOf('|');
+                if (bar > 0 && bar < values[i].Length - 1)
+                    seats.Add(new KeyValuePair<string, string>(
+                        values[i].Substring(0, bar), values[i].Substring(bar + 1)));
+            }
+            return seats;
+        }
+
+        /// <summary>
+        /// The kerbals a crew row filed under <paramref name="rowName"/> is about, read from the
+        /// flight's recorded <paramref name="seats"/>, or null when the name stands. A row filed
+        /// before the crew rows named who flew carries the owner of the seat and is never
+        /// rewritten; it is read as the kerbal who sat there. When the owner was aboard too, a row
+        /// of his own is his: a kerbal another row of the flight names
+        /// (<paramref name="namedByRows"/>) is left to that row. Pure.
+        /// </summary>
+        internal static List<string> FliersOfRow(
+            string rowName, List<CrewSeat> seats, ICollection<string> namedByRows)
+        {
+            List<string> fliers = null;
+            bool satThereToo = seats != null && seats.Exists(s => s.Recorded && s.Owner == rowName && s.Flier == rowName);
+            for (int i = 0; seats != null && i < seats.Count; i++)
+            {
+                CrewSeat seat = seats[i];
+                if (!seat.Recorded || !string.Equals(seat.Owner, rowName, StringComparison.Ordinal)) continue;
+                if (satThereToo && !string.Equals(seat.Flier, rowName, StringComparison.Ordinal)
+                    && namedByRows != null && namedByRows.Contains(seat.Flier)) continue;
+                if (fliers == null) fliers = new List<string>();
+                if (!fliers.Contains(seat.Flier)) fliers.Add(seat.Flier);
+            }
+            return fliers == null || (fliers.Count == 1 && fliers[0] == rowName) ? null : fliers;
+        }
+
+        /// <summary>
+        /// <paramref name="rows"/> with every crew row (a flight's crew, a recovery that ends a
+        /// hold) read as the kerbals it is about (<see cref="FliersOfRow"/>): the list itself when
+        /// nothing changes, else a new list with a copy per kerbal in place of such a row. The
+        /// stored rows are never touched.
+        /// </summary>
+        internal static IReadOnlyList<GameAction> RowsByWhoFlew(
+            IReadOnlyList<GameAction> rows, Func<string, List<CrewSeat>> seatsOf)
+        {
+            if (rows == null || seatsOf == null) return rows;
+            Dictionary<string, HashSet<string>> named = null;
+            List<GameAction> read = null;
+            HashSet<string> filed = null;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                GameAction row = rows[i];
+                List<string> fliers = null;
+                if (row != null && !string.IsNullOrEmpty(row.RecordingId) && !string.IsNullOrEmpty(row.KerbalName)
+                    && (row.Type == GameActionType.KerbalAssignment || row.Type == GameActionType.KerbalRecovered))
+                {
+                    List<CrewSeat> seats = seatsOf(row.RecordingId);
+                    if (seats != null)
+                    {
+                        named = named ?? KerbalsNamedByCrewRows(rows);
+                        HashSet<string> namedHere;
+                        named.TryGetValue(row.RecordingId, out namedHere);
+                        fliers = FliersOfRow(row.KerbalName, seats, namedHere);
+                    }
+                }
+                if (fliers == null)
+                {
+                    if (read != null) read.Add(row);
+                    continue;
+                }
+                if (read == null)
+                {
+                    read = new List<GameAction>(rows.Count + 1);
+                    for (int k = 0; k < i; k++) read.Add(rows[k]);
+                    filed = new HashSet<string>(StringComparer.Ordinal);
+                }
+                // Two rows of one owner (he and his stand-in were both aboard) are read as the two
+                // of them once, not twice.
+                for (int f = 0; f < fliers.Count; f++)
+                    if (filed.Add(row.Type + "|" + row.RecordingId + "|" + fliers[f] + "|" +
+                        row.UT.ToString("R", CultureInfo.InvariantCulture)))
+                        read.Add(row.CopyForKerbal(fliers[f]));
+            }
+            return read ?? rows;
+        }
+
+        /// <summary><see cref="RowsByWhoFlew(IReadOnlyList{GameAction}, Func{string, List{CrewSeat}})"/>
+        /// over the seats of <paramref name="recordings"/>.</summary>
+        internal static IReadOnlyList<GameAction> RowsByWhoFlew(
+            IReadOnlyList<GameAction> rows, IReadOnlyList<Recording> recordings)
+        {
+            if (recordings == null) return rows;
+            var seats = new Dictionary<string, List<CrewSeat>>(StringComparer.Ordinal);
+            for (int i = 0; i < recordings.Count; i++)
+                if (HasRecordedSeats(recordings[i]))
+                    seats[recordings[i].RecordingId] = ReadCrewSeats(recordings[i]);
+            List<CrewSeat> of;
+            return seats.Count == 0 ? rows : RowsByWhoFlew(rows, id => seats.TryGetValue(id, out of) ? of : null);
+        }
+
+        /// <summary>Whether any seat of the recording can differ from the name in it: it carries a
+        /// seat record or is an EVA.</summary>
+        internal static bool HasRecordedSeats(Recording rec)
+        {
+            return rec != null && !string.IsNullOrEmpty(rec.RecordingId)
+                && (!string.IsNullOrEmpty(rec.EvaCrewName)
+                    || rec.GhostVisualSnapshot?.GetNode(SeatedStandInNodeName) != null
+                    || rec.VesselSnapshot?.GetNode(SeatedStandInNodeName) != null);
+        }
+
+        private static Dictionary<string, HashSet<string>> KerbalsNamedByCrewRows(IReadOnlyList<GameAction> rows)
+        {
+            var named = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                GameAction row = rows[i];
+                if (row == null || row.Type != GameActionType.KerbalAssignment
+                    || string.IsNullOrEmpty(row.RecordingId) || string.IsNullOrEmpty(row.KerbalName)) continue;
+                HashSet<string> names;
+                if (!named.TryGetValue(row.RecordingId, out names))
+                    named[row.RecordingId] = names = new HashSet<string>(StringComparer.Ordinal);
+                names.Add(row.KerbalName);
+            }
+            return named;
         }
 
         /// <summary>Takes the first stand-in recorded for <paramref name="ownerName"/> off the
@@ -910,7 +1086,8 @@ namespace Parsek
                 yield break;
             foreach (KeyValuePair<string, KerbalEndState> kv in rec.CrewEndStates)
                 if (kv.Value == KerbalEndState.Dead)
-                    yield return kv.Key;
+                    foreach (string flier in WhoSatInSeatOf(rec, kv.Key))
+                        yield return flier;
         }
 
         /// <summary>
@@ -989,8 +1166,9 @@ namespace Parsek
 
             // Reverse-map stand-in names back to originals (#254). The recording snapshot
             // may contain stand-in kerbals (e.g., Leia instead of Jeb) if a prior recording
-            // committed and swapped crew on the live vessel. Without this reverse-map, the
-            // stand-in gets reserved too, triggering a cascading chain of replacements.
+            // committed and swapped crew on the live vessel. The end states, and the crew rows
+            // made from them, are keyed by the owner of the seat; who sat there comes from the
+            // seat record (ReadCrewSeats), and his crew row and his hold are his own.
             var replacements = CrewReservationManager.CrewReplacements;
             ReverseMapCrewNames(startingCrew, replacements, rec.VesselName);
 
@@ -1151,18 +1329,18 @@ namespace Parsek
         // ────────────────────────────────────────────────────────
 
         /// <summary>
-        /// Ensure the chain has a stand-in at every depth where the occupant is reserved.
+        /// Ensure the chain has a stand-in at every depth where the occupant is reserved or left.
         /// Stand-in names are reused from existing chain entries (deterministic).
         /// New names are generated only when a new depth is needed.
         /// </summary>
         private void EnsureChainDepth(KerbalSlot slot)
         {
             // Start with the owner. If reserved, need a stand-in at depth 0.
-            // If that stand-in is also reserved, need depth 1, etc.
+            // If that stand-in is also reserved, or left the chain, need depth 1, etc.
             string currentOccupant = slot.OwnerName;
             int depth = 0;
 
-            while (IsReservedNow(currentOccupant))
+            while (IsReservedNow(currentOccupant) || (depth > 0 && HasLeftChain(currentOccupant)))
             {
                 if (depth >= slot.Chain.Count)
                 {

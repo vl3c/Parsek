@@ -208,6 +208,31 @@ namespace Parsek.Tests
         }
 
         /// <summary>
+        /// WATCH-REFUSED-ON-STALE-BODY-50-120-KM, lane V17M's reading: a ghost arriving at Vall,
+        /// 110 km from the ship there, hidden by the distance LOD inside the Visual zone, still
+        /// held the Jool it was last positioned at and refused the watch. Its own path answers.
+        /// </summary>
+        [Theory]
+        [InlineData("Vall", true)]
+        [InlineData("Jool", false)]
+        public void GhostHiddenByDistanceInsideVisual_AnswersFromItsPathNotItsOldBody(
+            string trajectoryBody, bool expectedOnSameBody)
+        {
+            WatchModeController.WatchBodyDecision decision =
+                WatchModeController.ResolveWatchSameBodyDecision(
+                    hasState: true,
+                    cachedBodyName: "Jool",
+                    zone: RenderingZone.Visual,
+                    trajectoryResolved: true,
+                    trajectoryBodyName: trajectoryBody,
+                    activeBodyName: "Vall",
+                    hiddenByZone: true);
+            Assert.Equal(expectedOnSameBody, decision.OnSameBody);
+            Assert.Equal(WatchModeController.WatchBodyEvidence.TrajectoryResolved, decision.Evidence);
+            Assert.Equal(trajectoryBody, decision.GhostBodyName);
+        }
+
+        /// <summary>
         /// No ghost state is not a body answer, and a null active body cannot match anything -
         /// both were false before this change and stay false.
         /// </summary>

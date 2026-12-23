@@ -238,7 +238,7 @@ namespace Parsek
                 // point into the predicted tail. Both corrections
                 // are applied to transform.position, not to the
                 // orbital rotation inputs.
-                Vector3d rawOrbitPos = orbit.getPositionAtUT(e.orbitUT);
+                Vector3d rawOrbitPos = orbit.getPositionAtUT(e.OrbitDrawUT);
                 Vector3d orbitContinuityOffset = ParsekFlightGhostPositioner.ResolveOrbitContinuityOffset(e, e.orbitUT);
                 Vector3d targetPos = rawOrbitPos + orbitContinuityOffset;
                 Quaternion targetRot = e.ghost.transform.rotation;
@@ -250,7 +250,7 @@ namespace Parsek
                 // block is a hand-inlined copy of that decode (LateUpdate re-apply
                 // after FloatingOrigin shifts) and MUST move with it.
                 Vector3d vel = TrajectoryMath.SwizzleZupBodyRelativeToWorld(
-                    orbit.getOrbitalVelocityAtUT(e.orbitUT));
+                    orbit.getOrbitalVelocityAtUT(e.OrbitDrawUT));
 
                 if (e.isSpinning)
                 {
@@ -269,7 +269,7 @@ namespace Parsek
                             orbFrameAtStart = Quaternion.LookRotation(velAtStart, radialAtStart);
 
                         Quaternion bwRot = orbFrameAtStart * e.orbitFrameRot;
-                        double dt = e.orbitUT - e.orbitSegmentStartUT;
+                        double dt = e.OrbitDrawUT - e.orbitSegmentStartUT;
                         Vector3 worldAxis = bwRot * e.orbitAngularVelocity;
                         float angle = (float)((double)e.orbitAngularVelocity.magnitude * dt * Mathf.Rad2Deg);
                         targetRot = Quaternion.AngleAxis(angle, worldAxis) * bwRot;
@@ -349,7 +349,7 @@ namespace Parsek
                 // lifted at the read so nothing downstream can pair it with the
                 // world radial by accident.
                 Vector3d vel = TrajectoryMath.SwizzleZupBodyRelativeToWorld(
-                    orbit.getOrbitalVelocityAtUT(e.orbitUT));
+                    orbit.getOrbitalVelocityAtUT(e.OrbitDrawUT));
 
                 if (e.isSpinning)
                 {
@@ -367,7 +367,7 @@ namespace Parsek
                             orbFrameAtStart = Quaternion.LookRotation(velAtStart, radialAtStart);
 
                         Quaternion bwRot = orbFrameAtStart * e.orbitFrameRot;
-                        double dt = e.orbitUT - e.orbitSegmentStartUT;
+                        double dt = e.OrbitDrawUT - e.orbitSegmentStartUT;
                         Vector3 worldAxis = bwRot * e.orbitAngularVelocity;
                         float angle = (float)((double)e.orbitAngularVelocity.magnitude * dt * Mathf.Rad2Deg);
                         targetRot = Quaternion.AngleAxis(angle, worldAxis) * bwRot;
@@ -914,6 +914,7 @@ namespace Parsek
                 previewGhostState.SetInterpolated(interpResult);
                 GhostPlaybackLogic.ApplyPartEvents(-1, previewRecording, recordingTime, previewGhostState);
                 GhostPlaybackLogic.ApplyFlagEvents(previewGhostState, previewRecording, recordingTime);
+                GhostPlaybackLogic.UpdateWaterfallPlumes(previewGhostState);
                 host.engine.UpdateReentryFx(-1, previewGhostState, previewRecording.VesselName ?? "Preview", TimeWarp.CurrentRate);
             }
         }
@@ -2502,8 +2503,11 @@ namespace Parsek
 
         /// <summary>
         /// Mesh-independent world position of a committed recording at a UT, for its ghost
-        /// CommNet node. The index hint is verified against the recording id because the
-        /// committed list can shift between the host tick and the CommNet rebuild.
+        /// CommNet node. The node stands for the real flight on the live clock, never for a loop
+        /// copy (<see cref="GhostCommNetMath.EvaluateEligibility"/> opens only the recording's own
+        /// window), so no loop shift applies: the planet has really turned that far. The index hint is
+        /// verified against the recording id because the committed list can shift between the host
+        /// tick and the CommNet rebuild.
         /// </summary>
         internal bool TryResolveGhostCommNetRecordingPosition(
             string recordingId, int indexHint, double ut, out Vector3d worldPos)
@@ -2589,14 +2593,7 @@ namespace Parsek
                 GhostPlaybackLogic.LoopUnit unit = kv.Value;
                 if (!unit.IsReaim || unit.MemberIndices == null)
                     continue;
-                long window = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, currentUT);
-                if (window < 0 && GhostPlaybackLogic.DrawsRecordedLaunchBeforeAnchor(unit, currentUT)
-                    && GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT) >= 0)
-                    ParsekLog.VerboseRateLimited("Reaim",
-                        "first-copy-" + unit.OwnerIndex.ToString(CultureInfo.InvariantCulture),
-                        "re-aim unit owner=" + unit.OwnerIndex.ToString(CultureInfo.InvariantCulture)
-                            + " window=0 drawn from the recording: the first copy launched before the loop anchor, untilAnchor="
-                            + (unit.PhaseAnchorUT - currentUT).ToString("F0", CultureInfo.InvariantCulture) + "s", 5.0);
+                long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
 
                 for (int m = 0; m < unit.MemberIndices.Length; m++)
                 {
@@ -2646,7 +2643,7 @@ namespace Parsek
 
         /// <summary>
         /// Pick for <see cref="ResolveCopyTrajectory"/>. The copy's window comes from its own cycle
-        /// (<see cref="GhostPlaybackLogic.ResolveDrawnReaimWindow"/>); the same window as the slot's
+        /// (<see cref="GhostPlaybackLogic.ResolveReaimWindow"/>); the same window as the slot's
         /// hands the slot's object back, a copy of no window (the first run's kept fall) the recording.
         /// </summary>
         internal static IPlaybackTrajectory SelectReaimCopyTrajectory(
@@ -2654,8 +2651,8 @@ namespace Parsek
         {
             if (slotTraj == null || !unit.IsReaim)
                 return slotTraj;
-            long slotWindow = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, currentUT);
-            long window = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, currentUT, copyCycle);
+            long slotWindow = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
+            long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT, copyCycle);
             if (window == slotWindow)
                 return slotTraj;
 
@@ -2681,9 +2678,7 @@ namespace Parsek
             in GhostPlaybackLogic.LoopUnit unit, IPlaybackTrajectory piece, long window, out long windowIndex)
         {
             windowIndex = -1;
-            Parsek.Reaim.LaterPieceSet set = unit.ReaimPlan.HasValue ? unit.ReaimPlan.Value.LaterPieces : null;
-            if (set == null || !set.SwitchOn || !unit.ReaimSchedule.HasValue
-                || unit.LaterPieceTransferSegments == null || string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId))
+            if (!TurnsPieces(unit))
                 return piece;
             return Parsek.Reaim.ReaimPlaybackResolver.Shared.ResolvePieceForFrame(
                 unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments),
@@ -2691,20 +2686,33 @@ namespace Parsek
                 window, out windowIndex);
         }
 
-        // The later pieces of a turned arrival's vessel line (W1 step D, todo REAIM-LATER-PIECE-TURN):
-        // only on a unit whose piece set is switched on (any other returns 0 without touching a
-        // trajectory); each turned piece takes the transfer member's window psi through the pieces'
-        // own link, because a landing turn leaves the unit's S4 transfer id unset.
+        private static bool TurnsPieces(in GhostPlaybackLogic.LoopUnit unit)
+            => unit.ReaimPlan.HasValue && unit.ReaimPlan.Value.SubstitutesPieces && unit.ReaimSchedule.HasValue
+                && unit.LaterPieceTransferSegments != null && !string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId);
+
+        // The later pieces of a turned arrival's vessel line (W1 step D, todo REAIM-LATER-PIECE-TURN) and
+        // the launch pieces of a turned departure, dropped stages included (they are not unit members, but
+        // ride a member's clock): only on a unit with a piece set switched on (any other returns 0 without
+        // touching a trajectory); each turned piece takes the transfer member's window angle through the
+        // pieces' own link, because a landing turn leaves the unit's S4 transfer id unset.
         internal static int SubstituteLaterPieces(
             in GhostPlaybackLogic.LoopUnit unit, double currentUT, IList<IPlaybackTrajectory> trajectories)
         {
-            Parsek.Reaim.LaterPieceSet set = unit.ReaimPlan.HasValue ? unit.ReaimPlan.Value.LaterPieces : null;
-            if (set == null || !set.SwitchOn || !unit.ReaimSchedule.HasValue
-                || unit.LaterPieceTransferSegments == null || string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId))
+            if (!TurnsPieces(unit))
                 return 0;
             Parsek.Reaim.ReaimMemberKey transferKey = unit.ResolveReaimMemberKey(
                 unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments);
-            long window = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, currentUT);
+            long window = GhostPlaybackLogic.ResolveReaimWindow(unit, currentUT);
+            return SubstitutePieces(unit, unit.ReaimPlan.Value.LaterPieces, transferKey, window, trajectories)
+                + SubstitutePieces(unit, unit.ReaimPlan.Value.LaunchPieces, transferKey, window, trajectories);
+        }
+
+        private static int SubstitutePieces(
+            in GhostPlaybackLogic.LoopUnit unit, Parsek.Reaim.LaterPieceSet set,
+            in Parsek.Reaim.ReaimMemberKey transferKey, long window, IList<IPlaybackTrajectory> trajectories)
+        {
+            if (set == null || !set.SwitchOn)
+                return 0;
             int substituted = 0;
             for (int k = 0; k < set.TurnedIndices.Length; k++)
             {
@@ -2720,7 +2728,9 @@ namespace Parsek
                 trajectories[idx] = sub;
                 substituted++;
                 ParsekLog.VerboseRateLimited("Reaim", $"sub-piece-{idx}",
-                    $"re-aim later piece={idx} id={inner.RecordingId} window={windowIndex} turned with the arrival");
+                    set.Use == Parsek.Reaim.LaterPieceUse.Launch
+                        ? $"re-aim launch piece={idx} id={inner.RecordingId} window={windowIndex} turned with the departure"
+                        : $"re-aim later piece={idx} id={inner.RecordingId} window={windowIndex} turned with the arrival");
             }
             return substituted;
         }

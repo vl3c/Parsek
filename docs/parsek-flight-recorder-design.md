@@ -4,7 +4,7 @@
 
 *Parsek is a KSP1 mod for time-rewind mission recording. Players fly missions, commit recordings to a timeline, rewind to earlier points, and see previously recorded missions play back as ghost vessels alongside new ones.*
 
-**Status:** shipped; current to Parsek 0.10.5 (owner rulings through 2026-10-01). Sections 9A.1-9A.4 are retained as history of the removed chain mode, as their own note says.
+**Status:** shipped; current to Parsek 1.0.6 (owner rulings through 2026-12-22). Sections 9A.1-9A.4 are retained as history of the removed chain mode, as their own note says.
 
 ---
 
@@ -18,9 +18,9 @@ This document specifies the full architecture of Parsek's flight recorder system
 - Crash breakup coalescing
 - Multi-vessel recording sessions with focus switching, and Switch-To / Fly continuation segments
 - Segment taxonomy (environment, reference frame, rendering zones)
-- Background vessel recording in the physics bubble
+- Background recording of the other vessels of the same flight
 - Orbital checkpoint system for on-rails vessels
-- Looped recording playback anchored to real vessels
+- Looped recording playback
 - Multi-vessel merge to a single committed timeline
 - Interaction with pre-existing persistent vessels and the vessel interaction paradox
 - Ghost chain resolution: ghosting, spawn suppression, chain-tip spawning
@@ -96,7 +96,7 @@ The time jump is a specialized mechanism for **multi-vessel rendezvous configura
 
 ### 3.1 Why KSP's Vessel ID Is Insufficient
 
-KSP assigns each vessel a `persistentId`. This ID is unstable across vessel lifecycle events: when a vessel decouples, one side inherits the original ID (the side with the root part) and the other gets a new ID. When two vessels dock, one ID survives and the other is destroyed. The surviving ID depends on which vessel was active at docking time.
+KSP assigns each vessel a `persistentId`. This ID is unstable across vessel lifecycle events: when a vessel decouples, one side inherits the original ID (the side with the root part) and the other gets a new ID. When two vessels dock, one ID survives and the other is destroyed. Stock picks the survivor by vessel type, then by mass, not by which ship you were flying (`Vessel.GetDominantVessel`).
 
 This means a vessel that launches as one craft, drops stages, undocks a lander, docks to a station, and later gets recycled will have its KSP vessel ID change multiple times in ways that don't correspond to what the player considers "the same thing."
 
@@ -107,7 +107,7 @@ Parsek defines vessel identity around **command authority** — the presence of 
 **Controller parts** (in priority order):
 
 - Crewed command pod (Mk1, Mk1-3, etc.)
-- Occupied external command seat
+- External command seat (listed as a controller, but a craft with only a seat is not controllable: it gets a recording of its own, without the 60 s limit, only with a kerbal aboard, and is never a Re-Fly slot)
 - Probe core (with or without electric charge)
 - Kerbal on EVA
 
@@ -127,7 +127,7 @@ An assembly of parts with no controller is debris. Debris that separates from a 
 
 If a controlled vessel acquires debris (e.g., claw grab of a fuel tank), that's a merge event where one parent is a controller-based vessel and the other is inert. The recording notes the acquisition; the debris's prior existence is irrelevant to the recording.
 
-If a vessel loses all controllers (crew removed, probe core out of EC with no restoration), its active segment ends and it becomes debris. If a controller is later restored (another vessel docks and provides control, a kerbal boards it, EC is restored to a probe core), a new active segment begins.
+A vessel does not become debris by losing power or crew: a dead probe core and an empty pod are still controllers (Section 4.5), and no segment starts or ends when power or crew comes back. A recorded vessel's identity is lost only when none of the controller parts it was recorded with is left on it and it has no other command part (`IdentityLossClassifier`). That is checked when a background vessel goes on rails and when its recording is finalized, and the recording then ends as Destroyed. When those controllers left in a separation the recording already holds, the rest ends by its own situation instead.
 
 ---
 
@@ -164,13 +164,7 @@ RecordingTree
   Recordings:         dict of {recordingId: Recording} — all vessel recordings in this tree
   BranchPoints:       list of BranchPoint — DAG events connecting Recordings
   BackgroundMap:      dict of {vesselPid: recordingId} — background vessel mappings (runtime only)
-  PreTreeFunds:       double — game state at tree start (for delta computation)
-  PreTreeScience:     double
-  PreTreeReputation:  float
-  DeltaFunds:         double — net resource change from this tree
-  DeltaScience:       double
-  DeltaReputation:    float
-  ResourcesApplied:   bool
+  (No career values: funds, science and reputation belong to the ledger.)
 ```
 
 **Recording** — one vessel's continuous trajectory, events, and state. This is the VesselSegment of the design model. A Recording covers the lifetime of one command-capable assembly from creation to termination (or ongoing).
@@ -191,7 +185,7 @@ Recording
   OrbitSegments:            list of OrbitSegment — flat orbit segments
 
   // Events
-  PartEvents:               list of PartEvent - discrete visual state changes (45 event types, `PartEventType`)
+  PartEvents:               list of PartEvent - discrete visual state changes (`PartEventType`)
   SegmentEvents:            list of SegmentEvent — within-segment state changes (Section 4.8)
   Controllers:              list of ControllerInfo — controller parts at segment start
   IsDebris:                 bool — true if no controllers
@@ -217,7 +211,7 @@ Recording
   // Loop configuration
   LoopPlayback:             bool
   LoopIntervalSeconds:      double
-  LoopAnchorVesselId:       uint — anchor vessel for relative loop positioning
+  LoopAnchorVesselId:       uint - old field: the live vessel a whole loop hung on (Section 10.3)
   LoopAnchorBodyName:       string — expected body (for drift validation)
 
   // Spawn tracking
@@ -240,27 +234,31 @@ BranchPoint
   UT:                       double — universal time
   Type:                     BranchPointType enum:
                               Undock=0, EVA=1, Dock=2, Board=3, JointBreak=4,
-                              Launch=5, Breakup=6, Terminal=7,
-                              VesselSwitchContinuation=8, GroundPartPlaced=9 (Section 4.11)
+                              Launch=5 (a ship the player switched to starts recording inside a
+                              running flight), Breakup=6, Terminal=7 (reserved, never written),
+                              VesselSwitchContinuation=8, GroundPartPlaced=9 (Section 4.11),
+                              InventoryTransfer=10 (Section 4.12)
   ParentRecordingIds:       list of string — Recordings that ended here
   ChildRecordingIds:        list of string — Recordings that began here
 
   // Type-specific metadata (nullable, set based on Type)
-  SplitCause:               DECOUPLE | UNDOCK | EVA
+  SplitCause:               DECOUPLE | UNDOCK | BROKE_OFF; null for an EVA
   DecouplerPartId:          uint — part that triggered separation
   BreakupCause:             CRASH | OVERHEAT | STRUCTURAL_FAILURE
   BreakupDuration:          double — time window of the breakup
   DebrisCount:              int — non-tracked fragment count
   CoalesceWindow:           double — threshold used (default 0.5s)
-  MergeCause:               DOCK | BOARD | CONSTRUCT | CLAW
+  MergeCause:               DOCK | BOARD (a claw grab is a DOCK; the child's TransferKind says Grapple)
   TargetVesselPersistentId: uint — pre-existing vessel's PID (links to game state; used by chain walker)
   TargetVesselGuid:         string - that vessel's launch guid (Vessel.id) at couple time; optional, null when unknown
-  TerminalCause:            RECOVERED | DESTROYED | RECYCLED | DESPAWNED
+  TerminalCause:            reserved, never written (the end is Recording.TerminalStateValue)
+  ParentContinues:          bool - the parent recording goes on past this split
+  RewindPointId:            string - the rewind point taken at this split; null when none
 ```
 
 `VesselSwitchContinuation` is not a physical event: it attaches the recording that starts when the player takes a vessel over through a stock Fly or Switch-To button (Section 5.4) under that vessel's last recording in the tree, so its history stays one lineage across the gap. When no earlier recording of the vessel exists, the new recording is a tree root and no branch point is written.
 
-**TrajectoryPoint** — position sample. Recorded at up to 50 Hz in atmospheric flight, down to 0.1 Hz for surface-stationary. The most-sampled data structure in the system.
+**TrajectoryPoint** - position sample. Sampled adaptively, the same way in every environment (Section 6.1). The most-sampled data structure in the system.
 
 ```
 TrajectoryPoint
@@ -301,11 +299,11 @@ TrackSection
   environment:                SegmentEnvironment (ATMOSPHERIC | EXO_PROPULSIVE | EXO_BALLISTIC |
                                 SURFACE_MOBILE | SURFACE_STATIONARY | APPROACH)
   referenceFrame:             ReferenceFrame (ABSOLUTE | RELATIVE | ORBITAL_CHECKPOINT)
-  source:                     TrackSectionSource (ACTIVE | BACKGROUND | CHECKPOINT)
+  source:                     TrackSectionSource (ACTIVE | BACKGROUND | CHECKPOINT | PREDICTED)
   startUT:                    double
   endUT:                      double
-  anchorVesselId:             uint - RELATIVE frame: live-PID anchor (used by loop playback)
-  anchorRecordingId:          string - RELATIVE frame: recorded-anchor trajectory (used by non-loop playback)
+  anchorVesselId:             uint - RELATIVE frame: live-PID anchor (a foreign-anchored section, or a loop with an old live-vessel anchor, Section 10)
+  anchorRecordingId:          string - RELATIVE frame: the recording the anchor position is read from
   frames:                     list of TrajectoryPoint - ABSOLUTE frames, or RELATIVE anchor-local metre offsets
   bodyFixedFrames:            list of TrajectoryPoint - RELATIVE only: body-fixed world-coordinate primary playback surface for parent-anchored recordings
   checkpoints:                list of OrbitSegment — for ORBITAL_CHECKPOINT
@@ -313,7 +311,7 @@ TrackSection
   boundaryDiscontinuityMeters: float — position gap vs previous section end
 ```
 
-**PartEvent** - a discrete visual state change on a specific part. 45 event types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) covering engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, inventory deployables, resource converters, and EVA jetpack / ragdoll state.
+**PartEvent** - a discrete visual state change on a specific part. The types (`PartEventType` in `PartEvent.cs`; values from 34 on are explicitly numbered and append-only) cover engines, parachutes, solar panels, antennas, lights, landing gear, cargo bays, fairings, RCS, robotics, thermal animations, inventory deployables, resource converters, wheel damage and repair, science runs, spinning and other animated mod parts, and EVA jetpack / ragdoll state.
 
 ```
 PartEvent
@@ -323,7 +321,7 @@ PartEvent
                       DeployableExtended, DeployableRetracted, LightOn, LightOff,
                       GearDeployed, GearRetracted, ParachuteDeployed, ParachuteCut,
                       CargoBayOpened, CargoBayClosed, FairingJettisoned, RCSActivated,
-                      RCSStopped, Decoupled, Destroyed, Docked, Undocked, ... 45 total)
+                      RCSStopped, Decoupled, Destroyed, Docked, Undocked, ... and more)
   partName:         string
   value:            float — event-specific (e.g., throttle percentage)
   moduleIndex:      int — which module on the part (for multi-module parts)
@@ -335,7 +333,7 @@ PartEvent
 
 ```
 ControllerInfo
-  type:             ControllerType (CrewedPod | ExternalSeat | ProbeCore | EVAKerbal)
+  type:             string: CrewedPod | ExternalSeat | ProbeCore | KerbalEVA (a pod with no crew reads ProbeCore)
   partName:         string
   partPersistentId: uint
 ```
@@ -362,7 +360,7 @@ A segment boundary does NOT occur when:
 - Parts are destroyed, added, or removed without splitting the vessel
 - A joint whose child is the vessel's root part breaks (KSP destroys the root's autostrut and same-vessel docking joints whenever it rebuilds autostruts, as around an unpack, staging or undock, and fires `onPartJointBreak` for them with force 0; the root has no parent to separate from, so both recorders skip such a break, `FlightRecorder.IsStructuralJointBreak`, and playback ignores a Decoupled event on the ghost snapshot's root part, `RootPartDecouple`)
 
-These non-structural changes are recorded as SegmentEvents (Section 4.8) within the continuing segment.
+None of these ends the segment. A destroyed part or controller is recorded as a SegmentEvent (Section 4.8); power, crew moves and the control point are not recorded.
 
 ### 4.5 Identity Persistence Rule
 
@@ -377,7 +375,7 @@ Only physical destruction or removal of ALL controller parts ends the segment.
 
 ### 4.6 Split Events
 
-When a vessel physically separates into independent assemblies (staging, undocking, EVA), a split BranchPoint is written and each separated piece gets its own child Recording, inheriting whatever controller parts end up on its side. On the focused vessel the piece that keeps the vessel's identity keeps recording in the SAME Recording past the branch point ("breakup-continuous"; separations within 0.5 s are collected into one branch point, section 4.7); a background vessel's split ends its Recording and starts a continuation child. Children without any controller are tagged as debris; each debris piece gets its own Recording, which stops after `BackgroundRecorder.DebrisTTLSeconds` (60 s), at its crash or destruction, or when it leaves the physics bubble.
+When a vessel physically separates into independent assemblies (staging, undocking, EVA), a split BranchPoint is written and each separated piece gets its own child Recording, inheriting whatever controller parts end up on its side. When parts decouple or break off, the piece that keeps the vessel's identity keeps recording in the SAME Recording past the branch point ("breakup-continuous"; separations within 0.5 s are collected into one branch point, section 4.7), on the focused vessel and in the background alike (Section 7.4). An undock or an EVA ends the Recording and gives both sides a child; an undocked piece that is only debris does not split it. Children without any controller are tagged as debris; each debris piece gets its own Recording, which stops after `BackgroundRecorder.DebrisTTLSeconds` (60 s), at its crash or destruction, or when it leaves the physics bubble.
 
 An EVA is a split in the recording DAG like the others, but it is NOT a rewind split: Re-Fly is for vessel separations only (staging, decoupling, undocking; owner ruling 2026-09-27), so an EVA BranchPoint never carries a Rewind Point and an EVA kerbal is never an Unfinished Flight. See `parsek-rewind-to-separation-design.md` section 1.5.
 
@@ -385,9 +383,9 @@ An EVA is a split in the recording DAG like the others, but it is NOT a rewind s
 
 Crashes, overheating, and structural failures can produce many fragments across multiple physics frames. Rather than recording 20 individual SPLIT events in rapid succession, Parsek coalesces all separation events within a short time window (default 0.5 seconds) into a single BREAKUP tree event.
 
-The BREAKUP event records the parent segment and one child Recording per fragment: pieces with controllers get full trajectory recording, pieces without one are debris Recordings with the 60 s limit of section 4.6. The coalescing window applies to the focused vessel; a background vessel's separations are recorded one split at a time.
+The BREAKUP event records the parent segment and one child Recording per fragment: pieces with controllers get full trajectory recording, pieces without one are debris Recordings with the 60 s limit of section 4.6. A background vessel has a window of its own with the same 0.5 s (Section 7.4).
 
-**Never drop a separation (owner ruling 2026-11-18).** A window that is still open when the active recording is about to change is emitted early, not reset: `ParsekFlightSplitBrancher.FlushPendingSplits` runs before every recorder session start (split / merge branch creation, background promotion, `StartRecording`, the switch-segment bind, both committed-tree resumes), on every save (`ParsekScenario.SaveActiveTreeIfAny`), on scene exit and revert (`OnSceneChangeRequested`, the merge-flow finalize). It first feeds decouple children captured since the last split check that no deferred check will process (a decoupler and a docking port fired in one frame), then emits the window as ONE branch point on the tree's active recording, seeded from the parent's recorder even while a split has it parked. A second undock in the same frame as a pending split joins the window as an `UNDOCK` separation instead of being dropped. `PrepareSessionStateForRecorderStart` still emits (with a warning) any window a caller failed to flush before it resets the coalescer. Source gate: `PendingSplitFlushWiringTests`.
+**Never drop a separation (owner ruling 2026-11-18).** A window that is still open when the active recording is about to change is emitted early, not reset: `ParsekFlightSplitBrancher.FlushPendingSplits` runs before every recorder session start (split / merge branch creation, background promotion, `StartRecording`, the switch-segment bind, both committed-tree resumes), on every save (`ParsekScenario.SaveActiveTreeIfAny`), on scene exit and revert (`OnSceneChangeRequested`, the merge-flow finalize). It first feeds decouple children captured since the last split check that no deferred check will process (a decoupler and a docking port fired in one frame), then emits the window as ONE branch point on the tree's active recording, seeded from the parent's recorder even while a split has it parked. A second undock in the same frame as a pending split joins the window as an `UNDOCK` separation instead of being dropped. A split check, undock branch or EVA branch waits one frame with its recorder parked; both scene exits finish it first (`CompleteDeferredSplitBeforeSceneExit`), because that frame never comes. `PrepareSessionStateForRecorderStart` still emits (with a warning) any window a caller failed to flush before it resets the coalescer. Source gate: `PendingSplitFlushWiringTests`.
 
 **Example — Mun crash with partial survival:**
 
@@ -420,14 +418,11 @@ SegmentEvent
 
 Types:
 
-- **CONTROLLER_CHANGE** — A controller part is destroyed, added, or changes type. Lists lost controllers, gained controllers, and remaining controllers. The segment continues.
-- **CONTROLLER_DISABLED** — Controller exists but is non-functional (no EC, hibernation, damaged). Segment continues. Identity persists.
-- **CONTROLLER_ENABLED** — Controller regains functionality (EC restored, repaired, wake from hibernation).
-- **CREW_LOST** — Crew member died (destroyed or MIA). Relevant for crew tracking.
-- **CREW_TRANSFER** — Crew moved between parts within the same vessel (not via EVA — EVA is a SPLIT/MERGE in the DAG). Records kerbal name, from-part, to-part.
+- **CONTROLLER_CHANGE** - A controller part was destroyed and the vessel stayed in one piece. The segment continues.
+- **CONTROLLER_DISABLED, CONTROLLER_ENABLED, CREW_LOST, CREW_TRANSFER** - Reserved names; nothing writes them. Power loss and crew moves between the parts of one ship are not recorded. A crew death is a career event of the ledger, not a segment event.
 - **PART_DESTROYED** — Part destroyed without splitting the vessel. Ghost stops rendering this part mesh after this UT. Records part name, part ID, whether it was a controller.
-- **PART_REMOVED** — Part removed via construction without splitting the vessel. Also a stored part taken out of a foreign vessel's inventory (Section 4.12).
-- **PART_ADDED** — Part added via construction without creating a new vessel. Ghost starts rendering this part mesh after this UT. Also a stored part put into a foreign vessel's inventory (Section 4.12).
+- **PART_REMOVED** - The recorded kerbal took a part off a vessel outside this flight. Also a stored part taken out of a foreign vessel's inventory (Section 4.12).
+- **PART_ADDED** - The recorded kerbal attached a part to a vessel outside this flight. Also a stored part put into a foreign vessel's inventory (Section 4.12).
 - **TIME_JUMP** — Discontinuity from a relative-state time jump (see Section 14.5). Stores pre-jump and post-jump state vectors (position, velocity, UT) so playback can handle the gap as a visual cut.
 - **FLAG_PICKED_UP** — The recording's kerbal took a standing flag down on EVA (stock `FlagSite.PickUp`). Stores the flag's body, surface position and name, so replay takes that flag down at this UT (Section 4.13).
 - **HELD_PART_POSE / HELD_PART_RELEASED** — The recording's kerbal holds a part it is placing (inventory placement or EVA construction), at this pose in the kerbal's frame, or let go of it. Replay draws the part's mesh with the ghost kerbal in between (Section 4.14).
@@ -437,6 +432,8 @@ Types:
 When two vessels merge (docking, boarding, claw attachment), both parent segments end and one child segment begins. The child inherits all controllers from both parents.
 
 **Merging with a pre-existing persistent vessel** (e.g., docking to a station from a previous recording): The current recording's segment ends with a merge event. The `targetVesselId` field links the recording tree to the persistent game state. The combined vessel is a new segment in the current recording's tree. The historical recording tree of the station is NOT modified — it is immutable.
+
+**A merge nobody flies.** Two ships of the flight can dock while the player flies a third, or stands outside on EVA. The background recorder then writes the same merge: both recordings end Docked and the combined ship's recording goes on in the background. A member that docks with a ship outside the flight claims it, as the flown ship's own dock does. Mechanism: `docs/dev/dock-undock-recording-structure.md` section 2.1.
 
 ### 4.10 Example DAG
 
@@ -770,10 +767,12 @@ REWIND-MIRROR-VESSELS-NOT-REMOVED), the time-axis complement of the vessel holds
 vessel the committed future uses after the landing UT; this pass, run right after them in all three
 loads and before the spawn-state reconcile, the orphaned-crew rescue and the career recalc, decides
 each vessel of the loaded world through its vessel identity (`VesselIdentity`, a positive launch
-guid match plus a leg carrying the vessel's pid; a pid alone decides nothing). A leg that starts at
-or after the landing, or a recovery or Tracking Station termination row after it, is the holds'
+guid match plus a leg carrying the vessel's pid, or for a ship Parsek put back the spawn's link
+row; a pid alone decides nothing). A leg that starts at
+or after the landing, or a recovery, Tracking Station termination or loss row (another flight
+destroyed it, section 12.9.6) after it, is the holds'
 (the vessel exists until that UT and then leaves, exactly like a later recovery: owner ruling Q2).
-A recovery or termination row at or before the landing, with nothing flown after it, or a committed
+A recovery, termination or loss row at or before the landing, with nothing flown after it, or a committed
 dock into the vessel at or before the landing by a flight the save does not hold, removes the
 vessel; the dock claims are filtered and identified as the holds do (no superseded claimant, none
 inside the active Re-Fly session's suppressed subtree; an unstamped claim on an asteroid takes the
@@ -789,7 +788,10 @@ go back to the roster as Available); a merged, continuing or boarding vessel com
 through its own recording's end spawn. The Re-Fly start never touches the re-flown and stripped
 vessels or the session's own tree. The Discard Re-fly load runs the restored-world reconcile
 before its hold, so a recording under way at the landing is latched before the hold asks whether
-its use replays.
+its use replays. A kerbal a counted flight rescued at or before the landing is taken out of the pod
+the save still holds him in (`RewindSpawnScope.ResolveStaleRescues`, read from the ledger's rescue
+rows, right after the removals): only a flight the save does not know counts, and the rescuing ship
+itself is never touched. A rescue after the landing is the holds'.
 
 Three things the restored world needs beyond the vessels (todo REWIND-RESTORED-WORLD-PHASE-3 part
 A). A Breaking Ground station is stock scenario state keyed by the controller part's persistentId,
@@ -808,7 +810,15 @@ an F9 or a stock revert, dropped by another save or a restored-world load). A re
 whose kerbal the restored save never offered recreates him from the pre-rewind roster. A vessel
 Parsek removes for the timeline (a claimed-vessel hold, the Re-Fly strip) is kept away from stock's
 vessel-loss contract handlers (`ParsekRemovalContractGuard`, keyed by the dying Vessel instance, so a
-respawn that keeps the guid still fails a contract when it is really lost). One audit Warns per kerbal on two
+respawn that keeps the guid still fails a contract when it is really lost). A stock contract keeps
+its vessel and its parts by id, and an end spawn regenerates every id, so each spawn keeps an
+old -> new id row (`SpawnIdentityMap`, saved as `VESSEL_NAMES/SPAWN_IDS`) and
+`ContractVesselIdentity` puts the ids of the vessel that is in the world into every contract node
+`Contract.Load` reads (stock's load and the ledger's restore) and into the loaded contracts at each
+spawn; an id that is in the world is never moved. While the target of a station, base or satellite
+contract is only away (its flight still replays, has not spawned it yet, or a later flight claims
+it: `ContractTargetHold`), stock's target search is skipped, so the contract is not failed; a vessel
+really lost still fails it (todo CONTRACT-TARGET-SHIP-LOST-AFTER-REWIND). One audit Warns per kerbal on two
 vessels after a restored-world load.
 
 Vessels no recording covers (todo REWIND-RESTORED-WORLD-PHASE-3 part B, owner ruling 2026-12-11:
@@ -829,12 +839,13 @@ its recording spawns it again at its end. Only a genuine spawn pid marks (KSP ma
 adoption stamp is the craft-baked pid every relaunch of the craft carries, so it marks nothing, and
 the adopted vessel itself still reads as recorded through its pid and launch guid. First the mirror: a vessel no recording covers that
 left the world (a stock recovery, a Tracking Station termination, a loss in flight but not a dock
-absorption, whatever the recorder state; a ship a dock absorbed leaves with whatever vessel holds
+absorption, a ship stock deletes under time warp at the Space Center or in the Tracking Station, whatever the recorder state; a ship a dock absorbed leaves with whatever vessel holds
 its root part when that vessel departs, read from the departing vessel's own parts at the same UT
 and kind, unless it is a vessel of its own in the world again (a load back to before the dock),
 kept as
 `UNRECORDED_DEPARTURES` in the PARSEK node by pid and launch guid, never debris, a flag, an EVA
-kerbal or a dropped part, never Parsek's own removal or a rewind's strip) and that the loaded
+kerbal or a dropped part, never an untracked asteroid or comet (stock expires it again by itself),
+never Parsek's own removal or a rewind's strip) and that the loaded
 world still holds is removed when it left at or before the landing UT (`ClaimedVesselRemoval`: no
 ledger row, no payout) and held until its departure when it left after it (a vessel hold with
 recovery or termination evidence and no flying recording: it never comes back). Then the copy: a
@@ -1031,7 +1042,7 @@ KSP gameplay frequently involves multiple vessels that are simultaneously releva
 A recording session is scoped to a single RecordingTree. During a session, the recorder maintains:
 
 1. **The focus track**: Full recording (source=Active) of whichever vessel the player is currently controlling.
-2. **Background physics tracks**: Reduced-rate trajectory sampling (source=Background) + all discrete part events for all other vessels within the physics bubble (~2.3km). Sample rate varies by proximity: <200m: 5Hz, 200m-1km: 2Hz, 1km and beyond: 0.5Hz, until the vessel goes on rails (section 7.2).
+2. **Background physics tracks**: Reduced-rate trajectory sampling (source=Background) + all discrete part events for the other loaded vessels of the same tree (Section 12.2: no other vessel is recorded). Sample rate varies by proximity: <200m: 5Hz, 200m-1km: 2Hz, 1km and beyond: 0.5Hz, until the vessel goes on rails (section 7.2).
 3. **Orbital checkpoints**: Keplerian element snapshots (source=Checkpoint) captured automatically at on-rails transitions, time warp boundaries, and scene changes.
 
 ### 5.3 Data Model
@@ -1053,19 +1064,19 @@ The decision is `FlightRecorder.DecideOnVesselSwitch` (`TransitionToBackground` 
 **Switch-To and Fly continuation segments.** Taking a vessel over through a stock button (Tracking Station Fly, the Space Center vessel marker's Fly, Map view Switch-To) starts a recording segment for it at once. The trigger is a positive intent armed by the click, never an inference from a focus change. Plan of record: `docs/dev/done/plans/segment-scoped-switch-fly-autorecord.md`.
 
 - **Arming.** `StockActionIntentMarker` is armed only by confirmed stock-UI click handlers: `SwitchIntentTrackingStationFlyPatch` (`Patches/GhostTrackingStationPatch.cs`), `Patches/KscVesselMarkerFlyPatch.cs` (`KSCVesselMarkers.FlyVessel`) and `Patches/MapFocusObjectOnSelectPatch.cs` (`MapContextMenuOptions.FocusObject.OnSelect`; the Postfix refunds the marker when stock's `SetActiveVessel` returns early). The marker carries the target pid, the capture UT, a wall-clock TTL (2 s from the click for Switch-To, 10 s from the new flight's `onFlightReady` for the two Fly buttons) and `ParsekProcess.ProcessSessionId`. `ParsekScenario` saves it, so a Fly marker survives the scene load, and `StockActionIntentLoadTie` ties it to the one FLIGHT load its click started, however long that load takes; on load the pure `EvaluateStaleness` clears a marker from another process, outside its own load, past its TTL, or from before a UT regression (a quickload).
-- **Consuming.** `ParsekFlight.TryConsumeStockActionIntent` runs from `OnVesselSwitchComplete` (Switch-To) and `OnFlightReady` (Fly). The pure `StockActionIntentConsumeDecision.Evaluate` (`SwitchSegmentConsume.cs`) re-applies the staleness checks and also refuses a marker for a different vessel, a duplicate of the armed session's target, or one raised during missed-switch recovery; every refusal clears the marker and logs its reason. A target on the surface (PRELAUNCH, LANDED, SPLASHED) is left to the ordinary auto-record trigger, so flying to a parked vessel does not start a segment that would only be discarded as idle.
+- **Consuming.** `ParsekFlight.TryConsumeStockActionIntent` runs from `OnVesselSwitchComplete` (Switch-To) and `OnFlightReady` (Fly). The pure `StockActionIntentConsumeDecision.Evaluate` (`SwitchSegmentConsume.cs`) re-applies the staleness checks and also refuses a marker for a different vessel, a duplicate of the armed session's target, or one raised during missed-switch recovery; every refusal clears the marker and logs its reason. A target on the surface (PRELAUNCH, LANDED, SPLASHED) is left to the ordinary auto-record trigger and to the post-switch watcher below, so flying to a parked vessel does not start a segment that would only be discarded as idle.
 - **Three branches**, tried in order. (1) **Committed-tree clone:** the vessel is the spawned end of a committed tree; a copy-on-write clone of that tree becomes the live tree (`TryRestoreCommittedTreeForSpawnedActiveVessel`) and the segment attaches under it, so the committed original is untouched until the player merges. While such a copy exists (the live tree, the pending or saved-pending tree a quicksave carries across a restart, or the armed restore attempt), the committed-list optimizer leaves that committed tree whole, and the commit of the copy keeps the new leg even when the committed side holds ids the copy lacks: a split piece the live recording covers is folded back into it, any other committed-only recording stays (owner RULE 3 "my live flight wins", `TreeCommitService.LiveFlownCopy.cs`; todo LIVE-FLOWN-TREE-RECUT-DROPS-NEW-LEG). The same restore also runs with no click (an on-surface target the consume leaves to the trigger, a flight load focused on the vessel, the 1 Hz retry); there it records into the matched recording only when that recording's snapshot (ghost, else vessel) holds every live part persistentId (`ResumedSpawnPartCoverage`). A Parsek spawn regenerates them, so a spawned vessel continues in a new segment under the recording instead (entry reason `ResumedSpawnedVessel`, a session with an empty intent id); its part events then resolve against the segment's own start snapshot, and a stock click consumed for the same vessel afterwards adopts that segment rather than adding a second. The same new segment is taken when the clock is more than `ParsekFlight.ResumeInPlaceMaxGapSeconds` (10 s) past the matched recording's end (`IsResumeAcrossRecordingGap`; todo COMMITTED-RESTORE-RESUMES-ACROSS-GAP): the vessel coasted unrecorded since, and a resume in place would put its next sample after the gap, which playback interpolates straight across; an in-flight commit's own resume is within a frame of the end. It is also taken when the matched recording was committed under split rules 1 to 3, or under a newer build's, so a committed row is never recorded into again (`ResumeInPlaceWouldRewriteCommittedRow`, Section 14.1; a version-4 row resumes in place and its commit appends). When the consume's own restore binds a recorder to the parent across such a gap, the segment's bind drops it instead of flushing it into the parent (`recorder-prior-dropped-across-gap`). (2) **Background-member continuation:** the live tree tracks the vessel in its `BackgroundMap`; the segment continues that member. (3) **Standalone:** otherwise the segment is the root of a new tree.
 - **Building.** `SwitchSegmentBuilder` is the pure tree mutation. `ResolveSwitchContinuationParent` walks read-only from the vessel's recordings forward to terminal leaves carrying the same pid; `CreateSwitchContinuationSegment` creates the recording, stamps `Recording.SwitchSegmentSessionId`, attaches it under the chosen leaf with a `VesselSwitchContinuation` branch point (none when standalone) and makes it the tree's active recording. The live wrapper flushes the parent's background track before and removes the vessel from the background map after.
 - **Session.** A started segment arms a `SwitchSegmentSession` (session id, tree, parent and segment recording ids, source and focused pids, switch UT, entry reason). It is owned by `ParsekScenario` and saved with the game, so the scoped Discard below stays correct across a save and reload. A successful merge clears it.
 - **Scoped Discard.** With a session armed, Discard at the merge dialog removes only the segment: `SwitchSegmentAttempts.TryDiscardActiveSwitchSegmentAttempt` deletes the segment recording and its whole topological subtree (debris, EVA and dock children made during the segment), their branch points, game-state events and sidecars, and the session marker; every committed recording is kept. A segment in a committed-tree clone drops the clone; a segment in a pending tree prunes the tree in place. Without a session, Discard falls back to the whole pending tree (`MergeDialog.MergeDiscardRanToCompletion`).
-- **No-op auto-discard.** A resumed segment that changed nothing is dropped rather than prolonging the ghost state. `SwitchSegmentNoOpClassifier.IsNoOpSegment` keeps a segment that has descendants, a destroyed vessel, a meaningful part event (structural, deploy, parachute, servo / hinge / piston / rotor motion, inventory, dock, or engine / RCS at positive throttle; shutdown and zero-throttle seeds are inert here, deliberately unlike `RecordingOptimizer.IsInertPartEventForTailTrim`), a segment event other than a time jump, a flag plant, a dock target, a non-boring track section (atmospheric flight, powered flight, surface motion, an approach), or an orbit change beyond small element tolerances; when in doubt it keeps. Only the player acting on the vessel counts, never motion the physics makes on its own (owner ruling 2026-11-01): a wheel module's robotic events (suspension, steering, motor; the module is resolved from the recording's snapshot by the event's robotic ordinal, then from the part prefab, and an unresolved one still counts), a robotic or converter stop, an EVA ragdoll, and a surface-motion section when the vessel never got 1 m (3D, measured across every surface section of the window, since the 3 s debounce puts the start of a drive in the stationary section before it) from where the window started (a rover settling after a load) are ignored. SAS-held RCS still counts: a real RCS nudge for a rendezvous looks the same in the recording, and dropping one is worse than an extra auto-merge. At scene exit `SceneExitInterceptor.TryAutoDiscardNoOpSwitchSegment` tears down a no-op standalone segment's tree or reverts a committed-clone segment to the committed original; a segment of a background member of a still-live tree takes the normal commit there (its idle end is trimmed by the optimizer). At a vessel switch every no-op segment is discarded, the background member's included (see the pre-switch decision below).
+- **No-op auto-discard.** A resumed segment that changed nothing is dropped rather than prolonging the ghost state. `SwitchSegmentNoOpClassifier.IsNoOpSegment` keeps a segment that has descendants, a destroyed vessel, a meaningful part event (structural, deploy, parachute, servo / hinge / piston / rotor motion, inventory, dock, or engine / RCS at positive throttle; shutdown and zero-throttle seeds are inert here, deliberately unlike `RecordingOptimizer.IsInertPartEventForTailTrim`), a segment event other than a time jump, a flag plant, a dock target, a science lab payout filed under it (`GameStateStore.CountLabPayouts`; the payout is banked at once and a rewind gives the lab its data back, so a dropped visit would let the same data pay twice), a non-boring track section (atmospheric flight, powered flight, surface motion, an approach), or an orbit change beyond small element tolerances; when in doubt it keeps. Only the player acting on the vessel counts, never motion the physics makes on its own (owner ruling 2026-11-01): a wheel module's robotic events (suspension, steering, motor; the module is resolved from the recording's snapshot by the event's robotic ordinal, then from the part prefab, and an unresolved one still counts), a robotic or converter stop, an EVA ragdoll, and a surface-motion section when the vessel never got 1 m (3D, measured across every surface section of the window, since the 3 s debounce puts the start of a drive in the stationary section before it) from where the window started (a rover settling after a load) are ignored. SAS-held RCS still counts: a real RCS nudge for a rendezvous looks the same in the recording, and dropping one is worse than an extra auto-merge. At scene exit `SceneExitInterceptor.TryAutoDiscardNoOpSwitchSegment` tears down a no-op standalone segment's tree or reverts a committed-clone segment to the committed original; a segment of a background member of a still-live tree takes the normal commit there (its idle end is trimmed by the optimizer). At a vessel switch every no-op segment is discarded, the background member's included (see the pre-switch decision below).
 - **Pre-switch decision.** The Map Switch-To Prefix (and the stock alarm dialog's Jump, through the same `PrepareOwnedVesselSwitch`) decides what happens to the recording the player is leaving before stock switches, gated by the pure `MapFocusObjectOnSelectPatch.DecidePreSwitchDialogAction`. **Case A:** a session is armed and the new target is a different vessel; Merge commits the prior session, Discard scope-discards it. **Case B:** no session is armed, a recording is live, and the target is either unloaded (a far Switch-To reloads the scene through `FlightDriver.StartAndFocusVessel`, which bypasses the scene-exit merge prompt) or a loaded vessel of a separate committed tree (whose clone restore needs no live tree); Merge commits the live tree, Discard discards it. `TryAutoResolvePreSwitch` picks the button through the pure `DecidePreSwitchAutoResolution` (the rules below) and runs that button's handler, which arms a fresh intent and calls `FlightGlobals.SetActiveVessel`. A switch stock is about to refuse (`FlightGlobals.ClearToSave` not CLEAR: under acceleration, in atmosphere, throttled up, moving over the surface, about to crash, on a ladder) decides nothing: it takes the plain arm path and stock refuses it with its own message. A prior recording whose no-op check could not run (a restore coroutine owns the tree, or the check threw) is merged, which keeps the data. The Merge / Discard dialog (`MergeDialog.ShowPreSwitchDecisionDialog`, no Cancel) remains only with auto-merge off, an automation hook, and while a Re-Fly session or merge journal is live (a switch between the re-flown vessel and its own crew; the Re-Fly owns how its tree is merged). A re-click on the same target and a re-entry while a dialog is open are filtered by the same predicate. The `SimulateStockSwitchClick` seam verb drives the same auto-resolution for an in-bubble target (routes `pre-switch-auto-discard` / `pre-switch-auto-merge`). The stock `[` / `]` vessel cycle takes the same decision for the vessel the press lands on (owner ruling Q16, 2026-11-18): `VesselCycleReFlySwitchPatch.RunCycle` keeps stock's candidate order, the ghost-marker drop and the Re-Fly gate, picks the candidate stock's own final step would take (the pure `RouteCycle`) and hands it to `MapFocusObjectOnSelectPatch.TryTakePreSwitch`, the Cases A / B / C core the map Switch-To and the alarm Jump share. When a case applies, the Merge / Discard handler (or the dialog's buttons) commits or discards the recording being left, arms the intent and switches with the cycle's own call (`ForceSetActiveVessel` + `ResumeVesselCtrlState`), so a vessel of another committed mission continues its own mission through the committed-tree clone and is never attached to the flight being left. When a case applies and stock is not clear to save (under acceleration, in atmosphere, driving, on a ladder), the press is refused exactly as stock refuses the map Switch-To: nothing is committed, the active vessel stays and stock's own `SetActiveVessel` refusal message shows (`SwitchWillBeRefused`, `TakeForStockWillRefuse`, `pre-switch refused: vessel cycle press needs case=...`), although the cycle's own forced switch would not be refused. A press that needs no case (a cycle between members of one tree or to an outsider, with no switch session armed) switches exactly as before, `ClearToSave` or not, and arms no intent; the post-switch watcher below then owns it.
-- **Post-switch watcher.** A switch that started no segment (the `[` / `]` cycle, a switch stock makes itself, a consume that left an on-surface target to the trigger) arms `ParsekFlightPostSwitchAutoRecord`'s watcher when nothing is recording: a background member of the live tree is promoted to the foreground recorder on its first change, and any other vessel (an outsider) starts a fresh recording on the player's first change to it, under the live tree as a `Launch` child of the recording the player left, or as a new tree when none is live. A vessel of a separately committed tree is never started that way under a live tree (`IsPostSwitchGraftOfSeparateCommittedVessel`, `Post-switch fresh start refused: ... reason=separate-committed-vessel`, the watcher disarms): it would get a second history and lose its own mission; it continues that mission through the committed-tree clone once the live tree is committed. What counts as a change follows rule 5 of the game rules below. For an outsider the attitude is measured only from the first rotation the player commands (`IsPlayerRotationCommand`: raw rotation input, SAS switched on or off or another SAS mode, or with SAS off a rotation on the vessel's control state, which is how keys, trim, kRPC and autopilot mods reach it); until then the baseline follows the vessel (`DecidePostSwitchAttitudeBaselineStep`), so a tumble, the co-rotating world frame of a low orbit or the attitude a packed vessel comes back with after warp never count (`Post-switch attitude follows passive motion: ...`, then `Post-switch rotation command seen: ...`). An SOI change moves an outsider's orbit baseline to the new body instead of counting (`IsPassiveSoiTransition`, `Post-switch orbit baseline moved to the new body: ...`); a burn shows as an element change on the old body or as spent fuel. A tracked background member is already part of the recording and is promoted to the foreground recorder on any observed change, a tumble included.
+- **Post-switch watcher.** A switch that started no segment (the `[` / `]` cycle, a switch stock makes itself, a consume that left an on-surface target to the trigger) arms `ParsekFlightPostSwitchAutoRecord`'s watcher when nothing is recording: a background member of the live tree is promoted to the foreground recorder on its first change, and any other vessel (an outsider) starts a fresh recording on the player's first change to it, under the live tree as a `Launch` child of the recording the player left, or as a new tree when none is live. A scene load arms it too, for the ship the flight opens on (a Tracking Station or Space Center marker Fly to a parked ship no saved flight owns, a quickload of one): the flight-ready reset clears what the scene's own vessel change armed, so `ArmPostSwitchAutoRecordAtFlightReady` arms it once as the last step of the flight-ready setup, unless something else owns the next start (`FlightReadyWatchSkipReason`: a live or pending tree, a scheduled restore, a Re-Fly, a ship on the pad or a fresh rollout, a ghost or a camera drone, a kerbal on EVA, a ship a saved flight owns, which the 1 Hz committed-tree retry takes over; Info `Flight-ready watch not armed: ... reason=...`). A vessel of a separately committed tree is never started that way under a live tree (`IsPostSwitchGraftOfSeparateCommittedVessel`, `Post-switch fresh start refused: ... reason=separate-committed-vessel`, the watcher disarms): it would get a second history and lose its own mission; it continues that mission through the committed-tree clone once the live tree is committed. What counts as a change follows rule 5 of the game rules below. For an outsider the attitude is measured only from the first rotation the player commands (`IsPlayerRotationCommand`: raw rotation input, SAS switched on or off or another SAS mode, or with SAS off a rotation on the vessel's control state, which is how keys, trim, kRPC and autopilot mods reach it); until then the baseline follows the vessel (`DecidePostSwitchAttitudeBaselineStep`), so a tumble, the co-rotating world frame of a low orbit or the attitude a packed vessel comes back with after warp never count (`Post-switch attitude follows passive motion: ...`, then `Post-switch rotation command seen: ...`). An SOI change moves an outsider's orbit baseline to the new body instead of counting (`IsPassiveSoiTransition`, `Post-switch orbit baseline moved to the new body: ...`); a burn shows as an element change on the old body or as spent fuel. A tracked background member is already part of the recording and is promoted to the foreground recorder on any observed change, a tumble included.
 
 **Game rules: switching vessels in flight.** These are the rules a player sees; the bullets above are how they are built.
 
 1. Switching to another vessel in flight never asks a question. Leaving a vessel by switching is treated like leaving the flight for the Space Center, which already merges without asking.
-2. When you switch away from a vessel you took over (by Switch-To, Fly or a Jump), Parsek looks at what happened to it since you took it over. If nothing changed - no thrust, no orbit change, no landing or take-off, no driving, no staging or separation, no docking or undocking, no deploys, no flag, the vessel was not destroyed - the recording made for it is dropped, and the vessel keeps the history it had before. If it belongs to the flight you are recording, it simply goes back to being recorded in the background.
+2. When you switch away from a vessel you took over (by Switch-To, Fly or a Jump), Parsek looks at what happened to it since you took it over. If nothing changed - no thrust, no orbit change, no landing or take-off, no driving, no staging or separation, no docking or undocking, no deploys, no flag, no science paid by a lab, the vessel was not destroyed - the recording made for it is dropped, and the vessel keeps the history it had before. If it belongs to the flight you are recording, it simply goes back to being recorded in the background.
 3. A fresh flight that never left the launch site is dropped the same way when you switch away from it, as it is when you leave for the Space Center.
 4. Anything else is merged into the timeline at the switch, with no confirmation. A change you did not mean to make is undone with a quickload (F5 / F9), not with a dialog.
 5. Lights, warp, sitting still and coasting on an unchanged orbit do not count as a change. When in doubt Parsek keeps the recording.
@@ -1093,14 +1104,16 @@ Every vessel segment carries two classification axes that are independent of eac
 
 Determined automatically at recording time by vessel state. Changes trigger track section boundaries.
 
-| Environment | Trigger | Sample Rate | Notes |
-|---|---|---|---|
-| ATMOSPHERIC | Below atmosphere ceiling | High (~50 Hz physics tick) | Chaotic trajectory (drag, lift, heating). No analytical reconstruction possible. |
-| EXO_PROPULSIVE | Above atmosphere AND engine producing thrust | High (~50 Hz physics tick) | Thrust is player-controlled, trajectory not Keplerian. |
-| EXO_BALLISTIC | Above atmosphere AND no engines producing thrust | Low (orbital checkpoints) | Keplerian, analytically propagable. |
-| SURFACE_MOBILE | Landed/splashed AND ground speed > 0.1 m/s | Medium (~5-10 Hz) | Rover driving, vessel repositioning. |
-| SURFACE_STATIONARY | Landed/splashed AND ground speed < 0.1 m/s for >3s | Minimal (~0.1 Hz or checkpoint) | Parked vessel, base module. Body-fixed coordinates. |
-| APPROACH | Airless body AND below the approach-altitude threshold AND not on the surface | High (~50 Hz physics tick) | Low-altitude descent/approach over airless terrain (powered or coasting; engine on/off does not fragment the segment). Load-bearing in the optimizer split predicate. |
+| Environment | Trigger | Notes |
+|---|---|---|
+| ATMOSPHERIC | Below atmosphere ceiling | Chaotic trajectory (drag, lift, heating). No analytical reconstruction possible. |
+| EXO_PROPULSIVE | Above atmosphere AND engine producing thrust | Thrust is player-controlled, trajectory not Keplerian. |
+| EXO_BALLISTIC | Above atmosphere AND no engines producing thrust | Keplerian, analytically propagable. |
+| SURFACE_MOBILE | Landed/splashed AND ground speed > 0.1 m/s | Rover driving, vessel repositioning. |
+| SURFACE_STATIONARY | Landed/splashed AND ground speed < 0.1 m/s for >3s | Parked vessel, base module. Body-fixed coordinates. |
+| APPROACH | Airless body AND below the approach-altitude threshold AND not on the surface | Low-altitude descent/approach over airless terrain (powered or coasting; engine on/off does not fragment the segment). Load-bearing in the optimizer split predicate. |
+
+The environment does not set the sample rate. In physics the focused vessel gets a sample when its direction, speed or attitude has changed enough since the last one, never sooner than the minimum interval and always after the maximum one. The Recorder Sample Density setting picks the two: Low 0.5 to 8 s, Medium (default) 0.2 to 3 s, High 0.05 to 1 s. For a moment after a separation, and within 250 m of a piece that came off or of the anchor of a Relative section, every sample comes at the minimum interval. On rails there are no samples, only orbit segments (Section 8).
 
 Transitions use hysteresis: 1 second for thrust toggle (prevents rapid toggling during pulsed burns), 3 seconds for surface speed threshold.
 
@@ -1109,32 +1122,33 @@ Transitions use hysteresis: 1 second for thrust toggle (prevents rapid toggling 
 | Reference Frame | When Used | Position Data | Playback |
 |---|---|---|---|
 | ABSOLUTE | Default for active flight | Body-fixed coordinates (body, lat, lon, alt, attitude) | Ghost placed at recorded coordinates. |
-| RELATIVE | Close to an anchor vessel (a pre-existing persistent vessel, or a parent during separation) | Anchor-local metre offsets overloaded into the `latitude`/`longitude`/`altitude` fields of each `TrajectoryPoint` (not body-fixed lat/lon/alt); parent-anchored recordings also carry a body-fixed primary surface (see note) | Non-loop sections resolve against a recorded anchor trajectory; loop sections resolve against the live anchor PID. |
+| RELATIVE | Close to an anchor vessel (a pre-existing persistent vessel, or a parent during separation) | Anchor-local metre offsets overloaded into the `latitude`/`longitude`/`altitude` fields of each `TrajectoryPoint` (not body-fixed lat/lon/alt); parent-anchored recordings also carry a body-fixed primary surface (see note) | Sections resolve against a recorded anchor trajectory. Only a loop with an old live-vessel anchor, or a looped dock at another mission's station, resolves against the live vessel (Section 10). |
 | ORBITAL_CHECKPOINT | On-rails coasting, no physics | Keplerian elements at discrete timestamps | Ghost position computed by Kepler propagation to current UT. |
 
-**RELATIVE contract details:** There is one current RELATIVE contract; the legacy v5 world-offset RELATIVE path was purged in PR #916. A `TrackSection` carries BOTH `anchorVesselId` (live-PID anchor, used by loop playback) and `anchorRecordingId` (recorded-anchor trajectory, used by non-loop flight/map/KSC playback). The anchor-local offset is stored as metres along the anchor's local axes in the misleadingly named `latitude`/`longitude`/`altitude` fields, so those values commonly fall outside normal lat/lon ranges - any reader must resolve the section's reference frame before interpreting them. For parent-anchored recordings - genuine debris AND controlled-decoupled children (`IsDebris=false` probes/landers that come off a parent through a decoupler) - the PRIMARY playback surface is `TrackSection.bodyFixedFrames` (full body-fixed world-coordinate `TrajectoryPoint`s); the anchor-local offsets in `frames` are the secondary surface for loop-anchored chains and diagnostics.
+**RELATIVE contract details:** There is one current RELATIVE contract; the legacy v5 world-offset RELATIVE path was purged in PR #916. A `TrackSection` has two anchor fields: `anchorRecordingId` (the recording whose trajectory is the anchor; what playback uses) and `anchorVesselId` (a live vessel's pid; read only for a foreign-anchored section, below, and for a loop with an old live-vessel anchor, Section 10.3). The anchor-local offset is stored as metres along the anchor's local axes in the misleadingly named `latitude`/`longitude`/`altitude` fields, so those values commonly fall outside normal lat/lon ranges - any reader must resolve the section's reference frame before interpreting them. For parent-anchored recordings - genuine debris AND controlled-decoupled children (`IsDebris=false` probes/landers that come off a parent through a decoupler) - the PRIMARY playback surface is `TrackSection.bodyFixedFrames` (full body-fixed world-coordinate `TrajectoryPoint`s); the anchor-local offsets in `frames` are the secondary surface for loop-anchored chains and diagnostics.
 
-**Docking approach rule:** Any approach within docking range (~200m) of a pre-existing vessel uses RELATIVE reference frame to ensure positional accuracy for visually correct docking playback.
+**Docking approach rule:** Any approach in flight within 2.3 km of a vessel that can serve as an anchor (left again at 2.5 km) uses the RELATIVE reference frame to ensure positional accuracy for visually correct docking playback.
 
 **Foreign anchor (looped station dock step 4):** the active recorder's anchor scan has two sources. An in-tree candidate (a live vessel of the recording's own tree, through the tree's background map, or a committed ghost) always wins; only when none is in range does the recorder consider a FOREIGN live vessel: one that is loaded, not the focus vessel, not a ghost or the camera drone, not debris, an EVA kerbal, an asteroid or a flag, and not landed, splashed or prelaunch (`ForeignAnchorSelection.IsLiveAnchorVesselShapeEligible`), and that is not a vessel of the tree (not in the background map, not the pid of a tree recording whose launch guid does not conclusively differ, not the launch identity of a tree recording or of the recorded vessel; `ForeignAnchorSelection.ClassifyLiveVessel`) nor a piece of this flight's own vessel. A stage that just decoupled or a piece that just undocked is in neither the background map nor the tree until the split branch is created in a later `Update`, and the anchor scan runs in the physics callback in no fixed order with it, so the recorder keeps an `OwnSplitEvidence`: the part persistentIds seen on the recorded vessel during this recorder's life (refreshed whenever its part count or vessel changes, never shrunk; a split-off piece keeps its part persistentIds, so it is refused in the very frame it appears), the decouple callback's new-vessel origins (a chain reaching the recorded vessel or a background member), and whether a split check is pending (every vessel but the current foreign anchor is refused until it runs). The stock target's vessel is picked first, else the current foreign anchor while it stays in range, else the nearest (`ForeignAnchorSelection.Pick`), with the same thresholds as an in-tree anchor (enter 2300 m, exit 2500 m). The section it opens is Relative with `anchorVesselId` = the vessel's pid and no `anchorRecordingId`, and carries both surfaces: `frames` (anchor-local offsets against the live vessel transform) and `bodyFixedFrames` (the body-fixed shadow). The recording notes each foreign anchor once, when a section naming it persists at close (a section dropped as payload-free or as a seed-only transient notes nothing), in an optional `FOREIGN_ANCHOR { pid guid name firstUT }` child node (additive; absent on every older recording, so no format step), which supplies the launch guid that makes the pid an identity (`VesselLaunchIdentity`). The foreign pose is read from the live vessel only while it is loaded and still the same launch; when it is lost (unloaded, docked into the recorder's own vessel, a different launch) the section ends with a forced exit to Absolute, logged at Info. The background recorder takes no foreign anchors. Shape predicate: `ForeignAnchorSection.IsForeignAnchored` (Relative, pid set, no anchor recording, and the recording has no whole-recording `LoopAnchorVesselId`, whose pid-only sections keep the loop contract). Non-loop playback (flight engine, flight positioner, Space Center, map / Tracking Station state vectors, the recorded anchor chain `RelativeAnchorResolver`) draws such a section from its body-fixed frames, exactly as an Absolute approach of the same samples, with no per-frame warning; following the live station is step 5. The optimizer keeps on each half of a split only the entries its sections name; the merge pass (`CommittedListOptimizer`, not the frozen merge conditions `CanAutoMerge` / `MergeInto`, which a rule change may not edit) refuses to merge two recordings whose foreign-anchor sets differ and unions the absorbed recording's entries after a merge, both acting only on a recording that carries an entry. The mission readers (`MissionPeriodicity`, `StationMeetingDiagnostic`, the loop unit's station digest) read the guid from the entry.
 
 ### 6.3 Combined Example
 
-A cargo delivery to a Mun base — one VesselSegment (no staging or docking), nine TrackSections:
+A cargo delivery to a Mun base - one VesselSegment (no staging or docking), eight TrackSections:
 
 ```
-Recording: "Cargo Run Alpha" (single VesselSegment, 9 TrackSections)
+Recording: "Cargo Run Alpha" (single VesselSegment, 8 TrackSections)
 
-Track 1: [ATMOSPHERIC + ABSOLUTE]         Kerbin launch through atmosphere. ~50 Hz.
+Track 1: [ATMOSPHERIC + ABSOLUTE]         Kerbin launch through atmosphere.
 Track 2: [EXO_PROPULSIVE + ABSOLUTE]      Gravity turn completion and orbital insertion.
-Track 3: [EXO_BALLISTIC + ORBITAL_CKPT]   Kerbin parking orbit coast. Checkpoint per orbit.
+Track 3: [EXO_BALLISTIC + ORBITAL_CKPT]   Kerbin parking orbit coast, on rails.
 Track 4: [EXO_PROPULSIVE + ABSOLUTE]      Transfer burn to Mun.
-Track 5: [EXO_BALLISTIC + ORBITAL_CKPT]   Transfer coast.
+Track 5: [EXO_BALLISTIC + ORBITAL_CKPT]   Transfer coast, on rails.
 Track 6: [EXO_PROPULSIVE + ABSOLUTE]      Munar orbit insertion and deorbit.
-Track 7: [EXO_PROPULSIVE + ABSOLUTE]      Powered descent. ~50 Hz.
-Track 8: [EXO_PROPULSIVE + RELATIVE]      Final approach within physics bubble of base.
-Track 9: [SURFACE_STATIONARY + RELATIVE]  Landed near base. Minimal sampling.
+Track 7: [APPROACH + ABSOLUTE]            Descent beside the base (a landed vessel is never an anchor).
+Track 8: [SURFACE_STATIONARY + ABSOLUTE]  Landed near base.
 ```
+
+A dock at an orbiting station would add an [EXO_BALLISTIC + RELATIVE] or [EXO_PROPULSIVE + RELATIVE] section from about 2.3 km out to the dock.
 
 ---
 
@@ -1142,7 +1156,7 @@ Track 9: [SURFACE_STATIONARY + RELATIVE]  Landed near base. Minimal sampling.
 
 ### 7.1 Principle
 
-When the player controls one vessel, all other vessels within the physics bubble (~2.3km) are actively simulated by KSP's physics engine. Parsek records these background vessels to ensure playback looks correct regardless of which vessel the camera follows.
+When the player controls one vessel, KSP keeps simulating the other vessels near it. Parsek records those that belong to the running flight's tree, so playback looks correct whichever vessel the camera follows. A vessel of another mission is not recorded (Section 12.2).
 
 ### 7.2 Background Trajectory Recording
 
@@ -1161,13 +1175,13 @@ When a loaded vessel's recording leaves physics (goes on rails, ends, is destroy
 
 ### 7.3 Background Part Event Recording
 
-**All discrete (visual) part events are recorded for ALL vessels in the physics bubble**: engine ignition/shutdown, staging, decoupling, parachutes, landing gear, solar panels, antennas, cargo bays, fairings, lights, RCS, EVA, etc.
+**All discrete (visual) part events are recorded for every loaded vessel of the tree**: engine ignition/shutdown, staging, decoupling, parachutes, landing gear, solar panels, antennas, cargo bays, fairings, lights, RCS, EVA, etc.
 
 High-frequency continuous events (engine gimbal angles, control surface deflections, throttle) are captured ONLY for the focused vessel.
 
-### 7.4 Structural Events for All Physics-Bubble Vessels
+### 7.4 Structural Events for Background Vessels
 
-Events that affect the DAG structure (staging, decoupling, docking, undocking) are captured for all vessels in the physics bubble. A background vessel that stages while the player is focused elsewhere produces a proper SPLIT event in the recording tree, in the same shape a focused one does (owner ruling Q15, 2026-11-18, "one shape for both"): for a decouple or a part that broke off, the parent recording continues past the split (no parent continuation recording) and the pieces that come off inside one 0.5 s coalescing window become children of one JointBreak branch point anchored to the parent recording (`BackgroundRecorder.SeparationWindows.cs`: one `CrashCoalescer` per background parent pid, fed by the deferred new-vessel scan, ticked by `ProcessPendingSplitChecks`, emitted early by `FlushPendingSplits` and whenever the parent stops being a background vessel: removal / promotion / switch, going on rails, destruction, commit and shutdown). The branch point carries `ParentContinues` (key `parentContinues`, written by every `ParsekFlight.WireBreakupIntoTree` caller), so the vessel-line rule never reads the parent as closed at the split while its end still equals the branch UT; a piece is held by one window only, and a held piece that acts on its own (separates again, undocks, is switched to) emits its window first. A background undock keeps closing its parent into a continuation plus the undocked vessel, which is the focused undock shape. Debris children from intentional splits get a TTL: recording stops after `BackgroundRecorder.DebrisTTLSeconds` (60 seconds), or on crash/destruction, or when leaving the physics bubble. A background vessel with crew or a probe core records every one of its separations (owner ruling Q14, 2026-11-18); plain debris records only the separation that made it, so a fragment of a fragment is not tracked (`BackgroundRecorder.ShouldSkipForCascadeCap`, cap `MaxRecordingGeneration = 1` on `Recording.Generation`, which counts separations from the launched vessel: the vessel that keeps the parent's identity keeps its generation, the piece that comes off gets one more). Pieces that come off together inside one 0.5 s window share one BREAKUP branch point; each piece still gets its own recording.
+Events that affect the DAG structure (staging, decoupling, docking, undocking) are captured for every loaded vessel of the tree. A background vessel that stages while the player is focused elsewhere produces a proper SPLIT event in the recording tree, in the same shape a focused one does (owner ruling Q15, 2026-11-18, "one shape for both"): for a decouple or a part that broke off, the parent recording continues past the split (no parent continuation recording) and the pieces that come off inside one 0.5 s coalescing window become children of one JointBreak branch point anchored to the parent recording (`BackgroundRecorder.SeparationWindows.cs`: one `CrashCoalescer` per background parent pid, fed by the deferred new-vessel scan, ticked by `ProcessPendingSplitChecks`, emitted early by `FlushPendingSplits` and whenever the parent stops being a background vessel: removal / promotion / switch, going on rails, destruction, commit and shutdown). The branch point carries `ParentContinues` (key `parentContinues`, written by every `ParsekFlight.WireBreakupIntoTree` caller), so the vessel-line rule never reads the parent as closed at the split while its end still equals the branch UT; a piece is held by one window only, and a held piece that acts on its own (separates again, undocks, is switched to) emits its window first. A background undock keeps closing its parent into a continuation plus the undocked vessel, which is the focused undock shape. Debris children from intentional splits get a TTL: recording stops after `BackgroundRecorder.DebrisTTLSeconds` (60 seconds), or on crash/destruction, or when leaving the physics bubble. A background vessel with crew or a probe core records every one of its separations (owner ruling Q14, 2026-11-18); plain debris records only the separation that made it, so a fragment of a fragment is not tracked (`BackgroundRecorder.ShouldSkipForCascadeCap`, cap `MaxRecordingGeneration = 1` on `Recording.Generation`, which counts separations from the launched vessel: the vessel that keeps the parent's identity keeps its generation, the piece that comes off gets one more). Pieces that come off together inside one 0.5 s window share one BREAKUP branch point; each piece still gets its own recording.
 
 ---
 
@@ -1202,7 +1216,6 @@ SurfaceCheckpoint
 - A save made during time warp: the active vessel's open rails orbit segment is closed at the save UT into the section the save writes and goes on from there with the same elements, so the save holds the whole on-rails span and a load of it resumes from the save (a segment of a spinning vessel, whose attitude is rebuilt from the segment start, is kept whole; todo ACTIVE-ONRAILS-ORBIT-LOST-AT-SAVE-IN-WARP)
 - A load that rebuilds the recorder over an existing tree (a save-file load or F9 mid-flight, a stashed-tree switch, a committed-tree restore): every background member already on rails with an orbit gets the orbit segment going on rails would have opened, starting at its recording's own last recorded UT (the load UT when it has no data or that sample is on another body), because no go-on-rails event comes for it (todo BG-ONRAILS-ORBIT-LOST-AFTER-LOAD)
 - SOI transition
-- Periodic safety net: every 3-5 orbits for long coasts
 
 ### 8.4 Playback from Checkpoints
 
@@ -1331,7 +1344,7 @@ Mid-chain segments have their `VesselSnapshot` nulled (ghost-only playback) — 
 
 ### 9A.5 Recording Optimizer
 
-`RecordingOptimizer.cs` contains pure static functions that merge or split committed chain segments; `CommittedListOptimizer.RunOptimizationPass` applies them. The pass runs on a COLD load (`ParsekScenario.OnLoadFlowCold`; an in-session load such as F9 or a revert does not run it), after every tree commit (the merge dialog, the in-flight commit, the auto-commit outside flight) and right after a Re-Fly merge finishes (owner ruling Q6). This is a **post-hoc cleanup pass**: it operates on already-committed Recordings, merges first, then splits until no candidate remains (ruling Q19), then trims boring tails. It is not a licence to re-organize history: a committed row is organized at its commit and the later runs are an idempotent catch-up (Section 14.1, "What a commit fixes", which also lists the places versions 1 to 3 still change a committed row). Which split rules a recording gets depends on the rule version it was committed under (`docs/dev/done/plans/optimizer-persistence-split.md` sections 3 and 14).
+`RecordingOptimizer.cs` contains pure static functions that merge or split committed chain segments; `CommittedListOptimizer.RunOptimizationPass` applies them. The pass runs on a COLD load (`ParsekScenario.OnLoadFlowCold`; F9 and the Load menu are cold loads and run it; an in-session load such as a revert or a rewind does not), after every tree commit (the merge dialog, the in-flight commit, the auto-commit outside flight) and right after a Re-Fly merge finishes (owner ruling Q6). This is a **post-hoc cleanup pass**: it operates on already-committed Recordings, merges first, then splits until no candidate remains (ruling Q19), then trims boring tails. It is not a licence to re-organize history: a committed row is organized at its commit and the later runs are an idempotent catch-up (Section 14.1, "What a commit fixes", which also lists the places versions 1 to 3 still change a committed row). Which split rules a recording gets depends on the rule version it was committed under (`docs/dev/source-file-contracts.md`, "Optimizer split predicate"; the current version 4 is `docs/dev/design-split-rule-v4.md`).
 
 #### Auto-Merge: `CanAutoMerge(a, b)`
 
@@ -1485,35 +1498,19 @@ The `GhostPlaybackEngine` is completely mode-agnostic — it receives `IPlayback
 
 ### 10.1 Principle
 
-Looped recording segments are anchored to a real persistent vessel (station, base, etc.). Parsek never modifies the real vessel's state — it only reads its position to compute ghost placement.
+A loop repeats a recorded flight as ghosts. It never changes the real game. The player loops a whole mission in the Missions tab ([`parsek-missions-design.md`](parsek-missions-design.md)), or one recording row with its Loop setting in the Recordings tab (Advanced).
 
-### 10.2 Lifecycle
+### 10.2 Where a Looped Ghost Is Drawn
 
-```
-Real vessel loads into physics range (or visual range)
-  -> Check: any looped recordings anchored to this vessel?
-  -> Compute where each loop is in its cycle based on elapsed UT
-  -> Spawn ghost(s) at the correct loop phase
-  -> Ghosts update position relative to real vessel's actual current position
+A looped ghost flies its recorded path: body-fixed samples, recorded orbits, and Relative sections against the recorded path of their anchor.
 
-Real vessel unloads
-  -> Destroy all ghosts anchored to it
-  -> Store each ghost's current loop phase for resumption
-```
+One case follows a live vessel: a looped dock at another mission's station. In flight, while the recorded station is in the world, the approach is drawn against it (`LoopStationAnchor`, [`parsek-ghost-trajectory-rendering-design.md`](parsek-ghost-trajectory-rendering-design.md) 7.10.1). When it is gone, or the vessel there is another launch, the approach is drawn from the recorded body-fixed samples. The player is told nothing.
 
-### 10.3 Segment Looping
+### 10.3 The Old Live-Vessel Anchor
 
-The player marks which segments to loop. Multiple segments can be looped together as a sequence (e.g., powered descent + approach = complete arrival visual). The loop restarts from the first selected segment after the last completes.
+`Recording.LoopAnchorVesselId` belongs to an earlier design in which every loop hung on a real vessel. No player action sets it. It is still loaded and copied for saves that carry it: such a loop is drawn only while its anchor vessel exists on the recorded body (`GhostPlaybackLogic.ShouldSpawnLoopedGhost`).
 
-### 10.4 Looped Segments Are Always Relative
-
-When a looped segment plays back, it uses the real anchor vessel's current position, not the historical position from recording time. This means zero positional drift regardless of elapsed time. If the anchor vessel no longer exists, the loop is marked as broken.
-
-### 10.5 Validation on Spawn
-
-Before spawning a looped ghost, Parsek validates: does the anchor vessel still exist? Is it on the expected body? Is the docking port still available? If validation fails, the loop is marked as broken in the recordings manager.
-
-### 10.6 Per-Phase Looping
+### 10.4 Per-Phase Looping
 
 All recordings support per-phase looping. The optimizer split pass (Section 9A.5) breaks multi-environment tree recordings into per-phase chain segments post-commit. The result: separate Recording entries per flight phase, each with its own `LoopPlayback` toggle in the recordings window.
 
@@ -1537,18 +1534,19 @@ KSP uses Unity's single-precision float coordinate system with the scene origin 
 
 ### 11.2 Zone Definitions
 
-| Zone | Range | Playback | Looped Ghosts |
-|---|---|---|---|
-| Zone 1: Physics Bubble | 0-2.3 km | Full mesh, part event replay, relative segments active | Full fidelity |
-| Zone 2: Visual Range | 2.3-120 km | Ghost mesh, orbital propagation, no part events | Spawned if <50km, simplified |
-| Zone 3: Beyond Visual | 120 km+ | No ghost rendered, position tracked for map view only | Not rendered |
+`RenderingZoneManager` sorts every ghost by its distance from the active vessel, or from the watched ghost in watch mode:
+
+| Zone | Range |
+|---|---|
+| Physics | 0 to 10 km (`FullFidelityRangeMeters`) |
+| Visual | 10 to 120 km (`GhostVisualRangeMeters`) |
+| Beyond | past 120 km |
+
+The first zone is wider than KSP's 2.3 km physics bubble on purpose: engine plumes and smoke are visible from several km. The 2.3 km bubble still sets relative-frame anchoring and background sampling. For looks it decides only two things: which ghosts wear the full reentry fire, and which few stay drawn above 50x warp.
 
 ### 11.3 Ghost Rendering Rules
 
-- Zone 2 to Zone 3 (outward): mesh disappears.
-- Zone 3 to Zone 2 (inward): mesh appears with short fade-in.
-- Zone 2 to Zone 1 (inward): switch from orbital propagation to physics-bubble trajectory data. Part events begin.
-- Zone 1 to Zone 2 (outward): switch from trajectory to orbital propagation. Part events stop.
+What is drawn follows the tiers of Section 11.4. A mesh appears and disappears at once, with no fade. The position always comes from the recording's own section at that time, whatever the zone.
 
 ### 11.4 Distance-Based Ghost LOD (replaced the soft caps)
 
@@ -1559,10 +1557,10 @@ is near the camera rather than with how many recordings exist. The thresholds li
 `ParsekConfig.DistanceThresholds.GhostFlight`; the per-frame decision is
 `GhostPlaybackLogic`'s render-tier resolver:
 
-| Distance from the active vessel | Tier |
+| Distance from the active vessel (from the watched ghost in watch mode) | Tier |
 |---|---|
 | Under 10 km (`FullFidelityRangeMeters`) | Full fidelity: full mesh, part events, engine / RCS / reentry FX |
-| 10 km to 50 km (`LoopSimplifiedMeters`) | Reduced: a coarse mesh silhouette, FX suppressed; full fidelity returns below 9.7 km (`FullFidelityRestoreMeters`, hysteresis) |
+| 10 km to 50 km (`LoopSimplifiedMeters`) | Reduced: a coarse mesh silhouette, FX suppressed, part events caught up (no puffs) only when a part leaves or joins the vessel; full fidelity returns below 9.7 km (`FullFidelityRestoreMeters`, hysteresis) |
 | 50 km and beyond | Mesh hidden; the ghost's logical playback, map presence and CommNet node continue |
 
 A watched ghost (watch mode, 15.10) ignores the LOD and always renders at full fidelity.
@@ -1731,7 +1729,7 @@ function IsIntermediateChainLink(chains, recording):
 
 **A converter on a background vessel recorded only on rails** (todo TAIL-TRIM-UNWITNESSED-RESOURCE-CHANGES, closed 2026-10-31 by decompile, no defect). Such a recording carries no converter event (the on-rails init reads no part module), so its tail can trim with a drill or ISRU switched on. That delivers nothing early: an unloaded vessel runs no converter, and stock's `BaseConverter` catches up `now - lastUpdateTime` in slices once it loads, from the `lastUpdateTime` its module snapshot persists (decompiled KSP 1.12.5, the same fact `ConverterJumpPolicy` relies on). The end snapshot of a vessel unloaded through the whole recording therefore holds the resources of its last loaded frame and that frame's `lastUpdateTime`, wherever the trim puts the spawn, and the production of the tail arrives through the catch-up at the moment the spawned vessel next loads, exactly as without the trim. Only a loaded converter's snapshot holds production up to the snapshot UT, and that case keeps its tail through the `ConverterActivated` witness.
 
-**Sealed fate (owner rulings 2026-11-30).** Everything this section ghosts is also sealed for Re-Fly: a vessel or kerbal a committed mission interacts with cannot be re-flown from an earlier Rewind Point, is a ghost after a rewind until the interaction's chain tip, and cannot be flown, recovered or deleted early. The full player-level rules, including rescued kerbals, the stranded vessel after a rescue, supply-route endpoints and contracts tied to a touched object, are in `parsek-rewind-to-separation-design.md` section 1.8. Taking a kerbal out of a pre-existing vessel counts as an interaction (this section's taxonomy already lists it; the chain walker does not yet build a claim from it, todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER).
+**Sealed fate (owner rulings 2026-11-30).** Everything this section ghosts is also sealed for Re-Fly: a vessel or kerbal a committed mission interacts with cannot be re-flown from an earlier Rewind Point, is a ghost after a rewind until the interaction's chain tip, and cannot be flown, recovered or deleted early. The full player-level rules, including rescued kerbals, the stranded vessel after a rescue, supply-route endpoints and contracts tied to a touched object, are in `parsek-rewind-to-separation-design.md` section 1.8. Taking a kerbal out of a pre-existing vessel counts as an interaction (this section's taxonomy already lists it). The chain walker builds no claim from it; the rewind vessel hold does (`RewindVesselHold.RescuePod.cs`, todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER, closed).
 
 ### 12.6 Ghosting Trigger Taxonomy
 
@@ -1742,7 +1740,7 @@ function IsIntermediateChainLink(chains, recording):
 *Structural:*
 - Docking to vessel (MERGE)
 - Undocking from vessel (SPLIT)
-- Part destruction on vessel (collision, explosion, overheat)
+- Part destruction on a vessel that is already part of the recording's tree (docked, grabbed or adopted). A ship of another mission that is only hit: see Section 12.9.6
 - Crew transfer to/from vessel (kerbal = vessel; boarding = merge, EVA = split)
 - Claw/AGU grab (structural MERGE)
 - EVA construction: part added to or removed from vessel (a stored part moved into or out of a foreign vessel's inventory, and a part attached to or detached from a foreign vessel in construction mode, are recorded on that vessel's adopted member, Section 4.12)
@@ -1771,7 +1769,7 @@ function IsIntermediateChainLink(chains, recording):
 Looped recordings that include interactions with pre-existing vessels follow a different rule:
 
 - The **first run** of a looped recording is the real run — it follows the ghost chain logic described above. The vessel spawns as real at completion of the first run.
-- **All subsequent loops** are purely visual. Ghosts appear and disappear on the loop cycle. They do not affect gameplay, do not spawn real vessels, and do not extend the ghost chain. In a mission that overlaps itself the cycle is each copy's own: a copy ends at its own recorded (or trimmed) end, exploding there once when the recording ended Destroyed and just going otherwise, and the next row's copy carries on (owner ruling 2026-11-24; built 2026-11-24 on branch `loop-own-end`, held for 1.0.4, not merged; `parsek-missions-design.md` section 7.2, with the watch camera at an end).
+- **All subsequent loops** are purely visual. Ghosts appear and disappear on the loop cycle. They do not affect gameplay, do not spawn real vessels, and do not extend the ghost chain. In a mission that overlaps itself the cycle is each copy's own: a copy ends at its own recorded (or trimmed) end, exploding there once when the recording ended Destroyed and just going otherwise, and the next row's copy carries on (owner ruling 2026-11-24, PR #2827; `parsek-missions-design.md` section 7.2, with the watch camera at an end).
 
 **Definition of "first run":** The first chronological playback of the recording after its commit point. If the recording was committed at UT=1000, the first playback spanning UT=1000 to 1600 is the real run. If the player rewinds to before UT=1000 and fast-forwards again, the playback starting at UT=1000 is still the first run — "first" is defined by the recording's timeline position, not by how many times the player has rewound. The real run always corresponds to the recording's original UT span. Every subsequent loop iteration is visual only.
 
@@ -1785,13 +1783,13 @@ Undocking follows the same ghost logic as docking. If R1 involves undocking a mo
 
 **Which half is the claimed vessel.** The chain walker finds the tip by walking from the last claim to a leaf, and at every split it follows the CLAIMED vessel by its parts, not by its vessel pid. The pid does not track the vessel: a dock keeps the dominant vessel's pid (`Vessel.GetDominantVessel`: higher vessel type, then mass) and an undock gives the departing half a new pid, so after a heavier visitor docks and leaves, the station is the half with the NEW pid. Part persistentIds survive both, so the walker reads the claimed vessel's part set from snapshots the tree already holds (its own recording when it is in the tree, else the merged recording's parts minus the docking partner's) and takes the child that holds those parts; when several children do, the one keeping the current pid (KSP's root-part side), else the one holding most. With no part snapshot (on the claimed vessel, or on the child keeping the current pid) it falls back to the child keeping the current pid. Implemented in `GhostChainWalker.ResolveClaimedPartIds` / `SelectWalkChild`.
 
-**The tip is the last optimizer segment.** The optimization pass that runs on every load and commit cuts a recording at environment and body boundaries into chain segments: the first keeps the recording's id (and so stays the child of the branch point that started it), and the last one carries the vessel snapshot, the terminal state and the branch point that closes the recording. Wherever the walk finds the vessel ending in a recording (no child branch point, or a breakup-continuous one it flew past), it goes on to the last segment of that recording's chain (`EffectiveState.ResolveChainTerminalRecording`, the same hop the Rewind Point slot walk takes) and continues from there. The chain's tip, spawn UT and termination are therefore read from the segment the tip spawn uses, and an earlier segment is never a leaf (`GhostChainWalker.WalkToLeaf`, `IsTreeFullyTerminated`).
+**The tip is the last optimizer segment.** The optimization pass (Section 9A.5) cuts a recording at environment and body boundaries into chain segments: the first keeps the recording's id (and so stays the child of the branch point that started it), and the last one carries the vessel snapshot, the terminal state and the branch point that closes the recording. Wherever the walk finds the vessel ending in a recording (no child branch point, or a breakup-continuous one it flew past), it goes on to the last segment of that recording's chain (`EffectiveState.ResolveChainTerminalRecording`, the same hop the Rewind Point slot walk takes) and continues from there. The chain's tip, spawn UT and termination are therefore read from the segment the tip spawn uses, and an earlier segment is never a leaf (`GhostChainWalker.WalkToLeaf`, `IsTreeFullyTerminated`).
 
 **The tip follows a Re-Fly.** A Re-Fly replaces a vessel's flight from a Rewind Point: it cuts the slot's recording at the rewind into a HEAD and a TIP on one optimizer chain, and on merge every recording of TIP's subtree gets a supersede row naming the fork, which no branch point lists as a child. So wherever the walk hops (the child it picks at a branch point, the hop to a chain's last segment) onto a recording a supersede row names, it goes on to the recording that replaced it (`EffectiveState.EffectiveRecordingId`, nested Re-Flies included) and continues from there: the chain's tip, spawn UT and termination are the fork's, and the fork is not suppressed as an intermediate link of the flight it replaced. The hop is taken only when the replacing recording is in the same tree (supersede rows are tree-scoped) and continues the vessel the walk follows: it holds one of the claimed vessel's parts, or, without part data, carries the replaced recording's pid and launch. A row on another vessel of the replaced subtree (a stage it dropped, the merged vessel of a dock it made) names a fork that does not carry the claimed vessel, and the walk stays where it was. A claim made by a dock or undock that only a replaced flight recorded is still counted (todo CHAIN-CLAIM-FROM-SUPERSEDED-RECORDING).
 
 ### 12.9 Edge Cases
 
-**12.9.1 — Vessel destruction terminates the chain.** If R1 crashes into S and destroys S's controller, the ghost chain terminates with no spawn. Ghost-S plays the crash visually, then disappears. Any surviving piece that has a controller (e.g. a secondary probe core) is a vessel under Parsek's identity model and spawns as a real vessel at its final recorded position. Pieces without a controller are debris and do not spawn. The ghost plays the breakup animation; controller-carrying pieces transition from ghost to real at the chain tip, debris pieces simply vanish.
+**12.9.1 - Vessel destruction terminates the chain.** If R1 docks with S (so S is part of R1's tree) and S is then destroyed, the ghost chain terminates with no spawn. Ghost-S plays the crash, then disappears. A surviving piece with a controller spawns as a real vessel at its final recorded position. Surviving debris comes back as real debris (Section 13.1, owner ruling 2026-12-01). For a ship that is hit or destroyed without a dock, see Section 12.9.6.
 
 **12.9.2 — Spawn-point collision.** At a chain tip, a real vessel spawns at the ghost's position. If the player has parked another vessel at that position, the spawn could cause physics overlap. Resolution: bounding box overlap check at spawn time. See Section 13 (Spawn System) for full details.
 
@@ -1799,12 +1797,11 @@ Undocking follows the same ghost logic as docking. If R1 involves undocking a mo
 
 | Step | What happens |
 |---|---|
-| UT approaching chain tip | Warning appears: "S+A spawning in Xs — vessel B is Ym from spawn point" |
 | UT reaches chain tip | Bounding box overlap check. If overlap: spawn blocked, the tip's ghost is held past its end and continues on its propagated orbit (or holds its landed pose). |
-| While blocked | The ghost is drawn at its propagated position every frame; the overlap is rechecked at that position every 1 second, with no time limit. Warning persists. |
-| Overlap clears | Spawn real vessel at ghost's current propagated position. Ghost destroyed in the same frame. Warning dismissed. |
+| While blocked | The ghost is drawn at its propagated position every frame; the overlap is rechecked at that position every 1 second, with no time limit. |
+| Overlap clears | Spawn real vessel at ghost's current propagated position. Ghost destroyed in the same frame. |
 
-**12.9.3 — Independent ghost chains.** If R1 docks A to S1 and R2 docks B to S2, both chains are independent. The player must wait for both to resolve before interacting with S1 or S2. The player should be informed on screen that real vessels only spawn at the end of their timeline.
+**12.9.3 - Independent ghost chains.** If R1 docks A to S1 and R2 docks B to S2, both chains are independent. The player must wait for both to resolve before interacting with S1 or S2.
 
 **12.9.4 — Recording scope and vessel claiming.** A recording is tied to its vessel controller. A recording does NOT claim a pre-existing vessel merely by switching focus to it. Each vessel has its own separate recording timeline. When the player switches control to a different vessel during a recording session, they are switching to that vessel's own recording chain. A recording can only claim a pre-existing vessel through physical interaction (Section 12.6). If the player only observed a vessel without physical interaction, that vessel remains real after rewind.
 
@@ -1812,13 +1809,26 @@ Undocking follows the same ghost logic as docking. If R1 involves undocking a mo
 
 **Ghost mesh transition at intermediate links:** When ghost-S reaches R1's completion UT and the spawn is suppressed, the ghost's visual must change from bare-S to S+A (the post-merge form). The mechanism: destroy the current ghost GameObject (bare-S mesh), create a new ghost GameObject from R1's endpoint VesselSnapshot (which contains the S+A part layout). This is a visual transition only — the ghost remains a ghost. The new ghost continues on the chain using R2's trajectory data.
 
-**12.9.6 — Cross-perspective interaction attribution.** A recording is of vessel B. During that recording, B collides with station S and breaks off S's solar panel. The multi-vessel merge algorithm already walks background recordings of all vessels in the physics bubble, detects the part destruction event on S, and attributes it to S's own recording timeline. S's timeline now contains a ghosting-trigger event. No special mechanism is needed.
+**12.9.6 - Cross-perspective interaction attribution.** A recording is of vessel B. During that recording, B collides with station S and breaks off S's solar panel. The damage belongs to S's own timeline and is a ghosting trigger for S (not met today, see todo DESIGN-REVIEW-2026-12-23): Parsek records only the vessels of the running tree and S is not one of them (Section 12.2), so nothing is written for S, and after a rewind S is whole again.
+
+*When S is lost outright* (2026-12-23, S2-G1): a ship that was destroyed stays destroyed; after a rewind it is there, as a ghost, until the moment it was lost. S is a ship a committed recording left in the world, and the flight running when it dies does not record it. The rules for the player:
+
+1. A ship is lost when no piece of it that has crew or a command part is left. A ship whose piece lives on is damaged, not lost, and damage is not written (above). When the last such piece is destroyed in the same stay in flight, the ship is lost then.
+2. The loss belongs to the ship that caused it: fly that ship again and the loss counts only if it happens again. Flying another ship of that flight again changes nothing about it.
+3. A lost ship is lost in every save, also when the save holds an earlier copy of it than the one that was destroyed.
+
+- *What is written.* `onVesselWillDestroy` ends in `ParsekScenario.NoteRecordedVesselLost`: one `VesselDestroyed` game-state event per committed recording S continues, tagged to the recording of the ship that did it. That recording's commit turns it into a `VesselDestroyed` ledger row: `recordingId` is the ship that did it, `lostRecordingId` the recording of S. A stock revert or a dropped flight never files it; with no flight at all the row is written at once, untagged, and a revert takes it back with the flight's other untagged rows (never in a Re-Fly session).
+- *Which ship did it* (`RecordedShipLosses.PickCause`). Of the running tree's ships, the active one and the ones recorded in the background, the one nearest to S or to a piece of S at that moment, nearest part to nearest part, within 300 m. A ship of the tree that was destroyed in the last 10 s counts with the distance it had then. Debris counts as the ship it broke off (`ParentAnchorRecordingId`), because a Re-Fly of that ship decides again what its debris hits, and the debris of a background split is not in that Re-Fly's replaced set. A kerbal on EVA is no candidate. Nobody within 300 m: the recording the player controls. A tree that awaits its merge (the flown ship is gone and only debris was left) is still the running tree here: with nothing recording, its loss is tagged to its nearest ship, else to its active or root recording, and is filed or dropped with it.
+- *Whether it is lost* (`RecordedShipLosses.PieceStands`). When a root part dies, stock first splits every child off as a vessel of its own and then ends the vessel, so S reads as destroyed while its crewed habitat stands. Every piece that comes off a ship the flight does not record (`onPartDeCoupleNewVesselComplete`) is noted with its parts that have crew or a command module. While one of those parts stands, loaded or not, nothing is written and a put-back S keeps its spawn claim, so it is not put back beside its own piece; the first frame in which none stands writes the loss, once, for the nearest ship of all those moments. This memory ends with the flight scene: a piece destroyed in a later stay writes nothing, and a put-back S is then retried as a spawn death.
+- *What it does.* The row counts as removal evidence for S exactly like a Tracking Station termination: S is never spawned again, its spawn claim ends without counting a spawn death, and a rewind to before the loss holds S as a ghost until it (not met today, see todo DESIGN-REVIEW-2026-12-23, when the rewind goes back to before S's own flight: between the end of S's replay and the loss a landed S shows no ghost, the same as for a later recovery). While the flight still awaits its merge, S's spawn claim is kept and nothing is put back. A save is searched for S by the pid and launch guid the row carries and by S's own recording (`VesselLaunchIdentity.LiveVesselIsShipOfRecording`): Parsek gives a ship it puts back a new pid and guid, so an older save can hold the first ship when a copy was lost, or the reverse. A rewind clears the spawn pid; the spawn's link row still names the copy, for the holds, the restored-world pass (Section 4.12) and the next loss alike.
+- *Re-Fly.* The row belongs to the ship that did it. While that ship is flown again its loss does not count from the rewind point on, so S stands there and can be hit or missed; the merge retires the row, and a new hit writes a new one. A loss a kept flight causes holds S during the session as any other later use does.
+- *What is no loss.* A ship whose root part survives (stock keeps the vessel; the wreck keeps the claim), one of which a piece with crew or a command part stands, a ship the running flight records itself (its own recording ends Destroyed), a placed ground part, debris, and a ship Parsek put back that breaks up of the spawn itself: within 5 s of its first moment under physics (`VesselSpawner.SpawnDeathWindowSeconds`), less when another vessel was already closing in on it. That is a spawn death for every flight that recorded S, whichever of them put it back; it is put back up to three times (`VesselSpawner.MaxSpawnDeathCycles`), and so is one lost while no flight scene watched it.
 
 **12.9.7 — Single recording with vessel separation.** R1 launches vessel A. A separates into A1 and A2. A1 docks to S1, A2 docks to S2. The DAG handles this naturally — the chain walker follows edges through split/merge nodes. S1 and S2 are ghosted independently.
 
 **12.9.8 — Vessel recovery terminates the chain.** R1 deorbits S and the player recovers it. On rewind, ghost-S plays the deorbit trajectory. At the chain tip, nothing spawns — the vessel was recovered. The game actions system credits recovery funds through the normal earning-action pipeline.
 
-**12.9.9 — Spawn queue and time warp.** When the player time-warps past a ghost chain tip, spawns are deferred to warp exit. All vessels whose chain tips were crossed during warp spawn as real on warp exit. Spawns within the physics bubble block re-entering time warp until resolved. Spawns outside the physics bubble create a ProtoVessel immediately at the chain tip UT — they appear in the tracking station and map view right away without needing the player's physical presence.
+**12.9.9 - Spawn queue and time warp.** When the player time-warps past a ghost chain tip, spawns are deferred to warp exit. All vessels whose chain tips were crossed during warp spawn as real on warp exit. A waiting spawn does not block warp (Section 13.8).
 
 **12.9.10 — Self-protecting property.** The ghosting model is self-protecting by construction. Once R1 is committed and claims S, S becomes a ghost. A ghost has no physics, no colliders, no docking ports — the player cannot create a second recording R2 that also modifies ghost-S. The only way to interact with S again is to wait for the chain tip spawn. This guarantees all recordings modifying a vessel lineage are naturally ordered — no branching conflicts are possible.
 
@@ -1828,15 +1838,15 @@ Undocking follows the same ghost logic as docking. If R1 involves undocking a mo
 
 **12.9.13 — KSP load vs Parsek rewind.** On any save load, Parsek re-evaluates all ghost chains using the loaded save's committed recording set and current UT. If the loaded save predates a recording's commit, no ghost chain exists. If it postdates the chain tip, the vessel is already real.
 
-**12.9.14 — Ghost visual identity.** Ghosts must be visually distinguishable from real vessels. Ghost vessels display a floating text label: vessel name, ghost status ("Ghost — spawns at UT=X"), and which recording claims them. EVA kerbals pass through ghosts without interaction — the kerbal clips through the ghost mesh. This is another reason visual distinction matters: without it, the player may EVA a kerbal toward what appears to be a real vessel, only to find the kerbal passes through.
+**12.9.14 - Ghost visual identity.** A ghost looks like the real vessel in the flight view and carries no label there. On the map and in the Tracking Station it is named `Ghost: <vessel name>`, and the state of its chain is in the hover of its Recordings row. EVA kerbals pass through ghosts without interaction - the kerbal clips through the ghost mesh.
 
 ### 12.10 Fallback: Real Vessel Missing
 
 If a recording references a pre-existing vessel that no longer exists (destroyed, recovered, deorbited since the recording was made):
 
-- For background tracks: spawn a ghost from the background track data as a visual placeholder.
+- A vessel of the recording's own tree has its own recording and plays as a ghost. For any other vessel nothing is drawn (Section 12.2).
 - For merge events: the ghost reaches the merge point and despawns. The merge target's absence is logged.
-- For looped recordings: the loop is marked as broken (see Section 10.5).
+- For a looped dock at another mission's station: the approach is drawn from the recorded body-fixed samples (Section 10.2).
 
 ---
 
@@ -1849,11 +1859,23 @@ When a recording reaches its end UT, Parsek checks whether to spawn a real vesse
 - If the vessel doesn't exist in the game world, spawn it from the recording's snapshot.
 - If it already exists (from the quicksave), skip — the ghost just despawns.
 - If the flight ended parked in the KSC exclusion zone, retire it: no vessel (see below).
+- If its snapshot has parts this install lacks, leave it away until they are installed (see below).
 - On revert, spawn state is reconciled after vessel stripping (see Section 13.11).
 
 Looping recordings spawn their vessel at the end of the **first** playthrough. Subsequent loop cycles are visual-only ghosts.
 
-**KSC end-of-flight retirement** (operator ruling 2026-09-23). A recording whose vessel ENDS its flight parked in the KSC exclusion zone has ended its flight and is retired: it never becomes a real vessel, in any scene (flight, Space Center, Tracking Station), and its ghost is not held for spawn retries. The zone is the two 50 m circles of #170, around the launch pad centre and the runway's west threshold (`SpawnCollisionDetector.DefaultKscExclusionRadiusMeters`); a plane stopped mid-runway is outside it and spawns normally. The predicate is `SpawnCollisionDetector.DecideKscEndOfFlightRetirement`: a non-EVA vessel, an effective terminal of Landed or Splashed (the stamped terminal state, or for an un-finalized recording its snapshot situation, where PRELAUNCH maps to Landed), on the home world, whose end position (the position the spawn would use: the vessel snapshot's lat/lon, or the trajectory endpoint for EVA and breakup-continuous recordings) lies inside a circle. When that position is the snapshot's, the recording's resolved trajectory endpoint must lie inside a circle too (operator edge-case ruling: parked for a while, then moved, is no conflict), so a stale start-of-flight snapshot on the pad of a flight that ended elsewhere is not retired; a dropped in-memory snapshot is re-hydrated from its sidecar before the decision, exactly as the spawn gate does, so the spawn side and the crew side read the same position. Only the FINAL stop of the whole flight counts: the rule applies exactly where an end-of-recording real spawn would otherwise be attempted (a spawn-eligible final segment, chain tip or tree leaf), so a vessel that sat on the pad and then drove or flew off, in the same recording or through a later chain or switch-continuation segment, is not retired, and neither is an intermediate chain link or a non-leaf segment that happens to end on the pad. Every end-of-recording spawn entry point (the flight completion and warp flush, tree leaves, the Space Center, the Tracking Station hand-off, and the chain-tip spawns in flight and during a time jump, which also close the retired chain and remove its map ghost) calls `VesselSpawner.TryRetireEndedFlightAtKsc` after its source-vessel adoption check (a real counterpart that still exists is adopted, never retired) and before any spawn route: it settles the recording as spawned with no vessel (`VesselSpawned` and `SpawnAbandoned` true, spawned pid 0, the same transient state an abandoned spawn uses, which a rewind or revert resets) and logs one Info line, `[Spawner] Spawn RETIRED for #N (Name): flight ended within KSC exclusion zone (pad|runway) - no vessel lat=... lon=... body=... terminal=... rec=...`. The kerbals aboard are freed at the recording's EndUT as if recovered (see `parsek-game-actions-and-resources-recorder-design.md` 9.3); no recovery funds and no ledger row. A kerbal (crew or tourist) the committed timeline records as recovered from that flight is freed at that recovery instead.
+**KSC end-of-flight retirement** (operator ruling 2026-09-23; the runway's start spot, owner ruling 2026-12-22). The player-level rule: *a flight that ends where it was launched from, still on the launch pad or still on the spot of the runway where a plane is rolled out, is put away at its end: no ship is left there and its crew is free.* A recording whose vessel ENDS its flight parked in the KSC exclusion zone has ended its flight and is retired: it never becomes a real vessel, in any scene (flight, Space Center, Tracking Station), and its ghost is not held for spawn retries. The zone is the two 50 m circles of #170, around the launch pad centre and the runway's start spot, where stock puts a runway launch (`SpawnCollisionDetector.DefaultKscExclusionRadiusMeters`), plus one circle per other launch site the game lists (see "Which launch sites" below); a plane stopped mid-runway is outside it and spawns normally. The predicate is `SpawnCollisionDetector.DecideKscEndOfFlightRetirement`: a non-EVA vessel, an effective terminal of Landed or Splashed (the stamped terminal state, or for an un-finalized recording its snapshot situation, where PRELAUNCH maps to Landed), on the body that circle stands on, whose end position (the position the spawn would use: the vessel snapshot's lat/lon, or the trajectory endpoint for EVA and breakup-continuous recordings) lies inside a circle. When that position is the snapshot's, the recording's resolved trajectory endpoint must lie inside a circle too (operator edge-case ruling: parked for a while, then moved, is no conflict), so a stale start-of-flight snapshot on the pad of a flight that ended elsewhere is not retired; a dropped in-memory snapshot is re-hydrated from its sidecar before the decision, exactly as the spawn gate does, so the spawn side and the crew side read the same position. Only the FINAL stop of the whole flight counts: the rule applies exactly where an end-of-recording real spawn would otherwise be attempted (a spawn-eligible final segment, chain tip or tree leaf), so a vessel that sat on the pad and then drove or flew off, in the same recording or through a later chain or switch-continuation segment, is not retired, and neither is an intermediate chain link or a non-leaf segment that happens to end on the pad. Every end-of-recording spawn entry point (the flight completion and warp flush, tree leaves, the Space Center, the Tracking Station hand-off, and the chain-tip spawns in flight and during a time jump, which also close the retired chain and remove its map ghost) calls `VesselSpawner.TryRetireEndedFlightAtKsc` after its source-vessel adoption check (a real counterpart that still exists is adopted, never retired) and before any spawn route: it settles the recording as spawned with no vessel (`VesselSpawned` and `SpawnAbandoned` true, spawned pid 0, the same transient state an abandoned spawn uses, which a rewind or revert resets) and logs one Info line, `[Spawner] Spawn RETIRED for #N (Name): flight ended within KSC exclusion zone (pad|runway) - no vessel lat=... lon=... body=... terminal=... rec=...`. The kerbals aboard are freed at the recording's EndUT as if recovered (see `parsek-game-actions-and-resources-recorder-design.md` 9.3); no recovery funds and no ledger row. A kerbal (crew or tourist) the committed timeline records as recovered from that flight is freed at that recovery instead.
+
+**Which launch sites** (2026-12-22, todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY). As a player rule: a launch site a mod adds behaves like the stock ones, on any world, and the space center is where it stands, not where stock puts it.
+
+- *The space center* is read from the game's own pad and runway spawn points (`LiveHomeSpaceCenter`), so a mod that moves it (KSC Switcher) moves both circles. A position within 500 m of stock's keeps the stock constants, so an ordinary install reads exactly as before.
+- *Every other site* the game lists has a circle on its own body: the Making History sites (`PSystemSetup.LaunchSites`, with the fallback table when they are not loaded) and the sites a mod registers as space center facilities (`PSystemSetup.SpaceCenterFacilities`, where Kerbal Konstructs puts its own). `LaunchSiteExclusionZones` resolves the list again when the game's list or the space center changes. A site another mod's name shares with the moved KSC gets no second circle.
+- *Parked on a site of another world* is the same rule: a ship whose flight ends within 50 m of a pad on the Mun is put away when its replay ends, so the pad stays free, and a ship that never left such a pad shows no replay on it (`LaunchSiteOnlyGhost`).
+- *The site's name* is recorded only when the ship stands on that site's body. Stock leaves the last launch site's name set, so a name that belongs to another body is refused with one Info line (`Launch site '...' ignored`).
+
+**A ship that never left its launch site shows no ghost** (owner ruling 2026-10-25, "Never show it"; `LaunchSiteOnlyGhost`). When every recording of a ship stays inside one launch-site circle, close to the ground, and ends parked there (a rocket on the pad that a kerbal stepped out of and that never flew), its replay draws nothing. Only the picture is left out: crew, ledger and retirement run as usual, and the kerbal's own EVA is shown. A hop that lands back on the pad keeps its ghost, and a later flight that takes the ship off the pad shows them all again.
+
+**A ship with missing parts stays away** (S14-G1, 2026-12-23). *A saved ship whose parts are not installed stays away until they are; its crew are left alone. One message per game start names the ship and the parts.* Stock answers such a ship in `ProtoVessel.Load` with its modal "Vessel Loading Error" window and puts everyone aboard on the respawn timer (Missing, and dead later where missing crews do not come back), so an end spawn never hands it one. Every end-of-recording entry point (flight, tree leaves, Space Center, Tracking Station) asks `VesselSpawner.TryHoldEndSpawnForMissingParts` first, before the source-vessel adoption and before a chain tip replaces its pre-claim vessel: a held tip leaves the earlier vessel as it is and does not settle on it. A held ship counts no spawn attempt and is not abandoned, so it comes back at the next scene once the parts are there; Real Spawn Control does not list it. Log line: `End spawn held for missing parts (...)`. `RespawnVessel` and `SpawnAtPosition` refuse such a snapshot too, before the crew rescue, for the callers that are not end spawns. The part test is the Re-Fly gate's (`RewindInvoker.PartLoaderPrecondition`, `parsek-rewind-to-separation-design.md` 7.29).
 
 **Debris left behind** (owner ruling 2026-12-01, todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED). The player-level rule: *debris a flight left in the world stays in the world when the timeline is replayed. A spent stage the flight left in orbit, on the ground or in the water comes back as a real debris vessel at the end of its recording after a rewind and fast-forward, exactly as the live game kept it. Clearing it up is the player's job, and a piece the player or stock has cleared is never put back.* Mechanics:
 
@@ -1889,7 +1911,7 @@ Recording reaches EndUT
   -> Did the flight end parked in the KSC exclusion zone?
     -> Yes: retire it, no vessel, no hold (Section 13.1)
   -> Is spawn blocked by collision?
-    -> Same-name blocker: recover it, proceed (#112)
+    -> Blocker is this recording's own earlier spawn: recover it, proceed (#112; the name does not count)
     -> Other blocker: walk back to a clear point at once, proceed (Section 13.7)
     -> Walkback exhausted: abandon the spawn
     -> Clear: proceed
@@ -1910,13 +1932,13 @@ Normal (non-chain) spawns continue to regenerate PIDs as before.
 
 ### 13.4 Spawn Collision Detection
 
-The spawn system uses two thresholds:
-
-**Warning radius (200m):** As UT approaches a chain tip, Parsek checks whether any real vessel is within 200m. If yes, a persistent on-screen warning shows distance, vessel name, and countdown. UI-only — does not block spawning.
+Nothing warns the player before a spawn: no message says that a ghost is about to become real or that a ship is parked on its spot. The one check is made at the spawn itself.
 
 **Bounding box overlap check (spawn blocker):** At the chain tip UT, Parsek computes the bounding box of the vessel about to spawn (from its recorded part layout) and checks for geometric overlap with bounding boxes of all real vessels in the loaded physics bubble, plus a small padding margin. If overlap is detected, the spawn is blocked.
 
 **The box lies the way the craft lies** (todo SPAWN-BOX-IGNORES-ROTATION, 2026-12-22). The bounds come from the snapshot's part positions, which are in the root part's axes, so the box is turned by the world attitude the spawn writes: the body's rotation times the recorded surface-relative rotation (the terminal pose or the point spawned at, else the snapshot's own `rot`), plus 5 m on every side (`VesselSpawner.ResolveSpawnBox`, `SpawnCollisionDetector.ResolveSpawnOverlapBox`). A plane lies flat and reaches from its nose to its tail, on any heading. A landed or splashed craft is put down by its root part; one placed by an orbit by its centre of mass, so its box is taken about that. When no attitude is known, the box is the cube that holds the craft at any attitude. A walkback tests each spot with the attitude the craft would have there.
+
+**Ships that are not loaded** (Space Center, Tracking Station, far from the player in flight; todo SPAWN-AT-SPACE-CENTER-FIXED-GAP, 2026-12-22). They have no collider to test, so a landed or splashed spawn is kept 15 m from every such ship's root part, and the ground the two ships cover is kept 5 m apart: each ship's spawn box in its own attitude, seen from above (`SpawnCollisionDetector.BuildLandedFootprint`, `LandedFootprintsOverlap`). A spawn too close moves to the nearest free ring of 15 m steps (`ComputeDeOverlappedLandedSpawn`; the log line reads `De-overlap for #N ...: nudged`, with `ships' size` when only the size asked for it). The recorded layout of one tree is exempt out to where the two ships could meet. A ship of unknown attitude keeps the 15 m alone.
 
 **The vessel you fly is an obstacle too** (todo GC9-SPAWN-IGNORES-ACTIVE-VESSEL, 2026-10-24). Every loaded vessel blocks a spawn, the active vessel included, for an EVA kerbal and a vessel alike: a plane whose flight ended mid-runway does not appear inside the rover you parked on its stop point; it walks back along its own track to the first clear spot behind the rover (Section 13.7). The exceptions are the ones that are not obstacles: a vessel of a skipped type (debris, EVA kerbal, flag, asteroid; an orbit-route spawn pushes off an asteroid or comet instead, Section 13.7), a ghost map vessel, an EVA kerbal's own parent vessel, and a live vessel of the same committed tree that stood at its spot at that time (`CoexistingTreeSiblingSpawn`). A recording whose own vessel is the one you fly never reaches this check: the live vessel is adopted as its spawn first. The vessel you fly is never recovered as a duplicate blocker (#112); it only moves the spawn.
 
@@ -1924,11 +1946,11 @@ The spawn system uses two thresholds:
 
 Operator ruling 2026-09-23: this section describes the code's behaviour; the earlier indefinite-extension design was retired.
 
-A blocked non-chain spawn does not normally extend the ghost. The collision check resolves the block at once: a same-name blocker is recovered (#112), any other blocker triggers trajectory walkback to a clear earlier point (Section 13.7), and an exhausted walkback abandons the spawn. In all three cases the spawn is settled, so the ghost ends at the recording's end time as usual.
+A blocked non-chain spawn does not normally extend the ghost. The collision check resolves the block at once: a blocker that is this recording's own earlier spawn is recovered (#112; matched by launch identity, never by name), any other blocker triggers trajectory walkback to a clear earlier point (Section 13.7), and an exhausted walkback abandons the spawn. In all three cases the spawn is settled, so the ghost ends at the recording's end time as usual.
 
-**KSC exclusion zone: retirement, not a hold** (operator ruling 2026-09-23). A flight that ends parked within 50 m of the launch pad centre or the runway's west threshold is retired at the spawn call (Section 13.1): it is settled with no vessel, so the ghost ends at the recording's end time like any settled spawn. Nothing is held or retried, in flight or during time warp. Until the ruling the zone refused the spawn every frame (#170), which held the ghost for the 5 seconds below, and the Space Center spawned the vessel on the pad with no check at all; the #170 block is gone from the collision check.
+**KSC exclusion zone: retirement, not a hold** (operator ruling 2026-09-23; the runway's start spot, owner ruling 2026-12-22). A flight that ends parked within 50 m of the launch pad centre, the runway's start spot or another listed launch site is retired at the spawn call (Section 13.1): it is settled with no vessel, so the ghost ends at the recording's end time like any settled spawn. Nothing is held or retried, in flight or during time warp. Until the ruling the zone refused the spawn every frame (#170), which held the ghost for the 5 seconds below, and the Space Center spawned the vessel on the pad with no check at all; the #170 block is gone from the collision check.
 
-The ghost is held past the recording's end time only when the spawn stays unsettled, in two cases:
+The ghost is held past the recording's end time only when the spawn stays unsettled, in three cases:
 
 - **Single-point recording:** an overlap on a recording with one trajectory point, where no walkback is possible.
 - **Orbit spawn with no clear spot:** a recorded-terminal-orbit spawn (Orbiting, or an escape path) that overlaps a vessel and finds no clear phase within 1000 m along its own orbit (Section 13.7). It retries every frame like the single-point case and is abandoned after 150 consecutive blocked frames (`MaxCollisionBlocks`); it never spawns overlapping.
@@ -1946,7 +1968,7 @@ The hold is bounded. The ghost stays visible for up to 5 seconds while Parsek re
 
 **Closed orbit carried through a moon's sphere** (todo TERMINAL-ORBIT-SPAWN-IGNORES-MOON). An Orbiting spawn is two-body from its recorded orbit seed (the trajectory tail or the endpoint-aligned stored orbit) to the spawn UT, except when the seed is a closed conic, the spawn UT is later than its epoch (or the recording's end, when later), and its radius range [periapsis, apoapsis] meets the orbit band of a child of its body widened by that child's sphere radius ([child periapsis - sphere, child apoapsis + sphere]; `ClosedTerminalOrbitCarry.RadiusRangeReachesChildBand`, checked first against the live children so a conic with no moon in reach never builds the body table and keeps the two-body path unchanged). Such a seed is carried through the same `EscapeTrajectoryTerminal.ResolveAtUT` the escape spawn uses (`ClosedTerminalOrbitCarry.Decide`, pure; live `VesselSpawner.TryCarryClosedTerminalOrbit`): a path in another sphere at the spawn UT spawns in that body (`VesselSpawner.ResolveEscapeSpawnBody` answers for it too, so every `ResolveSpawnBody` caller picks it), a path that never leaves the recorded conic builds exactly the two-body orbit, and a path that ends at a surface or in an atmosphere before the spawn UT, or cannot be followed, is refused (one Info line, then the same unresolved-orbit refusal as an escape: `terminal-orbit-resolution-failed`, or `StopChainTipForUnresolvedTerminalOrbit` for a chain tip). A long gap is followed as stock's rails follow it (todo SPAWN-CARRY-LONG-GAP): the carry allows `EscapeTrajectoryTerminal.SpawnCarryMaxSoiTransitions` sphere changes and `SpawnCarryMaxChildEntrySamples` encounter-search samples for the whole carry (`ExtrapolationLimits.maxChildEntrySamples` / `maxTotalChildEntrySamples`; the scene-exit finalizer keeps 8 changes and 16384 samples per conic), and a computed path is reused by later spawn attempts of the same seed until the spawn UT passes its horizon (10 % of the gap, at least 6 h, past the spawn UT that computed it), so a blocked chain tip's retries do not carry again. Those bounds stop only a runaway carry: when the search budget runs out before an encounter is found, the extrapolator reports where its search stopped (`ExtrapolationResult.childEntrySearchIncomplete` / `childEntrySearchStoppedUT`), and `ResolveAtUT` refuses a spawn past that point (`child-encounter-search-incomplete-before-spawn`, escape terminals included) instead of reading the path as encounter-free. The carry keeps the chain-tip retry quiet: its outcome lines (carried, refused, body resolved, body mismatch) are rate-limited per recording and outcome (30 s), and the extrapolator's own lines under it print at most once per recording per 30 s.
 
-**Chain tips** (phase 6b-4, Section 12.9.2). A ghost-chain tip whose spawn is blocked by a collision keeps its ghost past the tip UT for as long as the block lasts: the blocker can move away at any time, so the bounded 5-second hold does not apply (`ChainTipBlockedGhost.IsExemptFromHeldGhostTimeout`). The visible ghost is the tip recording's own playback ghost, held by the policy; each frame `ParsekFlight.UpdateSpawnBlockedChainTipGhosts` draws it where the vessel would appear if the spawn cleared now: an Orbiting tip with a recorded terminal orbit follows that orbit propagated to the current UT (the orbit the blocked-tip spawn resolves), any other tip holds its recorded end pose body-fixed; both register the FloatingOrigin reapply entry. The spawn is retried every 1 second (`TrySpawnBlockedChain`, which also walks back after 5 seconds of a stationary blocker; an orbital tip never walks back, each retry re-runs the orbit-route clearance of Section 13.7 at its terminal orbit propagated to that second). The ghost is released the moment the tip has a real vessel (spawned, walked back or adopted), when the chain closes (KSC retirement, chains rebuilt), when the chain is no longer blocked, and whenever the policy ends the hold for its own reasons (superseded, rewind-retired, a permanent `CannotSpawnSafely` verdict, the ghost destroyed); each hold and release is logged `[ChainTipGhost] Blocked chain tip ghost held: ...` / `... released: ... reason=<spawned|chain-closed|unblocked|index-shifted|hold-ended|ghost-gone>`. A spawn that fails outright (not a collision: the tip recording or its snapshot is gone, or the spawn fails at a clear position) ends the collision block and takes the ordinary bounded hold. Walkback exhaustion does not end the hold (operator ruling 2026-10-01: keep the ghost and keep retrying quietly for the rest of the scene; the vessel appears the moment the spot clears, nothing disappears silently). The retry is quiet: every log line on the 1-second retry path is rate-limited per recording, so only a first or changed verdict prints at once. A walkback that finds a clear point whose spawn then fails backs the full-trajectory rescan off to once every 10 seconds of real time (`VesselGhoster.WalkbackRescanBackoffSeconds`, logged once per chain); the direct retry at the tip position stays at 1 second. The chain status reads `Spawn blocked -- spot occupied, appears when it clears` and the ghost label `Ghost -- spawn blocked`.
+**Chain tips** (phase 6b-4, Section 12.9.2). A ghost-chain tip whose spawn is blocked by a collision keeps its ghost past the tip UT for as long as the block lasts: the blocker can move away at any time, so the bounded 5-second hold does not apply (`ChainTipBlockedGhost.IsExemptFromHeldGhostTimeout`). The visible ghost is the tip recording's own playback ghost, held by the policy; each frame `ParsekFlight.UpdateSpawnBlockedChainTipGhosts` draws it where the vessel would appear if the spawn cleared now: an Orbiting tip with a recorded terminal orbit follows that orbit propagated to the current UT (the orbit the blocked-tip spawn resolves), any other tip holds its recorded end pose body-fixed; both register the FloatingOrigin reapply entry. The spawn is retried every 1 second (`TrySpawnBlockedChain`, which also walks back after 5 seconds of a stationary blocker; an orbital tip never walks back, each retry re-runs the orbit-route clearance of Section 13.7 at its terminal orbit propagated to that second). The ghost is released the moment the tip has a real vessel (spawned, walked back or adopted), when the chain closes (KSC retirement, chains rebuilt), when the chain is no longer blocked, and whenever the policy ends the hold for its own reasons (superseded, rewind-retired, a permanent `CannotSpawnSafely` verdict, the ghost destroyed); each hold and release is logged `[ChainTipGhost] Blocked chain tip ghost held: ...` / `... released: ... reason=<spawned|chain-closed|unblocked|index-shifted|hold-ended|ghost-gone>`. A spawn that fails outright (not a collision: the tip recording or its snapshot is gone, or the spawn fails at a clear position) ends the collision block and takes the ordinary bounded hold. Walkback exhaustion does not end the hold (operator ruling 2026-10-01: keep the ghost and keep retrying quietly for the rest of the scene; the vessel appears the moment the spot clears, nothing disappears silently). The retry is quiet: every log line on the 1-second retry path is rate-limited per recording, so only a first or changed verdict prints at once. A walkback that finds a clear point whose spawn then fails backs the full-trajectory rescan off to once every 10 seconds of real time (`VesselGhoster.WalkbackRescanBackoffSeconds`, logged once per chain); the direct retry at the tip position stays at 1 second. The chain status in the Recordings row hover reads `Spawn blocked -- spot occupied, appears when it clears`.
 
 ### 13.6 Terrain Correction
 
@@ -1960,17 +1982,19 @@ For surface spawns, KSP's procedural terrain can shift by a few meters between s
 
 **Step 4 — Physics settling.** A brief physics settling period (a few frames) where landing legs and wheels interact naturally with terrain. This handles sub-meter errors below raycast resolution.
 
-The blocked-spawn resolution of Section 13.5 applies here too. A blocked surface spawn recovers a same-name blocker or walks back to a clear earlier surface point, and the raycast correction runs at the spawn position actually used. If the spawn is held (single-point recording, failed spawn), a retry within the 5-second hold uses the terrain height at that moment.
+The blocked-spawn resolution of Section 13.5 applies here too. A blocked surface spawn recovers its own earlier spawn or walks back to a clear earlier surface point, and the raycast correction runs at the spawn position actually used. If the spawn is held (single-point recording, failed spawn), a retry within the 5-second hold uses the terrain height at that moment.
+
+**The ghost's last 30 seconds** follow a change of the terrain too: the tail lift moves them by the bare terrain now minus the stored height, when that is 2 m or more (`ParsekFlightGhostPositioner.ResolveTailLiftPlan`). The stored height is the surface the ship stood on, built things included, about 3 m over the bare terrain on the Space Center's grounds. So a lift that LOWERS the ghost is settled in the ramp by a down ray onto the scenery at the recording's end: something built there, nearer to the stored height than the bare terrain, is what the ship stood on, and the ghost moves only by what it moved (`TerrainCorrector.LiftOverBuiltGround`, log `TailLift ground read: ... built=True`; todo END-HEIGHT-COUNTS-THE-SPACE-CENTER-GROUNDS). With no scenery loaded there the ray is asked again on the next draw.
 
 ### 13.7 Trajectory Walkback
 
 The standard spawn collision system assumes the player can move to clear the overlap. This fails when the blocking vessel is immovable infrastructure (surface base, ground-anchored station).
 
-**Resolution:** As soon as the overlap is detected (and a same-name blocker has not been recovered, #112), walk backward along the spawning ghost's recorded trajectory frame-by-frame, checking bounding box overlap at each position. Spawn at the latest non-overlapping position. Recompute orbital elements (or surface coordinates) for the new spawn position. The result: the rover materializes a few meters back from where it originally parked, as if the base grew and the parking spot is now occupied.
+**Resolution:** As soon as the overlap is detected (and the blocker was not this recording's own earlier spawn, #112), walk backward along the spawning ghost's recorded trajectory frame-by-frame, checking bounding box overlap at each position. Spawn at the latest non-overlapping position. Recompute orbital elements (or surface coordinates) for the new spawn position. The result: the rover materializes a few meters back from where it originally parked, as if the base grew and the parking spot is now occupied.
 
 **A spot is tested where the ship will stand** (todo SPAWN-BOX-IGNORES-ROTATION, 2026-12-22). For a Landed or Splashed end the walkback first works out the altitude the ship is put at there, then tests the box at that altitude, and spawns it there (`VesselSpawner.BuildWalkbackAltitudeRule`, shared with the chain tip). The recorded altitude stands when it keeps the ship's lowest part out of the ground there and is at most 5 m above that. A ship that would be in the ground, or was still coming down, goes to the height its root stands at: the clearance recorded at the end of the flight when it fits the ship's shape, else its lowest part 1 m above the ground (`ResolveStandingRootHeight`). The ground is the terrain or building under the ship, never another ship or a roof above it. For a ship still above the sea it is the sea level; a ship resting on the sea floor (a sub, a wading rover) stays on the floor. Nothing corrects the height afterwards: a chain tip that walked back skips the floor over its recorded end. A ship that came straight down onto a blocked spot has no clear spot and takes the fallback below.
 
-**Fallback:** If the entire trajectory overlaps (blocking vessel grew to cover the full approach path), the spawn is abandoned: the recording is marked spawned-and-abandoned and no vessel appears. There is no manual placement UI (operator ruling 2026-09-23). This should be rare: it requires the blocking vessel to have grown enough to cover the entire approach path. A single-point recording cannot walk back at all and takes the bounded hold of Section 13.5 instead.
+**Fallback:** If the entire trajectory overlaps (blocking vessel grew to cover the full approach path), the spawn is abandoned: the recording is marked spawned-and-abandoned and no vessel appears. There is no manual placement UI (operator ruling 2026-09-23). For a lander this is the usual outcome, not a rare one: its last row starts at the touchdown (split rules), so all its points lie on the blocked spot. Only a ship that drove or taxied to its spot has a path to walk back. The abandoned state is not saved, so the spawn is tried again after the next scene load. A single-point recording cannot walk back at all and takes the bounded hold of Section 13.5 instead.
 
 **Chain-tip carve-out** (operator ruling 2026-10-01). A ghost-chain tip is not abandoned when its walkback is exhausted. It keeps its ghost and keeps retrying quietly for the rest of the scene, and the vessel appears the moment the spot clears; nothing disappears silently ("Chain tips" in Section 13.5). On the chain path the walkback also starts only after 5 seconds of a stationary blocker, not at once. The non-chain abandonment rule above is unchanged.
 
@@ -1980,9 +2004,9 @@ The standard spawn collision system assumes the player can move to clear the ove
 
 ### 13.8 Spawn Queue and Time Warp
 
-During time warp, vessel spawning is deferred to a spawn queue. When a recording completes during warp, the spawn is queued. The queue is flushed on warp exit. This prevents physics instability from spawning vessels during warp. Visual FX are suppressed above 10x warp, ghost meshes hidden above 50x warp for performance (up to 100x, at most 3 ghosts within about 2.3 km of the ship stay drawn; the watched ghost always does).
+During time warp, vessel spawning is deferred to a spawn queue. When a recording completes during warp, the spawn is queued. The queue is flushed on warp exit. This prevents physics instability from spawning vessels during warp. One-off effects (staging puffs, part explosions, launch dust) stop above 10x warp, except a crash in view; engine flames, RCS, reentry fire and engine sound show at every warp the ghost is drawn at (owner ruling 2026-12-02). Ghost meshes are hidden above 50x warp for performance (up to 100x, at most 3 ghosts within about 2.3 km of the ship stay drawn; the watched ghost always does).
 
-Spawn queue blocks re-entering time warp until all spawns within the current loaded physics bubble are resolved. Spawns outside the physics bubble do not block warp.
+A waiting spawn never blocks time warp. A ghost held at its end is retried every second even while warp runs, so it can become real before warp ends. The watched ghost is different: its spawn sets warp to 1x (owner ruling 2026-12-01).
 
 ### 13.9 Loaded vs Unloaded Spawning
 
@@ -2019,9 +2043,9 @@ Spawn tracking uses `SpawnedVesselPersistentId` on each Recording to prevent dup
 
 The problem: spawn tracking is restored from the save *before* vessel stripping runs, but stripping removes the vessel the PID points to. The recording thinks it already spawned, but the vessel no longer exists.
 
-**Fix:** `ReconcileSpawnStateAfterStrip` runs after all vessel strip operations complete. It collects the set of surviving vessel PIDs from flightState, then iterates all recordings: any recording whose `SpawnedVesselPersistentId` is non-zero but absent from the surviving set has its spawn tracking reset (`SpawnedVesselPersistentId = 0`, `SpawnNeedsRecovery = false`). The ghost replays normally and re-triggers the spawn at EndUT.
+**Fix:** `ReconcileSpawnStateAfterStrip` runs after all vessel strip operations complete. It collects the identities of the surviving vessels from flightState, then iterates all recordings: any recording whose spawned vessel is not among them has its spawn tracking reset (`Recording.ClearTransientSpawnState`). The ghost replays normally and re-triggers the spawn at EndUT.
 
-The reconciliation is called at both revert sites in ParsekScenario (OnLoad revert path and the rewind path) to cover all vessel stripping scenarios.
+These load paths call it: the revert and the plain rewind in ParsekScenario, the two vessel-hold passes (`ParsekScenario.RewindVesselHold.cs`), and the Re-Fly start (`RewindInvoker.StripActivate.cs`).
 
 ---
 
@@ -2031,7 +2055,7 @@ The reconciliation is called at both revert sites in ParsekScenario (OnLoad reve
 
 Committed recordings are permanent — they survive rewind. Rewinding moves the player's position on the timeline but does not erase committed recordings. All committed recording ghosts play at their recorded UTs regardless of the player's current position on the timeline.
 
-Each committed recording has an associated quicksave taken at its launch UT. This quicksave captures the game state needed to resume from that point.
+A mission that began with a launch has a rewind save taken at its launch UT. It holds the game state needed to go back to that point. Later recordings of the same ship (a switch, an undock, an EVA) have none of their own.
 
 **Timeline immutability (append-only):** Committed recordings are not edited or deleted in place. The player's decision at recording end is commit to timeline or discard. Immutability is append-only rather than absolute: a committed subtree can be superseded by a re-flown fork (Rewind-to-Separation, Section 14.9) - the original rows are retained and marked superseded, never mutated or removed. Nothing in the UI deletes a committed recording or wipes the timeline (the Wipe All buttons and the table's delete button were removed in 0.10.5); to stop seeing a recording the player ticks its Archive checkbox in the Recordings tab instead. Deletion is disallowed because it could orphan spawned vessels, break chain continuity, or create inconsistent ghost playback.
 
@@ -2055,6 +2079,7 @@ One approved exception reaches a version-4 row (owner ruling 2026-12-18, card "B
 
 - Committed recordings, ledger rows, Re-Fly merges and seals all stay. A sealed slot stays sealed, an open slot stays open, and a merged re-fly stays the slot's tip whether it was sealed or not. Every supersede row stays, including one whose re-fly recording failed to load (rewind design section 8, "Rewind-to-launch"; todos REWIND-TO-LAUNCH-UNDOES-AN-OPEN-REFLY, REWIND-KEEPS-EVERY-SUPERSEDE-ROW).
 - The game lands in the rewind save's own world, not in the latest one.
+- Every ship a flight left behind comes back at the end of that flight, also when the same craft is launched again after the rewind: the timeline is append-only, so a relaunch is a new flight and replaces none, and both ships stand there. The one end spawn held back is that of a rewound flight whose own ship is already in the world (same vessel number and same launch, `GhostPlaybackLogic.AnyLiveRealVesselIsRecordedShip`), so a ship is never there twice.
 - A rewind never waits on a merge dialog (owner ruling 2026-11-01). A recording still live in flight when the rewind starts is settled the auto-merge way whatever the setting says: dropped if it changed nothing, otherwise committed silently at the rewind's own Space Center load (`SceneExitInterceptor.ResolveSceneExitAutoMerge`, read by the LoadScene prefix and by `FinalizeTreeOnSceneChange`). A switch-segment session left without a live recording is cleared there instead of asking about its tree.
 - Leaving flight commits (owner ruling 2026-11-01), the main menu included. A main-menu exit unloads the game, so no destination scene can commit: under auto-merge the LoadScene prefix runs the merge dialog's Merge itself (`MergeDialog.CommitPreTransitionWithoutDialog`: the same finalize, default vessel decisions and `MergeCommit`), writes `persistent.sfs` and lets the load through (`SceneExitInterceptor.ShouldCommitMainMenuExitWithoutDialog`). The no-op and idle-on-pad drops still run first; a Re-Fly (its dialog is a manual decision, owner ruling 2026-11-01) and a merge journal still finishing keep their dialogs, and a commit that refuses or throws falls back to the dialog. The switch-segment session branch (an armed session with no live recording) follows auto-merge too (`ShouldSessionExitFollowAutoMerge`): a session whose tree is the pending tree leaves it to the pending-tree path, and any other session is cleared. A stock "Quit without saving" follows the save instead (owner pick 2026-11-01): `PauseMenu.drawExitWithoutSaveOptions` fires `onSceneConfirmExit` and calls `LoadScene` with no `GamePersistence.SaveGame`, and the Space Center and Tracking Station start reload the older `persistent.sfs`. `NoSaveSceneExit` reads that shape (a confirm-exit with no `onGameStateSaved` after it in the same frame); the LoadScene prefix then shows no dialog, commits nothing and writes nothing, the scene-exit finalize stashes the live tree as Limbo, and for the Space Center and Tracking Station the save-file load intent makes the reload a Cold load, so Parsek rebuilds from the save as stock does; once that load's lists are final it deletes the files the dropped flight wrote (`NoSaveSceneExit.ReapDroppedFlightSidecars` through `DiscardSidecarReap`: ids the save still names are kept, and the hashed sidecars stay retained for any other save that names them). A Re-Fly, a merge journal still finishing and a rewind keep their usual handling. Every other flight exit is saved (stock `saveAndExit`, and `FlightLogger` writes the save before the flight results screen).
 - A vessel the committed future flies, docks with, boards, moves cargo with or recovers after the rewind UT is held back: it leaves the world with its crew freed, flight draws it as a hold ghost in its rewind-time form, the Space Center and the Tracking Station show nothing for it until its committed flight's own ghost appears, and that flight's end spawn brings it back (rewind design section 10.13). A vessel another mission reaches this way is held, never removed (Section 4.12).
@@ -2188,15 +2213,15 @@ Rover A is 50m from ghost-base S on the Mun. Chain tip at T1. Player presses War
 
 ### 14.8 Quicksave Pruning
 
-Deferred. All quicksaves are kept. Pruning is purely storage management with no architectural impact. When implemented: manual control (rewind-protected vs archive), auto-pruning policy (keep N most recent), cascading rewind (if quicksave pruned, rewind to nearest prior quicksave, then fast-forward).
+A rewind save or rewind point file stays as long as any save file in the folder, or the loaded game, still names it. After that `ParsekFileCollector` removes it (`docs/dev/design-load-restores-the-save.md` 4.5).
 
 ### 14.9 Rewind-to-Separation and Re-Fly (v0.9)
 
 Rewind-to-Separation lets the player roll a mission back to a decoupler/undock separation point and re-fly a fork of a committed subtree. This is the mechanism that makes recording immutability append-only (Section 14.1) rather than absolute: a committed subtree can be superseded by a re-flown fork, with the superseded rows retained and marked, never mutated. The full model - preconditions, crash-recovery journal, and effective-state resolution - lives in [`parsek-rewind-to-separation-design.md`](parsek-rewind-to-separation-design.md); the summary:
 
-- **Invocation** (`RewindInvoker`): a five-precondition gate captures a pre-load reconciliation bundle, copies a Rewind-Point (RP) quicksave to the save root, and on load restores/strips/activates state, writes an atomic provisional, and drops a `ReFlySessionMarker`.
+- **Invocation** (`RewindInvoker`): a gate of twelve checks (rewind design section 6.8) comes first; then it captures a pre-load reconciliation bundle, copies a Rewind-Point (RP) quicksave to the save root, and on load restores/strips/activates state, writes an atomic provisional, and drops a `ReFlySessionMarker`.
 - **Subtree supersede** (`SupersedeCommit`, `RecordingTreeSplitter`): the re-flown fork appends `RecordingSupersedeRelation` rows for the superseded subtree, splitting the closure-root recording into a kept pre-rewind HEAD and a superseded post-rewind TIP. Superseded rows are retained, never deleted.
-- **Merge journal** (`MergeJournalOrchestrator`, `LoadTimeSweep`): the merge is driven through crash-recovery checkpoints; an OnLoad finisher rolls back or drives to completion, and a load-time sweep validates the marker and discards zombie provisionals.
+- **Merge journal** (`MergeJournalOrchestrator`, `LoadTimeSweep`): the merge is driven through crash-recovery checkpoints; after a crash the next load always finishes the merge (it never rolls back), and a load-time sweep validates the marker and discards zombie provisionals.
 - **Effective state** (`EffectiveState`): visibility and ledger reads resolve through the Effective Recording Set / Effective Ledger Set (ERS/ELS), which walk supersede relations so only the winning fork is surfaced.
 
 ---
@@ -2236,25 +2261,23 @@ Ghosts are visible scenery. They make the world feel alive but do not participat
 
 ### 15.4 Ghost Visual Identity
 
-Ghost vessels display a floating text label: vessel name, ghost status ("Ghost — spawns at UT=X" or "Ghost — loop replay"), and which recording claims them. Labels are visible at all distances within Zone 1 and Zone 2, scaled by distance.
+A ghost has no label in the flight view. On the map and in the Tracking Station it is named `Ghost: <vessel name>`. The state of a ghost chain (when it becomes real, blocked, ended) is in the hover of its Recordings row.
 
-The visual treatment must not obscure the vessel's shape (the player needs to see what vessel it is). The visual treatment should be consistent across all ghost types (chain ghosts, loop ghosts, background trajectory ghosts).
-
-Full visual treatment (transparency, color tint, outline effect) is deferred. The label provides minimum viable distinction.
+A visual treatment (transparency, color tint, outline) is not built. One would have to leave the vessel's shape readable and look the same on every kind of ghost.
 
 ### 15.5 Ghost World Presence
 
 Ghosts represent vessels that exist in the world pending chain resolution. They participate selectively in game systems:
 
-**Tracking station:** Ghosted vessels appear with a distinct icon. The info panel shows: vessel name, ghost status, chain tip UT, claiming recording.
+**Tracking station:** Every visible ghost has a row named `Ghost: <vessel name>` with the stock icon of its vessel type (owner ruling 2026-11-29). The info panel is stock's; it does not say when the ghost becomes real.
 
-**Map view:** Ghost orbit line in distinct style (different color or dashed). Vessel marker shows ghost status on hover/click. The player can set a ghosted vessel as a navigation target — approach vectors, closest approach markers, and relative velocity all work normally.
+**Map view:** The ghost has a stock orbit line and icon; its label is the name `Ghost: <vessel name>`. The player can set a ghosted vessel as a navigation target - approach vectors, closest approach markers, and relative velocity all work normally.
 
-**Loaded ghosts (in physics bubble):** Unity GameObject for visual rendering, plus a CommNet node registered at the ghost's position with antenna specs from the recording data.
+**Near ghosts (within 50 km, Section 11.4):** a Unity GameObject with the vessel's mesh, plus a CommNet node at the ghost's position with antenna data derived from its snapshot (Section 15.6).
 
-**Unloaded ghosts (outside physics bubble):** No Unity object. A CommNet node at the orbital-propagated position, plus a tracking station entry and map view marker. This is the minimum representation for a ghost that is far from the player but still participates in the communication network.
+**Far ghosts:** No mesh. A CommNet node at the ghost's position, plus a tracking station entry and map view marker. This is the minimum representation for a ghost that is far from the player but still participates in the communication network.
 
-**Implementation: ProtoVessel-based map presence.** Each ghost chain with orbital data gets a lightweight ProtoVessel (single `sensorBarometer` part, `DiscoveryLevels.Owned`). This provides automatic tracking station entries, orbit lines via `OrbitRenderer`, map icons via `MapObject`, and `ITargetable` navigation targeting — all from a single `ProtoVessel.Load()` call. Ghost ProtoVessels are prevented from entering physics simulation via a Harmony prefix on `Vessel.GoOffRails`. They are stripped from saves in `ParsekScenario.OnSave` and reconstructed from recording data on load. A `CommNetVessel.OnStart` patch suppresses the duplicate CommNet node (the ghost's CommNet node is `GhostCommNetManager`'s, section 15.6). Tracking station Fly/Delete/Recover actions are blocked via Harmony patches on `SpaceTracking` methods. All `FlightGlobals.Vessels` iteration sites and vessel GameEvent handlers in Parsek have `GhostMapPresence.IsGhostMapVessel(pid)` guards (27 sites across 9 files). Full design in `docs/dev/done/research/ghost-map-presence-design.md`.
+**Implementation: ProtoVessel-based map presence.** Each ghost chain with orbital data gets a lightweight ProtoVessel (single `sensorBarometer` part, `DiscoveryLevels.Owned`). This provides automatic tracking station entries, orbit lines via `OrbitRenderer`, map icons via `MapObject`, and `ITargetable` navigation targeting - all from a single `ProtoVessel.Load()` call. Ghost ProtoVessels are prevented from entering physics simulation via a Harmony prefix on `Vessel.GoOffRails`. They are stripped from saves in `ParsekScenario.OnSave` and reconstructed from recording data on load. A `CommNetVessel.OnStart` patch suppresses the duplicate CommNet node (the ghost's CommNet node is `GhostCommNetManager`'s, section 15.6). Tracking station Fly/Delete/Recover actions are blocked via Harmony patches on `SpaceTracking` methods. All `FlightGlobals.Vessels` iteration sites and vessel GameEvent handlers in Parsek have `GhostMapPresence.IsGhostMapVessel(pid)` guards. Full design in `docs/dev/done/research/ghost-map-presence-design.md`.
 
 **Ghosts are invisible to the recording system.** Ghost mesh GameObjects are raw Unity objects (not KSP Vessels). Ghost map ProtoVessels ARE in `FlightGlobals.Vessels`, but every recording system path has an `IsGhostMapVessel` guard that excludes them. The background recorder, flight recorder, spawn collision detector, and all vessel event handlers skip ghost ProtoVessels. If a ghost flies through the physics bubble during an active recording session, the recorder does not see it.
 
@@ -2324,7 +2347,7 @@ Every effect on a ghost is rebuilt by Parsek from the part prefabs and the recor
 
 - **Engines** (`EngineFxBuilder`). At ghost build, each engine module's particle FX is built from the part's EFFECTS node (or its legacy top-level `fx_*` keys); `EngineIgnited` / `EngineThrottle` / `EngineShutdown` events at their recorded UTs drive emission. `EngineThrottle` is written for every 0.05 of movement and once more at the value the throttle comes to rest on (within 0.001 for 1 s, more than 0.01 off the last event; `FlightRecorder.CheckEngineTransition`, both recorders, engines that wrote an event in this session). The recorder keys engines by `(ulong)pid << 8 | (uint)moduleIndex`, so a part may carry up to 256 engine modules.
 - **RCS.** `RCSActivated` / `RCSThrottle` / `RCSStopped` carry a normalized aggregate power; the recorder tracks them in their own dictionaries (`activeRcsKeys` / `lastRcsThrottle`), so RCS and engine keys may overlap.
-- **Part state.** Deployables, gear, cargo bays, lights (including blink), fairings, parachute stages, robotics, heat animations and inventory placements replay from their events; `Decoupled` and `Destroyed` hide the part's subtree.
+- **Part state.** Deployables, gear, cargo bays, lights (including blink), fairings, parachute stages, robotics, heat animations and inventory placements replay from their events. A wheel that breaks, and its repair by a kerbal, are recorded and shown on the ghost (owner ruling 2026-11-07; `WheelBroken` / `WheelRepaired`). A jetpack burst shorter than 0.2 s is not recorded (owner ruling 2026-12-20; `FlightRecorder.EvaThrustMinRunSeconds`). `Decoupled` and `Destroyed` hide the part's subtree.
 - **Asteroids and comets** (`SpaceObjectGhostVisual` / pure `SpaceObjectGhostModel`). Stock builds a rock's mesh at runtime: `ModuleAsteroid.OnStart` / `ModuleComet.OnStart` seed Unity's Random with the persisted `seed`, draw `radius = prefab.radius * Random.Range(minRadiusMultiplier, maxRadiusMultiplier)`, load the procedural prefab at the persisted `prefabBaseURL` (`Procedural/PA_<class>` / `Procedural/PC_<class>`), call its public `Generate(seed, radius, ...)` and destroy the part's `potatoroid` placeholder. The ghost builder repeats that from the snapshot's MODULE node on a detached object (parent null; Unity's Random state restored), copies the visual mesh, destroys the generated object before `SpaceObjectCollider`'s coroutine can build a collider, and puts the rock at the part origin in place of the placeholder (`currentState = 2` keeps stock's secondary material and emissive colour). One mesh per (part, URL, seed, state) is cached for the process and shared by every ghost of that rock. Fallbacks, each logged on the `RockGhost built: path=...` line: the placeholder scaled to the drawn radius when the generator fails (`scaled-prefab`), the plain placeholder when no seed or prefab is known (`prefab-lump`). A comet's tail and coma are scaled-space VFX driven by a live `CometVessel` (orbit driver, sun direction), so a comet ghost gets the rock at the right size without them. Map and Tracking Station ghosts are the ProtoVessel stand-ins of Section 15.5 and are not affected.
 - **Reentry** (`GhostVisualBuilder.TryBuildReentryFx`): fire particles over a combined emission mesh, an additive flame-shell overlay and part-material glow. It is built lazily, and only for a trajectory with reentry potential (`TrajectoryMath.HasReentryPotential`: any orbit segment, or a sample at 400 m/s or more). Intensity is computed each frame from the playback speed and the body's atmospheric density and Mach number (`ComputeReentryIntensity`), matched to stock aeroFX: nothing below Mach 2.5 or near the top of the atmosphere.
 - **Explosions.** A recording whose terminal state is Destroyed fires one explosion at its end (`GhostPlaybackLogic.ShouldTriggerExplosion`), and an individual `Destroyed` part event explodes at that part through stock `FXMonger.Explode` with the part's `explosionPotential`.
@@ -2334,7 +2357,7 @@ Every effect on a ghost is rebuilt by Parsek from the part prefabs and the recor
 
 Ghosts load part meshes from whatever parts the original vessel used, including modded parts. Base mesh rendering works for any part. Custom visual effects from mods may require explicit support. Unsupported modded visuals degrade gracefully — the mesh is in the right place but the custom animation doesn't play.
 
-**Waterfall and ReStock: ghost FX recovery.** Waterfall config packs (Stock Waterfall Effects) replace stock engine and RCS particles with Waterfall plumes and delete the stock EFFECTS definitions the ghost FX are built from; ReStock re-authors stock parts' EFFECTS in its ModuleManager patches. Parsek recovers a ghost plume from the pristine configs instead of drawing nothing:
+**Waterfall and ReStock: ghost FX recovery.** Waterfall config packs (Stock Waterfall Effects) replace stock engine and RCS particles with Waterfall plumes and delete the stock EFFECTS definitions the ghost FX are built from; ReStock re-authors stock parts' EFFECTS in its ModuleManager patches. In flight a ghost draws the part's own Waterfall plume, driven by the recorded engine and thruster power (`GhostVisualBuilder.WaterfallPlumeFx.cs`, `WaterfallPlumePlan.cs`, `GhostWaterfallPlumes.cs`; contract in `docs/dev/mod-compatibility-notes.md`, "Waterfall plumes on ghosts"). Where no Waterfall plume is built, Parsek recovers a ghost plume from the pristine configs instead of drawing nothing:
 
 - `WaterfallCompat.cs` is the per-part gate (a name check for `ModuleWaterfallFX`, with no compile-time Waterfall reference). With the gate closed, a stock install behaves identically.
 - `PristinePartFxResolver.cs` reads the part's pre-ModuleManager EFFECTS node, per-ordinal engine / RCS effect names and legacy `fx_*` keys from its on-disk `.cfg` (ModuleManager patches the GameDatabase in memory only); `EngineFxBuilder.TryApplyPristineEngineFxFallback` and `GhostVisualBuilder.TryApplyPristineRcsFxFallback` consume it.
@@ -2376,7 +2399,7 @@ The curve is the world-space cubic Hermite `TrajectoryMath.TryInterpolateWorldHe
 Player flies missions, switches vessels, interacts with world
   |
   +- Focus vessel -> ACTIVE recording (full trajectory + all events)
-  +- Physics-bubble vessels -> BACKGROUND recording (reduced trajectory + discrete events)
+  +- Other vessels of the same flight nearby -> BACKGROUND recording (reduced trajectory + discrete events)
   +- On-rails vessels -> ORBITAL CHECKPOINTS at key moments
   +- Focus switches -> logged with UT
   +- Environment transitions -> trigger track section boundaries
@@ -2410,13 +2433,13 @@ Committed timeline with recordings
   |    +- Compute chain tips and spawn suppression
   |
   +- For each recording active at current UT:
-  |    +- Is ghost within Zone 1? -> full mesh + part events
-  |    +- Is ghost within Zone 2? -> mesh only, orbital propagation
-  |    +- Is ghost in Zone 3? -> no render, track logically
+  |    +- Under 10 km -> full mesh, part events, engine / RCS / reentry FX (Section 11.4)
+  |    +- 10 to 50 km -> coarse mesh, no FX
+  |    +- Past 50 km -> no mesh; position, map presence and CommNet go on
   |
   +- For looped recordings:
-  |    +- Is anchor vessel loaded? -> spawn ghost at current loop phase
-  |    +- Position relative to anchor's current position
+  |    +- Draw the recorded path at the current loop phase
+  |    +- A dock at another mission's station -> relative to the live station (Section 10.2)
   |
   +- Chain-tip spawn: when recording ends, check chain status
   |    +- Intermediate link: suppress spawn, continue ghost
@@ -2447,7 +2470,6 @@ Save file (ScenarioModule — persisted in .sfs):
   RecordingTree metadata:
     - Id, TreeName, RootRecordingId, ActiveRecordingId
     - BranchPoints (full serialization including type-specific metadata)
-    - Resource deltas (PreTreeFunds/Science/Rep, DeltaFunds/Science/Rep)
   Per-Recording metadata:
     - RecordingId, TreeId, VesselName, VesselPersistentId
     - DAG linkage (ParentRecordingId, ParentBranchPointId, ChildBranchPointId)
@@ -2459,7 +2481,7 @@ Save file (ScenarioModule — persisted in .sfs):
   NOT persisted: ghost chain state (re-derived on every load from committed trees)
   NOT persisted: BackgroundMap (runtime only)
 
-Sidecar files (one .prec file per RecordingTree):
+Sidecar files (per recording: <id>.prec, <id>_vessel.craft, <id>_ghost.craft):
   - Format version header
   - TrajectoryPoints (per Recording, per TrackSection)
   - OrbitSegments (per TrackSection, plus legacy flat list)
@@ -2506,10 +2528,9 @@ Ghost chain vessel conversion (Section 13.10) introduces the first modification 
 
 ### 19.2 Sidecar File Errors
 
-- **Corrupted sidecar:** Log warning, skip recording, show as "damaged" in recordings manager.
-- **Missing sidecar:** Log warning, show as "missing data." Timeline metadata preserved.
+- **Damaged sidecar (present but unreadable):** Log warning. The whole mission is set aside unchanged and does not play; its ledger rows stay, and the next load tries again.
+- **Missing trajectory file:** Log warning. The recording loads with no flight path, so it has no ghost. Its timeline metadata and ledger rows stay, and the mission is not set aside.
 - **Incompatible schema (format version or generation mismatch):** Reject on load via `RecordingStore.IsRecordingSchemaCompatible` with a clear reason (`generation-missing`/`generation-older`/`generation-newer`/`format-version-mismatch`). Do not attempt to parse. The one exception is an Upgradable stamp (at or after the 1.0 baseline, below current) whose `SaveFormat` upgrade steps are registered: it is upgraded on read (section 17.1).
-- **Partially readable:** Parse the intact portion; a sidecar that cannot be parsed structurally is skipped and shown as "damaged." There is no forward-tolerance path that ignores unknown fields and plays back at reduced fidelity.
 
 ### 19.3 DAG Structure Errors
 
@@ -2527,9 +2548,8 @@ Ghost chain vessel conversion (Section 13.10) introduces the first modification 
 
 ### 19.5 Playback and Ghost Errors
 
-- **Anchor vessel missing:** Mark loop as broken. Notify player: "Route to [vessel name] is broken — vessel not found."
-- **Anchor on wrong body:** Mark loop as broken.
-- **Docking port occupied:** Ghost plays approach but despawns before dock event. Loop continues cycling.
+- **Station of a looped dock missing, or another launch in its place:** The approach is drawn from its recorded body-fixed samples (Section 10.2).
+- **A loop with an old live-vessel anchor (Section 10.3) whose anchor is missing or on another body:** The loop is not drawn. Logged; no message is shown.
 - **Part type missing (mod removed):** Skip visual event for that part. Log on first occurrence per part type.
 - **Ghost mesh fails to instantiate:** Skip ghost, retry on next load. At the Space Center a build that makes no ghost at all (every part missing) is not tried again until the committed list changes or the scene reloads; the recording's end-of-flight spawn does not need the ghost and runs as before (`ParsekKSC.ShouldSkipKscGhostBuild`).
 - **One recording's playback throws:** It stays alone. The playback loop of each scene (flight `GhostPlaybackEngine.UpdatePlayback`, Space Center `ParsekKSC.UpdateKscRecordingPlayback`, Tracking Station startup create and lifecycle pass) catches the throw of that one recording, logs it at Warn (recording id, vessel, exception type and message, the stack trace the first time, repeats rate-limited per id), hides its ghost and skips it for 10 s of real time or until the committed list changes (`PlaybackEntryFailurePause`, keyed by recording id so a list shift cannot move it); the other recordings get their frame and their end-of-flight spawn. A retry never repeats a step the failed turn took: the completion mark, the loop first-run latch, the explosion latch and the Space Center spawn latch are set before the step they guard and are kept, and a time-sliced build left half done is destroyed. In flight a handler that throws while the frame tail hands out the created or completed events loses none of the later events; that event is not sent again. The Tracking Station's prefix on stock `SpaceTracking.Awake` catches everything, so stock Awake always runs.
@@ -2543,14 +2563,14 @@ Ghost chain vessel conversion (Section 13.10) introduces the first modification 
 | Snapshot fails | Skip this vessel's ghosting. Vessel remains real. | None |
 | Despawn fails after snapshot | Log critical error. Attempt restore from snapshot. Quicksave as backup. | Possible — vessel may need quicksave reload |
 | Ghost GO creation fails after despawn | Vessel despawned but invisible. Chain walker tracks it as ghosted (spawns at tip). Player sees vessel disappear then reappear. | Visual gap only |
-| Chain-tip spawn fails | Ghost persists past tip. Player reloads quicksave. | Vessel stuck as ghost until reload |
+| Chain-tip spawn fails | Blocked: the ghost is kept and the spawn retried every second. Failed outright: the hold of Section 13.5 ends it. Both are tried again after a scene load. | None |
 | Save during partial ghost conversion | On load, chain walker re-evaluates. Both save and quicksave would need to be corrupted for data loss. | Extremely unlikely |
 
-**Principle:** Every failure path defaults to "leave the vessel alone" or "the quicksave has it." The worst case (despawn succeeds but everything else fails) is recoverable via quicksave reload. A clear error message is shown: "Ghost conversion failed for [vessel]. Load your quicksave to recover."
+**Principle:** Every failure path defaults to "leave the vessel alone" or "the quicksave has it." The worst case (despawn succeeds but everything else fails) is recoverable via quicksave reload. The failure is logged; no message is shown.
 
 ### 19.7 Persistence Errors
 
-- **Orphaned timeline entries:** Show as "missing data" in manager.
+- **Timeline entries whose files are gone:** Kept; they have no ghost (Section 19.2, missing trajectory file).
 - **Orphaned sidecar files:** Ignore on load, preserve files.
 - **Sidecar versions and collection** (`docs/dev/design-load-restores-the-save.md` 4.4-4.5):
   each `RECORDING` node names its `.prec` / `_vessel.craft` / `_ghost.craft` by content hash
@@ -2562,7 +2582,7 @@ Ghost chain vessel conversion (Section 13.10) introduces the first modification 
   folder (including `Backup/`) and no in-memory state names it; heads go to a dated
   `_quarantine` folder, are deleted after 14 days if still unnamed, and come back to their place
   when a save names them again; an unreadable save stops the run.
-- **Missing quicksave:** Rewind to that recording unavailable. Fall back to nearest prior quicksave.
+- **Missing rewind save:** Rewind to that recording is unavailable. There is no fallback to an earlier save.
 - **Save during active recording:** Parsek captures session state for resume. If this fails, in-progress recording is lost but committed recordings are unaffected.
 
 ### 19.8 Broken Install and Failed Patches
@@ -2615,21 +2635,20 @@ The ghost chain system, spawn safety, time jump, and ghost world presence are im
 | 6a — Ghost Chain Infrastructure | Chain walker, claiming logic, intermediate spawn suppression, PID preservation | Done (105 tests) |
 | 6b — Ghost Conversion + Chain-Aware Spawn | Real-to-ghost conversion, chain-aware spawn-at-end, save/load re-evaluation | Done (79 tests) |
 | 6c — Spawn Safety | Bounding box collision, ghost extension, terrain correction, trajectory walkback | Done (93 tests) |
-| 6d — UI | Spawn warnings, ghost labels, chain status display | Done (27 tests) |
+| 6d - UI | Chain status in the Recordings row hover | Done. The spawn warning was removed 2026-09-11; the floating ghost labels were never drawn (Section 15.4) |
 | 6e — Relative-State Time Jump | Discrete UT skip, TIME_JUMP event | Done (27 tests) |
 | 6f — Ghost World Presence | Map view, tracking station, CommNet relay (stock API), antenna specs | Done (47 tests); CommNet relay: see 15.6 |
 
-New source files: GhostingTriggerClassifier, GhostChain, GhostChainWalker, VesselGhoster, SpawnCollisionDetector, GhostExtender, TerrainCorrector, SpawnWarningUI, TimeJumpManager, GhostMapPresence, and (rebuilt 2026-09-26 per section 15.6) GhostCommNet + GhostCommNetManager in place of the never-wired GhostCommNetRelay / AntennaSpec. The recording schema is at its 1.0 baseline (`RecordingSchemaGeneration = 4`); new recordings are written in recording format 2, the column layout, and format-1 recordings still load unchanged (section 20.1).
+New source files: GhostingTriggerClassifier, GhostChain, GhostChainWalker, VesselGhoster, SpawnCollisionDetector, GhostExtender, TerrainCorrector, SpawnWarningUI (now only the chain status text), TimeJumpManager, GhostMapPresence, and (rebuilt 2026-09-26 per section 15.6) GhostCommNet + GhostCommNetManager in place of the never-wired GhostCommNetRelay / AntennaSpec. The recording schema is at its 1.0 baseline (`RecordingSchemaGeneration = 4`); new recordings are written in recording format 2, the column layout, and format-1 recordings still load unchanged (section 20.1).
 
 ### 21.3 Deferred Items
 
 | Item | Reason |
 |------|--------|
-| Full ghost visual treatment (transparency, outlines) | Ghost labels provide minimum viable distinction. Full treatment is polish. |
+| Ghost visual treatment (transparency, outlines) | Polish. The map name `Ghost: <vessel name>` tells a ghost from a ship. |
 | Resource transfer tracking | Moot in stock KSP (requires docking, already a MERGE trigger). |
 | Chain walker caching | Trivial cost for typical tree sizes. |
 | Manual placement UI for total trajectory overlap | Dropped (operator ruling 2026-09-23): an exhausted walkback abandons the spawn (Section 13.7). |
-| Quicksave pruning | Storage management only, no architectural impact. |
 
 ### 21.4 Since-Shipped Subsystems
 
@@ -2638,7 +2657,7 @@ Beyond the Phase 1-6 core above, later cycles shipped substantial subsystems not
 - **Missions and Logistics:** the mission abstraction (Missions tab, mission-tree fork) and the logistics route system (milestones M1-M6, including cross-tree docking and the claw producer).
 - **Re-aim solver stack:** Lambert-based re-aim / retargeting for transfers, arrival, and descent.
 - **Map / tracking-station render rewrite:** the Director-driven ghost polyline and orbit-line render pipeline with the render tracer (`MapRenderTrace`, `MapRenderProbe`).
-- **Ledger game-actions system:** fully implemented (`GameActions/`, `LedgerOrchestrator`, nine resource modules, `KspStatePatcher`) with the ground-truth verification harness and `LedgerTrace` observability.
+- **Ledger game-actions system:** fully implemented (`GameActions/`, `LedgerOrchestrator`, eight resource modules, `KspStatePatcher`) with the ground-truth verification harness and `LedgerTrace` observability.
 - **Rewind-to-Separation (v0.9):** re-fly of committed subtrees with append-only supersede (Section 14.9).
 
 ---

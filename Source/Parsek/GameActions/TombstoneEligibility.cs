@@ -116,6 +116,10 @@ namespace Parsek
                 // evidence for a terminated vessel.
                 case GameActionType.VesselRecovered:
                 case GameActionType.VesselTerminated:
+                // VesselDestroyed: tagged to the flight that destroyed the ship. A re-fly that
+                // supersedes that flight and misses the ship has not destroyed it; the default
+                // would PRESERVE the row and keep the ship out of the world.
+                case GameActionType.VesselDestroyed:
                 // ResourceScanUnlocked: a scan a superseded flight made. The Re-Fly's
                 // quicksave predates it, so the scan exists again only if the new attempt
                 // makes it; the default would PRESERVE the row and the patcher would
@@ -129,6 +133,10 @@ namespace Parsek
                 // The default would PRESERVE it and the replay would restore a record the
                 // merge deleted (REPLAY-RECORD-UNPAID-REACH-LOST).
                 case GameActionType.MilestoneRecordReached:
+                // ModProgress: another mod's progress a superseded flight made. The default
+                // would PRESERVE it and the keeper would give back a find the merge deleted.
+                // A row no flight made is untagged and in no retire set.
+                case GameActionType.ModProgress:
                 // ScienceLabEarning: lab science a superseded flight transmitted or
                 // recovered. Like a ScienceEarning, it goes with the flight; the default
                 // would PRESERVE it and keep crediting science the merge deleted.
