@@ -142,7 +142,7 @@ namespace Parsek.Tests
             node.AddValue("id", "m1");
             node.AddValue("lastReplayedIdx", "0");
             node.AddNode(KnownEvent(100, GameStateEventType.TechResearched, "basicRocketry"));
-            ConfigNode unknown = UnknownEvent("31");
+            ConfigNode unknown = UnknownEvent("999");
             node.AddNode(unknown);
 
             Milestone m = Milestone.DeserializeFrom(node);

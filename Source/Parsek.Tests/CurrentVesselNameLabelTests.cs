@@ -83,11 +83,18 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(GameActionType.VesselRecovered, "Vessel recovered: ")]
         [InlineData(GameActionType.VesselTerminated, "Vessel terminated: ")]
+        [InlineData(GameActionType.VesselDestroyed, "Vessel destroyed: ")]
         public void RecoveryRow_ShowsTheShipsCurrentName_StoredTextUntouched(GameActionType type, string prefix)
         {
             Recording rec = Ship("rec-a", "Ship", G1);
             RecordingTree tree = CommitShip(rec);
             GameAction row = Row(type, "rec-a", "Ship");
+            if (type == GameActionType.VesselDestroyed)
+            {
+                // The row's own recording is the flight that destroyed the ship.
+                row.RecordingId = "rec-attacker";
+                row.LostRecordingId = "rec-a";
+            }
             Assert.Equal(prefix + "Ship", GameActionDisplay.GetDescription(row, null));
 
             Rename(rec, tree, "Relay");

@@ -820,7 +820,7 @@ namespace Parsek
             if (!sessionToastLatch)
             {
                 sessionToastLatch = true;
-                ParsekLog.ScreenMessage(toastText, 2.5f);
+                SettledSceneNotices.Post(toastText, 2.5f);
             }
         }
     }

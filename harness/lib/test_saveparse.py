@@ -2972,6 +2972,20 @@ class CommittedFixtureSweepTests(unittest.TestCase):
                              "5436a7e8840b4c5885afcbaedc9dc037"],
             "schemaGeneration": 4,
         },
+        # career-earned-ksc-jeb-home is career-earned-ksc plus ONE KerbalRecovered ledger row
+        # (harness/tools/build_career_earned_ksc_jeb_home.py, the RW-29 host); the save file
+        # is the base's.
+        "career-earned-ksc-jeb-home": {
+            "trees": 1, "committedTrees": 1, "recordings": 2,
+            "supersedes": 0, "tombstones": 0, "rewind_points": 0,
+            "rewind_retirements": 0,
+            "terminalStates": {"Landed": 1},
+            "branchPoints": {},
+            "minAuthoritativeSidecars": 8,
+            "recordingIds": ["1d611e7533a64508ae6f3b305a51615e",
+                             "5436a7e8840b4c5885afcbaedc9dc037"],
+            "schemaGeneration": 4,
+        },
         # recording-quarantine-ksc is career-earned-ksc with its Parsek/Recordings
         # rearranged into every file-collector state (harness/tools/
         # build_recording_quarantine_ksc.py, the QR-1 host); the save gains only R1's

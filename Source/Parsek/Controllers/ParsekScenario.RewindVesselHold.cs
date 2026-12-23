@@ -283,6 +283,17 @@ namespace Parsek
             scan.RescueRowsSkipped = rescueRowsSkipped;
             scan.RescueClaims = rescueClaims.Count;
             changeClaims.AddRange(rescueClaims);
+            // A ship a committed flight destroys after the cutoff is there until then.
+            int lossesSkipped;
+            List<ReFlyInvokeHold.ChangeClaim> lossClaims = ReFlyInvokeHold.CollectLossClaims(
+                els, cutoffUT, id => !byId.ContainsKey(id), out lossesSkipped,
+                id => byId.TryGetValue(id, out Recording lost) ? lost : null);
+            changeClaims.AddRange(lossClaims);
+            if (lossClaims.Count + lossesSkipped > 0)
+                ParsekLog.VerboseRateLimited(RewindVesselHold.Tag, "loss-claims", string.Format(
+                    CultureInfo.InvariantCulture,
+                    "Destroyed ships ahead of the cutoff: claims={0} skipped={1} (superseded) cutoffUT={2:F1}",
+                    lossClaims.Count, lossesSkipped, cutoffUT));
             scan.ChangeClaimCount = changeClaims.Count;
 
             Func<uint, string, string, bool> claimExempt = null;
