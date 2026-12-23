@@ -190,8 +190,17 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void SettingsScrolls_ByTheKeyOfTheTimeline()
+        {
+            Assert.True(TestCommandUiWindowState.TryResolveKey(TestCommandUiAction.SettingsWindow,
+                TestCommandUiWindowState.ScrollYKey, out UiStateKeySpec spec, out string reject), reject);
+            Assert.Equal(UiStateKeyKind.Value, spec.Kind);
+        }
+
+        [Fact]
         public void NoOtherKeyIsReadOnly()
         {
+            Assert.False(TestCommandUiWindowState.IsReadOnlyKey(TestCommandUiWindowState.ScrollYKey));
             foreach (string window in new[] { TestCommandUiAction.TimelineWindow, TestCommandUiAction.MissionsWindow })
                 Assert.DoesNotContain(TestCommandUiWindowState.StateKeysFor(window),
                     k => TestCommandUiWindowState.IsReadOnlyKey(k.Key));

@@ -20,6 +20,13 @@ producer, window, dialog or control joins, and nothing changes in single player.
 suit window greys its suit, color and arrow buttons and adds `Set by your race look`
 under stock's own suit name; the helmet, neck ring and suit light stay live.
 
+SURFACE CHANGE 2026-12-23, Settings scrolls on a screen it does not fit (todo MP-SETTINGS-HEIGHT): with
+the Multiplayer section the window needs 807 px in Advanced, more than a 1280x720 screen has. When it is
+taller than the screen, at any UI scale and in single player too, its sections stand in a scroll view
+(3.8); when it fits, it is drawn as before, with no scroll bar. The section's line for a missing folder
+now also says that the name and color cannot be changed, and a message on a setup page goes when its
+text fields are typed in. No new window, dialog or screen message.
+
 SURFACE CHANGE 2026-12-23, the Multiplayer section in Settings (owner rulings 2026-11-14 and 2026-12-22,
 multiplayer plan R1-18, todo MP-SETTINGS-SECTION): in a running multiplayer game the Settings window
 draws a sixth section (3.8), in both modes; its two `Change` buttons open two more pages of the race
@@ -1895,7 +1902,8 @@ sample boards from the state gallery (`UI/Gallery/GuiMockSpaceRaceStates.cs`), a
 ### 3.8 Parsek - Settings
 
 Purpose: the nine settings that still have a control and the complexity toggle itself. Five
-sections drawn top to bottom in one pass, a sixth in a running multiplayer game; no tabs, no scroll view.
+sections drawn top to bottom in one pass, a sixth in a running multiplayer game; no tabs. A scroll view
+only while the whole window would be taller than the screen (below).
 
 Hosts: `ParsekFlight`, `ParsekKSC`. `UiSurface.MainButtonSettings` is visible in both modes by
 design - it hosts the mode toggle. First opened to the right of the main window at 280 px wide;
@@ -1903,11 +1911,17 @@ it has no resize handle, and its height is fitted to its content on first open a
 mode change (`SettingsWindowUI.RequestHeightRemeasure`, `design-ui-basic-advanced.md` 7.2).
 Without an active game it draws `Settings unavailable (no active game).` and `Close`.
 
+When the measured height is more than `ParsekUiScale.ScaledScreenHeight`, the sections move into a
+vertical scroll view and the window stands 10 px from the top and bottom of the screen; the help strip,
+`Defaults` and `Close` stay below it, always in view. The scroll bar widens the window, so the sections
+keep their width and nothing wraps differently (`SettingsWindowPresentation.AdvanceScroll`, decided on
+Layout passes only). A mode switch draws one frame without it, to measure the other mode.
+
 | # | section | gate | controls |
 |---|---|---|---|
 | 1 | Interface | always | `Basic` / `Advanced` pressed toggles of one fixed equal width (`SettingsWindowPresentation.OptionCellWidth`) plus the hint `Basic hides power-user windows. Advanced is the full UI.`; neither option is ever greyed |
 | 2 | Ghosts | always | `Ghost audio` label (85 px), a 0..1 slider and a 35 px percent label |
-| 3 | Multiplayer (since 2026-12-23) | `RaceGate.IsRaceActive`, no `UiSurface` key; both modes (`UI/SettingsRaceSection.cs`) | `Shared folder` with `Check` (greyed without a folder) and `Change`; the end of its path, with up to 71 characters of it in the hover; a status line (`Not checked yet.` in each new scene, `The folder can be reached and holds this game.`, or why not; `RaceSettingsText`); `You: <name>` with `Change` (greyed without a folder); a swatch of the player color and the suit's name. While a rewatch runs all three buttons are greyed with `Not available while rewatching`. The folder is read when a button is pressed, never while drawing |
+| 3 | Multiplayer (since 2026-12-23) | `RaceGate.IsRaceActive`, no `UiSurface` key; both modes (`UI/SettingsRaceSection.cs`) | `Shared folder` with `Check` (greyed without a folder) and `Change`; the end of its path, with up to 71 characters of it in the hover; a status line (`Not checked yet.` in each new scene, `The folder can be reached and holds this game.`, or why not; without a folder, what the player misses, the greyed `Change` beside his name included; `RaceSettingsText`); `You: <name>` with `Change` (greyed without a folder); a swatch of the player color and the suit's name. While a rewatch runs all three buttons are greyed with `Not available while rewatching`. The folder is read when a button is pressed, never while drawing |
 | 4 | Looping | `SettingsSectionLooping` | `Auto-launch every` label, a 45 px value field, a 40 px unit button |
 | 5 | Recorder Sample Density | `SettingsSectionSampleDensity` | `Low` / `Medium` / `High` pressed toggles of one fixed equal width, plus a summary label |
 | 6 | Diagnostics | `SettingsSectionDiagnostics` | six toggles (` Verbose logging`, ` Ghost render tracing (Warning: huge logs)`, ` Map/TS render tracing (Warning: huge logs)`, ` Ledger apply tracing (Warning: huge logs)`, ` Render probe` (since 2026-12-03, `docs/dev/design-render-probe.md`), ` Write readable .txt recording copies`), `In-Game Test Runner`, `Run Diagnostics Report`, and the `Rewind points on disk: <size> (<n> files)` readout whose hover carries the live / crashed / stable / concluded counts |

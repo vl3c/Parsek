@@ -2301,6 +2301,28 @@ Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `Ra
 `RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
 `RaceCommandSourceSyncTests`. The in-game proof rides on lane RACE-1 (T-13).
 
+## MP-SETTINGS-HEIGHT: Settings did not fit a 1280x720 screen in a multiplayer game [FIXED 2026-12-23, branch `mp/r1-settings-height`; found in the pictures of RACE-19's flights; look in the game owed]
+
+What was wrong: in Advanced the window was 807 px tall, about 155 of them the Multiplayer section, so
+everything below `Run Diagnostics Report` was off the screen, `Defaults` and `Close` included. In single
+player (about 650 px) the same happened at UI scale 1.5 and 2.
+
+Fix: the sections scroll when the window is taller than the screen, and only then; the help strip and the
+two buttons stay in view (`SettingsWindowPresentation.AdvanceScroll`, `design-gui-inventory.md` 3.8). A
+window that fits is untouched.
+
+In the same change:
+- with no shared folder, the section's own line says that the name and color cannot be changed. The
+  button stays grey: a free name and a free suit can only be told from the folder. Its hover already
+  said `Set the shared folder first.`;
+- on every setup page a message ("Type the whole path of the folder...") goes when a field is typed in,
+  not only at Check or Next;
+- `UiAction op=state window=settings key=scrollY`, and RACE-19 takes 14 pictures.
+
+Gates: `SettingsWindowHeightFitTests`, `RaceSetupDialogTests`, `SettingsWindowTextTests`,
+`TestCommandUiWindowStateTests`, `Race19LaneLogTests`; in game `RaceSetupMenu` (RACE-21) checks the
+message. Owed: RACE-19 again, for its `r19-settings-*` pictures, and RACE-21.
+
 ## MP-SETTINGS-SECTION: the Multiplayer section in Settings [BUILT 2026-12-23, branch `mp/r1-18-settings-section`; multiplayer R1-18, design 7.2; in-game proof owed]
 
 What: in a running race the Settings window has a Multiplayer section (`UI/SettingsRaceSection.cs`),
@@ -2331,9 +2353,9 @@ After its review, 2026-12-23:
 Gates: `RacePlayerSettingsTests`, `RaceSetupFlowTests`, `RaceSetupDialogTests`, `SettingsWindowTextTests`,
 `SettingsSectionGateWiringTests`, `GrepAuditTests.RaceGateReaders`. Owed: the in-game category `RaceMode`
 in a race save (`SettingsPagesOpenAndClose`, with a picture of both pages) and a look at the section
-itself; then T-43 (built, MP-SETUP-SCREENS-LANE).
+itself; then T-43 (flown green, MP-SETUP-SCREENS-LANE).
 
-## MP-SETUP-SCREENS-LANE: a lane walks the multiplayer setup screens [BUILT 2026-12-23, branch `mp/t-43-setup-screens-lane`; multiplayer T-43; test tooling, no player-visible change; first flight owed]
+## MP-SETUP-SCREENS-LANE: a lane walks the multiplayer setup screens [BUILT 2026-12-23, branch `mp/t-43-setup-screens-lane`; multiplayer T-43; test tooling, no player-visible change; flown green 2026-12-23]
 
 What: `UiAction op=setup` (`TestCommandUiSetup.cs`, `ParsekTestCommandAddon.UiSetup.cs`) drives the
 Start New window and the Create, Join, Continue and Settings pages by name and text, at the main menu
@@ -2349,8 +2371,8 @@ cannot take a folder for it, because nobody knows the player's name then.~~ Fixe
 and without one he sets it afterwards.
 
 Gates: `TestCommandUiSetupTests`, `SettingsRaceButtonTests`, `Race19LaneLogTests`, harness
-`GuiCensusSeamVerbTests`, `RaceSaveHarnessStepSpecTests`, `RaceSaveHarnessStepTests`. Owed: the first
-flight of RACE-19-setup-screens.
+`GuiCensusSeamVerbTests`, `RaceSaveHarnessStepSpecTests`, `RaceSaveHarnessStepTests`. First flight of
+RACE-19-setup-screens: `2026-12-23_0802`, PASS, 113 s. Its picture steps came later (MP-SETTINGS-HEIGHT).
 
 ## MP-CREATE-JOIN-PAGES: create or join a multiplayer game from the main menu [BUILT 2026-12-22, branch `mp/r1-15-create-join-pages`; multiplayer R1-15 and R1-17, design 7.2; pages flown green in lane RACE-21, 2026-12-23]
 

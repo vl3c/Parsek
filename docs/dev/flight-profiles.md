@@ -824,7 +824,7 @@ Lanes per family (rows) per timeline operation (columns).
 | StartLoopPlayback | 112 | V 56, FW 23, TP 7, LSD 5, WL 3, LF 2, LH 2, AP 1, AT 1, CHEATDB 1 +11 |
 | UiAction | 90 | GUI 28, VN 11, RLH 9, RFF 6, KB 4, RW 4, RSC 3, WTT 3, EVA 2, LF 2 +16 |
 | KscAction | 82 | RW 22, L 10, CS 7, RSQ 6, CT 5, KB 4, PADX 3, QL 3, STR 3, GUI 2 +14 |
-| CaptureScreenshot | 79 | GUI 28, TP 9, FW 4, KB 4, RSC 3, RW 3, WL 3, GGH 2, L 2, MRW 2 +18 |
+| CaptureScreenshot | 80 | GUI 28, TP 9, FW 4, KB 4, RSC 3, RW 3, WL 3, GGH 2, L 2, MRW 2 +19 |
 | InvokeRewind | 74 | RF 25, QL 7, RW 5, CI 4, RB 4, S 4, VN 3, LAB 2, RFK 2, RFN 2 +15 |
 | EvaExit | 72 | EVA 23, MRW 5, CX 4, RW 4, SEAT 4, RLH 3, FLG 2, GGH 2, QL 2, RF 2 +19 |
 | SealSlot | 62 | RVR 21, IR 9, LSD 7, H 5, GUI 3, MINE 3, RF 3, RDK 2, RS 2, AST 1 +6 |

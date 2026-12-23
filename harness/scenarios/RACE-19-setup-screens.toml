@@ -4,11 +4,12 @@ tier = "operator"
 # =====================================================================================
 # THE MULTIPLAYER SETUP SCREENS, WALKED AS A PLAYER WALKS THEM (multiplayer T-43,
 # docs/dev/plans/multiplayer/test-and-harness.md; R1-14, R1-15, R1-17, R1-18, R1-26).
-# LIVE-PROVEN 2026-12-23 (`2026-12-23_0802`, PASS attempt 1, 113 s).
+# LIVE-PROVEN 2026-12-23 at b583515ce (`2026-12-23_0802`, PASS, 113 s), before it took pictures; the
+# 14 picture steps have not flown.
 #
 # WHAT IT PROVES. Every page is opened, read, filled in and left through its own controls
 # (`UiAction op=setup`), never through the code behind them. RACE-1 proves what a setup writes,
-# RACE-21 photographs the pages; neither is repeated here.
+# RACE-21 photographs the pages at the main menu and at three UI scales; neither is repeated here.
 #   start new   Start New opens Parsek's window; Cancel closes it; Singleplayer reaches stock's
 #               own new game window.
 #   create      Next without a folder stays on the page and says why. A switch survives Back and
@@ -21,6 +22,12 @@ tier = "operator"
 #               save forgot the folder, names it again there.
 #   lock        Every step that names a page checks the lock too: held while a page stands, gone
 #               after Cancel, Escape, stock's window and a started game, and Start New answers.
+#
+# FOR A PERSON TO LOOK AT, in results/<runId>_shots/: r19-*, one picture of every page as the walk
+# leaves it, and the Settings window with its Multiplayer section in Advanced (from the top and
+# scrolled to its end, where Defaults and Close stand in both), in Basic, and without a folder (does
+# the line under it say why Change beside the name is grey?). No pattern below reads a picture: a
+# picture step answers OK when its file exists, and nothing else hangs on it.
 #
 # THE TWO SPOILED SAVES are made on the way, by two `raceSave` steps of the harness while the
 # game is at the main menu, so no fixture holds a race. Sam keeps his own join record, so
@@ -45,18 +52,18 @@ tier = "operator"
 #     line names the page.
 #   - `setup-timeout` with `setupThen=Game`: the game did not start; the `[Race]` line before says why.
 #
-# TIME. One boot, five loads of the Space Center and four trips to the main menu: about 130 to
-# 185 s by SWS-1 (96 s, 2 loads and a launch). One flight, because Continue needs the saves that
+# TIME. One boot, five loads of the Space Center and four trips to the main menu: 113 s
+# flown, 83 s in a copy with 41 pictures. One flight, because Continue needs the saves that
 # Create and Join made.
 #
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other lane walks the pages, and all
 # screens share one boot; (2)-(5) no waits, dwells, burns or coasts; (6) every step is
 # deterministic, retry none; (7) recordings {0,0}; (8) operator, as every race lane;
-# (9) flight_efficiency.py is owed.
+# (9) flight_efficiency.py is owed on the run above.
 # =====================================================================================
-description = "The multiplayer setup screens (multiplayer T-43): Start New with Cancel and with Singleplayer reaching stock's window, a real race created through the Create pages, joined through the Join pages, three saves on Continue (good, without its race files, made by a newer Parsek), and the Settings section, where the second player names the folder again; no input lock stays behind."
+description = "The multiplayer setup screens (multiplayer T-43): Start New with Cancel and with Singleplayer reaching stock's window, a real race created through the Create pages, joined through the Join pages, three saves on Continue (good, without its race files, made by a newer Parsek), and the Settings section, where the second player names the folder again; no input lock stays behind. A picture of every page."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-19", "career", "main-menu", "new-game", "save-switch", "ui"]
+tags = ["race", "RACE-19", "career", "main-menu", "new-game", "save-switch", "ui", "screenshots"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"
@@ -77,6 +84,7 @@ steps = [
 
   # ---- Start New: Cancel, Singleplayer to stock, Escape ----
   { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "startNew", setupThen = "StartNew" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-start-new" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Cancel", setupThen = "Closed" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "startNew", setupThen = "StartNew" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "Singleplayer" }, expect = "OK" },
@@ -85,6 +93,7 @@ steps = [
   { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "startNew", setupThen = "StartNew" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "Multiplayer" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "Multiplayer" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-multiplayer" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Back", setupThen = "StartNew" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "Multiplayer" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "escape", setupThen = "Closed" }, expect = "OK" },
@@ -98,10 +107,13 @@ steps = [
   { cmd = "UiAction", args = { op = "setup", setupAct = "type", setupLabel = "Name of the game:", setupText = "${runSave}" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "type", setupLabel = "Your name:", setupText = "Rita" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "CreateGame" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-create-1-no-folder" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "type", setupLabel = "Shared folder:", setupText = "${raceShared}" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Check", setupThen = "CreateGame" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-create-1" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "CreateRules" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "No retakes" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-create-2" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Back", setupThen = "CreateGame" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "CreateRules" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Create", setupThen = "Game" }, expect = "OK", budget = 300 },
@@ -114,7 +126,19 @@ steps = [
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "racePlayer", value = "You: Rita" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "settingsCheck", setupThen = "Closed" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceStatus", value = "The folder can be reached and holds this game." }, expect = "OK" },
+  # Pictures only: where the window fits the screen, scrollY reads back 0 and the two are alike.
+  { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "state", window = "settings", key = "racePlayer", value = "You: Rita" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-settings-advanced" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "state", window = "settings", key = "scrollY", value = "100000" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-settings-advanced-scrolled" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "complexity", mode = "basic" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "state", window = "settings", key = "racePlayer", value = "You: Rita" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-settings-basic" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "state", window = "settings", key = "racePlayer", value = "You: Rita" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "settingsPlayer", setupThen = "ChangePlayer" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-change-player" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Cancel", setupThen = "Closed" }, expect = "OK" },
   { cmd = "RaceCommand", args = { action = "status" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "race19-rita" }, expect = "OK" },
@@ -127,9 +151,11 @@ steps = [
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Join a game", setupThen = "JoinFolder" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "type", setupLabel = "Shared folder:", setupText = "${raceShared}" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Check", setupThen = "JoinFolder" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-join-1" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "JoinSeat" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "Rita has it" }, expect = "REJECTED" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "type", setupLabel = "Your name:", setupText = "Sam" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-join-2" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Join", setupThen = "Game" }, expect = "OK", budget = 300 },
   { cmd = "RaceCommand", args = { action = "status" }, expect = "OK" },
   { cmd = "MissionMark", args = { label = "race19-sam" }, expect = "OK" },
@@ -142,6 +168,7 @@ steps = [
   { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "Multiplayer" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Next", setupThen = "Multiplayer" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Continue a game", setupThen = "Continue" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-continue" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "Made by a newer Parsek." }, expect = "REJECTED" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "pick", setupLabel = "You play as Rita." }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Load", setupThen = "Game" }, expect = "OK", budget = 300 },
@@ -160,9 +187,11 @@ steps = [
   { cmd = "UiAction", args = { op = "open", window = "settings" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceFolder", value = "none" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "racePlayer", value = "You: Sam" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-settings-no-folder" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "open", setupFrom = "settingsFolder", setupThen = "ChangeFolder" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "type", setupLabel = "Shared folder:", setupText = "${raceShared}" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Check", setupThen = "ChangeFolder" }, expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "r19-change-folder" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "setup", setupAct = "press", setupLabel = "Save", setupThen = "Closed" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceFolder", value = "set" }, expect = "OK" },
   { cmd = "UiAction", args = { op = "state", window = "settings", key = "raceStatus", value = "The folder can be reached and holds this game." }, expect = "OK" },

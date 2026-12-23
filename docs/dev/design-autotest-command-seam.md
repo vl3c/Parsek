@@ -3734,7 +3734,7 @@ table, and a fourth such state is one row rather than a fourth op.
 
 THE GRAMMAR IS TWO-SHAPED AND EACH HALF REFUSES THE OTHER. A BOOL key takes
 `state=true|false` and answers `state-value-arg-not-for-key` to a `value=`; a VALUE key
-(`preset`, `scrollY`, `scrollX`, and the three of `settings` below) takes `value=` and answers `state-bool-arg-not-for-key` to a
+(`preset`, `scrollY`, `scrollX`, and the three race keys of `settings` below) takes `value=` and answers `state-bool-arg-not-for-key` to a
 `state=`. Refused rather than resolved by precedence, the `expand-state-with-bulk-key`
 rule: a step carrying the wrong half has misunderstood the key, and silently applying the
 other half would report OK over a state nobody asked for. Neither half has a default
@@ -3766,7 +3766,8 @@ lane asked for a state that tab does not have.
 section drew last. `raceFolder` is `set` or `none` (never the path), `raceStatus` the line under it,
 `racePlayer` the player's line (`You: <name>`). `value=` is the text the lane expects to stand there
 after one drawn frame; another one, or no section, is ERROR `state-not-applied want= after=`. The
-section's buttons are pressed by `op=setup`.
+section's buttons are pressed by `op=setup`. `settings` also takes `scrollY` (2026-12-23): its
+sections scroll only while the window is taller than the screen, and elsewhere it reads back 0.
 
 `scrollY` AND `scrollX` ARE THE TWO KEYS WHOSE `after=` MAY DIFFER FROM `want=`. A scroll
 view clamps its offset to its own content during the draw, so `want=9000 after=412` is the

@@ -338,7 +338,17 @@ namespace Parsek
                 // Names show as they are typed, and Escape closes the page without taking them back.
                 input.richText = false;
                 input.restoreOriginalTextOnEscape = false;
+                input.onValueChanged.AddListener(typed => ForgetAnswers());
             }
+        }
+
+        /// <summary>
+        /// An answer is about what stood in the fields when it was given, so it goes with the first
+        /// letter typed; the empty line keeps its place on the page.
+        /// </summary>
+        internal void ForgetAnswers()
+        {
+            createAnswer = joinAnswer = changeAnswer = " ";
         }
 
         private void ReadFields()
