@@ -1198,8 +1198,7 @@ namespace Parsek
 
             if (!IsRecordingIdErsVisible(anchorId, supersedes))
             {
-                ParsekLog.VerboseRateLimited("UnfinishedFlights",
-                    $"slotAnchorUnresolved-{rec.RecordingId ?? "<no-id>"}",
+                LogUnfinishedFlightVerdict(rec.RecordingId ?? "<no-id>", "slotAnchorUnresolved",
                     $"IsUnfinishedFlight=true rec={rec.RecordingId ?? "<no-id>"} " +
                     $"reason=slotAnchorUnresolved rp={rp?.RewindPointId ?? "<no-rp>"} " +
                     $"slot={slotListIndex} slotOrigin={origin ?? "<no-origin>"} " +
@@ -1207,14 +1206,26 @@ namespace Parsek
                 return true;
             }
 
-            ParsekLog.VerboseRateLimited("UnfinishedFlights",
-                $"slotPeerAnchored-{rec.RecordingId ?? "<no-id>"}",
+            LogUnfinishedFlightVerdict(rec.RecordingId ?? "<no-id>", "slotPeerAnchored",
                 $"IsUnfinishedFlight=false rec={rec.RecordingId ?? "<no-id>"} " +
                 $"reason=slotPeerAnchored rp={rp?.RewindPointId ?? "<no-rp>"} " +
                 $"slot={slotListIndex} slotOrigin={origin} anchorRec={anchorId}");
             rp = null;
             slotListIndex = -1;
             return false;
+        }
+
+        /// <summary>
+        /// One line when a recording's verdict changes: a window that lists the unfinished
+        /// flights asks about every recording once per draw, and a time-limited line would
+        /// repeat every unchanged verdict for as long as it stays open.
+        /// <paramref name="recId"/> alone is the identity; the classifier's own lines
+        /// (<see cref="UnfinishedFlightClassifier"/>) use prefixed ones, so two lines about one
+        /// recording in one pass never overwrite each other's state.
+        /// </summary>
+        private static void LogUnfinishedFlightVerdict(string recId, string reason, string message)
+        {
+            ParsekLog.VerboseOnChange("UnfinishedFlights", recId, reason, message);
         }
 
         private static bool IsRecordingIdErsVisible(
@@ -1254,8 +1265,7 @@ namespace Parsek
             // a ParsekScenario without going through Unity's AddComponent).
             if (object.ReferenceEquals(null, scenario) || scenario.RewindPoints == null)
             {
-                ParsekLog.VerboseRateLimited("UnfinishedFlights",
-                    $"noScenario-{recId}",
+                LogUnfinishedFlightVerdict(recId, "noScenario",
                     $"IsUnfinishedFlight=false rec={recId} reason=noScenario");
                 return false;
             }
@@ -1264,8 +1274,7 @@ namespace Parsek
             if (!UnfinishedFlightClassifier.TryResolveRewindPointForRecording(
                     rec, out rp, out slotListIndex, out resolveReason, claims))
             {
-                ParsekLog.VerboseRateLimited("UnfinishedFlights",
-                    $"{resolveReason}-{recId}",
+                LogUnfinishedFlightVerdict(recId, resolveReason,
                     $"IsUnfinishedFlight=false rec={recId} reason={resolveReason} " +
                     $"parentBp={rec.ParentBranchPointId ?? "<none>"} childBp={rec.ChildBranchPointId ?? "<none>"} " +
                     $"rpCount={scenario.RewindPoints.Count}");
@@ -1293,8 +1302,7 @@ namespace Parsek
             // plan §7.7).
             if (!UnfinishedFlightClassifier.IsSlotEffectiveTipOpen(slot, rec))
             {
-                ParsekLog.VerboseRateLimited("UnfinishedFlights",
-                    $"sealedTipClosed-{recId}",
+                LogUnfinishedFlightVerdict(recId, "sealedTipClosed",
                     $"IsUnfinishedFlight=false rec={recId} reason=sealedTipClosed " +
                     $"rp={rp.RewindPointId ?? "<no-rp>"} slot={slotListIndex}");
                 rp = null;

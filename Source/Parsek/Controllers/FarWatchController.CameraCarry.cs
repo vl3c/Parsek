@@ -134,6 +134,7 @@ namespace Parsek
         private string soiSwingLastBody;
         private bool soiLastOffsetValid;
         private Vector3 soiLastOffset;
+        private Vector3 soiLastForward, soiLastUp; // the view then, the roll included
         private bool soiSwingActive;
         internal bool IsSoiTurnActive => soiSwingActive;
         private float soiSwingStartReal;
@@ -747,6 +748,11 @@ namespace Parsek
                     return;
                 }
                 StopModeEase("soi-turn");
+                // Horizon holds the ghost's horizon, whose up is the new body's from this frame on:
+                // the picture levels over the turn. The stars Free holds do not flip.
+                if (soiLastOffsetValid && host.WatchCameraModeForFarWatch == WatchCameraMode.HorizonLocked)
+                    host.ArmWatchCameraRollForFarWatch("soi-turn", soiLastForward, soiLastUp,
+                        FarWatchCameraCarry.SoiSwingSeconds);
                 soiSwingActive = true;
                 soiSwingStartReal = ReadRealtimeCore();
                 soiSwingFrom = dir;
@@ -828,6 +834,8 @@ namespace Parsek
             viewSampleDist = cam.Distance;
             soiLastOffset = cam.transform.position - pivot.position;
             soiLastOffsetValid = soiLastOffset.sqrMagnitude > 1e-6f;
+            soiLastForward = pivot.forward;
+            soiLastUp = pivot.up;
         }
 
         /// <summary>

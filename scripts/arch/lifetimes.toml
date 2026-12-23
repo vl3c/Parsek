@@ -148,6 +148,7 @@ GapAcceptedContractsForTesting = "test-hook"
 GapContractTypeRegisteredForTesting = "test-hook"
 GapResearchedTechForTesting = "test-hook"
 GapFacilityLevelsForTesting = "test-hook"
+GapBuildingsForTesting = "test-hook"
 GapStrategiesForTesting = "test-hook"
 GapRosterForTesting = "test-hook"
 GapLiveReputationForTesting = "test-hook"
@@ -215,6 +216,16 @@ s_instance = "scene: the live scenario instance"
 name = "Parsek.InertRecordingTrees"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
+
+[[type]]
+name = "Parsek.LiveBookedRows"
+default = "save"
+reason = "reset by ResetSaveScopedSessionState through LedgerOrchestrator (SaveScopedSessionResetTests)"
+
+[[type]]
+name = "Parsek.BackwardPointRepair"
+default = "load-transition"
+reason = "points dropped by one load's file reads, written and cleared by LoadRecordingTrees' summary"
 
 [[type]]
 name = "Parsek.RewindContext"
@@ -310,6 +321,11 @@ PostRewindPersistentWriteForTesting = "test-hook"
 RewindWritePersistentForTesting = "test-hook"
 
 # --- Stores the Cold branch loads directly (clear, then decode the save) -----------
+
+[[type]]
+name = "Parsek.SpawnIdentityMap"
+default = "save"
+reason = "persisted in VESSEL_NAMES with the link rows: VesselNameStore.Load clears it (ClearLinkState) and decodes SPAWN_IDS; the neighbour indexes are rebuilt from the rows after every change"
 
 [[type]]
 name = "Parsek.VesselNameStore"
@@ -1046,6 +1062,12 @@ resolved = "process: cache keyed on the home body's reference identity"
 homeBodyNameOverrideForTesting = "test-hook"
 LiveHomeBodyReaderForTesting = "test-hook"
 BodyNameReaderForTesting = "test-hook"
+
+[[type]]
+name = "Parsek.SessionMerger"
+reason = "the commit merge of a tree's sections; pure but for the live body radius read"
+[type.fields]
+LiveBodyRadiusReaderForTesting = "test-hook"
 
 [[type]]
 name = "Parsek.StockExplosionPrefabCache"

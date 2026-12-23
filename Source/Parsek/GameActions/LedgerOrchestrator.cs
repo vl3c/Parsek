@@ -399,6 +399,7 @@ namespace Parsek
             loadCommitPatchOwed = false;
             lastPatchDeferred = false;
             lastRecalculationUnfinished = false;
+            LiveBookedRows.Reset();
             lastFacilityInstallLevelsSummary = "";
         }
 
@@ -449,6 +450,7 @@ namespace Parsek
             loadCommitPatchOwed = false;
             lastPatchDeferred = false;
             lastRecalculationUnfinished = false;
+            LiveBookedRows.Reset();
             ParsekLog.Verbose(Tag, "ResetForTesting: all state cleared");
         }
 

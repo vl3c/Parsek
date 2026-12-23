@@ -509,13 +509,7 @@ namespace Parsek
                     $"healed={(healed ? "true" : "false")}");
             }
 
-            int droppedNonMonotonic = TrajectoryTextSidecarCodec.DropNonMonotonicTrajectoryPoints(rec.Points);
-            if (droppedNonMonotonic > 0)
-            {
-                ParsekLog.Warn("RecordingStore",
-                    $"ReadBinaryTrajectoryFile: recording={rec.RecordingId} dropped {droppedNonMonotonic} " +
-                    "non-monotonic flat trajectory point(s) on load (#419-class)");
-            }
+            TrajectoryTextSidecarCodec.DropBackwardPointsAfterRead(rec, "ReadBinaryTrajectoryFile");
         }
 
         /// <summary>Null when the flags agree with the body, else why not: a correct writer

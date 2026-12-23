@@ -9,7 +9,7 @@ tier = "operator"
 # laps on rails, flies on and delivers the rest at Station C. No committed fixture holds a
 # route with two station stops.
 #
-# NEVER FLOWN (authored 2026-12-23, tag `pending-flight`). The sibling of
+# NOT GREEN YET (authored 2026-12-23; first flight 2026-12-23_0544 INVALID, its approach to Station C since fixed; tag `pending-flight`). The sibling of
 # `STY-0-station-stay-round-trip-record` (A to B to A): the same mission, the same docks, stay
 # and one-lap return, but the return goes to a third station (`thirdTargetName`). Every number
 # below is derived; none is measured on this lane.
@@ -96,7 +96,7 @@ tier = "operator"
 #   8 tier operator until the first green flight; expected near the 1,800 s longhaul floor.
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
-description = "NEVER FLOWN (authored 2026-12-23). STY-1 (todo ROUTES-FINISH-1-0-6, plan-routes-1-0-6 T5.0b): records the fixture station-trio-recorded. A tug docks with Station A and takes 20 Ore, docks with Station B on the same orbit and gives it 15, stays docked three laps on rails, undocks, flies on to Station C over one phasing lap, docks and gives it the last 5 Ore, undocks; the tree is committed unsealed."
+description = "NOT GREEN YET (authored 2026-12-23, flown once). STY-1 (todo ROUTES-FINISH-1-0-6, plan-routes-1-0-6 T5.0b): records the fixture station-trio-recorded. A tug docks with Station A and takes 20 Ore, docks with Station B on the same orbit and gives it 15, stays docked three laps on rails, undocks, flies on to Station C over one phasing lap, docks and gives it the last 5 Ore, undocks; the tree is committed unsealed."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "multi-stop", "docked-stay", "dock", "undock", "mechjeb", "rcs",
         "warp-rails", "fixture-producer", "harvest", "STY-1", "pending-flight"]

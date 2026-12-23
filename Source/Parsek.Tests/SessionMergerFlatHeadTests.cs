@@ -31,6 +31,7 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
+            SessionMerger.LiveBodyRadiusReaderForTesting = null;
             ParsekLog.ResetTestOverrides();
             ParsekLog.SuppressLogging = true;
             RecordingStore.SuppressLogging = true;
@@ -304,6 +305,74 @@ namespace Parsek.Tests
             Assert.False(SessionMerger.TryBuildFlatHeadSection(
                 rec, rec.TrackSections, rec.TrackSections, out _, out _, out string reason));
             Assert.Equal("discontinuous", reason);
+        }
+
+        // A run along the equator at a steady ground speed over a body of the given radius.
+        private static List<TrajectoryPoint> EquatorRun(
+            string body, double radius, double speed, double fromUT, double toUT, double originUT)
+        {
+            var points = new List<TrajectoryPoint>();
+            for (double ut = fromUT; ut <= toUT + 1e-9; ut += 1.0)
+                points.Add(Pt(ut, lat: 0.0, lon: speed * (ut - originUT) / radius * 180.0 / Math.PI,
+                    body: body, velocity: new Vector3((float)speed, 0f, 0f)));
+            return points;
+        }
+
+        private static bool BuildEquatorHead(
+            string body, double radius, double speed, double headLonShiftDeg,
+            out TrackSection built, out double junction, out string reason)
+        {
+            List<TrajectoryPoint> head = EquatorRun(body, radius, speed, 1000.0, 1010.0, 1000.0);
+            for (int i = 0; i < head.Count; i++)
+            {
+                TrajectoryPoint p = head[i];
+                p.longitude += headLonShiftDeg;
+                head[i] = p;
+            }
+            List<TrajectoryPoint> first = EquatorRun(body, radius, speed, 1011.0, 1020.0, 1000.0);
+            var flat = new List<TrajectoryPoint>(head);
+            flat.AddRange(first);
+            Recording rec = Rec("rec-body-radius", flat, Section(first, env: SegmentEnvironment.ExoBallistic));
+            return SessionMerger.TryBuildFlatHeadSection(
+                rec, rec.TrackSections, rec.TrackSections, out built, out junction, out reason);
+        }
+
+        [Fact]
+        public void TryBuildFlatHeadSection_SmallPackMoon_MeasuredWithTheLiveRadius_IsKept()
+        {
+            // A 60 km moon of a planet pack: read with Kerbin's 600 km every step is ten times
+            // too long, so a genuine head was refused as discontinuous.
+            SessionMerger.LiveBodyRadiusReaderForTesting = n => n == "Tekto-Moon" ? 60000.0 : (double?)null;
+            bool ok = BuildEquatorHead("Tekto-Moon", 60000.0, 200.0, 0.0,
+                out TrackSection head, out double junction, out string reason);
+            Assert.True(ok, "reason=" + reason);
+            Assert.Equal("recovered", reason);
+            Assert.Equal(11, head.frames.Count);
+            Assert.InRange(junction, 199.0, 201.0);
+        }
+
+        [Fact]
+        public void TryBuildFlatHeadSection_LargePackPlanet_MeasuredWithTheLiveRadius_IsRefused()
+        {
+            // The mirror: on a body larger than Kerbin a real jump read too short was accepted.
+            SessionMerger.LiveBodyRadiusReaderForTesting = n => n == "Big" ? 12000000.0 : (double?)null;
+            // 0.01 deg is 2.1 km on this planet, 105 m on Kerbin.
+            Assert.False(BuildEquatorHead("Big", 12000000.0, 200.0, -0.01,
+                out _, out _, out string reason));
+            Assert.Equal("junction-discontinuous", reason);
+        }
+
+        [Fact]
+        public void TryBuildFlatHeadSection_StockSunAndResizedStockBody_UseTheirOwnRadius()
+        {
+            // No live registry: KSP names the star "Sun", which the old table did not hold.
+            Assert.False(BuildEquatorHead("Sun", 261600000.0, 200.0, -0.001,
+                out _, out _, out string sunReason));
+            Assert.Equal("junction-discontinuous", sunReason);
+            // A pack that rescales a stock body: the live radius wins over the stock table.
+            SessionMerger.LiveBodyRadiusReaderForTesting = n => n == "Tylo" ? 60000.0 : (double?)null;
+            Assert.True(BuildEquatorHead("Tylo", 60000.0, 200.0, 0.0, out _, out _, out string tylo),
+                "reason=" + tylo);
         }
 
         [Fact]

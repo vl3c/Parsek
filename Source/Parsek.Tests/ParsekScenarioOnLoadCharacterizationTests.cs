@@ -315,7 +315,7 @@ namespace Parsek.Tests
             "\"cold-attempt-events\"", "\"vessel-names-restored-tree-apply\"",
             "\"milestones\"", "\"unrecorded-departures-load\"", "\"restored-world-carry-load\"", "\"ledger-load\"", "\"routes\"",
             "\"route-loop-reconcile\"", "\"deferred-seed\"", "\"load-summary\"",
-            "\"optimization\"", "\"crew-auto-unreserve\"", "\"pending-outside-flight\"",
+            "\"optimization\"", "\"crew-auto-unreserve\"", "\"pending-outside-flight\"", "\"held-flight-return\"",
             "\"sidecar-reconcile\"", "\"rewind-post-load\"", "\"merge-journal\"",
             "\"load-time-sweep\"", "\"test-batch-reconcile\"", "\"rewind-point-reap\"",
             "\"chain-head-duplicate-repair\"", "\"quit-without-saving-reap\"", "\"file-collection\"", "\"vessel-names-apply\"",
