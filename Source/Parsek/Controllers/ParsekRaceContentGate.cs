@@ -7,7 +7,8 @@ namespace Parsek
     /// The tree and part check before a race save's first scene (multiplayer plan R1-20), part of
     /// <see cref="ParsekRaceBoot.AllowsStart"/>. A race that allows play without scoring asks the player
     /// in stock's confirmation dialog, which answers later: the start is turned back meanwhile and
-    /// asked again on Continue.
+    /// asked again on Continue. An install that could not be read is asked about whatever the race allows,
+    /// and refuses no save.
     ///
     /// <para>Decompiled KSP 1.12.5: F9 and the pause menu's Load do not go through <c>Game.Start</c>, so
     /// they never come here; and the race that runs already has its answer.</para>
@@ -86,7 +87,8 @@ namespace Parsek
             if (!RaceContentTables.IsKnown(link.ContentTableId))
                 return RaceSetupReasons.ContentTableUnknown;
             bool asked = false;
-            string reason = RaceContentCheck.Ask(link.ContentTableId, ContentProbe.DiffFor(link, bypassEntryCost), link.AllowUnscoredPlay, text =>
+            RaceContentDiff diff = ContentProbe.DiffFor(link, bypassEntryCost);
+            string reason = RaceContentCheck.Ask(link.ContentTableId, diff, link.AllowUnscoredPlay, text =>
             {
                 if (seamArmed)
                 {
@@ -95,11 +97,11 @@ namespace Parsek
                 }
                 // Nowhere else: the scene the player is in belongs to a game that is gone.
                 if (!atMainMenu)
-                    return false;
+                    return diff.OnlyUnread && Say(text);
                 asked = Show(text, askAgain);
                 // Without a window nobody could ever start the save.
                 return !asked;
-            });
+            }, hasSave: true);
             waits = asked;
             return reason;
         }
@@ -128,9 +130,16 @@ namespace Parsek
             {
                 Unlock();
                 ParsekLog.Error(Tag, "Content warning: no window, the game starts without the question: " + ex);
-                ParsekLog.ScreenMessage(text, RaceLoadRefusal.MessageSeconds);
+                Say(text);
                 return false;
             }
+        }
+
+        /// <summary>The text where no window can be; the game starts.</summary>
+        private static bool Say(string text)
+        {
+            ParsekLog.ScreenMessage(text, RaceLoadRefusal.MessageSeconds);
+            return true;
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]

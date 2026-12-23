@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # THE MULTIPLAYER SETUP SCREENS, WALKED AS A PLAYER WALKS THEM (multiplayer T-43,
 # docs/dev/plans/multiplayer/test-and-harness.md; R1-14, R1-15, R1-17, R1-18, R1-26).
-# AUTHORED 2026-12-23, NEVER FLOWN.
+# LIVE-PROVEN 2026-12-23 (`2026-12-23_0802`, PASS attempt 1, 113 s).
 #
 # WHAT IT PROVES. Every page is opened, read, filled in and left through its own controls
 # (`UiAction op=setup`), never through the code behind them. RACE-1 proves what a setup writes,
@@ -52,11 +52,11 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other lane walks the pages, and all
 # screens share one boot; (2)-(5) no waits, dwells, burns or coasts; (6) every step is
 # deterministic, retry none; (7) recordings {0,0}; (8) operator, as every race lane;
-# (9) flight_efficiency.py is owed after the first flight.
+# (9) flight_efficiency.py is owed.
 # =====================================================================================
-description = "The multiplayer setup screens (multiplayer T-43, AUTHORED, NEVER FLOWN): Start New with Cancel and with Singleplayer reaching stock's window, a real race created through the Create pages, joined through the Join pages, three saves on Continue (good, without its race files, made by a newer Parsek), and the Settings section, where the second player names the folder again; no input lock stays behind."
+description = "The multiplayer setup screens (multiplayer T-43): Start New with Cancel and with Singleplayer reaching stock's window, a real race created through the Create pages, joined through the Join pages, three saves on Continue (good, without its race files, made by a newer Parsek), and the Settings section, where the second player names the folder again; no input lock stays behind."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-19", "career", "main-menu", "new-game", "save-switch", "ui", "pending-flight"]
+tags = ["race", "RACE-19", "career", "main-menu", "new-game", "save-switch", "ui"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"

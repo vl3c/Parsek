@@ -279,6 +279,7 @@ namespace Parsek.Tests.Race
             { "UncountedPartsWarning.HandleFlightReady", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
             { "UncountedPartsWarning.HandleSituationChange", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
             { "UncountedPartsWarning.HandleVesselModified", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
+            { "UncountedPartsWarning.HandlePartAttached", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
         };
 
         // The held option goes by the mark, so a race save keeps it off while Parsek is off.

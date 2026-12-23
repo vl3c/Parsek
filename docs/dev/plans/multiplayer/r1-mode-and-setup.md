@@ -1548,7 +1548,9 @@ three dumps need the owner's PC ("Making the table" below).
     that is neither exclusive nor additive is laid with stock's overwriting copy, so of two lines or two
     nodes of one name the last one is left.
   - A rate is read under the names its own reader has: `name`, `rate` and `resourceFlowMode`, the lab's
-    `amount` for `rate`, and `ResourceName`, `Ratio` and `FlowMode` in converters and drills.
+    `amount` for `rate`, and `ResourceName`, `Ratio` and `FlowMode` in converters and drills. Of what those make also
+    `DumpExcess`: without it a converter stops when the tanks for its product are full, with it it goes
+    on (decompiled `ResourceConverter.ProcessRecipe`, which asks it of the outputs only, 2026-12-23).
   - **NOT read, and why.** No value joins any more (the list is frozen, below).
     - Attach points: the owner's answer.
     - What a player sets on the part himself and his craft file holds: thrust limit, gimbal limit,
@@ -1741,6 +1743,12 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
   - In-game, `ContentProbeMatchesRnD` also finds the 66 settings and every planet, and no difference from
     the table once there is one; `RaceModeTests.PhysicsChangeIsNamed` halves `DragMultiplier`, asks, and
     puts it back.
+- **What could not be read is asked again and keeps nobody out of his save** (the lead, 2026-12-23).
+  `ContentProbe` holds no failed read, so the next question reads again. At load a check that found no
+  difference but could not read everything (`RaceContentDiff.OnlyUnread`) takes the warning path whatever
+  the setting, and its text begins `Parsek could not compare this KSP with the one this game was made
+  for:`; outside the main menu the save starts with that text as a message. At Create and Join it still
+  refuses when unscored play is off. A difference that was found decides as before.
 - **What cannot be read differs** (`Unreadable`), so a race never scores on an unknown install; a
   dialog that cannot be built lets the save load, with the text as a screen message.
 - **Until a table is committed no game names one,** so nothing is compared. `ContentProbeMatchesRnD`
@@ -1881,6 +1889,12 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
 - **A launch is the active vessel leaving `PRELAUNCH`** (`onVesselSituationChange`), not `onLaunch`, which
   stock fires on a staging before lift-off only (decompiled `StageManager.ActivateNextStage`): a rover
   that drives off has none.
+- **An engineer's part is heard by `OnEVAConstructionModePartAttached`** (2026-12-23), which names the
+  ship: stock opens EVA construction for a kerbal outside only, who is the active vessel, so
+  `onVesselWasModified` of the active vessel never tells it, and boarding fires none (decompiled
+  `EVAConstructionModeEditor.AttachInput`). Only the attached part and what is stowed in it are looked
+  at, so what stood on that ship before is no news, and other ships nearby are none of its business.
+  At the launch site the part is told as the ship leaves.
 - **What was aboard when a flight goes on** (F9, the Tracking Station's Fly) is not named again: it is read
   at `onFlightReady`, before which no vessel event is looked at.
 - **The text** says `and 2 more`, as the join page does, and has the parts' titles; the log has their

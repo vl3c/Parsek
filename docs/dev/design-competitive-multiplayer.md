@@ -1414,7 +1414,9 @@ have. What a difference does is the creator's setting "Allow play without scorin
 - **Off:** no race is created from the game, the game does not join, and the race save does not
   load. One message names what differs, the first three differences and a count ("Stayputnik unlocks
   in Basic Science here, in Start in the race's tree; 4 more differences"); the save is untouched,
-  and the player fixes their mods and plays on.
+  and the player fixes their mods and plays on. A check that found no difference but could not read
+  everything refuses a create or a join only: a save the player has loads after the warning below, which
+  then says that the game could not be compared.
 - **On**, the default (owner, 2026-11-15): nothing is blocked ("without scoring, i think everyone
   can use whatever they want, right?"). Before the create, the join or the load one warning says
   what differs, and that from now on this game's flights do not score while it differs and a tech

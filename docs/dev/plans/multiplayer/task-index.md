@@ -711,7 +711,7 @@ One agent per track, tasks in order.
 | Engine and lane | - | - | the eleven lanes owed after P2b-08, then the 18 and three | the engine constructor, the positioner, `ParsekFlight.cs` |
 | Board | R4-01 with R4-02 (in review); R4-03 to R4-06 with T-30 (built) | R4-07 after R3E-18 | no | `RaceCore/RaceCalendar.cs`, the ladder table |
 | Sites | R2-03, R2-04, R2-06, R2-07 (in review) | R2-02 | each on RACE-9 once it exists, by hand before | `ParsekRaceBoot.cs`, `RaceWorld/` sites |
-| Harness | - | T-46; T-48 (its writer), T-29 when T-13 is in | T-44's lane RACE-20 is owed | the race specs, `test_hlib.py` |
+| Harness | - | T-46; T-48 (its writer), T-29 when T-13 is in | T-44's lane RACE-20 is flown green | the race specs, `test_hlib.py` |
 | Looks | R5-14 (in review) | R5-09 (after R3W-20) | - | `RaceCore/`, `GhostVisualBuilder.cs` |
 | Spikes | - | S2, S9, S3, S7, S1b, S10a, S10b, S11, S12 | the owner's PC, D.1 | none in the mod |
 
@@ -796,7 +796,7 @@ both copies on one folder.
 
 | Wave | Tasks |
 |---|---|
-| owed by merged tasks | T-44 (RACE-20, first flight), P2b-07 with P2b-08 (the eleven of playback 6.4) |
+| owed by merged tasks | P2b-07 with P2b-08 (the eleven of playback 6.4) |
 | 0 | P2b-10 (the 18-lane set and three), R1-10 (RACE-1) |
 | 1 | P3b-02, R1-11 (RACE-1) |
 | 2 | P3b-03, T-13 (flight), T-29 (flight) |
@@ -832,7 +832,7 @@ the spike hours are D.1's):
 | Milestone | Spike hours | New race lanes, first flights (s) | Long runs (h) | In-game runs | Lanes with no estimate yet |
 |---|---|---|---|---|---|
 | MS-1a | 11.7 | 0 | 0.12 | 0 | - |
-| MS-1b | 0.0 | 240 | 0.00 | 0 | T-44 (merged, owed) |
+| MS-1b | 0.0 | 240 | 0.00 | 0 | T-44 (merged, RACE-20 green) |
 | MS-1c | 0.0 | 0 | 0.00 | 0 | - |
 | MS-1d | 0.0 | 3925 | 1.22 | 5 | T-39 |
 | MS-1e | 0.0 | 0 | 0.00 | 9 | T-43 |

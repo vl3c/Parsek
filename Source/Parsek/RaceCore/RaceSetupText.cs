@@ -15,6 +15,7 @@ namespace Parsek
         internal const string UnscoredPlay = "With this on, a KSP whose tech tree, counted parts, physics or planets are changed can still play, "
             + "but does not score. With this off, it cannot play.";
         private const string OtherKsp = "This KSP is not the one this game was made for:";
+        private const string NotCompared = "Parsek could not compare this KSP with the one this game was made for:";
         internal const string NoEnd = "The game never ends.";
         internal const string EndUnreadable = "Write the end like this: 2027-01-31 20:00. Leave it empty for a game that never ends.";
         private const string Again = " Wait until your sync program has finished, then check again.";
@@ -170,7 +171,7 @@ namespace Parsek
         /// <summary>The question before a game that differs from what the race was made for is made, joined or loaded.</summary>
         internal static string UnscoredWarning(RaceContentDiff diff)
         {
-            return OtherKsp + "\n\n" + Describe(diff, "\n") + "\n\n"
+            return (diff.OnlyUnread ? NotCompared : OtherKsp) + "\n\n" + Describe(diff, "\n") + "\n\n"
                 + (diff.TreeDiffers
                     ? "You can play, but none of your flights score while it is like this. If you unlock a tech node meanwhile, "
                         + "nothing you fly in this save after that ever scores."

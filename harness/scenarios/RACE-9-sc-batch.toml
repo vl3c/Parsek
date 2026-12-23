@@ -3,8 +3,9 @@ id = "RACE-9-sc-batch"
 tier = "operator"
 # =====================================================================================
 # THE SPACE CENTER'S RACE CATEGORIES, RUN IN A REAL RACE SAVE AT SLOT 1
-# (multiplayer T-29, docs/dev/plans/multiplayer/test-and-harness.md). AUTHORED 2026-12-23,
-# NEVER FLOWN.
+# (multiplayer T-29, docs/dev/plans/multiplayer/test-and-harness.md). LIVE-PROVEN
+# 2026-12-23 at c8b362f65 with its first fourteen cells (13 passed, 1 skipped). The twenty below have
+# not flown together yet.
 #
 # WHAT IT IS. The host of every in-game race category whose scene is the Space Center. Most of
 # their cells need a race save and skip in any other, so the lane makes one: Ana creates a test
@@ -29,7 +30,7 @@ tier = "operator"
 #                 window offers no other suit under a race mark and every suit without one.
 #
 # PREDICTED: 9 / 4 / 2 / 2 / 2 passed and 1 skipped (`SharedFilesAreDerivedInSteps`), multi:5 total 20
-# passed 19. Until the first flight the split is interim
+# passed 19. Until all twenty have flown the split is interim
 # (`MultiCategoryBatchWiringGroupTests.INTERIM_PIN_IDS`) and the cells' own lines stand in for it:
 # each of the 19 is required below, so any other skipped cell is red already.
 #
@@ -61,12 +62,11 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-1's flight is this one's prefix, but it
 # ends in no race save it could run a batch in without more loads, and a red setup check there must
 # not hide the cells; (2)-(5) no waits, dwells, burns or coasts; (6) deterministic, retry none;
-# (7) recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed after
-# the first flight.
+# (7) recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed.
 # =====================================================================================
-description = "The Space Center race categories in a race save (multiplayer T-29, AUTHORED, NEVER FLOWN): a test game created as A and joined as B at slot 1, then RaceMode, RaceSites, RaceExchange, SpaceRace and RaceLooks as one batch in B's save, the own line of every cell but the one that skips required, and the race still running after it."
+description = "The Space Center race categories in a race save (multiplayer T-29): a test game created as A and joined as B at slot 1, then RaceMode, RaceSites, RaceExchange, SpaceRace and RaceLooks as one batch in B's save, the own line of every cell but the one that skips required, and the race still running after it."
 instanceProfile = "stock-tree"
-tags = ["race", "RACE-9", "ingame-batch", "multi-category", "career", "new-game", "pending-flight"]
+tags = ["race", "RACE-9", "ingame-batch", "multi-category", "career", "new-game"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"

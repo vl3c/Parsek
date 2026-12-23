@@ -123,9 +123,13 @@ namespace Parsek.Tests
 
         private UncountedPartsWarning Warning()
         {
-            var link = new RaceLink(RaceFormat.LinkCurrent, "race_a", "p_a", 1, RaceFormat.SiteTableKerbinEquator1, "standard-1", "s",
+            return new UncountedPartsWarning(Link(), () => diff);
+        }
+
+        private static RaceLink Link()
+        {
+            return new RaceLink(RaceFormat.LinkCurrent, "race_a", "p_a", 1, RaceFormat.SiteTableKerbinEquator1, "standard-1", "s",
                 "kerbin", false, "CAREER", "digest", new string[0], SyntheticRaceContent.TableId, true);
-            return new UncountedPartsWarning(link, () => diff);
         }
 
         private static UncountedPartsWarning.FlownVessel Ship(params string[] parts)
@@ -200,6 +204,63 @@ namespace Parsek.Tests
             warning.FlightReady(OnPad("probeCore"));
             warning.Look(new UncountedPartsWarning.FlownVessel { Name = "a rock" });
             Assert.Equal("", Shown());
+        }
+
+        /// <summary>The kerbal who builds is the active vessel, so the ship is not.</summary>
+        [Fact]
+        public void APartAnEngineerAttachesToAShipNearbyWarnsOnce()
+        {
+            UncountedPartsWarning warning = Warning();
+            warning.FlightReady(Ship("probeCore"));
+            UncountedPartsWarning.FlownVessel built = Ship("rtg");
+            built.IsActive = false;
+            built.IsBuiltOn = true;
+            warning.Look(built);
+            Assert.Equal("", Shown());
+
+            built.Parts = Ship("mumech.box").Parts;
+            warning.Look(built);
+            Assert.Equal("This flight will not score: The mumech.box", Shown());
+            Assert.Contains(log, l => l.Contains("Unscored flight warned: vessel=Ana 1 parts=mumech.box"));
+            // Attached again, and flown once he is back aboard.
+            warning.Look(built);
+            warning.Look(Ship("probeCore", "mumech.box"));
+            Assert.Equal("", Shown());
+
+            // The same change of a ship he did not build on.
+            built.Parts = Ship("rotor").Parts;
+            built.IsBuiltOn = false;
+            warning.Look(built);
+            Assert.Equal("", Shown());
+        }
+
+        [Fact]
+        public void APartAttachedAtTheLaunchSiteWarnsAsTheShipLeaves()
+        {
+            UncountedPartsWarning warning = Warning();
+            warning.FlightReady(OnPad("probeCore"));
+            UncountedPartsWarning.FlownVessel built = OnPad("mumech.box");
+            built.IsActive = false;
+            built.IsBuiltOn = true;
+            warning.Look(built);
+            Assert.Equal("", Shown());
+            warning.Look(Ship("probeCore", "mumech.box"));
+            Assert.Equal("This flight will not score: The mumech.box", Shown());
+        }
+
+        [Fact]
+        public void TheInstallIsAskedOnce()
+        {
+            int asked = 0;
+            var warning = new UncountedPartsWarning(Link(), () =>
+            {
+                asked++;
+                return diff;
+            });
+            warning.FlightReady(OnPad("probeCore"));
+            warning.Look(Ship("probeCore"));
+            warning.Look(Ship("probeCore", "rtg"));
+            Assert.Equal(1, asked);
         }
 
         [Fact]
