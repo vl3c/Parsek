@@ -104,7 +104,7 @@ namespace Parsek
                 KnownBodies = knownBodies,
                 Look = new StandingLook { DisplayName = DisplayName ?? "", Look = Look, SiteSlot = Link.SiteSlot },
                 Game = game,
-                LastStandingDigest = Local?.LastStandingDigest,
+                LastStandingDigest = Local != null ? Local.LastStandingDigest : RaceSync.DigestNotKnown,
                 Told = RaceTold.Read(Local?.Told),
                 Memory = memory,
             });

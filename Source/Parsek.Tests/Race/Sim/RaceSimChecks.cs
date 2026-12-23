@@ -35,7 +35,8 @@ namespace Parsek.Tests.Race.Sim
             internal int Lines, MayWrite;
             /// <summary>The highest number its shared folder has of this player as the scene begins.</summary>
             internal int HighestThere;
-            internal bool LostDirectory;
+            /// <summary>The newest own standing is what another PC of the seat wrote: this one's says what its own save holds.</summary>
+            internal bool GoesOnFromAnotherPc;
             /// <summary>Why this scene shares nothing, as it said last; null: it does, or has not said.</summary>
             internal string NotShared;
 
@@ -43,6 +44,8 @@ namespace Parsek.Tests.Race.Sim
             internal Standing Newest => Own.Values.LastOrDefault(o => !Lost.Contains(RacePaths.OwnStanding(o.Value.Seq))).Value;
         }
 
+        /// <summary>The proofs of all standings any PC wrote. One that turns up again came back from the shared folder.</summary>
+        private readonly HashSet<string> proofs = new HashSet<string>(StringComparer.Ordinal);
         private readonly FakeSyncedStore store;
         private readonly Func<RaceSimMachine, string, Standing> rivalAsTaken;
         private readonly List<Record> records = new List<Record>();
@@ -136,7 +139,6 @@ namespace Parsek.Tests.Race.Sim
             Record r = Of(m);
             r.Own.Clear();
             r.Lost.Clear();
-            r.LostDirectory = true;
         }
 
         /// <summary>By the own standings that still read, which is all the game can know.</summary>
@@ -276,7 +278,8 @@ namespace Parsek.Tests.Race.Sim
 
         private void LookAtOwn(Record r)
         {
-            foreach (string name in r.Machine.Files.Files.Keys.Where(p => p.StartsWith(RacePaths.OwnStandings + "/", StringComparison.Ordinal)).ToArray())
+            foreach (string name in r.Machine.Files.Files.Keys.Where(p => p.StartsWith(RacePaths.OwnStandings + "/", StringComparison.Ordinal))
+                .OrderBy(p => p, StringComparer.Ordinal).ToArray())
             {
                 byte[] bytes = r.Machine.Files.Files[name];
                 RaceFileName file;
@@ -296,6 +299,13 @@ namespace Parsek.Tests.Race.Sim
             string reason, name = m.Name + " " + RaceFileNames.Standing(seq);
             if (!StandingCodec.TryRead(bytes, out s, out reason))
                 throw new SimFailure("whole", name + " does not read: " + reason);
+            if (!proofs.Add(RaceHash.Proof256(bytes)))
+            {
+                r.Own.Add(seq, new KeyValuePair<byte[], Standing>(bytes, s));
+                r.MayWrite += LinesPerStanding;
+                r.GoesOnFromAnotherPc = records.Exists(o => o != r && o.Machine.PlayerId == m.PlayerId);
+                return;
+            }
             if (s.Seq != seq || s.PlayerId != m.PlayerId || seq != (r.Own.Count > 0 ? r.Own.Keys.Last() + 1 : 1)
                 || s.PrevSeq != (before != null ? before.Seq : 0) || before != null && s.PrevHash != RaceHash.Proof256(r.Own[before.Seq].Key))
                 throw new SimFailure("chain", name + " does not go on from " + (before != null ? before.Seq : 0).ToString(CultureInfo.InvariantCulture));
@@ -304,7 +314,8 @@ namespace Parsek.Tests.Race.Sim
                     + r.HighestThere.ToString(CultureInfo.InvariantCulture));
             if (s.ExportedRealTime > m.Clock.UtcNow)
                 throw new SimFailure("stamp", name + " is dated ahead of its own clock");
-            Standing said = r.Own.Values.LastOrDefault().Value;
+            Standing said = r.GoesOnFromAnotherPc ? null : r.Own.Values.LastOrDefault().Value;
+            r.GoesOnFromAnotherPc = false;
             if (said != null)
             {
                 foreach (StandingRecording was in said.Recordings)
@@ -408,12 +419,8 @@ namespace Parsek.Tests.Race.Sim
             {
                 RaceSimMachine m = r.Machine;
                 string held = m.Share ?? "nothing";
-                // Two PCs on one seat give a number out twice, and an own history that is gone is not brought
-                // back: R3E-20 and R3E-29. Until then nothing may be sent, and that has to be said. It is not
-                // where local.cfg alone is left and nothing had gone out: its digest is taken for a share.
-                if (r.LostDirectory && (r.Own.Count == 0 || held.StartsWith("Held reason=" + RaceSync.SharedNewerPrefix, StringComparison.Ordinal)
-                    || held.StartsWith("Held reason=" + RaceSync.ConflictPrefix, StringComparison.Ordinal)))
-                    continue;
+                // Two PCs on one seat give a number out twice: R3E-20. Until then nothing may be sent, and that
+                // has to be said.
                 if (shape == SimShape.TwoPcsOneSeat && records.Exists(o => o != r && o.Machine.PlayerId == m.PlayerId))
                     continue;
                 if (held != "UpToDate")

@@ -88,6 +88,8 @@ namespace Parsek
                 return SharedNewerPrefix + RaceFileNames.Standing(shared.HighestSeq);
             if (inputs.InFlight && ports.Transport != null && (shared == null || !shared.Answered))
                 return ReasonNotAsked;
+            if (mirror.HighestSeq == 0 && inputs.LastStandingDigest != null && (shared == null || !shared.Answered || shared.Stop != null))
+                return ReasonOwnHistory;
             bool isAsLoaded = inputs.Memory.LoadedContent.HasValue;
             if (mirror.NewestIsUnread && CanBeOut(ports, inputs) && (isAsLoaded || state.NotReadyTrees.Count > 0))
                 return OwnNewestPrefix + RaceFileNames.Standing(mirror.HighestSeq);

@@ -228,14 +228,16 @@ namespace Parsek
                     TakeListing(shared, arrival, inputs);
                 else if (arrival.SharedPath == RaceManifestCodec.RaceFileName)
                     TakeRaceFile(ports, inputs, arrival.Reason);
+                else if (!shared.Answered)
+                    TakeOwnCopy(inputs, arrival);
                 else
                     TakeCopy(ports, inputs, arrival);
             }
             if (shared.Answered || shared.Open.Count > 0)
                 return;
-            shared.Answered = true;
             if (shared.Stop == null && shared.NoRaceFile && !shared.HasPlayerFolder)
                 shared.Stop = ReasonNoRace;
+            shared.Answered = !IsBringingHistory(ports, inputs);
         }
 
         private static void TakeListing(SharedOwnFiles shared, RaceArrival arrival, SyncInputs inputs)
@@ -254,6 +256,7 @@ namespace Parsek
             if (arrival.SharedPath != RacePaths.SharedStandings(inputs.PlayerId))
                 return;
             List<int> seqs = OwnMirror.GivenOut(arrival.Names, new List<string>());
+            shared.Seqs = seqs;
             if (seqs.Count > 0)
                 shared.HighestSeq = seqs[seqs.Count - 1];
         }
@@ -264,7 +267,7 @@ namespace Parsek
             shared.NoRaceFile = reason == RaceReadReasons.NotFound;
             if (shared.NoRaceFile)
                 return;
-            byte[] bytes;
+            byte[] bytes = null;
             ConfigNode node;
             RaceManifest race = null;
             if (reason == null && ports.Local.TryRead(RacePaths.SharedRaceCopy, RaceCfgText.MaxBytes, out bytes, out reason)
@@ -274,6 +277,8 @@ namespace Parsek
                 shared.Stop = shared.Stop ?? SharedRacePrefix + reason;
             else if (race.RaceId != inputs.RaceId)
                 shared.Stop = ReasonOtherRace;
+            else if (inputs.RaceFormat == 0)
+                PutRaceFileBack(ports, inputs, race, bytes);
         }
 
         private static void TakeCopy(SyncPorts ports, SyncInputs inputs, RaceArrival arrival)

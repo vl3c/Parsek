@@ -802,9 +802,10 @@ Dropped: replaced by R1-06 (OV-11).
     shared folder itself. R3E-18 answers there with its verdict's `Shared`, and all of this tests the import;
     the planted "drops every second import" is `OlderStandingShown` until then. Owed by R3E-18 with it: its
     messages, "receiving n of m" and nothing imported while the own flight is not out.
-  - **What R3E-20 and R3E-29 have to end** is left out of `agree` in one place (`RaceSimChecks.WhatIsOpen`): two PCs on
-    one seat, and a PC without its race directory, which may stay held as `shared-newer:` or `conflict:`. The other rules
-    hold there today. R3E-19 (a refused file) and R1-27 (the later joiner moves) add theirs.
+  - **What R3E-20 has to end** is left out of `agree` in one place (`RaceSimChecks.WhatIsOpen`): two PCs on
+    one seat, which may stay held as `shared-newer:` or `conflict:`. The other rules hold there today; what one of the two
+    says after it took the other's standings in is what its own save holds. A PC without its race directory has to
+    agree like any other since R3E-29. R3E-19 (a refused file) and R1-27 (the later joiner moves) add theirs.
   - **The store learned two things:** an upload with the bytes the cloud has is no conflict, as sync programs
     compare contents, and `TryPeek` looks without opening. `FakeRaceTransport` answers a file kept online that is opened
     without a connection with an error; it threw.

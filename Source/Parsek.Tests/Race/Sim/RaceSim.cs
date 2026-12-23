@@ -624,7 +624,12 @@ namespace Parsek.Tests.Race.Sim
             foreach (string path in m.Files.Files.Keys.Where(p => all || p != RaceManifestCodec.LocalFileName).ToArray())
                 m.Files.Files.Remove(path);
             if (all)
-                m.Files.With(RaceManifestCodec.LocalFileName, InMemoryRaceFolder.LocalCfg());
+            {
+                // As Settings makes it anew, once the player has named the folder again.
+                ConfigNode local = InMemoryRaceFolder.LocalCfg();
+                local.SetValue(RaceManifestCodec.KeyLastStandingDigest, RaceSync.DigestNotKnown, true);
+                m.Files.With(RaceManifestCodec.LocalFileName, local);
+            }
             checks.LoseDirectory(m);
             trace.Add("the race directory of " + m.Name + " is gone" + (all ? "" : ", but for local.cfg"));
         }

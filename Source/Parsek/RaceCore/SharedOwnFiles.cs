@@ -24,6 +24,15 @@ namespace Parsek
         internal readonly HashSet<string> Names = new HashSet<string>(StringComparer.Ordinal);
         /// <summary>The highest number of a standing there; 0 with none, or when it could not be asked.</summary>
         internal int HighestSeq;
+        /// <summary>The numbers of the standings there, ascending.</summary>
+        internal List<int> Seqs = new List<int>();
+
+        /// <summary>The names of the own files that were brought back; null before any was asked for.</summary>
+        internal HashSet<string> Brought;
+        /// <summary>The standings among them are in the own mirror, or were refused.</summary>
+        internal bool HistoryJudged;
+        internal int StandingsTaken;
+        internal int FilesBrought;
 
         /// <summary>The standing on its way and the files it names; 0 between two.</summary>
         internal int Seq;

@@ -1961,6 +1961,25 @@ share every date as new, and in a "no retakes" race lose each first a rival has 
   is exported until it is back; a changed standing in the middle: the good ones before it are taken;
   a folder pruned by R3E-21 (kept: some old `since` standings and the last 20): every one is taken;
   R6-11 gains the "no retakes" row (a new PC loses no first).
+- **As built (2026-12-23):**
+  - **When:** it belongs to the first questions of a poll (`RaceSync.IsAsking`), so a run says `asking` until it is
+    done, and the export sees the whole mirror. It ends for this visit of the save (`SyncMemory.HistoryIsHere`)
+    once the mirror held all that the folder has. What comes after that is from another PC that plays the same save
+    now: `shared-newer:` holds this one until the save is loaded again, or R3E-20 decides.
+  - **A save from an older backup** goes the same way: only the standings that the mirror lacks are asked for.
+  - **Judged before it counts:** a standing arrives in `incoming/own/`, and goes to `own/standings/` when it is whole, this
+    player's and does not contradict the one before it. The oldest first, so a cut leaves a mirror to go on
+    from. `prevSeq = 0` contradicts nothing: its writer could read none of the older ones. The first that does not
+    come or fit ends it for this poll (`own mirror not rebuilt past:`, once), and the next poll tries again.
+  - **The files of flights and missions** that `KeepRule` keeps are then asked for where the own mirror lacks them, at
+    the first poll of every visit, so it also mends a mirror that lost one. They hold nothing up: what does not
+    come is derived again. The index's notes of what they were derived from are not brought back.
+  - **`race.cfg`** is put back from the shared copy when the save's own does not read. The session holds the
+    race's settings from the next scene on.
+  - **The hold is `own-history`:** the mirror is empty, this player shared before, and the folder does not answer.
+    "Shared before" is the digest in `local.cfg`; `not-known` stands there when `local.cfg` was lost, also after Settings made
+    it anew. An empty mirror no longer reads as "nothing new" by that digest: a folder that answers and
+    has nothing of the player gets everything.
 - **Registers:** log tags; `RaceSyncDriver.cs` order of steps.
 - **Size:** S. **Depends on:** R3E-11, R3E-16, R3E-18. **PC:** no.
 - **Risk:** medium; it writes what the player's history is, so it accepts only a whole chain.

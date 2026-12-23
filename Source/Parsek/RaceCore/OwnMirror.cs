@@ -151,6 +151,13 @@ namespace Parsek
             if (!folder.TryRead(RacePaths.OwnStanding(seq), StandingCodec.MaxBytes, out bytes, out reason))
                 return reason;
             proof = RaceHash.Proof256(bytes);
+            return Check(bytes, seq, playerId, out standing);
+        }
+
+        /// <summary>Null, or why the bytes are no standing of this player with this number.</summary>
+        internal static string Check(byte[] bytes, int seq, string playerId, out Standing standing)
+        {
+            string reason;
             if (!StandingCodec.TryRead(bytes, out standing, out reason))
                 return reason;
             return standing.PlayerId != playerId ? ReasonOtherPlayer : standing.Seq != seq ? ReasonOtherSeq : null;

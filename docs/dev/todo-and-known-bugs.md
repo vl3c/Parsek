@@ -3087,14 +3087,26 @@ Decided in it:
 - The setup keeps its own port (`IRaceSharedFolder`); the plan had folded the two.
 
 Owed: R3E-18 (the first import before the first standing of a
-player with none in the folder; lengths and write times in a listing); R3E-29 (the end of `shared-newer:`
-for a save that lost its history; until then such a seat shares nothing); R3E-20 (`conflict:`, a second
+player with none in the folder; lengths and write times in a listing); ~~R3E-29 (the end of `shared-newer:`
+for a save that lost its history)~~ (MP-OWN-HISTORY); R3E-20 (`conflict:`, a second
 computer, a file that was changed there while its name stayed, which nothing notices today); R3E-21 (left
 `.parsek-part` files, marks of pruned files); R4-09 (the status text); S8a (whether KSP's mono passes the
 "always keep on this device" bit to Windows, and which programs obey it).
 
 Gates: `RaceSyncCopyOutTests`, `RaceMainThreadTransportTests`,
 `RaceExportSourceTests.ASave_GoesOutToTheSharedFolder_ThroughTheHost`.
+
+## MP-OWN-HISTORY: a save that lost its race folder gets the player's own history back [BUILT 2026-12-23, branch `mp/r3e-21-keep-prune`; multiplayer R3E-29, design 7.2]
+
+What: a player moves the save to a new PC without `Parsek/Race/`, deletes it, or goes back to an older backup. Before
+anything is shared, their own standings come back from the shared folder, with the flights' files and the race file.
+Without them every date would look as if it had been reached that day. While the folder is away nothing is
+exported (`own-history`).
+
+Left: a player whose files are gone from the shared folder too begins anew, with new dates: nobody has the old ones. Another PC on
+the same save is still R3E-20's.
+
+Gates: `RaceSyncRebuildTests`; the simulator's `LostDirectory` runs have to agree at rest like any other.
 
 ## MP-TWO-MACHINES: several simulated PCs exchange a race in the tests [BUILT 2026-12-23, branch `mp/t-18-two-machines`; multiplayer T-18, design 6.3, 7.5, 7.6; no player-visible change: tests, and one repair in the export of a race save]
 
@@ -3110,13 +3122,12 @@ rivals, both under `state=UpToDate`. Now the digest in `local.cfg` stands in for
 that never went out is written again under the next number. What that could take from the rivals: `own-newest:` in
 MP-SYNC-TICKS.
 
-Found and left: a save that keeps `local.cfg` and loses `own/` before its first standing went out says
-`nothing new` and `UpToDate`, though the shared folder has nothing of the player, until his next change.
-Whether it may write number 1 then depends on whether the sync program has brought the folder yet, so it is
-R3E-29's to decide.
+~~Found and left: a save that keeps `local.cfg` and loses `own/` before its first standing went out says
+`nothing new` and `UpToDate`, though the shared folder has nothing of the player, until his next change.~~
+Fixed in MP-OWN-HISTORY.
 
-Owed: R3E-18 (answers in `RaceSim.Rival` with its verdict, in the place of `PlainRivalReader`); R3E-20 and R3E-29
-(end what `RaceSimChecks.WhatIsOpen` leaves out: one seat on two PCs, a lost race directory); R3E-19 and R1-27
+Owed: R3E-18 (answers in `RaceSim.Rival` with its verdict, in the place of `PlainRivalReader`); R3E-20
+(ends what `RaceSimChecks.WhatIsOpen` leaves out: one seat on two PCs); R3E-19 and R1-27
 (their cases).
 
 Gates: `RaceSyncSimulatorTests` (with six planted defects that the rules have to find), `FakeSyncedStoreTests`,

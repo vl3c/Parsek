@@ -42,6 +42,10 @@ namespace Parsek
         internal RaceTold Told;
         /// <summary>What the shared folder holds of this player. Null: the next run asks it, which every tick but one after a commit does once.</summary>
         internal SharedOwnFiles Shared;
+        /// <summary>
+        /// The own mirror held everything that the shared folder has of this player, once in this visit of the save.
+        /// </summary>
+        internal bool HistoryIsHere;
         /// <summary>Which own files are kept, and the standings that this was worked out from.</summary>
         internal KeepRule Kept;
         internal string KeptOf;
@@ -87,8 +91,8 @@ namespace Parsek
         internal StandingLook Look;
         internal StandingGame Game;
         /// <summary>
-        /// The digest of the last standing this PC wrote. Asked only when that one is not in the own mirror
-        /// or does not read: otherwise it says for itself what was shared.
+        /// The digest of the last standing this PC wrote. Asked only when that one does not read, else it says for
+        /// itself what was shared. Null: this player never shared (<see cref="RaceSync.DigestNotKnown"/>).
         /// </summary>
         internal string LastStandingDigest;
         /// <summary>What the player was told before this visit of the save; null when nothing ever was on this PC.</summary>
