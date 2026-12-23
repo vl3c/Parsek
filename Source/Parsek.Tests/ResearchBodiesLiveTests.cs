@@ -323,7 +323,7 @@ namespace Parsek.Tests
             Assert.Null(state);
             Assert.True(adapter.TryDecode("found=1,percent=30", out state));
             Assert.Equal("found=1,percent=30", adapter.Encode(state));
-            Assert.True(ModProgress.IsSafeText(adapter.Encode(state)));
+            Assert.True(ModProgressRows.IsSafeText(adapter.Encode(state)));
         }
     }
 }

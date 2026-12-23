@@ -2526,7 +2526,7 @@ namespace Parsek
         /// (<see cref="ModProgressKeeper"/>): a <see cref="GameStateEventType.ModProgressMade"/>
         /// event tagged to it, converted when it commits; with no flight being recorded the row
         /// is written at once, untagged. The keeper checked every text
-        /// (<see cref="ModProgress.IsSafeText"/>).
+        /// (<see cref="ModProgressRows.IsSafeText"/>).
         /// </summary>
         internal static void OnModProgressMade(double ut, string modId, string subject, string payload, string label)
         {

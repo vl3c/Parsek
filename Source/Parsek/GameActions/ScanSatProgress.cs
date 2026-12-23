@@ -63,7 +63,7 @@ namespace Parsek
         /// <summary>
         /// Version byte, the mask of the scan kinds present (2 bytes, little-endian), then one
         /// bitmap of 8100 bytes per kind present, lowest bit first; deflated as text
-        /// (<see cref="ModProgress.PackBytes"/>).
+        /// (<see cref="ModProgressRows.PackBytes"/>).
         /// </summary>
         internal static string Encode(short[] coverage)
         {
@@ -89,14 +89,14 @@ namespace Parsek
                 }
                 at += PlaneBytes;
             }
-            return ModProgress.PackBytes(bytes);
+            return ModProgressRows.PackBytes(bytes);
         }
 
         /// <summary>The reverse of <see cref="Encode"/>; null for a damaged or newer text.</summary>
         internal static short[] Decode(string text)
         {
             byte[] bytes;
-            if (!ModProgress.TryUnpackBytes(text, out bytes) || bytes.Length < 3 || bytes[0] != FormatVersion)
+            if (!ModProgressRows.TryUnpackBytes(text, out bytes) || bytes.Length < 3 || bytes[0] != FormatVersion)
                 return null;
             int mask = bytes[1] | (bytes[2] << 8);
             int planes = 0;
@@ -110,10 +110,14 @@ namespace Parsek
             {
                 if ((mask & (1 << bit)) == 0)
                     continue;
-                for (int i = 0; i < Cells; i++)
+                for (int b = 0; b < PlaneBytes; b++)
                 {
-                    if ((bytes[at + (i >> 3)] & (1 << (i & 7))) != 0)
-                        coverage[i] |= (short)(1 << bit);
+                    // Most of a row is empty map, and every past row is read at each load.
+                    for (int set = bytes[at + b], i = b << 3; set != 0; set >>= 1, i++)
+                    {
+                        if ((set & 1) != 0)
+                            coverage[i] |= (short)(1 << bit);
+                    }
                 }
                 at += PlaneBytes;
             }
@@ -133,9 +137,9 @@ namespace Parsek
 
         internal const string AssemblyName = "SCANsat";
 
-        /// <summary>Set bits a row of its own needs: 2 % of one kind of map. Less waits for the
+        /// <summary>Set bits a row of its own needs: 4 % of one kind of map. Less waits for the
         /// next save.</summary>
-        internal const int SmallestRowBits = ScanSatCoverage.Cells / 50;
+        internal const int SmallestRowBits = ScanSatCoverage.Cells / 25;
 
         private const BindingFlags AnyMember =
             BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic;
@@ -229,7 +233,7 @@ namespace Parsek
                     CelestialBody body = FindBody(kv.Key);
                     if (body == null)
                     {
-                        ParsekLog.WarnRateLimited(ModProgress.Tag, "scansat-no-body|" + kv.Key,
+                        ParsekLog.WarnRateLimited(ModProgressRows.Tag, "scansat-no-body|" + kv.Key,
                             $"SCANsat: map of '{kv.Key}' not given back: this game has no such body", 300.0);
                         continue;
                     }
@@ -244,7 +248,7 @@ namespace Parsek
                     continue;
                 changed++;
                 api.RefreshPercentages.Invoke(data, null);
-                ParsekLog.Verbose(ModProgress.Tag,
+                ParsekLog.Verbose(ModProgressRows.Tag,
                     $"SCANsat: map of '{kv.Key}' given back, cells changed={added.ToString(IC)}");
             }
             return changed;
@@ -258,13 +262,13 @@ namespace Parsek
             {
                 int scanners = RegisterRunningScanners(vessel);
                 if (scanners > 0)
-                    ParsekLog.Info(ModProgress.Tag, string.Format(IC,
+                    ParsekLog.Info(ModProgressRows.Tag, string.Format(IC,
                         "SCANsat: {0} running scanner(s) of spawned '{1}' pid={2} registered ({3})",
                         scanners, vessel.vesselName, vessel.persistentId, context));
             }
             catch (Exception ex)
             {
-                ParsekLog.Warn(ModProgress.Tag,
+                ParsekLog.Warn(ModProgressRows.Tag,
                     $"SCANsat: scanners of a spawned vessel not registered ({context}): {ex.GetType().Name}: {ex.Message}");
             }
         }
@@ -372,7 +376,7 @@ namespace Parsek
             Assembly assembly = FindLoadedAssembly();
             if (assembly == null)
             {
-                ParsekLog.Verbose(ModProgress.Tag, "SCANsat is not installed");
+                ParsekLog.Verbose(ModProgressRows.Tag, "SCANsat is not installed");
                 return null;
             }
             return ResolveApi(assembly);
@@ -406,12 +410,12 @@ namespace Parsek
             }
             if (missing.Count > 0)
             {
-                ParsekLog.Warn(ModProgress.Tag,
+                ParsekLog.Warn(ModProgressRows.Tag,
                     $"SCANsat {assembly.GetName().Version}: members not found ({string.Join(", ", missing.ToArray())}) - " +
                     "its maps are not kept on the timeline");
                 return null;
             }
-            ParsekLog.Info(ModProgress.Tag, $"SCANsat {assembly.GetName().Version} found: its maps are kept on the timeline");
+            ParsekLog.Info(ModProgressRows.Tag, $"SCANsat {assembly.GetName().Version} found: its maps are kept on the timeline");
             return found;
         }
 

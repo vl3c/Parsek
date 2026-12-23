@@ -505,6 +505,7 @@ namespace Parsek
                 MergeDialog.EndDiscardedReFlySession(
                     scenario, sessionId, "DiscardReFlyHandler:marker-cleared");
             }
+            ModProgressHooks.RaiseReFlyAttemptUndone(sessionId, "discard");
 
             // Step 7: defensively clean up the prior session's temp quicksave
             // (the normal path deletes this in RewindInvoker.ConsumePostLoad's

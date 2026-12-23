@@ -407,6 +407,56 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AfterAnUndoneReFly_NothingOfItsWorldIsWritten_UntilTheLoad()
+        {
+            Load("Mun", "a");
+            Poll(100);
+            mod.SmallestRow = 3;
+            int before = Rows().Count;
+            // Too little for a row of its own; the retry's own flush must not write it either.
+            mod.Find("Mun", "bc");
+            Poll(110);
+            ModProgressHooks.RaiseReFlyAttemptUndone("sess_1", "retry");
+            Flush(111);
+            Poll(112);
+            Assert.Equal(before, Rows().Count);
+            Load("Mun", "a");
+            Poll(50);
+            mod.Find("Mun", "xyz");
+            Poll(60);
+            Assert.Equal("xaxyz", Rows().Last().ModPayload);
+        }
+
+        [Fact]
+        public void WhenNoLoadFollowsTheUndoneReFly_TheMapIsKeptAsItIs()
+        {
+            Load("Mun", "a");
+            Poll(100);
+            ModProgressHooks.RaiseReFlyAttemptUndone("sess_1", "discard");
+            mod.Find("Mun", "b");
+            for (int i = 1; i < ModProgressKeeper.PollsHeldAfterUndo; i++) Poll(100 + i);
+            Assert.DoesNotContain(Rows(), r => r.ModPayload.Contains("b"));
+            Poll(130);
+            GameAction row = Rows().Last();
+            Assert.Equal("xb", row.ModPayload);
+            Assert.Equal(130, row.UT);
+        }
+
+        [Fact]
+        public void ARowCrossed_AsksForNoRecalculation()
+        {
+            Ledger.AddAction(new GameAction
+            {
+                UT = 150, Type = GameActionType.ModProgress, ModId = "Fake", ModSubject = "Mun", ModPayload = "xa"
+            });
+            Assert.False(LedgerOrchestrator.TryGetNextActionUTAfter(100, out _));
+            Ledger.AddAction(new GameAction { UT = 300, Type = GameActionType.FundsEarning, FundsAwarded = 1f });
+            Assert.True(LedgerOrchestrator.TryGetNextActionUTAfter(100, out double next));
+            Assert.Equal(300, next);
+            Assert.Null(LedgerOrchestrator.WhyCrossingRecalculates(Ledger.Actions, 100, 200, r => 0, r => true));
+        }
+
+        [Fact]
         public void SuppressedFlightsRow_IsLeftOut()
         {
             var rows = new[]
@@ -415,7 +465,7 @@ namespace Parsek.Tests
                 new GameAction { UT = 10, Type = GameActionType.ModProgress, ModId = "Fake", ModSubject = "Mun", ModPayload = "xb" },
                 new GameAction { UT = 10, Type = GameActionType.ModProgress, ModId = "Other", ModSubject = "Mun", ModPayload = "xc" },
             };
-            var got = ModProgress.CollectRows(rows, "Fake", double.NegativeInfinity, 20, new HashSet<string> { "old" });
+            var got = ModProgressRows.CollectRows(rows, "Fake", double.NegativeInfinity, 20, new HashSet<string> { "old" });
             Assert.Equal("xb", Assert.Single(got).ModPayload);
         }
 
@@ -430,7 +480,7 @@ namespace Parsek.Tests
         [InlineData(" a", false)]
         [InlineData("a\nb", false)]
         [InlineData("", false)]
-        public void SafeText(string text, bool safe) => Assert.Equal(safe, ModProgress.IsSafeText(text));
+        public void SafeText(string text, bool safe) => Assert.Equal(safe, ModProgressRows.IsSafeText(text));
 
         [Fact]
         public void PackedBytes_RoundTripThroughASavedRow()
@@ -440,8 +490,8 @@ namespace Parsek.Tests
             {
                 var bytes = new byte[size];
                 rng.NextBytes(bytes);
-                string packed = ModProgress.PackBytes(bytes);
-                Assert.True(ModProgress.IsSafeText(packed));
+                string packed = ModProgressRows.PackBytes(bytes);
+                Assert.True(ModProgressRows.IsSafeText(packed));
                 Assert.DoesNotContain("=", packed);
 
                 var node = new ConfigNode("LEDGER");
@@ -450,12 +500,12 @@ namespace Parsek.Tests
                     UT = 1, Type = GameActionType.ModProgress, ModId = "m", ModSubject = "s", ModPayload = packed
                 }.SerializeInto(node);
                 byte[] back;
-                Assert.True(ModProgress.TryUnpackBytes(
+                Assert.True(ModProgressRows.TryUnpackBytes(
                     GameAction.DeserializeFrom(node.GetNode("GAME_ACTION")).ModPayload, out back));
                 Assert.Equal(bytes, back);
             }
             byte[] none;
-            Assert.False(ModProgress.TryUnpackBytes("%%%", out none));
+            Assert.False(ModProgressRows.TryUnpackBytes("%%%", out none));
         }
 
         [Fact]

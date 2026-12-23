@@ -237,7 +237,7 @@ namespace Parsek.InGameTests
                 for (float end = Time.realtimeSinceStartup + 5f; row == null && Time.realtimeSinceStartup < end;)
                 {
                     yield return null;
-                    row = EffectiveState.ComputeELS().LastOrDefault(a => ModProgress.IsModProgressRow(a)
+                    row = EffectiveState.ComputeELS().LastOrDefault(a => ModProgressRows.IsModProgressRow(a)
                         && a.ModSubject == MapBody && a.UT >= now);
                 }
                 InGameAssert.IsNotNull(row, "the scanned strip got no row on the timeline");

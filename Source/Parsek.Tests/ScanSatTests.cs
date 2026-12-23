@@ -46,7 +46,7 @@ namespace Parsek.Tests
         {
             short[] map = Map((0, 1), (7, 256), (8, 3), (12345, 0x8000), (ScanSatCoverage.Cells - 1, 0x81));
             string text = ScanSatCoverage.Encode(map);
-            Assert.True(ModProgress.IsSafeText(text));
+            Assert.True(ModProgressRows.IsSafeText(text));
             Assert.Equal(map, ScanSatCoverage.Decode(text));
             Assert.Equal(Map(), ScanSatCoverage.Decode(ScanSatCoverage.Encode(Map())));
         }
@@ -71,8 +71,8 @@ namespace Parsek.Tests
         [Fact]
         public void ATextOfANewerLayout_OrAWrongLength_IsNoMap()
         {
-            Assert.Null(ScanSatCoverage.Decode(ModProgress.PackBytes(new byte[] { 2, 0, 0 })));
-            Assert.Null(ScanSatCoverage.Decode(ModProgress.PackBytes(new byte[] { 1, 1, 0, 9 })));
+            Assert.Null(ScanSatCoverage.Decode(ModProgressRows.PackBytes(new byte[] { 2, 0, 0 })));
+            Assert.Null(ScanSatCoverage.Decode(ModProgressRows.PackBytes(new byte[] { 1, 1, 0, 9 })));
         }
 
         [Fact]

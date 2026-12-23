@@ -147,8 +147,9 @@ namespace Parsek
 
         /// <summary>
         /// Appends a <see cref="GameActionType.ModProgress"/> row no flight made. No game-state
-        /// event, no reconcile and no recalculation: the row moves no pool, and a mapping
-        /// satellite writes one at every save.
+        /// event, no reconcile and no recalculation, here or when the clock reaches the row
+        /// (<see cref="TryGetNextActionUTAfter"/> passes it over): the row moves no pool, and
+        /// a mapping satellite writes one every few minutes.
         /// </summary>
         internal static void AddUnownedModProgressRow(GameAction row)
         {
