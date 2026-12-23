@@ -955,8 +955,10 @@ Logging (tag `RaceSites`, design section 10):
 - **Proof:** the lane; pre-registered readings in its header (a `Sites apply failed` line,
   a `ListHandles kind=sites` value off its row, a launch that lands at the stock pad in a
   slot 1-3 save). No batch, so no `INTERIM_PIN_IDS` entry.
-- **As built (2026-12-23, not flown).** The values are regex windows, as in RACE-0 (T-46's comparator does not
-  exist yet): RACE-0's measured values turned to the site and raised to its height. xUnit
+- **As built (2026-12-23, green the same day, `2026-12-23_0503`).** The values are regex windows, as in RACE-0
+  (T-46's comparator does not exist yet): the lane's own site 0 turned to the site and raised to its height.
+  The pad and runway differ from RACE-0's: stock remembers the launch points of the models that stood before
+  the last placement, which are the fully built ones only in the first game of a process. xUnit
   `Sites1LaneLogTests` turns the same values by `SiteTable`, so a changed row is red there before a flight.
   The sample table gained three points, not four patches: the pads of sites 1 to 3 (site 0's is `pad`). The
   third reading is taken where `Recover` ends, so there is no `ExitToSpaceCenter` step. The launch is proven

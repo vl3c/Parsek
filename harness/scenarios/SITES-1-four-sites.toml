@@ -4,7 +4,7 @@ tier = "operator"
 # =====================================================================================
 # A LAUNCH, A RECOVERY AND A SPACE CENTER VISIT AT EACH OF THE FOUR SITES
 # (multiplayer R2-12, docs/dev/plans/multiplayer/r2-sites.md; design
-# docs/dev/design-competitive-multiplayer.md 7.3). AUTHORED 2026-12-23, NEVER FLOWN.
+# docs/dev/design-competitive-multiplayer.md 7.3). AUTHORED and LIVE-PROVEN 2026-12-23.
 #
 # WHAT IT PROVES, for the race's creator (site 0, the stock KSC's place) and three players who join
 # (sites 1 to 3), each in a new save:
@@ -43,11 +43,11 @@ tier = "operator"
 # FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-1 makes the same four saves but proves
 # setup and refusals, and each launch here needs its save; (2)-(5) no waits, dwells, burns or coasts;
 # (6) every step is deterministic, retry none; (7) recordings {0,0}; (8) operator, as every race lane;
-# (9) flight_efficiency.py is owed after the first flight. Expected 180 to 220 s.
+# (9) flight_efficiency.py on 2026-12-23_0503: 116 s, 66 s of it seam steps, 32 s boot, nothing to cut.
 # =====================================================================================
-description = "The four sites of a race (multiplayer R2-12, AUTHORED, NEVER FLOWN): a race is created and joined three times, and at each player's own site stock reads the space center, the recovery point, the pad, the runway and the ground where the site table puts them, before a launch, in the flight and after a full-value recovery at the pad; a revert at site 1 moves nothing."
+description = "The four sites of a race (multiplayer R2-12): a race is created and joined three times, and at each player's own site stock reads the space center, the recovery point, the pad, the runway and the ground where the site table puts them, before a launch, in the flight and after a full-value recovery at the pad; a revert at site 1 moves nothing."
 instanceProfile = "stock-tree"
-tags = ["race", "SITES-1", "sites", "career", "new-game", "editor", "recovery", "pending-flight"]
+tags = ["race", "SITES-1", "sites", "career", "new-game", "editor", "recovery"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/fresh-career"
