@@ -1508,14 +1508,15 @@ the crew (`RaceLooks`, owned by the race session). Applicants, tourists and kerb
 keep their suit until they join. Nothing is kept in the save. Without the look's expansion the crew
 wears stock's blue or orange base suit (MP-RIVAL-DRESSER).
 
-Gates: `RaceLookDressTests`; in game `RaceLooks` `OwnCrewWearsTheLook` (never flown; RACE-9 hosts it).
+Gates: `RaceLookDressTests`; in game `RaceLooks` `OwnCrewWearsTheLook`, passed on the PC on 2026-12-23 with and without the expansions
+(RACE-9 hosts it from now on).
 
 **Open: the inside view.** Stock shows the white suit in the cockpit and on the crew portrait for every
 base suit, so without the expansion those views do not match the kerbal outside. A postfix on
 `Kerbal.SetupKerbalModel` could paint the material, if the model inside is laid out like the one
 outside; that has to be looked at in the game first.
 
-## MP-RIVAL-DRESSER: a rival's ghost kerbals wear the rival's suit, `RaceLookDresser` [BUILT 2026-12-23, branch `mp/r5-12-suit-sets`; multiplayer R5-08 and R5-12, design 7.4; no player-visible change, nothing calls it in play until R5-09]
+## MP-RIVAL-DRESSER: a rival's ghost kerbals wear the rival's suit, `RaceLookDresser` [MERGED 2026-12-23 (PR 3492); multiplayer R5-08 and R5-12, design 7.4; no player-visible change, nothing calls it in play until R5-09]
 
 - **Colors (S3a).** White for the base suit, green (0x4FA83A) for the slim suit, whose cloth is a dark
   olive gray, blue for the vintage one, orange for the future one. Read off the suits and stock's own
@@ -1535,8 +1536,9 @@ outside; that has to be looked at in the game first.
   removed) until this change reaches it.
 
 Gates: `RaceLookTableTests`, `RaceLookDresserDecideTests`; in game `RaceLookPartsMatchStock` also holds
-the part lookup against stock's own expansion check. Owed on the PC: H15 at `total=9`
-(`EvaGhostDressedForEachLook`), the same cells once on a copy without the expansions, and the owner's look at the blue and orange suits beside the real ones.
+the part lookup against stock's own expansion check. H15 at `total=9`
+(`EvaGhostDressedForEachLook`) passed on the PC on 2026-12-23, with and without the expansions. Owed:
+the owner's look at the blue and orange suits beside the real ones.
 
 ## MP-RACE-LOOK-TABLE, R5-07 as built: the four race looks as data [BUILT 2026-12-22, branch `mp/r5-07-look-table`; no player-visible change; final colors and stock replacement suits since 2026-12-23, see MP-RIVAL-DRESSER]
 
