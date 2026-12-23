@@ -2630,9 +2630,8 @@ window. **It must look like stock KSP**, as every multiplayer screen does (owner
 stock's own UI skin: same background, borders, buttons and text colors. A stock popup window would
 not do for a table: it would hold hundreds of text objects, jump back to the top at every sync, and
 carry no hover text, and here the hover says why a date scores or not. Spike S6 proved the copy
-(2026-12-22: under 10 ms and 0.2 MB, made once at the first use); one piece, the on/off switch, still
-needs work. If a piece does not come out right, the window uses the older stock skin Parsek's windows
-have today, for that piece. It follows KSP's UI
+(2026-12-22: under 10 ms and 0.2 MB, made at the window's first use in a scene). If a piece is missing,
+the whole window uses the older stock skin instead, never half of each. It follows KSP's UI
 scale like every Parsek window; the board itself is new drawing (the existing log-table window has
 four fixed text columns and cannot draw a column per player). Like every Parsek window it exists in
 the Flight and Space Center scenes, the two scenes that host the Parsek UI, and not in the Tracking

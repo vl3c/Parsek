@@ -450,5 +450,71 @@ namespace Parsek.Tests
             Assert.Equal("folder-path-unsafe", SetPlayer("Vera", 3, bare));
             Assert.Equal(1, bare.Look);
         }
+
+        // --- whose flights are shown ---
+
+        [Fact]
+        public void HidingARival_IsKeptForTheNextScene()
+        {
+            string reason;
+            Assert.True(session.Runtime.IsRivalShown("rival-1"));
+            Assert.True(RacePlayerSettings.TrySetShown(session, "rival-1", false, own, out reason));
+            Assert.Null(reason);
+            Assert.False(session.Runtime.IsRivalShown("rival-1"));
+            Assert.True(session.Runtime.IsRivalShown("rival-2"));
+            Assert.Equal(new[] { "local.cfg" }, own.Writes);
+            Assert.Contains(log, l => l.Contains("[Race] Rival shown: player=rival-1 shown=False"));
+
+            RaceSession next = RaceSession.Open(RaceSessionTests.Link(), own);
+            Assert.False(next.Runtime.IsRivalShown("rival-1"));
+            Assert.Equal("Vera", next.DisplayName);
+            Assert.Equal("2026-12-22T19:00:00Z", next.Local.LastSyncRealTime);
+            Assert.True(RacePlayerSettings.TrySetShown(next, "rival-1", true, own, out reason));
+            Assert.True(RaceSession.Open(RaceSessionTests.Link(), own).Runtime.IsRivalShown("rival-1"));
+        }
+
+        [Fact]
+        public void HidingARival_WhileFrozen_ChangesNothing()
+        {
+            RaceFreeze.Install(() => true);
+            string reason;
+            Assert.False(RacePlayerSettings.TrySetShown(session, "rival-1", false, own, out reason));
+            Assert.StartsWith(RaceSetupReasons.Frozen, reason);
+            Assert.True(session.Runtime.IsRivalShown("rival-1"));
+            Assert.Same(before, own.Files["local.cfg"]);
+        }
+
+        // --- the Space Race window's way in ---
+
+        [Fact]
+        public void TheSpaceRaceWindow_IsThereInARunningRaceOnly()
+        {
+            Assert.False(SpaceRaceWindowUI.HasRace); // a single-player save
+            RaceGate.Apply(new RaceGateDecision(RaceSessionTests.Link(), false, "race"), out _);
+            Assert.False(SpaceRaceWindowUI.HasRace);
+            session.Attach();
+            try
+            {
+                Assert.True(SpaceRaceWindowUI.HasRace);
+                RaceGate.Apply(new RaceGateDecision(RaceSessionTests.Link(), true, "inert"), out _);
+                Assert.False(SpaceRaceWindowUI.HasRace);
+            }
+            finally
+            {
+                session.Detach();
+                RaceGate.Clear(out _);
+            }
+            Assert.False(SpaceRaceWindowUI.HasRace);
+        }
+
+        [Fact]
+        public void TheWindowNamesTheGame_AndSaysWhenItIsATestGame()
+        {
+            string plain = SpaceRaceWindowUI.GameName(session.Manifest);
+            Assert.Equal(RaceText.CleanName(session.Manifest.Name), plain);
+            session.Manifest.TestGame = !session.Manifest.TestGame;
+            Assert.Equal(plain + " - Test game", SpaceRaceWindowUI.GameName(session.Manifest));
+            Assert.Equal("", SpaceRaceWindowUI.GameName(null));
+        }
     }
 }

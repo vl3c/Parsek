@@ -3715,6 +3715,9 @@ UIACTION_WINDOW_VALUES: Tuple[str, ...] = (
     # Create Route button (create form); opened by op=target route= / mission= and driven
     # by op=trim.
     "routetrim",
+    # The Space Race window: the board of a multiplayer game. In a running race only;
+    # op=open without one is refused `window-race-only`.
+    "spacerace",
     "settings", "spawncontrol", "testrunner",
     # LAST, because it is the one window the main window has no button for: the global
     # Ctrl+Shift+T runner (TestRunnerShortcut), a separate MonoBehaviour that carries the
@@ -4116,6 +4119,7 @@ UIACTION_WINDOW_TABS: Dict[str, Tuple[str, ...]] = {
     "timeline": ("overview", "details", "rewindff", "refly",
                  "contracts", "strategies", "facilities", "milestones", "tech"),
     "kerbals": ("roster", "outcomes"),
+    "spacerace": ("milestones", "dates"),
 }
 
 # The ops that REQUIRE a `window=` arg, mirroring TestCommandUiAction.OpNeedsWindow -

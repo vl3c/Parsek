@@ -590,10 +590,11 @@ date scores or not. Parsek's other windows keep the plain skin.
   toggle, text field, label, scroll bars): each `UIStyleState.background` is a `Sprite`, copied to a
   texture the way `ParsekUI.MakeOpaqueCopy` does, with the sprite's border. `SpaceRaceWindowUI` sets
   `GUI.skin` before the window call and puts the old one back after it, on every way out.
-  `TableWindowChrome` stays as it is. When a sprite does not copy cleanly the window uses
-  `HighLogic.Skin`, stock's older IMGUI skin.
-  **Proven by spike S6** (2026-12-22): the whole copy takes 6 to 10 ms and 0.19 MB, so it is made once,
-  at the window's first use, and kept. The switch (toggle) comes FIRST in this task, because it is the
+  Parsek's windows take their own style from a cached one, not from `GUI.skin`, so
+  `TableWindowChrome.Draw` and `LogTableWindowFrame.Draw` take an optional window style. When a
+  sprite does not copy the window uses `HighLogic.Skin`, stock's older IMGUI skin, whole.
+  **Proven by spike S6** (2026-12-22): the whole copy takes 6 to 10 ms and 0.19 MB, so it is made
+  at the window's first use in a scene and freed with the scene. The switch (toggle) comes FIRST in this task, because it is the
   one style that came out wrong: far too big, over its own text, and it looks off when it is on. Look at
   long lines too: the sample text was cut at its right edge, in the copied skin and in the skin Parsek's
   windows use today.
@@ -651,6 +652,15 @@ date scores or not. Parsek's other windows keep the plain skin.
   look is on the one owner list. **Risk:** medium; many registration sites, each with a gate that
   names the miss.
 
+  **As built (2026-12-23, with R4-10):**
+  - The switch: stock's dialogs take its box and check mark from the prefab `UITogglePrefab`
+    (decompiled `DialogGUIToggle.Create`), not from `UISkin.toggle`, which holds only the hover and
+    pressed swaps. `StockSkin` puts one picture per state together from those two.
+  - `RaceRuntime.Board` was there already (R4-04); no `CurrentBoard`.
+  - The `Sync now` button and the status text are NOT in it: they need R3E-16 and R3E-17 and follow
+    as a change of their own.
+  - A race without a board (its ladder or file cannot be read) says so in one line.
+
 ### R4-10 The row model and the drawn board
 
 - **Change:** `RaceCore/RaceBoardPresentation.cs` (no text, numbers and codes only):
@@ -695,6 +705,18 @@ date scores or not. Parsek's other windows keep the plain skin.
 - **Size:** M. **Depends on:** R4-09, R4-05, R4-06, R5-07, R1-10, R2-01. **PC:** the census
   (R4-12) and `op=state` rows on RACE-9 (R4-13); the look is on the owner list. **Risk:** medium;
   the hover corpus is the window's main surface and must stay in budget.
+
+  **As built (2026-12-23, with R4-09):**
+  - The heading of each body is a line of its own; a first of no body (`ReachedSpace`) is listed under
+    the home world.
+  - `RaceCore/RaceDate.cs` holds the day and time of day; a date no game reaches shows `day ?`.
+  - The stock site reads `KSC`, not `site 0`. Marks built: `?`, `~`, `*` (cannot be watched here); the
+    others join with their checks.
+  - Only the rows in view are drawn, because a list by date can hold thousands.
+  - `RaceShow` (pure, the `SHOW` block) and `RacePlayerSettings.TrySetShown` write the choice;
+    `RaceRuntime.IsRivalShown` answers it, for this window and for R3W-13. The log line is `[Race]` Info
+    `Rival shown: player=.. shown=..`: a player's choice, not a draw detail.
+  - The watch target joins `RaceDateView` with R4-11, its first reader.
 
 ### R4-11 Click to watch
 

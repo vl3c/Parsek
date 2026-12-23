@@ -61,7 +61,7 @@ namespace Parsek.Tests.Race
         {
             IEnumerable<RivalStandingVerdict> rivals = standings.Where(s => s.Key != local)
                 .Select(s => new RivalStandingVerdict { PlayerId = s.Key, Shared = s.Value });
-            return RaceBoard.Compute(Ladder, RacePlayerRecords.Build(rivals, local, Of(local).Look.DisplayName, Of(local)), Bodies);
+            return RaceBoard.Compute(Ladder, RacePlayerRecords.Build(rivals, local, Of(local).Look, Of(local)), Bodies);
         }
 
         /// <summary>The held rows: <c>Mun/Landing: Ana @32400 3.00</c>, the points being each holder's.</summary>

@@ -2510,7 +2510,25 @@ Decided in it:
 
 Gates: `RaceCalendarTests`, `RaceInstallCheckTests`, `RaceJoinPlanTests`, harness `RaceSetupSourceSyncTests`.
 
-## MP-RACE-BOARD: who holds each first, and the points, worked out from the shared standings [BUILT 2026-12-23, branch `mp/r4-04-board`; multiplayer R4-03 to R4-06 and T-30, design 7.8; no player-visible change until the window (R4-09, R4-10)]
+## MP-SPACE-RACE-WINDOW: the board of a multiplayer game on screen [BUILT 2026-12-23, branch `mp/r4-04-board`; multiplayer R4-09 and R4-10, design 7.13; first look in the game owed]
+
+What: `Parsek - Space Race`, opened from a `Space Race` button in the main Parsek window of a running
+multiplayer game. The board of MP-RACE-BOARD by milestone or by date, a block per player with points,
+frontier and space center, a hover that says why a date counts or not, and per rival a switch that
+shows or hides that rival's flights. It wears the look of stock's own dialogs
+(`UI/StockSkin.cs`, as spike S6 proved it, with the on/off switch taken from stock's prefab). What
+each part shows: `docs/dev/design-gui-inventory.md` 3.7d.
+
+Owed:
+- a look at it in the game (the copied skin, the switch, long names at the smallest width);
+- `Sync now` and the status of the exchange in Settings (R3E-16, R3E-17);
+- the show or hide choice does nothing until rivals' flights are drawn by it (R3W-13);
+- real dates (see MP-RACE-BOARD).
+
+Gates: `RaceBoardPresentationTests`, `StockSkinTests`, `RacePlayerSettingsTests`, `TooltipEchoBudgetTests`,
+`ParsekUIWindowSetCharacterizationTests`, `EscapeCloseTests`, harness `GuiCensusSeamVerbTests`.
+
+## MP-RACE-BOARD: who holds each first, and the points, worked out from the shared standings [BUILT 2026-12-23, branch `mp/r4-04-board`; multiplayer R4-03 to R4-06 and T-30, design 7.8; shown by MP-SPACE-RACE-WINDOW]
 
 What: at the end of every run of the exchange `RaceBoard.Compute` reads each player's newest usable
 standing and gives, per row of the ladder, everybody's dates, which one counts, who holds the row and

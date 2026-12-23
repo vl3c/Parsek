@@ -15,7 +15,7 @@ namespace Parsek
             if (inputs.Race != null)
             {
                 result.Board = RaceBoard.Compute(inputs.Race.LadderId,
-                    RacePlayerRecords.Build(result.Verdicts, inputs.PlayerId, inputs.Look.DisplayName, inputs.Mirror.Latest),
+                    RacePlayerRecords.Build(result.Verdicts, inputs.PlayerId, inputs.Look, inputs.Mirror.Latest),
                     inputs.KnownBodies);
             }
             return result;

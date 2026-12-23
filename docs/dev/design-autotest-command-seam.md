@@ -2801,9 +2801,10 @@ payload reads down the same list a reviewer sees on screen): `main`, `missions`,
 `timeline`, `kerbals`, `logistics`, `structure`, `routehistory` (the Route History, the
 second instance of the log-table window `StructureListWindowUI`), `profile` (the Mission
 Profile, `MissionProfileWindowUI`, since 2026-11-23), `routetrim` (the Route Trim window,
-`RouteTrimWindowUI`, since 2026-12-12), `settings`,
-`spawncontrol`, `testrunner`, and LAST `testrunnerglobal` - thirteen rows, so every
-`describe` reads `windows=13` today. The census specs do not pin that count: each describe
+`RouteTrimWindowUI`, since 2026-12-12), `spacerace` (the Space Race window of a multiplayer game,
+`SpaceRaceWindowUI`, tabs `milestones` and `dates`, since 2026-12-23), `settings`,
+`spawncontrol`, `testrunner`, and LAST `testrunnerglobal` - fourteen rows, so every
+`describe` reads `windows=14` today. The census specs do not pin that count: each describe
 pattern regexes it as `windows=\d+` (the TOML spelling is `windows=\\d+`) and pins only
 `scene=`, `complexity=`, `open=` and `openWindows=`, because the count is the table's length
 and does not depend on the scene or the save. The derivation lives in hlib's
@@ -2817,7 +2818,8 @@ op that touches the scene host rather than `ParsekUI`. `spawncontrol` is FLIGHT-
 (`ParsekKSC.OnGUI` does not draw it), and asking for it at the Space Center is a
 `REJECTED window-not-in-scene` NAMING THE SCENE: an "opened" Real Spawn Control there
 would produce a capture of the scene without it, which reads as a render defect rather
-than as a spec that asked for the wrong scene.
+than as a spec that asked for the wrong scene. `op=open window=spacerace` without a running race
+is a `REJECTED window-race-only` for the same reason: that window closes itself at its next draw.
 
 **`testrunnerglobal` IS THE GLOBAL Ctrl+Shift+T RUNNER**, and it is the last row
 (GUI-12). It carries the same TITLE as `testrunner` and is a different window: a separate
@@ -3296,7 +3298,7 @@ the settled read-back, always `false` on an OK).
 **Terminals.** `REJECTED`: `op-arg-missing` / `op-arg-invalid` (the message carries the
 valid op list), `window-arg-missing` / `window-unknown` (the message carries the whole
 valid window list, which is the only place a spec author learns the spelling without
-reading the source), `window-not-in-scene`, `tab-arg-missing` / `tab-unknown` (message
+reading the source), `window-not-in-scene`, `window-race-only`, `tab-arg-missing` / `tab-unknown` (message
 carries THAT window's tabs) / `window-has-no-tabs` / `tab-hidden-in-game-mode` (a
 Timeline career category the loaded game mode hides; the message names the mode),
 `mode-arg-missing` /

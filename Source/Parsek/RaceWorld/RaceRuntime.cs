@@ -60,6 +60,12 @@ namespace Parsek
         /// <summary>As the session's last run of the exchange worked it out; null before the first.</summary>
         internal RaceBoard Board => Session.Sync.Board;
 
+        /// <summary>The local player sees this rival's flights: unless he said otherwise.</summary>
+        internal bool IsRivalShown(string playerId)
+        {
+            return RaceShow.IsShown(Session.Local?.Show, playerId);
+        }
+
         /// <summary>
         /// Reads the shared folder now, on the calling thread. For the automation seam only: a folder
         /// a sync program keeps online can hold the read for seconds (design 15.9).

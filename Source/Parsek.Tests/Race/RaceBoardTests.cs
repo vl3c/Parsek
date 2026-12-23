@@ -200,7 +200,7 @@ namespace Parsek.Tests.Race
                 new RivalStandingVerdict { PlayerId = "a", Outcome = RivalStandingOutcome.Refused, Manifest = Manifest("a", "Ann") },
                 new RivalStandingVerdict { PlayerId = "b", Outcome = RivalStandingOutcome.KeptPrevious, Shared = renamed, Manifest = Manifest("b", "Bob") },
                 new RivalStandingVerdict { PlayerId = "e", Outcome = RivalStandingOutcome.Refused },
-            }, "c", "Me", null);
+            }, "c", new StandingLook { DisplayName = "Me" }, null);
             Assert.Equal("a Ann False False|b Bo True True|c Me False False|d Dan True False|e  False False", string.Join("|",
                 players.Select(p => p.PlayerId + " " + p.DisplayName + " " + (p.Applied != null) + " " + p.CheckedHere)));
             Assert.Equal("", Held(RaceBoard.Compute(RaceFormat.LadderStandard1, players, null)));
