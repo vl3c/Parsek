@@ -55,7 +55,7 @@ The replay, the unit builder's member work and the path mathematics are not rewr
 | Step | Work | What the player sees | State |
 |---|---|---|---|
 | 0 | PR 3584, ground launches of routes leave when the station passes over the launch site | route launches from the ground | MERGED 2026-12-23 |
-| 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | BUILT 2026-12-23 |
+| 1a | `MissionTripReader` reads the trip; each loop-unit build writes it as a `Mission trip:` line and says whether it agrees with the route | nothing | written, not merged: branch `claude/project-thread-axllsw`, review findings of 5.1 open |
 | 1b | the station fields of `Mission.Route*` are replaced by the trip | nothing | open |
 | 2 | the planner and its table; as flown trips get the turned ground launch and the line-up of two stations | newly switched on loops launch from the right place | open |
 | 3 | routes fly the true transfer windows (`trueWindowsFromUT`, absent = old clock) and moon launches | new routes stop drifting off the window | open |
@@ -65,6 +65,12 @@ The replay, the unit builder's member work and the path mathematics are not rewr
 | 7 | a drop-down per route with "Optimized" and "As flown", each with its own cadence | the choice, in the Logistics window | asked for by the owner, not to be built yet; after steps 2 and 4 |
 
 Every step that changes a time follows the owner's order: simulator, design docs, game.
+
+Step 4 comes before planet trips from a real station: such a trip needs the station timing and the
+transfer window in one launch, and today a unit carries only one of the two results. Exact landings
+after added laps (todo `LOOP-EXTRA-LAPS-MOVE-A-LATER-LANDING`) touch only the drawing after a lap and
+may go earlier. Tracks R (round one planet) and S (between planets) build steps 2, 5 and 3 under
+this plan.
 
 ## 5. The trip (step 1)
 
@@ -83,9 +89,8 @@ not be read. Nothing is saved.
   station is the next station, and a later dock at the start station is the return dock. These are
   the route's own rules.
 
-Proof: on all 21 committed flights a route can be made from, the trip names the same stations and
-times as the route, which knows them from its cargo (`MissionTripFixtureTests`). Built trees cover
-the odd cases (`MissionTripReaderTests`).
+State: written, not on main yet. On all 21 committed flights a route can be made from, the trip
+names the same stations and times as the route, which knows them from its cargo.
 
 A trip with a `Problem` must not decide a launch: step 2 falls back to today's rules for it. The
 problems are an undock whose halves cannot be told apart, an undock in a flight that began in space
@@ -95,10 +100,22 @@ recordings that name each other as parents.
 Known limits:
 
 - A station is known by its docks. A flight that starts docked to a station and has no recorded
-  dock with it reads as a problem at the undock, not as a start at the station.
+  dock with it does not start at the station: the undock is a problem when the flight began in
+  space, and an undock of an own ship otherwise.
 - A stop without a Dock branch point (an old recording, or a claw) is no stop.
 - A dock between two ships the mission itself launched is no stop, also when the player thinks of
   one of them as a station.
+
+### 5.1 What the review of 2026-12-23 found, to fix before it merges
+
+Shapes where the trip was wrong without a problem:
+
+- A lander or another craft undocks while the ship stays docked to the station: the craft was taken
+  for the ship, or for the station. The same with two stations in one stack.
+- A dock is lost when the station's recorded side also holds something of the mission's own, for
+  example a kerbal who boarded it or an own lander docked to it.
+- A Re-Fly fork is not in its branch point's child list, and a superseded recording can still be
+  read as the ship's earlier piece.
 
 ## 6. Open
 

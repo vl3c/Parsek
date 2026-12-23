@@ -437,7 +437,7 @@ namespace Parsek
         // target pid with a launch guid not conclusively differing from the partner's: the dock
         // may be with the mission's own debris (or the pid collides with it), so it never names
         // a foreign station.
-        internal static bool IsOwnDebrisTarget(RecordingTree tree, BranchPoint bp, string partnerGuid)
+        private static bool IsOwnDebrisTarget(RecordingTree tree, BranchPoint bp, string partnerGuid)
         {
             if (tree.Recordings == null)
                 return false;
@@ -487,7 +487,7 @@ namespace Parsek
         // The partner's launch guid: the branch point's stamped guid, else the merged child's when
         // the partner survived as the merged vessel (it carries the target pid), else unknown
         // (the pid-only fallback). The FindSameTreeDockClaims rule.
-        internal static string ResolveDockPartnerGuid(RecordingTree tree, BranchPoint bp)
+        private static string ResolveDockPartnerGuid(RecordingTree tree, BranchPoint bp)
         {
             if (!string.IsNullOrEmpty(bp.TargetVesselGuid))
                 return bp.TargetVesselGuid;

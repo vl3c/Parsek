@@ -1623,8 +1623,6 @@ namespace Parsek
                         source, StationPhaseLock.RouteFocusFor(mission));
                 if (line != null)
                     ParsekLog.Verbose(StationMeetingDiagnostic.Tag, line);
-                ParsekLog.Verbose("Mission", MissionTrip.FormatLine(
-                    mission, MissionTripReader.Read(tree, memberWindowByIndex, committed)));
             }
             catch (Exception ex)
             {
