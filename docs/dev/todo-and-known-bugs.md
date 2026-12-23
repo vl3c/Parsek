@@ -286,16 +286,6 @@ Small items, listed only here ("once" = read once, not checked again):
 
 ---
 
-## ~~STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT: a stand-in can be sent on a new flight while his own recorded one is still ahead~~ DONE 2026-12-23, flown green; the owner's answer is still pending
-
-- Built to the recommended answer (a): Hanley stands in for Jeb and flies B; after a rewind to before B he is held until B ends and another stand-in is offered, at one more free kerbal per such rewind (`StandInOwnFlightHoldTests`). If the owner says (b), as before, the hold goes (one file and its callers).
-- Flown green 2026-12-23: `EVA-24` `_0651`, which launches one more ship after the second rewind, and `RW-29` `_0702`. Only the owner's answer is open.
-- Proof: `[KerbalsModule] Stand-in hold: '<B's pilot>' flew recording`, then `Swapped reserved '...' -> stand-in '<another>'` for C, then `Spawned crew Available -> Assigned (...): <B's pilot>`.
-
-Full history: `done/todo-and-known-bugs-v13.md`.
-
----
-
 ## ~~REAIM-MAP-LEG-TURN-LEFTOVERS: on a looped flight to another planet the ship stands still in its capture burn, and a map line can be drawn off its orbit or for the previous window~~ DONE 2026-12-23 [FILED 2026-12-22 from the project review, findings MAP2-1, MAP2-2 and MAP2-3; map, re-aim, low]
 
 Measured headless on the recorded flights to other planets, windows 0 to 2, through the real unit builder, resolver, positioner and map leg code. All three still happened.
