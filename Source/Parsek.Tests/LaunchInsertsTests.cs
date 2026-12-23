@@ -123,6 +123,54 @@ namespace Parsek.Tests
             Assert.Equal(1, docks);
         }
 
+        // Two holds at 300 and 600 inside a segment 200 .. 900; the bounds arrive moved to the live
+        // clock by (live - loop time - lead), 0 before the first hold.
+        [Theory]
+        [InlineData(250, 0, 0, 200, 1400)]       // before both: both still to come
+        [InlineData(300, 120, 0, 200, 1400)]     // in the first
+        [InlineData(450, 0, 200, 200, 1400)]     // between them: one passed, one to come
+        [InlineData(600, 50, 200, 200, 1400)]    // in the second
+        [InlineData(800, 0, 500, 200, 1400)]     // after both
+        public void TwoHoldsInOneCoast_KeepTheMapLineOverTheWholeCoast(
+            double loop, double lead, double passed, double start, double end)
+        {
+            var holds = new[]
+            {
+                new LoopInsert { AtUT = Start + 300, Seconds = 200, LapSeconds = 100, Holds = true },
+                new LoopInsert { AtUT = Start + 600, Seconds = 300, LapSeconds = 100, Holds = true },
+            };
+            GhostPlaybackLogic.SpanLoopFrame f = At(Timing(null, holds), loop + passed + lead);
+            Assert.Equal(Start + loop, f.LoopUT, 9);
+            Assert.Equal(lead, f.CoastLeadSeconds, 9);
+            double s = Start + 200 + passed, e = Start + 900 + passed;
+            Assert.True(GhostPlaybackLogic.WidenBoundsByHolds(holds, Start + 200, Start + 900, f.LoopUT, ref s, ref e));
+            Assert.Equal(Start + start, s, 9);
+            Assert.Equal(Start + end, e, 9);
+            Assert.False(GhostPlaybackLogic.WidenBoundsByHolds(holds, Start + 700, Start + 900, Start + 800, ref s, ref e));
+        }
+
+        [Fact]
+        public void AHoldAwayFromTheApproach_LeavesItsRampOnTheRecordedStretch()
+        {
+            // The ramp starts inside the lap [100, 200) that is played twice more; a second wait holds
+            // before it. Only a hold inside the ramp may shorten it to its recorded length.
+            var plan = new LoopStationApproachPlan
+            {
+                Mode = StationApproachMode.TimingOnly, StationPid = 7, CarrierIndex = 0,
+                RampStartUT = Start + 90, MeetingUT = Start + 250, HandOverEndUT = Start + 260, DockUT = Start + 260,
+            };
+            var early = new LoopInsert { AtUT = Start + 40, Seconds = 300, LapSeconds = 100, Holds = true };
+            var inside = new LoopInsert { AtUT = Start + 220, Seconds = 300, LapSeconds = 100, Holds = true };
+            // 60 s after the ramp began on the timeline of each launch, inside the first repeated lap.
+            double Skew(double now, params LoopInsert[] waits)
+                => GhostPlaybackLogic.ComputeStationApproachFrame(plan, Start + 150, 5.0,
+                    new GhostPlaybackLogic.LoopApproachTimeline(Start, Start + now, null, waits)).SkewSeconds;
+            double alone = Skew(150, Laps);
+            Assert.NotEqual(0.0, alone);
+            Assert.Equal(alone, Skew(450, early, Laps), 9);
+            Assert.Equal(0.0, Skew(150, Laps, inside));
+        }
+
         [Fact]
         public void OneWait_ReadsExactlyAsTheOldSingleWaitClock()
         {

@@ -88,7 +88,9 @@ One pair of functions maps both ways for every reader (`GhostPlaybackLogic.Launc
 `RemoveInsertsFromPhase`, `AddInsertsToPhase`); the span clock, the station approach's timeline, the end of a fall and
 the map's hold window go through it. The knob and the ladder still add at most one wait, so nothing plays differently
 yet; `LaunchInsertsTests` pins one wait bit for bit against the old mapping and runs two waits with a cut.
-Left for commit 3: the list may only be handed over sorted, and the ladder's dock instant after a wait
+Left for commit 3: hand the list over sorted, and keep every wait strictly off the cuts (a wait at a cut's start or
+inside it shares that place with the cut, so a dock there would read as after the wait, and the map's hold window
+would take the hold as already passed). Also the ladder's dock instant after a wait
 (`LadderEventShiftSeconds`) still knows one coast; it has to sum the waits before the event. A wait lies strictly
 after the dock and before the undock, so cargo still moves once.
 

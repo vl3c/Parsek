@@ -202,7 +202,8 @@ namespace Parsek
         /// <paramref name="startUT"/> and <paramref name="endUT"/> are the segment's bounds moved
         /// to the live clock by the map's epoch shift (live - loop time - lead, one value up to
         /// the hold's end and one hold longer after it); they come back as the two live instants
-        /// the coast starts and ends at, the same before, in and after the hold. False (bounds
+        /// the coast starts and ends at, the same before, in and after a hold (a repeated lap or a cut in
+        /// the same segment shifts both, never past the present). False (bounds
         /// untouched) for every other launch, member or segment. Pure.
         /// </summary>
         internal static bool TryWidenCoastHoldBounds(
@@ -211,14 +212,25 @@ namespace Parsek
         {
             if (units == null || !units.TryGetUnitForMember(committedIndex, out LoopUnit unit)
                 || !TryGetActiveCoastHolds(unit, currentUT, out IReadOnlyList<LoopInsert> inserts)
-                || !IsClosedRecordedOrbit(segment)
-                || !(loopUT >= segment.startUT && loopUT <= segment.endUT))
+                || !IsClosedRecordedOrbit(segment))
+                return false;
+            return WidenBoundsByHolds(inserts, segment.startUT, segment.endUT, loopUT, ref startUT, ref endUT);
+        }
+
+        /// <summary>The bounds of <see cref="TryWidenCoastHoldBounds"/> over a launch's waits: a hold
+        /// the clock has passed moves the start back, one still ahead or running moves the end on.
+        /// Pure.</summary>
+        internal static bool WidenBoundsByHolds(
+            IReadOnlyList<LoopInsert> inserts, double segmentStartUT, double segmentEndUT, double loopUT,
+            ref double startUT, ref double endUT)
+        {
+            if (!(loopUT >= segmentStartUT && loopUT <= segmentEndUT))
                 return false;
             bool widened = false;
             for (int i = 0; i < inserts.Count; i++)
             {
                 LoopInsert hold = inserts[i];
-                if (!hold.Holds || !hold.Applies || !(hold.AtUT >= segment.startUT && hold.AtUT <= segment.endUT))
+                if (!hold.Holds || !hold.Applies || !(hold.AtUT >= segmentStartUT && hold.AtUT <= segmentEndUT))
                     continue;
                 if (loopUT > hold.AtUT + CoastLeadAgreeSeconds)
                     startUT -= hold.Seconds;
