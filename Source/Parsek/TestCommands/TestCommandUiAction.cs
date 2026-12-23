@@ -328,6 +328,9 @@ namespace Parsek.TestCommands
         /// (the trim form) or <c>op=target mission=</c> (a drawn candidate's create
         /// form) and driven by <c>op=trim</c>.</summary>
         internal const string RouteTrimWindow = "routetrim";
+        /// <summary>The Space Race window (SpaceRaceWindowUI): in a running race only, so
+        /// <c>op=open</c> without one is refused <see cref="WindowRaceOnlyReason"/>.</summary>
+        internal const string SpaceRaceWindow = "spacerace";
         internal const string SettingsWindow = "settings";
         internal const string SpawnControlWindow = "spawncontrol";
         internal const string TestRunnerWindow = "testrunner";
@@ -362,6 +365,10 @@ namespace Parsek.TestCommands
         /// <summary>A known window the CURRENT scene does not draw (the two flight-only
         /// windows at the Space Center). REJECTED, and the message names the scene.</summary>
         internal const string WindowNotInSceneReason = "window-not-in-scene";
+
+        /// <summary><c>op=open</c> on the Space Race window while no race is running. REJECTED:
+        /// the window would close itself at its next draw.</summary>
+        internal const string WindowRaceOnlyReason = "window-race-only";
 
         /// <summary><c>op=tab</c> without a <c>tab=</c> arg.</summary>
         internal const string TabArgMissingReason = "tab-arg-missing";
@@ -615,7 +622,7 @@ namespace Parsek.TestCommands
         //
         // THE ONE DELIBERATE EXCLUSION, derived from a grep of every
         // ClickThruBlocker.GUILayoutWindow / GUILayout.Window host under Source/Parsek
-        // rather than from memory, so "twelve windows" is a claim about the whole program:
+        // rather than from memory, so the table is a claim about the whole program:
         //   - LogisticsWindowUI's round-trip LINK PICKER (UI/LogisticsWindowUI.cs, its own
         //     GUILayoutWindow drawn from DrawIfOpen) is a real window, and it IS in the
         //     Advanced -> Basic close set. It is excluded because it cannot be opened
@@ -691,6 +698,11 @@ namespace Parsek.TestCommands
             // and open state. Populated through `op=target route=` / `mission=`, which call
             // the production openers, and driven through `op=trim`.
             NewSpec(RouteTrimWindow, true, true),
+
+            // SpaceRaceWindowUI, "Parsek - Space Race": the board of a multiplayer game, by
+            // milestone or by date. Its launcher stands between Kerbals and Settings, in a
+            // running race only.
+            NewSpec(SpaceRaceWindow, true, true, "milestones", "dates"),
 
             // SettingsWindowUI. NO tabs: its six sections all draw in one pass, and three
             // of them are hidden in Basic - so the Basic/Advanced pair of captures IS the

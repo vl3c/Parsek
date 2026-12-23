@@ -7,7 +7,7 @@ namespace Parsek.Tests
     /// <summary>
     /// Pins the main Parsek window's content top to bottom: the Real Spawn Control launcher,
     /// Timeline, Missions, the Supply Route candidate banner (Open Logistics / Dismiss), the
-    /// Logistics launcher, Kerbals, Settings, then the Close row. IMGUI draws in source order,
+    /// Logistics launcher, Kerbals, Space Race (in a running race), Settings, then the Close row. IMGUI draws in source order,
     /// so the order of these draw calls IS the window's layout; a reordered launcher or a
     /// banner drawn after its launcher reads as a different window.
     ///
@@ -29,6 +29,8 @@ namespace Parsek.Tests
             "\"Dismiss\"",
             "\"Logistics\"",
             "GetKerbalsMainButtonLabel()",
+            "spaceRaceUI.CanOpen",
+            "\"Space Race\"",
             "\"Settings\"",
             "tooltipEcho.Draw()",
             "\"Close\"",
@@ -58,7 +60,7 @@ namespace Parsek.Tests
             foreach (string token in new[]
                      {
                          "\"Timeline\"", "\"Missions\"", "\"Open Logistics\"", "\"Logistics\"",
-                         "\"Settings\"", "\"Close\"",
+                         "\"Space Race\"", "\"Settings\"", "\"Close\"",
                      })
             {
                 int first = text.IndexOf(token, StringComparison.Ordinal);

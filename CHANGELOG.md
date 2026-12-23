@@ -18,6 +18,8 @@ Not released yet.
   stock KSP, before you create, join or load it. (MP-RACE-CONTENT-CHECK)
 - **A multiplayer flight says at launch, and at a dock, when it will not score** because of parts
   that do not count in that game, and names them. (MP-UNCOUNTED-PARTS-WARNING)
+- **In a multiplayer game, the new Space Race window shows who holds each first,** when every
+  player got there, and the points. (MP-SPACE-RACE-WINDOW)
 
 ## 1.0.6
 

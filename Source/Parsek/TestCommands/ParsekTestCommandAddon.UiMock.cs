@@ -807,6 +807,9 @@ namespace Parsek.TestCommands
                     case GuiMockSession.ProfileWindow:
                         InstallProfileMock(ui, payload, undo);
                         break;
+                    case GuiMockSession.SpaceRaceWindow:
+                        InstallSpaceRaceMock(ui, payload, undo);
+                        break;
                     default:
                         throw new ArgumentOutOfRangeException(nameof(window), window);
                 }
@@ -887,6 +890,14 @@ namespace Parsek.TestCommands
             MissionProfileWindowUI.GalleryTargetSnapshot prev = w.CaptureGalleryTarget();
             w.OpenWithGalleryProfile(payload.Profile.Title, payload.Profile.Profile);
             undo.Add(() => w.RestoreGalleryTarget(prev));
+        }
+
+        private static void InstallSpaceRaceMock(ParsekUI ui, GuiMockPayload payload, List<Action> undo)
+        {
+            SpaceRaceWindowUI w = ParsekWindowSet.Of(ui).GetSpaceRaceUI();
+            // Without the mock the window goes back to the running race, or closes itself.
+            undo.Add(() => w.ShowGalleryView(null, null));
+            w.ShowGalleryView(payload.SpaceRace.Title, payload.SpaceRace.View);
         }
 
         /// <summary>

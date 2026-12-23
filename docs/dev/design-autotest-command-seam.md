@@ -1943,7 +1943,7 @@ No side effects, so every refusal is `REJECTED` and there is no `ERROR` terminal
 
 | arg | values | meaning |
 |---|---|---|
-| `kind` | `rewindpoints` \| `committed` \| `active` \| `chains` \| `routes` \| `timeline` \| `sites` \| `rivals` | REQUIRED. Which handle family to enumerate. Fail-closed, case-sensitive (the `LoadGame scene=` rule): absent is `REJECTED kind-arg-missing`, anything else is `REJECTED kind-arg-invalid kind=<raw>`. Mirrored in `hlib.VERB_SCOPED_CLOSED_ARGS` so a typo is INVALID(spec-invalid) before a boot. |
+| `kind` | `rewindpoints` \| `committed` \| `active` \| `chains` \| `routes` \| `timeline` \| `sites` \| `rivals` \| `board` | REQUIRED. Which handle family to enumerate. Fail-closed, case-sensitive (the `LoadGame scene=` rule): absent is `REJECTED kind-arg-missing`, anything else is `REJECTED kind-arg-invalid kind=<raw>`. Mirrored in `hlib.VERB_SCOPED_CLOSED_ARGS` so a typo is INVALID(spec-invalid) before a boot. |
 | `expectDigest` | eight lowercase hex digits | OPTIONAL, `kind=chains` only. The digest of an earlier chains capture, normally `${<label>.digest}`; the answer then carries `expected=` and `match=`. On any other family `REJECTED expect-digest-kind-mismatch`; any other shape (including an unsubstituted `${...}`) `REJECTED expect-digest-invalid`. Checked pre-launch by `hlib.validate_list_handles_expect_digest`. |
 
 **Payload grammar.** Every value is `InvariantCulture` and percent-encoded on the wire
@@ -2004,7 +2004,7 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   false, or no `ParsekFlight` yet), the dispatcher answers `DEFER ghost-chains-pending`,
   because `LoadGame` completes on the scene switch a second or more before
   `OnFlightReady` derives the chains, and an undeferred read would observe the previous
-  instant. The other six families are untouched by it.
+  instant. The other families are untouched by it.
 - `kind=routes count=<n> truncated=<b> dormant=<n> route<i>=<RouteId> route<i>name=<name>
   route<i>status=<RouteStatus> route<i>completed=<n> route<i>skipped=<n>
   route<i>cursor=<LastObservedLoopCycleIndex> route<i>windowAnchor=<n>
@@ -2112,10 +2112,30 @@ The digest exists so the D18 `chain-state-rederived` readback can be compared
   rec=.. player=.. body=.. alt=.. verdict=.. mesh=.. vessel=.. colliders=.. commNet=..` per listed ghost,
   mirrored in `hlib.LISTHANDLES_RIVALS_*` (`ListHandlesSourceSyncTests`). First consumer: RACE-3 (T-26).
 
+- `kind=board count=<rows> truncated=false ladder=<ladder id or none> testGame=<b> players=<p>
+  held=<h> player<i>id=<player id> player<i>name=<display name> player<i>seq=<share number or 0>
+  player<i>points=<total, two decimals> player<i>held=<n> row<j>id=<ladder milestone id>
+  row<j>holders=<player ids, comma-joined, or none> row<j>names=<their names> row<j>ut=<the
+  earliest date that counts, "R", or none> row<j>points=<what each holder gets>
+  row<j>marks=<player id>@<ut>:<mark> ...` (`TestCommandListHandlesBoard.cs`, pure
+  `TestCommandBoardReadback`; multiplayer T-30). The board of design-competitive-multiplayer 7.8 as
+  the session's last run of the exchange worked it out (`RaceRuntime.Board`); the read computes
+  nothing. Players are in player id order, this PC's own among them; `seq` is the share whose dates
+  they are listed with. A row is a ladder milestone that some player has a date for, in ladder order;
+  `held` counts the rows that have a holder. The marks today: `bad-date` and `unverified:<why>`
+  (`no-flight`, `flight-not-listed`, `not-covered`), which take the score from that date, and
+  `not-checked-here` and `cannot-watch-here`, which do not; T-40 adds the rest. Outside a race, before
+  the first run and for an unknown ladder the answer is `ladder=none` with no players and no rows.
+  Any scene, no defer. The summary line gains ` ladder=.. testGame=.. players=.. held=..`, and the
+  read writes one Info line per player, `listhandles board player index=<i> id=.. name='..' seq=..
+  points=.. held=..`, and one per row, `listhandles board row index=<j> id=.. holders=.. names='..'
+  ut=.. points=.. marks='..'`, read out of the built payload and mirrored in
+  `hlib.LISTHANDLES_BOARD_*` (`ListHandlesSourceSyncTests`).
+
 **Observability.** One Info line per call, `listhandles kind=<k> count=<n>
 truncated=<b>`, with the chains family appending ` evaluated=<b> digest=<hex8>` and, when
 compared, ` expected=<hex8> match=<b>`, the routes family ` dormant=<n>` and the sites
-family ` body=<b> samples=<m>`, the rivals family ` lane=<token> ghosts=<n>` (a refusal logs `listhandles rejected reason=<r> kind=<raw>` at Warn,
+family ` body=<b> samples=<m>`, the rivals family ` lane=<token> ghosts=<n>`, the board ` ladder=<id> testGame=<b> players=<p> held=<h>` (a refusal logs `listhandles rejected reason=<r> kind=<raw>` at Warn,
 with ` expectDigest=<raw>` appended when the refusal is of that arg, the
 way every other verb's refusal does). The enumerated ids themselves are NOT in
 KSP.log (the pump's `exec id=<id> verdict=OK` line carries no payload): they live in
@@ -2805,9 +2825,10 @@ payload reads down the same list a reviewer sees on screen): `main`, `missions`,
 `timeline`, `kerbals`, `logistics`, `structure`, `routehistory` (the Route History, the
 second instance of the log-table window `StructureListWindowUI`), `profile` (the Mission
 Profile, `MissionProfileWindowUI`, since 2026-11-23), `routetrim` (the Route Trim window,
-`RouteTrimWindowUI`, since 2026-12-12), `settings`,
-`spawncontrol`, `testrunner`, and LAST `testrunnerglobal` - thirteen rows, so every
-`describe` reads `windows=13` today. The census specs do not pin that count: each describe
+`RouteTrimWindowUI`, since 2026-12-12), `spacerace` (the Space Race window of a multiplayer game,
+`SpaceRaceWindowUI`, tabs `milestones` and `dates`, since 2026-12-23), `settings`,
+`spawncontrol`, `testrunner`, and LAST `testrunnerglobal` - fourteen rows, so every
+`describe` reads `windows=14` today. The census specs do not pin that count: each describe
 pattern regexes it as `windows=\d+` (the TOML spelling is `windows=\\d+`) and pins only
 `scene=`, `complexity=`, `open=` and `openWindows=`, because the count is the table's length
 and does not depend on the scene or the save. The derivation lives in hlib's
@@ -2821,7 +2842,8 @@ op that touches the scene host rather than `ParsekUI`. `spawncontrol` is FLIGHT-
 (`ParsekKSC.OnGUI` does not draw it), and asking for it at the Space Center is a
 `REJECTED window-not-in-scene` NAMING THE SCENE: an "opened" Real Spawn Control there
 would produce a capture of the scene without it, which reads as a render defect rather
-than as a spec that asked for the wrong scene.
+than as a spec that asked for the wrong scene. `op=open window=spacerace` without a running race
+is a `REJECTED window-race-only` for the same reason: that window closes itself at its next draw.
 
 **`testrunnerglobal` IS THE GLOBAL Ctrl+Shift+T RUNNER**, and it is the last row
 (GUI-12). It carries the same TITLE as `testrunner` and is a different window: a separate
@@ -3300,7 +3322,7 @@ the settled read-back, always `false` on an OK).
 **Terminals.** `REJECTED`: `op-arg-missing` / `op-arg-invalid` (the message carries the
 valid op list), `window-arg-missing` / `window-unknown` (the message carries the whole
 valid window list, which is the only place a spec author learns the spelling without
-reading the source), `window-not-in-scene`, `tab-arg-missing` / `tab-unknown` (message
+reading the source), `window-not-in-scene`, `window-race-only`, `tab-arg-missing` / `tab-unknown` (message
 carries THAT window's tabs) / `window-has-no-tabs` / `tab-hidden-in-game-mode` (a
 Timeline career category the loaded game mode hides; the message names the mode),
 `mode-arg-missing` /

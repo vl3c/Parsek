@@ -26,6 +26,7 @@ namespace Parsek.Tests
         private readonly FakePublicState.Flight b = new FakePublicState.Flight { Id = "b", Tree = "t2" };
         private StandingLook look = new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 2 };
         private int raceFormat = 1;
+        private RaceManifest race;
         private SyncMemory memory;
         private FakePublicState source;
 
@@ -67,7 +68,7 @@ namespace Parsek.Tests
             var driver = new RaceSyncDriver(folder);
             driver.OnSessionStart(source, clock, new SyncInputs
             {
-                PlayerId = Me, RaceFormat = raceFormat, Look = look, Memory = memory, LastStandingDigest = local?.LastStandingDigest,
+                PlayerId = Me, RaceFormat = raceFormat, Race = race, Look = look, Memory = memory, LastStandingDigest = local?.LastStandingDigest,
             });
             return driver;
         }
@@ -589,6 +590,36 @@ namespace Parsek.Tests
             StartGame();
             Session();
             Assert.Equal(Encoding.UTF8.GetString(folder.Files["own/standings/000001.pstd"]), Encoding.UTF8.GetString(odd));
+        }
+
+        // --- the board ---
+
+        [Fact]
+        public void EachRunWorksOutTheBoard_AndSaysSoAgainOnlyWhenItChanged()
+        {
+            race = new RaceManifest { LadderId = RaceFormat.LadderStandard1 };
+            RaceSyncDriver driver = Begin();
+            Assert.Equal("Vera", Assert.Single(driver.Board.Players).DisplayName);
+            Assert.Null(driver.Board.Players[0].Applied);
+            while (driver.Step()) { }
+            Assert.Equal(1, driver.Board.Players[0].Applied.Seq);
+            Assert.Equal(new[]
+            {
+                "[Parsek][INFO][RaceBoard] Board computed: players=1 rows=89 held=0",
+                "[Parsek][VERBOSE][RaceBoard] Board computed: players=1 rows=89 held=0",
+            }, logLines.FindAll(l => l.Contains("[RaceBoard]")));
+        }
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void WithoutRulesThisBuildKnows_ThereIsNoBoard_AndTheFlightsAreSharedAllTheSame(bool newerLadder)
+        {
+            race = newerLadder ? new RaceManifest { LadderId = "standard-2" } : null;
+            RaceSyncDriver driver = Begin();
+            while (driver.Step()) { }
+            Assert.Null(driver.Board);
+            Assert.Equal(1, Newest().Seq);
         }
     }
 }

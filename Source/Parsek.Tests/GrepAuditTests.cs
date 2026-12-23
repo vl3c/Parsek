@@ -958,6 +958,12 @@ namespace Parsek.Tests
             "SegmentEnvironment", "ReferenceFrame", "TrackSectionSource", "DeltaVTrigger",
             "DeltaVSnapshotStatus",
 
+            // The Space Race window (multiplayer R4-12): its builder family, the window, and the
+            // pure board and text code the states run.
+            "GuiMockSpaceRace", "GuiMockSpaceRaceStates", "RaceInputs", "SpaceRaceWindowUI", "SpaceRaceText",
+            "RaceBoardPresentation", "RaceBoard", "RacePlayerRecords", "RaceCalendar", "GameCalendar",
+            "RaceFormat", "RaceFormatClass", "Array",
+
             "ParsekLog", "GuiTreeRecorder", "GuiTreeResult", "GuiTreeNode",
             "GuiTreeAssembler",
 

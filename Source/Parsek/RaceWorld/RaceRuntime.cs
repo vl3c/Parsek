@@ -56,6 +56,8 @@ namespace Parsek
 
         private readonly IRaceFolder folder;
         private HashSet<string> hiddenRivals;
+        /// <summary>What <see cref="hiddenRivals"/> was read from; a change of the player's choice brings a new one.</summary>
+        private ConfigNode hiddenOf;
 
         /// <param name="folder">The save's race directory, the one the session was opened with.</param>
         internal RaceRuntime(RaceSession session, IRaceFolder folder)
@@ -106,10 +108,14 @@ namespace Parsek
         /// <summary>False for a rival this player has hidden in <c>local.cfg</c>.</summary>
         internal bool IsRivalShown(string playerId)
         {
-            if (hiddenRivals == null)
-                hiddenRivals = RaceManifestCodec.ReadHiddenRivals(Session.Local?.Show);
+            ConfigNode show = Session.Local?.Show;
+            if (hiddenRivals == null || hiddenOf != show)
+                hiddenRivals = RaceManifestCodec.ReadHiddenRivals(hiddenOf = show);
             return !hiddenRivals.Contains(playerId);
         }
+
+        /// <summary>As the last run of the exchange worked it out, in this scene or an earlier one of this save.</summary>
+        internal RaceBoard Board => Session.Sync.Board;
 
         /// <summary>
         /// Reads the shared folder now, on the calling thread. For the automation seam only: a folder
