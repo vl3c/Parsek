@@ -831,6 +831,85 @@ namespace Parsek.Tests
             Assert.DoesNotContain(messages, m => m.Contains("changed the final board"));
         }
 
+        // ------------------------------------------------------------------ the older ones that "no retakes" asks
+
+        /// <summary>Ana reaches a first with each of six shares, and shares once more.</summary>
+        private void AnaReachesSixFirsts()
+        {
+            race = new RaceFolderBuilder();
+            race.Manifest.NoRetakes = true;
+            string[] firsts = { "Kerbin/Orbit", "Mun/Flyby", "Mun/Orbit", "Mun/Landing", "Minmus/Flyby", "Minmus/Orbit" };
+            RacePlayerBuilder ana = race.Player("Ana");
+            for (int i = 0; i <= firsts.Length; i++)
+            {
+                ana.Fly(RaceFolderBuilder.Flight("a" + i, 100 * i + 100, 100 * i + 150));
+                if (i < firsts.Length)
+                    ana.Reaches(firsts[i], 100 * i + 120, "a" + i);
+                ana.Share(string.Format(CultureInfo.InvariantCulture, "2026-12-22T{0:00}:00:00Z", 10 + i));
+            }
+            race.Player("Bo").Fly(RaceFolderBuilder.Flight("b1", 90, 120)).Share("2026-12-22T18:40:00Z");
+        }
+
+        /// <summary>The older standings come all at once, and what the newcomer flew does not wait for them (design 7.6).</summary>
+        [Fact]
+        public void OlderStandingsKeptOnline_ComeTogether_AndDoNotHoldANewcomer()
+        {
+            AnaReachesSixFirsts();
+            source.Flights.Add(new FakePublicState.Flight { Id = "v1" });
+            WriteShared();
+            foreach (string path in store.List(Pc, "players/" + Ana + "/standings").Select(f => f.Path).ToArray())
+                PutOnline(path, SharedBytes(path));
+            Poll(3);
+            Assert.Equal(0, Exported());
+            Poll();
+            Assert.Equal(7, VerdictOf(Ana).AppliedSeq);
+            Assert.Equal(1, Exported());
+            Assert.Null(VerdictOf(Ana).Kept(1));
+            Poll(3);
+            Assert.All(Enumerable.Range(1, 6), seq => Assert.Equal(seq, VerdictOf(Ana).Kept(seq).Seq));
+        }
+
+        /// <summary>Of an older standing the rule asks what was seen. The files of its flights can be gone from the rival's folder.</summary>
+        [Fact]
+        public void AnOlderStandingWhoseFilesAreGone_IsKept()
+        {
+            AnaReachesSixFirsts();
+            // The flight that won it goes on, so what the third standing names is of no use any more.
+            race.Players[0].Fly(RaceFolderBuilder.Flight("a2", 300, 999)).Share("2026-12-22T19:00:00Z");
+            WriteShared();
+            Standing newest = race.Players[0].Newest;
+            var named = new HashSet<string>(RivalFile.Of(newest).Select(f => f.Name));
+            string[] old = store.List(Pc, "players/" + Ana + "/payload").Select(f => f.Path).Where(p => p.Split('/').Last().StartsWith("a2.")
+                || p.Split('/').Last().StartsWith("a2_")).Where(p => !named.Contains(p.Split('/').Last())).ToArray();
+            Assert.NotEmpty(old);
+            foreach (string path in old)
+                store.Delete(Pc, path);
+            store.RunUntilQuiet();
+            Poll();
+            Assert.Equal(8, VerdictOf(Ana).AppliedSeq);
+            Assert.Equal(3, VerdictOf(Ana).Kept(3).Seq);
+        }
+
+        /// <summary>The board is there without it, but what the rule could still take back is not told.</summary>
+        [Fact]
+        public void AMessage_WaitsForAnOlderStandingThatIsOnItsWay()
+        {
+            AnaReachesSixFirsts();
+            race.EndsAt("2026-12-22T20:00:00Z");
+            WriteShared();
+            string path = "players/" + Ana + "/standings/000002.pstd";
+            PutOnline(path, SharedBytes(path));
+            Poll(3);
+            Assert.NotNull(last.Final);
+            Assert.Null(VerdictOf(Ana).Kept(2));
+            Assert.Empty(messages);
+            Poll();
+            Assert.Equal(2, VerdictOf(Ana).Kept(2).Seq);
+            Assert.Single(messages, m => m.StartsWith("The race is over: Ana wins"));
+            Poll();
+            Assert.Single(messages);
+        }
+
         /// <summary>A number comes back with other bytes after its first standing was withdrawn: its files are not old ones.</summary>
         [Fact]
         public void AStandingWrittenAnew_KeepsItsFiles()

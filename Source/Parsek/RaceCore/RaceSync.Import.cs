@@ -41,8 +41,8 @@ namespace Parsek
 
         /// <summary>
         /// A frame's part of the import, after the transport's; nothing while <see cref="SyncResult.ImportHold"/>
-        /// says no. True once per look at the shared folder, when every rival's newest results are in: the
-        /// result has a new board then, and what is news in it.
+        /// says no. True when the result has a new board, and what is news in it: once per look at the shared
+        /// folder, when every rival's newest results are in, and again for each older one that comes later.
         /// </summary>
         internal static bool ImportSome(SyncPorts ports, SyncInputs inputs, SyncResult result)
         {
@@ -53,7 +53,7 @@ namespace Parsek
                 rivals.Begin(ports, inputs.Memory.Shared, PlayerOf(inputs));
             bool wasConcluded = rivals.IsConcludedAt(inputs.Memory.Shared);
             rivals.Step(result);
-            if (wasConcluded || !rivals.IsConcludedAt(inputs.Memory.Shared))
+            if (!rivals.IsConcludedAt(inputs.Memory.Shared) || !rivals.TakeFirstOnesAnswered() && wasConcluded)
                 return false;
             FillBoard(ports, inputs, result);
             return true;

@@ -699,7 +699,7 @@ date scores or not. Parsek's other windows keep the plain skin.
   with a one-character mark (`?` unverified, `!` tool, `s` seen first, `~` not checked here) and
   `+N` for more dates, every meaning in the hover; the points column; the header with the race
   name (followed by "Test game" in a test game, "<name> - Test game", R4-09) and the player
-  blocks (the site line reads "site 2, 520 m"; the time left or "final" and the disclosure marks
+  blocks (the site line reads "space center 3, 520 m"; the time left or "final" and the disclosure marks
   join the header in R6-07); a two-button view switch `By milestone` / `By date`. Colors come from
   R5-07's `RaceLookTable` (look index to UI color, OV-41).
   The line with the view switch ends "41 firsts open": the ladder rows nobody holds, so a player who

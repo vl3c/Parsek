@@ -2444,7 +2444,9 @@ Details the reviews asked for:
   `since` is neither applied nor kept, the receipts it carried cannot be read: the date is
   not blocked, and its cell is marked "history incomplete". The rival's folder keeps those
   standings for good (6.3), and in a race with this rule a PC that never had one fetches it, so a
-  player on a new PC has the board that the others have.
+  player on a new PC has the board that the others have. They are asked for all at once, after the
+  newest one is in. The board and a newcomer's first share do not wait for them; a message that a
+  first changed hands does, so none is told that such a standing takes back a moment later.
 - **A dropped first can be lost for good.** A player who held a first, quickloads past its
   flight and flies it again has, by then, seen the rivals' claims. That is the rule working;
   the message after such a load (7.5) says a first left the race.

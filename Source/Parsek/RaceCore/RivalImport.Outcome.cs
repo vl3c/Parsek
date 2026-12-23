@@ -52,7 +52,7 @@ namespace Parsek
         /// </summary>
         internal void Report(SyncPorts syncPorts, ImportingPlayer player, SyncResult result)
         {
-            if (ports == null)
+            if (ports == null || self.EndRealTime != player.EndRealTime)
                 ReadKnown(syncPorts, player);
             Fill(result);
         }

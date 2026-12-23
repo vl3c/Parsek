@@ -257,7 +257,7 @@ namespace Parsek
         internal static string Site(RacePlayerBlock player)
         {
             return player.SiteSlot < 0 ? ""
-                : string.Format(Ic, "{0}, {1:0} m", player.SiteSlot == 0 ? "KSC" : "site " + player.SiteSlot.ToString(Ic),
+                : string.Format(Ic, "{0}, {1:0} m", player.SiteSlot == 0 ? "KSC" : "space center " + (player.SiteSlot + 1).ToString(Ic),
                     player.SiteHeightMeters);
         }
 

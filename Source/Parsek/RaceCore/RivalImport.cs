@@ -42,6 +42,9 @@ namespace Parsek
         private readonly SortedDictionary<string, RivalState> rivals = new SortedDictionary<string, RivalState>(StringComparer.Ordinal);
         /// <summary>The requests that have no answer yet, by their shared path.</summary>
         private readonly Dictionary<string, Action<RaceArrival>> open = new Dictionary<string, Action<RaceArrival>>(StringComparer.Ordinal);
+        /// <summary>Of those, the ones of <see cref="AskFirstOnes"/>, answered or not.</summary>
+        private readonly HashSet<string> firstOnes = new HashSet<string>(StringComparer.Ordinal);
+        private bool firstOnesAnswered;
         private SyncPorts ports;
         private ImportingPlayer self;
         /// <summary>What the transport brought and <see cref="Step"/> has not looked at.</summary>
@@ -104,6 +107,8 @@ namespace Parsek
         {
             Poll = null;
             open.Clear();
+            firstOnes.Clear();
+            firstOnesAnswered = false;
             arrivals.Clear();
             openFiles = openChecks = 0;
             foreach (RivalState rival in rivals.Values)
@@ -336,6 +341,7 @@ namespace Parsek
                 KeepRecord(rival);
                 rival.FailedPolls = rival.Failed ? rival.FailedPolls + 1 : 0;
                 rival.Settled = rival.FailedPolls == 0 || rival.FailedPolls >= PatientPolls;
+                AskFirstOnes(rival);
                 PlanFiles(rival);
                 return;
             }
@@ -358,21 +364,84 @@ namespace Parsek
 
         /// <summary>
         /// The next standing to look at: down to the one in effect, and below it only for the last one before
-        /// the race's end and for those that <see cref="IsFirstOfADate"/> names. 0: there is none.
+        /// the race's end. 0: there is none.
         /// </summary>
         private int NextSeq(RivalState rival)
         {
             for (int i = rival.Seqs.Count - 1; i >= 0; i--)
             {
                 int seq = rival.Seqs[i];
-                if (rival.Tried.Contains(seq) || rival.Cached.Contains(seq))
-                    continue;
-                bool isPassed = seq < rival.AppliedSeq
-                    && (!IsAfterEnd(rival.Shared) || seq <= (rival.BeforeEnd?.Seq ?? 0) || rival.AfterEnd.Contains(seq));
-                if (!isPassed || IsFirstOfADate(rival, seq))
+                if (seq < rival.AppliedSeq && (!IsAfterEnd(rival.Shared) || seq <= (rival.BeforeEnd?.Seq ?? 0)))
+                    return 0;
+                if (!rival.Tried.Contains(seq) && !rival.Cached.Contains(seq) && !rival.AfterEnd.Contains(seq))
                     return seq;
             }
             return 0;
+        }
+
+        /// <summary>
+        /// Asks for all standings at once that <see cref="IsFirstOfADate"/> names and that are not here. Their files can
+        /// be gone from the rival's folder, and nothing but the rule needs them.
+        /// </summary>
+        private void AskFirstOnes(RivalState rival)
+        {
+            foreach (int seq in rival.Seqs)
+            {
+                string name = RaceFileNames.Standing(seq), shared = RacePaths.SharedStandings(rival.PlayerId) + "/" + name;
+                if (rival.Cached.Contains(seq) || !IsFirstOfADate(rival, seq) || open.ContainsKey(shared))
+                    continue;
+                string path = RacePaths.RivalIncoming(rival.CacheDir, name);
+                firstOnes.Add(shared);
+                Copy(shared, path, StandingCodec.MaxBytes, null, arrival => TakeFirstOne(rival, seq, path, arrival));
+            }
+        }
+
+        private void TakeFirstOne(RivalState rival, int seq, string path, RaceArrival arrival)
+        {
+            string reason = arrival.Reason, refused;
+            byte[] bytes;
+            Standing standing;
+            firstOnesAnswered = true;
+            // The same bytes as before are no news.
+            bool isRefused = reason == null && rival.Refused.TryGetValue(seq, out refused) && refused == arrival.Proof;
+            if (!isRefused && reason == null && ports.Local.TryRead(path, StandingCodec.MaxBytes, out bytes, out reason))
+            {
+                RivalStandingUse use = RivalStandingCheck.Judge(bytes, rival.PlayerId, seq, name => true, out standing, out reason);
+                // The one that counts at the end waits for its files; the walk takes it then.
+                if (use == RivalStandingUse.Applies && !IsLastBeforeEnd(rival, standing))
+                    Apply(rival, standing, path);
+                else if (use == RivalStandingUse.Refused)
+                    rival.Refused[seq] = arrival.Proof;
+                isChanged = true;
+            }
+            if (reason != null)
+                Info("rival's older standing not used", rival, seq, reason);
+            Discard(path);
+        }
+
+        /// <summary>
+        /// Whether one of them has no answer yet. The board does not wait for it, and this player's own share does not
+        /// (design 7.6); a message about a first does, which the rule could take back a moment later.
+        /// </summary>
+        internal bool AwaitsFirstOnes
+        {
+            get
+            {
+                foreach (string shared in firstOnes)
+                {
+                    if (open.ContainsKey(shared))
+                        return true;
+                }
+                return false;
+            }
+        }
+
+        /// <summary>Whether one of them was answered since the last call: the board is another one, or a message waited.</summary>
+        internal bool TakeFirstOnesAnswered()
+        {
+            bool answered = firstOnesAnswered;
+            firstOnesAnswered = false;
+            return answered;
         }
 
         /// <summary>
@@ -419,18 +488,8 @@ namespace Parsek
             if (bytes != null)
             {
                 rival.Withdrawn.Remove(seq);
-                RivalStandingUse use = RivalStandingCheck.Judge(bytes, rival.PlayerId, seq, name => rival.Listed.Contains(name) || rival.Here.Contains(name),
-                    out standing, out reason);
-                Standing old;
-                // The rival may have deleted the files that it names. Only the final board waits for them.
-                if (use == RivalStandingUse.StillArriving && IsFirstOfADate(rival, seq)
-                    && RivalStandingCheck.Judge(bytes, rival.PlayerId, seq, name => true, out old, out _) == RivalStandingUse.Applies && !IsLastBeforeEnd(rival, old))
-                {
-                    use = RivalStandingUse.Applies;
-                    standing = old;
-                    reason = null;
-                }
-                switch (use)
+                switch (RivalStandingCheck.Judge(bytes, rival.PlayerId, seq, name => rival.Listed.Contains(name) || rival.Here.Contains(name),
+                    out standing, out reason))
                 {
                     case RivalStandingUse.Applies:
                         Apply(rival, standing, path);

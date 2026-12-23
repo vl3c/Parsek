@@ -39,7 +39,7 @@ namespace Parsek
         /// <summary>
         /// The board over the verdicts of <paramref name="result"/>, and what is news in it: only once the
         /// rivals' results were taken in after the last look at the shared folder, or there is no folder.
-        /// Before that a rival's newer result would make old news.
+        /// Before that a rival's newer result would make old news, and one of their older ones a wrong one.
         /// </summary>
         private static void FillBoard(SyncPorts ports, SyncInputs inputs, SyncResult result)
         {
@@ -52,7 +52,8 @@ namespace Parsek
             if (result.Final != null)
                 RaceFinal.NoteAfterTheEnd(result.Board);
             if (result.Board != null && result.ImportHold == null
-                && (ports.Transport == null || inputs.Memory.Rivals.IsConcludedAt(inputs.Memory.Shared) && !IsOwnEndOnItsWay(inputs, result)))
+                && (ports.Transport == null || inputs.Memory.Rivals.IsConcludedAt(inputs.Memory.Shared) && !inputs.Memory.Rivals.AwaitsFirstOnes
+                    && !IsOwnEndOnItsWay(inputs, result)))
                 Tell(inputs, result);
         }
 

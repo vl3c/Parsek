@@ -218,7 +218,7 @@ namespace Parsek.Tests.Race
             RacePlayerBlock ana = view.Players[Place(view, Ana)], own = view.Players[Place(view, Bogdan)];
             Assert.Equal("1.00 points, 1 first", SpaceRaceText.Score(ana));
             Assert.Equal("at day 61", SpaceRaceText.Frontier(ana));
-            Assert.Equal("site 2, 520 m", SpaceRaceText.Site(ana));
+            Assert.Equal("space center 3, 520 m", SpaceRaceText.Site(ana));
             Assert.Equal(3, ana.Look);
             Assert.False(ana.FlightsShown);
             Assert.StartsWith("KSC, ", SpaceRaceText.Site(own));
@@ -288,7 +288,7 @@ namespace Parsek.Tests.Race
                 players.Of(Ana).Look.SiteSlot = 2;
                 SpaceRaceView view = View(players);
                 Assert.Equal("1.00 points, 1 first", SpaceRaceText.Score(view.Players[0]));
-                Assert.Equal("site 2, 520 m", SpaceRaceText.Site(view.Players[0]));
+                Assert.Equal("space center 3, 520 m", SpaceRaceText.Site(view.Players[0]));
                 Assert.Contains("1.00 points each.", Hover(view, "Mun/Orbit", Ana));
             }
             finally
