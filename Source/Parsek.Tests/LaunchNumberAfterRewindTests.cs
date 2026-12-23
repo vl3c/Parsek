@@ -165,8 +165,12 @@ namespace Parsek.Tests
             savedCounter = saved;
             HighLogic.CurrentGame = GameWithCounter(live);
 
+            Type stagedType = typeof(RevertInterceptor).GetNestedType("StagedRewindPoint", BindingFlags.NonPublic);
+            object staged = Activator.CreateInstance(stagedType, nonPublic: true);
+            stagedType.GetField("LoadName", BindingFlags.Instance | BindingFlags.NonPublic)
+                .SetValue(staged, "Parsek_Rewind_probe");
             Assert.True((bool)typeof(RevertInterceptor).GetMethod("TryLoadGameAndAssign", S)
-                .Invoke(null, new object[] { null, "Parsek_Rewind_probe", "rp_no", "sess_no" }));
+                .Invoke(null, new object[] { staged, "rp_no", "sess_no" }));
 
             startedWithCounter = HighLogic.CurrentGame.launchID;
             AssertStartedWith(saved, live, expected);
