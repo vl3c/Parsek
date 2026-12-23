@@ -1,6 +1,7 @@
 # Plan: looped trips with a big burn, a long stay or a fast path round the Sun
 
-Status: designed and measured 2026-12-23 on `9ae535b76f`. Nothing here is built. Step S5 of
+Status: designed and measured 2026-12-23 on `9ae535b76f`. Steps 1 and 2 are BUILT 2026-12-23 behind
+`KeptFirstLeg.Switch`, which is off: nothing a player sees has changed. Not flown. Step S5 of
 `plan-1-0-6-loops-and-routes-sequence.md`, todo FLYBY-SEAM-CENSUS-MISSES-JUMPS, weaknesses W3b, W3c and W3d
 of `docs/dev/research/reaim-loop-solver-weaknesses-2026-12-18.md`.
 
@@ -81,11 +82,16 @@ solved arc, as today.
 
 **When.** The planets must stand at the burn and the arrival as they did in the recording. That is the
 schedule of `ReaimWindowPlanner.Plan`, fed with the burn instant and the burn-to-arrival time. Launches are on
-the exact best day. The turned liftoff uses the clock of the departure turn
+the exact best day (no snap to whole launch-planet days). The first launch, not only its burn, waits for the
+first play to end. The turned liftoff uses the clock of the departure turn
 (`TurnedLaunchAdvanceSeconds`): earlier within one day, paid back by the wait at the sphere's edge.
 
 **Turn of the first leg.** psi = the launch planet's direction of travel at the live exit minus that at the
-recorded exit, about the pole. It needs no solver. For Kerbin, whose orbit is round and flat, the turned leg is
+recorded exit, about the pole. It needs no solver. As built there are two ways to turn, chosen by whether the flight
+touches the launch planet. From the ground: the launch goes up to a day early (`launch=early`), so the ground
+carries every piece round, and the wait stands at the edge. A flight that starts in orbit there (the Jool
+return) has no ground to line up with: nothing moves and nothing waits (`launch=in-place`), and the recorded
+samples round the planet take psi through the unit's shift clocks (`LaunchSideTurn`), as a moon launch's do. For Kerbin, whose orbit is round and flat, the turned leg is
 exactly the recorded one. For Jool or Duna as the launch planet the orbit is slightly oval, so the leg is flown
 on from the live planet's position and velocity plus the turned recorded exit. Burns inside the stay keep
 their recorded strength, turned by psi. Every launch-side orbit takes the same psi, as in the departure turn.
@@ -107,6 +113,15 @@ by more than 30 degrees from the recorded burn. A refusal known when the loop is
 later than 80 percent of the trip) refuses the whole loop, so launches do not mix looks. A loop that is not
 aimed keeps today's clock and segments bit for bit.
 
+As built: "more than 30 degrees from the recorded burn" is the bend of the path at the burn, at most the
+recorded burn's own bend plus 30 (`KeptFirstLeg.BendsTooFar`). Whole turns of the stay are left out of the 80
+percent: `moho2` burns at 95 percent of the clock but 58 percent of the trip, and aims in every launch. The loop
+is first worked out unseen on copies of its values, so a refused one never differs from today's; its one line is
+`kept first leg: mission='<name>' member=<id> loop=aimed|refused reason=<r> exitUT= burnUT= burnAt= stayTurns= orbits=`.
+Loop reasons: `burn-late`, `arrival-<why>` (`arrival-landing` until step 4), `stay-of-a-turn` (step 4),
+`launch-moon`, `cut-in-the-stay`, `launch-<why>` (`other-recording-round-the-sun` among them: only the ship's own
+Sun leg is turned). Launch reasons: `burn-turn`, `kept-leg-state`, `assemble`, and the solver's own.
+
 ## 5. Measurements
 
 Windows 0 to 10. Every number is the largest of the 11, in degrees, unless two are given (median / largest).
@@ -120,7 +135,11 @@ no fixture launch enters the sphere before its recorded entry.
 | `kerbin-return-recorded` | 0 | 1455 m/s, 3.2 | 5.1 / 12.5 | 2.4 / 3.7 | 2.5 / 21.8 | 4 windows |
 | `duna-park-recorded` | 0 | 955 m/s, 0.0 | 2.5 / 4.4 | 0 | 0.5 / 0.9 | 2 windows |
 
-The burn is 840 to 1119 m/s for `duna3` and 1425 to 1742 for the Jool return. Without the fold Moho arrives 45
+The burn is 840 to 1119 m/s for `duna3`, 1933 to 3384 for `moho2` and 1425 to 1742 for the Jool return. The game
+code gives the same table on stock orbit objects (`ReaimKeptFirstLegTests.TheResolversSolve_GivesThePlansNumbers`,
+the first three rows). The Jool return's own loop starts two windows later (the first launch waits for the first
+play): burn 6.2 / 12.7 degrees and 1423 to 1743 m/s, corner 2.6 / 4.4, arrival 2.4 / 12.2, largest gap 15 m, at
+Jool's edge. Without the fold Moho arrives 45
 to 80 degrees off and 6 of 11 launches are refused, so the fold is needed.
 
 **Whole turns round the Sun left out.** Each launch then moves so both planets still stand as recorded at the
@@ -221,8 +240,8 @@ One builder each. Every step ships behind the same constant switch, off until st
 
 | Step | Work | Files | Tests | Lane |
 |---|---|---|---|---|
-| 1 | Plan and clock: the classifier returns the kept-leg plan; psi and the early liftoff from the closed form; eligibility. Switch off | `Reaim/ReaimClassifier.cs`, `Reaim/OrbitDepartureTurn*.cs`, `Reaim/ReaimWindowDigest.cs`, `Missions/MissionLoopUnitBuilder.cs` | the three fixtures give the plan; all other units keep their digest with the switch on and off | none |
-| 2 | Per launch: turn the kept Sun segments, solve from the burn, fold, assemble, refuse with a reason | `Reaim/ReaimPlaybackResolver*.cs`, `Reaim/ReaimSegmentAssembler.cs`, a new `Reaim/KeptFirstLeg.cs` | section 5's rows through `BuildWindowSegments`; gaps between segments under 1 km; a refused launch gives today's segments | none |
+| 1 BUILT | Plan and clock: the classifier returns the kept-leg plan; psi and the early liftoff from the closed form; eligibility. Switch off | `Reaim/ReaimClassifier.cs`, `Reaim/OrbitDepartureTurn*.cs`, `Reaim/ReaimWindowDigest.cs`, `Missions/MissionLoopUnitBuilder.cs` | the three fixtures give the plan; all other units keep their digest with the switch on and off | none |
+| 2 BUILT | Per launch: turn the kept Sun segments, solve from the burn, fold, assemble, refuse with a reason | `Reaim/ReaimPlaybackResolver*.cs`, `Reaim/ReaimSegmentAssembler.cs`, a new `Reaim/KeptFirstLeg.cs` | section 5's rows through `BuildWindowSegments`; gaps between segments under 1 km; a refused launch gives today's segments | none |
 | 3 | Map traps, census join at the burn, log lines; switch on for flights that end in orbit | `Ghost/GhostMapPresence*.cs`, `MapRender/SeamCrossingTracker.cs`, `Display/GhostTrajectoryPolylineRenderer.cs` | the line before the burn ends at the burn; one join per launch | V20M, V20K, V20T on `kerbin-return-recorded` |
 | 4 | Landings and stays of a turn or more, flown whole; move the `duna-park` shape onto this path | the above, S4 restitch in `ReaimPlaybackResolver` | `duna3` and `moho2` aimed with the arrival refused by name; landing rows of `ReaimLandingCensusTests` | V25M, AT-1, TP-4, TP-9; a new lane on `duna3-landing-stock` |
 | 5 | Leave out whole turns round the Sun, launches moved by x | `Reaim/ReaimLoiterCompressor.cs`, `Missions/MissionLoopUnitBuilder.cs` | `moho2` loops every 3 windows; the join of the cut stay closes | a new lane on `moho2-landing-stock` |
@@ -230,7 +249,24 @@ One builder each. Every step ships behind the same constant switch, off until st
 | 7 | W3d: accept hyperbolic Sun arcs | `Reaim/ReaimTransferSynthesizer.cs`, `Reaim/OrbitArrivalTurn.cs`, `Reaim/OrbitDepartureTurn.cs`, `Reaim/BrokenPlaneTransfer.cs` | the open orbit survives store, assemble and draw; no fold on it | needs a recording lane first |
 | 8 | A flight that starts round the Sun (section 6) | `Reaim/ReaimClassifier.cs`, `Missions/MissionLoopUnitBuilder.cs` | the pinned Sun-start cells through the builder | needs a recording lane first |
 
-Step 1 is not small: the plan, the clock and the digest move together. It is not built here. Recording lanes for
+**Built 2026-12-23 (steps 1 and 2).** `Reaim/KeptFirstLeg.cs` (the leg, the switch, the refusals, both lines),
+`Reaim/ReaimPlaybackResolver.KeptLeg.cs` (fly, solve, assemble), `Missions/MissionLoopUnitBuilder.KeptFirstLeg.cs`
+(the unseen trial, the in-place turn's clock), and a few lines each in the classifier, digest, assembler, departure
+eligibility and `GhostPlaybackLogic.LaunchCutShift`. Tests: `ReaimKeptFirstLegTests`. With the switch on only
+`kerbin-return-recorded` changes of 99 fixtures; `duna3` and `moho2` are refused `arrival-landing`. With it off every
+unit, digest and window of the 99 is the same to the last bit as on `2538a9cdbf`. The launch from the ground is
+proven on `duna3` cut to end in Duna orbit: earlier rows and the dropped stage turn with it.
+The kept leg replaces the few minutes of recorded samples round the burn by its orbit, which runs to the burn's end;
+a re-aimed window never draws samples round the Sun.
+
+**Step 3 needs**, besides its row: the line before the burn must end at the burn on the map
+(`ExpandStoredBoundsAcrossEquivalentSegments`, `IsLegSupersededByReaimedConic`: the recorded burn between the two
+orbits must stay hidden); the join census must take the burn as a second join next to the fold;
+`KeptFirstLeg.Switch` on, and the row of `ReaimShapeCensusTests` for the Jool return re-read with it; V20M, V20K,
+V20T and OC-2 re-read. A committed fixture that launches from the ground, burns round the Sun and ends in orbit does not
+exist; the first real flight of that shape is a recording lane or waits for step 4.
+
+Recording lanes for
 steps 6 to 8 come first: a slow Duna trip of 1.6 turns, a Jool trip at 0.3 of the usual time (about 4.8 km/s
 leaving Kerbin), a ship cheated onto a Sun orbit that burns for Dres.
 
@@ -248,9 +284,10 @@ V20M, V20T and V20K watch this flight un-aimed today, and OC-2 needs its jumps (
 
 ## 9. Risks
 
-- **The exit is not measured.** In V50M, V49M and V49K the Kerbin edge read
-  `unmeasured why=reaimed-seam-instant-unknown`. The first lane must read `verdict=clean` there, or it proves
-  nothing about rule 1.
+- **The exit is not measured.** SETTLED 2026-12-23: V50M, V49M and V49K read
+  `unmeasured why=reaimed-seam-instant-unknown` at Kerbin's edge before, and read it clean in every crossing on
+  `9ae535b76f` (crossings=5 measured=5 jumps=0 clean=5 unmeasured=0). The first lane here must read `verdict=clean`
+  at Jool's edge too.
 - **The launch turn covers more pieces.** Dropped stages and earlier recordings must turn by the same psi. One that
   cannot is refused by the existing rule, and the loop keeps today's look.
 - **Mixed looks.** A loop with some launches refused changes its look between launches. Section 5 has none for the

@@ -23,7 +23,7 @@ namespace Parsek
             double span, RecordingTree tree, int fallMembers,
             double phaseAnchorUT, double effectiveCadence, double effectiveOverlapCadence)
         {
-            if (!KeptFirstLeg.IsOn || forceFaithful || !AnyMemberKeepsAFirstLeg(committed, memberIndices, bodyInfo))
+            if (!KeptFirstLeg.IsOn || !OrbitDepartureTurn.IsSwitchOn || forceFaithful || !AnyMemberKeepsAFirstLeg(committed, memberIndices, bodyInfo))
                 return false;
             MissionRelaunchSchedule relaunch = null;
             ReaimMissionPlan? plan = null;
@@ -60,7 +60,10 @@ namespace Parsek
             for (int c = 0; cuts != null && c < cuts.Count; c++)
                 if (cuts[c].EndUT > decided.KeptLeg.ExitUT && cuts[c].StartUT < decided.KeptLeg.BurnUT)
                     cutEnd = cuts[c].EndUT;
-            string reason = KeptFirstLeg.DecideLoop(decided, schedule?.MoonLaunch != null, cutEnd);
+            string reason = decided.KeptLeg.DecideLoop(
+                decided.OrbitArrivalTurnEligible ? null : decided.OrbitArrivalTurnDecline ?? "not-decided",
+                decided.DepartureTurnEligible ? null : decided.DepartureTurnDecline ?? "not-decided",
+                schedule?.MoonLaunch != null, cutEnd);
             if (!SuppressLogging)
                 ParsekLog.Info("Reaim", KeptFirstLeg.FormatLoopLine(
                     mission.Name, committed[transferMember].RecordingId, decided.KeptLeg, reason));

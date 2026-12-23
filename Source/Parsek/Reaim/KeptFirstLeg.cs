@@ -8,7 +8,7 @@ namespace Parsek.Reaim
     /// The part of a flight's Sun coast that is flown as recorded before its transfer burn (plan
     /// docs/dev/plans/plan-reaim-two-arc-trips.md): the Sun orbits from the launch planet's edge to the
     /// burn. Every launch turns them about the pole with the launch planet's direction of travel
-    /// (<see cref="TurnDegrees"/>) and solves only the arc after the burn. The plan's
+    /// (<c>ReaimPlaybackResolver.TryKeptLegTurn</c>) and solves only the arc after the burn. The plan's
     /// <c>RecordedDepartureUT</c> is then the burn, not the edge. Immutable. Null on every other plan.
     /// </summary>
     internal sealed class KeptFirstLeg
@@ -20,8 +20,9 @@ namespace Parsek.Reaim
         /// <summary>Test-only: turns it on.</summary>
         internal static bool OnForTesting;
 
-        /// <summary>The kept leg turns the launch side, so it needs the departure turn too.</summary>
-        internal static bool IsOn => (Switch || OnForTesting) && OrbitDepartureTurn.IsSwitchOn;
+        /// <summary>The kept leg turns the launch side, so it needs the departure turn's switch too
+        /// (<c>MissionLoopUnitBuilder.KeepsFirstLeg</c> asks both).</summary>
+        internal static bool IsOn => Switch || OnForTesting;
 
         /// <summary>A burn later than this share of the trip (whole turns of the stay left out) refuses the
         /// loop: the short last arc cannot make up for where the target is.</summary>
@@ -60,7 +61,7 @@ namespace Parsek.Reaim
 
         /// <summary>True when the flight never touches the launch planet's ground or air. Nothing there has
         /// to line up with the planet's spin, so the launch does not move and nothing waits: the recorded
-        /// samples take the turn themselves (<see cref="LaunchSideTurn"/>).</summary>
+        /// samples take the turn themselves (<c>LaunchSideTurn</c>).</summary>
         internal bool TurnsInPlace { get; }
 
         /// <summary>How long the whole turns of the stay took, seconds.</summary>
@@ -118,9 +119,9 @@ namespace Parsek.Reaim
                 OrbitSegment o = orbits[i];
                 o.endUT = i + 1 < orbits.Count ? orbits[i + 1].startUT : burn;
                 orbits[i] = o;
-                double period = ReaimLoiterCompressor.OrbitalPeriod(o.semiMajorAxis, sunMu);
-                if (!(period > 0.0))
-                    return null;
+                double period = 2.0 * Math.PI * Math.Sqrt(o.semiMajorAxis * o.semiMajorAxis * o.semiMajorAxis / sunMu);
+                if (!(period > 0.0) || double.IsInfinity(period))
+                    return null; // an open orbit, or no Sun
                 double flown = (o.endUT - o.startUT) / period;
                 turns = Math.Max(turns, flown);
                 whole += Math.Floor(flown) * period;
@@ -132,38 +133,23 @@ namespace Parsek.Reaim
         /// Why a loop's launches cannot be aimed from the burn, null when they can: a late burn, an arrival
         /// that may not turn (<c>arrival-</c> and its reason; a landing waits for step 4 of the plan), a stay
         /// of a whole turn or more (step 4 too), a flight that starts at a moon, a loiter cut inside the
-        /// stay, a launch side that cannot turn (<c>launch-</c> and its reason). Pure.
+        /// stay (its end, else NaN), a launch side that cannot turn (<c>launch-</c> and its reason). The two
+        /// declines are null for a side that may turn. Pure.
         /// </summary>
-        internal static string DecideLoop(
-            in ReaimMissionPlan plan, bool launchesFromMoon, double firstCutEndInStay)
+        internal string DecideLoop(
+            string arrivalDecline, string launchDecline, bool launchesFromMoon, double firstCutEndInStay)
         {
-            KeptFirstLeg leg = plan.KeptLeg;
-            if (!(leg.BurnTripFraction <= MaxBurnTripFraction))
+            if (!(BurnTripFraction <= MaxBurnTripFraction))
                 return ReasonBurnLate;
-            if (!plan.OrbitArrivalTurnEligible)
-                return "arrival-" + (plan.OrbitArrivalTurnDecline ?? "not-decided");
-            if (!(leg.StayTurns < 1.0))
+            if (arrivalDecline != null)
+                return "arrival-" + arrivalDecline;
+            if (!(StayTurns < 1.0))
                 return ReasonWholeTurn;
             if (launchesFromMoon)
                 return ReasonLaunchMoon;
             if (!double.IsNaN(firstCutEndInStay))
                 return ReasonCutInStay;
-            return plan.DepartureTurnEligible ? null : "launch-" + (plan.DepartureTurnDecline ?? "not-decided");
-        }
-
-        /// <summary>
-        /// How far a launch's first leg turns about the pole: the launch planet's direction of travel at the
-        /// live exit minus that at the recorded one, so the ship leaves the planet's edge with the recorded
-        /// speed and heading relative to the planet's own. False when either has no direction. Pure.
-        /// </summary>
-        internal static bool TurnDegrees(Vector3d liveVelocity, Vector3d recordedVelocity, out double psiDeg)
-        {
-            psiDeg = 0.0;
-            if (!OrbitArrivalTurn.TryBearing(liveVelocity, out double live, out _)
-                || !OrbitArrivalTurn.TryBearing(recordedVelocity, out double recorded, out _))
-                return false;
-            psiDeg = OrbitArrivalTurn.Wrap180(live - recorded);
-            return true;
+            return launchDecline != null ? "launch-" + launchDecline : null;
         }
 
         /// <summary>The bend of the path at a burn from <paramref name="before"/> to

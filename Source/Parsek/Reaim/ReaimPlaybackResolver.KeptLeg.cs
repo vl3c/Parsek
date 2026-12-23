@@ -99,7 +99,7 @@ namespace Parsek.Reaim
             double exitUT = leg.ExitUT + toLive;
             Vector3d planetPos = launchBody.orbit.getRelativePositionAtUT(exitUT).xzy;
             Vector3d planetVel = launchBody.orbit.getOrbitalVelocityAtUT(exitUT).xzy;
-            if (!KeptFirstLeg.TurnDegrees(
+            if (!TryKeptLegTurn(
                     planetVel, launchBody.orbit.getOrbitalVelocityAtUT(leg.ExitUT).xzy, out double psi))
             {
                 detail = "no heading at the exit";
@@ -136,6 +136,21 @@ namespace Parsek.Reaim
             flight.BurnVel = vel;
             flight.PsiDeg = psi;
             flight.RecordedBurnTurnDeg = KeptFirstLeg.BendDegrees(before, after);
+            return true;
+        }
+
+        /// <summary>
+        /// How far a launch's first leg turns about the pole: the launch planet's direction of travel at the
+        /// live exit minus that at the recorded one, so the ship leaves the planet's edge with the recorded
+        /// speed and heading relative to the planet's own. False when either has no direction. Pure.
+        /// </summary>
+        internal static bool TryKeptLegTurn(Vector3d liveVelocity, Vector3d recordedVelocity, out double psiDeg)
+        {
+            psiDeg = 0.0;
+            if (!OrbitArrivalTurn.TryBearing(liveVelocity, out double live, out _)
+                || !OrbitArrivalTurn.TryBearing(recordedVelocity, out double recorded, out _))
+                return false;
+            psiDeg = OrbitArrivalTurn.Wrap180(live - recorded);
             return true;
         }
 

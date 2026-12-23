@@ -440,6 +440,12 @@ namespace Parsek.Tests
                 CelestialBody sun = stock["Sun"], kerbin = stock["Kerbin"], duna = stock["Duna"];
                 double exitUT = plan.RecordedSoiExitUT, burnUT = plan.RecordedDepartureUT, entryUT = plan.RecordedArrivalUT, day = kerbin.rotationPeriod;
                 Assert.Equal(exitUT - OrbitDepartureTurn.LaunchHoldLeadSeconds, plan.DepartureTurnHoldUT, 6);
+                // Every launch on its exact best day, not on whole Kerbin days that drift off it.
+                var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true);
+                double synodic = TransferWindowMath.SynodicPeriodSeconds(bodies.OrbitPeriod("Kerbin"), bodies.OrbitPeriod("Duna"));
+                Assert.Equal(synodic, u.Schedule.SynodicPeriodSeconds, 3);
+                double best = (u.Schedule.DepartureUTForWindow(0) - burnUT) / synodic;
+                Assert.InRange(best - Math.Round(best), -1e-9, 1e-9);
                 double worst = 0.0;
                 var waits = new List<string>();
                 for (long k = 0; k <= Windows; k++)
@@ -495,22 +501,19 @@ namespace Parsek.Tests
         [Fact]
         public void ALoop_IsRefusedByName()
         {
-            ReaimMissionPlan Plan(KeptFirstLeg leg) => new ReaimMissionPlan { KeptLeg = leg, OrbitArrivalTurnEligible = true, DepartureTurnEligible = true };
+            string Asked(KeptFirstLeg leg, string arrival = null, string launch = null, bool moon = false, double cut = double.NaN)
+                => leg.DecideLoop(arrival, launch, moon, cut);
             KeptFirstLeg early = LegOf(3e6, 10e6, (0.0, 3e6, 14e9));
-            Assert.Null(KeptFirstLeg.DecideLoop(Plan(early), false, double.NaN));
-            Assert.Null(KeptFirstLeg.DecideLoop(Plan(LegOf(8e6, 10e6, (0.0, 8e6, 14e9))), false, double.NaN));
-            Assert.Equal("burn-late", KeptFirstLeg.DecideLoop(Plan(LegOf(8.01e6, 10e6, (0.0, 8.01e6, 14e9))), false, double.NaN));
-            ReaimMissionPlan p = Plan(early);
-            p.OrbitArrivalTurnEligible = false; p.OrbitArrivalTurnDecline = "landing";
-            Assert.Equal("arrival-landing", KeptFirstLeg.DecideLoop(p, false, double.NaN));
             double turn = Period(14e9);
-            Assert.Equal("stay-of-a-turn", KeptFirstLeg.DecideLoop(Plan(LegOf(turn * 1.01, turn * 2, (0.0, turn * 1.01, 14e9))), false, double.NaN));
-            Assert.Null(KeptFirstLeg.DecideLoop(Plan(LegOf(turn * 0.99, turn * 2, (0.0, turn * 0.99, 14e9))), false, double.NaN));
-            Assert.Equal("launch-moon", KeptFirstLeg.DecideLoop(Plan(early), true, double.NaN));
-            Assert.Equal("cut-in-the-stay", KeptFirstLeg.DecideLoop(Plan(early), false, 1e6));
-            p = Plan(early);
-            p.DepartureTurnEligible = false; p.DepartureTurnDecline = "launch-station";
-            Assert.Equal("launch-launch-station", KeptFirstLeg.DecideLoop(p, false, double.NaN));
+            Assert.Null(Asked(early));
+            Assert.Null(Asked(LegOf(8e6, 10e6, (0.0, 8e6, 14e9))));
+            Assert.Equal("burn-late", Asked(LegOf(8.01e6, 10e6, (0.0, 8.01e6, 14e9))));
+            Assert.Equal("arrival-landing", Asked(early, arrival: "landing"));
+            Assert.Equal("stay-of-a-turn", Asked(LegOf(turn * 1.01, turn * 2, (0.0, turn * 1.01, 14e9))));
+            Assert.Null(Asked(LegOf(turn * 0.79, turn, (0.0, turn * 0.79, 14e9))));
+            Assert.Equal("launch-moon", Asked(early, moon: true));
+            Assert.Equal("cut-in-the-stay", Asked(early, cut: 1e6));
+            Assert.Equal("launch-launch-station", Asked(early, launch: "launch-station"));
         }
 
         // Whole turns of the stay bring the ship back to where it was: they do not make a burn late.
@@ -546,9 +549,9 @@ namespace Parsek.Tests
             Assert.True(KeptFirstLeg.BendsTooFar(33.3, 3.2));
             Assert.True(KeptFirstLeg.BendsTooFar(double.NaN, 3.2));
             Assert.Equal(90.0, KeptFirstLeg.BendDegrees(new Vector3d(5.0, 0.0, 0.0), new Vector3d(0.0, 0.1, 0.0)), 9);
-            Assert.True(KeptFirstLeg.TurnDegrees(OrbitArrivalTurn.RotateAboutPole(new Vector3d(1.0, 0.2, 0.0), -170.0), new Vector3d(3.0, 0.0, 0.0), out double psi));
+            Assert.True(ReaimPlaybackResolver.TryKeptLegTurn(OrbitArrivalTurn.RotateAboutPole(new Vector3d(1.0, 0.2, 0.0), -170.0), new Vector3d(3.0, 0.0, 0.0), out double psi));
             Assert.Equal(-170.0, psi, 9);
-            Assert.False(KeptFirstLeg.TurnDegrees(new Vector3d(0.0, 1.0, 0.0), new Vector3d(1.0, 0.0, 0.0), out _));
+            Assert.False(ReaimPlaybackResolver.TryKeptLegTurn(new Vector3d(0.0, 1.0, 0.0), new Vector3d(1.0, 0.0, 0.0), out _));
         }
 
         // The landings wait for step 4: their loop says so and keeps today's look
