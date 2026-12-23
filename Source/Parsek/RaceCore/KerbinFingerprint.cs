@@ -84,19 +84,20 @@ namespace Parsek
         /// <summary>
         /// The first one is the stock launch pad, which stock's own flat ground makes; the others lie
         /// far from every site of a race and from the opposite side of the stock KSC, where its flat
-        /// ground answers too.
+        /// ground answers too. Heights read in stock KSP 1.12.5 on 2026-12-23, the same to the last bit in
+        /// race and single-player saves of three processes.
         /// </summary>
         internal static readonly GroundPoint[] Points =
         {
-            new GroundPoint(HomeSpaceCenter.StockPadLatitude, HomeSpaceCenter.StockPadLongitude, 0.0),
-            new GroundPoint(20.6709, -146.4968, 0.0),
-            new GroundPoint(45.29, 136.11, 0.0),
-            new GroundPoint(-45.0, 60.0, 0.0),
-            new GroundPoint(80.0, -30.0, 0.0),
-            new GroundPoint(-1.52, -71.91, 0.0),
-            new GroundPoint(2.0, 18.8, 0.0),
-            new GroundPoint(6.0, 106.7, 0.0),
-            new GroundPoint(-5.0, -162.3, 0.0),
+            new GroundPoint(HomeSpaceCenter.StockPadLatitude, HomeSpaceCenter.StockPadLongitude, 64.78),
+            new GroundPoint(20.6709, -146.4968, 426.0148620622931),
+            new GroundPoint(45.29, 136.11, 734.38047425658442),
+            new GroundPoint(-45.0, 60.0, 1063.7283642762341),
+            new GroundPoint(80.0, -30.0, 30.0),
+            new GroundPoint(-1.52, -71.91, 114.75211689784192),
+            new GroundPoint(2.0, 18.8, 386.16006973630283),
+            new GroundPoint(6.0, 106.7, -861.182124482817),
+            new GroundPoint(-5.0, -162.3, 770.30439933482558),
         };
 
         // KSC Switcher moves the space center; Kopernicus builds the planets anew, stock's too, and lets

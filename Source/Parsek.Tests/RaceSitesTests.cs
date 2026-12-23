@@ -42,7 +42,7 @@ namespace Parsek.Tests
             RaceSites.Reconcile(SitesState.Stock, "test");
         }
 
-        private string[] SitesLines() => logLines.Where(l => l.Contains("[RaceSites]")).ToArray();
+        private string[] SitesLines() => logLines.Where(l => l.Contains("[RaceSites]") && !l.Contains("Kerbin read:")).ToArray();
 
         // ------------------------------------------------------------------ the decision
 

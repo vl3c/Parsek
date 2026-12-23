@@ -2845,22 +2845,22 @@
    "levels": {
     "ERROR": 1,
     "INFO": 5,
-    "VERBOSE": 5,
+    "VERBOSE": 6,
     "WARN": 4
    },
    "modules": {
-    "RaceWorld": 15
+    "RaceWorld": 16
    },
-   "sites": 15
+   "sites": 16
   },
   "RaceSitesInGame": {
    "levels": {
-    "INFO": 15
+    "INFO": 16
    },
    "modules": {
-    "InGameTests": 15
+    "InGameTests": 16
    },
-   "sites": 15
+   "sites": 16
   },
   "ReFlySession": {
    "levels": {
@@ -4311,7 +4311,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12861,
+  "sites": 12863,
   "tags": 367
  }
 }
