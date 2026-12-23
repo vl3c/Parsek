@@ -4761,13 +4761,22 @@ def _race_parse_skipped_row(expectations: Dict, reason: str) -> Dict:
     """The raceParse row when the scan does not run (same keys as a run row)."""
     return {"status": "SKIPPED", "reason": reason,
             "gating": raceparse.race_gating_armed(expectations), "leaked": False,
-            "unevaluable": False, "raceSnapshot": None, "folderFiles": 0,
-            "folderErrors": [], "unrecognised": [], "saves": [], "mismatches": []}
+            "folderLeaked": False, "folder": None, "unevaluable": False,
+            "raceSnapshot": None, "folderFiles": 0, "folderErrors": [],
+            "unrecognised": [], "saves": [], "mismatches": []}
+
+
+def _machine_names() -> Tuple[str, ...]:
+    """The account and computer name of this PC: what a shared race file must never say."""
+    names = (os.environ.get(k) for k in ("USERNAME", "USER", "COMPUTERNAME"))
+    return tuple(sorted({n for n in names if n}))
 
 
 def _race_parse_row(rp: "raceparse.RaceParseResult", drive: DriveResult) -> Dict:
     snap = drive.race_snapshot or {}
     return {"status": rp.status, "reason": "", "gating": rp.gating, "leaked": rp.leaked,
+            "folderLeaked": rp.folder_leaked,
+            "folder": rp.folder.to_dict(raceparse.ROW_FINDINGS_CAP) if rp.folder else None,
             "unevaluable": rp.unevaluable, "raceSnapshot": snap.get("path"),
             "folderFiles": rp.folder_files, "folderErrors": list(rp.folder_errors),
             "unrecognised": list(rp.unrecognised[:raceparse.ROW_FINDINGS_CAP]),
@@ -4782,17 +4791,17 @@ def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir:
     row (thin I/O; every decision is raceparse.evaluate_race_parse)."""
     expectations = spec.get("expectations", {}) or {}
     snap = drive.race_snapshot or {}
-    listing: Optional[List[str]] = None
+    folder: Optional[Dict[str, bytes]] = None
     folder_errors: List[str] = []
     if not snap.get("ran") or not run_id:
         folder_errors.append("race shared-folder snapshot not taken (%s)"
                              % (snap.get("reason") or "no record"))
     else:
-        listing, problems = raceparse.walk_folder(
-            os.path.join(RESULTS_DIR, run_id + hlib.RACE_SNAPSHOT_DIR_SUFFIX))
+        folder, problems = raceparse.read_save_tree(
+            os.path.join(RESULTS_DIR, run_id + hlib.RACE_SNAPSHOT_DIR_SUFFIX), skip_race=False)
         if problems:
             folder_errors.extend(problems)
-            listing = None
+            folder = None
     saves: List[raceparse.RaceSaveInput] = []
     if os.path.isdir(save_dir):
         files, problems = raceparse.read_save_tree(save_dir)
@@ -4807,10 +4816,12 @@ def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir:
         else:
             saves.append(raceparse.RaceSaveInput(snapshot_save_name, None,
                                                  ("no produced save",)))
-    rp = raceparse.evaluate_race_parse(expectations, listing, folder_errors, saves)
-    logger.info("Verify", "verify raceParse status=%s gating=%s leaked=%s folderFiles=%d "
-                          "saves=%s unrecognised=%d"
-                % (rp.status, rp.gating, rp.leaked, rp.folder_files,
+    rp = raceparse.evaluate_race_parse(expectations, folder, folder_errors, saves,
+                                       _machine_names())
+    logger.info("Verify", "verify raceParse status=%s gating=%s leaked=%s folder=%s "
+                          "folderFindings=%d folderFiles=%d saves=%s unrecognised=%d"
+                % (rp.status, rp.gating, rp.leaked, rp.folder.status if rp.folder else "-",
+                   len(rp.folder.findings) if rp.folder else 0, rp.folder_files,
                    ",".join("%s:%s:own=%s:ids=%d:files=%d:findings=%d"
                             % (r.label, r.status, r.own_player or "-", r.ids_scanned,
                                r.files_scanned, len(r.findings)) for r in rp.saves) or "-",
@@ -4823,6 +4834,8 @@ def _run_race_parse(spec: Dict, save_dir: str, run_save_name: str, instance_dir:
     elif mismatches:
         logger.warn("Verify", "raceParse (armed) %s: %s"
                     % ("LEAK -> PARSEK-FAIL(%s)" % hlib.RACE_ISOLATION_SUBKIND if rp.leaked
+                       else "PRIVATE DATA SHARED -> PARSEK-FAIL(%s)" % hlib.RACE_FOLDER_LEAK_SUBKIND
+                       if rp.folder_leaked
                        else "proved nothing -> INVALID(%s)" % hlib.RACE_PARSE_INVALID_SUBKIND,
                        mismatches[:raceparse.ROW_FINDINGS_CAP]))
     return rp
@@ -5867,13 +5880,15 @@ def run_verifiers(spec: Dict, instance_dir: str, run_save_name: str,
                            "" if sk.gating else " (report-only, not gating)", sk.problems))
 
     # 7h. raceParse (multiplayer T-38): the leak scan over every save a race lane
-    # produced. Runs only for a spec with [fixture.race] (no row, no flag, no log line
+    # produced (a rival's id in it) and over its shared folder (anything private in it).
+    # Runs only for a spec with [fixture.race] (no row, no flag, no log line
     # otherwise, so no other lane's result JSON changes). Reads the race shared-folder
     # snapshot results/<runId>_race/ (taken at KSP exit, before the next lane stages)
     # and the run save plus each snapshotSaves save under verify_root (the post-quit
     # private copy on the pipelined path), never the live shared folder. Report-only
     # unless [expectations.race] gating = true; armed, a leak reds
-    # PARSEK-FAIL(race-isolation) and a scan that proved nothing is INVALID(race-parse).
+    # PARSEK-FAIL(race-isolation) or PARSEK-FAIL(race-folder-leak) and a scan that
+    # proved nothing is INVALID(race-parse).
     if hlib.spec_race_fixture(spec) is not None:
         if not driver_valid:
             detail["raceParse"] = _race_parse_skipped_row(expectations, "driver-invalid")
@@ -9122,9 +9137,11 @@ def print_dry_run_plan(selected: Sequence[Dict], instance_root_fn, logger: Harne
                                hlib.SNAPSHOT_SAVE_MISSING_SUBKIND))
         if hlib.spec_race_fixture(spec) is not None:
             if raceparse.race_gating_armed(exp):
-                verify_line += (", raceParse(armed: leak scan -> PARSEK-FAIL(%s) on a leak, "
+                verify_line += (", raceParse(armed: leak scan -> PARSEK-FAIL(%s) on a rival id in a "
+                                "save, PARSEK-FAIL(%s) on private data in the race folder, "
                                 "INVALID(%s) when it proves nothing)"
-                                % (hlib.RACE_ISOLATION_SUBKIND, hlib.RACE_PARSE_INVALID_SUBKIND))
+                                % (hlib.RACE_ISOLATION_SUBKIND, hlib.RACE_FOLDER_LEAK_SUBKIND,
+                                   hlib.RACE_PARSE_INVALID_SUBKIND))
             else:
                 verify_line += ", raceParse(report-only leak scan)"
         print(verify_line)

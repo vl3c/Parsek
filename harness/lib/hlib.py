@@ -12112,6 +12112,8 @@ RACE_SNAPSHOT_DIR_SUFFIX = "_race"
 # tell, a save with no rival id to look for) is the terminal
 # INVALID(RACE_PARSE_INVALID_SUBKIND), never PASS and never a Parsek failure.
 RACE_ISOLATION_SUBKIND = "race-isolation"
+# The other direction: something private in the shared folder (racefolder.scan_folder).
+RACE_FOLDER_LEAK_SUBKIND = "race-folder-leak"
 RACE_PARSE_INVALID_SUBKIND = "race-parse"
 RACE_LISTING_SUFFIX = "_race.listing.txt"
 RACE_LISTING_HEADER = "# parsek race shared-folder listing v1"
@@ -16231,6 +16233,8 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
     # spec with [expectations.race] gating = true can raise it (RACEPARSE_ARMED_SPECS
     # in test_hlib.py pins that set).
     RACE_ISOLATION_SUBKIND,
+    # The same armed scan found something private in the shared race folder (design 4.3).
+    RACE_FOLDER_LEAK_SUBKIND,
 )
 
 # Subkinds a bugId-ONLY expectedFail key may NOT demote to EXPECTED-FAIL. An
@@ -16240,7 +16244,7 @@ PARSEK_FAIL_SUBKINDS: Tuple[str, ...] = (
 # silently absorb an unrelated subject death too. A quarantine must never be able to
 # turn "the flight killed the kerbal it existed to save" green; demoting that requires
 # spelling the subkind out. The gated verifier subkinds (save-structure,
-# render-composition, ghost-lifecycle, race-isolation) are deliberately NOT members:
+# render-composition, ghost-lifecycle, race-isolation, race-folder-leak) are NOT members:
 # each names a Parsek defect its armed verifier found, the same kind of red a filed
 # bugId quarantines, while mission-outcome is a lost flight subject no single defect
 # id can claim.
@@ -17710,7 +17714,8 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
       unmet step, then a missing snapshotSaves save -> PARSEK-FAIL
       an armed raceParse scan that proved nothing -> INVALID(race-parse) (terminal)
       else -> PASS
-    An armed raceParse leak (PARSEK-FAIL(race-isolation)) is checked first among
+    An armed raceParse leak (PARSEK-FAIL(race-isolation), then
+    PARSEK-FAIL(race-folder-leak)) is checked first among
     the verifier reds, ahead of the analyzer: a rival file in the save is the
     cause the analyzer, the expectations and the ledger would each see a symptom of.
     ``retryable`` is a recommendation; ``should_retry`` is the authority
@@ -17778,6 +17783,11 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
         # a symptom, and the subkind that names the cause is the one a reader needs.
         base = V(VERDICT_PARSEK_FAIL, RACE_ISOLATION_SUBKIND,
                  "the armed raceParse leak scan found a rival id in a produced save")
+    elif verifiers.get("race_folder_leak", False):
+        # The same scan over the shared folder: what every rival's game can already read is
+        # worse than anything a later row could say about the lane.
+        base = V(VERDICT_PARSEK_FAIL, RACE_FOLDER_LEAK_SUBKIND,
+                 "the armed raceParse leak scan found something private in the race folder")
     else:
         analyzer = verifiers.get("analyzer")
         if analyzer is not None:
@@ -17909,7 +17919,8 @@ def classify_verdict(driver: Dict, verifiers: Dict, expected_fail: Dict,
                 # unreadable snapshot or an unknown own player does not change on a
                 # second flight.
                 base = V(VERDICT_INVALID, RACE_PARSE_INVALID_SUBKIND,
-                         "the armed raceParse leak scan could not prove the saves clean")
+                         "the armed raceParse leak scan could not prove the saves and the "
+                         "race folder clean")
             else:
                 base = V(VERDICT_PASS, "", "driver valid, every verifier PASS/SKIPPED")
 

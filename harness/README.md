@@ -43,6 +43,9 @@ Everything the harness fetches or generates lives UNDER `harness/`:
   PASS / FAIL / VACUOUS (no rival id) / ERROR (a save that cannot be read
   whole never reads clean); `evaluate_race_parse` is the row's evaluation over
   every save a race lane produced,
+  + `racefolder.py`, the other half of that row (T-38): `scan_folder` reads the
+  shared folder and names everything private in it, by lists of the files, nodes
+  and keys that the exporter may write and by what the lane's own saves hold,
   + `rendercompose.py`, the M-A7 pure render-composition parser / clock-math
   re-derivation / RC-* rule set behind the `renderCompose` verifier row
   (`[expectations.renderComposition]`, evaluated over the produced
@@ -1741,14 +1744,45 @@ player, ids scanned, files scanned and skipped, the first 20 findings with file
 and line, errors). SKIPPED on a killed attempt (torn save) and on a driver-INVALID
 one.
 
+The row also reads the shared folder itself for what must never cross (design 4.3,
+6.1, 6.3, 7.12): `racefolder.scan_folder`, with the outcome under `folder` and
+`folderLeaked`. It works from what is ALLOWED: every file must be one of the
+exchange and every node and key one its writer shares, trajectories and ghost
+snapshots included (both are unpacked), so a new shared key reds until
+`racefolder.py` lists it. Allowed values are then held against the lane's saves.
+Each finding has a class:
+
+| Class | What it is |
+|---|---|
+| `file` | not a file of the exchange (`local.cfg`, a vessel snapshot, a save file) |
+| `key` | a key, node or comment that no writer of that file shares |
+| `money` | funds, science or reputation, as a key or as a value other than zero in a trajectory's points |
+| `counter` | a trajectory with the save's own write counter or in another layout: the save's file, not the shared copy |
+| `text` | the note of a flight event that no replay reads (a crew transfer names a kerbal) |
+| `path` | a path of a PC: a drive, a network share, a home folder |
+| `name` | a kerbal of the lane's saves anywhere but on a flag, or the PC's account or computer name; the name a player chose is public |
+| `save-name` | the name of a save of the lane |
+| `recording` | a flight that the player's own save says is not committed |
+| `rival` | another player's id, flight or mission in a player's folder |
+
+A shared file that does not read whole is an error, never a pass; leftovers of a
+write that was cut off are no finding, but their text is searched. What it cannot
+tell: whether a flight in an OLDER standing was taken back since, a rescued
+kerbal's first name in a ship's name, and a kerbal's name inside a name the player
+typed (it goes out as typed). A lane that shares a flight and then loads an older
+save in which that flight is still open would red `recording`; such a lane stays
+report-only.
+
 Arming: `[expectations.race] gating = true` (the only key; `[expectations.race]`
 needs `[fixture.race]`, and a race lane that leaves it unarmed validates with a
 warning). Unarmed, the row reports and never moves the verdict. Armed, a rival
-id in any save reds `PARSEK-FAIL(race-isolation)`, checked first among the
+id in any save reds `PARSEK-FAIL(race-isolation)` and anything private in the
+shared folder `PARSEK-FAIL(race-folder-leak)`, checked first and second among the
 verifier reds (ahead of the analyzer: a leaked rival file is the cause the
 analyzer, expectation and ledger rows would each see a symptom of), and a scan
 that proves nothing (a snapshot or save it cannot read whole, a save whose own
-player it cannot tell, a save with no rival id to look for) is the terminal
+player it cannot tell, a save with no rival id to look for, a folder with no race
+in it) is the terminal
 `INVALID(race-parse)`, checked last, so it only ever replaces a PASS (a missing
 `snapshotSaves` save keeps its own `snapshot-save-missing` red). Unlike the
 other armed rows no reading run is owed: a rival id in the own save is never
@@ -3244,8 +3278,10 @@ names; collect-logs folders carry no race snapshot). Per save it appends the fir
 rival id to a sidecar under `Parsek/Recordings/` (a fresh `mutcheck.prec.txt` when
 there is none) and asks the real evaluator and `hlib.classify_verdict` for
 PARSEK-FAIL(race-isolation); a save with its persistent.sfs removed must read
-INVALID(race-parse). Gates `race-leak:<save>` and `race-leak:no-persistent-sfs`:
-PROVEN, VACUOUS (the edit stayed green), UNCHECKED (no rival id to plant).
+INVALID(race-parse). Into the race folder it plants one private thing per class it
+can (`file`, `key`, `money`, `path`, `save-name`, `name`, `rival`), which must read
+PARSEK-FAIL(race-folder-leak) under that class. Gates `race-leak:<save>`,
+`race-leak:folder:<class>` and `race-leak:no-persistent-sfs`: PROVEN, VACUOUS (the edit stayed green), UNCHECKED (no rival id to plant).
 
 Archives: every `<umbrella>/*/harness/results` (`<runId>.json` +
 `<runId>_shots/KSP.log` + `<runId>_save/`) and every `<umbrella>/logs/<stamp>_<specId>/`
@@ -4443,6 +4479,8 @@ added here in the same commit.
 `test_collect_logs_race.py` reads `Source/Parsek/Recording/RaceDirectoryKeep.cs` for the `Race` folder name `scripts/collect-logs.py` lists instead of copying.
 
 `test_raceparse.RaceMarkSourceSyncTests` reads `Source/Parsek/RaceCore/RaceFormat.cs` and `RaceLink.cs` (comment-stripped) so `raceparse.RACE_MARK_SCENARIO` / `RACE_MARK_PLAYER_KEY` stay `RaceFormat.ScenarioModuleName` / `RaceLinkCodec.KeyPlayerId`; rename either and it reds instead of every race row reading no mark.
+
+`test_racefolder.WriterSourceSyncTests` reads the C# writers of the shared race files under `Source/Parsek/RaceCore/` and `Source/Parsek/RaceExport/`, and `GoldenFolderTests` the folders `Source/Parsek.Tests/Fixtures/FormatGolden/v4` and `v5`, so every key a writer shares is on `racefolder.py`'s list and a clean exported folder reads clean. A new shared key is added there in the same commit.
 
 `test_lanecatalog.CommittedDocSyncTests` regenerates the GENERATED lane catalog `docs/dev/flight-profiles.md` from the specs, `harness/coverage/registry.toml`, the `[InGameTest]` categories under `Source/Parsek` and the lane rows of `docs/dev/autotest-status.md`, and reds while the committed copy differs: adding or removing an in-game category, or editing a lane's status row, needs `python harness/tools/lane_catalog.py` in the same commit.
 

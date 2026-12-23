@@ -60,6 +60,7 @@ import run  # noqa: E402
 import _fixture_corpus as corpus  # noqa: E402
 import savepatch  # noqa: E402
 import status  # noqa: E402
+import test_racefolder  # noqa: E402
 
 
 def setUpModule():
@@ -9694,14 +9695,14 @@ class RaceParseRowSmokeTests(unittest.TestCase):
     shared-folder snapshot and the lane's produced saves (the private post-quit copy on
     the pipelined path), so a next lane that wipes the instance first changes nothing;
     armed, a rival id in a produced save reds PARSEK-FAIL(race-isolation) and a scan
-    that proves nothing reads INVALID(race-parse); unarmed, it reports only; a spec
-    without [fixture.race] gets no row."""
+    that proves nothing reads INVALID(race-parse); private data in the shared folder reds
+    PARSEK-FAIL(race-folder-leak); unarmed, it reports only; a spec without [fixture.race] gets no row."""
 
     FIXTURE = "two-players"
     PLAYER_A = "p_" + "a" * 32
     PLAYER_B = "p_" + "b" * 32
+    REC_A = "a" * 8 + "0" * 24
     REC_B = "b" * 8 + "0" * 24
-    HASH = "0123456789abcdef"
     RUN_SAVE = "fresh-career"
 
     def setUp(self):
@@ -9714,16 +9715,13 @@ class RaceParseRowSmokeTests(unittest.TestCase):
         with open(os.path.join(self.template, "persistent.sfs"), "w") as fh:
             fh.write(self._sfs(self.PLAYER_A))
         self.fixtures = os.path.join(self.tmp, "fixtures", "race")
-        for rel, text in {
-                "race.cfg": "raceId = race_1\n",
-                "players/%s/player.cfg" % self.PLAYER_A: "slot = 0\n",
-                "players/%s/player.cfg" % self.PLAYER_B: "slot = 1\n",
-                "players/%s/payload/%s.%s.prec" % (self.PLAYER_B, self.REC_B, self.HASH): "x\n",
-        }.items():
+        self.folder = test_racefolder.folder(self.PLAYER_A, self.PLAYER_B, flight=self.REC_A,
+                                             second_flight=self.REC_B)
+        for rel, data in self.folder.items():
             path = os.path.join(self.fixtures, self.FIXTURE, *rel.split("/"))
             os.makedirs(os.path.dirname(path), exist_ok=True)
-            with open(path, "w", encoding="utf-8", newline="\n") as fh:
-                fh.write(text)
+            with open(path, "wb") as fh:
+                fh.write(data)
         self._orig = (run.RESULTS_DIR, run.RACE_FIXTURES_DIR)
         run.RESULTS_DIR = os.path.join(self.tmp, "results")
         run.RACE_FIXTURES_DIR = self.fixtures
@@ -9778,8 +9776,43 @@ class RaceParseRowSmokeTests(unittest.TestCase):
         row = result["verifiers"]["raceParse"]
         self.assertEqual((raceparse.STATUS_PASS, False, False),
                          (row["status"], row["leaked"], row["unevaluable"]))
-        # Not vacuous: B's player id and B's recording id were looked for.
-        self.assertEqual(2, row["saves"][0]["idsScanned"])
+        # Not vacuous: B's player, recording and mission ids were looked for, and every
+        # file of the folder was read.
+        self.assertEqual(3, row["saves"][0]["idsScanned"])
+        self.assertEqual((raceparse.STATUS_PASS, 2, 1),
+                         (row["folder"]["status"], row["folder"]["players"],
+                          row["folder"]["playersWithSave"]))
+        self.assertFalse(row["folderLeaked"])
+
+    def _shared(self, name, text):
+        """The game writes one file into its player's part of the shared race folder."""
+        return {"rs/0/players/%s/%s" % (self.PLAYER_A, name): text}
+
+    def test_private_data_the_game_shared_reds_race_folder_leak(self):
+        record = self.folder["players/%s/player.cfg" % self.PLAYER_A].decode("utf-8")
+        for leak, name, text in (
+                ("money", "player.cfg", record + "funds = 25000\n"),
+                ("save-name", "player.cfg", record.replace("2026-12-22T18:30:05Z", self.RUN_SAVE)),
+                ("path", "player.cfg", record.replace("2026-12-22T18:30:05Z", "C:\\Users\\x")),
+                ("file", "local.cfg", "look = 1\n")):
+            with self.subTest(leak=leak):
+                result = self._attempt(self._spec(), self._shared(name, text))
+                self.assertEqual((hlib.VERDICT_PARSEK_FAIL, hlib.RACE_FOLDER_LEAK_SUBKIND),
+                                 (result["verdict"], result["subkind"]), result.get("note"))
+                row = result["verifiers"]["raceParse"]
+                self.assertEqual((False, True), (row["leaked"], row["folderLeaked"]))
+                self.assertEqual([leak], row["folder"]["leaks"], row["folder"]["findings"])
+
+    def test_an_unarmed_folder_leak_is_reported_and_moves_no_verdict(self):
+        result = self._attempt(self._spec(gating=False), self._shared("local.cfg", "look = 1\n"))
+        self.assertEqual(hlib.VERDICT_PASS, result["verdict"], result.get("note"))
+        self.assertTrue(result["verifiers"]["raceParse"]["folderLeaked"])
+
+    def test_a_shared_file_that_does_not_read_is_no_pass(self):
+        name = "payload/%s.%s.prec" % (self.REC_A, test_racefolder.HASH)
+        result = self._attempt(self._spec(), self._shared(name, "x\n"))
+        self.assertEqual((hlib.VERDICT_INVALID, hlib.RACE_PARSE_INVALID_SUBKIND),
+                         (result["verdict"], result["subkind"]), result.get("note"))
 
     def test_an_unarmed_leak_is_reported_and_moves_no_verdict(self):
         for gating in (None, False):
@@ -9805,7 +9838,7 @@ class RaceParseRowSmokeTests(unittest.TestCase):
         self.assertEqual((hlib.VERDICT_PARSEK_FAIL, hlib.RACE_ISOLATION_SUBKIND),
                          (result["verdict"], result["subkind"]), result.get("note"))
         row = result["verifiers"]["raceParse"]
-        self.assertEqual(4, row["folderFiles"])
+        self.assertEqual(len(self.folder), row["folderFiles"])
         self.assertEqual(1, row["saves"][0]["findingCount"])
 
     def test_a_named_save_is_scanned_against_its_own_player(self):

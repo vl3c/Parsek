@@ -430,7 +430,7 @@ went.
 | T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | S | T-29 | - | R3W-09 (moves it onto the staged race), R3W-30 and the first test of each other FLIGHT category | - | flight | - | 3 |
 | T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | S | T-29 | - | R3W-20 (moves it onto the staged race), R3W-30 | - | flight | - | 3 |
 | T-37 | The changed-file scenario and the keep rule after the end date (late half of T-31) | S | T-31, R3E-19, R3E-20, R6-03 | - | - | - | no | - | 11 |
-| T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | S | T-03, T-05 | - | - | - | no | - | merged #2669 |
+| T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | S | T-03, T-05 | - | - | - | no | - | merged #2669; shared-folder half built, branch `mp/t-38-race-parse` |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | M | R3E-17, R3E-18, T-03, T-04, T-38, R1-11 | - | T-28 completes the lane | - | flight | - | 6 |
 | T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | M | T-17, T-19, T-30, R6-12, R6-02, R6-03 | - | - | - | flight | - | 11 |
 | T-41 | Lane RACE-15-content-check-launch-warning (stock-minimal) | S | R1-20, R1-22, R1-11, T-03, T-04 | - | - | - | flight | - | 4 |
@@ -1052,7 +1052,7 @@ proofs of D.4 and of each task's `PC` line; S13's reports with `test_doc_spec_sy
 | T-05 | Pure race evaluator, part 1: leak scan and... | merged #2645 |
 | T-06 | Harness-side folder step | merged #2663 |
 | T-07 | Seam read kind `ListHandles kind=sites` | merged #2679 |
-| T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | merged #2669 |
+| T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | merged #2669; shared-folder half built, branch `mp/t-38-race-parse` |
 | T-45 | Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer` | merged #2643 |
 | T-49 | Campaign chain runner | merged #2650 |
 | S1b | Finer terrain scan of the three spots | tool merged #3510, places merged #3530 |

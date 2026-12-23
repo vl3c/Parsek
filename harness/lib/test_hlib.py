@@ -34108,7 +34108,7 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
 
 class RaceParseRowSpecTests(unittest.TestCase):
     """Multiplayer T-38: the `[expectations.race]` spec block, the arming allowlist,
-    and where the raceParse row's two verdicts sit in classify_verdict. The row itself
+    and where the raceParse row's three verdicts sit in classify_verdict. The row itself
     is driven end to end in test_run_smoke.RaceParseRowSmokeTests; its evaluation is
     test_raceparse.RaceParseRowTests."""
 
@@ -34123,7 +34123,9 @@ class RaceParseRowSpecTests(unittest.TestCase):
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml"}
     # A race folder, and the scan report-only: RACE-19 (T-43) spoils its produced save's
     # race section on purpose, so the row has no own player to scan that save for.
-    # The SITES lanes (R2-12, R2-14) hold no rival data, so there is nothing to scan for either.
+    # SITES-1 (R2-12) can arm at its next flight: two players' saves, one race. SITES-3
+    # (R2-14) cannot: it removes the first race's folder, so that race's save has no rival id
+    # left to look for and an armed row would read INVALID.
     RACEPARSE_REPORT_ONLY_SPECS = {"RACE-19-setup-screens.toml", "SITES-1-four-sites.toml",
                                    "SITES-3-launch-rules.toml"}
 
@@ -34186,7 +34188,9 @@ class RaceParseRowSpecTests(unittest.TestCase):
         v = self._validate(self._spec(race_fixture=False))
         self.assertEqual([], self._race_lines(v.errors + v.warnings))
 
-    def test_the_two_subkinds_are_in_the_verdict_tables(self):
+    def test_the_three_subkinds_are_in_the_verdict_tables(self):
+        self.assertEqual("race-folder-leak", hlib.RACE_FOLDER_LEAK_SUBKIND)
+        self.assertIn(hlib.RACE_FOLDER_LEAK_SUBKIND, hlib.PARSEK_FAIL_SUBKINDS)
         self.assertEqual("race-isolation", hlib.RACE_ISOLATION_SUBKIND)
         self.assertIn(hlib.RACE_ISOLATION_SUBKIND, hlib.PARSEK_FAIL_SUBKINDS)
         self.assertEqual("race-parse", hlib.RACE_PARSE_INVALID_SUBKIND)
@@ -34219,6 +34223,21 @@ class RaceParseRowSpecTests(unittest.TestCase):
             with self.subTest(driver=driver, verifiers=verifiers):
                 self.assertEqual(verdict, self._classify(dict(leak, **verifiers),
                                                          driver).verdict)
+
+    def test_an_armed_folder_leak_reds_right_after_race_isolation(self):
+        leak = {raceparse.FLAG_FOLDER_LEAK: True}
+        alone = self._classify(leak)
+        self.assertEqual((hlib.VERDICT_PARSEK_FAIL, hlib.RACE_FOLDER_LEAK_SUBKIND),
+                         (alone.verdict, alone.subkind))
+        self.assertFalse(hlib.should_retry(alone, 1, "once"))
+        both = self._classify(dict(leak, **{raceparse.FLAG_LEAK: True}))
+        self.assertEqual(hlib.RACE_ISOLATION_SUBKIND, both.subkind)
+        for other in ("log_validate_failed", "expectation_mismatch", "save_structure_mismatch",
+                      "ledger_drift", "unmet_step", "snapshot_save_missing",
+                      raceparse.FLAG_UNEVALUABLE):
+            with self.subTest(other=other):
+                self.assertEqual(hlib.RACE_FOLDER_LEAK_SUBKIND,
+                                 self._classify(dict(leak, **{other: True})).subkind)
 
     def test_an_unevaluable_armed_scan_only_turns_a_pass(self):
         alone = self._classify({raceparse.FLAG_UNEVALUABLE: True})

@@ -1159,11 +1159,29 @@ so it is flown last, and only in such a window (2026-12-22).
     every red including `snapshot-save-missing`, so it only replaces a PASS. The mutator is
     `mutation_check.py --race-only` (`mutsave.mutate_race_leak`); it appends the rival id
     to a sidecar of each archived save and asks `hlib.classify_verdict` for the red.
+  - Extended (2026-12-23): the row also reads the SHARED FOLDER for what must never cross
+    (design 4.3, 6.1, 6.3, 7.12). `harness/lib/racefolder.py` `scan_folder` goes by lists of
+    the files, nodes and keys the exporter may write, unpacks trajectories and ghost
+    snapshots, and holds every value against the lane's saves (kerbals, save names,
+    uncommitted flights) and the PC's account and computer name. Armed by the same key,
+    `PARSEK-FAIL(race-folder-leak)`, checked right after `race-isolation`. The classes, and
+    what the scan cannot see, are in `harness/README.md` "The raceParse row". A pull request
+    that shares a new key names it in `racefolder.py` (`WriterSourceSyncTests` reds until
+    then); `MILESTONES`, `DISCLOSURE`'s two lists (R3E-11, R3E-15) and `.parsek-part`
+    (R3E-16) are in it already. Until R3E-16 a lane's folder holds `race.cfg` and
+    `player.cfg` alone, so the standing and payload rules have only the golden folders and
+    T-16's builder behind them.
+  - Lanes: every spec with `[fixture.race]` has the extended row. Armed: RACE-1, RACE-9.
+    Report-only: SITES-1 (arms at its next flight), SITES-3 (removes the first race's files,
+    so that race's save has no rival to look for), RACE-19 (spoils its save's race section)
+    and PAIR-1a / PAIR-1b (their folder holds no race). RACE-0, RACE-20, RACE-21 and RACE-22
+    have no race folder and no row. Every later race lane arms from its first flight.
 - **Proof:** a `_fake_ksp` smoke cell with a planted rival id in the produced save (red) and
   one without (green); the mutator's own cell; a cell that `race-isolation` is in hlib's
   verdict table. As built: `RaceParseRowTests` (test_raceparse), `RaceParseRowSpecTests`
   (test_hlib), `RaceParseRowSmokeTests` (test_run_smoke), `RaceLeakMutatorTests`
-  (test_mutsave).
+  (test_mutsave); for the folder half `test_racefolder` (each leak class planted alone, the
+  golden folders clean, the save's own files not, the C# key lists).
 - **Registers:** `harness/README.md` verifier list; `design-autotest-harness-core.md`
   verdict subkinds; `mutation_check.py`'s mutator list.
 - **Size:** S. **Depends on:** T-03, T-05. **PC:** no.

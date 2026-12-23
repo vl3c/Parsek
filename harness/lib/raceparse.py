@@ -47,7 +47,10 @@ Layout facts consumed here (design 4.1 and 6.1):
     and are ignored;
   - produced save: rival and own-mirror files only under ``Parsek/Race/``.
 
-The I/O shell is two small readers (``list_folder``, ``read_save_tree``); every decision is
+The other direction, whether anything private got into the shared folder, is
+``racefolder.scan_folder``; ``evaluate_race_parse`` joins both into the one row.
+
+The I/O shell is two small readers (``walk_folder``, ``read_save_tree``); every decision is
 a pure function over the in-memory listing or file map. ASCII only; stdlib only.
 """
 
@@ -59,6 +62,7 @@ import re
 from dataclasses import dataclass
 from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
+import racefolder
 import resourceq
 import saveparse
 
@@ -408,14 +412,6 @@ def leak_scan_files(files: Mapping[str, bytes],
 # ---------------------------------------------------------------------------
 
 
-class FolderReadError(Exception):
-    """A folder could not be listed whole; ``problems`` names every part that failed."""
-
-    def __init__(self, problems: Sequence[str]):
-        super().__init__("; ".join(problems))
-        self.problems = tuple(problems)
-
-
 def walk_folder(root: str) -> Tuple[List[str], List[str]]:
     """``(files, problems)``: every file under ``root`` as a sorted ``/``-separated
     relative path, and every reason the listing is not whole.
@@ -454,22 +450,13 @@ def walk_folder(root: str) -> Tuple[List[str], List[str]]:
     return sorted(out), problems
 
 
-def list_folder(root: str) -> List[str]:
-    """Every file under ``root`` (see ``walk_folder`` for the link rule). Raises
-    ``FolderReadError`` when the listing is not whole, so a caller never collects ids
-    off part of a folder."""
-    files, problems = walk_folder(root)
-    if problems:
-        raise FolderReadError(problems)
-    return files
-
-
 def read_save_tree(save_dir: str,
                    skip_race: bool = True) -> Tuple[Dict[str, bytes], Tuple[str, ...]]:
-    """``(files, problems)``: the produced save as ``{relative path: bytes}`` and every
-    directory or file that could not be listed or read. ``Parsek/Race/`` files are listed
-    with empty bytes when ``skip_race`` (the scan and the diff never read them, and a
-    rival cache can be large), so their count still shows."""
+    """``(files, problems)``: the produced save (or, with ``skip_race`` off, a shared race
+    folder) as ``{relative path: bytes}`` and every directory or file that could not be
+    listed or read. ``Parsek/Race/`` files are listed with empty bytes when
+    ``skip_race`` (the scan and the diff never read them, and a rival cache can be
+    large), so their count still shows."""
     rels, problems = walk_folder(save_dir)
     files: Dict[str, bytes] = {}
     for rel in rels:
@@ -904,10 +891,11 @@ class RaceSaveReport:
 
 @dataclass(frozen=True)
 class RaceParseResult:
-    """The row's evaluation. ``status``: FAIL when any save carries a rival id
-    (whatever else failed: a leak found is a leak), else ERROR when the folder or a
-    save could not be read whole or a save's own player is unknown, else VACUOUS when
-    a save had no rival id to look for, else PASS."""
+    """The row's evaluation. ``status``: FAIL when any save carries a rival id or the
+    shared folder holds something private (whatever else failed: a leak found is a
+    leak), else ERROR when the folder or a save could not be read whole or a save's own
+    player is unknown, else VACUOUS when a save had no rival id to look for or the
+    folder holds no race, else PASS."""
 
     status: str
     gating: bool
@@ -915,15 +903,23 @@ class RaceParseResult:
     folder_errors: Tuple[str, ...] = ()
     unrecognised: Tuple[str, ...] = ()
     saves: Tuple[RaceSaveReport, ...] = ()
+    # What the shared folder says that it must not (racefolder); None when it was not read.
+    folder: Optional[racefolder.FolderReport] = None
 
     @property
     def leaked(self) -> bool:
+        """A rival id in a produced save."""
         return any(s.findings for s in self.saves)
+
+    @property
+    def folder_leaked(self) -> bool:
+        """Something private in the shared folder."""
+        return self.folder is not None and self.folder.leaked
 
     @property
     def unevaluable(self) -> bool:
         """No leak found and the scan proved nothing whole (ERROR or VACUOUS)."""
-        return not self.leaked and self.status in (STATUS_ERROR, STATUS_VACUOUS)
+        return self.status in (STATUS_ERROR, STATUS_VACUOUS)
 
     @property
     def mismatches(self) -> List[str]:
@@ -933,6 +929,12 @@ class RaceParseResult:
             out.extend("save %s unreadable: %s" % (s.label, e) for e in s.errors)
             if s.status == STATUS_VACUOUS:
                 out.append("save %s: no rival id to scan for" % s.label)
+        if self.folder is not None:
+            out.extend("private in the race folder: %s" % f.describe()
+                       for f in self.folder.findings)
+            out.extend("race folder unreadable: %s" % e for e in self.folder.errors)
+            if self.folder.status == STATUS_VACUOUS:
+                out.append("race folder: no race in it")
         return out
 
 
@@ -957,43 +959,63 @@ def _scan_one_save(save: RaceSaveInput, folder_listing: Sequence[str]) -> RaceSa
                           findings=res.findings, errors=res.errors)
 
 
+def save_facts_of(save: RaceSaveInput) -> Optional[racefolder.SaveFacts]:
+    """What this save keeps private; None for one that does not read, which its own
+    report already names."""
+    sfs = {_norm_path(p): d for p, d in (save.files or {}).items()}.get(SAVE_FILE)
+    text = None if sfs is None else sfs.decode("utf-8", errors="replace")
+    own, problem = own_player_id(text)
+    if problem:
+        return None
+    return racefolder.save_facts(save.label, own, saveparse.parse_sfs(text).root)
+
+
 def evaluate_race_parse(expectations: Optional[Mapping],
-                        folder_listing: Optional[Sequence[str]],
+                        folder_files: Optional[Mapping[str, bytes]],
                         folder_errors: Sequence[str],
-                        saves: Sequence[RaceSaveInput]) -> RaceParseResult:
-    """The raceParse row over a race lane's snapshots: ``folder_listing`` is the
-    shared-folder snapshot's file list (None when it could not be listed whole, with
+                        saves: Sequence[RaceSaveInput],
+                        machine_names: Sequence[str] = ()) -> RaceParseResult:
+    """The raceParse row over a race lane's snapshots: ``folder_files`` is the
+    shared-folder snapshot (None when it could not be read whole, with
     ``folder_errors`` saying why); each save is scanned for the ids of every player
     other than its own (``own_player_id``), so two saves of one lane each see the
-    other's player as a rival."""
+    other's player as a rival; and the folder is scanned for what the saves and
+    ``machine_names`` (the PC's account and computer name) say is private."""
     gating = race_gating_armed(expectations)
     errors = tuple(folder_errors)
-    if folder_listing is None:
+    if folder_files is None:
         return RaceParseResult(STATUS_ERROR, gating,
-                               folder_errors=errors or ("race folder snapshot not listed",))
+                               folder_errors=errors or ("race folder snapshot not read",))
+    folder_listing = sorted(folder_files)
     reports = tuple(_scan_one_save(s, folder_listing) for s in saves)
+    folder = racefolder.scan_folder(
+        folder_files, [f for f in map(save_facts_of, saves) if f is not None], machine_names)
     unrecognised = tuple(collect_rival_ids(folder_listing, None).unrecognised)
     if not reports:
         errors = errors + ("no produced save to scan",)
-    if any(r.findings for r in reports):
+    statuses = [r.status for r in reports] + [folder.status]
+    if folder.leaked or any(r.findings for r in reports):
         status = STATUS_FAIL
-    elif errors or any(r.status == STATUS_ERROR for r in reports):
+    elif errors or STATUS_ERROR in statuses:
         status = STATUS_ERROR
-    elif any(r.status == STATUS_VACUOUS for r in reports):
+    elif STATUS_VACUOUS in statuses:
         status = STATUS_VACUOUS
     else:
         status = STATUS_PASS
     return RaceParseResult(status, gating, folder_files=len(folder_listing),
-                           folder_errors=errors, unrecognised=unrecognised, saves=reports)
+                           folder_errors=errors, unrecognised=unrecognised, saves=reports,
+                           folder=folder)
 
 
 # The classify_verdict flags the row raises (hlib.classify_verdict reads them), shared by
 # run.py and the race-leak mutation check so both judge a result the same way.
 FLAG_LEAK = "race_isolation_leak"
+FLAG_FOLDER_LEAK = "race_folder_leak"
 FLAG_UNEVALUABLE = "race_parse_unevaluable"
 
 
 def verdict_flags(result: RaceParseResult) -> Dict[str, bool]:
-    """Both flags are False unless the scan is armed: unarmed, the row only reports."""
+    """Every flag is False unless the scan is armed: unarmed, the row only reports."""
     return {FLAG_LEAK: result.gating and result.leaked,
+            FLAG_FOLDER_LEAK: result.gating and result.folder_leaked,
             FLAG_UNEVALUABLE: result.gating and result.unevaluable}
