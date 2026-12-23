@@ -340,6 +340,38 @@ namespace Parsek.Tests
                 && l.Contains("body=Sun"));
         }
 
+        // catches: the live Sun handed over as its own parent (todo SUN-ESCAPE-RUNS-TO-THE-HORIZON), which runs
+        // the path to the 50-year horizon and calls it an orbit.
+        [Fact]
+        public void OpenConicAroundTheLiveSun_EndsAtOnceToo()
+        {
+            using (var stock = new StockReaimBodies())
+            {
+                CelestialBody sun = stock["Sun"], kerbin = stock["Kerbin"];
+                Assert.Same(sun, sun.referenceBody); // what stock answers for a body with no orbit
+                Assert.Same(sun, kerbin.referenceBody);
+                string sunsParent = IncompleteBallisticSceneExitFinalizer.ResolveParentBodyName(sun);
+                Assert.Null(sunsParent);
+                Assert.Equal("Sun", IncompleteBallisticSceneExitFinalizer.ResolveParentBodyName(kerbin));
+                Assert.Equal("Kerbin", IncompleteBallisticSceneExitFinalizer.ResolveParentBodyName(stock["Mun"]));
+
+                Dictionary<string, ExtrapolationBody> bodies = SunAndKerbin();
+                bodies["Sun"].ParentBodyName = sunsParent;
+                bodies["Sun"].SphereOfInfluence = sun.sphereOfInfluence;
+                double r = 2.0 * KerbinOrbitRadius;
+                ExtrapolationResult result = BallisticExtrapolator.Extrapolate(new BallisticStateVector
+                {
+                    ut = 100.0, bodyName = "Sun", position = new Vector3d(r, 0.0, 0.0),
+                    velocity = new Vector3d(0.0, 1.5 * Math.Sqrt(2.0 * SunGravParameter / r), 0.0),
+                }, bodies);
+                Assert.Equal(TerminalState.SubOrbital, result.terminalState);
+                Assert.Equal(100.0 + BallisticExtrapolator.FinalConicSettleSeconds, result.terminalUT, 6);
+                Assert.Contains(logLines, l => l.Contains("Terminal reason=" + BallisticExtrapolator.TerminalReasonFinalEscape)
+                    && l.Contains("body=Sun"));
+                Assert.DoesNotContain(logLines, l => l.Contains("horizon-cap"));
+            }
+        }
+
         [Theory]
         [InlineData(1.0e6, 60.0)]
         [InlineData(100.0, 25.0)]

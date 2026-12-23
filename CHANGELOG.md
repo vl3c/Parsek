@@ -56,6 +56,8 @@ Not released yet.
   Station, instead of a few km off. (LOOPED-DOCK-LIVE-STATION)
 - **Reentry flames stay on ghosts up to about 2.3 km away,** and up to 3 nearby ghosts stay
   visible at up to 100x warp. (REENTRY-FIRE-300M-REACH)
+- **A ship left on a path out of the Sun's system no longer gets a predicted path 50 years long,**
+  ending as if in orbit. (SUN-ESCAPE-RUNS-TO-THE-HORIZON)
 - **Parts you drop on purpose are now recorded whatever their size:** a heat shield or the small
   parts a lander sheds are seen falling away when the flight replays. (DEBRIS-ON-PURPOSE)
 - **A lander base left behind when its cabin undocks no longer explodes in the replay;** it stays

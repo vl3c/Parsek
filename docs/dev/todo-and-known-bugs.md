@@ -843,12 +843,13 @@ Not covered by a lane: no lane presses the stock warp gauge during a jump (the s
 
 ---
 
-## SUN-ESCAPE-RUNS-TO-THE-HORIZON: a ship left on a path out of the Sun's system gets a predicted path 50 years long and ends as in orbit [FILED 2026-12-22 by code read; not fixed, not reproduced in the game; recording, scene exit, low]
+## ~~SUN-ESCAPE-RUNS-TO-THE-HORIZON~~: a ship left on a path out of the Sun's system gets a predicted path 50 years long and ends as in orbit [FILED 2026-12-22 by code read; FIXED 2026-12-23, proven headless; live lane owed; recording, scene exit, low]
 
-- `BallisticExtrapolator.ClassifyFinalConicCandidate` (`Trajectory/BallisticExtrapolator.cs:847`) ends an open path around a body with no parent on the spot, as SubOrbital (`Terminal reason=final-escape`, owner ruling Q8). It asks for an EMPTY `ParentBodyName`.
-- The live bodies never have one: `IncompleteBallisticSceneExitFinalizer.TryBuildExtrapolationBodies` (`Recording/IncompleteBallisticSceneExitFinalizer.cs:2762`) stores `body.referenceBody.name`, and stock's `CelestialBody.referenceBody` returns the body itself when it has no orbit driver (read in the IL of KSP 1.12.5), so the Sun's parent is "Sun". The tests build a Sun with no parent, so they pass.
-- Read from the code, not flown: nothing else ends such a path (the Sun's sphere has no edge), so it runs to the 50-year horizon and ends Orbiting with the Warn `Terminal reason=horizon-cap: body=Sun ... finalConicStop=True`.
-- Fix: store null when `ReferenceEquals(body.referenceBody, body)`, as `RuntimeTests.cs:27590` does, and add a test through the builder's own rule. A lane proves it with `Terminal reason=final-escape: body=Sun` and no `horizon-cap`. Recordings already stored keep their ending.
+- `BallisticExtrapolator.ClassifyFinalConicCandidate` ends an open path around a body with no parent on the spot, as SubOrbital (`Terminal reason=final-escape`, owner ruling Q8). It asks for an EMPTY `ParentBodyName`.
+- The live bodies never had one: `IncompleteBallisticSceneExitFinalizer.TryBuildExtrapolationBodies` stored `body.referenceBody.name`, and stock's `CelestialBody.referenceBody` returns the body itself when it has no orbit driver (read in the IL of KSP 1.12.5), so the Sun's parent was "Sun" and the path ran to the 50-year horizon, ending Orbiting (`Terminal reason=horizon-cap: body=Sun`).
+- Fix: `IncompleteBallisticSceneExitFinalizer.ResolveParentBodyName` answers null for a body that is its own reference body. Recordings already stored keep their ending.
+- Test: `FinalConicEndingTests.OpenConicAroundTheLiveSun_EndsAtOnceToo`, on a Sun whose `referenceBody` is itself as in stock, through the builder's own rule (red before: parent "Sun").
+- Lane owed: a ship on an open path round the Sun, left by a scene exit: `Terminal reason=final-escape: body=Sun` and no `horizon-cap`. No committed lane flies one.
 
 ---
 
