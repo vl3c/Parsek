@@ -22,7 +22,7 @@ namespace Parsek
         {
             foreach (KeyValuePair<string, StandingLook> look in looks)
             {
-                styles[look.Key] = new PlaybackTrajectoryStyle(RaceLookDresser.ColorOf(RaceLookTable.LookAt(look.Value.Look).UiRgb), look.Value.DisplayName + PrefixSeparator);
+                styles[look.Key] = new PlaybackTrajectoryStyle(RaceSuitDye.ColorOf(RaceLookTable.LookAt(look.Value.Look).UiRgb), look.Value.DisplayName + PrefixSeparator);
                 suits[look.Key] = new GhostBuildOptions(new RaceLookDresser(look.Value.Look));
             }
         }

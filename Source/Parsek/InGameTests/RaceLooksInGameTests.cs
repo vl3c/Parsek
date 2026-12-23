@@ -169,7 +169,7 @@ namespace Parsek.InGameTests
                     {
                         InGameAssert.IsTrue(cloth[i].mainTexture == RaceLookDresser.StockSuit(suit).defaultSuitTexture,
                             $"look {look} suit {suit}: stock put another texture on material {i}");
-                        InGameAssert.IsTrue(cloth[i].color == (dye.HasValue ? RaceLookDresser.ColorOf(dye.Value) : before[i]),
+                        InGameAssert.IsTrue(cloth[i].color == (dye.HasValue ? RaceSuitDye.ColorOf(dye.Value) : before[i]),
                             $"look {look} suit {suit} dressing={dressing}: material {i} has the color {cloth[i].color}");
                         dyed += dye.HasValue ? 1 : 0;
                     }

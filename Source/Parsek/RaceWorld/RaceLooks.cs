@@ -75,7 +75,7 @@ namespace Parsek
                 return;
             int dyed = 0;
             foreach (Material cloth in suit)
-                if (RaceLookDresser.Dye(cloth, kerbal.ComboId, look))
+                if (RaceSuitDye.Dye(cloth, kerbal.ComboId, look))
                     dyed++;
             if (dyed > 0)
                 ParsekLog.Verbose(Tag, "Dyed " + kerbal.name + " look=" + look + " suit=" + kerbal.ComboId + " materials=" + dyed);

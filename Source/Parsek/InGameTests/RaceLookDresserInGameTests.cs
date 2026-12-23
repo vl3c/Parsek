@@ -75,7 +75,7 @@ namespace Parsek.InGameTests
                             InGameAssert.IsTrue(drawn.GetTexture("_BumpMap") == suit.defaultNormalTexture,
                                 where + ": the body has another suit's bump map");
                             int? dye = RaceLookTable.DyeOf(instead, look);
-                            InGameAssert.IsTrue(drawn.color == (dye.HasValue ? RaceLookDresser.ColorOf(dye.Value) : prefabBody.sharedMaterial.color),
+                            InGameAssert.IsTrue(drawn.color == (dye.HasValue ? RaceSuitDye.ColorOf(dye.Value) : prefabBody.sharedMaterial.color),
                                 where + ": the body has the color " + drawn.color);
                             dyed += dye.HasValue ? 1 : 0;
                             InGameAssert.IsTrue(drawn != prefabBody.sharedMaterial, where + ": the prefab's own material was dressed");

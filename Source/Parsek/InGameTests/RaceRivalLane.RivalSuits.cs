@@ -82,7 +82,7 @@ namespace Parsek.InGameTests
                             .sharedMaterials[0];
                         Texture drawn = body.mainTexture;
                         int? dye = RaceLookTable.DyeOf(instead, look);
-                        InGameAssert.IsTrue(!dye.HasValue || body.color == RaceLookDresser.ColorOf(dye.Value),
+                        InGameAssert.IsTrue(!dye.HasValue || body.color == RaceSuitDye.ColorOf(dye.Value),
                             "Look " + look + ", recorded as " + RecordedKerbals[i] + ": must be dyed, has the color " + body.color);
                         InGameAssert.IsTrue(drawn != null && drawn == RaceLookDresser.StockSuit(suit)?.defaultSuitTexture,
                             "Look " + look + ", recorded as " + RecordedKerbals[i] + ": must wear " + suit + ", draws " + drawn?.name);

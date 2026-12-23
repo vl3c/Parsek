@@ -86,28 +86,9 @@ namespace Parsek
             Material dressed = owner.Copy(materials[0]);
             dressed.mainTexture = stock.defaultSuitTexture;
             dressed.SetTexture(BumpMap, stock.defaultNormalTexture);
-            Dye(dressed, suit, look);
+            RaceSuitDye.Dye(dressed, suit, look);
             materials[0] = dressed;
             return materials;
-        }
-
-        /// <summary>
-        /// Gives a suit's material the look's color. The texture is multiplied by it, so the suit's stripes and
-        /// details stay (seen in spike S3); face, eyes and hair have materials of their own.
-        /// </summary>
-        [MethodImpl(MethodImplOptions.NoInlining)]
-        internal static bool Dye(Material cloth, string suit, int look)
-        {
-            int? dye = RaceLookTable.DyeOf(suit, look);
-            if (dye == null || cloth == null)
-                return false;
-            cloth.color = ColorOf(dye.Value);
-            return true;
-        }
-
-        internal static Color ColorOf(int rgb)
-        {
-            return new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, 1f);
         }
 
         /// <summary>One of the suits the game itself brings, by name; null when it has none of that name.</summary>
