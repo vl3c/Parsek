@@ -14,6 +14,19 @@ namespace Parsek
     {
         /// <summary>What a frame gives to it. One step can take longer, and no frame begins a second file.</summary>
         private const double PartsStepMs = 2.0;
+        /// <summary>
+        /// Of a step that takes longer, what is above this counts against its rival, and once that comes to
+        /// <see cref="MostSlowMs"/> no more of their files are read for this until the next visit of the save. No flight of a
+        /// game comes near it; a file can be made to.
+        /// </summary>
+        private const double SlowStepMs = 20.0, MostSlowMs = 2000.0;
+        /// <summary>
+        /// The most that comparing one mission may cost, a unit being a tenth of a microsecond or so, and the units that
+        /// one part or one change to a craft takes of it: a hundred thousand of them are a tenth of a second.
+        /// </summary>
+        private const long MaxCompareWork = 500 * 1000, WorkPerPart = 5;
+        /// <summary>So many flights, parts and changes stay read; past it all are let go.</summary>
+        private const int MostKept = 200 * 1000;
         /// <summary>The longest part name in the log.</summary>
         private const int MaxPartName = 100;
 
@@ -40,9 +53,12 @@ namespace Parsek
         private bool mayCheckParts;
         /// <summary>
         /// What was read of the files, by their path and proof: for as long as this visit of the save lasts none is
-        /// taken apart twice.
+        /// taken apart twice, unless they hold more than <see cref="MostKept"/>.
         /// </summary>
         private readonly Dictionary<string, PayloadPaths> pathFiles = new Dictionary<string, PayloadPaths>(StringComparer.Ordinal);
+        private int kept;
+        /// <summary>By player id, against <see cref="MostSlowMs"/>.</summary>
+        private readonly Dictionary<string, double> slowMs = new Dictionary<string, double>(StringComparer.Ordinal);
         /// <summary>
         /// The standings that were checked in this visit. One that has a file which could not be used is in no
         /// <c>witness.cfg</c>: a later build may read it.
@@ -69,18 +85,35 @@ namespace Parsek
             PartsCheck check = partsCheck;
             double until = check.Spent.Elapsed.TotalMilliseconds + PartsStepMs;
             check.Spent.Start();
-            bool isMore, isFileDone;
+            bool isMore, isFileDone, isTooSlow;
             do
             {
+                double before = check.Spent.Elapsed.TotalMilliseconds;
                 isMore = check.Steps.MoveNext();
                 isFileDone = isMore && check.Steps.Current;
+                isTooSlow = NoteStep(check.Rival, check.Spent.Elapsed.TotalMilliseconds - before);
             }
-            while (isMore && !isFileDone && check.Spent.Elapsed.TotalMilliseconds < until);
+            while (isMore && !isFileDone && !isTooSlow && check.Spent.Elapsed.TotalMilliseconds < until);
             check.Spent.Stop();
-            if (isMore)
+            if (isMore && !isTooSlow)
                 return;
+            if (isMore)
+                check.NotRead++;
             partsCheck = null;
             FinishParts(check);
+        }
+
+        /// <summary>Whether the rival's files have now taken too long.</summary>
+        private bool NoteStep(RivalState rival, double ms)
+        {
+            double slow;
+            slowMs.TryGetValue(rival.PlayerId, out slow);
+            if (ms <= SlowStepMs)
+                return slow > MostSlowMs;
+            slowMs[rival.PlayerId] = slow += ms - SlowStepMs;
+            if (slow > MostSlowMs)
+                ParsekLog.Warn("RaceSync", "rival's files are not read for their parts any more, they take too long: player=" + rival.PlayerId);
+            return slow > MostSlowMs;
         }
 
         private bool IsInEffect(PartsCheck check)
@@ -97,7 +130,8 @@ namespace Parsek
         {
             foreach (RivalState rival in rivals.Values)
             {
-                if (!rival.Walked || rival.Record == null || !HasPart(rival))
+                double slow;
+                if (!rival.Walked || rival.Record == null || !HasPart(rival) || slowMs.TryGetValue(rival.PlayerId, out slow) && slow > MostSlowMs)
                     continue;
                 foreach (Standing standing in new[] { rival.Shared, rival.BeforeEnd })
                 {
@@ -138,6 +172,7 @@ namespace Parsek
                 PayloadPaths mission = null;
                 var flights = new Dictionary<string, List<PayloadPaths>>(StringComparer.Ordinal);
                 bool isRead = true;
+                long parts = 0;
                 foreach (RivalFile file in files.FindAll(file => file == tree || file.TreeName == tree.Name))
                 {
                     string key = check.Rival.CacheDir + "/" + file.Name + "|" + file.Proof;
@@ -148,12 +183,14 @@ namespace Parsek
                         IEnumerator<string> steps = OpenParts(check.Rival, file, read);
                         while (read.Reason == null && StepParts(steps, read))
                             yield return false;
-                        pathFiles[key] = read;
+                        Keep(key, read);
                         if (read.Reason != null)
                             ParsekLog.Info("RaceSync", "rival's file not read for its parts: player=" + check.Rival.PlayerId + " file=" + file.Name + " reason=" + read.Reason);
                         yield return true;
                     }
-                    isRead = read.Reason == null;
+                    // What Shown would refuse is not brought together first.
+                    parts += read.Aboard.Count + read.Moves.Count;
+                    isRead = read.Reason == null && parts * WorkPerPart <= MaxCompareWork;
                     if (!isRead)
                         break;
                     List<PayloadPaths> ofFlight;
@@ -172,6 +209,20 @@ namespace Parsek
                     yield break;
                 yield return false;
             }
+        }
+
+        private void Keep(string key, PayloadPaths read)
+        {
+            if (read.Reason != null)
+                read.Clear();
+            int size = 1 + read.Flights.Count + read.Aboard.Count + read.Moves.Count;
+            if (kept + size > MostKept)
+            {
+                pathFiles.Clear();
+                kept = 0;
+            }
+            kept += size;
+            pathFiles[key] = read;
         }
 
         private IEnumerator<string> OpenParts(RivalState rival, RivalFile file, PayloadPaths into)
@@ -210,6 +261,13 @@ namespace Parsek
         private bool Compare(PartsCheck check, PayloadPaths mission, Dictionary<string, List<PayloadPaths>> files)
         {
             Dictionary<string, List<StandingMark>> shown = Shown(mission, files, ports.Payload.Walk);
+            // The files' own lists are kept, no second copy of them.
+            foreach (PathFlight flight in mission.Flights)
+            {
+                flight.Node.Parts.Clear();
+                flight.Aboard = new OutsidePart[0];
+                flight.Moves = new PartMove[0];
+            }
             if (shown == null)
                 return false;
             foreach (StandingRecording row in check.Of.Recordings)
@@ -241,6 +299,23 @@ namespace Parsek
             HashSet<string> whole = WholeChains(mission, files);
             var names = new HashSet<string>(StringComparer.Ordinal);
             long parts = 0;
+            // Counted before anything is copied.
+            foreach (PathFlight flight in mission.Flights)
+            {
+                List<PayloadPaths> read;
+                if (!files.TryGetValue(flight.Node.Id, out read))
+                    continue;
+                foreach (PayloadPaths file in read)
+                {
+                    parts += file.Aboard.Count + file.Moves.Count;
+                    if (parts * WorkPerPart > MaxCompareWork)
+                        return null;
+                    file.Aboard.ForEach(part => names.Add(part.Name));
+                    file.Moves.ForEach(move => names.Add(move.Name ?? ""));
+                }
+            }
+            if (parts * WorkPerPart + (long)names.Count * mission.Flights.Count > MaxCompareWork)
+                return null;
             foreach (PathFlight flight in mission.Flights)
             {
                 List<PayloadPaths> read;
@@ -261,12 +336,7 @@ namespace Parsek
                 }
                 flight.Moves = moves;
                 flight.Aboard = aboard;
-                aboard.ForEach(part => names.Add(part.Name));
-                moves.ForEach(move => names.Add(move.Name ?? ""));
-                parts += aboard.Count + moves.Count;
             }
-            if (parts + (long)names.Count * mission.Flights.Count > RacePayloadLimits.MaxLoadWork)
-                return null;
             PathDates.Fill(mission.Flights, walk, PathDates.Slack);
             return walk.Run(mission.Flights.ConvertAll(flight => flight.Node));
         }

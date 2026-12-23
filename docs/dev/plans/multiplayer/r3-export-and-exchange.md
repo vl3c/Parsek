@@ -2208,9 +2208,13 @@ made while it differs; a node bought while it differs marks the save from its da
     for the last one before the end date, once all of its files are here and proven. Not without a shared folder
     at hand, not in a flight. An older standing that is kept for its dates alone (no retakes) is not checked.
   - Cost. A frame gives it 2 ms and begins no second file; one step (a file's unpacking) can take longer. The
-    limits are the loader's (`RacePayloadLimits`), with at most 5000 parts that do not count per craft and
-    `MaxLoadWork` units for the walk of a mission. What was read of a file is kept by its proof for the visit of the
-    save, so the next standing reads only the new files.
+    limits are the loader's (`RacePayloadLimits`), with at most 5000 parts that do not count per craft and 1000
+    changes to it per recording. A mission of more than 100,000 of the two together is left out: comparing one is a
+    single step, a tenth of a second at that size. What was read of a file is kept by its proof for the visit of the save, so
+    the next standing reads only the new files; past 200,000 flights, parts and changes everything kept is let go.
+  - A file can be small and still take long to unpack. Of each step above 20 ms the rest counts against its player,
+    and after 2 s of it no more of their files are read for this in the visit (`rival's files are not read for their
+    parts any more`). Such a standing stays in effect unchecked.
   - Remembered. `partsChecked = True` on the standing's row in `witness.cfg`, when every mission of it could be
     read; else only for the visit of the save, since a later build may read it.
   - A mismatch: the standing is withdrawn as for a wrong file (`Withdraw`) and refused under

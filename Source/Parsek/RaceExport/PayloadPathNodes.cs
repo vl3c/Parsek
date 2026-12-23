@@ -23,8 +23,12 @@ namespace Parsek
         private const int GhostPieceBytes = 64 * 1024;
         /// <summary>Most parents of a branch point: a merge has two.</summary>
         private const int MaxParents = 8;
-        /// <summary>Most parts of one craft that do not count, and most changes to one that an engineer made.</summary>
+        /// <summary>Most parts of one craft that do not count.</summary>
         internal const int MaxParts = 5000;
+        /// <summary>Most changes to one craft that an engineer made, in one recording.</summary>
+        internal const int MaxMoves = 1000;
+        /// <summary>The longest name of a part.</summary>
+        internal const int MaxNameLength = 200;
 
         public UncountedPathWalk Walk { get; }
 
@@ -201,7 +205,7 @@ namespace Parsek
                     yield return RacePayloadLimits.ReasonTooLarge;
                 foreach (ConfigNode part in craft.GetNodes("PART"))
                     RaceExportSource.AddOutside(into.Aboard, part, Walk);
-                if (into.Aboard.Count > MaxParts)
+                if (into.Aboard.Count > MaxParts || into.Aboard.Exists(part => part.Name.Length > MaxNameLength))
                     yield return RacePayloadLimits.ReasonTooLarge;
                 yield return null;
             }
@@ -225,7 +229,7 @@ namespace Parsek
             List<PartMove> moves = RaceExportSource.MovesOf(flight.PartEvents);
             if (moves.Exists(move => RacePayloadLimits.IsBad(move.UT)))
                 yield return ReasonBadNumber;
-            if (moves.Count > MaxParts)
+            if (moves.Count > MaxMoves || moves.Exists(move => move.Name != null && move.Name.Length > MaxNameLength))
                 yield return RacePayloadLimits.ReasonTooLarge;
             into.Moves.AddRange(moves);
         }

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using Parsek.Tests.Generators;
 using Xunit;
 
@@ -21,6 +22,8 @@ namespace Parsek.Tests
         {
             private readonly PayloadPathNodes real;
             internal readonly List<string> Opened = new List<string>();
+            /// <summary>What opening a file takes, in milliseconds.</summary>
+            internal int Takes;
 
             internal CountedReader(RaceFolderBuilder race)
             {
@@ -32,6 +35,7 @@ namespace Parsek.Tests
             public IEnumerator<string> Read(RaceFileKind kind, string id, byte[] file, PayloadPaths into)
             {
                 Opened.Add(kind + " " + id);
+                Thread.Sleep(Takes);
                 return real.Read(kind, id, file, into);
             }
         }
@@ -608,6 +612,42 @@ namespace Parsek.Tests
             Assert.DoesNotContain("partsChecked", Encoding.UTF8.GetString(folder.Files[AnaCache + RacePaths.WitnessFileName]));
         }
 
+        /// <summary>A small file can be made to unpack to a great deal: each stands the game still, so there is an end to them.</summary>
+        [Fact]
+        public void FilesThatTakeLong_AreGivenUpForTheVisit()
+        {
+            RacePlayerBuilder ana = AnaFliesAMod();
+            WriteShared();
+            payload.Takes = 1100;
+            Poll(3);
+            Assert.Equal(2, payload.Opened.Count);
+            Assert.Single(logLines, l => l.Contains("not read for their parts any more") && l.Contains("player=" + Ana));
+            Assert.Single(logLines, l => l.Contains("parts checked: player=" + Ana) && l.EndsWith(" missionsNotRead=1"));
+            ana.Fly(Ended(Ship("a5", 500, 550, "probeCore"))).Share("2026-12-22T20:00:00Z");
+            WriteShared();
+            Poll(2);
+            Assert.Equal(2, payload.Opened.Count);
+            Assert.StartsWith("Applied 3 ", Said(Ana));
+            Assert.Equal(0, Accusations());
+        }
+
+        /// <summary>Comparing a mission is one step, so what goes into it has a limit well above any game's.</summary>
+        [Fact]
+        public void AMissionMadeOfChanges_IsLeftAlone_AndNothingOfItIsKept()
+        {
+            var reader = new PayloadPathNodes(SyntheticRaceContent.Table(), null);
+            PayloadPaths mission = Read(reader, RaceFileKind.Tree, "t", TreeFile(Head, 590, i => Row(i)));
+            var moves = new PayloadPaths();
+            for (uint i = 0; i < 169; i++)
+                moves.Moves.Add(new PartMove { Name = "mod.x" + i, PartId = i, UT = 1.5, IsPlaced = true });
+            var files = mission.Flights.ToDictionary(f => f.Node.Id, f => new List<PayloadPaths> { moves });
+            Assert.NotNull(RivalImport.Shown(mission, files.Take(400).ToDictionary(f => f.Key, f => f.Value), reader.Walk));
+            mission.Flights.ForEach(f => f.Moves = new PartMove[0]);
+            moves.Moves.Add(moves.Moves[0]);
+            Assert.Null(RivalImport.Shown(mission, files, reader.Walk));
+            Assert.All(mission.Flights, f => Assert.Empty(f.Moves));
+        }
+
         // ------------------------------------------------------------------ files that no Parsek wrote
 
         private static byte[] TreeFile(string head, int flights, Func<int, string> rowOf, string more = "")
@@ -687,6 +727,18 @@ namespace Parsek.Tests
             Assert.Equal(RacePayloadLimits.ReasonTooLarge, ghost(Enumerable.Range(0, RacePayloadLimits.MaxPartNames + 1).Select(i => "mod.a" + i).ToArray()).Reason);
             Assert.Equal(RacePayloadLimits.ReasonTooLarge, ghost(Enumerable.Repeat("mod.a", PayloadPathNodes.MaxParts + 1).ToArray()).Reason);
             Assert.Equal(4000, ghost(Enumerable.Repeat("mod.a", 4000).ToArray()).Aboard.Count);
+            Assert.Equal(RacePayloadLimits.ReasonTooLarge, ghost(new[] { "mod." + new string('a', PayloadPathNodes.MaxNameLength) }).Reason);
+            Func<int, string, PayloadPaths> engineer = (moves, part) =>
+            {
+                RecordingBuilder flight = Ship("a", 10, 5000, "probeCore");
+                for (int i = 0; i < moves; i++)
+                    Places(flight, 11 + i, 5, part);
+                RacePlayerBuilder player = WithTable().Player("Ana").Fly(Ended(flight)).Share("2026-12-22T18:30:00Z");
+                return Read(reader, RaceFileKind.Trajectory, "a", player.Files().Single(f => f.Key.EndsWith(".prec")).Value);
+            };
+            Assert.Equal(PayloadPathNodes.MaxMoves, engineer(PayloadPathNodes.MaxMoves, "mod.a").Moves.Count);
+            Assert.Equal(RacePayloadLimits.ReasonTooLarge, engineer(PayloadPathNodes.MaxMoves + 1, "mod.a").Reason);
+            Assert.Equal(RacePayloadLimits.ReasonTooLarge, engineer(1, new string('a', PayloadPathNodes.MaxNameLength + 1)).Reason);
             foreach (byte[] odd in new[] { new byte[0], new byte[] { 1, 2, 3 }, cut })
                 Assert.Equal(PayloadPathNodes.ReasonUnreadable, Read(reader, RaceFileKind.Trajectory, "a", odd).Reason);
         }

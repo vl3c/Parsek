@@ -36,5 +36,13 @@ namespace Parsek
         internal readonly List<PartMove> Moves = new List<PartMove>();
         /// <summary>Why the file was of no use; null while it is.</summary>
         internal string Reason;
+
+        internal void Clear()
+        {
+            Flights.Clear();
+            Ended.Clear();
+            Aboard.Clear();
+            Moves.Clear();
+        }
     }
 }
