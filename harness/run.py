@@ -172,6 +172,8 @@ RP_SIDECAR_BY_PRESET = {
     "spawn-safety": None,
     # RSC-1's Real Spawn Control candidate: one committed landed recording, no RP.
     "spawn-control-target": None,
+    # RSC-4's looped Real Spawn Control candidate: one committed landed recording, no RP.
+    "spawn-control-loop": None,
     # HV-1's M2 synthetic drill-run tree alone: a committed tree only, no RP.
     "drill-harvest-route": None,
     # CI-5's background-claim tree: one committed two-recording tree, no RP.

@@ -109,5 +109,44 @@ namespace Parsek
             sampleUT = playbackStartUT + playbackPhase;
             return true;
         }
+
+        /// <summary>
+        /// Whether the ghost of committed index <paramref name="recIdx"/> is a loop REPLAY at
+        /// <paramref name="currentUT"/> and not the recording's own flight (design 12.7: only the
+        /// first run spawns a real vessel). A replay never offers to become real: the Tracking
+        /// Station's Warp to Spawn is greyed on it and Real Spawn Control does not list it.
+        /// <para>True for every member of a LIVE loop unit (a looped mission or a supply route:
+        /// <paramref name="liveUnits"/> leaves out a unit before its first copy launches, so its
+        /// first run is an ordinary ghost here); for a map copy or flight ghost whose own loop cycle
+        /// (<paramref name="copyCycle"/>, negative when unknown) is past the first; and for a
+        /// Recordings-tab loop once its first cycle is over, or whose launch queue slot moved the
+        /// first cycle off the recorded dates. False for everything else, a schedule that has not
+        /// started included. Pure.</para>
+        /// </summary>
+        internal static bool IsLoopReplay(
+            int recIdx,
+            IReadOnlyList<IPlaybackTrajectory> trajectories,
+            LoopUnitSet liveUnits,
+            double globalIntervalSeconds,
+            double currentUT,
+            long copyCycle = -1)
+        {
+            if (trajectories == null || recIdx < 0 || recIdx >= trajectories.Count)
+                return false;
+            if (liveUnits != null && liveUnits.IsMember(recIdx))
+                return true;
+            if (!TryResolveStandaloneLoopSchedule(
+                    trajectories[recIdx], recIdx, trajectories, globalIntervalSeconds,
+                    out double playbackStartUT, out double scheduleStartUT,
+                    out double duration, out _, liveUnits?.OwnerByIndex))
+                return false;
+            if (copyCycle > 0)
+                return true;
+            if (currentUT < scheduleStartUT)
+                return false;
+            if (System.Math.Abs(scheduleStartUT - playbackStartUT) > LoopTiming.BoundaryEpsilon)
+                return true;
+            return currentUT - scheduleStartUT > duration + LoopTiming.BoundaryEpsilon;
+        }
     }
 }

@@ -262,6 +262,13 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # RP. Consumer:
                                         # RSC-1-real-spawn-control-warp.
                                         "spawn-control-target",
+                                        # spawn-control-loop: the same probe,
+                                        # 60 s long and LOOPED every 20 s (the
+                                        # Recordings tab's Loop), so its second
+                                        # copy launches before the recording ends.
+                                        # `--filter InjectSpawnControlLoop`. No RP.
+                                        # Consumer: RSC-4-loop-replay-not-listed.
+                                        "spawn-control-loop",
                                         # drill-harvest-route: the M2 synthetic
                                         # drill-run tree `tree-drill-harvest-m2`
                                         # ALONE (all-synthetic carries it too,

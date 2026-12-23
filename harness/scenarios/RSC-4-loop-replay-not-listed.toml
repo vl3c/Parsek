@@ -1,0 +1,93 @@
+schema = 1
+id = "RSC-4-loop-replay-not-listed"
+tier = "nightly"
+# A looped replay never becomes a real vessel, so Real Spawn Control lists a looped recording for
+# its first run only (design 12.7 and 14.6, todo LOOP-REPLAY-OFFERS-WARP-TO-SPAWN).
+#
+# THE HOST. RSC-1's: `gloops-airshow` (a pod on the Launch Pad, UT 21.16) and one stationary Landed
+# probe ~130 m away, here the `spawn-control-loop` preset: 60 s long (UT 22.2 to 82.2) with the
+# Recordings tab's Loop on every 20 s. Its second copy launches at UT 42.2, while the recording's
+# own end is still 40 s ahead. That is the one shape in which the window used to list a replay.
+#
+# THE FOUR READINGS. (1) UT 27, first run: listed (`Proximity notification`, the window opens).
+# (2) UT 48, second copy: not listed; the window closes itself with no row left and `RealSpawn`
+# (the row's own list and button) is refused `realspawn-not-a-candidate`. (3) UT 82.2: the FIRST
+# run still becomes a real vessel, once. (4) UT 100: later copies fly on and make no second one.
+# Negative control: on a DLL without the rule (2) presses the row and warps, so the step reads OK.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) RSC-1's host and boot, but its Warp ends the first
+# run, so it cannot carry this; (2) explicit-UT 1x waits; (3) the shortest that see two proximity
+# scans (1.5 s apart) after each launch; (4) no burn; (5) no coast; (6) nothing to fail fast on;
+# (7) the count window is exact; (8) tier by measured time after the first flights; (9)
+# `flight_efficiency.py` after the first green flight.
+description = "A looped recording is offered in Real Spawn Control on its first run only: over gloops-airshow plus the spawn-control-loop preset (a landed probe ~130 m from the pad, 60 s long, looped every 20 s), require the row on the first run, no row and a refused RealSpawn on the second copy, and exactly one real vessel at the first run's end."
+instanceProfile = "stock-minimal"
+tags = ["real-spawn-control", "spawn", "loop-playback", "ui-seam", "injected-recordings", "RSC-4"]
+
+[fixture]
+saveTemplate = "fixtures/saves/gloops-airshow"
+injectedRecordings = "spawn-control-loop"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  # Real Spawn Control's launcher is Advanced-only.
+  { cmd = "UiAction", args = { op = "complexity", mode = "advanced" }, expect = "OK" },
+  { cmd = "UiAction", args = { op = "open", window = "main" }, expect = "OK" },
+  # (1) The first run: two proximity sightings after the ghost appears at UT 22.2.
+  { cmd = "WarpToUT", args = { ut = "27", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "UiAction", args = { op = "open", window = "spawncontrol" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rsc4-first-run" }, expect = "OK" },
+  # (2) The second copy, launched at UT 42.2.
+  { cmd = "WarpToUT", args = { ut = "48", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "rsc4-second-copy" }, expect = "OK" },
+  { cmd = "RealSpawn", args = { rec = "rsc-loop-0001" }, expect = "REJECTED", budget = 60 },
+  # (3) and (4) Past the first run's end at UT 82.2, with two more copies flying.
+  { cmd = "WarpToUT", args = { ut = "100", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "committed" }, label = "c1", expect = "OK" },
+  { cmd = "MissionMark", args = { label = "rsc4-after-end-${c1.count}-${c1.rec0spawned}" }, expect = "OK" },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D13 = ["real-spawn-control"]
+D14 = ["sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 1 }
+
+[expectations.logContracts]
+required = [
+  "Proximity notification: 'Spawn Control Loop' recording #0 distance=[0-9]+m endUT=82\\.2",
+  "uiaction open window=spawncontrol open=true[\\s\\S]*?MISSIONMARK label=rsc4-first-run ",
+  "MISSIONMARK label=rsc4-first-run [\\s\\S]*?Proximity check: [^\\r\\n]*\\+ 1 looped replays not listed[\\s\\S]*?MISSIONMARK label=rsc4-second-copy ",
+  "MISSIONMARK label=rsc4-first-run [\\s\\S]*?Real Spawn Control auto-close: reason=zero-candidates candidates=0[\\s\\S]*?MISSIONMARK label=rsc4-second-copy ",
+  "realspawn rejected reason=realspawn-not-a-candidate rec=rsc-loop-0001 vessel=Spawn Control Loop endUT=82\\.2 currentUT=4[89]\\.[0-9] candidates=0",
+  "Loop first-run spawn: #0 \"Spawn Control Loop\" id=rsc-loop-0001 UT=8[2-4]\\.[0-9]+ endUT=82\\.1[0-9]",
+  "\\[Parsek\\]\\[INFO\\]\\[Spawner\\] Vessel spawn for #0 \\(Spawn Control Loop\\) pid=[0-9]+ sit=LANDED",
+  "MISSIONMARK label=rsc4-after-end-1-true ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "SanitizeNonLoopableLoopPlayback: cleared",
+  "WarpToRecordingEnd: jumping",
+  "Vessel spawn for #0 \\(Spawn Control Loop\\)[\\s\\S]*Vessel spawn for #0 \\(Spawn Control Loop\\)",
+]
+
+[runtime]
+# The deferred worst case run.py waits: LoadGame 660, three WarpToUT 660 each, plus 240 for the
+# non-deferred steps -> 2880.
+budgetSeconds = 2880
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""

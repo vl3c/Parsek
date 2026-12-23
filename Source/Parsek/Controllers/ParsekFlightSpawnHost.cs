@@ -1602,6 +1602,8 @@ namespace Parsek
             int admittedOverSpeed = 0;
             int skippedSeeding = 0;
             int hiddenBeyondRadius = 0;
+            int skippedLoopReplay = 0;
+            double loopIntervalSeconds = GhostPlaybackLogic.ResolveGlobalAutoLoopIntervalSeconds();
             float now = Time.time;
             // Track which recordings still have an active ghost so we can prune stale samples.
             var seenRecordingIds = new HashSet<string>();
@@ -1619,6 +1621,16 @@ namespace Parsek
                 if (!GhostPlaybackLogic.IsNearbySpawnCandidateEligible(
                         rec, currentUT, host.activeGhostChains))
                     continue;
+                // A looped mission's, supply route's or looped recording's replay never becomes
+                // real, also while the recording's own end is still ahead (a trimmed loop, or one
+                // that restarts before its flight is over): a Warp to it would find nothing there.
+                if (GhostPlaybackLogic.IsLoopReplay(
+                        i, committed, host.cachedLoopUnits, loopIntervalSeconds, currentUT,
+                        state.loopCycleIndex))
+                {
+                    skippedLoopReplay++;
+                    continue;
+                }
 
                 Vector3d ghostPos = state.ghost.transform.position;
                 double dist = Vector3d.Distance(activePos, ghostPos);
@@ -1704,16 +1716,16 @@ namespace Parsek
 
             // Printed when the counts change, not every 1.5 s scan: a ghost parked just
             // outside the spawn radius would otherwise repeat the same line all session.
-            if ((admittedOverSpeed > 0 || skippedSeeding > 0 || hiddenBeyondRadius > 0)
+            if ((admittedOverSpeed > 0 || skippedSeeding > 0 || hiddenBeyondRadius > 0 || skippedLoopReplay > 0)
                 && ParsekLog.IsVerboseEnabled)
                 ParsekLog.VerboseOnChange("Flight",
                     "proximity-scan-summary",
-                    string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}",
-                        admittedOverSpeed, skippedSeeding, hiddenBeyondRadius),
+                    string.Format(CultureInfo.InvariantCulture, "{0}|{1}|{2}|{3}",
+                        admittedOverSpeed, skippedSeeding, hiddenBeyondRadius, skippedLoopReplay),
                     string.Format(CultureInfo.InvariantCulture,
-                        "Proximity check: admitted {0} over rel-speed > {1:F1} m/s (FF gated) + {2} seeding first sample + {3} hidden beyond spawn radius {4:F0}m",
+                        "Proximity check: admitted {0} over rel-speed > {1:F1} m/s (FF gated) + {2} seeding first sample + {3} hidden beyond spawn radius {4:F0}m + {5} looped replays not listed",
                         admittedOverSpeed, ParsekFlight.MaxRelativeSpeed, skippedSeeding,
-                        hiddenBeyondRadius, ParsekFlight.NearbySpawnRadius));
+                        hiddenBeyondRadius, ParsekFlight.NearbySpawnRadius, skippedLoopReplay));
         }
 
         /// <summary>

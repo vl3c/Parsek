@@ -86,6 +86,9 @@ namespace Parsek.Patches
 
     internal static class TrackingStationGhostActionPresentation
     {
+        /// <summary>The ghost is a loop replay (<see cref="GhostPlaybackLogic.IsLoopReplay"/>).</summary>
+        internal const string MaterializeReasonLoopReplay = "loop-replay";
+
         // Stock Fly / Delete / Recover are intentionally absent from the
         // ghost popup: they remain disabled by the GhostTracking{Fly,Delete,
         // Recover} patches until materialization selects the real vessel.
@@ -131,6 +134,8 @@ namespace Parsek.Patches
             {
                 case GhostMapPresence.TrackingStationSpawnSkipBeforeEnd:
                     return "Recording endpoint is not eligible to spawn.";
+                case MaterializeReasonLoopReplay:
+                    return "A looped replay never becomes a real vessel.";
                 case GhostMapPresence.TrackingStationSpawnSkipRewindPending:
                     return "Waiting for the pending rewind UT adjustment.";
                 case GhostMapPresence.TrackingStationSpawnSkipIntermediateChainSegment:
@@ -1254,7 +1259,8 @@ namespace Parsek.Patches
             bool canFocus,
             bool canSetTarget,
             double currentUT,
-            Dictionary<uint, GhostChain> chains)
+            Dictionary<uint, GhostChain> chains,
+            bool loopReplay = false)
         {
             bool hasRecording = TryResolveRecording(
                 selection,
@@ -1265,7 +1271,11 @@ namespace Parsek.Patches
                 ? GhostMapPresence.ShouldSpawnAtTrackingStationEnd(rec, currentUT, chains)
                 : (needsSpawn: false, reason: "no-recording");
             bool materializeFastForwardEligible = false;
-            if (hasRecording
+            if (hasRecording && loopReplay)
+            {
+                materialize = (false, TrackingStationGhostActionPresentation.MaterializeReasonLoopReplay);
+            }
+            else if (hasRecording
                 && !alreadyMaterialized
                 && materialize.reason == GhostMapPresence.TrackingStationSpawnSkipBeforeEnd)
             {

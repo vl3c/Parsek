@@ -8340,11 +8340,34 @@ namespace Parsek.Tests
         /// <c>RSC-1-real-spawn-control-warp</c> (the <c>spawn-control-target</c> preset).
         /// </summary>
         internal static RecordingBuilder SpawnControlTargetRecording(double baseUT)
+            => LandedSpawnControlProbe(baseUT, SpawnControlTargetRecordingId,
+                SpawnControlTargetVesselName, SpawnControlTargetDurationSeconds);
+
+        internal const string SpawnControlLoopVesselName = "Spawn Control Loop";
+        internal const string SpawnControlLoopRecordingId = "rsc-loop-0001";
+        internal const double SpawnControlLoopDurationSeconds = 60.0;
+        internal const double SpawnControlLoopPeriodSeconds = 20.0;
+
+        /// <summary>
+        /// The same probe with the Recordings-tab Loop on: a <see cref="SpawnControlLoopDurationSeconds"/>
+        /// flight relaunched every <see cref="SpawnControlLoopPeriodSeconds"/>, so its second copy
+        /// launches while the recording's own end is still ahead. Real Spawn Control lists it for
+        /// its first run only. Consumer: <c>RSC-4-loop-replay-not-listed</c> (the
+        /// <c>spawn-control-loop</c> preset). The surface phase is what
+        /// <c>Recording.IsLoopableRecording</c> admits.
+        /// </summary>
+        internal static RecordingBuilder SpawnControlLoopRecording(double baseUT)
+            => LandedSpawnControlProbe(baseUT, SpawnControlLoopRecordingId,
+                    SpawnControlLoopVesselName, SpawnControlLoopDurationSeconds)
+                .WithSegmentPhase("surface")
+                .WithLoopPlayback(true, SpawnControlLoopPeriodSeconds);
+
+        private static RecordingBuilder LandedSpawnControlProbe(
+            double baseUT, string id, string vesselName, double durationSeconds)
         {
             double t0 = baseUT + SpawnControlTargetStartOffsetSeconds;
-            double tEnd = t0 + SpawnControlTargetDurationSeconds;
-            string id = SpawnControlTargetRecordingId;
-            var b = new RecordingBuilder(SpawnControlTargetVesselName)
+            double tEnd = t0 + durationSeconds;
+            var b = new RecordingBuilder(vesselName)
                 .WithRecordingId(id)
                 .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
                 .WithDefaultRotation(KscRotX, KscRotY, KscRotZ, KscRotW)
@@ -8352,7 +8375,7 @@ namespace Parsek.Tests
             const int pointCount = 10;
             for (int i = 0; i <= pointCount; i++)
             {
-                double ut = t0 + i * (SpawnControlTargetDurationSeconds / pointCount);
+                double ut = t0 + i * (durationSeconds / pointCount);
                 b.AddPoint(ut, SpawnControlTargetLat, SpawnControlTargetLon, SpawnControlTargetAlt);
             }
             b.AddTrackSection(
@@ -8364,12 +8387,12 @@ namespace Parsek.Tests
             // tree record carries (VesselPersistentId is FNV-1a of the id; RecordedVesselGuid
             // above), as on the spawn-safety siblings.
             b.WithGhostVisualSnapshot(
-                VesselSnapshotBuilder.ProbeShip(SpawnControlTargetVesselName,
+                VesselSnapshotBuilder.ProbeShip(vesselName,
                         pid: ScenarioWriter.DeriveVesselPersistentId(id))
                     .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
                     .AsLanded(SpawnControlTargetLat, SpawnControlTargetLon, SpawnControlTargetAlt));
             b.WithVesselSnapshot(
-                VesselSnapshotBuilder.ProbeShip(SpawnControlTargetVesselName,
+                VesselSnapshotBuilder.ProbeShip(vesselName,
                         pid: ScenarioWriter.DeriveVesselPersistentId(id))
                     .WithLaunchGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
                     .AsLanded(SpawnControlTargetLat, SpawnControlTargetLon, SpawnControlTargetAlt));
@@ -8474,6 +8497,49 @@ namespace Parsek.Tests
                 {
                     Assert.Contains("vesselName = " + SpawnControlTargetVesselName, content);
                     Assert.Contains(SpawnControlTargetRecordingId, content);
+                });
+        }
+
+        [Fact]
+        public void SpawnControlLoop_ItsSecondCopyLaunchesBeforeTheRecordingEnds()
+        {
+            const double saveUT = 21.16;
+            Recording rec = MaterializeSpawnSafetyRecording(
+                SpawnControlLoopRecording(saveUT), SpawnControlLoopRecordingId);
+            rec.LoopPlayback = true;
+            rec.LoopIntervalSeconds = SpawnControlLoopPeriodSeconds;
+            rec.SegmentPhase = "surface";
+            Assert.True(Recording.IsLoopableRecording(rec));
+            Assert.True(GhostPlaybackEngine.ShouldLoopPlayback(rec));
+            var committed = new List<Recording> { rec };
+            double t0 = saveUT + SpawnControlTargetStartOffsetSeconds;
+            Assert.False(GhostPlaybackLogic.IsLoopReplay(0, committed, null, 30.0, t0 + 5.0, 0));
+            Assert.True(GhostPlaybackLogic.IsLoopReplay(0, committed, null, 30.0,
+                t0 + SpawnControlLoopPeriodSeconds + 5.0, 1));
+            Assert.True(rec.EndUT > t0 + SpawnControlLoopPeriodSeconds + 5.0);
+
+            ConfigNode node = SpawnControlLoopRecording(saveUT).Build();
+            Assert.Equal("True", node.GetValue("loopPlayback"));
+            Assert.NotNull(node.GetNode("VESSEL_SNAPSHOT"));
+        }
+
+        /// <summary>
+        /// Injects ONLY <see cref="SpawnControlLoopRecording"/> (the <c>spawn-control-loop</c>
+        /// preset behind <c>RSC-4-loop-replay-not-listed</c>): one committed single-recording
+        /// tree, no RewindPoint sidecar, timed off the target save's clock like
+        /// <see cref="InjectSpawnControlTarget"/>.
+        /// </summary>
+        [Trait("Category", "Manual")]
+        [InjectTargetFact("spawn-control-loop-fixture")]
+        public void InjectSpawnControlLoop()
+        {
+            InjectSingleSubjectPreset("spawn-control-loop-fixture",
+                (writer, baseUT) => writer.AddRecordingAsTree(SpawnControlLoopRecording(baseUT)),
+                content =>
+                {
+                    Assert.Contains("vesselName = " + SpawnControlLoopVesselName, content);
+                    Assert.Contains(SpawnControlLoopRecordingId, content);
+                    Assert.Contains("loopPlayback = True", content);
                 });
         }
 
