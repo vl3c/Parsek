@@ -78,6 +78,8 @@ namespace Parsek.Tests.Race
                 string letter = "abcd".Substring(home.Slot, 1);
                 RaceSites.Reconcile(SitesState.Stock, "MAINMENU");
                 var wanted = new SitesState(Table, home.Slot);
+                // The race's game starts before its first scene is asked for (ParsekRaceBoot.RefuseStart).
+                RaceSites.Reconcile(wanted, "start-SPACECENTER");
                 RaceSites.Reconcile(wanted, "SPACECENTER");
                 ReadSites(home);
                 RaceSites.Reconcile(wanted, "EDITOR");
