@@ -9,7 +9,7 @@ namespace Parsek.InGameTests
     /// <summary>
     /// Live proof of a race's launch rules (multiplayer R2-08, design 7.3): stock's launch call, its
     /// launch site list and its difficulty window in a race created without the other launch sites. The
-    /// xUnit suite proves the rule itself. Hosted by SITES-3; self-skips outside such a race.
+    /// xUnit suite proves the rule itself. Hosted by SITES-3-launch-rules; self-skips outside such a race.
     /// </summary>
     public class RaceLaunchInGameTests
     {

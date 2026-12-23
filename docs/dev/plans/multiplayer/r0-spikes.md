@@ -375,6 +375,17 @@ Common to every spike task below:
   square at 0.002 deg, radius 9 km, around the provisional centre and each of the two best row
   candidates. Total under 25 minutes of game time. (3) Offline: score with the measured 7.5 km and
   the stock KSC's own ring jump as the reference.
+- **As built (2026-12-23):** the tool got `--rescore <dir>` and the scoring functions, over height bands
+  that a scratch in-game test writes in a leased run (`PQS.GetSurfaceHeight` at 0.004 deg, about
+  42 m, over +-4.8 deg by 14 km around each ideal place and 14 km around the stock KSC, in a
+  single-player save). The edge is read around the patch itself, not around the space center: stock's
+  patch is a square of 15 km a side (`PQSMod_MapDecalTangent.OnVertexBuildHeight` tests u and v in 0..1),
+  turned, and centred 2.3 km south of the KSC, and each site's copy keeps that offset, so it reaches
+  12.2 km south of the KSC's latitude and 7.7 km north (12.9 and 8.3 km with the 500 m ring outside it). The report gives the share of sea in the patch
+  and the lowest ground within 4 km, not a distance to the nearest water. No
+  kRPC scan flags: a leased run needs no machine lock and reads a whole band in one go. Rule for the
+  table: a centre it has now that passes stays, since the spikes and the R2 lanes flew there; else the
+  passing centre with the smallest step at the patch's edge.
 - **Pass:** for each site a centre on the KSC row with (a) every sample of the 3 km footprint dry,
   (b) ring-jump p95 no worse than 1.5 times the stock KSC's own p95 at the same ring, (c)
   no sea within 1 km of the footprint edge, (d) within 3.5 deg of the ideal. Sea inside the 7.5 km
@@ -1352,7 +1363,7 @@ KSP 1.12.5, DLCs <yes/no>, mods <list from the instance manifest>
    thrower (3.3). S9 covers all of them.
 5. **The survey cannot give the site table.** No fine grid covers 106.7E's surroundings
    fully or any point near -162.3, the fine step is about 262 m, and no row is the KSC
-   latitude (3.1). S1b scans at about 20 m on the KSC row (agrees with `r2-sites.md`
+   latitude (3.1). S1b scans at about 40 m on the KSC row (agrees with `r2-sites.md`
    item 11).
 6. **Survey biome data is unverified.** The survey README itself calls `biomes.csv`
    unreliable, and states that stock Kerbin has no Badlands biome, which I could not

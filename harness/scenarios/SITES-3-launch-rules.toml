@@ -1,0 +1,127 @@
+schema = 1
+id = "SITES-3-launch-rules"
+tier = "operator"
+# =====================================================================================
+# WHERE A RACE MAY LAUNCH FROM (multiplayer R2-14, docs/dev/plans/multiplayer/r2-sites.md; the rules are
+# R2-08's, todo MP-LAUNCH-RULES; design docs/dev/design-competitive-multiplayer.md 7.3).
+# AUTHORED 2026-12-23, NEVER FLOWN.
+#
+# WHAT IT PROVES.
+#   The first race, "Own Pads", is created without the other launch sites. Bob joins it at site 1:
+#   the option   `RaceLaunch` in the Space Center: the option is off, its switch grey with its reason, a
+#                window closed with it on leaves it off, and stock's own launch call from the desert
+#                site starts nothing.
+#   the list     `RaceLaunch` in the editor: the launch pad only, even with the option on (stock lists a
+#                building's own kind: the runway is the SPH's).
+#   the refusal  The editor's launch from the desert site is turned down as no site of this game.
+#   the own pad  A rocket launches from Bob's pad and stays there. A second one gets stock's "launch
+#                site not clear" window, which names the first: stock finds what stands on a pad by the
+#                pad's place in the landed name, so the pad moved with everything stock hangs on it.
+#   The second race, "Open Sites", is created with them, in the same folder emptied between the two:
+#   the desert   The same launch from the desert site goes through and stands there.
+#
+# ONE FOLDER HOLDS ONE RACE, so the two `raceFolder` steps take the first one out of it before the
+# second is created. Bob's game is then still open and has nothing left to do; a race whose
+# folder is gone plays on (design 7.2).
+#
+# PRE-REGISTERED READINGS:
+#   - the desert launch in Bob's race ends OK or in a flight: the site list let it through.
+#   - no window for the second rocket (`launched without a launch-site dialog`): stock does not
+#     see the first on the moved pad.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - SITES-1 makes a race without the sites too,
+# but its flights end in a recovery and the option belongs to a race as a whole, so the second race
+# is needed here; (2)-(5) no waits, dwells, burns or coasts; (6) every step is deterministic, retry none;
+# (7) recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the
+# first flight. Expected 130 to 170 s.
+# =====================================================================================
+description = "The launch rules of a race (multiplayer R2-14, AUTHORED, NEVER FLOWN): in a race created without the other launch sites the option is held off and grey, the editor offers the own launch pad only and a desert launch is turned down, while a rocket left on the player's own pad at site 1 is found there by stock; in a race created with them the desert launch goes through."
+instanceProfile = "stock-tree"
+tags = ["race", "SITES-3", "sites", "launch-site", "career", "new-game", "editor", "ingame-batch", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-a", "${runSave}-b", "${runSave}-c"]
+
+[fixture.race]
+sharedFolder = "empty"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+
+  # ---- the race without the other launch sites; Bob is at site 1 ----
+  { cmd = "RaceSetup", args = { action = "create", race = "Own Pads", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Normal", as = "fresh-career-a" }, expect = "OK", budget = 300 },
+  { cmd = "RaceSetup", args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "RaceLaunch" }, expect = "OK", budget = 240 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "RunTests", args = { category = "RaceLaunch" }, expect = "OK", budget = 240 },
+  { cmd = "LaunchFromEditor", args = { site = "Desert_Launch_Site" }, expect = "REJECTED", budget = 180 },
+  { cmd = "LaunchFromEditor", label = "own", expect = "OK", budget = 180 },
+  { cmd = "ExitToSpaceCenter", expect = "OK", budget = 180 },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchSiteProbe", args = { answer = "abort" }, expect = "OK", budget = 120 },
+  { cmd = "StockScreen", args = { screen = "editor", act = "close" }, expect = "OK", budget = 120 },
+  { cmd = "MissionMark", args = { label = "sites3-own-pads" }, expect = "OK" },
+
+  # ---- the race with them ----
+  { harness = "raceFolder", args = { op = "delete", path = "race.cfg" } },
+  { harness = "raceFolder", args = { op = "delete", path = "players" } },
+  { cmd = "RaceSetup", args = { action = "create", race = "Open Sites", name = "Cleo", folder = "${raceShared}", mode = "CAREER", preset = "Normal", sites = "on", as = "fresh-career-c" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", args = { site = "Desert_Launch_Site" }, label = "desert", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "sites3-open-sites" }, expect = "OK" },
+
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-flight"]
+D19 = ["launch-rules"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+  # ---- without the other launch sites ----
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=RaceLaunch scene=SPACECENTER[\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=1 failed=0 skipped=2 category=RaceLaunch scene=EDITOR[\\s\\S]*?MISSIONMARK label=sites3-own-pads ",
+  "\\[Race\\] Launch rules: launch refused site=Desert_Launch_Site reason=alternate-off alternateSites=False",
+  "OtherSitesOptionHeld: switch grey, tooltip set, value held",
+  "EditorListsOwnSitesOnly: sites=LaunchPad[\\r\\n]",
+  "launchfromeditor refused reason=launchfromeditor-site-invalid gate=SiteInvalid [^\\n]*site=Desert_Launch_Site ",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=LaunchPad situation=PRELAUNCH [\\s\\S]*?launchsiteprobe start path=editor scene=EDITOR answer=abort site=LaunchPad obstructing=1 first=Jumping_Flea[\\s\\S]*?launchsiteprobe complete path=editor site=LaunchPad dialog=TestWarning buttons=2 proceedOffered=1 proceedInteractable=1 pressed=abort outcome=stayed obstructingBefore=1 obstructingAfter=1 firstAfter=Jumping_Flea [\\s\\S]*?MISSIONMARK label=sites3-own-pads ",
+
+  # ---- with them ----
+  "MISSIONMARK label=sites3-own-pads [\\s\\S]*?\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=0 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=Desert_Launch_Site situation=PRELAUNCH [\\s\\S]*?MISSIONMARK label=sites3-open-sites ",
+]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "RaceLaunch runs twice, its two Space Center cells and its editor cell; the first pattern pins both tallies whole, in order; a cell of the other scene counts as skipped"
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "BATCH_COMPLETE v1 total=[0-9]+ passed=[0-9]+ failed=[1-9]",
+  "\\[RaceSites\\] Sites (?:apply|restore) failed at step=",
+  "\\[RaceSites\\] Reconcile: [^\\n]* action=Refuse",
+  "launchsiteprobe rejected",
+  "launchsiteprobe launched without a launch-site dialog",
+  "Launch rules: the other launch sites switch was not found",
+  "MISSIONMARK label=sites3-own-pads [\\s\\S]*?Launch rules: launch refused",
+]
+
+[runtime]
+budgetSeconds = 3300
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

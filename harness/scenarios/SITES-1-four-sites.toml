@@ -1,0 +1,183 @@
+schema = 1
+id = "SITES-1-four-sites"
+tier = "operator"
+# =====================================================================================
+# A LAUNCH, A RECOVERY AND A SPACE CENTER VISIT AT EACH OF THE FOUR SITES
+# (multiplayer R2-12, docs/dev/plans/multiplayer/r2-sites.md; design
+# docs/dev/design-competitive-multiplayer.md 7.3). AUTHORED 2026-12-23, NEVER FLOWN.
+#
+# WHAT IT PROVES, for the race's creator (site 0, the stock KSC's place) and three players who join
+# (sites 1 to 3), each in a new save:
+#   the home    `ListHandles kind=sites` reads the space center, the recovery reference point, the
+#               pad and the runway where the player's own row of `kerbin-equator-1` puts them, in
+#               the Space Center, in a flight and after a recovery.
+#   the ground  All four sites are flat in every save, at each site's own height.
+#   a launch    From the VAB to the pad, and a recovery "At LaunchPad" for the full value: only the
+#               working space center's own pad carries that name, so this is the player's pad.
+#   a revert    At site 1: a load inside a race save moves nothing.
+#   the way back  Stock Kerbin stands at each main menu between two saves.
+#
+# THE VALUES. Each window is RACE-0's measured stock value turned to the site's longitude and raised to
+# its height, +-6e-5 degrees (0.6 m) and +-0.5 m; terrain to 0.05 m. Sites1LaneLogTests (xUnit) turns the
+# same stock values by SiteTable and matches every pattern below, required and forbidden, against
+# lines written by the code that writes them in the game: a changed site is red there first.
+#
+# PRE-REGISTERED READINGS:
+#   - `Sites apply failed at step=`: the site was not set up; a product defect.
+#   - a `listhandles sites` row off its window: stock reads another place than the site's row.
+#   - `recovered` without `At LaunchPad` or below 100.0%: the craft stood on another pad, or stock
+#     measures the recovery from another place.
+#
+# ONE FACT LESS THAN THE PLAN: no `ExitToSpaceCenter` step. `Recover` ends in the Space Center, and
+# the third reading is taken there.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - RACE-1 makes the same four saves but proves
+# setup and refusals, and each launch here needs its save; (2)-(5) no waits, dwells, burns or coasts;
+# (6) every step is deterministic, retry none; (7) recordings {0,0}; (8) operator, as every race lane;
+# (9) flight_efficiency.py is owed after the first flight. Expected 180 to 220 s.
+# =====================================================================================
+description = "The four sites of a race (multiplayer R2-12, AUTHORED, NEVER FLOWN): a race is created and joined three times, and at each player's own site stock reads the space center, the recovery point, the pad, the runway and the ground where the site table puts them, before a launch, in the flight and after a full-value recovery at the pad; a revert at site 1 moves nothing."
+instanceProfile = "stock-tree"
+tags = ["race", "SITES-1", "sites", "career", "new-game", "editor", "recovery", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-a", "${runSave}-b", "${runSave}-c", "${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "empty"
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame", args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+
+  # ---- Ana: site 0 ----
+  { cmd = "RaceSetup", args = { action = "create", race = "Four Sites", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Normal", as = "fresh-career-a" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "pa", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "Recover", args = { pid = "${pa.pid}" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "sites1-a" }, expect = "OK" },
+
+  # ---- Bob: site 1 ----
+  { cmd = "RaceSetup", args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "pb", expect = "OK", budget = 180 },
+  { cmd = "MissionMark", args = { label = "sites1-revert" }, expect = "OK" },
+  { cmd = "RevertToLaunch", label = "rv", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "Recover", args = { pid = "${rv.activePid}" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "sites1-b" }, expect = "OK" },
+
+  # ---- Cleo: site 2 ----
+  { cmd = "RaceSetup", args = { action = "join", folder = "${raceShared}", name = "Cleo", as = "fresh-career-c" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "pc", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "Recover", args = { pid = "${pc.pid}" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "sites1-c" }, expect = "OK" },
+
+  # ---- Dan: site 3 ----
+  { cmd = "RaceSetup", args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "GoToEditor", args = { facility = "VAB", craft = "Jumping Flea" }, expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor", label = "pd", expect = "OK", budget = 180 },
+  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "Recover", args = { pid = "${pd.pid}" }, expect = "OK", budget = 120 },
+  { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
+  { cmd = "MissionMark", args = { label = "sites1-d" }, expect = "OK" },
+
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-flight"]
+D19 = ["player-sites"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.logContracts]
+required = [
+
+  # ---- site 0: what stock reads in the Space Center, in the flight and after the recovery ----
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=0 lat=-0\\.0740 lon=-74\\.6400 height=66\\.0 [\\s\\S]*?listhandles sites spaceCenter body=Kerbin lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=-74\\.629(?:6[2-9]|7[0-4])[0-9]{2} alt=6(?:7\\.0[2-9]|7\\.[1-9][0-9]|8\\.0[0-2])[0-9][\\s\\S]*?listhandles sites spaceCenter body=Kerbin lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=-74\\.629(?:6[2-9]|7[0-4])[0-9]{2} alt=6(?:7\\.0[2-9]|7\\.[1-9][0-9]|8\\.0[0-2])[0-9][\\s\\S]*?listhandles sites spaceCenter body=Kerbin lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=-74\\.629(?:6[2-9]|7[0-4])[0-9]{2} alt=6(?:7\\.0[2-9]|7\\.[1-9][0-9]|8\\.0[0-2])[0-9][\\s\\S]*?MISSIONMARK label=sites1-a ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=0 lat=-0\\.0740 lon=-74\\.6400 height=66\\.0 [\\s\\S]*?listhandles sites recovery lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=-74\\.629(?:6[2-9]|7[0-4])[0-9]{2}[\\s\\S]*?listhandles sites recovery lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=-74\\.629(?:6[2-9]|7[0-4])[0-9]{2}[\\s\\S]*?listhandles sites recovery lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=-74\\.629(?:6[2-9]|7[0-4])[0-9]{2}[\\s\\S]*?MISSIONMARK label=sites1-a ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=0 lat=-0\\.0740 lon=-74\\.6400 height=66\\.0 [\\s\\S]*?listhandles sites launchSite index=0 name='LaunchPad' point='LaunchPad' kind=facility editor=VAB lat=-0\\.097(?:1[4-9]|2[0-5])[0-9]{2} lon=-74\\.557(?:6[0-9]|7[0-2])[0-9]{2} alt=7(?:2\\.0[1-9]|2\\.[1-9][0-9]|3\\.0[0-1])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=0 name='LaunchPad' point='LaunchPad' kind=facility editor=VAB lat=-0\\.097(?:1[4-9]|2[0-5])[0-9]{2} lon=-74\\.557(?:6[0-9]|7[0-2])[0-9]{2} alt=7(?:2\\.0[1-9]|2\\.[1-9][0-9]|3\\.0[0-1])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=0 name='LaunchPad' point='LaunchPad' kind=facility editor=VAB lat=-0\\.097(?:1[4-9]|2[0-5])[0-9]{2} lon=-74\\.557(?:6[0-9]|7[0-2])[0-9]{2} alt=7(?:2\\.0[1-9]|2\\.[1-9][0-9]|3\\.0[0-1])[0-9] src=[\\s\\S]*?MISSIONMARK label=sites1-a ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=0 lat=-0\\.0740 lon=-74\\.6400 height=66\\.0 [\\s\\S]*?listhandles sites launchSite index=1 name='Runway' point='Runway' kind=facility editor=SPH lat=-0\\.048(?:5[2-9]|6[0-4])[0-9]{2} lon=-74\\.724(?:4[0-9]|5[0-2])[0-9]{2} alt=6(?:8\\.69|8\\.[7-9][0-9]|9\\.[0-6][0-9])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=1 name='Runway' point='Runway' kind=facility editor=SPH lat=-0\\.048(?:5[2-9]|6[0-4])[0-9]{2} lon=-74\\.724(?:4[0-9]|5[0-2])[0-9]{2} alt=6(?:8\\.69|8\\.[7-9][0-9]|9\\.[0-6][0-9])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=1 name='Runway' point='Runway' kind=facility editor=SPH lat=-0\\.048(?:5[2-9]|6[0-4])[0-9]{2} lon=-74\\.724(?:4[0-9]|5[0-2])[0-9]{2} alt=6(?:8\\.69|8\\.[7-9][0-9]|9\\.[0-6][0-9])[0-9] src=[\\s\\S]*?MISSIONMARK label=sites1-a ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=0 lat=-0\\.0740 lon=-74\\.6400 height=66\\.0 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=LaunchPad situation=PRELAUNCH [\\s\\S]*?\\[VesselRecovery\\]: Jumping Flea recovered At LaunchPad\\. Recovery Value: 100\\.0%[\\s\\S]*?MISSIONMARK label=sites1-a ut=",
+
+  # ---- site 1: what stock reads in the Space Center, in the flight and after the recovery ----
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 lat=-0\\.0740 lon=106\\.7000 height=135\\.0 [\\s\\S]*?listhandles sites spaceCenter body=Kerbin lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=106\\.710(?:2[5-9]|3[0-7])[0-9]{2} alt=13(?:6\\.0[2-9]|6\\.[1-9][0-9]|7\\.0[0-2])[0-9][\\s\\S]*?listhandles sites spaceCenter body=Kerbin lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=106\\.710(?:2[5-9]|3[0-7])[0-9]{2} alt=13(?:6\\.0[2-9]|6\\.[1-9][0-9]|7\\.0[0-2])[0-9][\\s\\S]*?listhandles sites spaceCenter body=Kerbin lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=106\\.710(?:2[5-9]|3[0-7])[0-9]{2} alt=13(?:6\\.0[2-9]|6\\.[1-9][0-9]|7\\.0[0-2])[0-9][\\s\\S]*?MISSIONMARK label=sites1-b ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 lat=-0\\.0740 lon=106\\.7000 height=135\\.0 [\\s\\S]*?listhandles sites recovery lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=106\\.710(?:2[5-9]|3[0-7])[0-9]{2}[\\s\\S]*?listhandles sites recovery lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=106\\.710(?:2[5-9]|3[0-7])[0-9]{2}[\\s\\S]*?listhandles sites recovery lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=106\\.710(?:2[5-9]|3[0-7])[0-9]{2}[\\s\\S]*?MISSIONMARK label=sites1-b ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 lat=-0\\.0740 lon=106\\.7000 height=135\\.0 [\\s\\S]*?listhandles sites launchSite index=0 name='LaunchPad' point='LaunchPad' kind=facility editor=VAB lat=-0\\.097(?:1[4-9]|2[0-5])[0-9]{2} lon=106\\.782(?:2[7-9]|3[0-9])[0-9]{2} alt=14(?:1\\.0[1-9]|1\\.[1-9][0-9]|2\\.0[0-1])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=0 name='LaunchPad' point='LaunchPad' kind=facility editor=VAB lat=-0\\.097(?:1[4-9]|2[0-5])[0-9]{2} lon=106\\.782(?:2[7-9]|3[0-9])[0-9]{2} alt=14(?:1\\.0[1-9]|1\\.[1-9][0-9]|2\\.0[0-1])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=0 name='LaunchPad' point='LaunchPad' kind=facility editor=VAB lat=-0\\.097(?:1[4-9]|2[0-5])[0-9]{2} lon=106\\.782(?:2[7-9]|3[0-9])[0-9]{2} alt=14(?:1\\.0[1-9]|1\\.[1-9][0-9]|2\\.0[0-1])[0-9] src=[\\s\\S]*?MISSIONMARK label=sites1-b ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 lat=-0\\.0740 lon=106\\.7000 height=135\\.0 [\\s\\S]*?listhandles sites launchSite index=1 name='Runway' point='Runway' kind=facility editor=SPH lat=-0\\.048(?:5[2-9]|6[0-4])[0-9]{2} lon=106\\.615(?:4[7-9]|5[0-9])[0-9]{2} alt=13(?:7\\.69|7\\.[7-9][0-9]|8\\.[0-6][0-9])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=1 name='Runway' point='Runway' kind=facility editor=SPH lat=-0\\.048(?:5[2-9]|6[0-4])[0-9]{2} lon=106\\.615(?:4[7-9]|5[0-9])[0-9]{2} alt=13(?:7\\.69|7\\.[7-9][0-9]|8\\.[0-6][0-9])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=1 name='Runway' point='Runway' kind=facility editor=SPH lat=-0\\.048(?:5[2-9]|6[0-4])[0-9]{2} lon=106\\.615(?:4[7-9]|5[0-9])[0-9]{2} alt=13(?:7\\.69|7\\.[7-9][0-9]|8\\.[0-6][0-9])[0-9] src=[\\s\\S]*?MISSIONMARK label=sites1-b ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 lat=-0\\.0740 lon=106\\.7000 height=135\\.0 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=LaunchPad situation=PRELAUNCH [\\s\\S]*?\\[VesselRecovery\\]: Jumping Flea recovered At LaunchPad\\. Recovery Value: 100\\.0%[\\s\\S]*?MISSIONMARK label=sites1-b ut=",
+
+  # ---- site 2: what stock reads in the Space Center, in the flight and after the recovery ----
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=2 lat=-0\\.0740 lon=18\\.8000 height=520\\.0 [\\s\\S]*?listhandles sites spaceCenter body=Kerbin lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=18\\.810(?:2[5-9]|3[0-7])[0-9]{2} alt=52(?:1\\.0[2-9]|1\\.[1-9][0-9]|2\\.0[0-2])[0-9][\\s\\S]*?listhandles sites spaceCenter body=Kerbin lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=18\\.810(?:2[5-9]|3[0-7])[0-9]{2} alt=52(?:1\\.0[2-9]|1\\.[1-9][0-9]|2\\.0[0-2])[0-9][\\s\\S]*?listhandles sites spaceCenter body=Kerbin lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=18\\.810(?:2[5-9]|3[0-7])[0-9]{2} alt=52(?:1\\.0[2-9]|1\\.[1-9][0-9]|2\\.0[0-2])[0-9][\\s\\S]*?MISSIONMARK label=sites1-c ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=2 lat=-0\\.0740 lon=18\\.8000 height=520\\.0 [\\s\\S]*?listhandles sites recovery lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=18\\.810(?:2[5-9]|3[0-7])[0-9]{2}[\\s\\S]*?listhandles sites recovery lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=18\\.810(?:2[5-9]|3[0-7])[0-9]{2}[\\s\\S]*?listhandles sites recovery lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=18\\.810(?:2[5-9]|3[0-7])[0-9]{2}[\\s\\S]*?MISSIONMARK label=sites1-c ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=2 lat=-0\\.0740 lon=18\\.8000 height=520\\.0 [\\s\\S]*?listhandles sites launchSite index=0 name='LaunchPad' point='LaunchPad' kind=facility editor=VAB lat=-0\\.097(?:1[4-9]|2[0-5])[0-9]{2} lon=18\\.882(?:2[7-9]|3[0-9])[0-9]{2} alt=52(?:6\\.0[1-9]|6\\.[1-9][0-9]|7\\.0[0-1])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=0 name='LaunchPad' point='LaunchPad' kind=facility editor=VAB lat=-0\\.097(?:1[4-9]|2[0-5])[0-9]{2} lon=18\\.882(?:2[7-9]|3[0-9])[0-9]{2} alt=52(?:6\\.0[1-9]|6\\.[1-9][0-9]|7\\.0[0-1])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=0 name='LaunchPad' point='LaunchPad' kind=facility editor=VAB lat=-0\\.097(?:1[4-9]|2[0-5])[0-9]{2} lon=18\\.882(?:2[7-9]|3[0-9])[0-9]{2} alt=52(?:6\\.0[1-9]|6\\.[1-9][0-9]|7\\.0[0-1])[0-9] src=[\\s\\S]*?MISSIONMARK label=sites1-c ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=2 lat=-0\\.0740 lon=18\\.8000 height=520\\.0 [\\s\\S]*?listhandles sites launchSite index=1 name='Runway' point='Runway' kind=facility editor=SPH lat=-0\\.048(?:5[2-9]|6[0-4])[0-9]{2} lon=18\\.715(?:4[7-9]|5[0-9])[0-9]{2} alt=52(?:2\\.69|2\\.[7-9][0-9]|3\\.[0-6][0-9])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=1 name='Runway' point='Runway' kind=facility editor=SPH lat=-0\\.048(?:5[2-9]|6[0-4])[0-9]{2} lon=18\\.715(?:4[7-9]|5[0-9])[0-9]{2} alt=52(?:2\\.69|2\\.[7-9][0-9]|3\\.[0-6][0-9])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=1 name='Runway' point='Runway' kind=facility editor=SPH lat=-0\\.048(?:5[2-9]|6[0-4])[0-9]{2} lon=18\\.715(?:4[7-9]|5[0-9])[0-9]{2} alt=52(?:2\\.69|2\\.[7-9][0-9]|3\\.[0-6][0-9])[0-9] src=[\\s\\S]*?MISSIONMARK label=sites1-c ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=2 lat=-0\\.0740 lon=18\\.8000 height=520\\.0 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=LaunchPad situation=PRELAUNCH [\\s\\S]*?\\[VesselRecovery\\]: Jumping Flea recovered At LaunchPad\\. Recovery Value: 100\\.0%[\\s\\S]*?MISSIONMARK label=sites1-c ut=",
+
+  # ---- site 3: what stock reads in the Space Center, in the flight and after the recovery ----
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=3 lat=-0\\.0740 lon=-166\\.5600 height=716\\.0 [\\s\\S]*?listhandles sites spaceCenter body=Kerbin lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=-166\\.549(?:6[2-9]|7[0-4])[0-9]{2} alt=71(?:7\\.0[2-9]|7\\.[1-9][0-9]|8\\.0[0-2])[0-9][\\s\\S]*?listhandles sites spaceCenter body=Kerbin lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=-166\\.549(?:6[2-9]|7[0-4])[0-9]{2} alt=71(?:7\\.0[2-9]|7\\.[1-9][0-9]|8\\.0[0-2])[0-9][\\s\\S]*?listhandles sites spaceCenter body=Kerbin lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=-166\\.549(?:6[2-9]|7[0-4])[0-9]{2} alt=71(?:7\\.0[2-9]|7\\.[1-9][0-9]|8\\.0[0-2])[0-9][\\s\\S]*?MISSIONMARK label=sites1-d ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=3 lat=-0\\.0740 lon=-166\\.5600 height=716\\.0 [\\s\\S]*?listhandles sites recovery lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=-166\\.549(?:6[2-9]|7[0-4])[0-9]{2}[\\s\\S]*?listhandles sites recovery lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=-166\\.549(?:6[2-9]|7[0-4])[0-9]{2}[\\s\\S]*?listhandles sites recovery lat=-0\\.091(?:69|7[0-9]|80)[0-9]{2} lon=-166\\.549(?:6[2-9]|7[0-4])[0-9]{2}[\\s\\S]*?MISSIONMARK label=sites1-d ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=3 lat=-0\\.0740 lon=-166\\.5600 height=716\\.0 [\\s\\S]*?listhandles sites launchSite index=0 name='LaunchPad' point='LaunchPad' kind=facility editor=VAB lat=-0\\.097(?:1[4-9]|2[0-5])[0-9]{2} lon=-166\\.477(?:6[0-9]|7[0-2])[0-9]{2} alt=72(?:2\\.0[1-9]|2\\.[1-9][0-9]|3\\.0[0-1])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=0 name='LaunchPad' point='LaunchPad' kind=facility editor=VAB lat=-0\\.097(?:1[4-9]|2[0-5])[0-9]{2} lon=-166\\.477(?:6[0-9]|7[0-2])[0-9]{2} alt=72(?:2\\.0[1-9]|2\\.[1-9][0-9]|3\\.0[0-1])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=0 name='LaunchPad' point='LaunchPad' kind=facility editor=VAB lat=-0\\.097(?:1[4-9]|2[0-5])[0-9]{2} lon=-166\\.477(?:6[0-9]|7[0-2])[0-9]{2} alt=72(?:2\\.0[1-9]|2\\.[1-9][0-9]|3\\.0[0-1])[0-9] src=[\\s\\S]*?MISSIONMARK label=sites1-d ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=3 lat=-0\\.0740 lon=-166\\.5600 height=716\\.0 [\\s\\S]*?listhandles sites launchSite index=1 name='Runway' point='Runway' kind=facility editor=SPH lat=-0\\.048(?:5[2-9]|6[0-4])[0-9]{2} lon=-166\\.644(?:4[0-9]|5[0-2])[0-9]{2} alt=71(?:8\\.69|8\\.[7-9][0-9]|9\\.[0-6][0-9])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=1 name='Runway' point='Runway' kind=facility editor=SPH lat=-0\\.048(?:5[2-9]|6[0-4])[0-9]{2} lon=-166\\.644(?:4[0-9]|5[0-2])[0-9]{2} alt=71(?:8\\.69|8\\.[7-9][0-9]|9\\.[0-6][0-9])[0-9] src=[\\s\\S]*?listhandles sites launchSite index=1 name='Runway' point='Runway' kind=facility editor=SPH lat=-0\\.048(?:5[2-9]|6[0-4])[0-9]{2} lon=-166\\.644(?:4[0-9]|5[0-2])[0-9]{2} alt=71(?:8\\.69|8\\.[7-9][0-9]|9\\.[0-6][0-9])[0-9] src=[\\s\\S]*?MISSIONMARK label=sites1-d ut=",
+  "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=3 lat=-0\\.0740 lon=-166\\.5600 height=716\\.0 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=LaunchPad situation=PRELAUNCH [\\s\\S]*?\\[VesselRecovery\\]: Jumping Flea recovered At LaunchPad\\. Recovery Value: 100\\.0%[\\s\\S]*?MISSIONMARK label=sites1-d ut=",
+
+  # ---- one space center after another: stock Kerbin stands between two saves ----
+  "\\[RaceSites\\] Reconcile: scene=start-SPACECENTER applied=stock wanted=kerbin-equator-1/0 action=Apply[\\s\\S]*?Reconcile: scene=MAINMENU applied=kerbin-equator-1/0 wanted=stock action=Restore[\\s\\S]*?Reconcile: scene=start-SPACECENTER applied=stock wanted=kerbin-equator-1/1 action=Apply[\\s\\S]*?Reconcile: scene=MAINMENU applied=kerbin-equator-1/1 wanted=stock action=Restore[\\s\\S]*?Reconcile: scene=start-SPACECENTER applied=stock wanted=kerbin-equator-1/2 action=Apply[\\s\\S]*?Reconcile: scene=MAINMENU applied=kerbin-equator-1/2 wanted=stock action=Restore[\\s\\S]*?Reconcile: scene=start-SPACECENTER applied=stock wanted=kerbin-equator-1/3 action=Apply",
+
+  # ---- a revert loads a game of the same race: nothing is moved ----
+  "MISSIONMARK label=sites1-revert ut=(?:(?!\\[RaceSites\\] Sites (?:applied|restored))[\\s\\S])*?reverttolaunch complete pid=[0-9]+ name='Jumping Flea' situation=PRELAUNCH ",
+
+  # ---- the ground of all four sites, twelve readings (the forbidden rows hold every one) ----
+  "(?:listhandles sites terrain index=0 name=pad [^\\n]* height=64\\.(?:7[3-9]|8[0-2])[0-9][\\s\\S]*?){12}",
+  "(?:listhandles sites terrain index=3 name=siteOnePad [^\\n]* height=133\\.(?:7[3-9]|8[0-2])[0-9][\\s\\S]*?){12}",
+  "(?:listhandles sites terrain index=4 name=siteTwoPad [^\\n]* height=518\\.(?:7[3-9]|8[0-2])[0-9][\\s\\S]*?){12}",
+  "(?:listhandles sites terrain index=5 name=siteThreePad [^\\n]* height=714\\.(?:7[3-9]|8[0-2])[0-9][\\s\\S]*?){12}",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "\\[RaceSites\\] Sites (?:apply|restore) failed at step=",
+  "\\[RaceSites\\] Reconcile: [^\\n]* action=Refuse",
+  "\\[RaceSites\\] Loaded game wants other sites: ",
+  "listhandles rejected",
+  "listhandles sites (?:spaceCenter|recovery|terrain) [^\\n]*=none",
+  "listhandles sites terrain index=0 name=pad (?![^\\n]* height=64\\.(?:7[3-9]|8[0-2])[0-9])",
+  "listhandles sites terrain index=3 name=siteOnePad (?![^\\n]* height=133\\.(?:7[3-9]|8[0-2])[0-9])",
+  "listhandles sites terrain index=4 name=siteTwoPad (?![^\\n]* height=518\\.(?:7[3-9]|8[0-2])[0-9])",
+  "listhandles sites terrain index=5 name=siteThreePad (?![^\\n]* height=714\\.(?:7[3-9]|8[0-2])[0-9])",
+]
+
+[runtime]
+budgetSeconds = 3900
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

@@ -109,6 +109,9 @@ namespace Parsek.Tests.Race
 
         private const string Subscribes = "adds or removes the gate's own handlers at the game's start and end; ";
 
+        private const string OnlyInASession = "heard only between RaceSession's Attach and Detach, which an active race alone "
+            + "gets; the category RaceLooks drives a dresser of its own in any save";
+
         private static readonly Dictionary<string, Entry> Entries = new Dictionary<string, Entry>(StringComparer.Ordinal)
         {
             { "ParsekRaceBoot.Awake", new Entry { Ungated = Subscribes + "no game exists" } },
@@ -241,6 +244,8 @@ namespace Parsek.Tests.Race
                         RaceJoinPlanTests.Plan(RaceJoinPlanTests.Request(), RaceJoinPlanTests.Shared()).Action),
                 }
             },
+            { "RaceLooks.OnKerbalAdded", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
+            { "RaceLooks.OnKerbalTypeChange", new Entry { Ungated = OnlyInASession, Invoke = v => Assert.Null(RaceSession.Current) } },
         };
 
         // The held option goes by the mark, so a race save keeps it off while Parsek is off.
@@ -709,7 +714,7 @@ namespace Parsek
         }
 
         /// <summary>The strings of one <c>[expectations.logContracts]</c> list.</summary>
-        private static string[] Patterns(string spec, string key)
+        internal static string[] Patterns(string spec, string key)
         {
             Match list = Regex.Match(spec, @"^" + key + @" = \[\r?\n(.*?)^\]", RegexOptions.Multiline | RegexOptions.Singleline);
             Assert.True(list.Success, "no " + key + " list in the lane");

@@ -97,7 +97,7 @@ still to fly:
 | Spike | What it says, or the outcome this plan assumes | Tasks |
 |-------|-------------------------------------|---------------------------------|
 | S1b (finer scan), open | Exact centre longitude for sites 1 to 3 at the KSC footprint latitude, each with the whole footprint on dry ground at the KSC orientation; heights about 135, 520, 676 m. S4b found the provisional centres dry over 3 x 3 km and within 30 m of the building level | R2-12 pins the final numbers; R2-01 starts on the provisional ones, and a changed row before any release is an edit of R2-01's table |
-| S2 (science), open | Building mini-biomes and the KSC area are tag-driven and follow the moved objects; copies with retagged colliders give none | R2-09, R2-10, R2-15 |
+| S2 (science), settled by R2-09's flight (2026-12-23) | At sites 1, 2 and 3 a craft on the own pad is at `LaunchPad` and one on the space center's ground at `KSC`, both from the tags; on a copy it is landed at nothing and gets the biome map's own (Shores at site 0, Grasslands elsewhere). No override is needed, so R2-10 is not built | R2-09, R2-10, R2-15 |
 | S4a (probe), done | The scene load request comes before the space center is set up on every way in. At a request into FLIGHT `HighLogic.CurrentGame` is still the old game: the entered one is in `FlightDriver.FlightStateCache`, which R1-04 already reads. A race save can be turned back at the main menu | R2-01, R2-02 |
 | S4b (move), done | The move is a change of fields at that request (under 1 ms); launch, recovery and Space Center work at all three sites; the camera must be lowered by the height difference; moving back is exact to the bit; a live move fails | R2-03, R2-04, R2-08, R2-11, R2-15 |
 | S5 (scenery, terrain), done | Full copies from the max-level prefabs, stripped by allow list and untagged, are solid and inert; a cloned stock ground patch gives the same heights to the bit in every process; three copies cost 20 ms, 4 MB and no measurable frame time | R2-02, R2-03, R2-06, R2-07, R2-15 |
@@ -669,7 +669,7 @@ Logging (tag `RaceSites`, design section 10):
   frame, and gives a new version when they moved; the circles, their cache and `LaunchSiteOnlyGhost` read
   that. A race's move is seen the same way, so `HomeSpaceCenter.Apply`, `RestoreStock` and
   `SiteTable.HomePointsFor` are not needed and nothing sets the home position. The proof is
-  `RaceSitesFlight.RetirementCirclesAtHome`; the rest is held by `ModdedLaunchSiteTests` and lane KSW-1. One
+  `RaceSitesFlight.RetirementCirclesAtHome`, flown at sites 1, 2 and 3 on 2026-12-23; the rest is held by `ModdedLaunchSiteTests` and lane KSW-1. One
   difference remains between players: at sites 1 to 3 the runway circle lies on the launch point itself, at
   the stock KSC on stock's constant beside it (todo entry of the runway circle, owner ruling 2026-09-23).
 - **Registers:** `scripts/arch/lifetimes.toml`: `HomeSpaceCenter`'s static tagged `process`
@@ -854,8 +854,8 @@ Logging (tag `RaceSites`, design section 10):
     only them.
   - The in-game cells are one category of their own, `RaceLaunch` (two at the Space Center, one in
     the editor), so SITES-3 drives it once per scene.
-  - Proof: xUnit `RaceLaunchRulesTests`. Owed on the PC: `RaceLaunch` in a race save, and a look at the
-    tooltip of the grey switch.
+  - Proof: xUnit `RaceLaunchRulesTests`. Flown on 2026-12-23: `RaceLaunch` passes in a race save, and the
+    switch is grey in the picture.
 
 #### R2-09 Science parity: the KSC mini-biomes at home, none at a copy
 
@@ -955,6 +955,13 @@ Logging (tag `RaceSites`, design section 10):
 - **Proof:** the lane; pre-registered readings in its header (a `Sites apply failed` line,
   a `ListHandles kind=sites` value off its row, a launch that lands at the stock pad in a
   slot 1-3 save). No batch, so no `INTERIM_PIN_IDS` entry.
+- **As built (2026-12-23, not flown).** The values are regex windows, as in RACE-0 (T-46's comparator does not
+  exist yet): RACE-0's measured values turned to the site and raised to its height. xUnit
+  `Sites1LaneLogTests` turns the same values by `SiteTable`, so a changed row is red there before a flight.
+  The sample table gained three points, not four patches: the pads of sites 1 to 3 (site 0's is `pad`). The
+  third reading is taken where `Recover` ends, so there is no `ExitToSpaceCenter` step. The launch is proven
+  to stand on the player's own pad by stock's recovery line, "At LaunchPad" for 100.0%: only the working
+  space center's pad carries that name (`CopiesPresent`).
 - **Registers:** `docs/dev/autotest-status.md` row; `python harness/tools/lane_catalog.py`
   (new lane, `test_lanecatalog`); `harness/coverage/registry.toml` values if a new
   dimension value is used; check open PR branches for the `SITES-` prefix before taking it
@@ -1016,6 +1023,13 @@ Logging (tag `RaceSites`, design section 10):
 - **Size:** S to M. **Depends on:** R2-08, R2-12.
 - **PC:** yes.
 - **Risk:** low.
+- **As built** (2026-12-23, never flown): `LaunchFromEditor` had its `site` argument already, so no
+  verb changed. The category is R2-08's own `RaceLaunch` (its Space Center cells and its editor cell),
+  not `RaceSitesEditor`. The forced launch behind the seam's own check is that category's
+  `OtherSiteLaunchRefused`, which calls stock's launch straight; the seam's desert launch in the editor
+  is turned down one step earlier, because the site is no longer in the list. The player joins, so
+  the pad that stock finds occupied is site 1's. A folder holds one race, so two `raceFolder` steps take
+  the first race out before the second is created.
 
 #### R2-15 Fold the findings into the design and the plan of record
 
@@ -1204,6 +1218,11 @@ PC (flights). Unit tests run anywhere.
   scene, which S4a's turn-back step proved (2026-12-22). Stock itself rewrites `persistent.sfs` from the
   game it just read before `Game.Start()` on the load dialog and quickload paths; that is
   stock's round trip of the file, with no Parsek code and no scene. 
+- **The set-up at `Game.Start()` runs while the old Space Center is still open** (R2-02):
+  stock then holds the camera's carrier outside the KSC object (`SurfaceObject`,
+  `SpaceCenterCamera2`) and puts it back at the scene request, after the move. Seen on
+  2026-12-23, a load from one Space Center straight to a race's: the camera stood about
+  120 m low. The move puts such parts back first (`RaceSitesWorld.ReturnLooseParts`).
 - **Cost** (R2-07): three building sets. Measured by S5: none worth a fallback.
 - **Another mod moves the KSC** (KSCSwitcher, Kopernicus, Kerbal Konstructs edits): the
   fingerprint refuses (R2-02); SITES lanes run on stock installs only.
