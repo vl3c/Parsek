@@ -66,6 +66,8 @@ Not released yet.
   landing's 3D ghost keeps moving after it arrives. (MAP-ICON-STALE-FLIGHT-MESH-POSE)
 - **RealChute chutes open on replays,** each canopy when you deployed, cut or repacked it, with
   the case size, textures and canopy models you picked in the VAB. (REALCHUTE-SUPPORT)
+- **With Waterfall, replayed engines and thrusters now show their Waterfall plume,** the same
+  one the real engine shows, instead of the original flame. (GHOST-WATERFALL-PLUMES)
 - **Parts you resize with TweakScale now keep their size on replays,** with either version of the
   mod; their engine plumes grow or shrink the way that version does it. (TWEAKSCALE-SUPPORT)
 - **Station Parts, Near Future and SystemHeat parts move and glow on replays:** habitats inflate,
@@ -76,6 +78,8 @@ Not released yet.
   play, and Universal Storage bays open and close with their instrument. (DMAGIC-SCIENCE-REPLAY)
 - **Kerbal Planetary Base Systems bases replay as you built them:** modules fold out and light up,
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
+- **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
+  a map comes back on the date you scanned it. (SCANSAT-SCANNERS-AND-MAPS)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
 - **A ship you undocked next to yours no longer jumps about near sea level in the replay** after

@@ -1,7 +1,7 @@
 # Plan: trimming a supply route's loop (depot start, mining-site start, Trim window)
 
 Status: PLAN rev 3, 2026-12-12, on main d7d79fd. Owner rulings of 2026-12-12 are binding (section 1).
-Progress: DONE 2026-12-17. Steps A to D merged (#3179, #3184, #3193, #3204), the start-station pause (R14) #3202, the dropped-stop render #3211, the depot-start fix #3222, Step E lanes #3233 (RVR-24, RVR-25, MINE-16 green; LSD-5 not green: its blocker ROUTE-STATION-READS-MOVED-AFTER-TIMEJUMP was fixed by #3298 on 2026-12-18, and its re-flights `2026-12-18_1815` / `_1933` are red on the lane's own push, todo LSD5-SEPRATRON-NO-PUSH), Step F docs #3212 and PDFs #3223 / #3237, the window as legs (R15) #3236. Owed lanes moved to todo ROUTES-FINISH-1-0-6 (B1, B4, B11); the follow-up is `plan-route-instant-docks.md`. Index: `docs/dev/supply-routes-index.md`.
+Progress: DONE 2026-12-17. Steps A to D merged (#3179, #3184, #3193, #3204), the start-station pause (R14) #3202, the dropped-stop render #3211, the depot-start fix #3222, Step E lanes #3233 (RVR-24, RVR-25, MINE-16 green; LSD-5 green since `2026-12-19_1702`), Step F docs #3212 and PDFs #3223 / #3237, the window as legs (R15) #3236. Owed lanes moved to todo ROUTES-FINISH-1-0-6 (B4 and B11 are open); the follow-up is `plan-route-instant-docks.md`. Index: `docs/dev/supply-routes-index.md`.
 Status 2026-12-18: still DONE; two later merges change what parts of it read, and nothing here is
 redesigned. (1) PR #3297 (todo ROUTES-FINISH-1-0-6 A7, design 5.5.1): a trim start or end, a
 harvest start and a Trim window row name a whole STOP, which is a visit (consecutive docks at one

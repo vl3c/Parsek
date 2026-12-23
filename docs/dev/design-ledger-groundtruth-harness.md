@@ -1,6 +1,7 @@
 # Design: In-Game Ledger Ground-Truth Verification Harness
 
-**Status:** design (2026-06-08). Follow-up to `docs/dev/ledger-state-reconstruction-audit.md`
+**Status:** BUILT (design 2026-06-08; `Source/Parsek/InGameTests/LedgerGroundTruthHarness.cs`).
+The Problem section describes the state before it. Follow-up to `docs/dev/ledger-state-reconstruction-audit.md`
 recommendation #3 ("In-game ground-truth harness ... the closed loop that doesn't exist today").
 **Workflow:** this is a dev-facing test-infrastructure feature (no player-facing gameplay),
 so steps 1-2 (vision/scenarios) are compressed; the value is in the Data Model, Behavior,
@@ -451,7 +452,7 @@ Subsystem tag: `LedgerGroundTruth`.
 
 ## Test Plan
 
-### Unit tests (xUnit, `Source/Parsek.Tests/LedgerGroundTruthTests.cs`)
+### Unit tests (xUnit, `Source/Parsek.Tests/LedgerGroundTruth{Parser,Diff,ScienceMode,AfterRewind}Tests.cs`)
 
 `[Collection("Sequential")]`, `ParsekLog.TestSinkForTesting` capture pattern. Fixtures are
 hand-built `ConfigNode`s (`new ConfigNode("GAME")` + AddNode/AddValue) shaped like a real
