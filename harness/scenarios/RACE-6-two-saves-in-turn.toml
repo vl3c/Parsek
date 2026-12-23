@@ -1,0 +1,180 @@
+schema = 1
+id = "RACE-6-two-saves-in-turn"
+tier = "operator"
+# =====================================================================================
+# TWO PLAYERS' SAVES EXCHANGE A FLIGHT THROUGH ONE SHARED FOLDER, PLAYED IN TURN
+# (multiplayer T-39, the first form; docs/dev/plans/multiplayer/test-and-harness.md; design
+# docs/dev/design-competitive-multiplayer.md 11). AUTHORED 2026-12-23, NEVER FLOWN.
+#
+# WHAT IT PROVES, with the real recorder, the real shared folder (`${raceShared}`) and the real import:
+#   shared     Ana commits a flight and it is in the shared folder: `exported`, then `copied out` with
+#              every file.
+#   received   Bob joins afterwards. He takes in what the others shared before he shares anything
+#              (`reason=first-import`), and has Ana's flight with all its files, under the number she
+#              gave it. It never enters his own list of recordings (`kind=committed` stays 0).
+#   held back  Ana loads her save from before the flight. Looking around takes nothing back:
+#              `reason=withdrawal`, and she still shares the flight.
+#   left       Ana does something there (a building upgrade). The flight leaves the race, the player is
+#              told exactly once, and the share number goes on: it is not used twice.
+#   gone       Bob is back: his save shows Ana's newer share with no flight in it.
+#   isolation  The raceParse row (armed): no save holds another player's id outside its race
+#              directory.
+#
+# `RaceCommand action=sync` IS A WAIT, not a push: it answers when the game's own exchange has gone
+# through the folder once more and has nothing left to do, so the lane has no dwell.
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race6LaneLogTests (xUnit) plays these steps with two
+# saves and a shared folder on the disk through the game's own setup, exchange, transport, import and seam
+# formatters, and matches every pattern below, required and forbidden, against what they wrote.
+#
+# PRE-REGISTERED READINGS:
+#   - `racecommand-sync-timeout`: the exchange never came to rest. Read the last `[RaceSync]` lines; the
+#     staged folder first (`shared folder: state=`), then a hold that nothing ends.
+#   - "left the race" before race6-a-looked: loading a save moved the change token by itself
+#     (EffectiveState.ContentToken), so a look into an old save takes flights back. A product defect.
+#   - `not exported` / `not shared: reason=` on the way to race6-a-flew: the recording was not ready to be
+#     shared (RaceExportSource's reasons). Its files are written by the commit; a product defect.
+#   - rival1 with fewer files than it names: the import or its hold; a product defect.
+#   - no `applied=true` for the upgrade: the preset's funds. Easy starts with 250000; the upgrade costs
+#     150000 at most.
+#
+# WHAT IS NOT HERE, and comes with T-28 (todo RACE6-SECOND-FORM): Ana's ghost at site 0 in Bob's game, her
+# row and what she holds, Bob's ledger against stock's, and a Mission Rewatch, during which nothing is
+# shared.
+#
+# TIME. One boot, two new games and three loads of the Space Center, one editor and one launch: 100 to
+# 130 s, by SITES-1 (four new games and four launches, 116 s) and SWS-1 (96 s).
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no lane has two saves that share; the later race
+# lanes start from staged folders; (2) one explicit-UT wait of 5 s, keyed on the launch, so that the
+# recording has a length; (3)-(5) no burns, dwells or coasts, the Flea stays on the pad; (6) every step is
+# deterministic, retry none; (7) recordings {0,0}: the save the lane was staged with stays as it was;
+# (8) operator, as every race lane; (9) flight_efficiency.py is owed after the first flight.
+# =====================================================================================
+description = "Two saves of one race exchange a flight (multiplayer T-39, AUTHORED, NEVER FLOWN): Ana commits a short pad flight and shares it, Bob joins and receives it with all its files, Ana loads her save from before the flight, where a look changes nothing and a building upgrade takes the flight out of the race with one message, and Bob's save then shows her newer share without it."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-6", "career", "new-game", "save-switch", "editor", "recovery", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-a", "${runSave}-b"]
+
+[fixture.race]
+sharedFolder = "empty"
+
+[driver]
+kind = "seam"
+# Budgets: 3 LoadGame and 2 RaceSetup, 300 each, GoToEditor 120, LaunchFromEditor 180, StartRecording 180,
+# WarpToUT, CommitTree, Recover and SaveGame 120 each, KscAction 60, 6 RaceCommand sync 60 each = 2880;
+# runtime 3200 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+
+  # ---- Ana creates the race and saves before she flies ----
+  { cmd = "RaceSetup",        args = { action = "create", race = "Taking Turns", name = "Ana", folder = "${raceShared}", mode = "CAREER", preset = "Easy", look = "0", as = "fresh-career-a" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "SaveGame",         args = { name = "race6-before-flight" },                       expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race6-a-created" },                          expect = "OK" },
+
+  # ---- her flight: a few seconds on the pad, committed, recovered ----
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                         label = "f",           expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                  expect = "OK", budget = 180 },
+  { cmd = "MissionMark",      args = { label = "race6-a-on-pad" },    label = "pad",         expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${pad.ut+5}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "Recover",          args = { pid = "${f.pid}" },                                   expect = "OK", budget = 120 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "committed" },                                 expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race6-a-flew" },                             expect = "OK" },
+
+  # ---- Bob joins and receives it ----
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Bob", as = "fresh-career-b" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "committed" },                                 expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race6-b-has-it" },                           expect = "OK" },
+
+  # ---- Ana goes back to before the flight: first she looks, then she plays on ----
+  { cmd = "LoadGame",         args = { save = "fresh-career-a", name = "race6-before-flight", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "committed" },                                 expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race6-a-looked" },                           expect = "OK" },
+  { cmd = "KscAction",        args = { action = "upgrade-facility", facility = "SpaceCenter/TrackingStation" }, expect = "OK", budget = 60 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race6-a-played-on" },                        expect = "OK" },
+
+  # ---- Bob's save again: the flight is gone ----
+  { cmd = "LoadGame",         args = { save = "fresh-career-b", name = "persistent", scene = "spacecenter", playerLoad = "true" }, expect = "OK", budget = 300 },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "committed" },                                 expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "board" },                                     expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race6-b-lost-it" },                          expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["create", "join", "two-saves", "quickload-drop"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- one race, and Bob is the second player in it ----
+  "\\[Race\\] Create: raceId=(race_[0-9a-f]{32}) playerId=p_[0-9a-f]{32} save=fresh-career-a slot=0 [\\s\\S]*?\\[Race\\] Join: raceId=\\1 playerId=p_[0-9a-f]{32} save=fresh-career-b slot=1 ",
+
+  # ---- Ana shares an empty save, then her flight with all its files ----
+  "\\[Race\\] Create: [\\s\\S]*?\\[RaceSync\\] exported seq=1 flights=0 trees=0 [\\s\\S]*?copied out seq=1 files=0 of=0\\s[\\s\\S]*?racecommand sync: lastSync=\\d{4}-\\S+Z ownSeq=1 ownFlights=0 rivals=0\\s[\\s\\S]*?MISSIONMARK label=race6-a-created ut=",
+  "MISSIONMARK label=race6-a-on-pad ut=[\\s\\S]*?\\[RaceSync\\] exported seq=(\\d+) flights=1 trees=1 [\\s\\S]*?copied out seq=\\1 files=([1-9]\\d*) of=\\2\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\1 ownFlights=1 rivals=0\\s[\\s\\S]*?listhandles kind=committed count=1 [\\s\\S]*?MISSIONMARK label=race6-a-flew ut=",
+
+  # ---- Bob takes it in before he shares anything, and has every file ----
+  "MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?\\[RaceSync\\] not shared: reason=first-import\\s[\\s\\S]*?rival's standing applied: player=(p_[0-9a-f]{32}) seq=(\\d+) flights=1 [\\s\\S]*?\\[RaceSync\\] exported seq=1 flights=0 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=\\1,\\2,1,([1-9]\\d*)/\\3\\s[\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
+  "\\[Race\\] Create: raceId=\\S+ playerId=(p_[0-9a-f]{32}) [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=(\\d+) ownFlights=1 [\\s\\S]*?MISSIONMARK label=race6-a-flew ut=[\\s\\S]*?rivals=1 rival1=\\1,\\2,1,[\\s\\S]*?listhandles kind=board [^\\n]* players=2 [\\s\\S]*?listhandles board player index=\\d id=\\1 name='Ana' seq=\\2 [\\s\\S]*?MISSIONMARK label=race6-b-has-it ut=",
+
+  # ---- Ana looks into the older save: held back, still shared; and she has Bob now ----
+  "MISSIONMARK label=race6-b-has-it ut=[\\s\\S]*?\\[RaceSync\\] not shared: reason=withdrawal\\s[\\s\\S]*?\\[RaceSync\\] Message posted: Bob joined the race\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=1 rivals=1 rival1=p_[0-9a-f]{32},1,0,0/0\\s[\\s\\S]*?listhandles kind=committed count=0 [\\s\\S]*?MISSIONMARK label=race6-a-looked ut=",
+
+  # ---- she plays on: the flight leaves under a new number, and she is told ----
+  "ownSeq=(\\d+) ownFlights=1 (?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race6-a-looked ut=[\\s\\S]*?kscaction action=upgrade-facility target=SpaceCenter/TrackingStation applied=true [\\s\\S]*?\\[RaceSync\\] exported seq=(?!\\1 )(\\d+) flights=0 trees=0 [\\s\\S]*?copied out seq=\\2 files=0 of=0\\s[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\2 ownFlights=0 [\\s\\S]*?MISSIONMARK label=race6-a-played-on ut=",
+  "MISSIONMARK label=race6-a-looked ut=[\\s\\S]*?\\[RaceSync\\] Message posted: 1 shared flight left the race\\s[\\s\\S]*?MISSIONMARK label=race6-a-played-on ut=",
+
+  # ---- Bob's save has her newer share, without the flight ----
+  "ownSeq=(\\d+) ownFlights=0 (?:(?!racecommand sync: )[\\s\\S])*?MISSIONMARK label=race6-a-played-on ut=[\\s\\S]*?rival's standing applied: player=(p_[0-9a-f]{32}) seq=\\1 flights=0 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=\\2,\\1,0,0/0\\s[\\s\\S]*?listhandles board player index=\\d id=\\2 name='Ana' seq=\\1 [\\s\\S]*?MISSIONMARK label=race6-b-lost-it ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A look into an older save takes nothing back, and one withdrawal is told once.
+  "left the race\\s[\\s\\S]*MISSIONMARK label=race6-a-looked ut=",
+  "left the race\\s[\\s\\S]*left the race\\s",
+  # Another player's flight is never one of the save's own; Ana's older save has none either.
+  "MISSIONMARK label=race6-a-flew ut=[\\s\\S]*listhandles kind=committed count=[1-9]",
+  # Nothing either save shared is damaged, forked or refused.
+  "\\[RaceSync\\] own mirror: [^\\n]*(?:chain=(?!ok )|gaps=[1-9]|refused=[1-9])",
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?:NewerFormat|Refused) ",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+  "\\[RaceSync\\] (?:not copied out|standing passed over): ",
+]
+
+[runtime]
+budgetSeconds = 3200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
