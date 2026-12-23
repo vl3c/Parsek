@@ -482,6 +482,41 @@ namespace Parsek
         }
 
         /// <summary>
+        /// Moves the start date of every loop that was ticked after <paramref name="clockUT"/>, the
+        /// clock a load just put back, to that clock. Missions stay in memory across a rewind, a
+        /// Re-Fly, a revert and F9, and the loop builder starts no run before
+        /// <see cref="Mission.LoopAnchorUT"/>, so without this the loop stays silent until the date
+        /// its box was ticked on. Supply routes do the same (RouteRewindClassifier). Not during a
+        /// Mission Rewatch, which goes back on purpose and puts the save back when it ends.
+        /// Returns the number of loops moved.
+        /// </summary>
+        internal static int RestampLoopsAheadOfClock(double clockUT, bool rewatchActive, string reason)
+        {
+            if (rewatchActive || double.IsNaN(clockUT) || double.IsInfinity(clockUT))
+            {
+                ParsekLog.Verbose("Mission",
+                    $"Loop start dates kept: {(rewatchActive ? "a Mission Rewatch runs" : "the loaded clock is unreadable")} " +
+                    $"reason={reason}");
+                return 0;
+            }
+            int moved = 0;
+            for (int i = 0; i < missions.Count; i++)
+            {
+                Mission m = missions[i];
+                if (m == null || !m.LoopPlayback || !(m.LoopAnchorUT > clockUT))
+                    continue;
+                ParsekLog.Info("Mission",
+                    $"loop start date moved back for '{m.Name}' (tree={m.TreeId}): " +
+                    $"{m.LoopAnchorUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)} -> " +
+                    $"{clockUT.ToString("R", System.Globalization.CultureInfo.InvariantCulture)}, the clock went back " +
+                    $"before the loop was switched on reason={reason}");
+                m.LoopAnchorUT = clockUT;
+                moved++;
+            }
+            return moved;
+        }
+
+        /// <summary>
         /// M-MIS-8: clears every OTHER looping mission that conflicts with
         /// <paramref name="target"/> - same-tree siblings (the original one-loop-per-tree rule),
         /// plus, when <paramref name="trees"/> is supplied, missions whose SPANNED tree sets

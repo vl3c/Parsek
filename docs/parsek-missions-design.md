@@ -367,7 +367,7 @@ The host pushes a fresh `LoopUnitSet` once per frame: `MissionLoopUnitBuilder.Bu
 4. Sort members by trimmed start; timing span = `[min start, max recorded end]` (`ComputeTimingSpanEndUT`), drawn span end = `max end`.
 5. Derive the two cadences (Section 4.2).
 6. Owner = earliest-start member.
-7. Phase anchor: `LoopAnchorUT` (NaN -> spanStart), then the FIRST-PLAY FLOOR clamps it to `>= spanEndUT` so a looped mission never relaunches before its first real play completes.
+7. Phase anchor: `LoopAnchorUT` (NaN -> spanStart), then the FIRST-PLAY FLOOR clamps it to `>= spanEndUT` so a looped mission never relaunches before its first real play completes. A load that puts the clock back before `LoopAnchorUT` (a rewind, a Re-Fly, a revert, F9) moves it to the loaded clock (`MissionStore.RestampLoopsAheadOfClock`, one log line per loop; not during a Mission Rewatch), else the loop would stay silent until the date its box was ticked on.
 8. Periodicity / re-aim when `bodyInfo != null` (Section 7.4 / 7.5). Strict superset: no body-info or unsupported config keeps the raw cadences byte-identical.
 9. Construct the `LoopUnit`.
 

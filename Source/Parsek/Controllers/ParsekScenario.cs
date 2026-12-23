@@ -1694,6 +1694,10 @@ namespace Parsek
 
             ctx.Phase = "rewind";
             HandleRewindOnLoad(node, recordings);
+            // The clock this rewind ends on, which the deferred adjustment sets after the load.
+            MissionStore.RestampLoopsAheadOfClock(
+                RecordingStore.RewindUTAdjustmentPending ? RecordingStore.RewindUTAdjustmentTargetUT : rewindWorldUT,
+                RewatchSession.IsActive, "onload:plain-rewind");
             DropStaleLoadedSwitchSegmentSession(plainRewind: true, site: "onload:plain-rewind");
             ReconcileReadableSidecarMirrorsOnLoadIfDisabled();
             // The rewind save's vessels carry the names of its UT: re-apply the
@@ -2822,6 +2826,9 @@ namespace Parsek
             ctx.Phase = "file-collection";
             ParsekFileCollector.RunAtLoad(earlyLoadKind, coldBranch: coldBranch, scenario: this,
                 rewatchActive: RewatchSession.IsActive);
+
+            MissionStore.RestampLoopsAheadOfClock(
+                KerbalsModule.ReadLoadedSaveUT(), RewatchSession.IsActive, "onload-tail");
 
             ctx.Phase = "vessel-names-apply";
             VesselNameStore.RunSpawnLinkBackfill(vesselNamesReason);

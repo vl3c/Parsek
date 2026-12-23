@@ -226,6 +226,8 @@ C:ForgetStockHeldVesselsAfterTimeTravel
 A:ctx.Phase
 S:"rewind"
 C:HandleRewindOnLoad
+C:MissionStore.RestampLoopsAheadOfClock
+S:"onload:plain-rewind"
 C:DropStaleLoadedSwitchSegmentSession
 S:"onload:plain-rewind"
 C:ReconcileReadableSidecarMirrorsOnLoadIfDisabled
@@ -587,6 +589,9 @@ A:earlyLoadKind
 A:ctx.Phase
 S:"file-collection"
 C:ParsekFileCollector.RunAtLoad
+C:MissionStore.RestampLoopsAheadOfClock
+C:KerbalsModule.ReadLoadedSaveUT
+S:"onload-tail"
 A:ctx.Phase
 S:"vessel-names-apply"
 C:VesselNameStore.RunSpawnLinkBackfill
@@ -903,6 +908,9 @@ A:earlyLoadKind
 A:ctx.Phase
 S:"file-collection"
 C:ParsekFileCollector.RunAtLoad
+C:MissionStore.RestampLoopsAheadOfClock
+C:KerbalsModule.ReadLoadedSaveUT
+S:"onload-tail"
 A:ctx.Phase
 S:"vessel-names-apply"
 C:VesselNameStore.RunSpawnLinkBackfill
