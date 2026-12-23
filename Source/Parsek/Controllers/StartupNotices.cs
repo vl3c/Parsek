@@ -63,6 +63,7 @@ namespace Parsek
             (new[] { "PauseMenuEscapeSwallow", "SpaceCenterEscapeSwallow", "ImguiTextFieldFocus" }, "Esc closing Parsek windows"),
             (new[] { "Race" }, "the Space Race rules"),
             (new[] { "StockInputSettingsPatches." }, "the Parsek menus key setting"),
+            (new[] { "RaceSuitPicker" }, "the multiplayer suit lock"),
         };
 
         /// <summary>

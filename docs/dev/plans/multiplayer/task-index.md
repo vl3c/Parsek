@@ -136,7 +136,7 @@ went.
 | S0 | Spike branch and spike instances | S | go | - | - | r0 Q2 (answered: a) | spike | - | done 2026-12-22 |
 | S1b | Finer terrain scan of the three spots | S | - | S0, S4a | - | - | spike | - | tool merged #3510 |
 | S2 | KSC science at a moved site, and none from... | M | - | S4b, S5 | - | - | spike | - | 0 |
-| S3 | The four looks, replacement sets, a missing... | M | - | S0 | - | - | spike | - | 0 |
+| S3 | The four looks, replacement sets, a missing... | M | - | S0 | - | - | spike | - | done 2026-12-23 |
 | S4a | Probe: where the KSC is and what reads it | S | - | S0 | - | - | spike | - | done 2026-12-22 |
 | S4b | Move the working KSC | M | - | S4a | - | - | spike | - | done 2026-12-22 |
 | S5 | KSC copies as scenery, cost, terrain parity | M | - | S4a, S4b | - | - | spike | - | done 2026-12-22 |
@@ -382,11 +382,11 @@ went.
 | R5-07 | The look table's visual half (RaceCore) | S | R1-03 | - | S3a, S3b (done 2026-12-23) | - | in-game | - | merged #3441 |
 | R5-08 | The rival ghost dresser (RaceWorld) | M | R5-02, R5-07, R5-12 | - | - | - | in-game | - | merged #3492 |
 | R5-09 | The rival lane wears the looks and colors | M | R3W-09, R3W-15, R3W-18, R3W-20, R3W-21, R5-03, R5-04, R5-08 | - | S3c | - | in-game | - | 12 |
-| R5-10 | The dress rules (RaceCore, pure) | S | R5-07 | - | - | - | no | R5-11 | 0 (in review) |
-| R5-11 | `RaceLooks`: own roster dressing | M | R1-03, R1-08, R1-09, R5-08, R5-10, R5-12 | - | - | - | in-game | - | 0 (in review) |
+| R5-10 | The dress rules (RaceCore, pure) | S | R5-07 | - | - | - | no | R5-11 | merged #3499 |
+| R5-11 | `RaceLooks`: own roster dressing | M | R1-03, R1-08, R1-09, R5-08, R5-10, R5-12 | - | - | - | in-game | - | merged #3499 |
 | R5-12 | The replacement suit sets (stock's own suits) | S | R3W-02 | S3 (answered) | - | - | in-game | R5-08 | merged #3492 |
 | R5-13 | A harness lane pins the `RaceLooks` category | - | dropped: work moved to T-29 | - | - | - | - | - | - |
-| R5-14 | Block the suit choice of the stock suit picker in a race save | M | R5-11, R1-04 | - | - | - | in-game | - | 4 |
+| R5-14 | Block the suit choice of the stock suit picker in a race save | M | R5-11, R1-04 | - | - | - | in-game | - | 0 (in review) |
 
 ### A.11 `test-and-harness.md` (60 tasks, 7 dropped, 15 merged, 35 pull requests left)
 
@@ -719,11 +719,11 @@ the third step of the chain is being built already. One agent per track, tasks i
 | Board | R4-01 with R4-02 (being built) | R4-04 after R3E-18 | no | `RaceCore/RaceCalendar.cs`, the ladder table |
 | Sites | R2-01 (in review) | R2-03, then R2-04, R2-02, R2-08 | each on RACE-9 once it exists, by hand before | `ParsekRaceBoot.cs`, `RaceWorld/` sites |
 | Harness | - | T-46; T-12, T-13, T-48 (its writer), T-29 when R1-11, R1-12 and R1-23 are in | T-44's lane RACE-20 is owed | the race specs, `test_hlib.py` |
-| Looks | R5-10 with R5-11 (in review) | R5-14 | - | `RaceCore/`, `GhostVisualBuilder.cs` |
-| Spikes | - | S2, S9, S3, S7, S1b, S10a, S10b, S11, S12 | the owner's PC, D.1 | none in the mod |
+| Looks | R5-14 (in review) | R5-09 (after R3W-20) | - | `RaceCore/`, `GhostVisualBuilder.cs` |
+| Spikes | - | S2, S9, S7, S1b, S10a, S10b, S11, S12 | the owner's PC, D.1 | none in the mod |
 
 What still waits for a spike, beside its other needs: R2-12 for S1b; R2-09, R2-10 and R2-15 for S2;
-R5-08, R5-10 to R5-12 for S3; R3E-09 and R6-01 for S9; R3W-24 and R3W-25 for S7; R3W-14 for S11.
+R3E-09 and R6-01 for S9; R3W-24 and R3W-25 for S7; R3W-14 for S11.
 Nothing waits for S6 any more.
 
 Not side by side (same file):
@@ -781,7 +781,7 @@ single-player half on RACE-20 (T-44).
 | 0 | R2-01, R3W-04 |
 | 1 | R1-19, R2-02, R2-03, R2-08, R3E-08, R3E-13, R3W-21 |
 | 2 | R1-20, R1-21, R2-04, R3W-03 |
-| 3 | R1-14, R1-22, R2-05, R2-06, R2-11, R5-11 |
+| 3 | R1-14, R1-22, R2-05, R2-06, R2-11 |
 | 4 | R1-15, R1-17, R1-18, R1-26, R2-07, R5-14 |
 | 5 | R2-09, R2-16, R3E-09, R3W-05, T-47 (the flown folder) |
 | 6 | R1-27, R2-10, R3W-08 |
@@ -1064,7 +1064,7 @@ proofs of D.4 and of each task's `PC` line; S13's reports with `test_doc_spec_sy
 | T-49 | Campaign chain runner | merged #2650 |
 | S1b | Finer terrain scan of the three spots | tool merged #3510 |
 | S2 | KSC science at a moved site, and none from... | 0 |
-| S3 | The four looks, replacement sets, a missing... | 0 |
+| S3 | The four looks, replacement sets, a missing... | done 2026-12-23 |
 | S7 | Flag replica with the stock plaque dialog | 0 |
 | S9 | Which debug actions a mod can observe | 0 |
 | S10a | Count the relative stretches and their body... | 0 |
@@ -1400,20 +1400,20 @@ DO / SEE: each player's kerbals wear their look's suit at the Space Center and o
 rival's EVA ghost wears the rival's look even without Making History; the stock suit picker is
 blocked in a race save and free in a single-player one.
 
-Exit proof: `RaceLooks` on RACE-9, including `SuitChoiceBlockedInRaceSave`
-(R5-11, R5-14); `RaceLooksFlight` `RivalEvaGhostInRivalLook` on
+Exit proof: `RaceLooks` on RACE-9, including
+`SuitChoiceIsBlockedInARaceSaveOnly` (R5-11, R5-14); `RaceLooksFlight` `RivalEvaGhostInRivalLook` on
 RACE-10 (R5-09); the `GhostVisuals` cells on H15 (R5-02, R5-08); `RaceLookDresserDecideTests`
-and `RaceLookDressTests`; the single-player halves on RACE-20
-(R5-11's log contract, R5-14's `SuitChoiceFreeInSinglePlayer`).
+and `RaceLookDressTests`; the single-player half of R5-11 on
+RACE-20 (its log contract).
 
 | Id | Title | Wave |
 |---|---|---|
 | R5-02 | Ghost build: a material override at the clo... | merged #3405 |
 | R5-12 | The replacement suit sets (stock's own suits) | merged #3492 |
 | R5-08 | The rival ghost dresser (RaceWorld) | merged #3492 |
-| R5-10 | The dress rules (RaceCore, pure) | 0 (in review) |
-| R5-11 | `RaceLooks`: own roster dressing | 0 (in review) |
-| R5-14 | Block the suit choice of the stock suit picker in a race save | 4 |
+| R5-10 | The dress rules (RaceCore, pure) | merged #3499 |
+| R5-11 | `RaceLooks`: own roster dressing | merged #3499 |
+| R5-14 | Block the suit choice of the stock suit picker in a race save | 0 (in review) |
 | R5-09 | The rival lane wears the looks and colors | 12 |
 
 ### F.12 MS-8 End date and no retakes (10 tasks, 0 merged; left: waves 6 to 11)

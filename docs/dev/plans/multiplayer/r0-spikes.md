@@ -480,6 +480,18 @@ Common to every spike task below:
 - **Registers:** report folder only.
 - **Size:** M. **Depends on:** S0 (both instances). **PC:** yes.
 - **Risk:** low; looks are cosmetic and every failure has a working fallback.
+- **Result (2026-12-23, branch `mp/spike-s3`, never merged):**
+  - All four suits show outside, on ghosts and in the Astronaut Complex; texture sets load. Colors were
+    chosen by hand (design 7.4): sampling a suit's texture finds its trim, not what a player sees.
+  - A suit whose expansion is missing loads as the base suit, the same every time; stock writes that back
+    with the old suit name kept. The kerbal parts of the missing expansions are listed but never set
+    up, which broke the ghost builder (fixed with R5-08).
+  - The dresser's texture swap takes 0.03 ms per kerbal, leaves the shared materials alone and leaks none.
+  - Stand-ins without the expansions: stock's orange base suit reads as the Future look, front and back.
+    Its blue one is clearly blue from behind (large blue helmet panels), but from the front a white
+    suit with blue stripes. The pale blue one is taken for white.
+  - Inside the cabin and on the portraits stock's suits do not match the outside, expansions or not: the
+    Vintage kerbal has orange sleeves there, the Future one a white-gray suit.
 
 ### S4a Probe: where the KSC is and what reads it
 
