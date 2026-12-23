@@ -443,7 +443,9 @@ Sun to another body writes one line per build, `moon launch <moon>-><planet>-><t
 look: reason=...`; a flight that stays round the planet is no moon launch and writes none. Forced
 faithful playback is not touched.
 
-**From the ground of Minmus** (step 5, 2026-12-23). One function answers launch, wait and departure of
+**From the ground of Minmus** (step 5, built 2026-12-23, SWITCHED OFF: `MoonLaunchPlanner.GroundWaitSwitch`;
+the lane of section 11 turns it on. Until then such a mission keeps today's look,
+`launch-from-the-ground-of-a-turning-moon-not-switched-on`). One function answers launch, wait and departure of
 window k, `MoonLaunchTiming.WindowAt(k)`:
 
 - exit shift X = the whole Minmus orbits of the row above; launch shift = the last whole Minmus day

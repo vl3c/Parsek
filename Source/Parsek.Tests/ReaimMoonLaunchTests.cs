@@ -30,11 +30,13 @@ namespace Parsek.Tests
             ParsekLog.ResetTestOverrides();
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ParsekLog.VerboseOverrideForTesting = true;
+            MoonLaunchPlanner.GroundWaitOnForTesting = true;
             OptimizerRepeatPassSweepTests.Reset();
         }
 
         public void Dispose()
         {
+            MoonLaunchPlanner.GroundWaitOnForTesting = false;
             OptimizerRepeatPassSweepTests.Reset();
             ParsekLog.ResetTestOverrides();
         }
@@ -423,6 +425,16 @@ namespace Parsek.Tests
             }
             Assert.True(turned > 2);
             Assert.Null(u.LaunchCut);
+        }
+
+        // Until its lane has flown, the shipped build keeps today's look for it and says why.
+        [Fact]
+        public void FromTheGroundOfMinmus_IsSwitchedOffInTheShippedBuild()
+        {
+            MoonLaunchPlanner.GroundWaitOnForTesting = false;
+            Assert.Null(CommitAndBuild(Opt("Minmus", MoonLaunchFixture.Start.Surface)).Unit.MoonLaunch);
+            Assert.Contains(logLines, l => l.Contains("keeps today's look: reason=" + MoonLaunchPlanner.DeclineGroundUnproven));
+            Assert.NotNull(CommitAndBuild(Opt("Mun", MoonLaunchFixture.Start.Surface)).Unit.MoonLaunch);
         }
 
         // catches: samples taken inside the revolution the ghost repeats (a drop out of warp). They lie over the
