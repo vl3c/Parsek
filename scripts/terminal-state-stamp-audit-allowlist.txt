@@ -64,6 +64,9 @@ Source/Parsek/Missions/MissionStructure.cs | TerminalStateValue = rec.TerminalSt
 # The copy a race's shared mission file is written from: never in a store, and it carries no crew
 # end states, which are private (design-competitive-multiplayer.md 4.3).
 Source/Parsek/RaceExport/RaceTreeProjection.cs | TerminalStateValue = rec.TerminalStateValue,
+# The header of a rival's flight: a new object, built from a file that carries no crew end states and
+# the header has no field for them, so there is no pair to go stale.
+Source/Parsek/RaceWorld/RivalFlightLoader.cs | header.TerminalStateValue = rec.TerminalStateValue;
 
 # ── In-game test fixtures ──────────────────────────────────────────────────────
 # InGameTests builds recordings from scratch in object initializers; a fixture stating its

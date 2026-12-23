@@ -18,9 +18,12 @@ namespace Parsek.InGameTests
                 var paths = default(RivalPayloadPaths);
                 foreach (Recording rec in EffectiveState.ComputeERS())
                 {
-                    // The one with relative stretches is the one worth loading; else any will do.
-                    bool relative = rec != null && rec.TrackSections.Exists(s => s.referenceFrame == ReferenceFrame.Relative);
-                    if (rec == null || rec.Points.Count < 2 || own != null && !relative
+                    // The one with a relative stretch that can be drawn is the one worth loading; else any
+                    // without a relative stretch will do. One with no body-fixed copy loads without points.
+                    bool hasRelative = rec != null && rec.TrackSections.Exists(s => s.referenceFrame == ReferenceFrame.Relative);
+                    bool relative = hasRelative && rec.TrackSections.TrueForAll(s =>
+                        s.referenceFrame != ReferenceFrame.Relative || s.bodyFixedFrames?.Count >= 2);
+                    if (rec == null || rec.Points.Count < 2 || hasRelative && !relative || own != null && !relative
                         || !CopyToScratchCache(rec, folder, out RivalPayloadPaths copied))
                         continue;
                     own = rec;

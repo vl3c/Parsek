@@ -249,13 +249,13 @@ went.
 | id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
 |---|---|---|---|---|---|---|---|---|---|
 | R2-01 | Site table and the reconcile decision, wire... | M | R1-03, R1-04, P1-02, R3W-02 | - | S1b (the final spots; R2-12 needs them) | r2 Q1 (answered: refuse the load, R2-02) | in-game | - | merged #3466 |
-| R2-02 | Kerbin fingerprint and the modified-Kerbin... | M | R2-01, R1-10 | - | - | - | in-game | - | 1 |
+| R2-02 | Kerbin fingerprint and the modified-Kerbin... | M | R2-01, R1-10 | - | - | - | in-game | - | 1 (in review) |
 | R2-03 | The three terrain patches in every race save | M | R2-01 | - | - | - | in-game | - | 1 |
 | R2-04 | Move the working space center to the home site | M | R2-03 | - | - | - | in-game | - | 2 |
 | R2-05 | Parsek's own home position follows the home... | S | R2-04, P1-01, P1-03 | - | - | - | in-game | - | 3 |
 | R2-06 | One scenery copy of the KSC, built inert | M | R2-04 | - | - | - | in-game | - | 3 |
 | R2-07 | Copies at every other site, as part of apply | M | R2-06 | - | - | - | in-game | - | 4 |
-| R2-08 | Launch rules: the own site and, when the ra... | M | R2-01, R1-03, R1-10 | - | - | r2 Q2 (answered: greyed) | in-game | - | 1 |
+| R2-08 | Launch rules: the own site and, when the ra... | M | R2-01, R1-03, R1-10 | - | - | r2 Q2 (answered: greyed) | in-game | - | merged #3489 |
 | R2-09 | Science parity: the KSC mini-biomes at home... | S | R2-04, R2-07 | S2 | - | - | in-game | - | 5 |
 | R2-10 | (conditional on S2) Biome override around t... | S-M | R2-09 | S2 | - | S2 result | in-game | - | 6 |
 | R2-11 | Every stock "home" surface at the home site | S-M | R2-04 | - | - | - | in-game | - | 3 |
@@ -306,7 +306,7 @@ went.
 |---|---|---|---|---|---|---|---|---|---|
 | R3W-01 | Neutral skip reason for host-filtered entries | S | P2c-03 | - | - | - | no | - | merged #3412 |
 | R3W-02 | `RivalFlight` value type | S | P2c-01, P12-01 | - | - | - | in-game | - | merged #3406 |
-| R3W-03 | Header loader from the tree file | S | R3W-02, R3E-01 | - | - | - | in-game | - | 2 (being built) |
+| R3W-03 | Header loader from the tree file | S | R3W-02, R3E-01 | - | - | - | in-game | - | 0 (in review) |
 | R3W-04 | Payload loader and the flattening of relati... | M | R3W-02, P6-05, R3E-30 | - | S10a, S10b (measure the drift bound; built without them) | - | in-game | - | merged #3470 |
 | R3W-05 | `RivalStore` | M | R3W-03, R3E-04, T-16 | - | - | - | in-game | - | 5 |
 | R3W-06 | `RivalPlaybackPolicy` | S | P2c-03, R3W-02 | - | - | - | in-game | - | merged #3446 |
@@ -379,12 +379,12 @@ went.
 | R5-04 | Ghost map vessels carry the style (A5) | S | P3-04, R5-03 | - | S3a (colors); in-file order after R3W-17 | r5 Q3 (answered: a) | no (read by R3W-18) | - | 0 (in review, #3451) |
 | R5-05 | Parsek-drawn map overlays take the style (c... | S | R5-03 | - | - | r3w Q2 = b only (assumed a: not built) | no | - | 0 (in review, #3451) |
 | R5-06 | Watch overlay title carries the prefix (con... | S | P3b-03, R5-03, R3W-26 | - | - | deferred with P3b, R3W-26 | no | - | 12 |
-| R5-07 | The look table's visual half (RaceCore) | S | R1-03 | - | S3a, S3b (placeholder colors) | - | in-game | - | merged #3441 |
-| R5-08 | The rival ghost dresser (RaceWorld) | M | R5-02, R5-07, R5-12 | S3 | - | - | in-game | - | 2 |
+| R5-07 | The look table's visual half (RaceCore) | S | R1-03 | - | S3a, S3b (done 2026-12-23) | - | in-game | - | merged #3441 |
+| R5-08 | The rival ghost dresser (RaceWorld) | M | R5-02, R5-07, R5-12 | - | - | - | in-game | - | merged #3492 |
 | R5-09 | The rival lane wears the looks and colors | M | R3W-09, R3W-15, R3W-18, R3W-20, R3W-21, R5-03, R5-04, R5-08 | - | S3c | - | in-game | - | 12 |
-| R5-10 | The dress rules (RaceCore, pure) | S | R5-07 | S3 | - | - | no | R5-11 | 3 |
-| R5-11 | `RaceLooks`: own roster dressing | M | R1-03, R1-08, R1-09, R5-08, R5-10, R5-12 | S3 | - | - | in-game | - | 3 |
-| R5-12 | The replacement suit sets | M | R3W-02 | S3 | - | r5 Q1, Q2 | in-game | - | 1 |
+| R5-10 | The dress rules (RaceCore, pure) | S | R5-07 | - | - | - | no | R5-11 | 0 (in review) |
+| R5-11 | `RaceLooks`: own roster dressing | M | R1-03, R1-08, R1-09, R5-08, R5-10, R5-12 | - | - | - | in-game | - | 0 (in review) |
+| R5-12 | The replacement suit sets (stock's own suits) | S | R3W-02 | S3 (answered) | - | - | in-game | R5-08 | merged #3492 |
 | R5-13 | A harness lane pins the `RaceLooks` category | - | dropped: work moved to T-29 | - | - | - | - | - | - |
 | R5-14 | Block the suit choice of the stock suit picker in a race save | M | R5-11, R1-04 | - | - | - | in-game | - | 4 |
 
@@ -439,7 +439,7 @@ went.
 | T-45 | Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer` | S | go | - | - | - | no | - | merged #2643 |
 | T-46 | Sites tolerance comparator (`ListHandles kind=sites ... tolerance=`) | S | T-07, R2-01 | - | - | - | no | - | 1 |
 | T-47 | Rival fixture content for hosted cells | M | T-16 | - | T-59, R3W-09 (the flown folder, a second pull request) | - | in-game (the flown folder) | - | 5 |
-| T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | M | T-03, R1-11, R1-12, R1-23 | - | - | - | no (rides T-53) | - | 2 (staging half in review) |
+| T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | M | T-03, R1-11, R1-12, R1-23 | - | - | - | no (rides T-53) | - | 2 (staging half merged #3483) |
 | T-49 | Campaign chain runner | M | go | - | - | - | lanes (one CS chain replay) | - | merged #2650 |
 | T-50 | Race campaign spec generator (RCA-k / RCB-k) | M | T-03, T-12, T-19, T-30, T-48 | - | - | - | no | - | 7 |
 | T-51 | Board oracle and its mutation checks | M | T-21, T-30, R4-02 | - | - | - | no | - | 7 |
@@ -677,7 +677,7 @@ PRs at the same time unless the row says the edits are disjoint.
 | `RaceWorld/RaceRuntime.cs` | R1-08, R3W-08, R4-09, R4-10, R4-11 or R3W-26 (first to land), R6-06, R6-12 | r4 :812-814 |
 | `RaceSync.cs`, `RaceSyncDriver.cs` (and `RaceSync.Import.cs`) | R3E-01, R3E-02, R3E-04, R3E-27, R3E-16, R3E-18 (with R3E-22), R3E-17, R3E-29, R3E-20, R3E-25 (the import check), then R4-04, R4-07, R4-09, R6-10 | r3e :955-956; r4 :817-819 |
 | the standing codec (`StandingCodec.cs`, `Standing.cs`, `PublicState.cs`, `StandingRows.cs`) | R3E-01 (with R3E-02), R3E-04 (with R3E-28), R3E-27, the block tasks R3E-10, R3E-11, R3E-14, R3E-15, R3E-22 one at a time, R3E-09, R3E-25, then R6-01 (the tool view) | r3e :951-952, :957; r4 :818 |
-| `ParsekRaceScenario.cs` | R1-03, R1-08, R3E-15, R5-11 (the load pass call) | r5 :651 |
+| `ParsekRaceScenario.cs` | R1-03, R1-08, R3E-15 | r5 :651 |
 | `Recording/SnapshotSidecarCodec.cs` | R3E-30 | - |
 | `RaceLocal` codec (`local.cfg`) | R1-08, R1-18, R3E-17, R4-07 (`TOLD`), R6-08 (`END_SHOWN`) | each adds an optional block |
 | `LoadReconcilePolicy.cs` | R1-05, R1-16 (either order), R3E-15 | r1 :834-835; r3e :961 |
@@ -714,12 +714,12 @@ the third step of the chain is being built already. One agent per track, tasks i
 | Gate and setup (the critical chain) | R1-10, R1-11, R1-12 (in review); R1-14 (being built) | R1-23, then T-13; R1-19, R1-15, R1-17 | R1-08, R1-10 and R1-11 ride T-13 | `RaceCore/`, `ParsekRaceScenario.cs`, `ParsekRaceBoot.cs`, `RaceGate.cs` |
 | Export (the critical chain) | R3E-01 with R3E-02 (in review); R3E-03, R3E-26 (being built) | R3E-04 | no | `RaceSync.cs`, the standing codec |
 | Exchange facts | - | R3E-06, then R3E-08, R3E-13 | R3E-08 and R3E-13 one batch each | `Config/FactCapture.cs`, `FlightRecorder.ToolUse.cs` |
-| Rival lane | R3W-03 (being built) | - | `RaceRivalLane`, owed for R3W-06 and R3W-07 too | `RaceWorld/` |
+| Rival lane | R3W-03 (being built) | - | no | `RaceWorld/` |
 | Engine and lane | P2b-09 with P2b-10 (in review) | - | the eleven lanes owed after P2b-08, then the 18 and three | the engine constructor, the positioner, `ParsekFlight.cs` |
 | Board | R4-01 with R4-02 (being built) | R4-04 after R3E-18 | no | `RaceCore/RaceCalendar.cs`, the ladder table |
 | Sites | R2-01 (in review) | R2-03, then R2-04, R2-02, R2-08 | each on RACE-9 once it exists, by hand before | `ParsekRaceBoot.cs`, `RaceWorld/` sites |
 | Harness | - | T-46; T-12, T-13, T-48 (its writer), T-29 when R1-11, R1-12 and R1-23 are in | T-44's lane RACE-20 is owed | the race specs, `test_hlib.py` |
-| Looks | R5-04 with R5-05 (in review) | R5-08, R5-12 (after S3) | R5-07 on H15 (8 cells) is owed | `RaceCore/`, `GhostVisualBuilder.cs` |
+| Looks | R5-10 with R5-11 (in review) | R5-14 | - | `RaceCore/`, `GhostVisualBuilder.cs` |
 | Spikes | - | S2, S9, S3, S7, S1b, S10a, S10b, S11, S12 | the owner's PC, D.1 | none in the mod |
 
 What still waits for a spike, beside its other needs: R2-12 for S1b; R2-09, R2-10 and R2-15 for S2;
@@ -734,7 +734,7 @@ Not side by side (same file):
   file by hand.
 - `.claude/CLAUDE.md` and `AGENTS.md`: R1-14 and whatever a merge of main brings.
 - `harness/lib/test_hlib.py`, `hlib.py`: T-12, T-46.
-- `H15-corpus-ghost-visuals.toml` (its pinned `total=`, 8 since R5-07): R5-08.
+- `H15-corpus-ghost-visuals.toml` (its pinned `total=`, 9 since R5-08).
 
 ## D. Use of the owner's PC
 
@@ -777,10 +777,10 @@ single-player half on RACE-20 (T-44).
 
 | Wave | Tasks |
 |---|---|
-| owed by merged tasks | R3W-06, R3W-07 (`RaceRivalLane`), R5-07 (H15 at 8) |
+| owed by merged tasks | none |
 | 0 | R2-01, R3W-04 |
-| 1 | R1-19, R2-02, R2-03, R2-08, R3E-08, R3E-13, R3W-21, R5-12 |
-| 2 | R1-20, R1-21, R2-04, R3W-03, R5-08 |
+| 1 | R1-19, R2-02, R2-03, R2-08, R3E-08, R3E-13, R3W-21 |
+| 2 | R1-20, R1-21, R2-04, R3W-03 |
 | 3 | R1-14, R1-22, R2-05, R2-06, R2-11, R5-11 |
 | 4 | R1-15, R1-17, R1-18, R1-26, R2-07, R5-14 |
 | 5 | R2-09, R2-16, R3E-09, R3W-05, T-47 (the flown folder) |
@@ -1110,7 +1110,7 @@ lanes (wave 8).
 | R1-23 | The test game key in the race manifest | 1 |
 | T-13 | Lane RACE-1-setup-create-join | 2 |
 | T-29 | In-game race context helper and the Space Center host lane RACE-9 | 2 |
-| T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | 2 (staging half in review) |
+| T-48 | Race overlay at staging (`[fixture.raceOverlay]`) | 2 (staging half merged #3483) |
 
 ### F.3 MS-1c Headless skeleton: two machines, one board (22 tasks, 2 merged; left: waves 1 to 7)
 
@@ -1185,7 +1185,7 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | P2b-09 | The catalog moves onto the lane | 0 |
 | P2b-10 | The lane owns its resets | 0 |
 | R3W-04 | Payload loader and the flattening of relati... | merged #3470 |
-| R3W-03 | Header loader from the tree file | 2 |
+| R3W-03 | Header loader from the tree file | 0 (in review) |
 | T-12 | Seam action `RaceCommand action=set-folder`... | 2 |
 | T-35 | Lane RACE-10-flight-batch (the FLIGHT host) | 3 |
 | T-21 | Race evaluator, part 2: structure facets an... | 4 |
@@ -1400,19 +1400,19 @@ DO / SEE: each player's kerbals wear their look's suit at the Space Center and o
 rival's EVA ghost wears the rival's look even without Making History; the stock suit picker is
 blocked in a race save and free in a single-player one.
 
-Exit proof: `RaceLooks` on RACE-9, including `SuitChoiceBlockedInRaceSave` and
-`ReplacementSetsResolve` (R5-11, R5-14, R5-12); `RaceLooksFlight` `RivalEvaGhostInRivalLook` on
+Exit proof: `RaceLooks` on RACE-9, including `SuitChoiceBlockedInRaceSave`
+(R5-11, R5-14); `RaceLooksFlight` `RivalEvaGhostInRivalLook` on
 RACE-10 (R5-09); the `GhostVisuals` cells on H15 (R5-02, R5-08); `RaceLookDresserDecideTests`
-and `RaceLookDressTests`; R5-12's zip-listing cell; the single-player halves on RACE-20
+and `RaceLookDressTests`; the single-player halves on RACE-20
 (R5-11's log contract, R5-14's `SuitChoiceFreeInSinglePlayer`).
 
 | Id | Title | Wave |
 |---|---|---|
 | R5-02 | Ghost build: a material override at the clo... | merged #3405 |
-| R5-12 | The replacement suit sets | 1 |
-| R5-08 | The rival ghost dresser (RaceWorld) | 2 |
-| R5-10 | The dress rules (RaceCore, pure) | 3 |
-| R5-11 | `RaceLooks`: own roster dressing | 3 |
+| R5-12 | The replacement suit sets (stock's own suits) | merged #3492 |
+| R5-08 | The rival ghost dresser (RaceWorld) | merged #3492 |
+| R5-10 | The dress rules (RaceCore, pure) | 0 (in review) |
+| R5-11 | `RaceLooks`: own roster dressing | 0 (in review) |
 | R5-14 | Block the suit choice of the stock suit picker in a race save | 4 |
 | R5-09 | The rival lane wears the looks and colors | 12 |
 

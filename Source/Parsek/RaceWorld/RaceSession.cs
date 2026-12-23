@@ -44,6 +44,8 @@ namespace Parsek
         /// <summary>The shared folder is named and its location is safe to use; it may still not be there.</summary>
         internal readonly bool HasFolder;
 
+        /// <summary>Set once, by <see cref="Open"/>.</summary>
+        internal RaceLooks Looks { get; private set; }
         private readonly IRaceFolder folder;
 
         /// <summary>The way to the shared folder; null when there is none to go to. Touches no file.</summary>
@@ -126,20 +128,25 @@ namespace Parsek
         internal static RaceSession Open(RaceLink link, IRaceFolder folder)
         {
             var session = new RaceSession(link, folder);
+            session.Looks = new RaceLooks(session.Look);
             ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
                 "Session: raceId={0} folder={1} name={2} look={3}",
                 link.RaceId, session.HasFolder ? "set" : "missing", session.DisplayName ?? "", session.Look));
             return session;
         }
 
+        /// <summary>Makes this the running session. Its scene's kerbals are in the roster by now.</summary>
         internal void Attach()
         {
+            Current?.Looks.Stop();
             Current = this;
+            Looks.Start();
         }
 
         /// <summary>Drops this session if it is still the attached one; a later one stays.</summary>
         internal void Detach()
         {
+            Looks.Stop();
             if (Current == this)
                 Current = null;
         }

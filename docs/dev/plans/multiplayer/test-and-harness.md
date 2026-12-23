@@ -1197,7 +1197,7 @@ so it is flown last, and only in such a window (2026-12-22).
     and `race-save-slot1`, with their shared folder under `harness/fixtures/race/`; the
     committed-set cell (`test_fixture_set_is_exactly_the_committed_set`) grows by two.
   - Lane `RACE-16-refused-load-modded-kerbin` on `modded-compat` (it loads Kopernicus): load
-    the slot 1 save; R2-02's refusal (`kerbin-modified`) is logged, the race scenario stays
+    the slot 1 save; R2-02's refusal (`kerbin-changed mod:Kopernicus`) is logged, the race scenario stays
     inert and the save is not changed (design edge 24).
   - Lane `RACE-17-unscored-off-at-load` on `stock-minimal`: load a race save whose creator
     turned "allow play without scoring" off; the load is refused with R1-20's reason (edge
@@ -1909,7 +1909,7 @@ T-12, T-19) and of every log literal a race lane pins as present or absent,
 | RaceRivalIsolationTrackingStation | TRACKSTATION | RACE-11 | R3W-30 |
 | SpaceRace | SPACECENTER | RACE-9 | R4-02 (the ladder against stock), R4-13 |
 | SpaceRaceFlight | FLIGHT | RACE-10 | R4-13 |
-| RaceLooks | SPACECENTER | RACE-9; RACE-20 (single-player save) | R5-11, R5-14 |
+| RaceLooks | SPACECENTER | RACE-9 (not RACE-20: its cell writes `[RaceLooks]` lines, which that lane refuses, so R5-14's single-player half gets a category of its own) | R5-11, R5-14 |
 | RaceLooksFlight | FLIGHT | RACE-10 | R5-09; R5-01, R5-04, R5-08 only for the cells that need a race save |
 | GhostVisuals (existing) | FLIGHT | H15 (its existing host) | R5-01, R5-02, R5-08 cells that need no race save |
 | GhostMap (existing) | FLIGHT, TRACKSTATION | S1.6 (FLIGHT), H44 (TRACKSTATION); both re-pinned for a new cell | R5-04's cells that need no race save |
@@ -2006,7 +2006,6 @@ No task relies on a manual check where a headless test, an in-game test or a lan
 | R4-09, R4-10 | the window looked at | the census step (R4-12) and `UiAction op=state` rows | legibility |
 | R4-11 | the camera half | an in-game cell asserting the camera target through `op=state` | camera feel |
 | R4-13 | the ladder half tied to the census | the ladder cell moves into R4-02 (RACE-9) | - |
-| R5-12 | the release zip checked by hand | a zip-listing cell beside `release.py`'s validation | - |
 | R6-07 | the header marks looked at | T-40's `op=state` rows | - |
 | R6-10 | a measurement on the owner's PC | a diagnostics-line budget on a lane | the number with real sync clients |
 

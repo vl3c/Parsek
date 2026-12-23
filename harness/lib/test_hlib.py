@@ -4293,7 +4293,7 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
         # 2026-12-13: a fifth cell (ghost flag decals, GHOST-FLAG-DECAL-BLACK).
         # On the multiplayer branch a sixth (R5-01, the EVA unknown-part substitute) and a seventh
         # (R5-02, the material override); an eighth (R5-07, the race look parts against stock).
-        "H15-corpus-ghost-visuals":  ("GhostVisuals", 8, "FLIGHT"),
+        "H15-corpus-ghost-visuals":  ("GhostVisuals", 9, "FLIGHT"),
         "H16-corpus-spawn-health":   ("SpawnHealth", 3, "FLIGHT"),
         # 2026-12-08: a fifth cell (the EVA construction pick-up scope), interim until flown.
         "H17-flight-integration":    ("FlightIntegration", 5, "FLIGHT"),
@@ -19637,7 +19637,7 @@ class LoadGamePlayerLoadSourceSyncTests(unittest.TestCase):
         self.assertLess(body.index("NewSaveStarter.LoadSave(save, name)"), guard)
         self.assertLess(body.index("if (route == LoadRoute.Failed)"), guard)
         self.assertLess(body.index("game.flightState.activeVesselIdx = focusIdx;"), guard)
-        for request in ("game.Start();", "FlightDriver.StartAndFocusVessel(game, idx);"):
+        for request in ("StartLoadedGame(game)", "FlightDriver.StartAndFocusVessel(game, idx);"):
             self.assertLess(body.index(fire), body.index(request), request)
         self.assertIn("TestCommandLoadGame.TryParsePlayerLoad(playerLoadArg, out bool playerLoad)",
                       body)

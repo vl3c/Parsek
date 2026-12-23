@@ -1546,7 +1546,7 @@ footprint; the same latitude as the KSC, so every player launches into the same 
 with the same rotation speed; room for the full footprint at the KSC's orientation (pad to
 the east); and the same terrain patch data in every game. The survey alone cannot give the
 exact spots: its fine grid does not cover them all, its fine step is about 262 m, and none of
-its rows lies on the KSC's latitude (-0.074). Spike S1b scans that row at about 20 m around
+its rows lies on the KSC's latitude (-0.074). Spike S1b scans that row at about 40 m around
 each spot and checks that the whole footprint is dry. Spike S4b has already stood the space center
 on all three spots at the KSC's latitude (2026-12-22): the 3 x 3 km under the buildings is dry and
 within 30, 15 and 2 m of the level the buildings stand at.
@@ -1652,11 +1652,11 @@ in every game.
   reads the same predicate as the greyed option. Two parts are certain: the setting itself
   is held off (set back at every load and whenever the stock difficulty window applies, since
   stock reads it directly, for example for the ground stations at those sites), and launches
-  from those sites are refused. The greyed option depends on reaching stock's toggle after
-  its window is built (the toggle has no named method of its own); if it cannot be reached,
-  the toggle stays live, snaps back to off when the window applies, and one screen message
-  says why, an event that changed a value the player had just set. The editor's site picker
-  does not list those sites at all, as in a stock game with the option off.
+  from those sites are refused. The option is greyed with its
+  reason as the switch's tooltip (built by R2-08). The launch lists of the editor and of the
+  Space Center show only the sites the race uses, so the ones stock hides until a visit never
+  show up there either, and a launch site another mod adds is refused in every race, because
+  the other players may not have it.
 
 **Launch areas.** The site table also lists the launch areas: for each of the four sites the
 pad (a circle around the pad's spawn point) and the runway (the whole strip, not only its
@@ -1778,30 +1778,26 @@ checked by spike S3 on a copy of the game without the expansions. The race rules
 four suits with a list of their own, because the stock suit type cannot be named by the
 headless race core.
 
-Each look's UI color is fixed by the mod to match the suit's dominant color (task S3 picks the
-four colors in game). The color is used for that player's ghost labels and map icons, orbit
+Each look's UI color is fixed by the mod to match the suit's dominant color: white for the base
+suit, green for the slim suit (a dark olive gray, too dark for a line on the map), blue for the
+vintage suit, orange for the future suit (spike S3, 2026-12-23). The color is used for that player's ghost labels and map icons, orbit
 lines, and their column and cells in the Space Race window. The color belongs to the look
 and is not chosen separately, so four players always have four different colors.
 
-**Where a DLC is missing.** Parsek provides two stock-like replacement sets, one resembling
-the vintage suit and one resembling the future suit, built on a base-game suit. A machine
-that lacks the DLC uses the replacement wherever that look would show: on the player's own
-kerbals if they picked it, and on a rival's ghost kerbals. A look is therefore always
-available and always distinct, with or without DLC.
+**Where a DLC is missing.** The base game itself brings the base suit in four colors. A machine
+that lacks the DLC shows the blue one where the vintage look would show and the orange one where
+the future look would show: on the player's own kerbals if they picked it, and on a rival's ghost
+kerbals. A look is therefore always available and always distinct, with or without DLC.
 
-How the sets are made and offered waits on spike S3; the working reading (open: questions
-Q-19 and Q-20, section 13):
-
-- Art: the DLC textures cannot be shipped, so Parsek recolors the base suit's own textures
-  in memory at load and ships nothing. Stock-like art drawn for Parsek and shipped as files
-  is the fallback if the recolor looks wrong.
-- Offer: Parsek applies the sets itself, only to race kerbals and rival ghosts. They are not
-  stock suit entries (`SUITCOMBOS` configuration), because such an entry under `GameData`
-  shows in the stock suit picker of every save, single player included. This holds if S3
-  shows the applied texture in EVA, IVA and the portrait; if it does not, the sets have to
-  become stock suit entries, which puts a race item into every save and needs the owner's
-  permission. With the suit locked, a race player never picks a suit, so what stays open
-  under Q-19 is only whether single-player saves may list the two sets in their picker.
+- Nothing is drawn, recolored or shipped, and nothing is added to the stock suit picker: both are
+  stock suits the picker already lists (`default_male_3` and `default_male_0`, and the female
+  ones; KSP 1.12.5, seen on a copy without the expansions on 2026-12-23). This answers Q-20 and
+  makes Q-19 moot.
+- On a kerbal outside, stock puts the suit on by its name (`ProtoCrewMember.ComboId`, read by
+  `KerbalEVA.SetDefaultTextures`).
+- Inside the cockpit and on the crew portraits stock shows no such color:
+  `Kerbal.SetupKerbalModel` gives every kerbal the plain texture of its suit model (decompiled,
+  KSP 1.12.5), so there a replacement suit shows white for now (todo MP-OWN-CREW-SUITS).
 
 **Applying the look.**
 
@@ -3337,12 +3333,12 @@ running game.
 | The Space Center camera at the home site | `SpaceCenterCamera2` finds its start position by a named transform under Kerbin's surface (`pqsName`, `initialPositionTransformName`), which is part of the KSC object that moves; `altitudeInitial` is public. KSCSwitcher resets this camera after a move | PROVEN 2026-12-22 (S4b): 55, 363 and 488 m off as stock leaves it, at most 1.2 m after lowering it by the height difference. One reading of 55.5 m at site 1 after a runway recovery is not explained; the task that builds it looks again |
 | Exact KSC copies as scenery | Kerbal Konstructs clones the stock KSC buildings at run time as static objects | PROVEN 2026-12-22 (S5): the hierarchy cloned at the fully built level, from each facility's last `UpgradeLevel.facilityPrefab` rather than the live KSC (which shows the local levels and registers duplicate ids), stripped of facility, click and destruction behaviour before `Awake`, the colliders kept without the tags stock reads. Costs in 15.13. Left for the task that builds it: a crash that surely hits a copy, daylight pictures of every site |
 | Same terrain in every game | The patch is data on a PQS mod; the same patch data gives the same heights | PROVEN 2026-12-22 (S5): 150 heights are the same to the last bit in every process and on two installs; a second machine is a cross-check |
-| Dry land on the equator | MEASURED 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`): half the KSC latitude is dry, and there is dry ground within 3.4 degrees of each ideal point, at 135 m, about 520 m and about 675 m. The eastern quarter point itself is open sea. No fine survey grid covers the three spots (the fine step is about 262 m) and no survey row is at the KSC latitude (-0.074) | Site height is decided (natural height). Remaining: S1b scans the KSC latitude at about 20 m around the three spots for the exact coordinates and checks that the whole footprint is dry |
+| Dry land on the equator | MEASURED 2026-11-14 (`docs/dev/research/kerbin-equator-survey-2026-11-14/`): half the KSC latitude is dry, and there is dry ground within 3.4 degrees of each ideal point, at 135 m, about 520 m and about 675 m. The eastern quarter point itself is open sea. No fine survey grid covers the three spots (the fine step is about 262 m) and no survey row is at the KSC latitude (-0.074) | Site height is decided (natural height). Remaining: S1b scans the KSC latitude at about 40 m around the three spots for the exact coordinates and checks that the whole footprint is dry |
 | KSC science at every site | Building mini-biomes are tag-based (`MiniBiome`), so they should follow the buildings. Stock names the landed-at place from collider and trigger tags (`Part.SetLandedAt`), and the experiment biome reads that name first (`ScienceUtil.GetExperimentBiome`), so the KSC area is probably named by tags too; the survey's biome read finds no KSC biome at the KSC's longitudes | S2: prove both at a moved site; a biome override is designed only if S2 shows the KSC area is read from the biome map; prove the scenery copies give none |
 | The shared launch sites | All stock alternate launch sites belong to Making History; a game without it has none (`LaunchSiteExclusionZones` already checks for the expansion) | None; it is a race setting (7.3) |
 | The race mark survives an older build | Stock holds each scenario node as data and writes it back; a node whose module type is not installed is kept the same way (decompiled, 2026-12-22: `Game(ConfigNode)`, `ProtoScenarioModule(ConfigNode)`; 6.2) | None by a spike; an in-game test saves and reloads the mark |
 | Four stock looks | `ProtoCrewMember.KerbalSuit` has Default, Vintage, Future, Slim; Vintage and Future belong to the DLCs; per kerbal the suit, the combo id and the light color are saved | S3: confirm each look in game and pick the four UI colors. The suit picker's one opener and its suit, helmet and light controls are known by decompile; the task that blocks the picker (plan, looks phase) re-checks them and proves the block in game (7.4) |
-| Stock-like replacements | Mods add suit sets with `SUITCOMBOS` config nodes (suit type, gender, textures, sprite); stock supports this since 1.10 | S3: two replacement texture sets; how a missing-DLC machine resolves a DLC suit. A `SUITCOMBOS` node under `GameData` shows in the stock suit picker of every save, single player included; whether the sets are listed there (only single-player saves would see them, since the suit choice is blocked in a race save) or applied only to race kerbals and rival ghosts, and where their art comes from, is open: questions Q-19 and Q-20, section 13 |
+| Stock-like replacements | Mods add suit sets with `SUITCOMBOS` config nodes (suit type, gender, textures, sprite); stock supports this since 1.10 | Not needed (S3, 2026-12-23): the base game brings the base suit in blue and orange too, and those stand in for the vintage and the future suit (7.4). A machine without the DLC loads a DLC suit as the base suit and writes it back so |
 | Look on ghost kerbals | Parsek builds EVA ghosts from the stock EVA part model | S3: apply a suit texture to the ghost |
 | Start New asks first | Stock's Start New button is `MainMenu.newGameBtn`, a public `TextProButton3D`; stock sets its public `onTap` once, to its private `NewGame`, which opens the window that picks the game type (decompiled, 2026-12-22). No entry is added to the menu | PROVEN 2026-12-22 (S6): the window opens in place of stock's, takes arrow keys and Enter, Singleplayer leads to stock's own window unchanged, and the menu sleeps behind it and wakes on every way out; the pages fit at UI scale 1.5 and 2 |
 | A Parsek window that looks like stock | Stock's own UI skin, `HighLogic.UISkin`, is a list of styles, each a sprite with borders, text colors and sizes per state; Parsek's windows draw with `HighLogic.Skin`, an older and plainer skin (decompiled, 2026-12-22) | PROVEN 2026-12-22 (S6): the skin is copied in 6 to 10 ms and takes 0.19 MB; the on/off switch comes out too big and looks off when it is on, to be fixed by the window's task |
@@ -3453,7 +3449,7 @@ also put to the owner, and the design follows it until the owner answers (13.C).
 | Setup lives in Controllers (`ParsekRaceSetup`) behind an interface the UI declares; the UI does not create a save through the `RaceWorld` facade | 7.2, 15.4 |
 | The race world is reconciled at every scene load request against the loaded game's mark, not only on the way to the main menu | 7.1, 15.7 |
 | The whole-save isolation lane compares the two saves under a canonical comparison in which only listed time values may differ, each with a written reason; byte identity is proven headless (question Q-13) | 6.4, 11 |
-| The replacement suit sets are applied only to race kerbals and rival ghosts, not listed in the stock suit picker, if spike S3 shows the applied texture in EVA, IVA and the portrait (question Q-19; with the race picker blocked, what is open is only a listing in single-player saves) | 7.4 |
+| Where a DLC is missing, the vintage and the future look are stock's own blue and orange base suits; Parsek ships no suit and adds none to the stock suit picker (answers Q-20, makes Q-19 moot; shown to the owner with the pictures of spike S3) | 7.4 |
 | The first board of a session is compared with what the player was last told, so a first lost while the game was closed is announced once, at the next Space Center or Tracking Station; the load itself posts nothing (which changes are announced is the owner's, Q-14 and Q-16, 13.A) | 7.8 |
 | What the race content table compares: the tree nodes (id, cost, parents, any-or-all, hidden when empty), each counted part's node and, in Career with the entry purchase bypass off, its entry cost, the part upgrades a part names, the experiment values and the body science multipliers, and each counted part's gameplay values; an extra branch with no counted part and a counted part this install lacks are not differences | 7.2 |
 | The gameplay values are a fixed list (mass, cost, crew, resource capacities, engine curves, torque, antenna power, generator and converter rates, heat limits, crash tolerance, drag fields, module types); cosmetic fields never count; a variant that changes values has its own fingerprint; a module another mod adds is not in it | 7.2 |
@@ -3497,7 +3493,7 @@ so none was asked; the owner can overrule any of them.
    `ladderId`. The first table assumes Jool at 3 (flyby, orbit, return from orbit), the Sun
    left out, and one "kerbal on the surface" step worth 1.
 2. **The exact coordinates of the three new sites.** Their height is decided (natural
-   height, 7.3). What remains is spike S1b: a scan of the KSC latitude at about 20 m around
+   height, 7.3). What remains is spike S1b: a scan of the KSC latitude at about 40 m around
    106.7 E, 18.8 E and 162.3 W to pick the exact spot where the whole footprint is dry at
    the KSC's orientation, and a look at what water lies near each. Biomes near each spot
    come from the stock biome function in the game (spike S2), not from the survey's data.
@@ -3541,13 +3537,8 @@ The questions the owner has answered are in 13.A.
   - Q-18 (S8): may the race copy files on one background worker? Recommended: yes if S8
     shows freezes over one second on a common sync program, otherwise no; the main-thread
     form is built first either way (15.9).
-  - Q-19 (S3): do the two replacement suit sets appear in the stock suit picker? Since the
-    race suit is locked (13.A), the suit choice is blocked in a race save, so what is still
-    open is only whether every single-player save may list the two sets. Recommended: no, they
-    are applied only to race kerbals and rival ghosts, if S3 shows the applied texture in
-    EVA, IVA and the portrait; otherwise yes (7.4, 12).
-  - Q-20 (S3): where does the replacement suit art come from? Recommended: Parsek recolors
-    the player's own base suit in memory at load; drawn art only if that looks wrong (7.4).
+  - Q-19 and Q-20 (S3) are answered by stock's own suits (2026-12-23): the base game has a blue
+    and an orange base suit, so there is no set to list in the picker and no art to make (7.4).
 - *Asked at the end.*
   - Q-03 (before S8 runs): which sync programs does the file-speed test cover? Recommended:
     OneDrive plus Dropbox or Google Drive, plus an offline network share (13.A, 14).
@@ -3976,11 +3967,8 @@ single-player save both are false: no race object is constructed, no site is app
 and no file is touched. The second composes with Parsek's own inert switch (`ParsekGameModeGate`,
 in `Patches`, which `RaceCore` and `RaceWorld` may not name): the Controllers host passes the inert
 flag in, and an inert Parsek means no race activity, while the mark and what follows it stay. There
-is no third predicate. The replacement suit sets of 7.4 follow the same rule as working reading:
-Parsek applies them only to race kerbals and rival ghosts, and they are not listed in the stock
-suit picker, which would show them in every single-player save (the race suit choice is blocked,
-7.4); whether that listing is allowed is still to be asked (open: question Q-19, section 13; it
-depends on spike S3 showing the applied suit in EVA, IVA and the portrait). The proof is
+is no third predicate. The looks of 7.4 are stock suits, so no single-player save sees a new one.
+The proof is
 mechanical: the existing unit suite, the harness lanes and the architecture ratchets must be
 unchanged by the multiplayer code while no race save is loaded, and one test pins that a
 single-player save's output is byte-identical with the feature compiled in.
@@ -4210,7 +4198,7 @@ existing module needs no registration; a new module registers with its first fil
 | Adapters | `Source/Parsek/RaceWorld/RaceFolder.cs`, `Source/Parsek/RaceWorld/RaceMainThreadTransport.cs` (the copy step on the main thread, built first), `Source/Parsek/RaceWorld/RaceCopyWorker.cs` (the copy worker, if the owner allows it, 15.9), and the rival-cache half of the payload port, in `RaceWorld` (its file name is a proposal: `Source/Parsek/RaceWorld/RacePayloadFiles.cs`) |
 | Rival store, flights, lane | `Source/Parsek/RaceWorld/RivalStore.cs`, `Source/Parsek/RaceWorld/RivalFlight.cs`, `Source/Parsek/RaceWorld/RivalFlightLoader.cs` (the loader), `Source/Parsek/RaceWorld/RivalPlaybackPolicy.cs`, `Source/Parsek/RaceWorld/RivalMapPresence.cs`, `Source/Parsek/RaceWorld/RivalFlags.cs`; the rival lane's empty catalog is `RecordingPlaybackCatalog.None` in `Source/Parsek/Recording/RecordingPlaybackCatalog.cs`; the composition in the scene controllers is `Source/Parsek/Controllers/ParsekFlightRivalLane.cs` and `Source/Parsek/Controllers/ParsekTrackingStationRivalLane.cs` |
 | Sites | `Source/Parsek/RaceWorld/RaceSites.cs` (space center move, patches), `Source/Parsek/RaceWorld/RaceScenery.cs` |
-| Looks | `Source/Parsek/RaceWorld/RaceLooks.cs` (dressing the roster); the block of the suit choice in the stock suit picker in `Patches`, reading one predicate for its greyed state and its click-block (7.4). The replacement suits are recolored in memory from the player's own base suit, so no suit files ship (open: question Q-20, section 13), applied only to race kerbals and rival ghosts and not listed in the stock suit picker of single-player saves (open: question Q-19, section 13). Only if shipped art is needed instead: suit sets under `GameData/Parsek/Suits/`, which the release zip, the dev deploy and the harness deploy each list by name, so all three lists gain them |
+| Looks | `Source/Parsek/RaceWorld/RaceLooks.cs` (dressing the roster); the block of the suit choice in the stock suit picker in `Patches`, reading one predicate for its greyed state and its click-block (7.4). `Source/Parsek/RaceWorld/RaceLookDresser.cs` (a rival's ghost kerbals). Every suit is stock's, so no suit files ship |
 | Setup | `Source/Parsek/Controllers/ParsekRaceSetup.cs` (create, join, continue), behind `IRaceSetupHost`, declared in `Source/Parsek/UI/RaceSetupDialog.cs`; it calls the create-and-start core `Source/Parsek/LogIO/NewSaveStarter.cs` (P10) |
 | Start New window, setup dialog, Space Race window | `Source/Parsek/Controllers/ParsekRaceMenu.cs`, `Source/Parsek/UI/RaceSetupDialog.cs`, `Source/Parsek/UI/SpaceRaceWindowUI.cs` (new drawing on the shared window chrome of A6), `Source/Parsek/UI/StockSkin.cs` (the skin copied from stock, 7.13); the saves the Continue page lists are read by `Source/Parsek/RaceWorld/RaceSaveScanner.cs` |
 | Flight checks (later) | `ClaimChecks` entries; where the analyzer's rules run is decided with step B (15.4) |
