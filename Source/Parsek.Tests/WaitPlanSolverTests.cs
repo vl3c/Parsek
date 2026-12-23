@@ -474,6 +474,8 @@ namespace Parsek.Tests
             Dropped(WaitPlanSolver.PlaceNotRead, p => p[1].AtUT = NaN);
             Dropped(WaitPlanSolver.PlaceNotRead, p => p[1].EndUT = p[1].AtUT - 1.0);
             Dropped(WaitPlanSolver.PlaceHoldsMeeting, p => p[1].EndUT = p[2].AtUT + 6.0);
+            Dropped(WaitPlanSolver.PlaceNotRead, p => p[1] = new WaitPlace // cuts more than the stop took
+            { Kind = WaitKind.GroundPause, AtUT = p[1].AtUT, EndUT = p[1].AtUT + 0.5, MinSeconds = -500.0, MaxSeconds = 0.0 });
             Dropped(WaitPlanSolver.PlaceHoldsMeeting, p => p[1].AtUT = 104.0); // the meeting at 105 is before the place
         }
 
@@ -531,6 +533,48 @@ namespace Parsek.Tests
             Assert.Equal(0, c.Steps[1]);
             Assert.True(c.OnDestinationGrid);
             Assert.False(c.Within);
+        }
+
+        // The landing waits at the edge for whatever the launch leaves, so launches 14695 and 16652
+        // reach the same turn of the planet: the earlier goes, with no parking lap added.
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void LaunchesThatWaitForOnePass_TheEarlierGoes_WithNoLapAdded(bool parking)
+        {
+            WaitPlace hold = AnyLength(WaitKind.SoiHold, 0.0, 4791.8);
+            WaitPlace[] places = parking ? new[] { Grid(PhasingA), Laps(WaitKind.ParkingLaps, 600.7, 0, 0, 10), hold } : new[] { Grid(PhasingA), hold };
+            int last = places.Length - 1;
+            WaitChoice c = Solve(Plan(PhasingUT0, places, new[] { Meet(last, 4791.8, 39.9, -0.18, kind: WaitObject.BodyRotation) }), 13100.0, out double ut);
+            Assert.Equal(6, c.Steps[0]);
+            Assert.Equal(PhasingUT0 + 6 * PhasingA, ut, 6);
+            Assert.Equal(2632.82, c.Seconds[last], 2);
+            Assert.All(c.Steps.Skip(1), n => Assert.Equal(0, n));
+        }
+
+        // Every launch would wait 500 s of at most 100: no fit, however far a launch is looked for.
+        [Theory]
+        [InlineData(1000.0, double.PositiveInfinity)]
+        [InlineData(1e-6, 1e6)]
+        public void AWaitThatNeverFits_EndsAtTheTryBudget(double step, double cap)
+        {
+            WaitPlanInput input = Plan(0.0, new[] { Grid(step), AnyLength(WaitKind.SoiHold, 0.0, 100.0) },
+                new[] { Meet(1, step == 1000.0 ? 1000.0 : 1e9, 0.0, 500.0) }, cap: cap, fallback: true);
+            Assert.True(Refused(input, WaitPlanSolver.BudgetSpent).Tries <= WaitPlanSolver.MaxTries);
+        }
+
+        // Both stations are met in the first leg and the way back is listed first: rung 4 is still
+        // the destination's grid. A landing has no such grid.
+        [Fact]
+        public void TheDestinationsGrid_IsNeverTheWayBacks_NorALandings()
+        {
+            WaitPlanInput Of(WaitMeeting a, WaitMeeting b) => Plan(0.0, new[] { Grid(1000.0) }, new[] { a, b }, cap: 3000.0, fallback: true);
+            WaitChoice c = Solve(Of(Meet(0, 1000.0, 5.0, role: WaitRole.Return), Meet(0, 1000.0, 5.0, 400.0, WaitRole.Destination)), 1000.0, out double ut);
+            Assert.True(c.OnDestinationGrid);
+            Assert.Equal(1600.0, ut);
+            Assert.Equal(0.0, c.Errors[1]);
+            Refused(Plan(0.0, new[] { Grid(1000.0) }, new[] { Meet(0, 1000.0, 5.0, 400.0, kind: WaitObject.BodyRotation) }, cap: 3000.0, fallback: true),
+                WaitPlanSolver.NoFit);
         }
 
         [Fact]

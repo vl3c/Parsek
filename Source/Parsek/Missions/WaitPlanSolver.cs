@@ -32,6 +32,8 @@ namespace Parsek
         private const double EdgeSeconds = 1e-3;
         // A wait this much short of nothing is nothing, never a whole period.
         private const double WaitSlackSeconds = 1e-6;
+        // First docks this close together are one dock, and the launch decides.
+        private const double DockKeySeconds = 1e-4;
 
         /// <summary>
         /// The launch of a run that comes due at <paramref name="dueUT"/> and every wait in it:
@@ -172,7 +174,8 @@ namespace Parsek
                     reads &= Finite(p.StepSeconds) && p.StepSeconds > 0.0
                         && p.MinSteps <= 0 && p.MinSteps >= -p.RecordedSteps && p.MaxSteps >= 0;
                 else
-                    reads &= Finite(p.MinSeconds) && p.MaxSeconds >= p.MinSeconds;
+                    reads &= Finite(p.MinSeconds) && p.MaxSeconds >= p.MinSeconds
+                        && (double.IsNaN(p.EndUT) || p.MinSeconds >= p.AtUT - end); // no more is cut than was flown
                 if (!reads)
                     return PlaceNotRead;
                 if (p.AtUT < previousEnd - EdgeSeconds)
@@ -352,10 +355,12 @@ namespace Parsek
             }
 
             // When the first meeting would be reached, a lap left out counted like one added (so a
-            // run stays as close to the recorded flight as it can).
+            // run stays as close to the recorded flight as it can). In whole steps of
+            // DockKeySeconds: launches that wait for one pass add up to the same instant only within
+            // the rounding of a double, and the rounding must not pick between them.
             private double DockKey(double launchUT, in Combo laps, double solved)
             {
-                return launchUT + laps.AbsSeconds + (legs[0].RestSeconds + solved);
+                return Math.Round((launchUT + laps.AbsSeconds + (legs[0].RestSeconds + solved)) / DockKeySeconds);
             }
 
             private bool IsPreferred(Launch a, Launch b)
@@ -406,6 +411,9 @@ namespace Parsek
                 {
                     Combo laps = combos[i];
                     double solved = leg.Solve >= 0 ? FirstWait(leg, grid + laps.Seconds) : 0.0;
+                    // A wait past its limit is a try too, or a cap with no end is never left.
+                    if (leg.Solve >= 0 && solved > leg.SolveMax && !Spend())
+                        return;
                     for (; leg.Solve < 0 || solved <= leg.SolveMax; solved += input.Meetings[leg.Meetings[0]].PeriodSeconds)
                     {
                         var launch = new Launch { K = k, UT = launchUT, Laps = laps, Solved = solved, DockKey = DockKey(launchUT, laps, solved) };
@@ -451,9 +459,12 @@ namespace Parsek
             // go, as today.
             private bool RunDestinationGrid(double earliest, double afterUT)
             {
-                if (legs[0].Meetings.Length == 0 || input.Meetings[legs[0].Meetings[0]].Kind != WaitObject.Station)
+                int[] first = legs[0].Meetings;
+                // The way back shares the leg when no place lies between them; it is never the grid.
+                int i = Math.Max(0, Array.FindIndex(first, j => input.Meetings[j].Role != WaitRole.Return));
+                if (first.Length == 0 || input.Meetings[first[i]].Kind != WaitObject.Station)
                     return false;
-                WaitMeeting met = input.Meetings[legs[0].Meetings[0]];
+                WaitMeeting met = input.Meetings[first[i]];
                 BuildLegs(true);
                 Leg leg = legs[0];
                 double rest = leg.RestSeconds + (leg.Solve >= 0 ? leg.SolveMin : 0.0);

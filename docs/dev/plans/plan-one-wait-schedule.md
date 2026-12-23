@@ -131,14 +131,17 @@ members, `DocksSoonest` and `FirstLaunchFewestLaps` (which is R-2's "earliest la
 
 Order, where today's ladder and section 4 differ (today's wins, pinned over 200 launches):
 - Two launches of a start grid are compared as the ladder does: launch plus the coast laps' seconds, a lap left OUT
-  counted like one added; then the earlier launch; then fewer changed laps. "Launch later" (step 5) and "the same
+  counted like one added, in whole steps of 0.1 ms (launches that wait for one pass would otherwise be told apart by the
+  rounding of a double); then the earlier launch; then fewer changed laps, of equal numbers the laps left out first; then
+  the shorter wait. "Launch later" (step 5) and "the same
   pass" hold only for a free start and for the legs after the first.
 - A strict return in the same leg as the first dock (no place between them) is tested with it, as today. So "two
   strict meetings after the last flexible place" refuses a plan only where one wait of any length would have to
   serve two different periods; with counted laps beside it the search tries them all.
 - Rung 4 takes the destination's first window at or after due, with recorded coast laps, and tests nothing else of the
   first leg, as today. A later leg that only returns to the start station is met when it can be and is flown as
-  recorded when it cannot (`Within` false). A later leg to another station stays strict.
+  recorded when it cannot (`Within` false). A later leg to another station stays strict. The grid is the first station
+  of the leg that is not the way back, in whatever order the meetings are listed.
 
 Order of the work: with later legs, every launch of the cap that meets the first dock is listed and sorted before any
 later leg is searched. The answer is the same as searching launch by launch, but a later leg is searched only for the
@@ -147,7 +150,12 @@ launches that win; the near-resonant pair of case 3 fell from 123001 tries to 23
 Fail closed: a meeting whose period, bias or tolerance does not read refuses the whole plan (the plan text dropped the
 place): with it unread there is no telling whether the run flies past an empty dock. Also refused: an unread start, a
 moon configuration with a station. A place is dropped for an unread step or limit, for leaving out more laps than were
-recorded, for overlapping the place before it, and for a meeting on the wrong side of it.
+recorded, for cutting more seconds than its stretch took, for overlapping the place before it, and for a meeting on
+the wrong side of it.
+
+Tries: every launch looked at costs one, also one whose wait does not fit, so a cap with no end stops at the budget. A
+first leg with two coasts of 32 laps each AND later legs spends the budget before the first chain is tried, and rung 4
+is then not tried either; commit 3 checks its real inputs for that shape.
 
 Measured tries for one launch (budget 200000): case 1 at most 80, case 2 at most 1181, case 3 at most 23792 over sixty
 runs of either pair with no cap at B (734 for the traced run), cases 4 to 6 at most 79, the 4-dock chain 6598.

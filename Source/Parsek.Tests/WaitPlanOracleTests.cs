@@ -105,8 +105,11 @@ namespace Parsek.Tests
                         next.Key.Add(free ? -w : 0.0);
                     }
                     next.Key.AddRange(byKind.Select(i => (double)Math.Abs(c[i])));
-                    next.Key.Add(launchKey ? w : laps);
+                    if (!launchKey)
+                        next.Key.Add(laps);
                     next.Key.AddRange(counted.Select(i => (double)c[i]));
+                    if (launchKey)
+                        next.Key.Add(w);
                     yield return next;
                 }
             }
@@ -306,6 +309,12 @@ namespace Parsek.Tests
         [InlineData(2)]
         [InlineData(3)]
         [InlineData(4)]
+        // Launches that wait for one pass tie here, or two lap counts of one size.
+        [InlineData(38)]
+        [InlineData(39)]
+        [InlineData(40)]
+        [InlineData(54)]
+        [InlineData(58)]
         public void RandomPlans_TheSearchTakesWhatTheBruteForceTakes(int seed)
         {
             var r = new Random(seed * 7919);
