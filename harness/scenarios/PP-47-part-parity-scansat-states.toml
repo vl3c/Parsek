@@ -1,0 +1,127 @@
+schema = 1
+id = "PP-47-part-parity-scansat-states"
+tier = "operator"
+# PART GHOST PARITY OF THE PART MODS, DEPLOYED STATES (todo SCANSAT-SCANNERS-AND-MAPS).
+# SCANsat 22.3,
+# every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts,
+# in LKO on the modded-parts install (modded-restock plus the pinned part mods,
+# harness/provision/profiles/modded-parts.toml). PP-4's shape, narrowed with the sweep's
+# `source=` filter: the first path segment of a part's model url, which for these packs is
+# expected to be their GameData folder. A part whose model comes from another folder is not
+# selected, and only a selection with no case at all reads INVALID, so compare the
+# manifest's case list with the packs on the first flight.
+#
+# WHAT GETS A CASE. The parts that move on stock modules: the resource scanners
+# (ModuleAnimationGroup) and whatever lamps and panels the pack has.
+# WHAT DOES NOT, and prints no line saying so: SCANsat's own scanner module, because
+# PartParityStateRules plans stock families and their subclasses only. The closing
+# ScanSatParts batch checks those: every dish unfolds and folds on its ghost, one real
+# scanner per clip is read by the recorder and stands as its ghost does, and a satellite
+# spawned out of range goes on scanning.
+#
+# `states=all` with no `contexts=` plans every orbit state case and no stowed one, so
+# nothing of PP-46 is repeated. Each case photographs the part beside three ghosts: the one
+# the recorded part events pose, the one built from the deployed snapshot, and the stowed
+# reference. Owner ruling R2: states run at the base skin only.
+#
+# TweakScale Rescaled puts its module on most parts; every case here is at factor 1. Scaled
+# parts are another lane's.
+#
+# SIZING. The number of cases is NOT known: the packs were read from their configs, never
+# swept. So the lane is resumable, not sized: three run steps on one label, each stopping
+# itself after 480 s inside a 540 s budget and resuming where the last one stopped; a step
+# after the sweep is done answers at once. Measured on modded-compat: about 2.2 s per state
+# case, so three steps hold about 650 cases; a wave of sun trackers may wait up to 25 s.
+# If the last step answers `done=false` the run reads INVALID(parity-incomplete): add run
+# steps (and 540 s each to the budget), never a longer step.
+#
+# GATES. The instrument gates (controls, completeness, the Python recompute, the press gate) gate.
+# The part verdicts are REPORT-ONLY (`[expectations.partParity] gating = false`): there is no
+# baseline, and a difference is a finding to file in docs/dev/todo-and-known-bugs.md. The
+# log pins: the run-step line with `crashed=0` and `controls=ok`, the applier's OK line, the
+# step's `state cases:` line, and no `[Parsek][ERROR]`.
+#
+# FAST-LANE CHECKLIST (harness/README.md). (1) Reuse a flight: PP-4's host and steps. The
+# modded-parts parity lanes stay apart so that one re-fly after a fix is one mod group.
+# (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the
+# measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's
+# `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
+# (8) Tier: operator. (9) flight_efficiency.py check owed.
+#
+# AUTHORED 2026-12-23, NEVER FLOWN.
+description = "AUTHORED 2026-12-23, NEVER FLOWN (todo SCANSAT-SCANNERS-AND-MAPS): part ghost parity of SCANsat 22.3 on modded-parts: every transforming part deployed, open, lit or jettisoned beside its Parsek ghosts in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+instanceProfile = "modded-parts"
+tags = ["part-parity", "ghost-visual", "modded-parts", "PP-47"]
+
+[fixture]
+saveTemplate = "fixtures/saves/eva2-lko-crewed"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  # No spawned case vessel may start a recording.
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnEva", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnFirstModificationAfterSwitch", value = "false" }, expect = "OK" },
+  # The per-case lines are verbose-tier.
+  { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
+  # Into FGV-1's sunlit window. Rails warp, explicit UT.
+  { cmd = "WarpToUT",   args = { ut = "1900" }, expect = "OK", budget = 120 },
+  # Clear the label directory so no earlier run's files mix in.
+  { cmd = "PartParitySweep", args = { label = "pp47", op = "reset" }, expect = "OK", budget = 120 },
+  # Three time-boxed steps over one selection; each resumes, a finished sweep answers at once.
+  { cmd = "PartParitySweep", args = { label = "pp47", op = "run", source = "SCANsat", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp47", op = "run", source = "SCANsat", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp47", op = "run", source = "SCANsat", states = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The in-game cells of the mods' own moving modules (todo SCANSAT-SCANNERS-AND-MAPS).
+  { cmd = "RunTests",   args = { category = "ScanSatParts" }, expect = "OK", budget = 480 },
+  { cmd = "FlushAndQuit", expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Zero: every auto-record setting is off and the spawned case vessels are never recorded.
+count = { min = 0, max = 0 }
+
+[expectations.partParity]
+# REPORT-ONLY: no baseline. The instrument gates gate regardless.
+gating = false
+
+[expectations.logContracts]
+required = [
+  # The capture engine's run-step summary line: every control ok, no case crashed.
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp47 op=run ok=true label=pp47 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
+  # The seam applier's OK line for a run step.
+  "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp47 elapsed=[0-9.]+s label=pp47 done=(true|false) ",
+  # The step planned an orbit state run (design D.2, PartParityStateRules.FormatCounts).
+  "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
+  "BATCH_COMPLETE v1 total=3 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=ScanSatParts scene=FLIGHT",
+  # A cell skips when no part carries its module; this install carries the mod, so each must pass.
+  "PASSED: ScanSatInGameTests\\.EveryScannerUnfoldsAndFolds ",
+  "PASSED: ScanSatInGameTests\\.ARealScannerIsReadAndItsGhostMatches ",
+  "PASSED: ScanSatInGameTests\\.ASatelliteSpawnedOutOfRangeScans ",
+  # The spawn path registered the running scanner itself.
+  "\\[ModProgress\\] SCANsat: 1 running scanner\\(s\\) of spawned 'parsektest-scan-far' pid=[0-9]+ registered \\(SpawnAtPosition\\)",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+]
+
+[runtime]
+# The step budgets: LoadGame 300, the warp 120, the reset 120, three 540 s run steps
+# (2160 s), the in-game batch 480, plus the slower boot of the modded install.
+budgetSeconds = 2880
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

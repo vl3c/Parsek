@@ -557,6 +557,7 @@ namespace Parsek
             ParsekLog.Verbose("ReFlySession",
                 $"Discarded session end: pendingScienceCleared={pendingScienceCleared} " +
                 $"sess={sessionId ?? "<no-id>"} callSite={gateCallSite ?? "<none>"}");
+            ModProgressHooks.RaiseReFlyAttemptUndone(sessionId, gateCallSite);
             scenario.ClearActiveReFlySessionMarker("marker-cleared");
             scenario.ActiveMergeJournal = null;
             // Live variant (route-timeline events): the discard is player-driven; a route
