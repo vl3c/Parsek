@@ -123,8 +123,8 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-planets is modded-compat plus Outer Planets Mod, the host of the planet
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
-# Redux, SystemHeat, the Near Future packs, DMagic Orbital Science and Kerbal Planetary
-# Base Systems, the host of the mod part parity lanes PP-20 to PP-29 (todo PART-MOD-SUPPORT-PRIORITY);
+# Redux, SystemHeat, the Near Future packs, DMagic Orbital Science, SCANsat and Kerbal Planetary
+# Base Systems, the host of the mod part parity lanes PP-20 to PP-29, PP-46 and of SCN-1 (todo PART-MOD-SUPPORT-PRIORITY);
 # modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
 # sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
 # LAUNCH-SITE-MOD-SUPPORT-PRIORITY).
@@ -353,6 +353,18 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # at another UT. No RP. Consumer:
                                         # SLM-1-standalone-loop-map-position.
                                         "standalone-loop-map",
+                                        # standalone-loop-ends: TWO committed
+                                        # single-recording trees on
+                                        # pad-runway-pair, a 20 s three-part
+                                        # descent beside the pad each, looping
+                                        # on their OWN toggles: one crashes with
+                                        # no wait between runs, one lands and
+                                        # waits 10 s. `--filter
+                                        # InjectStandaloneLoopEnds`; the injector
+                                        # refuses a target save at another UT. No
+                                        # RP. Consumer:
+                                        # SLE-1-standalone-loop-shows-every-pass.
+                                        "standalone-loop-ends",
                                         # rewind-readback: a crewless two-slot
                                         # rewindable tree (both slots
                                         # Destroyed, slot 1 an open Unfinished

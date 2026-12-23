@@ -1,6 +1,6 @@
 # Design: Multi-Moon Destination Alignment (M-MIS-6, the looped "Jool-5" window cut)
 
-Status: ACCEPTED (M-MIS-6). This is the "2+-moon mini star systems" deferred item from
+Status: SHIPPED in 0.10.3 (M-MIS-6); section 1 describes the game before it. This was the "2+-moon mini star systems" deferred item from
 `docs/parsek-missions-design.md` §14.4 and the "Jool-class many-moon destinations" deferral in
 `docs/dev/design-mission-periodicity.md` (Scope and the explicit deferral boundary). It consumes
 the SolveArrivalWindow production wiring built for the M-MIS-4 D8 landing+station dual (branch

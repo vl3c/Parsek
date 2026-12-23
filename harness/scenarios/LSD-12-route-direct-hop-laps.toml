@@ -11,7 +11,8 @@ tier = "operator"
 # reds. Two were pins: the last ladder line in the window reads `from=commitment` (the announced
 # first launch is stored since the review of PR 3469), and rampStart measured 1044.97. The third
 # was a defect: both stations read `class=Gone` for 0.4 s while the Tracking Station opened
-# (todo ROUTE-STATION-GONE-IN-SCENE-CHANGE, fixed); the lane now forbids it.
+# (todo ROUTE-STATION-GONE-IN-SCENE-CHANGE, fixed). LIVE-PROVEN on the second flight,
+# `2026-12-22_2353` (PASS attempt 1, 242 s): no station read as gone on the trip.
 #
 # THE FIXTURE: `station-direct-recorded` (lane PHC-1, run `2026-12-22_0559`). A tug left
 # Station A (pid 2710512000) at UT 1044.95 with 75 Ore, burned 1123.17 to 1150.21, coasted on
@@ -74,7 +75,7 @@ tier = "operator"
 description = "LSD-12 direct hop laps (todo ROUTES-FINISH-1-0-6 C3, lock plan step 5): on station-direct-recorded, whose coast between two stations is 0.45 of a lap, the route is created with Station B moved 54 degrees back along its own orbit, so its first run launches at 8874.01 on rung 2 with one extra lap; half way through that lap the ship's icon goes round the coast's orbit in the Tracking Station, a save and a player's load keep the run and its lap; the ship docks at 12429.27 (1925 s later than as recorded) at Station B's port next to the player, one FIRED run, A 75, B 150."
 instanceProfile = "stock-minimal"
 tags = ["logistics", "route", "station-ladder", "destination-station", "direct-hop", "dock",
-        "save-load", "tracking-station", "LSD-12", "pending-flight"]
+        "save-load", "tracking-station", "LSD-12", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/station-direct-recorded"

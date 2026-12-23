@@ -244,10 +244,12 @@ recordings     = { min = 12, max = 12 }
 
 # The flight-scene ghost census (docs/dev/plans/flight-ghost-census.md): no recording a
 # clock puts on screen may be missing, and a drawn ghost shows every part it still has.
-# REPORT-ONLY until a reading run's facets match.
+# ARMED off `2026-12-22_2357` (missing 0, partsShort 0); the allowed reasons are the ones it read.
 [expectations.flightCensus]
+gating = true
 missing = { max = 0 }
 partsWhole = true
+allowedSkipReasons = ["distance"]
 
 [runtime]
 budgetSeconds = 1500

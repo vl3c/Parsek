@@ -413,13 +413,6 @@ forbidden = [
 # the mistake V14M, V8 and V6M all shipped bare through their reading runs to avoid.
 # READING PENDING - see the renderComposition arming ledger in this file's header.
 
-# The flight-scene ghost census (docs/dev/plans/flight-ghost-census.md): no recording a
-# clock puts on screen may be missing, and a drawn ghost shows every part it still has.
-# REPORT-ONLY until a reading run's facets match.
-[expectations.flightCensus]
-missing = { max = 0 }
-partsWhole = true
-
 [runtime]
 # V8/V9's 2,400 for the same seam-driven shape, and the two green runs justify it
 # rather than merely inherit it: this lane has no flight -- a LoadGame, eight fast seam

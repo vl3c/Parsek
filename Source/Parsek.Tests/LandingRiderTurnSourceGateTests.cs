@@ -100,9 +100,10 @@ namespace Parsek.Tests
                 // The no-placement queries (review C2).
                 ("bool TryResolveOrbitTailWorldPosition(", 1, new[]
                 {
-                    "ResolveQueryLandingRiderTurn(riderState, slideBody, slideSegment.bodyName, targetUT)",
-                    "worldPos = riderTurn.Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));",
-                    "useCache: !riderTurn.Active, planetTurn: riderTurn",
+                    "ResolveQueryTailTurn(traj, slideSegment, riderState, slideBody, targetUT)",
+                    "ResolveQueryTailTurn(traj, segment, riderState, body, targetUT)",
+                    "worldPos = tailTurn.Apply(body.position, orbit.getPositionAtUT(targetUT + coastLeadSeconds));",
+                    "useCache: !tailTurn.Active, planetTurn: tailTurn",
                 }),
                 ("bool TryResolveOrbitWorldPosition(", 1, new[]
                 {

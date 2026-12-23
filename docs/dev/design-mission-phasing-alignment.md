@@ -6,11 +6,11 @@ profile), and the general per-cycle phasing-loiter knob that makes those windows
 Scoped, per the milestone, as a general Missions looping tool with the station route as the
 prime consumer. This note records the decisions; implementation follows in separate phases.*
 
-**Status:** decisions recorded; M4a (Tier 1 `VesselOrbital`, section 5) IMPLEMENTED on branch
-`mission-vesselorbital-tier1` per `docs/dev/plans/mission-vesselorbital-tier1.md`; M4b (the
+**Status:** decisions recorded; M4a (Tier 1 `VesselOrbital`, section 5) SHIPPED (branch
+`mission-vesselorbital-tier1`, plan `docs/dev/done/plans/mission-vesselorbital-tier1.md`); M4b (the
 loiter knob) SHIPPED 2026-06-11 (branch `mission-loiter-knob`, plan
-`docs/dev/plans/mission-loiter-knob.md`); M4c (Tier 2, section 6) SHIPPED 2026-06-12 (branch
-`mission-station-arrival-hold`, plan `docs/dev/plans/mission-station-arrival-hold.md`; the
+`docs/dev/done/plans/mission-loiter-knob.md`); M4c (Tier 2, section 6) SHIPPED 2026-06-12 (branch
+`mission-station-arrival-hold`, plan `docs/dev/done/plans/mission-station-arrival-hold.md`; the
 section-8 anchor-orbit signature input, deferred from M4a, shipped with it). The D8
 post-M4c follow-up (wiring `DestinationArrivalSolver.SolveArrivalWindow` for the
 landing+station dual) SHIPPED 2026-07-07 (branch `mmis4-solve-arrival-window`; see the D8
@@ -209,7 +209,7 @@ trajectory.
 `ReaimLoiterCompressor.ComputeCuts` (`ReaimLoiterCompressor.cs:58`) is ALREADY pure and
 general: it detects same-body closed-orbit loiter runs in any startUT-sorted OrbitSegment
 list and emits whole-period `LoopCut`s from the run START (exit phase preserved, seamless by
-the whole-rev argument of `docs/dev/plans/reaim-loiter-compression.md` section 2.1), with
+the whole-rev argument of `docs/dev/done/plans/reaim-loiter-compression.md` section 2.1), with
 `keepRevs` as a parameter. Today it is invoked ONLY inside `MissionLoopUnitBuilder`'s
 cross-parent re-aim branch (`MissionLoopUnitBuilder.cs:441`), with fixed
 `keepRevs = DefaultKeepRevs = 1`, and the resulting cuts are a single per-unit list applied
@@ -634,8 +634,8 @@ line up as recorded, the way a moon mission waits for its moon. Decided:
 Built: step 1 (the meeting-point measurement), step 2 (the live orbit match,
 `StationMeetingPoint` / `StationOrbitMatch`), step 3 (the live timing lock, 5.5), step 4 (the
 recorder's foreign live anchor), step 5 (the loop replay handed over to the live station,
-5.7) and step 6 (the cancel and resume wired into the unit build, 5.8, where Q2 and the
-`Moved` cancel act). Not built: the Logistics read side (step 7).
+5.7), step 6 (the cancel and resume wired into the unit build, 5.8, where Q2 and the
+`Moved` cancel act) and step 7 (the Logistics read side, 5.9).
 
 ### 5.7 The live station approach and dock (step 5)
 
@@ -925,5 +925,5 @@ delivery half).
 - Multi-rendezvous windows (two distinct stations in one mission): rejected in v1; would
   need the multi-constraint window pick generalized beyond destination (post-M4c at the
   earliest).
-- A player-facing station-phase tolerance setting (5.3 fixes a 1-degree default).
+- A player-facing station-phase tolerance setting (5.3 fixes a 3-degree default).
 - Fleet/parallel shipments interaction (per-instance k_N) - parked with M-MIS-11 item 7.
