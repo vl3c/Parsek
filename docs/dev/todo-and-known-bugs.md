@@ -2061,7 +2061,7 @@ later (`testGame`, R1-23) is additive and needs no new folder.
 
 Gates: `FormatGoldenRaceTests`, `SaveFormatGoldenGateTests`, `RaceFormatPinTests`, `SaveFormatTests`.
 
-## MP-FACT-CAPTURE: the switch for the facts only a race reads, `FactCapture` [BUILT 2026-12-22, branch `mp/r3e-06-fact-capture`; multiplayer R3E-06, design 7.12, 15.4; no player-visible change, nothing reads it until R3E-08]
+## MP-FACT-CAPTURE: the switch for the facts only a race reads, `FactCapture` [BUILT 2026-12-22, branch `mp/r3e-06-fact-capture`; multiplayer R3E-06, design 7.12, 15.4; no player-visible change; its first readers are MP-TOOL-CAPTURE's]
 
 What: `Config/FactCapture.cs`, one bool. The coming capture sites (which tools a flight used, what
 happened to a vessel outside its recording) are ordinary Parsek code and ask `Armed`, so a
@@ -2083,11 +2083,41 @@ Decided in it:
   quickload in a race changes nothing and logs nothing. During a Mission Rewatch it stays armed;
   the return is a Cold load of the save made before the visit.
 
-Owed: R3E-08 (the command seam, armed before any save is loaded) and R3E-15 (facts restored before the
-Cold reset), both under R3E-06 "As built" in `docs/dev/plans/multiplayer/r3-export-and-exchange.md`.
+Owed: R3E-15 (facts restored before the Cold reset), under R3E-06 "As built" in
+`docs/dev/plans/multiplayer/r3-export-and-exchange.md`. The command seam, armed before any save is
+loaded, is settled by MP-TOOL-CAPTURE.
 
 Gates: `FactCaptureTests` (with the order in the source), `SaveScopedSessionResetTests`,
 `GrepAuditTests.RaceNoWriter_EverySaveLifetimeTypeIsDenied`.
+
+## MP-TOOL-CAPTURE: a race flight keeps which cheat, debug and test tools it used [BUILT 2026-12-23, branch `mp/r3e-08-tool-capture`; multiplayer R3E-08, design 7.12, addition A3; no player-visible change, nothing shows it until the board does]
+
+What: in a race save the recording being flown gets one `ToolUse` per tool and detail at its first
+date: changed gravity (read at the recording's start), a teleport of the recorded vessel by another
+mod's direct call, a currency change under the debug menu's reason, and Parsek's own test tools (the
+command seam, the in-game test runner, the autorun hook). `[FactCapture] Tool used in this flight` is
+logged once per entry. In a single-player save every site returns at `FactCapture.Armed`: `ToolUses`
+stays null and the saved node is byte-identical.
+
+Decided in it:
+
+- **A test tool marks the save for good and a flight only while it is live.** What is live (the armed
+  seam, the running batch) is process state in `FactCapture`; the save's mark `TestToolingUsed` is set
+  from it when a race save arms the switch, so a tool armed before the save loads is not missed,
+  whichever scenario module stock loads first.
+- **The stock teleport buttons mark nothing** (teleport test mode, owner 2026-12-08), nor does a Real
+  Spawn Control time jump.
+- **A cut takes its tools with it.** The quickload trim and the tail trim drop the uses first made
+  after the new end. The optimizer's trim member was re-pinned in `SplitRulePins` without a new rule
+  version: no recording had a `ToolUses` list before this change, so no committed row is cut otherwise.
+- **A mark is compared at a recommit and kept by a sidecar repair**; both dropped it before.
+
+Owed: the first flight of the in-game category `RaceFacts` (lane RACE-20 for the single-player half,
+RACE-10 for the race half, not yet written); R3E-09 (the stock cheat switches, the debug actions and
+the save marks); R3E-15 (keeping `TestToolingUsed` in the save).
+
+Gates: `ToolUseDecisionTests`, `ToolUseCaptureTests`, `FactCaptureTests`, `ToolUseFactTests`,
+`TreeCommitServiceUnitTests`, `SplitRuleFrozenProofTests`.
 
 ## IR-6B-QUIT-EXCEPTION-PATTERN: lane IR-6b goes red on stock exceptions thrown while the game quits [FILED 2026-12-22 from the PC proof of the merge of main into `multiplayer` (1982e0536, PARSEK-FAIL(expectation)). OPEN; harness spec only, not a Parsek defect and not from the merge; low; the fix belongs on main]
 

@@ -3766,7 +3766,7 @@ namespace Parsek.InGameTests
             }
         }
 
-        private static void DiscardActiveTreeForRuntimeTest(ParsekFlight flight, string reason)
+        internal static void DiscardActiveTreeForRuntimeTest(ParsekFlight flight, string reason)
         {
             if (flight == null)
                 return;

@@ -1256,8 +1256,10 @@ so it is flown last, and only in such a window (2026-12-22).
 - **Risk:** low.
 - **As built** (`b14627503`, #3448): the rule is `run_index.py race-leaks` (pure half
   `harness/lib/runindex.py`). RACE-20 is written on `b1-pad-craft` (stock-minimal, operator, tag
-  `race`) and has never flown; it has NO `RunTests` step yet, because none of its three categories
-  exists. R5-14, R3E-08 and R3E-13 each add theirs with the category's first test.
+  `race`) and has never flown. It was written with no `RunTests` step, because none of its three
+  categories existed. R3E-08 added `RaceFacts` (pinned `total=2`, the split loose until the first
+  flight; no `batchVacuityOptOut`, since one batch can be pinned as usual); R5-14 and R3E-13 add the
+  others with the category's first test.
 
 ### T-45 Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer`
 

@@ -268,6 +268,8 @@ namespace Parsek.TestCommands
             if (armed)
             {
                 ParsekLog.Info(Tag, "armed (PARSEK_TEST_COMMANDS=1)");
+                // Before any save is loaded: a race save is marked when it arms the capture.
+                FactCapture.NoteCommandSeamArmed();
                 // Scene-scoped state only (no gameplay subscriptions), matching
                 // TestRunnerShortcut: the addon tracks scene transitions purely for its
                 // own safe-point gating.
