@@ -353,13 +353,21 @@ namespace Parsek
         /// both refusals while the observer sat at Minmus. So the honest test is not "is there a
         /// body name" (there usually is) but "is this ghost being positioned at all".</para>
         ///
+        /// <para>The zone alone does not answer that: the distance LOD
+        /// (<c>GhostPlaybackLogic.ApplyDistanceLodPolicy</c>) hides an unwatched ghost from
+        /// <see cref="DistanceThresholds.GhostFlight.LoopSimplifiedMeters"/> on, well inside
+        /// <see cref="RenderingZone.Visual"/>, so <paramref name="hiddenByZone"/> carries what the
+        /// last zone pass decided (<c>GhostPlaybackState.hiddenByZone</c>;
+        /// WATCH-REFUSED-ON-STALE-BODY-50-120-KM).</para>
+        ///
         /// <para>It is ALSO the dispatch for the body term itself (see
         /// <see cref="ResolveWatchSameBodyDecision"/>): a stale reading is never the deciding
         /// evidence, it only selects the fallback order.</para>
         /// </summary>
-        internal static bool IsWatchBodyReadingCurrent(string bodyName, RenderingZone zone)
+        internal static bool IsWatchBodyReadingCurrent(
+            string bodyName, RenderingZone zone, bool hiddenByZone)
         {
-            return !string.IsNullOrEmpty(bodyName) && zone != RenderingZone.Beyond;
+            return !string.IsNullOrEmpty(bodyName) && zone != RenderingZone.Beyond && !hiddenByZone;
         }
 
         /// <summary>Which reading actually decided the watch-entry body term.</summary>
@@ -416,7 +424,8 @@ namespace Parsek
             RenderingZone zone,
             bool trajectoryResolved,
             string trajectoryBodyName,
-            string activeBodyName)
+            string activeBodyName,
+            bool hiddenByZone = false)
         {
             if (!hasState)
             {
@@ -428,7 +437,7 @@ namespace Parsek
                 };
             }
 
-            if (IsWatchBodyReadingCurrent(cachedBodyName, zone))
+            if (IsWatchBodyReadingCurrent(cachedBodyName, zone, hiddenByZone))
                 return BuildWatchBodyDecision(cachedBodyName, activeBodyName, WatchBodyEvidence.CacheCurrent);
 
             if (trajectoryResolved && !string.IsNullOrEmpty(trajectoryBodyName))
@@ -513,10 +522,12 @@ namespace Parsek
             RenderingZone zone,
             bool trajectoryResolved,
             string trajectoryBodyName,
-            string activeBodyName)
+            string activeBodyName,
+            bool hiddenByZone = false)
         {
             WatchBodyDecision decision = ResolveWatchSameBodyDecision(
-                hasState, cachedBodyName, zone, trajectoryResolved, trajectoryBodyName, activeBodyName);
+                hasState, cachedBodyName, zone, trajectoryResolved, trajectoryBodyName, activeBodyName,
+                hiddenByZone);
 
             if (!ParsekLog.IsVerboseEnabled)
                 return decision;
@@ -533,7 +544,7 @@ namespace Parsek
 
             ParsekLog.VerboseOnChange("CameraFollow", identity, stateKey,
                 () => DescribeWatchSameBodyDecision(
-                    index, recordingId, decision, cachedBodyName, zone, activeBodyName));
+                    index, recordingId, decision, cachedBodyName, zone, activeBodyName, hiddenByZone));
             return decision;
         }
 
@@ -543,11 +554,12 @@ namespace Parsek
             WatchBodyDecision decision,
             string cachedBodyName,
             RenderingZone zone,
-            string activeBodyName)
+            string activeBodyName,
+            bool hiddenByZone = false)
         {
             return string.Format(CultureInfo.InvariantCulture,
                 "Watch same-body term: rec=#{0} id={1} sameBody={2} evidence={3} ghostBody={4} "
-                + "activeBody={5} cached={6} zone={7}",
+                + "activeBody={5} cached={6} zone={7} hidden={8}",
                 index,
                 string.IsNullOrEmpty(recordingId) ? "null" : recordingId,
                 decision.OnSameBody ? "T" : "F",
@@ -555,7 +567,8 @@ namespace Parsek
                 decision.GhostBodyName ?? "(null)",
                 activeBodyName ?? "(null)",
                 string.IsNullOrEmpty(cachedBodyName) ? "(null)" : cachedBodyName,
-                zone);
+                zone,
+                hiddenByZone ? "T" : "F");
         }
 
         /// <summary>

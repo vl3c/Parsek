@@ -253,6 +253,18 @@ class AstKlawFixtureTests(unittest.TestCase):
             at = v.index(P + "\tname = Ore")
             self.assertEqual(P + "\tamount = 0", v[at + 1])
 
+    def test_the_ore_tanks_stay_behind_the_port_faces(self):
+        # The miner docks on its -y port with the depot's +y port, at any roll angle.
+        b = self.b
+        for vessel, sign in ((b.MINER_NAME, -1.0), (b.DEPOT_NAME, 1.0)):
+            for part in self._parts(self._vessel(b.AST_MINER, vessel)):
+                if self._hv(part, "name") == "RadialOreTank":
+                    y = float(self._hv(part, "position").split(",")[1])
+                    self.assertLessEqual(sign * y + b.ORE_TANK_HALF, b.PORT_FACE - 0.05, vessel)
+                    break
+            else:
+                self.fail("no RadialOreTank on %s" % vessel)
+
     def test_the_miner_drill_points_its_bit_at_the_held_rock(self):
         # MiniDrill's impact ray runs along the part's -y (MiniDrill.mu); the Klaw holds the
         # rock on +y. The drill hangs on the Z-200 with its +x attach normal toward the axis.

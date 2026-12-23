@@ -9,7 +9,7 @@ namespace Parsek.Tests
         [Fact]
         public void Current_IsStock()
         {
-            Assert.Same(HomeSpaceCenter.Stock, HomeSpaceCenter.Current);
+            Assert.Same(HomeSpaceCenter.Stock, LiveHomeSpaceCenter.Current);
         }
 
         [Fact]
@@ -53,7 +53,7 @@ namespace Parsek.Tests
         public void ClassifyKscExclusionZone_ReadsTheHomeCenterPositions()
         {
             const double kerbinRadius = 600000.0;
-            HomeSpaceCenter home = HomeSpaceCenter.Current;
+            HomeSpaceCenter home = LiveHomeSpaceCenter.Current;
             Assert.Equal(KscExclusionZone.Pad,
                 SpawnCollisionDetector.ClassifyKscExclusionZone(
                     home.PadLatitude, home.PadLongitude, kerbinRadius,

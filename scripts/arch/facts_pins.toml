@@ -496,6 +496,7 @@ keys = [
     "Parsek.GhostPlaybackLogic::FindNextWatchTarget",
     "Parsek.GhostPlaybackLogic::TryGetPendingWatchActivationUT",
     "Parsek.GhostVisualBuilder::AddPartVisuals",
+    "Parsek.GhostVisualBuilder::ApplyAnimationRestStates",
     "Parsek.GhostVisualBuilder::ResolveJettisonTransforms",
     "Parsek.GhostVisualBuilder::TryBuildRcsFX",
     "Parsek.HighLogic_LoadScene_Patch::Prefix",

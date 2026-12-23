@@ -62,6 +62,7 @@ import parallel  # noqa: E402  (exclusive-lane detection and the window-mode res
 import oracle  # noqa: E402
 import krpcdocs  # noqa: E402  (hides kRPC's doc XML from the boot: about 4 s a boot)
 import provlib  # noqa: E402
+import raceoverlay  # noqa: E402  (the pure half of `[fixture.raceOverlay]`, multiplayer T-48)
 import raceparse  # noqa: E402  (the race evaluator behind the raceParse row, multiplayer T-38)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling behind the renderCompose row)
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]])
@@ -93,6 +94,8 @@ FIXTURES_DIR = os.path.join(HARNESS_ROOT, "fixtures")
 SHIPS_DIR = os.path.join(FIXTURES_DIR, hlib.SHARED_SHIPS_DIRNAME)
 # Committed race shared folders (`[fixture.race] sharedFolder = "fixtures/race/<n>"`).
 RACE_FIXTURES_DIR = os.path.join(FIXTURES_DIR, "race")
+# Committed race overlays (`[fixture.raceOverlay] from = "fixtures/race-overlay/<n>"`).
+RACE_OVERLAYS_DIR = os.path.join(FIXTURES_DIR, "race-overlay")
 SHARED_SHIPS_PATH = os.path.join(FIXTURES_DIR, hlib.SHARED_SHIPS_MANIFEST_NAME)
 PROFILES_DIR = os.path.join(PROVISION_DIR, "profiles")
 TOOLS_DIR = os.path.join(HARNESS_ROOT, "tools")
@@ -2365,6 +2368,67 @@ def race_shared_root(spec: Dict, instance_dir: str) -> Optional[str]:
     return hlib.race_shared_dir(instance_dir)
 
 
+def stage_race_overlay(spec: Dict, instance_dir: str, target_save: str,
+                       logger: HarnessLogger) -> bool:
+    """Make the staged save the race save the spec declares (multiplayer T-48): lay
+    `[fixture.raceOverlay]` over it, then write the lane's shared folder into the
+    save's own `local.cfg` (an overlay's or a harvested race fixture's). True when
+    done, and for a spec without `[fixture.race]` (nothing touched); False, logged, on
+    any fault. The rules are `raceoverlay`'s."""
+    if hlib.spec_race_fixture(spec) is None:
+        return True
+    declared = raceoverlay.declared_race_overlay(spec.get("fixture"))
+    race_dir = os.path.join(target_save, *raceoverlay.RACE_SAVE_DIR)
+    try:
+        if declared is not None and _CTX.stage_from:
+            with open(os.path.join(target_save, "persistent.sfs"), "rb") as fh:
+                raceoverlay.check_handover(fh.read().decode("utf-8"), declared[1])
+            logger.info("Stage", "race overlay not laid: the save handed over is the race save "
+                        "slot=%d save=%s" % (declared[1], os.path.basename(target_save)))
+        elif declared is not None:
+            name, slot = declared
+            source = os.path.join(RACE_OVERLAYS_DIR, name, "slot%d" % slot)
+            files = os.path.join(source, raceoverlay.RACE_OVERLAY_FILES_DIR)
+            if not _is_strictly_inside(source, RACE_OVERLAYS_DIR) or not os.path.isdir(files):
+                raise raceoverlay.RaceOverlayError("overlay folder %s is missing" % files)
+            if _tree_has_link(source):
+                raise raceoverlay.RaceOverlayError("%s holds a link or junction" % source)
+            if os.path.lexists(race_dir):
+                raise raceoverlay.RaceOverlayError(
+                    "the save template already carries race files (Parsek/Race)")
+            with open(os.path.join(source, raceoverlay.RACE_OVERLAY_NODE_FILE), "rb") as fh:
+                node = raceoverlay.read_race_node(fh.read().decode("utf-8"), slot)
+            sfs_path = os.path.join(target_save, "persistent.sfs")
+            with open(sfs_path, "rb") as fh:
+                patched = raceoverlay.splice_race_node(fh.read().decode("utf-8"), node)
+            with open(sfs_path, "wb") as fh:
+                fh.write(patched.encode("utf-8"))
+            shutil.copytree(_io_path(files), _io_path(race_dir))
+            logger.info("Stage", "race overlay staged name=%s slot=%d files=%d save=%s"
+                        % (name, slot, len(_tree_rows(race_dir)), os.path.basename(target_save)))
+        local_path = os.path.join(race_dir, raceoverlay.RACE_LOCAL_FILE)
+        if declared is None and not os.path.isfile(local_path):
+            return True
+        with open(local_path, "rb") as fh:
+            local_text = fh.read().decode("utf-8")
+        local_text, resolved = raceoverlay.resolve_shared_folder(
+            local_text, os.path.abspath(race_shared_root(spec, instance_dir) or ""))
+        if declared is None and resolved == 0 and not raceoverlay.names_a_folder(local_text):
+            return True  # a race save whose player picked no folder yet
+        if resolved != 1:
+            raise raceoverlay.RaceOverlayError(
+                "%s names %s %d times, expected once"
+                % (local_path, raceoverlay.RACE_SHARED_TOKEN, resolved))
+        with open(local_path, "wb") as fh:
+            fh.write(local_text.encode("utf-8"))
+        logger.info("Stage", "race save points at the lane's shared folder save=%s"
+                    % os.path.basename(target_save))
+    except (raceoverlay.RaceOverlayError, OSError, UnicodeDecodeError) as ex:
+        logger.error("Stage", "race overlay: %s; aborting pre-boot (INVALID staging)" % ex)
+        return False
+    return True
+
+
 def _race_folder_entry(root: str, parts: Sequence[str]) -> Optional[str]:
     """``root``/<parts> when every part of it that exists on disk is a plain child
     of the one before (no link, no junction, no other resolution) and the whole path
@@ -2933,6 +2997,11 @@ def stage_fixture(spec: Dict, instance_dir: str, runtime: Runtime,
                                   "staging) save=%s" % (ex, run_save_name))
             return False, run_save_name, "staging"
         logger.info("Stage", "rewindPointClock patched rp=%s %s" % (rp_id, clock_note))
+
+    # (3c) the race overlay (`[fixture.raceOverlay]`, multiplayer T-48). After the
+    # injector and the save patches, which rewrite persistent.sfs.
+    if not stage_race_overlay(spec, instance_dir, target_save, logger):
+        return False, run_save_name, "staging"
 
     # (4) stage craft files.
     craft = fixture.get("craft", []) or []
