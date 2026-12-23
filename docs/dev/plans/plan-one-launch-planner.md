@@ -23,6 +23,8 @@ different profile" (20:43Z), "yes, lets make it a clear design rule" (20:44Z).
 adjust the as-flown paths in that direction, per mission segment" (21:00Z). So the planner takes each
 segment of the flown mission, knows the ideal path or timing for that kind of segment, and moves the
 flown one toward it as far as the rule of that segment allows. Ideal is never a second path to choose.
+What it may change, in his words (21:02Z): "we should be trying to keep the mission profile largely the
+same but adjust and add/remove parameters, correction burns, orbit loiter counts, wait times etc."
 
 What a supply route has on top of a looped mission: between stations it may circle for up to 2% more
 fuel, where a loop waits until the stations line up. The 2% belongs to such segments; a newly aimed
@@ -63,7 +65,9 @@ carries only one of them.
    ones of the rules file; a row says where the circling setting changes it.
 3. Two calculation methods inside it: round one planet (`Missions/`) and between planets (`Reaim/`).
 4. One result per launch: launch time, waits, cuts, turn and extra fuel. `LaunchTimingEntry` is the
-   one to extend.
+   one to extend. Its fields are the planner's only settings, those of the table "What the planner may
+   change" in the rules file: launch time and turn, laps in each flown orbit, the aim of each transfer,
+   a small correction burn, circling between stations, waits and stop times.
 
 The replay, the unit builder's member work and the path mathematics are not rewritten.
 
@@ -237,7 +241,8 @@ Asked on 2026-12-23, 23:00 Romania time (cards), with what is assumed until the 
    2026-12-23 12:09Z keeps the old clock for loops to other planets, and it stands until he answers.
 3. May a new path be aimed between two moons? Assumed yes; the ruling of 2026-11-07 against it stands
    until he answers.
-4. Is a wasteful flight up to a station kept as flown? Assumed yes, which is what is built.
+4. Is a wasteful flight up to a station kept as flown? Assumed yes, which is what is built. His words
+   of 21:02Z (section 1) point the same way: the profile stays, laps, waits and small burns may change.
 
 Asked when their step starts: how far the planets may be off for a slingshot (6), the ceiling for a
 pushed station (4.2), what the 2% is measured on, what an aimed path may cost before Parsek falls back

@@ -247,6 +247,8 @@ decisions behind it.
   deliveries when creating a route.
 - 12-23 20:59, 21:00 the word is "Ideal", not "Optimized": "the direction certain abstract paths can be
   optimized, and we try to adjust the as-flown paths in that direction, per mission segment".
+- 12-23 21:02 what may change: "keep the mission profile largely the same but adjust and add/remove
+  parameters, correction burns, orbit loiter counts, wait times etc."
 - 12-23 19:09 one planner. 17:38 simulator first, then design docs, then the game. 19:25 a visible loop
   change the simulator does not show is described to him first. 12-20 14:45 all of it is 1.0.6.
 - 12-23 17:10 takeoffs and landings exactly on their recorded ground. 12-19 a landing is never off it.
