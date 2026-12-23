@@ -58,7 +58,7 @@ namespace Parsek.Tests.Race
                 + " gate=" + LaunchFromEditorGate.SiteInvalid + " scene=EDITOR parts=5 unlocked=true site=" + Desert + " obstructing=0");
             Write(TestCommandEditorRoute.FormatLaunchCompleteLine("Jumping Flea", 7, "LaunchPad", "PRELAUNCH", 8.0));
             ParsekLog.Info("RaceExchangeInGame", "ACraftInTheWorldCountsInTheEditor: ships=1 live=0 ownVessel=True");
-            ParsekLog.Info("TestRunner", InGameTestRunner.FormatBatchCompleteLine(1, 1, 0, 0, "RaceEditor", "EDITOR"));
+            ParsekLog.Info("TestRunner", InGameTestRunner.FormatBatchCompleteLine(4, 2, 0, 2, "RaceEditor", "EDITOR"));
             Write(TestCommandLaunchSiteProbe.FormatStartLine(
                 new LaunchSiteProbeRequest { Path = LaunchSiteProbePath.Editor, Press = LaunchSiteProbePress.Abort },
                 "EDITOR", "LaunchPad", 1, "Jumping Flea"));

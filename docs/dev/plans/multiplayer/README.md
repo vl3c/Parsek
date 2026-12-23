@@ -4,8 +4,8 @@ In progress. The plan is of 2026-11-14, with the owner's answers and the milesto
 2026-11-15; work was paused after the first 47 tasks and resumed on 2026-12-21, when main (1.0.x)
 was merged into the branch (#3396). A full review on 2026-12-22 checked every open task against
 today's code, a second and deeper one the same day and the owner's answers changed more;
-`task-index.md` E.3 lists what. As of 2026-12-23 (`multiplayer` 92262464e8) 186 tasks are merged and
-11 spikes flown; 54 are left, in 53 pull requests. 7 of the 54 are in review on the branch
+`task-index.md` E.3 lists what. As of 2026-12-23 (`multiplayer` 59937f18be) 187 tasks are merged and
+11 spikes flown; 53 are left, in 52 pull requests. 7 of the 53 are in review on the branch
 `mp/lead-land-2026-12-23`, and 7 are merged in part.
 All of it lands on the branch `multiplayer`, not on main (section 3, rule 10).
 The multiplayer mode ships as version 1.1.0 (owner, 2026-11-14), and 1.1.0 holds
@@ -87,7 +87,7 @@ Counts and waves as of 2026-12-23; a wave counts from today (section 5).
 | MS-1e Two people, two PCs, one evening | 14 (12) | 0 | From Start New two friends create and join a game through screens that look like stock KSP, fly from the stock space center, see each other's ghosts, read the Space Race window and continue the next evening. | RACE-19 (T-43); the R1 form and model tests; the R4 presentation and claim tests; then the owner's play test, which gates nothing |
 | MS-2 The four sites | 18 (14) | 0 to 1 | Each player's space center sits at the player's site; launches, recoveries and the editor follow it; stock Kerbin comes back after a race; scripted player B flies from slot 2. | SITES-1 to SITES-3 (R2-12 to R2-14); RACE-11 (T-36); RACE-16, RACE-17 (T-42); the R2-12 / T-50 schedule row (stage S3, flown with or after T-53, wave 2) |
 | MS-3 Edit evidence and self-heal | 7 (2) | 0 to 2 | A changed or deleted standing is caught by the witness log; offline exports copy out later; a foreign edit of the own subfolder heals; a new PC gets the player's own history back. | R3E-19, R3E-20 and R3E-29 tests; R3E-24's cell on RACE-9; RACE-8 (T-25); RCI-1 to RCI-9 (T-55) |
-| MS-4 The rival world beyond flight | 30 (27) | 0 to 1 | Rivals everywhere outside the one flight: leftovers, map and Tracking Station objects, labels, flags, plaques and the ghost budget, none leaking into the career. | RACE-4 (T-27); the rival-lane and isolation cells on RACE-10 and RACE-11; RACE-2's Tracking Station step; RACE-12 over a harvested folder (T-33) |
+| MS-4 The rival world beyond flight | 30 (28) | 1 | Rivals everywhere outside the one flight: leftovers, map and Tracking Station objects, labels, flags, plaques and the ghost budget, none leaking into the career. | RACE-4 (T-27); the rival-lane and isolation cells on RACE-10 and RACE-11; RACE-2's Tracking Station step; RACE-12 over a harvested folder (T-33) |
 | MS-5 Messages and the finished window | 6 (4) | 0 to 1 | Each change of a first is told once, also one that happened while the game was closed; a cell says when to rewind to see that flight; every state of the window is photographed. | RACE-7 (T-32); `SpaceRace` and `SpaceRaceFlight` on RACE-9 and RACE-10; the message tests; the census step (R4-12) |
 | MS-6 Scoring rules | 13 (6) | 0 to 3 | The board marks tools, debug completions, save marks, uncounted parts, a differing content table and locked settings; a test game's test-tools mark alone still scores. | R3E-08, R3E-09, R1-19 to R1-22, R6-01, R6-05, R6-06, R6-12 tests; `RaceFacts` on RACE-10; RACE-15 (T-41) |
 | MS-7 Looks | 7 (7) | - | Kerbals and EVA ghosts wear their player's look; a rival's look shows without Making History; the suit choice is blocked in a race save. | `RaceLooks` on RACE-9; `RaceLooksFlight` on RACE-10; the `GhostVisuals` cells on H15; the zip-listing cell; R5-11's single-player half on RACE-20 (its log contract) |
@@ -112,7 +112,7 @@ merged tasks):
 - **MS-8:** R3E-21, R6-02, R6-03, R6-04, R6-07 and R6-08 are merged (#3568, #3574); then R6-11,
   T-37 and the lanes T-40 and T-56.
 - **MS-9, MS-10:** nothing of them is merged. T-51 (MS-10) comes after T-21, and S8 (MS-9) after T-28.
-- **MS-4:** T-47 and the lanes T-27 and T-33. Owed flight: `RaceRivalIsolation` (R3W-30) again.
+- **MS-4:** the lanes T-27 and T-33. Owed flight: RACE-24, green.
 - **MS-5:** the lane T-32, and the camera half of R4-11, which is deferred.
 - **MS-6:** the test tooling of R3E-15 and R6-05, the debug completions of R6-01; R3E-09, R3E-25,
   R6-12 and the lane T-41 (in review, not flown).
@@ -392,8 +392,10 @@ H44 in TRACKSTATION, both re-pinned for a new cell).
 | Category | Scene | Host lane |
 |----------|-------|-----------|
 | RaceMode, RaceSites, RaceExchange, SpaceRace, RaceLooks | SPACECENTER | RACE-9 (T-29) |
-| RaceSitesFlight, RaceFacts, RaceRivalLane, RaceRivalIsolation, SpaceRaceFlight, RaceLooksFlight | FLIGHT | RACE-10 (T-35); `RaceFacts` also on RACE-20 (T-44, single-player save) |
-| RaceSitesTrackingStation, RaceFactsTrackingStation, RaceRivalLaneTrackingStation, RaceRivalIsolationTrackingStation | TRACKSTATION | RACE-11 (T-36); `RaceFactsTrackingStation` also on RACE-20 (T-44, single-player save) |
+| RaceRivalLane, RaceRivalIsolation | FLIGHT, any save with shared missions | RACE-23 (pad) and, for `RaceRivalLane`, RACE-24 (orbit) (T-35) |
+| RaceSitesFlight, RaceFacts, SpaceRaceFlight, RaceLooksFlight | FLIGHT | RACE-10 (T-35); `RaceFacts` also on RACE-20 (T-44, single-player save) |
+| RaceRivalLaneTrackingStation | TRACKSTATION, any save with shared missions | RACE-24 (T-36) |
+| RaceSitesTrackingStation, RaceFactsTrackingStation, RaceRivalIsolationTrackingStation | TRACKSTATION | RACE-11 (T-36); `RaceFactsTrackingStation` also on RACE-20 (T-44, single-player save) |
 | RaceSitesStock | SPACECENTER, a single-player save loaded after a race save | SITES-2 (R2-13) |
 | RaceSitesEditor | EDITOR | SITES-3 (R2-14) |
 
@@ -508,7 +510,7 @@ The review of 2026-12-22 and the owner's rulings of that day changed these:
 
 ## 5. What starts first
 
-`task-index.md` puts the 53 pull requests that are left (54 tasks) into 5 waves: a task is in
+`task-index.md` puts the 52 pull requests that are left (53 tasks) into 5 waves: a task is in
 wave 0 when everything it needs is merged, and in wave N when everything it needs is in a lower
 wave. A wave is not a week; it only says what can run side by side. The milestones (section 2) say
 what to take first: what MS-1a still needs, then the rest of the skeleton.
@@ -521,7 +523,7 @@ the PC use:
 |-------|-----|------|-----|
 | Sharing | - | R3E-20, then R3E-24 | what was changed or deleted is found and mended |
 | Facts and rules | - | R3E-09; R6-11 | the marks on the board and the end of a race |
-| Lanes and test tooling | T-21, T-39, T-41, T-42, T-48, T-19's `sync` (the join) | T-50, T-35, T-36, T-46, T-47 | the critical chain, and the proofs of MS-1d and MS-2 |
+| Lanes and test tooling | T-21, T-39, T-41, T-42, T-48, T-19's `sync` (the join) | T-50, T-35, T-36, T-46 | the critical chain, and the proofs of MS-1d and MS-2 |
 | Space centers | R1-27 (the join) | - | the last of the four sites |
 | Board | - | T-51 after T-21 | the oracle of the board |
 | Setup | R1-26 (the join) | the table of R1-19 | they close MS-1e |

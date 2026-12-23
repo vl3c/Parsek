@@ -429,7 +429,7 @@ cells and stay their own pull requests; the one member that waits for a later ta
     the glow a nozzle carries over, a placed ground part before its first sample.
   - `scripts/race-loader-files-allowlist.txt` exists with this file's line. The in-game cell passed
     on 2026-12-22 (`RaceRivalLane`, 2 of 2). The recording it used had no orbit segments, so a coast
-    bridge on a rival's flight is still unproven in the game (T-47 brings the flight for it).
+    bridge on a rival's flight has a cell of its own, `RaceRivalLane.RivalCoastIsBridged` (T-47).
 
 ### R3W-03 Header loader from the tree file
 

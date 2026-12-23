@@ -140,7 +140,8 @@ report; headline values only here.
   players take its other seats, and one starts over in his) and `refusal` (what the
   setup turns away: a second race, a folder with none, a taken name or look, a fifth
   player). RACE-9 (T-29) claims `ingame` (the Space Center's race categories run in a
-  race save it makes, at slot 1). SITES-1 (R2-12)
+  race save it makes, at slot 1). RACE-23 and RACE-24 (T-35, T-36) claim `ingame` too: the
+  rival categories on the pad, in orbit and in the Tracking Station. SITES-1 (R2-12)
   claims `player-sites`: the same reading in a race save of each of the four sites,
   before a launch, in the flight and after a full-value recovery at the player's own pad.
   SITES-2 (R2-13) claims `content-check` (the question on an install that differs) and reads stock
