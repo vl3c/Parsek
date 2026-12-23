@@ -3,7 +3,10 @@ id = "IR-15-route-end-held-for-saved-flight"
 tier = "operator"
 # =====================================================================================
 # IR-15: AFTER A REWIND A SUPPLY ROUTE WAITS FOR ITS OWN DESTINATION, WHICH A SAVED FLIGHT
-# STILL USES. Todo DESIGN-REVIEW-2026-12-23, X1-G1. AUTHORED 2026-12-23, NEVER FLOWN.
+# STILL USES. Todo DESIGN-REVIEW-2026-12-23, X1-G1. AUTHORED 2026-12-23. First flights
+# `2026-12-23_0818` and `_0819` INVALID (driver-gate): CommitTree hands the committed flight
+# back to the ship still flown, and the rewind was refused `recording-active`. A second
+# StopRecording now follows it (as in CI-13 and SPW-2). RE-FLIGHT OWED.
 #
 # THE PLAYER'S STORY. A relay route picks fuel up at base B and delivers it to base A. The
 # player flies A itself for a while (a recorded flight of the destination), then rewinds to
@@ -18,18 +21,24 @@ tier = "operator"
 # not exist, and the hold never names a date.
 #
 # THE HOST is IR-12's / RS-1's `rover-relay-c-recorded`: rover C loads from B (stop 0, pid
-# 90564594) and delivers 200 LiquidFuel to A (stop 1, pid 4280917262, a landed probe with a
-# command part); a run lasts 116.02 s, stop 0's window about 44.4 s into a cycle, stop 1's at
+# 90564594; 154.4 LiquidFuel, measured) and delivers it to A (stop 1, pid 4280917262, a
+# landed probe with a command part); a run lasts 116.02 s, stop 0's window about 44.4 s into a cycle, stop 1's at
 # its end. The boot focuses A (`focusPid`), so the recording is a flight of the destination.
+#
+# A'S NUMBER. The host's recordings know A as pid 2123618197, its number before the undock,
+# without a launch id. The first pickup, inside the saved flight, finds A 0.24 m from the
+# recorded spot and rebinds the route to pid 4280917262 (`Route endpoint transferred`,
+# measured). Route ends live in memory across a rewind, so afterwards the route asks for A
+# under the number the saved flight carries.
 #
 # THE CLOCK. Route created Paused at the boot UT (~410.4); `TimeJump ut=1000`, `activate`
 # (loop anchor = the activation UT); `TimeJump ut=1030`; StartRecording there writes the
-# rewind save; `WarpToUT ut=1080` lets A stand recorded past stop 0's window (~1045.4) and
-# short of stop 1's (~1117.0), so the abandoned future delivers nothing to A; CommitTree.
+# rewind save; `WarpToUT ut=1080` lets A stand recorded past stop 0's window (~1044.5) and
+# short of stop 1's (~1116.0), so the abandoned future delivers nothing to A; CommitTree.
 # `InvokeRewindToLaunch` loads the rewind save at the Space Center with the clock at ~1015
-# (15 s lead). From there: the pickup window of ~1045.4 is the run that must be HELD until
-# ~1080, A's end spawn brings A back at ~1080, and the next cycle picks up at ~1161.4 and
-# delivers at ~1233.
+# (15 s lead). From there: the pickup window of ~1044.5 is the run that must be HELD until
+# ~1080, A's end spawn brings A back at ~1080, and the next cycle picks up at ~1160.5 and
+# delivers at ~1232.
 #
 # GUESSES (not measured; read a first red against these):
 #   * A landed probe records while the clock warps on rails (H58 records C the same way,
@@ -39,7 +48,7 @@ tier = "operator"
 #   * A comes back at its own spot; whether the route finds it by its number, by its link
 #     row or as a craft within 100 m is not pinned, only that the next run delivers to `A`.
 # =====================================================================================
-description = "IR-15, never flown: on rover-relay-c-recorded create and activate the two-stop relay route (pickup at B, delivery to A), record and commit a flight of base A itself across the pickup window, then Rewind-to-Launch to its start. The run that comes due while A is out of the world is held until the saved flight ends (Endpoint HELD, not lost ... untilUT), the route stays Active, no other craft takes the end over, and after A's end spawn the next run delivers to A. RED with the X1-G1 fix reverted: the run reads EndpointLost with no-vessel-within-radius and no date."
+description = "IR-15, flown twice INVALID on a missing step, re-flight owed: on rover-relay-c-recorded create and activate the two-stop relay route (pickup at B, delivery to A), record and commit a flight of base A itself across the pickup window, then Rewind-to-Launch to its start. The run that comes due while A is out of the world is held until the saved flight ends (Endpoint HELD, not lost ... untilUT), the route stays Active, no other craft takes the end over, and after A's end spawn the next run delivers to A. RED with the X1-G1 fix reverted: the run reads EndpointLost with no-vessel-within-radius and no date."
 instanceProfile = "stock-minimal"
 tags = ["IR-15", "logistics", "route", "multi-stop", "rewind-to-launch", "timeline-ops",
         "design-review-2026-12-23", "recorded-fixture", "pending-flight"]
@@ -67,16 +76,18 @@ steps = [
   { cmd = "WarpToUT",     args = { ut = "1080" },                               expect = "OK", budget = 300 },
   { cmd = "StopRecording",                                                      expect = "OK" },
   { cmd = "CommitTree",                                                         expect = "OK", budget = 120 },
+  # CommitTree takes the committed tree back for the still-active A; stop it (RC-6).
+  { cmd = "StopRecording",                                                      expect = "OK" },
   { cmd = "MissionMark",  args = { label = "ir15-committed" },                  expect = "OK" },
   # THE REWIND to that flight's start, at the Space Center: A is out of the world.
   { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                   expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "ir15-rewound" },                    expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
-  # The run of ~1045.4 comes due while A's saved flight still uses it.
+  # The run of ~1044.5 comes due while A's saved flight still uses it.
   { cmd = "WarpToUT",     args = { ut = "1060" },                               expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "ir15-held" },                       expect = "OK" },
   { cmd = "ListHandles",  args = { kind = "routes" },                           expect = "OK" },
-  # A is back at ~1080, before the next pickup at ~1161.4.
+  # A is back at ~1080, before the next pickup at ~1160.5.
   { cmd = "WarpToUT",     args = { ut = "1130" },                               expect = "OK", budget = 300 },
   { cmd = "MissionMark",  args = { label = "ir15-back" },                       expect = "OK" },
   { cmd = "WarpToUT",     args = { ut = "1250" },                               expect = "OK", budget = 300 },
