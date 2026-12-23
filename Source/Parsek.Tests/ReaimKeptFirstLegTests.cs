@@ -113,6 +113,8 @@ namespace Parsek.Tests
                 Assert.True(plan.KeptLeg.TurnsInPlace);
                 Assert.Single(lines, l => l.Contains("kept first leg: mission='") && l.Contains(" loop=aimed reason=none "));
                 Assert.Equal(4, (int)Math.Round(u.Schedule.CadenceSeconds / u.Schedule.SynodicPeriodSeconds));
+                // The schedule is the burn's; the launch before it still waits for the first play to end.
+                Assert.True(unit.LaunchUTForCycle(0) >= unit.SpanEndUT, unit.LaunchUTForCycle(0).ToString("R", IC));
                 CelestialBody sun = stock["Sun"], jool = stock["Jool"], kerbin = stock["Kerbin"];
                 double exitUT = plan.RecordedSoiExitUT, burnUT = plan.RecordedDepartureUT, entryUT = plan.RecordedArrivalUT;
                 double worstEdge = 0, worstBurn = 0, worstFold = 0, worstArrive = 0, worstTurnedIn = 0, worstTurnedOut = 0;
@@ -169,12 +171,13 @@ namespace Parsek.Tests
             }
         }
 
-        // The four flights of the plan's section 5 table, solved from the resolver's own frames.
+        // The plan's section 5 table, its un-aimed flights, solved from the resolver's own frames.
         [Theory]
-        [InlineData("duna3-landing-stock")]
-        [InlineData("moho2-landing-stock")]
-        [InlineData(Return)]
-        public void TheResolversSolve_GivesThePlansNumbers(string fixture)
+        [InlineData("duna3-landing-stock", 4.8, 840, 1119, 0.0, 3.0)]
+        [InlineData("moho2-landing-stock", 13.5, 1933, 3384, 6.4, 13.2)]
+        [InlineData(Return, 12.5, 1425, 1742, 3.7, 21.8)]
+        public void TheResolversSolve_GivesThePlansNumbers(
+            string fixture, double burnTurn, double leastDv, double mostDv, double mid, double arrive)
         {
             using (new StockReaimBodies())
             {
@@ -201,12 +204,54 @@ namespace Parsek.Tests
                 List<string> said = lines.Where(l => l.Contains("kept first leg: member=")).ToList(),
                     planes = lines.Where(l => l.Contains("transfer plane: member=")).ToList();
                 Assert.Equal(11, said.Count);
-                output.WriteLine(string.Format(IC, "{0}: refused {1} | burn turn {2} dv {3:F0} to {4:F0} | mid {5} | arrive {6} | stay {7:F2} at {8:F2}", fixture,
-                    said.Count(l => l.Contains("verdict=refused")), Med(said.Select(l => Field(l, "burnTurn")).ToList()),
-                    said.Min(l => Field(l, "burnDv")), said.Max(l => Field(l, "burnDv")),
-                    Med(planes.Select(l => l.Contains("legs=two") ? Field(l, "mid") : 0.0).ToList()), Med(planes.Select(l => Field(l, "arrive")).ToList()),
-                    plan.KeptLeg.StayTurns, plan.KeptLeg.BurnTripFraction));
+                List<double> turns = said.Select(l => Field(l, "burnTurn")).ToList(), dvs = said.Select(l => Field(l, "burnDv")).ToList(),
+                    mids = planes.Select(l => l.Contains("legs=two") ? Field(l, "mid") : 0.0).ToList(), arrives = planes.Select(l => Field(l, "arrive")).ToList();
+                output.WriteLine(string.Format(IC, "{0}: burn turn {1} dv {2:F0} to {3:F0} | mid {4} | arrive {5} | stay {6:F2} turns, burn at {7:F2} of the trip",
+                    fixture, Med(turns), dvs.Min(), dvs.Max(), Med(mids), Med(arrives), plan.KeptLeg.StayTurns, plan.KeptLeg.BurnTripFraction));
                 Assert.DoesNotContain(said, l => l.Contains("verdict=refused"));
+                Assert.InRange(turns.Max(), burnTurn - 0.06, burnTurn + 0.06);
+                Assert.InRange(dvs.Min(), leastDv - 1.0, leastDv + 1.0); Assert.InRange(dvs.Max(), mostDv - 1.0, mostDv + 1.0);
+                Assert.InRange(mids.Max(), mid - 0.06, mid + 0.06); Assert.InRange(arrives.Max(), arrive - 0.06, arrive + 0.06);
+            }
+        }
+
+        // A smaller burn during the stay keeps its strength and turns with the leg. Kerbin's orbit is round and
+        // flat, so the whole leg must come out as recorded, turned.
+        [Theory]
+        [InlineData(0.0, 0.0)]
+        [InlineData(0.37, 137.0)]
+        public void ABurnInsideTheStay_IsFlownTurned(double kerbinYears, double zupAngleDeg)
+        {
+            using (var stock = new StockReaimBodies(zupAngleDeg))
+            {
+                OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), "duna3-landing-stock"));
+                List<OrbitSegment> segs = RecordingStore.CommittedRecordings.First(r => r.OrbitSegments != null
+                    && r.OrbitSegments.Any(s => s.bodyName == "Sun")).OrbitSegments.OrderBy(s => s.startUT).ToList();
+                CelestialBody sun = stock["Sun"], kerbin = stock["Kerbin"];
+                // Put a 120 m/s burn ten days into the stay.
+                int first = segs.FindIndex(s => s.bodyName == "Sun"), burn = segs.FindIndex(first, s => s.startUT > 44600000.0);
+                double kickUT = segs[first].startUT + 216000.0, burnUT = segs[burn].startUT;
+                OrbitSegment a = segs[first], b;
+                var before = new Orbit(a.inclination, a.eccentricity, a.semiMajorAxis, a.longitudeOfAscendingNode, a.argumentOfPeriapsis, a.meanAnomalyAtEpoch, a.epoch, sun);
+                var after = new Orbit();
+                after.UpdateFromStateVectors(before.getRelativePositionAtUT(kickUT), before.getOrbitalVelocityAtUT(kickUT) + new Vector3d(70.0, -90.0, 40.0), sun, kickUT);
+                b = ReaimOrbitSegmentConverter.ToSegment(after, "Sun");
+                a.endUT = kickUT; b.startUT = kickUT; b.endUT = burnUT;
+                segs.RemoveRange(first, burn - first);
+                segs.InsertRange(first, new[] { a, b });
+                ReaimMissionPlan plan = ReaimClassifier.Classify(segs, new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true), keepFirstLeg: true);
+                Assert.Equal(new[] { kickUT, burnUT }, plan.KeptLeg.Orbits.Select(o => o.endUT));
+
+                Assert.True(ReaimPlaybackResolver.TryFlyKeptLeg(plan, kerbin, burnUT + kerbinYears * kerbin.orbit.period,
+                    out ReaimPlaybackResolver.KeptLegFlight flight, out string detail), detail);
+                Assert.InRange(OrbitArrivalTurn.Wrap180(flight.PsiDeg - kerbinYears * 360.0), -1e-4, 1e-4);
+                Assert.Equal(2, flight.Orbits.Length);
+                Vector3d where = OrbitArrivalTurn.RotateAboutPole(At(b, sun, burnUT).xzy, flight.PsiDeg),
+                    fast = OrbitArrivalTurn.RotateAboutPole(after.getOrbitalVelocityAtUT(burnUT).xzy, flight.PsiDeg);
+                double off = (flight.BurnPos - where).magnitude, slow = (flight.BurnVel - fast).magnitude;
+                output.WriteLine(off.ToString("F0", IC) + " m, " + slow.ToString("F4", IC) + " m/s");
+                Assert.True(off < 1e5, off.ToString("R", IC)); // the recorded edge itself is 0.1 km and 1 mm/s off the stock planet
+                Assert.True(slow < 0.05, slow.ToString("R", IC));
             }
         }
 
@@ -270,6 +315,7 @@ namespace Parsek.Tests
             };
             stage.OrbitSegments.Add(first);
             stage.Points.AddRange(t.Points.Where(p => p.ut < exit - 1000.0 && p.bodyName == "Jool"));
+            stage.TrackSections.AddRange(t.TrackSections.Where(x => x.endUT < exit - 1000.0)); // in space all the time
             tree.AddOrReplaceRecording(stage);
             committed.Add(stage);
         }
