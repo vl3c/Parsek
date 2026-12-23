@@ -1,0 +1,87 @@
+schema = 1
+id = "RACE-24-rival-cells-orbit"
+tier = "operator"
+# =====================================================================================
+# A RIVAL'S FLIGHTS AND LEFTOVERS SEEN FROM ORBIT, THEN IN THE TRACKING STATION (multiplayer T-35, T-36)
+#
+# WHAT IT IS. The orbit half of RaceRivalLane (RACE-23 is the pad half and says why there are two), on
+# a save whose player's ship circles Kerbin at 117 km and whose missions were really flown. After the
+# batch the lane walks to the Tracking Station and runs RaceRivalLaneTrackingStation there.
+#
+# WHAT ONLY THIS HOST SHOWS. LeftoverStaysInOrbit: what a rival left in orbit, 10 km ahead of the ship.
+# RivalCoastIsBridged: a coast that was not recorded is flown on its orbit, not through the planet.
+#
+# FIRST FLIGHT `2026-12-23_1633`: RaceRivalLane 14 passed 6 skipped of 20 (LeftoverStandsOnSurface,
+# RivalFlagIsNotAVessel, RivalPlaqueOpensStockDialog, RivalStageEndsQuietly and LandedMapVesselIsInert need a
+# landed ship, RivalLaneFrameCost found no ghost near it), then INVALID (driver-gate): the way out of the flight
+# would have asked whether to merge the save's own mission. The lane switches automatic merging on since.
+#
+# SECOND FLIGHT `2026-12-23_1747` (85 s): PARSEK-FAIL on one pattern of the lane. Every cell passed or skipped as
+# before, the Tracking Station's passed, and its tally read total=21 where the lane had 1: a boot's tally keeps
+# every cell it has run. Both tallies are pinned as that flight wrote them; a green flight is owed.
+#
+# TIME. 85 s.
+# =====================================================================================
+description = "The rival cells with the player in orbit (multiplayer T-35, T-36): RaceRivalLane on a save with flown missions, the leftover in orbit and the coast without a record required, then RaceRivalLaneTrackingStation in the Tracking Station."
+instanceProfile = "stock-minimal"
+tags = ["race", "RACE-24", "ingame-batch", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/bdock-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",     args = { save = "${runSave}", name = "persistent" },              expect = "OK", budget = 300 },
+  { cmd = "SetSetting",   args = { name = "autoRecordOnLaunch", value = "false" },          expect = "OK" },
+  { cmd = "SetSetting",   args = { name = "verboseLogging", value = "true" },               expect = "OK" },
+  # The save opens with a mission under way: without this the way out asks whether to merge it.
+  { cmd = "SetSetting",   args = { name = "autoMerge", value = "true" },                    expect = "OK" },
+  { cmd = "RunTests",     args = { category = "RaceRivalLane" },                               expect = "OK", budget = 540 },
+  { cmd = "ExitToSpaceCenter",                                                              expect = "OK", budget = 120 },
+  { cmd = "GoToTrackingStation",                                                            expect = "OK", budget = 120 },
+  { cmd = "RunTests",     args = { category = "RaceRivalLaneTrackingStation" },                expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                   expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["scene-flight", "scene-ksc", "scene-ts"]
+D19 = ["ingame"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1, max = 400 }
+
+[expectations.logContracts]
+batchVacuityOptOut = true
+batchVacuityOptOutReason = "two categories batched in one boot, each in its scene; one pattern requires both batch lines in order, and the lines the cells write are required too"
+required = [
+  # ---- both batches in the lane's order; the second tally holds the first ----
+  "(?s)BATCH_COMPLETE v1 total=20 passed=14 failed=0 skipped=6 category=RaceRivalLane scene=FLIGHT.*?BATCH_COMPLETE v1 total=21 passed=15 failed=0 skipped=6 category=RaceRivalLaneTrackingStation scene=TRACKSTATION",
+
+  # ---- each cell writes its line after its last check, so a skipped one has none ----
+  "RaceRivalLane rival flight OK: ",
+  "RaceRivalLane rival payload OK: ",
+  "RaceRivalLane rival store OK: flights=[1-9]",
+  "RaceRivalLane flight plays OK: ",
+  "RaceRivalLane map vessel OK: ",
+  "RaceRivalLane leftover OK: rec=leftover-orbit type=Station ",
+  "RaceRivalLane coast OK: hole=[1-9][0-9]*s worst=[0-9.]+ offMap=[0-9.]+ line=-[1-9][0-9]*",
+  "RaceRivalLane station vessel OK: ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]\\[RivalFlight\\]",
+]
+
+[runtime]
+budgetSeconds = 1200
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

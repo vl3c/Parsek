@@ -4247,16 +4247,16 @@
    "helperSites": 10,
    "levels": {
     "ERROR": 12,
-    "INFO": 522,
+    "INFO": 524,
     "VERBOSE": 237,
     "WARN": 196,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 970,
+    "InGameTests": 972,
     "TestCommands": 1
    },
-   "sites": 971
+   "sites": 973
   },
   "TestSub": {
    "levels": {
@@ -4562,7 +4562,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13296,
+  "sites": 13298,
   "tags": 389
  }
 }
