@@ -2795,7 +2795,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V1-map-dwell-mun-orbit | nightly | b2-lko-craft +inj rewind-b9 | v1_map_dwell | Kerbin, Mun | - | - | SPAWN SEED GUARD 2026-12-08, FLOWN GREEN... |
 | V10-dres-loop-arrival | operator | dres-orbit-recorded | seam | Dres | warp, time-jump | - | FLOWN GREEN 2026-12-23: 2026-12-23_0036 PASS |
 | V11-moho-player-loop | operator | moho-orbit-recorded | seam | Moho | - | - | LIVE-PROVEN 2026-08-13 |
-| V11A-moho-loop-arrival | operator | moho-orbit-recorded | seam | Moho | warp, time-jump | - | FLOWN GREEN 2026-12-22 WITH THE TURN AND... |
+| V11A-moho-loop-arrival | operator | moho-orbit-recorded | seam | Moho | warp, time-jump | - | FLOWN GREEN 2026-12-23 ON THE TRUE WINDOW... |
 | V12-eeloo-player-loop | operator | eeloo-orbit-recorded | seam | Eeloo | - | - | FLOWN TWICE GREEN 2026-08-13 AND ARMED TH... |
 | V12A-eeloo-loop-arrival | operator | eeloo-orbit-recorded | seam | Eeloo | warp, time-jump | - | FLOWN GREEN 2026-12-22 WITH THE TURN AND... |
 | V13-jool-player-loop | operator | jool-orbit-recorded | seam | Jool | - | - | THE JOOL PROGRAM'S LOOP-UNIT READING, ARM... |
@@ -2857,7 +2857,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V7M-minmus-player-loop | operator | minmus-orbit-recorded | seam | Minmus | time-jump | - | RE-FLOWN 2026-11-30 ON THE 200 km NEAR RA... |
 | V7T-minmus-ts-arrival | operator | minmus-orbit-recorded | seam | Minmus | reload, save, time-jump, scene-change | - | 2026-09-27: FLOWN GREEN (2026-09-27_1230,... |
 | V7W-minmus-physics-warp | nightly | minmus-orbit-recorded | seam | Minmus | warp, physics-warp, time-jump | - | LIVE-PROVEN 2026-09-26 |
-| V8-eve-player-loop | nightly | eve-orbit-recorded | seam | Eve | time-jump | - | FLOWN GREEN 2026-12-22 WITH THE TURN AND... |
+| V8-eve-player-loop | nightly | eve-orbit-recorded | seam | Eve | time-jump | - | FLOWN GREEN 2026-12-23 WITH THE WAIT BESI... |
 | V8F-eve-loop-faithful | nightly | eve-orbit-recorded | seam | Eve | time-jump | - | RE-FLOWN GREEN 2026-11-22 ON THE FAITHFUL... |
 | V8T-eve-ts-arrival | operator | eve-orbit-recorded | seam | Eve | reload, save, time-jump, scene-change | - | CRITERION (b) RENDER-TOKEN CONTROL FLOWN... |
 
