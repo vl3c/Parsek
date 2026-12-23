@@ -2334,7 +2334,7 @@ namespace Parsek.Display
                     // The same for the launch planet's legs of a window whose departure turned.
                     List<OrbitSegment> launchTurnAnchorSegs = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
                         recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
-                        out string launchTurnBody);
+                        out Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchTurnBody);
 
                     for (int li = 0; li < set.legs.Length; li++)
                     {
@@ -2465,7 +2465,7 @@ namespace Parsek.Display
                         // primary's: null for a window whose departure did not turn.
                         List<OrbitSegment> secLaunchTurnSegs = GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments(
                             recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,
-                            out string secLaunchTurnBody, secondaryHeadCycle);
+                            out Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies secLaunchTurnBody, secondaryHeadCycle);
                         for (int li = 0; li < set.legs.Length; li++)
                         {
                             if (li == primaryDrawnLegIndex)
@@ -4076,7 +4076,7 @@ namespace Parsek.Display
                         List<OrbitSegment> memberLandingTurnSegs = null;
                         string memberLandingTurnBody = null;
                         List<OrbitSegment> memberLaunchTurnSegs = null;
-                        string memberLaunchTurnBody = null;
+                        var memberLaunchTurnBody = default(Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies);
                         if (loopUnits != null
                             && loopUnits.TryGetUnitForMember(member.index, out GhostPlaybackLogic.LoopUnit memberUnit)
                             && memberUnit.IsReaim && memberUnit.ReaimPlan.HasValue)

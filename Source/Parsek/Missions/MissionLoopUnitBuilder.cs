@@ -716,6 +716,8 @@ namespace Parsek
                     mission, tree, committed, memberIndices, departureExtraction, bodyInfo, reaimPlan.Value,
                     transferMemberIndex, spanStartUT, spanEndUT, phaseAnchorUT, fallMembers, reaimSchedule,
                     launchHoldEngaged);
+            EngageMoonTurn(
+                mission.Name, committed, transferMemberIndex, reaimPlan, ref reaimSchedule, ref phaseAnchorUT);
 
             // 8. Build the unit (carrying the per-member trimmed render windows + the optional
             //    zero-drift schedule; null schedule => the existing uniform-cadence span clock; the
@@ -779,7 +781,8 @@ namespace Parsek
                 laterPieceTransferRecordingId: laterPieceTransfer?.RecordingId,
                 laterPieceTransferSegments: laterPieceTransfer?.OrbitSegments,
                 launchCutShiftEndUT: ResolveLaunchCutShiftEnd(
-                    mission, committed, memberIndices, reaimPlan, relaunchSchedule, loiterCuts));
+                    mission, committed, memberIndices, reaimPlan, relaunchSchedule, loiterCuts),
+                launchSideTurnOf: LaunchSideTurnOf(reaimPlan, reaimSchedule, bodyInfo));
 
             LogMissionUnitSummary(
                 mission, tree, memberArray, skippedNotCommitted, spanStartUT, spanEndUT, span,
@@ -910,6 +913,8 @@ namespace Parsek
                         : $"not eligible reason={plan.DepartureTurnDecline}" +
                           (detail != null ? $" at={detail}" : "") +
                           $" ({plan.LaunchBody}->{plan.TargetBody}): today's departure look"));
+            if (schedule.HasValue && schedule.Value.MoonLaunch != null)
+                StampMoonTurn(mission.Name, inputs, committed, schedule.Value, ref plan);
             return plan;
         }
 

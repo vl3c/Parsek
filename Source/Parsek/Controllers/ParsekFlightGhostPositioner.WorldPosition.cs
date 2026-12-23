@@ -354,6 +354,7 @@ namespace Parsek
             turnBack.KnobShiftSeconds = knobShift;
             turnBack.StartStation = state.startStationPhase;
             turnBack.TurnedConicBody = GhostPlaybackLogic.TurnedConicBodyOf(state);
+            turnBack.LaunchTurn = state.launchCut?.TurnAt(playbackUT);
             return turnBack;
         }
 

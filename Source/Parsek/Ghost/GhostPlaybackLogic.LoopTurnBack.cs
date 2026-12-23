@@ -45,15 +45,14 @@ namespace Parsek
 
         /// <summary>
         /// The state's turn-back for an Absolute point on <paramref name="bodyName"/>
-        /// (<see cref="ResolveLoopBodyFixedShiftSeconds"/> over the fields the engine stamps).
+        /// (<see cref="LoopTurnBack.BodyFixedShiftFor"/> over the fields the engine stamps).
         /// The knob shift for a null state's 0. Pure.
         /// </summary>
         internal static double ResolveStateBodyFixedShiftSeconds(GhostPlaybackState state, string bodyName)
         {
             if (state == null)
                 return 0.0;
-            return ResolveLoopBodyFixedShiftSeconds(
-                bodyName, state.bodyFixedShiftSeconds, state.loopReplayOffsetSeconds, state.loopTurnBackBodies);
+            return StateLoopTurnBack(state).BodyFixedShiftFor(bodyName);
         }
 
         /// <summary>
@@ -76,6 +75,7 @@ namespace Parsek
                 KnobShiftSeconds = state.bodyFixedShiftSeconds,
                 StartStation = state.startStationPhase,
                 TurnedConicBody = TurnedConicBodyOf(state),
+                LaunchTurn = state.launchCut?.TurnAt(drawnUT),
             };
         }
 
@@ -109,6 +109,7 @@ namespace Parsek
                     KnobShiftSeconds = state.bodyFixedShiftSeconds,
                     StartStation = state.startStationPhase,
                     TurnedConicBody = TurnedConicBodyOf(state),
+                    LaunchTurn = state.launchCut?.TurnAt(state.loopTurnBackLiveUT - state.loopReplayOffsetSeconds),
                 };
         }
 
@@ -481,8 +482,14 @@ namespace Parsek
                 index, liveUT, sampleUT, trajectories, units, cache);
             // No bodies: the sample is not on a loop clock, so its unit's launch says nothing of it.
             if (turnBack.Bodies != null)
+            {
+                int clockIndex = ResolveKnobClockIndex(index, trajectories, units);
                 turnBack.KnobShiftSeconds = ComputeUnitMemberBodyFixedShiftSeconds(
-                    ResolveKnobClockIndex(index, trajectories, units), liveUT, sampleUT, units);
+                    clockIndex, liveUT, sampleUT, units);
+                if (units != null && units.TryGetUnitForMember(clockIndex, out LoopUnit unit)
+                    && unit.LaunchCutVariesByCycle)
+                    turnBack.LaunchTurn = unit.LaunchCutAt(liveUT)?.TurnAt(sampleUT);
+            }
             return turnBack;
         }
 

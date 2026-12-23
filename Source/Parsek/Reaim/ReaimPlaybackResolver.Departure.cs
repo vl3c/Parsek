@@ -44,14 +44,30 @@ namespace Parsek.Reaim
             var ic = CultureInfo.InvariantCulture;
             // Why one arc does not turn this window's arrival: the fold may be all that turned it above.
             string oneArcDecline = shell.Shell.Folded ? shell.Shell.OneArcReason : arriveDecline;
+            MoonLaunchTiming moon = plan.MoonTurnEligible ? schedule.MoonLaunch : null;
+            if (moon?.Turns != null)
+            {
+                // The turn and the launch time of a moon launch are one decision, already taken.
+                MoonWindowTurn settled = moon.Turns.For(windowIndex);
+                if (settled.Decline != null)
+                {
+                    shell.DepartureDecline = settled.Decline;
+                    ParsekLog.Info("Reaim",
+                        $"departure turn declined: member={memberId} window={windowIndex.ToString(ic)} " +
+                        $"reason={settled.Decline} ({settled.Detail ?? "<none>"}) - " +
+                        $"leaves {moon.LaunchMoon} on a whole orbit of it this window");
+                    return null;
+                }
+            }
             string decline = TrySolveDepartureTurn(
                 windowIndex, plan, launchBody, targetBody, departureUT, tofSeconds, prograde,
                 usedCandidateIndex, centreTiltRepinned, oneArcDecline == null,
                 out DepartureTurnSolution turn, out string detail);
+            shell.DepartureDecline = decline;
             if (decline != null)
             {
                 // An ineligible unit's reason is on its build line.
-                if (plan.DepartureTurnEligible)
+                if (plan.DepartureTurnEligible || plan.MoonTurnEligible)
                     ParsekLog.Info("Reaim",
                         $"departure turn declined: member={memberId} window={windowIndex.ToString(ic)} " +
                         $"reason={decline} ({detail ?? "<none>"}) - today's departure look this window");
@@ -81,6 +97,9 @@ namespace Parsek.Reaim
             ParsekLog.Verbose("ReaimPlayback",
                 $"member={memberId} window={windowIndex.ToString(ic)} departure turn solved: {detail}" +
                 (arrivalTurned ? $" arrivePsi={arrivalTurnDeg.ToString("F3", ic)}deg" : ""));
+            if (plan.MoonTurnEligible)
+                return FormatMoonTurnEngaged(memberId, windowIndex, turn.DepartPsiDeg, turn.ResidualDeg,
+                    moon?.LaunchMoon, moon?.OffBestSeconds(windowIndex) ?? 0.0);
             return FormatDepartureTurnEngaged(memberId, windowIndex, turn.DepartPsiDeg, turn.ResidualDeg,
                 DepartureTurnAdvanceSeconds(
                     plan, schedule, windowIndex, turn.DepartPsiDeg, launchBody.rotationPeriod));

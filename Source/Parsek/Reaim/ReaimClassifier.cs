@@ -93,6 +93,11 @@ namespace Parsek.Reaim
         // it never ran). Diagnostic only.
         public string DepartureTurnDecline;
 
+        // The same turn on a flight that starts at a moon of the launch planet (MoonLaunchTurns): its
+        // launch time carries the turn, not a wait before the exit, so it is a decision of its own.
+        // Exclusive with DepartureTurnEligible, which refuses a launch moon.
+        public bool MoonTurnEligible;
+
         // True when an eligible unit's window 0 must keep today's departure
         // (OrbitDepartureTurn.FirstCopyHasRoom is false). Every later window is free of it.
         public bool DepartureTurnNoRoomBeforeFirst;

@@ -88,12 +88,20 @@ namespace Parsek.Display
         /// <summary><see cref="SelectLegAnchorSegments(List{OrbitSegment}, string, string)"/> for both
         /// ends of a window: the landing's list for a leg on its target, the departure's
         /// (<see cref="GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments"/>) for a leg on its launch
-        /// planet. PURE.</summary>
+        /// planet, or on the moon it starts at. PURE.</summary>
         internal static List<OrbitSegment> SelectLegAnchorSegments(
             List<OrbitSegment> landingTurned, string landingTurnBody,
-            List<OrbitSegment> launchTurned, string launchTurnBody, string legBodyName)
+            List<OrbitSegment> launchTurned, Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchTurnBody,
+            string legBodyName)
             => SelectLegAnchorSegments(landingTurned, landingTurnBody, legBodyName)
                 ?? SelectLegAnchorSegments(launchTurned, launchTurnBody, legBodyName);
+
+        /// <summary>The departure's list for a leg on one of <paramref name="launchTurnBody"/>, else null.
+        /// PURE.</summary>
+        internal static List<OrbitSegment> SelectLegAnchorSegments(
+            List<OrbitSegment> launchTurned, Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchTurnBody,
+            string legBodyName)
+            => launchTurnBody.Covers(legBodyName) ? launchTurned : null;
 
         /// <summary>Finite-component guard for a Vector3d (KSP's Vector3d has no instance IsFinite).</summary>
         private static bool IsFiniteVec(Vector3d v)

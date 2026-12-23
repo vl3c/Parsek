@@ -390,7 +390,7 @@ namespace Parsek.Reaim
             double arrivalRestitchRotationDeg = 0.0,
             bool includePredictedArrivalSegments = false,
             string launchBody = null, double departureTurnDeg = 0.0,
-            OrbitSegment? secondArc = null, double foldUT = double.NaN)
+            OrbitSegment? secondArc = null, double foldUT = double.NaN, string launchMoon = null)
         {
             if (memberSegments == null || string.IsNullOrEmpty(commonAncestor))
                 return null;
@@ -487,7 +487,8 @@ namespace Parsek.Reaim
                         result.Add(RotateLanForParkRephase(s, parkDeltaLonDeg));
                     }
                     else if (departureTurnDeg != 0.0 && !string.IsNullOrEmpty(launchBody)
-                        && s.bodyName == launchBody)
+                        && (s.bodyName == launchBody
+                            || (!string.IsNullOrEmpty(launchMoon) && s.bodyName == launchMoon)))
                     {
                         result.Add(RotateLanForParkRephase(s, departureTurnDeg));
                     }

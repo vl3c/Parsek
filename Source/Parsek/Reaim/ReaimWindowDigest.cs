@@ -74,6 +74,8 @@ namespace Parsek.Reaim
                 h = Mix(h, schedule.MoonLaunch.MoonPeriodSeconds);
                 h = Mix(h, schedule.MoonLaunch.CadenceSeconds);
                 h = Mix(h, schedule.MoonLaunch.FirstWindowBestMinusFlownSeconds);
+                h = Mix(h, plan.MoonTurnEligible);
+                h = Mix(h, schedule.MoonLaunch.Turns != null);
                 MoonPadWait pad = schedule.MoonLaunch.Pad;
                 if (pad != null)
                 {

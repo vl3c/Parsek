@@ -693,7 +693,7 @@ namespace Parsek.Tests
         private static void CheckCommittedUnits(Func<long, double> turns)
         {
             var rows = new List<string>();
-            int asked = 0, turned = 0;
+            int asked = 0, turned = 0, moonTurned = 0;
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
                 if (turns != null)
@@ -707,6 +707,14 @@ namespace Parsek.Tests
                 for (int i = 0; i < on.Count; i++)
                 {
                     GhostPlaybackLogic.LoopUnit u = on[i].Unit, today = off[i].Unit;
+                    if (u.ReaimPlan.Value.MoonTurnEligible)
+                    {
+                        // Its launch time is its turn (ReaimMoonTurnTests).
+                        Assert.Contains("mun-duna-recorded", on[i].Name);
+                        Assert.False(u.ReaimPlan.Value.DepartureTurnEligible);
+                        moonTurned++;
+                        continue;
+                    }
                     if (!u.ReaimPlan.Value.DepartureTurnEligible)
                     {
                         Assert.True(Readings(off[i]).SequenceEqual(Readings(on[i])), on[i].Name);
@@ -755,6 +763,7 @@ namespace Parsek.Tests
                 }
             }
             Assert.Equal(20, rows.Count);
+            Assert.Equal(turns == null ? 1 : 0, moonTurned); // it needs the stock moons to turn
             if (turns == null)
             {
                 Assert.Equal(20 * ((int)Windows + 1), asked);

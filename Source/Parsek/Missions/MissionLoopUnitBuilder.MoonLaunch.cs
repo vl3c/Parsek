@@ -116,7 +116,7 @@ namespace Parsek
                     bodyInfo.OrbitPeriod(moonPlan.LaunchBody), bodyInfo.OrbitPeriod(moonPlan.TargetBody),
                     moonPlan.RecordedDepartureUT, moonPlan.RecordedTransferTofSeconds,
                     cutBeforeDeparture, Math.Max(0.0, cutBeforeDeparture - cutBeforeMoonExit),
-                    spanStartUT, spanEndUT, referenceUT, pad);
+                    spanStartUT, spanEndUT, referenceUT, pad, shape.MoonExitUT);
                 if (!sched.Valid)
                     decline = MoonLaunchPlanner.DeclineSchedule + sched.Reason;
             }
@@ -138,6 +138,110 @@ namespace Parsek
                 transferMemberIndex = memberIndex;
             }
             return sched;
+        }
+
+        /// <summary>
+        /// Whether the windows of a moon launch may turn (<see cref="MoonLaunchTurns"/>), stamped on
+        /// <paramref name="plan"/> with the recordings that turn with the transfer member: the departure
+        /// turn's own unit rules (<see cref="OrbitDepartureTurn.DecideEligibility(in OrbitDepartureTurn.EligibilityInputs, out string)"/>
+        /// asked for a launch moon) and a moon whose orbit a turn about the planet's pole follows. A unit
+        /// that may not keeps its launches on whole moon orbits, bit for bit; one Info line says why.
+        /// </summary>
+        private static void StampMoonTurn(
+            string missionName, OrbitDepartureTurn.EligibilityInputs inputs, IReadOnlyList<Recording> committed,
+            ReaimWindowPlanner.ReaimWindowSchedule schedule, ref ReaimMissionPlan plan)
+        {
+            MoonLaunchTiming timing = schedule.MoonLaunch;
+            inputs.LaunchMoon = timing.LaunchMoon;
+            string detail = null;
+            string decline = !OrbitDepartureTurn.IsSwitchOn ? "switch-off"
+                : timing.Pad != null ? "waits-at-the-moon"
+                : OrbitDepartureTurn.DecideEligibility(inputs, out detail);
+            if (decline == null)
+                decline = ReaimPlaybackResolver.MoonTurnMissesTheMoon(
+                    timing.LaunchMoon, timing.MoonExitUT, timing.MoonPeriodSeconds, out detail);
+            LaterPieceSet pieces = null;
+            if (decline == null)
+            {
+                ReaimMissionPlan p = plan;
+                pieces = OrbitDepartureTurn.IdentifyLaunchPieces(inputs, committed,
+                    r => ReaimMemberKey.Compute(r.RecordingId, r.OrbitSegments, p, schedule).Eligible,
+                    id => p.LaterPieces != null && Array.IndexOf(p.LaterPieces.TurnedIds, id) >= 0);
+                decline = pieces.Decline;
+                detail = pieces.DeclinedPieceId;
+            }
+            plan.MoonTurnEligible = decline == null;
+            if (decline == null)
+                plan.LaunchPieces = pieces;
+            else if (!SuppressLogging)
+                ParsekLog.Info("Reaim", "MissionLoopUnit: mission='" + missionName + "' moon turn not eligible reason="
+                    + decline + (detail != null ? " at=" + detail : string.Empty) + ": leaves " + timing.LaunchMoon
+                    + " on whole orbits of it");
+        }
+
+        /// <summary>
+        /// Gives an eligible moon launch its turned windows (<see cref="MoonLaunchTiming.WithTurns"/>) and
+        /// moves the unit's anchor and first departure by window 0's own shift, before anything reads
+        /// either. A first window whose turn would leave the planet before the loop may start
+        /// (<see cref="MoonLaunchTiming.NotBeforeUT"/>) gives way to the next. Changes nothing on every other unit.
+        /// </summary>
+        private static void EngageMoonTurn(
+            string missionName, IReadOnlyList<Recording> committed, int transferMemberIndex,
+            ReaimMissionPlan? reaimPlan, ref ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule,
+            ref double phaseAnchorUT)
+        {
+            if (!reaimPlan.HasValue || !reaimPlan.Value.MoonTurnEligible || !reaimSchedule.HasValue)
+                return;
+            ReaimMissionPlan plan = reaimPlan.Value;
+            Recording transfer = committed[transferMemberIndex];
+            MoonLaunchTurns turns;
+            MoonWindowTurn first;
+            ReaimWindowPlanner.ReaimWindowSchedule whole = reaimSchedule.Value;
+            for (int start = 0; ; start++)
+            {
+                ReaimWindowPlanner.ReaimWindowSchedule unturned = whole;
+                ReaimMemberKey key = ReaimMemberKey.Compute(
+                    transfer.RecordingId, transfer.OrbitSegments, plan, unturned);
+                turns = new MoonLaunchTurns(unturned.MoonLaunch, unturned.FirstDepartureUT,
+                    ut => ReaimPlaybackResolver.Shared.SolveMoonTurnAt(key, transfer.OrbitSegments, plan, unturned, ut));
+                first = turns.For(0);
+                if (start > 0 || whole.FirstDepartureUT + first.ShiftSeconds >= whole.MoonLaunch.NotBeforeUT)
+                    break;
+                whole = MoonLaunchPlanner.StartOneWindowLater(whole);
+            }
+            ReaimWindowPlanner.ReaimWindowSchedule sched = whole;
+            sched.MoonLaunch = whole.MoonLaunch.WithTurns(turns);
+            sched.FirstDepartureUT += first.ShiftSeconds;
+            sched.PhaseAnchorUT += first.ShiftSeconds;
+            reaimSchedule = sched;
+            phaseAnchorUT = sched.PhaseAnchorUT;
+            if (!SuppressLogging)
+            {
+                var ic = System.Globalization.CultureInfo.InvariantCulture;
+                ParsekLog.Info("Reaim", "MissionLoopUnit: mission='" + missionName + "' moon turn ELIGIBLE ("
+                    + sched.MoonLaunch.LaunchMoon + "): window 0 "
+                    + (first.Decline == null
+                        ? "turn=" + first.TurnDegrees.ToString("F3", ic) + "deg launchShift="
+                            + first.ShiftSeconds.ToString("F1", ic) + "s"
+                        : "on a whole orbit reason=" + first.Decline)
+                    + " offBest=" + sched.MoonLaunch.OffBestSeconds(0).ToString("F1", ic)
+                    + "s phaseAnchor=" + phaseAnchorUT.ToString("R", ic)
+                    + " D0=" + sched.FirstDepartureUT.ToString("R", ic)
+                    + " launch pieces=" + plan.LaunchPieces.TurnedIds.Length.ToString(ic));
+            }
+        }
+
+        /// <summary>The launch-side turn of one window's angle, for the unit's shift clocks; null on a unit
+        /// whose windows do not turn. Pure.</summary>
+        private static Func<double, LaunchSideTurn> LaunchSideTurnOf(
+            ReaimMissionPlan? reaimPlan, ReaimWindowPlanner.ReaimWindowSchedule? reaimSchedule, IBodyInfo bodyInfo)
+        {
+            if (!reaimPlan.HasValue || !reaimSchedule.HasValue || reaimSchedule.Value.MoonLaunch?.Turns == null)
+                return null;
+            string planet = reaimPlan.Value.LaunchBody, moon = reaimSchedule.Value.MoonLaunch.LaunchMoon;
+            double endUT = reaimPlan.Value.RecordedSoiExitUT;
+            double planetDay = bodyInfo.RotationPeriod(planet), moonDay = bodyInfo.RotationPeriod(moon);
+            return degrees => new LaunchSideTurn(degrees, endUT, planet, planetDay, moon, moonDay);
         }
 
         /// <summary>

@@ -151,6 +151,9 @@ namespace Parsek
         /// turned later piece of a re-aimed arrival), or that stay where they stand in space (the moon a
         /// ground launch waits round); null for every other placement.</summary>
         public string TurnedConicBody;
+        /// <summary>The launch turn of the placement's window (<see cref="LaunchSideTurn"/>), null past the
+        /// planet's edge and on every unit but a moon launch that turns.</summary>
+        public LaunchSideTurn LaunchTurn;
 
         internal LoopTurnBack(double replayOffsetSeconds, LoopTurnBackBodies bodies)
         {
@@ -211,8 +214,16 @@ namespace Parsek
         /// </summary>
         internal double ShiftFor(string bodyName, double knobShiftSeconds)
         {
-            return ResolveShiftSeconds(bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies);
+            return ResolveShiftSeconds(bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies)
+                + LaunchTurnShift(Bodies, bodyName);
         }
+
+        // Only a sample turned back to its recorded place in space takes the window's turn: a body the
+        // flight stood on has turned under it (LaunchSideTurn).
+        private double LaunchTurnShift(LoopTurnBackBodies drawn, string bodyName)
+            => LaunchTurn != null && drawn != null && IsUsableOffset(ReplayOffsetSeconds)
+                && drawn.IsOrbitOnly(bodyName)
+                    ? LaunchTurn.ShiftSecondsFor(bodyName) : 0.0;
 
         /// <summary>
         /// The longitude shift for a placement tied to recording <paramref name="anchorRecordingId"/>
@@ -239,8 +250,10 @@ namespace Parsek
         /// <summary><see cref="ResolveAnchoredShiftSeconds"/> over this turn-back. Pure.</summary>
         internal double AnchoredShiftFor(string anchorRecordingId, string bodyName, double knobShiftSeconds)
         {
-            return ResolveAnchoredShiftSeconds(
+            double shift = ResolveAnchoredShiftSeconds(
                 anchorRecordingId, bodyName, knobShiftSeconds, ReplayOffsetSeconds, Bodies);
+            return LaunchTurn == null
+                ? shift : shift + LaunchTurnShift(Bodies?.DrawnBodiesFor(anchorRecordingId), bodyName);
         }
 
         /// <summary><see cref="ShiftFor(string, double)"/> with this placement's own

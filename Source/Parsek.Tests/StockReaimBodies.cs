@@ -6,7 +6,7 @@ using Parsek.Reaim;
 namespace Parsek.Tests
 {
     /// <summary>
-    /// The stock planets as KSP's own <c>CelestialBody</c> / <c>OrbitDriver</c> / <c>Orbit</c> objects, so
+    /// The stock planets, the Mun and Minmus as KSP's own <c>CelestialBody</c> / <c>OrbitDriver</c> / <c>Orbit</c> objects, so
     /// a test runs the resolver's real window build (<see cref="ReaimPlaybackResolver"/>, no builder
     /// override) headless: stock conics are managed maths over <c>Planetarium.Zup</c>. FlightGlobals
     /// cannot initialize in a test host, so the resolver finds its bodies through
@@ -41,6 +41,17 @@ namespace Parsek.Tests
                 var driver = Alive((OrbitDriver)FormatterServices.GetUninitializedObject(typeof(OrbitDriver)));
                 driver.orbit = new Orbit(e.inclination, e.eccentricity, e.semiMajorAxis, e.longitudeOfAscendingNode,
                     e.argumentOfPeriapsis, e.meanAnomalyAtEpoch, e.epoch, sun);
+                b.orbitDriver = driver;
+                bodies[name] = b;
+            }
+            foreach (string name in new[] { "Mun", "Minmus" })
+            {
+                SplitRuleV4.Body m = SplitRuleV4.BodyOf(name);
+                CelestialBody b = Alive(TestBodyRegistry.CreateBody(name, m.Radius, m.GravParameter));
+                b.sphereOfInfluence = m.SoiRadius;
+                b.rotationPeriod = facts.RotationPeriod(name);
+                var driver = Alive((OrbitDriver)FormatterServices.GetUninitializedObject(typeof(OrbitDriver)));
+                driver.orbit = new Orbit(m.Inc, m.Ecc, m.Sma, m.Lan, m.ArgPe, m.MeanAnomalyAtEpoch, 0.0, bodies["Kerbin"]);
                 b.orbitDriver = driver;
                 bodies[name] = b;
             }

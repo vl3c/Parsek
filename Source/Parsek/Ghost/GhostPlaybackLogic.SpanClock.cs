@@ -193,7 +193,8 @@ namespace Parsek
                 DescentCaptureShiftSource descentCaptureShiftSource = null,
                 string laterPieceTransferRecordingId = null,
                 IReadOnlyList<OrbitSegment> laterPieceTransferSegments = null,
-                double launchCutShiftEndUT = double.NaN)
+                double launchCutShiftEndUT = double.NaN,
+                Func<double, LaunchSideTurn> launchSideTurnOf = null)
             {
                 OwnerIndex = ownerIndex;
                 MemberIndices = memberIndices ?? System.Array.Empty<int>();
@@ -245,28 +246,33 @@ namespace Parsek
                 moonWaitClocks = MoonLaunch != null && MoonLaunch.Pad != null
                     ? new MoonWaitClocks(MoonLaunch, loiterCuts, launchCutShiftEndUT)
                     : null;
+                moonTurnClocks = moonWaitClocks == null && MoonLaunch?.Turns != null && launchSideTurnOf != null
+                    ? new MoonTurnClocks(MoonLaunch, launchSideTurnOf, loiterCuts, launchCutShiftEndUT, LaunchCut)
+                    : null;
             }
 
             private readonly MoonWaitClocks moonWaitClocks;
+            private readonly MoonTurnClocks moonTurnClocks;
 
-            /// <summary>True when each launch waits its own time at the moon it starts from, so the shift
-            /// is a question about one cycle.</summary>
-            internal bool LaunchCutVariesByCycle => moonWaitClocks != null;
+            /// <summary>True when each launch waits its own time at the moon it starts from, or turns by its
+            /// own angle, so the shift is a question about one cycle.</summary>
+            internal bool LaunchCutVariesByCycle => moonWaitClocks != null || moonTurnClocks != null;
 
             /// <summary>
             /// The body-fixed shift clock of cycle <paramref name="cycle"/>: <see cref="LaunchCut"/>, or,
             /// on a moon launch that waits in its parking orbit, that cycle's wait on top. Pure.
             /// </summary>
             internal LaunchCutClock LaunchCutForCycle(long cycle)
-                => moonWaitClocks == null ? LaunchCut : moonWaitClocks.ForCycle(cycle);
+                => moonWaitClocks != null ? moonWaitClocks.ForCycle(cycle)
+                    : moonTurnClocks != null ? moonTurnClocks.ForCycle(cycle) : LaunchCut;
 
             /// <summary><see cref="LaunchCutForCycle"/> of the cycle flying at
             /// <paramref name="liveUT"/>. Pure.</summary>
             internal LaunchCutClock LaunchCutAt(double liveUT)
             {
-                return moonWaitClocks == null
+                return !LaunchCutVariesByCycle
                     || !MoonLaunch.TryResolveWindow(liveUT - PhaseAnchorUT, out long cycle)
-                        ? LaunchCut : moonWaitClocks.ForCycle(cycle);
+                        ? LaunchCut : LaunchCutForCycle(cycle);
             }
 
             /// <summary>

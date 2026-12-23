@@ -85,11 +85,11 @@ namespace Parsek.Tests
             Assert.Contains("anchorSegments = SelectLegAnchorSegments( landingTurnAnchorSegs, landingTurnBody, launchTurnAnchorSegs, launchTurnBody, leg.bodyName),", poly);
             Assert.Contains("anchorSegments = SelectLegAnchorSegments( memberLandingTurnSegs, memberLandingTurnBody, memberLaunchTurnSegs, memberLaunchTurnBody, leg.bodyName),", poly);
             Assert.Contains("GhostMapPresence.ResolveLandingTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits,", poly);
-            Assert.Contains("GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out string launchTurnBody);", poly);
+            Assert.Contains("GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchTurnBody);", poly);
             Assert.Contains("GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments( member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT, loopUnits, out memberLaunchTurnBody, runCopyCycle);", poly);
             Assert.Contains("GhostMapPresence.ResolveLandingTurnedMapOrbitSegments( member.index, member.rec.RecordingId, member.rec.OrbitSegments, currentUT, loopUnits, out memberLandingTurnBody, runCopyCycle);", poly);
             // The early-launching next copy's line reads that copy's own window, in all three places.
-            Assert.Contains("GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out string secLaunchTurnBody, secondaryHeadCycle);", poly);
+            Assert.Contains("GhostMapPresence.ResolveLaunchTurnedMapOrbitSegments( recordingIndex, rec.RecordingId, rec.OrbitSegments, currentUT, loopUnits, out Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies secLaunchTurnBody, secondaryHeadCycle);", poly);
             Assert.Contains("anchorSegments = SelectLegAnchorSegments( secLaunchTurnSegs, secLaunchTurnBody, secLeg.bodyName),", poly);
             Assert.Contains("copyCycle: secondaryHeadCycle, boundaryOverlapSecondary: true);", poly);
             Assert.Contains("runCopyCycle = copyCycle;", poly);

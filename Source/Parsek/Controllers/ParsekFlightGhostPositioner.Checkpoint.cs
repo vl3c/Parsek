@@ -87,7 +87,8 @@ namespace Parsek
             if (!turnBack.IsActive)
                 return 0.0;
             if (turnBack.TurnedConicBody != null
-                && string.Equals(turnBack.TurnedConicBody, bodyName, StringComparison.Ordinal))
+                && (turnBack.LaunchTurn != null // a turned launch piece hands out both its bodies' turned
+                    || string.Equals(turnBack.TurnedConicBody, bodyName, StringComparison.Ordinal)))
                 return 0.0;
             return turnBack.TurnBackOnlyFor(bodyName) - turnBack.ReplayOffsetSeconds;
         }

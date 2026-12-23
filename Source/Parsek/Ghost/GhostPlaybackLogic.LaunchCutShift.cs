@@ -92,6 +92,44 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The shift clocks of a moon launch whose windows turn (<c>MoonLaunchTiming.Turns</c>): the unit's
+        /// own loiter cuts with each window's <see cref="LaunchSideTurn"/>, built when first asked for.
+        /// </summary>
+        internal sealed class MoonTurnClocks
+        {
+            private readonly Parsek.Reaim.MoonLaunchTiming timing;
+            private readonly Func<double, LaunchSideTurn> turnOf;
+            private readonly LaunchCutClock cut;
+            private readonly Func<LaunchCutClock> newClock;
+            private readonly Dictionary<long, LaunchCutClock> byCycle = new Dictionary<long, LaunchCutClock>();
+
+            internal MoonTurnClocks(Parsek.Reaim.MoonLaunchTiming timing, Func<double, LaunchSideTurn> turnOf,
+                IReadOnlyList<LoopCut> cuts, double launchCutShiftEndUT, LaunchCutClock cut)
+            {
+                this.timing = timing;
+                this.turnOf = turnOf;
+                this.cut = cut;
+                newClock = () => BuildLaunchCutClock(cuts, launchCutShiftEndUT)
+                    ?? new LaunchCutClock(new double[0], new double[0], double.NegativeInfinity);
+            }
+
+            internal LaunchCutClock ForCycle(long cycle)
+            {
+                if (byCycle.TryGetValue(cycle, out LaunchCutClock clock))
+                    return clock;
+                double degrees = timing.WindowAt(cycle).TurnDegrees;
+                clock = cut;
+                if (degrees != 0.0)
+                {
+                    clock = newClock();
+                    clock.Turn = turnOf(degrees);
+                }
+                byCycle[cycle] = clock;
+                return clock;
+            }
+        }
+
+        /// <summary>
         /// The launch cut committed index <paramref name="index"/> is drawn with when it has no ghost
         /// state to ask: its own loop unit's, or its parent's for a loop-synced dropped stage
         /// (<paramref name="loopSyncParentIdx"/>), as the engine stamps them. Null when it is drawn by

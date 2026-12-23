@@ -229,6 +229,7 @@ namespace Parsek.Reaim
             entryCountByMember.Clear();
             pendingLogLines.Clear();
             failedBuilds.Clear();
+            moonTurnAnswers.Clear();
             useClock = 0;
         }
 
@@ -553,7 +554,7 @@ namespace Parsek.Reaim
                     {
                         built = BuildWindowSegments(
                             memberId, memberSegments, plan, schedule, window, out captureShiftSeconds,
-                            out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg);
+                            out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg, out _);
                     }
                 }
             }
@@ -681,7 +682,7 @@ namespace Parsek.Reaim
             string memberId, IReadOnlyList<OrbitSegment> memberSegments, ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule, long windowIndex,
             out double captureShiftSeconds, out double arrivalRestitchRotationDeg,
-            out double orbitArrivalTurnDeg, out double departureTurnDeg)
+            out double orbitArrivalTurnDeg, out double departureTurnDeg, out string departureDecline)
         {
             var ic = CultureInfo.InvariantCulture;
             // Default 0 for every fail/decline/miss return below (definite-assignment-safe); set on the
@@ -692,6 +693,7 @@ namespace Parsek.Reaim
             arrivalRestitchRotationDeg = 0.0;
             orbitArrivalTurnDeg = 0.0;
             departureTurnDeg = 0.0;
+            departureDecline = null;
             double nominalDepartureUT = schedule.DepartureUTForWindow(windowIndex);
 
             CelestialBody launchBody = FindBody(plan.LaunchBody);
@@ -955,6 +957,7 @@ namespace Parsek.Reaim
                 memberId, windowIndex, plan, schedule, launchBody, targetBody, departureUT, usedTofSeconds,
                 progradeWanted, usedCandidateIndex, centreTiltRepinned, ref arriveDecline, ref shell,
                 ref transferOrbit, ref arrivalTurnDeg, ref soiEntryUT, ref departureTurnDeg);
+            departureDecline = shell.DepartureDecline;
             bool arrivalTurned = arriveDecline == null;
 
             OrbitSegment transferSeg = ReaimOrbitSegmentConverter.ToSegment(transferOrbit, plan.CommonAncestor);
@@ -1049,7 +1052,7 @@ namespace Parsek.Reaim
             List<OrbitSegment> assembled = AssembleWindowArrival(
                 memberSegments, transferSeg, plan, renderStartUT, renderEndUT, parkDeltaLonDeg,
                 captureShift, hasDepartureOverride, arrivalTurned, arrivalTurnDeg, restitchDeg, departureTurnDeg,
-                secondArc, shell.Shell.FoldUT + shift);
+                secondArc, shell.Shell.FoldUT + shift, plan.MoonTurnEligible ? schedule.MoonLaunch?.LaunchMoon : null);
             if (assembled == null || assembled.Count == 0)
             {
                 ParsekLog.Warn("ReaimPlayback",
@@ -1118,7 +1121,8 @@ namespace Parsek.Reaim
             IReadOnlyList<OrbitSegment> memberSegments, OrbitSegment transferSeg, ReaimMissionPlan plan,
             double renderStartUT, double renderEndUT, double parkDeltaLonDeg, double captureShift,
             bool hasDepartureOverride, bool arrivalTurned, double arrivalTurnDeg, double restitchDeg,
-            double departureTurnDeg = 0.0, OrbitSegment? secondArc = null, double foldUT = double.NaN)
+            double departureTurnDeg = 0.0, OrbitSegment? secondArc = null, double foldUT = double.NaN,
+            string launchMoon = null)
             => ReaimSegmentAssembler.ReplaceHeliocentricLeg(
                 memberSegments, transferSeg, plan.CommonAncestor,
                 plan.RecordedDepartureUT, plan.RecordedArrivalUT,
@@ -1127,7 +1131,7 @@ namespace Parsek.Reaim
                 arrivalTurned ? arrivalTurnDeg : restitchDeg,
                 includePredictedArrivalSegments: arrivalTurned,
                 launchBody: plan.LaunchBody, departureTurnDeg: departureTurnDeg,
-                secondArc: secondArc, foldUT: foldUT);
+                secondArc: secondArc, foldUT: foldUT, launchMoon: launchMoon);
 
         /// <summary>One solved window on stock conics. <see cref="Second"/> is null on a one-arc
         /// leg; else the leg is <see cref="First"/> up to <c>Shell.FoldUT</c> (live time at this
@@ -1137,6 +1141,9 @@ namespace Parsek.Reaim
             public Orbit First, Second;
             public OrbitArrivalTurn.ShellResult Shell;
             public string Detail;
+            /// <summary>Why the window's departure does not turn (<see cref="ApplyDepartureTurn"/>), null
+            /// when it does.</summary>
+            public string DepartureDecline;
         }
 
         // The second arc in recorded-span time, or null on a one-arc leg.

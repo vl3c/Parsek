@@ -161,24 +161,26 @@ namespace Parsek
         /// The launch end's twin of <see cref="ResolveLandingTurnedMapOrbitSegments"/>: the drawn
         /// segment list of member <paramref name="committedIndex"/> when its window turned its launch
         /// orbits by psiD (<c>OrbitDepartureTurn</c>), with the launch planet in
-        /// <paramref name="launchBody"/>; null (and a null body) for every other member and window, and
+        /// <paramref name="launchBodies"/> (and the launch moon, on a flight that starts at one, whose
+        /// orbits turn with it); null (and no bodies) for every other member and window, and
         /// for all of them while the switch is off. A launch burn's line is anchored to the orbits
         /// either side of it, so it must read the turned ones or it swings psiD off them. A window can
         /// turn both ends: the two lists are then the same one, asked for with two bodies.
         /// </summary>
         internal static List<OrbitSegment> ResolveLaunchTurnedMapOrbitSegments(
             int committedIndex, string recordingId, List<OrbitSegment> recorded,
-            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out string launchBody,
+            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits,
+            out Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies launchBodies,
             long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
-            launchBody = null;
+            launchBodies = default(Parsek.Reaim.OrbitDepartureTurn.LaunchTurnBodies);
             if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn
                 || string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null
                 || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
                 || !unit.IsReaim || !unit.ReaimPlan.HasValue || !unit.ReaimSchedule.HasValue)
                 return null;
             Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
-            if (!plan.DepartureTurnEligible)
+            if (!plan.DepartureTurnEligible && !plan.MoonTurnEligible)
                 return null;
             long window = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
             Parsek.Reaim.ReaimPlaybackResolver resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
@@ -204,7 +206,8 @@ namespace Parsek
                     || decision.DepartureTurnDeg == 0.0)
                     return null;
             }
-            launchBody = plan.LaunchBody;
+            launchBodies.Planet = plan.LaunchBody;
+            launchBodies.Moon = plan.MoonTurnEligible ? unit.MoonLaunch?.LaunchMoon : null;
             return turned;
         }
 
