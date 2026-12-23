@@ -592,6 +592,7 @@ namespace Parsek
                         prefab, module, persistentId, modelRoot, modelNode, cloneMap);
                     if (surface != null)
                     {
+                        surface.moduleIndex = i;
                         if (result.controlSurfaces == null)
                             result.controlSurfaces = new List<ControlSurfaceGhostInfo>();
                         result.controlSurfaces.Add(surface);

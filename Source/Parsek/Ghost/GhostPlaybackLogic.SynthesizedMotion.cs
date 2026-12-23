@@ -1132,10 +1132,10 @@ namespace Parsek
                 ControlSurfaceGhostInfo c = synth.controlSurfaces[i];
                 if (c?.surfaceTransforms == null || c.surfaceTransforms.Count == 0) continue;
 
-                // PRECEDENCE (risk 4): a DEPLOYED deployable pose on the same part owns this
+                // PRECEDENCE (risk 4): a DEPLOYED deployable pose of the same surface owns this
                 // transform. An extended airbrake is a brake pose, and S2 is mid-clip or holding
                 // it; deflecting on top would fight the transition.
-                if (IsDeployablePoseHeldForPart(state, c.partPersistentId))
+                if (IsDeployablePoseHeldForSurface(state, c.partPersistentId, c.moduleIndex))
                     continue;
 
                 float bodyRate = 0f;
@@ -1394,14 +1394,17 @@ namespace Parsek
         }
 
         /// <summary>
-        /// True when the part carries a deployable family that is deployed or mid-transition, i.e.
-        /// S2 owns its transforms this frame.
+        /// True when the surface's deployable clip is deployed or mid-transition, i.e. S2 owns its
+        /// transforms this frame. A part with several clips answers for the surface's own; a surface
+        /// with no clip there, and a part with one clip, answer for the part's.
         /// </summary>
-        private static bool IsDeployablePoseHeldForPart(GhostPlaybackState state, uint partPersistentId)
+        internal static bool IsDeployablePoseHeldForSurface(
+            GhostPlaybackState state, uint partPersistentId, int moduleIndex)
         {
             if (state?.deployableInfos == null) return false;
             if (!state.deployableInfos.TryGetValue(partPersistentId, out DeployableGhostInfo d) || d == null)
                 return false;
+            d = SelectDeployableClip(d, moduleIndex) ?? d;
             return d.transitionActive || d.currentDeployed;
         }
 

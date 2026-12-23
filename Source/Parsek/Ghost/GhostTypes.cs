@@ -653,6 +653,8 @@ namespace Parsek
     internal class ControlSurfaceGhostInfo
     {
         public uint partPersistentId;
+        /// <summary>The surface's module in part.Modules, the key of its own deploy clip.</summary>
+        public int moduleIndex = -1;
         public List<Transform> surfaceTransforms = new List<Transform>();
         public List<Quaternion> neutralRotations = new List<Quaternion>();
         public float rangeDegrees;

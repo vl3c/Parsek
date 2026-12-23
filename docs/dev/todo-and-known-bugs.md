@@ -899,6 +899,9 @@ Found by the first flight (PP-31, `2026-12-23_0048`, 194 of 235 cases alike) and
 - A radiator or antenna whose `trackingSpeed` is 0 (OPT's belt radiators, Bluedog's louvers and omni antennas) turned to the Sun on the replay.
 - A `ModuleAnimationGroup` clip that only lights lamps (OPT's reactors) stayed dark.
 - A lamp clip on a model that plays another clip on start was read half as bright (Airplane Plus's galaxy cockpit windows).
+- The steering motion pushed a deployed second surface shut while the first was stowed; it asks the surface's own clip now.
+
+Still open: a flap already open on a ship that splits off and is flown at once gets no angle event, so its replay keeps the side its config names.
 
 Not a replay defect: OPT's `opt_vtol_hc1` shows the plume of its unlit second engine mode on the real part.
 

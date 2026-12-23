@@ -440,6 +440,23 @@ namespace Parsek.Tests
             Assert.Equal((PartEventType.DeployableRetracted, 2), (evt.eventType, evt.moduleIndex));
         }
 
+        [Theory]
+        [InlineData(true, false)]
+        [InlineData(false, true)]
+        public void SteeringMotion_LeavesOnlyTheDeployedSurfaceAlone(bool firstOpen, bool secondOpen)
+        {
+            var first = new DeployableGhostInfo { partPersistentId = Pid, moduleIndex = 1, currentDeployed = firstOpen };
+            var second = new DeployableGhostInfo { partPersistentId = Pid, moduleIndex = 2, currentDeployed = secondOpen };
+            first.clips = second.clips = new List<DeployableGhostInfo> { first, second };
+            var state = new GhostPlaybackState
+                { deployableInfos = new Dictionary<uint, DeployableGhostInfo> { { Pid, first } } };
+
+            Assert.Equal(firstOpen, GhostPlaybackLogic.IsDeployablePoseHeldForSurface(state, Pid, 1));
+            Assert.Equal(secondOpen, GhostPlaybackLogic.IsDeployablePoseHeldForSurface(state, Pid, 2));
+            second.transitionActive = true;
+            Assert.True(GhostPlaybackLogic.IsDeployablePoseHeldForSurface(state, Pid, 2));
+        }
+
         // ------------------------------------------------------------------ split seeds
 
         [Fact]
