@@ -1808,7 +1808,7 @@ namespace Parsek.Tests
                 "the same payload"),
             new RaceGateReader("Source/Parsek/TestCommands/ParsekTestCommandAddon.RaceSetup.cs", "IsRaceActive",
                 "RaceSetup answers OK only when the race it made a save for is the one running"),
-            new RaceGateReader("Source/Parsek/RaceWorld/RaceLooks.cs", "HasRaceMark",
+            new RaceGateReader("Source/Parsek/Patches/RaceSuitPickerPatches.cs", "HasRaceMark",
                 "the suit choice stays locked while Parsek is inert: nobody would dress the kerbal back until it runs again"),
             new RaceGateReader("Source/Parsek/RaceCore/RaceFreeze.cs", "HasRaceMark",
                 "the freeze's inert reason is a race save whose race is not active, so it needs both answers"),

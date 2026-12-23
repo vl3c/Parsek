@@ -8,8 +8,8 @@ namespace Parsek.Patches
     /// <summary>
     /// The race suit is locked (design 7.4): in a race save stock's suit window shows the kerbal in the
     /// suit he wears and offers no other. The window itself opens, and the helmet, the neck ring and
-    /// the suit light stay the player's. Every patch here asks <see cref="RaceLooks.SuitChoiceBlocked"/>,
-    /// so the grey buttons, the reason on stock's own suit label and the refused choice go together.
+    /// the suit light stay the player's. Every patch here reads <see cref="RaceGate.HasRaceMark"/> first,
+    /// so the lock holds while Parsek is off in the save, and the grey buttons, the reason on stock's own suit label and the refused choice go together.
     /// Outside a race save stock runs untouched.
     ///
     /// <para>Stock (<c>HelmetSuitPickerWindow</c>, <c>SuitButton</c>, <c>ComboSelector</c>,
@@ -37,7 +37,7 @@ namespace Parsek.Patches
         }
 
         /// <summary>The suit he wears may be chosen again: the helmet and light buttons do that.</summary>
-        internal static bool Refuses(bool blocked, string worn, string chosen) => blocked && chosen != worn;
+        internal static bool Refuses(string worn, string chosen) => chosen != worn;
 
         internal static void Grey(HelmetSuitPickerWindow window)
         {
@@ -66,7 +66,7 @@ namespace Parsek.Patches
 
         static void Postfix(HelmetSuitPickerWindow __instance, ProtoCrewMember crew)
         {
-            if (!RaceLooks.SuitChoiceBlocked)
+            if (!RaceGate.HasRaceMark)
                 return;
             RaceSuitPicker.Grey(__instance);
             ParsekLog.Verbose(RaceSuitPicker.Tag, "Suit choice blocked: kerbal=" + crew.name + " suit=" + crew.ComboId);
@@ -84,7 +84,7 @@ namespace Parsek.Patches
 
         static bool Prefix(HelmetSuitPickerWindow __instance)
         {
-            if (!RaceLooks.SuitChoiceBlocked || InitFromKerbal == null)
+            if (!RaceGate.HasRaceMark || InitFromKerbal == null)
                 return true;
             InitFromKerbal.Invoke(__instance, null);
             return false;
@@ -99,7 +99,7 @@ namespace Parsek.Patches
 
         static bool Prefix(string comboId, ProtoCrewMember ___crew)
         {
-            if (___crew == null || !RaceSuitPicker.Refuses(RaceLooks.SuitChoiceBlocked, ___crew.ComboId, comboId))
+            if (!RaceGate.HasRaceMark || ___crew == null || !RaceSuitPicker.Refuses(___crew.ComboId, comboId))
                 return true;
             ParsekLog.Verbose(RaceSuitPicker.Tag, "Suit choice refused: kerbal=" + ___crew.name + " suit=" + ___crew.ComboId
                 + " chosen=" + comboId);
@@ -117,7 +117,7 @@ namespace Parsek.Patches
 
         static void Postfix(HelmetSuitPickerWindow __instance)
         {
-            if (!RaceLooks.SuitChoiceBlocked)
+            if (!RaceGate.HasRaceMark)
                 return;
             foreach (SuitButton suit in __instance.suitButtons)
                 if (suit.ComboName != null)

@@ -13,13 +13,12 @@ namespace Parsek.Tests
     public class RaceSuitPickerPatchTests
     {
         [Theory]
-        [InlineData(false, "slim_male_2", "default_male_2", false)]
-        [InlineData(true, "slim_male_2", "slim_male_2", false)]
-        [InlineData(true, "slim_male_2", "default_male_2", true)]
-        [InlineData(true, null, "default_male_2", true)]
-        public void OnlyAnotherSuitInARaceSaveIsRefused(bool blocked, string worn, string chosen, bool refused)
+        [InlineData("slim_male_2", "slim_male_2", false)]
+        [InlineData("slim_male_2", "default_male_2", true)]
+        [InlineData(null, "default_male_2", true)]
+        public void OnlyAnotherSuitIsRefused(string worn, string chosen, bool refused)
         {
-            Assert.Equal(refused, RaceSuitPicker.Refuses(blocked, worn, chosen));
+            Assert.Equal(refused, RaceSuitPicker.Refuses(worn, chosen));
         }
 
         [Fact]
@@ -53,8 +52,7 @@ namespace Parsek.Tests
                 AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..", "..",
                 "Source", "Parsek", "Patches", "RaceSuitPickerPatches.cs")));
             foreach (string body in source.Split(new[] { "[HarmonyPatch]" }, StringSplitOptions.None).Skip(1))
-                Assert.Equal(1, body.Split(new[] { "RaceLooks.SuitChoiceBlocked" }, StringSplitOptions.None).Length - 1);
-            Assert.DoesNotContain("RaceGate.", source);
+                Assert.Equal(1, body.Split(new[] { "RaceGate.HasRaceMark" }, StringSplitOptions.None).Length - 1);
         }
     }
 }

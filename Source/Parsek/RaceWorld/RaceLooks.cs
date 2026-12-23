@@ -13,10 +13,6 @@ namespace Parsek
     {
         private const string Tag = "RaceLooks";
 
-        /// <summary>Whether stock's suit window offers no other suit. By the race mark, so it holds while
-        /// Parsek is off in the save.</summary>
-        internal static bool SuitChoiceBlocked => RaceGate.HasRaceMark;
-
         private readonly int look;
         private bool listening;
 
