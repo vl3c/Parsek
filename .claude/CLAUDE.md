@@ -263,6 +263,7 @@ Source/Parsek/InGameTests/  # Runtime test framework (runs inside KSP via Ctrl+S
 Source/Parsek.Tests/        # xUnit tests + Generators/ (RecordingBuilder, VesselSnapshotBuilder, ScenarioWriter)
 harness/                    # Automated-testing harness (Python, stdlib-only; also fixtures/, tools/, status.py, warp_audit.py)
 scripts/                    # Dev scripts (release, log collection, analyzers, grep-audit gates, cloud-test.sh)
+tools/route-simulator/      # Supply route simulator, one offline page (edit src/, run build.py; also on GitHub Pages)
 docs/                       # Design docs (docs/dev/), roadmap, reference analyses; docs/dev/done/ holds archived plans and closed todo volumes
 ../Kerbal Space Program/    # Local dev KSP instance (UMBRELLA root, outside git; deploy target)
 ../automation/              # Provisioned harness KSP instances (stock-minimal; umbrella root, outside git)
