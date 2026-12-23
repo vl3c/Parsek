@@ -433,8 +433,8 @@ went.
 | T-38 | `raceParse` verifier row with the gated leak scan (early half of T-21) | S | T-03, T-05 | - | - | - | no | - | merged #2669 |
 | T-39 | Lane RACE-6, first form: two saves exchange through the seam only | M | R3E-17, R3E-18, T-03, T-04, T-38, R1-11 | - | T-28 completes the lane | - | flight | - | 6 |
 | T-40 | Lane RACE-14-scoring-marks; `kind=board` and `RaceCommand status` show every mark | M | T-17, T-19, T-30, R6-12, R6-02, R6-03 | - | - | - | flight | - | 11 |
-| T-41 | Lane RACE-15-content-check-launch-warning (stock-minimal) | S | R1-20, R1-22, R1-11, T-03, T-04 | - | - | - | flight | - | 4 |
-| T-42 | Committed race-save fixtures and the refused-load lanes RACE-16, RACE-17 | M | T-13, R2-02, R1-20 | - | - | - | flight | - | 3 |
+| T-41 | Lane RACE-15-content-check-launch-warning (stock-tree) | S | R1-20, R1-22, T-48 | - | - | - | flight | - | 4 |
+| T-42 | The refused-load lanes RACE-16, RACE-17 | M | T-48, R2-02, R1-20 | - | - | - | flight | - | 3 |
 | T-43 | Lane RACE-19-setup-screens: setup screens through the seam | M | R1-15, R1-17, R1-18, R1-26 | - | - | - | flight | - | 5 |
 | T-44 | Single-player negative contract and lane RACE-20-single-player-hosts | S | R1-04, R1-06 | - | - | - | flight | - | merged #3448 |
 | T-45 | Race lane plumbing: `race` tag, `parallel_runner --tag`, CI push on `multiplayer` | S | go | - | - | - | no | - | merged #2643 |
@@ -1256,7 +1256,7 @@ R2-12 and T-50 lands second adds. S3 flies with or after T-53 (wave 8).
 | R2-06 | One scenery copy of the KSC, built inert | merged #3482 |
 | R2-11 | Every stock "home" surface at the home site | merged #3506 |
 | T-36 | Lane RACE-11-ts-batch (the TRACKSTATION host) | 3 |
-| T-42 | Committed race-save fixtures and the refused-load lanes RACE-16, RACE-17 | 3 |
+| T-42 | The refused-load lanes RACE-16, RACE-17 | 3 |
 | R2-07 | Copies at every other site, as part of apply | merged #3482 |
 | R2-09 | Science parity: the KSC mini-biomes at home... | merged #3506 |
 | R1-27 | The later of two same-moment joiners moves | 6 |
@@ -1379,7 +1379,7 @@ and T16 (R6-12).
 | R1-22 | The launch warning | 3 |
 | R3E-10 | Tools in the standing | 4 |
 | R3E-15 | Disclosure facts | 4 |
-| T-41 | Lane RACE-15-content-check-launch-warning (stock-minimal) | 4 |
+| T-41 | Lane RACE-15-content-check-launch-warning (stock-tree) | 4 |
 | R3E-09 | Stock cheat switches and debug actions (A3) | 5 |
 | R3E-25 | Uncounted parts, save marks and `contentDi... | 7 |
 | R6-01 | Tool marks | 8 |

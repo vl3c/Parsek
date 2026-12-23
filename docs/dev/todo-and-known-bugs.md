@@ -2192,12 +2192,14 @@ open queue to the flights behind it.
 
 Gate: `RivalLaneFrameTests`. In-game cell `RaceRivalLane.RivalFrameFlagsAndOpens`, passed on the PC on 2026-12-23.
 
-## RACE-OVERLAY-WRITER: the race overlay's files have no writer yet, so no lane can use `[fixture.raceOverlay]` [FILED 2026-12-23 by multiplayer T-48's first half, branch `mp/t-48-race-overlay`; harness, M]
+## ~~RACE-OVERLAY-WRITER: the race overlay's files have no writer yet, so no lane can use `[fixture.raceOverlay]`~~ [DONE 2026-12-23, branch `mp/t-41-t-42-lanes`, multiplayer T-48's second half; harness]
 
-Staging reads `fixtures/race-overlay/<name>/slot<N>/` (`harness/lib/raceoverlay.py`). Owed: an env-gated
-xUnit writer that builds each seat through the mod's own create and join code with
-`RaceCreateRequest.TestGame` set, a currency test that compares every committed overlay with a fresh
-write, and the first overlay (slots 0 and 1 for T-53). It waits for R1-12 and R1-23.
+`Source/Parsek.Tests/Generators/RaceOverlays.cs` makes each overlay through the mod's own start over
+(`RaceJoinPlan`) and codecs, as a test game; `RaceOverlayTests` compares the committed files with a fresh
+write (`PARSEK_WRITE_RACE_FIXTURES=1` writes them). First users: RACE-15, RACE-16, RACE-17, all never
+flown. An overlay names the content table by its id in the writer, so a newer table moves none.
+
+Owed: slots 0 and 1 over `cs-career-mc1`, with T-53.
 
 ## MP-RIVAL-PAYLOAD-LOADER: reads a rival's files into a `RivalFlight` and makes its relative stretches body-fixed, `RivalFlightLoader.TryLoadPayload` [BUILT 2026-12-22, branch `mp/r3w-04-rival-payload`; multiplayer R3W-04, design 7.7; no player-visible change, nothing loads one in play until R3W-10]
 
@@ -2471,7 +2473,8 @@ Not told: a game whose tech tree differs says so before it loads (MP-RACE-CONTEN
 do not repeat it; and what a kerbal carries in his own inventory is not read, like in the design's
 rule, which goes by the ghost snapshot.
 
-Owed: T-41's RACE-15 (a launch with an uncounted part, a dock with another), once a table is committed.
+Owed: the first flight of RACE-15 (a launch with an uncounted part; authored 2026-12-23), once a table is
+committed; a dock with another such part, which no lane has.
 
 Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertnessTests`.
 
@@ -2505,7 +2508,7 @@ Decided in it:
   Not caught: drag shapes edited in `PartDatabase.cfg`, terrain, a slider moved during a flight (spike S9).
 
 Owed: RACE-9 with these two cells (`ContentProbeMatchesRnD`, `PhysicsChangeIsNamed`); once a table is committed, the second `Game.Start` after
-Continue at the main menu (SITES-2, T-41's RACE-15), the refused load (T-42's RACE-17), and the
+Continue at the main menu (SITES-2), the refused load (RACE-17, authored 2026-12-23), and the
 question on the Create and Join pages (a step of RACE-19 on an install that differs).
 
 Gates: `RaceContentCheckTests`, `RaceWorldValuesTests`, `RaceContentGateTests`, `RaceContentSetupTests`, `RaceSetupDialogTests`.
