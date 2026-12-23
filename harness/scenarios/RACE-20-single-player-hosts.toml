@@ -28,9 +28,10 @@ tier = "operator"
 #
 # WHAT JOINS IT. It hosts the single-player halves of two race categories, each in its
 # scene (the cells that need a race save skip here). The first step is the one the batch cells
-# check; the second is pinned in the same pattern below and needs `batchVacuityOptOut`.
+# check; the second is pinned in the same pattern below and needs `batchVacuityOptOut`. A boot's
+# tally keeps every cell it has run: 4, then 5.
 #   RaceFacts                 FLIGHT        before ExitToSpaceCenter (race host RACE-10)
-#   RaceFactsTrackingStation  TRACKSTATION  after GoToTrackingStation (race host RACE-11)
+#   RaceFactsTrackingStation  TRACKSTATION  after GoToTrackingStation (race host RACE-10)
 # RaceLooks (RACE-9) is not hosted: its cells write [RaceLooks] lines, which this lane refuses.
 # The cells drop every recording they start or commit, so the recordings pin stays {0,0}.
 #
@@ -79,12 +80,12 @@ required = [
   # In the order the lane visits them.
   "(?s)\\[Race\\] Gate: not a race save [^\\n]* scene=FLIGHT .*?\\[Race\\] Gate: not a race save [^\\n]* scene=SPACECENTER .*?\\[Race\\] Gate: not a race save [^\\n]* scene=TRACKSTATION ",
   # Never flown: totals exact, the splits a regex until the first flight (3 / 1 and 1 / 0 predicted).
-  "(?s)BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=1 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceFactsTrackingStation scene=TRACKSTATION",
+  "(?s)BATCH_COMPLETE v1 total=4 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceFacts scene=FLIGHT.*?BATCH_COMPLETE v1 total=5 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=RaceFactsTrackingStation scene=TRACKSTATION",
   # The cell read the single-player half, so the teleport itself was taken.
   "RaceFactsInGame: armed=0 uses=none",
-  "RaceFactsInGame: leftover destroyed armed=0 ended=0 terminated=0",
-  "RaceFactsInGame: leftover unloaded armed=0 ended=0 terminated=0",
-  "RaceFactsInGame: leftover deleted armed=0 ended=0 terminated=1",
+  "RaceFactsInGame: leftover destroyed armed=0 destroyed=1 ended=0 terminated=0",
+  "RaceFactsInGame: leftover unloaded armed=0 destroyed=0 ended=0 terminated=0",
+  "RaceFactsInGame: leftover deleted armed=0 destroyed=[01] ended=0 terminated=1",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -2041,8 +2041,8 @@ Gates: `RivalFlightTests`; `TrajectoryRecordingCastGateTests` lists every produc
 `Recording` with what a rival gets there (accepted losses: a part held in hand, nozzle glow carried
 over from an earlier piece of the flight, a placed ground part before its first sample). In-game
 cell `RaceRivalLane.RivalFlightFromOwnRecording`, passed on the PC on 2026-12-22 in two builds. Its
-recording had no orbit segments in either, so a coast bridge on a rival's flight is still unproven in
-the game; multiplayer T-47 brings a flown flight with one.
+recording had no orbit segments in either, so the bridge has its own
+cell, `RaceRivalLane.RivalCoastIsBridged` (multiplayer T-47), not flown yet.
 
 ## MP-RIVALS-IN-FLIGHT: a rival's flight plays as a ghost in the flight scene [BUILT 2026-12-23, branch `mp/r3w-09-flight-rival-lane`; multiplayer R3W-09 and T-20, design 7.7, 15.6]
 
