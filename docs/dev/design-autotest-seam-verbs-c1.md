@@ -1000,7 +1000,13 @@ accounted whatever DID happen.
 > still Active is the backstop's `blocked-committed` (career class), any other state
 > `complete-not-applied` (gate class). Refusals `unknown-contract` (arg class),
 > `contract-not-active` (career class). Manifest kind `contract-complete`; payload `state`,
-> `fundsAfter`, `contract` (the guid, for `active-first`). Dispatch for both: CAREER, any scene.
+> `fundsAfter`, `contract` (the guid, for `active-first`). `max-progression` (no arg) makes the
+> call the cheat menu's left click on Max Progression makes (decompiled
+> `Cheats.MaxProgression.OnPointerClick`): `ProgressTracking.CheatProgression()`. Confirmed by
+> the number of complete progress nodes rising, otherwise `progression-not-applied`;
+> `progress-tracking-missing` when the game has no progress tracking (both gate class). Manifest
+> kind `cheat-progression`; payload `after`, `before` (node counts). Dispatch for all three:
+> CAREER, any scene.
 > hlib pins the sub-action set (`KSCACTION_ACTIONS`, mirrored on `ParseKind`).
 
 **Payload.** `OK action=<action> target=<target> applied=true` plus an observed-after

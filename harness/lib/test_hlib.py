@@ -32112,7 +32112,7 @@ class KscActionVocabularySourceSyncTests(unittest.TestCase):
     def test_the_actions_mirror_parse_kind_in_order(self):
         labels = re.findall(r'case\s+"([a-z]+(?:-[a-z]+)*)"\s*:\s*return\s+KscActionKind\.\w+\s*;',
                             self._parse_kind_body())
-        self.assertGreaterEqual(len(labels), 21, "the parse matched too little: %r" % labels)
+        self.assertGreaterEqual(len(labels), 22, "the parse matched too little: %r" % labels)
         self.assertEqual(list(hlib.KSCACTION_ACTIONS), labels)
 
     def test_the_cheat_pools_mirror_the_c_sharp_table(self):

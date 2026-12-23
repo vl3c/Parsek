@@ -407,6 +407,7 @@ namespace Parsek
         internal static void ResetForTesting()
         {
             LiveRecalcBatch.ResetForTesting();
+            DeferredLiveRecalc.ResetForTesting();
             initialized = false;
             lastFacilityInstallLevelsSummary = "";
             CurrencyPoolProbeForTesting = null;
