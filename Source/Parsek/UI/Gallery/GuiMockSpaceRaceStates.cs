@@ -134,7 +134,7 @@ namespace Parsek.UI.Gallery
             internal RaceInputs Cheated(string player)
             {
                 StandingRecording last = Of(player).Recordings[Of(player).Recordings.Count - 1];
-                last.Tools.Add(new StandingMark { MarkKind = nameof(ToolKind.CheatOption), UT = last.StartUT });
+                last.Tools.Add(new StandingMark { MarkKind = "CheatOption", UT = last.StartUT });
                 return this;
             }
 
