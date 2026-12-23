@@ -121,6 +121,23 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void GhostPopup_OfALoopedReplay_SaysSoAndReopensWhenTheLoopStarts()
+        {
+            var selection = new TrackingStationGhostSelectionInfo(
+                42u, "Ghost: Mun Return", 1, "rec-popup", 100.0, 200.0,
+                TerminalState.Landed, false, 0u, hasRecording: true);
+
+            Assert.Contains("Recording: looped replay",
+                ParsekTrackingStation.BuildGhostPopupText(selection, 250.0, loopReplay: true));
+            Assert.Contains("Recording: endpoint reached",
+                ParsekTrackingStation.BuildGhostPopupText(selection, 250.0));
+            Assert.Equal("loop-replay",
+                ParsekTrackingStation.BuildGhostPopupStatusPhase(selection, 250.0, loopReplay: true));
+            Assert.NotEqual("loop-replay",
+                ParsekTrackingStation.BuildGhostPopupStatusPhase(selection, 250.0));
+        }
+
+        [Fact]
         public void FormatAtmosphericMarkerStockActionLockLine_IncludesDisabledButtonsAndClearError()
         {
             string line = ParsekTrackingStation.FormatAtmosphericMarkerStockActionLockLine(

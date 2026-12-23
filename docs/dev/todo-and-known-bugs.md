@@ -301,6 +301,17 @@ Measured headless on the recorded flights to other planets, windows 0 to 2, thro
 
 ---
 
+## ~~LOOP-REPLAY-OFFERS-WARP-TO-SPAWN~~: the ghost of a looped mission or supply route could be turned into a second real ship [DONE 2026-12-23, PR #3564, from the owner's request of the same day; ghosts, loops, routes; H23 `_1431`, RSC-4 `_1440` and RSC-1 `_1432` PASS]
+
+- Owner, 2026-12-23: for looped missions and routes, a case that spawns no real vessel at the end of its recordings must not offer to; Set As Target may stay for a player who wants to approach the ghost.
+- Tracking Station: Warp to Spawn read only the recording's own end. Once the first run was over and its ship was not in the game any more (lost or removed outside a recorded flight), the button was live on every later replay, and pressing it made a new ship at the recorded end. The automatic spawn pass already refused this; the button skips that gate on purpose.
+- Real Spawn Control: it lists only recordings whose end is still ahead, so an ordinary replay never showed. A loop trimmed shorter than its flight did: the row was a replay's, the Warp went to the recording's end. And while copies overlap it measured the distance to the newest copy, not to the first run.
+- Fix: one rule, `GhostPlaybackLogic.IsLoopReplay`, asked by the Tracking Station's popup and again at the press, and by the nearby scan behind Real Spawn Control, its notice and Warp to Next Spawn. A live loop unit's member is a replay; a Recordings-tab loop is one after its first run, or when its launch queue moved that run off the recorded dates. While copies overlap each is judged by its own cycle: the Tracking Station's drawn markers carry it with the click (`TrackingStationGhostSelectionInfo.LoopCopyCycle`), and Real Spawn Control lists and measures the first run's ghost while it is out (`GhostPlaybackLogic.ResolveFirstRunGhost`).
+- Unchanged: the first run still becomes a real vessel, and before a mission loop's first copy launches its ghosts are ordinary ones and offer it. Set As Target, Focus and Watch stay on every ghost.
+- Tests: `LoopReplayNeverSpawnsTests`, `BuildActionContext_LoopedReplay_DisablesMaterialize`, H23's cell `TrackingStationLoopReplayPopup_WarpToSpawnIsGreyed`, lane `RSC-4-loop-replay-not-listed`.
+
+---
+
 ## STATION-APPROACH-RUNTIME-DROPPED-BY-REBUILD: a loop rebuild 5 s before a looped dock drops the approach's memory although the approach reads the same [FILED 2026-12-22 from lane LSD-11 `2026-12-22_0045`; low; looped replays; OPEN]
 
 When the rails warp ended, `unit set replaced: kept 0 station approach runtime(s) whose approach is unchanged, dropped 1`, and the approach started again with `stretch None->Final`; the plan lines before and after print the same values (two decimals). The flight before it kept the memory at the same rebuild. Seen effect: the dock line's `maxSeamJump=` restarts at 0; the ship's place did not move (3.26 m before the dock, 0.67 m at it). A station lost earlier in that cycle would also be trusted again. Next: the drop line now names the first value that differs (`LoopStationApproachPlan.FirstDifference`), so the next LSD-11 flight that drops it says which one; then fix that value or its tolerance.
