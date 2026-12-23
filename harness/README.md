@@ -3675,7 +3675,8 @@ the rest of this section's staging rules do not apply.
   folder `harness/fixtures/race/<name>/` in (a bare name of letters, digits, `-`
   and `_`; no `..`, no backslash, no absolute path, no nesting). An unknown name
   is refused by the validator (`hlib.validate_race_fixture`, called from
-  `validate_spec` with the committed set `run.list_race_fixtures()`).
+  `validate_spec` with the committed set `run.list_race_fixtures()`). The folders,
+  what is in each and how they are written again: `fixtures/race/README.md`.
 - The placeholder `${raceShared}` is substituted as a WHOLE seam-step arg value
   with the absolute path of `<instance>/rs/0` (`hlib.race_shared_dir`). It is
   short on purpose (Windows path length), inside the target instance (the

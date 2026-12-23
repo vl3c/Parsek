@@ -68,6 +68,8 @@ namespace Parsek.Tests
             Assert.Equal("Mun Rocket", s.VesselNames[RecId(1)]);
             Assert.Equal("First Mun flight", s.MissionNames[TreeId]);
             Assert.Equal("unwatched  99.5", Text(Assert.Single(s.SaveMarks)));
+            Assert.Null(s.Game.Mods);
+            Assert.Null(s.Game.Difficulty);
         }
 
         private static string Text(StandingMark mark)
@@ -138,6 +140,13 @@ namespace Parsek.Tests
         [InlineData("RECORDINGS/REC", "ghost", "zz", "bad-value:ghost")]
         [InlineData("RECORDINGS/REC", "recordingFormatVersion", "two", "bad-value:recordingFormatVersion")]
         [InlineData("TREES/TREE", "proof", "00", "bad-value:proof")]
+        [InlineData("MILESTONES/M", "id", null, "missing:id")]
+        [InlineData("MILESTONES/M", "ut", "NaN", "bad-number:ut")]
+        [InlineData("MILESTONES/M", "recordingId", "../x", "unsafe-id:recordingId")]
+        [InlineData("MILESTONES/M", "since", null, "missing:since")]
+        [InlineData("MILESTONES/M", "since", "0", "bad-value:since")]
+        // No standing before this one is newer than it.
+        [InlineData("MILESTONES/M", "since", "6", "bad-value:since")]
         [InlineData("NAMES/VESSEL", "id", "", "missing:id")]
         [InlineData("DISCLOSURE/SAVE_MARK", "ut", "-Infinity", "bad-number:ut")]
         public void OneWrongValue_RefusesTheFile(string path, string key, string value, string why)
@@ -166,6 +175,9 @@ namespace Parsek.Tests
             file = Node();
             file.GetNode("STANDING").GetNode("TREES").AddNode(file.GetNode("STANDING").GetNode("TREES").GetNode("TREE").CreateCopy());
             Assert.Equal("duplicate:TREE", Refusal(Bytes(file)));
+            file = Node();
+            AddMilestone(file.GetNode("STANDING").GetNode("MILESTONES"), "Mun/Landing", "9.95E1", 1);
+            Assert.Equal("duplicate:M", Refusal(Bytes(file)));
         }
 
         [Fact]

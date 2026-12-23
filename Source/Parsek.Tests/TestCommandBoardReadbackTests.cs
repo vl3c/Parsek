@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Parsek.TestCommands;
 using Parsek.Tests.Race;
 using Xunit;
@@ -47,6 +48,19 @@ namespace Parsek.Tests
             race.Of(Bogdan).FormatClass = RaceFormatClass.Newer;
             Assert.Contains(TestCommandBoardReadback.LogLines(TestCommandBoardReadback.BuildPayload(race.Board(), null), ListHandlesKind.Board),
                 l => l.EndsWith("id=Mun/Orbit holders=bogdan names='Bo Jr' ut=700 points=2.00 marks='bogdan@700:not-checked-here'"));
+        }
+
+        [Theory]
+        [InlineData(false, "none", "ana@900:tool:TestTooling bogdan@950:tool:CheatOption")]
+        [InlineData(true, "ana", "ana@900:test-tools bogdan@950:tool:CheatOption")]
+        public void ATool_IsNamed(bool testGame, string holder, string marks)
+        {
+            BoardFixture race = new BoardFixture { TestGame = testGame }
+                .Reached(Ana, "Mun/Orbit", 900).With(Ana, ToolKind.TestTooling, 800)
+                .Reached(Bogdan, "Mun/Orbit", 950).With(Bogdan, ToolKind.CheatOption, 950);
+            string line = TestCommandBoardReadback.LogLines(TestCommandBoardReadback.BuildPayload(race.Board(), null), ListHandlesKind.Board).Last();
+            Assert.Contains(" holders=" + holder + " ", line);
+            Assert.EndsWith(" marks='" + marks + "'", line);
         }
 
         [Fact]

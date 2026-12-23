@@ -23,8 +23,7 @@ namespace Parsek
             {
                 UtcNow = DateTime.UtcNow,
                 GameMode = mode.ToString(),
-                Difficulty = ReadDifficulty(parameters.Flight, parameters.Difficulty, parameters.Career,
-                    parameters.CustomParams<GameParameters.AdvancedParams>(), parameters.CustomParams<CommNetParams>()),
+                Difficulty = ReadDifficulty(parameters),
                 PartSets = ReadPartSets(Path.Combine(root, "GameData")),
                 Calendar = calendar,
                 KerbinDifference = difference,
@@ -32,6 +31,25 @@ namespace Parsek
                 ModList = ReadMods(),
                 SavesRootLength = Path.GetFullPath(Path.Combine(root, "saves")).Length,
             };
+        }
+
+        /// <summary>What the running game has now; the player may change its difficulty at any time.</summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        internal static StandingGame ReadRunning()
+        {
+            GameParameters parameters = HighLogic.CurrentGame?.Parameters;
+            return new StandingGame
+            {
+                // Null in a headless host alone.
+                Mods = AssemblyLoader.loadedAssemblies == null ? null : ReadMods(),
+                Difficulty = parameters == null ? null : ReadDifficulty(parameters),
+            };
+        }
+
+        private static ConfigNode ReadDifficulty(GameParameters parameters)
+        {
+            return ReadDifficulty(parameters.Flight, parameters.Difficulty, parameters.Career,
+                parameters.CustomParams<GameParameters.AdvancedParams>(), parameters.CustomParams<CommNetParams>());
         }
 
         /// <summary>The <see cref="RaceDifficulty"/> keys from the five stock settings objects.</summary>

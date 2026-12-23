@@ -1966,7 +1966,8 @@ Decided in it:
 **Flown 2026-12-23** by a throwaway spec per site (race, single player, race again): the in-game categories
 `RaceSites`, `RaceSitesFlight`, `RaceSitesTrackingStation` and `RaceSitesStock` pass at sites 1, 2 and 3, with
 pictures of the space center, both launch areas and every copy; a race save with an unknown site table is
-turned back at the main menu. Lanes that will host them: RACE-9, RACE-10, RACE-11, SITES-2. Lane
+turned back at the main menu. Lanes that host them: RACE-9 and SITES-2 (R2-13, its first flight is owed);
+RACE-10 and RACE-11 will. Lane
 SITES-1 (R2-12), green the same day, launches, recovers and visits the Space Center at all four sites.
 
 S1b's scan of the same day moved site 3 from 162.3 W to 166.56 W, 716 m, after those flights; sites 1 and 2
@@ -2044,15 +2045,25 @@ Decided in it:
 Log: `[RivalLane] lane built flights=N`, `lane verdict player=P rec=R a->b`, `ghost created player=P rec=R`,
 `stopped for this scene: ...` (error), `opening player=P rec=R`, `Payload loaded: ... steps=N longestStepMs=X`,
 `no more flights are opened in this scene` (warning), `map vessel built / removed player=P rec=R pid=N`,
-`map vessel not built` (warning). Seam: `ListHandles kind=rivals`. Gate: `RivalLaneFrameTests`,
+`map vessel not built` (warning), and once in ten seconds `lane cost: flights=N ghosts=N ... meanMs=X longestMs=Y`. Seam: `ListHandles kind=rivals`. Gate: `RivalLaneFrameTests`,
 `RivalLaneWiringGateTests` (what the lane's files must never name, R3W-28), `RivalMapPresenceDecideTests`, `ParsekLogTests.Lane_*`, `RecordingPlaybackCatalogTests.None_*`, `TestCommandRivalsReadbackTests`. In-game cell
 `RaceRivalLane.RivalFlightPlaysAsGhost` passed on the PC on 2026-12-23 on two saves (once with a mesh, 40 km away, in
 its hidden first frames; once 110 km away, where no ghost has one); `LazyOpenAtWindow` (R3W-10) passed too; `RivalMapVesselIsGuarded` and
-`GhostMap.StyledGhostMapVesselKeepsColor` (R3W-18) passed the same day; its R3W-19 checks and
-`RaceRivalLaneTrackingStation` (R3W-20) are not flown. A rival whose orbit dips below the ground has an icon and no
+`GhostMap.StyledGhostMapVesselKeepsColor` (R3W-18) passed the same day, and so did its R3W-19 checks and
+`RaceRivalLaneTrackingStation` (R3W-20). `RivalLaneFrameCost` (R3W-32) passed too: 1.746 ms for the median
+frame with 24 rival ghosts and 218 open flights, on a PC at 92 to 98 % of its processor and with the lane still
+opening flights; the cell now waits until none is left to open, and that number is not taken yet.
+A rival's kerbals wear the suit of the rival's look, whatever suit they flew in (R5-09, branch
+`mp/r5-09-rival-looks`, `RivalStyleSource` with `RaceLookDresser`); its cell `RivalEvaGhostInRivalLook` is not flown. A rival whose orbit dips below the ground has an icon and no
 line: stock's line is held there for every ghost, and the path an own ghost draws instead is the recording's. Owed: a
 flight in which a rival's ghost of many parts is built to the end and seen (RACE-3), suits and colors on the ghosts
 (R5-09), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).
+
+## GHOST-ROW-MET-FROM-BUILD: a ghost's Tracking Station row counts its mission time from the moment its icon was built [OPEN, minor; seen on a rival's row, 2026-12-23; read in the code to hold for the player's own ghosts too]
+
+The row of a flight minutes old says `MET: 3s`. The node of a ghost map vessel (`GhostMapVessels.BuildGhostProtoVesselNode`)
+has no launch time, so stock's `Vessel` starts the count when it is built. Next: give the node the flight's
+launch time; for a later piece of a flight that is the start of its first piece. The builder is shared with main.
 
 ## MP-GHOST-STEP-GROWS: each ghost costs more when there are many of them [OPEN, minor; found by multiplayer spike S11, 2026-12-23]
 
@@ -2655,7 +2666,7 @@ Owed:
   pictures of GUI-4, and the cells `SpaceRace` (RACE-9) and `SpaceRaceFlight` (RACE-10, T-35);
 - `Sync now` and the status of the exchange in Settings (R3E-16, R3E-17);
 - the show or hide choice does nothing until rivals' flights are drawn by it (R3W-13);
-- real dates (see MP-RACE-BOARD).
+- the rivals' dates (see MP-RACE-BOARD).
 
 Gates: `RaceBoardPresentationTests`, `StockSkinTests`, `RacePlayerSettingsTests`, `TooltipEchoBudgetTests`,
 `ParsekUIWindowSetCharacterizationTests`, `EscapeCloseTests`, harness `GuiCensusSeamVerbTests`.
@@ -2677,11 +2688,77 @@ The player's rules it builds:
   is marked and counts all the same.
 - With a ladder or a race file this build cannot read there is no board; sharing goes on.
 
-Owed: real dates. No standing carries milestones before R3E-11, and no rival's is read before R3E-18, so
-in a game every board is empty until both are in; the messages (R4-07) wait for the same.
+Owed: no rival's standing is read before R3E-18, so in a game the board holds only the player's own
+dates until then (MP-MILESTONE-DATES); the messages (R4-07) wait for the same.
 
 Gates: `RaceBoardTests`, `TestCommandBoardReadbackTests`, `RaceSyncExportTests`, harness
 `ListHandlesSourceSyncTests`.
+
+## MP-OTHER-MODS-AND-SETTINGS: the Space Race window names what a player's game differs in [BUILT 2026-12-23, branch `mp/r3e-15-disclosure`; multiplayer R3E-15 and R6-05, their mods and settings; design 7.12]
+
+The player's rules it builds:
+
+- Every share says which mods the player's game has and what its difficulty settings are now.
+- A `!` stands before the name of a player whose mods or settings are not those the multiplayer game was
+  made with, and the hover names them. It blocks nothing and changes no points.
+- Only stock's difficulty settings count, never those of Parsek or another mod.
+
+Owed: that the test tools ran in the save (with R3E-08, PR 3520), the milestones completed from the debug menu
+(R3E-09), parts this game does not have and a newer Parsek (R6-06, after the import).
+
+Gates: `RaceDisclosureTests`, `RaceSyncExportTests`, `StandingCodecTests`, `RaceDifficultyTests`.
+
+## MP-TOOL-MARKS: a flight flown with a cheat, debug or test tool scores nothing [BUILT 2026-12-23, branch `mp/r6-01-tool-marks`; multiplayer R6-01 with R3E-10, design 7.12; nothing notes a tool yet]
+
+The player's rules it builds:
+
+- From the moment a tool was first used, every milestone the mission reaches is on the board with a `!`
+  and worth nothing, also after the tool is switched off. What the mission had reached before still counts.
+- Such a date does not hold the first either: the next player with a clean date gets it.
+- In a test game the test tools alone take nothing away. Any other tool does there too.
+- A tool only a newer Parsek knows counts as a tool.
+
+Owed: noting the tools as they are used (R3E-08, R3E-09), so until then no flight carries one, and the
+milestones completed from the debug menu (with R3E-09).
+
+Gates: `FlightToolsTests`, `RaceExportSourceTests`, `RaceSyncExportTests`, `TestCommandBoardReadbackTests`,
+`TooltipEchoBudgetTests`, harness `ListHandlesSourceSyncTests`.
+
+## MP-MILESTONE-DATES: what a player shares says when each milestone was reached [BUILT 2026-12-23, branch `mp/r3e-11-milestones`; multiplayer R3E-11, design 6.1, 7.8, 7.11; the Space Race window shows the player's own dates by it]
+
+What: a standing holds one row per date a once-ever stock milestone was reached at
+(`MILESTONES { M { id ut recordingId since } }`), on the race's ladder or not. `MilestoneTable` makes them
+of the effective ledger rows and the shared flights; `[RaceSync] exported ... milestones=N withoutFlight=N
+leftOut=N` counts them.
+
+The player's rules it builds:
+
+- After a rewind and an earlier flight that got there again both dates are shared; the board takes the
+  earlier one that counts.
+- A date the ledger books to no flight takes the flight that was being recorded then. One reached while
+  Parsek was not installed never does, and scores nothing. Nor does one of a flight that was discarded:
+  a race save marks such a ledger row (`flightGone`), else a landing the player threw away would score as
+  the landing of an earlier flight that was still under way.
+- A date goes with its flight: while a mission waits for its files, or after it was taken back, its dates
+  are not shared either.
+- **Since when a date is shared stays.** Looking into yesterday's save takes the later dates out of the
+  next standing and coming back puts them in again with the number they had, so nobody loses a first
+  under "no retakes" by that. Every standing the player keeps is asked, not the newest alone.
+
+Tried on four real career ledgers (T-52, `RealLedgerBoardTests`): every ladder step they flew scores,
+and the five dates of the largest one that name no flight stay without one.
+
+Owed: a mission shared as it was last shared (R3E-27) has to bring its dates along.
+
+Open (MP-MILESTONE-UNREADABLE-FLIGHT): the mark is not set when a mission is dropped at a cold load
+because the file of its first or active flight cannot be read while the save names the mission twice
+(committed and active). `KeepRowsOfRecordingsThatFailedToLoad` clears the flight from the rows while the
+race-only facts are still off (`FactCapture`, armed after `ParsekScenario.OnLoad`), so another flight that
+covers the date can take it. Rare, and it needs a damaged file. A fix has to know during `OnLoad` that
+the save is a running race, which `RaceGate` does.
+
+Gates: `MilestoneTableTests`, `RaceSyncExportTests`, `RaceExportSourceTests`, `StandingCodecTests`,
+`GameActionSaveRoundTripTests`, `StandingCodecRoundTripTests`, `StandingDigestTests`.
 
 ## MP-RACE-LADDER: the milestones a race is scored by, as data [BUILT 2026-12-22, branch `mp/r4-01-calendar-ladder`; multiplayer R4-02, design 7.9; no player-visible change until the board (R4-04)]
 

@@ -72,6 +72,17 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AWindowIsSolid_AndItsCornersStayClear()
+        {
+            var pixels = new[] { default(Color), new Color(0.1f, 0.2f, 0.3f, 0.4f), new Color(0.1f, 0.2f, 0.3f, 0.8f), new Color(1f, 1f, 1f, 1f) };
+            StockSkin.MakeSolid(pixels, 0.8f);
+            Assert.Equal(new[] { 0f, 0.5f, 1f, 1f }, pixels.Select(p => p.a));
+            Assert.Equal(0.2f, pixels[2].g);
+            StockSkin.MakeSolid(pixels, 0f);
+            Assert.All(pixels, p => Assert.Equal(1f, p.a));
+        }
+
+        [Fact]
         public void TheCheckMarkIsLaidOverTheBox()
         {
             Color box = new Color(0.2f, 0.2f, 0.2f, 1f), mark = new Color(0f, 1f, 0f, 1f);

@@ -702,8 +702,8 @@ Dropped: replaced by R1-06 (OV-11).
   - **A line feed in a name** cannot be written (stock's `AddValue` makes a blank of it), so that fault
     is a file no Parsek wrote, and today's reader refuses it; the line break that does come through is
     U+2028, in `NameWithTags`.
-  - **Waits:** `testGame` is added to the written node until R1-23 gives the manifest its field. Dates
-    with `since` (R3E-11), receipts (R3E-19) and tool marks from the recording (R3E-10) have no writer
+  - **Waits:** `testGame` is added to the written node until R1-23 gives the manifest its field.
+    Receipts (R3E-19) and tool marks from the recording (R3E-10) have no writer
     yet; the export brings each when its task lands, and `Says(...)` puts a mark into a standing until then.
     `EditedNewest`, `TwoMachines`, `DeletedLatest`, `FutureStamp`, `Placeholder` and `NameWithTags`
     read as sound today and wait for R3E-16, R3E-18 and R3E-19; `InfinityInTree` waits for R3W-03's
@@ -735,6 +735,24 @@ Dropped: replaced by R1-06 (OV-11).
   nor the E4 glob (`OptimizerTransferCohesionTests.cs:521-530`) reads them.
 - **Size:** S. **Depends on:** T-16. **PC:** no.
 - **Risk:** low.
+- **As built** (branch `mp/t-17-race-folders`):
+  - **Files:** `Generators/RaceFixtureFolders.cs` (one builder call per folder) and
+    `RaceFolderBuilderTests.Committed.cs`, a part of T-16's test class, because the folders are read with
+    that class's readers. `PARSEK_WRITE_RACE_FIXTURES=1` on its currency cell writes them. The trajectory
+    files are also rows of `TrajectoryCodecFixtureIdentityTests`' manifest, written anew in the same commit.
+  - **Dates** come through the ledger and the real export (R3E-11): `RacePlayerBuilder.Reaches(...)`.
+  - **Sites and looks** are the ones a race gives: the first rival is the creator on the stock space center,
+    and a lane's own player joins on the next site, because no joiner ever gets the creator's. The cell joins
+    each folder through `RaceJoinPlan`. A lane that needs its player at the stock space center (T-48's slot 0)
+    stages an overlay whose race that player created, so these folders are not for it.
+  - **Every folder is a test game,** and its content digests are the test library's, not an install's, so a
+    lane that compares installs (R1-23's rows) sees a difference.
+  - **The flights fit the planets:** each takes off from its player's own pad, the ascent ends where its orbit begins, the way past the Mun is one
+    computed path in two pieces, and the lander stands where `mun-landing-recorded`'s does.
+  - **Waits:** `noretakes-seen-first` needs the receipts a standing cannot hold yet (R3E-19), and brings its
+    folder with it. The lander's leftover and the flag come into `rival-station`'s standing with R3E-14; the
+    flag is in the flight already. Any change of what the export writes reds the currency cell until the
+    folders are written again.
 
 ### T-18 Two-machine simulator bound to the ports
 
@@ -1009,8 +1027,6 @@ Lands in R4-04's pull request (2026-12-22): the read lands with the board it rea
 - **Risk:** low.
 
 ### T-31 "Same files, same board" (early half)
-
-Carries T-52 (2026-12-22), so the pull request waits for R3E-11 too.
 
 Split on 2026-11-15: this task keeps the base property on {T-16, T-18, R4-04}, so the
 headless skeleton (MS-1c) closes at wave 8; the changed-file scenario and the keep rule
@@ -1476,8 +1492,12 @@ In MS-10, not MS-1d (2026-12-22): T-57 is the first run that cannot be checked b
 
 ### T-52 Real-ledger board, headless
 
-Lands in T-31's pull request.
+Landed with R3E-11 (2026-12-23), whose table it proves; it needs no simulator.
 
+- **As built:** the saves are read as a player's own model and through the real `RaceExportSource`, but
+  not written by T-16's builder: their sidecars are older than the layout it shares. A fourth save is
+  read too, `Fixtures/C1Career`, a long career with five once-ever rows that name no flight (none was
+  being recorded at the time, none scores).
 - **Change:** `Source/Parsek.Tests/Race/RealLedgerBoardTests.cs`: reads the campaign
   fixtures' ledgers (`cs-career-mun1`, `cs-career-mun4`, `C2CareerPostFix`, loaded through
   `FixtureCorpus`, the one way a test reads `harness/fixtures/saves`),
@@ -1487,7 +1507,7 @@ Lands in T-31's pull request.
   only synthetic rows).
 - **Proof:** the tests.
 - **Registers:** none.
-- **Size:** S. **Depends on:** R3E-11, R4-04, T-16. **PC:** no.
+- **Size:** S. **Depends on:** R3E-11, R4-04. **PC:** no.
 - **Risk:** low.
 
 ### T-53 First change of hands: lanes RCA-1, RCB-1, RCA-2 (stages S1, S2)

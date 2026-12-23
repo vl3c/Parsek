@@ -15,6 +15,9 @@ namespace Parsek
         /// <summary>The newest of <see cref="Standings"/>; null when there is none.</summary>
         internal Standing Latest;
 
+        /// <summary>The lowest number any of <see cref="Standings"/> gives for a date, by <see cref="MilestoneTable.KeyOf(StandingMilestone)"/>.</summary>
+        internal readonly Dictionary<string, int> FirstShared = new Dictionary<string, int>(StringComparer.Ordinal);
+
         /// <summary>
         /// The highest number any standing's NAME here carries, a file that does not read included:
         /// that number was given out, so the next standing goes after it. One no game can have given out
@@ -36,6 +39,20 @@ namespace Parsek
 
         /// <summary><c>name:reason</c> of every standing that could not be used.</summary>
         internal readonly List<string> Refused = new List<string>();
+
+        /// <summary>Makes a standing that is in the folder now the newest one.</summary>
+        internal void Add(Standing standing, string proof)
+        {
+            Standings[standing.Seq] = proof;
+            Latest = standing;
+            foreach (StandingMilestone row in standing.Milestones)
+            {
+                string key = MilestoneTable.KeyOf(row);
+                int since;
+                if (!FirstShared.TryGetValue(key, out since) || row.Since < since)
+                    FirstShared[key] = row.Since;
+            }
+        }
     }
 
     /// <summary>
@@ -110,8 +127,7 @@ namespace Parsek
                     continue;
                 }
                 CheckLink(state, proofs, standing);
-                state.Standings[seq] = proofs[seq];
-                state.Latest = standing;
+                state.Add(standing, proofs[seq]);
             }
             return state;
         }
