@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace Parsek
 {
@@ -18,7 +19,29 @@ namespace Parsek
     /// <summary>Where the exchange gets what this player shares. <c>RaceExportSource</c> reads it from the own model.</summary>
     internal interface IPublicStateSource
     {
-        PublicStateResult Snapshot();
+        /// <param name="sharedFlights">The ids of the flights in the newest own standing; null when there is none.</param>
+        PublicStateResult Snapshot(ICollection<string> sharedFlights);
+
+        /// <summary>
+        /// A part of the next <see cref="Snapshot"/>'s work, so that a flight does not stutter; false when none
+        /// is left. A snapshot takes as long as one mission needs after it, and all of them without it.
+        /// </summary>
+        bool Prepare();
+
+        /// <summary>
+        /// Another number when the player committed, flew on or took back a flight, or did anything that is
+        /// booked. The same while only scenes change. Cheap enough to be asked every second.
+        /// </summary>
+        ulong ChangeToken();
+
+        /// <summary>Whether a mission is flown, or waits for the player to merge or discard it.</summary>
+        bool HasPendingFlight();
+
+        /// <summary>
+        /// Another number when the player threw such a mission away. The same when the game dropped one that had
+        /// changed nothing.
+        /// </summary>
+        int DiscardsByPlayer();
 
         /// <summary>
         /// The work of deriving every file <paramref name="state"/> has no name for, one small step a

@@ -1,0 +1,410 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using Parsek.Tests.Generators;
+
+namespace Parsek.Tests.Race.Sim
+{
+    /// <summary>The game was killed at a write. Nothing after it happens.</summary>
+    internal sealed class SimKilled : Exception
+    {
+    }
+
+    /// <summary>The race directory of a machine: a folder in memory that can be full, and at whose writes the game can end.</summary>
+    internal sealed class SimDisk : IRaceFolder
+    {
+        private readonly InMemoryRaceFolder folder;
+
+        internal SimDisk(InMemoryRaceFolder folder)
+        {
+            this.folder = folder;
+        }
+
+        internal bool IsFull;
+        /// <summary>The write after this many is the last; negative: none is.</summary>
+        internal int WritesUntilKilled = -1;
+        /// <summary>The write at which the game ends still reaches the disk.</summary>
+        internal bool LastWriteLands;
+        internal bool Killed { get; private set; }
+
+        private void Alive()
+        {
+            if (Killed)
+                throw new SimKilled();
+        }
+
+        private bool Write(Func<bool> write, out string reason)
+        {
+            Alive();
+            reason = null;
+            if (WritesUntilKilled-- == 0)
+            {
+                Killed = true;
+                if (LastWriteLands)
+                    write();
+                throw new SimKilled();
+            }
+            if (IsFull)
+                reason = "io:IOException";
+            return !IsFull;
+        }
+
+        public bool SafeWriteNew(string relativePath, byte[] bytes, out string reason)
+        {
+            return Write(() => folder.SafeWriteNew(relativePath, bytes, out _), out reason) && folder.SafeWriteNew(relativePath, bytes, out reason);
+        }
+
+        public bool Replace(string relativePath, byte[] bytes, out string reason)
+        {
+            return Write(() => folder.Replace(relativePath, bytes, out _), out reason) && folder.Replace(relativePath, bytes, out reason);
+        }
+
+        public bool Move(string fromPath, string toPath, out string reason)
+        {
+            return Write(() => folder.Move(fromPath, toPath, out _), out reason) && folder.Move(fromPath, toPath, out reason);
+        }
+
+        public bool Delete(string relativePath, out string reason)
+        {
+            Alive();
+            return folder.Delete(relativePath, out reason);
+        }
+
+        public void RepairReplace(string relativePath)
+        {
+            Alive();
+            folder.RepairReplace(relativePath);
+        }
+
+        public string PathOf(string relativePath)
+        {
+            return folder.PathOf(relativePath);
+        }
+
+        public bool TryRead(string relativePath, int maxBytes, out byte[] bytes, out string reason)
+        {
+            Alive();
+            return folder.TryRead(relativePath, maxBytes, out bytes, out reason);
+        }
+
+        public bool TryList(string relativeDirectory, int maxEntries, out string[] names, out string reason)
+        {
+            Alive();
+            return folder.TryList(relativeDirectory, maxEntries, out names, out reason);
+        }
+
+        public bool Exists(string relativePath)
+        {
+            Alive();
+            return folder.Exists(relativePath);
+        }
+    }
+
+    /// <summary>
+    /// The player's flights as the exchange asks for them. The driver derives files for 2 ms a frame by the
+    /// real time, so a frame that ends after so many files has to take that long, and one that has to do them
+    /// all does them in one call: a scene cut off after so many frames is then the same cut at every run.
+    /// </summary>
+    internal sealed class SimPublicState : IPublicStateSource
+    {
+        private readonly FakePublicState own;
+        internal int FilesPerFrame = int.MaxValue;
+        /// <summary>Planted: a mission that cannot be read is not named.</summary>
+        internal bool LeavesHeldOut;
+
+        internal SimPublicState(FakePublicState own)
+        {
+            this.own = own;
+        }
+
+        public ulong ChangeToken()
+        {
+            return own.ChangeToken();
+        }
+
+        public bool HasPendingFlight()
+        {
+            return own.HasPendingFlight();
+        }
+
+        public int DiscardsByPlayer()
+        {
+            return own.DiscardsByPlayer();
+        }
+
+        public bool Prepare()
+        {
+            return own.Prepare();
+        }
+
+        public PublicStateResult Snapshot(ICollection<string> sharedFlights)
+        {
+            PublicStateResult result = own.Snapshot(sharedFlights);
+            if (LeavesHeldOut && result.Shared != null)
+                result.Shared = new PublicState(result.Shared.Recordings.ToList(), result.Shared.Trees.ToList(), new List<PublicTreeNotReady>(),
+                    result.Shared.Milestones.ToList());
+            return result;
+        }
+
+        public Func<bool> Derive(PublicState state, Func<PublicFile, string> keep)
+        {
+            Func<bool> next = own.Derive(state, keep);
+            return () =>
+            {
+                Stopwatch frame = Stopwatch.StartNew();
+                for (int i = 0; i < FilesPerFrame; i++)
+                {
+                    if (!next())
+                        return false;
+                }
+                while (frame.Elapsed.TotalMilliseconds < 2.0)
+                {
+                }
+                return true;
+            };
+        }
+
+        public void RetryFailed()
+        {
+            own.RetryFailed();
+        }
+    }
+
+    /// <summary>
+    /// One PC with one race save: its race directory, its clock, its view of the shared folder and the flights
+    /// of its player. The exchange on it is the real one, <see cref="RaceSyncDriver"/> with everything behind
+    /// it. It is the one machine fake of the race tests.
+    /// </summary>
+    internal sealed class RaceSimMachine
+    {
+        internal readonly string Name;
+        internal readonly string PlayerId;
+        internal readonly FakeClock Clock;
+        internal readonly InMemoryRaceFolder Files = new InMemoryRaceFolder().With(RaceManifestCodec.LocalFileName, InMemoryRaceFolder.LocalCfg());
+        private readonly FakeSyncedStore store;
+
+        // The save.
+        internal List<FakePublicState.Flight> Flights = new List<FakePublicState.Flight>();
+        /// <summary>Why a mission cannot be read, by its id.</summary>
+        internal readonly Dictionary<string, string> Held = new Dictionary<string, string>();
+        internal bool InReFly;
+        /// <summary>The flights the player took back: discarded, replaced, or not in the older save that is played on.</summary>
+        internal readonly HashSet<string> TakenBack = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>The flights of today, while an older save is looked at; null otherwise.</summary>
+        internal List<FakePublicState.Flight> Today;
+        internal List<FakePublicState.Flight> OlderSave;
+        /// <summary>A mission is flown, or waits for its merge; in this save, today's and the older one.</summary>
+        internal bool Flies, TodayFlies, OlderSaveFlies;
+        /// <summary>
+        /// While an older save is looked at: it holds a flight that was never shared, so the game shares it, by its
+        /// one exception (design 7.5).
+        /// </summary>
+        internal bool LookIsNews;
+        /// <summary>How many missions the player threw away.</summary>
+        internal int Discards;
+        /// <summary>What the player did beside flying.</summary>
+        internal int Booked;
+
+        // The PC.
+        internal bool Joined;
+        internal bool IsRewatching;
+        internal bool FolderIsAway;
+        internal bool DiskIsFull;
+        /// <summary>A path of the shared folder that another program holds; null: none.</summary>
+        internal string SharedFileHeld;
+        internal int CopiesPerFrame = int.MaxValue;
+        internal int FilesPerFrame = int.MaxValue;
+        internal SimPlant Plant;
+
+        // The game that runs.
+        private SyncMemory memory;
+        private FakePublicState own;
+        private SimPublicState source;
+        private RaceSyncDriver driver;
+        internal SimDisk Disk { get; private set; }
+        internal FakeRaceTransport Transport { get; private set; }
+
+        internal RaceSimMachine(FakeSyncedStore store, string name, string playerId, DateTime now)
+        {
+            this.store = store;
+            Name = name;
+            PlayerId = playerId;
+            Clock = new FakeClock(now);
+            NewGame();
+        }
+
+        internal bool InScene => driver != null;
+        internal bool InFlight { get; private set; }
+        /// <summary>The save is loaded, and its scenes follow each other.</summary>
+        internal bool IsLoaded { get; private set; }
+        /// <summary>How the copy to the shared folder stands, as the game last said it.</summary>
+        internal string Share => memory.LoggedShare;
+
+        internal bool IsHindered => IsRewatching || InReFly || FolderIsAway || DiskIsFull || SharedFileHeld != null || Held.Count > 0;
+
+        internal void ClearHindrances()
+        {
+            IsRewatching = InReFly = FolderIsAway = DiskIsFull = false;
+            SharedFileHeld = null;
+            Held.Clear();
+        }
+
+        /// <summary>From the main menu: what the last game remembered is gone.</summary>
+        internal void NewGame()
+        {
+            IsLoaded = false;
+            driver = null;
+            memory = new SyncMemory();
+            own = new FakePublicState(memory.Files);
+            source = new SimPublicState(own);
+            Disk = new SimDisk(Files);
+            Transport = new FakeRaceTransport(store, Name, Disk);
+        }
+
+        internal void EnterScene(bool inFlight = false)
+        {
+            InFlight = inFlight;
+            TakeSave();
+            own.Held.Clear();
+            foreach (KeyValuePair<string, string> held in Held)
+                own.Held.Add(held.Key, held.Value);
+            own.NotReady = InReFly ? "re-fly" : null;
+            source.FilesPerFrame = FilesPerFrame;
+            source.LeavesHeldOut = Plant == SimPlant.HeldMissionLeftOut;
+            Disk.IsFull = DiskIsFull;
+            Transport.Missing = FolderIsAway;
+            Transport.PerStep = CopiesPerFrame;
+            Transport.Fails.Clear();
+            if (SharedFileHeld != null)
+                Transport.Fails[SharedFileHeld] = "io:IOException";
+            if (Plant == SimPlant.SaysItAgain)
+                memory.Warned.Clear();
+            if (Plant == SimPlant.NumberGivenTwice && OwnMirror.Scan(Files, PlayerId).HighestSeq > 1)
+                Files.Files.Remove(RacePaths.OwnStanding(OwnMirror.Scan(Files, PlayerId).HighestSeq));
+
+            ConfigNode node;
+            RaceLocal local = null;
+            string reason;
+            if (!RaceCfgText.TryParse(Files.Files[RaceManifestCodec.LocalFileName], out node, out reason)
+                || !RaceManifestCodec.TryReadLocal(node, out local, out reason))
+                throw new InvalidOperationException(RaceManifestCodec.LocalFileName + ": " + reason);
+            IRaceTransport transport = Transport;
+            if (Plant == SimPlant.StandingBeforeItsFiles || Plant == SimPlant.StandingKeptBack)
+                transport = new PlantedTransport(Transport, Plant);
+            driver = new RaceSyncDriver(Disk);
+            // As RaceSession.StartSync does.
+            driver.OnSessionStart(source, Clock, transport, new SyncInputs
+            {
+                PlayerId = PlayerId, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Memory = memory, InFlight = inFlight, LoadedSave = !IsLoaded,
+                Look = new StandingLook { DisplayName = Name, Look = 1, SiteSlot = 2 }, LastStandingDigest = local.LastStandingDigest,
+            });
+            IsLoaded = true;
+        }
+
+        private void TakeSave()
+        {
+            own.Flights.Clear();
+            own.Flights.AddRange(Flights);
+            own.Pending = Flies;
+            own.Discards = Discards;
+            // Planted: a scene change counts as something the player did.
+            own.Booked = Booked + (Plant == SimPlant.LookTakenForPlayingOn && IsLoaded ? 1 : 0);
+        }
+
+        /// <summary>The player did something in the scene that goes on, and a second has gone by.</summary>
+        internal void ChangeInScene()
+        {
+            TakeSave();
+            Clock.AdvanceReal(TimeSpan.FromSeconds(1));
+        }
+
+        /// <summary>False when there is no work left in this scene.</summary>
+        internal bool Frame()
+        {
+            return driver.Step();
+        }
+
+        internal void LeaveScene(bool toMainMenu = false)
+        {
+            if (driver == null)
+                return;
+            try
+            {
+                // Not cut off by the real time, which no run would repeat.
+                if (toMainMenu)
+                    driver.Leave(60000);
+                else
+                    driver.Stop();
+            }
+            catch (SimKilled)
+            {
+                // At the last write of the scene.
+            }
+            driver = null;
+        }
+
+        /// <summary>
+        /// A transport with a defect. It answers for a file that it does not send: every flight's file is said to
+        /// be out before it is, or no standing after the first ever goes.
+        /// </summary>
+        private sealed class PlantedTransport : IRaceTransport
+        {
+            private readonly FakeRaceTransport real;
+            private readonly SimPlant plant;
+            private readonly List<RaceArrival> lies = new List<RaceArrival>();
+
+            internal PlantedTransport(FakeRaceTransport real, SimPlant plant)
+            {
+                this.real = real;
+                this.plant = plant;
+            }
+
+            public void RequestCopy(RaceCopyRequest request)
+            {
+                bool isStanding = request.SharedPath.EndsWith(RaceFileNames.StandingSuffix, StringComparison.Ordinal);
+                if (request.Direction == RaceCopyDirection.ToShared && (plant == SimPlant.StandingBeforeItsFiles ? !isStanding
+                    : isStanding && !request.SharedPath.EndsWith(RaceFileNames.Standing(1), StringComparison.Ordinal)))
+                    lies.Add(new RaceArrival { SharedPath = request.SharedPath, Proof = request.Proof });
+                else
+                    real.RequestCopy(request);
+            }
+
+            public void Forget(string sharedPath)
+            {
+                real.Forget(sharedPath);
+            }
+
+            public List<RaceArrival> Drain()
+            {
+                List<RaceArrival> all = real.Drain();
+                all.AddRange(lies);
+                lies.Clear();
+                return all;
+            }
+
+            public bool HasWork => lies.Count > 0 || real.HasWork;
+
+            public void BeginPoll()
+            {
+                real.BeginPoll();
+            }
+
+            public void RequestListing(string sharedDirectory, int maxEntries)
+            {
+                real.RequestListing(sharedDirectory, maxEntries);
+            }
+
+            public void Step()
+            {
+                real.Step();
+            }
+
+            public void Stop()
+            {
+                lies.Clear();
+                real.Stop();
+            }
+        }
+    }
+}

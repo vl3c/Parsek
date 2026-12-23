@@ -38,7 +38,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 - Seam verbs (of 78 implemented): `CleanVessel`
 - Dimension values (2 of 263 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
-- In-game test categories (11 of 200 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`, `RaceRivalLane`, `RaceRivalLaneTrackingStation`, `RaceSitesFlight`, `RaceSitesTrackingStation`, `SpaceRaceFlight`
+- In-game test categories (11 of 202 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`, `RaceRivalLane`, `RaceRivalLaneTrackingStation`, `RaceSitesFlight`, `RaceSitesTrackingStation`, `SpaceRaceFlight`
 
 ## Lanes per family
 
@@ -811,7 +811,7 @@ Lanes per family (rows) per timeline operation (columns).
 | MissionMark | 364 | RW 29, EVA 20, LAB 18, QL 14, MINE 13, SPW 11, CS 10, LSD 10 +105 |
 | RecordingState | 343 | RF 28, V 23, QL 22, FW 20, LAB 15, EVA 13, MINE 13, VN 12, CS 11 +79 |
 | StartRecording | 311 | RW 27, B 26, EVA 21, LAB 15, MINE 13, QL 12, RLH 9, SPW 9, VN 8 +81 |
-| RunTests | 279 | H 71, RW 27, CS 10, V 10, PP 9, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4 +70 |
+| RunTests | 280 | H 71, RW 27, CS 10, V 10, PP 9, SPW 9, L 8, CN 6, LT 5, S 5, FAR 4 +70 |
 | CommitTree | 273 | RW 28, EVA 20, QL 14, MINE 10, L 9, LAB 9, SPW 9, VN 9, CS 8, B 7 +78 |
 | ListHandles | 260 | QL 23, RF 23, EVA 17, CI 13, MINE 13, SPW 11, VN 11, LAB 10, IR 9 +64 |
 | TimeJump | 175 | V 47, RVR 19, FW 13, RF 9, TP 8, QL 7, IR 6, GUI 5, H 5, MINE 5 +32 |
@@ -882,7 +882,7 @@ Lanes per family (rows) per timeline operation (columns).
 
 ## Lanes per in-game test category
 
-Categories named by `RunTests` steps (`(all)`: a step with no category). 279 lanes run at least one batch.
+Categories named by `RunTests` steps (`(all)`: a step with no category). 280 lanes run at least one batch.
 
 | category | lanes | lane ids |
 |---|---|---|
@@ -1007,6 +1007,8 @@ Categories named by `RunTests` steps (`(all)`: a step with no category). 279 lan
 | QuickloadResume | 1 | H65-quickload-resume-isolated |
 | RaceDev | 1 | RACE-22-content-dump |
 | RaceExchange | 1 | RACE-9-sc-batch |
+| RaceFacts | 1 | RACE-20-single-player-hosts |
+| RaceFactsTrackingStation | 1 | RACE-20-single-player-hosts |
 | RaceLaunch | 1 | SITES-3-launch-rules |
 | RaceLooks | 1 | RACE-9-sc-batch |
 | RaceMode | 1 | RACE-9-sc-batch |
@@ -2311,7 +2313,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RACE-0-stock-sites-baseline | operator | fresh-career | seam | Kerbin | - | - | LIVE-PROVEN 2026-11-17 |
 | RACE-1-setup-create-join | operator | fresh-career | seam | Kerbin | reload, scene-change, new-game | - | AUTHORED 2026-12-22, FLOWN RED ONCE (2026... |
 | RACE-19-setup-screens | operator | fresh-career | seam | Kerbin | scene-change | - | LIVE-PROVEN 2026-12-23 |
-| RACE-20-single-player-hosts | operator | b1-pad-craft | seam | Kerbin | scene-change | - | LIVE-PROVEN 2026-12-23 |
+| RACE-20-single-player-hosts | operator | b1-pad-craft | seam | Kerbin | scene-change | RaceFacts, RaceFactsTrackingStation | LIVE-PROVEN 2026-12-23 |
 | RACE-21-start-new-window | operator | eva2-lko-crewed | seam | Kerbin | scene-change | RaceSetupMenu | LIVE-PROVEN 2026-12-23 |
 | RACE-22-content-dump | operator | career-pad-craft | seam | Kerbin | scene-change | RaceDev | AUTHORED 2026-12-22, NEVER FLOWN |
 | RACE-9-sc-batch | operator | fresh-career | seam | Kerbin | new-game | RaceMode, RaceSites, RaceExchange +2 | LIVE-PROVEN 2026-12-23 |

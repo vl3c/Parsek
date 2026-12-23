@@ -67,7 +67,7 @@ namespace Parsek.Tests
             GiveLook(G.DebrisId, "Golden Lander Debris");
             ParsekScenario.SetInstanceForTesting(scenario);
             var memory = new SyncMemory();
-            var source = new RaceExportSource(memory.Files, PublicPayloadFixtures.GravParameterOf);
+            var source = new RaceExportSource(memory.Files, PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree);
             var clock = new FakeClock(new DateTime(2026, 12, 22, 18, 0, 0, DateTimeKind.Utc));
             G.RunSaveWriters(scenario);
             Share(plan, source, memory, clock);
@@ -109,7 +109,7 @@ namespace Parsek.Tests
         {
             EffectiveState.ResetCachesForTesting();
             RaceSession session = RaceSession.Open(plan.Link, RaceFolder.ForSave(staging));
-            session.Sync.OnSessionStart(source, clock, new SyncInputs
+            session.Sync.OnSessionStart(source, clock, null, new SyncInputs
             {
                 PlayerId = plan.Link.PlayerId, RaceFormat = session.Manifest.RaceFormat, Memory = memory,
                 Look = new StandingLook { DisplayName = session.DisplayName, Look = session.Look, SiteSlot = plan.Link.SiteSlot },

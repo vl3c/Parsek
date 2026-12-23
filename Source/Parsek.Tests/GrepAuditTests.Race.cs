@@ -991,8 +991,23 @@ namespace Parsek.Tests
             }
         }
 
-        [Fact]
-        public void RaceGates_ReviewBypasses_AreRedInEveryGate()
+        private static Dictionary<string, KeyValuePair<Func<string, int, List<string>>, string>> RaceStoreGates()
+        {
+            return new Dictionary<string, KeyValuePair<Func<string, int, List<string>>, string>>
+            {
+                ["no-store"] = new KeyValuePair<Func<string, int, List<string>>, string>(RaceCoreNoStoreViolations, "[store] RecordingStore"),
+                ["no-recorder"] = new KeyValuePair<Func<string, int, List<string>>, string>(RaceNoRecorderViolations, "[recorder] RecordingStore"),
+                ["no-writer"] = new KeyValuePair<Func<string, int, List<string>>, string>(RaceNoWriterViolations, "[writer] RecordingStore"),
+            };
+        }
+
+        [Theory]
+        [InlineData("preprocessor")]
+        [InlineData("format-block")]
+        [InlineData("format-line")]
+        [InlineData("format-double-colon")]
+        [InlineData("soft-hyphen")]
+        public void RaceGates_ReviewBypasses_AreRedInEveryGate(string shape)
         {
             // The five R1-06 review inputs, each compilable C# with a real store reference that the
             // first lexer read as a comment, a literal or a different name. Each one alone, planted
@@ -1005,45 +1020,28 @@ namespace Parsek.Tests
                 ["format-line"] = "static string s = $@\"{x://}\";\n}\nstatic class C2 {\nstatic int o = RecordingStore.CommittedRecordings;\nstatic char q = '\"'; // '",
                 // R1-06 re-review: the format clause starts at the first ':' even before a second.
                 ["format-double-colon"] = "static int x = 1;\nstatic string s = $\"{x::/*}\";\nstatic object p = typeof(RecordingStore);\n// */}\"",
+                // A format character inside an identifier (C# drops it: this is RecordingStore).
+                ["soft-hyphen"] = "static int o = Recording\u00ADStore.CommittedRecordings;",
             };
-            var gates = new Dictionary<string, KeyValuePair<Func<string, int, List<string>>, string>>
-            {
-                ["no-store"] = new KeyValuePair<Func<string, int, List<string>>, string>(RaceCoreNoStoreViolations, "[store] RecordingStore"),
-                ["no-recorder"] = new KeyValuePair<Func<string, int, List<string>>, string>(RaceNoRecorderViolations, "[recorder] RecordingStore"),
-                ["no-writer"] = new KeyValuePair<Func<string, int, List<string>>, string>(RaceNoWriterViolations, "[writer] RecordingStore"),
-            };
-            foreach (var shape in lexerShapes)
-            {
-                foreach (var gate in gates)
-                {
-                    string temp = RaceTempCopy();
-                    try
-                    {
-                        RacePlant(temp, link, shape.Value);
-                        List<string> red = gate.Value.Key(temp, RaceMinTypeReferences);
-                        Assert.True(red.Count == 1 && red[0].StartsWith(link + ":", StringComparison.Ordinal)
-                                && red[0].EndsWith(gate.Value.Value, StringComparison.Ordinal),
-                            shape.Key + " in the " + gate.Key + " gate gave: " + string.Join(" | ", red));
-                    }
-                    finally { RaceDeleteTemp(temp); }
-                }
-            }
-
-            // A format character inside an identifier (C# drops it: this is RecordingStore).
-            foreach (var gate in gates)
+            foreach (var gate in RaceStoreGates())
             {
                 string temp = RaceTempCopy();
                 try
                 {
-                    RacePlant(temp, link, "static int o = Recording\u00ADStore.CommittedRecordings;");
+                    RacePlant(temp, link, lexerShapes[shape]);
                     List<string> red = gate.Value.Key(temp, RaceMinTypeReferences);
                     Assert.True(red.Count == 1 && red[0].StartsWith(link + ":", StringComparison.Ordinal)
-                            && red[0].EndsWith("[non-ascii] U+00AD", StringComparison.Ordinal),
-                        "soft hyphen in the " + gate.Key + " gate gave: " + string.Join(" | ", red));
+                            && red[0].EndsWith(shape == "soft-hyphen" ? "[non-ascii] U+00AD" : gate.Value.Value, StringComparison.Ordinal),
+                        shape + " in the " + gate.Key + " gate gave: " + string.Join(" | ", red));
                 }
                 finally { RaceDeleteTemp(temp); }
             }
+        }
 
+        [Fact]
+        public void RaceGates_ReviewBypasses_CharactersRefusedOnTheRawText_AreRedInEveryGate()
+        {
+            const string link = "Source/Parsek/RaceCore/RaceLink.cs";
             // Characters the compiler reads as line ends (U+2028, U+0085) or as a blank before a
             // directive (U+001A) are refused on the raw text, before the lexer could misread them
             // (R1-06 re-review). The U+001A case also keeps its real hit: the lexer reads the
@@ -1063,7 +1061,7 @@ namespace Parsek.Tests
             };
             foreach (var shape in rawShapes)
             {
-                foreach (var gate in gates)
+                foreach (var gate in RaceStoreGates())
                 {
                     string temp = RaceTempCopy();
                     try
@@ -1088,13 +1086,18 @@ namespace Parsek.Tests
                 string path = Path.Combine(tb, link);
                 byte[] body = File.ReadAllBytes(path);
                 File.WriteAllBytes(path, new byte[] { 0xEF, 0xBB, 0xBF }.Concat(body).ToArray());
-                foreach (var gate in gates) Assert.Empty(gate.Value.Key(tb, RaceMinTypeReferences));
+                foreach (var gate in RaceStoreGates()) Assert.Empty(gate.Value.Key(tb, RaceMinTypeReferences));
                 File.WriteAllBytes(path, new byte[] { 0xEF, 0xBB, 0xBF, 0xEF, 0xBB, 0xBF }.Concat(body).ToArray());
-                foreach (var gate in gates)
+                foreach (var gate in RaceStoreGates())
                     Assert.Equal(new[] { link + ":1: [non-ascii] U+FEFF" }, gate.Value.Key(tb, RaceMinTypeReferences).ToArray());
             }
             finally { RaceDeleteTemp(tb); }
+        }
 
+        [Fact]
+        public void RaceGates_ReviewBypasses_ConditionalDirectives_AreRedInEveryGate()
+        {
+            const string link = "Source/Parsek/RaceCore/RaceLink.cs";
             // A conditional directive (R1-06 third review): the compiler does not lex a disabled
             // branch, so a `/*` or `@"` in `#if false` hides the active code after `#endif` from the
             // lexer. Every directive outside region / endregion / pragma / nullable reds.
@@ -1107,7 +1110,7 @@ namespace Parsek.Tests
             };
             foreach (var shape in directiveShapes)
             {
-                foreach (var gate in gates)
+                foreach (var gate in RaceStoreGates())
                 {
                     string temp = RaceTempCopy();
                     try
@@ -1125,7 +1128,7 @@ namespace Parsek.Tests
             try
             {
                 RacePlant(td, link, "#region a\n#pragma warning disable CS0168\n#nullable enable\n#endregion\n  # pragma warning restore CS0168");
-                foreach (var gate in gates) Assert.Empty(gate.Value.Key(td, RaceMinTypeReferences));
+                foreach (var gate in RaceStoreGates()) Assert.Empty(gate.Value.Key(td, RaceMinTypeReferences));
             }
             finally { RaceDeleteTemp(td); }
 
@@ -1145,9 +1148,9 @@ namespace Parsek.Tests
             try
             {
                 RacePlant(t3, link, "#region Don't touch\n#endregion");
-                foreach (var gate in gates) Assert.Empty(gate.Value.Key(t3, RaceMinTypeReferences));
+                foreach (var gate in RaceStoreGates()) Assert.Empty(gate.Value.Key(t3, RaceMinTypeReferences));
                 RacePlant(t3, link, "using @RS = Parsek.RecordingStore;");
-                foreach (var gate in gates)
+                foreach (var gate in RaceStoreGates())
                     Assert.Contains(gate.Value.Key(t3, RaceMinTypeReferences), v => v.EndsWith("[alias] RS", StringComparison.Ordinal));
             }
             finally { RaceDeleteTemp(t3); }
@@ -2193,13 +2196,15 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void RaceSceneRequest_HasOneHandler()
+        public void RaceSceneRequest_HasOneHandlerThatDecides()
         {
             // Plan OV-51: a second race handler of the scene request would run before or after the
-            // gate's decision by subscription order, and read the previous game's answer.
+            // gate's decision by subscription order, and read the previous game's answer. The race
+            // scenario's is there to act on the previous game: it ends that game's exchange before stock
+            // destroys the scenario modules, which the host's handler is too old for (R3E-17).
             var subscribe = new Regex(@"onGameSceneLoadRequested\s*\.\s*Add\s*\(", RegexOptions.CultureInvariant);
             RaceScanResult scan = RaceSourceScan(ResolveRepoRoot());
-            Assert.Equal(new[] { "Source/Parsek/Controllers/ParsekRaceBoot.cs" },
+            Assert.Equal(new[] { "Source/Parsek/Controllers/ParsekRaceBoot.cs", "Source/Parsek/Controllers/ParsekRaceScenario.cs" },
                 scan.Files.SelectMany(f => subscribe.Matches(f.MaskedText).Cast<Match>().Select(_ => f.Rel)).ToArray());
         }
     }

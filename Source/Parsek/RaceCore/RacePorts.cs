@@ -64,8 +64,8 @@ namespace Parsek
     /// <summary>
     /// The race's SHARED folder, read directly on the main thread. Any other player's sync program
     /// writes there, so a read may stall and any content may be half there or not ours. Only the
-    /// setup dialog and the automation seam use it (design 15.9), never a load or a tick. Same path
-    /// and no-throw rules as <see cref="IRaceFolder"/>. R3E-16 folds it into the transport port.
+    /// setup dialog and the automation seam use it (design 15.9), never a load or a tick, which go
+    /// through <see cref="IRaceTransport"/>. Same path and no-throw rules as <see cref="IRaceFolder"/>.
     /// </summary>
     internal interface IRaceSharedFolder
     {
@@ -101,6 +101,10 @@ namespace Parsek
         internal const string TooManyEntries = "too-many-entries";
         internal const string AlreadyExists = "already-exists";
         internal const string CannotDelete = "cannot-delete";
+        /// <summary>The shared folder itself is not there: a drive that is not plugged in, a network that is down.</summary>
+        internal const string Offline = "offline";
+        /// <summary>The file does not have the bytes it was asked for by.</summary>
+        internal const string OtherBytes = "other-bytes";
         /// <summary>Followed by the reason of <see cref="RaceFreeze"/>.</summary>
         internal const string FrozenPrefix = "frozen:";
         /// <summary>Followed by the exception's type name.</summary>

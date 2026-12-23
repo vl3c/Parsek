@@ -29,6 +29,7 @@ namespace Parsek
             mutated |= DeltaVSnapshotList.TrimPastUT(rec.DeltaVSnapshots, cutoffUT);
             mutated |= ScienceDataMoveList.TrimPastUT(rec.ScienceDataMoves, cutoffUT);
             mutated |= TrimHarvestWindowsPastUT(rec, cutoffUT);
+            mutated |= ToolUseFacts.DropPastUT(rec, cutoffUT, "quickload-trim");
 
             if (!double.IsNaN(rec.ExplicitStartUT) && rec.ExplicitStartUT > cutoffUT)
             {

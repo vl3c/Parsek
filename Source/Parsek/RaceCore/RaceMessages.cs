@@ -1,0 +1,171 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace Parsek
+{
+    /// <summary>What is new on a board since the player last heard of it.</summary>
+    internal sealed class RaceNews
+    {
+        /// <summary>For the screen, in the board's order: at most <see cref="RaceMessages.MostAtOnce"/>, or one for them all.</summary>
+        internal readonly List<string> Messages = new List<string>();
+        /// <summary>For the log: every first whose holders or date changed.</summary>
+        internal readonly List<string> Changes = new List<string>();
+        /// <summary>What the player knows once this is said. The very same object when nothing changed.</summary>
+        internal RaceTold Told;
+    }
+
+    /// <summary>
+    /// The messages when a first changes hands (design 7.13). Only a first that is or was this
+    /// player's, and is or was a rival's, is worth one; the board shows the rest.
+    /// </summary>
+    internal static class RaceMessages
+    {
+        internal const int MostAtOnce = 2;
+        private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
+
+        /// <param name="told">Null: the player was never told anything here, so nothing counts as a change.</param>
+        /// <param name="away">The changes came while the game was closed.</param>
+        internal static RaceNews Since(RaceTold told, RaceBoard board, string localPlayerId, GameCalendar calendar, bool away)
+        {
+            var news = new RaceNews();
+            var now = new RaceTold();
+            int me = PlaceOf(board, localPlayerId);
+            foreach (BoardRow row in board.Rows)
+            {
+                string id = row.LadderRow.Id;
+                RaceToldRow before = told?.Of(id);
+                // A player whose standing cannot be read now has not lost what they held.
+                if (before != null && Array.Exists(before.Holders, h => !HasStanding(board, h)))
+                {
+                    now.Rows[id] = before;
+                    continue;
+                }
+                RaceToldRow after = row.Holders.Count == 0 ? null : new RaceToldRow
+                {
+                    UT = row.HeldUT, Holders = row.Holders.ConvertAll(p => board.Players[p].PlayerId).ToArray(),
+                };
+                if (IsSame(before, after))
+                {
+                    if (before != null)
+                        now.Rows[id] = before;
+                    continue;
+                }
+                if (after != null)
+                    now.Rows[id] = after;
+                if (told == null)
+                    continue;
+                news.Changes.Add(string.Format(Ic, "Holder changed: milestone={0} from={1} to={2} ut={3}", id, Listed(before),
+                    Listed(after), after != null ? after.UT.ToString("R", Ic) : "none"));
+                string text = Text(board, row, before, me, calendar);
+                if (text != null)
+                    news.Messages.Add(text);
+            }
+            news.Told = told != null && news.Changes.Count == 0 ? told : now;
+            if (news.Messages.Count > MostAtOnce)
+            {
+                string all = news.Messages.Count.ToString(Ic) + " firsts changed hands - see the Space Race window";
+                news.Messages.Clear();
+                news.Messages.Add((away ? "While you were away " : "Space Race: ") + all);
+            }
+            return news;
+        }
+
+        /// <summary>Null for a change that is not between this player and a rival.</summary>
+        private static string Text(RaceBoard board, BoardRow row, RaceToldRow before, int me, GameCalendar calendar)
+        {
+            var had = new List<int>();
+            if (before != null)
+                had.AddRange(before.Holders.Select(id => PlaceOf(board, id)));
+            bool wasMine = had.Remove(me), isMine = row.Holders.Contains(me);
+            List<int> has = row.Holders.FindAll(p => p != me);
+            if ((!wasMine && !isMine) || (had.Count == 0 && has.Count == 0) || row.Holders.Count == 0)
+                return null;
+            string first = NameOf(row.LadderRow.Id);
+            RaceDate held = RaceDate.Of(row.HeldUT, calendar);
+            if (!isMine)
+            {
+                BoardEntry mine = row.Cells[me].Counting;
+                if (mine == null)
+                    return Names(board, has) + (has.Count == 1 ? " now holds " : " now hold ") + first + ": " + RaceText.Day(held);
+                RaceDate late = RaceDate.Of(mine.Claim.UT, calendar);
+                return Names(board, has) + " took " + first + ": " + Of(held, late) + (has.Count == 1 ? " beats" : " beat")
+                    + " your " + Of(late, held);
+            }
+            List<int> came = has.FindAll(p => !had.Contains(p));
+            if (has.Count > 0 && (came.Count > 0 || !wasMine))
+            {
+                return wasMine && RaceCalendar.SameSecond(before.UT, row.HeldUT)
+                    ? Names(board, came) + " matched your " + RaceText.Day(held) + " on " + first + ": you share its points"
+                    : "You share " + first + " with " + Names(board, has) + ": " + RaceText.Day(held);
+            }
+            List<int> gone = had.FindAll(p => !has.Contains(p));
+            if (gone.Count == 0)
+                return null;
+            if (wasMine && row.HeldUT >= Math.Floor(before.UT))
+                return Names(board, gone) + (gone.Count == 1 ? " no longer shares " : " no longer share ") + first + " with you";
+            // The earliest of those who held it is the one to beat.
+            int beaten = gone.OrderBy(p => row.Cells[p].Counting?.Claim.UT ?? double.PositiveInfinity).First();
+            BoardEntry theirs = row.Cells[beaten].Counting;
+            if (theirs == null)
+                return first + " is yours now: " + RaceText.Day(held);
+            RaceDate later = RaceDate.Of(theirs.Claim.UT, calendar);
+            return first + " is yours: " + Of(held, later) + " beats " + Name(board, beaten) + "'s " + Of(later, held);
+        }
+
+        /// <summary>A date in a sentence with another one; both have the time of day when it takes that to tell them apart.</summary>
+        private static string Of(RaceDate date, RaceDate other)
+        {
+            return date.Day == other.Day ? RaceText.DayAndTime(date) : RaceText.Day(date);
+        }
+
+        /// <summary>A first as a thing one holds: <c>Mun Landing</c>.</summary>
+        internal static string NameOf(string milestoneId)
+        {
+            string body = RaceLadder.BodyOf(milestoneId);
+            if (body == null)
+                return milestoneId == "ReachedSpace" ? "First to Space" : milestoneId;
+            string step = milestoneId.Substring(body.Length + 1);
+            return body + " " + (step == "SurfaceEVA" ? "Surface Walk" : step == "ReturnFromOrbit" ? "Orbit Return"
+                : step == "ReturnFromSurface" ? "Surface Return" : step);
+        }
+
+        private static bool IsSame(RaceToldRow before, RaceToldRow after)
+        {
+            return before == null || after == null ? before == after
+                : RaceCalendar.SameSecond(before.UT, after.UT) && before.Holders.SequenceEqual(after.Holders);
+        }
+
+        private static int PlaceOf(RaceBoard board, string playerId)
+        {
+            for (int player = 0; player < board.Players.Count; player++)
+            {
+                if (board.Players[player].PlayerId == playerId)
+                    return player;
+            }
+            return -1;
+        }
+
+        private static bool HasStanding(RaceBoard board, string playerId)
+        {
+            int player = PlaceOf(board, playerId);
+            return player >= 0 && board.Players[player].Applied != null;
+        }
+
+        private static string Name(RaceBoard board, int player)
+        {
+            return RaceText.ShortName(board.Players[player].DisplayName);
+        }
+
+        private static string Names(RaceBoard board, List<int> players)
+        {
+            return RaceText.Listed(players.ConvertAll(p => Name(board, p)));
+        }
+
+        private static string Listed(RaceToldRow row)
+        {
+            return row != null ? string.Join(",", row.Holders) : "none";
+        }
+    }
+}

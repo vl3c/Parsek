@@ -20,7 +20,6 @@ namespace Parsek
         internal const string PointsHeader = "Points";
         internal const string PointsHover = "What the first is worth. Players who reach it in the same second share it.";
         internal const string NeverShared = "Nothing shared yet.";
-        internal const string UnknownDay = "day ?";
 
         /// <summary>What the window's two-line hover strip holds at its first width.</summary>
         internal const int HoverMost = 248;
@@ -29,8 +28,6 @@ namespace Parsek
         private const int OthersNamed = 3;
         /// <summary>A player's file can hold thousands of mods.</summary>
         private const int DifferencesNamed = 8;
-        /// <summary>A player's name inside a sentence.</summary>
-        private const int NameInHover = 24;
 
         private static readonly CultureInfo Ic = CultureInfo.InvariantCulture;
 
@@ -66,20 +63,7 @@ namespace Parsek
 
         private static string ShortName(RacePlayerBlock player)
         {
-            string name = Name(player);
-            return name.Length <= NameInHover ? name : name.Substring(0, NameInHover - 3).TrimEnd() + "...";
-        }
-
-        internal static string Day(RaceDate date)
-        {
-            return date.IsKnown ? "day " + date.Day.ToString(Ic) : UnknownDay;
-        }
-
-        /// <summary><c>day 31, 2:14:05</c>.</summary>
-        internal static string DayAndTime(RaceDate date)
-        {
-            return !date.IsKnown ? UnknownDay
-                : string.Format(Ic, "{0}, {1}:{2:00}:{3:00}", Day(date), date.Hour, date.Minute, date.Second);
+            return RaceText.ShortName(player.DisplayName, true);
         }
 
         /// <summary>One character for each thing said against a date; the hover says it in words.</summary>
@@ -97,7 +81,7 @@ namespace Parsek
             if (cell.Date == null)
                 return "";
             string marks = Marks(cell.Date.Entry.Marks);
-            return (cell.ShowTimeOfDay ? DayAndTime(cell.Date.When) : Day(cell.Date.When))
+            return (cell.ShowTimeOfDay ? RaceText.DayAndTime(cell.Date.When) : RaceText.Day(cell.Date.When))
                 + (marks.Length > 0 ? " " + marks : "")
                 + (cell.Others.Count > 0 ? " +" + cell.Others.Count.ToString(Ic) : "");
         }
@@ -106,7 +90,7 @@ namespace Parsek
         internal static string DateLine(RaceDateView date)
         {
             string marks = Marks(date.Entry.Marks);
-            return DayAndTime(date.When) + (marks.Length > 0 ? " " + marks : "");
+            return RaceText.DayAndTime(date.When) + (marks.Length > 0 ? " " + marks : "");
         }
 
         /// <param name="rules">The race's own file; null when it did not read.</param>
@@ -134,7 +118,7 @@ namespace Parsek
         private static string Hover(SpaceRaceView view, RaceDateView date, RivalFlightSight sight, string others)
         {
             var text = new StringBuilder();
-            text.Append(ShortName(view.Players[date.Player])).Append(", ").Append(DayAndTime(date.When)).Append('.');
+            text.Append(ShortName(view.Players[date.Player])).Append(", ").Append(RaceText.DayAndTime(date.When)).Append('.');
             if (date.Holds)
                 text.Append(' ').Append(HoldsSentence(view, date));
             ClaimStatus marks = date.Entry.Marks;
@@ -166,9 +150,9 @@ namespace Parsek
             {
                 case RivalFlightSight.FlyingNow: return "Flying now: look for it on the map.";
                 case RivalFlightSight.FlyingInFlight: return "Flying now: in a flight, look for it on the map.";
-                case RivalFlightSight.FliesLater: return "It flies on " + Day(flightDay) + ".";
+                case RivalFlightSight.FliesLater: return "It flies on " + RaceText.Day(flightDay) + ".";
                 case RivalFlightSight.FlewBefore:
-                    return "Rewind, or rewatch one of your flights from " + Day(flightDay) + ", to see it.";
+                    return "Rewind, or rewatch one of your flights from " + RaceText.Day(flightDay) + ", to see it.";
                 default: return null;
             }
         }
@@ -177,7 +161,7 @@ namespace Parsek
         {
             if (others.Count == 0)
                 return null;
-            List<string> named = others.GetRange(0, Math.Min(OthersNamed, others.Count)).ConvertAll(Day);
+            List<string> named = others.GetRange(0, Math.Min(OthersNamed, others.Count)).ConvertAll(RaceText.Day);
             return "Also on " + string.Join(", ", named)
                 + (others.Count > OthersNamed ? string.Format(Ic, " and {0} more", others.Count - OthersNamed) : "") + ".";
         }
@@ -186,7 +170,7 @@ namespace Parsek
         {
             List<string> others = date.Row.Holders.FindAll(p => p != date.Player).ConvertAll(p => ShortName(view.Players[p]));
             return others.Count == 0 ? "First: " + date.Row.Share.ToDisplay() + " points."
-                : "First in the same second as " + Listed(others) + ": " + date.Row.Share.ToDisplay() + " points each.";
+                : "First in the same second as " + RaceText.Listed(others) + ": " + date.Row.Share.ToDisplay() + " points each.";
         }
 
         /// <param name="why">One of <see cref="FlightCover"/>'s reasons.</param>
@@ -210,12 +194,6 @@ namespace Parsek
             }
         }
 
-        private static string Listed(List<string> names)
-        {
-            return names.Count == 1 ? names[0]
-                : string.Join(", ", names.GetRange(0, names.Count - 1)) + " and " + names[names.Count - 1];
-        }
-
         private static string DayLength(GameCalendar calendar)
         {
             return calendar.Day % calendar.Hour == 0
@@ -237,7 +215,7 @@ namespace Parsek
 
         internal static string Frontier(RacePlayerBlock player)
         {
-            return player.Frontier.IsKnown ? "at " + Day(player.Frontier) : "";
+            return player.Frontier.IsKnown ? "at " + RaceText.Day(player.Frontier) : "";
         }
 
         internal static string Site(RacePlayerBlock player)

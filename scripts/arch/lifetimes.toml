@@ -301,6 +301,8 @@ reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
 name = "Parsek.PendingTreeSlot"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests)"
+[type.fields]
+discardsByPlayer = "process: only compared with what it was at the load of the save, so it never goes back"
 
 [[type]]
 name = "Parsek.TreeDiscardService"
@@ -1502,6 +1504,10 @@ Active = "scene: set by Start, cleared by Stop, both by the session's attach and
 name = "Parsek.FactCapture"
 default = "save"
 reason = "reset by ResetSaveScopedSessionState (SaveScopedSessionResetTests); the race host sets it for the loaded save after every load"
+[type.fields]
+commandSeamArmed = "process: the command seam is armed at boot and stays armed until the game quits; the arm of a race save marks the save with it"
+batchTool = "process: the in-game test batch that runs now; its own tests load saves, so a load must not end it"
+batchStillRunning = "process: asks the runner whether that batch still runs; dropped when it answers no"
 
 [[type]]
 name = "Parsek.ParsekTimeFormat"

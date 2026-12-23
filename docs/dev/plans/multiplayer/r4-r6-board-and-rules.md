@@ -505,7 +505,7 @@ Lands in R4-05's pull request (2026-12-22).
   `previous` is null (nothing was ever shown on this PC); a row is considered
   only when the local player is a holder before or after AND a rival is a holder before or after;
   kinds `Taken` ("Bogdan took Mun Landing: day 30 beats your day 42"), `Regained` ("Mun Landing is
-  yours again: day 42"), `Won` ("Mun Landing is yours: day 31 beats Bogdan's day 40"), `Shared`
+  yours now: day 42"), `Won` ("Mun Landing is yours: day 31 beats Bogdan's day 40"), `Shared`
   ("Bogdan matched your day 42 on Mun Landing: you share its points"), `LostShare`; at most 2
   messages, more becomes one `Summary` ("Space Race: 5 firsts changed hands - see the Space Race
   window"). Day text is `"day " + DayNumber` (invariant); when the two dates a message compares fall
@@ -529,6 +529,19 @@ Lands in R4-05's pull request (2026-12-22).
   and says nothing (a newcomer, an own history that was rebuilt). It posts nothing
   itself: the driver shows `SyncResult.Messages` with `ParsekLog.ScreenMessage`, the one producer
   site R3E-22 lands and R3E-18 / R3E-20 also use.
+  **As built (2026-12-23):**
+  - `RaceMessages.Since(told, board, ...)` compares with `RaceTold`, the `TOLD` rows, and never with an
+    earlier board. In a visit of the save `SyncMemory.Told` is the newest; `RaceSession` keeps nothing.
+  - A message compares the dates the two players have NOW, so it is true whatever happened in
+    between. Without a date of the other's to compare it says who holds the first: "Mun Landing is
+    yours now: day 42" (M2; it may never have been theirs before, so not "again"), "Bogdan now
+    holds Mun Landing: day 50" (the own date is gone, by a rewind).
+  - Only a run that could take the rivals' results in tells anything (`SyncResult.ImportHold` null).
+    A first whose holder has no standing on the board now is left as it was told: a folder that cannot be
+    read is no withdrawal.
+  - The one posting site (`RaceSyncDriver.Post`) lands here and not with R3E-22: this is the first task
+    with a message. R3E-22 appends to the list.
+  - A flight takes nothing of a rival in, so it posts none of these; the next Space Center does.
 - **Rule:** messages only when a rival is involved (question Q2, owner, 2026-11-15); a first
   no rival had reached shows only on the board.
 - **Proof:** `RaceMessagesTests`, rows M1 to M12 of section 6 (a session closed before the
@@ -661,8 +674,9 @@ date scores or not. Parsek's other windows keep the plain skin.
     as a change of their own.
   - A race without a board says why in one line: its ladder or file cannot be read, or no scene has
     worked one out yet.
-  - A flight runs no exchange, so its session shows the board of the scene before it: `SyncMemory.Board`,
-    kept by the host for as long as the game stays in the save (`ParsekRaceBoot.StartSync`).
+  - The board is `SyncMemory.Board`, kept by the host for as long as the game stays in the save
+    (`ParsekRaceBoot.StartSync`): a flight shows the one of the scene before it, and works out a new one
+    when its own flight is committed (R3E-17).
 
 ### R4-10 The row model and the drawn board
 
@@ -1198,7 +1212,7 @@ Messages (local player A):
 | Row | Before | After | Message |
 |-----|--------|-------|---------|
 | M1 | A holds `Mun/Landing` day 42 | B holds day 30 | "Bogdan took Mun Landing: day 30 beats your day 42" |
-| M2 | B holds day 30, A has day 42 | B's date left; A holds 42 | "Mun Landing is yours again: day 42" |
+| M2 | B holds day 30, A has day 42 | B's date left; A holds 42 | "Mun Landing is yours now: day 42" |
 | M3 | A holds day 42 | A and B hold day 42 (the same second) | "Bogdan matched your day 42 on Mun Landing: you share its points" |
 | M4 | B holds day 40 | A holds day 31 (own export) | "Mun Landing is yours: day 31 beats Bogdan's day 40" |
 | M5 | B holds | C holds, A never involved | none |

@@ -3,6 +3,10 @@
 Measured 2026-09-11 against commit `4eb427e9e`. All `file:line` references are relative to
 `Source/Parsek/` unless they start with `harness/`, `docs/` or `scripts/`.
 
+SURFACE CHANGE 2026-12-23, a first changed hands (owner ruling 2026-11-15, multiplayer plan R4-07, todo
+MP-RACE-MESSAGES): one screen message producer joins (3.14, **118** producers, was 117), in a running
+multiplayer game only. No window, dialog, overlay or control.
+
 SURFACE CHANGE 2026-12-23, a rival's ghost on the map (multiplayer R3W-19, todo MP-RIVALS-IN-FLIGHT): two
 screen messages join (3.14, **117** producers, was 115): `<rival> - <vessel> is a rival's ghost and cannot be
 flown.` on a switch to one in flight, and the same with `renamed` when stock's rename dialog is accepted on
@@ -1863,7 +1867,9 @@ not. Owner rulings 2026-11-14 (the window) and 2026-12-22 (the look), design
 **The look.** The window and everything in it are drawn with `UI/StockSkin.cs`: a skin that wears the
 pictures, fonts and text colors of stock's own dialogs (`HighLogic.UISkin`), with the on/off switch
 put together from the box and the check mark of stock's toggle prefab, and the window's picture made
-solid, as on every Parsek window. It is made at the window's
+solid, as on every Parsek window. Headers and rows stand on a darker panel (60 percent black), like
+the lists of stock's dialogs: on the window's own grey the green and blue players cannot be read
+(second look in the game, 2026-12-23). The look is made at the window's
 first draw in a scene and freed with the scene. If a piece is missing the whole window wears
 `HighLogic.Skin`, stock's older skin.
 
@@ -1879,7 +1885,8 @@ Top to bottom:
 | hover strip | two lines (`TooltipEchoBox`), then `Close` |
 
 In flight the window shows the board as the last visit to the Space Center (or the Tracking Station or an
-editor) worked it out, because a flight shares and receives nothing. Before the first one it says `There
+editor) worked it out, with this player's own flight once it is committed: nothing of a rival comes in
+during a flight. Before the first one it says `There
 is no board yet: it is worked out when you come to the Space Center.`, and when the race's own file does
 not read, `The rules of this game could not be read, so there is no board.`
 
@@ -2214,9 +2221,9 @@ window's own `new TooltipEchoBox(...)`. Runtime-built hovers are pinned by cells
 builders (the Timeline row hovers, the Career-mode slot sentences, the Logistics hold and cost
 texts).
 
-### 3.14 Screen messages (117 producers)
+### 3.14 Screen messages (118 producers)
 
-The whole non-window notification budget, grouped by trigger class: 117 producing call sites of
+The whole non-window notification budget, grouped by trigger class: 118 producing call sites of
 `ParsekLog.ScreenMessage` / `ScreenMessages.PostScreenMessage` outside `InGameTests/` and
 `TestCommands/` (the sink itself and one forwarding wrapper excluded). Full per-site table with
 exact text: research note appendix 2 (its 2026-09-11 reading, 95 producers). Eight have left
@@ -2295,7 +2302,9 @@ inside another game, `Your KSP is not like the stock one, so your flights would 
 a race save only; R1-22's `This flight will not score: <up to three part titles> and <n> more`
 (`RaceWorld/UncountedPartsWarning.cs`), once per part in a flight scene, as the vessel leaves the launch site
 or takes the part on, or as the player's engineer attaches it to any ship, in a running race with a parts table only; and R1-20's own warning as a message
-(`ParsekRaceContentGate.Say`), only where its dialog cannot be shown.
+(`ParsekRaceContentGate.Say`), only where its dialog cannot be shown. One has joined (118, 2026-12-23,
+multiplayer R4-07): the one place a running multiplayer game speaks from (`RaceSyncDriver.Post`), one per
+message; its texts are in the table.
 
 | trigger class | producers | notes |
 |---|---|---|
@@ -2313,6 +2322,7 @@ or takes the part on, or as the player's engineer attaches it to any ship, in a 
 | Looped station dock | 4 (`Missions/StationLoopCancel.cs`: `Observe` 2, `ObserveRouteHold` 2) | `Loop stopped: ...` when the loop of a mission that docks with a station outside it stops because the station left the recorded orbit (naming the cause and the fix, 2026-12-12), `Loop resumed: ...` when it is back; one per transition, at most one per mission every 10 s (a transition inside it is not posted, then or later), none on the first reading after a load (2026-12-11). `Supply route <route> paused: ...` / `resumed: ...` the same for a loop route held for its station, one per route every 10 s, none on the first tick after a load or a pause (2026-12-12) |
 | Recordings table | 5 (`UI/RecordingsTableUI*.cs`) | the group picker's one left with it (2026-12-09) |
 | Spawning / proximity | 5 (`VesselSpawner` 3, `ParsekFlight` 2) | the missing-parts line waits for a settled scene (2026-12-23); the spawner's `has appeared!` does not fire for a debris recording, and Real Spawn Control (so its proximity toast) never lists one (DEBRIS-APPEAR-NO-TOAST); the proximity toast drops its "open that window" call to action when Real Spawn Control is unreachable (`ParsekUI.IsSpawnControlReachable`); the Warp outcome (`ParsekFlight.TickSpawnWarpWatch`) posts only when a Warp-to-spawn ends without a vessel, naming why |
+| Multiplayer, a first changed hands | 1 (`RaceWorld/RaceSyncDriver.cs`) | only for a first that is or was the player's and a rival's (owner, 2026-11-15): `Bogdan took Mun Landing: day 30 beats your day 42`, `Mun Landing is yours: day 31 beats Bogdan's day 40`, `Mun Landing is yours now: day 42`, `Bogdan now holds Mun Landing: day 50`, `Bogdan matched your day 42 on Mun Landing: you share its points`, `You share Mun Landing with Bogdan: day 42`, `Bogdan no longer shares Mun Landing with you`; at most two at once, else `Space Race: 5 firsts changed hands - see the Space Race window` (`While you were away 5 firsts ...` after a load). The time of day joins when both dates are on one day. Never in flight |
 | Stock cheat refusal | 1 (`Patches/HackGravityPatch.cs`) | the Alt+F12 Hack Gravity toggle or slider refused in a Parsek game; one message per refused attempt |
 | Refused race load | 2 (`ParsekRaceBoot.AllowsStart`, `ParsekRaceContentGate.Show`) | a race save that cannot have its space centers here, or whose game this tech tree and these parts keep out; the player stays at, or goes to, the main menu; the second says that flights will not score, when the dialog for it cannot be built |
 | Race launch rules | 1 (`Patches/RaceLaunchGuardPatch.cs`) | a launch from a site the race does not use; no stock window offers one, so it takes another mod |

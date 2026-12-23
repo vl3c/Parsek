@@ -117,6 +117,8 @@ namespace Parsek
         /// (<see cref="RaceManifestCodec.ReadHiddenRivals"/>).
         /// </summary>
         internal ConfigNode Show;
+        /// <summary>The <c>TOLD</c> node as read (<see cref="RaceTold"/>); null when absent.</summary>
+        internal ConfigNode Told;
 
         internal RaceLocal Copy()
         {
@@ -166,6 +168,7 @@ namespace Parsek
         /// <summary>In <see cref="NodeShow"/>, one per rival the player has set: his id and <see cref="KeyShow"/>.</summary>
         internal const string NodeShowRival = "RIVAL";
         internal const string KeyShow = "show";
+        internal const string NodeTold = "TOLD";
 
         /// <summary>The values <see cref="WriteLocal"/> writes from a <see cref="RaceLocal"/>.</summary>
         private static readonly string[] LocalKeys =
@@ -297,6 +300,7 @@ namespace Parsek
                 l.FirstImportDone = done;
             }
             l.Show = node.GetNode(NodeShow);
+            l.Told = node.GetNode(NodeTold);
             local = l;
             return true;
         }
@@ -381,13 +385,15 @@ namespace Parsek
                 node.AddValue(KeyFirstImportDone, Text(local.FirstImportDone.Value));
             if (local.Show != null)
                 local.Show.CopyTo(node.AddNode(NodeShow));
+            if (local.Told != null)
+                local.Told.CopyTo(node.AddNode(NodeTold));
             if (before != null)
             {
                 foreach (ConfigNode.Value value in before.values)
                     if (Array.IndexOf(LocalKeys, value.name) < 0)
                         node.AddValue(value.name, value.value);
                 foreach (ConfigNode child in before.nodes)
-                    if (child.name != NodeShow)
+                    if (child.name != NodeShow && child.name != NodeTold)
                         child.CopyTo(node.AddNode(child.name));
             }
             return node;
