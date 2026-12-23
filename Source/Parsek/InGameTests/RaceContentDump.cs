@@ -32,22 +32,17 @@ namespace Parsek.InGameTests
 
         internal void AddUpgrade(ConfigNode upgrade)
         {
-            Add("upgrade", GameplayFingerprint.Clean(upgrade.GetValue("name")), GameplayFingerprint.Clean(upgrade.GetValue("techRequired")),
-                GameplayFingerprint.Normalize(upgrade.GetValue("entryCost") ?? "0"));
+            Add("upgrade", GameplayFingerprint.Clean(upgrade.GetValue("name")), RaceContentTable.UpgradeValues(upgrade));
         }
 
         internal void AddExperiment(ConfigNode definition)
         {
-            Add("experiment", GameplayFingerprint.Clean(definition.GetValue("id")),
-                GameplayFingerprint.Normalize(definition.GetValue("baseValue") ?? "0"),
-                GameplayFingerprint.Normalize(definition.GetValue("scienceCap") ?? "0"),
-                GameplayFingerprint.Normalize(definition.GetValue("dataScale") ?? "1"));
+            Add("experiment", GameplayFingerprint.Clean(definition.GetValue("id")), RaceContentTable.ExperimentValues(definition));
         }
 
-        internal void AddBody(string name, params float[] multipliers)
+        internal void AddBody(string name, string values)
         {
-            Add("body", new[] { GameplayFingerprint.Clean(name) }
-                .Concat(multipliers.Select(m => ((double)m).ToString("R", CultureInfo.InvariantCulture))).ToArray());
+            Add("body", name, values);
         }
 
         internal void AddResource(string name, string values)

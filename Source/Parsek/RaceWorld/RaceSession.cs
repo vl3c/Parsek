@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Runtime.CompilerServices;
 
 namespace Parsek
 {
@@ -50,6 +51,20 @@ namespace Parsek
         /// <see cref="RaceStatus.FolderOk"/>, or the reason it cannot be used.
         /// </summary>
         internal string FolderSeen { get; private set; }
+
+        /// <summary>
+        /// How this install's tech tree and parts differ from the race's: what the player accepted to
+        /// play with, since no other game with a difference starts. Asked of the install in every process,
+        /// so no save holds it.
+        /// </summary>
+        internal RaceContentDiff ContentDiff => ContentProbe.DiffFor(Link, EntryPurchaseBypassed());
+
+        // A race's settings are its creator's, but the save's own are what this game goes by.
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static bool EntryPurchaseBypassed()
+        {
+            return HighLogic.CurrentGame.Parameters.Difficulty.BypassEntryPurchaseAfterResearch;
+        }
 
         /// <summary>Set once, by <see cref="Open"/>.</summary>
         internal RaceLooks Looks { get; private set; }

@@ -60,7 +60,7 @@ namespace Parsek
                     }, 104f, -1f, false)).ToArray()));
             }
             parts.Add(WhiteLabel(() => joinAnswer));
-            DialogGUIButton go = CallButton("Join", () => JoinNow(join.Request()));
+            DialogGUIButton go = CallButton("Join", () => JoinNow(join.Request(), null));
             go.OptionInteractableCondition = () => join.CanJoin;
             parts.Add(BottomRow(Button("Back", RaceSetupAct.Back), Button(CancelText, RaceSetupAct.Cancel), go));
             return parts;
@@ -91,11 +91,17 @@ namespace Parsek
             ShowOrStock(Popup);
         }
 
-        private void JoinNow(RaceJoinRequest request)
+        /// <param name="accepted">The warning the player has answered with Continue; null at first.</param>
+        internal void JoinNow(RaceJoinRequest request, string accepted)
         {
-            string reason;
-            if (host.Join(request, out reason))
+            string reason, warning = null;
+            if (host.Join(request, text => (warning = text) == accepted, out reason))
                 Press(RaceSetupAct.Started);
+            else if (reason == RaceSetupReasons.ContentNotConfirmed)
+            {
+                joinAnswer = " ";
+                AskUnscored(warning, () => JoinNow(request, warning));
+            }
             else
                 ReadRaceAgain(reason);
         }
@@ -123,18 +129,8 @@ namespace Parsek
                 ShowOrStock(Popup);
                 return;
             }
-            PopupDialog question = SpawnWhole(
-                new MultiOptionDialog(StartOverName, RaceJoinForm.StartOverWarning(player),
-                    "Start over as " + RaceText.CleanName(player.DisplayName) + "?", null,
-                    new DialogGUIButton("Start over", () => JoinNow(join.StartOverRequest(player)), true),
-                    new DialogGUIButton(CancelText, () => ShowOrStock(null), true)),
-                null, null);
-            PopupDialog page = Popup;
-            Popup = question;
-            Dismiss(page);
-            question.OnDismiss = () => ShowOrStock(null);
-            question.onDestroy.AddListener(() => OnWindowGone(question));
-            MenuNavigation.SpawnMenuNavigation(question.gameObject, Navigation.Mode.Vertical, true);
+            Ask(StartOverName, RaceJoinForm.StartOverWarning(player), "Start over as " + RaceText.CleanName(player.DisplayName) + "?",
+                "Start over", () => JoinNow(join.StartOverRequest(player), null), () => ShowOrStock(null));
         }
     }
 }

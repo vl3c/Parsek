@@ -12,6 +12,8 @@ Not released yet.
   continue a game that friends share through a synced folder. (MP-CREATE-JOIN-PAGES)
 - **In a multiplayer game, Settings has a Multiplayer section** for the shared folder, your name,
   your color and your suit. (MP-SETTINGS-SECTION)
+- **A multiplayer game says when your mods keep you from scoring,** and names what differs from
+  stock KSP, before you create, join or load it. (MP-RACE-CONTENT-CHECK)
 
 ## 1.0.6
 

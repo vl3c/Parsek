@@ -138,17 +138,7 @@ namespace Parsek
         /// <summary>Stock's confirmation dialog in the page's place; anything but yes comes back to the page.</summary>
         private void AskToMove()
         {
-            PopupDialog question = SpawnWhole(
-                new MultiOptionDialog(MoveName, RaceSettingsText.MoveWarning, "Move the game to this folder?", null,
-                    new DialogGUIButton("Move it", () => SaveFolder(true), true),
-                    new DialogGUIButton(CancelText, () => ShowOrStock(null), true)),
-                null, null);
-            PopupDialog page = Popup;
-            Popup = question;
-            Dismiss(page);
-            question.OnDismiss = () => ShowOrStock(null);
-            question.onDestroy.AddListener(() => OnWindowGone(question));
-            MenuNavigation.SpawnMenuNavigation(question.gameObject, UnityEngine.UI.Navigation.Mode.Vertical, true);
+            Ask(MoveName, RaceSettingsText.MoveWarning, "Move the game to this folder?", "Move it", () => SaveFolder(true), () => ShowOrStock(null));
         }
     }
 }

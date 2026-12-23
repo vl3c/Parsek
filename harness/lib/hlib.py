@@ -3462,6 +3462,15 @@ LOADGAME_LOAD_FAULT_VALUES: Tuple[str, ...] = (
 LOADGAME_LOAD_FAULT_INVALID_REASON = "load-fault-arg-invalid"
 LOADGAME_LOAD_FAULT_NOT_FROM_MAIN_MENU_REASON = "load-fault-not-from-main-menu"
 
+# `unscoredConfirm=` of `LoadGame` and `RaceSetup` (multiplayer R1-20): the answer to a race's
+# warning that this install's tree or parts are not the race's. Left out is `cancel`, so a lane
+# that did not expect the warning stops at it (LoadGame: ERROR load-refused). LoadGame's FLIGHT
+# route never asks it. The C# parse is TestCommandRaceSetup.TryParseUnscoredConfirm
+# (RaceSetupSourceSyncTests).
+UNSCORED_CONFIRM_KEY = "unscoredConfirm"
+UNSCORED_CONFIRM_VALUES: Tuple[str, ...] = ("cancel", "continue")
+LOADGAME_UNSCORED_CONFIRM_INVALID_REASON = "unscored-confirm-arg-invalid"
+
 # S4.4 `RecordingState awaitRecorderLive=`: a named-condition WAIT on the read verb.
 # With `refly` the seam DEFERS the read (`refly-recorder-not-live`) until a recorder is
 # live AND a re-fly session marker is live - the state in which a bare LoadGame refuses
@@ -6711,13 +6720,14 @@ RACESETUP_VERB = "RaceSetup"
 RACESETUP_ACTIONS: Tuple[str, ...] = ("create", "join")
 RACESETUP_REQUIRED_KEYS: Tuple[str, ...] = ("race", "name", "folder", "mode", "preset")
 RACESETUP_OPTIONAL_KEYS: Tuple[str, ...] = ("look", "sites", "noRetakes", "parts", "unscored",
-                                            "endDate", "as")
+                                            "endDate", "as", UNSCORED_CONFIRM_KEY)
 RACESETUP_START_OVER_KEY = "startOverPlayerId"
 RACESETUP_ANYWAY_KEY = "anyway"
 # Starting over (startOverPlayerId=) takes the seat's own name and look.
 RACESETUP_JOIN_REQUIRED_KEYS: Tuple[str, ...] = ("folder", "name")
 RACESETUP_JOIN_OPTIONAL_KEYS: Tuple[str, ...] = ("look", RACESETUP_START_OVER_KEY,
-                                                 RACESETUP_ANYWAY_KEY, "as")
+                                                 RACESETUP_ANYWAY_KEY, "as",
+                                                 UNSCORED_CONFIRM_KEY)
 RACESETUP_ARG_KEYS: Tuple[str, ...] = (("action",) + RACESETUP_REQUIRED_KEYS
                                        + RACESETUP_OPTIONAL_KEYS
                                        + (RACESETUP_START_OVER_KEY, RACESETUP_ANYWAY_KEY))
@@ -6739,7 +6749,7 @@ RACESETUP_REASONS: Tuple[str, ...] = (
     "folder-no-race", "race-unreadable", "race-format-newer", "difficulty-unreadable",
     "players-arriving", "race-full", "display-name-taken", "look-taken", "player-unknown",
     "player-unreadable", "ladder-unknown", "site-table-unknown", "content-table-unknown",
-    "kerbin-changed",
+    "kerbin-changed", "content-differs", "content-not-confirmed",
     "install-unreadable", "save-path-too-long", "save-name-unusable", "save-exists",
     "race-frozen",
     "save-not-created", "save-not-written", "folder-not-written", "seat-taken", "start-failed",
@@ -6783,6 +6793,7 @@ def validate_race_setup_step(index: int, step_args: Dict, run_save_name: Optiona
     for key, values in (("mode", NEWGAME_MODE_VALUES), ("preset", NEWGAME_PRESET_VALUES),
                         ("sites", RACESETUP_SWITCH_VALUES), ("noRetakes", RACESETUP_SWITCH_VALUES),
                         ("unscored", RACESETUP_SWITCH_VALUES),
+                        (UNSCORED_CONFIRM_KEY, UNSCORED_CONFIRM_VALUES),
                         (RACESETUP_ANYWAY_KEY, RACESETUP_SWITCH_VALUES)):
         raw = step_args.get(key)
         if key in read and raw is not None and raw not in values:
@@ -8664,6 +8675,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     LOADGAME_PLAYER_LOAD_KEY: ("LoadGame", LOADGAME_PLAYER_LOAD_VALUES),
     LOADGAME_BACKUP_FAULT_KEY: ("LoadGame", LOADGAME_BACKUP_FAULT_VALUES),
     LOADGAME_LOAD_FAULT_KEY: ("LoadGame", LOADGAME_LOAD_FAULT_VALUES),
+    UNSCORED_CONFIRM_KEY: ("LoadGame", UNSCORED_CONFIRM_VALUES),
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
@@ -10980,7 +10992,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # is checked by validate_new_game_step.
             if cmd == NEWGAME_VERB and arg_key in NEWGAME_ARG_KEYS:
                 continue
-            # RaceSetup reads NewGame's `mode=`; validate_race_setup_step checks it.
+            # RaceSetup reads NewGame's `mode=` and LoadGame's `unscoredConfirm=`;
+            # validate_race_setup_step checks them.
             if cmd == RACESETUP_VERB and arg_key in RACESETUP_ARG_KEYS:
                 continue
             # MapCamera reads its own `focus=` (a body name; UiAction owns the table row
@@ -16571,6 +16584,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # does not start at the main menu (only that load is Cold), both the SPEC's.
     "load-fault-arg-invalid": "driver-arg",
     "load-fault-not-from-main-menu": "driver-arg",
+    # LoadGame unscoredConfirm= (multiplayer R1-20): a spelling fault.
+    "unscored-confirm-arg-invalid": "driver-arg",
     # LoadGame focusPid= (vessel names): a malformed pid and a scene= beside it are the
     # SPEC's fault, and so are a pid the save does not carry and one it carries twice.
     "focus-pid-arg-invalid": "driver-arg",
@@ -17055,6 +17070,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "site-table-unknown": "driver-gate",
     "content-table-unknown": "driver-gate",
     "kerbin-changed": "driver-gate",
+    "content-differs": "driver-gate",
+    "content-not-confirmed": "driver-arg",
     "install-unreadable": "driver-gate",
     "save-path-too-long": "driver-gate",
     "save-name-unusable": "driver-arg",

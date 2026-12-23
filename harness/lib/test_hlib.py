@@ -8216,7 +8216,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # The Space Center host of the race categories, in a race save it makes itself
         # (multiplayer T-29). A cell or category added to it: the spec's header says what moves.
         "RACE-9-sc-batch": ("SPACECENTER", {
-            "RaceMode": 6,
+            "RaceMode": 7,
             "RaceSites": 3,
             "RaceExchange": 3,
             "SpaceRace": 1,
@@ -19676,7 +19676,7 @@ class LoadGamePlayerLoadSourceSyncTests(unittest.TestCase):
         self.assertLess(body.index("NewSaveStarter.LoadSave(save, name)"), guard)
         self.assertLess(body.index("if (route == LoadRoute.Failed)"), guard)
         self.assertLess(body.index("game.flightState.activeVesselIdx = focusIdx;"), guard)
-        for request in ("StartLoadedGame(game)", "FlightDriver.StartAndFocusVessel(game, idx);"):
+        for request in ("StartLoadedGame(game, playUnscored)", "FlightDriver.StartAndFocusVessel(game, idx);"):
             self.assertLess(body.index(fire), body.index(request), request)
         self.assertIn("TestCommandLoadGame.TryParsePlayerLoad(playerLoadArg, out bool playerLoad)",
                       body)
@@ -20773,6 +20773,8 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
         self.assertEqual(list(hlib.RACESETUP_ACTIONS), sync(text, "KnownActions"))
         self.assertEqual(list(hlib.RACESETUP_SWITCH_VALUES), sync(text, "SwitchTokens"))
         self.assertEqual(list(hlib.RACESETUP_PART_TOKENS), sync(text, "PartTokens"))
+        self.assertEqual(list(hlib.UNSCORED_CONFIRM_VALUES), sync(text, "ConfirmTokens"))
+        self.assertEqual(consts["UnscoredConfirmKey"], hlib.UNSCORED_CONFIRM_KEY)
         self.assertEqual(consts["PartsInstalled"], hlib.RACESETUP_PARTS_INSTALLED)
         self.assertEqual(consts["ArgInvalidReason"], hlib.RACESETUP_ARG_INVALID_REASON)
         self.assertEqual(consts["NotActiveReason"], hlib.RACESETUP_NOT_ACTIVE_REASON)
@@ -20784,6 +20786,21 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
                          set(hlib.RACESETUP_JOIN_REQUIRED_KEYS + hlib.RACESETUP_JOIN_OPTIONAL_KEYS))
         self.assertEqual([consts[n] for n in re.findall(r"return Missing\((\w+),", join)],
                          list(hlib.RACESETUP_JOIN_REQUIRED_KEYS))
+
+    def test_load_game_has_the_same_answer(self):
+        self.assertIn('UnscoredConfirmArgInvalidReason = "%s";' % hlib.LOADGAME_UNSCORED_CONFIRM_INVALID_REASON,
+                      self._source("TestCommands", "TestCommandLoadGame.cs"))
+        for name in ("TestCommandDispatcher.cs", "ParsekTestCommandAddon.cs"):
+            text = self._source("TestCommands", name)
+            self.assertIn("TestCommandRaceSetup.TryParseUnscoredConfirm(", text)
+            self.assertIn("TestCommandLoadGame.UnscoredConfirmArgInvalidReason", text)
+        self.assertEqual(("LoadGame", hlib.UNSCORED_CONFIRM_VALUES),
+                         hlib.VERB_SCOPED_CLOSED_ARGS[hlib.UNSCORED_CONFIRM_KEY])
+        self.assertEqual("driver-arg", hlib.classify_seam_refusal_subkind(
+            hlib.LOADGAME_UNSCORED_CONFIRM_INVALID_REASON))
+        # The player's words behind the token are no part of it.
+        self.assertEqual("driver-gate", hlib.classify_seam_refusal_subkind(
+            "content-differs%20Start%20costs%201%20science%20here."))
 
     def test_the_reasons_mirror_the_c_sharp(self):
         text = self._source("RaceCore", "RaceSetupReasons.cs")
@@ -20831,6 +20848,7 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
                                ({"preset": "Custom"}, "racesetup-arg-invalid"),
                                ({"sites": "true"}, "racesetup-arg-invalid"),
                                ({"unscored": "no"}, "racesetup-arg-invalid"),
+                               ({"unscoredConfirm": "yes"}, "racesetup-arg-invalid"),
                                ({"look": "-1"}, "racesetup-arg-invalid"),
                                ({"parts": "mh,"}, "racesetup-arg-invalid"),
                                ({"endDate": "2026-12-24"}, "racesetup-arg-invalid"),
@@ -20848,7 +20866,8 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
         over = {"action": "join", "folder": "${raceShared}", "startOverPlayerId": "${made.playerId}",
                 "as": "camp-r"}
         self.assertEqual([], check(self.JOIN))
-        self.assertEqual([], check(dict(self.JOIN, look="9", anyway="on")))
+        self.assertEqual([], check(dict(self.JOIN, look="9", anyway="on", unscoredConfirm="continue")))
+        self.assertEqual([], check(dict(over, unscoredConfirm="cancel")))
         self.assertEqual([], check(over))
         for key in ("folder", "name"):
             errs = check({k: v for k, v in self.JOIN.items() if k != key})

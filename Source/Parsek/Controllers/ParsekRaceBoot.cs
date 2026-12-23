@@ -317,18 +317,32 @@ namespace Parsek
 
         /// <summary>
         /// Whether stock may start this game, asked before it does (<c>Patches.RaceLoadGatePatch</c>).
-        /// A race save that cannot have its sites is turned back with one message: no scene of it is
-        /// built, so nothing is written to it. From the main menu the player stays there; from inside a
+        /// A race save that cannot have its sites, or whose race this install's tree and parts keep out,
+        /// is turned back with one message: no scene of it is built, so nothing is written to it. From the main menu the player stays there; from inside a
         /// game they go there, because the scene they are in belongs to a game that is gone. A game
         /// without a race mark passes without a log line.
         /// </summary>
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static bool AllowsStart(Game game)
         {
-            string reason = RefuseStart(ReadFacts(game), game.startScene.ToString());
+            GameScenes from = HighLogic.LoadedScene;
+            string folder = HighLogic.SaveFolder;
+            bool waits = false;
+            string reason = RefuseStart(ReadFacts(game), game.startScene.ToString(), link => ParsekRaceContentGate.Judge(game, link,
+                game.Parameters.Difficulty.BypassEntryPurchaseAfterResearch, from == GameScenes.MAINMENU, () =>
+                {
+                    HighLogic.CurrentGame = game;
+                    HighLogic.SaveFolder = folder;
+                    ParsekRaceContentGate.StartAccepted(game, game.Start);
+                }, out waits));
+            if (waits)
+            {
+                // As after a refusal: the menu goes on without a game until the player has answered.
+                HighLogic.CurrentGame = null;
+                return false;
+            }
             if (reason == null)
                 return true;
-            GameScenes from = HighLogic.LoadedScene;
             ParsekLog.Warn(Tag, "Race load refused: reason=" + reason + " path=" + from + "->" + game.startScene
                 + " save=" + HighLogic.SaveFolder);
             ParsekLog.ScreenMessage(RaceLoadRefusal.MessageFor(reason), RaceLoadRefusal.MessageSeconds);
@@ -345,13 +359,21 @@ namespace Parsek
         /// to do. A mark that does not read (a newer build's, a damaged one) is refused as well: where
         /// its home site is nobody can tell.
         /// </summary>
-        internal static string RefuseStart(GameFacts game, string scene)
+        /// <param name="content">
+        /// The tree and part check: a reason, or null. Asked on stock's own Kerbin only, and before the
+        /// sites are set up, because its question can wait for the player.
+        /// </param>
+        internal static string RefuseStart(GameFacts game, string scene, Func<RaceLink, string> content = null)
         {
             if (game.RaceNode == null || !game.ActiveGameMode)
                 return null;
             RaceGateDecision gate = DecideFor(game);
             if (gate.Link == null)
                 return gate.Reason;
+            string differs = content != null && SiteTable.Get(gate.Link.SiteTableId) != null && RaceSites.CheckKerbinStock(out _)
+                ? content(gate.Link) : null;
+            if (differs != null)
+                return differs;
             SitesDecision sites = RaceSites.Reconcile(SitesOf(gate.Link), "start-" + scene);
             return sites.Action == SitesAction.Refuse ? sites.Reason : null;
         }

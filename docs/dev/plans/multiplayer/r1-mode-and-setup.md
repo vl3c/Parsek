@@ -1660,6 +1660,31 @@ the claim prints, `<umbrella>\automation\stock-tree` or `stock-tree-<k>`.
 
 ### R1-20 The tree and part-value check at create, join and load
 
+**As built, 2026-12-23** (branch `mp/r1-20-content-check`). Where it differs from the plan below:
+
+- **No `IRaceSetupHost.ConfirmUnscored`.** A stock dialog answers later, so `Create` and `Join` of the
+  host take the plan's `Func<string, bool> confirmUnscored`: the page answers no at first, keeps the text,
+  asks (`RaceSetupDialog.AskUnscored`), and Continue calls again, accepting that text only.
+- **The load gate is `Controllers/ParsekRaceContentGate.cs`,** called by `ParsekRaceBoot.RefuseStart` after
+  the Kerbin check and before any site is moved. Its one-shot pass and the seam's answer
+  (`StartAccepted`, `StartForSeam`) hold for the one `Game.Start` call they wrap, so nothing has to be
+  cleared at the main menu. In an armed process no dialog opens: no answer is `cancel`.
+- **Only the main menu asks.** Elsewhere a differing race save is turned back to the main menu
+  (`content-not-confirmed`). The load of the race that is running asks nothing.
+- **The comparison:** an extra tree node has no rule of its own, because a counted part, upgrade or
+  table node it touches differs itself; an upgrade or experiment that is not installed is no
+  difference, like a part; outside Career, and with the bypass, an upgrade is compared by its node alone.
+- **`CheckCreate` leaves the content out** (the switch that decides is on the second page), and
+  `TryReadRace` refuses a game that does not allow it on Join's first page. The seam asks through
+  `ParsekRaceSetup.CheckContent` before it leaves the loaded game.
+- **`RaceSession.ContentDiff` asks `ContentProbe` again** instead of being handed over: one read per
+  process, the last answer held.
+- **What cannot be read differs** (`Unreadable`), so a race never scores on an unknown install; a
+  dialog that cannot be built lets the save load, with the text as a screen message.
+- **Until a table is committed no game names one,** so nothing is compared. `ContentProbeMatchesRnD`
+  therefore checks the probe against stock's tree only.
+
+
 - **Change:**
   - `RaceCore/RaceContentCheck.cs` (pure): `Compare(table, observed, mode, bypassOff,
     partSets) -> RaceContentDiff`: node ids, costs, parents, `anyToUnlock`, `hideEmpty`;

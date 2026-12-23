@@ -165,6 +165,27 @@ namespace Parsek
                 .Select(v => ((double)v).ToString("R", CultureInfo.InvariantCulture)).Concat(new[] { flowMode, transferMode }));
         }
 
+        /// <summary>A <c>PARTUPGRADE</c> of the game as a line of the dump and the table holds it behind the name.</summary>
+        internal static string UpgradeValues(ConfigNode upgrade)
+        {
+            return GameplayFingerprint.Clean(upgrade.GetValue("techRequired")) + "|"
+                + GameplayFingerprint.Normalize(upgrade.GetValue("entryCost") ?? "0");
+        }
+
+        /// <summary>The same for an <c>EXPERIMENT_DEFINITION</c>.</summary>
+        internal static string ExperimentValues(ConfigNode definition)
+        {
+            return GameplayFingerprint.Normalize(definition.GetValue("baseValue") ?? "0") + "|"
+                + GameplayFingerprint.Normalize(definition.GetValue("scienceCap") ?? "0") + "|"
+                + GameplayFingerprint.Normalize(definition.GetValue("dataScale") ?? "1");
+        }
+
+        /// <summary>The same for a body's science multipliers, landed first and recovery last.</summary>
+        internal static string BodyValues(params float[] multipliers)
+        {
+            return string.Join("|", multipliers.Select(m => ((double)m).ToString("R", CultureInfo.InvariantCulture)));
+        }
+
         /// <summary>
         /// The table's resources that are other ones in this install, or are not there. One only this
         /// install has is no difference: no part of the table uses it.

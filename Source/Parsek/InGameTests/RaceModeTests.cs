@@ -295,6 +295,39 @@ namespace Parsek.InGameTests
             ParsekLog.Info(Tag, "SettingsPagesOpenAndClose: folder=" + session.FolderSeen);
         }
 
+        [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
+            Description = "The tech tree that the race's content check reads is the one stock's R&D holds: the same nodes, "
+                + "costs and parents; and the parts, resources and bodies it reads are there.")]
+        public void ContentProbeMatchesRnD()
+        {
+            ProtoRDNode[] stock = AssetBase.RnDTechTree != null ? AssetBase.RnDTechTree.GetTreeNodes() : null;
+            if (stock == null || stock.Length == 0)
+            {
+                InGameAssert.Skip("requires stock's R&D tree, which this game has not read");
+                return;
+            }
+            RaceContentSeen seen = ContentProbe.ReadInstall();
+            var ids = new HashSet<string>();
+            foreach (ProtoRDNode node in stock)
+            {
+                ids.Add(node.tech.techID);
+                var parents = new List<string>();
+                foreach (ProtoRDNode parent in node.parents)
+                    parents.Add(parent.tech.techID);
+                parents.Sort(System.StringComparer.Ordinal);
+                string expected = node.tech.scienceCost + "|" + node.AnyParentToUnlock + "|" + string.Join(",", parents.ToArray());
+                RaceTechNode read = seen.Nodes.Find(n => n.Id == node.tech.techID
+                    && n.Cost + "|" + n.AnyToUnlock + "|" + string.Join(",", n.Parents) == expected);
+                InGameAssert.IsNotNull(read, "the check reads stock's node " + node.tech.techID + " as " + expected);
+            }
+            foreach (RaceTechNode node in seen.Nodes)
+                InGameAssert.IsTrue(ids.Contains(node.Id), "stock's tree has the node the check reads: " + node.Id);
+            InGameAssert.IsGreaterThan(seen.Parts.Count, 300, "the stock game alone has more parts");
+            InGameAssert.IsTrue(seen.Resources.ContainsKey("LiquidFuel") && seen.Bodies.ContainsKey("Kerbin")
+                && seen.Experiments.ContainsKey("crewReport"), "resources, bodies and experiments are read");
+            ParsekLog.Info(Tag, "ContentProbeMatchesRnD: nodes=" + ids.Count + " parts=" + seen.Parts.Count);
+        }
+
         private static void CheckPage(RaceSetupDialog dialog, RaceSetupPage page)
         {
             InGameAssert.AreEqual(page, dialog.Page, "the page is open");

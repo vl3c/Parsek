@@ -63,6 +63,15 @@ namespace Parsek
         /// <summary>A mod changes Kerbin in this install. Followed by what is different.</summary>
         internal const string KerbinChanged = "kerbin-changed";
 
+        /// <summary>
+        /// The tech tree or the parts of this install are not the race's, and it does not allow play
+        /// without scoring. Followed by the player's words for what differs (<see cref="RaceSetupText.Describe"/>).
+        /// </summary>
+        internal const string ContentDiffers = "content-differs";
+
+        /// <summary>The same in a race that does allow it, and the warning was not answered with Continue.</summary>
+        internal const string ContentNotConfirmed = "content-not-confirmed";
+
         /// <summary>What this install has could not be read.</summary>
         internal const string InstallUnreadable = "install-unreadable";
 
@@ -100,7 +109,8 @@ namespace Parsek
             FolderPathUnsafe, FolderCharacters, FolderPathTooLong, FolderMissing, FolderNotWritable, FolderUnreadable,
             FolderHasRace, FolderHasPlayers, FolderNoRace, RaceUnreadable, RaceFormatNewer, DifficultyUnreadable,
             PlayersArriving, RaceFull, DisplayNameTaken, LookTaken, PlayerUnknown, PlayerUnreadable,
-            LadderUnknown, SiteTableUnknown, ContentTableUnknown, KerbinChanged, InstallUnreadable,
+            LadderUnknown, SiteTableUnknown, ContentTableUnknown, KerbinChanged,
+            ContentDiffers, ContentNotConfirmed, InstallUnreadable,
             SavePathTooLong, SaveNameUnusable, SaveExists, Frozen,
             SaveNotCreated, SaveNotWritten, FolderNotWritten, SeatTaken, StartFailed,
         };
