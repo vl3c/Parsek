@@ -52,7 +52,7 @@ namespace Parsek.Tests.Race
             Assert.False(Patches.RaceLaunchGuardPatch.Allow(RaceLaunchRulesTests.Link(false), Desert, true));
             ParsekLog.Info("RaceLaunchInGame", "OtherSitesOptionHeld: switch grey, tooltip set, value held");
             ParsekLog.Info("TestRunner", InGameTestRunner.FormatBatchCompleteLine(3, 2, 0, 1, "RaceLaunch", "SPACECENTER"));
-            ParsekLog.Info("RaceLaunchInGame", "EditorListsOwnSitesOnly: sites=LaunchPad,Runway");
+            ParsekLog.Info("RaceLaunchInGame", "EditorListsOwnSitesOnly: sites=LaunchPad");
             ParsekLog.Info("TestRunner", InGameTestRunner.FormatBatchCompleteLine(3, 1, 0, 2, "RaceLaunch", "EDITOR"));
             Write("launchfromeditor refused reason=" + TestCommandEditorRoute.GateReason(LaunchFromEditorGate.SiteInvalid)
                 + " gate=" + LaunchFromEditorGate.SiteInvalid + " scene=EDITOR parts=5 unlocked=true site=" + Desert + " obstructing=0");
@@ -87,7 +87,7 @@ namespace Parsek.Tests.Race
         [Theory]
         [InlineData("a cell that skipped", "total=3 passed=2 failed=0 skipped=1", "total=3 passed=1 failed=0 skipped=2")]
         [InlineData("no editor batch", "category=RaceLaunch scene=EDITOR", "category=RaceLaunch scene=SPACECENTER")]
-        [InlineData("another site in the editor's list", "sites=LaunchPad,Runway", "sites=LaunchPad,Runway,Island_Airfield")]
+        [InlineData("another site in the editor's list", "sites=LaunchPad", "sites=LaunchPad,Island_Airfield")]
         [InlineData("the desert launch let through", "launchfromeditor refused reason=\\S+", "launchfromeditor start")]
         [InlineData("the desert launch refused for another reason", "gate=SiteInvalid", "gate=NoShip")]
         [InlineData("the first rocket not found on the moved pad", "obstructing=1 first=Jumping_Flea", "obstructing=0 first=-")]

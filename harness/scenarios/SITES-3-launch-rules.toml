@@ -11,7 +11,8 @@ tier = "operator"
 #   the option   `RaceLaunch` in the Space Center: the option is off, its switch grey with its reason, a
 #                window closed with it on leaves it off, and stock's own launch call from the desert
 #                site starts nothing.
-#   the list     `RaceLaunch` in the editor: the launch pad and the runway only, even with the option on.
+#   the list     `RaceLaunch` in the editor: the launch pad only, even with the option on (stock lists a
+#                building's own kind: the runway is the SPH's).
 #   the refusal  The editor's launch from the desert site is turned down as no site of this game.
 #   the own pad  A rocket launches from Bob's pad and stays there. A second one gets stock's "launch
 #                site not clear" window, which names the first: stock finds what stands on a pad by the
@@ -34,7 +35,7 @@ tier = "operator"
 # (7) recordings {0,0}; (8) operator, as every race lane; (9) flight_efficiency.py is owed after the
 # first flight. Expected 130 to 170 s.
 # =====================================================================================
-description = "The launch rules of a race (multiplayer R2-14, AUTHORED, NEVER FLOWN): in a race created without the other launch sites the option is held off and grey, the editor offers the own pad and runway only and a desert launch is turned down, while a rocket left on the player's own pad at site 1 is found there by stock; in a race created with them the desert launch goes through."
+description = "The launch rules of a race (multiplayer R2-14, AUTHORED, NEVER FLOWN): in a race created without the other launch sites the option is held off and grey, the editor offers the own launch pad only and a desert launch is turned down, while a rocket left on the player's own pad at site 1 is found there by stock; in a race created with them the desert launch goes through."
 instanceProfile = "stock-tree"
 tags = ["race", "SITES-3", "sites", "launch-site", "career", "new-game", "editor", "ingame-batch", "pending-flight"]
 
@@ -96,7 +97,7 @@ required = [
   "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=2 failed=0 skipped=1 category=RaceLaunch scene=SPACECENTER[\\s\\S]*?BATCH_COMPLETE v1 total=3 passed=1 failed=0 skipped=2 category=RaceLaunch scene=EDITOR[\\s\\S]*?MISSIONMARK label=sites3-own-pads ",
   "\\[Race\\] Launch rules: launch refused site=Desert_Launch_Site reason=alternate-off alternateSites=False",
   "OtherSitesOptionHeld: switch grey, tooltip set, value held",
-  "EditorListsOwnSitesOnly: sites=(?:LaunchPad,Runway|Runway,LaunchPad)[\\r\\n]",
+  "EditorListsOwnSitesOnly: sites=LaunchPad[\\r\\n]",
   "launchfromeditor refused reason=launchfromeditor-site-invalid gate=SiteInvalid [^\\n]*site=Desert_Launch_Site ",
   "\\[RaceSites\\] Sites applied: table=kerbin-equator-1 home=1 [\\s\\S]*?launchfromeditor complete scene=FLIGHT vessel=Jumping Flea [^\\n]* site=LaunchPad situation=PRELAUNCH [\\s\\S]*?launchsiteprobe start path=editor scene=EDITOR answer=abort site=LaunchPad obstructing=1 first=Jumping_Flea[\\s\\S]*?launchsiteprobe complete path=editor site=LaunchPad dialog=TestWarning buttons=2 proceedOffered=1 proceedInteractable=1 pressed=abort outcome=stayed obstructingBefore=1 obstructingAfter=1 firstAfter=Jumping_Flea [\\s\\S]*?MISSIONMARK label=sites3-own-pads ",
 
