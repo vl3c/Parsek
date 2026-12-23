@@ -32,7 +32,8 @@ namespace Parsek.InGameTests
         public void TimelineProjectsEffectiveLedger()
         {
             IReadOnlyList<Recording> ers = EffectiveState.ComputeERS();
-            IReadOnlyList<GameAction> els = EffectiveState.ComputeELS();
+            // As the timeline reads them: a crew row names the kerbal who flew.
+            IReadOnlyList<GameAction> els = KerbalsModule.RowsByWhoFlew(EffectiveState.ComputeELS(), ers);
             if (els == null || els.Count == 0)
             {
                 InGameAssert.Skip("the effective ledger is empty; this test needs a career save with ledger actions");

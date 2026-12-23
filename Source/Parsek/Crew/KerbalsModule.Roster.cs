@@ -1842,7 +1842,7 @@ namespace Parsek
                 // ended) must never be removed from the roster.
                 if (ledgerCreatedKerbals.Contains(name)
                     || reservations.ContainsKey(name)
-                    || IsKerbalInAnyRecording(name))
+                    || IsNamedInAnyRecording(name))
                 {
                     preserved++;
                     continue;
