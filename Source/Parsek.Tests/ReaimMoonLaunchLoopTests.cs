@@ -226,6 +226,131 @@ namespace Parsek.Tests
             Assert.False(t.TryResolveWindow(double.NaN, out _));
         }
 
+        // The same promises with a pad that turns under the ship: launches on whole days, waits of whole
+        // revolutions, and the clock finds each window by its own launch.
+        [Theory]
+        [InlineData(0.0, 40400.0, 3000.0)]
+        [InlineData(500000.0, 40400.0, 2500.0)]
+        [InlineData(-538000.0, 210900.0, 90000.0)] // a slow moon and a high parking orbit
+        public void PadLaunches_AreWholeDays_AndTheWaitMakesUpTheRest(double firstResidual, double day, double park)
+        {
+            const double firstExitShift = 37.0 * MinmusOrbit;
+            var t = new MoonLaunchTiming("Minmus", MinmusOrbit, Synodic, firstResidual,
+                new MoonPadWait(day, park, 5000.0, 9000.0), firstExitShift);
+            MoonLaunchTiming plain = Timing(firstResidual);
+            double firstLaunch = MoonLaunchTiming.PadLaunchShiftSeconds(t.Pad, firstExitShift, out long revs0, out double wait0);
+            Assert.Equal(revs0, t.WindowAt(0).WaitRevolutions);
+            Assert.Equal(0.0, t.LaunchOffsetSeconds(0));
+            Assert.Equal(0.0, t.DepartureOffsetSeconds(0));
+            for (long k = 0; k <= 400; k++)
+            {
+                MoonWindow w = t.WindowAt(k);
+                double days = (firstLaunch + k * Synodic + w.LaunchOffsetSeconds) / day;
+                Assert.Equal(Math.Round(days), days, 5);
+                double exit = firstLaunch + k * Synodic + w.LaunchOffsetSeconds + w.WaitSeconds;
+                double wantExit = firstExitShift + k * Synodic + plain.LaunchOffsetSeconds(k);
+                Assert.True(Math.Abs(exit - wantExit) <= park / 2.0 + 1e-3);
+                Assert.True(wantExit - (exit - w.WaitSeconds) > -1e-3 && wantExit - (exit - w.WaitSeconds) < day + 1e-3);
+                Assert.Equal(firstLaunch + wait0 + k * Synodic + w.DepartureOffsetSeconds, exit, 3);
+                Assert.Equal(exit - wantExit + plain.OffBestSeconds(k), t.OffBestSeconds(k), 3);
+                double launch = k * Synodic + w.LaunchOffsetSeconds;
+                Assert.True(t.TryResolveWindow(launch + 1e-3, out long at) && at == k);
+                if (k > 0)
+                    Assert.True(t.TryResolveWindow(launch - 1.0, out long before) && before == k - 1);
+            }
+        }
+
+        [Fact]
+        public void Plan_WithAPad_KeepsRoomForTheWait_AndRefusesADegenerateOne()
+        {
+            const double spanStart = 1000.0, dep = 900000.0, tof = 5900000.0, end = 7000000.0, day = 40400.0, park = 3000.0;
+            const double kerbinYear = 9203544.6, dunaYear = 17315400.1, exit = 20000.0;
+            ReaimWindowPlanner.ReaimWindowSchedule P(double endUT, MoonPadWait pad, double before = 0.0, double after = 0.0)
+                => MoonLaunchPlanner.Plan("Minmus", MinmusOrbit, kerbinYear, dunaYear, dep, tof, before, after, spanStart, endUT, endUT, pad);
+            var good = new MoonPadWait(day, park, 15000.0, exit);
+            ReaimWindowPlanner.ReaimWindowSchedule s = P(end, good, 700.0, 700.0);
+            Assert.True(s.Valid);
+            Assert.True(s.FirstDepartureUT >= end);
+            for (long k = 0; k <= 20; k++)
+            {
+                double days = (s.PhaseAnchorUT + k * s.CadenceSeconds + s.MoonLaunch.LaunchOffsetSeconds(k) - spanStart) / day;
+                Assert.Equal(Math.Round(days), days, 6);
+                Assert.Equal(s.PhaseAnchorUT + k * s.CadenceSeconds + s.MoonLaunch.LaunchOffsetSeconds(k) + s.MoonLaunch.WindowAt(k).WaitSeconds
+                    + (dep - spanStart) - 700.0, s.DepartureUTForWindow(k), 3);
+            }
+            // A span that leaves the moon's orbit of room but not the wait's skips a window.
+            double tight = spanStart + s.SynodicPeriodSeconds - MinmusOrbit - day;
+            Assert.Equal(s.SynodicPeriodSeconds, P(tight, null).CadenceSeconds, 3);
+            Assert.Equal(2.0 * s.SynodicPeriodSeconds, P(tight, good).CadenceSeconds, 3);
+            foreach (MoonPadWait bad in new[]
+            {
+                new MoonPadWait(0.0, park, 15000.0, exit), new MoonPadWait(double.NaN, park, 15000.0, exit),
+                new MoonPadWait(day, 0.0, 15000.0, exit), new MoonPadWait(day, park, 3500.0, exit), new MoonPadWait(day, park, 25000.0, exit),
+            })
+                Assert.False(P(end, bad).Valid);
+            Assert.False(P(end, good, 800.0, 700.0).Valid); // something cut before the exit
+        }
+
+        // The revolution the wait repeats: one recorded piece that closes on itself, the last there is;
+        // else pieces of the same orbit; never an open arc, another body, or a stretch after the exit.
+        [Fact]
+        public void FindParkingRevolution_TakesTheLastWholeOne()
+        {
+            var bodies = new MoonLaunchBodies();
+            const double a = 100000.0;
+            double t = ReaimLoiterCompressor.OrbitalPeriod(a, bodies.GravParameter("Minmus"));
+            OrbitSegment P(double from, double to, double sma = a, string body = "Minmus")
+                => new OrbitSegment { bodyName = body, startUT = from * t, endUT = to * t, semiMajorAxis = sma, eccentricity = 0.001 };
+            bool Find(out double end, out double period, params OrbitSegment[] segs)
+                => MoonLaunchPlanner.FindParkingRevolution(segs, "Minmus", 10.0 * t, bodies.GravParameter, out period, out end);
+            Assert.True(Find(out double e, out double p, P(0, 3.2), P(3.2, 4.4), P(4.4, 10, -a), P(10, 20, 1e7, "Kerbin")));
+            Assert.Equal(4.4 * t, e, 6);
+            Assert.Equal(t, p, 6);
+            Assert.True(Find(out e, out _, P(0, 3.2), P(3.2, 3.9), P(4.4, 10, -a)));
+            Assert.Equal(3.2 * t, e, 6);
+            Assert.True(Find(out e, out _, P(0, 0.7), P(0.75, 1.6, a * 1.0005), P(4.4, 10, -a)));
+            Assert.Equal(1.6 * t, e, 6);
+            Assert.False(Find(out _, out _, P(0, 0.7), P(0.7, 1.6, a * 1.02), P(4.4, 10, -a))); // two orbits, half of each
+            Assert.False(Find(out _, out _, P(0, 0.9), P(4.4, 10, -a)));
+            Assert.False(Find(out _, out _, P(0, 0.9), P(11, 14)));
+        }
+
+        // Step 6 of the plan, closed on these numbers: what waiting at Kerbin for the best day would give
+        // the one recorded flight that has an orbit there. The transfer drawn gets a little closer to the
+        // recorded one; the turn between the recorded escape and the new leg, the bend the player sees at
+        // Kerbin's edge, does not get smaller, because it comes from where the window falls round the Sun.
+        [Fact]
+        public void WaitingAtKerbinForTheBestDay_WouldNotRemoveTheBend()
+        {
+            OrbitArrivalTurnFixtureTests.LoadedUnit u = OrbitArrivalTurnFixtureTests.BuildUnit("minmus-kpark-duna-recorded");
+            double tof = u.Plan.RecordedTransferTofSeconds, rec = u.Plan.RecordedDepartureUT;
+            Assert.True(MoonLaunchFixture.Transfer("Kerbin", "Duna", rec, tof, out Vector3d recDep, out Vector3d recArr));
+            double Angle(Vector3d a, Vector3d b) => Math.Acos(Math.Max(-1.0, Math.Min(1.0,
+                Vector3d.Dot(MoonLaunchFixture.Unit(a), MoonLaunchFixture.Unit(b))))) * 180.0 / Math.PI;
+            double worstDep = 0.0, worstArr = 0.0, sumDep = 0.0, now = 0.0, best = 0.0, worstNow = 0.0, worstBest = 0.0;
+            for (long k = 0; k <= LastWindow; k++)
+            {
+                double flown = u.Schedule.DepartureUTForWindow(k), ideal = flown - u.Unit.MoonLaunch.OffBestSeconds(k);
+                Assert.True(MoonLaunchFixture.Transfer("Kerbin", "Duna", flown, tof, out Vector3d fd, out Vector3d fa));
+                Assert.True(MoonLaunchFixture.Transfer("Kerbin", "Duna", ideal, tof, out Vector3d id, out Vector3d ia));
+                double extra = MoonLaunchFixture.Len(fd) - MoonLaunchFixture.Len(id);
+                worstDep = Math.Max(worstDep, Math.Abs(extra)); sumDep += Math.Abs(extra);
+                worstArr = Math.Max(worstArr, Math.Abs(MoonLaunchFixture.Len(fa) - MoonLaunchFixture.Len(ia)));
+                double bf = Angle(recDep, fd), bi = Angle(recDep, id);
+                now += bf / (LastWindow + 1); best += bi / (LastWindow + 1);
+                worstNow = Math.Max(worstNow, bf); worstBest = Math.Max(worstBest, bi);
+                output.WriteLine(string.Format(IC, "  {0}: off {1:F1} d, speed {2:F0} against {3:F0} m/s, bend {4:F0} against {5:F0} deg", k,
+                    u.Unit.MoonLaunch.OffBestSeconds(k) / KerbinDay, MoonLaunchFixture.Len(fd), MoonLaunchFixture.Len(id), bf, bi));
+            }
+            List<ReaimLoiterCompressor.LoiterRun> runs = u.Committed.SelectMany(r => ReaimLoiterCompressor.DetectRuns(
+                r.OrbitSegments, new MoonLaunchBodies().GravParameter)).Where(r => r.BodyName == "Kerbin").ToList();
+            foreach (ReaimLoiterCompressor.LoiterRun r in runs)
+                output.WriteLine(string.Format(IC, "Kerbin orbit: {0} revs of {1:F0} s, up to {2:F0} more to wait a Minmus orbit out", r.WholeRevs, r.PeriodSeconds, MinmusOrbit / r.PeriodSeconds));
+            output.WriteLine(string.Format(IC, "speed off by {0:F0} m/s at worst ({1:F0} mean) leaving, {2:F0} arriving; bend {3:F0} deg mean {4:F0} worst now, {5:F0} mean {6:F0} worst on the best day",
+                worstDep, sumDep / (LastWindow + 1), worstArr, now, worstNow, best, worstBest));
+            Assert.True(best > now - 5.0);
+        }
+
         [Fact]
         public void Plan_CutsAtThePlanet_KeepTheMoonExact_AndTheLongSpanTakesTheNextMultiple()
         {
@@ -329,6 +454,21 @@ namespace Parsek.Tests
             sched.MoonLaunch = Timing(6.0);
             Assert.NotEqual(plain, moon);
             Assert.NotEqual(moon, ReaimWindowDigest.Compute(segs, plan, sched));
+            // Every number of a pad wait moves it too.
+            var seen = new HashSet<ulong> { moon };
+            foreach (MoonLaunchTiming t in new[]
+            {
+                new MoonLaunchTiming("Minmus", MinmusOrbit, Synodic, 5.0, new MoonPadWait(40400, 3000, 5000, 9000), MinmusOrbit),
+                new MoonLaunchTiming("Minmus", MinmusOrbit, Synodic, 5.0, new MoonPadWait(40400, 3000, 5000, 9000), 2 * MinmusOrbit),
+                new MoonLaunchTiming("Minmus", MinmusOrbit, Synodic, 5.0, new MoonPadWait(40401, 3000, 5000, 9000), MinmusOrbit),
+                new MoonLaunchTiming("Minmus", MinmusOrbit, Synodic, 5.0, new MoonPadWait(40400, 3001, 5000, 9000), MinmusOrbit),
+                new MoonLaunchTiming("Minmus", MinmusOrbit, Synodic, 5.0, new MoonPadWait(40400, 3000, 5001, 9000), MinmusOrbit),
+                new MoonLaunchTiming("Minmus", MinmusOrbit, Synodic, 5.0, new MoonPadWait(40400, 3000, 5000, 9001), MinmusOrbit),
+            })
+            {
+                sched.MoonLaunch = t;
+                Assert.True(seen.Add(ReaimWindowDigest.Compute(segs, plan, sched)));
+            }
         }
 
         private static bool Clock(GhostPlaybackLogic.LoopUnit unit, double ut, out double loopUT, out long cycle, out bool tail)

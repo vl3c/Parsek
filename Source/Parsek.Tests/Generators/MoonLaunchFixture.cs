@@ -47,6 +47,8 @@ namespace Parsek.Tests.Generators
             internal double LaunchUT, MoonParkStartUT, MoonBurnUT, MoonExitUT, KerbinParkStartUT, KerbinExitUT,
                 ArrivalUT, EndUT;
             internal double MoonParkPeriod, KerbinParkPeriod;
+            /// <summary>Set: the recording also holds a minute on the moon's ground from here.</summary>
+            internal double GroundPartAtUT = double.NaN;
             /// <summary>Kerbin-relative hyperbolic excess velocity of the recorded departure (m/s).</summary>
             internal Vector3d DepartureVinf;
         }
@@ -461,6 +463,8 @@ namespace Parsek.Tests.Generators
                 Fixed(b, SegmentEnvironment.Atmospheric, target, lastEnd, c.EndUT - 30.0, 20000.0);
                 Fixed(b, SegmentEnvironment.SurfaceStationary, target, c.EndUT - 30.0, c.EndUT, 10.0);
             }
+            if (!double.IsNaN(c.GroundPartAtUT))
+                Fixed(b, SegmentEnvironment.SurfaceStationary, moon, c.GroundPartAtUT, c.GroundPartAtUT + 60.0, 10.0);
             b.AddPoint(c.LaunchUT, 0.0, 0.0, 10.0, moon);
             b.AddPoint(c.EndUT, 0.0, 0.0, 100.0, target);
             var rec = new Recording();

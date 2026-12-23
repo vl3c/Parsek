@@ -50,7 +50,7 @@ namespace Parsek.Tests
 
         private static MoonLaunchFixture.Chain ChainOf(MoonLaunchFixture.Options o)
         {
-            string key = o.Moon + "|" + o.Target + "|" + o.StartFrom + "|" + o.KerbinParkRevs + "|" + o.ArriveBy;
+            string key = o.MoonParkRevs.ToString("R", IC) + "|" + o.Moon + "|" + o.Target + "|" + o.StartFrom + "|" + o.KerbinParkRevs + "|" + o.ArriveBy;
             if (!Chains.TryGetValue(key, out MoonLaunchFixture.Chain c))
                 Chains[key] = c = MoonLaunchFixture.BuildChain(o);
             return c;
@@ -133,22 +133,27 @@ namespace Parsek.Tests
         // ancestor of the launch body is Kerbin, and the classifier refuses. The builder then reads the
         // flight from Kerbin on and times it to the moon (owner ruling 2026-12-22), from orbit and from
         // the ground of the Mun, which turns with its orbit. Minmus turns under its pad, so a ground
-        // launch there keeps the old look and says why: it loops on the recorded span with no lock to
-        // anything.
+        // launch there is on a whole Minmus day and circles in its parking orbit until Minmus is in
+        // place. Without one whole recorded revolution there it has nowhere to wait: it keeps the old
+        // look and says why, looping on the recorded span with no lock to anything.
         // A burn for the planet at a low Kerbin periapsis on the way (the cheapest way out of the Kerbin
         // system) is the same row and the same refusal: the ship never circles Kerbin.
         [Theory]
-        [InlineData("Minmus", false, false, false)]
-        [InlineData("Minmus", true, false, true)]
-        [InlineData("Minmus", false, true, false)]
-        [InlineData("Mun", false, false, true)]
-        [InlineData("Mun", true, false, true)]
-        [InlineData("Mun", false, true, true)]
+        [InlineData("Minmus", false, false, 3.4, true)]
+        [InlineData("Minmus", false, false, 0.9, false)]
+        [InlineData("Minmus", true, false, 3.4, true)]
+        [InlineData("Minmus", false, true, 3.4, true)]
+        [InlineData("Mun", false, false, 3.4, true)]
+        [InlineData("Mun", false, false, 0.9, true)]
+        [InlineData("Mun", true, false, 3.4, true)]
+        [InlineData("Mun", false, true, 3.4, true)]
         public void StraightFromTheMoon_IsTimedToTheMoon_OrLoopsUnaimedAndSaysWhy(
-            string moon, bool fromOrbit, bool burnAtKerbinPeriapsis, bool timed)
+            string moon, bool fromOrbit, bool burnAtKerbinPeriapsis, double moonParkRevs, bool timed)
         {
-            Built b = CommitAndBuild(Opt(moon, fromOrbit ? MoonLaunchFixture.Start.MoonOrbit : MoonLaunchFixture.Start.Surface,
-                burnAtKerbinPeriapsis ? 0.0 : (double?)null));
+            MoonLaunchFixture.Options opt = Opt(moon, fromOrbit ? MoonLaunchFixture.Start.MoonOrbit : MoonLaunchFixture.Start.Surface,
+                burnAtKerbinPeriapsis ? 0.0 : (double?)null);
+            opt.MoonParkRevs = moonParkRevs;
+            Built b = CommitAndBuild(opt);
             Recording space = b.Rows.Single(r => r.OrbitSegments.Count > 0);
             Assert.Equal(moon, space.OrbitSegments[0].bodyName);
             ReaimMissionPlan plan = ReaimClassifier.Classify(space.OrbitSegments, Bodies);
@@ -161,7 +166,7 @@ namespace Parsek.Tests
                 AssertTimedToTheMoon(b, moon, fromOrbit);
                 return;
             }
-            Assert.Contains(logLines, l => l.Contains("moon launch " + moon + "->Kerbin->Duna keeps today's look: reason=" + MoonLaunchPlanner.DeclineTurningMoon));
+            Assert.Contains(logLines, l => l.Contains("moon launch " + moon + "->Kerbin->Duna keeps today's look: reason=" + MoonLaunchPlanner.DeclineNoParkingOrbit));
             Assert.False(b.Unit.IsReaim);
             Assert.Equal(b.Unit.SpanEndUT, b.Unit.PhaseAnchorUT, 3);
             Assert.Equal(b.Unit.SpanEndUT - b.Unit.SpanStartUT, b.Unit.CadenceSeconds, 3);
@@ -208,43 +213,51 @@ namespace Parsek.Tests
             Assert.DoesNotContain(logLines, l => l.Contains("PAD-ALIGN"));
             double exit = b.Chain.MoonExitUT;
             double exitPhase = GhostPlaybackLogic.CompressSpanUT(exit, b.Unit.LoiterCuts) - b.Unit.SpanStartUT;
+            bool waits = moon == "Minmus" && !fromOrbit;
+            Assert.Equal(waits, b.Unit.MoonLaunch.Pad != null);
             var r20 = new Reading();
             for (int k = 0; k < Windows; k++)
             {
-                double launchUT = b.Unit.PhaseAnchorForCycle(k) + k * b.Unit.CadenceSeconds;
-                double exitUT = launchUT + exitPhase;
+                double launchUT = b.Unit.LaunchUTForCycle(k);
+                double exitUT = b.Unit.PhaseAnchorForCycle(k) + k * b.Unit.CadenceSeconds + exitPhase;
                 Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(b.Unit, exitUT, out double loopUT, out long cycle));
                 Assert.Equal(k, cycle);
                 Assert.Equal(exit, loopUT, 3);
                 Fold(r20, b.Chain, k, exitUT - exit, launchUT - b.Unit.SpanStartUT, double.NaN);
-                Assert.True(Math.Abs(b.Unit.MoonLaunch.OffBestSeconds(k)) <= Bodies.OrbitPeriod(moon) / 2.0 + 1e-3);
+                Assert.True(Math.Abs(b.Unit.MoonLaunch.OffBestSeconds(k))
+                    <= (Bodies.OrbitPeriod(moon) + (waits ? b.Chain.MoonParkPeriod : 0.0)) / 2.0 + 1e-3);
             }
             output.WriteLine(moon + " fromOrbit=" + fromOrbit + " " + r20);
-            Assert.True(r20.PhaseSoi < 1e-3, "worst moon displacement " + r20.PhaseSoi.ToString("F3", IC) + " SOI");
+            // A wait is whole revolutions, so the exit misses Minmus's place by up to half of one.
+            Assert.True(r20.PhaseSoi < (waits ? 0.2 : 1e-3), "worst moon displacement " + r20.PhaseSoi.ToString("F3", IC) + " SOI");
             if (!fromOrbit)
                 Assert.True(r20.PadDeg < 0.01, "pad " + r20.PadDeg.ToString("F3", IC) + " deg");
         }
 
         // The committed flight is cut at the capture into the Kerbin orbit, so the row that carries the
         // transfer STARTS at Kerbin and classifies. Timed to the moon all the same; from the ground of
-        // Minmus it keeps the old half-aimed look, the launch snapped to whole Kerbin days although it
-        // stands on a moon, and one line says so.
+        // Minmus with no whole revolution round it to wait in, it keeps the old half-aimed look, the
+        // launch snapped to whole Kerbin days although it stands on a moon, and one line says so.
         // catches: a change to either half (the cut, or the moon-side alignment) unnoticed.
         [Theory]
-        [InlineData("Minmus", false, 40.0)]
-        [InlineData("Minmus", true, 0.0)]
-        [InlineData("Mun", false, 0.0)]
-        [InlineData("Mun", true, 0.0)]
-        public void WithAKerbinParkingOrbit_Committed_IsTimedToTheMoon_OrOnlyAimed(string moon, bool fromOrbit, double worstSoi)
+        [InlineData("Minmus", false, 0.9, 40.0)]
+        [InlineData("Minmus", false, 3.4, 0.0)]
+        [InlineData("Minmus", true, 3.4, 0.0)]
+        [InlineData("Mun", false, 3.4, 0.0)]
+        [InlineData("Mun", true, 3.4, 0.0)]
+        public void WithAKerbinParkingOrbit_Committed_IsTimedToTheMoon_OrOnlyAimed(
+            string moon, bool fromOrbit, double moonParkRevs, double worstSoi)
         {
-            Built b = CommitAndBuild(Opt(moon, fromOrbit ? MoonLaunchFixture.Start.MoonOrbit : MoonLaunchFixture.Start.Surface, 4.3));
+            MoonLaunchFixture.Options opt = Opt(moon, fromOrbit ? MoonLaunchFixture.Start.MoonOrbit : MoonLaunchFixture.Start.Surface, 4.3);
+            opt.MoonParkRevs = moonParkRevs;
+            Built b = CommitAndBuild(opt);
             Assert.Equal(new[] { moon, "Kerbin" }, b.Rows.Where(r => r.OrbitSegments.Count > 0).Select(r => r.OrbitSegments[0].bodyName));
             if (worstSoi == 0.0)
             {
                 AssertTimedToTheMoon(b, moon, fromOrbit);
                 return;
             }
-            Assert.Contains(logLines, l => l.Contains("keeps today's look: reason=" + MoonLaunchPlanner.DeclineTurningMoon));
+            Assert.Contains(logLines, l => l.Contains("keeps today's look: reason=" + MoonLaunchPlanner.DeclineNoParkingOrbit));
             Assert.True(b.Unit.IsReaim);
             Assert.Equal("Kerbin", b.Unit.ReaimPlan.Value.LaunchBody);
             Assert.Contains(logLines, l => l.Contains("PAD-ALIGN launch to Kerbin rotation: siderealDay=21549.4s"));
@@ -263,18 +276,175 @@ namespace Parsek.Tests
             Assert.True(r20.PadDeg > 90.0);
         }
 
+        // ------------------------------------------------------------------ from the ground of Minmus
+
+        // Window by window, read through the clock every scene asks: the climb on a whole Minmus day,
+        // whole revolutions of the recorded parking orbit, the burn from the place it was flown at, the
+        // exit within half a revolution of Minmus being back, the departure the transfer is solved for.
+        // catches: a wait that starts or ends off the orbit, a pad that has turned, a reader that counts
+        // from the launch what happens after the wait.
+        [Theory]
+        [InlineData(null)]
+        [InlineData(0.0)]
+        [InlineData(4.3)]
+        public void FromTheGroundOfMinmus_TheShipCirclesUntilMinmusIsBack(double? kerbinPark)
+        {
+            Built b = CommitAndBuild(Opt("Minmus", MoonLaunchFixture.Start.Surface, kerbinPark));
+            GhostPlaybackLogic.LoopUnit u = b.Unit;
+            MoonLaunchFixture.Chain c = b.Chain;
+            MoonPadWait pad = u.MoonLaunch.Pad;
+            double day = Bodies.RotationPeriod("Minmus"), orbit = Bodies.OrbitPeriod("Minmus");
+            // The recorded orbit piece: the burn's own samples start 20 s before the chain's instant.
+            double parkEnd = c.MoonBurnUT - MoonLaunchFixture.BurnHalfSeconds;
+            Assert.Equal(day, pad.PadDaySeconds);
+            Assert.Equal(parkEnd, pad.ParkEndUT, 3);
+            Assert.Equal(c.MoonExitUT, pad.MoonExitUT, 3);
+            Assert.Contains(logLines, l => l.Contains("moon launch Minmus->Kerbin->Duna TIMED to the moon") && l.Contains(" padDay=40400.0s parkOrbit="));
+            double period = pad.ParkPeriodSeconds, span0 = u.SpanStartUT, cut = GhostPlaybackLogic.TotalCutLength(u.LoiterCuts);
+            Assert.All(u.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>(), x => Assert.True(x.StartUT > c.MoonExitUT));
+            OrbitSegment park = c.Segments[0];
+            Assert.True(BallisticExtrapolator.TwoBodyOrbit.TryCreateFromSegmentStoredFrame(park, MoonLaunchFixture.MuOf("Minmus"), out var parkOrbit));
+
+            double Loop(double ut, long window)
+            {
+                Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(u, ut, out double loopUT, out long cycle));
+                Assert.Equal(window, cycle);
+                Assert.Equal(window, GhostPlaybackLogic.ResolveReaimWindow(u, ut));
+                // The watched row's own reading knows no cut and runs on past the end, as for every loop.
+                if (loopUT < u.SpanEndUT && (u.LoiterCuts == null || u.LoiterCuts.All(x => loopUT < x.StartUT)))
+                    Assert.Equal(loopUT, GhostPlaybackLogic.UnitInstanceLoopUT(u, window, ut), 3);
+                return loopUT;
+            }
+            long mostRevs = 0, fewestRevs = long.MaxValue;
+            double worstJump = 0.0, worstMiss = 0.0, prevEnd = double.NaN;
+            ReaimWindowPlanner.ReaimWindowSchedule sched = u.ReaimSchedule.Value;
+            for (long k = 0; k <= Windows; k++)
+            {
+                MoonWindow w = u.MoonLaunch.WindowAt(k);
+                double launch = u.LaunchUTForCycle(k), days = (launch - span0) / day;
+                Assert.Equal(Math.Round(days), days, 6);
+                Assert.True(double.IsNaN(prevEnd) || launch > prevEnd);
+                mostRevs = Math.Max(mostRevs, w.WaitRevolutions);
+                fewestRevs = Math.Min(fewestRevs, w.WaitRevolutions);
+                Assert.Equal(w.WaitRevolutions * period, w.WaitSeconds);
+                // The climb runs as recorded.
+                Assert.Equal(span0 + 200.0, Loop(launch + 200.0, k), 3);
+                // The wait: always on the recorded revolution, and the place never jumps.
+                double from = launch + (pad.RevolutionStartUT - span0), to = from + w.WaitSeconds + period;
+                Vector3d before = parkOrbit.GetPositionAtUT(Loop(from - 1.0, k));
+                double speed = Math.Sqrt(MoonLaunchFixture.MuOf("Minmus") / MoonLaunchFixture.Len(before));
+                for (double ut = from + 9.0; ut <= to - 0.5; ut += 10.0)
+                {
+                    double loopUT = Loop(ut, k);
+                    Assert.InRange(loopUT, pad.RevolutionStartUT - 1e-6, pad.ParkEndUT + 1e-6);
+                    Vector3d at = parkOrbit.GetPositionAtUT(loopUT);
+                    worstJump = Math.Max(worstJump, Math.Abs(MoonLaunchFixture.Len(at - before) - 10.0 * speed));
+                    before = at;
+                }
+                // Out of it into the burn, the exit, the departure and the end.
+                double after = launch + w.WaitSeconds;
+                Assert.Equal(c.MoonBurnUT + 5.0, Loop(after + (c.MoonBurnUT + 5.0 - span0), k), 3);
+                double exit = after + (c.MoonExitUT - span0);
+                Assert.Equal(c.MoonExitUT, Loop(exit, k), 3);
+                double orbits = (exit - c.MoonExitUT) / orbit, miss = Math.Abs(orbits - Math.Round(orbits)) * orbit;
+                worstMiss = Math.Max(worstMiss, miss);
+                Assert.True(miss <= period / 2.0 + 1e-3);
+                Assert.Equal(sched.DepartureUTForWindow(k), sched.RelaunchUTForWindow(k));
+                Assert.Equal(u.ReaimPlan.Value.RecordedDepartureUT, Loop(sched.DepartureUTForWindow(k), k), 2);
+                Assert.Equal(sched.DepartureUTForWindow(k) - after, u.ReaimPlan.Value.RecordedDepartureUT - span0
+                    - (u.ReaimPlan.Value.RecordedDepartureUT - GhostPlaybackLogic.CompressSpanUT(u.ReaimPlan.Value.RecordedDepartureUT, u.LoiterCuts)), 2);
+                Assert.True(GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(u, k, out double endUT));
+                Assert.Equal(after + (u.SpanEndUT - span0) - cut, endUT, 2);
+                Assert.Equal(u.SpanEndUT - 5.0, Loop(endUT - 5.0, k), 2);
+                prevEnd = endUT;
+                // Parked after it until the next launch, which the countdown names.
+                Assert.Equal(u.SpanEndUT, Loop(u.LaunchUTForCycle(k + 1) - 1.0, k) < u.SpanEndUT - 1.0 ? double.NaN : u.SpanEndUT);
+                Assert.Equal(u.LaunchUTForCycle(k + 1), MissionsWindowUI.ComputeNextRelaunchUT(u, launch + 1.0), 3);
+                Assert.Equal(launch, MissionsWindowUI.ComputeNextRelaunchUT(u, launch - 1.0), 3);
+            }
+            output.WriteLine(string.Format(IC, "park {0}: {1} to {2} extra revolutions of {3:F0} s, place changes by {4:F2} m at most, exit off Minmus's place by {5:F0} s ({6:F2} SOI) at most, cadence {7:F0} s",
+                kerbinPark, fewestRevs, mostRevs, period, worstJump, worstMiss,
+                worstMiss / orbit * 2.0 * Math.PI * SplitRuleV4.BodyOf("Minmus").Sma / SplitRuleV4.BodyOf("Minmus").SoiRadius, u.CadenceSeconds));
+            Assert.True(mostRevs <= Math.Round(day / period));
+            Assert.True(mostRevs > fewestRevs); // or the wait is no question about one window
+            Assert.True(worstJump < 5.0, "the place jumps by " + worstJump.ToString("F1", IC) + " m");
+            Assert.True(worstMiss > 1.0);
+        }
+
+        // Minmus is touched by the climb, so what is recorded in points over it rides its ground. The burn
+        // after the wait is turned back by the wait, in every reader: it stays on the orbit it leaves.
+        // catches: a burn drawn turned by the hours of the wait (up to half a turn of Minmus).
+        [Fact]
+        public void FromTheGroundOfMinmus_TheBurnStaysOnItsOrbit()
+        {
+            Built b = CommitAndBuild(Opt("Minmus", MoonLaunchFixture.Start.Surface));
+            GhostPlaybackLogic.LoopUnit u = b.Unit;
+            double day = Bodies.RotationPeriod("Minmus");
+            var set = new GhostPlaybackLogic.LoopUnitSet(
+                new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [u.OwnerIndex] = u }, u.MemberIndices.ToDictionary(i => i, i => u.OwnerIndex));
+            List<IPlaybackTrajectory> trajectories = RecordingStore.CommittedRecordings.Cast<IPlaybackTrajectory>().ToList();
+            Assert.True(u.LaunchCutVariesByCycle);
+            int turned = 0;
+            for (long k = 0; k <= 5; k++)
+            {
+                double wait = u.MoonLaunch.WindowAt(k).WaitSeconds;
+                double burn = b.Chain.MoonBurnUT + 5.0, live = u.LaunchUTForCycle(k) + wait + (burn - u.SpanStartUT);
+                foreach (int m in u.MemberIndices)
+                {
+                    LoopTurnBackBodies bodies = GhostPlaybackLogic.ResolveLoopTurnBackBodies(new LoopTurnBackBodiesCache(), m, trajectories, set);
+                    Assert.False(bodies.IsOrbitOnly("Minmus"));
+                    Assert.True(bodies.IsOrbitOnly("Kerbin"));
+                    double shift = GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(m, live, burn, set);
+                    // Minmus has turned (live - burn); taking the shift back leaves whole days.
+                    Assert.True(Math.Abs(WrapHalf(live - burn - shift, day)) < 1e-2);
+                    Assert.Equal(wait, shift, 6);
+                    Assert.Equal(shift, GhostPlaybackLogic.ResolveLaunchCutShiftSeconds(u, burn, k), 6);
+                    Assert.Same(u.LaunchCutForCycle(k), GhostPlaybackLogic.ResolveLaunchCutOf(m, -1, set, () => live));
+                    // The climb is on its pad and nothing is shifted at Kerbin.
+                    double climb = b.Chain.LaunchUT + 100.0, kerbin = b.Chain.MoonExitUT + 10.0;
+                    Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(m, u.LaunchUTForCycle(k) + 100.0, climb, set));
+                    Assert.Equal(0.0, GhostPlaybackLogic.ComputeUnitMemberBodyFixedShiftSeconds(m, live + kerbin - burn, kerbin, set));
+                }
+                if (Math.Abs(WrapHalf(wait, day)) > day / 36.0) turned++;
+            }
+            Assert.True(turned > 2);
+            Assert.Null(u.LaunchCut);
+        }
+
+        // Something left standing on Minmus while the ship circles would be moved off its spot by the same
+        // turn, so the flight keeps the old look.
+        [Fact]
+        public void FromTheGroundOfMinmus_WithAGroundPartAfterTheParkingOrbit_KeepsTodaysLook()
+        {
+            var rec = new Recording();
+            rec.TrackSections.Add(new TrackSection { environment = SegmentEnvironment.SurfaceStationary, startUT = 0.0, endUT = 100.0 });
+            rec.TrackSections.Add(new TrackSection { environment = SegmentEnvironment.Approach, startUT = 100.0, endUT = 900.0 });
+            var list = new List<Recording> { null, rec };
+            Assert.False(MissionLoopUnitBuilder.HasGroundPartIn(list, new[] { 0, 1, 7 }, 100.0, 500.0));
+            Assert.True(MissionLoopUnitBuilder.HasGroundPartIn(list, new[] { 0, 1, 7 }, 99.0, 500.0));
+
+            MoonLaunchFixture.Chain c = MoonLaunchFixture.BuildChain(Opt("Minmus", MoonLaunchFixture.Start.Surface));
+            c.GroundPartAtUT = c.MoonBurnUT + 500.0;
+            Built b = CommitAndBuild(c);
+            Assert.Null(b.Unit.MoonLaunch);
+            Assert.False(b.Unit.IsReaim);
+            Assert.Contains(logLines, l => l.Contains("keeps today's look: reason=" + MoonLaunchPlanner.DeclineGroundAfterParking));
+        }
+
         // ------------------------------------------------------------------ a piece timed to the target's day
 
         // The ship leaves the target's orbit again, so its last piece is timed to the target's day by the
         // descent trigger. The trigger counts from each window's own launch: on the even steps the piece
         // came up to half a moon orbit early, while the ship was still round the Sun, and hid its row.
         [Theory]
-        [InlineData("Minmus")]
-        [InlineData("Mun")]
-        public void APieceTimedToTheTargetsDay_FollowsEachWindowsOwnLaunch(string moon)
+        [InlineData("Minmus", true)]
+        [InlineData("Minmus", false)]
+        [InlineData("Mun", true)]
+        public void APieceTimedToTheTargetsDay_FollowsEachWindowsOwnLaunch(string moon, bool fromOrbit)
         {
             const double later = 1500000.0;
-            MoonLaunchFixture.Chain c = MoonLaunchFixture.BuildChain(Opt(moon, MoonLaunchFixture.Start.MoonOrbit, 0.0));
+            MoonLaunchFixture.Chain c = MoonLaunchFixture.BuildChain(Opt(
+                moon, fromOrbit ? MoonLaunchFixture.Start.MoonOrbit : MoonLaunchFixture.Start.Surface, 0.0));
             int n = c.Segments.Count;
             OrbitSegment sun = c.Segments[n - 3], hyp = c.Segments[n - 2], park = c.Segments[n - 1];
             Assert.Equal("Sun", sun.bodyName);
@@ -288,6 +458,7 @@ namespace Parsek.Tests
             Built b = CommitAndBuild(c);
             GhostPlaybackLogic.LoopUnit u = b.Unit;
             Assert.NotNull(u.MoonLaunch);
+            Assert.Equal(!fromOrbit, u.MoonLaunch.Pad != null);
             Assert.True(u.HasDescentTrigger);
             List<Recording> committed = RecordingStore.CommittedRecordings.ToList();
             var set = new GhostPlaybackLogic.LoopUnitSet(
