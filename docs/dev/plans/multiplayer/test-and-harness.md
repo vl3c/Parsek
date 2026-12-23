@@ -623,6 +623,8 @@ Dropped: replaced by R1-10 and R1-11 (OV-01).
   join in an empty folder, a taken look, and `set-folder` on the race's own folder answered `changed=false` (T-12).
   The order of the writes is read off a new token `wrote=save,players/<id>/player.cfg[,race.cfg]` on
   the `[Race] Create:` / `Join:` / `StartOver:` line, which names each file after it is written.
+  Since the exchange landed, every game shares an empty standing soon after it starts, so each joiner reads
+  `late=true`, a taken name has no `nothing-shared`, and Ana's game loaded again has a `lastSync`.
   Before a flight xUnit `Race1LaneLogTests` plays the lane's steps through the code that writes the
   lines and matches every required and forbidden pattern of the spec, and shows for seventeen kinds
   of defect that the lane goes red.
