@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 
 namespace Parsek
@@ -94,7 +95,10 @@ namespace Parsek
         internal string LastStandingDigest;
         /// <summary>Null when the key is absent.</summary>
         internal bool? FirstImportDone;
-        /// <summary>The <c>SHOW</c> node as read; null when absent.</summary>
+        /// <summary>
+        /// The <c>SHOW</c> node as read; null when absent
+        /// (<see cref="RaceManifestCodec.ReadHiddenRivals"/>).
+        /// </summary>
         internal ConfigNode Show;
     }
 
@@ -136,6 +140,9 @@ namespace Parsek
         internal const string KeyLastStandingDigest = "lastStandingDigest";
         internal const string KeyFirstImportDone = "firstImportDone";
         internal const string NodeShow = "SHOW";
+        /// <summary>In <see cref="NodeShow"/>, one per rival the player has set: his id and <see cref="KeyShow"/>.</summary>
+        internal const string NodeShowRival = "RIVAL";
+        internal const string KeyShow = "show";
 
         internal const string KindHuman = "HUMAN";
         internal const string ReasonKindUnsupported = "kind-unsupported";
@@ -256,6 +263,26 @@ namespace Parsek
             l.Show = node.GetNode(NodeShow);
             local = l;
             return true;
+        }
+
+        /// <summary>
+        /// The ids of the rivals the player has hidden. Whoever has no row, or one that does not read, is
+        /// shown. Never null.
+        /// </summary>
+        internal static HashSet<string> ReadHiddenRivals(ConfigNode show)
+        {
+            var hidden = new HashSet<string>(StringComparer.Ordinal);
+            if (show == null)
+                return hidden;
+            foreach (ConfigNode row in show.GetNodes(NodeShowRival))
+            {
+                string id, reason;
+                bool shown;
+                if (TryReadId(row, RaceLinkCodec.KeyPlayerId, RaceIds.IsPlayerId, out id, out reason)
+                    && RaceLinkCodec.TryReadBool(row, KeyShow, out shown, out reason) && !shown)
+                    hidden.Add(id);
+            }
+            return hidden;
         }
 
         internal static ConfigNode WriteRace(RaceManifest race)

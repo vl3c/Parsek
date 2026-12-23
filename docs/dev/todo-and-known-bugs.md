@@ -1748,6 +1748,24 @@ cell `RaceRivalLane.RivalFlightFromOwnRecording`, passed on the PC on 2026-12-22
 recording had no orbit segments in either, so a coast bridge on a rival's flight is still unproven in
 the game; multiplayer T-47 brings a flown flight with one.
 
+## MP-RIVAL-SCENE-CALLS: a scene reads the rivals' flights when it begins and drops them when it ends [BUILT 2026-12-23, branch `mp/r3w-08-rival-scene-calls`; multiplayer R3W-08 and R3W-27, design 15.5, 15.6; no player-visible change, no scene calls it until R3W-09]
+
+What: `RaceRuntime.SceneReady` builds the `RivalStore` from this PC's own files, `SceneExit` drops it, and
+`IsRivalShown` answers from the `SHOW` rows of `local.cfg`. The gate `GrepAuditTests.RivalStore_*` keeps the
+types of a rival's flight in the files of `scripts/rival-store-allowlist.txt`.
+
+Decided in it:
+
+- **Shown unless a row says otherwise**: `SHOW { RIVAL { playerId show } }`, and a row that does not read
+  shows the rival.
+- **A hidden rival is still read**, so showing him again needs no other file.
+- **The gate guards names.** Code that reaches a flight through `var` alone gets past it; the ban on the
+  writers and the recorders in the race files is the second wall.
+
+Log: `[RivalStore] scene ready scene=S flights=M hidden=H`, `scene exit, dropped flights=M`. Gate:
+`RaceRuntimeTests`. In-game cell `RaceRivalLane.RaceRuntimeSceneCalls`, not flown. Owed: the flight scene
+calls it (R3W-09), the switch that writes the rows (R4-10).
+
 ## MP-RIVAL-STORE: every rival's flights from this PC's own files, `RivalCache` and `RivalStore` [BUILT 2026-12-23, branch `mp/r3w-05-rival-store`; multiplayer R3W-05, design 6.3, 7.7, 15.5; no player-visible change, nothing builds one in play until R3W-08]
 
 What: `RivalCache.ReadVerdicts` (`RaceCore/RivalCache.cs`) says from `Parsek/Race/rivals/` alone which

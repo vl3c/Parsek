@@ -1,0 +1,123 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Parsek.Tests.Generators;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// The scene calls of <see cref="RaceRuntime"/> (multiplayer R3W-08): when the rivals' flights are
+    /// read and dropped, and whom the player has hidden.
+    /// </summary>
+    [Collection("Sequential")]
+    public class RaceRuntimeTests : IDisposable
+    {
+        private readonly List<string> logLines = new List<string>();
+        private readonly InMemoryRaceFolder folder = new InMemoryRaceFolder();
+        private readonly RacePlayerBuilder ana, bo;
+
+        public RaceRuntimeTests()
+        {
+            Reset();
+            var race = new RaceFolderBuilder();
+            ana = race.Player("Ana").Fly(RaceFolderBuilder.Flight("a1", 100, 150)).Share("2026-12-22T18:30:00Z");
+            bo = race.Player("Bo").Fly(RaceFolderBuilder.Flight("b1", 90, 120), RaceFolderBuilder.Flight("b2", 130, 170))
+                .Share("2026-12-22T18:40:00Z");
+            new RivalCacheBuilder(ana, bo).WriteTo(folder);
+            ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+            ParsekLog.VerboseOverrideForTesting = true;
+        }
+
+        public void Dispose()
+        {
+            Reset();
+        }
+
+        private static void Reset()
+        {
+            ParsekLog.ResetTestOverrides();
+            RecordingStore.ResetForTesting();
+            EffectiveState.ResetCachesForTesting();
+            RaceFreeze.ResetForTesting();
+        }
+
+        private RaceRuntime Open(params string[] showRows)
+        {
+            ConfigNode local = InMemoryRaceFolder.LocalCfg();
+            ConfigNode show = local.AddNode("SHOW");
+            foreach (string row in showRows)
+            {
+                ConfigNode rival = show.AddNode("RIVAL");
+                foreach (string pair in row.Split(' '))
+                    rival.AddValue(pair.Split('=')[0], pair.Split('=')[1]);
+            }
+            folder.With("local.cfg", local);
+            return RaceSession.Open(RaceSessionTests.Link(), folder).Runtime;
+        }
+
+        private string[] StoreLines(string part)
+        {
+            return logLines.Where(l => l.Contains("[RivalStore] " + part)).ToArray();
+        }
+
+        [Fact]
+        public void EachSceneReadsTheRivalsOnce_AndDropsThemAtItsEnd()
+        {
+            RaceRuntime race = Open();
+            Assert.Null(RaceRuntime.Current);
+            Assert.Null(race.Rivals);
+            Assert.DoesNotContain(folder.Reads, r => r.StartsWith("rivals/"));
+
+            race.SceneReady(GameScenes.FLIGHT, RivalFlightFlattenTests.Body);
+
+            RivalStore first = race.Rivals;
+            Assert.Equal(3, first.Flights.Count);
+            Assert.Single(StoreLines("built "));
+            Assert.EndsWith("scene ready scene=FLIGHT flights=3 hidden=0", Assert.Single(StoreLines("scene ready")));
+            Assert.Empty(RecordingStore.CommittedRecordings);
+
+            race.SceneReady(GameScenes.TRACKSTATION, RivalFlightFlattenTests.Body);
+            Assert.NotSame(first, race.Rivals);
+            Assert.Equal(3, first.Flights.Count);
+            Assert.Equal(2, StoreLines("built ").Length);
+
+            race.SceneExit();
+            race.SceneExit();
+            Assert.Null(race.Rivals);
+            Assert.EndsWith("dropped flights=3", Assert.Single(StoreLines("scene exit")));
+        }
+
+        [Fact]
+        public void ARivalThePlayerHasHidden_ReadsHidden_AndEveryOtherOneShown()
+        {
+            string cat = InMemoryRaceFolder.PlayerId('c'), dan = InMemoryRaceFolder.PlayerId('d');
+            RaceRuntime race = Open("playerId=" + bo.Id + " show=False", "playerId=" + ana.Id + " show=True",
+                "playerId=" + cat + " show=nonsense", "playerId=" + dan, "show=False");
+
+            race.SceneReady(GameScenes.FLIGHT, RivalFlightFlattenTests.Body);
+
+            Assert.False(race.IsRivalShown(bo.Id));
+            Assert.All(new[] { ana.Id, cat, dan, InMemoryRaceFolder.PlayerId('e') }, id => Assert.True(race.IsRivalShown(id)));
+            // Hidden is not forgotten: the store has all of them.
+            Assert.EndsWith("flights=3 hidden=2", Assert.Single(StoreLines("scene ready")));
+        }
+
+        [Fact]
+        public void WithNoLocalCfg_EveryRivalIsShown()
+        {
+            RaceRuntime race = RaceSession.Open(RaceSessionTests.Link(), folder).Runtime;
+            Assert.True(race.IsRivalShown(ana.Id));
+        }
+
+        [Fact]
+        public void HiddenRivals_SurviveARewriteOfLocalCfg()
+        {
+            Open("playerId=" + bo.Id + " show=False");
+            Assert.True(RaceCfgText.TryParse(folder.Files["local.cfg"], out ConfigNode node, out string reason), reason);
+            Assert.True(RaceManifestCodec.TryReadLocal(node, out RaceLocal local, out reason), reason);
+            folder.With("local.cfg", RaceManifestCodec.WriteLocal(local));
+            Assert.False(RaceSession.Open(RaceSessionTests.Link(), folder).Runtime.IsRivalShown(bo.Id));
+        }
+    }
+}

@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace Parsek
 {
@@ -49,9 +51,55 @@ namespace Parsek
 
         internal readonly RaceSession Session;
 
-        internal RaceRuntime(RaceSession session)
+        private readonly IRaceFolder folder;
+        private HashSet<string> hiddenRivals;
+
+        /// <param name="folder">The save's race directory, the one the session was opened with.</param>
+        internal RaceRuntime(RaceSession session, IRaceFolder folder)
         {
             Session = session;
+            this.folder = folder;
+        }
+
+        /// <summary>
+        /// The rivals' flights this scene can draw; null before <see cref="SceneReady"/> and after
+        /// <see cref="SceneExit"/>. A store never changes, so whoever draws from it keeps the one it took.
+        /// </summary>
+        internal RivalStore Rivals { get; private set; }
+
+        /// <summary>
+        /// A scene that draws rivals begins: builds <see cref="Rivals"/> from what this PC keeps of them.
+        /// It reads local files only, never the shared folder, and writes nothing, so a Mission Rewatch
+        /// shows the rivals as they were known when it began.
+        /// </summary>
+        /// <param name="bodies">The install's bodies (<see cref="CoastBridgePlayback.LiveBodies"/>).</param>
+        internal void SceneReady(GameScenes scene, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
+        {
+            Rivals = RivalStore.Build(RivalCache.ReadVerdicts(folder), folder, bodies);
+            int hidden = 0;
+            foreach (RivalFlight flight in Rivals.Flights)
+                if (!IsRivalShown(flight.Header.PlayerId))
+                    hidden++;
+            ParsekLog.Info(RivalFlightLoader.StoreLogTag, string.Format(CultureInfo.InvariantCulture,
+                "scene ready scene={0} flights={1} hidden={2}", scene, Rivals.Flights.Count, hidden));
+        }
+
+        /// <summary>The scene that asked for the rivals ends.</summary>
+        internal void SceneExit()
+        {
+            if (Rivals == null)
+                return;
+            ParsekLog.Verbose(RivalFlightLoader.StoreLogTag, string.Format(CultureInfo.InvariantCulture,
+                "scene exit, dropped flights={0}", Rivals.Flights.Count));
+            Rivals = null;
+        }
+
+        /// <summary>False for a rival this player has hidden in <c>local.cfg</c>.</summary>
+        internal bool IsRivalShown(string playerId)
+        {
+            if (hiddenRivals == null)
+                hiddenRivals = RaceManifestCodec.ReadHiddenRivals(Session.Local?.Show);
+            return !hiddenRivals.Contains(playerId);
         }
 
         /// <summary>

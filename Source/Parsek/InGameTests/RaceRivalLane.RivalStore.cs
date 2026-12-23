@@ -17,19 +17,11 @@ namespace Parsek.InGameTests
             try
             {
                 var folder = new RaceFolder(scratch);
-                string playerId = RaceIds.NewPlayerId();
-                if (!ShareInto(folder, playerId, out string why))
+                if (!MakeRivalCache(scratch, folder, out string playerId, out string shortId, out string why))
                 {
-                    InGameAssert.Skip("Needs a committed mission that can be shared (a flown and merged flight, saved since, and no open Re-Fly); the share said: " + why);
+                    InGameAssert.Skip(NeedsSharedMission + why);
                     return;
                 }
-                string shortId = RaceIds.ShortId(playerId, new List<string>());
-                Directory.CreateDirectory(Path.Combine(scratch, "rivals"));
-                Directory.Move(Path.Combine(scratch, "own"), Path.Combine(scratch, "rivals", shortId));
-                InGameAssert.IsTrue(folder.Replace(RacePaths.RivalIndex, System.Text.Encoding.UTF8.GetBytes(
-                    RivalCache.KeyIndexVersion + " = " + RivalCache.IndexVersion.ToString(CultureInfo.InvariantCulture) + "\n"
-                    + RivalCache.NodeRival + "\n{\n" + RaceLinkCodec.KeyPlayerId + " = " + playerId + "\n"
-                    + RivalCache.KeyFolder + " = " + shortId + "\n}\n"), out string reason), "The index must be written, got " + reason);
                 int committed = RecordingStore.CommittedRecordings.Count;
 
                 foreach (string file in Directory.GetFiles(Path.Combine(scratch, "rivals", shortId, "payload")))
@@ -48,7 +40,7 @@ namespace Parsek.InGameTests
 
                 RivalFlight flight = store.Flights[0];
                 InGameAssert.IsTrue(RivalFlightLoader.TryLoadPayload(flight, store.PathsOf(flight), CoastBridgePlayback.LiveBodies,
-                    GhostVisualBuilder.IsPartInstalled, out reason), "The first flight's files must load, got " + reason);
+                    GhostVisualBuilder.IsPartInstalled, out string reason), "The first flight's files must load, got " + reason);
 
                 ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture,
                     "RaceRivalLane rival store OK: flights={0} files={1}", store.Flights.Count, verdicts[0].FilesTotal));
@@ -58,6 +50,75 @@ namespace Parsek.InGameTests
                 Release(locks);
                 Directory.Delete(scratch, true);
             }
+        }
+
+        [InGameTest(Category = "RaceRivalLane", Scene = GameScenes.FLIGHT,
+            Description = "What a scene calls on the race: a session over a race folder of its own, with a rival made from what this save shares, has no rival store until the scene is ready, has every shared flight then, reads that rival as hidden and any other as shown from local.cfg, and has no store after the scene; the session that runs is not touched")]
+        public void RaceRuntimeSceneCalls()
+        {
+            string scratch = Path.Combine(Path.GetTempPath(), "parsek-rival-scene-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(scratch);
+            try
+            {
+                var folder = new RaceFolder(scratch);
+                if (!MakeRivalCache(scratch, folder, out string playerId, out _, out string why))
+                {
+                    InGameAssert.Skip(NeedsSharedMission + why);
+                    return;
+                }
+                var show = new ConfigNode(RaceManifestCodec.NodeShow);
+                ConfigNode row = show.AddNode(RaceManifestCodec.NodeShowRival);
+                row.AddValue(RaceLinkCodec.KeyPlayerId, playerId);
+                row.AddValue(RaceManifestCodec.KeyShow, "False");
+                WriteText(folder, RaceManifestCodec.LocalFileName,
+                    RaceCfgText.Text(RaceManifestCodec.WriteLocal(new RaceLocal { DisplayName = "Scene", Show = show }), "\n"));
+
+                RaceSession running = RaceSession.Current;
+                var link = new RaceLink(1, RaceIds.NewRaceId(), RaceIds.NewPlayerId(), 0, "", "", "", "", false, "SANDBOX", "", new string[0]);
+                RaceRuntime race = RaceSession.Open(link, folder).Runtime;
+                InGameAssert.IsNull(race.Rivals, "No store before the scene is ready");
+                race.SceneReady(GameScenes.FLIGHT, CoastBridgePlayback.LiveBodies);
+                int flights = race.Rivals.Flights.Count;
+                InGameAssert.IsTrue(flights > 0, "The shared flights are there");
+                InGameAssert.AreEqual(playerId, race.Rivals.Flights[0].Header.PlayerId, "They are the rival's");
+                InGameAssert.IsFalse(race.IsRivalShown(playerId), "The rival local.cfg hides");
+                InGameAssert.IsTrue(race.IsRivalShown(RaceIds.NewPlayerId()), "A rival it does not name");
+                race.SceneExit();
+                InGameAssert.IsNull(race.Rivals, "No store after the scene");
+                InGameAssert.IsTrue(ReferenceEquals(running, RaceSession.Current), "The running session stays");
+
+                ParsekLog.Info(LandedTag, string.Format(CultureInfo.InvariantCulture,
+                    "RaceRivalLane scene calls OK: flights={0}", flights));
+            }
+            finally
+            {
+                Directory.Delete(scratch, true);
+            }
+        }
+
+        private const string NeedsSharedMission =
+            "Needs a committed mission that can be shared (a flown and merged flight, saved since, and no open Re-Fly); the share said: ";
+
+        /// <summary>What this save shares, laid out in <paramref name="scratch"/> as a rival's cache with its index.</summary>
+        private static bool MakeRivalCache(string scratch, IRaceFolder folder, out string playerId, out string shortId, out string why)
+        {
+            playerId = RaceIds.NewPlayerId();
+            shortId = RaceIds.ShortId(playerId, new List<string>());
+            if (!ShareInto(folder, playerId, out why))
+                return false;
+            Directory.CreateDirectory(Path.Combine(scratch, "rivals"));
+            Directory.Move(Path.Combine(scratch, "own"), Path.Combine(scratch, "rivals", shortId));
+            WriteText(folder, RacePaths.RivalIndex,
+                RivalCache.KeyIndexVersion + " = " + RivalCache.IndexVersion.ToString(CultureInfo.InvariantCulture) + "\n"
+                + RivalCache.NodeRival + "\n{\n" + RaceLinkCodec.KeyPlayerId + " = " + playerId + "\n"
+                + RivalCache.KeyFolder + " = " + shortId + "\n}\n");
+            return true;
+        }
+
+        private static void WriteText(IRaceFolder folder, string path, string text)
+        {
+            InGameAssert.IsTrue(folder.Replace(path, System.Text.Encoding.UTF8.GetBytes(text), out string reason),
+                path + " must be written, got " + reason);
         }
 
         private static void Release(List<FileStream> locks)

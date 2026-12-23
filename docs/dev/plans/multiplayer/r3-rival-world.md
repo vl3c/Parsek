@@ -722,6 +722,21 @@ cells and stay their own pull requests; the one member that waits for a later ta
 - **Size:** S. **Depends on:** R1-08 (`RaceSession`, `RaceRuntime`, `RaceLocal`), R3W-05,
   R3W-06. **PC:** yes (one run of the cell). Its own pull request.
 - **Risk:** low; one null check per call site in single player.
+- **As built** (branch `mp/r3w-08-rival-scene-calls`; todo MP-RIVAL-SCENE-CALLS), where the text above is
+  wrong or silent:
+  - `SceneReady(scene, bodies)`; the runtime takes the session's `IRaceFolder`. `Rivals` is null before
+    the first `SceneReady` and after `SceneExit`; a second `SceneReady` makes a new store, and whoever took
+    the old one keeps it whole.
+  - `SHOW { RIVAL { playerId show } }`, read by `RaceManifestCodec.ReadHiddenRivals`; a row that does not
+    read shows the rival. R4-10's setter writes the same row and must clear the ids the runtime
+    remembers.
+  - A hidden rival's flights are in the store; leaving them out of the lane is R3W-13.
+  - **No `CreatePlaybackPolicy`**: the lane writes `new RivalPlaybackPolicy(engine)`.
+  - The cell opens a session of its own over a scratch folder with a made-up rival, so it runs in any save
+    with a mission to share, not in a race save only.
+  - **For R3W-09:** the race session can be attached, or replaced, one frame after the load, later than
+    `ParsekFlight.Start` (`ParsekRaceBoot.DecideWhenLoaded`), and a replaced session has a new runtime. So
+    the lane is built, and built again, when `RaceRuntime.Current` changes, not in `Start` alone.
 
 ### R3W-09 Flight composition (milestone MS-1d)
 
@@ -1284,6 +1299,12 @@ Tracking Station and as ghosts nearby, without the Watch camera.
   `scripts/race-loader-files-allowlist.txt`; CLAUDE.md grep-gate list if it names them.
 - **Size:** S. **Depends on:** R3W-05, R1-06. **PC:** no.
 - **Risk:** low.
+- **As built** (R3W-08's pull request): no script. Like R1-24's reader table it is a managed gate alone,
+  `GrepAuditTests.RivalStore_*` on R1-06's lexer, over every file of `Source/Parsek`; a second copy in
+  PowerShell would only be a thing to keep in step. The names come from `RivalStore.cs`, `RivalFlight.cs`
+  and `RivalLaneFrame.cs` (R3W-07 as built; there is no `RivalFlags.cs`): R3W-23 adds its flag file to
+  `RivalStoreFiles`. A line of the list may end in `*` (the `RaceRivalLane.*` cells). A line no file needs
+  is red. `RivalLoaderFiles_AreTheseThree` pins the loader list.
 
 ### R3W-28 Source gate: what the rival lane never calls
 
@@ -1521,7 +1542,7 @@ with and without rivals), which this slice's acceptance names (OV-05).
   in R3W-18's pull request; the show setter waits for R4-10; `TryWatchRivalFlight` lands with R3W-26.
 - **Headless pins:** RaceWorld is not headless. Core additions must stay leak-free (Color is
   inert, `scripts/arch/facts.toml:22`).
-- **Grep gates:** R3W-27 (one new gate, `grep-audit-rival-store.ps1`, on R1-06's scanner;
+- **Grep gates:** R3W-27 (one new gate, `GrepAuditTests.RivalStore_*`, on R1-06's lexer;
   the rival entries of R1-06's loader allowlist), the existing GUI mock write-set gate
   untouched.
 - **Save format:** no change. Nothing of this slice is written into the save; R3W-29 and

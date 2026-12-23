@@ -879,7 +879,7 @@ RaceLocal (saves/<save>/Parsek/Race/local.cfg; this machine only, not in the sav
                               so that a change made while the game was closed is
                               still announced, once (7.8)
   END_SHOWN { end winners } - the final result the player was told (7.10)
-  SHOW { RIVAL playerId bool ... } - the show-ghosts toggles
+  SHOW { RIVAL { playerId show } ... } - the show-ghosts toggles; no row means shown
   Beside it: Race/race.cfg and Race/own/player.cfg, copies of the race file and of
   this player's join record. Settings rebuilds the shared files from them (7.2).
   When local.cfg is lost, the name and look are read back from the newest standing of
