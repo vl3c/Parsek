@@ -4,8 +4,9 @@
 
 *Parsek is a KSP1 mod for time-rewind mission recording. Players fly missions, commit recordings to a timeline, rewind to earlier points, and see previously recorded missions play back as ghost vessels alongside new ones. This document specifies how the game's resource state (everything except vessel trajectories) is tracked, reconciled, and kept consistent across rewinds.*
 
-**Version:** current to Parsek 0.10.5. The ledger engine (Phases 1-8) was completed in 0.6; later releases added the items listed under Status, the stock-screen reservation layer (section 14) and the pre-Parsek save backup (section 4.6). Section 3.15 (event identity, ruled 2026-10-26) is built through build order step 8, with the live-only income of item 9 (step 7's contract twins only for the types whose stock id is goal-level).
-**Status:** All phases implemented and tested (4700+ tests). Full ledger-based recalculation engine with 8 resource modules (Science, Funds, Reputation, Milestones, Contracts, Facilities, Strategies, Kerbals; the Routes module was removed in 0.10.6 when route events left the ledger). KSP state patching for all resource types including contract restoration from ConfigNode snapshots and milestone reversal via reflection. Kerbal lifecycle management with reservation chains, stand-in generation, and retirement is fully integrated into the engine walk via IResourceModule (T42 complete): KerbalsModule is a registered first-tier module that consumes KerbalAssignment in ProcessAction and builds the replacement chains + retired set in PostWalk. Shipped since the earlier draft: contract deadline-expiry penalties (ContractsModule injects a synthetic ContractFail with funds + reputation penalties at the deadline UT), contract-completion science crediting (ScienceModule credits TransformedScienceReward), the second-tier RouteModule (logistics/supply routes, milestones M1-M6), rescue detection, warp facility-visual patching, and MIA respawn override. Verification tooling is shipped: the ledger ground-truth harness (CareerSaveParser / LedgerGroundTruthDiff / in-game LedgerGroundTruthHarness) diffs recalc output against the on-disk save, and the event-driven LedgerTrace tracer instruments the apply boundary. The re-fly work binds ledger state to recording lifecycle via EffectiveState ERS/ELS routing, RecordingSupersedeRelation rows, and recording-scoped LedgerTombstones.
+**Version:** kept current with each change. The ledger engine (Phases 1-8) was completed in 0.6; later releases added the items listed under Status, the stock-screen reservation layer (section 14) and the pre-Parsek save backup (section 4.6). Section 3.15 (event identity, ruled 2026-10-26) is built through build order step 8, with the live-only income of item 9.
+**Status:** All phases implemented and tested. Full ledger-based recalculation engine with 8 resource modules (Science, Funds, Reputation, Milestones, Contracts, Facilities, Strategies, Kerbals; the Routes module was removed in 0.10.6 when route events left the ledger). KSP state patching for all resource types including contract restoration from ConfigNode snapshots and milestone reversal via reflection. Kerbal lifecycle management with reservation chains, stand-in generation, and retirement is fully integrated into the engine walk via IResourceModule (T42 complete): KerbalsModule is a registered first-tier module that consumes KerbalAssignment in ProcessAction and builds the replacement chains + retired set in PostWalk. Shipped since the earlier draft: contract deadline-expiry penalties (ContractsModule injects a synthetic ContractFail with funds + reputation penalties at the deadline UT), contract-completion science crediting (ScienceModule credits TransformedScienceReward), rescue detection, warp facility-visual patching, and MIA respawn override. Verification tooling is shipped: the ledger ground-truth harness (CareerSaveParser / LedgerGroundTruthDiff / in-game LedgerGroundTruthHarness) diffs recalc output against the on-disk save, and the event-driven LedgerTrace tracer instruments the apply boundary. The re-fly work binds ledger state to recording lifecycle via EffectiveState ERS/ELS routing, RecordingSupersedeRelation rows, and recording-scoped LedgerTombstones.
+**Numbering:** the small headings of chapters 5 to 13 print numbers from an earlier order. A reference such as "section 8.2" means the heading printed with that number; 15.1, 15.2, 15.3 and 15.6 are each printed twice, so a reference to one of them also names its subject.
 **Out of scope:** Vessel recording system, DAG structure, ghost rendering, distance zones. See `parsek-flight-recorder-design.md` (recording, recording trees / DAG, playback, distance zones) and `parsek-ghost-trajectory-rendering-design.md` (ghost rendering) for those.
 
 ---
@@ -24,9 +25,9 @@ This document specifies how Parsek tracks everything on the timeline that is not
 
 ### 1.1 What happens when you fly a mission
 
-During flight, Parsek silently captures every resource-relevant event: science experiments transmitted or recovered, milestone achievements, contract completions, and kerbal assignments. These events are held in memory — they don't affect the timeline yet.
+During flight, Parsek silently captures every resource-relevant event: science experiments transmitted or recovered, milestone achievements, contract completions, and kerbal assignments. Most of them are held in memory until the flight is committed. A few are written at once, because stock applies them at once: the rollout cost, recoveries, events only the clock causes, and income no channel names (sections 3.6, 3.14 and 3.15 item 9).
 
-When you **commit** the recording, all captured events are added to the timeline's ledger. The system recalculates everything from the beginning of time: science subject caps are applied, fund balances are recomputed, milestone credit is assigned to whichever recording achieved it first, and KSP's internal state (R&D science, fund balance, reputation, facility levels, crew roster) is patched to match.
+When you leave the flight, the recording is **committed** and all captured events are added to the timeline's ledger. The system recalculates everything from the beginning of time: science subject caps are applied, fund balances are recomputed, milestone credit is assigned to whichever recording achieved it first, and KSP's internal state (R&D science, fund balance, reputation, facility levels, crew roster) is patched to match.
 
 ### 1.2 What happens when you rewind
 
@@ -43,8 +44,8 @@ Resources committed to future recordings are **reserved**. If you rewound to bef
 | Two recordings collect the same science | Chronologically first recording gets full credit. Later recording's effective science is reduced (subject cap). Total never exceeds the cap. |
 | Kerbal used in a committed recording | Reserved from the start of time until recovery. A free stand-in fills their roster slot. Original returns when their recording resolves. |
 | Tech node unlocked at KSC | Science cost is reserved against the future science cashflow. Can't unlock if the projected science balance would dip negative. |
-| Facility upgraded at KSC | Fund cost reserved. Building visuals update during fast-forward. |
-| Contract accepted | Active from its accept UT. After a rewind, Mission Control refuses an accept that would leave a later committed accept without a slot (section 10.2). |
+| Facility upgraded at KSC | Fund cost reserved. After a rewind the building changes when the clock reaches the upgrade's date. |
+| Contract accepted | Active from its accept UT. After a rewind, Mission Control refuses an accept that would leave a later committed accept without a slot (section 8.2). |
 | Revert inside a rewound timeline | Only the reverted flight's own career events are removed. Balances show what the clock has reached; the committed future applies once when the clock crosses it (section 3.13). |
 | KSP load (hard reset) | Everything returns to the loaded save: the save carries its own ledger, events and committed flights, and Parsek reads them from it (a cold load, `docs/dev/design-load-restores-the-save.md`). Anything committed after the save is gone. This is the only destructive operation. |
 
@@ -56,7 +57,7 @@ Parsek prevents time-travel paradoxes through three complementary layers, all wo
 
 **Layer 2: Spending reservation.** Committed spendings (past, present, and future) are reserved against the resource cashflow. New spendings (vessel builds, tech nodes, facility upgrades, kerbal hires) are blocked if they would create a deficit at any point on the timeline. Applies to science and funds. The owner rulings of 2026-10-21 extend it to reputation and stop a loss nobody could reserve at the reserved floor, with the rest carried as a debt (section 3.13, built in 0.10.6). Open contracts' fail penalties are not held ahead of time (owner ruling 2026-12-09).
 
-**Layer 3: UT=0 reservation and stock-control blocks.** Kerbal identity is locked from the start of time. Kerbals used in any recording are reserved as a continuous block - no gaps, no reuse until all recordings resolve. Contract and strategy slots are not reserved from UT=0: Mission Control and the Administration building refuse an accept or activation that would leave a committed one without a slot (sections 10.2, 13.3, 14). This prevents duplicate kerbals, slot overflow, and resource diversion conflicts.
+**Layer 3: UT=0 reservation and stock-control blocks.** Kerbal identity is locked from the start of time. Kerbals used in any recording are reserved as a continuous block - no gaps, no reuse until all recordings resolve. Contract and strategy slots are not reserved from UT=0: Mission Control and the Administration building refuse an accept or activation that would leave a committed one without a slot (sections 8.2, 11.3, 14). This prevents duplicate kerbals, slot overflow, and resource diversion conflicts.
 
 The player never sees a broken state. If something goes truly wrong, KSP load (the hard reset) is always available.
 
@@ -68,10 +69,10 @@ The player never sees a broken state. If something goes truly wrong, KSP load (t
 | Science+ | Science | Per-subject experiment credit, tech tree | Experiments (transmit/recover) | Tech node unlocks |
 | Career | Funds | Monetary balance | Contracts, recovery, milestones | Vessel builds, facility upgrades, hires |
 | Career | Reputation | Global score affecting contracts | Contracts, milestones | Contract failures, strategies |
-| Career | Milestones | World Firsts (once-ever per save) | Achievement triggers (fund + rep awards) | — |
+| Career | Milestones | World Firsts (once-ever per save) | Achievement triggers (fund + rep + science awards) | - |
 | Career | Contracts | Accept/complete/fail/cancel lifecycle | Advance payments, completion rewards | Penalties on fail/cancel |
 | Career | Facilities | KSC building levels and destruction state | — | Upgrade cost, repair cost |
-| Career | Strategies | Resource conversion policies | Ongoing contract reward transforms | Setup cost |
+| Career | Strategies | Resource conversion policies | Conversions and modifiers on stock payments (section 11.5) | Setup cost |
 
 "All modes" means SANDBOX, SCIENCE_SANDBOX and CAREER. In MISSION, MISSION_BUILDER, SCENARIO and SCENARIO_NON_RESUMABLE games Parsek is inert (owner ruling S9, 2026-09-26; `ParsekGameModeGate`): no ledger capture, no state patching, no stock-control blocks, and a `ParsekScenario` node such a save carries is written back verbatim.
 
@@ -149,13 +150,13 @@ These principles govern every design decision in the game actions system. They a
 
 6. **Spending reservation locks resources globally.** Committed spendings (past and future) are reserved against projected cashflow. The player can only add new spendings if the projected minimum balance covers them. Open contracts' fail penalties are not reserved (owner ruling 2026-12-09), a committed outcome cannot be moved earlier, and a loss that cannot be reserved stops at the reserved floor (section 3.13, owner rulings 2026-10-21).
 
-7. **Identity reservation locks from UT=0.** Kerbals are reserved from the start of time as continuous blocks. No gaps, no reuse until resolved. Contract and strategy slots are checked against the committed timeline at the stock control instead (sections 10.2, 13.3).
+7. **Identity reservation locks from UT=0.** Kerbals are reserved from the start of time as continuous blocks. No gaps, no reuse until resolved. Contract and strategy slots are checked against the committed timeline at the stock control instead (sections 8.2, 11.3).
 
 8. **Conservative over precise.** Where Parsek's model diverges from KSP's exact mechanics (e.g., hard cap vs diminishing returns curve for science), it errs on the side that prevents overcredit.
 
 ### 2.3 Player Experience
 
-9. **Commitment is the deliberate choice.** Recordings only affect the timeline when the player explicitly commits. The player can always revert to launch and discard. The harshness of permanent consequences (kerbal death, resource commitment) is mitigated by the player's control over what gets committed.
+9. **Leaving a flight commits it.** A flight joins the timeline when the player leaves it, by any exit that saves the game, the main menu included (owner ruling 2026-11-01). To keep it off the timeline, use stock's own Revert, load an older save or quit without saving. A visit that changed nothing is dropped by itself, and a Re-Fly still ends with its own dialog. The harshness of permanent consequences (kerbal death, resource commitment) is the same as in stock: revert, or live with it.
 
 10. **The player never sees a broken state.** No manual resolution needed, no unresolvable deficits, no duplicate kerbals. If something goes truly wrong, KSP load is the escape hatch.
 
@@ -190,9 +191,9 @@ There is no deletion event. Parsek doesn't delete recordings. KSP load handles r
 
 ### 3.3 Three kinds of game actions
 
-**Earning actions** are associated with a recording ID. Science collected during a mission, funds from vessel recovery, reputation from milestones, kerbal assignments. Tagged with the recording that produced them. Removed from the timeline only if the recording is removed (which only happens via KSP load/hard reset — Parsek has no delete operation).
+**Flight actions** carry the ID of the recording that caused them: science collected during a mission, funds from a recovery, reputation from milestones, kerbal assignments, and the ship's own build cost. They leave the timeline only with a load of an older save, or when a Re-Fly replaces the flight, which can retire losses only (3.5). Parsek has no delete operation.
 
-**Spending actions** are not associated with any recording. Tech node purchases, facility upgrades, kerbal hires. These happen at KSC between missions. They persist on the timeline. Removed only by loading a save from before their UT.
+**Unassigned actions** carry no recording: Space Center purchases (tech, parts, upgrades, hires), events only the clock causes (3.14), what a discarded visit already earned or paid, and money from missions, other mods and cheats (3.15 item 9). They stay on the timeline and are removed only by loading a save made before them or by a stock revert of the flight they happened in.
 
 **System-generated actions** are created by Parsek itself in response to earning or spending actions. Kerbal stand-in generation is the primary example — when a kerbal is temporarily reserved by a committed recording, Parsek generates a replacement kerbal to maintain roster stability. These are not player actions and have no UT on the timeline, but they do modify KSP's game state (roster entries).
 
@@ -200,7 +201,7 @@ There is no deletion event. Parsek doesn't delete recordings. KSP load handles r
 
 | Operation | Effect on game actions |
 |-----------|----------------------|
-| COMMIT    | Add recording's earning actions to timeline, trigger recalculation |
+| COMMIT    | Add the recording's actions to the timeline, trigger recalculation |
 | HIDE      | Stop ghost playback; game actions remain on timeline |
 | UNHIDE    | Restore ghost playback; no change to game actions |
 | REWIND    | Non-destructive jump to a recording's launch point; all actions survive, trigger recalculation |
@@ -226,7 +227,7 @@ Tombstoning a credit is exactly the retroactive invalidation this section rules 
 |---|---------|
 | 1 | Recording committed |
 | 2 | Rewind (load Parsek quicksave) |
-| 3 | Fast-forward crosses a game action |
+| 3 | The clock reaches a committed row, at normal speed or in warp (Space Center, Tracking Station, flight) |
 | 4 | Save loaded (KSP load — Parsek rebuilds from save contents) |
 
 A live KSC or flight event written straight to the ledger (a science subject, a recovery payout, a hire, a contract action) recalculates too, at the event's UT (`LedgerOrchestrator.RecalculateAndPatchForLiveTimelineEvent`). Inside one stock vessel recovery (`RecoveryDispatchScope`) those requests share one walk, run when the recovery closes: the last request's walk, after all the recovery's rows are in, which is the walk the per-request sequence ended with (`LiveRecalcBatch`, todo LEDGER-RECOVERY-RECALC-PER-SUBJECT). Any other walk inside the recovery runs the held one first (a clock advance before it expires the held-through floor), a load resets a batch left open, and a request walks at once while a once-per-save capture (the currency, progress and subject seeds, the contract adoption, an uninstall gap takeover) is still owed, so moving the walk never moves a capture.
@@ -248,7 +249,7 @@ Built (section 3.15 step 2): `cseq` is the tie key, so KSC rows written at one f
 
 ### 3.8 Recalculation model
 
-On any timeline change (commit, rewind, fast-forward event, KSP load), every resource module recalculates its derived state from scratch by walking all actions from UT=0 forward. No module retains cached state between recalculations — the ledger file is the sole input, the derived state is the sole output.
+On any timeline change (commit, rewind, the clock reaching a committed row, KSP load), every resource module recalculates its derived state from scratch by walking all actions from UT=0 forward. No module retains cached state between recalculations - the ledger is the sole input, the derived state is the sole output.
 
 The general pattern is:
 
@@ -264,7 +265,7 @@ RecalculateAndPatch():
      loaded; see 4.5).
      Update slot limits from current facility levels.
   1. Reset all derived state to zero/default.
-  2. Collect all game actions from the ledger file.
+  2. Collect all game actions from the ledger.
   3. Sort by (UT, type, sequence).
   4. Walk forward from UT=0:
      For each action:
@@ -289,12 +290,12 @@ Each module owns its portion of the walk:
 | Tier | Modules | Role |
 |------|---------|------|
 | First (independent) | Science, Milestones, Contracts | Determine what was earned, achieved, or assigned. Compute effective values. |
-| Transform | Strategies | Apply active strategy transforms to effective contract rewards before second-tier crediting. |
+| Transform | Strategies | Track which strategies are active. Changes no reward: stock applied the strategy before the capture (11.4 note). |
 | Second (dependent) | Funds, Reputation | Aggregate effective (and transformed) earnings and spendings from first-tier modules. |
 | Parallel | Facilities | Derives building state and feeds repair/upgrade costs into Funds. |
 | First tier | Kerbals | Reservation/chains from KerbalAssignment actions. PrePass reads RecordingStore for mutable recording metadata. PostWalk builds replacement chains and retired set. ApplyToRoster called by orchestrator after engine walk. |
 
-First-tier modules run their walk and produce effective values. Strategy transforms then modify contract rewards within their active windows. Once transforms are applied, the milestone and contract fund/reputation awards flow into the Funds and Reputation running balances in the second tier. This means a single recalculation pass walks all actions from UT=0 forward, but within each UT, first-tier modules resolve, then strategy transforms apply, then second-tier modules consume the results.
+First-tier modules run their walk and produce effective values. The Strategies tier changes no reward (11.4 note). The milestone and contract fund/reputation awards then flow into the Funds and Reputation running balances in the second tier. This means a single recalculation pass walks all actions from UT=0 forward, but within each UT, first-tier modules resolve before second-tier modules consume the results.
 
 Modules remain isolated in logic — they don't call each other. The dependency is purely data flow: first-tier modules write effective values onto actions, second-tier modules read those values during their portion of the same walk.
 
@@ -304,9 +305,9 @@ Events on the timeline are locked once committed — their immutable values neve
 
 **Derived field reset:** Before each walk, the engine resets all derived fields on every action to defaults (`Effective=true`, `EffectiveScience=0`, `Affordable=false`, `EffectiveRep=0`, `TransformedFundsReward=FundsReward`, etc.). This prevents stale values from a previous recalculation from leaking into the next walk. Critical for idempotency — calling Recalculate twice on the same actions must produce identical results.
 
-**PrePass phase:** Between Reset and the walk, the engine calls `PrePass(actions)` on every module. `ScienceModule` and `FundsModule` use this to compute committed spendings for the current walk. In a full-ledger walk that is the whole timeline; in a UT-cutoff walk it is only the visible/current action scope. Cutoff availability is then installed from a separate full-timeline cashflow projection. Other modules (`ContractsModule`, `MilestonesModule`, `FacilitiesModule`, `ReputationModule`, `StrategiesModule`) have no-op PrePass implementations.
+**PrePass phase:** Between Reset and the walk, the engine calls `PrePass(actions)` on every module. `ScienceModule` and `FundsModule` use this to compute committed spendings for the current walk. In a full-ledger walk that is the whole timeline; in a UT-cutoff walk it is only the visible/current action scope. Cutoff availability is then installed from a separate full-timeline cashflow projection. `ContractsModule` resolves deadlines there (it adds the fail rows of deadlines that pass), `StrategiesModule` marks the rows a takeover repeats, and `KerbalsModule` reads the recordings' crew data. `MilestonesModule`, `FacilitiesModule` and `ReputationModule` have no-op PrePass implementations.
 
-**Strategy transform mechanism:** Strategy transforms modify `TransformedFundsReward`, `TransformedScienceReward`, and `TransformedRepReward` derived fields — NOT the persisted `FundsReward`/`ScienceReward`/`RepReward`. Second-tier modules read the Transformed fields. This prevents data corruption if the ledger is saved between recalculations.
+**Strategy transform mechanism:** The walk keeps `TransformedFundsReward`, `TransformedScienceReward` and `TransformedRepReward` as derived fields beside the persisted `FundsReward`/`ScienceReward`/`RepReward`, and second-tier modules read the derived ones. Today they always equal the persisted values, because stock applied the strategy before the capture (11.4 note). This prevents data corruption if the ledger is saved between recalculations.
 
 **Orchestration:** `LedgerOrchestrator` (not in the original design) coordinates the full pipeline: creates module instances, registers them with the engine, converts `GameStateEvent` data to `GameAction` entries at commit time, and invokes the recalculate-then-patch sequence on all four triggers.
 
@@ -352,7 +353,7 @@ Parsek prevents time-travel paradoxes through three complementary design layers:
 
 **Layer 2: Spending reservation.** Committed spendings (past, present, and future) are reserved against projected cashflow. The player can only add new spendings (vessel builds, tech nodes, facility upgrades, kerbal hires) if the projected balance never dips negative. This prevents the player from creating new deficits after rewinding to an earlier UT. Applies to science and funds; the 2026-10-21 rulings extend it to reputation and add the reserved floor with a debt for losses nobody can reserve, a failed contract's penalty included; open contracts' fail penalties are not held ahead of time (owner ruling 2026-12-09, section 3.13).
 
-**Layer 3: UT=0 reservation and stock-control blocks.** Kerbal identity is locked from the start of time when committed anywhere on the timeline. Kerbals used in a recording are reserved from UT=0 as a continuous block - no gaps, no reuse until all recordings resolve. Contract slots are NOT reserved from UT=0: Mission Control refuses an accept that would leave a committed future accept without a slot (section 10.2). Strategies are NOT reserved from UT=0 either: the Administration building refuses an activation the committed timeline makes later, an activation that leaves no slot for a committed activation, and a player deactivation while a committed row for that strategy is still ahead (section 13.3). This prevents duplicate kerbals, slot overflow, and resource diversion conflicts that could cascade into downstream paradoxes.
+**Layer 3: UT=0 reservation and stock-control blocks.** Kerbal identity is locked from the start of time when committed anywhere on the timeline. Kerbals used in a recording are reserved from UT=0 as a continuous block - no gaps, no reuse until all recordings resolve. Contract slots are NOT reserved from UT=0: Mission Control refuses an accept that would leave a committed future accept without a slot (section 8.2). Strategies are NOT reserved from UT=0 either: the Administration building refuses an activation the committed timeline makes later, an activation that leaves no slot for a committed activation, and a player deactivation while a committed row for that strategy is still ahead (section 11.3). This prevents duplicate kerbals, slot overflow, and resource diversion conflicts that could cascade into downstream paradoxes.
 
 **Core philosophy: conservative by design.** Every restriction exists to prevent a specific paradox. The tradeoff is reduced gameplay flexibility — kerbals can't be reused freely across rewinds, a strategy can't be activated earlier or cancelled before its committed timeline changes it, available funds may show zero at early UTs because the budget is fully committed to future events. But the player never sees a broken timeline, never encounters an unresolvable deficit, and never needs to manually fix inconsistencies. If a situation becomes truly stuck, KSP load (the hard reset) is always available as the escape hatch.
 
@@ -367,11 +368,11 @@ Each resource type is an independent module with its own earning/spending rules.
 | Science | Kerbals | Assignment, XP gain, death/MIA | — (no funds) |
 | Career | Funds | Contracts, recovery, milestones | Vessel builds, facility upgrades |
 | Career | Reputation | Contracts, milestones | Contract failures, strategies |
-| Career | Milestones | World Firsts triggers (award funds + rep) | — |
+| Career | Milestones | World Firsts triggers (award funds + rep + science) | - |
 | Career | Contracts | Accept/complete/fail/cancel (award/penalize funds + rep) | — |
 | Career | Kerbals | Hiring, assignment, XP gain, death/MIA | Hiring cost (funds) |
 | Career | Facilities | — | Upgrade cost (funds), gates capabilities |
-| Career | Strategies | Ongoing resource conversion rates | — |
+| Career | Strategies | Ongoing resource conversion rates | Setup cost |
 
 **Supply routes are not a ledger module** (0.10.6, todo LOGISTICS-WITHOUT-MONEY). Routes carry no money (phase 1: no route funds gate, dispatch charge or recovery credit; a Space Center route dispatches free in every mode), and their events are not ledger rows (phase 2): every dispatch, debit, pickup, delivery, pause, resume, hold and endpoint-lost event goes to the route-owned `RouteEventLog`, persisted as `ROUTE_EVENT_LOG` with the route store in the PARSEK scenario node, and the former `RouteModule` is deleted. The ledger therefore holds committed history only. `GameActionType` ids 23 to 30 and 36 stay reserved and no build writes them; a row of those types found in a ledger is kept verbatim as unreadable (`GameAction.ClassifyUnreadableActionNode`, reason `type-reserved`): never recalculated, written back on save, with one Info line per load naming the count. The route system (logistics milestones M1-M6) has its own design spec: see `docs/parsek-logistics-supply-routes-design.md` (section 10.6 for the real-time rule).
 
@@ -499,15 +500,15 @@ Example: a committed flight recovers goo at UT 1000 (cap 3.9, stock paid 3). Aft
 | Contract parameter | contract guid + parameter path | first wins, and only while the walk has the contract open (not completed, failed or cancelled). A mod parameter stock may pay again (Contract Configurator `disableOnStateChange = false`) keys on the condition stock checks before paying. |
 | Contract accept advance | contract guid + accept | once per accept |
 | Orbital survey bonus | body | once per body, earliest first (step 7, built; decompile confirmed stock pays once per body) |
-| Continuous producer (Breaking Ground station, Kerbalism background science) | producer + subject + time slice | a slice the committed timeline already holds earns nothing (step 7, built against the row shape; no capture channel yet) |
+| Continuous producer (Kerbalism background science) | producer + subject + time slice | a slice the committed timeline already holds earns nothing (step 7, built against the row shape; no capture channel yet). A Breaking Ground station needs none of this: stock stops it at its science subject's cap, so it follows the science subject row above |
 | Tech node, part, part upgrade, facility level, hire | item name; facility + exact level | purchase state rule (step 6, built) |
 | Rollout cost | launch guid | as recorded |
 | Vessel recovery | owner recording + launch guid | as recorded |
 | Strategy setup | strategy + activation | once per activation; a one-time exchanger is never switched on again (3.14) |
 | Strategy conversion leg | its cause row | follows its cause (step 7) |
 | Reputation | rides its source row | nominal stored, stock's curve re-run in the walk (section 8) |
-| Science lab payout | none; the lab bounds itself | as recorded |
-| Income with no ledger channel | reason + event UT | live-only (step 9) |
+| Science lab payout | none; the lab's own data bounds it, on one timeline only | as recorded (known gap: a rewind restores the lab's data, so a payout of a visit that was not committed is paid again, see todo DESIGN-REVIEW-2026-12-23) |
+| Income with no ledger channel | reason + event UT | live-only (item 9): Parsek's own time travel keeps it; mission and mod income is counted once per reason and currency |
 | Seeds (`*Initial`) | not events | starting value |
 
 Built (build order step 3). `LedgerEventIdentityRegistry` (`Source/Parsek/GameActions/`) is the one place that names, for every `GameActionType`, the identity key and the rule. A type splits into one entry per source where the sources need different rules: `FundsEarningSource`, `FundsSpendingSource`, `ReputationSource`, `ReputationPenaltySource`, `StrategyConversionSource` on `StrategyScienceDebit`, a milestone's one-shot node against a world record, a lab payout against the orbital survey bonus and live-only income, and a subject's science against a continuous producer's slice. Non-economic rows (crew, destruction, deactivation, scans, recovery evidence) are `NoEconomicEffect`, and the reserved route types are `NoLedgerRow`.
@@ -608,7 +609,7 @@ Built. Game rule for the player: after a rewind, surveying a body the timeline a
 - **Producer rule** (`ProducerSliceBook`, read by `ScienceModule.ProcessEarning` before the subject cap): a `ScienceEarning` row with `producerId`, `sliceStartUT` and `sliceEndUT` (additive keys, no schema bump) earns its science times the share of its slice no earlier credited slice of the same producer and subject holds, counting only holders a rewind separated from it (captured after it, or forgotten across a break). Fully held: not counted (`ProducerSliceAlreadyCredited`). The forgotten part is taken back. Mod-only: no capture channel writes these rows yet, so the rule is built against the row shape and unit-tested only.
 - Registry: `ScienceLabEarning/survey` enforced `OncePerBody` with the scan mirror; `ScienceEarning` splits into `subject` (`CapHeadroom`) and `continuous` (`OncePerSlice`). Tests: `OncePerBodyAndSliceTests` (each rule with a randomized never-rewound career that ends exactly as before).
 
-**9. Income with no ledger channel is live-only (owner ruling 2026-10-26).**
+**9. Income with no ledger channel is live-only (owner ruling 2026-10-26): Parsek's own time travel keeps it, and mission and mod income is counted once (owner rulings 2026-12-11).**
 - An earning stock applied for a reason no channel converts (a mod reward, cheat funds) is filed as an untagged row at its own event UT with its reason.
 - A rewind to before it dropped it (the 2026-10-26 rule): a mod whose state rolled back with the save paid it again once, a mod whose state did not roll back lost it. Replaced by the two amendments below.
 - Amended by owner ruling 2026-12-11 (todo CHEAT-REAPPLY-ON-TIMELINE-TRAVEL): a debug-menu cheat (reason `Cheating`) is not dropped by Parsek's own time travel. A Rewind to Launch, Warp to game start or Warp back, a Re-Fly start and a Discard Re-fly keep it, and the walk re-applies it when the clock reaches it. Loading a save made before it (a quickload or the Load Game menu, a cold load of the save's own ledger) and a stock revert of the flight it was made in still undo it; both go by when it was made, never by its UT, so a cheat a rewind kept stays through a later revert to a launch dated before it and through a load of a save written after the rewind (review of 9e5c19a4e7).
@@ -681,22 +682,21 @@ Each step ships its oracle and Timeline changes.
 
 ### 4.1 File layout
 
-The game actions system persists its data in a **dedicated ledger file** on disk, separate from both the KSP save file and the recording sidecar files. The ScenarioModule in the .sfs save file holds a reference to this ledger file (same pattern as recording sidecar files).
+The game actions system persists its data twice. Every save file carries the whole ledger in its Parsek node (`GAME_STATE`, since 2026-10-20), and a load of a save file reads it from there. A **ledger file** at a fixed path mirrors the latest save, for offline tools and for saves written before that date.
 
 ```
 saves/
   savegame/
-    persistent.sfs              ← KSP save file (ScenarioModule references the ledger file)
+    persistent.sfs              <- KSP save file (its Parsek node carries the ledger: GAME_STATE)
     Parsek/
       GameState/
-        ledger.pgld             ← single file: all earnings + spendings, all resource types
-      recordings/
-        rec_001.dat             ← sidecar: trajectory + raw science events (rich, verbose)
-        rec_002.dat
+        ledger.pgld             <- mirror of the latest save's ledger
+      Recordings/
+        <id>.prec               <- sidecar: trajectory and part events, no career events
         ...
 ```
 
-The ledger file contains all game actions across all resource modules — science earnings, science spendings, fund transactions, milestones, contracts, kerbal events, facility upgrades. One file, one source of truth for recalculation.
+The ledger contains all game actions across all resource modules - science earnings, science spendings, fund transactions, milestones, contracts, kerbal events, facility upgrades. It is the one source of truth for recalculation.
 
 **The save carries its own copy** (2026-10-20, `docs/dev/design-load-restores-the-save.md` 4.3): every OnSave also writes the ledger, the game-state events, the milestones, the baselines and the pending science into a `GAME_STATE` node of the Parsek scenario node, and a cold load reads them from there, so loading an older save gets that save's ledger rather than the last one written. The `Parsek/GameState/*` files stay as a mirror of the latest save (offline tools and the fallback for a save written before the node existed).
 
@@ -707,40 +707,40 @@ The ledger file contains all game actions across all resource modules — scienc
 
 ### 4.2 Data flow
 
-**During flight:** KSP callbacks (e.g. `OnScienceReceived`) fire as events happen. Event data is captured by `GameStateRecorder` into `GameStateStore` (in-memory). The ledger file is not touched during flight.
+**During flight:** KSP callbacks (e.g. `OnScienceReceived`) fire as events happen. Event data is captured by `GameStateRecorder` into `GameStateStore` (in-memory). Most of it reaches the ledger at commit. Rows stock settles at once are written when they happen: the rollout cost, recoveries, events the clock causes, and money no channel names (sections 3.6, 3.14, 3.15 item 9).
 
 **On commit:** `GameStateEventConverter` transforms `GameStateStore` events into `GameAction` entries and appends them to the ledger. The `GameStateStore` events are the source; no sidecar files are involved for game actions.
 
-**On recalculation:** The ledger file is the sole data source. All entries are loaded, sorted, and walked. No sidecar files are opened.
+**On recalculation:** The ledger in memory is the sole data source. All entries are sorted and walked. No file is opened.
 
-**Spending actions (KSC):** Tech node unlocks, facility upgrades, kerbal hires — these happen outside any flight recording. They are written directly to the ledger file with no sidecar involvement.
+**Spending actions (KSC):** Tech node unlocks, facility upgrades, kerbal hires - these happen outside any flight recording. They are added to the ledger in memory the moment they happen, and reach the disk with the next save.
 
 **Implementation divergence:** The actual data flow uses `GameStateRecorder` → `GameStateStore` (in-memory) → `GameStateEventConverter` → Ledger (at commit time). Raw events are NOT written to recording sidecar files — they are captured in memory during flight and converted to `GameAction` entries when the recording is committed. The sidecar retains trajectory/part event data only.
 
-**Commit pipeline (v0.4):** At commit time, `LedgerOrchestrator.OnRecordingCommitted` runs a multi-step pipeline: (1) convert `GameStateStore` events to `GameAction` entries, (2) deduplicate against existing ledger entries (`DeduplicateAgainstLedger` — prevents double-adding KSC events like tech unlocks, facility upgrades, and hires that may overlap with the recording's time range), (3) create vessel cost actions from `Recording.PreLaunchFunds` delta, (4) create `KerbalAssignment` actions from crew snapshot data, (5) append to ledger, (6) recalculate and patch.
+**Commit pipeline (v0.4):** At commit time, `LedgerOrchestrator.OnRecordingCommitted` runs a multi-step pipeline: (1) convert `GameStateStore` events to `GameAction` entries, (2) deduplicate against existing ledger entries (`DeduplicateAgainstLedger` - prevents double-adding KSC events like tech unlocks, facility upgrades, and hires that may overlap with the recording's time range), (3) hand the rollout cost row to the flight's first recording (a remaining `Recording.PreLaunchFunds` difference becomes its own cost row, 15.10), (4) create `KerbalAssignment` actions from crew snapshot data, (5) append to ledger, (6) recalculate and patch.
 
 ### 4.3 KSP load reconciliation
 
-When KSP loads a save, the ScenarioModule provides the ledger file reference and the list of committed recording IDs. Parsek reconciles the ledger file against the loaded state:
+When KSP loads a save file, Parsek reads that save's own ledger and list of committed recordings, and reconciles the two:
 
 1. **Seed actions** (`FundsInitial`, `ScienceInitial`, `ReputationInitial`) are never pruned — they represent the career starting state.
-2. **Earning actions:** Any entry whose `recordingId` is not in the loaded save's recording list is pruned from the ledger file.
-3. **Spending actions:** Any entry whose UT is after the loaded save's current UT is pruned.
+2. **Rows of a recording** (earnings and spendings) are pruned when their `recordingId` is not in the loaded save's recording list.
+3. **Spending actions** after the loaded save's current UT are kept: after a rewind they are the committed future. They count when the clock reaches them (15.5, AS BUILT).
 4. **Recalculation** runs on the pruned dataset.
 
-After reconciliation, the ledger file reflects the loaded save's state. The pruned entries are lost (the sidecar files still have the raw earning data as a passive backup, but Parsek never reads from them to restore ledger state).
+After reconciliation, the ledger reflects the loaded save's state. The pruned entries are gone; no recording file holds a copy.
 
 **Owner ruling 2026-10-21 (section 3.13, built in 0.10.6):** a recording the loaded save names but that fails to load, for any reason, still keeps its rows in step 2. It loses its ghost and playback, never its rows: an inert tree (GC-3, and since 2026-12-05 a tree held back by an unreadable sidecar) keeps them tagged, any other dropped committed recording keeps them with the tag cleared.
 
 ### 4.4 Why not ScenarioModule or sidecar-only
 
-The ledger data was considered for storage inside the ScenarioModule (embedded in the .sfs save file) or solely within recording sidecar files. Both were rejected:
+The first design kept the ledger only in its own file and rejected the two alternatives below. The first of them was adopted on 2026-10-20 (`docs/dev/design-load-restores-the-save.md`), because loading an older save must bring back that save's ledger. The second stays rejected:
 
 **ScenarioModule (inside .sfs):** Would make KSP load semantics automatic (load = correct state for free), but embeds structured data inside KSP's own save format, harder to inspect and manage externally.
 
 **Sidecar-only:** Would give a single source of truth with zero duplication, but makes recalculation depend on the file system (reading N sidecar files per recalc), creates coupling between the ledger module and recording internals, and makes the system fragile to sidecar corruption or deletion.
 
-**Dedicated ledger file:** Self-contained for recalculation (no file system traversal), independent from recording internals (data is extracted at commit time and never read from sidecars again), inspectable on disk, and follows the same reference pattern already established for sidecar files.
+**Dedicated ledger file:** The first design's choice. It is self-contained for recalculation, independent from recording internals and inspectable on disk; today it is the mirror described in 4.1.
 
 ### 4.5 Initial state seeding
 
@@ -748,7 +748,7 @@ Some resources start at non-zero values when a career save is created. The ledge
 
 All three core resources are seeded: **funds** (career starting funds vary by difficulty), **science**, and **reputation**. While science and reputation typically start at 0 in stock difficulty presets, seeding them is necessary to handle mid-career Parsek installation — without seeding, installing Parsek on an existing career save would wipe the player's accumulated science and reputation balances to 0 during recalculation.
 
-The seeds are written to the ledger file once when Parsek first initializes on a career save. They are immutable. Action types: `FundsInitial`, `ScienceInitial`, `ReputationInitial`.
+The seeds are written to the ledger once when Parsek first initializes on a career save. They are immutable. Action types: `FundsInitial`, `ScienceInitial`, `ReputationInitial`.
 
 **When Parsek started.** A seed row keeps ledger UT 0, so every walk applies it first. The seed read off a live pool, a career-start baseline or a confirmed zero pool also stores the moment Parsek read it (`parsekStartUT`, additive and sparse; the clock of the loaded save when the read happens inside a load, else the live clock). A refusal fallback (a seed forced to 0 because the timeline already holds rows of that resource) stores none, and neither does a seed written by a build before the key existed. The recorded start of a save is the earliest `parsekStartUT` on any seed row (`ParsekStartMoment.ResolveStartUT`). The install moment is ONE UT that both its readers take from `ParsekStartMoment.TryResolveInstallMoment`, the Timeline's start rows and the contracts adopted at install (below), so the two can never sit apart: the recorded start when it is a mid-career one (below), else UT 0, the career start (a new career, and a save whose seeds carry no stamp: an install before the stamp existed keeps Y1 D1, no stamp is made up for it); unknown while the ledger holds no seed row. It is display and dating only: no walk reads it. When it is at least one Kerbin day (21600 s) past UT 0 the career was under way when Parsek joined it, and the Timeline shows the seed rows at that moment as `When Parsek started: 1.52m funds` (science and reputation alike, the Timeline's compact number with its sign) instead of `Starting funds` at Y1 D1; they sort ahead of the contracts adopted at the same moment (below), because a same-UT run follows the walk's order and the seed rows' ledger UT is 0. A new career (no stamp, or a stamp inside the first day) shows exactly the rows it showed before.
 
@@ -871,39 +871,11 @@ The recalculation is pure — it reads the ledger and produces derived state. Th
 
 ### 15.3 Warp cycle
 
-**Status: PARTIALLY IMPLEMENTED.** The warp exit recalculation trigger IS wired, and the facility-visual portion of the model IS wired. On warp start `ParsekFlight.OnTimeWarpRateChanged` calls `KspStatePatcher.PatchFacilities` so buildings render their correct (derived) level/destruction state during warp; on warp exit it runs the full recalculation and uses `LedgerOrchestrator.HasFacilityActionsInRange(warpStartUT, warpEndUT)` (true when any `FacilityUpgrade`, `FacilityDestruction`, or `FacilityRepair` action falls in the crossed range) to log facility crossings. What is NOT yet implemented: true real-time per-frame facility visual updates during warp (the current approach only patches to the final derived state at warp start and again at warp exit, not per crossed UT), the dedicated during-warp game-action event queue, and the warp-exit player-feedback summary described below. Those remain design-only.
+**Status: built, by another design than the first draft.** A clock cursor (`CareerLedgerClockCursor`) applies each committed row when the clock reaches it, at normal speed and in warp, at the Space Center, in the Tracking Station and in flight (15.5, AS BUILT). So funds, science, buildings, contracts and crew change on their dates while time warps, with one recalculation when the clock crosses a row. In flight the cursor passes a row that changes nothing (a crew assignment) without one.
 
-During time warp (fast-forward), the player is not in control. KSP state mutation is deferred until the player exits warp. The warp cycle follows the same collect-during-warp, process-on-exit pattern used for vessel spawning.
+While a flight records, or its tree is not committed yet, the patch of stock waits; only committed building damage and repairs show at once. In flight, warp start also patches the building levels (`KspStatePatcher.PatchFacilities`) and warp exit runs one full recalculation (`ParsekFlight.OnTimeWarpRateChanged`).
 
-```
-ENTER WARP:
-  KSP state is already correct (patched after last recalculation).
-  Start visual playback. No recalculation needed.
-
-DURING WARP:
-  Visual-only updates (no KSP state mutation):
-    - Ghost vessels replay from sidecar trajectory data.
-    - Facility visuals update at the correct UT (building destroyed,
-      repaired, upgraded — rendered in real time like ghosts).
-  Event queue collects:
-    - Game action UTs crossed during warp.
-    - Vessel spawn/despawn events (existing recording system).
-  No recalculation. No KSP state patching.
-
-EXIT WARP:
-  Full recalculation from UT=0 to current UT.
-  Patch all KSP state (R&D, funds, rep, roster, facilities, milestones).
-  Process vessel spawn queue (spawn/despawn real vessels).
-  Player takes control with correct state.
-```
-
-Key properties of this model:
-
-**One recalculation per warp session.** The full walk from UT=0 runs once on exit, not per event crossing. This is a significant performance benefit — warping through 50 science events runs one recalculation, not 50.
-
-**Visuals are real-time, state is deferred.** Ghost vessels and building visual changes render at the correct UT during warp, exactly as the player would expect. But KSP's internal state (fund balance, science totals, roster) only updates on exit. The player never interacts with KSP state during warp, so the deferral is invisible.
-
-**Two parallel queues.** The vessel spawn queue and game action queue follow the same pattern — collect during warp, process on exit. The game action queue primarily serves as a trigger for recalculation and a source for the player feedback summary on exit ("During warp: 3 recordings completed, 45 science earned, First Mun Landing achieved, Jeb recovered").
+The first draft (no recalculation during warp, a queue of crossed events, one recalculation and a summary at warp exit) was not built.
 
 ### 15.4 Patching after rewind
 
@@ -964,9 +936,9 @@ Two shipped subsystems verify and observe the patch pipeline described above.
 
 ## 6. Science Module
 
-**Status:** Designed — earning/spending schemas, recalculation algorithm, reservation system, and verified scenarios complete.
+**Status:** Implemented (`GameActions/ScienceModule.cs`).
 
-Science is the simplest resource module and the first to be fully designed.
+Science is the simplest resource module.
 
 **Game mode applicability:** Not applicable in sandbox (all tech unlocked, no science tracking). Active in Science mode and Career mode with identical behavior in both.
 
@@ -1199,7 +1171,7 @@ Available science at UT=600: 100.
 
 ## 7. Funds Module
 
-**Status:** Designed — seeded balance, reservation system, earning/spending schemas, and verified scenarios complete.
+**Status:** Implemented (`GameActions/FundsModule.cs`).
 
 **Game mode applicability:** Not applicable in sandbox (unlimited funds) or Science mode (no funds tracking). Active in Career mode only.
 
@@ -1233,12 +1205,12 @@ All earning values are immutable — what KSP reported at recording time. No cur
 
 ### 5.4 Spending sinks
 
-- **Vessel construction**: part costs deducted at launch. Recording-associated — tied to a `recordingId`.
+- **Vessel construction**: the ship's cost, charged when it rolls out. The flight's first recording takes the row over at commit (15.10).
 - **Facility upgrades**: KSC building level purchases. KSC spending action.
 - **Facility repairs**: repair cost after building destruction. KSC spending action.
 - **Kerbal hiring**: crew recruitment costs. KSC spending action.
 - **Contract penalties**: funds deducted on contract failure or cancellation.
-- **Strategy costs**: if applicable (deferred to Strategies module).
+- **Strategy costs**: the setup cost at activation, and the funds a strategy converts into something else (chapter 13).
 
 ### 5.5 Fund action schemas
 
@@ -1253,7 +1225,7 @@ FundsEarning (recording-associated or first-tier-derived)
 FundsSpending (recording-associated or KSC spending action)
   ut:             double
   sequence:       int — order within same UT (for KSC spendings)
-  recordingId:    string or NULL — non-NULL for vessel builds, NULL for KSC spendings
+  recordingId:    string or NULL - the flight's first recording for a committed vessel build, NULL for a rollout not committed yet and for KSC spendings
   fundsSpent:     float — amount spent (IMMUTABLE)
   source:         enum — VESSEL_BUILD | FACILITY_UPGRADE | FACILITY_REPAIR |
                          KERBAL_HIRE | CONTRACT_PENALTY | STRATEGY | OTHER
@@ -1342,33 +1314,33 @@ RecalculateFunds():
         runningBalance += fundsAwarded
 
     if SPENDING:
-      runningBalance -= fundsSpent
-      action.affordable = (runningBalance >= 0)  // defensive check
+      action.affordable = (runningBalance >= fundsSpent)
+      runningBalance -= fundsSpent                // charged either way
 
   // Available at a cutoff UT is derived by replaying future fund deltas from
   // runningBalance(ut) and taking the minimum projected balance.
 ```
 
-The `affordable` flag is defensive. With proper seeding and the reservation system preventing overspending, it should always be true. If it's false, it indicates a bug or data corruption.
+The `affordable` flag says whether the balance covered the cost at that moment. On one timeline it is always true. After a rewind a new loss can leave a committed cost short: the cost is charged anyway, the balance goes below 0 as a debt that later gains repay (section 3.13 part 4), and the flag is false. That is a designed state, not a fault.
 
 **Implementation handles more action types:** Beyond `FundsEarning` and `FundsSpending`, the walk also processes: `ContractAccept` (advance payment), `ContractComplete` (rewards, using TransformedFundsReward, see 11.4 "Transforms during recalculation"), `ContractFail`/`ContractCancel` (penalties), `FacilityUpgrade`/`FacilityRepair` (costs via FacilityCost field), `KerbalHire` (hiring cost), and `StrategyActivate` (setup cost). All spending-type actions are included in the reservation total.
 
 ### 15.9 UI patching
 
-On warp exit / rewind, Parsek patches KSP's fund display:
+After every recalculation that patches KSP state, Parsek sets KSP's fund display:
 
 - `Funding.Instance.Funds` is set to `availableFunds(currentUT)`, not `runningBalance(currentUT)`. The player sees what they can spend now, not the gross balance.
-- The currency hover tooltip over the stock funds and science widgets (`CurrencyReservationOverlay`) shows the breakdown: Total, Reserved, and Short by / Debt lines when they apply. Reputation is never reserved: its widget shows the real value and gets no tooltip.
+- The currency hover tooltip over the stock funds and science widgets (`CurrencyReservationOverlay`) shows the breakdown: Total, Reserved, and Short by / Debt lines when they apply. Reputation reserved for a later strategy cost is not taken off the display: the widget shows the real value and gets no tooltip, and only the clicks that would spend it are refused (section 3.13 part 2).
 
 This means the KSP toolbar funds display always reflects what the player can actually spend on a new vessel or facility. No surprises.
 
 ### 15.10 Vessel build cost — when and how
 
-KSP deducts vessel cost at launch. The recording captures this:
+KSP deducts the vessel cost when the ship rolls out:
 
-- The vessel cost is captured during flight (at launch time).
-- On commit, the cost is extracted into the ledger as a `FundsSpending` with `source=VESSEL_BUILD` and the recording's `recordingId`.
-- The spending UT is the recording's launch UT.
+- The cost goes to the ledger at that moment, as a `FundsSpending` with `source=VESSEL_BUILD`, stock's own amount and no recording.
+- When the flight is committed, its first recording takes the row over.
+- A discarded flight keeps the cost under no recording, because the rocket was paid for. A stock revert to the editor gives the money back and removes the row; a revert to launch keeps both, because the ship stays on the pad.
 
 The player doesn't choose the cost — it's determined by the parts on the vessel. KSP calculates it. The ledger stores it as immutable.
 
@@ -1478,19 +1450,19 @@ The no-delete invariant provides the same structural guarantee for funds as for 
 - **Existing spendings are never invalidated.** Adding a recording may redistribute fund earnings (e.g. milestone credit shifting), but the total earned stays the same or increases. Spendings that were valid when committed remain valid.
 - **New spendings are gated by the reservation system.** The player cannot add a spending that would create a deficit at any point on the timeline.
 
-This is the same pattern as science (section 6.8). Both resources need the reservation system because the player can add new KSC spendings (tech nodes for science, facility upgrades and vessel builds for funds) that could create deficits without it.
+This is the same pattern as science (section 12.5). Both resources need the reservation system because the player can add new KSC spendings (tech nodes for science, facility upgrades and vessel builds for funds) that could create deficits without it.
 
 ### 15.14 Open questions
 
 - **VAB/SPH editing sessions:** Does the ledger need to track vessel cost changes during editing (parts added/removed), or only the final cost at launch? Only the final cost at launch seems necessary — the ledger doesn't track what happened in the editor.
 - **Vessel cost with recoverable parts:** If a vessel is partially recovered (some stages survived), does the recovery value need to account for which parts were recovered? KSP handles this natively — the ledger just stores the awarded recovery amount.
-- **Strategy conversions:** Strategies can convert reputation to funds as an ongoing rate. Deferred to the Strategies module.
+- ~~**Strategy conversions**~~ Built: each conversion is its own ledger row that follows the row that caused it (section 3.15 item 7, chapter 13).
 
 ---
 
 ## 8. Reputation Module
 
-**Status:** Designed — schema, curve-dependent recalculation model, and dependency on first-tier modules specified. Exact curve formula TBD (requires decompilation).
+**Status:** Implemented (`GameActions/ReputationModule.cs`). The curve is stock's own, taken from the decompiled code (see "Resolved" at the end of this chapter).
 
 **Game mode applicability:** Not applicable in sandbox or Science mode. Active in Career mode only.
 
@@ -1505,7 +1477,7 @@ Reputation is a global score ranging from approximately -1000 to +1000. It affec
 
 **Non-linear gain/loss curve.** KSP does not add reputation linearly. Gains diminish as reputation approaches the upper limit (1000) — a "+50 rep" reward might only add 45 at low rep but only 5 at high rep. Losses are asymmetrically harsher — the same magnitude of penalty has a larger impact than a gain. KSP's `AddReputation` method implements this by splitting amounts into small "grains" and tracing the curve incrementally.
 
-**The exact curve formula is not publicly documented.** The coding agent should decompile KSP's `Reputation` class (specifically `AddReputation` and the grain system) to extract the precise formula. Parsek must replicate this formula in the recalculation walk to produce correct per-event effective values.
+The curve is in `ReputationModule.ApplyReputationCurve`, with the keyframes of stock's decompiled `Reputation` class.
 
 ### 6.2 Why the curve matters for recalculation
 
@@ -1569,11 +1541,11 @@ RecalculateReputation():
       runningRep += effectiveLoss          // effectiveLoss is negative
 ```
 
-`applyGainCurve(nominal, currentRep)` and `applyLossCurve(nominal, currentRep)` must replicate KSP's internal curve. These are the functions that need to be extracted from decompiled code.
+`applyGainCurve(nominal, currentRep)` and `applyLossCurve(nominal, currentRep)` replicate KSP's internal curve. Both are `ReputationModule.ApplyReputationCurve`.
 
 ### 6.6 Patching
 
-On warp exit / rewind, Parsek sets `Reputation.Instance.reputation` to `runningRep` at the current UT. Since the recalculation simulates the curve, the patched value should match what KSP would have computed natively.
+After every recalculation that patches KSP state, Parsek sets `Reputation.Instance.reputation` to `runningRep` at the current UT. Since the recalculation simulates the curve, the patched value should match what KSP would have computed natively.
 
 ### 6.7 Verified scenario
 
@@ -1611,20 +1583,20 @@ The no-delete invariant still holds in a weaker sense: rep-affecting events are 
 
 ### 12.9 ~~Open questions~~ Resolved
 
-- **Exact curve formula:** RESOLVED. Extracted from decompiled `Reputation` class. Uses `addReputation_granular` with Hermite spline AnimationCurve. 5-key addition curve (gain ~2x at rep=-1000, ~1x at rep=0, ~0x at rep=+1000) and 4-key subtraction curve (loss ~0x at rep=-1000, ~1x at rep=0, ~2x at rep=+1000). Implemented in `ReputationModule.ApplyReputationCurve` with the exact keyframes. See `docs/dev/plans/game-actions-spike-findings.md` for full keyframe data.
+- **Exact curve formula:** RESOLVED. Extracted from decompiled `Reputation` class. Uses `addReputation_granular` with Hermite spline AnimationCurve. 5-key addition curve (gain ~2x at rep=-1000, ~1x at rep=0, ~0x at rep=+1000) and 4-key subtraction curve (loss ~0x at rep=-1000, ~1x at rep=0, ~2x at rep=+1000). Implemented in `ReputationModule.ApplyReputationCurve` with the exact keyframes. See `docs/dev/done/game-actions/game-actions-spike-findings.md` for full keyframe data.
 - **Reputation floor:** Loss curve multiplier approaches ~0.0x near rep=-1000 (symmetric with gain ceiling). No hard clamp in `AddReputation`, but `SetReputation` clamps to [-1000, 1000].
 
 ---
 
 ## 9. Milestones Module
 
-**Status:** Designed — schema, recalculation logic, and verified scenarios complete.
+**Status:** Implemented. Covers: schema, recalculation logic, and verified scenarios.
 
-**Game mode applicability:** Not applicable in sandbox (no progression tracking). In Science mode, milestones are tracked by KSP's Progress Tracking system but award no funds or reputation (those resources don't exist in Science mode). In Career mode, milestones award funds and reputation. The ledger tracks milestones in both Science and Career modes — in Science mode for progression gating, in Career mode for progression gating and resource awards.
+**Game mode applicability:** Not applicable in sandbox (no progression tracking). In Science mode, milestones are tracked by KSP's Progress Tracking system but award no funds or reputation (those resources don't exist in Science mode). In Career mode, milestones award funds, reputation and sometimes science. The ledger tracks milestones in both Science and Career modes - in Science mode for progression gating, in Career mode for progression gating and resource awards.
 
 ### 7.1 KSP's milestone system
 
-KSP's Progress Tracking / World Firsts system fires achievements for spaceflight firsts: first orbit of Kerbin, first Mun landing, first EVA on Duna, etc. Each milestone fires once ever per save. In Career mode, the World Firsts contract strategy automatically awards funds and reputation for each milestone.
+KSP's Progress Tracking / World Firsts system fires achievements for spaceflight firsts: first orbit of Kerbin, first Mun landing, first EVA on Duna, etc. Each milestone fires once ever per save. In Career mode stock pays funds, reputation and sometimes science for each milestone at that moment (`ProgressNode.AwardProgress`).
 
 Milestones are triggered automatically during flight by game events. The player does not choose to achieve them — they happen as a consequence of what the vessel does.
 
@@ -1637,9 +1609,10 @@ MilestoneAchievement (recording-associated action)
   milestoneId:    string — e.g. "Kerbin/Orbit" / "Mun/Landing" / "FirstLaunch"
   fundsAwarded:   float — what KSP awarded (IMMUTABLE, career only, 0 in Science mode)
   repAwarded:     float — what KSP awarded (IMMUTABLE, career only, 0 in Science mode)
+  sciAwarded:     float - what KSP awarded (IMMUTABLE, career only; saved as milestoneSciAwarded)
 ```
 
-`fundsAwarded` and `repAwarded` are immutable — written once at recording time based on KSP's milestone reward configuration. They are 0 in Science mode.
+`fundsAwarded`, `repAwarded` and `sciAwarded` are immutable - written once at recording time with what KSP paid. They are 0 in Science mode.
 
 `milestoneId` is the stock progress node id qualified by its body: every body-specific node (landing, orbit, suborbit, flight, EVA, station, ...) is `<Body>/<id>` (`GameStateRecorder.QualifyMilestoneId`), and only a top-level node with no body (`FirstLaunch`, `ReachSpace`, the records) keeps its bare id. Each body's milestone is therefore its own: a Kerbin orbit completes `Kerbin/Orbit` only, and orbiting the Mun later pays `Mun/Orbit`. (Stock declares the `body` field public on the orbit, suborbit and flight nodes and private on the others; reading only the private one filed those three bare, so the first Kerbin orbit closed every body's orbit and the game never paid them. Todo MILESTONE-ORBIT-BODY-UNQUALIFIED.)
 
@@ -1712,7 +1685,7 @@ The same no-delete safety applies: adding a recording can only shift which recor
 
 ### 7.6 ~~Open questions~~ Resolved
 
-- **Milestone detection during recording:** RESOLVED. `GameStateRecorder` subscribes to `GameEvents.OnProgressComplete`. Events are converted to `MilestoneAchievement` actions via `GameStateEventConverter.ConvertMilestoneAchieved` at commit time. Known limitation: `OnProgressComplete` provides the progress node but not the associated fund/rep reward values — reward amounts must be extracted from the World Firsts contract strategy configuration (deferred item D17).
+- **Milestone detection during recording:** RESOLVED. `GameStateRecorder` subscribes to `GameEvents.OnProgressComplete`. Events are converted to `MilestoneAchievement` actions via `GameStateEventConverter.ConvertMilestoneAchieved` at commit time. The event does not carry the rewards, so they are captured when stock pays them (`ProgressRewardPatch` on `ProgressNode.AwardProgress`: funds, reputation and science).
 - **Science mode milestones:** In Science mode, milestones track progression but award nothing. The ledger tracks them for progression gating consistency. KSP's native Progress Tracking remains the authoritative source for milestone state.
 - **Milestone list:** The ledger only tracks achieved milestones. It does not maintain a list of all possible milestones — that's KSP's domain.
 
@@ -1755,7 +1728,7 @@ Stock pays a once-ever world-first only while its progress node is not complete 
 
 ## 10. Contracts Module
 
-**Status:** Designed — state transitions, reservation system, once-ever completion, deadline handling, and KSP state patching specified.
+**Status:** Implemented. Covers: state transitions, the slot forecast, once-ever completion, deadline handling, and KSP state patching.
 
 **Game mode applicability:** Not applicable in sandbox or Science mode. Active in Career mode only. Contracts are the primary source of funds and reputation income in career.
 
@@ -1778,7 +1751,7 @@ Each transition has resource effects:
 - **Cancel**: partial penalty (funds + reputation loss). Stock scales it with time: with `t` the share of the accept-to-deadline span that had passed at the cancel, the funds penalty runs from the advance (`t = 0`) to the fail penalty (`t = 1`) and the reputation penalty from the career's decline loss to the fail loss (`Contract.PenalizeCancellation`, KSP 1.12.5). A contract with no deadline is charged at `t = 0`. The ledger records exactly that amount, never the full fail penalty.
 - **Ended by stock (requirements no longer met)**: no penalty. Stock's `Contract.Update()` ends an Active contract whose requirements stop holding as `OfferExpired`. The contract leaves the active list, its slot frees, and nothing is charged.
 
-**Contracts tied to a sealed object (owner ruling 2026-11-30, `parsek-rewind-to-separation-design.md` section 1.8 rule 9).** After a rewind, a rescue or part-recovery contract whose completion is committed cannot be completed earlier: its object (the stranded kerbal, the vessel or part) is a sealed ghost until the committed flight reaches it. Every other contract can still be completed earlier than its committed completion, as before. Being built with todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER.
+**Contracts tied to a sealed object (owner ruling 2026-11-30, `parsek-rewind-to-separation-design.md` section 1.8 rule 9).** After a rewind, a rescue or part-recovery contract whose completion is committed cannot be completed earlier: its object (the stranded kerbal, the vessel or part) is a sealed ghost until the committed flight reaches it. Every other contract can still be completed earlier than its committed completion, as before. Built 2026-11-30 (todo REWOUND-RESCUE-KERBAL-NEVER-JOINS-ROSTER, closed).
 
 **Game rules for contract outcomes (0.10.6, todos CONTRACT-CANCEL-PENALTY-IGNORES-STOCK-TIME-LERP, CONTRACT-CANCEL-ALSO-FILES-A-FAIL-ROW, STOCK-OFFER-EXPIRED-ACTIVE-CONTRACT-NO-TERMINAL-ROW):**
 
@@ -1798,7 +1771,7 @@ The committed slots are protected at the stock control instead, by a forecast ov
 
 - Every contract Active now (counted as stock counts them: Active and not auto-accepted) holds its slot until the earlier of its first committed complete / fail / cancel row after now and its deadline, or throughout when it has neither.
 - Every committed `ContractAccept` ahead adds its contract at its UT, until the earlier of its first committed resolution and its accepted deadline. A stock auto-accept contract is not counted (stock's `GetActiveContractCount` skips it).
-- A deadline frees the slot AT the deadline UT, the rule `ContractsModule.CheckDeadlines` uses (section 10.6). On a UT tie, removals come first, then a committed Mission Control level change (an upgrade raises the limit to stock's limit for the new level, a Rebuild sets it to the lower level's limit), then accepts.
+- A deadline frees the slot AT the deadline UT, the rule `ContractsModule.CheckDeadlines` uses (section 8.6). On a UT tie, removals come first, then a committed Mission Control level change (an upgrade raises the limit to stock's limit for the new level, a Rebuild sets it to the lower level's limit), then accepts.
 
 ```
 ContractSlotForecast (derived per query; ContractSlotReservation.Forecast)
@@ -1940,7 +1913,7 @@ During walk, for each accepted contract:
 
 This means deadline failures are derived events — they don't need to be stored in the ledger. They're produced during the walk whenever an accepted contract's deadline passes without resolution.
 
-During fast-forward, the deadline crossing is visual only — the actual failure is processed on warp exit during recalculation.
+Stock charges the deadline itself when the clock passes it, in warp too, and its own fail row is written at once (below).
 
 **Stock's own fail row is filed under no flight (owner ruling 2026-10-24, section 3.14).** The `ContractFail` row stock writes when it charges a deadline penalty, and its strategy conversions, are untagged and written to the ledger at once, so no flight's discard, revert or Re-Fly merge can remove them. The same holds for a contract stock ends because its requirements no longer hold (the zero-penalty `ContractCancel` row with `requirementsLost`).
 
@@ -1954,9 +1927,9 @@ All of these participate in the funds reservation system ("Reservation system" i
 
 ### 8.8 KSP state patching
 
-On warp exit / rewind, Parsek patches KSP's `ContractSystem` to match the ledger's contract state at the current UT:
+After every recalculation that patches KSP state, Parsek patches KSP's `ContractSystem` to match the ledger's contract state at the current UT:
 
-- **Accepted contracts**: patched into KSP as active when the walk has them active, i.e. accepted at or before the walk's cutoff and not yet resolved or expired. A contract the committed timeline accepts later is not active before its accept UT; its slot is held at the stock control by the forecast in section 10.2.
+- **Accepted contracts**: patched into KSP as active when the walk has them active, i.e. accepted at or before the walk's cutoff and not yet resolved or expired. A contract the committed timeline accepts later is not active before its accept UT; its slot is held at the stock control by the forecast in section 8.2.
 - **Contracts accepted before Parsek**: adopted once per save as untagged accept rows at the install moment with no advance (4.5); until the adoption has run the patch removes no Active contract, and it keeps a contract the adoption took over during that same patch.
 - **Completed contracts**: patched as completed. KSP won't re-offer them.
 - **Failed contracts**: patched as failed.
@@ -1964,7 +1937,7 @@ On warp exit / rewind, Parsek patches KSP's `ContractSystem` to match the ledger
 - **Contracts ended by stock (requirements no longer met)**: not Active after their end row, so never rebuilt as Active; stock's own `OfferExpired` entry is left in place.
 - **Contracts not yet on the timeline**: left to KSP's procedural generation. Parsek doesn't interfere with offerings.
 
-This is the most complex patching operation across all modules. KSP's `Contract` objects have parameters, conditions, and internal state that must be correctly restored. The coding agent should investigate KSP's contract serialization API to determine how much of the contract state can be preserved and restored.
+This is the most complex patching operation across all modules. KSP's `Contract` objects have parameters, conditions, and internal state that must be correctly restored. Parsek stores stock's own saved `CONTRACT` node at the accept and loads it back.
 
 ### 8.9 Procedural generation across rewinds
 
@@ -2021,7 +1994,7 @@ Player rewinds to UT=50.
   A, B or C on offer: Accept and Decline greyed, row reads "- Accepted on <date>".
 
 Player fast-forwards to UT=450.
-  Warp exit walks to UT=450: A active (completes at 500), B active, C cancelled at 400.
+  The walk to UT=450: A active (completes at 500), B active, C cancelled at 400.
   ActiveNow = 2. No committed accept ahead, so no accept is starved.
   Stock's own rule applies: 3 - 2 = 1 free slot. Player can accept one more.
   Cancel on A is greyed ("- Completed on <date>"); B has no committed resolution
@@ -2041,17 +2014,17 @@ Recalculate walk:
 
 ### 12.11 Open questions
 
-- **Contract parameter preservation:** KSP contracts have complex internal state (completion conditions, parameters, waypoints). How much of this can Parsek serialize and restore on patching? If contract objects can't be fully reconstructed, Parsek may need to store a serialized snapshot of the contract at accept time.
-- **Contract generation seeding:** KSP's procedural contract generation uses randomness. After a rewind, different contracts may be offered. Does Parsek need to seed the RNG to produce consistent offerings, or is divergence acceptable?
+- **Contract parameter preservation:** RESOLVED. The accept stores stock's saved contract node, and the patch loads it back (8.8).
+- **Contract generation seeding:** RESOLVED. The offers may differ after a rewind. Only a twin of a saved contract is kept out (8.9).
 - **Contracts that reference recordings:** Some contracts require specific conditions (reach orbit, land on body) that are met during recordings. If a recording is completed but the contract completion is tied to it, and then a second recording also meets the conditions, the once-ever flag handles the duplicate — but does the contract's internal condition-tracking agree with Parsek's state?
 - **Tourist contracts:** A tourist is a passenger of the flight that carried him. A tourist a committed future flight still carries is held for it (greyed in the crew dialog until that flight ends), so after a rewind he can never ride two vessels at once; a tourist never gets a stand-in or any replacement kerbal; a tourist missing from the roster when that flight's vessel spawns comes back as a tourist (KerbalType.Tourist, trait Tourist), whom stock sends home on recovery, never as a hired kerbal. His KerbalAssignment row carries role "Tourist" and no value. The hold half is one policy flag (`KerbalsModule.TouristsHeldByCommittedFlights`).
-- **Rescue contracts:** Rescue contracts spawn a stranded kerbal. Completing the rescue adds them to the roster for free. This overlaps with the kerbals module's `KerbalRescue` action (section 11.10). The contract module records the contract completion; the kerbals module records the kerbal's addition to the roster. Both are recording-associated actions on the same recording.
+- **Rescue contracts:** Rescue contracts spawn a stranded kerbal. Completing the rescue adds them to the roster for free. This overlaps with the kerbals module's `KerbalRescue` action (section 9.10). The contract module records the contract completion; the kerbals module records the kerbal's addition to the roster. Both are recording-associated actions on the same recording.
 
 ---
 
 ## 11. Kerbals Module
 
-**Status:** Designed — core reservation and replacement systems specified.
+**Status:** Implemented. Covers: the core reservation and replacement systems.
 
 Kerbals are unique named entities with identity, state, and scarcity. They are the most complex resource module because they combine reservation (exclusive assignment), replacement (roster stability), and lifecycle management (XP, death, rescue).
 
@@ -2090,7 +2063,7 @@ The reservation is a single continuous block. There are no gaps. A kerbal is eit
 
 **Why not gap-based reservation?** An alternative design would allow a kerbal to be used in gaps between recordings (e.g. Jeb recovers at UT=1500, next mission starts at UT=2000 — gap from 1500 to 2000 could be usable). This was rejected because the player cannot control mission duration at launch time. If a player launches Jeb at UT=1600 intending to return by UT=1900, but the mission runs long past UT=2000, it overlaps with the next recording. Enforcement would have to happen at commit time — after the player already flew the entire mission — which is unacceptable UX. The continuous block from UT=0 prevents this by making the kerbal unavailable until all recordings are resolved.
 
-**At commit time:** the ledger checks whether each kerbal on the recording is currently reserved. If so, the commit is rejected — the player must use a different kerbal or revert.
+**Before the flight:** a reserved kerbal cannot be put in a crew. The VAB / SPH crew dialog greys him with the reason, every seat path refuses him, and in flight his EVA and crew transfer are refused (section 14.4). A commit is never refused because of crew.
 
 **On rewind:** all reservations are recomputed from scratch, just like science recalculation. Walk all committed recordings, compute reservations per kerbal. Reservation status is always derived, never stored.
 
@@ -2213,8 +2186,8 @@ KerbalAssignment (recording-associated action — per kerbal per recording)
   role:           PILOT | ENGINEER | SCIENTIST
   startUT:        float — mission start
   endUT:          float or NULL — recovery/death/MIA UT, NULL if stranded
-  endState:       RECOVERED | DEAD | MIA | STRANDED
-  xpGained:       float — XP earned during this recording
+  endState:       Aboard | Dead | Recovered | Unknown (see 9.3 for STRANDED and MIA)
+  xpGained:       float - unused, always 0; experience is in KerbalExperience rows (9.9)
 
 KerbalHire (spending action — career only)
   ut:             double — frozen KSC time
@@ -2233,10 +2206,10 @@ KerbalDismissal (roster action, Space Center only; owner ruling 2026-10-28, sect
                   dismissal; moves no pool
 
 KerbalRescue (recording-associated action)
+  ut:             double - when stock made him crew (the pickup, 9.10)
   recordingId:    string — the recording that rescued this kerbal
   kerbalName:     string — the rescued kerbal's name
   role:           PILOT | ENGINEER | SCIENTIST
-  recoveryUT:     float — when the rescue recording recovered
 
 KerbalRecovered (ledger action written at a real-vessel recovery; implementation 2026-09-23)
   ut:             double — the recovery instant
@@ -2277,7 +2250,7 @@ ScienceLabEarning (ledger action written when the science lab pays out stored sc
   method:         Transmitted | Recovered
   effect:         credits the science pool uncapped when the walk reaches ut
 
-KerbalStandIn (generated by Parsek, not a player action)
+KerbalStandIn (reserved type, never written; stand-ins are saved in KERBAL_SLOTS)
   kerbalName:     string — procedurally generated
   role:           PILOT | ENGINEER | SCIENTIST
   replacesKerbal: string — who this stand-in fills for
@@ -2287,11 +2260,11 @@ KerbalStandIn (generated by Parsek, not a player action)
 
 ### 9.9 XP accumulation
 
-KSP's XP system is achievement-based: a kerbal earns XP for flyby, orbit, landing, and flag planting on each celestial body, but only once per body per achievement type. Repeat visits to the same body yield no additional XP. This deduplication is handled natively by KSP — the ledger stores whatever KSP reported as `xpGained`, same pattern as `scienceAwarded`.
+KSP's XP system is achievement-based: a kerbal earns XP for flyby, orbit, landing, and flag planting on each celestial body, but only once per body per achievement type. Repeat visits to the same body yield no additional XP. The ledger stores the career-log entries KSP wrote at a recovery as one `KerbalExperience` row (for example "Landed Kerbin, Flight Kerbin, Recovered"), and stock's own rules turn the entries into a level.
 
-**XP banks on recovery only.** A kerbal must return to Kerbin for XP to be credited. A stranded kerbal accumulates achievements during their mission but does not receive the XP until a rescue recording recovers them. The `xpGained` field on a `KerbalAssignment` with endState=STRANDED is 0 until a subsequent rescue recording resolves it.
+**XP banks on recovery only.** A kerbal must return to Kerbin for XP to be credited. A stranded kerbal accumulates achievements during their mission but does not receive the XP until a rescue recording recovers them. Until then he has no `KerbalExperience` row for that flight.
 
-Because the reservation system enforces strictly sequential usage (no overlapping missions), XP accumulates in chronological order with no conflicts. The ledger walks all `KerbalAssignment` entries for a kerbal, sorted by UT, and sums `xpGained`. The final XP is the total across all recordings.
+Because the reservation system enforces strictly sequential usage (no overlapping missions), XP accumulates in chronological order with no conflicts. The walk takes the `KerbalExperience` rows up to now and puts the union of their entries back into the kerbal's career log.
 
 ### 9.10 Kerbal existence timeline
 
@@ -2306,6 +2279,8 @@ Not all kerbals exist from UT=0:
 A kerbal cannot be assigned to a recording that starts before their existence UT. This is naturally enforced: hired kerbals don't appear in the roster until after the hire action, rescued kerbals don't appear until their rescue recording recovers, and stand-ins don't appear until they're generated.
 
 ### 9.11 Verified scenarios
+
+Note (2026-12-23): where a stand-in flies and lives, these scenarios and 9.6 / 9.7 show the intended rule. Today his flight holds the slot owner, not him, and he gets no stand-in of his own (not met today, see todos STAND-IN-NOT-HELD-FOR-HIS-OWN-FLIGHT and DESIGN-REVIEW-2026-12-23). He is not kept as RETIRED yet either (todo STAND-IN-WHO-FLEW-IS-DELETED). A death is filed under the stand-in, as shown.
 
 **Simple reservation and return:**
 
@@ -2363,7 +2338,7 @@ COMMIT Recording B: Rescue mission, picks up Jeb at UT=3000, recovers UT=3500.
   Active: [Hanley, Bill, Val, Bob] = 4 ✓ (Jeb still reserved until 3500)
 
 FAST-FORWARD to UT=3600:
-  Jeb free. Reclaims from Hanley. Hanley used → RETIRED.
+  Jeb free. Reclaims from Hanley. Hanley unused -> DELETE.
   Active: [Jeb, Bill, Val, Bob] = 4 ✓
 ```
 
@@ -2486,7 +2461,7 @@ This means the total number of kerbals in KSP's roster can exceed the Astronaut 
 
 ### 9.14 Open questions
 
-- **Rescue mechanics:** How does the ledger associate a rescue recording with a stranded kerbal? The rescue recording would need to reference the stranded kerbal by name and provide the recovery UT. This likely requires the recording system to detect when a vessel docks with or picks up a stranded kerbal.
+- **Rescue mechanics:** RESOLVED. Stock turns the stranded kerbal into crew when the rescuer takes him aboard; Parsek records that as `KerbalRescue` under his name (9.10).
 - **KSP's MIA respawn:** KSP can respawn MIA kerbals after a configurable delay. Should Parsek model this, or treat MIA as permanently gone and let KSP handle the respawn outside the ledger? RESOLVED (owner ruling S8, 2026-09-26): a recorded death follows the stock respawn policy stamped at the death; see the 9.3 implementation note.
 - **Stand-in naming:** Should Parsek use KSP's procedural name generator, or maintain its own? KSP's generator avoids name collisions with existing roster members. RESOLVED: stand-in names are persisted in KERBAL_SLOTS ConfigNode and reused across recalculations.
 - **Sandbox mode:** The reservation system applies (prevents duplicate kerbals), but replacement is trivial (free, unlimited). Does sandbox need the chain system at all, or just the reservation check? RESOLVED: sandbox uses the full chain system (prevents duplicate kerbals regardless of game mode).
@@ -2496,7 +2471,7 @@ This means the total number of kerbals in KSP's roster can exceed the Astronaut 
 
 **The kerbals module participates in the unified recalculation walk as a registered first-tier `IResourceModule`.** `KerbalsModule` implements `IResourceModule` and is registered at `RecalculationModuleSet.ModuleTier.FirstTier` in the production module set `LedgerOrchestrator.Initialize` builds (the migration tracked as T42 is complete). Its `ProcessAction` consumes `KerbalAssignment` actions during the walk, and its `PostWalk` builds the replacement chains and computes the retired stand-in set. It also reads crew presence from `RecordingStore.CommittedRecordings` (vessel snapshots) to drive reservation, because kerbal identity is anchored to which crew are on which vessel, not to discrete actions alone.
 
-**Why:** Kerbal reservation depends on crew presence in vessel snapshots (which crew members are on which vessel), not on discrete game actions alone. `KerbalAssignment` actions are generated at commit time via `LedgerOrchestrator.CreateKerbalAssignmentActions` (from crew snapshot data) and are consumed by `KerbalsModule.ProcessAction` in the walk. `KerbalHire` IS produced by `GameStateEventConverter` and consumed by `FundsModule` (for hiring cost deduction). `KerbalRescue` and `KerbalStandIn` action types exist in the `GameActionType` enum with full serialization, reserved for future use.
+**Why:** Kerbal reservation depends on crew presence in vessel snapshots (which crew members are on which vessel), not on discrete game actions alone. `KerbalAssignment` actions are generated at commit time via `LedgerOrchestrator.CreateKerbalAssignmentActions` (from crew snapshot data) and are consumed by `KerbalsModule.ProcessAction` in the walk. `KerbalHire` IS produced by `GameStateEventConverter` and consumed by `FundsModule` (for hiring cost deduction). `KerbalRescue` is written when stock turns a stranded kerbal into crew during a flight, and makes him crew again at the rescue flight's end after a rewind (9.10). `KerbalStandIn` exists in the enum but nothing writes it: stand-ins are kept in the `KERBAL_SLOTS` node.
 
 **Chain and reservation system:** Operates as designed (UT=0 reservation, replacement chains, retired pool, dismissal protection). Fully integrated into the engine walk as a first-tier IResourceModule (T42). ProcessAction consumes KerbalAssignment actions; PostWalk builds chains and retired set; ApplyToRoster called by orchestrator after the walk.
 
@@ -2504,11 +2479,11 @@ This means the total number of kerbals in KSP's roster can exceed the Astronaut 
 
 ## 12. Facilities Module
 
-**Status:** Designed — spending schemas, visual state management, and destruction/repair lifecycle specified.
+**Status:** Implemented. Covers: spending schemas, visual state management, and the destruction/repair lifecycle.
 
-**Game mode applicability:** Not applicable in sandbox (all facilities max level, indestructible). Not applicable in Science mode (facilities are not upgradeable, and destruction/repair has no funds cost). Active in Career mode only.
+**Game mode applicability:** Levels and costs exist in Career only. Destruction and repair are recorded and replayed in every mode, at no cost outside Career, unless the difficulty option "Indestructible Facilities" is on.
 
-KSC facilities are buildings with discrete levels that gate player capabilities. The facility module tracks upgrade costs, destruction events, and repair costs for funds accounting, and manages building visual state during fast-forward replay.
+KSC facilities are buildings with discrete levels that gate player capabilities. The facility module tracks upgrade costs, destruction events, and repair costs for funds accounting, and sets each building's level and damage when the clock reaches its rows.
 
 ### 10.1 KSP's facility system
 
@@ -2565,7 +2540,7 @@ All three action types participate in the unified funds walk:
 
 ### 10.4 Visual state management
 
-Building visual state updates **in real time during warp**, following the same pattern as ghost vessel playback (see section 5.3). As the warp timeline crosses facility events, Parsek sets building visuals immediately — the player sees buildings upgrade, get destroyed, and get repaired at the correct UT. This is purely visual; KSP's actual facility state is patched on warp exit.
+A building changes for real when the clock reaches its row, at 1x and in warp: at the Space Center, in the Tracking Station and in flight, one recalculation runs when the clock crosses it and patches KSP's own facility state (`CareerLedgerClockCursor`). There is no separate visual-only replay. While a flight records, only destruction and repair rows show at once; a level change waits for the next warp start or the commit (15.3 "Warp cycle", 15.5 AS BUILT).
 
 ```
 For each facility, walk events in UT order:
@@ -2586,13 +2561,13 @@ UT=2000: Upgrade to level 3                 visual: level 3
 
 Ghost vessels whose recordings include launches during the destroyed window still replay normally — ghosts are rendered from sidecar trajectory data and don't interact with KSP's facility system.
 
-On warp exit, Parsek patches KSP's actual facility state to match the derived state at the current UT (see section 5.2).
+The end of a warp in flight runs one more full patch (see 15.2 "Two-phase pattern").
 
 **Live building patch contract (as built).** Facility LEVELS are patched from the walk. Building destroyed / intact state is not: a walk with no UT cutoff (commit, scene load, a cold load before the clock is ready, warp start) contains rows dated after now. `FacilityStatePatcher.PatchLiveDestructionState` instead folds the effective ledger, per DestructibleBuilding, to the last FacilityDestruction / FacilityRepair row at or before live UT, and acts only where that row contradicts the live building: demolish an intact building whose last row is a destruction, repair a destroyed one whose last row is a repair. A building with no row at or before now is never touched (nothing is restored from the absence of a row: stock's own state travels with every save, rewind and revert, and the ledger cannot tell a building stock restored from one it should restore), a building mid-collapse or mid-repair is left to stock's animation, and nothing is patched while a flight is recording, its tree is uncommitted or pending (that flight's collapses are not in the ledger yet), or before the universe clock is ready, or while `ParsekScenario.OnLoad` is on the stack (it runs before stock loads the save into the buildings, with the pre-load clock); a contradicting row after a scene-change load therefore waits for the next recalc. A building not yet registered with the current `ScenarioDestructibles` is skipped too, since until registration it reads its default intact state.
 
 ### 10.5 Derived facility level
 
-The facility level at any UT is derivable by walking the action history: start at default level (1), apply upgrades, destructions, and repairs in order. During warp, this drives the visual state. On warp exit, the full recalculation produces the final derived level, which is patched into KSP's state.
+The facility level at any UT is derivable by walking the action history: start at default level (1), apply upgrades, destructions, and repairs in order. Every recalculation patches the level derived at the current UT into KSP's state.
 
 **Install level (a career Parsek joined mid-way).** The default a facility starts at is its level at the install, not a fixed 1: the earliest game-state baseline (lowest UT; the first capture of a save, which the rewind baseline prune always keeps) records each facility's normalized level the way stock's own `ProtoUpgradeable.GetLevel` reads it: the registered building's level, else the `lvl` the save's `ScenarioUpgradeableFacilities` node holds (`StockFacilityLevels.TryReadNormalized`, the probes and resolver the uninstall gap takeover reads too). The buildings register only once the scene's facility objects start, after the scenario modules loaded, so the install capture in `ParsekScenario.OnLoad` reads the saved level in every scene; a mid-career install appends ParsekScenario after the facility scenario, so that level is there. When the facility scenario has not loaded yet (a save whose ParsekScenario node comes first), the capture records why and a career's cold load reads the levels again a frame later, then once a second, at most 10 times, then one Warn (`GameStateStore.CaptureInstallBaseline`; todo INSTALL-BASELINE-FACILITY-LEVELS-EMPTY). `FacilitiesModule.ResolveInstallLevels` maps it to a tier with the upgrade converter's formula (`round(norm * 2) + 1`, clamped to 1..3). `LedgerOrchestrator.PrepareRecalculationWalk` hands that set to the module before every walk (`SetInstallLevels`, one Verbose line when it changes). It is read in four places: the walk starts a facility with no row yet at its install level (an upgrade row 2 -> 3 on a pad that was at 2 before the install reads `fromLevel=2`), the module's level queries and the Mission Control / Administration slot limits fall back to it, and the patch (`FacilityStatePatcher.BuildFacilityPatchTargets`) defaults a facility whose rows left the walk (a rewind or clock cutoff before its upgrade row, a Re-Fly tombstone, `ForceDefaultFacilitiesForNextPatch`) to it; the Space Center slot forecast in the Timeline's Contracts and Strategies hovers (`CareerSlotSummary.Build`, through `LedgerOrchestrator.FacilityInstallLevels`) starts Mission Control and Administration there too. So a building the player upgraded before installing Parsek never drops below the level he bought outside the ledger, while a rewind still takes back every upgrade the committed timeline makes later. Only the earliest baseline is read, because a later one holds levels the ledger's own rows made; a facility the earliest baseline does not name (a sandbox or science game has no facility scenario, and a save whose install baseline was written before this read keeps it empty) keeps the default 1. A facility that ANY `FacilityUpgrade` row (any state, tombstoned or superseded included) names at or before the earliest baseline's UT also keeps the default 1: that baseline was read after a ledger-paid upgrade, so its level is not one bought outside the ledger (one Verbose `ledgerPaidFallbacks=N` count on the install-level line). On a new career the earliest baseline holds the start levels, so nothing changes there; a career that starts with upgraded buildings (a mod or a custom start) now defaults to those levels. A facility with no row is still never patched: stock's own level travels with the save.
 
@@ -2606,24 +2581,24 @@ The facility level at any UT is derivable by walking the action history: start a
 
 ## 13. Strategies Module
 
-**Status:** Designed — time-windowed transforms, reservation system, and interaction with contract rewards specified.
+**Status:** Implemented. Covers: blocks against the committed timeline, the active-set patch, and conversions booked as their own rows.
 
 **Game mode applicability:** Not applicable in sandbox or Science mode (no Administration building). Active in Career mode only. Strategies are lightly used by most players but affect resource balances when active, so Parsek must track them for correctness.
 
 ### 11.1 KSP's strategy system
 
-Strategies are policies set in the Administration building that divert a percentage of one resource earned from contracts into another resource. There are eight stock strategies, all following the same pattern:
+Strategies are policies set in the Administration building. Stock has three kinds: converters (a share of one resource becomes another), modifiers (a bonus or a discount on some payments, section 11.5) and one-time exchanges. A converter has:
 
 - **Source resource**: the resource being diverted from (funds, science, or reputation).
 - **Target resource**: the resource being diverted to.
-- **Commitment slider**: 1% to 25%, controls the diversion percentage.
-- **Setup cost**: a one-time cost in the source resource, paid at activation.
+- **Commitment slider**: controls the diversion percentage; its top is 25% at Administration level 1, 60% at level 2 and 100% at level 3.
+- **Setup cost**: a one-time cost in funds, science, reputation or a mix of them, as the strategy's config says, paid at activation.
 
 Strategies act on many stock payments through their currency-modifier query, not on contract rewards alone: contract advances and penalties, milestones, experiment science, part purchases and repairs too (section 11.5).
 
 **Constraints:**
 - Limited active strategy slots (Administration building level: 1 at level 1, 3 at level 2, 5 at level 3).
-- Conflicting strategies (same source resource) cannot be active simultaneously. KSP enforces this natively.
+- Conflicting strategies (they share a group tag) cannot be active simultaneously. KSP enforces this natively.
 - Strategies are activated and deactivated at KSC (frozen UT).
 
 ### 11.2 Strategy action schemas
@@ -2635,8 +2610,8 @@ StrategyActivate (KSC action)
   strategyId:     string — e.g. "UnpaidResearch" / "PatentsLicensing"
   sourceResource: enum — FUNDS | SCIENCE | REPUTATION
   targetResource: enum — FUNDS | SCIENCE | REPUTATION
-  commitment:     float — 0.01 to 0.25 (slider percentage)
-  setupCost:      float — one-time cost in source resource (IMMUTABLE)
+  commitment:     float - the slider share, up to 1.0 at Administration level 3
+  setupCost / setupSci / setupRep: float - the one-time funds, science and reputation cost (IMMUTABLE)
 
 StrategyDeactivate (KSC action)
   ut:             double — frozen KSC time
@@ -2644,7 +2619,7 @@ StrategyDeactivate (KSC action)
   strategyId:     string
 ```
 
-The setup cost is deducted from funds by the `FundsModule` when processing `StrategyActivate` actions. **Note (v0.3): KSP stock strategies always cost funds for setup. Reputation-based setup costs are not implemented.**
+The funds, science and reputation parts of the setup cost are each deducted by their own module when it processes the `StrategyActivate` row.
 
 ### 11.3 Strategy blocks against the committed timeline
 
@@ -2754,9 +2729,9 @@ Conflict checking (group tags) is KSP-native, and the activation block mirrors i
 
 ### 11.8 Open questions
 
-- **Conversion rates:** The exact conversion rate per strategy (how much target resource per unit of diverted source) needs to be extracted from KSP's strategy configuration files or decompiled code.
+- **Conversion rates:** RESOLVED. Not needed: what each strategy took and gave is captured as rows of its own (11.4 note).
 - **Strategy mods:** Popular mods like Strategia completely replace the stock strategy system. Should Parsek support modded strategies, or only stock? For v1, stock only is sufficient.
-- **Player usage patterns:** Strategies are lightly used by most players. The module is designed and specified, but implementation priority may be lower than other modules.
+- **Player usage patterns:** RESOLVED. The module is built.
 
 ---
 
@@ -2774,7 +2749,7 @@ Every stock-screen block and mark reads one index, `CommittedFutureIndex` (`Comm
 
 - **Committed.** A row counts when it is in the effective ledger (`EffectiveState.ComputeELS`: not tombstoned) AND either has no recording (a KSC-origin row, written the moment the player acted) or belongs to a recording in the Effective Recording Set (`EffectiveState.ComputeERS`: committed, not superseded, not session-suppressed). A row tagged to the live or pending tree or to a Re-Fly provisional reserves nothing: a flight still in progress never blocks a Space Center action.
 - **Future.** A committed row is future when `row.UT > now`, strictly (`CommittedFutureIndex.IsFuture`). A row AT now is already applied, matching the walk's `UT <= cutoff` rule (section 3.8).
-- **Keys.** Rows are grouped by kind and key and sorted by UT: tech id, facility id, destructible building id, contract guid (accept, complete, fail, cancel), kerbal name (hire, plus a retire kind read from committed `CrewRemoved` milestone events), strategy id (activate, deactivate), part name (entry-cost purchase) and part upgrade name (upgrade purchase). The index also keeps every committed `KerbalAssignment`, so a kerbal's explanation can name the flight that holds him (`ResolveHoldAssignment`).
+- **Keys.** Rows are grouped by kind and key and sorted by UT: tech id, facility id, destructible building id, contract guid (accept, complete, fail, cancel), kerbal name (hire, dismissal), strategy id (activate, deactivate), part name (entry-cost purchase) and part upgrade name (upgrade purchase). The index also keeps every committed `KerbalAssignment`, so a kerbal's explanation can name the flight that holds him (`ResolveHoldAssignment`).
 - **Lifetime.** `CommittedFutureIndexCache.Current` rebuilds only when an input changes (the identity of the ELS / ERS lists, a milestone fingerprint, or an explicit `Invalidate` from `LedgerTimelineSignal.OnTimelineDataChanged`). Every query takes `now` explicitly, so a block lifts as soon as the clock passes the last committed row, with no rebuild. When the clock cannot be read, `now` is UT 0, which over-blocks rather than under-blocks.
 
 Kerbal holds themselves are the derived reservations of `KerbalsModule` (section 11); the index only supplies the committed assignments for their text.
@@ -2794,11 +2769,11 @@ Kerbal holds themselves are the derived reservations of `KerbalsModule` (section
 | Screen | Refused while a committed row is ahead | Mark |
 |---|---|---|
 | R&D | Research of a node the timeline researches later, and purchase of a part or part upgrade it buys later (with entry purchases on), only while that later row has no capture number; a numbered row, paid or free, leaves the click allowed earlier (owner ruling 2026-12-06, below). Purchase-all skips every part with any committed purchase ahead and names it, and is greyed when only such parts remain | Tinted node icon; the reason in the node tooltip and side-panel description; greyed Research / Purchase-all with a tooltip; the part tooltip greys its purchase button (also in the VAB / SPH part list), and the upgrade tooltip greys its purchase button for an upgrade the timeline buys later |
-| Mission Control | Accept and Decline of an offer the timeline accepts later; Cancel of an Active contract it completes, fails or cancels later; Accept of any other offer while the slot forecast says it would starve a committed accept (section 10.2) | Row label `- Accepted on Y1, D03` / `- Completed on Y2, D114`; the reason at the end of the detail panel; greyed buttons with tooltips. The slot block has no row mark by design |
-| Administration | Activating a strategy the timeline activates later, one that would take a slot a committed activation needs, or one that would conflict with a committed activation; cancelling one the timeline deactivates or re-activates later (section 13.3) | Stock's own reason line in the description panel; greyed Accept / Cancel with a tooltip |
-| Astronaut Complex | Hiring an applicant the timeline hires later; dismissing any kerbal Parsek manages (reserved, stand-in, retired; section 11.12) | The row's own status label (`Hired on ...`, `Reserved until ...`, `Lost`, `Retired`, `Stand-in for Bill Kerman`); stock's locked-with-reason button state. A stand-in's dismissal reads e.g. `Standing in for Bill Kerman, reserved by timeline for 'Mun Lander' until Y1, D09, 18:40.` |
+| Mission Control | Accept and Decline of an offer the timeline accepts later; Cancel of an Active contract it completes, fails or cancels later; Accept of any other offer while the slot forecast says it would starve a committed accept (section 8.2) | Row label `- Accepted on Y1, D03` / `- Completed on Y2, D114`; the reason at the end of the detail panel; greyed buttons with tooltips. The slot block has no row mark by design |
+| Administration | Activating a strategy the timeline activates later, one that would take a slot a committed activation needs, or one that would conflict with a committed activation; cancelling one the timeline deactivates or re-activates later (section 11.3) | Stock's own reason line in the description panel; greyed Accept / Cancel with a tooltip |
+| Astronaut Complex | Hiring an applicant the timeline hires later; dismissing any kerbal Parsek manages (reserved, stand-in, retired), any kerbal who flew a saved flight, and any kerbal the timeline dismisses later (section 9.12) | The row's own status label (`Hired on ...`, `Dismissed on ...`, `Reserved until ...`, `Lost`, `Retired`, `Stand-in for Bill Kerman`); stock's locked-with-reason button state. A stand-in's dismissal reads e.g. `Standing in for Bill Kerman, reserved by timeline for 'Mun Lander' until Y1, D09, 18:40.` |
 | KSC facility menu | Rebuild (stock's Left Ctrl "Rebuild lvl N", a paid downgrade) of a facility while a later committed level change of it, an upgrade or a Rebuild, is ahead: levels are absolute, so an earlier level change would rewrite the recorded one (owner ruling 2026-10-07; lifts after the last one). Upgrade of a facility only while a committed Rebuild of it, or a committed upgrade row with no capture number (an older save's, which the purchase state rule cannot judge), is ahead; an ordinary committed upgrade no longer holds it (owner ruling 2026-12-06, below). Repair is never held by a committed repair (a covering repair of any cost leaves it allowed earlier, owner ruling 2026-12-06; only the click reservation can grey it). Rebuild of its facility is held while a covering repair of any cost is ahead, Upgrade while a paid one is: both level changes run stock's free `ResetStructures` repair first, so they would repair the building now and rewrite the recorded paid repair; a free covering repair moves no money, so it leaves Upgrade allowed earlier with the note (owner ruling 2026-12-08) | Greyed Upgrade / Rebuild with a tooltip (Rebuild only while stock shows it); the reason in the menu's description, one line per distinct reason. A level change alone reads `Upgraded to level 2 on ...` or `Rebuilt to level 1 on ...`, a covering repair alone `Repaired on ...`; mixed rows are each named with their own participle, earliest first |
-| VAB / SPH crew dialog | Seating a kerbal the timeline reserves, has lost, or retired as a stand-in (`KerbalsModule.ShouldFilterFromCrewDialog`) | The kerbal is listed, not hidden, with stock's inactive-crew look, the status in place of his trait (`Reserved until Y1, D07`) and stock's locked-with-reason tooltip |
+| VAB / SPH crew dialog | Seating a kerbal the timeline reserves, has lost, dismisses later, or retired as a stand-in (`KerbalsModule.ShouldFilterFromCrewDialog`) | The kerbal is listed, not hidden, with stock's inactive-crew look, the status in place of his trait (`Reserved until Y1, D07`) and stock's locked-with-reason tooltip |
 | Flight | EVA or crew transfer of a kerbal a committed flight holds, aboard a vessel that does not continue a committed flight; stands down during a Re-Fly session (`StockUiFlightCrewDecoration.IsMoveRefused`) | Greyed EVA on the portrait (reason in stock's EVA tooltip); greyed EVA / Transfer in the hatch dialog, with the status on the row's name label |
 
 **Buying a building upgrade earlier (owner ruling 2026-12-06, amends 2026-10-07 for ordinary upgrades only).** After a rewind the player may upgrade a building earlier than the timeline does, if free money pays for it now. The later committed upgrade of a level the player then owns stays on the timeline, reads "Not counted" and is never charged (the purchase state rule, section 3.15 step 6). Money the timeline has reserved for that later upgrade cannot pay for the early one: the reserved floor still counts the later row. Worked example: 200k banked at year 1, a mission pays 400k at year 4, the upgrade costs 150k at year 4. Rewind to year 1 and buy the upgrade now: 50k left. The year 4 mission brings 450k; the old upgrade is not counted, so 450k, the same as the old timeline. Still refused: Rebuild while any committed level change of the facility is ahead; Upgrade while a committed Rebuild of it is ahead (an upgrade now would move the level the Rebuild starts from), while a committed upgrade row with no capture number is ahead (the walk would charge both), and while a committed repair covers the building's current destruction. `StockUiReservationPredicates.HoldsFacilityUpgrade` is the one predicate the menu mark, the `UpgradeFacility` prefix, the `SetLevel` backstop, the refusal text and the Timeline row hover read; the `[FacilityUpgradePatch]` Info line `Allowing facility upgrade: ... left to the purchase state rule` names how many ordinary rows it let pass.
@@ -2831,9 +2806,9 @@ Worked examples (each after a rewind to year 1; the later row was captured befor
 
 Strategy legs on a facility upgrade (todo FACILITY-UPGRADE-EARLY-STRATEGY-LEG-CHARGED, fixed 2026-12-08): a reputation or science leg captured under `StructureConstruction` (the funds effect is already inside the upgrade row's observed cost) names its upgrade as its cause (the scope around `UpgradeFacility`), so after an upgrade bought earlier the not-counted old upgrade's leg is not charged either, as for part purchase, part upgrade and repair legs (`ConversionLegFollowsCauseTests`). A leg recorded before that fix names no cause and stays charged as captured.
 
-**Ruled 2026-10-21, built in 0.10.6 (section 3.13):** Mission Control also greys Accept, Cancel and Decline when the reservation or penalty would leave a later committed cost unpaid (decoration kind `ContractReserve`, the reason in the detail panel), and every purchase, strategy setup and launch is greyed with the reason when it would spend reserved money.
+**Ruled 2026-10-21, narrowed 2026-12-09 (section 3.13 part 3):** Mission Control also greys Decline when its reputation cost would leave a later committed cost unpaid; Accept and Cancel are never greyed for money (decoration kind `ContractReserve`, the reason in the detail panel), and every purchase, strategy setup and launch is greyed with the reason when it would spend reserved money.
 
-The part-purchase and strategy blocks have a state half too: `KspStatePatcher.PatchPurchasedParts` marks a committed purchase purchased when the clock reaches it (no second charge), `KspStatePatcher.PatchUnlockedUpgrades` does the same for a committed part upgrade, and the strategy patch makes stock's active set follow the ledger (section 13.7).
+The part-purchase and strategy blocks have a state half too: `KspStatePatcher.PatchPurchasedParts` marks a committed purchase purchased when the clock reaches it (no second charge), `KspStatePatcher.PatchUnlockedUpgrades` does the same for a committed part upgrade, and the strategy patch makes stock's active set follow the ledger (section 11.7).
 
 ## 15. Gameplay Simulation Findings (v0.4)
 
@@ -2841,9 +2816,9 @@ Edge cases and gaps discovered by simulating concrete KSP gameplay scenarios aga
 
 ### 15.1 ~~Critical Gaps~~ Resolved
 
-**~~Vessel build cost not captured.~~** FIXED (v0.4). `LedgerOrchestrator.CreateVesselCostActions` injects vessel build cost at commit time from `Recording.PreLaunchFunds` delta as a `FundsSpending` with `source=VESSEL_BUILD`. Only the piece that starts the launch files one: a later piece of a flight the optimizer or a Re-Fly cut carries the same `PreLaunchFunds`, and what the flight lost before the cut is no build cost (`IsLaterChainPiece`).
+**~~Vessel build cost not captured.~~** FIXED (v0.4). `LedgerOrchestrator.CreateVesselCostActions` injects vessel build cost at commit time from `Recording.PreLaunchFunds` delta as a `FundsSpending` with `source=VESSEL_BUILD` (since then the rollout itself writes the row and the commit takes it over, 15.10; the delta is a leftover check). Only the piece that starts the launch files one: a later piece of a flight the optimizer or a Re-Fly cut carries the same `PreLaunchFunds`, and what the flight lost before the cut is no build cost (`IsLaterChainPiece`).
 
-**~~Vessel recovery funds not captured.~~** FIXED (v0.4). `CreateVesselCostActions` also handles recovery — when `rec.TerminalStateValue == TerminalState.Recovered`, recovery funds are created from trajectory data.
+**~~Vessel recovery funds not captured.~~** FIXED (v0.4). `CreateVesselCostActions` also handles recovery - when `rec.TerminalStateValue == TerminalState.Recovered`, recovery funds are created from trajectory data (since then from stock's own payout, 15.11).
 
 **~~Science and reputation wiped on mid-career Parsek install.~~** FIXED (v0.4). `Ledger.SeedInitialScience` and `Ledger.SeedInitialReputation` are called in `RecalculateAndPatch`, creating `ScienceInitial` and `ReputationInitial` seed actions alongside the existing `FundsInitial`.
 
@@ -2851,21 +2826,21 @@ Edge cases and gaps discovered by simulating concrete KSP gameplay scenarios aga
 
 ### 15.2 Edge Cases Discovered
 
-**~~Facility destroyed state not patched.~~** FIXED (v0.4). `KspStatePatcher.PatchDestructionState` is fully implemented — iterates `DestructibleBuilding` objects and calls `db.Demolish()` / `db.Repair()` to sync visual state with the ledger's derived destruction state.
+**~~Facility destroyed state not patched.~~** FIXED (v0.4). `FacilityStatePatcher.PatchLiveDestructionState` does it: it goes through the `DestructibleBuilding` objects and calls `db.Demolish()` / `db.Repair()` to sync visual state with the ledger's derived destruction state.
 
-**Sequence numbers not assigned during event conversion.** `GameStateEventConverter` creates actions with `Sequence=0` for all KSC events at the same UT. If a player unlocks two tech nodes at the same frozen KSC time, their relative order is undefined. Benign for independent spendings but could matter if one spending's affordability depends on the order. Planned fix: `cseq` as the tie key (section 3.15 step 2).
+**~~Sequence numbers not assigned during event conversion.~~** FIXED. Rows at one frozen UT keep their click order through the capture sequence `cseq` (section 3.15 step 2).
 
 **ContractAccept sorts with spendings, not earnings.** `ContractAccept` is not in `IsEarningType` (it's neither earning nor spending in the classifier). At the same UT, the advance payment processes after explicit earnings. Functionally harmless (the advance still adds to balance before spendings), but semantically inconsistent with "credits before debits."
 
-**Multiple strategy transforms stack multiplicatively.** If two strategies divert from different source resources on the same contract completion, each reads the previously-transformed value. Strategy A diverts 10% of funds, then Strategy B diverts 20% of the remaining funds = 28% total, not 30%. This may differ from KSP's actual multi-strategy behavior. Needs in-game verification.
+**~~Multiple strategy transforms stack multiplicatively.~~** Does not apply: Parsek records what stock paid after all strategies acted and never applies a strategy itself (11.4 note).
 
-**Recording-associated spending survives reconciliation when recording is pruned.** If recording A has a vessel build cost (`FundsSpending` with `RecordingId=A`), and recording A is removed via KSP load, reconciliation prunes earnings by recording ID but spending pruning is by UT only. The spending persists even though its associated recording is gone. Acceptable since KSP load is authoritative and the loaded save's state accounts for the spending.
+**~~Recording-associated spending survives reconciliation when recording is pruned.~~** FIXED. `Ledger.Reconcile` prunes a spending tagged to a recording the loaded save does not hold, like an earning (4.3).
 
 **Empty ledger + mid-career = no replay of past events.** When Parsek is installed mid-career, no past event becomes a ledger row: prior tech unlocks, facility upgrades, contract completions and kerbal assignments are NOT in the ledger, and the recalculation walk only knows about events captured by Parsek from this point forward. This is by design (the ledger starts fresh) but means the game actions list will be incomplete for the pre-Parsek period. What the career already holds is kept instead of replayed: the funds, science and reputation seeds; the stock progress already earned (the progress seed); the science each subject already gave (the subject seed, 4.5); each facility's level at the install, which is the default a facility returns to when its later upgrade rows leave the walk (10.5, install level); a researched node no ledger row names, kept rather than re-locked (R&D below); and the contracts Active at that moment, adopted as accepts at the install moment (4.5). Progress made while Parsek was uninstalled and then reinstalled is taken over the same way at the reinstall moment: a cold load whose save UT is past the PARSEK node's `savedAtUT` stamp files rows dated at that moment, tagged `takeover`, that pay nothing (the pools' change is one adjustment row per pool), and the Timeline shows one `Parsek resumed:` row (`docs/dev/design-uninstall-gap-takeover.md`; going back to before the reinstall is refused, owner ruling 7; a result the gap repeated that a committed row dated after the last Parsek save also has keeps the timeline's version, its gap reward removed at the reinstall, owner ruling 8; a tech node, facility level, contract ending or strategy change the timeline repeats after the reinstall keeps the gap's state from the reinstall instead, and the timeline's later row costs and changes nothing, owner ruling 9).
 
 ### 15.3 Performance Notes
 
-The recalculation walk is O(n log n) sort + O(n × m) dispatch (n=actions, m=9 modules). For 500 actions, this completes in well under 1ms. The most expensive per-action operation is the reputation curve evaluation (integer-step loop per nominal rep value), but even with 50 rep actions this is trivially fast. LINQ `SortActions` allocates a new list each call — minor GC pressure, could be optimized to sort in-place if needed.
+The recalculation walk is O(n log n) sort + O(n x m) dispatch (n=actions, m=8 modules). For 500 actions, this completes in well under 1ms. The most expensive per-action operation is the reputation curve evaluation (integer-step loop per nominal rep value), but even with 50 rep actions this is trivially fast. LINQ `SortActions` allocates a new list each call - minor GC pressure, could be optimized to sort in-place if needed.
 
 No batching for rapid commits: 10 quick commits = 10 full recalculations. Acceptable for typical gameplay (commits are rare events, not per-frame).
 

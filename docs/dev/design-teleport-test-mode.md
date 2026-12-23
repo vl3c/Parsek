@@ -208,10 +208,11 @@ Owner calls left as built:
   is the player's choice of save, as loading any older save is, so the only help is the notice,
   which names the return save only while it is still in the save folder.
 
-- The difficulty settings `CanQuickSave` / `CanQuickLoad` are not consulted. The return save and
-  its load are Parsek's own, and the player's way back is the return save; whether a game that
-  disables quicksave and quickload may still teleport this way is an owner call. Stock's F5 rule
-  (`QuickSaveLoad.QuickSaveClearToSave`) is consulted.
+- The difficulty settings `CanQuickSave` / `CanQuickLoad` are not consulted (closed 2026-12-22,
+  owner rulings Q1 / S7). Parsek writes the return save itself, so a game that disables
+  quicksaving can still teleport. The way back is stock's own Load menu, which refuses while
+  quickloading is off (the Hard preset): the player first allows it in the difficulty options.
+  Stock's F5 rule (`QuickSaveLoad.QuickSaveClearToSave`) is consulted.
 - `ExecuteEntry` runs from the scenario module's `Update` (the `RewindInvoker` / Mission Rewatch
   precedent: a confirm queues, the next frame loads). A next-frame coroutine on a non-scenario host
   was not simple: the one such host, `WarpToTimeConsumer.RunNextFrame`, runs its action at once

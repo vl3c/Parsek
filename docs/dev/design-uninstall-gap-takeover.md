@@ -264,6 +264,10 @@ Per category:
   gap-completed contract again) and B2 (zero-value takeover rows and the anonymous leak defeating
   once-per-identity after a rewind across ResumeUT) are unreachable: both need the clock moved back
   past the reinstall (`ReinstallGoBackGateTests`, including a defensive cell over every way back).
+- **A vessel already flying when Parsek is installed (owner ruling 2026-12-18).** Its first recorded
+  flight has no launch to go back to, so it gets no Rewind to Launch and no Mission Rewatch. The
+  reason shown is "This ship was already flying before Parsek recorded it, so there is no launch to
+  go back to" (`RewindLauncher.FlewBeforeRecordingReason`).
 
 Tests: `ReinstallGoBackGateTests` (ruling 7: every way back), `GapDuplicateRewardPoolTests` (ruling 8:
 cases (a) and (b) through the real walk and pool reference, with and without the removal),

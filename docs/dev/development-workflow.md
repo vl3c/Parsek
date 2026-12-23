@@ -316,7 +316,7 @@ Agent(subagent_type=general-purpose):
 
 ### 4d. Review the Implementation (Review Agent - clean context)
 
-After each task (or after each phase, for smaller tasks), a fresh review agent examines the work. The reviewer has never seen the implementation - it reads the diff, the design doc, and the existing codebase cold.
+Before the PR is finalized, one fresh review agent examines the whole branch (`.claude/CLAUDE.md`, "Code review follow-ups"); a multi-PR feature gets one per PR. The reviewer has never seen the implementation - it reads the diff, the design doc, and the existing codebase cold.
 
 ```
 Agent(subagent_type=general-purpose):
@@ -329,7 +329,8 @@ Agent(subagent_type=general-purpose):
    4. Is serialization correct (ConfigNode keys, round-trip)?
    5. Are tests present and do they cover the task's scope?
    6. Any bugs, missing null checks, or serialization issues?
-   Report issues found. Do NOT fix them - just list them."
+   Report merge-blocking problems only: for each, the file and line, why it is wrong and
+   how to show it fails. Do NOT fix them."
 ```
 
 **Review checklist (from CLAUDE.md Post-Change Checklist):**
