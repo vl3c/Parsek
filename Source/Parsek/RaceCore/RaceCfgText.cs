@@ -115,9 +115,7 @@ namespace Parsek
         /// <summary>The same for a file of the exchange, whose reader takes longer ones.</summary>
         internal static bool TryFormat(ConfigNode contents, int maxBytes, int maxLines, out byte[] bytes, out string reason)
         {
-            var text = new StringBuilder();
-            AppendContents(contents, "", text);
-            bytes = Encoding.UTF8.GetBytes(text.ToString());
+            bytes = Encoding.UTF8.GetBytes(Text(contents, "\r\n"));
             ConfigNode back;
             if (TryParse(bytes, maxLines, out back, out reason) && bytes.Length > maxBytes)
                 reason = RaceReadReasons.TooLarge;
@@ -126,15 +124,23 @@ namespace Parsek
             return reason == null;
         }
 
-        private static void AppendContents(ConfigNode node, string indent, StringBuilder text)
+        /// <summary>The same text unchecked, with a line end of the caller's.</summary>
+        internal static string Text(ConfigNode contents, string lineEnd)
+        {
+            var text = new StringBuilder();
+            AppendContents(contents, "", lineEnd, text);
+            return text.ToString();
+        }
+
+        private static void AppendContents(ConfigNode node, string indent, string lineEnd, StringBuilder text)
         {
             foreach (ConfigNode.Value value in node.values)
-                text.Append(indent).Append(value.name).Append(" = ").Append(value.value).Append("\r\n");
+                text.Append(indent).Append(value.name).Append(" = ").Append(value.value).Append(lineEnd);
             foreach (ConfigNode child in node.nodes)
             {
-                text.Append(indent).Append(child.name).Append("\r\n").Append(indent).Append("{\r\n");
-                AppendContents(child, indent + "\t", text);
-                text.Append(indent).Append("}\r\n");
+                text.Append(indent).Append(child.name).Append(lineEnd).Append(indent).Append('{').Append(lineEnd);
+                AppendContents(child, indent + "\t", lineEnd, text);
+                text.Append(indent).Append('}').Append(lineEnd);
             }
         }
 

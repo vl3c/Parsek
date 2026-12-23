@@ -177,6 +177,56 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void AWriteOver_ReplacesTheFileWhole()
+        {
+            var folder = new RaceFolder(root);
+            string path = Path.Combine(root, "local.cfg"), reason;
+            Assert.True(folder.Replace("local.cfg", new byte[] { 9, 9, 9, 9 }, out reason), reason);
+            Assert.True(folder.Replace("local.cfg", Bytes, out reason), reason);
+            Assert.Null(reason);
+            Assert.Equal(Bytes, File.ReadAllBytes(path));
+            Assert.Equal(new[] { "local.cfg" }, Entries());
+
+            Assert.False(folder.Replace("../local.cfg", Bytes, out reason));
+            Assert.Equal("unsafe-path", reason);
+            rewatching = true;
+            Assert.False(folder.Replace("local.cfg", new byte[] { 7 }, out reason));
+            Assert.StartsWith("frozen:", reason);
+            rewatching = false;
+            File.Delete(path);
+            Directory.CreateDirectory(path);
+            Assert.False(folder.Replace("local.cfg", Bytes, out reason));
+            Assert.False(string.IsNullOrEmpty(reason));
+            Assert.Equal(new[] { "local.cfg" }, Entries());
+        }
+
+        /// <summary>The game ended between the two renames of a swap: the old file is under another name.</summary>
+        [Fact]
+        public void AReplaceCutOffHalfWay_IsPutBack_AndNotWhileFrozen()
+        {
+            string path = Path.Combine(root, "local.cfg"), aside = path + ".bak." + new string('a', 32);
+            File.WriteAllBytes(aside, InMemoryBytes(Parsek.Tests.Generators.InMemoryRaceFolder.LocalCfg()));
+            File.WriteAllBytes(path + ".tmp", Bytes);
+            RaceLink link = RaceSessionTests.Link();
+            var folder = new RaceFolder(root);
+            rewatching = true;
+            Assert.Null(RaceSession.Open(link, folder).Local);
+            Assert.True(File.Exists(aside));
+            rewatching = false;
+            Assert.Equal("Vera", RaceSession.Open(link, folder).Local.DisplayName);
+            Assert.False(File.Exists(aside) || File.Exists(path + ".tmp"));
+            string kept = Assert.Single(Entries(), e => e != "local.cfg");
+            Assert.StartsWith("local.cfg.interrupted-tmp.", kept);
+            folder.RepairReplace("../local.cfg");
+            new RaceFolder(null).RepairReplace("local.cfg");
+        }
+
+        private static byte[] InMemoryBytes(ConfigNode node)
+        {
+            return System.Text.Encoding.UTF8.GetBytes(Parsek.Tests.Generators.InMemoryRaceFolder.CfgText(node));
+        }
+
+        [Fact]
         public void NothingIsWritten_WhileFrozen_OrOutsideTheFolder()
         {
             RaceSharedFolder shared = RaceSharedFolder.Open(root);
@@ -191,6 +241,27 @@ namespace Parsek.Tests
             Assert.False(shared.CanWrite(out reason));
             Assert.StartsWith("frozen:", reason);
             Assert.Empty(Entries());
+        }
+
+        [Fact]
+        public void Replace_WritesWhole_OverWhatIsThere_AndNotWhileFrozen()
+        {
+            var folder = new RaceFolder(root);
+            string reason;
+            Assert.True(folder.Replace("own/deep/index.cfg", new byte[] { 1 }, out reason), reason);
+            Assert.True(folder.Replace("own/deep/index.cfg", new byte[] { 2, 3 }, out reason), reason);
+            string path = Path.Combine(root, "own", "deep", "index.cfg");
+            Assert.Equal(new byte[] { 2, 3 }, File.ReadAllBytes(path));
+            Assert.Equal(path, Assert.Single(Directory.GetFiles(Path.GetDirectoryName(path))));
+            Assert.False(folder.Replace("../x", new byte[1], out reason));
+            Assert.Equal("unsafe-path", reason);
+            Directory.CreateDirectory(Path.Combine(root, "own", "taken"));
+            Assert.False(folder.Replace("own/taken", new byte[1], out reason));
+            Assert.StartsWith("io:", reason);
+            rewatching = true;
+            Assert.False(folder.Replace("own/deep/index.cfg", new byte[1], out reason));
+            Assert.Equal("frozen:rewatch", reason);
+            Assert.Equal(new byte[] { 2, 3 }, File.ReadAllBytes(path));
         }
 
         [Fact]

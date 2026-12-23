@@ -53,6 +53,10 @@ namespace Parsek.Tests
             Assert.Equal("C:\\rs\\0", request.SharedFolderPath);
             Assert.Equal(0, request.Look);
             Assert.False(request.AlternateSites || request.NoRetakes);
+            Assert.True(request.AllowUnscoredPlay);
+
+            // The applier sets TestGame, so that one file in the mod does (GrepAuditTests).
+            Assert.False(request.AlternateSites || request.NoRetakes || request.TestGame);
             Assert.Null(request.EndRealTime);
             Assert.Null(request.SaveName);
             // None, not the installed ones: a lane never depends on its install by accident.
@@ -64,7 +68,8 @@ namespace Parsek.Tests
         {
             RaceCreateRequest request;
             Assert.Null(Parse(Args("look", "3", "sites", "on", "noRetakes", "on", "parts", "rsp,mh",
-                "endDate", "2026-12-24T00:00:00Z", "as", "camp-b"), out request));
+                "endDate", "2026-12-24T00:00:00Z", "as", "camp-b", "unscored", "off"), out request));
+            Assert.False(request.AllowUnscoredPlay);
             Assert.Equal(3, request.Look);
             Assert.True(request.AlternateSites && request.NoRetakes);
             Assert.Equal(new[] { "restock-plus", "making-history" }, request.PartSets);
@@ -88,6 +93,7 @@ namespace Parsek.Tests
         [InlineData("look", "", "racesetup-arg-invalid look=")]
         [InlineData("sites", "true", "racesetup-arg-invalid sites=true")]
         [InlineData("noRetakes", "On", "racesetup-arg-invalid noRetakes=On")]
+        [InlineData("unscored", "yes", "racesetup-arg-invalid unscored=yes")]
         [InlineData("parts", "", "racesetup-arg-invalid parts=")]
         [InlineData("parts", "mh,installed", "racesetup-arg-invalid parts=mh,installed")]
         [InlineData("endDate", "tomorrow", "racesetup-arg-invalid endDate=tomorrow")]
@@ -177,7 +183,8 @@ namespace Parsek.Tests
             string line = string.Join(" ", TestCommandRaceSetup.BuildCompletePayload(plan, save)
                 .Select(f => f.Key + "=" + f.Value));
             Assert.Equal("action=create raceId=" + link.RaceId + " playerId=" + link.PlayerId
-                + " slot=0 sites=off partSets=making-history,restock-plus mode=CAREER", line);
+                + " slot=0 sites=off partSets=making-history,restock-plus contentTable=" + (RaceContentTables.CurrentId ?? "none")
+                + " unscored=on mode=CAREER", line);
         }
 
         [Fact]
@@ -188,7 +195,7 @@ namespace Parsek.Tests
             string line = string.Join(" ", TestCommandRaceSetup.BuildCompletePayload(plan, new List<KeyValuePair<string, string>>())
                 .Select(f => f.Key + "=" + f.Value));
             Assert.Equal("action=join raceId=" + plan.Link.RaceId + " playerId=" + plan.Link.PlayerId
-                + " slot=1 sites=off partSets=making-history,restock-plus look=0 startedOver=false late=true"
+                + " slot=1 sites=off partSets=making-history,restock-plus contentTable=" + (plan.Link.ContentTableId ?? "none") + " unscored=on look=0 startedOver=false late=true"
                 + " onlyUntouchedFirsts=true setsMissing=making-history modsMissing=Mech modsExtra=Kopernicus"
                 + " modsChanged=Parsek 1.0.3.0 (here 1.0.4.0)", line);
         }

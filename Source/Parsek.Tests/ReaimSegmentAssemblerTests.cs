@@ -100,6 +100,65 @@ namespace Parsek.Tests
             Assert.Equal(2600.0, segs[2].startUT, 3);
         }
 
+        private static List<OrbitSegment> FoldMember() => new List<OrbitSegment>
+        {
+            Seg("Kerbin", 100, 600, 300),
+            Seg("Sun", 600, 1400, 1000, sma: 1.0e9),
+            Seg("Sun", 1410, 2600, 1500, sma: 1.1e9),
+            Seg("Duna", 2600, 5000, 3000),
+        };
+
+        private static List<OrbitSegment> Fold(OrbitSegment first, OrbitSegment second, double foldUT)
+            => ReaimSegmentAssembler.ReplaceHeliocentricLeg(
+                FoldMember(), first, "Sun", 600.0, 2600.0, 700.0, 2500.0,
+                secondArc: second, foldUT: foldUT);
+
+        [Fact]
+        public void ReplaceHeliocentricLeg_FoldedTransfer_IsTwoTouchingArcs()
+        {
+            // The fold (1405) lies between the two recorded Sun coasts, inside the recorded burn.
+            var first = Seg("Sun", 0, 0, 650, sma: 2.0e10);
+            var second = Seg("Sun", 0, 0, 1405, sma: 2.0e10, mEp: 0.9);
+            second.inclination = 9.0;
+
+            var segs = Fold(first, second, 1405.0);
+
+            Assert.Equal(4, segs.Count);
+            Assert.Equal(700.0, segs[1].startUT);
+            Assert.Equal(1405.0, segs[1].endUT);
+            Assert.Equal(segs[1].endUT, segs[2].startUT); // no uncovered instant at the fold
+            Assert.Equal(2500.0, segs[2].endUT);
+            Assert.Equal(5.0, segs[1].inclination);
+            Assert.Equal(9.0, segs[2].inclination);
+            Assert.Equal(1405.0, segs[2].epoch);
+            Assert.False(segs[1].isPredicted || segs[2].isPredicted);
+            Assert.Equal("Duna", segs[3].bodyName);
+        }
+
+        [Fact]
+        public void ReplaceHeliocentricLeg_FoldItCannotStore_IsRefusedWithAReason()
+        {
+            var first = Seg("Sun", 0, 0, 650, sma: 2.0e10);
+            // Angles within the coalescer's 0.01 degree: merged, the first arc alone would be drawn.
+            var close = Seg("Sun", 0, 0, 1405, sma: 2.0e10);
+            close.inclination += 0.009;
+            var apart = close;
+            apart.inclination = 5.011;
+
+            Assert.Equal(ReaimSegmentAssembler.FoldTooSmall,
+                ReaimSegmentAssembler.FoldRefusal(first, close, "Sun", 1405.0, 700.0, 2500.0));
+            Assert.Null(Fold(first, close, 1405.0));
+            Assert.Null(ReaimSegmentAssembler.FoldRefusal(first, apart, "Sun", 1405.0, 700.0, 2500.0));
+            Assert.Equal(4, Fold(first, apart, 1405.0).Count);
+
+            foreach (double ut in new[] { 700.0, 2500.0, 650.0, double.NaN })
+            {
+                Assert.Equal(ReaimSegmentAssembler.FoldOutsideLeg,
+                    ReaimSegmentAssembler.FoldRefusal(first, apart, "Sun", ut, 700.0, 2500.0));
+                Assert.Null(Fold(first, apart, ut));
+            }
+        }
+
         [Fact]
         public void ReplaceHeliocentricLeg_InvalidTrimBounds_FallsBackToFullLeg()
         {

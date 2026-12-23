@@ -6,7 +6,8 @@ namespace Parsek.Reaim
     /// <summary>
     /// PURE maths of the departure turn of a looped re-aimed interplanetary mission (plan
     /// docs/dev/plans/plan-reaim-departure-restitch.md, todo REAIM-SOI-EDGE-DEPARTURE-JUMP), the
-    /// launch-side mirror of <see cref="OrbitArrivalTurn"/>. NOTHING IN PLAYBACK CALLS IT YET.
+    /// launch-side mirror of <see cref="OrbitArrivalTurn"/>. The live half that feeds it stock orbits
+    /// is <c>ReaimPlaybackResolver.SolveDepartureTurn</c>.
     ///
     /// <para>Each window's leg is solved between two points instead of two body centres:
     /// <c>r1 = rLaunch(dep) + R(psiD) * rExit</c>, the recorded SOI-exit point turned about the
@@ -26,24 +27,11 @@ namespace Parsek.Reaim
     {
         internal const int Passes = 3;
 
-        /// <summary>Above this latitude (from the launch body's equator) a departure v-infinity has
-        /// no usable bearing: the solve would chase it from pass to pass. It is a conditioning
-        /// limit only. The part of the direction a turn about the pole cannot give is reported as
-        /// <see cref="Result.ResidualDeg"/> and declines nothing (plan section 5).</summary>
-        internal const double MaxVinfLatitudeDeg = 80.0;
-
-        /// <summary>How far inside the recorded exit radius (as a fraction) the arc may read after
-        /// the seam before the window declines: rounding only.</summary>
-        internal const double OutsideRadiusMargin = 1e-6;
-
-        internal const double OutsideRadiusSampleFraction = 0.2;
-        internal const int OutsideRadiusSamples = 192;
-
         internal const string ReasonExitState = "exit-state";
-        internal const string ReasonVinfLatitude = "departure-vinf-latitude";
+        internal const string ReasonVinfLatitude = DepartureGates.ReasonVinfLatitude;
         internal const string ReasonSolver = "departure-solver";
-        internal const string ReasonNotOutbound = "not-outbound";
-        internal const string ReasonInsideExitRadius = "inside-exit-radius";
+        internal const string ReasonNotOutbound = DepartureGates.ReasonNotOutbound;
+        internal const string ReasonInsideExitRadius = DepartureGates.ReasonInsideExitRadius;
         internal const string ReasonEndpoint = "departure-endpoint";
 
         internal struct Inputs
@@ -71,8 +59,16 @@ namespace Parsek.Reaim
             /// The drawn leg is then re-pinned through r1 the same way, and the arrival is not
             /// turned (today's arrival look on such a window).</summary>
             public bool CentreTiltRepinned;
+            /// <summary>The unit's arrival turn is eligible, whether or not one arc turns this
+            /// window's arrival (<see cref="TurnArrival"/>): <see cref="SolveJoint"/> may fold the leg,
+            /// which turns it. Needs the entry state.</summary>
+            public bool ArrivalMayTurn;
+            /// <summary>Which windows <see cref="SolveJoint"/> may fold (default: none).</summary>
+            public TransferFoldPolicy Fold;
             /// <summary>Launch body centre position at any UT, for the outside-radius gate.</summary>
             public Func<double, Vector3d> LaunchPositionAtUT;
+            /// <summary>The same for the target, for the folded leg's entry-radius gate.</summary>
+            public Func<double, Vector3d> TargetPositionAtUT;
             public ITransferSolver Solver;
         }
 
@@ -88,6 +84,8 @@ namespace Parsek.Reaim
             public double DepartStepDeg;
             public double ArriveStepDeg;
             public Vector3d R1, V1, R2, V2;
+            /// <summary>Where the drawn leg ends (parent-relative): R2, except on a re-pinned leg.</summary>
+            public Vector3d EndPos;
             public double CentreVinfLatitudeDeg;
             /// <summary>Angle between the recorded (unturned) exit velocity and the centre
             /// solution's departure v-infinity: today's mismatch.</summary>
@@ -95,6 +93,18 @@ namespace Parsek.Reaim
             /// <summary>The same angle after the turn, against the drawn leg.</summary>
             public double ResidualDeg;
             public double MinExitRadiusRatio;
+            /// <summary>The arrival is turned by <see cref="ArrivePsiDeg"/> too.</summary>
+            public bool ArrivalTurned;
+            /// <summary><see cref="SolveJoint"/>'s: the leg is two arcs, the first from R1 with V1, the
+            /// second from <see cref="HingePos"/> at <see cref="FoldUT"/> with <see cref="HingeVelOut"/>;
+            /// why it has one arc or two (null when the arrival cannot turn at all, so nothing was
+            /// decided); and its up/down corners as
+            /// <see cref="OrbitArrivalTurn.ShellResult"/> measures them.</summary>
+            public bool Folded;
+            public double FoldUT;
+            public Vector3d HingePos, HingeVelOut;
+            public string PlaneReason;
+            public double MidDeg, ArriveDeg, DepartDeg;
             /// <summary>Distance from the drawn leg's end to the target's centre, over its SOI
             /// radius (1 on a turned arrival, 0 on a centre one, between on a re-pinned leg).</summary>
             public double EndMissSoi;
@@ -180,7 +190,7 @@ namespace Parsek.Reaim
                 || !(Vector3d.Dot(i.ExitPos, i.ExitVel) > 0.0))
                 return Decline(r, ReasonExitState, "recorded exit degenerate or not outbound");
 
-            bool turnArrival = i.TurnArrival && !i.CentreTiltRepinned;
+            bool turnArrival = r.ArrivalTurned = i.TurnArrival && !i.CentreTiltRepinned;
             double entryBearing = 0.0;
             if (turnArrival && !OrbitArrivalTurn.TryBearing(i.EntryVel, out entryBearing, out _))
                 return Decline(r, ReasonSolver, "entry bearing");
@@ -190,7 +200,7 @@ namespace Parsek.Reaim
             Vector3d vInf = v1 - i.LaunchVel;
             r.TodayMismatchDeg = AngleDeg(i.ExitVel, vInf);
             if (!OrbitArrivalTurn.TryBearing(vInf, out double bearing, out double lat)
-                || Math.Abs(lat) > MaxVinfLatitudeDeg)
+                || Math.Abs(lat) > DepartureGates.MaxVinfLatitudeDeg)
                 return Decline(r, ReasonVinfLatitude, "lat=" + lat.ToString("F1", CultureInfo.InvariantCulture));
             r.CentreVinfLatitudeDeg = lat;
             double psiD = OrbitArrivalTurn.Wrap180(bearing - exitBearing);
@@ -233,27 +243,37 @@ namespace Parsek.Reaim
             double outbound = Vector3d.Dot(r.R1 - i.LaunchPos, vInf);
             if (!(outbound > 0.0))
                 return Decline(r, ReasonNotOutbound, "residual=" + r.ResidualDeg.ToString("F1", CultureInfo.InvariantCulture));
-            double minRatio = double.PositiveInfinity;
-            if (i.LaunchPositionAtUT != null)
-            {
-                double span = OutsideRadiusSampleFraction * i.TofSeconds;
-                for (int k = 1; k <= OutsideRadiusSamples; k++)
-                {
-                    double t = i.DepartureUT + span * k / OutsideRadiusSamples;
-                    minRatio = Math.Min(minRatio,
-                        (conic.GetPositionAtUT(t).xzy - i.LaunchPositionAtUT(t)).magnitude / exitRadius);
-                }
-            }
+            double minRatio = DepartureGates.MinExitRatio(conic, conic, double.NaN, i.DepartureUT, i.TofSeconds,
+                i.LaunchPositionAtUT, exitRadius);
             r.MinExitRadiusRatio = minRatio;
-            if (minRatio < 1.0 - OutsideRadiusMargin)
+            if (minRatio < 1.0 - DepartureGates.OutsideRadiusMargin)
                 return Decline(r, ReasonInsideExitRadius, "minRatio=" + minRatio.ToString("F4", CultureInfo.InvariantCulture));
-            double endMiss = (conic.GetPositionAtUT(i.DepartureUT + i.TofSeconds).xzy - i.TargetPos).magnitude;
+            r.EndPos = conic.GetPositionAtUT(i.DepartureUT + i.TofSeconds).xzy;
+            double endMiss = (r.EndPos - i.TargetPos).magnitude;
             double shell = Math.Max(i.TargetSoi, turnArrival ? i.EntryPos.magnitude : 0.0);
             r.EndMissSoi = endMiss / i.TargetSoi;
             if (!(endMiss <= shell * (1.0 + OrbitArrivalTurn.EndpointToleranceSoiFraction)))
                 return Decline(r, ReasonEndpoint, "endMissSoi=" + r.EndMissSoi.ToString("F4", CultureInfo.InvariantCulture));
             r.Turned = true;
             return r;
+        }
+
+        /// <summary>
+        /// Window <paramref name="window"/>'s launch advance with no turn, the clock's per-loop pad
+        /// alignment: the replay's displacement from the recorded launch, mod the launch body's day, in
+        /// [0, day). 0 for a body with no usable day or a NaN input.
+        /// </summary>
+        internal static double UnturnedLaunchAdvanceSeconds(
+            double phaseAnchorUT, double spanStartUT, long window, double cadence,
+            double launchBodyRotationPeriodSeconds)
+        {
+            double day = Math.Abs(launchBodyRotationPeriodSeconds);
+            if (double.IsNaN(day) || double.IsInfinity(day) || day <= 0.0
+                || double.IsNaN(phaseAnchorUT) || double.IsNaN(spanStartUT))
+                return 0.0;
+            double offset = (phaseAnchorUT - spanStartUT) + window * cadence;
+            double d = offset % day;
+            return (d + day) % day;
         }
 
         /// <summary>

@@ -38,22 +38,24 @@ namespace Parsek.Tests
 
             // Every other window in the seam's own table answers "no scalar state", which is
             // what makes the ABSENCE meaningful: op=state against it is a typed REJECTED
-            // naming the two that do, not a silent no-op.
+            // naming the three that do, not a silent no-op.
             foreach (UiWindowSpec spec in TestCommandUiAction.Windows)
             {
                 if (spec.Name == TestCommandUiAction.TimelineWindow
-                    || spec.Name == TestCommandUiAction.MissionsWindow)
+                    || spec.Name == TestCommandUiAction.MissionsWindow
+                    || spec.Name == TestCommandUiAction.SettingsWindow)
                     continue;
                 Assert.Null(TestCommandUiWindowState.StateKeysFor(spec.Name));
             }
         }
 
         [Fact]
-        public void TheStatefulWindowNamesListNamesExactlyTheTwo()
+        public void TheStatefulWindowNamesListNamesExactlyTheThree()
         {
             string[] named = TestCommandUiWindowState.StatefulWindowNames.Split(',');
             Assert.Equal(
-                new[] { TestCommandUiAction.TimelineWindow, TestCommandUiAction.MissionsWindow },
+                new[] { TestCommandUiAction.TimelineWindow, TestCommandUiAction.MissionsWindow,
+                        TestCommandUiAction.SettingsWindow },
                 named);
         }
 
@@ -168,9 +170,31 @@ namespace Parsek.Tests
         public void AWindowWithNoScalarStateIsItsOwnReject()
         {
             Assert.False(TestCommandUiWindowState.TryResolveKey(
-                TestCommandUiAction.SettingsWindow, "srcActions", out UiStateKeySpec _,
+                TestCommandUiAction.KerbalsWindow, "srcActions", out UiStateKeySpec _,
                 out string reject));
             Assert.Equal(TestCommandUiWindowState.StateUnsupportedWindowReason, reject);
+        }
+
+        [Theory]
+        [InlineData(TestCommandUiWindowState.RaceFolderKey)]
+        [InlineData(TestCommandUiWindowState.RaceStatusKey)]
+        [InlineData(TestCommandUiWindowState.RacePlayerKey)]
+        public void TheMultiplayerSectionsKeys_AreReadOnlyValuesOfSettingsAlone(string key)
+        {
+            Assert.True(TestCommandUiWindowState.TryResolveKey(
+                TestCommandUiAction.SettingsWindow, key, out UiStateKeySpec spec, out string reject), reject);
+            Assert.Equal(UiStateKeyKind.Value, spec.Kind);
+            Assert.True(TestCommandUiWindowState.IsReadOnlyKey(key));
+            Assert.False(TestCommandUiWindowState.TryResolveKey(
+                TestCommandUiAction.MissionsWindow, key, out UiStateKeySpec _, out string _));
+        }
+
+        [Fact]
+        public void NoOtherKeyIsReadOnly()
+        {
+            foreach (string window in new[] { TestCommandUiAction.TimelineWindow, TestCommandUiAction.MissionsWindow })
+                Assert.DoesNotContain(TestCommandUiWindowState.StateKeysFor(window),
+                    k => TestCommandUiWindowState.IsReadOnlyKey(k.Key));
         }
 
         [Fact]

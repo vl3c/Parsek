@@ -225,6 +225,9 @@ namespace Parsek.Tests
             // MilestoneRecordReached (REPLAY-RECORD-UNPAID-REACH-LOST): an unpaid world record
             // stock already holds; the merge retires it via IsSupersedeTombstoneEligible.
             yield return new object[] { GameActionType.MilestoneRecordReached, true, false };
+            // ModProgress (MOD-PROGRESS-RETURNS-ON-ITS-DATE): retired with its flight, never
+            // blocks a merge.
+            yield return new object[] { GameActionType.ModProgress, true, false };
             // ScienceLabEarning (LAB-SCIENCE-NEVER-LEDGERED): the lab's subject-less credit;
             // the merge retires it via IsSupersedeTombstoneEligible. The strict gate does not block; the value gate seals.
             yield return new object[] { GameActionType.ScienceLabEarning, true, false };

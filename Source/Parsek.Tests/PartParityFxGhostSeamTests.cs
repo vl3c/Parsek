@@ -93,6 +93,8 @@ namespace Parsek.Tests
             // The Waterfall light beam's air input reads the same ghost air (and the same density
             // cache) as the smoke fade; it is part of the unsuppressed branch, so it is in the tail.
             "GhostPlaybackLogic.UpdateWaterfallLightFxAir(state);",
+            // The Waterfall plumes read the powers every call above may still change.
+            "GhostPlaybackLogic.UpdateWaterfallPlumes(state);",
         };
 
         [Fact]
@@ -109,7 +111,7 @@ namespace Parsek.Tests
                 Assert.DoesNotContain(absent, body);
             int calls = Regex.Matches(body, @"\b\w+\s*\(").Cast<Match>()
                 .Count(m => !m.Value.StartsWith("if", StringComparison.Ordinal));
-            Assert.Equal(9, calls);
+            Assert.Equal(10, calls);
         }
 
         [Fact]

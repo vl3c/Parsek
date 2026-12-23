@@ -1059,6 +1059,12 @@ namespace Parsek.Tests
                     action.MilestoneId = rng.Next(0, 2) == 0 ? "RecordsDepth" : "RecordsSpeed";
                     action.MilestoneRecordReach = 0.5 + rng.Next(0, 4);
                     break;
+                // ModProgress: the mod, the subject and an opaque payload.
+                case GameActionType.ModProgress:
+                    action.ModId = "SCANsat";
+                    action.ModSubject = rng.Next(0, 2) == 0 ? "Mun" : "Minmus";
+                    action.ModPayload = "p" + rng.Next(0, 100).ToString(IC);
+                    break;
                 case GameActionType.MilestoneKindAchieved:
                     action.MilestoneId = rng.Next(0, 2) == 0 ? "Mun/Flyby" : "Kerbin/Orbit";
                     action.MilestoneKind = rng.Next(0, 2) == 0 ? "manned" : "unmanned";

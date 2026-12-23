@@ -23,8 +23,14 @@ namespace Parsek
 
         internal static string Proof256(byte[] bytes)
         {
+            return Proof256(bytes, bytes.Length);
+        }
+
+        /// <param name="count">Of the first bytes alone.</param>
+        internal static string Proof256(byte[] bytes, int count)
+        {
             using (SHA256 sha = SHA256.Create())
-                return Hex(sha.ComputeHash(bytes), ProofLength);
+                return Hex(sha.ComputeHash(bytes, 0, count), ProofLength);
         }
 
         internal static bool IsName64(string text)

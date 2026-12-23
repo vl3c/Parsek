@@ -67,6 +67,7 @@ namespace Parsek.Tests
             Assert.True(session.HasFolder);
             Assert.Equal("Mun or Bust", session.Manifest.Name);
             Assert.Equal(new[] { "local.cfg", "race.cfg" }, folder.Reads);
+            Assert.Equal(new[] { "local.cfg@0" }, folder.Repairs);
             Assert.Contains("Session: raceId=" + RaceId + " folder=set name=Vera look=1", Assert.Single(SessionLines()));
             Assert.Null(RaceSession.Current);
         }

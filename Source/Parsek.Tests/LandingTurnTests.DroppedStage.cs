@@ -599,6 +599,7 @@ namespace Parsek.Tests
                 && l.Contains("turnedRiders=2 [" + string.Join(",", expectedRiders) + "]"));
 
             // The census load (no optimizer pass): the stages ride no clock, today's look, named.
+            OrbitDepartureTurn.SwitchOffForTesting = true; // the unit's launch end turns
             logLines.Clear();
             OrbitArrivalTurnFixtureTests.LoadedUnit raw = OrbitArrivalTurnFixtureTests.BuildUnit(Fx);
             Assert.False(raw.Plan.LandingTurnEligible);

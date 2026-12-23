@@ -20,7 +20,7 @@ producer), and the ledger ground-truth harness
 `docs/dev/design-ledger-groundtruth-harness.md` (`CareerSaveParser`,
 `LedgerGroundTruthDiff`, `LedgerGroundTruthHarness`). It also pins against the
 game-actions authority `docs/parsek-game-actions-and-resources-recorder-design.md`
-(sections 2-3 the ledger architecture; 15.1 the reputation curve; 15.6 the
+(sections 2-3 the ledger architecture; 6.1 and 6.2 the reputation curve; 15.6 the
 non-circularity / tautology warning).
 
 This doc pins against those PUBLIC contract surfaces (the `.analysis.json` field

@@ -1489,7 +1489,7 @@ namespace Parsek
             bool placed = TryResolveRecordingWorldPosition(
                 rec, recordingIndex, headUT, ref cached, out Vector3d worldPos, out _, out _, out _,
                 out GhostMapPlacementResolver.PlacementRefusal refusal,
-                0.0,
+                GhostPlaybackLogic.ResolveCopyMarkerShiftSeconds(recordingIndex, headUT, cachedLoopUnits),
                 GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                     recordingIndex, currentUT, headUT, committed,
                     cachedLoopUnits, markerLoopTurnBackCache));

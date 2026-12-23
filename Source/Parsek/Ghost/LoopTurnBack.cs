@@ -140,14 +140,16 @@ namespace Parsek
         public LoopTurnBackBodies Bodies;
         /// <summary>The phasing knob's shift (seconds) of the placement: how much later than
         /// recorded a retimed coast (extra laps, a cut) makes it, the flight engine's
-        /// GhostPlaybackState.bodyFixedShiftSeconds; 0 without a retimed coast.</summary>
+        /// GhostPlaybackState.bodyFixedShiftSeconds; the launch cut's of a re-aimed loop
+        /// (<see cref="LaunchCutClock"/>) is one. 0 without a retimed coast.</summary>
         public double KnobShiftSeconds;
         /// <summary>The station ladder's start station of the placement's carrier (unset for
         /// every other placement): a Relative section anchored to it is drawn where the
         /// recording had the station, not where the live one is (<see cref="StartStationPhase"/>).</summary>
         public StartStationPhase StartStation;
         /// <summary>The body whose conics the placement's trajectory hands out already turned (a
-        /// turned later piece of a re-aimed arrival; null for every other placement).</summary>
+        /// turned later piece of a re-aimed arrival), or that stay where they stand in space (the moon a
+        /// ground launch waits round); null for every other placement.</summary>
         public string TurnedConicBody;
 
         internal LoopTurnBack(double replayOffsetSeconds, LoopTurnBackBodies bodies)

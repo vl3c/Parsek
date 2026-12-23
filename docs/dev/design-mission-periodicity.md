@@ -8,7 +8,7 @@ relaunches, so the replay lines up with the live sky. Builds directly on
 `GhostPlaybackLogic`, and the map-presence loop fix. This is the accuracy foundation
 for SUPPLY ROUTES (which consume "when does this mission faithfully repeat"), so the
 window scheduling must be physically correct, not approximate-looking. Ships as its
-own PR, built in the phases in `docs/dev/plans/mission-periodicity-phases.md`.*
+own PR, built in the phases in `docs/dev/done/plans/mission-periodicity-phases.md`.*
 
 ---
 
@@ -40,6 +40,25 @@ own PR, built in the phases in `docs/dev/plans/mission-periodicity-phases.md`.*
 > supported — detect and report" caveats below (the `UnsupportedCrossParent` Support
 > flag, the Phase-4 deferral) are superseded where re-aim now covers a single
 > launch-SOI → other-SOI hop.
+>
+> **Also superseded (state 2026-12-22; `docs/parsek-missions-design.md` is the current text):**
+> - "It does NOT skip the window or stretch the cadence": a landing that needs more waiting
+>   room flies every 2nd to 4th window (owner ruling 2026-12-19), and a mission longer than
+>   its window period flies every Nth window.
+> - "Implementation status: Phase 3a ... unwired" and "It proposes NO production code": the
+>   arrival hold ships (`ArrivalHoldPlanner`, `DestinationArrivalSolver`); the name
+>   `DestinationArrivalAlign` was never used.
+> - "Rendezvous / docking with another vessel is out of scope": one station is supported
+>   (`docs/dev/design-mission-phasing-alignment.md`).
+> - 'New "Time to launch" column': the countdown is on the mission's story line (Advanced),
+>   and `(!)` marks a warning.
+> - "The snapped anchor is stored in `Mission.LoopAnchorUT`": it is not stored. `LoopAnchorUT`
+>   is only the time Loop was ticked; the snapped launch is derived on every build.
+> - "Overlap rarely engages": a mission round one body that is longer than that body's day can
+>   overlap itself, and so can every mission without a window (period below span).
+>
+> **Leaving the launch planet (owner rulings 2026-12-22, not built):** no jump at the edge of
+> the launch planet's sphere of influence, on every window. Text and state: missions doc 7.5.
 
 ---
 
@@ -248,7 +267,8 @@ deorbit later, one earlier):
 - **Arrival flex point #1: ARRIVAL HOLD (the deorbit shifts LATER).** Insert dead time at
   the heliocentric->capture boundary. This is the exact INVERSE of a loiter cut: a loiter
   cut REMOVES recorded-span time, the hold INSERTS it, so the entire in-SOI replay
-  (including the deorbit) starts LATER in live time. The ghost waits at SOI arrival. It is
+  (including the deorbit) starts LATER in live time. The ghost waits at SOI arrival, on the first
+  instant of the target planet's leg, so it moves on with the planet while it waits. It is
   CONTINUOUS (any hold W in `[0, T_rot)`) and POSITION-CONTINUOUS (a hold is a wait, never
   a teleport). Implemented as pure helpers in Phase 3a:
   `GhostPlaybackLogic.ComputeArrivalAlignHoldSeconds` (the minimal forward W that aligns
@@ -416,7 +436,7 @@ temporal scheduling layer that sits ON TOP of the shipped per-window transfer sy
 and feeds it an arrival UT; it does not touch the launch pad lock (already correct) or
 the geometric Lambert capture seam (already shipped + guarded). The companion
 implementation plan lives at
-`docs/dev/plans/reaim-destination-arrival-alignment.md`.
+`docs/dev/done/plans/reaim-destination-arrival-alignment.md`.
 
 ### Shipped and confirmed-good: the launch -> destination-SOI-entry pipeline (do NOT regress)
 
@@ -1034,7 +1054,7 @@ the explicit rare-window opt-in.
 - No recording-format change; nothing new persisted (`A` = window index `k` is derived; the
   result is value-only).
 
-See `docs/dev/plans/reaim-destination-arrival-alignment.md` for the phased
+See `docs/dev/done/plans/reaim-destination-arrival-alignment.md` for the phased
 implementation plan that consumes this design.
 
 ---
@@ -1150,7 +1170,9 @@ Each INCLUDED segment contributes only the phase constraint its own frame impose
      solve then spaces the loops so both moons are back in place: Laythe:Vall is a 1:2
      resonance and locks every Vall period; Mun:Minmus is incommensurate and goes
      through the joint best-fit / zero-drift schedule. A moon launch that leaves the
-     planet's SOI (Laythe -> Jool -> Sun) keeps the cross-parent path unchanged. No new
+     planet's SOI (Laythe -> Jool -> Sun) keeps the cross-parent path unchanged here;
+     re-aim takes one that goes on to another planet and launches it at whole moon orbits
+     (todo REAIM-MOON-LAUNCH, `plans/plan-reaim-moon-launch.md`). No new
      paths are drawn: the hop replays exactly as recorded, only the loop spacing changes
      (owner pick 2026-11-07, todo MOON-TO-MOON-LOOP-NOT-RETIMED).
    The **launch body** is the body of the earliest INCLUDED segment: the earliest
@@ -1483,7 +1505,7 @@ checks IS the contract, and the loop launches only at faithful windows.
 
 Each is scenario -> expected behavior -> [v1 phase / deferred]. v1 = Phases 0-3
 (single-body + same-parent intercepts, the common cases); the phase numbers refer to
-`docs/dev/plans/mission-periodicity-phases.md`.
+`docs/dev/done/plans/mission-periodicity-phases.md`.
 
 - **Over-constrained configs (no exact joint `P`).** A Mun landing-AND-return pins
   Kerbin's rotation at BOTH the launch site (t_launch) and the re-entry site

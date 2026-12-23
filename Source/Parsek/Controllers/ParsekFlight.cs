@@ -628,49 +628,10 @@ namespace Parsek
             int prevPointCount = treeRec.Points.Count;
             int prevEventCount = treeRec.PartEvents.Count;
 
-            // Append buffered data from the live recorder into the tree recording
-            treeRec.Points.AddRange(recorder.Recording);
-            treeRec.OrbitSegments.AddRange(recorder.OrbitSegments);
-            treeRec.PartEvents.AddRange(recorder.PartEvents);
-            treeRec.FlagEvents.AddRange(recorder.FlagEvents);
-            treeRec.SegmentEvents.AddRange(recorder.SegmentEvents);
-            treeRec.TrackSections.AddRange(recorder.TrackSections);
-
-            // Sort events chronologically — mixed sources can produce out-of-order data.
-            // PartEvents MUST use a STABLE sort so same-UT terminal Shutdowns stay before
-            // continuation seed EngineIgnited events (#287). LINQ OrderBy is stable;
-            // List<T>.Sort(Comparison) is not. FlagEvents uses the same stable pattern
-            // for consistency across every flush/merge site.
-            var sortedPartEvents = FlightRecorder.StableSortPartEventsByUT(treeRec.PartEvents);
-            treeRec.PartEvents.Clear();
-            treeRec.PartEvents.AddRange(sortedPartEvents);
-            var sortedFlagEvents = FlightRecorder.StableSortByUT(treeRec.FlagEvents, e => e.ut);
-            treeRec.FlagEvents.Clear();
-            treeRec.FlagEvents.AddRange(sortedFlagEvents);
-            var sortedSegmentEvents = FlightRecorder.StableSortByUT(treeRec.SegmentEvents, e => e.ut);
-            treeRec.SegmentEvents.Clear();
-            treeRec.SegmentEvents.AddRange(sortedSegmentEvents);
-
-            // Populate VesselPersistentId if not already set
-            if (treeRec.VesselPersistentId == 0 && recorder.RecordingVesselId != 0)
-                treeRec.VesselPersistentId = recorder.RecordingVesselId;
-
-            // Copy start location fields from recorder if not already set on the tree recording.
-            // FlushRecorderToTreeRecording (normal stop path) copies these from the captured
-            // recording, but this serialization flush runs during OnSave before BuildCaptureRecording.
-            if (string.IsNullOrEmpty(treeRec.StartBodyName))
-                treeRec.StartBodyName = recorder.StartBodyName;
-            if (string.IsNullOrEmpty(treeRec.StartBiome))
-                treeRec.StartBiome = recorder.StartBiome;
-            if (string.IsNullOrEmpty(treeRec.StartSituation))
-                treeRec.StartSituation = recorder.StartSituation;
-            if (string.IsNullOrEmpty(treeRec.LaunchSiteName))
-                treeRec.LaunchSiteName = recorder.LaunchSiteName;
+            RecordedDataAppend.Append(treeRec, recorder);
+            RecordedDataAppend.FillStart(treeRec, recorder);
 
             LiftStampedExplicitEndToTrajectoryEnd(treeRec, "FlushRecorderIntoActiveTreeForSerialization");
-
-            // Mark tree recording dirty so the sidecar file is rewritten
-            treeRec.FilesDirty = true;
 
             // Clear the recorder's buffers so subsequent saves don't re-flush the same data.
             // The recorder stays IsRecording=true and will append new frames as they come in.
@@ -1290,7 +1251,9 @@ namespace Parsek
                 watchMode != null && watchMode.IsWatchedGhostState(recordingIndex, state);
             engine.ResolvePlaybackDistanceOverride = Positioner.ResolvePlaybackDistanceForEngine;
             engine.ResolvePlaybackActiveVesselDistanceOverride = Positioner.ResolvePlaybackActiveVesselDistanceForEngine;
-            engine.ResolvePlaybackPlace = Positioner.TryResolvePlaybackWorldPosition;
+            engine.ResolvePlaybackPlace =
+                (int index, IPlaybackTrajectory traj, GhostPlaybackState state, double playbackUT, out Vector3d place)
+                    => Positioner.TryResolvePlaybackWorldPosition(index, traj, state, playbackUT, out place);
             engine.ResolveHeldGhostPlace = PlaybackHost.TryResolveHeldGhostPlace;
             engine.CoastLineEndGhost = PlaybackHost.TryCoastLineEndGhost;
             // Copies of one re-aimed loop member fly different windows.
@@ -2162,6 +2125,12 @@ namespace Parsek
             GhostPlaybackState copy = FindWatchedOverlapCopyForFarWatch(index);
             return copy != null ? PlaybackHost.ResolveCopyTrajectory(index, slotTraj, copy.loopCycleIndex) : slotTraj;
         }
+
+        /// <summary>The launch cut the engine draws <paramref name="index"/> with, for a far-watch read
+        /// with no ghost state (the copy is not drawn), which would else miss its shift.</summary>
+        internal LaunchCutClock LaunchCutForFarWatch(int index, Recording rec)
+            => GhostPlaybackLogic.ResolveLaunchCutOf(index, rec != null ? rec.LoopSyncParentIdx : -1, Lane.cachedLoopUnits,
+                () => Planetarium.GetUniversalTime());
 
         internal GhostPlaybackState WatchedGhostStateForFarWatch(int index)
         {

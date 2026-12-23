@@ -14,7 +14,8 @@ on-rails stretches, or from one recording's ghost to the next recording's ghost.
 1. **Aligned attitude.** A controllable ghost (its snapshot has at least one part whose prefab
    has `ModuleCommand`) on any orbit-driven placement is shown lined up with its path: its nose
    axis exactly along the orbital velocity, its top (vessel-local -Z; KSP's `transform.forward`
-   is the belly) rolled toward radial-out. Orbit segments, orbital checkpoints (with or without
+   is the belly) rolled toward radial-out (since 1.0.5 the leading end and the roll come from
+   the recording, 5.1). Orbit segments, orbital checkpoints (with or without
    frames), predicted tails and continuation coasts all count. A segment recorded spinning (above
    `TrajectoryMath.SpinThreshold`, e.g. under PersistentRotation) keeps its spin-forward replay:
    that is real recorded motion, and the seam ease covers the switch to and from it.
@@ -89,8 +90,8 @@ as before, and never ease.
 
 ## 4. Residue
 
-- A capsule on a synthetic tail through the atmosphere is shown nose-first (along its velocity),
-  not heat-shield-first as it flew; its recorded physics frames keep the real attitude.
+- Closed in 1.0.5 (5.1 rule 2b): a capsule recorded heat-shield-first now coasts and re-enters
+  that way. One whose recording does not say which end leads still flies nose-first (rule 2c).
 - A spinning segment keeps its recorded spin, so a slowly spinning controllable vessel does not
   line up with its path on that segment (lane `MC-5-persistent-rotation` keeps pinning the
   spin-forward replay).
@@ -181,11 +182,11 @@ single frame.
    and a quarter of the run's length, never under 3 s (a shorter run turns over all of it):
    the held attitude is fixed to the body while the orbit carries the ghost on, and 60 s is
    about 12 deg of a low Kerbin orbit, still a turn before the burn, where 1.5 s x rate is
-   75 s at 50x and 150,000 s at 100,000x. Ghosts draw only up to 50x, so the cap acts from
-   40x on; there the turn is not done at the seam and the seam ease finishes it. It runs 1.5 s
-   of real time (smoothstep),
-   never goes backwards (a warp drop during it does not swing it back), and once done holds the
-   target until the seam. A turn not finished at the seam hands over to the existing post-seam
+   75 s at 50x and 150,000 s at 100,000x. The cap acts from 40x on; there the turn is not done
+   at the seam and the seam ease finishes it. (A watched ghost is drawn at any warp, up to three
+   near ones up to 100x, every other moving ghost up to 50x.) It runs 1.5 s of real time
+   (smoothstep), never goes backwards (a warp drop during it does not swing it back), and once
+   done holds the target until the seam. A turn not finished at the seam hands over to the existing post-seam
    ease from what is on screen. No turn when the jump is under 0.5 deg, when the run end is in
    a Relative or parent-anchored body-fixed stretch, or when the playback UT went backwards.
 4. **Every aligned change eases.** Today only a Recorded <-> Aligned change eases. An aligned

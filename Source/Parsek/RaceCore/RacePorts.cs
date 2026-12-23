@@ -23,6 +23,19 @@ namespace Parsek
         bool SafeWriteNew(string relativePath, byte[] bytes, out string reason);
 
         /// <summary>
+        /// Writes a file whole in the place of the one that is there, if any: its reader finds the old
+        /// one or the new one. For this PC's own notes alone; a shared file is written once.
+        /// </summary>
+        bool Replace(string relativePath, byte[] bytes, out string reason);
+
+        /// <summary>
+        /// Puts back the old file that a <see cref="Replace"/> cut off half way has left aside, and
+        /// removes what else it left. Asked before the file is read; does nothing while no file may
+        /// be written.
+        /// </summary>
+        void RepairReplace(string relativePath);
+
+        /// <summary>
         /// The names (no paths) of every file and folder directly in <paramref name="relativeDirectory"/>,
         /// sorted ordinally. False with a reason when it cannot be listed or holds more than
         /// <paramref name="maxEntries"/>.

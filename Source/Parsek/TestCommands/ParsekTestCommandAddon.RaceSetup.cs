@@ -43,6 +43,8 @@ namespace Parsek.TestCommands
             RaceCreatePlan prepared;
             if (!TestCommandRaceSetup.TryParse(key => ArgOrNull(cmd, key), out request, out mode, out preset, out reject))
                 return null;
+            // Every race the harness makes is a test game: its flights score although a tool flew them.
+            request.TestGame = true;
             Game.Modes stockMode = ToStockMode(mode);
             GameParameters.Preset stockPreset = ToStockPreset(preset);
             if (!ParsekRaceSetup.TryPrepare(request, stockMode,

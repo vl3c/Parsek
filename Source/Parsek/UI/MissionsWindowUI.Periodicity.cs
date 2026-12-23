@@ -369,6 +369,10 @@ namespace Parsek
             if (double.IsNaN(anchor) || double.IsInfinity(anchor))
                 return double.NaN;
 
+            // A flight that starts at a moon launches at whole moon orbits, not on the even step.
+            if (unit.MoonLaunch != null)
+                return unit.MoonLaunch.NextLaunchUT(anchor, nowUT);
+
             double span = unit.SpanEndUT - unit.SpanStartUT;
             // The engine overlaps the whole mission with itself when the overlap cadence is shorter
             // than the span (relaunch on the overlap cadence); otherwise there is a single span

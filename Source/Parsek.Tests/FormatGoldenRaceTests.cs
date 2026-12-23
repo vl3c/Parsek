@@ -53,6 +53,18 @@ namespace Parsek.Tests
             Directory.CreateDirectory(staging);
             RecordingPaths.SaveRootOverrideForTesting = staging;
 
+            RaceCreatePlan plan = Plan();
+            WriteRaceFiles(staging, plan);
+            ConfigNode parsek = SaveWriterDriver.RunSaveWriters(new ParsekScenario());
+            FormatGoldenV1GeneratorTests.WriteSave(staging, parsek, MarkNode(plan.Link));
+            File.WriteAllText(Path.Combine(staging, FormatGolden.ManifestFileName), FormatGolden.BuildManifestText(
+                new[] { SaveFormat.Save, SaveFormat.RaceMarkFormat, SaveFormat.RaceExchangeFormat }));
+            FormatGoldenV1GeneratorTests.Freeze(staging, 4);
+        }
+
+        /// <summary>A new race with every optional key.</summary>
+        internal static RaceCreatePlan Plan()
+        {
             RaceCreateRequest request = RaceCreatePlanTests.Request();
             request.AlternateSites = true;
             request.NoRetakes = true;
@@ -65,26 +77,29 @@ namespace Parsek.Tests
             RaceCreatePlan plan;
             string reason;
             Assert.True(RaceCreatePlan.TryBuild(request, install, out plan, out reason), reason);
+            return plan;
+        }
 
+        internal static void WriteRaceFiles(string save, RaceCreatePlan plan)
+        {
+            string reason;
             // The three files, in the order and through the writer of ParsekRaceSetup.Run.
-            IRaceFolder folder = RaceFolder.ForSave(staging);
+            IRaceFolder folder = RaceFolder.ForSave(save);
             Assert.True(folder.SafeWriteNew(RaceManifestCodec.LocalFileName, plan.LocalFile, out reason), reason);
             Assert.True(folder.SafeWriteNew(RaceManifestCodec.RaceFileName, plan.RaceFile, out reason), reason);
             Assert.True(folder.SafeWriteNew(RaceSession.OwnPlayerPath, plan.PlayerFile, out reason), reason);
+        }
 
+        internal static ConfigNode MarkNode(RaceLink link)
+        {
             // Decompiled KSP 1.12.5: ProtoScenarioModule writes the module's name and its scenes
             // ("8, 7, ...") ahead of the module's own keys.
             var attribute = (KSPScenario)Attribute.GetCustomAttribute(typeof(ParsekRaceScenario), typeof(KSPScenario));
             var mark = new ConfigNode("SCENARIO");
             mark.AddValue("name", RaceFormat.ScenarioModuleName);
             mark.AddValue("scene", string.Join(", ", attribute.TargetScenes.Select(s => ((int)s).ToString()).ToArray()));
-            RaceLinkCodec.Write(mark, plan.Link);
-
-            ConfigNode parsek = SaveWriterDriver.RunSaveWriters(new ParsekScenario());
-            FormatGoldenV1GeneratorTests.WriteSave(staging, parsek, mark);
-            File.WriteAllText(Path.Combine(staging, FormatGolden.ManifestFileName), FormatGolden.BuildManifestText(
-                new[] { SaveFormat.Save, SaveFormat.RaceMarkFormat, SaveFormat.RaceExchangeFormat }));
-            FormatGoldenV1GeneratorTests.Freeze(staging, 4);
+            RaceLinkCodec.Write(mark, link);
+            return mark;
         }
     }
 
@@ -170,6 +185,9 @@ namespace Parsek.Tests
             Assert.True(link.AlternateSites);
             Assert.Equal("CAREER", link.GameMode);
             Assert.Equal(new[] { "making-history", "breaking-ground", "restock-plus" }, link.PartSets);
+            // Made before the race content table: compared with none, for good.
+            Assert.Null(link.ContentTableId);
+            Assert.True(link.AllowUnscoredPlay);
         }
 
         [Fact]
@@ -186,6 +204,8 @@ namespace Parsek.Tests
 
             RaceManifest race = session.Manifest;
             Assert.Equal("Mun or Bust", race.Name);
+            // Written before the key was.
+            Assert.False(race.TestGame);
             Assert.Equal(link.DifficultyDigest, race.DifficultyDigest);
             Assert.Equal(new DateTime(2027, 6, 30, 20, 0, 0, DateTimeKind.Utc), race.EndRealTime);
             Assert.True(race.NoRetakes);

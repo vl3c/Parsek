@@ -5233,6 +5233,12 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # PP-29-part-parity-kpbs-states ENTERED on 2026-12-22 (todo KPBS-BASE-MODULES: the
     # PlanetaryBaseParts category, `total=6` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. LEFT the same day (`_2150`), pinned whole.
+    # RBD-1-hidden-planet-finds ENTERED on 2026-12-23 (todo RESEARCHBODIES-SUPPORT: the new
+    # ResearchBodies category, `total=5` literal with the split regexed; every cell skips without
+    # the mod). Not an H-series id. LEFT the same day (`_0200`), pinned whole.
+    # PP-46-part-parity-scansat-stowed ENTERED on 2026-12-23 (todo SCANSAT-SCANNERS-AND-MAPS: the
+    # ScanSatParts category, `total=3` literal with the split regexed; every cell skips
+    # without the mod). Not an H-series id. LEFT the same day (`_0134`), pinned whole.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "PP-16-part-parity-realchute-air",
@@ -8207,6 +8213,15 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
             "ClockJumpCrewLoss": 1,
             "ClockJumpOtherShips": 6,
         }),
+        # The Space Center host of the race categories, in a race save it makes itself
+        # (multiplayer T-29). A cell or category added to it: the spec's header says what moves.
+        "RACE-9-sc-batch": ("SPACECENTER", {
+            "RaceMode": 6,
+            "RaceSites": 4,
+            "RaceExchange": 3,
+            "SpaceRace": 1,
+            "RaceLooks": 1,
+        }),
         "ST-1-storage-timeline-ingame": ("FLIGHT", {
             "Timeline": 1,
             "Storage": 4,
@@ -8233,7 +8248,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # every appended cell with zero skips and both specs pinned every line whole.
     # SOI-4 ENTERED on 2026-12-22 (todo CLOCK-JUMP-SKIPS-OTHER-SHIPS-SOI; flown that day, red
     # on its crew cell's expectation alone) and LEFT the same day on its green flight, pinned whole.
-    INTERIM_PIN_IDS: set = set()
+    # RACE-9 ENTERED 2026-12-23 (multiplayer T-29), authored and never flown: every constituent.
+    INTERIM_PIN_IDS: set = {"RACE-9-sc-batch"}
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
     # the named constituents interim, and every OTHER constituent must stay pinned
@@ -11329,6 +11345,11 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "CTW-1-contract-goal-twin-withdrawn.toml": "tier=operator by MECHANISM, NOT debt: its host `career-new-goal-twin` derives from `cs-career-new`, which needs the stock-tree instance (not in the nightly instance set). Seam-only: a committed pad launch, the original 'reach space' offer accepted at the Space Center, Rewind-to-Launch, the Offered copy withdrawn by its goal key and its Accept refused (todo CONTRACT-TWIN-GUID-SEEDED-TYPES). AUTHORED 2026-11-06, NEVER FLOWN; owed: its first flight",
         "RACE-0-stock-sites-baseline.toml": "tier=operator by MECHANISM, NOT debt: a race lane (multiplayer plan test-and-harness section 4: every race lane is operator-tier and flies with `--tag race`), seam-only on `fresh-career`: `ListHandles kind=sites` reads the stock site baseline SITES-2 compares against (T-07). AUTHORED 2026-11-16; LIVE-PROVEN 2026-11-17 (`2026-11-17_0035`, first flight, PASS attempt 1, 46 s) and its measured values re-pinned from that flight's KSP.log; the confirming flight `2026-11-17_0317` red on a one-flight altitude pin, the windows were re-sized from both flights and `2026-11-17_0340` read PASS attempt 1 (52 s; flight_efficiency.py total 45 s)",
         "RACE-20-single-player-hosts.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `b1-pad-craft`: a save with no race mark from the pad to the Space Center to the Tracking Station logs the race gate's idle line per scene and no other race line (multiplayer T-44). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
+        "RACE-22-content-dump.toml": "tier=operator by PURPOSE, NOT debt: a dev tool run as a lane (multiplayer R1-19): at the main menu of stock-tree the in-game category RaceDev writes race-content-dump.cfg, the input of scripts/race/build_content_table.py; flown when a race content table is made, once each on stock, with ReStock and with ReStock+. AUTHORED 2026-12-22, NEVER FLOWN; owed: those three flights",
+        "RACE-1-setup-create-join.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined by three players, refused for five reasons, B starting over, then the career save and the creator's race save loaded again (multiplayer T-13, with R1-23 and T-12). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
+        "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight, which pins the split",
+        "RACE-19-setup-screens.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the Start New window, the Create, Join and Continue pages and the Settings section walked through their own controls (`UiAction op=setup`), with one real race made and joined (multiplayer T-43). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
+        "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). AUTHORED 2026-12-22, first flight (the window's cell alone) red on the cell's own lock count (fixed); owed: its first green flight",
         "SITES-1-four-sites.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created and joined three times, and in each player's save the space center, the recovery point, the pad, the runway and the ground read at the player's own site before a launch, in the flight and after a full-value recovery, with one revert at site 1 (multiplayer R2-12). AUTHORED and LIVE-PROVEN 2026-12-23 (`2026-12-23_0503`, PASS attempt 1, 116 s; the first flight `2026-12-23_0451` red on windows taken from another building level)",
         "SITES-3-launch-rules.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race without the other launch sites, joined at site 1 (the RaceLaunch cells, a desert launch turned down, a rocket stock finds on the own pad), and one with them, where the desert launch goes through (multiplayer R2-14). AUTHORED and LIVE-PROVEN 2026-12-23 (`2026-12-23_0453`, first flight, PASS attempt 1, 77 s)",
         "GFR-1-ghost-fire-reach-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (the full ghost reentry fire at the old 300 m reach and at trial reaches up to the near ghost range, 1 and 4 burning ghosts, todo REENTRY-FIRE-300M-REACH); it lifts the frame cap and wants the PC quiet. AUTHORED 2026-12-16, LIVE-PROVEN on its first flight 2026-12-17_1943 (102 s wall, 1 / 0 pinned whole); owed: nothing, it is flown when the reach is weighed again",
@@ -11414,11 +11435,16 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-25-part-parity-nf-power-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo PART-MOD-SUPPORT-PRIORITY): the parts of Near Future Solar, Electrical, Propulsion, Aeronautics, Exploration and SystemHeat in their deployed, open, lit and jettisoned states beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0227)",
         "KKS-1-kerbal-konstructs-pads.toml": "tier=operator by PURPOSE, NOT debt: Kerbal Konstructs launch sites (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner go 2026-12-22) on modded-sites: a ship left on a mod pad on Kerbin and on one on the Mun. LIVE-PROVEN 2026-12-22",
         "KSW-1-ksc-switcher-moved-pad.toml": "tier=operator by PURPOSE, NOT debt: a ship left on the launch pad of a space center KSC Switcher moved (todo LAUNCH-SITE-MOD-SUPPORT-PRIORITY, owner go 2026-12-22) on modded-sites. LIVE-PROVEN 2026-12-22",
+        "RBD-1-hidden-planet-finds.toml": "tier=operator by PURPOSE, NOT debt: ResearchBodies, planets hidden until found (todo RESEARCHBODIES-SUPPORT, owner go 2026-12-22) on modded-discovery. LIVE-PROVEN 2026-12-23 (`_0200`)",
         "OPM-1-outer-planets-replays.toml": "tier=operator by PURPOSE, NOT debt: the planet pack lane (todo PLANET-MOD-SUPPORT-PRIORITY, owner approval 2026-12-21) on modded-planets (modded-compat plus Outer Planets Mod): three injected recordings in orbit of Sarnus, Urlum and Eeloo replayed on the flight map, under a far watch, in the Tracking Station and in a Mission Rewatch. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0139)",
         "PP-26-part-parity-dmagic-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0358)",
         "PP-27-part-parity-dmagic-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo DMAGIC-SCIENCE-REPLAY): the parts of DMagic Orbital Science in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the DMagicPartModules in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_0423)",
         "PP-28-part-parity-kpbs-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo KPBS-BASE-MODULES): the parts of Kerbal Planetary Base Systems stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_2154)",
         "PP-29-part-parity-kpbs-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo KPBS-BASE-MODULES): the parts of Kerbal Planetary Base Systems in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the PlanetaryBaseParts in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_2150)",
+        "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134)",
+        "SCN-1-scansat-map-across-rewind.toml": "tier=operator by PURPOSE, NOT debt: a SCANsat map across a Rewind-to-Launch (todo SCANSAT-SCANNERS-AND-MAPS, owner request 2026-12-22) on modded-parts: a strip of the Mun scanned in a pad flight is off the map at the rewind point and back on the date it was scanned at. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0138)",
+        "SCN-2-mod-added-after-launch-rewind.toml": "tier=operator by PURPOSE, NOT debt: a Rewind-to-Launch to a launch from before SCANsat was installed wakes SCANsat (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND) on modded-parts. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0213)",
+        "SCN-3-mod-added-after-separation-refly.toml": "tier=operator by PURPOSE, NOT debt: a Re-Fly of a split saved before SCANsat was installed, and its discard, wake SCANsat (todo MOD-ADDED-LATER-MISSING-AFTER-REWIND) on modded-parts. LIVE-PROVEN 2026-12-23 (run 2026-12-23_0217)",
         "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst and dust reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air and every ModuleSurfaceFX engine's launch dust on the ground and over the sea, real against ghost from the b1-pad-craft pad host over two labels, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); owed: its first flight, nothing else",
         "PP-14-part-parity-motion-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's orbit MOTION reading run on stock-minimal (design-part-ghost-parity.md Appendix H, H.4, H.7 row M6): every transforming stock part pressed for real in LKO and photographed live through its motion beside its event-route ghost posed at each real frame's UT and progress, over two `motion=all` PartParitySweep steps on PP-3's host, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-27 (`2026-11-27_2359`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
         "PP-15-part-parity-motion-modded.toml": "tier=operator by PURPOSE, NOT debt: PP-14's orbit motion reading run on modded-compat (ReStock, ReStock+, Waterfall, B9PartSwitch; design-part-ghost-parity.md Appendix H, H.4, H.7 row M6) over two `motion=all` PartParitySweep steps on PP-4's host; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-28 (`2026-11-28_0007`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
@@ -11621,6 +11647,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "MRW-2-rewatch-ends-by-itself.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 4 / 6.1 / 11.16 on MRW-1's host `b1-pad-craft` and setup: no seam stop, the root's end (the warp-deferred end spawn's flush) starts the Ending countdown and its spawn is refused, a warp re-engaged during the count is dropped to 1x by the countdown, 5 to 1 at 1x, the leave MissionEnded, the verified restore and cold return, careerCompare; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1836`, its second flight); owed: the ordinary promotion call",
         "MRW-3-rewatch-mission-only.toml": "tier=operator by the calibration discipline (authored 2026-12-01, tag `flown`), NOT debt; design-mission-rewatch.md 8 row 2 (step 2, mission-only) on MRW-1's host `b1-pad-craft`: in the visit the W cycle, a watch exit, a map focus off the mission, the stock map menu Focus, a switch and an alarm Jump are refused and Parsek's time actions read the rewatch text; FIRST GREEN FLIGHT 2026-12-01 (`2026-12-01_1858`, 482 s)",
         "MRW-20-rewatch-played-on-keeps-both.toml": "tier=operator by the calibration discipline (LIVE-PROVEN 2026-12-22), NOT debt; design-mission-rewatch.md 6.4 on MRW-4's two-boot host `b1-pad-craft` with `relaunchAddSeconds`: the save was played on without Parsek after a crashed rewatch, so it stays and the copy becomes a save of its own; owed: the ordinary promotion call",
+        "MRW-21-rewatch-science-station-links-loaded.toml": "tier=operator by the calibration discipline (LIVE-PROVEN 2026-12-23), NOT debt; todo REWATCH-MARKER-OVER-KERBAL on RLH-3's host and placement: a placed science station spawns loaded beside the rewatch camera, its parts are linked and typed as stock types them, no map marker is left on screen; owed: the ordinary promotion call",
         "MRW-19-rewatch-put-back-held-file.toml": "tier=operator by the calibration discipline (authored 2026-12-22, tag `flown`), NOT debt; design-mission-rewatch.md 6.4 on MRW-4's two-boot host `b1-pad-craft` with `relaunchHoldFile`: a file of the save is in use at the next start, so the main menu's Load is refused until the save is back; FIRST GREEN FLIGHT 2026-12-22 (1130ec69b); owed: the ordinary promotion call",
         "MRW-4-rewatch-crash-recovery.toml": "tier=operator by the calibration discipline (authored 2026-12-01 on branch rewatch-twoboot), NOT debt; design-mission-rewatch.md 6.4, the first two-boot lane (relaunchAfter, design-autotest-harness-core.md Two-boot lanes) on MRW-1's host `b1-pad-craft`: B1's pad hop, a Mission Rewatch from the Space Center, Rewatch op=abandon quits mid-rewatch, boot 2's main-menu recovery puts the save back; owed: the ordinary promotion call after its first flights",
         "MAPBR-1-rewatch-seam-bridge-later-piece.toml": "tier=operator by the calibration discipline (authored 2026-12-09, todo MAP-SEAM-BRIDGE-HEAD-ON-LATER-PIECE), NOT debt; MRW-5's B4 flight, then a Mission Rewatch in map view jumping to the next moments, proving the seam bridge is drawn from the burn leg of a later chain piece; owed: the ordinary promotion call after its first flights",
@@ -11717,6 +11744,9 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "B49-minmus-duna-transfer.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; the moon-launch shape (2026-12-22, todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md step 1): the new moon-Kerbin-planet machine from `minmus-park-kerbalx`, Minmus -> low Kerbin periapsis burn -> Duna orbit in one recording, to harvest `minmus-duna-recorded` for its loop lane; LIVE-PROVEN 2026-12-22 (`2026-12-22_1806`, PASS attempt 1) and harvested; owed: the ordinary promotion call",
         "B49K-minmus-kerbin-park-duna-transfer.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; the moon-launch shape (2026-12-22, todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md step 1): B49 with a kept 150 x 8,000 km Kerbin parking orbit of three revolutions before the escape burn, to harvest `minmus-kpark-duna-recorded` for its loop lane; LIVE-PROVEN 2026-12-22 (`2026-12-22_1828`, PASS attempt 1) and harvested; owed: the ordinary promotion call",
         "B50-mun-duna-transfer.toml": "tier=operator by the calibration discipline (derived windows, first run is a calibration reading), NOT debt; the moon-launch shape (2026-12-22, todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md step 1): B49 from `mun-park-kerbalx`, Mun -> low Kerbin periapsis burn -> Duna orbit, to harvest `mun-duna-recorded` for its loop lane; LIVE-PROVEN 2026-12-22 (`2026-12-22_1904`, PASS attempt 1) and harvested; owed: the ordinary promotion call",
+        "V49M-minmus-duna-player-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-22, first flight `2026-12-22_2056` PARSEK-FAIL and fixed since, tag `pending-flight`), NOT debt; track S step S5 (todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md section 11): loops B49's `minmus-duna-recorded`, one recording straight from Minmus, and reads the crossing census at the Minmus exit of launches 0 and 1 and at Duna's edge; its stops and log patterns are checked headless (MoonLaunchLaneSpecTests); owed: the green flight, then the ordinary promotion call",
+        "V49K-minmus-kerbin-park-duna-player-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-22, first flight `2026-12-22_2059` PARSEK-FAIL and fixed since, tag `pending-flight`), NOT debt; track S step S5 (todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md section 11): loops B49K's `minmus-kpark-duna-recorded`, two recordings with a kept Kerbin parking orbit, and reads the crossing census at the Minmus exit of launches 0 and 1 and at Duna's edge; its stops and log patterns are checked headless (MoonLaunchLaneSpecTests); owed: the green flight, then the ordinary promotion call",
+        "V50M-mun-duna-player-loop.toml": "tier=operator by the calibration discipline (authored 2026-12-22, first flight `2026-12-22_2103` PARSEK-FAIL and fixed since, tag `pending-flight`), NOT debt; track S step S5 (todo REAIM-MOON-LAUNCH, plan-reaim-moon-launch.md section 11): loops B50's `mun-duna-recorded`, one recording straight from the Mun, and reads the crossing census at the Mun exit of launches 0 and 1 and at Duna's edge; its stops and log patterns are checked headless (MoonLaunchLaneSpecTests); owed: the green flight, then the ordinary promotion call",
         "V46M-minmus-mun-player-loop.toml": "tier=operator by the calibration discipline (its count window re-pinned off the harvested fixture, first run is a calibration reading), NOT debt; moon flight-test program Group B (2026-11-14): loops B46's harvested `minmus-mun-recorded` (a fresh Minmus-rooted tree, one recording ending at the Mun) and reads the moon-rooted phase lock (rule 4a); LIVE-PROVEN 2026-11-16 (`2026-11-16_1657`, first flight); owed: the ordinary promotion call",
         "V31T-duna-ike-continuation-ts-arrival.toml": "tier=operator by the calibration discipline (its one jump derived off V31M's reading and the harvested fixture bytes, first run is a calibration reading), NOT debt; moon flight-test program Group A (2026-11-07, PR #2468): the Tracking Station half on `duna-ike-recorded`, the ghost icon on Ike after a jump past the replayed Ike SOI entry; what is open is the flight, not a human review call",
         "V32T-eve-gilly-continuation-ts-arrival.toml": "tier=operator by the calibration discipline (its one jump derived off V32M's reading and the harvested fixture bytes, first run is a calibration reading), NOT debt; moon flight-test program Group A (2026-11-07, PR #2468): the Tracking Station half on `eve-gilly-recorded`, the ghost icon on Gilly after a jump past the replayed Gilly SOI entry; what is open is the flight, not a human review call",
@@ -11958,8 +11988,15 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
             "2026-11-30 (2026-11-30_2243, after a first flight red on a spec typo; "
             "todo WATCH-LANE-REAIM-LAUNCH-NO-GHOST-AT-RELAUNCH): WL-1's liftoff drive on "
             "duna-park-recorded, the launch-held loop's first copy on the pad at relaunchUt "
-            "+ 5 s and EnterWatchMode on the tree OK. Owes the tier call by measured "
-            "p50, not a human call",
+            "+ 5 s and EnterWatchMode on the tree OK. EXTENDED 2026-12-22 (todo "
+            "REAIM-LOOP-CLIMB-NOT-IN-WINDOW) with loop 1 watched across the top of the air; "
+            "owes that re-flight and the tier call by measured p50, not a human call",
+        "LH-2-reaim-later-loop-launch-burns.toml":
+            "operator by the reading-run discipline; AUTHORED 2026-12-22, NEVER FLOWN (tag "
+            "`pending-flight`; todos REAIM-CUT-PARKING-BURN-OFF-ORBIT, "
+            "REAIM-LOOP-CLIMB-NOT-IN-WINDOW): loop 1 of dres-orbit-recorded far-watched "
+            "through its parking burns, the parking orbit cut and the transfer burn; owes its "
+            "first flight, not a human call",
         "RF-23-second-refly-hides-first-attempt.toml":
             "operator by the reading-run discipline; LIVE-PROVEN 2026-12-22 on its first flight "
             "(todo SECOND-REFLY-SHOWS-FIRST-ATTEMPT): a second Re-Fly of slot 0 of "
@@ -12397,7 +12434,7 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         # changes. Armed on its measurements; the one thing it deliberately does
         # not arm (the seam-endpoint census pair) is documented in the spec with
         # the trade that forced it.
-        "V10-dres-loop-arrival.toml":       "calibration-discipline - a TimeJump observation lane whose brackets come from one recording's replay clock; armed on the tilt/geometry/ready tokens PLUS, as of 2026-08-14 (branch `line-blink-census`), the census pair `evaluated=1 outsideSoi=0`. Iteration 5 executed iteration 4's own restoration recipe: both instrument blockers were closed upstream (a WINDOW-EXIT exemption on the line-blink detector, and a class-split census rate-limit key), and iteration 3's -900/-300/+600 escape bracket was restored. It is KEPT not for the census -- which reads without it, falsifying iteration 4's pre-D0 conclusion -- but because the restored pre-D0 jumps make this lane the LIVE REGRESSION FLOOR for the exemption, which visibly fires there (`line-blink-suppressed ... windowTransitionExempt=True toggleVerdict=InsideWindowOn priorToggleVerdict=WindowExitOff` at currentUT~31276442, the very UT that red three times, and now ARMED as a required token so the floor cannot go vacuous)",
+        "V10-dres-loop-arrival.toml":       "calibration-discipline - a TimeJump observation lane whose brackets come from one recording's replay clock; armed on the tilt/geometry/ready tokens PLUS, as of 2026-08-14 (branch `line-blink-census`), the census pair `evaluated=1 outsideSoi=0`. Iteration 5 executed iteration 4's own restoration recipe: both instrument blockers were closed upstream (a WINDOW-EXIT exemption on the line-blink detector, and a class-split census rate-limit key), and iteration 3's -900/-300/+600 escape bracket was restored. Since the departure turn (2026-12-22_2200) the pre-D0 jumps lie in the turned ship's wait on Kerbin's leg, no line-blink of either kind is printed, and the `line-blink-suppressed` token is gone; the exemption is held by LineBlinkWindowExitExemptionTests",
         # V12 is V9's shape on the Eeloo fixture and it has now reached V9's FINISHING
         # point: it flew twice green on 2026-08-13 (_0053/_0055, byte-identical on
         # every measured token) and is ARMED on those measurements. The three headline
@@ -15488,6 +15525,8 @@ class CareerCompareVerifierWiringTests(unittest.TestCase):
         # A Profile jump that follows the row's ship through a separation: the save comes back as it was.
         "MRW-10-rewatch-jump-follows-row-vessel",
         "MRW-11-rewatch-return-steam-mods",
+        # A placed science station that spawns beside the rewatch camera: the save comes back as it was.
+        "MRW-21-rewatch-science-station-links-loaded",
         # The board hand-over in a rewatch, no Next: countdown: the save comes back as it was.
         "MRW-12-rewatch-board-follows-at-once",
         # The watch warp cap in a rewatch (manual warp and a jump): the save comes back as it was.
@@ -16503,7 +16542,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         # 158 -> 168 -> 177 (2026-09-23) when the destructible-building skip landed above it
         # in PatchFacilities; 177 -> 184 when the install-level default landed above it.
         # The raise site itself is unchanged.
-        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:184",
+        self.assertIn("Source/Parsek/GameActions/FacilityStatePatcher.cs:186",
                       self.raised.get("ledger-vs-truth", []))
         # The LedgerTrace `resource` argument is also hyphenated on two call sites;
         # positional resolution must not mistake it for a reason.
@@ -16544,7 +16583,7 @@ class AnomalyGroundTruthEnumerationTests(unittest.TestCase):
         self.assertEqual(
             [("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:584"),
              ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
-             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2975")],
+             ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2979")],
             list(hlib.ANOMALY_REASONS_RAISED_UNGATED),
             "the report-only instrument list changed - that is a calibration "
             "decision (defect signal vs instrument), not a bookkeeping edit")
@@ -20661,11 +20700,30 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
                          list(hlib.RACECOMMAND_ACTIONS))
         for name in ("MissingArgReason", "UnknownActionReason"):
             self.assertEqual("driver-arg", hlib.classify_seam_refusal_subkind(consts[name]))
+        self.assertEqual(set(hlib.RACECOMMAND_ACTIONS), set(hlib.RACECOMMAND_ACTION_KEYS))
+        self.assertEqual({v for k, v in consts.items() if k.endswith("Key") and k != "ActionKey"},
+                         {k for keys in hlib.RACECOMMAND_ACTION_KEYS.values() for k in keys})
+        self.assertEqual(consts["PathKey"], hlib.RACE_FOLDER_ARG_BY_VERB["RaceCommand"])
+        self.assertEqual(consts["NoRaceReason"], hlib.RACECOMMAND_NO_RACE_REASON)
 
-    def test_roles_follow_the_read_only_action(self):
-        self.assertEqual(("status",), hlib.RACECOMMAND_ACTIONS,
-                         "an action that changes anything makes RaceCommand world-mutating")
-        self.assertEqual(hlib.TAIL_ROLE_INERT, hlib.SEAM_VERB_TAIL_ROLE["RaceCommand"])
+    def test_the_set_folder_reasons_mirror_the_c_sharp(self):
+        def consts(*parts):
+            with open(os.path.join(PARSEK_SOURCE_DIR, *parts), encoding="utf-8-sig") as fh:
+                return dict(re.findall(r'internal const string (\w+) = "([^"]*)";', fh.read()))
+        self.assertEqual((hlib.RACECOMMAND_NO_RACE_REASON,
+                          consts("RaceWorld", "RaceSession.cs")["ReasonOtherRace"],
+                          consts("RaceWorld", "RacePlayerSettings.cs")["OwnFilesUnreadable"],
+                          consts("RaceWorld", "RacePlayerSettings.cs")["LocalNewer"]),
+                         hlib.RACECOMMAND_REASONS)
+        self.assertEqual(consts("RaceWorld", "RacePlayerSettings.cs")["LocalNotWritten"],
+                         hlib.RACECOMMAND_ERROR_REASON)
+        for reason in hlib.RACECOMMAND_REASONS:
+            self.assertEqual("driver-gate", hlib.classify_seam_refusal_subkind(reason))
+        # An ERROR names no refusal: the verb acted and failed.
+        self.assertEqual("", hlib.classify_seam_refusal_subkind(hlib.RACECOMMAND_ERROR_REASON))
+
+    def test_the_role_is_the_changing_actions(self):
+        self.assertEqual(hlib.TAIL_ROLE_WORLD_MUTATING, hlib.SEAM_VERB_TAIL_ROLE["RaceCommand"])
         self.assertFalse(hlib.post_mission_step_gates("RaceCommand"))
 
     def test_the_step_check(self):
@@ -20674,6 +20732,18 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
         self.assertIn("missing-arg", check(3, {})[0])
         self.assertIn("unknown-action", check(3, {"action": "Status"})[0])
         self.assertIn("args.folder", check(3, {"action": "status", "folder": "x"})[0])
+        self.assertIn("args.path: RaceCommand does not read it",
+                      check(3, {"action": "status", "path": "${raceShared}"})[0])
+        over = {"action": "set-folder", "path": "${raceShared}"}
+        self.assertEqual([], check(3, over))
+        self.assertIn("args.path: RaceCommand action=set-folder REQUIRES it",
+                      check(3, {"action": "set-folder"})[0])
+        # Only the folder the harness staged, and only in a spec that stages one.
+        self.assertEqual([], hlib.race_shared_arg_problems("s", "RaceCommand", over, True))
+        self.assertIn("must be ${raceShared}", hlib.race_shared_arg_problems(
+            "s", "RaceCommand", dict(over, path="C:/x"), True)[0])
+        self.assertIn("needs a [fixture.race] block", hlib.race_shared_arg_problems(
+            "s", "RaceCommand", over, False)[0])
 
 
 class RaceSetupSourceSyncTests(unittest.TestCase):
@@ -20749,7 +20819,7 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
             return hlib.validate_race_setup_step(3, args, "camp", ("camp-r",))
         self.assertEqual([], check(self.OK))
         self.assertEqual([], check(dict(self.OK, look="3", sites="on", noRetakes="off",
-                                        parts="mh,rsp", endDate="2026-12-24T00:00:00Z")))
+                                        parts="mh,rsp", unscored="off", endDate="2026-12-24T00:00:00Z")))
         self.assertEqual([], check(dict(self.OK, parts="installed")))
         # What the race refuses is a lane's to drive.
         self.assertEqual([], check(dict(self.OK, race="a{b", look="9")))
@@ -20762,6 +20832,7 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
                                ({"mode": "MISSION"}, "racesetup-arg-invalid"),
                                ({"preset": "Custom"}, "racesetup-arg-invalid"),
                                ({"sites": "true"}, "racesetup-arg-invalid"),
+                               ({"unscored": "no"}, "racesetup-arg-invalid"),
                                ({"look": "-1"}, "racesetup-arg-invalid"),
                                ({"parts": "mh,"}, "racesetup-arg-invalid"),
                                ({"endDate": "2026-12-24"}, "racesetup-arg-invalid"),
@@ -22403,7 +22474,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-29 (todo PART-MOD-SUPPORT-PRIORITY): five groups of the pinned part mods on
+    """PP-20 to PP-29 and PP-46 (todo PART-MOD-SUPPORT-PRIORITY): six groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22414,16 +22485,18 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
                     "NearFutureAeronautics,NearFutureExploration,SystemHeat",
         "dmagic": "DMagicOrbitalScience",
         "kpbs": "PlanetaryBaseInc",
+        "scansat": "SCANsat",
     }
-    # Group -> (stowed lane number, states lane number).
+    # Group -> (stowed lane number, states lane number). SCANsat has no part a states sweep plans.
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
-               "kpbs": (28, 29)}
+               "kpbs": (28, 29), "scansat": (46, None)}
 
     def _lanes(self):
         for group, source in self.GROUPS.items():
             stowed, states = self.NUMBERS[group]
             yield stowed, "PP-%d-part-parity-%s-stowed.toml" % (stowed, group), source, "skins"
-            yield states, "PP-%d-part-parity-%s-states.toml" % (states, group), source, "states"
+            if states is not None:
+                yield states, "PP-%d-part-parity-%s-states.toml" % (states, group), source, "states"
 
     def test_each_lane_sweeps_its_mods_in_resumable_steps(self):
         for number, name, source, axis in self._lanes():
@@ -22461,7 +22534,7 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         # Bundled resources and plugins, and TweakScale: no parts of their own to sweep.
         no_parts = {"TweakScale", "TSSafetyNet", "999_Scale_Redist.dll", "CommunityResourcePack",
                     "DynamicBatteryStorage", "DeployableEngines", "NearFutureProps",
-                    "WildBlueIndustries", "CommunityCategoryKit"}
+                    "WildBlueIndustries", "CommunityCategoryKit", "KSPTextureLoader"}
         swept = {s for source in self.GROUPS.values() for s in source.split(",")}
         self.assertEqual(added - no_parts, swept)
 
@@ -24220,6 +24293,73 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
             8, {"op": "open", "window": "routetrim", "trimPress": "cancel"})
         self.assertTrue(any("only op=trim reads it" in e for e in errors), errors)
 
+    def test_setup_mirrors_the_c_sharp_tables(self):
+        """Reads OUTSIDE harness/: the keys, tokens and refusals of TestCommandUiSetup and
+        the pages of RaceSetupFlow. One renamed on one side alone validates here and is a
+        typed REJECTED after a whole KSP boot."""
+        with open(os.path.join(PARSEK_SOURCE_DIR, "TestCommands", "TestCommandUiSetup.cs"),
+                  encoding="utf-8-sig") as fh:
+            text = "\n".join(strip_cs_line_comment(l) for l in fh.read().splitlines())
+        consts = dict(re.findall(r'\b(\w+)\s*=\s*"([^"\\]*)"\s*[;,]', text))
+        self.assertEqual(hlib.UISETUP_KEYS, tuple(
+            consts[k] for k in ("ActKey", "FromKey", "LabelKey", "TextKey", "ThenKey")))
+        acts = re.search(r"ActTokens = \{([^}]*)\}", text).group(1)
+        self.assertEqual(hlib.UISETUP_ACT_VALUES, tuple(re.findall(r'"(\w+)"', acts)))
+        self.assertEqual(hlib.UISETUP_FROM_VALUES, tuple(
+            consts[k] for k in ("FromStartNew", "FromCheck", "FromFolder", "FromPlayer")))
+        with open(os.path.join(PARSEK_SOURCE_DIR, "RaceCore", "RaceSetupFlow.cs"),
+                  encoding="utf-8-sig") as fh:
+            flow = _strip_cs_comment_lines(fh.read())
+        pages = re.findall(r"\w+", re.search(r"enum RaceSetupPage\s*\{([^}]*)\}", flow).group(1))
+        self.assertEqual(hlib.UISETUP_THEN_VALUES, tuple(pages) + tuple(
+            consts[k] for k in ("PageStartOver", "PageMove", "PageStock", "ThenGame")))
+        self.assertIn("GameSeconds = %.1f;" % hlib.UISETUP_GAME_SECONDS, text)
+        reasons = {v for k, v in consts.items() if k.endswith("Reason")}
+        self.assertEqual({"setup-act-arg-invalid", "setup-from-arg-invalid",
+                          "setup-then-arg-invalid", "setup-arg-missing", "setup-arg-unused",
+                          "setup-wrong-scene", "setup-no-race", "setup-no-page",
+                          "setup-not-found", "setup-ambiguous", "setup-greyed",
+                          "setup-page-differs", "setup-two-windows", "setup-lock-left",
+                          "setup-lock-missing", "setup-menu-dead", "setup-timeout"}, reasons)
+
+    def test_setup_validates_its_acts(self):
+        for args in ({"setupAct": "open", "setupFrom": "startNew", "setupThen": "StartNew"},
+                     {"setupAct": "read"}, {"setupAct": "escape", "setupThen": "Closed"},
+                     {"setupAct": "type", "setupLabel": "Shared folder:",
+                      "setupText": "${raceShared}"},
+                     {"setupAct": "pick", "setupLabel": "Rita"},
+                     {"setupAct": "press", "setupLabel": "Next"}):
+            with self.subTest(args=args):
+                self.assertEqual([], hlib.validate_ui_action_step(0, dict(args, op="setup")))
+        for args, needle in (
+                ({}, "setup-act-arg-invalid"),
+                ({"setupAct": "open"}, "setup-arg-missing"),
+                ({"setupAct": "type", "setupLabel": "x"}, "setup-arg-missing"),
+                ({"setupAct": "read", "setupLabel": "x"}, "setup-arg-unused"),
+                ({"setupAct": "press", "setupLabel": "x", "setupText": "y"}, "setup-arg-unused"),
+                ({"setupAct": "read", "window": "settings"}, "does not read it"),
+                ({"setupAct": "type", "setupLabel": "x", "setupText": "C:\\Race"},
+                 "must be ${raceShared}")):
+            with self.subTest(args=args):
+                errors = hlib.validate_ui_action_step(0, dict(args, op="setup"))
+                self.assertEqual(1, len(errors), errors)
+                self.assertIn(needle, errors[0])
+        errors = hlib.validate_ui_action_step(
+            0, {"op": "open", "window": "settings", "setupThen": "Closed"})
+        self.assertTrue(any("only op=setup reads it" in e for e in errors), errors)
+        for key, values in ((hlib.UISETUP_ACT_KEY, hlib.UISETUP_ACT_VALUES),
+                            (hlib.UISETUP_FROM_KEY, hlib.UISETUP_FROM_VALUES),
+                            (hlib.UISETUP_THEN_KEY, hlib.UISETUP_THEN_VALUES)):
+            self.assertEqual(("UiAction", values), hlib.VERB_SCOPED_CLOSED_ARGS[key])
+
+    def test_the_settings_race_keys_take_the_text_expected_there(self):
+        step = {"op": "state", "window": "settings", "key": "raceFolder", "value": "set"}
+        self.assertEqual([], hlib.validate_ui_action_step(0, step))
+        self.assertEqual([], hlib.validate_ui_action_step(
+            0, dict(step, key="raceStatus", value="Not checked yet.")))
+        errors = hlib.validate_ui_action_step(0, dict(step, value="C:"))
+        self.assertTrue(any("neither of raceFolder's two texts" in e for e in errors), errors)
+
     def test_target_routetrim_takes_route_or_mission_not_both(self):
         self.assertEqual([], hlib.validate_ui_action_step(
             0, {"op": "target", "window": "routetrim", "route": "abc"}))
@@ -24607,9 +24747,9 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         self.assertEqual([], hlib.validate_ui_action_step(
             0, {"op": "state", "window": "missions", "key": "archived",
                 "state": "true"}))
-        # A window with no scalar state names the two that have it.
+        # A window with no scalar state names the ones that have it.
         errors = hlib.validate_ui_action_step(
-            0, {"op": "state", "window": "settings", "key": "archived",
+            0, {"op": "state", "window": "kerbals", "key": "archived",
                 "state": "true"})
         self.assertTrue(
             any("state-unsupported-window" in e for e in errors), errors)
@@ -24892,7 +25032,8 @@ class GuiCensusSeamVerbTests(unittest.TestCase):
         consts = dict(re.findall(
             r'internal const string (\w+Key) = "([A-Za-z]+)";', text))
         for window, array_name in (("timeline", "TimelineKeys"),
-                                   ("missions", "MissionsKeys")):
+                                   ("missions", "MissionsKeys"),
+                                   ("settings", "SettingsKeys")):
             with self.subTest(window=window):
                 block = _cs_array_block(text, array_name)
                 self.assertIsNotNone(
@@ -33191,7 +33332,9 @@ class RaceSharedFolderSpecTests(unittest.TestCase):
         self.assertIn("seam step args only", errs[0])
 
     # The committed race lanes on a race folder of their own (`[fixture.race]`).
-    RACE_FOLDER_SPECS = {"SITES-1-four-sites.toml", "SITES-3-launch-rules.toml"}
+    RACE_FOLDER_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml",
+                         "RACE-19-setup-screens.toml",
+                         "SITES-1-four-sites.toml", "SITES-3-launch-rules.toml"}
 
     def test_only_the_race_lanes_declare_the_block_or_name_the_token(self):
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
@@ -33300,6 +33443,25 @@ class SnapshotSavesSpecTests(unittest.TestCase):
         self.assertEqual([("fresh-career-b", "b"), ("fresh-career-c_2", "c_2")],
                          hlib.spec_snapshot_saves(spec, self.RUN_SAVE))
         self.assertEqual([], hlib.spec_snapshot_saves(self._spec(), self.RUN_SAVE))
+
+    def test_a_save_the_setup_pages_make_is_named_by_game_and_player(self):
+        spec = self._spec(["${runSave} - Rita", "fresh-career - Sam"], ())
+        self.assertEqual([("fresh-career - Rita", "Rita"), ("fresh-career - Sam", "Sam")],
+                         hlib.spec_snapshot_saves(spec, self.RUN_SAVE))
+        got = self._validate(spec)
+        self.assertEqual([], [e for e in got.errors if "snapshotSaves" in e])
+        self.assertEqual(2, len([w for w in got.warnings if "snapshotSaves" in w]))
+        # Both names typed, and the save is expected.
+        for text in ("Rita", "Sam", "${runSave}"):
+            spec["driver"]["steps"].insert(1, {"cmd": "UiAction", "args": {
+                "op": "setup", "setupAct": "type", "setupLabel": "x", "setupText": text}})
+        self.assertEqual([], [w for w in self._validate(spec).warnings if "snapshotSaves" in w])
+        # Two saves, one results/ dir.
+        self.assertEqual(1, len(self._snap_errors(self._spec(["${runSave}-b", "${runSave} - b"]))))
+        for value in ("${runSave} -  b", "${runSave} - ../x", "${runSave} - a b", "x - b",
+                      "${runSave} -b"):
+            with self.subTest(value=value):
+                self.assertEqual([], hlib.spec_snapshot_saves(self._spec([value]), self.RUN_SAVE))
 
     def test_a_name_outside_the_lanes_own_saves_is_refused(self):
         for value in ("other-b", "../fresh-career-b", "/abs/x", "C:/saves/x",
@@ -33424,7 +33586,9 @@ class SnapshotSavesSpecTests(unittest.TestCase):
         self.assertEqual(hlib.VERDICT_PASS, hlib.classify_verdict({}, {}, {}, 1, "once").verdict)
 
     # The committed specs that name second saves, with how many.
-    SNAPSHOT_SAVES_SPECS = {"SITES-1-four-sites.toml": 4, "SITES-3-launch-rules.toml": 3}
+    SNAPSHOT_SAVES_SPECS = {"RACE-1-setup-create-join.toml": 5, "RACE-9-sc-batch.toml": 2,
+                            "RACE-19-setup-screens.toml": 2,
+                            "SITES-1-four-sites.toml": 4, "SITES-3-launch-rules.toml": 3}
 
     def test_the_committed_specs_that_declare_snapshot_saves(self):
         found = {}
@@ -33433,6 +33597,38 @@ class SnapshotSavesSpecTests(unittest.TestCase):
             if hlib.SNAPSHOT_SAVES_KEY in fixture:
                 found[name] = len(fixture[hlib.SNAPSHOT_SAVES_KEY])
         self.assertEqual(self.SNAPSHOT_SAVES_SPECS, found)
+
+
+class RaceSaveHarnessStepSpecTests(unittest.TestCase):
+    """Multiplayer T-43: the `{ harness = "raceSave" }` step grammar."""
+
+    SPEC = {"fixture": {"snapshotSaves": ["${runSave} - Sam"]}}
+
+    def _problems(self, args, race=True):
+        steps = [{"cmd": "LoadGame"}, {"harness": "raceSave", "args": args},
+                 {"cmd": "FlushAndQuit"}]
+        return hlib.validate_harness_step(1, steps, race, None, False, 600, self.SPEC,
+                                          "fresh-career")
+
+    def test_the_lanes_own_saves_are_accepted(self):
+        for save, name in (("${runSave}", "fresh-career"), ("fresh-career", "fresh-career"),
+                           ("${runSave} - Sam", "fresh-career - Sam")):
+            for op in hlib.RACE_SAVE_OPS:
+                with self.subTest(save=save, op=op):
+                    self.assertEqual([], self._problems({"op": op, "save": save}))
+            self.assertEqual(name, hlib.race_save_step_name(self.SPEC, "fresh-career", save))
+
+    def test_anything_else_is_refused(self):
+        for args in ({"op": "lose", "save": "default"}, {"op": "lose", "save": "${runSave} - Rita"},
+                     {"op": "lose", "save": "../x"}, {"op": "lose"}, {"op": "drop", "save": "${runSave}"},
+                     {"op": "lose", "save": "${runSave}", "path": "x"}, None):
+            with self.subTest(args=args):
+                self.assertEqual(1, len(self._problems(args)), self._problems(args))
+        self.assertEqual(1, len(self._problems({"op": "newer", "save": "${runSave}"}, race=False)))
+
+    def test_the_log_line_names_the_op_and_the_save(self):
+        self.assertEqual("op=lose save=${runSave} - Sam", hlib.format_harness_step_args(
+            {"harness": "raceSave", "args": {"op": "lose", "save": "${runSave} - Sam"}}))
 
 
 class RaceFolderHarnessStepSpecTests(unittest.TestCase):
@@ -33618,10 +33814,12 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
         self.assertEqual((), lanecatalog.ingame_categories(spec))
         self.assertIsNone(parallel.exclusive_reason(spec))
 
-    # The committed specs that carry a harness step: the paired-lane proof pair
-    # (multiplayer T-54), whose raceFolder and barrier steps are its subject.
+    # The committed specs that carry a pair-folder harness step: the paired-lane proof
+    # pair (multiplayer T-54), whose raceFolder and barrier steps are its subject.
     HARNESS_STEP_SPECS = {"PAIR-1a-shared-folder-handshake.toml",
                           "PAIR-1b-shared-folder-handshake.toml"}
+    # The committed specs that spoil a race save of their own (`raceSave`).
+    RACE_SAVE_STEP_SPECS = {"RACE-19-setup-screens.toml"}
     # The single lanes that change their own folder between two steps: SITES-3 (multiplayer R2-14)
     # takes its first race out of it before it creates the second.
     OWN_FOLDER_STEP_SPECS = {"SITES-3-launch-rules.toml"}
@@ -33633,7 +33831,8 @@ class RaceFolderHarnessStepSpecTests(unittest.TestCase):
             steps = (spec.get("driver") or {}).get("steps") or []
             if any(hlib.is_harness_step(s) for s in steps):
                 users.add(name)
-        self.assertEqual(self.HARNESS_STEP_SPECS | self.OWN_FOLDER_STEP_SPECS, users)
+        self.assertEqual(self.HARNESS_STEP_SPECS | self.RACE_SAVE_STEP_SPECS | self.OWN_FOLDER_STEP_SPECS,
+                         users)
 
 
 class RaceParseRowSpecTests(unittest.TestCase):
@@ -33645,10 +33844,17 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # The committed specs that arm the leak scan (`[expectations.race] gating = true`).
     # A race lane arms it from its first flight (a rival id in the own save is never
     # legitimate, so no report-only reading run is owed) and names itself here in the
-    # same commit, citing the run id. Empty until the first race lane lands (T-13).
+    # same commit; the run id of its first flight joins it here.
     # NAMING: the roster is deliberately NOT called `*ARMED_ALLOWLIST` (another cell
     # reads that roster out of this file's source by name).
-    RACEPARSE_ARMED_SPECS = set()
+    # RACE-1 (T-13): authored 2026-12-22, never flown.
+    # RACE-9 (T-29): authored 2026-12-23, never flown.
+    RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml"}
+    # A race folder, and the scan report-only: RACE-19 (T-43) spoils its produced save's
+    # race section on purpose, so the row has no own player to scan that save for.
+    # The SITES lanes (R2-12, R2-14) hold no rival data, so there is nothing to scan for either.
+    RACEPARSE_REPORT_ONLY_SPECS = {"RACE-19-setup-screens.toml", "SITES-1-four-sites.toml",
+                                   "SITES-3-launch-rules.toml"}
 
     def _spec(self, race_exp=None, race_fixture=True):
         spec = {
@@ -33770,15 +33976,18 @@ class RaceParseRowSpecTests(unittest.TestCase):
                          "citing its first armed flight")
 
     def test_only_the_race_lanes_run_the_row(self):
-        # The row runs only for a spec with [fixture.race]: the lanes on a race folder of their
-        # own, and the paired-lane proof pair (multiplayer T-54, on the pair folder). It is
-        # report-only unless the lane arms it; no other lane's verdict or result JSON can move.
+        # The row runs only for a spec with [fixture.race]: the lanes that arm it, and the
+        # paired-lane proof pair (multiplayer T-54, on the pair folder), where it runs
+        # report-only; no other lane's verdict or result JSON can move.
         for name in sorted(n for n in os.listdir(SCENARIOS_DIR) if n.endswith(".toml")):
             spec = load_toml(os.path.join(SCENARIOS_DIR, name))
             with self.subTest(spec=name):
                 if name in RaceFolderHarnessStepSpecTests.HARNESS_STEP_SPECS:
                     self.assertTrue(hlib.spec_uses_pair_folder(spec))
-                elif name in RaceSharedFolderSpecTests.RACE_FOLDER_SPECS:
+                elif name in self.RACEPARSE_ARMED_SPECS:
+                    self.assertIsNotNone(hlib.spec_race_fixture(spec))
+                    continue
+                elif name in self.RACEPARSE_REPORT_ONLY_SPECS:
                     self.assertIsNotNone(hlib.spec_race_fixture(spec))
                 else:
                     self.assertIsNone(hlib.spec_race_fixture(spec))

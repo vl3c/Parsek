@@ -90,6 +90,12 @@ namespace Parsek.TestCommands
         internal const string PresetKey = "preset";
         internal const string ScrollYKey = "scrollY";
         internal const string ScrollXKey = "scrollX";
+        internal const string RaceFolderKey = "raceFolder";
+        internal const string RaceStatusKey = "raceStatus";
+        internal const string RacePlayerKey = "racePlayer";
+
+        /// <summary><see cref="RaceFolderKey"/>'s two values. The path itself is never repeated.</summary>
+        internal const string FolderSetToken = "set", FolderNoneToken = "none";
 
         // ----- the time-range presets -----
         //
@@ -161,6 +167,22 @@ namespace Parsek.TestCommands
             NewKey(ScrollXKey, UiStateKeyKind.Value),
         };
 
+        /// <summary>
+        /// What the Multiplayer section of Settings shows (multiplayer plan T-43). READ ONLY:
+        /// <c>value=</c> is what the lane expects to stand there after one drawn frame, and another
+        /// text is <see cref="StateNotAppliedReason"/>. The section keeps no view state of its own; its
+        /// buttons are pressed by <c>op=setup</c>.
+        /// </summary>
+        private static readonly UiStateKeySpec[] SettingsKeys = new[]
+        {
+            NewKey(RaceFolderKey, UiStateKeyKind.Value),
+            NewKey(RaceStatusKey, UiStateKeyKind.Value),
+            NewKey(RacePlayerKey, UiStateKeyKind.Value),
+        };
+
+        internal static bool IsReadOnlyKey(string key)
+            => key == RaceFolderKey || key == RaceStatusKey || key == RacePlayerKey;
+
         private static UiStateKeySpec NewKey(string key, UiStateKeyKind kind)
             => new UiStateKeySpec { Key = key, Kind = kind };
 
@@ -170,13 +192,15 @@ namespace Parsek.TestCommands
         {
             if (window == TestCommandUiAction.TimelineWindow) return TimelineKeys;
             if (window == TestCommandUiAction.MissionsWindow) return MissionsKeys;
+            if (window == TestCommandUiAction.SettingsWindow) return SettingsKeys;
             return null;
         }
 
         /// <summary>The windows this op drives, comma-joined for the reject
         /// message.</summary>
         internal static string StatefulWindowNames =>
-            TestCommandUiAction.TimelineWindow + "," + TestCommandUiAction.MissionsWindow;
+            TestCommandUiAction.TimelineWindow + "," + TestCommandUiAction.MissionsWindow
+            + "," + TestCommandUiAction.SettingsWindow;
 
         /// <summary>One window's key tokens, comma-joined, for the reject message.</summary>
         internal static string StateKeyNamesFor(string window)

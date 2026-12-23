@@ -16,6 +16,11 @@ namespace Parsek
         /// <summary>UTC; null: the race never ends.</summary>
         internal DateTime? EndRealTime;
         internal bool NoRetakes;
+        /// <summary>Whether a game that differs from the race content table may play, without scoring (design 7.2).</summary>
+        internal bool AllowUnscoredPlay = true;
+
+        /// <summary>Set by the automation seam and by nothing a player can reach (design 7.12).</summary>
+        internal bool TestGame { get; set; }
         /// <summary>Null: made from the two names. The automation seam names it in advance.</summary>
         internal string SaveName;
     }
@@ -28,9 +33,10 @@ namespace Parsek
         /// <summary>The <see cref="RaceDifficulty"/> keys with their values, in order.</summary>
         internal ConfigNode Difficulty;
         internal string[] PartSets;
+        /// <summary>What the creator's game counts days in (<c>ParsekTimeFormat.Calendar</c>).</summary>
+        internal GameCalendar Calendar;
         /// <summary>How Kerbin differs from stock's; null: it does not.</summary>
         internal string KerbinDifference;
-        internal bool KerbinDays;
         internal string ParsekVersion;
         internal ConfigNode ModList;
         /// <summary>Characters in the full path of the <c>saves</c> folder.</summary>
@@ -43,12 +49,17 @@ namespace Parsek
     /// </summary>
     internal sealed class RaceCreatePlan : RaceSavePlan
     {
-        private RaceCreatePlan(RaceLink link, string saveName, string sharedFolderPath, int look)
+        private readonly bool testGame;
+
+        private RaceCreatePlan(RaceLink link, string saveName, string sharedFolderPath, int look, bool testGame)
             : base(link, saveName, sharedFolderPath, look)
         {
+            this.testGame = testGame;
         }
 
         internal override string Action => "Create";
+
+        internal override string LogTail => " testGame=" + (testGame ? "true" : "false");
 
         // race.cfg last: it is what makes the folder a race.
         internal override KeyValuePair<string, byte[]>[] SharedFiles => new[]
@@ -91,12 +102,15 @@ namespace Parsek
                 DifficultyDigest = RaceDifficulty.Digest(install.Difficulty),
                 LadderId = RaceFormat.LadderStandard1,
                 DateUnit = RaceFormat.DateUnitSecond,
-                Calendar = install.KerbinDays ? RaceCalendar.Kerbin : RaceCalendar.Earth,
+                Calendar = RaceCalendar.Write(install.Calendar),
                 AlternateSites = request.AlternateSites,
                 EndRealTime = request.EndRealTime,
                 NoRetakes = request.NoRetakes,
+                TestGame = request.TestGame,
                 SiteTableId = RaceFormat.SiteTableKerbinEquator1,
                 PartSets = partSets,
+                ContentTableId = RaceContentTables.CurrentId,
+                AllowUnscoredPlay = request.AllowUnscoredPlay,
                 ParsekVersion = install.ParsekVersion,
                 ModList = install.ModList,
             };
@@ -113,7 +127,7 @@ namespace Parsek
                 install.UtcNow, race.RaceId);
             var local = new RaceLocal { SharedFolderPath = folder, DisplayName = displayName, Look = request.Look };
             var built = new RaceCreatePlan(BuildLink(race, player, partSets),
-                request.SaveName ?? RaceNames.BuildSaveName(raceName, displayName, budget), folder, request.Look);
+                request.SaveName ?? RaceNames.BuildSaveName(raceName, displayName, budget), folder, request.Look, race.TestGame);
 
             // Each file has to read back through the codec every player's game uses, and say the same.
             ConfigNode node;

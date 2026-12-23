@@ -4,12 +4,29 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.1.0
+
+Not released yet.
+
+- **Start New now asks Singleplayer or Multiplayer.** In Multiplayer you create, join or
+  continue a game that friends share through a synced folder. (MP-CREATE-JOIN-PAGES)
+- **In a multiplayer game, Settings has a Multiplayer section** for the shared folder, your name,
+  your color and your suit. (MP-SETTINGS-SECTION)
+
 ## 1.0.6
 
 Not released yet.
 
 ### Ghosts
 
+- **A looped flight to another planet no longer jumps where it leaves home:** it lifts off up to a
+  day earlier and waits at the edge of that planet's space. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
+- **A looped landing no longer waits in open space and jumps to its planet** on the few missions
+  where it did: it waits at the edge of that planet's space. (REAIM-ARRIVAL-WAIT-READS-AS-JUMP)
+- **A looped flight to another planet now keeps its ship in view above the air and in the burns**
+  that follow, on every run. (REAIM-LOOP-CLIMB-NOT-IN-WINDOW)
+- **A looped flight to another planet burns on its parking orbit,** not hundreds of km off it, when
+  the loop skips part of a long wait there. (REAIM-CUT-PARKING-BURN-OFF-ORBIT)
 - **The Tracking Station no longer shows ghosts of ships that docked, undocked or flew on later,**
   or that you terminated or recovered. (TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS)
 - **A rewatch or rewind no longer shows a ship's map icon before that ship has separated.**
@@ -66,6 +83,8 @@ Not released yet.
   landing's 3D ghost keeps moving after it arrives. (MAP-ICON-STALE-FLIGHT-MESH-POSE)
 - **RealChute chutes open on replays,** each canopy when you deployed, cut or repacked it, with
   the case size, textures and canopy models you picked in the VAB. (REALCHUTE-SUPPORT)
+- **With Waterfall, replayed engines and thrusters now show their Waterfall plume,** the same
+  one the real engine shows, instead of the original flame. (GHOST-WATERFALL-PLUMES)
 - **Parts you resize with TweakScale now keep their size on replays,** with either version of the
   mod; their engine plumes grow or shrink the way that version does it. (TWEAKSCALE-SUPPORT)
 - **Station Parts, Near Future and SystemHeat parts move and glow on replays:** habitats inflate,
@@ -76,6 +95,8 @@ Not released yet.
   play, and Universal Storage bays open and close with their instrument. (DMAGIC-SCIENCE-REPLAY)
 - **Kerbal Planetary Base Systems bases replay as you built them:** modules fold out and light up,
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
+- **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
+  a map comes back on the date you scanned it. (SCANSAT-SCANNERS-AND-MAPS)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
 - **A ship you undocked next to yours no longer jumps about near sea level in the replay** after
@@ -96,6 +117,8 @@ Not released yet.
   undocks in the replay, not decouples. (ROOT-PART-FALSE-DECOUPLE)
 - **The map stays usable when a ship of a looped mission you focused ends its flight** while newer
   ones fly on. (MAP-COPY-BOOKKEEPING)
+- **A recording looped on its own shows its ghost on every run,** also after a run that ended in
+  a crash or with a wait. (LOOPED-RECORDING-GHOST-INVISIBLE-AFTER-A-HIDDEN-END)
 - **A looping ghost starts each run with the lights it was recorded with and a clean heat shield.**
   (LOOP-RESET-KEEPS-OLD-COLOURS)
 - **A looping ghost's old crash no longer explodes when you leave time warp,** in flight and at the
@@ -132,6 +155,8 @@ Not released yet.
   each time it warps up or down. (REWATCH-MOD-EC-NOTICES)
 - **A rewatch no longer shows KSP's messages about science sent, contracts or world firsts,** also
   not in the mailbox; that progress is undone when you leave. (REWATCH-SCIENCE-NOTICES)
+- **No more grey marker in the middle of the view after a kerbal has placed science parts,** with
+  the KSP Community Fixes mod installed. (REWATCH-MARKER-OVER-KERBAL)
 - **With Parallax, no more freeze near the ground when a watched ship returns to a planet,** as at
   Kerbin's parachutes after a trip to Duna. (REWATCH-RETURN-TERRAIN-REBUILD)
 - **No short hitch in flight when the clock passes the deadline of a contract done long ago,**
@@ -148,6 +173,8 @@ Not released yet.
   a rewatch under time warp. (WATCH-LOST-IN-ROW-END-HOLE)
 - **The watch camera now stays with the ship when it undocks a piece without controls,** even
   when KSP keeps that piece as the original vessel.
+- **A rewatch now also starts when the game's folder and the save have long names.**
+  (REWATCH-REFUSED-LONG-PATH)
 
 ### Missions and Re-Fly
 
@@ -187,6 +214,8 @@ Not released yet.
   instead of some windows ending far from it. (REAIM-ECCENTRIC-FIXED-VINF-SEARCH)
 - **A looped trip that ends in orbit at another planet no longer jumps where it arrives:** its
   transfer meets the recorded arrival at the planet's edge. (REAIM-SOI-EDGE-ARRIVAL-JUMP)
+- **A looped trip to a tilted planet like Eve or Moho now leaves and arrives smoothly,** its path
+  bending slightly on the way as you flew it. (REAIM-TRANSFER-PLANE-KINK)
 - **A looped landing on another planet no longer starts down before its ship arrives,** also after
   a park around the Sun; a docking after one orbit waits too. (REAIM-DIRECT-DESCENT-TRIGGER-EARLY)
 - **More looped landings on another planet wait at its edge and land on their spot,** also after a
@@ -201,6 +230,8 @@ Not released yet.
   where the descent starts: it lands on its recorded spot. (REAIM-LATER-PIECE-TURN)
 - **Watching a looped landing on another planet from far away now follows the ship down,** instead
   of staying behind where it parked. (FARWATCH-REAIMED-LANDING-NEVER-FOLLOWS)
+- **A looped trip from the Mun or from Minmus orbit into orbit at another planet now meets it,**
+  leaving when its moon is back in place; landings there and routes stay. (REAIM-MOON-LAUNCH)
 - **The Mission Log's science hover names a renamed ship by its new name** where data went with
   a part or moved to another ship. (MISSION-LOG-SCIENCE-HOVER-OLD-NAME)
 - **The Timeline no longer shows a Separation row each time you switch to a ship;** a staging
@@ -287,6 +318,8 @@ Not released yet.
 
 ### Rewind
 
+- **A mod you installed after a launch now works after you rewind to that launch,** or re-fly it,
+  without loading the save again from the main menu. (MOD-ADDED-LATER-MISSING-AFTER-REWIND)
 - **Rewinding to a career's first launch no longer keeps the reputation that flight earned.**
   (REPUTATION-START-OF-ZERO-NOT-STORED)
 - **Debris left in orbit comes back after a rewind years later,** where its path has taken it,
@@ -309,12 +342,14 @@ Not released yet.
   saves where it was already missing. (DOCK-MARK-SURVIVES-UNDONE-DOCK)
 - **A nearby ship you only switched to for a look goes on being recorded** after a quickload or a
   scene change, so its later landing is in the replay. (LOOK-AT-SHIP-STOPS-ITS-RECORDING)
-- **A rewind stops with a message when another program is using your save file,** and your game
-  stays as it is, though a Re-Fly under way may end. (REWIND-FAILURE-LEFTOVERS)
+- **A rewind or a Discard Re-Fly waits a moment when another program is using your save file,**
+  and stops with a message if it is still in use. (REWIND-FAILURE-LEFTOVERS)
 - **A station held back by a rewind no longer shows its ghost in the shape of an earlier rewind**
   when you then start a Re-Fly.
 - **Flying a ship from the Tracking Station or Space Center now keeps the timeline's rules:** a
   ship a later mission needs no longer turns real too early. (TS-FLY-SKIPS-SCENE-SETUP)
+- **After going back, an experiment that returns beside its science station keeps its science**
+  instead of starting again. (GROUND-SCIENCE-EXPERIMENT-AFTER-STATION-LOSES-PROGRESS)
 
 ### Fast-forward
 
@@ -381,6 +416,12 @@ Not released yet.
   parked ships are put away and routes load there for free. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
 - **A space center moved with KSC Switcher is now found where it stands,** so ships left on its
   pad are put away there. (LAUNCH-SITE-MOD-SUPPORT-PRIORITY)
+
+### ResearchBodies
+
+- **Planets hidden by ResearchBodies are only found by you, never by a replay.**
+- **What ResearchBodies pays and charges for a planet is counted once after a rewind.**
+- **After a rewind, planets you found or researched come back at the date you found them.**
 
 ### Performance
 

@@ -74,6 +74,16 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void Encode_IsWhatWritePutsOnTheDisk()
+        {
+            ConfigNode node = VesselSnapshotBuilder.CrewedShip("Encoded", "Jebediah Kerman", 7).Build();
+            string path = Path.Combine(tempDir, "encoded.craft");
+            SnapshotSidecarCodec.Write(path, node);
+            Assert.Equal(File.ReadAllBytes(path), SnapshotSidecarCodec.Encode(node));
+            Assert.Throws<ArgumentNullException>(() => SnapshotSidecarCodec.Encode(null));
+        }
+
+        [Fact]
         public void TryProbe_UnsupportedCodec_ReportsUnknownBinaryMetadata()
         {
             ConfigNode payloadNode = VesselSnapshotBuilder.ProbeShip("Unsupported Codec", pid: 2001).Build();

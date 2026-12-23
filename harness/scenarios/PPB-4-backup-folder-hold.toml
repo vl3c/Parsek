@@ -1,7 +1,7 @@
 schema = 1
 id = "PPB-4-backup-folder-hold"
 # TIER = operator. AUTHORED 2026-12-18; first flight INVALID(seam-timeout) 2026-12-18
-# (ExitToMainMenu is a FLIGHT-only verb, `not-in-flight` at the Space Center), so the
+# (ExitToMainMenu ran only in flight then, `not-in-flight` at the Space Center), so the
 # main-menu round trip is now a relaunch. Two boots: a cold load, a 1x wait, an in-session
 # reload, a 1x wait, the quit; then a fresh process loads the save from the main menu and
 # waits again (the startup notice posts a few seconds after the Space Center settles,
@@ -17,8 +17,8 @@ tier = "operator"
 # no second message; a fresh load from the main menu finds the sentinel again and holds
 # again with its own message.
 #
-# THE ROUTE TO THE MAIN MENU. No seam verb leaves the Space Center for the main menu
-# (`ExitToMainMenu` is the flight pause menu's Quit and RequiresFlight), so boot 2 is the
+# THE ROUTE TO THE MAIN MENU. When this lane was made no seam verb left the Space Center for
+# the main menu (`ExitToMainMenu` does since 2026-12-23), so boot 2 is the
 # fresh main-menu load: `FlushAndQuit` with `relaunchAfter = "exit"` saves (the held node
 # written back) and quits, and the next process loads the save from its main menu. A new
 # process has no hold to clear, so the in-process "hold cleared" step (a main-menu round

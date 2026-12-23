@@ -135,7 +135,12 @@ report; headline values only here.
   `ListHandles kind=sites` in a single-player save (RACE-0, multiplayer T-07), the
   values a restored stock Kerbin is compared against after a race save. RACE-20
   (T-44) claims no value: a save with no race mark logs only the race gate's idle
-  line in flight, at the Space Center and in the Tracking Station. SITES-1 (R2-12)
+  line in flight, at the Space Center and in the Tracking Station. RACE-1 (T-13)
+  claims `create` (a race made in a shared folder with its own save), `join` (three
+  players take its other seats, and one starts over in his) and `refusal` (what the
+  setup turns away: a second race, a folder with none, a taken name or look, a fifth
+  player). RACE-9 (T-29) claims `ingame` (the Space Center's race categories run in a
+  race save it makes, at slot 1). SITES-1 (R2-12)
   claims `player-sites`: the same reading in a race save of each of the four sites,
   before a launch, in the flight and after a full-value recovery at the player's own pad.
   SITES-3 (R2-14) claims `launch-rules`: where a race lets a player launch from, with

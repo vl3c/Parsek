@@ -7,10 +7,9 @@ namespace Parsek.Tests.Race.Sim
     /// its own. Two machines skew by holding different values; nothing here reads the host
     /// clock or the host time zone (a non-UTC <see cref="DateTime"/> is refused, because
     /// converting a Local or Unspecified value depends on the host's zone).
-    /// It is the one clock fake of the race tests: when the race core declares its real-time
-    /// clock port, this class implements it (the port's <c>UtcNow</c> is this property).
+    /// It is the one clock fake of the race tests.
     /// </summary>
-    internal sealed class FakeClock
+    internal sealed class FakeClock : IRaceClock
     {
         private DateTime utcNow;
         private double ut;

@@ -1,4 +1,5 @@
 using System;
+using Parsek.Tests.Generators;
 using Xunit;
 
 namespace Parsek.Tests
@@ -80,6 +81,23 @@ namespace Parsek.Tests
         public void Classify_LinkFormat_Table(int? stored, string expected)
         {
             Assert.Equal(expected, RaceFormat.Classify(stored, RaceFormat.LinkCurrent).ToString());
+        }
+
+        /// <summary>A race keeps the format it was made with; a build writes what it is handed and reads every one it knows.</summary>
+        [Fact]
+        public void AStanding_IsWrittenInTheFormatHanded_AndOneOfALaterBuildReadsAsNewer()
+        {
+            Standing standing;
+            string reason;
+            Assert.True(StandingCodec.TryRead(StandingBuilder.Bytes(StandingBuilder.Node()), out standing, out reason), reason);
+            for (int format = RaceFormat.Baseline; format <= RaceFormat.Current + 1; format++)
+            {
+                byte[] bytes = StandingCodec.Write(standing, format);
+                Assert.StartsWith("STANDING\n{\n\traceFormat = " + format + "\n", System.Text.Encoding.UTF8.GetString(bytes));
+                Standing back;
+                Assert.True(StandingCodec.TryRead(bytes, out back, out reason), reason);
+                Assert.Equal(RaceFormat.Classify(format, RaceFormat.Current), back.FormatClass);
+            }
         }
 
         [Fact]

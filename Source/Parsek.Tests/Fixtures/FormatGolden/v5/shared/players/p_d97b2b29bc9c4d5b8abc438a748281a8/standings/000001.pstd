@@ -1,0 +1,110 @@
+STANDING
+{
+	raceFormat = 1
+	seq = 1
+	playerId = p_d97b2b29bc9c4d5b8abc438a748281a8
+	exportedRealTime = 2026-12-22T18:00:00Z
+	frontierUT = 560
+	LOOK
+	{
+		displayName = Vera
+		look = 2
+		siteSlot = 0
+	}
+	RECORDINGS
+	{
+		REC
+		{
+			id = a10e0000000000000000000000000011
+			tree = a10e0000000000000000000000000001
+			startUT = 100
+			endUT = 160
+			prec = 9cb9aa248051818e
+			ghost = 018716f93ad14582
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = a10e0000000000000000000000000013
+			tree = a10e0000000000000000000000000001
+			startUT = 160
+			endUT = 170
+			prec = bd8c4cd4693aabd3
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = a10e0000000000000000000000000014
+			tree = a10e0000000000000000000000000001
+			startUT = 160
+			endUT = 420
+			prec = d68c4876e312cf60
+			ghost = 72b4834b53ce4202
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+		REC
+		{
+			id = b20f0000000000000000000000000021
+			tree = b20f0000000000000000000000000002
+			startUT = 500
+			endUT = 560
+			prec = 819a310589b81880
+			ghost = b9ca06ea87ecc392
+			recordingFormatVersion = 2
+			recordingSchemaGeneration = 4
+		}
+	}
+	TREES
+	{
+		TREE
+		{
+			id = a10e0000000000000000000000000001
+			hash = 2f0df7643f4c2864
+			proof = 6afe6597dcbe46a62cf26594c29ff68bf12ba326e08243841ccb451fe7821d11
+		}
+		TREE
+		{
+			id = b20f0000000000000000000000000002
+			hash = 358be6a3e7763cef
+			proof = 45b3366173b328812491a0a2ceece08588755857a0a1a01341e55f760dda8e1b
+		}
+	}
+	NAMES
+	{
+		VESSEL
+		{
+			id = a10e0000000000000000000000000011
+			name = Golden Lander
+		}
+		VESSEL
+		{
+			id = a10e0000000000000000000000000013
+			name = Golden Lander Debris
+		}
+		VESSEL
+		{
+			id = a10e0000000000000000000000000014
+			name = Golden Lander
+		}
+		VESSEL
+		{
+			id = b20f0000000000000000000000000021
+			name = Golden Rover Mk2
+		}
+		MISSION
+		{
+			id = a10e0000000000000000000000000001
+			name = Golden Mun Mission
+		}
+		MISSION
+		{
+			id = b20f0000000000000000000000000002
+			name = Golden Rover
+		}
+	}
+}
+// parsek-proof 2065 df8d9ad4d06e0b7655cadce5ed1b4a4253fc60d8b77b95cf522aa32727c204fd
