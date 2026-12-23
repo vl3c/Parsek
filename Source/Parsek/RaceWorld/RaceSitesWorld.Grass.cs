@@ -21,7 +21,7 @@ namespace Parsek
 
         private void StartTintingHome()
         {
-            TintGrass(city.gameObject, standingAt);
+            LogTinted(city.gameObject, standingAt, TintGrass(city.gameObject, standingAt));
             // Stock puts a new model in a building's place whenever a game is loaded or the building is
             // upgraded, and then says so (decompiled UpgradeableObject.setLevel).
             GameEvents.OnUpgradeableObjLevelChange.Add(TintNewBuilding);
@@ -37,21 +37,31 @@ namespace Parsek
         {
             if (city != null && building != null && building.FacilityTransform != null
                 && building.FacilityTransform.IsChildOf(city.transform))
-                TintGrass(building.FacilityTransform.gameObject, standingAt);
+            {
+                int plates = TintGrass(building.FacilityTransform.gameObject, standingAt);
+                // Every visit to the Space Center brings each building again.
+                ParsekLog.VerboseRateLimited(GrassTag, "grass-new-building", "Grass tinted on a new model: building="
+                    + building.name + " plates=" + plates, 30.0);
+            }
         }
 
-        private static void TintGrass(GameObject root, SiteRow site)
+        private static int TintGrass(GameObject root, SiteRow site)
         {
             if (!site.HasGrassTint)
-                return;
+                return 0;
             var block = new MaterialPropertyBlock();
-            int plates = ForEachPlate(root, (r, i) =>
+            return ForEachPlate(root, (r, i) =>
             {
                 block.SetColor(GrassColor, Tinted(r.sharedMaterials[i].GetColor(GrassColor), site));
                 r.SetPropertyBlock(block, i);
             });
-            ParsekLog.Verbose(GrassTag, string.Format(CultureInfo.InvariantCulture,
-                "Grass tinted: slot={0} on={1} plates={2}", site.Slot, root.name, plates));
+        }
+
+        private static void LogTinted(GameObject root, SiteRow site, int plates)
+        {
+            if (site.HasGrassTint)
+                ParsekLog.Verbose(GrassTag, string.Format(CultureInfo.InvariantCulture,
+                    "Grass tinted: slot={0} on={1} plates={2}", site.Slot, root.name, plates));
         }
 
         internal static Color Tinted(Color stock, SiteRow site)
