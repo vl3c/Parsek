@@ -286,6 +286,7 @@ namespace Parsek
             GameEvents.onVesselRecovered.Remove(OnVesselRecovered);
             GameEvents.OnVesselRecoveryRequested.Remove(OnVesselRecoveryRequested);
             GameEvents.onVesselTerminated.Remove(OnVesselTerminated);
+            GameEvents.onVesselWillDestroy.Remove(OnVesselWillDestroyOutsideFlight);
             GameEvents.onVesselSwitching.Remove(OnVesselSwitching);
             GameEvents.OnDifficultySettingsDismiss.Remove(OnDifficultySettingsDismissed);
             GameEvents.onGameSceneSwitchRequested.Remove(OnGameSceneSwitchClearEscrow);

@@ -272,6 +272,8 @@ namespace Parsek
         public int Measured;
         // Points left out of those coasts only because an engine or RCS module was firing.
         public int MeasureBurnPoints;
+        // Of those coasts, the ones a firing cuts: each side measured apart, or unknown.
+        public int MeasureCutCoasts;
         public readonly SortedDictionary<string, int> MeasureRefusals =
             new SortedDictionary<string, int>(StringComparer.Ordinal);
         public int OrbitUnknown;

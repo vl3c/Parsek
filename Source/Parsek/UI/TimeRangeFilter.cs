@@ -144,6 +144,38 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The Custom sliders' bounds: the recordings' span up to now
+        /// (<see cref="ComputeSliderBounds(IReadOnlyList{Recording},double,out double,out double)"/>)
+        /// widened to every Timeline row. Space Center rows can stand before the first flight,
+        /// after the last one, or in a career with no flight at all, and a bound that stops short
+        /// of them makes a drag of ONE thumb drop the rows past the other one.
+        /// Returns (0, 0) with no recording and no row.
+        /// </summary>
+        internal static void ComputeSliderBounds(IReadOnlyList<Recording> committed,
+            IReadOnlyList<TimelineEntry> rows, double currentUT,
+            out double minBound, out double maxBound)
+        {
+            ComputeSliderBounds(committed, currentUT, out minBound, out maxBound);
+            if (rows == null) return;
+            bool any = committed != null && committed.Count > 0;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                if (rows[i] == null) continue;
+                double ut = rows[i].UT;
+                if (double.IsNaN(ut) || double.IsInfinity(ut)) continue;
+                if (!any)
+                {
+                    any = true;
+                    minBound = ut;
+                    maxBound = System.Math.Max(ut, currentUT);
+                    continue;
+                }
+                if (ut < minBound) minBound = ut;
+                if (ut > maxBound) maxBound = ut;
+            }
+        }
+
+        /// <summary>
         /// Computes the slider bounds from the committed recording set.
         /// Returns (minBound, maxBound). If no recordings exist, returns (0, 0).
         /// </summary>

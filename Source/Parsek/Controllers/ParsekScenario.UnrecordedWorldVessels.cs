@@ -64,8 +64,10 @@ namespace Parsek
         }
 
         /// <summary>
-        /// A vessel is about to be destroyed in flight, or a clock jump made outside flight has
-        /// just lost it (<c>TimeJumpManager.ApplyShipLoss</c>, with the clock at the loss).
+        /// A vessel is about to be destroyed, in flight or outside it, or a clock jump made outside
+        /// flight has just lost it (<c>TimeJumpManager.ApplyShipLoss</c>, with the clock at the
+        /// loss). An asteroid or comet nobody tracks is left out: stock's spawner expires it by the
+        /// lifetime its own save node carries, so a restored world loses it again by itself.
         /// </summary>
         internal static void NoteUnrecordedVesselDestroyed(Vessel v, string source)
         {
@@ -73,6 +75,15 @@ namespace Parsek
                 return;
             try
             {
+                if (v.vesselType == VesselType.SpaceObject && v.DiscoveryInfo != null
+                    && !v.DiscoveryInfo.HaveKnowledgeAbout(DiscoveryLevels.StateVectors))
+                {
+                    ParsekLog.VerboseRateLimited(UnrecordedDepartures.Tag, "departure-skip-untracked-space-object",
+                        string.Format(CultureInfo.InvariantCulture,
+                            "Departure of pid={0} ('{1}') destroyed ({2}) not noted: untracked-space-object",
+                            v.persistentId, v.vesselName ?? "", source ?? "?"));
+                    return;
+                }
                 string guid = v.id != Guid.Empty ? v.id.ToString("N", CultureInfo.InvariantCulture) : null;
                 NoteUnrecordedDeparture(v.persistentId, guid, v.vesselName, v.vesselType.ToString(),
                     vesselInstance: v, vesselId: v.id, kind: UnrecordedDepartures.KindDestroyed, source: source,

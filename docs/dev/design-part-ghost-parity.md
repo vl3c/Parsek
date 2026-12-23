@@ -1895,7 +1895,7 @@ BUILT (S4, `harness/lib/partparity.py`; Python only, no flight). What the judge 
   - Spin rule (`spin-phase`, todo PARTPARITY-SPIN-PHASE). A running loop is not phase-locked to
     the live one, so a still catches the two at different angles. For a state or FX case of a
     part in `SPIN_TRANSFORMS` (by the sidecar's `part`, lower case: `orbitalscanner` ->
-    `Scanner_Body`, `turbofansize2` -> `FanCone`, `FanBlades`), on a route whose ghost outcome is
+    `Scanner_Body` (ReStock) and `scanner/scanner` (stock), `turbofansize2` -> `FanCone`, `FanBlades`), on a route whose ghost outcome is
     `applied` (the ghost runs the loop; `no-info` is the flag's finding), the rule applies when the route
     has at least one transform entry and every entry is a renderer under a spinning transform
     (a `/` segment of its key, as the canopy's), `scaleDeltaPct <= 1.0`, and an entry that moved

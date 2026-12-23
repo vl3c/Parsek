@@ -2111,6 +2111,15 @@ GAME
 					fundsSource = 2
 					dedupKey = FundsChanged|VesselRecovery|351.43999999997033|6614.0399885177612|9546.0399885177612|
 				}
+				GAME_ACTION
+				{
+					ut = 351.5
+					type = 16
+					actionId = act_5b6c1e0f9d7a4c238e41f0a2d9b37c60
+					seq = 29
+					cseq = 87
+					facilityId = SpaceCenter/LaunchPad/Facility/Flag
+				}
 				PROGRESS_SEED
 				{
 					captured = True

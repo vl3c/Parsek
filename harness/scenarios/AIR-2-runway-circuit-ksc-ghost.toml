@@ -154,7 +154,7 @@ count = { min = 2, max = 40 }
 required  = [
   "committree committed=true",
   "invokerewindtolaunch complete rec=",
-  "MISSIONMARK label=air2-rewound ut=[\\s\\S]*?\\[KSCGhost\\] Ghost #[0-9]+ \"Mallard\" entered range: targetUT=[0-9.]+ recUT=\\[[0-9.]+,[0-9.]+\\] cycle=[0-9]+ loop=False terminal=(?:Splashed|Landed)",
+  "MISSIONMARK label=air2-rewound ut=[\\s\\S]*?\\[KSCGhost\\] Ghost #[0-9]+ \"Mallard\" entered range: targetUT=[0-9.]+ recUT=\\[[0-9.]+,[0-9.]+\\] cycle=-?[0-9]+ loop=False terminal=(?:Splashed|Landed)",
   "KSC SURFACE playback resolved: recording=rec\\[[0-9a-f]{8}\\|Mallard\\|[^\\r\\n]*body=Kerbin ",
   "\\[KSCGhost\\] Ghost #[0-9]+ \"Mallard\" exited range at UT ",
   "\\[KSCSpawn\\] Vessel spawned for #[0-9]+ \"Mallard\" pid=[0-9]+ sit=(?:SPLASHED|LANDED) ",

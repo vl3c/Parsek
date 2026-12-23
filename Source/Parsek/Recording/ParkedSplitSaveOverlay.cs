@@ -151,10 +151,9 @@ namespace Parsek
                 FlightRecorder.RemoveTerminalsFromList(parkedEvents, terminalEvents);
             SkippedTerminalEvents = beforeTerminalStrip - parkedEvents.Count;
 
-            RecordedDataAppend.Append(target, parkedPoints, parkedOrbitSegments, parkedEvents,
+            AddedPoints = RecordedDataAppend.Append(target, parkedPoints, parkedOrbitSegments, parkedEvents,
                 parkedFlagEvents, parkedSegmentEvents, parkedTrackSections);
 
-            AddedPoints = parkedPoints != null ? parkedPoints.Count : 0;
             AddedPartEvents = parkedEvents.Count;
         }
 

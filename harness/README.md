@@ -777,8 +777,8 @@ check silently reading 0. Most of the input is `Verbose` (on by default);
 ## Contact sheets (V3): what a run leaves for the human eye
 
 Every attempt - PASS included - runs a light UNCONDITIONAL artifact step in
-`run.py`: the run's `KSP.log` (bounded - whole file up to 64 MiB, else first
-8 MiB + last 56 MiB with an explicit truncation marker; decision in
+`run.py`: the run's `KSP.log` (bounded - whole file up to 256 MiB, else first
+8 MiB + last 248 MiB with an explicit truncation marker; decision in
 `hlib.plan_artifact_log_copy`) plus any `Screenshots/` files stamped inside
 the run's wall-clock window (`hlib.select_run_screenshots`) land in
 `results/<runId>_shots/`. That last clause was DEAD until 2026-09-10: nothing in
@@ -1710,7 +1710,10 @@ slot child it is PATH-SCOPED: only a KSP whose exe lives in that child's own
 instance dir counts (`slotrun.blocking_ksp_pid`; KSP pids are taken by name
 from a process snapshot and their exe paths read with
 `QueryFullProcessImageNameW`; a KSP whose path cannot be read stays listed and
-counts as busy, never as somebody else's), because the sibling copies are expected to be running. Do not
+counts as busy, never as somebody else's; a sibling's KSP that is starting or
+exiting hides its path for a moment, so when no other KSP blocks the lane the probe
+is repeated for up to `UNREADABLE_KSP_REPROBE_SECONDS`, 10 s, before it refuses),
+because the sibling copies are expected to be running. Do not
 narrow the serial probe without re-reading this section (the deferred residual
 R8 "`_ksp_running_against` coarseness" in `docs/dev/design-autotest-stack-setup.md`
 - NOT the unrelated R8 in `autotest-roadmap.md`): it is a second, independent
@@ -2556,7 +2559,7 @@ a run id replaces it whole), and is verdict-neutral: a failure is one
 - Size: about 0.4 MB per run (median 384 KB, max 437 KB over 10 flown runs): the
   2.2 MB KSP.log gzips to about 210 KB, the harness-log block to about 14 KB, and
   the uncompressed mission stdout (about 250 KB) is most of the rest. Growth is
-  linear in runs. A KSP.log at the 64 MB artifact cap gzips to a few MB. Nothing
+  linear in runs. A KSP.log at the 256 MB artifact cap gzips to 10-25 MB. Nothing
   prunes the archive; it is meant to be permanent.
 
 ### The run index and lane health (`tools/run_index.py`)

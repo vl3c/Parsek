@@ -301,6 +301,15 @@ VESSEL_NAMES
         rootUid = 4123456789
         guid = 2b70...
     }
+    SPAWN_IDS                     // one per Parsek spawn, newest 128 kept (SpawnIdentityMap)
+    {
+        guid = 9a2e...            // the spawned vessel
+        from = 6f1c...            // the guid it had in the recording's snapshot
+        fromPid = 2708531065      // vessel persistentId, old and new
+        pid = 3912004417
+        uids = 41233>88121 41234>88122       // part flightID, old>new
+        partPids = 1199283>7712 1199284>7713 // part persistentId, old>new
+    }
 }
 ```
 

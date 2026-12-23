@@ -1202,7 +1202,8 @@ predecessor stay COARSE in a serial run (any `KSP_x64.exe` refuses
 directory equals the child's instance dir counts (`slotrun.blocking_ksp_pid`,
 KSP pids taken by name from a process snapshot, exe paths from
 `QueryFullProcessImageNameW`; a KSP whose path cannot be read stays listed and
-counts as busy). Reference-DLL admission is keyed on the instance DIR (only the
+counts as busy, after up to 10 s of further probes, because a sibling's KSP that is
+starting or exiting hides its path for a moment: `run._reprobe_unreadable_blocker`). Reference-DLL admission is keyed on the instance DIR (only the
 reference dir itself is skipped), so copies admit against copy 1 of
 stock-minimal exactly like the other profiles.
 
@@ -2244,9 +2245,8 @@ runs sequentially and each script builds for itself.
    results parse reads only this attempt's rows and never lets a torn or stale file
    flip a KILLED into a PARSEK-FAIL.
 6. **Anomaly sweep**: grep KSP.log for the Tier-C anomaly lines the tracers emit
-   during playback sessions. The forbidden token set is HARNESS-OWNED and fixed:
-   `icon-jump`, `line-blink`, `parity-drift`, `decision-vs-truth`,
-   `polyline-orbit-overlap`, `rigid-seam-tangent-discontinuity`, `ledger-vs-truth`.
+   during playback sessions. The forbidden token set is HARNESS-OWNED and fixed
+   (`hlib.ANOMALY_TOKENS`; "The anomaly reasons the mod raises" below lists it).
    The scenario's bounded exceptions come from its dedicated `allowedAnomalies` spec
    field (N2), NOT from `logContracts.forbidden` -- a scenario only ADDS
    known-benign tokens to allow, it never redefines the sweep set. Any hit not in
@@ -2430,6 +2430,39 @@ verifier's detail and stops running later verifiers (they add cost, not signal),
 EXCEPT it always still parses BATCH_COMPLETE and the results file if reachable
 (cheap, and useful triage context). On any non-PASS it invokes
 `collect-logs.py <scenarioId>` for the heavy snapshot.
+
+### The anomaly reasons the mod raises
+
+Every `reason=` an `EmitAnomaly` call under `Source/Parsek` (in-game tests excluded)
+can write, one row each. Gated `yes` means `hlib.ANOMALY_TOKENS` holds it and a raise
+reds the run unless the spec allows it; `no` means a report-only instrument
+(`hlib.ANOMALY_REASONS_RAISED_UNGATED`), listed in the result under
+`anomalySweep.unlistedReasons`. `AnomalyGroundTruthEnumerationTests` derives the set
+from the C# source and reds when a row is missing, extra or has the wrong gate, so a
+new reason adds its row HERE in the same commit. The history of the per-reason calls is
+in `done/todo-and-known-bugs-v9.md`, "The harness anomaly token set has drifted".
+
+| Raised reason | Gated | Raised by |
+|---|---|---|
+| `anchor-resolve-fail` | yes | `AnchorFrameResolver` through `MapRenderTrace.EmitAnchorResolveFail` |
+| `clock-not-ready` | yes | `ShadowRenderDriver` through `MapRenderTrace.EmitClockNotReady` |
+| `decision-vs-old-truth` | yes | `GhostRenderReconciler` |
+| `decision-vs-truth` | yes | `MapRenderProbe` |
+| `factory-parity` | no | `ShadowRenderDriver.AssertFactoryParity` through `MapRenderTrace.EmitFactoryParity`; a shadow comparator that draws nothing |
+| `gap-vs-retire` | yes | `GhostRenderReconciler` |
+| `icon-off-orbit` | yes | `MapRenderProbe` |
+| `icon-teleport` | yes | `MapRenderProbe` |
+| `ledger-vs-truth` | yes | `KspStatePatcher` and `FacilityStatePatcher` |
+| `line-blink` | yes | `MapRenderProbe` |
+| `loop-seam-teleport` | yes | `ParsekFlightGhostPositioner.TrackLoopSeamTeleport` (flight scene, `ghostRenderTracing`); sees only steps over 1,000 km |
+| `parity-drift` | yes | `MapRenderProbe` |
+| `polyline-orbit-overlap` | yes | `MapRenderProbe` |
+| `retire-not-held` | yes | `ShadowRenderDriver` through `MapRenderTrace.EmitRetireNotHeld` |
+| `rigid-seam-tangent-discontinuity` | yes | `CrossMemberSeamStitcher` |
+| `seam-endpoint-outside-soi` | no | `MapRenderProbe`; a faithful interplanetary loop reads outside by design, so read `seam-endpoint summary` first |
+| `unaccounted-drawn-recording` | no | `MapRenderProbe`; measures polyline coverage, not a defect |
+
+`icon-jump` is retired (`hlib.ANOMALY_TOKENS_DEAD`): nothing raises it.
 
 ### Verdict classification
 
@@ -2715,7 +2748,7 @@ Each: scenario -> expected behavior -> v1 or deferred.
 16. **Expected-fail bugId not resolvable in the todo doc** (stale key). -> Spec
     validation WARNS (not hard-fail, so a scenario can land just ahead of its doc
     row); the coverage ledger flags the dangling bug id so it is cleaned up. v1.
-17. **Anomaly sweep finds a Tier-C line** (`icon-jump` / `line-blink` /
+17. **Anomaly sweep finds a Tier-C line** (`line-blink` /
     `parity-drift` / `polyline-orbit-overlap` / `rigid-seam-tangent-discontinuity`
     etc.) during a playback session, not listed in the scenario's `allowedAnomalies`.
     -> PARSEK-FAIL (subkind anomaly), the matching line(s) recorded. A scenario
