@@ -24,6 +24,8 @@ Not released yet.
   where it did: it waits at the edge of that planet's space. (REAIM-ARRIVAL-WAIT-READS-AS-JUMP)
 - **A looped flight to another planet now keeps its ship in view above the air and in the burns**
   that follow, on every run. (REAIM-LOOP-CLIMB-NOT-IN-WINDOW)
+- **A probe left at Kerbin no longer vanishes while its looped lander goes down on another planet;**
+  its ghost, icon and orbit line stay. (LOOP-LANDING-HIDES-THE-OTHER-SHIPS)
 - **A looped flight to another planet burns on its parking orbit,** not hundreds of km off it, when
   the loop skips part of a long wait there. (REAIM-CUT-PARKING-BURN-OFF-ORBIT)
 - **The Tracking Station no longer shows ghosts of ships that docked, undocked or flew on later,**

@@ -38,6 +38,15 @@ The start, rails-span and promotion events carry the signed deploy angle of an o
 
 ---
 
+## ~~LOOP-LANDING-HIDES-THE-OTHER-SHIPS~~: every other ship of a looped mission vanished while its lander went down [FOUND and FIXED 2026-12-23 (1.0.6), read in TP-4 `2026-12-23_0933`; player-visible; flight owed]
+
+- Seen: the Kerbal X Probe (member 7, left in orbit at Kerbin) lost its ghost, icon and orbit line for the whole Duna descent of member 11's ship, about 20,500 s of game time on every run, and came back after the landing. Same line in `2026-11-24_0538` and `2026-12-08_0846`.
+- Cause: `ShouldHideNonDescentMemberForDescentHandoff` hid every non-descent member while the unit phase was `Descent`; the double picture it guards against (the lander's own parking icon beside its descent) is the transfer member's alone. `Done` was already limited to that member.
+- Fix: both phases ask for `TransferMemberIndex`. No other row can be the landing ship: the transfer member's recording runs to the seam, earlier rows of the ship have ended and later ones at the destination are in the descent set.
+- Tests: `DescentTriggerTests` (rule and map resolver), `UnitMemberPlaybackCharacterizationTests` (engine; the pinned transcript moved by this member's block), TP-4 requires member 7 kept and member 11 hidden in `Descent`. The in-game cell `DescentHandoffVisibility` now asks for one descent member and no transfer member.
+
+---
+
 ## ~~S17-HEAD-PUBLISH-CELL-HIDDEN-AS-HISTORY~~: the in-game map test of the polyline head drew nothing [FOUND and FIXED 2026-12-23 (1.0.6), S1.7 PARSEK-FAIL `2026-12-22_1854` and `2026-12-23_0935`; in-game test only, low; re-flight owed]
 
 - `PolylineHeadPublish_MatchesTheDrawnHead` commits two made-up recordings that began a minute ago. Since PR 3390 the map draws no line for a past flight nobody replays, so both were hidden (`hidden=2 historical=2`) and the cell compared nothing. The map is right, the test's setup was out of date.

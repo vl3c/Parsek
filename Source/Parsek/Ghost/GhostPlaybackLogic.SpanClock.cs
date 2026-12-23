@@ -3234,16 +3234,16 @@ namespace Parsek
             }
 
             // NON-DESCENT (transfer / loiter / launch / ride-along) member of a descent-trigger unit that would
-            // render this frame. Two hides, both from the one shared decision:
-            //  - Descent: the re-anchored descent member is playing the clip, so every non-descent member hides.
-            //    The transfer member's parking proto-icon is the prominent one; left drawn beside the descent
-            //    icon it reads as "the icon stayed on the loiter" (two icons at the handoff).
-            //  - Done: the ship has landed, so the DESTINATION transfer member (TransferMemberIndex) stays hidden
-            //    until the cycle ends. Its raw loop clock is still inside its window (the recorded parking slot
+            // render this frame. Two hides of the DESTINATION transfer member (TransferMemberIndex), both from
+            // the one shared decision:
+            //  - Descent: the re-anchored descent member is playing the clip. The transfer member's parking
+            //    proto-icon left drawn beside the descent icon reads as "the icon stayed on the loiter" (two
+            //    icons at the handoff).
+            //  - Done: the ship has landed, so the transfer member stays hidden until the cycle ends. Its raw loop clock is still inside its window (the recorded parking slot
             //    lies ~|captureShift| later), so without the hide the loiter-gap clamp below would wrap its head
-            //    back onto the parking conic and draw the ship in the parking orbit after the landing. Every
-            //    other non-descent member (the owner, a ride-along left in orbit at the launch body) keeps
-            //    rendering in Done.
+            //    back onto the parking conic and draw the ship in the parking orbit after the landing.
+            // Every other non-descent member is another ship (a probe left in orbit at the launch body) and
+            // keeps rendering in both.
             // Inert / Loiter are untouched (the loiter icon is the only one until the trigger fires). Scoped to
             // descent-trigger units (HasDescentTrigger) and to a member that would otherwise render, so it is
             // byte-identical everywhere else.
@@ -3409,19 +3409,23 @@ namespace Parsek
         /// when a non-descent member is hidden. Keyed on the unit-wide descent phase
         /// (<see cref="Parsek.Reaim.DescentTrigger.ComputeDescentMemberHead"/>):
         /// <list type="bullet">
-        /// <item><c>Descent</c>: the re-anchored descent member is playing the approach clip, so EVERY
-        ///   currently-rendering non-descent member hides - otherwise two vessels coexist at the handoff (the
-        ///   parking icon/ghost + the descent one).</item>
+        /// <item><c>Descent</c>: the re-anchored descent member is playing the approach clip, so the
+        ///   DESTINATION transfer member (<see cref="LoopUnit.TransferMemberIndex"/>) hides - otherwise the one
+        ///   ship shows twice at the handoff (the parking icon/ghost + the descent one).</item>
         /// <item><c>Done</c>: the ship has landed and its journey is over until the next cycle, so the
-        ///   DESTINATION transfer member (<see cref="LoopUnit.TransferMemberIndex"/>) stays hidden. Its raw
+        ///   transfer member stays hidden. Its raw
         ///   loop clock is still inside its recorded window and past the parking-conic end, so left visible
         ///   the loiter-gap clamp (<see cref="IsDescentTransferMemberInLoiterGap(LoopUnit,int,double)"/>)
         ///   would wrap it back onto the parking conic and draw the ship in the parking orbit after the
-        ///   landing. Gated on the exact index: a non-descent member that is NOT the transfer member (the
-        ///   owner, a ride-along left in orbit at the launch body) never arrived and keeps rendering.</item>
+        ///   landing.</item>
         /// <item><c>Inert</c> / <c>Loiter</c>: never hidden (the loiter icon/ghost is the only one until the
         ///   trigger fires). The next cycle starts Inert, so the transfer member renders again there.</item>
         /// </list>
+        /// Gated on the exact index in both phases: a non-descent member that is NOT the transfer member (a
+        /// probe left in orbit at the launch body) is another ship, which the landing does not replace, and
+        /// keeps rendering. No other row can be the landing ship: the transfer member's own recording runs to
+        /// the seam, an earlier row of the ship has ended, and a later one at the destination is in the descent
+        /// set (<see cref="Parsek.Reaim.DescentTrigger.SelectDescentMemberIndices"/>).
         /// A Loiter -&gt; Done step with no Descent frame between (a time jump over the whole descent window)
         /// lands on the same Done answer, since the decision reads only this frame's phase. Returns false for
         /// descent members and non-descent-trigger units (byte-identical everywhere else); callers gate on
@@ -3441,10 +3445,9 @@ namespace Parsek
                 unit.RecordedDeorbitUT, unit.DescentEndUT, unit.DestinationBodyRotationPeriodSeconds,
                 unit.LoiterPeriodSeconds, ResolveDescentCaptureShiftSeconds(unit, unitCycle), unit.LoiterCuts, out _,
                 ResolveDescentSiteAlignOffsetSeconds(unit, unitCycle));
-            if (unitDescentPhase == Parsek.Reaim.DescentTrigger.DescentHeadPhase.Descent)
-                return true;
-            return unitDescentPhase == Parsek.Reaim.DescentTrigger.DescentHeadPhase.Done
-                && i == unit.TransferMemberIndex;
+            return i == unit.TransferMemberIndex
+                && (unitDescentPhase == Parsek.Reaim.DescentTrigger.DescentHeadPhase.Descent
+                    || unitDescentPhase == Parsek.Reaim.DescentTrigger.DescentHeadPhase.Done);
         }
 
         /// <summary>

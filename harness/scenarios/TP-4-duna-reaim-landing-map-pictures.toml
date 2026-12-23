@@ -268,8 +268,13 @@ required  = [
   "dumpmapgeometry ok label=tp4-c1-after-duna-low-top scene=FLIGHT ",
   "capturescreenshot ok label=tp4-c1-late-duna-low-top bytes=",
   "dumpmapgeometry ok label=tp4-c1-late-duna-low-top scene=FLIGHT ",
+  # While the lander's descent plays the transfer member (11) is off screen, the probe left at
+  # Kerbin (7) stays (todo LOOP-LANDING-HIDES-THE-OTHER-SHIPS).
+  "engine transfer/loiter member=11 cycle=0 unitDescentPhase=Descent baseDecision=Render .*-> HIDDEN \\(descent playing",
+  "engine transfer/loiter member=7 cycle=0 unitDescentPhase=Descent baseDecision=Render .*-> kept ",
 ]
 forbidden = [
+  "transfer/loiter member=7 .*-> HIDDEN",
   "\\[Parsek\\]\\[ERROR\\]",
   "timejump refused reason=backward-jump",
   "dumpmapgeometry rejected reason=",
