@@ -162,7 +162,10 @@ function pick(L, at) {
   for (let t = at, last = at; ; ) {
     const w = L.filter((l) => l.t[0] > t && l.t[0] <= last + WAIT);
     if (!w.length) return o;
-    const x = w.find((l) => l.c <= CLEAN && l.p <= SPEED) || w.reduce((a, b) => (b.p < a.p ? b : a));
+    const y = w.find((l) => l.c <= CLEAN && l.p <= SPEED);
+    // the search ends before these 20 years do, so the best one may not be in it
+    if (!y && last + WAIT > L[L.length - 1].t[0]) return o;
+    const x = y || w.reduce((a, b) => (b.p < a.p ? b : a));
     o.push(x);
     last = x.t[0];
     t = last + 400 * D; // one launch a year is enough
