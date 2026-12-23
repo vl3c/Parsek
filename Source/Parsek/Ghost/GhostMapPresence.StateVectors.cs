@@ -2240,6 +2240,8 @@ namespace Parsek
         {
             if (vessel == null || vessel.orbitDriver == null)
                 return;
+            // The orbit applied just now is this frame's; the Director's seed is still the last frame's.
+            Parsek.MapRender.ShadowRenderDriver.DropStockConicSeedOfEarlierFrame(vessel.persistentId, Time.frameCount);
             vessel.orbitDriver.updateFromParameters();
             ParsekLog.Verbose(Tag,
                 string.Format(ic,
