@@ -20,7 +20,7 @@ tier = "operator"
 # KasLinks batch links, docks and undocks two real ships while one is recorded.
 #
 # `states=all` with no `contexts=` plans every orbit state case and no stowed one, so
-# nothing of PP-46 is repeated. Each case photographs the part beside three ghosts: the one
+# nothing of PP-48 is repeated. Each case photographs the part beside three ghosts: the one
 # the recorded part events pose, the one built from the deployed snapshot, and the stowed
 # reference. Owner ruling R2: states run at the base skin only.
 #

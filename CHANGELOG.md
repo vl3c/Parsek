@@ -78,6 +78,8 @@ Not released yet.
   attached to them. (INFERNAL-ROBOTICS-REPLAY)
 - **Kerbal Planetary Base Systems bases replay as you built them:** modules fold out and light up,
   garages keep their shape and move every door, corridors join. (KPBS-BASE-MODULES)
+- **SCANsat scanners unfold on replays, and maps follow your timeline:** after a rewind each part of
+  a map comes back on the date you scanned it. (SCANSAT-SCANNERS-AND-MAPS)
 - **The ship you leave by switching to a nearby one is now recorded at once,** also when Parsek
   resumes an earlier flight for the switch. (BG-LOADED-VESSEL-UNRECORDED-AFTER-RESTORE)
 - **A ship you undocked next to yours no longer jumps about near sea level in the replay** after

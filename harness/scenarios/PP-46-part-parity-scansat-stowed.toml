@@ -1,8 +1,8 @@
 schema = 1
-id = "PP-46-part-parity-kas-ir-stowed"
+id = "PP-46-part-parity-scansat-stowed"
 tier = "operator"
-# PART GHOST PARITY OF THE PART MODS, STOWED (todo INFERNAL-ROBOTICS-REPLAY).
-# Kerbal Attachment System 1.12, Station Science 2.6 and Infernal Robotics Next 3.1,
+# PART GHOST PARITY OF THE PART MODS, STOWED (todo SCANSAT-SCANNERS-AND-MAPS).
+# SCANsat 22.3,
 # every part stowed, in every skin, beside its Parsek ghost,
 # in LKO on the modded-parts install (modded-restock plus the pinned part mods,
 # harness/provision/profiles/modded-parts.toml). PP-11's shape, narrowed with the sweep's
@@ -11,9 +11,11 @@ tier = "operator"
 # selected, and only a selection with no case at all reads INVALID, so compare the
 # manifest's case list with the packs on the first flight.
 #
-# A part standing alone: every servo is a root part, which the mod builds no joint for, and
-# every pipe head is unlinked. A servo between two parts and a pipe between two ships are
-# PP-47's in-game cells.
+# NO STATES LANE. SCANsat 22.3 has no part that moves on a stock module, so PP-4's sweep plans
+# no case for it (run 2026-12-23_0113: planned=0, INVALID) and prints no line about SCANsat's
+# own scanner module. The closing ScanSatParts batch checks that one: every scanner unfolds
+# and folds on its ghost, one real scanner per clip is read by the recorder and stands as its
+# ghost does, and a satellite spawned out of range goes on scanning.
 #
 # TweakScale Rescaled puts its module on most parts; every case here is at factor 1. Scaled
 # parts are another lane's.
@@ -37,12 +39,12 @@ tier = "operator"
 # (2) The one game-time wait is an explicit-UT WarpToUT on rails. (3) The time box is the
 # measurement. (4)/(5) No burns, no coasts. (6) `[retry] policy = "none"`: a retry's
 # `op=reset` would clear the files a reading run keeps. (7) Recording count pinned at 0.
-# (8) Tier: operator, wall owed. (9) flight_efficiency.py check owed.
+# (8) Tier: operator. (9) flight_efficiency.py check owed.
 #
-# AUTHORED 2026-12-23, NEVER FLOWN.
-description = "AUTHORED, NEVER FLOWN (todo INFERNAL-ROBOTICS-REPLAY): part ghost parity of KAS, Station Science and Infernal Robotics Next on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# LIVE-PROVEN 2026-12-23 (run 2026-12-23_0134, PASS attempt 1, 181 s).
+description = "LIVE-PROVEN 2026-12-23 (todo SCANSAT-SCANNERS-AND-MAPS): part ghost parity of SCANsat 22.3 on modded-parts: every part stowed, in every skin, beside its Parsek ghost in LKO, over three resumable source-filtered PartParitySweep steps, judged by the partParity verifier row (instrument gates gating, part verdicts report-only), then the ScanSatParts batch over its moving scanners."
 instanceProfile = "modded-parts"
-tags = ["part-parity", "ghost-visual", "modded-parts", "PP-46"]
+tags = ["part-parity", "ghost-visual", "modded-parts", "PP-46", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"
@@ -52,6 +54,10 @@ craft = []
 [driver]
 kind = "seam"
 steps = [
+  # Through the Space Center first: that load adds the scenario modules of newly installed mods
+  # to the save, as the main menu's load does; a load straight into flight does not, and the
+  # fixture's save was made without SCANsat.
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
   { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
   # No spawned case vessel may start a recording.
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
@@ -64,9 +70,11 @@ steps = [
   # Clear the label directory so no earlier run's files mix in.
   { cmd = "PartParitySweep", args = { label = "pp46", op = "reset" }, expect = "OK", budget = 120 },
   # Three time-boxed steps over one selection; each resumes, a finished sweep answers at once.
-  { cmd = "PartParitySweep", args = { label = "pp46", op = "run", source = "KAS,StationScience,MagicSmokeIndustries", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp46", op = "run", source = "KAS,StationScience,MagicSmokeIndustries", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
-  { cmd = "PartParitySweep", args = { label = "pp46", op = "run", source = "KAS,StationScience,MagicSmokeIndustries", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp46", op = "run", source = "SCANsat", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp46", op = "run", source = "SCANsat", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  { cmd = "PartParitySweep", args = { label = "pp46", op = "run", source = "SCANsat", skins = "all", controls = "true", maxSeconds = "480" }, expect = "OK", budget = 540 },
+  # The in-game cells of SCANsat's own moving module (todo SCANSAT-SCANNERS-AND-MAPS).
+  { cmd = "RunTests",   args = { category = "ScanSatParts" }, expect = "OK", budget = 480 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -90,15 +98,22 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] PartParity step label=pp46 op=run ok=true label=pp46 done=(true|false) next=[0-9]+ cases=[0-9]+ complete=[0-9]+ crashed=0 setupFaults=[0-9]+ controls=ok wall=[0-9.]+",
   # The seam applier's OK line for a run step.
   "\\[Parsek\\]\\[INFO\\]\\[TestCommands\\] partparitysweep complete label=pp46 elapsed=[0-9.]+s label=pp46 done=(true|false) ",
+  "BATCH_COMPLETE v1 total=3 passed=3 failed=0 skipped=0 category=ScanSatParts scene=FLIGHT",
+  # A cell skips when no part carries its module; this install carries the mod, so each must pass.
+  "PASSED: ScanSatInGameTests\\.EveryScannerUnfoldsAndFolds ",
+  "PASSED: ScanSatInGameTests\\.ARealScannerIsReadAndItsGhostMatches ",
+  "PASSED: ScanSatInGameTests\\.ASatelliteSpawnedOutOfRangeScans ",
+  # The spawn path registered the running scanner itself.
+  "\\[ModProgress\\] SCANsat: 1 running scanner\\(s\\) of spawned 'parsektest-scan-far' pid=[0-9]+ registered \\(SpawnAtPosition\\)",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
 ]
 
 [runtime]
-# The step budgets: LoadGame 300, the warp 120, the reset 120, three 540 s run steps
-# (2160 s), plus the slower boot of the modded install.
-budgetSeconds = 2400
+# The step budgets: two loads of 300, the warp 120, the reset 120, three 540 s run steps,
+# the in-game batch 480, plus the slower boot of the modded install.
+budgetSeconds = 3180
 
 [retry]
 policy = "none"

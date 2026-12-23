@@ -225,15 +225,15 @@ class ModdedRealchuteProfileTests(unittest.TestCase):
 
 
 class ModdedPartsProfileTests(unittest.TestCase):
-    """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46, PP-47) is modded-restock
+    """modded-parts (todo PART-MOD-SUPPORT-PRIORITY, lanes PP-20 to PP-29, PP-46 to PP-48, SCN-1) is modded-restock
     plus EXACTLY the pinned part mods, appended after modded-restock's own optional mods."""
 
     ADDED = ["tweakscale_rescaled", "stationpartsexpansionredux", "systemheat",
              "nearfutureelectrical", "nearfuturesolar", "nearfuturepropulsion",
              "nearfuturespacecraft", "nearfutureconstruction", "nearfuturelaunchvehicles",
              "nearfutureaeronautics", "nearfutureexploration", "dmagicorbitalscience",
-             "kerbalplanetarybasesystems", "kas", "stationscience", "infernalroboticsnext",
-             "irconnectionsystem", "dockingfunctions"]
+             "kerbalplanetarybasesystems", "ksptextureloader", "scansat", "kas", "stationscience",
+             "infernalroboticsnext", "irconnectionsystem", "dockingfunctions"]
 
     def _load(self, name):
         with open(os.path.join(PROFILES_DIR, name), "rb") as fh:
@@ -259,7 +259,11 @@ class ModdedPartsProfileTests(unittest.TestCase):
         for key in set(mr) | set(mp):
             if key in ("name", "instanceDir", "optionalMods"):
                 continue
-            self.assertEqual(mr.get(key), mp.get(key),
+            want = mr.get(key)
+            if key == "devSourcedMods":
+                # Pinned here: SCANsat needs a newer one than the dev install has.
+                want = [m for m in want if m != "KSPTextureLoader"]
+            self.assertEqual(want, mp.get(key),
                              "modded-parts differs from modded-restock at %r" % key)
 
 

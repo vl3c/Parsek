@@ -1,7 +1,7 @@
 # Design Note: Cross-Tree Foreign Dock Missions (M-MIS-8)
 
-Status: DECIDED 2026-07-07 (this note precedes the build, per the M-MIS-8 requirement that
-the persistence shape is decided before building).
+Status: DECIDED 2026-07-07, BUILT (`Source/Parsek/Missions/MissionCrossTreeDock.cs`). This note was
+written before the build (the M-MIS-8 requirement: decide the persistence shape first).
 
 Closes missions design gap 14.3 / docking-decision gap 4: when vessels A and B are
 INDEPENDENT trees and they dock, the combined leg and the post-undock continuation land in
@@ -164,8 +164,8 @@ topology changes rebuild the cached unit.
   interval-key stale-drop are DEFERRED wholesale (review fix: the parked tree may be the
   link's foreign tree, and a stale link id does not name its tree, so dropping early would
   permanently lose the player's selection - the Limbo data-loss class).
-- `Clone`: copies `IncludedForeignDockLinkIds` (definition-only copy, unchanged contract).
-- `CanDelete` / `Delete` / `FindOriginalMission` / `EnsureDefaultsForTrees` /
+- Missions cannot be copied or deleted since 2026-11-22, so no copy rule is needed.
+- `FindOriginalMission` / `EnsureDefaultsForTrees` /
   `MissionGroupLink`: unchanged. The mission name syncs to its OWN tree's root group only;
   the partner tree's group is untouched.
 

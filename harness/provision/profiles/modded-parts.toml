@@ -6,11 +6,12 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # modded-parts = modded-restock PLUS the part mods the owner asked Parsek to support
 # (2026-12-21, todo PART-MOD-SUPPORT-PRIORITY), all PINNED in pins.toml: TweakScale
 # Rescaled, Station Parts Expansion Redux, SystemHeat, the eight Near Future packs and
-# DMagic Orbital Science (2026-12-22, todo DMAGIC-SCIENCE-REPLAY), and Kerbal Planetary Base
-# Systems (2026-12-22, todo KPBS-BASE-MODULES), and Kerbal Attachment System, Station Science
-# and Infernal Robotics Next with its two plugins (2026-12-23, todos KAS-LINK-READS-AS-DOCK and
-# INFERNAL-ROBOTICS-REPLAY). The part ghost parity
-# lanes PP-20 to PP-29, PP-46 and PP-47 photograph their parts beside their ghosts.
+# DMagic Orbital Science (2026-12-22, todo DMAGIC-SCIENCE-REPLAY), Kerbal Planetary Base
+# Systems (2026-12-22, todo KPBS-BASE-MODULES), SCANsat (2026-12-23, todo
+# SCANSAT-SCANNERS-AND-MAPS), and Kerbal Attachment System, Station Science and Infernal
+# Robotics Next with its two plugins (2026-12-23, todos KAS-LINK-READS-AS-DOCK and
+# INFERNAL-ROBOTICS-REPLAY). The part ghost parity lanes PP-20 to PP-29 and PP-46 to PP-48
+# photograph their parts beside their ghosts; SCN-1 flies a SCANsat map across a rewind.
 #
 # DMAGIC AND KSPCOMMUNITYFIXES. The dev install supplies KSPCommunityFixes 1.41.1, and the
 # mod's soil moisture sensor (dmSoilMoisture) is reported to crash the VAB with 1.41.x: its
@@ -31,8 +32,11 @@ instanceDir = "automation/modded-parts"   # created by CLONE
 # ONE TWEAKSCALE. TweakScale Rescaled and TweakScale by Lisias install the same folder and
 # module and cannot be installed together; this profile plays Rescaled.
 #
-# EVERY other key is modded-restock's, byte for byte in meaning: the same devSourcedMods in
-# the same order, the same stack components, the same pinned optional mods ahead of the new
+# KSPTextureLoader is PINNED here, not copied from the dev install: SCANsat 22.3 needs 1.0.36
+# and the dev install has 1.0.35, on which KSP does not load SCANsat.dll at all.
+#
+# EVERY other key is modded-restock's, byte for byte in meaning: the same devSourcedMods
+# (KSPTextureLoader apart) in the same order, the same stack components, the same pinned optional mods ahead of the new
 # entries, the same [settings]. test_provlib.ModdedPartsProfileTests asserts it key for key.
 # The D17 registry dimension stays modded-compat's. It is a profile of its own because
 # SystemHeat patches the stock radiators and TweakScale puts a module on most parts, which
@@ -53,7 +57,7 @@ devSourcedMods = [
   # --- modded-compat additions, the four Waterfall folders left out ---
   "ReStock", "ReStockPlus", "BetterTimeWarp",
   "Kopernicus", "ModularFlightIntegrator", "B9PartSwitch", "KSPCommunityFixes",
-  "DistantObject", "KSPTextureLoader", "HideEmptyTechTreeNodes",
+  "DistantObject", "HideEmptyTechTreeNodes",
 ]
 
 # Stack components installed by the script (not from dev GameData): kRPC,
@@ -178,34 +182,46 @@ pin = "kerbalplanetarybasesystems"
 reason = "Owner request 2026-12-22: Kerbal Planetary Base Systems 1.6.16 with CommunityCategoryKit; lanes PP-28 / PP-29."
 
 [[optionalMods]]
+name = "KSPTextureLoader"
+required = true
+pin = "ksptextureloader"
+reason = "SCANsat 22.3 needs KSPTextureLoader 1.0.36 or newer; the dev install has 1.0.35. 1.0.47 is the version the owner plays with."
+
+[[optionalMods]]
+name = "SCANsat"
+required = true
+pin = "scansat"
+reason = "Owner request 2026-12-22: SCANsat 22.3, its scanners and its maps; lanes PP-46 / SCN-1."
+
+[[optionalMods]]
 name = "KAS"
 required = true
 pin = "kas"
-reason = "Owner request 2026-12-23: Kerbal Attachment System 1.12; lanes PP-46 / PP-47."
+reason = "Owner request 2026-12-23: Kerbal Attachment System 1.12; lanes PP-47 / PP-48."
 
 [[optionalMods]]
 name = "StationScience"
 required = true
 pin = "stationscience"
-reason = "Owner request 2026-12-23: Station Science 2.6.2.1; lanes PP-46 / PP-47."
+reason = "Owner request 2026-12-23: Station Science 2.6.2.1; lanes PP-47 / PP-48."
 
 [[optionalMods]]
 name = "InfernalRoboticsNext"
 required = true
 pin = "infernalroboticsnext"
-reason = "Owner request 2026-12-23: Infernal Robotics Next 3.1.22; lanes PP-46 / PP-47."
+reason = "Owner request 2026-12-23: Infernal Robotics Next 3.1.22; lanes PP-47 / PP-48."
 
 [[optionalMods]]
 name = "IRConnectionSystem"
 required = true
 pin = "irconnectionsystem"
-reason = "Owner request 2026-12-23: IR-ConnectionSystem 1.0.13, needed by Infernal Robotics Next; lanes PP-46 / PP-47."
+reason = "Owner request 2026-12-23: IR-ConnectionSystem 1.0.13, needed by Infernal Robotics Next; lanes PP-47 / PP-48."
 
 [[optionalMods]]
 name = "DockingFunctions"
 required = true
 pin = "dockingfunctions"
-reason = "Owner request 2026-12-23: DockingFunctions 1.0.11, needed by IR-ConnectionSystem; lanes PP-46 / PP-47."
+reason = "Owner request 2026-12-23: DockingFunctions 1.0.11, needed by IR-ConnectionSystem; lanes PP-47 / PP-48."
 
 # Same determinism-oriented settings deltas as stock-minimal (GT-8 keys).
 [settings]

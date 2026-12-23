@@ -1332,6 +1332,7 @@ FRM-2's pins hold the same way (7.3).
 | High time warp | Groups the head jumps over are never drawn; the hand-over is one frame; counted in `skipped=` | R5 and R7 leave nothing to catch up. |
 | Performance with many ghosts | Per drawn recording per frame: one dictionary read for the slice, one for the line's groups, one binary search; per proto ghost in the arc Prefix: the same; zero per-frame allocations. A tree is built through `BuildAnalyzedLines` (no rows), lazily, at most one per frame, when `RecordingSectionCacheKey` moves | The rule draws fewer lines than today; the analyzer run is the only cost and it is bounded and cached. |
 | The Director's phase labels (`PhaseKind`: Ascent, DepartureLoiter, SoiDeparture, ...) | Unchanged; groups do not read them and they do not read groups | They are cosmetic, outside the parity set. |
+| A ghost the player cannot see (the flight engine would not show it now, for example because its vessel is the live one) | No line at all | `GhostPlaybackLogic.ResolveMapLineGhostHideReasonForRecording`; `design-map-ts-render-architecture.md`, "No ghost line for a ghost the player cannot see". |
 | EVA kerbals | Fallback | The Profile's EVA lines group differently (`GroupEva`); nothing in the ruling names them. A kerbal out in the middle of his ship's coast is drawn on that coast (3.8). |
 | Debris | Fallback unless the debris recording is a piece of a drawn line | Debris has no line of its own in most trees (`not-on-a-line`); the debris rule is not moved. |
 
