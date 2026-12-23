@@ -381,7 +381,7 @@ Common to every spike task below:
   single-player save). The edge is read around the patch itself, not around the space center: stock's
   patch is a square of 15 km a side (`PQSMod_MapDecalTangent.OnVertexBuildHeight` tests u and v in 0..1),
   turned, and centred 2.3 km south of the KSC, and each site's copy keeps that offset, so it reaches
-  12.9 km south of the KSC's latitude and 8.3 km north. The report gives the share of sea in the patch
+  12.2 km south of the KSC's latitude and 7.7 km north (12.9 and 8.3 km with the 500 m ring outside it). The report gives the share of sea in the patch
   and the lowest ground within 4 km, not a distance to the nearest water. No
   kRPC scan flags: a leased run needs no machine lock and reads a whole band in one go. Rule for the
   table: a centre it has now that passes stays, since the spikes and the R2 lanes flew there; else the
@@ -680,8 +680,9 @@ Common to every spike task below:
     ground are unchanged, a rocket on a copy does not count as at the KSC, and removing the copies
     restores the ground bit for bit.
   - **The 150 ground heights are the same to the last bit** in every process and on both installs
-    (digest `A36747401BD1EB76`), so R2-03 clones the stock ground patch. No mirrored patch appears
-    on the far side of Kerbin.
+    (digest `A36747401BD1EB76`), so R2-03 clones the stock ground patch. No mirrored patch was
+    seen on the far side of Kerbin, but the look was at the wrong point: a height query does find one
+    (R2-03, as built).
   - Recovery on a copy pays by the distance to the real KSC (0.107 at site 1).
   - **The one visible flaw:** the grass plates under the buildings are pale yellow-green with hard
     edges against the darker natural grass, strongest at site 1. Recolouring them is polish (R2-16).

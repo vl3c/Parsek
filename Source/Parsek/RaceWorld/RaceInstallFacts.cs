@@ -16,7 +16,8 @@ namespace Parsek
         [MethodImpl(MethodImplOptions.NoInlining)]
         internal static RaceInstall Read(Game.Modes mode, GameParameters parameters)
         {
-            string root = KSPUtil.ApplicationRootPath;
+            string root = KSPUtil.ApplicationRootPath, difference;
+            RaceSites.CheckKerbinStock(out difference);
             return new RaceInstall
             {
                 UtcNow = DateTime.UtcNow,
@@ -24,6 +25,7 @@ namespace Parsek
                 Difficulty = ReadDifficulty(parameters.Flight, parameters.Difficulty, parameters.Career,
                     parameters.CustomParams<GameParameters.AdvancedParams>(), parameters.CustomParams<CommNetParams>()),
                 PartSets = ReadPartSets(Path.Combine(root, "GameData")),
+                KerbinDifference = difference,
                 KerbinDays = GameSettings.KERBIN_TIME,
                 ParsekVersion = typeof(RaceInstallFacts).Assembly.GetName().Version.ToString(3),
                 ModList = ReadMods(),

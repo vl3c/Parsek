@@ -127,12 +127,16 @@ namespace Parsek
             return game;
         }
 
-        /// <summary><c>Game.Start</c>: the Space Center load of the created game.</summary>
-        internal static void StartGame(Game game)
+        /// <summary>
+        /// <c>Game.Start</c>: the Space Center load of the created game. False when it was turned back
+        /// at the main menu (<c>ParsekRaceBoot.AllowsStart</c>), which leaves no current game.
+        /// </summary>
+        internal static bool StartGame(Game game)
         {
             if (game == null) throw new ArgumentNullException(nameof(game));
             ParsekLog.Info(Tag, "start requested title='" + game.Title + "' (Game.Start -> SPACECENTER)");
             game.Start();
+            return HighLogic.CurrentGame != null;
         }
 
         /// <summary>
