@@ -1,0 +1,101 @@
+schema = 1
+id = "QL-21-discard-refly-while-its-save-is-held"
+# =====================================================================================
+# QL-21: ANOTHER PROGRAM HOLDS THE REWIND POINT'S SAVE WHILE THE PLAYER DISCARDS A RE-FLY.
+# The game half of todo REWIND-FAILURE-LEFTOVERS, the Discard Re-Fly part (owner ruling
+# 2026-12-22, "Retry briefly, then stop"; a Discard is never refused for good). QL-5's host and
+# road; the held file is QL-20's step key `holdFile`.
+#
+# In gameplay terms: the player re-flies the crashed booster, changes their mind and picks
+# Discard Re-Fly while a backup tool has the rewind point's save open. Nothing happens to the
+# flight but one message; a moment later the same click works.
+#
+#   1. ReFlyRevert choice=discard with `Parsek/RewindPoints/rp_b9_root.sfs` held by run.py for
+#      the whole step: the handler tries for about a quarter of a second, then stops before it
+#      has changed anything. The verb answers ERROR `reflyrevert-discard-not-dispatched`.
+#   2. The same step with the file free: the SAME session is still there to discard, and the
+#      discard lands at the Space Center on the rewind point, the booster still listed.
+#
+# FLOWN 2026-12-22: green on 752b90320, red on the code before the fix (ab5a25e09): step 1 ended the session before it found the file held
+# (`DiscardReFly: copy-to-root threw`, `End reason=discardReFly ... dispatched=false`) and left
+# the player in flight without it, so step 2 is REJECTED `reflyrevert-no-session` (INVALID; the
+# missing `stopped before any change` line is the reading).
+#
+# NOT GATED HERE: a hold that ends within the wait, and a persistent.sfs held at the write
+# (run.py holds a file for a whole step, and the Space Center could then not load it either);
+# `RewindFailureExitTests` holds real files for both.
+# =====================================================================================
+tier = "nightly"
+description = "QL-21 (REWIND-FAILURE-LEFTOVERS): re-fly the crashed booster of the B9 split and pick Discard Re-Fly while another program holds the rewind point's save. The Re-Fly goes on unchanged with one message; the next Discard, with the file free, lands at the Space Center on the rewind point and keeps the booster's Unfinished Flight."
+instanceProfile = "stock-minimal"
+tags = ["QL-21", "timeline-ops", "rewind", "refly", "discard-refly", "revert-dialog",
+        "sidecar-lock", "D9", "scene-ksc"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/gloops-airshow"
+injectedRecordings = "rewind-b9"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",       args = { save = "${runSave}", name = "persistent" },        expect = "OK", budget = 240 },
+  { cmd = "SetSetting",     args = { name = "autoRecordOnLaunch", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",     args = { name = "verboseLogging", value = "true" },         expect = "OK" },
+  # rp_b9_root sits 60 s after the template's UT; S4.1's gate step.
+  { cmd = "TimeJump",       args = { deltaSeconds = "61.0" },                           expect = "OK", budget = 120 },
+  { cmd = "InvokeRewind",   args = { rp = "rp_b9_root", slot = "1" },                   expect = "OK", budget = 300 },
+  # ---- 1. the file held for the whole step ----
+  { cmd = "ReFlyRevert",    args = { choice = "discard", target = "launch" },           expect = "ERROR", budget = 300, holdFile = "Parsek/RewindPoints/rp_b9_root.sfs" },
+  { cmd = "MissionMark",    args = { label = "ql21-held-done" },                        expect = "OK" },
+  # ---- 2. the file free ----
+  { cmd = "ReFlyRevert",    args = { choice = "discard", target = "launch" },           expect = "OK", budget = 300 },
+  { cmd = "RecordingState",                                                             expect = "OK" },
+  { cmd = "FlushAndQuit",                                                               expect = "OK" },
+]
+
+[dimensionsCovered]
+D9  = ["rewind-to-separation", "revert-during-refly-dialog", "unfinished-flights-stash"]
+D14 = ["scene-flight", "scene-ksc"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 1 }
+
+[expectations.logContracts]
+required  = ["Invocation complete",
+             # 1. stopped with the session whole, in the same step that pressed the button.
+             "reflyrevert pressed dialog button='Discard Re-Fly' choice=discard(?:(?!MISSIONMARK label=ql21-held-done)[\\s\\S])*DiscardReFly: stopped before any change, the rewind point's save is held by another program rp=rp_b9_root sess=\\S+ target=Launch: IOException: ",
+             "reflyrevert error reason=reflyrevert-discard-not-dispatched [\\s\\S]*MISSIONMARK label=ql21-held-done",
+             # 2. the same session is discarded by the next click.
+             "reflyrevert start choice=discard target=launch sess=(\\S+) rp=rp_b9_root slot=b9-booster-a[\\s\\S]*MISSIONMARK label=ql21-held-done[\\s\\S]*reflyrevert start choice=discard target=launch sess=\\1 rp=rp_b9_root slot=b9-booster-a",
+             "MISSIONMARK label=ql21-held-done[\\s\\S]*End reason=discardReFly sess=\\S+ target=Launch facility=-- dispatched=true persistentWritten=true ",
+             "Load classified: early=DiscardReFly refined=DiscardReFly scene=SPACECENTER [^\\r\\n]*discardReFly=Launch handoff=present",
+             "reflyrevert complete choice=discard target=launch scene=SPACECENTER sess=\\S+ rp=rp_b9_root rpKept=true slot=b9-booster-a slotListed=true unfinishedFlights=[1-9][0-9]* marker=none"]
+forbidden = ["End reason=discardReFly [^\\r\\n]*dispatched=false",
+             "DiscardReFly: copy-to-root threw",
+             "In-session load found no staged-list handoff",
+             "DiscardReFly load intent dropped as stale",
+             "Reaped rp=rp_b9_root",
+             "Purged rp=rp_b9_root",
+             "Deleted rewind quicksave rp=rp_b9_root"]
+
+[expectations.rewind]
+gating        = false
+supersedeRows = { max = 0 }
+tombstones    = { max = 0 }
+rewindPoints  = { min = 1 }
+
+[runtime]
+# QL-5's arithmetic: LoadGame 660, SetSetting 60 x2, TimeJump 660, InvokeRewind 660,
+# ReFlyRevert 660 x2 (a DEFERRED verb), MissionMark 60, RecordingState 60, FlushAndQuit 60
+#   -> 3600; +120 margin = 3720.
+budgetSeconds = 3720
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
