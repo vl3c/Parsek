@@ -24,6 +24,8 @@ namespace Parsek
         internal bool HasPlayerFolder;
         /// <summary>The names of the files there: standings, flights' files and tree files.</summary>
         internal readonly HashSet<string> Names = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>This player's standings there were listed. Without that nothing says that there is none.</summary>
+        internal bool StandingsListed;
         /// <summary>The highest number of a standing there; 0 with none, or when it could not be asked.</summary>
         internal int HighestSeq;
 

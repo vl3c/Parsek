@@ -5,8 +5,9 @@ using System.Globalization;
 namespace Parsek
 {
     // The files of the flights in a rival's standing: tree files first, then the newest flights. Each is
-    // copied under a name that ends in the part suffix and gets its own only with the right bytes, so
-    // whatever has a name in the cache is as its owner proved it, and is never fetched again.
+    // copied under a name that ends in the part suffix and gets its own only with the right bytes. A disk can
+    // still lose them, so what is here already is proven again, once in a visit of the save and after
+    // everything that is not here; the transport reads it in parts and takes a damaged one again.
     internal sealed partial class RivalImport
     {
         /// <summary>Two files for every version of every flight a rival shared, until they are pruned.</summary>
@@ -26,16 +27,23 @@ namespace Parsek
 
         private readonly Dictionary<string, WrongFile> wrongFiles = new Dictionary<string, WrongFile>(StringComparer.Ordinal);
         private int openFiles;
+        /// <summary>Of those, the ones that are here and only proven again.</summary>
+        private int openChecks;
         /// <summary>Something changed since the wanted files were last gone through.</summary>
         private bool mayAsk;
 
         private void PlanFiles(RivalState rival)
         {
             NameFiles(rival);
-            rival.Wanted = new List<RivalFile>();
+            rival.StopAsking();
             foreach (RivalFile file in rival.Named)
             {
-                if (!rival.Here.Contains(file.Name) && !rival.Asked.Contains(file.Name) && rival.Listed.Contains(file.Name))
+                bool isHere = rival.Here.Contains(file.Name);
+                if (rival.Asked.Contains(file.Name) || (isHere ? rival.Proven.Contains(file.Name) : !rival.Listed.Contains(file.Name)))
+                    continue;
+                if (isHere && !file.IsTree)
+                    rival.Unproven.Add(file);
+                else
                     rival.Wanted.Add(file);
             }
             mayAsk = isChanged = isIndexDue = true;
@@ -60,33 +68,49 @@ namespace Parsek
                 return;
             mayAsk = false;
             bool openedTree = false;
+            bool isMoreToCome = !IsSettled;
             foreach (RivalState rival in rivals.Values)
             {
-                List<RivalFile> wanted = rival.Wanted;
-                rival.Wanted = new List<RivalFile>();
-                for (int i = 0; i < wanted.Count; i++)
-                {
-                    RivalFile file = wanted[i];
-                    // When all that is open is kept online, what is on this PC does not wait for it.
-                    bool isFull = openFiles >= MaxOpenFiles && ports.Transport.HasWork;
-                    bool needsTree = !file.IsTree && file.TreeName != null && rival.Here.Contains(file.TreeName) && !rival.OpenedTrees.Contains(file.TreeName);
-                    if (isFull || needsTree && openedTree)
-                    {
-                        mayAsk = true;
-                        rival.Wanted.AddRange(wanted.GetRange(i, wanted.Count - i));
-                        break;
-                    }
-                    if (needsTree)
-                    {
-                        OpenTree(rival, file.TreeName);
-                        openedTree = true;
-                    }
-                    if (file.IsTree || file.TreeName != null && rival.OpenedTrees.Contains(file.TreeName))
-                        AskProven(rival, file);
-                    else if (file.TreeName != null)
-                        rival.Wanted.Add(file);
-                }
+                rival.Wanted = AskFor(rival, rival.Wanted, ref openedTree);
+                isMoreToCome |= rival.Wanted.Count > 0;
             }
+            // What is new goes before what is only proven again, as long as it can still come in this poll.
+            mayAsk |= isMoreToCome && ports.Transport.HasWork;
+            foreach (RivalState rival in rivals.Values)
+            {
+                if (!mayAsk)
+                    rival.Unproven = AskFor(rival, rival.Unproven, ref openedTree);
+            }
+        }
+
+        /// <summary>The files that were not asked for yet: there is no room, or their tree file is still to come.</summary>
+        private List<RivalFile> AskFor(RivalState rival, List<RivalFile> files, ref bool openedTree)
+        {
+            var left = new List<RivalFile>();
+            for (int i = 0; i < files.Count; i++)
+            {
+                RivalFile file = files[i];
+                // When all that is open is kept online, what is on this PC does not wait for it.
+                bool isFull = openFiles >= MaxOpenFiles && ports.Transport.HasWork;
+                bool needsTree = !file.IsTree && file.TreeName != null && rival.Here.Contains(file.TreeName)
+                    && rival.Proven.Contains(file.TreeName) && !rival.OpenedTrees.Contains(file.TreeName);
+                if (isFull || needsTree && openedTree)
+                {
+                    mayAsk = true;
+                    left.AddRange(files.GetRange(i, files.Count - i));
+                    break;
+                }
+                if (needsTree)
+                {
+                    OpenTree(rival, file.TreeName);
+                    openedTree = true;
+                }
+                if (file.IsTree || file.TreeName != null && rival.OpenedTrees.Contains(file.TreeName))
+                    AskProven(rival, file);
+                else if (file.TreeName != null)
+                    left.Add(file);
+            }
+            return left;
         }
 
         private void AskProven(RivalState rival, RivalFile file)
@@ -119,14 +143,25 @@ namespace Parsek
         {
             string shared = file.IsTree ? RacePaths.SharedTrees(rival.PlayerId) : RacePaths.SharedPayload(rival.PlayerId);
             string kept = file.IsTree ? RacePaths.RivalTrees(rival.CacheDir) : RacePaths.RivalPayload(rival.CacheDir);
+            bool wasHere = rival.Here.Contains(file.Name);
             rival.Asked.Add(file.Name);
             openFiles++;
+            if (wasHere)
+                openChecks++;
             Copy(shared + "/" + file.Name, kept + "/" + file.Name, file.MaxBytes, file.Proof, arrival =>
             {
                 openFiles--;
+                if (wasHere)
+                    openChecks--;
                 mayAsk = isChanged = true;
+                // Had the one that was here been right, nobody had looked at the shared one.
+                if (!IsFailure(arrival.Reason))
+                    rival.Here.Remove(file.Name);
                 if (arrival.Reason == null)
+                {
                     rival.Here.Add(file.Name);
+                    rival.Proven.Add(file.Name);
+                }
                 else if (arrival.Reason == RaceReadReasons.OtherBytes || arrival.Reason == RaceReadReasons.TooLarge)
                     NoteWrong(rival, file, arrival);
                 else if (arrival.Reason != RaceReadReasons.NotFound)

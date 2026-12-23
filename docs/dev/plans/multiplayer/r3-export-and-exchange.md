@@ -1436,14 +1436,24 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
     the last one this build can read. Its milestone block is not read: R6-06.
   - **Files at a time:** 64 are asked for at once (`MaxOpenFiles`), because the transport works in order
     and the next poll must not wait behind thousands. A file the tree file has no proof for is not
-    fetched (`no-proof`). A file has its name in the cache only with the right SHA-256, so it is never
-    checked or fetched twice.
+    fetched (`no-proof`).
+  - **The cache is proven again once in a game** (a visit of the save). A file gets its name only with the
+    right SHA-256 and after `Flush(true)`, but a disk can lose it later. So the import asks for the files that
+    are here too, after everything that is not. For a copy to this PC with a `Proof` the transport reads the
+    local file first, in parts and in the frame's 8 ms: with the right bytes it stays and the shared one is
+    not looked at (nor pinned), else it is deleted and copied (`kept file is damaged, it is copied again:
+    file=...`). The tree files come first, because they prove the rest. A check is not counted as receiving.
+    With the shared folder away nothing is checked.
   - **Size:** the transport refuses by the length it finds when it opens a file, before it reads a byte;
     a listing has no lengths. The payload limits are `RacePayloadLimits.MaxTrajectoryFileBytes` and
     `MaxGhostFileBytes`, of the file; what it unpacks to keeps its own limits.
   - **`rivals/index.cfg`** is what `RivalCache.ReadVerdicts` reads, plus `told = ...` keys for what is
     said once (`no-seat`, `same-site:<id>`), which that reader passes over. It lists whoever has a
     standing in the cache and a seat. It is written without rivals too, so that the first one is news.
+    Every poll reads the caches before it asks anything, so one that is cut short takes nobody out of the
+    index, and the verdicts have their standings from its first frame on.
+  - **`KeptPrevious`** goes by the newest number of the last poll that got an answer (`RivalState.NewestSeq`),
+    so a poll that is still asking changes no verdict and logs no line.
   - **The verdicts** are filled from memory, not read back from the cache: that reader is on another
     branch. Names in them are as the files have them, and `RivalCache` cleans them (its author's rule: once,
     there); this task cleans the names it puts into messages. Once both are merged, a consumer takes
@@ -1452,7 +1462,9 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   - **The first import** holds the first standing (`first-import`) until every rival's newest complete one is
     in effect or refused. One that is kept online holds it until it is here; what cannot be read for a reason of this
     PC (`io:`, `frozen:`) for three polls. The export then runs again in the same visit.
-  - **Seats:** the fifth player's hold is `no-seat`; it ends when a poll finds him seated. A rival without a
+  - **Seats:** whether this player has shared is what the folder says; when his standings there could not be
+    listed, it is whether one of the own mirror was seen there before (`copiedOut` in the own index). The
+    fifth player's hold is `no-seat`; it ends when a poll finds him seated. A rival without a
     seat has no verdict and is not in the index.
   - **Clashes:** a look is changed in `local.cfg` and in the next standing, dressed at the next load
     (`<name> already has your look. Yours changes at the next load.`). A shared site is only told, and
@@ -1603,7 +1615,9 @@ Lands in R3E-18's pull request.
 - **Size:** S. **Depends on:** R3E-04, R3E-27. **PC:** no. **Risk:** low.
 - **As built** (branch `mp/r3e-18-import`): counted in the export, so it is told when the new standing is
   written into the own mirror and not when it is out. It counts missions: one of three recordings that
-  is gone is `1 shared flight left the race`. The driver posts
+  is gone is `1 shared flight left the race`. A mission that is not ready is not counted, also when none of
+  its last shared flights is left to carry: it was flown again and waits for its files. If it is deleted
+  before they are ready, nothing is said. The driver posts
   after the export and after each part of the import (`PostMessages`), 8 s each.
 
 ### R3E-23 The copy worker (only with the owner's yes)

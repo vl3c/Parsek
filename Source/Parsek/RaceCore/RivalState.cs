@@ -39,6 +39,8 @@ namespace Parsek
         internal readonly HashSet<int> Cached = new HashSet<int>();
         /// <summary>The flights' and tree files in the cache. A file gets its name there only with the right bytes.</summary>
         internal readonly HashSet<string> Here = new HashSet<string>(StringComparer.Ordinal);
+        /// <summary>Those whose bytes were found right in this visit: a disk or another program can have damaged one since it was copied.</summary>
+        internal readonly HashSet<string> Proven = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>Standings older than <see cref="Shared"/> that are stamped after the end too.</summary>
         internal readonly HashSet<int> AfterEnd = new HashSet<int>();
@@ -55,8 +57,16 @@ namespace Parsek
         internal int SharedFiles;
         /// <summary>What <see cref="Named"/> was made of last.</summary>
         internal Standing NamedBy;
-        /// <summary>Of those, the ones still to be asked for in this poll.</summary>
+        /// <summary>Of those, the ones still to be asked for in this poll: what is not here, and the tree files, which prove the rest.</summary>
         internal List<RivalFile> Wanted = new List<RivalFile>();
+        /// <summary>The flights' files that are here and still to be proven again.</summary>
+        internal List<RivalFile> Unproven = new List<RivalFile>();
+
+        /// <summary>
+        /// The highest number in the shared folder when its standings were last gone through. A poll that is still
+        /// asking says nothing new.
+        /// </summary>
+        internal int NewestSeq;
 
         /// <summary>Polls in a row in which something of this rival could not be read for a reason that is not in its files.</summary>
         internal int FailedPolls;
@@ -94,7 +104,13 @@ namespace Parsek
             Listed.Clear();
             Tried.Clear();
             Asked.Clear();
+            StopAsking();
+        }
+
+        internal void StopAsking()
+        {
             Wanted.Clear();
+            Unproven.Clear();
         }
     }
 }

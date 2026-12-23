@@ -15,6 +15,8 @@ namespace Parsek
         /// <summary>Null: the race has no end date.</summary>
         internal DateTime? EndRealTime;
         internal OwnMirrorState Mirror;
+        /// <summary>A standing of the own mirror was in the shared folder when that was last asked.</summary>
+        internal bool HadShared;
     }
 
     /// <summary>
@@ -74,14 +76,18 @@ namespace Parsek
             self = player;
             Poll = poll;
             open.Clear();
-            openFiles = 0;
+            openFiles = openChecks = 0;
             offline = playersSettled = isConcluded = false;
             waitsForPlayers = true;
             ReadIndex(ports.Local);
             foreach (KeyValuePair<string, string> known in folders)
                 StateOf(known.Key);
+            // Before anything is asked: the folder can go away at any time, and what the cache says holds without it.
             foreach (RivalState rival in rivals.Values)
+            {
                 rival.BeginPoll();
+                ReadCache(rival);
+            }
             List(RacePlayerFolders.DirectoryName, RacePlayerFolders.MaxEntries, TakePlayers);
         }
 
@@ -99,9 +105,9 @@ namespace Parsek
             }
             offline = true;
             open.Clear();
-            openFiles = 0;
+            openFiles = openChecks = 0;
             foreach (RivalState rival in rivals.Values)
-                rival.Wanted.Clear();
+                rival.StopAsking();
         }
 
         private void List(string directory, int maxEntries, Action<RaceArrival> take)
@@ -137,8 +143,10 @@ namespace Parsek
             // One of whom only the cache knows.
             foreach (RivalState rival in rivals.Values)
             {
-                if (rival.Unanswered == 0)
-                    Walk(rival);
+                if (rival.Unanswered != 0)
+                    continue;
+                rival.Unlisted = arrival.Reason != null;
+                Walk(rival);
             }
         }
 
@@ -162,6 +170,9 @@ namespace Parsek
 
         private void AskRival(RivalState rival)
         {
+            // One who is new since the poll began.
+            if (!rival.CacheRead)
+                ReadCache(rival);
             rival.Unanswered = 3;
             List(RacePaths.SharedStandings(rival.PlayerId), OwnMirror.MaxEntries, a => TakeNames(rival, a, true));
             List(RacePaths.SharedPayload(rival.PlayerId), MaxPayloadEntries, a => TakeNames(rival, a, false));
@@ -249,7 +260,6 @@ namespace Parsek
 
         private void Walk(RivalState rival)
         {
-            ReadCache(rival);
             // Without a record nobody can tell whose race his standings are of.
             if (rival.Unlisted || rival.Record == null || !IsOfThisRace(rival))
                 rival.Seqs.Clear();
@@ -267,6 +277,8 @@ namespace Parsek
             if (seq == 0)
             {
                 rival.Walked = true;
+                if (!rival.Unlisted)
+                    rival.NewestSeq = rival.Seqs.Count > 0 ? rival.Seqs[rival.Seqs.Count - 1] : 0;
                 KeepRecord(rival);
                 rival.FailedPolls = rival.Failed ? rival.FailedPolls + 1 : 0;
                 rival.Settled = rival.FailedPolls == 0 || rival.FailedPolls >= PatientPolls;

@@ -120,7 +120,7 @@ namespace Parsek
                 own = ReadRecord(bytes, self.PlayerId, out reason);
             if (own == null)
                 Warn("own join record not used, reason=" + reason);
-            return own?.AsNow(self.Look.DisplayName, self.Look.Look, self.Look.SiteSlot, Poll.HighestSeq > 0);
+            return own?.AsNow(self.Look.DisplayName, self.Look.Look, self.Look.SiteSlot, Poll.HighestSeq > 0 || !Poll.StandingsListed && self.HadShared);
         }
 
         /// <summary>
@@ -239,7 +239,7 @@ namespace Parsek
             filled = result;
             result.Verdicts.Clear();
             result.FilesDone = 0;
-            int left = openFiles;
+            int left = openFiles - openChecks;
             foreach (RivalState rival in rivals.Values)
             {
                 if (unseated.Contains(rival.PlayerId) || rival.Record != null && !IsOfThisRace(rival))
@@ -247,7 +247,7 @@ namespace Parsek
                 RivalStandingVerdict verdict = VerdictOf(rival);
                 result.Verdicts.Add(verdict);
                 result.FilesDone += rival.Named.FindAll(f => rival.Here.Contains(f.Name)).Count;
-                left += rival.Wanted.Count;
+                left += rival.Wanted.FindAll(f => !rival.Here.Contains(f.Name)).Count;
                 Log(verdict);
             }
             result.FilesTotal = result.FilesDone + left;
@@ -264,13 +264,12 @@ namespace Parsek
                 PlayerId = rival.PlayerId, CacheDir = rival.CacheDir, AppliedSeq = rival.AppliedSeq, Shared = rival.Shared,
                 Manifest = rival.Record, Marks = new List<string>(), Disagreements = new List<string>(),
             };
-            int newest = rival.Seqs.Count > 0 ? rival.Seqs[rival.Seqs.Count - 1] : 0;
             if (rival.NewerSeq > rival.AppliedSeq)
                 verdict.Outcome = RivalStandingOutcome.NewerFormat;
             else if (rival.Shared == null)
                 verdict.Outcome = rival.Refused.Count + rival.Withdrawn.Count > 0 ? RivalStandingOutcome.Refused : RivalStandingOutcome.KeptPrevious;
             else
-                verdict.Outcome = newest <= rival.AppliedSeq ? RivalStandingOutcome.Applied : RivalStandingOutcome.KeptPrevious;
+                verdict.Outcome = rival.NewestSeq <= rival.AppliedSeq ? RivalStandingOutcome.Applied : RivalStandingOutcome.KeptPrevious;
             if (rival.NamedBy != rival.Shared)
                 NameFiles(rival);
             verdict.FilesTotal = rival.SharedFiles;

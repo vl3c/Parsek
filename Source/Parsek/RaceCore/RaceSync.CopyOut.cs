@@ -275,6 +275,7 @@ namespace Parsek
             shared.Names.UnionWith(arrival.Names);
             if (arrival.SharedPath != RacePaths.SharedStandings(inputs.PlayerId))
                 return;
+            shared.StandingsListed = true;
             List<int> seqs = OwnMirror.GivenOut(arrival.Names, new List<string>());
             if (seqs.Count > 0)
                 shared.HighestSeq = seqs[seqs.Count - 1];

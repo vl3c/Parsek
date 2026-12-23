@@ -2224,8 +2224,11 @@ Decided in it:
 - **A bad file costs its owner alone.** It is refused by its own reason, never gets a name in the cache, and
   the last good standing stays in effect. All 59 faults of `RaceFolderBuilder` have their row in
   `RaceSyncImportTests.Expected`.
-- **A file has its name in the cache only with the SHA-256 its owner wrote down**, so nothing there is
-  checked or fetched twice.
+- **A file has its name in the cache only with the SHA-256 its owner wrote down**, once it is on the disk.
+  Each is proven again once in a game, after everything new and in the transport's 8 ms a frame, and a damaged
+  one is copied again (`[RaceSync] kept file is damaged, it is copied again: file=...`).
+- **A folder that goes away in the middle of a poll changes nothing:** each poll reads the cache first, so
+  the index and the verdicts keep every rival, and `KeptPrevious` waits for a poll that got its answer.
 - **A wrong file withdraws its standing after the same wrong bytes in three polls**; one that still
   changes is still arriving.
 - **A game that just joined shares nothing before it has every rival's newest complete standing**
@@ -2234,7 +2237,8 @@ Decided in it:
 - **The fifth player shares nothing** (`no-seat`) and is told once.
 - **A look that an earlier joiner has is changed**, in `local.cfg` and in the next standing. A shared space
   center is only told, once nobody will move.
-- **"N shared flights left the race" counts missions**, so a Re-Fly is none.
+- **"N shared flights left the race" counts missions**, so a Re-Fly is none, also while its new files are not
+  ready.
 
 Owed: R3E-17 (the 60 s poll: today one look at the folder is a scene; no import while an own flight is not
 out, beyond "after the own export"); R3E-19 (`witness.cfg` and the marks; a withdrawal outlives the visit of
@@ -2244,7 +2248,7 @@ move and its message); R4-09 (a reader of the driver's last `SyncResult`, "recei
 milestones of a newer-format standing); with MP-RIVAL-STORE, whoever shows a verdict cleans its names or
 takes `RivalCache.ReadVerdicts`.
 
-Gates: `RaceSyncImportTests`, `RivalFileTests`, `RaceFolderBuilderTests`.
+Gates: `RaceSyncImportTests`, `RivalFileTests`, `RaceFolderBuilderTests`, `RaceMainThreadTransportTests`.
 
 ## MP-COPY-OUT: a player's standings go to the shared folder [BUILT 2026-12-23, branch `mp/r3e-16-copy-out`; multiplayer R3E-16, design 6.3, 7.5, 15.3, 15.9; no player-visible change: only a race save with a shared folder set touches one]
 

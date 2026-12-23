@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+
 namespace Parsek
 {
     // The import of the rivals' standings (design 7.6), after the export and the copy out: the caller begins
@@ -27,6 +29,7 @@ namespace Parsek
             {
                 PlayerId = inputs.PlayerId, RaceId = inputs.RaceId, Look = inputs.Look, IsNewcomer = inputs.FirstImportDone == false,
                 EndRealTime = inputs.EndRealTime, Mirror = inputs.Mirror,
+                HadShared = new List<int>(inputs.Mirror.Standings.Keys).Exists(seq => inputs.Memory.Files.IsCopiedOut(RaceFileNames.Standing(seq))),
             });
         }
 

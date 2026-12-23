@@ -23,7 +23,9 @@ namespace Parsek.Tests
             internal readonly HashSet<string> Online = new HashSet<string>();
             internal readonly List<string> Pins = new List<string>(), Opened = new List<string>();
             internal readonly Dictionary<string, double> OpenTakes = new Dictionary<string, double>();
-            internal double CallTakes;
+            internal double CallTakes, FlushTakes;
+            /// <summary>The files whose bytes were sent to the disk, each while it had no name of its own yet.</summary>
+            internal readonly List<string> Flushed = new List<string>();
             /// <summary>Happens before the next open.</summary>
             internal Action BeforeOpen;
 
@@ -43,6 +45,14 @@ namespace Parsek.Tests
             internal override void Pin(string path)
             {
                 Pins.Add(NameOf(path));
+            }
+
+            internal override void FlushToDisk(FileStream stream)
+            {
+                Assert.True(stream.Length > 0 && stream.Name.EndsWith(RaceFileNames.PartSuffix) && File.Exists(stream.Name), stream.Name);
+                Flushed.Add(NameOf(stream.Name.Substring(0, stream.Name.Length - RaceFileNames.PartSuffix.Length)));
+                Test.ms += FlushTakes;
+                base.FlushToDisk(stream);
             }
 
             internal override Stream OpenRead(string path)
@@ -153,8 +163,10 @@ namespace Parsek.Tests
         {
             byte[] one = Bytes(300, 1), two = Bytes(300, 2);
             string proof = RaceHash.Proof256(one);
-            var ownFiles = new Dictionary<string, byte[]> { { "own/new", one }, { "own/same", one }, { "own/other", one }, { "own/longer", one }, { "own/bad", two }, { "own/named", one }, { "own/misnamed", two } };
-            var sharedFiles = new Dictionary<string, byte[]> { { "p/same", one }, { "p/other", two }, { "p/longer", one.Concat(two).ToArray() }, { "race", one } };
+            var ownFiles = new Dictionary<string, byte[]> { { "own/new", one }, { "own/same", one }, { "own/other", one }, { "own/longer", one }, { "own/bad", two }, { "own/named", one }, { "own/misnamed", two },
+                { "in/kept", one }, { "in/spoilt", new byte[300] }, { "in/grown", one.Concat(two).ToArray() }, { "in/lost", two } };
+            var sharedFiles = new Dictionary<string, byte[]> { { "p/same", one }, { "p/other", two }, { "p/longer", one.Concat(two).ToArray() }, { "race", one },
+                { "kept", two }, { "spoilt", one }, { "grown", one } };
             IRaceTransport port;
             Func<string, byte[]> readShared, readLocal;
             FakeRaceTransport asFake = null;
@@ -188,6 +200,9 @@ namespace Parsek.Tests
                 port.RequestCopy(new RaceCopyRequest { Direction = RaceCopyDirection.ToLocal, SharedPath = name, LocalPath = "in/" + name, MaxBytes = 300 });
             port.RequestCopy(new RaceCopyRequest { Direction = RaceCopyDirection.ToLocal, SharedPath = "p/longer", LocalPath = "in/longer", MaxBytes = 599 });
             port.RequestCopy(new RaceCopyRequest { Direction = RaceCopyDirection.ToLocal, SharedPath = "p/other", LocalPath = "in/other", MaxBytes = 300, Proof = proof });
+            // One that is here already: with the right bytes nobody looks at the shared one.
+            foreach (string name in new[] { "kept", "spoilt", "grown", "lost" })
+                port.RequestCopy(new RaceCopyRequest { Direction = RaceCopyDirection.ToLocal, SharedPath = name, LocalPath = "in/" + name, MaxBytes = 300, Proof = proof });
             var all = new List<RaceArrival>();
             while (port.HasWork)
             {
@@ -196,7 +211,7 @@ namespace Parsek.Tests
                 ms += 16;
             }
             Assert.Equal("p/new:ok p/same:ok p/other:already-exists p/longer:already-exists p/bad:other-bytes p/gone:not-found p/named:ok p/misnamed:other-bytes race:ok none:not-found "
-                + "p/longer:too-large p/other:other-bytes", Said(all));
+                + "p/longer:too-large p/other:other-bytes kept:ok spoilt:ok grown:ok lost:not-found", Said(all));
             // Of other bytes too: whether they are the same ones as the last time says whether the file still arrives.
             string other = RaceHash.Proof256(two);
             Assert.All(all, a => Assert.Equal(a.Reason == null ? proof : a.Reason == RaceReadReasons.OtherBytes ? other : null, a.Proof));
@@ -208,6 +223,9 @@ namespace Parsek.Tests
             Assert.Equal(one, readLocal("in/race"));
             Assert.Null(readLocal("in/longer"));
             Assert.Null(readLocal("in/other"));
+            foreach (string name in new[] { "kept", "spoilt", "grown" })
+                Assert.Equal(one, readLocal("in/" + name));
+            Assert.Null(readLocal("in/lost"));
 
             port.RequestListing("p", 5);
             port.RequestListing("players/x", 5);
@@ -314,6 +332,55 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "in/race.cfg" }, FilesIn(local));
         }
 
+        /// <summary>After a power cut a name with nothing behind it would pass for the file.</summary>
+        [Fact]
+        public void BothWays_TheBytesAreOnTheDisk_BeforeTheFileHasItsName()
+        {
+            Put(shared, "f", Bytes(10));
+            Put(local, "own/g", Bytes(10));
+            files.FlushTakes = 30;
+            In("f");
+            Out("g");
+            double before = ms;
+            transport.Step();
+            // The disk's time counts: nothing else begins in this frame.
+            Assert.Equal(30, ms - before);
+            Assert.Equal(new[] { "f" }, files.Flushed);
+            Assert.Equal("f:ok p/g:ok", Said(Run()));
+            Assert.Equal(new[] { "f", "g" }, files.Flushed);
+        }
+
+        [Fact]
+        public void ADamagedLocalFile_IsSaid_AndOneThatIsHeldIsLeft()
+        {
+            string proof = RaceHash.Proof256(Bytes(700000));
+            Put(shared, "a", Bytes(700000));
+            Put(local, "in/a", Bytes(700000, 9));
+            string kept = Path.Combine(local, "in", "a");
+            using (new FileStream(kept, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                In("a", proof);
+                Assert.StartsWith("a:io:", Said(Run()));
+            }
+            Assert.Equal(Bytes(700000, 9), File.ReadAllBytes(kept));
+            In("a", proof);
+            Assert.Equal("a:ok", Said(Run()));
+            Assert.Equal(Bytes(700000), File.ReadAllBytes(kept));
+            Assert.Equal(1, logLines.Count(l => l.Contains("[WARN][RaceSync] kept file is damaged, it is copied again: file=in/a")));
+        }
+
+        [Fact]
+        public void OneThatIsHereAndRight_DoesNotBringTheSharedOneFromItsSyncProgram()
+        {
+            Put(shared, "far", Bytes(10));
+            Put(local, "in/far", Bytes(10));
+            files.Online.Add("far");
+            In("far", RaceHash.Proof256(Bytes(10)));
+            Assert.Equal("far:ok", Said(Run()));
+            Assert.Empty(files.Pins);
+            Assert.Empty(files.Flushed);
+        }
+
         [Fact]
         public void NoNameThisLeaves_IsLongerThanTheLongestPathCounts()
         {
@@ -414,15 +481,18 @@ namespace Parsek.Tests
 
         // ------------------------------------------------------------------ the budgets
 
-        [Fact]
-        public void ThousandsOfFilesThatAreHere_ArriveInOnePoll_EightMillisecondsAFrame()
+        /// <summary>And a large cache is proven again at the same speed.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ThousandsOfFilesThatAreHere_ArriveInOnePoll_EightMillisecondsAFrame(bool cached)
         {
             const int count = 2000;
             for (int i = 0; i < count; i++)
-                Put(shared, "f/" + i, new byte[] { (byte)i });
+                Put(cached ? local : shared, (cached ? "in/f/" : "f/") + i, new byte[] { (byte)i });
             files.CallTakes = 1;
             for (int i = 0; i < count; i++)
-                In("f/" + i);
+                In("f/" + i, RaceHash.Proof256(new byte[] { (byte)i }));
             int arrived = 0, frames = 0;
             while (transport.HasWork)
             {
