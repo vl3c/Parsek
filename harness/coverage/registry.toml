@@ -828,6 +828,10 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # `two-saves` and `quickload-drop` (multiplayer T-39, claimed by RACE-6-two-saves-in-turn): two saves of
 # one race exchange a flight through the shared folder, and the flight leaves the race when its player
 # loads a save from before it and plays on.
+# `import` (multiplayer T-24, claimed by RACE-2-import-generator-folder): a shared folder with conflict
+# copies, a half-synced share and one of a newer Parsek is taken in as far as it can be trusted.
+# `rival-ghosts` (multiplayer T-26, claimed by RACE-3-rival-ghosts-flight): a rival's shared flights fly in
+# another player's game at their dates, are no vessels, and are still there after a rewind.
 [D19]  # competitive multiplayer race
 values = ["stock-sites", "create", "join", "refusal", "ingame", "setup-ui", "player-sites", "launch-rules",
-          "content-check", "two-saves", "quickload-drop"]
+          "content-check", "two-saves", "quickload-drop", "import", "rival-ghosts"]

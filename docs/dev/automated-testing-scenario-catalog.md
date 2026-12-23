@@ -151,6 +151,10 @@ report; headline values only here.
   RACE-6 (T-39) claims `two-saves` (a flight committed in one save reaches another through the
   shared folder, and the orbit stock paid in it reaches the other board) and `quickload-drop` (both leave
   the race when their player loads a save from before the flight and plays on).
+  RACE-2 (T-24) claims `import`: a shared folder with conflict copies, a half-synced share and one of a
+  newer Parsek is taken in as far as it can be trusted.
+  RACE-3 (T-26) claims `rival-ghosts`: a rival's shared flights are in another player's game at their
+  dates, are no vessels, and are still there after a rewind.
 
 The existing 68 in-game test categories are the canary layer over these
 dimensions; the full list is in the mining report and in

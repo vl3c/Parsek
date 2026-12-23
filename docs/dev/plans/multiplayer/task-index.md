@@ -1191,8 +1191,8 @@ to S2), flown under a lease (T-60); the generated-spec byte gate (T-50); R3E-30'
 | R3W-09 | Flight composition (milestone MS-1d) | merged #3533 |
 | T-20 | `ListHandles kind=rivals` | merged #3533 |
 | T-50 | Race campaign spec generator (RCA-k / RCB-k) | 7 |
-| T-24 | Lane RACE-2-import-generator-folder | 8 |
-| T-26 | Lane RACE-3-rival-ghosts-flight | 8 |
+| T-24 | Lane RACE-2-import-generator-folder | PRNUM |
+| T-26 | Lane RACE-3-rival-ghosts-flight | PRNUM |
 | T-28 | Lane RACE-6-two-saves-in-turn | 8 |
 | T-53 | First change of hands: lanes RCA-1, RCB-1, RCA-2 | 8 |
 

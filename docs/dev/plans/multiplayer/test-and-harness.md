@@ -915,6 +915,9 @@ Dropped: replaced by R3W-29 (OV-20).
 - **Registers:** catalog, D19 `import`, `refusal`, status.
 - **Size:** S. **Depends on:** T-17, T-19, T-20, T-21; soft: R3W-20 (the Tracking Station
   step). **PC:** yes.
+- **As built (2026-12-23, branch `mp/t-26-rival-lanes`):** a join of the staged folder as the fourth player, so no
+  overlay is needed; the Tracking Station is reached by `GoToTrackingStation`, at 1305 s. `Race2LaneLogTests` runs the
+  same steps on a copy of the folder and turns red for 9 kinds of defect.
 - **Risk:** low.
 
 ### T-25 Lane RACE-8-export-self-heal-offline
@@ -944,6 +947,10 @@ Dropped: replaced by R3W-29 (OV-20).
 - **Proof:** lane; leak scan.
 - **Registers:** catalog, D19 `rival-ghosts`, status.
 - **Size:** M. **Depends on:** T-17, T-19, T-20. **PC:** yes.
+- **As built (2026-12-23, branch `mp/t-26-rival-lanes`):** a join of the staged folder, no overlay. The dates are 1305,
+  38305, 45005 and 70505 s, each at least 100 s after its event. The flag is left out: no flight of the folder plants
+  one, and RACE-23's cells hold it. The second launch is from the VAB, since the rewind leaves the first ship on the
+  runway. `Race3LaneLogTests` runs the same steps on a copy of the folder and turns red for 13 kinds of defect.
 - **Risk:** medium; the warp lands near, not on, each UT, so the waits target after-event
   UTs with margin.
 

@@ -1,0 +1,178 @@
+schema = 1
+id = "RACE-3-rival-ghosts-flight"
+tier = "operator"
+# =====================================================================================
+# A RIVAL'S FLIGHTS FROM THE SHARED FOLDER FLY IN THIS PLAYER'S GAME, AND A REWIND KEEPS THEM
+# (multiplayer T-26; docs/dev/plans/multiplayer/test-and-harness.md; design
+# docs/dev/design-competitive-multiplayer.md 7.7, edge 8). AUTHORED 2026-12-23, NEVER FLOWN.
+#
+# WHAT IT PROVES. The whole way of a rival's flight: a race folder as a sync program leaves it
+# (`fixtures/race/rival-station`, Ada alone), a player who joins it, the import, and then a flight of his
+# own at one date after another, with `ListHandles kind=rivals` at each:
+#   1305 s    Ada Station is in its orbit of Kerbin (a picture of the map is taken here)
+#   38305 s   Ada Scout is on its way to the Mun, still at Kerbin; the station, whose recording ended at
+#             9000 s, is still in its orbit: what a rival left stays
+#   45005 s   Ada Scout is inside the Mun's sphere of influence (since 38513 s)
+#   70505 s   Ada Lander stands on the Mun
+#   rewound   the player rewinds to his own launch, launches again and warps to 1305 s: the station is
+#             there again, and the exchange has taken nothing of Ada's away.
+# In every reading no ghost is a vessel, has a collider or is a node of the network.
+#
+# WHAT IT DOES NOT PROVE. The rivals are too far away to have a mesh (50 km): how they look is RACE-23's and
+# RACE-24's part. This race has the network switched off, so `commNet=false` is weak here; RACE-24's cells
+# carry it. That the career is untouched is RaceRivalIsolation's part (RACE-23).
+#
+# HOW THE PATTERNS WERE CHECKED BEFORE A FLIGHT. Race3LaneLogTests (xUnit) joins a copy of the same folder
+# through the game's own join, exchange and import, opens every flight, takes its place from its own data and
+# writes the seam's lines; every pattern below is matched against that, and each kind of defect turns it red.
+#
+# PRE-REGISTERED READINGS:
+#   - `newgame` refused: the folder's race against this install (RaceInstallCheck); a harness matter if the
+#     fixture has aged, else a product defect.
+#   - `lane=stopped`: the rival lane threw. Its [RivalLane] ERROR line says where. A product defect.
+#   - a ghost missing at its date with `lane=on`: read its `lane verdict` lines; `pending` means the five
+#     seconds after the warp were too short for the files, `unplayable` is a product defect.
+#   - body=none: opened, not placed yet.
+#   - the second launch refused `-site-obstructed`: the first ship came back on the runway's site. The lane's
+#     own way.
+#
+# TIME. One boot, one new game, two launches, one rewind and warps of 70000 s at the fastest rate the ground
+# allows: 130 to 160 s.
+#
+# FAST-LANE CHECKLIST (harness/README.md): (1) reuse - no other lane plays a race folder in a flight;
+# (2) explicit UTs, each after its event with a margin of at least 100 s; (3)-(5) no burns or coasts, 5 s at
+# normal speed after each warp so that a ghost is placed; (6) retry none; (7) recordings {0,0}: the save
+# the lane was staged with stays as it was; (8) operator, as every race lane; (9) flight_efficiency.py is
+# owed after the first flight.
+# =====================================================================================
+description = "A rival's flights from a shared race folder in this player's game (multiplayer T-26, AUTHORED, NEVER FLOWN): Dan joins Ada's race, and in a flight of his own her station is in orbit, her probe crosses into the Mun's sphere of influence and her lander stands on the Mun, each at its own date, none of them a vessel; after a rewind to his launch they are all there again."
+instanceProfile = "stock-tree"
+tags = ["race", "RACE-3", "career", "new-game", "editor", "rewind", "rivals", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/fresh-career"
+injectedRecordings = "none"
+craft              = []
+snapshotSaves      = ["${runSave}-d"]
+
+[fixture.race]
+sharedFolder = "fixtures/race/rival-station"
+
+[driver]
+kind = "seam"
+# Budgets: LoadGame, RaceSetup and the rewind 300 each, 2 GoToEditor 120, 2 LaunchFromEditor 180,
+# StartRecording 180, CommitTree 120, 11 WarpToUT 120, 2 RaceCommand sync 60, EnterMapView 60,
+# SaveGame 120 = 3420; runtime 3800 adds the reads and FlushAndQuit.
+steps = [
+  { cmd = "LoadGame",         args = { save = "${runSave}", name = "persistent", scene = "spacecenter" }, expect = "OK", budget = 300 },
+
+  # ---- Dan joins Ada's race and has everything she shared ----
+  { cmd = "RaceSetup",        args = { action = "join", folder = "${raceShared}", name = "Dan", as = "fresh-career-d" }, expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "SetSetting",       args = { name = "verboseLogging", value = "true" },            expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race3-joined" },                             expect = "OK" },
+
+  # ---- his flight: a few seconds on the runway, recorded for the rewind; none of hers has begun ----
+  { cmd = "GoToEditor",       args = { facility = "SPH", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "StartRecording",                                                                  expect = "OK", budget = 180 },
+  { cmd = "MissionMark",      args = { label = "race3-recording" },   label = "own",         expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "${own.ut+3}", maxRate = "1" },                  expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "CommitTree",                                                                      expect = "OK", budget = 120 },
+  { cmd = "StopRecording",                                                                   expect = "OK" },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race3-on-pad" },                             expect = "OK" },
+
+  # ---- her station in orbit, on the map ----
+  { cmd = "WarpToUT",         args = { ut = "1300" },                                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "1305", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race3-station" },                            expect = "OK" },
+  { cmd = "EnterMapView",                                                                    expect = "OK", budget = 60 },
+  { cmd = "MapCamera",        args = { focus = "Kerbin" },                                   expect = "OK" },
+  { cmd = "CaptureScreenshot", args = { label = "race3-station-on-map" },                    expect = "OK" },
+  { cmd = "ExitMapView",                                                                     expect = "OK" },
+
+  # ---- her probe before and after it reaches the Mun's sphere of influence ----
+  { cmd = "WarpToUT",         args = { ut = "38300" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "38305", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race3-before-mun" },                         expect = "OK" },
+  { cmd = "WarpToUT",         args = { ut = "45000" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "45005", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race3-at-mun" },                             expect = "OK" },
+
+  # ---- her lander on the Mun; the save written now holds none of her ships ----
+  { cmd = "WarpToUT",         args = { ut = "70500" },                                       expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "70505", maxRate = "1" },                        expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "SaveGame",         args = { name = "race3-with-rivals" },                         expect = "OK", budget = 120 },
+  { cmd = "MissionMark",      args = { label = "race3-landed" },                             expect = "OK" },
+
+  # ---- the rewind to his launch, and the station again ----
+  { cmd = "InvokeRewindToLaunch", args = { tree = "latest" },                                expect = "OK", budget = 300 },
+  { cmd = "SetSetting",       args = { name = "autoRecordOnLaunch", value = "false" },       expect = "OK" },
+  { cmd = "RaceCommand",      args = { action = "sync" },                                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",      args = { label = "race3-rewound" },                            expect = "OK" },
+  { cmd = "GoToEditor",       args = { facility = "VAB", craft = "Jumping Flea" },           expect = "OK", budget = 120 },
+  { cmd = "LaunchFromEditor",                                                                expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",         args = { ut = "1300" },                                        expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",         args = { ut = "1305", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "ListHandles",      args = { kind = "rivals" },                                    expect = "OK" },
+  { cmd = "MissionMark",      args = { label = "race3-again" },                              expect = "OK" },
+  { cmd = "FlushAndQuit",                                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+D14 = ["career", "scene-ksc", "scene-editor", "scene-flight"]
+D19 = ["join", "rival-ghosts"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 0, max = 0 }
+
+[expectations.race]
+gating = true
+
+[expectations.logContracts]
+required = [
+  # ---- he sits beside her and has all of it: three flights, nine files ----
+  "\\[Race\\] Join: raceId=race_0123456789abcdef0123456789abcdef playerId=p_[0-9a-f]{32} save=fresh-career-d slot=1 look=1 [\\s\\S]*?\\[RaceSync\\] rival's standing applied: player=p_1{32} seq=3 flights=3 [\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=1 ownFlights=0 rivals=1 rival1=p_1{32},3,3,9/9\\s[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=none ghosts=0\\s[\\s\\S]*?MISSIONMARK label=race3-joined ut=",
+
+  # ---- in the flight all three are known, and none has begun ----
+  "MISSIONMARK label=race3-joined ut=[\\s\\S]*?\\[RivalStore\\] built rivals=1 flights=3 unplayable=0 [^\\n]* leftovers=3 flags=1\\s[\\s\\S]*?\\[RivalLane\\] lane built flights=3 [\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=0\\s[\\s\\S]*?MISSIONMARK label=race3-on-pad ut=",
+
+  # ---- each at its own date, with its icon on the map ----
+  "MISSIONMARK label=race3-on-pad ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=ada-station pid=\\d+ place=\\S+ body=Kerbin [\\s\\S]*?listhandles rivalGhost index=0 rec=ada-station player=p_111111 body=Kerbin alt=(?:99|100)\\d{3} verdict=play [^\\n]*vessel=false colliders=0 commNet=false\\s[\\s\\S]*?MISSIONMARK label=race3-station ut=",
+  "MISSIONMARK label=race3-station ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-mun player=p_111111 body=Kerbin alt=\\d{7} verdict=play [^\\n]*\\s[\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-station player=p_111111 body=Kerbin alt=(?:99|100)\\d{3} [\\s\\S]*?MISSIONMARK label=race3-before-mun ut=",
+  "MISSIONMARK label=race3-before-mun ut=[\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-mun player=p_111111 body=Mun alt=87\\d{4} verdict=play [\\s\\S]*?MISSIONMARK label=race3-at-mun ut=",
+  "MISSIONMARK label=race3-at-mun ut=[\\s\\S]*?\\[RivalLane\\] map vessel built player=p_1{32} rec=ada-lander pid=\\d+ place=\\S+ body=Mun [\\s\\S]*?listhandles rivalGhost index=\\d rec=ada-lander player=p_111111 body=Mun alt=385\\d verdict=play [\\s\\S]*?MISSIONMARK label=race3-landed ut=",
+
+  # ---- after the rewind she is still in the race with all of it, and the station flies again ----
+  "MISSIONMARK label=race3-landed ut=[\\s\\S]*?racecommand sync: lastSync=\\S+ ownSeq=\\d+ ownFlights=\\d+ rivals=1 rival1=p_1{32},3,3,9/9\\s[\\s\\S]*?MISSIONMARK label=race3-rewound ut=[\\s\\S]*?listhandles kind=rivals count=1 truncated=false lane=on ghosts=1\\s[\\s\\S]*?listhandles rivalGhost index=0 rec=ada-station player=p_111111 body=Kerbin alt=(?:99|100)\\d{3} verdict=play [^\\n]*vessel=false colliders=0 commNet=false\\s[\\s\\S]*?MISSIONMARK label=race3-again ut=",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  # A ghost is no vessel, touches nothing and relays nothing; the lane never gives up.
+  "listhandles rivalGhost [^\\n]*(?:vessel=true|colliders=[1-9]|commNet=true)",
+  "listhandles kind=rivals [^\\n]*lane=stopped",
+  "\\[RivalLane\\] (?:open threw|map vessel not built)",
+  # Nothing of hers is refused, damaged or taken back.
+  "\\[RaceSync\\] rival: player=\\S+ outcome=(?!Applied )",
+  "\\[RaceSync\\] rival's standing withdrawn: ",
+]
+
+[runtime]
+budgetSeconds = 3800
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""
