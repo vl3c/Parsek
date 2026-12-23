@@ -12,11 +12,11 @@ namespace Parsek.Tests
     /// <summary>
     /// Pins how a scene's <see cref="ParsekUI"/> owns, draws and reaches its sub-windows:
     /// <list type="bullet">
-    ///   <item><description>the window set: both constructors build the same ten windows,
+    ///   <item><description>the window set: both constructors build the same windows,
     ///     each once, in one fixed order, before the instance goes live and before the
     ///     signal hooks;</description></item>
-    ///   <item><description>the per-scene draw sequence: FLIGHT draws eight windows after
-    ///     the main window, the Space Center the same seven without Real Spawn
+    ///   <item><description>the per-scene draw sequence: FLIGHT draws nine windows after
+    ///     the main window, the Space Center the same eight without Real Spawn
     ///     Control;</description></item>
     ///   <item><description>dispatch: each draw entry point draws its own window, each
     ///     launcher and toggle flips its own window, and the open, hover and teardown
@@ -95,6 +95,7 @@ namespace Parsek.Tests
                 new KeyValuePair<string, object>("Logistics", ParsekWindowSet.Of(ui).GetLogisticsUI()),
                 new KeyValuePair<string, object>("StructureList", ParsekWindowSet.Of(ui).GetStructureListUI()),
                 new KeyValuePair<string, object>("RouteHistory", ParsekWindowSet.Of(ui).GetRouteHistoryUI()),
+                new KeyValuePair<string, object>("SpaceRace", ParsekWindowSet.Of(ui).GetSpaceRaceUI()),
             };
         }
 
@@ -112,6 +113,7 @@ namespace Parsek.Tests
                 { "Logistics", ParsekWindowSet.Of(ui).GetLogisticsUI().IsOpen },
                 { "StructureList", ParsekWindowSet.Of(ui).GetStructureListUI().IsOpen },
                 { "RouteHistory", ParsekWindowSet.Of(ui).GetRouteHistoryUI().IsOpen },
+                { "SpaceRace", ParsekWindowSet.Of(ui).GetSpaceRaceUI().IsOpen },
             };
         }
 
@@ -125,7 +127,7 @@ namespace Parsek.Tests
         // ------------------------------------------------------------------
 
         [Fact]
-        public void BothConstructors_BuildTheSameTenWindows_EachItsOwnInstance()
+        public void BothConstructors_BuildTheSameWindows_EachItsOwnInstance()
         {
             foreach (ParsekUI ui in new[] { BuildKsc(), BuildFlightWithoutHost() })
             {
@@ -184,6 +186,11 @@ namespace Parsek.Tests
             Assert.Equal("TestRunner", OpenSet(ui));
             ui.ToggleTestRunner();
             Assert.Equal("", OpenSet(ui));
+
+            ui.ToggleSpaceRaceWindow();
+            Assert.Equal("SpaceRace", OpenSet(ui));
+            ui.ToggleSpaceRaceWindow();
+            Assert.Equal("", OpenSet(ui));
         }
 
         [Fact]
@@ -229,19 +236,20 @@ namespace Parsek.Tests
             "ui.DrawKerbalsWindowIfOpen(windowRect);",
             "ui.DrawLogisticsWindowIfOpen(windowRect);",
             "ui.DrawStructureWindowIfOpen(windowRect);",
+            "ui.DrawSpaceRaceWindowIfOpen(windowRect);",
             "ui.DrawSettingsWindowIfOpen(windowRect);",
             "ui.DrawTestRunnerWindowIfOpen(windowRect, this);",
         };
 
         [Fact]
-        public void Flight_DrawsTheMainWindowThenEightWindows_InOrder()
+        public void Flight_DrawsTheMainWindowThenNineWindows_InOrder()
         {
             string text = Body("Controllers/ParsekFlight.cs", "private void DrawFlightWindows()");
             var flight = new List<string>(SpaceCenterDrawSequence);
             flight.Insert(1, "ui.LogMainWindowPosition(windowRect);");
             flight.Insert(flight.Count - 1, "ui.DrawSpawnControlWindowIfOpen(windowRect);");
             AssertCallsInOrder("ParsekFlight.DrawFlightWindows", text, flight.ToArray());
-            Assert.Equal(8, CountDrawEntryCalls(text));
+            Assert.Equal(9, CountDrawEntryCalls(text));
         }
 
         [Fact]
@@ -250,7 +258,7 @@ namespace Parsek.Tests
             string text = Body("Controllers/ParsekKSC.cs", "private void DrawKscWindows()");
             AssertCallsInOrder("ParsekKSC.DrawKscWindows", text, SpaceCenterDrawSequence);
             Assert.DoesNotContain("DrawSpawnControlWindowIfOpen", text);
-            Assert.Equal(7, CountDrawEntryCalls(text));
+            Assert.Equal(8, CountDrawEntryCalls(text));
         }
 
         private static int CountDrawEntryCalls(string text)
@@ -281,6 +289,8 @@ namespace Parsek.Tests
                         "routeHistoryUI.DrawIfOpen(mainWindowRect);",
                         "missionProfileUI.DrawIfOpen(mainWindowRect);",
                         "routeTrimUI.DrawIfOpen(mainWindowRect);" } },
+            new object[] { "public void DrawSpaceRaceWindowIfOpen(Rect mainWindowRect)",
+                new[] { "spaceRaceUI.DrawIfOpen(mainWindowRect);" } },
             new object[] { "public void DrawSettingsWindowIfOpen(Rect mainWindowRect)",
                 new[] { "settingsUI.DrawIfOpen(mainWindowRect);" } },
             new object[] { "public void DrawSpawnControlWindowIfOpen(Rect mainWindowRect)",
@@ -312,6 +322,7 @@ namespace Parsek.Tests
                 new[] { "\"Missions\"", "ToggleRecordingsWindow();" },
                 new[] { "\"Logistics\"", "IsOpen = !IsOpen;" },
                 new[] { "GetKerbalsMainButtonLabel()", "kerbalsUI.IsOpen = !kerbalsUI.IsOpen;" },
+                new[] { "\"Space Race\"", "ToggleSpaceRaceWindow();" },
                 new[] { "\"Settings\"", "ToggleSettingsWindow();" },
             };
             for (int i = 0; i < launchers.Length; i++)
@@ -332,7 +343,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void TheThreeToggles_FlipTheirOwnField()
+        public void TheToggles_FlipTheirOwnField()
         {
             AssertCallsInOrder("ParsekUI.ToggleRecordingsWindow",
                 Body("UI/ParsekUI.cs", "internal void ToggleRecordingsWindow()"),
@@ -343,6 +354,9 @@ namespace Parsek.Tests
             AssertCallsInOrder("ParsekUI.ToggleTestRunner",
                 Body("UI/ParsekUI.cs", "internal void ToggleTestRunner()"),
                 new[] { "testRunnerUI.IsOpen = !testRunnerUI.IsOpen;" });
+            AssertCallsInOrder("ParsekUI.ToggleSpaceRaceWindow",
+                Body("UI/ParsekUI.cs", "internal void ToggleSpaceRaceWindow()"),
+                new[] { "spaceRaceUI.IsOpen = !spaceRaceUI.IsOpen;" });
         }
 
         // The click-through hover check reads three windows, in this order, short-circuit.
@@ -379,8 +393,10 @@ namespace Parsek.Tests
                 "routeHistoryUI.ReleaseInputLock();",
                 "missionProfileUI.ReleaseInputLock();",
                 "routeTrimUI.ReleaseInputLock();",
+                "spaceRaceUI.ReleaseInputLock();",
                 "logisticsUI.ReleaseInputLock();",
                 "testRunnerUI.ReleaseInputLock();",
+                "spaceRaceUI.DropLook();",
                 "ResetCachedWindowStylesForSceneChange();",
             });
         }
@@ -398,7 +414,7 @@ namespace Parsek.Tests
                     BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic) != null)
                 .Select(f => f.Name)
                 .ToArray();
-            Assert.Equal(11, lockOwners.Length);
+            Assert.Equal(12, lockOwners.Length);
             foreach (string owner in lockOwners)
                 Assert.Contains(owner + ".ReleaseInputLock();", body);
         }
@@ -432,7 +448,7 @@ namespace Parsek.Tests
             }
         }
 
-        // Construction: the ten windows in this order (built by the window set, called back
+        // Construction: the windows in this order (built by the window set, called back
         // from the ParsekUI constructor at its first step after the scene fields), then the
         // instance goes live, the mode latch seeds, and the signal hooks attach. Both scene
         // constructors chain to this one body (see the next cell).
@@ -459,6 +475,7 @@ namespace Parsek.Tests
                 "this.routeHistoryUI = windows.RouteHistory;",
                 "this.missionProfileUI = windows.MissionProfile;",
                 "this.routeTrimUI = windows.RouteTrim;",
+                "this.spaceRaceUI = windows.SpaceRace;",
                 "activeInstance = this;",
                 "InitializeAppliedUiComplexityModeFromSettings();",
                 "timelineUI.SubscribeTimelineDataChanged();",
@@ -491,7 +508,7 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void WindowSet_BuildsTheTwelveWindowsInOrder()
+        public void WindowSet_BuildsTheThirteenWindowsInOrder()
         {
             string body = Body("UI/ParsekWindowSet.cs", "private ParsekWindowSet(ParsekUI ui)");
             AssertCallsInOrder("ParsekWindowSet", body, new[]
@@ -508,10 +525,11 @@ namespace Parsek.Tests
                 "routeHistoryUI = new StructureListWindowUI(ui, routeHistory: true);",
                 "missionProfileUI = new MissionProfileWindowUI(ui, StructureListWindowUI.BuildProfileRequest);",
                 "routeTrimUI = new RouteTrimWindowUI(ui, logisticsUI.CreateRouteFromTrimWindow, logisticsUI.OnRouteTrimmed);",
+                "spaceRaceUI = new SpaceRaceWindowUI(ui);",
             });
             int news = 0, at = 0;
             while ((at = body.IndexOf("new ", at, StringComparison.Ordinal)) >= 0) { news++; at++; }
-            Assert.Equal(12, news);
+            Assert.Equal(13, news);
         }
 
         private sealed class ReferenceEqualityComparer : IEqualityComparer<object>

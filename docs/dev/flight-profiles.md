@@ -35,7 +35,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 
 - Seam verbs (of 78 implemented): `CleanVessel`
 - Dimension values (2 of 262 registry values): D1 `sub-2-point-drop`, D13 `pid-dedup`
-- In-game test categories (10 of 193 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`, `RaceRivalLane`, `RaceSitesFlight`, `RaceSitesStock`, `RaceSitesTrackingStation`
+- In-game test categories (11 of 194 declared; a lane running `RunTests` with no category runs them all, see `(all)` below): `ForeignAnchor`, `GuiMock`, `LadderGhost`, `LiveGhostReentryFx`, `MissionRewatch`, `PartParity`, `RaceRivalLane`, `RaceSitesFlight`, `RaceSitesStock`, `RaceSitesTrackingStation`, `SpaceRaceFlight`
 
 ## Lanes per family
 

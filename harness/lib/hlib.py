@@ -3539,7 +3539,7 @@ RUNTESTS_STRICT_VALUES: Tuple[str, ...] = ("true", "false")
 LISTHANDLES_KIND_KEY = "kind"
 LISTHANDLES_KIND_VALUES: Tuple[str, ...] = ("rewindpoints", "committed", "active",
                                              "chains", "routes", "timeline", "sites",
-                                             "rivals")
+                                             "rivals", "board")
 
 # `ListHandles kind=chains expectDigest=<hex8>`: the OPTIONAL readback comparison.
 # NOT a closed-value arg (its value is a digest, normally `${<label>.digest}` from an
@@ -3630,6 +3630,21 @@ LISTHANDLES_RIVALS_GHOST_LOG_KEYS: Tuple[str, ...] = (
 # `lane=` on the summary line: why there are, or are no, rival ghosts.
 LISTHANDLES_RIVALS_LANE_TOKENS: Tuple[str, ...] = ("no-race", "none", "on", "stopped")
 
+# `ListHandles kind=board` (multiplayer T-30, the race's board) writes one Info line per
+# player, `listhandles board player index=<i> <LISTHANDLES_BOARD_PLAYER_LOG_KEYS>`, and one
+# per milestone somebody has a date for, `listhandles board row index=<j>
+# <LISTHANDLES_BOARD_ROW_LOG_KEYS>`. `name`, `names` and `marks` are quoted. Byte-equal to
+# `TestCommandBoardReadback` (pinned by ListHandlesSourceSyncTests).
+LISTHANDLES_BOARD_LOG_PREFIX = "listhandles board"
+LISTHANDLES_BOARD_FACTS: Tuple[str, ...] = ("player", "row")
+LISTHANDLES_BOARD_PLAYER_LOG_KEYS: Tuple[str, ...] = ("id", "name", "seq", "points", "held")
+LISTHANDLES_BOARD_ROW_LOG_KEYS: Tuple[str, ...] = (
+    "id", "holders", "names", "ut", "points", "marks",
+)
+LISTHANDLES_BOARD_MARKS: Tuple[str, ...] = (
+    "bad-date", "unverified", "not-checked-here", "cannot-watch-here",
+)
+
 # arg key -> (the ONLY verb that reads it, its closed value set). Iterated by
 # validate_spec, so a fifth such arg is one row rather than a fifth copied block.
 # GUI census: the UiAction vocabularies, mirrored from the C# pure half
@@ -3715,6 +3730,9 @@ UIACTION_WINDOW_VALUES: Tuple[str, ...] = (
     # Create Route button (create form); opened by op=target route= / mission= and driven
     # by op=trim.
     "routetrim",
+    # The Space Race window: the board of a multiplayer game. In a running race only;
+    # op=open without one is refused `window-race-only`.
+    "spacerace",
     "settings", "spawncontrol", "testrunner",
     # LAST, because it is the one window the main window has no button for: the global
     # Ctrl+Shift+T runner (TestRunnerShortcut), a separate MonoBehaviour that carries the
@@ -3813,7 +3831,8 @@ SAVEGAME_REFUSED_GUI_MOCK_REASON = "save-refused-gui-mock"
 # The windows the P1 applier has an injection seam and a builder family for, mirroring
 # GuiMockCatalogue.SupportedWindows. `op=mock` on any other window answers
 # mock-window-unsupported after a boot, so the validator refuses it here instead.
-UIACTION_MOCKABLE_WINDOWS: Tuple[str, ...] = ("kerbals", "structure", "profile")
+UIACTION_MOCKABLE_WINDOWS: Tuple[str, ...] = (
+    "kerbals", "structure", "profile", "spacerace")
 
 # `op=playback`'s OPTIONAL recording selector. OPEN valued (a RecordingId is a
 # save-specific generated token), so it is deliberately NOT a VERB_SCOPED_CLOSED_ARGS row - that table
@@ -4116,6 +4135,7 @@ UIACTION_WINDOW_TABS: Dict[str, Tuple[str, ...]] = {
     "timeline": ("overview", "details", "rewindff", "refly",
                  "contracts", "strategies", "facilities", "milestones", "tech"),
     "kerbals": ("roster", "outcomes"),
+    "spacerace": ("milestones", "dates"),
 }
 
 # The ops that REQUIRE a `window=` arg, mirroring TestCommandUiAction.OpNeedsWindow -

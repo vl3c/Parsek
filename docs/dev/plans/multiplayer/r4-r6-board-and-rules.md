@@ -384,6 +384,17 @@ Lands in R4-01's pull request (2026-12-22): two small tables with the same start
 - **Size:** S. **Depends on:** R1-08, R1-10. **PC:** yes (through RACE-9).
   **Risk:** low; a misspelt stock id would score nothing, caught by the cell above.
 
+**As built (2026-12-23, R4-03 to R4-06).** The rules take the race's own `RaceManifest` in place of
+`BoardRules` and the set of known body names in place of `LocalFacts`: `RaceBoard.Compute(ladderId,
+players, knownBodies)`, reached from `RaceSync.Run` through `SyncInputs.Race` and
+`SyncInputs.KnownBodies` (the host's `ParsekRaceBoot.LiveBodyNames`, null when they cannot be read:
+then no row is marked). A later stage adds the argument it reads. `RacePlayerRecord` holds `PlayerId`,
+`DisplayName`, `Applied` and `CheckedHere`; look, slot, kind, `Kept`, the witness and the folder note
+land with their first readers (R4-10, R6-02, R6-03, R6-05). The result is one `RaceBoard`; the pair
+`Present` / `Final` comes with R6-03. The driver keeps the last run's board (`RaceRuntime.Board`).
+A date's flags are `BoardEntry.Marks`, a row's milestone `BoardRow.LadderRow`: the architecture map's
+text scan reads `Status` and `Milestone` as types of other modules.
+
 ### R4-03 The ladder filter at board time
 
 Lands in R4-04's pull request.
@@ -394,9 +405,9 @@ Lands in R4-04's pull request.
   rule for an exact duplicate (same id, same UT) is its `Build`'s tie-break. This task adds
   only the filter the board applies when it is built: `RaceCore/LadderFilter.cs`,
   `LadderFilter.Apply(standing.Milestones, ladder)` gives, per ladder row, the entries whose
-  stock id `RaceLadder.MemberOf` maps to that row, earliest first (UT, then recording id);
+  stock id `RaceLadder.TryGetRow` maps to that row, earliest first (UT, then recording id);
   entries whose id is in no row are ignored by the board and stay in the standing.
-- **Proof:** `LadderFilterTests` (row tables): `Mun/Landing` and `Mun/Splashdown` fall in one
+- **Proof:** in `RaceBoardTests`: `Mun/Landing` and `Mun/Splashdown` fall in one
   row; a stock id outside the ladder is ignored and the standing is not changed; a rewind
   and an earlier re-earn give two entries in the row, earliest first; the result is
   independent of the input order.
@@ -412,8 +423,7 @@ Lands in R4-04's pull request.
 - **Change:** `RaceCore/RacePoints.cs` (a whole number of twelfths, one `long`, design 7.8;
   `FromWhole(int)`, `Add`, `Share(int holders)` for 1 to 4 holders, refusing any other
   count, `CompareTo`, `ToDisplay()` with two decimals, invariant culture); `RaceCore/RaceBoard.cs`
-  (`RaceBoardResult`, `RaceBoard`, `BoardRow`, `BoardCell`, `BoardEntry`, `ClaimStatus`;
-  `RaceBoard.Compute(BoardRules, players, LocalFacts)`); `RaceCore/RacePlayerRecords.cs`:
+  (`RaceBoard`, `BoardRow`, `BoardCell`, `BoardEntry`, `ClaimStatus`); `RaceCore/RacePlayerRecords.cs`:
   `Build(verdicts, manifests, ownStanding, kept, firstSeen)` makes one `RacePlayerRecord`
   per player (OV-37) from the `RivalStandingVerdict` values (declared by R3E-04, filled by
   R3E-18) (`Applied` = the verdict's
@@ -431,13 +441,12 @@ Lands in R4-04's pull request.
   order. Rules are a fixed pipeline: claim checks (R4-05, R6-01), install notes (R4-06),
   house rules (R6-02), the end-date stage (R6-03), each a function the pipeline calls in
   order.
-- **Proof:** `RaceBoardBaseTests`: rows T1 and T6 of section 6; a milestone nobody reached has no
+- **Proof:** `RaceBoardTests`: rows T1 and T6 of section 6; a milestone nobody reached has no
   holder; a player's two dates count once (the earliest); shuffled player and entry order give an
   equal board; the board for one folder is the same under either local calendar setting and either
   manifest calendar (the calendar only formats dates); `RacePointsTests`: three thirds of 1 point
   are 4 twelfths each and add to exactly 12 (1 point), display `0.33`; halves and quarters are whole
-  twelfths (6 and 3); a share among 5 holders is refused; comparison is exact;
-  `RacePlayerRecordsTests`: each verdict status (Applied, KeptPrevious, NewerFormat, Refused) maps
+  twelfths (6 and 3); a share among 5 holders is refused; comparison is exact; each verdict status (Applied, KeptPrevious, NewerFormat, Refused) maps
   to the record as stated above, a manifest with no verdict gives a player with no dates;
   T-52's `RealLedgerBoardTests` (the career campaign's flown ledgers, firsts traded by a UT
   shift, holders and points pinned) prove the board on real milestone tables. T-30 (the board
@@ -458,13 +467,15 @@ Lands in R4-04's pull request.
 
 ### R4-05 The replay is the proof: claim checks and the cover check
 
-- **Change:** `RaceCore/ClaimChecks.cs`: `IClaimCheck { ClaimStatus Check(entry, standing,
-  ctx) }` and the ordered list (15.10). First check `CoveredByFlight`: find the recording
+- **Change:** `RaceCore/FlightCover.cs`, one per standing, asked for every date in
+  `RaceBoard.CheckClaims` (as built: no `IClaimCheck` list; each later check is one more line of that
+  stage). The rows come from another PC, so the missions' recordings are sorted once and a date is
+  looked up. The check: find the recording
   the entry names in `standing.Recordings`; none, or an empty id: `Unverified` (reason
   `no-flight` / `flight-not-listed`); else any listed recording with the same `TreeId`
   whose `[StartUT - 1, EndUT + 1]` contains the date: verified; else `Unverified`
   (`not-covered`). Skipped (no mark) when the player's `CheckedHere` is false (R4-06).
-- **Proof:** `ClaimChecksCoverTests`: inside the named recording; inside a sibling of the same
+- **Proof:** `RaceBoardTests`: inside the named recording; inside a sibling of the same
   tree; 0.9 s past the end (verified) and 1.1 s past (unverified); a recording of another tree
   covering the date does not verify; an empty id; a named id that is not listed (row T4); a landing
   whose flight is debris (a probe thrown at Eeloo with one piece left) is verified like any other,
@@ -579,10 +590,11 @@ date scores or not. Parsek's other windows keep the plain skin.
   toggle, text field, label, scroll bars): each `UIStyleState.background` is a `Sprite`, copied to a
   texture the way `ParsekUI.MakeOpaqueCopy` does, with the sprite's border. `SpaceRaceWindowUI` sets
   `GUI.skin` before the window call and puts the old one back after it, on every way out.
-  `TableWindowChrome` stays as it is. When a sprite does not copy cleanly the window uses
-  `HighLogic.Skin`, stock's older IMGUI skin.
-  **Proven by spike S6** (2026-12-22): the whole copy takes 6 to 10 ms and 0.19 MB, so it is made once,
-  at the window's first use, and kept. The switch (toggle) comes FIRST in this task, because it is the
+  Parsek's windows take their own style from a cached one, not from `GUI.skin`, so
+  `TableWindowChrome.Draw` and `LogTableWindowFrame.Draw` take an optional window style. When a
+  sprite does not copy the window uses `HighLogic.Skin`, stock's older IMGUI skin, whole.
+  **Proven by spike S6** (2026-12-22): the whole copy takes 6 to 10 ms and 0.19 MB, so it is made
+  at the window's first use in a scene and freed with the scene. The switch (toggle) comes FIRST in this task, because it is the
   one style that came out wrong: far too big, over its own text, and it looks off when it is on. Look at
   long lines too: the sample text was cut at its right edge, in the copied skin and in the skin Parsek's
   windows use today.
@@ -640,6 +652,18 @@ date scores or not. Parsek's other windows keep the plain skin.
   look is on the one owner list. **Risk:** medium; many registration sites, each with a gate that
   names the miss.
 
+  **As built (2026-12-23, with R4-10):**
+  - The switch: stock's dialogs take its box and check mark from the prefab `UITogglePrefab`
+    (decompiled `DialogGUIToggle.Create`), not from `UISkin.toggle`, which holds only the hover and
+    pressed swaps. `StockSkin` puts one picture per state together from those two.
+  - `RaceRuntime.Board` was there already (R4-04); no `CurrentBoard`.
+  - The `Sync now` button and the status text are NOT in it: they need R3E-16 and R3E-17 and follow
+    as a change of their own.
+  - A race without a board says why in one line: its ladder or file cannot be read, or no scene has
+    worked one out yet.
+  - A flight runs no exchange, so its session shows the board of the scene before it: `SyncMemory.Board`,
+    kept by the host for as long as the game stays in the save (`ParsekRaceBoot.StartSync`).
+
 ### R4-10 The row model and the drawn board
 
 - **Change:** `RaceCore/RaceBoardPresentation.cs` (no text, numbers and codes only):
@@ -685,6 +709,18 @@ date scores or not. Parsek's other windows keep the plain skin.
   (R4-12) and `op=state` rows on RACE-9 (R4-13); the look is on the owner list. **Risk:** medium;
   the hover corpus is the window's main surface and must stay in budget.
 
+  **As built (2026-12-23, with R4-09):**
+  - The heading of each body is a line of its own; a first of no body (`ReachedSpace`) is listed under
+    the home world.
+  - `RaceCore/RaceDate.cs` holds the day and time of day; a date no game reaches shows `day ?`.
+  - The stock site reads `KSC`, not `site 0`. Marks built: `?`, `~`, `*` (cannot be watched here); the
+    others join with their checks.
+  - Only the rows in view are drawn, because a list by date can hold thousands.
+  - `RaceShow` (pure, the `SHOW` block) and `RacePlayerSettings.TrySetShown` write the choice;
+    `RaceRuntime.IsRivalShown` answers it, for this window and for R3W-13. The log line is `[Race]` Info
+    `Rival shown: player=.. shown=..`: a player's choice, not a draw detail.
+  - The watch target joins `RaceDateView` with R4-11, its first reader.
+
 ### R4-11 Click to watch
 
 - **Change:** `RaceCore/WatchCellDecision.cs` (pure): from the cell's target, the scene, whether
@@ -707,6 +743,20 @@ date scores or not. Parsek's other windows keep the plain skin.
   for the camera half when it is scheduled. **Risk:** medium for the camera half (the
   watch code is the most fragile on the path), low for the hover half.
 
+  **As built (2026-12-23, the hover half):**
+  - `WatchCellDecision.Decide` answers `FliesLater`, `FlyingNow`, `FlyingInFlight` (at the Space
+    Center: "Flying now: in a flight, look for it on the map."), `FlewBefore` or nothing. Nothing is
+    said for an own date, a rival whose flights are hidden, a date without a listed flight and a body
+    this game lacks (the mark's own sentence says that).
+  - Now, later and before are read from the flight's own start and end in the shared standing, not
+    from a live ghost: the board needs no rival flight loaded. The day named is the day the flight
+    starts, because that is where a rewind has to go.
+  - The hover strip holds 208 characters. The date, the points and the marks are always said; the way
+    to see the flight, the other dates and the length of a race day follow in that order as far as
+    they fit. So the length of the day is now the last sentence, "A race day is 6 hours."
+  - The words are made anew once a second while the window is open. The cells are in
+    `RaceBoardPresentationTests`.
+
 ### R4-12 Gallery mock states and the census
 
 - **Change:** `UI/Gallery/GuiMockSpaceRaceStates.cs`: hand-written `Standing` and
@@ -725,6 +775,13 @@ date scores or not. Parsek's other windows keep the plain skin.
   if a lane is added.
 - **Size:** S. **Depends on:** R4-10. **PC:** the census photographs. **Risk:** low.
 
+  **As built (2026-12-23):** five states: no milestone yet, the opening day with three players in
+  one second, a race under way with every mark built so far, the same by date, and two players with
+  the same points. The final board joins with R6-03, which brings it. No capture and restore of the
+  window's target: its content is the running race, so clearing the mock is enough
+  (`SpaceRaceWindowUI.ShowGalleryView(null, null)`). GUI-4 photographs them after the Mission
+  Profile's gallery states; it is a single-player save, where the window opens for a mock only.
+
 ### R4-13 In-game checks: the ladder against stock, the window drawn
 
 Lands in R4-12's pull request (2026-12-22): the gallery states are what it draws.
@@ -739,6 +796,11 @@ Lands in R4-12's pull request (2026-12-22): the gallery states are what it draws
   `docs/dev/flight-profiles.md` in the same commit; T-29's host table names both (a host
   slot each); no committed spec pins them before T-29 (RACE-9) and T-35 (RACE-10).
 - **Size:** S. **Depends on:** R4-02, R4-12. **PC:** yes. **Risk:** low.
+
+  **As built (2026-12-23, not flown):** both cells are in `InGameTests/SpaceRaceInGameTests.cs`, need
+  the race save, and draw the running race, each gallery state and the running race again before
+  they close. `SpaceRace` is on RACE-9 (2 cells). RACE-10 has not landed, so no lane hosts
+  `SpaceRaceFlight` yet; T-35's pull request takes it.
 
 ### R4-14 Harness: the board in the two-player lanes
 
