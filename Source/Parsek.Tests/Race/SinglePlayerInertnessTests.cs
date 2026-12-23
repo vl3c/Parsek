@@ -123,6 +123,19 @@ namespace Parsek.Tests.Race
                 }
             },
             {
+                "ParsekRaceBoot.HandleGameAnnounced", new Entry
+                {
+                    Ungated = "runs before the gate's decision, which needs it: keeps the mark and the mode of the game stock announces",
+                    Invoke = v =>
+                    {
+                        var game = new ConfigNode("GAME");
+                        if (v.Mark != null)
+                            game.AddNode(v.Mark);
+                        Assert.Equal(v.Mark?.ToString(), ParsekRaceBoot.ReadAnnouncedGame(game).RaceNode?.ToString());
+                    },
+                }
+            },
+            {
                 "ParsekRaceBoot.HandleLevelLoaded", new Entry
                 {
                     Ungated = "makes the gate's decision again after the load",
@@ -189,7 +202,7 @@ namespace Parsek.Tests.Race
                     Invoke = v =>
                     {
                         Assert.Null(RaceRuntime.Current);
-                        Assert.EndsWith(" session=false", TestCommandRaceCommand.FormatStatusLine(
+                        Assert.EndsWith(" session=false", TestCommandRaceCommand.FormatLine(
                             TestCommandRaceCommand.BuildStatusPayload(RaceGate.HasRaceMark, RaceGate.IsRaceActive,
                                 RaceGate.CurrentReason, RaceGate.CurrentLink, null, null)));
                     },
@@ -672,7 +685,7 @@ namespace Parsek
         }
 
         /// <summary>The strings of one <c>[expectations.logContracts]</c> list.</summary>
-        private static string[] Patterns(string spec, string key)
+        internal static string[] Patterns(string spec, string key)
         {
             Match list = Regex.Match(spec, @"^" + key + @" = \[\r?\n(.*?)^\]", RegexOptions.Multiline | RegexOptions.Singleline);
             Assert.True(list.Success, "no " + key + " list in the lane");

@@ -155,6 +155,7 @@ namespace Parsek
         private string renamingRecordingText = "";
         private bool renamingRecordingFocused;
         private Rect activeRenameRect;
+        private string renameCommitQueuedFor;
 
         // Double-click detection (same by-id rule as the rename capture)
         private string lastClickedRecordingId;
@@ -847,8 +848,6 @@ namespace Parsek
         internal const float MainWindowHeightFactor = 2f;
         // Used when no pass has carried the main window's fitted height yet.
         internal const float DefaultWindowHeight = 400f;
-        // Gap kept between the bottom of a first-open window and the bottom of the screen.
-        internal const float InitialWindowScreenBottomMargin = 10f;
 
         // The main window's last fitted height (scaled-root units), 0 until one is seen.
         private float lastMainWindowHeight;
@@ -868,13 +867,7 @@ namespace Parsek
             float height = mainWindowHeight >= 1f
                 ? mainWindowHeight * MainWindowHeightFactor
                 : DefaultWindowHeight;
-            if (screenHeight > 0f)
-            {
-                float room = screenHeight - windowY - InitialWindowScreenBottomMargin;
-                if (height > room) height = room;
-            }
-            if (height < MinWindowHeight) height = MinWindowHeight;
-            return height;
+            return WideWindowLayout.CapFirstOpenHeight(height, windowY, screenHeight, MinWindowHeight);
         }
 
         public void DrawIfOpen(Rect mainWindowRect)
@@ -966,27 +959,29 @@ namespace Parsek
             if (Event.current.type == EventType.Layout && RewatchEditLock.IsLocked)
                 CancelEditsForRewatch();
 
-            // Click outside active rename field -> commit and close
-            if (Event.current.type == EventType.MouseDown &&
-                (renamingRecordingId != null || renamingGroup != null))
+            // Click outside active rename field -> commit and close, on the next Layout pass:
+            // the folder editor draws one control more than the folder's label, and a new name
+            // re-sorts the rows.
+            if (EditFieldClickAway.TakeCommitOnLayout(ref renameCommitQueuedFor,
+                    ActiveRenameKey(renamingRecordingId, renamingGroup), activeRenameRect))
             {
-                if (activeRenameRect.width > 0 && !activeRenameRect.Contains(Event.current.mousePosition))
-                {
-                    if (renamingRecordingId != null)
-                        CommitRecordingRename(committed);
-                    if (renamingGroup != null)
-                        CommitGroupRename(renamingGroup);
-                }
+                if (renamingRecordingId != null)
+                    CommitRecordingRename(committed);
+                if (renamingGroup != null)
+                    CommitGroupRename(renamingGroup);
             }
 
             // Click outside active loop period field -> commit and defocus
-            if (Event.current.type == EventType.MouseDown && loopPeriodFocusedRi >= 0)
-            {
-                if (loopPeriodEditRect.width > 0 && !loopPeriodEditRect.Contains(Event.current.mousePosition))
-                {
-                    CommitLoopPeriodEdit(committed);
-                }
-            }
+            if (loopPeriodFocusedRi >= 0 && EditFieldClickAway.IsPressOutside(loopPeriodEditRect))
+                CommitLoopPeriodEdit(committed);
+        }
+
+        /// <summary>The open rename's identity (null: neither editor is open). A recording id
+        /// and a folder name never read the same.</summary>
+        internal static string ActiveRenameKey(string recordingId, string groupName)
+        {
+            if (recordingId != null) return "recording:" + recordingId;
+            return groupName != null ? "folder:" + groupName : null;
         }
 
         // One-shot capture of actual header/body cell rects for alignment debugging.
@@ -1017,10 +1012,14 @@ namespace Parsek
         private static float cachedConnectorWidth = -1f;
 
         private const string StashUnfinishedFlightTooltip =
-            "Stash this stable Rewind Point slot in STASH so it can be re-flown later";
+            "Keep this flight in STASH so you can fly it again later.";
 
-        private const string SealStableSlotTooltip =
-            "Close this Rewind Point slot permanently without changing the recording";
+        // One text for every Seal button (Recordings rows, STASH rows, the Timeline).
+        internal const string SealFlightTooltip =
+            "Close this flight for good: it can no longer be flown again. The recording stays.";
+
+        internal const string ReFlyUnavailableText =
+            "This flight cannot be flown again right now.";
 
         // Per-slot last-emitted decision stateKey. Mirrors the `lastCanInvoke`
         // pattern at line ~2587 above so the on-change gate works reliably from

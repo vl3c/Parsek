@@ -44,7 +44,7 @@ tier = "nightly"
 # few parts matching a cheap module predicate, capped so a modded install cannot make
 # the batch walk thousands of prefabs), so the batch does not depend on which craft the
 # save is flying, and a cell that cannot self-set-up Skips naming the context it needed.
-description = "Run the in-game PlaybackFidelity category unattended: throttle-scaled engine and RCS plumes including the RCS suppress/restore path, deployable interpolation and its loop-cycle re-stow, gimbal deflection with clamp and decay, wheel-steering park, and sun-tracking gated on full deployment."
+description = "Run the in-game PlaybackFidelity category unattended: throttle-scaled engine and RCS plumes including the RCS suppress/restore path, deployable interpolation and its loop-cycle re-stow, part colours put back by a loop cycle, gimbal deflection with clamp and decay, wheel-steering park, and sun-tracking gated on full deployment."
 instanceProfile = "stock-minimal"
 tags = ["ingame-batch", "playback-fidelity", "H36"]
 
@@ -170,7 +170,11 @@ count = { min = 0, max = 0 }
 # `GhostRebuildLeak: ... materialGrowth=`; it skips when fewer than 5 of its stock parts are
 # loaded. LingeringSmokeKeepsItsMaterialUntilItEnds waits out the 8 s smoke linger.
 # HeldPartFreesItsMaterialsWhenItEnds swaps a ghost kerbal's held part for another.
-required  = ["BATCH_COMPLETE v1 total=11 passed=11 failed=0 skipped=0 category=PlaybackFidelity scene=FLIGHT"]
+# 2026-12-22: cell twelve, LoopCycleResetPutsPartColoursBack (todo LOOP-RESET-KEEPS-OLD-COLOURS),
+# NOT YET FLOWN: it lights a cabin light and chars a heat shield, runs the loop reset and reads
+# the ghost's own material. Red on 562ebeeda^ (`the new loop cycle keeps the last cycle's lit
+# cabin light`). It skips when no loaded part has such a colour changer.
+required  = ["BATCH_COMPLETE v1 total=12 passed=12 failed=0 skipped=0 category=PlaybackFidelity scene=FLIGHT"]
 forbidden = ["\\[Parsek\\]\\[ERROR\\]"]
 
 [runtime]

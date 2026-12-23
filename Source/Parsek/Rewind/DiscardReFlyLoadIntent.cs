@@ -17,6 +17,10 @@ namespace Parsek
         private static RevertTarget armedTarget;
         private static string armedSessionId;
         private static double armedRewindPointUT = double.NaN;
+        // The route state of the world the discard lands in (RouteStore.CopySavedRouteState), read
+        // before the session's Parsek node was spliced into the file the scene loads. It shares
+        // the intent's lifetime: whatever drops the intent drops it.
+        private static ConfigNode armedRouteState;
 
         /// <summary>How far (seconds) the loaded clock may sit from the clock of the rewind-point
         /// quicksave the discard loaded and still read as landed on it. Both read the same saved
@@ -33,7 +37,8 @@ namespace Parsek
             return target == RevertTarget.Prelaunch ? GameScenes.EDITOR : GameScenes.SPACECENTER;
         }
 
-        internal static void Arm(RevertTarget target, string sessionId, double rewindPointUT = double.NaN)
+        internal static void Arm(RevertTarget target, string sessionId, double rewindPointUT = double.NaN,
+            ConfigNode routeState = null)
         {
             if (armed)
             {
@@ -45,24 +50,28 @@ namespace Parsek
             armedTarget = target;
             armedSessionId = sessionId;
             armedRewindPointUT = rewindPointUT;
+            armedRouteState = routeState;
             ParsekLog.Info(LoadReconcilePolicy.LogTag,
                 $"DiscardReFly load intent armed target={target} sess={sessionId ?? "<no-id>"} "
-                + $"expectedScene={ExpectedSceneFor(target)}");
+                + $"expectedScene={ExpectedSceneFor(target)} routeState={(routeState != null ? "parked" : "none")}");
         }
 
         /// <summary>
         /// Reads and clears the intent. True only when one was armed AND the load landed in the
         /// scene its dispatch targeted; a mismatch drops the intent with a Warn.
+        /// <paramref name="routeState"/> is the parked route state on true, null otherwise.
         /// </summary>
         internal static bool TryConsume(GameScenes loadedScene, string site, out RevertTarget target,
-            double loadedUT = double.NaN)
+            out ConfigNode routeState, double loadedUT = double.NaN)
         {
             target = armedTarget;
+            routeState = null;
             if (!armed)
                 return false;
 
             string sessionId = armedSessionId;
             double rewindPointUT = armedRewindPointUT;
+            ConfigNode parkedRouteState = armedRouteState;
             Disarm();
             GameScenes expected = ExpectedSceneFor(target);
             if (loadedScene != expected)
@@ -78,6 +87,7 @@ namespace Parsek
                 + $"sess={sessionId ?? "<no-id>"} scene={loadedScene} "
                 + $"rpSaveUT={FormatUT(rewindPointUT)} loadedUT={FormatUT(loadedUT)} "
                 + $"landedAtRewindPoint={LandedAtRewindPointToken(rewindPointUT, loadedUT)}");
+            routeState = parkedRouteState;
             return true;
         }
 
@@ -130,6 +140,7 @@ namespace Parsek
             armedTarget = RevertTarget.Launch;
             armedSessionId = null;
             armedRewindPointUT = double.NaN;
+            armedRouteState = null;
         }
 
         internal static void ResetForTesting()

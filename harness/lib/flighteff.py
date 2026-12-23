@@ -248,6 +248,15 @@ CIRCULARIZE_LEAD_REASON = (
     "NODE_WAIT_ORIENT_LEAD_SECONDS and only then hands the node to MechJeb's "
     "executor, which aligns and settles at 1x (mlib _b5_node_wait_begin)")
 
+# The lunar return machines' opt-in hold (mlib _return_node_hold_begin, spec key
+# returnNodeWaitWarpPhases): same release point, same half-burn rule as CIRCULARIZE.
+RETURN_LEAD_PHASES = ("DEPART-BURN", "LOWER-BURN-AP", "LOWER-BURN-PE")
+RETURN_LEAD_REASON = (
+    "return node-wait lead: with returnNodeWaitWarpPhases the machine rails-warps "
+    "itself to node UT - half burn - NODE_WAIT_ORIENT_LEAD_SECONDS and only then "
+    "hands the node to MechJeb's executor, which aligns and settles at 1x (mlib "
+    "_return_node_hold_begin)")
+
 # MIRROR of mlib's RENDEZVOUS NODE WAITS constants (the BDOCK machines);
 # test_flighteff pins each one against mlib. The hold cancels its own warp
 # RV_WARP_ARRIVAL_TOLERANCE_SECONDS before its target (kRPC WarpTo's last game
@@ -887,8 +896,8 @@ def apply_policy(log: MissionLog, intervals: List[Interval],
                  machine: Optional[str] = None) -> Dict[int, Tuple[float, bool]]:
     """Mark the idle / lowWarp intervals the mission warp policy leaves alone on
     purpose (contract item 8). Returns visit -> (capture lead seconds, half
-    burn known) for every CAPTURE-BURN visit, and for every CIRCULARIZE visit
-    whose node-wait line printed a half burn. The RENDEZVOUS lead applies only
+    burn known) for every CAPTURE-BURN visit, and for every CIRCULARIZE or
+    RETURN_LEAD_PHASES visit whose node-wait line printed a half burn. The RENDEZVOUS lead applies only
     when ``machine`` is one of RENDEZVOUS_LEAD_MACHINES; its per-node
     boundaries land in each visit's ``rv_leads``."""
     leads: Dict[int, Tuple[float, bool]] = {}
@@ -896,11 +905,14 @@ def apply_policy(log: MissionLog, intervals: List[Interval],
     for v in log.visits:
         if v.phase == CAPTURE_LEAD_KEY[1]:
             leads[v.index] = capture_lead_seconds(v.half_burn)
-        elif v.phase == CIRCULARIZE_LEAD_KEY[1] and _is_finite(v.half_burn) \
+        elif v.phase in (CIRCULARIZE_LEAD_KEY[1],) + RETURN_LEAD_PHASES \
+                and _is_finite(v.half_burn) \
                 and v.half_burn >= 0.0:
             leads[v.index] = capture_lead_seconds(v.half_burn)
     lead_reasons = {CAPTURE_LEAD_KEY: CAPTURE_LEAD_REASON,
                     CIRCULARIZE_LEAD_KEY: CIRCULARIZE_LEAD_REASON}
+    lead_reasons.update({("waiting-for-node", phase): RETURN_LEAD_REASON
+                         for phase in RETURN_LEAD_PHASES})
     rv_on = machine in RENDEZVOUS_LEAD_MACHINES
     dock_on = machine in DOCK_AUTOPILOT_MACHINES
     for iv in intervals:
@@ -1175,6 +1187,7 @@ MISSION_MACHINES = {
     "b28_laythe_jool": "b5_decide", "b29_jool_kerbin": "b5_decide",
     "b2_lko_ascent": "b2_decide", "b30_mun_minmus": "b5_decide",
     "b47_jool_moon_tour": "mtour_decide",
+    "b49_moon_kerbin_planet": "mkp_decide",
     "b4_reentry": "b4_decide", "b4_reentry_career": "b4_decide",
     "b5_mun_flyby": "b5_decide", "b5_mun_flyby_return": "mfr_decide",
     "b6_minmus_flyby": "b5_decide", "b7_duna_flyby": "b5_decide",
@@ -1231,8 +1244,9 @@ SITE_HINTS: Dict[Tuple[str, str], Tuple[str, Tuple[str, ...]]] = {
                      "real time before warping it", ()),
     ("attitude-align", "DEORBIT"): (
         "DEORBIT waits at 1x for the kRPC autopilot to slew retrograde before the "
-        "burn; rails warp freezes rotation, so the lever is the autopilot or "
-        "physics warp", ("retroSettleSeconds", "maxAttitudeErrorDeg")),
+        "burn; rails warp freezes rotation, so the lever is the autopilot's turn "
+        "rate (kRPC caps it at 0.5 s of torque unless retroStoppingTimeSeconds is set)",
+        ("retroStoppingTimeSeconds", "retroSettleSeconds", "maxAttitudeErrorDeg")),
     ("attitude-align", "CORRECTION-BURN"): (
         "the DIY burner's pre-burn flip runs at 1x or low physics warp until the "
         "attitude gate opens; rails warp freezes rotation",
@@ -1275,6 +1289,11 @@ SITE_HINTS: Dict[Tuple[str, str], Tuple[str, Tuple[str, ...]]] = {
         "warp policy runs it at 4x PHYSICS warp above the atmosphere with the "
         "throttle at zero and drops to 1x for the last 15 s",
         ("coastSeconds",)),
+    **{("waiting-for-node", phase): (
+        "the return machine hands the node to MechJeb's executor; naming the phase "
+        "in returnNodeWaitWarpPhases rails-warps to its orient lead first (mlib "
+        "_return_node_hold_begin); " + NE_HINT, ("returnNodeWaitWarpPhases",))
+       for phase in RETURN_LEAD_PHASES},
     ("waiting-for-node", "CAPTURE-BURN"): (
         "the b5 machine holds the hand-off and rails-warps itself to node UT - "
         "half burn - 120 s (mlib _b5_node_wait_begin), then mission_runner.py "
@@ -2043,7 +2062,12 @@ def build_document(runs: List[Dict], skipped: List[Dict], duplicates: int) -> Di
             "reason": CAPTURE_LEAD_REASON + " (only inside the capture lead)"},
            {"cause": CIRCULARIZE_LEAD_KEY[0], "phase": CIRCULARIZE_LEAD_KEY[1],
             "reason": CIRCULARIZE_LEAD_REASON + " (only inside the lead, and only "
-            "in a visit whose node-wait line printed its half burn)"},
+            "in a visit whose node-wait line printed its half burn)"}]
+        + [{"cause": "waiting-for-node", "phase": phase,
+            "reason": RETURN_LEAD_REASON + " (only inside the lead, and only "
+            "in a visit whose node-wait line printed its half burn)"}
+           for phase in RETURN_LEAD_PHASES]
+        + [
            {"cause": RENDEZVOUS_LEAD_KEY[0], "phase": RENDEZVOUS_LEAD_KEY[1],
             "reason": RENDEZVOUS_LEAD_REASON + " (only inside the rendezvous lead, "
             "BDOCK machines only)"},

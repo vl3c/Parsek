@@ -282,7 +282,9 @@ allowedAnomalies = []
 # rewind did not eat the committed corpus" (the R1 rationale: a rewind that
 # lost committed state sinks below the flown count) and the flown topology is
 # guarded by the terminal logContract token instead.
-count = { min = 9 }
+# RE-PINNED 2026-12-22 (lane review) from {9, none}: the last archived PASS
+# `2026-12-13_0847` read 16; this window holds on its last 6 PASS runs.
+count = { min = 15, max = 18 }
 
 [expectations.logContracts]
 # Every token is sourced from its ACTUAL emitting call site, and every one was
@@ -346,7 +348,7 @@ required  = ["Recording started",
              "SOI change boundary suppressed in tree mode: Kerbin to Mun",
              "CommitTreeFlight: starting tree commit at UT=",
              "committree committed=true",
-             "CommitTreeFlight terminal: rec=\\w+ terminalState=Orbiting terminalOrbitBody=Mun",
+             "CommitTreeFlight terminal: rec=[\\w-]+ terminalState=Orbiting terminalOrbitBody=Mun",
              "Re-Fly \\(Rewind-to-Separation\\) StartInvoke",
              "Invocation complete",
              "ConsumePostLoad: restoring bundle with route-retire cutoffUT=",

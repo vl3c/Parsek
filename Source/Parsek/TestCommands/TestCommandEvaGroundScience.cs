@@ -143,8 +143,10 @@ namespace Parsek.TestCommands
         /// moves along his own current bearing from the anchor.</summary>
         internal const string BearingArg = "bearing";
 
-        /// <summary>Upper bound on a step: a few strides off a lander, never a relocation.</summary>
-        internal const double MaxStepDistanceMeters = 30.0;
+        /// <summary>Upper bound on a step: a short walk off a lander, never a relocation. Past the
+        /// 30 m under which a flight reads as idle on the pad and the 50 m launch-site circle, so a
+        /// kerbal set down off his ship keeps the flight (lanes KKS-1, KSW-1).</summary>
+        internal const double MaxStepDistanceMeters = 100.0;
 
         /// <summary>Height above the PQS terrain the kerbal is set down at; he settles by
         /// gravity from there (PQS height ignores surface colliders by a few centimetres).</summary>

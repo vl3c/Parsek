@@ -187,6 +187,8 @@ id = "V10-dres-loop-arrival"
 #            makes it the re-aim-shaped counterpart to V9's arm-only floor on the same
 #            fixture.
 # =====================================================================================
+# ABSORBED V9-dres-player-loop 2026-12-22 (lane review): it stopped after StartLoopPlayback; its classification,
+# schedule and loiter-cut pins are below.
 tier = "operator"
 description = "The Dres program's final measurement, ARMED -- TimeJump into the re-aimed Kerbin->Dres transfer so the per-window synthesizer runs, to read the tilt disposition at Dres's 5 deg inclination, the seam-endpoint census at the arrival, and the cycle-0 re-aimed-transfer-ready line. ITERATION 5: both instrument blockers closed upstream, so iteration 3's escape bracket is restored and the census pair (evaluated=1 outsideSoi=0) is ARMED alongside the synth-geometry claim. The restored pre-D0 jumps make this lane the live regression floor for the line-blink WINDOW-EXIT exemption."
 instanceProfile = "stock-minimal"
@@ -401,6 +403,19 @@ required = [
   "re-aimed transfer ready: departUT=31276742.826743945",
   "devFromRecorded=0s",
   "encounter=Dres",
+  # ABSORBED from V9-dres-player-loop (lane review 2026-12-22):
+  # In-run stop, not the quit flush: the stop the StopRecording seam verb
+  # answers for. OnDestroy's ForceStop at quit prints the same `Recording
+  # stopped.` line, so the bare token could pass on the quit alone (known-gate 17).
+  "Recording stopped\\. [\\s\\S]{0,8000}?stoprecording stopped=true",
+  # Classification: the defect, inverted.
+  "member#1 segs=19 startBody=Kerbin supported=True target=Dres",
+  "transferMemberSegs=19 plan.Supported=True",
+  # Schedule: cadence == 2x synodic, to the digit.
+  "synodic=11392903.305957612",
+  "cadence=22785806.611915223",
+  # Loiter compression of the LKO ejection-window wait.
+  "loiterCuts=1 cutSeconds=8436248",
 ]
 # The ERROR floor, plus the decline reason the cohesion fix removed -- if this lane
 # ever sees it, the fix regressed and the whole measurement is void.
@@ -413,6 +428,8 @@ forbidden = [
   # exactly what dropped Eve's cycle-0 window to a faithful replay; seeing it at
   # Dres would mean the retention fix regressed.
   "state=declined",
+  # ABSORBED from V9-dres-player-loop (lane review 2026-12-22):
+  "not re-aim \\(no member yields a re-aim transfer\\); faithful",
 ]
 
 [expectations.renderComposition]

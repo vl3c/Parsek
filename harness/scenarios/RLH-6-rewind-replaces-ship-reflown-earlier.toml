@@ -30,8 +30,8 @@ id = "RLH-6-rewind-replaces-ship-reflown-earlier"
 #   press 1    Warp to Y1 D1 0:30 (1800): rewindKind=launch onto L, the consumer jumps to
 #              1800.
 #   V   ~1810  the Tracking Station's Fly on the capsule (by pid), the resumed clone dropped
-#              (RLH-3's hygiene), then a fresh StartRecording of the capsule to UT 1860 at
-#              1x, committed. V's latest committed leg now ends ~1860 < S, LANDED off every
+#              (RLH-3's hygiene), then a fresh StartRecording of the capsule to UT 1840 at
+#              1x, committed. V's latest committed leg now ends ~1840 < S, LANDED off every
 #              launch site, and S does not hold it: THE SHAPE.
 #   forward    warp at the Space Center to 2500, save.
 #   press 2    Warp to Y1 D1 0:40 (2400): rewindKind=launch onto A (the greatest launch start
@@ -169,7 +169,7 @@ steps = [
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "DiscardTree",                                                                   expect = "OK" },
   { cmd = "StartRecording",                                                                expect = "OK", budget = 180 },
-  { cmd = "WarpToUT",       args = { ut = "1860", maxRate = "1" },                         expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",       args = { ut = "1840", maxRate = "1" },                         expect = "OK", budget = 120 },
   { cmd = "RecordingState",                                                                expect = "OK" },
   { cmd = "StopRecording",                                                                 expect = "OK" },
   { cmd = "CommitTree",                                                                    expect = "OK", budget = 120 },
@@ -205,7 +205,9 @@ allowedAnomalies = []
 count = { min = 12, max = 12 }
 
 [expectations.recordings.structure]
-# Report-only (no `gating`): the fixture's tree, L's, A's and V's leg's.
+# Report-only until 2026-12-22: the fixture's tree, L's, A's and V's leg's.
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_0530`; every bound inverted reds.
+gating         = true
 committedTrees = { min = 4, max = 4 }
 
 [expectations.logContracts]

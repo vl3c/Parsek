@@ -106,6 +106,8 @@ namespace Parsek.Tests
             Assert.Equal(race.ContentTableId, plan.Link.ContentTableId);
             Assert.True(race.AllowUnscoredPlay && plan.Link.AllowUnscoredPlay);
             Assert.Null(race.EndRealTime);
+            // Only the automation seam asks for one.
+            Assert.False(race.TestGame);
 
             Assert.Equal(plan.Link.RaceId, player.RaceId);
             Assert.Equal(plan.Link.PlayerId, player.PlayerId);
@@ -127,6 +129,8 @@ namespace Parsek.Tests
             request.AlternateSites = true;
             request.NoRetakes = true;
             request.AllowUnscoredPlay = false;
+
+            request.TestGame = true;
             request.EndRealTime = Now.AddDays(3);
             request.PartSets = new[] { "restock-plus", "breaking-ground" };
             request.SaveName = "camp-b";
@@ -137,6 +141,9 @@ namespace Parsek.Tests
             Assert.True(RaceManifestCodec.TryReadRace(Parse(plan.RaceFile), out race, out reason), reason);
             Assert.True(race.AlternateSites && race.NoRetakes && plan.Link.AlternateSites);
             Assert.False(race.AllowUnscoredPlay || plan.Link.AllowUnscoredPlay);
+
+            Assert.True(race.AlternateSites && race.NoRetakes && race.TestGame && plan.Link.AlternateSites);
+            Assert.Equal(" testGame=true", plan.LogTail);
             Assert.Equal(Now.AddDays(3), race.EndRealTime);
             Assert.Equal(new[] { "breaking-ground", "restock-plus" }, race.PartSets);
             Assert.Equal("camp-b", plan.SaveName);
@@ -317,7 +324,8 @@ namespace Parsek.Tests
             Assert.Equal(save.Folder.Files["race.cfg"], shared.Files["race.cfg"]);
             Assert.Equal(save.Folder.Files["own/player.cfg"], shared.Files[shared.Writes[0]]);
             Assert.False(shared.Files.ContainsKey("local.cfg"));
-            Assert.Contains(log, l => l.Contains("[Race]") && l.Contains("Create: raceId=race_") && l.Contains(" slot=0 look=2"));
+            Assert.Contains(log, l => l.Contains("[Race]") && l.Contains("Create: raceId=race_") && l.Contains(" slot=0 look=2")
+                && l.EndsWith(" wrote=save," + shared.Writes[0] + ",race.cfg testGame=false"));
             // The folder's path can hold the player's PC user name.
             Assert.DoesNotContain(log, l => l.Contains("Sync"));
         }

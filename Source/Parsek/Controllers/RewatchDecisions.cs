@@ -611,6 +611,16 @@ namespace Parsek
         }
 
         /// <summary>
+        /// A save written in this state is the visit's rewound world (design 6.4), from the
+        /// rewind until the save folder is back: neither the entry save (Preparing) nor anything
+        /// after the put-back (Returning).
+        /// </summary>
+        internal static bool IsRewoundWorld(RewatchState state)
+        {
+            return DecideQuit(state, false) == RewatchQuitStep.Restore;
+        }
+
+        /// <summary>
         /// The Watching box in a rewatch (design 2, step 3): shown only while Watching with no
         /// leave under way. The entry (Entering: the curtain is up), the end countdown (Ending:
         /// its message says what happens next, and the box would sit under it) and the leave

@@ -123,11 +123,15 @@ LONGHAUL_MIN_P50_SECONDS: float = 1800.0
 # modded-planets is modded-compat plus Outer Planets Mod, the host of the planet
 # pack lane OPM-1 (todo PLANET-MOD-SUPPORT-PRIORITY);
 # modded-parts is modded-restock plus TweakScale Rescaled, Station Parts Expansion
-# Redux, SystemHeat, the Near Future packs and DMagic Orbital Science, the host of the
-# mod part parity lanes PP-20 to PP-27 (todo PART-MOD-SUPPORT-PRIORITY).
+# Redux, SystemHeat, the Near Future packs, DMagic Orbital Science and Kerbal Planetary
+# Base Systems, the host of the mod part parity lanes PP-20 to PP-29 (todo PART-MOD-SUPPORT-PRIORITY);
+# modded-sites is stock-minimal plus Kerbal Konstructs, KSC Switcher and a folder of test
+# sites, the host of the launch-site lanes KKS-1 and KSW-1 (todo
+# LAUNCH-SITE-MOD-SUPPORT-PRIORITY).
 INSTANCE_PROFILES: Tuple[str, ...] = ("stock-minimal", "modded-compat", "stock-tree",
                                       "modded-restock", "c1-career", "steam-mirror",
-                                      "modded-realchute", "modded-parts", "modded-planets")
+                                      "modded-realchute", "modded-parts", "modded-planets",
+                                      "modded-sites")
 
 # v1 injectedRecordings value set (design S4). Any other value is rejected;
 # broad preset/corpus-scoped injection is DEFERRED to M-A4 / M-B5. Three named fixture
@@ -364,7 +368,7 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # refuses a target save at another UT.
                                         # Consumers:
                                         # RB-1-rewind-readback-divergence,
-                                        # RB-2-rewind-readback-within-range.
+                                        # RB-3-refly-hold-redrawn-after-reload.
                                         "rewind-readback",
                                         # vessel-budget: EIGHT committed
                                         # single-recording trees, an uncrewed
@@ -1189,6 +1193,8 @@ IMPLEMENTED_SEAM_VERBS: Tuple[str, ...] = (
     #   RaceCommand action=status, any scene with a loaded game, SINGLE-PHASE and read-only:
     #     the race gate (`mark= active= reason=`), the race session and the seats of the
     #     race's shared folder. OK also in a save that is no race (`mark=false`).
+    #   RaceCommand action=set-folder path=${raceShared} (T-12), in a running race: the shared
+    #     folder named again, as in Settings. SINGLE-PHASE; writes the save's own local.cfg.
     "RaceCommand",
     # ADDITIVE (77 -> 78 implemented, reserved unchanged at 4), multiplayer plan R1-10:
     #   RaceSetup action=create race= name= folder= mode= preset= [look= sites= noRetakes=
@@ -1358,7 +1364,7 @@ ANOMALY_TOKENS: Tuple[str, ...] = (
 # Promoting any of them later needs the same thing the seven needed: a measurement
 # that it stays silent on real geometry, plus a reason to call a raise a defect.
 ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
-    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:577"),
+    ("unaccounted-drawn-recording", "Source/Parsek/MapRender/MapRenderProbe.cs:584"),
     # Both pointers moved with the M-A7 recorder hooks landing above them in the same
     # two files. Nothing about either instrument changed: this is the pointer-rot the
     # gate below exists to catch, re-derived from the source rather than nudged.
@@ -1393,8 +1399,12 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # key struct of todo MAP-ICON-FRAME-COST landed above it.
     # It moved 757 -> 793 on 2026-12-10: the RunFrame pid copy (CopyFramePids) of the
     # same todo landed above it.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:840"),
-    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2855"),
+    # The two probe pointers moved 577 -> 584 and 2855 -> 2956 on 2026-12-22: the seam
+    # census's per-ghost accounting and next-recording lookup landed above them.
+    # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
+    # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
+    ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:2975"),
 )
 
 # RETIRED tokens: gated once, raised by nothing, REMOVED from ANOMALY_TOKENS
@@ -1891,9 +1901,8 @@ SEAM_VERB_TAIL_ROLE: Dict[str, str] = {
     "MenusKey": TAIL_ROLE_WORLD_MUTATING,
     # SetVesselOrbit moves a non-active vessel onto another orbit (stock state a save captures).
     "SetVesselOrbit": TAIL_ROLE_WORLD_MUTATING,
-    # RaceCommand has only `status`, which reads the race's files and logs one line. The first
-    # action that changes anything (set-folder) turns this row world-mutating.
-    "RaceCommand": TAIL_ROLE_INERT,
+    # RaceCommand action=set-folder writes the save's own local.cfg (status only reads).
+    "RaceCommand": TAIL_ROLE_WORLD_MUTATING,
     # RaceSetup writes the shared folder and a new save and leaves the loaded world.
     "RaceSetup": TAIL_ROLE_WORLD_MUTATING,
     # CycleVessel switches the active vessel (stock state a save captures).
@@ -3471,6 +3480,12 @@ SWITCHCLICK_FLY_ERROR_REASONS: Tuple[str, ...] = (
 SWITCHCLICK_SITE_SCENE_DEFERS: Dict[str, str] = {
     "map": "not-in-flight", "ts": "not-in-trackstation", "ksc": "not-at-space-center"}
 SWITCHCLICK_FLY_ROUTE = "stock-fly-control"
+# site=ts / site=ksc only: hold the main thread for so many whole seconds inside stock's
+# FLIGHT load request, as a slow PC does (todo FLY-INTENT-EXPIRES-ON-SLOW-LOAD). Mirrors
+# LoadStallArgKey / MaxLoadStallSeconds / LoadStallArgInvalidReason of the C# table.
+SWITCHCLICK_LOAD_STALL_KEY = "loadStallSeconds"
+SWITCHCLICK_LOAD_STALL_VALUES: Tuple[str, ...] = tuple(str(n) for n in range(1, 61))
+SWITCHCLICK_LOAD_STALL_INVALID_REASON = "load-stall-arg-invalid"
 
 # career-ledger B.4: RunTests' `strict` arg, the per-scenario seam for
 # LedgerGroundTruthDiff.StrictPerIdentityForTesting (which promotes the ground-truth
@@ -4277,7 +4292,7 @@ STOCKSCREEN_REASONS: Tuple[str, ...] = (
 # byte-equal). `facility` is closed but CANNOT ride VERB_SCOPED_CLOSED_ARGS: that table
 # keys one verb per arg name and KscAction already owns `facility` (a facility id), so
 # validate_go_to_editor_step checks its spelling. `craft` (a bare craft file stem) and
-# LaunchFromEditor's `site` (a stock launch-site name) are open.
+# LaunchFromEditor's `site` (a launch site's name, stock's or a mod's) are open.
 EDITORROUTE_GO_VERB = "GoToEditor"
 EDITORROUTE_LAUNCH_VERB = "LaunchFromEditor"
 EDITORROUTE_FACILITY_KEY = "facility"
@@ -4327,6 +4342,17 @@ def validate_go_to_editor_step(index: int, step_args: Dict) -> List[str]:
             "driver.steps[%d].args.%s: %r must be a bare craft file stem; the seam answers "
             "REJECTED goeditor-craft-arg-invalid" % (index, EDITORROUTE_CRAFT_KEY, craft))
     return errors
+
+
+def validate_launch_from_editor_step(index: int, step_args: Dict) -> List[str]:
+    """Pre-launch shape check for one ``LaunchFromEditor`` step: ``site=``, when present, is
+    a non-blank name (the seam answers REJECTED launchfromeditor-site-invalid for a name the
+    editor does not offer, which only the running game knows)."""
+    site = step_args.get(EDITORROUTE_SITE_KEY)
+    if site is None or (isinstance(site, str) and site.strip()):
+        return []
+    return ["driver.steps[%d].args.%s: %r must be a launch site's name; the seam answers "
+            "REJECTED launchfromeditor-site-invalid" % (index, EDITORROUTE_SITE_KEY, site)]
 
 
 def stockscreen_needs_item(screen: str, act: str, has_part: bool) -> bool:
@@ -5306,15 +5332,23 @@ NEWGAME_ERROR_REASONS: Tuple[str, ...] = (
 )
 
 
+# What Parsek names a save it makes beside the run save: PreParsekBackup's copy, and the copy
+# of a rewatch's return point as a save of its own (RewatchOwnSave.NameFor, lane MRW-20), or what an
+# older build's marker put back over (RewatchOwnSave.KeepReplaced).
+RUN_SAVE_SIBLING_MARKERS: Tuple[str, ...] = (" (pre-Parsek ", " (before rewatch ",
+                                        " (after rewatch ")
+
+
 def is_run_save_backup_entry(entry: str, run_save_name: str) -> bool:
-    """True for a saves-root entry that is a PreParsekBackup sibling of the run save, or of a
-    NewGame ``as=<runSave>-<suffix>`` save: ``<runSave> (pre-Parsek <ts>)`` or
-    ``<runSave>-<suffix> (pre-Parsek <ts>)``. Never the run save, a second save, or another
-    fixture's backup whose name merely starts with the run save's (``<runSave>x (pre-Parsek``)."""
+    """True for a saves-root entry Parsek made beside the run save, or beside a NewGame
+    ``as=<runSave>-<suffix>`` save: ``<runSave> (pre-Parsek <ts>)``, ``<runSave>-<suffix>
+    (pre-Parsek <ts>)``, or the same with ``(before rewatch <ts>)`` or
+    ``(after rewatch <ts>)``. Never the run save, a
+    second save, or another fixture's sibling whose name merely starts with the run save's
+    (``<runSave>x (pre-Parsek``)."""
     if not run_save_name:
         return False
-    marker = " (pre-Parsek"
-    i = entry.find(marker)
+    i = max(entry.find(marker) for marker in RUN_SAVE_SIBLING_MARKERS)
     if i < 0:
         return False
     owner = entry[:i]
@@ -5924,7 +5958,21 @@ RELAUNCH_BOOT_LOGS: Tuple[str, ...] = ("KSP.log", "Player.log")
 RELAUNCH_OLD_FILE_KEY = "relaunchOldFile"
 RELAUNCH_OLD_FILE_AGE_SECONDS = 30 * 86400.0
 RELAUNCH_OLD_FILE_TEXT = "written by run.py between two boots (relaunchOldFile)\n"
-_RELAUNCH_OLD_FILE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$")
+# The other companion (lane MRW-19): a file of the run save run.py opens between the two
+# boots so that no other program can read, write or replace it (a sync tool or a virus scan
+# in the player's case), and lets go once the next boot's LoadGame has answered. The file
+# must exist when the boot ended.
+RELAUNCH_HOLD_FILE_KEY = "relaunchHoldFile"
+# The third companion (lane MRW-20): seconds run.py adds to the clock of the run save's
+# persistent.sfs between the two boots, what play without Parsek leaves: stock writes its own
+# FLIGHTSTATE/UT and carries the PARSEK node, with its savedAtUT, along unread.
+RELAUNCH_ADD_SECONDS_KEY = "relaunchAddSeconds"
+_RELAUNCH_FILE_KEYS: Tuple[str, ...] = (RELAUNCH_OLD_FILE_KEY, RELAUNCH_HOLD_FILE_KEY)
+_RELAUNCH_FILE_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*(?:/[A-Za-z0-9_][A-Za-z0-9_.-]*)*$")
+# The same hold for ONE step of a running game (lane QL-20): run.py opens the file before it
+# writes the step's command and lets it go once the step has answered. The path may name a
+# captured handle (a recording's file is named by its fresh id).
+HOLD_FILE_KEY = "holdFile"
 # One line in front of every boot after the first in a stitched log. No `[Parsek]` in it,
 # so the C# log validator never parses it as a Parsek line; a logContract may pin it to
 # order a boot's lines (`\[harness\] ---- relaunch: boot 2 `).
@@ -5952,6 +6000,34 @@ def step_relaunch_mode(step: Dict) -> Optional[str]:
         return None
     value = step.get(RELAUNCH_AFTER_KEY)
     return value if value in RELAUNCH_VALUES else None
+
+
+def raise_save_clock(text: str, seconds: float) -> Optional[Tuple[str, float, float]]:
+    """``relaunchAddSeconds`` on a persistent.sfs: (new text, old UT, new UT) with only the
+    value of FLIGHTSTATE's own ``UT`` changed, or None when there is no such line."""
+    lines = text.split("\n")
+    depth = 0
+    inside = 0  # the brace depth of FLIGHTSTATE's own values, 0 outside it
+    for i, line in enumerate(lines):
+        bare = line.strip()
+        if bare == "{":
+            depth += 1
+            if not inside and i > 0 and lines[i - 1].strip() == "FLIGHTSTATE":
+                inside = depth
+        elif bare == "}":
+            if inside == depth and inside:
+                return None
+            depth -= 1
+        elif inside == depth and inside and re.match(r"UT = ", bare):
+            try:
+                old = float(bare[len("UT = "):])
+            except ValueError:
+                return None
+            new = old + seconds
+            tail = "\r" if line.endswith("\r") else ""
+            lines[i] = line[:line.index("UT = ")] + "UT = " + repr(new) + tail
+            return "\n".join(lines), old, new
+    return None
 
 
 def spec_boot_count(spec: Dict) -> int:
@@ -6019,6 +6095,36 @@ def validate_load_fault_steps(steps: Sequence[Dict]) -> List[str]:
     return errors
 
 
+def validate_hold_file_steps(steps: Sequence[Dict], step_labels: Dict) -> List[str]:
+    """The `holdFile` rules: only on a seam step; a plain relative path inside the save folder,
+    judged with every ``${ref.field}`` standing for one file name part; each reference names an
+    earlier step that expects OK; and never while a `relaunchHoldFile` is still held, because
+    the drive holds one file at a time."""
+    errors: List[str] = []
+    for i, step in enumerate(steps or []):
+        if not isinstance(step, dict) or HOLD_FILE_KEY not in step:
+            continue
+        where = "driver.steps[%d].%s" % (i, HOLD_FILE_KEY)
+        if step.get("phase") == "mission":
+            errors.append("%s: a mission-phase step writes nothing to the seam, so nothing "
+                          "would release the file" % where)
+        rel = step.get(HOLD_FILE_KEY)
+        if (not isinstance(rel, str)
+                or not _RELAUNCH_FILE_RE.match(HANDLE_REF_RE.sub("x", rel))):
+            errors.append("%s: %r must be a plain relative path inside the save folder "
+                          "('/' separators, no '..')" % (where, rel))
+            continue
+        for _token, ref, _field in find_handle_refs(rel):
+            fault = handle_ref_fault(ref, i, steps, step_labels)
+            if fault:
+                errors.append("%s: %s" % (where, fault))
+        prev = steps[i - 1] if i > 0 else None
+        if isinstance(prev, dict) and RELAUNCH_HOLD_FILE_KEY in prev:
+            errors.append("%s: the step before it holds a %s until this step answers; one "
+                          "file is held at a time" % (where, RELAUNCH_HOLD_FILE_KEY))
+    return errors
+
+
 def validate_relaunch_steps(steps: Sequence[Dict], driver: Dict,
                             run_save_name: Optional[str] = None) -> List[str]:
     """The `relaunchAfter` rules: one of "exit" / "kill"; never on a mission-phase step;
@@ -6031,16 +6137,24 @@ def validate_relaunch_steps(steps: Sequence[Dict], driver: Dict,
     steps = [s for s in (steps or []) if isinstance(s, dict)]
     any_relaunch = False
     for i, step in enumerate(steps):
-        if RELAUNCH_OLD_FILE_KEY in step:
-            rel = step.get(RELAUNCH_OLD_FILE_KEY)
-            if not isinstance(rel, str) or not _RELAUNCH_OLD_FILE_RE.match(rel):
+        for key in _RELAUNCH_FILE_KEYS:
+            if key not in step:
+                continue
+            rel = step.get(key)
+            if not isinstance(rel, str) or not _RELAUNCH_FILE_RE.match(rel):
                 errors.append("driver.steps[%d].%s: %r must be a plain relative path inside the "
-                              "save folder ('/' separators, no '..')"
-                              % (i, RELAUNCH_OLD_FILE_KEY, rel))
+                              "save folder ('/' separators, no '..')" % (i, key, rel))
             if RELAUNCH_AFTER_KEY not in step:
-                errors.append("driver.steps[%d].%s: only a %s step has a gap between two boots "
-                              "to write the file in"
-                              % (i, RELAUNCH_OLD_FILE_KEY, RELAUNCH_AFTER_KEY))
+                errors.append("driver.steps[%d].%s: only a %s step has a gap between two boots"
+                              % (i, key, RELAUNCH_AFTER_KEY))
+        if RELAUNCH_ADD_SECONDS_KEY in step:
+            add = step.get(RELAUNCH_ADD_SECONDS_KEY)
+            if isinstance(add, bool) or not isinstance(add, (int, float)) or not 0 < add < 1e9:
+                errors.append("driver.steps[%d].%s: %r must be a number of seconds above 0"
+                              % (i, RELAUNCH_ADD_SECONDS_KEY, add))
+            if RELAUNCH_AFTER_KEY not in step:
+                errors.append("driver.steps[%d].%s: only a %s step has a gap between two boots"
+                              % (i, RELAUNCH_ADD_SECONDS_KEY, RELAUNCH_AFTER_KEY))
         if RELAUNCH_AFTER_KEY not in step:
             continue
         where = "driver.steps[%d].%s" % (i, RELAUNCH_AFTER_KEY)
@@ -6502,12 +6616,20 @@ SETVESSELORBIT_REASONS: Tuple[str, ...] = (
 # RaceCommand: mirrored from TestCommands/TestCommandRaceCommand.cs (RaceCommandSourceSyncTests).
 # `action` is not a closed-arg row (RouteCommand and KscAction own the key too).
 RACECOMMAND_VERB = "RaceCommand"
-RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status",)
+RACECOMMAND_ACTIONS: Tuple[str, ...] = ("status", "set-folder")
+# Each action's own args; every one of them is REQUIRED.
+RACECOMMAND_ACTION_KEYS: Dict[str, Tuple[str, ...]] = {"status": (), "set-folder": ("path",)}
+RACECOMMAND_NO_RACE_REASON = "racecommand-no-race"
+# set-folder's own refusals beside RACESETUP_REASONS: no race runs, or the folder is another's.
+RACECOMMAND_REASONS: Tuple[str, ...] = (RACECOMMAND_NO_RACE_REASON, "other-race")
+# An ERROR: the choice was taken and local.cfg could not be written.
+RACECOMMAND_ERROR_REASON = "local-not-written"
 
 
 def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
     """Pre-launch shape check for one ``RaceCommand`` step: ``action=`` REQUIRED and one the seam
-    knows, no other key."""
+    knows, that action's own args and no other key. What ``path=`` may be is
+    ``race_shared_arg_problems``'s."""
     errors: List[str] = []
     action = step_args.get("action")
     if action is None or str(action) == "":
@@ -6517,8 +6639,13 @@ def validate_race_command_step(index: int, step_args: Dict) -> List[str]:
         errors.append("driver.steps[%d].args.action: %r must be one of %s; the seam answers "
                       "REJECTED unknown-action"
                       % (index, action, " or ".join(repr(v) for v in RACECOMMAND_ACTIONS)))
+    own = RACECOMMAND_ACTION_KEYS.get(action, ()) if isinstance(action, str) else ()
+    for key in own:
+        if not step_args.get(key):
+            errors.append("driver.steps[%d].args.%s: %s action=%s REQUIRES it; the seam answers "
+                          "REJECTED missing-arg" % (index, key, RACECOMMAND_VERB, action))
     for key in sorted(step_args):
-        if key != "action":
+        if key != "action" and key not in own:
             errors.append("driver.steps[%d].args.%s: %s does not read it"
                           % (index, key, RACECOMMAND_VERB))
     return errors
@@ -8441,6 +8568,7 @@ VERB_SCOPED_CLOSED_ARGS: Dict[str, Tuple[str, Tuple[str, ...]]] = {
     RECORDINGSTATE_AWAIT_RECORDER_LIVE_KEY: ("RecordingState",
                                              RECORDINGSTATE_AWAIT_RECORDER_LIVE_VALUES),
     SWITCHCLICK_SITE_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_SITE_VALUES),
+    SWITCHCLICK_LOAD_STALL_KEY: ("SimulateStockSwitchClick", SWITCHCLICK_LOAD_STALL_VALUES),
     RUNTESTS_STRICT_KEY: ("RunTests", RUNTESTS_STRICT_VALUES),
     LISTHANDLES_KIND_KEY: ("ListHandles", LISTHANDLES_KIND_VALUES),
     UIACTION_OP_KEY: ("UiAction", UIACTION_OP_VALUES),
@@ -10502,6 +10630,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # `[fixture.race]` - the race shared folder run.py stages (multiplayer T-03).
     errors.extend(validate_race_fixture(fixture, race_fixtures))
     race_declared = spec_race_fixture(spec) is not None
+    # `[fixture.raceOverlay]` - the race run.py lays over the staged save (T-48).
+    errors.extend(raceoverlay.validate_race_overlay(fixture, race_declared))
     # `[pair]` - one half of a paired lane (multiplayer T-54).
     errors.extend(validate_pair_block(spec))
     pair_declared = spec_pair(spec) is not None
@@ -10515,6 +10645,9 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
     # `trackingStationIntroDone = true` - sets stock's `tsComplete` so the Tracking
     # Station's first-visit intro lock (intro_TS, which holds TIMEWARP) is never set.
     errors.extend(savepatch.validate_ts_intro_done(fixture))
+    # `[fixture.rewindPointClock]` - moves a rewind point quicksave's clock later, so a
+    # Re-Fly of it starts as after a slower load.
+    errors.extend(savepatch.validate_rewind_point_clock(fixture))
 
     driver = spec.get("driver", {}) or {}
     kind = driver.get("kind")
@@ -10769,6 +10902,11 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             # CheatTeleport reads its own `op=` (orbit); validate_cheat_teleport_step checks it.
             if cmd == CHEATTELEPORT_VERB and arg_key in CHEATTELEPORT_ARG_KEYS:
                 continue
+            # LaunchFromEditor reads its own `site=` (a launch site's name, open: a mod's site
+            # is legal; SimulateStockSwitchClick owns the table row for map/ts/ksc);
+            # validate_launch_from_editor_step checks it.
+            if cmd == EDITORROUTE_LAUNCH_VERB and arg_key == EDITORROUTE_SITE_KEY:
+                continue
             # MenusKey reads its own `op=` (press|bind|status); validate_menus_key_step checks it.
             if cmd == MENUSKEY_VERB and arg_key in MENUSKEY_ARG_KEYS:
                 continue
@@ -10823,6 +10961,8 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
             errors.extend(validate_stock_screen_step(i, step_args))
         elif cmd == EDITORROUTE_GO_VERB:
             errors.extend(validate_go_to_editor_step(i, step_args))
+        elif cmd == EDITORROUTE_LAUNCH_VERB:
+            errors.extend(validate_launch_from_editor_step(i, step_args))
         elif cmd == SAFEWRITECRASH_VERB:
             errors.extend(validate_safe_write_crash_step(i, step_args))
         elif cmd in (REALSPAWN_VERB, RECOVER_VERB):
@@ -11222,6 +11362,7 @@ def validate_spec(spec: Dict, registry: Dict, bug_ids: Optional[Sequence[str]] =
 
     # Two-boot lanes: the `relaunchAfter` step key (validate_relaunch_steps).
     errors.extend(validate_relaunch_steps(steps, driver, run_save_name))
+    errors.extend(validate_hold_file_steps(steps, step_labels))
     # LoadGame loadFault= only on a load from the main menu (validate_load_fault_steps).
     errors.extend(validate_load_fault_steps(steps))
 
@@ -12491,6 +12632,7 @@ if _PROVISION_DIR not in _sys.path:
     _sys.path.insert(0, _PROVISION_DIR)
 import provlib  # noqa: E402  (the M-A6 pure sibling; admission reuse, design)
 import saveparse  # noqa: E402  (the M-C2/R9 pure sibling; save-parse spec-surface validation lives there so validator + evaluator share one vocabulary)
+import raceoverlay  # noqa: E402  (the pure `[fixture.raceOverlay]` module; same rule)
 import savepatch  # noqa: E402  (the pure FLIGHTSTATE patcher behind [[fixture.liveState]]; same rule - the module that APPLIES the block validates its spec surface)
 import rendercompose  # noqa: E402  (the M-A7 pure sibling; same reason - the render-composition spec surface is validated by the module that evaluates it)
 import ghostlife  # noqa: E402  (the ghost-lifecycle pure sibling; same reason - the [expectations.ghostLifecycle] surface is validated by the module that evaluates it)
@@ -16681,6 +16823,9 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "newgame-switch-segment-session": "driver-gate",
     "newgame-merge-journal": "driver-gate",
     "newgame-as-arg-invalid": "driver-arg",
+    # RaceCommand action=set-folder; its other refusals are RaceSetup's, below.
+    "racecommand-no-race": "driver-gate",
+    "other-race": "driver-gate",
     # RaceSetup (RACESETUP_REASONS less the five that come after the first write). A choice
     # the spec makes is the arg's fault; the folder, the install and the saves are the state's.
     "racesetup-arg-invalid": "driver-arg",
@@ -16755,6 +16900,7 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     # target-not-found / -name-ambiguous / -is-ghost are arg-class because each one means
     # the SPEC named the wrong thing, the same call `unknown-target` gets for KscAction.
     "site-arg-invalid": "driver-arg",
+    "load-stall-arg-invalid": "driver-arg",
     "target-arg-missing": "driver-arg",
     "pid-arg-invalid": "driver-arg",
     "vessel-arg-invalid": "driver-arg",

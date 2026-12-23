@@ -58,6 +58,18 @@ required = true
 type = "number"
 min = 0.0
 
+# Speed limit while the target port is farther than dockFarDistanceMeters (30); 0 or
+# absent = dockSpeedMetersPerSec all the way.
+[params.dockFarSpeedMetersPerSec]
+required = false
+type = "number"
+min = 0.0
+
+[params.dockFarDistanceMeters]
+required = false
+type = "number"
+min = 0.0
+
 [params.rendezvousTimeoutSeconds]
 required = true
 type = "number"

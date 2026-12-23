@@ -80,7 +80,7 @@ delivers the plan's daily cadence.
 - **Automation instance**: a provisioned KSP directory (M-A6), one of the
   profiles in `hlib.INSTANCE_PROFILES` (`stock-minimal`, `modded-compat`,
   `stock-tree`, `modded-restock`, `c1-career`, `steam-mirror`, `modded-realchute`, `modded-parts`,
-  `modded-planets`), carrying a
+  `modded-planets`, `modded-sites`), carrying a
   `provision-manifest.json` the harness admits against.
 - **Admission**: the pre-launch gate that compares the instance's provision
   manifest against the pins the harness expects (reusing the M-A6 pure
@@ -1207,7 +1207,7 @@ ours stops the selection `INVALID(slot-locked)`.
 
 **kRPC ports, stamped.** Ports are derived, never parsed: profile base
 (stock-minimal 50000, stock-tree 50020, modded-compat 50040, modded-restock
-50060, c1-career 50080, steam-mirror 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160) + `2*(k-1)` for RPC, + 1 for the stream. Before EVERY launch, serial or slot, run.py writes the
+50060, c1-career 50080, steam-mirror 50100, modded-realchute 50120, modded-parts 50140, modded-planets 50160, modded-sites 50180) + `2*(k-1)` for RPC, + 1 for the stream. Before EVERY launch, serial or slot, run.py writes the
 golden kRPC settings with the instance's slot ports (`provlib.stamp_krpc_settings`,
 the bytes provisioning stamps; written only when they differ) and passes the
 same ports to the mission. It then refuses `INVALID(port-busy)` when either
@@ -1889,8 +1889,21 @@ attempt may run KSP more than once on the SAME install, staged once.
   step (2026-12-15, MRW-4) names a plain relative path inside the run save; `run.plant_old_file`
   writes a small file there once the boot's process is down, with a last write time
   `hlib.RELAUNCH_OLD_FILE_AGE_SECONDS` (30 days) in the past, the shape of a file moved during
-  the previous boot. It is the one thing written between the boots, and never over an existing
-  file.
+  the previous boot. Never over an existing file.
+- **A file in use at the next boot.** The other companion key, `relaunchHoldFile` (2026-12-22,
+  MRW-19), takes the same kind of path. `run.hold_file` opens the file with share mode 0
+  (`CreateFileW`; a plain handle off Windows, which locks nothing) once the boot's process is
+  down, and `run.release_held_file` closes it when the next boot's `LoadGame` has answered,
+  met or not, and on every other way out of the drive. A file that is not there is a Warn
+  (`file NOT held`), so the lane's own expectations red.
+- **A save played on without Parsek.** The third companion key, `relaunchAddSeconds` (2026-12-22,
+  MRW-20), is a number above 0. `run.raise_clock` adds it to FLIGHTSTATE's own `UT` in the run
+  save's `persistent.sfs` (`hlib.raise_save_clock`) and leaves every other byte: stock writes its
+  own clock and carries the PARSEK node along unread. No such line is a Warn (`clock NOT raised`).
+- **The save a rewatch's copy became.** Parsek names it `<runSave> (before rewatch <date time>)`
+  (or `(after rewatch <date time>)`, what an older build's marker replaced),
+  beside the run save. Like a pre-Parsek backup it stays until the next staging of that run save
+  removes it (`hlib.is_run_save_backup_entry`).
 - **Between the boots.** `drive_seam` (`_relaunch_between_boots`) moves the finished
   boot's `KSP.log` / `Player.log` aside as `KSP.boot<N>.log` / `Player.boot<N>.log` and
   relaunches through the attempt's own launch path (same exe, env, args, launch spacing,

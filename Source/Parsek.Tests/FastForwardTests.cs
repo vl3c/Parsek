@@ -144,7 +144,7 @@ namespace Parsek.Tests
 
             string reason;
             Assert.False(RewindLauncher.CanFastForward(rec, out reason, isRecording: false));
-            Assert.Equal("Merge or discard pending tree first", reason);
+            Assert.Equal("Merge or discard your last flight first", reason);
         }
 
         [Fact]

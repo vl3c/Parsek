@@ -155,7 +155,7 @@ values = ["absolute", "surface-body-fixed", "orbital-checkpoint",
 # distinction is mechanical rather than interpretive.
 # WHY IT IS A NEW VALUE RATHER THAN A RE-CLAIM: RF-1's required `Split summary` token
 # pins the step-7 counters LITERALLY AT ZERO around its step-5 claim
-# (RF-1-continuation-stays-open.toml:399), so before this value NO committed lane gated a
+# (absorbed into RB-4-rewind-to-launch-keeps-open-refly on 2026-12-22), so before this value NO committed lane gated a
 # NONZERO step-7 count - the only reading in which the persistence predicate actually ran.
 # WITNESS / DECLARER: LT-2-long-tail-spacecenter, whose in-game cell
 # `EccentricGrazing_StaysOneSegment_InGame` (InGameTests/PersistenceSplitOptimizerTest.cs:166)
@@ -813,6 +813,8 @@ values = ["committed-interaction-claiming", "ghost-conversion-quicksave",
 # kind=sites` in a single-player save (the working space center's position, each stock
 # launch site's spawn points, the recovery reference point and the terrain height at the
 # fixed sample points), the values SITES-2 (R2-13) compares a restored stock Kerbin
-# against.
+# against. `create`, `join` and `refusal` (multiplayer T-13, claimed by
+# RACE-1-setup-create-join): a race made in a shared folder, a seat taken in it (a new
+# player's and a start over), and a setup the race refuses.
 [D19]  # competitive multiplayer race
-values = ["stock-sites"]
+values = ["stock-sites", "create", "join", "refusal"]

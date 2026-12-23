@@ -66,6 +66,7 @@ namespace Parsek.Tests
                 "alternateSites = True",
                 "endRealTime = 2026-12-22T19:30:05Z",
                 "noRetakes = True",
+                "testGame = False",
                 "siteTableId = " + RaceFormat.SiteTableKerbinEquator1,
                 "contentTableId = race-content-1",
                 "allowUnscoredPlay = False",
@@ -92,6 +93,8 @@ namespace Parsek.Tests
             Assert.Equal(race.CreatedRealTime, back.CreatedRealTime);
             Assert.Equal(race.EndRealTime, back.EndRealTime);
             Assert.True(back.NoRetakes && back.AlternateSites);
+            Assert.False(back.TestGame);
+            Assert.Equal("Mun = Bust", back.Title);
             Assert.Equal(race.PartSets, back.PartSets);
             Assert.Equal("race-content-1", back.ContentTableId);
             Assert.False(back.AllowUnscoredPlay);
@@ -107,6 +110,25 @@ namespace Parsek.Tests
             // No table in this build: the key is left out, not written empty.
             race.ContentTableId = null;
             Assert.False(RaceManifestCodec.WriteRace(race).HasValue("contentTableId"));
+        }
+
+        [Fact]
+        public void TestGame_RoundTrips_AndAFileWithoutTheKeyIsANormalGame()
+        {
+            RaceManifest race = Race(), back;
+            race.TestGame = true;
+            string reason;
+            ConfigNode node = ThroughText(RaceManifestCodec.WriteRace(race));
+            Assert.True(RaceManifestCodec.TryReadRace(node, out back, out reason), reason);
+            Assert.True(back.TestGame);
+            Assert.Equal("Mun = Bust - Test game", back.Title);
+
+            node.RemoveValue("testGame");
+            Assert.True(RaceManifestCodec.TryReadRace(node, out back, out reason), reason);
+            Assert.False(back.TestGame);
+            node.AddValue("testGame", "maybe");
+            Assert.False(RaceManifestCodec.TryReadRace(node, out back, out reason));
+            Assert.Equal("bad-value:testGame", reason);
         }
 
         [Fact]

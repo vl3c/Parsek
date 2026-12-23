@@ -116,7 +116,8 @@ class GateWalkTests(unittest.TestCase):
         self.assertEqual(12.0, st.phase_entry_ut)
         st, actions = _step(st, _park(13.0))
         self.assertEqual(mlib.B4_DEORBIT, st.phase)
-        self.assertEqual([mlib.Action(mlib.ACTION_AP_POINT_RETROGRADE)], actions)
+        self.assertEqual([mlib.Action(mlib.ACTION_AP_POINT_RETROGRADE,
+                                      B4_PARAMS["retroStoppingTimeSeconds"])], actions)
 
     def test_a_refused_frame_resets_the_streak(self):
         st = _state()

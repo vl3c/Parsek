@@ -1,0 +1,401 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using Parsek.Reaim;
+using Xunit;
+
+namespace Parsek.Tests
+{
+    /// <summary>
+    /// Step P2 of the departure turn (docs/dev/plans/plan-reaim-departure-restitch.md section 6, todo
+    /// REAIM-SOI-EDGE-DEPARTURE-JUMP): which looped re-aimed missions may turn their departures. One
+    /// cell per row of the plan's table over a synthetic Kerbin to Duna unit (ascent recording, transfer
+    /// recording, a dropped stage), each changing one thing of an eligible unit, and a census of every
+    /// re-aimed unit the committed fixtures build through the real builder.
+    /// </summary>
+    [Collection("Sequential")]
+    public class OrbitDepartureTurnEligibilityTests : IDisposable
+    {
+        private const double Exit = 1000.0, Arrival = 5000.0;
+        private const double KerbinDay = 21549.425183;
+
+        private readonly List<string> logLines = new List<string>();
+
+        public OrbitDepartureTurnEligibilityTests()
+        {
+            ParsekLog.ResetTestOverrides();
+            ParsekLog.SuppressLogging = true;
+            RecordingStore.SuppressLogging = true;
+            MissionLoopUnitBuilder.SuppressLogging = true;
+            OptimizerRepeatPassSweepTests.Reset();
+        }
+
+        public void Dispose()
+        {
+            OptimizerRepeatPassSweepTests.Reset();
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            RecordingStore.SuppressLogging = false;
+            ParsekLog.ResetTestOverrides();
+        }
+
+        // ------------------------------------------------------------------ the synthetic unit
+
+        private static string Parent(string b)
+        {
+            switch (b)
+            {
+                case "Sun": return "Sun";
+                case "Mun": case "Minmus": return "Kerbin";
+                case "Ike": return "Duna";
+                default: return string.IsNullOrEmpty(b) ? null : "Sun";
+            }
+        }
+
+        private static OrbitSegment Seg(string body, double start, double end, bool predicted = false)
+            => new OrbitSegment { bodyName = body, startUT = start, endUT = end, semiMajorAxis = 800000.0, isPredicted = predicted };
+
+        private static TrajectoryPoint Pt(string body, double ut) => new TrajectoryPoint { ut = ut, bodyName = body };
+
+        private static TrackSection Frames(ReferenceFrame frame, string body, double start, double end,
+            string anchorId = null, bool shadow = false) => new TrackSection
+        {
+            referenceFrame = frame, startUT = start, endUT = end, anchorRecordingId = anchorId,
+            environment = SegmentEnvironment.Atmospheric,
+            frames = new List<TrajectoryPoint> { Pt(body, start), Pt(body, end) },
+            bodyFixedFrames = shadow ? new List<TrajectoryPoint> { Pt(body, start), Pt(body, end) } : null,
+        };
+
+        private static TrackSection Checkpoint(string body, double start, double end) => new TrackSection
+        {
+            referenceFrame = ReferenceFrame.OrbitalCheckpoint, startUT = start, endUT = end,
+            environment = SegmentEnvironment.ExoBallistic,
+            checkpoints = new List<OrbitSegment> { Seg(body, start, end) },
+        };
+
+        private sealed class Case
+        {
+            internal readonly Recording Ascent, Transfer, Probe, Stage;
+            internal OrbitDepartureTurn.EligibilityInputs In;
+            internal readonly List<Recording> Members;
+            internal readonly List<Recording> Riders;
+            internal readonly List<BranchPoint> Branches = new List<BranchPoint>();
+
+            internal Case()
+            {
+                Ascent = new Recording { RecordingId = "ascent", RecordedVesselGuid = "a", StartBodyName = "Kerbin" };
+                Ascent.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Kerbin", 0.0, 100.0));
+                Transfer = new Recording { RecordingId = "tm", RecordedVesselGuid = "a", StartBodyName = "Kerbin" };
+                Transfer.TrackSections.Add(Checkpoint("Kerbin", 100.0, 400.0));
+                Transfer.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Kerbin", 400.0, 420.0)); // the escape burn
+                Transfer.TrackSections.Add(Checkpoint("Kerbin", 420.0, Exit));
+                Transfer.TrackSections.Add(Checkpoint("Sun", Exit, Arrival));
+                Transfer.OrbitSegments.AddRange(new[]
+                {
+                    Seg("Kerbin", 100.0, 400.0), Seg("Kerbin", 420.0, Exit), Seg("Sun", Exit, Arrival), Seg("Duna", Arrival, 6000.0),
+                });
+                // Another controlled vessel left in Kerbin orbit, orbits only (the duna-one shape).
+                Probe = new Recording { RecordingId = "probe", RecordedVesselGuid = "b" };
+                Probe.TrackSections.Add(Checkpoint("Kerbin", 450.0, 6000.0));
+                Probe.OrbitSegments.Add(Seg("Kerbin", 450.0, 6000.0));
+                // A stage dropped on the way up: Relative beside the ship with its body-fixed shadow,
+                // then a short coast and a predicted fall.
+                Stage = new Recording { RecordingId = "stage", IsDebris = true, LoopSyncParentIdx = 0, ParentAnchorRecordingId = "ascent" };
+                Stage.TrackSections.Add(Frames(ReferenceFrame.Relative, "Kerbin", 60.0, 70.0, "ascent", shadow: true));
+                Stage.OrbitSegments.Add(Seg("Kerbin", 70.0, 80.0));
+                Stage.OrbitSegments.Add(Seg("Kerbin", 80.0, 300.0, predicted: true));
+                Stage.TerminalStateValue = TerminalState.Destroyed;
+                Members = new List<Recording> { Ascent, Transfer, Probe };
+                Riders = new List<Recording> { Stage };
+                In = new OrbitDepartureTurn.EligibilityInputs
+                {
+                    LaunchBody = "Kerbin", MissionLaunchBody = "Kerbin", CommonAncestor = "Sun",
+                    RecordedSoiExitUT = Exit, RecordedArrivalUT = Arrival, SpanStartUT = 0.0,
+                    LaunchDaySeconds = KerbinDay, TransferMember = Transfer, Members = Members, LoopRiders = Riders,
+                    MemberIndices = new[] { 0, 1, 2 }, BranchPoints = Branches, ReferenceBodyOf = Parent,
+                };
+            }
+
+            internal string Decide() => OrbitDepartureTurn.DecideEligibility(In, out Detail);
+            internal string Detail;
+        }
+
+        private static void Row(string expected, Action<Case> change, string detail = null)
+        {
+            var c = new Case();
+            Assert.Null(c.Decide()); // the base turns, so the change alone decides
+            change(c);
+            Assert.Equal(expected, c.Decide());
+            if (detail != null)
+                Assert.Equal(detail, c.Detail);
+        }
+
+        private static BranchPoint Bp(BranchPointType type, double ut, params string[] parents)
+            => new BranchPoint { Id = "bp", Type = type, UT = ut, ParentRecordingIds = parents.ToList() };
+
+        // ------------------------------------------------------------------ one cell per row
+
+        [Fact]
+        public void ParkedDeparture_WithAscentRecording_ProbeLeftInOrbit_AndDroppedStage_Turns()
+        {
+            Assert.Null(new Case().Decide());
+        }
+
+        [Fact]
+        public void DirectAscent_NoParkingOrbit_TurnsWhenAnOrbitReachesTheExit_ElseExitState()
+        {
+            Row(null, c => { c.Transfer.OrbitSegments.RemoveAt(0); c.Transfer.TrackSections.RemoveAt(0); });
+            // No Kerbin orbit within 1 s of the exit; a predicted one does not count; no valid exit.
+            Row("exit-state", c => c.Transfer.OrbitSegments[1] = Seg("Kerbin", 420.0, Exit - 2.0));
+            Row("exit-state", c => c.Transfer.OrbitSegments[1] = Seg("Kerbin", 420.0, Exit, predicted: true));
+            Row("exit-state", c => c.In.RecordedSoiExitUT = double.NaN);
+            Row("exit-state", c => c.In.RecordedSoiExitUT = Arrival);
+        }
+
+        [Fact]
+        public void EarlierRecordingOfTheShip_ThatCannotTurn_DeclinesPieceNotTurnable()
+        {
+            // Recorded against the probe, whose data over it is an orbit the turn moves.
+            Row("piece-not-turnable", c => c.Transfer.TrackSections.Add(
+                Frames(ReferenceFrame.Relative, "Kerbin", 460.0, 500.0, "probe")), "tm");
+            // Against the ship's own body-fixed ascent: carried by the planet.
+            Row(null, c => c.Probe.TrackSections.Add(Frames(ReferenceFrame.Relative, "Kerbin", 20.0, 30.0, "ascent")));
+            // An unrecorded coast is bridged by a conic the turn does not reach.
+            Row("piece-not-turnable", c =>
+            {
+                c.Ascent.TrackSections.Clear();
+                TrackSection a = Frames(ReferenceFrame.Absolute, "Kerbin", 0.0, 10.0), b = Frames(ReferenceFrame.Absolute, "Kerbin", 90.0, 100.0);
+                a.environment = b.environment = SegmentEnvironment.ExoBallistic;
+                c.Ascent.TrackSections.Add(a);
+                c.Ascent.TrackSections.Add(b);
+                Assert.True(OrbitArrivalTurn.HasUnrecordedCoastAfter(c.Ascent, "Kerbin", 0.0, Parent), "fixture has no coast hole");
+            }, "ascent");
+        }
+
+        [Fact]
+        public void DroppedStage_NotOnTheUnitClock_LoopAnchored_OrLiveAnchored_DeclinesDebrisNotTurnable()
+        {
+            Row("debris-not-turnable", c => c.Stage.LoopSyncParentIdx = -1, "stage");
+            Row("debris-not-turnable", c => c.Stage.LoopSyncParentIdx = 7);
+            Row("debris-not-turnable", c => c.Stage.LoopAnchorVesselId = 42u);
+            Row("debris-not-turnable", c =>
+            {
+                TrackSection sec = c.Stage.TrackSections[0];
+                sec.bodyFixedFrames = null;
+                sec.anchorRecordingId = "tm";
+                c.Stage.TrackSections[0] = sec;
+            });
+            // Body-fixed only, or dropped at the target: nothing for the turn to carry.
+            Row(null, c => { c.Stage.OrbitSegments.Clear(); c.Stage.LoopSyncParentIdx = -1; });
+            Row(null, c =>
+            {
+                c.Stage.LoopSyncParentIdx = -1;
+                c.Stage.TrackSections[0] = Frames(ReferenceFrame.Relative, "Duna", 5100.0, 5110.0, "tm");
+                c.Stage.OrbitSegments.Clear();
+                c.Stage.OrbitSegments.Add(Seg("Duna", 5110.0, 5200.0));
+            });
+        }
+
+        [Fact]
+        public void OtherVesselWithGroundOrAirDataAfterTheExit_DeclinesLaunchDataAfterExit()
+        {
+            Row("launch-data-after-exit", c => c.Probe.TrackSections.Add(
+                Frames(ReferenceFrame.Absolute, "Kerbin", 2000.0, 2100.0)), "probe");
+            // A stage still falling when the ship has left.
+            Row("launch-data-after-exit", c => c.Stage.OrbitSegments[1] = Seg("Kerbin", 80.0, 1400.0, predicted: true), "stage");
+            // The ship itself back at Kerbin, even in orbit.
+            Row("launch-data-after-exit", c => c.Transfer.OrbitSegments.Add(Seg("Kerbin", 9000.0, 9100.0)), "tm");
+            // Recorded before the exit: the planet carries it.
+            Row(null, c => c.Probe.TrackSections.Insert(0, Frames(ReferenceFrame.Absolute, "Kerbin", 440.0, 450.0)));
+        }
+
+        [Fact]
+        public void DockUndockOrStationAtTheLaunchPlanet_DeclinesLaunchStation()
+        {
+            Row("launch-station", c => c.Branches.Add(Bp(BranchPointType.Dock, 300.0, "tm")), "Dock@bp");
+            // The partner recorded in the mission's own tree is still a station that stays put.
+            Row("launch-station", c => c.Branches.Add(Bp(BranchPointType.Dock, 460.0, "tm", "probe")));
+            Row("launch-station", c => c.Branches.Add(Bp(BranchPointType.Undock, 0.0, "ascent")));
+            Row("launch-station", c => c.Branches.Add(Bp(BranchPointType.InventoryTransfer, 300.0, "tm")));
+            Row("launch-station", c => c.Branches.Add(Bp(BranchPointType.Board, 300.0, "tm")));
+            // The probe docks at Kerbin after the ship has left.
+            Row("launch-station", c => c.Branches.Add(Bp(BranchPointType.Dock, 3000.0, "probe")));
+            // The extraction or a route's origin names it; a section recorded against a foreign vessel.
+            Row("launch-station", c => c.In.HasLaunchStation = true);
+            Row("launch-station", c =>
+            {
+                TrackSection sec = Frames(ReferenceFrame.Relative, "Kerbin", 300.0, 340.0);
+                sec.anchorVesselId = 99u;
+                c.Transfer.TrackSections.Add(sec);
+            }, "tm");
+            // Not stations: a dock at the target, a stage separation, a kerbal back aboard, a dock of
+            // another vessel or before the replayed span.
+            Row(null, c => c.Branches.Add(Bp(BranchPointType.Dock, 5500.0, "tm")));
+            Row(null, c => c.Branches.Add(Bp(BranchPointType.JointBreak, 60.0, "ascent")));
+            Row(null, c => c.Branches.Add(Bp(BranchPointType.Board, 300.0, "tm", "kerbal")));
+            Row(null, c => c.Branches.Add(Bp(BranchPointType.Dock, 300.0, "someone-else")));
+            Row(null, c => c.Branches.Add(Bp(BranchPointType.Dock, -50.0, "ascent")));
+        }
+
+        [Fact]
+        public void MoonAtTheLaunchEnd_DeclinesLaunchMoon()
+        {
+            // The mission starts at the Mun; its transfer row still says Kerbin.
+            Row("launch-moon", c => c.In.MissionLaunchBody = "Mun", "start=Mun");
+            Row("launch-moon", c => c.In.LaunchBody = c.In.MissionLaunchBody = "Mun");
+            // A pass by the Mun on the way out, and the probe's.
+            Row("launch-moon", c => c.Transfer.OrbitSegments.Insert(1, Seg("Mun", 430.0, 600.0)), "tm");
+            Row("launch-moon", c => c.Probe.OrbitSegments.Add(Seg("Minmus", 3000.0, 3500.0)), "probe");
+            // The target's moon is no launch moon.
+            Row(null, c => c.Transfer.OrbitSegments.Add(Seg("Ike", 5500.0, 5600.0)));
+        }
+
+        [Fact]
+        public void SolarPark_MoonToMoon_LaunchDay_LoopAnchor_NoTransferMember_FallPastSpan_Decline()
+        {
+            Row("solar-park", c => c.In.DepartedFromHeliocentricPark = true);
+            Row("not-heliocentric", c => c.In.CommonAncestor = "Jool");
+            Row("no-transfer-member", c => c.In.TransferMember = null);
+            Row("loop-anchor", c => c.Probe.LoopAnchorVesselId = 42u, "probe");
+            Row("fall-past-span", c => c.In.FallsPastSpan = true);
+            foreach (double day in new[] { 0.0, double.NaN, double.PositiveInfinity, 1210000.0, 100000.5 })
+                Row("launch-day", c => c.In.LaunchDaySeconds = day);
+            // Duna, Eve and a retrograde planet pass.
+            foreach (double day in new[] { 65517.859, 80500.0, -KerbinDay })
+                Row(null, c => c.In.LaunchDaySeconds = day);
+        }
+
+        [Fact]
+        public void TheFirstFailingReason_InTheFixedOrder_IsTheOneNamed()
+        {
+            // Every row broken at once, then healed from the front: the reasons come out in order.
+            var c = new Case();
+            c.In.TransferMember = null;
+            c.In.CommonAncestor = "Jool";
+            c.In.DepartedFromHeliocentricPark = true;
+            c.In.MissionLaunchBody = "Mun";
+            c.In.HasLaunchStation = true;
+            c.Probe.LoopAnchorVesselId = 42u;
+            c.In.LaunchDaySeconds = 0.0;
+            c.In.RecordedSoiExitUT = double.NaN;
+            c.Probe.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Kerbin", 2000.0, 2100.0));
+            c.Transfer.TrackSections.Add(Frames(ReferenceFrame.Relative, "Kerbin", 460.0, 500.0, "probe"));
+            c.Stage.LoopSyncParentIdx = -1;
+            c.In.FallsPastSpan = true;
+            var heals = new (string reason, Action heal)[]
+            {
+                ("no-transfer-member", () => c.In.TransferMember = c.Transfer),
+                ("not-heliocentric", () => c.In.CommonAncestor = "Sun"),
+                ("solar-park", () => c.In.DepartedFromHeliocentricPark = false),
+                ("launch-moon", () => c.In.MissionLaunchBody = "Kerbin"),
+                ("launch-station", () => c.In.HasLaunchStation = false),
+                ("loop-anchor", () => c.Probe.LoopAnchorVesselId = 0u),
+                ("launch-day", () => c.In.LaunchDaySeconds = KerbinDay),
+                ("exit-state", () => c.In.RecordedSoiExitUT = Exit),
+                ("launch-data-after-exit", () => c.Probe.TrackSections.RemoveAt(1)),
+                ("piece-not-turnable", () => c.Transfer.TrackSections.RemoveAt(4)),
+                ("debris-not-turnable", () => c.Stage.LoopSyncParentIdx = 0),
+                ("fall-past-span", () => c.In.FallsPastSpan = false),
+            };
+            foreach (var (reason, heal) in heals)
+            {
+                Assert.Equal(reason, c.Decide());
+                heal();
+            }
+            Assert.Null(c.Decide());
+        }
+
+        // ------------------------------------------------------------------ digest and builder
+
+        // catches: two units differing only in the stamp sharing a cached window.
+        [Fact]
+        public void TheStamp_IsInTheWindowDigest()
+        {
+            var plan = new ReaimMissionPlan { Supported = true, LaunchBody = "Kerbin", TargetBody = "Duna" };
+            var sched = default(ReaimWindowPlanner.ReaimWindowSchedule);
+            ulong none = ReaimWindowDigest.Compute(null, plan, sched);
+            plan.DepartureTurnDecline = "launch-station";
+            ulong declined = ReaimWindowDigest.Compute(null, plan, sched);
+            plan.DepartureTurnDecline = null;
+            plan.DepartureTurnEligible = true;
+            ulong eligible = ReaimWindowDigest.Compute(null, plan, sched);
+            Assert.Equal(3, new HashSet<ulong> { none, declined, eligible }.Count);
+        }
+
+        private static readonly string[] Census =
+        {
+            "dres-orbit-recorded f0c17a69 ELIGIBLE",
+            "duna-direct-landing-recorded d7c1c298 ELIGIBLE",
+            "duna-direct-recorded ccb5e4af ELIGIBLE",
+            "duna-ike-recorded ccb5e4af ELIGIBLE",
+            "duna-ike-recorded-career ccb5e4af ELIGIBLE",
+            "duna-ike-recorded-replay-scope ccb5e4af ELIGIBLE",
+            "duna-one-recorded 1ccdb192 ELIGIBLE",
+            "duna-park-recorded ced78481 solar-park",
+            "eeloo-orbit-recorded d4ce5c45 ELIGIBLE",
+            "eve-gilly-recorded 16af6b5e launch-moon", // 54 minutes inside the Mun's SOI on the way out
+            "eve-orbit-recorded 16af6b5e launch-moon", // the same flight
+            "eve3-landing-stock 2361705a ELIGIBLE",
+            "interbody-route-recorded 54c5efe5 ELIGIBLE",
+            "interbody-route-recorded 3daf0cff ELIGIBLE", // docks at its depot at Duna, not at Kerbin
+            "jool-bop-recorded 6ec68e87 ELIGIBLE",
+            "jool-laythe-bop-recorded 6ec68e87 ELIGIBLE",
+            "jool-laythe-recorded 6ec68e87 ELIGIBLE",
+            "jool-orbit-recorded 6ec68e87 ELIGIBLE",
+            "jool-pol-recorded 6ec68e87 ELIGIBLE",
+            "jool-tour-recorded 6ec68e87 ELIGIBLE",
+            "jool-tylo-recorded 6ec68e87 ELIGIBLE",
+            "jool-vall-recorded 6ec68e87 ELIGIBLE",
+            "minmus-kpark-duna-recorded 3f264913 launch-moon", // started at Minmus, went by a Kerbin park
+            "moho-orbit-recorded da917056 ELIGIBLE",
+        };
+
+        /// <summary>
+        /// Every re-aimed unit the committed fixtures build, with its departure turn decision and the
+        /// one Info line that says it. The dropped stages are linked to the ship's clock first, as the
+        /// game's optimizer pass links them on every load.
+        /// </summary>
+        [Fact]
+        public void EveryCommittedReaimUnit_DepartureTurnDecision_IsPinned_AndLoggedOnce()
+        {
+            var rows = new List<string>();
+            foreach (string fx in FixtureCorpus.FixturesWithTrees())
+            {
+                OptimizerRepeatPassSweepTests.Reset();
+                OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fx));
+                CommittedListOptimizer.PopulateLoopSyncParentIndices(RecordingStore.CommittedRecordings);
+                var trees = RecordingStore.CommittedTrees.ToList();
+                var committed = RecordingStore.CommittedRecordings.ToList();
+                foreach (RecordingTree tree in trees)
+                {
+                    logLines.Clear();
+                    ParsekLog.TestSinkForTesting = line => logLines.Add(line);
+                    MissionLoopUnitBuilder.SuppressLogging = false;
+                    var mission = new Mission("m-" + tree.Id, tree.Id, fx)
+                    {
+                        LoopPlayback = true, LoopTimeUnit = LoopTimeUnit.Auto, LoopIntervalSeconds = 0.0
+                    };
+                    bool built = MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(mission, trees, committed, 30.0,
+                        new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose,
+                        false, out GhostPlaybackLogic.LoopUnit unit);
+                    MissionLoopUnitBuilder.SuppressLogging = true;
+                    string[] lines = logLines.Where(l => l.Contains("departure turn ")).ToArray();
+                    if (!built || !unit.IsReaim)
+                    {
+                        Assert.Empty(lines);
+                        continue;
+                    }
+                    ReaimMissionPlan plan = unit.ReaimPlan.Value;
+                    Assert.Equal(plan.DepartureTurnEligible, plan.DepartureTurnDecline == null);
+                    string line = Assert.Single(lines);
+                    Assert.Contains("[INFO][Reaim]", line);
+                    Assert.Contains(plan.DepartureTurnEligible
+                        ? "departure turn ELIGIBLE (Kerbin->"
+                        : "departure turn not eligible reason=" + plan.DepartureTurnDecline + " ", line);
+                    rows.Add(fx + " " + tree.Id.Substring(0, 8) + " " + (plan.DepartureTurnDecline ?? "ELIGIBLE"));
+                }
+            }
+            Assert.True(Census.SequenceEqual(rows), "census changed:\n" + string.Join("\n", rows));
+        }
+    }
+}

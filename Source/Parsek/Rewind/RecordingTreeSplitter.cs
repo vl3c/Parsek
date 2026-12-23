@@ -382,10 +382,15 @@ namespace Parsek
         /// otherwise hide itself from its paired penalty). Counts the moved death rows
         /// whose own UT is before the cut and the moved-or-kept KerbalDeath penalties
         /// whose placement their paired death decided against their own UT.
+        /// <paramref name="deathLossesFollowCrew"/> (the optimizer split only) moves every
+        /// KerbalDeath penalty of the origin: that cut keeps both halves on the timeline and
+        /// gives the second one the crew end states. The Re-Fly split leaves it off, because an
+        /// earlier death's penalty belongs to the kept half there.
         /// </summary>
         internal static List<GameAction> SelectLedgerActionsForSecondHalf(
             IReadOnlyList<GameAction> actions, string originRecordingId, double cutUT,
-            out int deathIntervalsByEndUT, out int deathPenaltiesByDeath)
+            out int deathIntervalsByEndUT, out int deathPenaltiesByDeath,
+            bool deathLossesFollowCrew = false)
         {
             deathIntervalsByEndUT = 0;
             deathPenaltiesByDeath = 0;
@@ -394,7 +399,10 @@ namespace Parsek
             for (int i = 0; i < actions.Count; i++)
             {
                 var a = actions[i];
-                bool move = ShouldRetagLedgerActionToTip(a, originRecordingId, cutUT, actions);
+                bool move = ShouldRetagLedgerActionToTip(a, originRecordingId, cutUT, actions)
+                    || (deathLossesFollowCrew
+                        && TombstoneAttributionHelper.IsKerbalDeathRepPenalty(a)
+                        && string.Equals(a.RecordingId, originRecordingId, StringComparison.Ordinal));
                 if (a != null
                     && TombstoneAttributionHelper.IsKerbalDeathRepPenalty(a)
                     && string.Equals(a.RecordingId, originRecordingId, StringComparison.Ordinal)

@@ -4,8 +4,9 @@ namespace Parsek.TestCommands
 {
     /// <summary>
     /// The thin applier for the automation-only <c>RaceCommand</c> verb; the contract is on
-    /// <see cref="TestCommandRaceCommand"/>. SINGLE-PHASE and read-only: <c>status</c> reads the
-    /// race's shared folder once, inside the call, and writes nothing.
+    /// <see cref="TestCommandRaceCommand"/>. SINGLE-PHASE: <c>status</c> reads the race's shared
+    /// folder once, inside the call, and writes nothing; <c>set-folder</c> writes this PC's
+    /// <c>local.cfg</c>.
     /// </summary>
     public partial class ParsekTestCommandAddon
     {
@@ -19,11 +20,36 @@ namespace Parsek.TestCommands
                 SetExecResult("REJECTED", null, reason);
                 return;
             }
+            if (action == TestCommandRaceCommand.ActionSetFolder)
+            {
+                SetRaceFolder(ArgOrNull(cmd, TestCommandRaceCommand.PathKey));
+                return;
+            }
             RaceRuntime race = RaceRuntime.Current;
             List<KeyValuePair<string, string>> payload = TestCommandRaceCommand.BuildStatusPayload(
                 RaceGate.HasRaceMark, RaceGate.IsRaceActive, RaceGate.CurrentReason, RaceGate.CurrentLink,
                 race?.Session, race?.ReadStatus(OwnPlayerHasLaunched()));
-            ParsekLog.Info(Tag, TestCommandRaceCommand.FormatStatusLine(payload));
+            ParsekLog.Info(Tag, TestCommandRaceCommand.FormatLine(payload));
+            SetExecResult("OK", payload, null);
+        }
+
+        private void SetRaceFolder(string path)
+        {
+            RaceSession session = RaceSession.Current;
+            string reason = path == null ? TestCommandRaceCommand.MissingArgReason + " " + TestCommandRaceCommand.PathKey
+                : session == null ? TestCommandRaceCommand.NoRaceReason : null;
+            string before = session?.Local?.SharedFolderPath;
+            if (reason != null || !RacePlayerSettings.TrySetFolder(session, path, RaceFolder.ForCurrentSave(),
+                    RaceSharedFolder.Open, out reason))
+            {
+                string verdict = TestCommandRaceCommand.SetFolderVerdict(reason);
+                ParsekLog.Warn(Tag, $"racecommand set-folder {verdict.ToLowerInvariant()} reason={reason}");
+                SetExecResult(verdict, null, reason);
+                return;
+            }
+            List<KeyValuePair<string, string>> payload = TestCommandRaceCommand.BuildSetFolderPayload(
+                session, before != session.Local.SharedFolderPath);
+            ParsekLog.Info(Tag, TestCommandRaceCommand.FormatLine(payload));
             SetExecResult("OK", payload, null);
         }
 

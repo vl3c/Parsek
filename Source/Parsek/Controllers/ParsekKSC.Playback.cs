@@ -300,13 +300,13 @@ namespace Parsek
         }
 
         /// <summary>The anchored loop turn-back (a placement tied to
-        /// <paramref name="anchorRecordingId"/>, LoopTurnBack.AnchoredTurnBackFor) as a rigid planet
-        /// turn.</summary>
+        /// <paramref name="anchorRecordingId"/>, LoopTurnBack.AnchoredBodyFixedShiftFor: the
+        /// phasing knob's shift included, as the flight ghost) as a rigid planet turn.</summary>
         internal static GhostPlaybackLogic.TailPlanetTurn ResolveKscAnchoredLoopTurnBack(
             string anchorRecordingId, string bodyName, LoopTurnBack loopTurnBack,
             KscTailTurnLookup tailTurnLookup, out double seconds)
         {
-            seconds = loopTurnBack.AnchoredTurnBackFor(anchorRecordingId, bodyName);
+            seconds = loopTurnBack.AnchoredBodyFixedShiftFor(anchorRecordingId, bodyName);
             if (seconds == 0.0 || tailTurnLookup == null
                 || !tailTurnLookup(bodyName, seconds, out GhostPlaybackLogic.TailPlanetTurn turn))
             {
@@ -317,13 +317,13 @@ namespace Parsek
         }
 
         /// <summary>The loop turn-back of <paramref name="bodyName"/> as a rigid planet turn:
-        /// identity unless the body is orbit-only for the replayed set and the offset is
-        /// usable.</summary>
+        /// the replay offset when the body is orbit-only for the replayed set, else the phasing
+        /// knob's shift (LoopTurnBack.BodyFixedShiftFor), so identity without a retimed coast.</summary>
         internal static GhostPlaybackLogic.TailPlanetTurn ResolveKscLoopTurnBack(
             string bodyName, LoopTurnBack loopTurnBack,
             KscTailTurnLookup tailTurnLookup, out double seconds)
         {
-            seconds = loopTurnBack.TurnBackOnlyFor(bodyName);
+            seconds = loopTurnBack.BodyFixedShiftFor(bodyName);
             if (seconds == 0.0 || tailTurnLookup == null
                 || !tailTurnLookup(bodyName, seconds, out GhostPlaybackLogic.TailPlanetTurn turn))
             {
@@ -373,7 +373,7 @@ namespace Parsek
             }
 
             GhostPlaybackLogic.TailPlanetTurn turn = ResolveKscTailTurn(
-                rec, tailSegment, targetUT, tailTurnLookup, replayOffsetSeconds);
+                rec, tailSegment, targetUT, tailTurnLookup, replayOffsetSeconds, loopTurnBack.KnobShiftSeconds);
             Vector3d worldPos = turn.Apply(bodyPos, bodyPos + offset);
             TrajectoryPoint lastPoint = rec.Points[rec.Points.Count - 1];
             TrackSection? lastSection = FindKscTrackSection(rec, lastPoint.ut);
@@ -498,7 +498,7 @@ namespace Parsek
                     prevWorld = anchorTurn.Apply(bodyPos, prevWorld);
             }
             GhostPlaybackLogic.TailPlanetTurn turn = ResolveKscTailTurn(
-                rec, slideSegment, targetUT, tailTurnLookup, replayOffsetSeconds);
+                rec, slideSegment, targetUT, tailTurnLookup, replayOffsetSeconds, loopTurnBack.KnobShiftSeconds);
             if (!GhostPlaybackLogic.TryComputeTailWorldOffset(
                     slideSegment, mu, slideSegment.startUT, out Vector3d startOffset, out Vector3d startVelocity)
                 || !GhostPlaybackLogic.TryComputeTailSlideWorldPosition(
@@ -535,19 +535,21 @@ namespace Parsek
         /// <summary>
         /// The planet turn for a KSC tail pose (owner ruling R4b): a replay
         /// (<paramref name="replayOffsetSeconds"/> = target UT minus now, nonzero for a loop
-        /// cycle) of a ground-ending predicted tail turns with the planet; anything else, or
-        /// no lookup, is the identity.
+        /// cycle) of a ground-ending predicted tail turns with the planet, less the phasing
+        /// knob's shift <paramref name="bodyFixedShiftSeconds"/> as the flight ghost's tail does;
+        /// anything else, or no lookup, is the identity.
         /// </summary>
         internal static GhostPlaybackLogic.TailPlanetTurn ResolveKscTailTurn(
             Recording rec, OrbitSegment segment, double targetUT,
-            KscTailTurnLookup tailTurnLookup, double replayOffsetSeconds)
+            KscTailTurnLookup tailTurnLookup, double replayOffsetSeconds, double bodyFixedShiftSeconds = 0.0)
         {
             GhostPlaybackLogic.TailPlanetTurn turn = default(GhostPlaybackLogic.TailPlanetTurn);
             if (tailTurnLookup == null)
                 return turn;
             double shift = GhostPlaybackLogic.ResolveTailPlanetTurnSeconds(
                 rec, segment, isReplay: true, playbackUT: targetUT,
-                currentUT: targetUT - replayOffsetSeconds);
+                currentUT: targetUT - replayOffsetSeconds,
+                bodyFixedShiftSeconds: bodyFixedShiftSeconds);
             if (shift == 0.0 || !tailTurnLookup(segment.bodyName, shift, out turn))
                 return default(GhostPlaybackLogic.TailPlanetTurn);
             return turn;

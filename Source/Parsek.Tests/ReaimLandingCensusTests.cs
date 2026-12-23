@@ -53,7 +53,7 @@ namespace Parsek.Tests
         private static readonly string[] Expected =
         {
             "dres-orbit-recorded f0c17a69 direct trig=False T=none fence=- cad=22785808 reserved=False landingTurn=-",
-            "duna-direct-landing-recorded d7c1c298 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=piece-has-conic",
+            "duna-direct-landing-recorded d7c1c298 direct trig=False T=65517.859 fence=- cad=19653076 reserved=False landingTurn=ELIGIBLE",
             "duna-direct-recorded ccb5e4af direct trig=False T=none fence=- cad=19653076 reserved=False landingTurn=-",
             "duna-ike-recorded ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",
             "duna-ike-recorded-career ccb5e4af direct trig=False T=65517.862 fence=- cad=19653076 reserved=False landingTurn=not-landing",
@@ -74,6 +74,9 @@ namespace Parsek.Tests
             "jool-tour-recorded 6ec68e87 direct trig=False T=211923.516 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-tylo-recorded 6ec68e87 direct trig=False T=211926.36 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-vall-recorded 6ec68e87 direct trig=False T=105962.09 fence=- cad=30272707 reserved=False landingTurn=not-landing",
+            // The Kerbin parking orbit cuts the flight, so the transfer row starts at Kerbin and is aimed
+            // (the half-aimed shape of plan-reaim-moon-launch.md section 1); its arrival is an orbit.
+            "minmus-kpark-duna-recorded 3f264913 direct trig=False T=none fence=- cad=19653076 reserved=False landingTurn=-",
             "moho-orbit-recorded da917056 direct trig=False T=none fence=- cad=2909172 reserved=False landingTurn=-",
         };
 
@@ -186,6 +189,9 @@ namespace Parsek.Tests
             Assert.True(expected.SequenceEqual(rows), "whole-loiter census changed:\n" + string.Join("\n", rows));
         }
 
+        internal static readonly string[] MoonLaunchFixtures =
+            { "minmus-duna-recorded", "minmus-kpark-duna-recorded", "mun-duna-recorded" };
+
         /// <summary>
         /// W1 landings PR C (still true after PR E1, which turns only the landing-turn eligible units
         /// and the census above has none): no committed unit carries an arrival turn source, and every clock
@@ -198,8 +204,12 @@ namespace Parsek.Tests
         [Fact]
         public void EveryCommittedLoopUnit_ClockReadings_AreByteIdenticalWithTheTurnPlumbing()
         {
-            ulong digest = 14695981039346656037UL;
-            int units = 0;
+            // Bank 0: every other unit. Bank 1: the flights that start at a moon, so a change made for
+            // them (plan-reaim-moon-launch.md) shows on its own and cannot hide one to the rest.
+            var digests = new[] { 14695981039346656037UL, 14695981039346656037UL };
+            var units = new int[2];
+            int bank = 0;
+            var turned = new List<string>();
             void Mix(double v)
             {
                 // Millisecond rounding keeps the pin stable across the mono and .NET Framework
@@ -210,13 +220,14 @@ namespace Parsek.Tests
                 ulong bits = (ulong)BitConverter.DoubleToInt64Bits(v);
                 for (int b = 0; b < 8; b++)
                 {
-                    digest ^= (bits >> (8 * b)) & 0xFF;
-                    digest *= 1099511628211UL;
+                    digests[bank] ^= (bits >> (8 * b)) & 0xFF;
+                    digests[bank] *= 1099511628211UL;
                 }
             }
             double B(bool v) => v ? 1.0 : 0.0;
             foreach (string fx in FixtureCorpus.FixturesWithTrees())
             {
+                bank = MoonLaunchFixtures.Contains(fx) ? 1 : 0;
                 OptimizerRepeatPassSweepTests.Reset();
                 OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), fx));
                 var trees = RecordingStore.CommittedTrees.ToList();
@@ -231,8 +242,13 @@ namespace Parsek.Tests
                             new OrbitArrivalTurnFixtureTests.RotatingStockBodies(), TransitedBodyRotationMode.Loose,
                             false, out GhostPlaybackLogic.LoopUnit unit))
                         continue;
-                    Assert.Null(unit.ArrivalTurnSource);
-                    units++;
+                    // A unit whose landing turns waits the turn by design; the pin is on every other.
+                    if (unit.ArrivalTurnSource != null)
+                    {
+                        turned.Add(fx);
+                        continue;
+                    }
+                    units[bank]++;
                     var set = new GhostPlaybackLogic.LoopUnitSet(
                         new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit },
                         unit.MemberIndices.ToDictionary(i => i, i => unit.OwnerIndex));
@@ -273,14 +289,19 @@ namespace Parsek.Tests
                     }
                 }
             }
-            string got = units.ToString(CultureInfo.InvariantCulture) + " units digest="
-                + digest.ToString("x16", CultureInfo.InvariantCulture);
+            string Got(int b) => units[b].ToString(CultureInfo.InvariantCulture) + " units digest="
+                + digests[b].ToString("x16", CultureInfo.InvariantCulture);
+            // 133 units since the committed fixture station-direct-recorded (its one tree); without
+            // it the other 132 read the earlier digest unchanged.
+            // 132 units since the derived fixture rover-relay-c-trimmed-only (a unit for each of its
+            // three trees); without it the other 129 read the earlier digest unchanged.
             // 129 units since the committed fixture moho2-landing-stock (a faithful unit: its
             // transfer leaves a five-revolution solar park); the other 128 read the earlier digest
-            // unchanged. 130 with duna-direct-landing-recorded, whose turn declines
-            // (piece-has-conic) while the landing piece switch is off; without it the other 129
-            // read b4ad9adfe13b5649.
-            Assert.Equal("130 units digest=b7b53ee2a477477c", got);
+            // unchanged, and the landing piece switch moves nothing here (same digest off and on).
+            Assert.Equal("133 units digest=ecd303999551630e", Got(0));
+            // Two refused flights on the bare recorded span and the half-aimed one on the Duna window.
+            Assert.Equal("3 units digest=4aa2bd078d20ff5f", Got(1));
+            Assert.Equal(new[] { "duna-direct-landing-recorded" }, turned.Distinct());
         }
     }
 }

@@ -110,7 +110,7 @@ id = "TOUR-1-tourist-spawn-stays-tourist"
 #      lane reds on it. `Removed dead/missing crew 'Masel Kerman'` (forbidden) means she
 #      was left Missing and the spawn dropped her.
 #   G3 the timeline: the rewind lands at ~1285 (1300 - RewindToLaunchLeadTimeSeconds 15),
-#      the cancel lands well before the ghost's end at ~1320, and the WarpToUT 1345 wait
+#      the cancel lands well before the ghost's end at ~1320, and the WarpToUT 1332 wait
 #      crosses it. A `backward-warp` refusal or a spawn before the cancel mark (the
 #      ordered pin then reds) means the waits need re-sizing.
 #   G4 the recordings count, derived below.
@@ -123,7 +123,7 @@ id = "TOUR-1-tourist-spawn-stays-tourist"
 #   1 reuse: EVA-6 / EVA-7 fly this host in SANDBOX; a tourist needs a career contract and
 #     a seated tourist neither host has, so this is a new flight on a derived host.
 #   2 waits: explicit-UT WarpToUT only: 1300 on rails (landed), 1320 at maxRate=1 (the
-#     recording needs samples), 1345 at maxRate=1 at the Space Center (EVA-7's 1x KSC
+#     recording needs samples), 1332 at maxRate=1 at the Space Center (EVA-7's 1x KSC
 #     crossing).
 #   3 dwells: 20 s recorded, 25 s past the spawn; no dwell keys. 4 burns: none.
 #   5 b5 coasts: none. 6 fail fast: every seam verb refuses in one frame; retry once
@@ -173,7 +173,7 @@ steps = [
   { cmd = "KscAction",      args = { action = "cancel-contract", contract = "36cb3f0c-a786-41f3-ac4b-8d223b3a3683" }, expect = "OK", budget = 60 },
   { cmd = "MissionMark",    args = { label = "tour1-cancelled" },                         expect = "OK" },
   # (f) 1x Space Center time past the recording's end: the spawn-at-end.
-  { cmd = "WarpToUT",       args = { ut = "1345", maxRate = "1" },                        expect = "OK", budget = 180 },
+  { cmd = "WarpToUT",       args = { ut = "1332", maxRate = "1" },                        expect = "OK", budget = 180 },
   { cmd = "ListHandles",    args = { kind = "committed" }, label = "c2",                  expect = "OK" },
   { cmd = "MissionMark",    args = { label = "tour1-kscspawn-count-${c2.count}" },        expect = "OK" },
   { cmd = "SaveGame",                                                                     expect = "OK", budget = 120 },

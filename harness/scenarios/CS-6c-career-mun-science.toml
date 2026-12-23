@@ -254,6 +254,11 @@ departMaxDvMps             = 600
 departPlanTimeoutSeconds   = 300
 departPlanRetrySeconds     = 10
 departBurnTimeoutSeconds   = 20000
+# NODE WAITS (rails only, README "The mission warp policy"): both lowering burns idled 603 s
+# at 1x waiting for MechJeb's executor to call the craft settled (2026-11-24_0819), so the
+# machine rails-warps to 120 s before each ignition first. The departure settled in 15 s
+# there and stays off. ARMED 2026-12-21, kept only after a check flight inside the gates.
+returnNodeWaitWarpPhases   = ["LOWER-BURN-PE", "LOWER-BURN-AP"]
 departCoastTimeoutSeconds  = 100000
 departSoiLeadSeconds       = 30
 # --- the return tail (CS-5's / CS-6's values) ---
@@ -298,7 +303,9 @@ allowedAnomalies = []
 # The Mun capture (UT 151176.73-151187.85) is not cut: no rails time between it and the
 # first EVA, so the burn has no elements after it (the accepted no-warp case).
 # The ground-truth launch is unrecorded. Exact: 36 and 38 both red.
-count = { min = 37, max = 37 }
+# WIDENED 2026-12-22 by one: the return can dip into the atmosphere once before it comes down,
+# which adds an `aerobraking` row before the `reentry` row (measured on CS-5 `2026-12-22_2136`).
+count = { min = 37, max = 38 }
 
 [expectations.logContracts]
 # Source of each literal (Source/Parsek/...):

@@ -238,6 +238,31 @@ namespace Parsek.Tests
                 && l.Contains("recorded before the live-pool seed was read at UT 352.5"));
         }
 
+        [Theory]
+        [InlineData(true, 0.0)]
+        [InlineData(false, 2.0)]
+        public void FreshCareer_RewoundToItsFirstLaunch_StartsAgainAtTheLoadedZero(
+            bool loadedAtCareerStart, double afterRewind)
+        {
+            // HC-2: a career starts at 0, its first flight earns +2, a warp step recalculates
+            // before the commit, and the player rewinds to the launch. The false row is the
+            // old answer, kept to show what decides it: a zero nobody could trust is not
+            // stored, and the flight's own +2 becomes the start value.
+            var start = LivePoolAfterTheFlightsAwards();
+            start.ReputationValue = 0f;
+            start.ReputationSingletonLoaded = loadedAtCareerStart;
+            LedgerOrchestrator.CurrencyPoolProbeForTesting = () => start;
+            LedgerOrchestrator.RecalculateAndPatch();
+            Assert.Equal(loadedAtCareerStart, Seed() != null);
+
+            SeedWhileTheFlightIsUncommitted();
+            Commit(RecA, 11.0, 350.6);
+            Assert.Equal(2.0, (double)LedgerOrchestrator.Reputation.GetRunningRep(), 3);
+
+            LedgerOrchestrator.RecalculateAndPatch(5.0);
+            Assert.Equal(afterRewind, (double)LedgerOrchestrator.Reputation.GetRunningRep(), 3);
+        }
+
         [Fact]
         public void SameRecording_AnAwardAfterTheRead_StillCounts()
         {

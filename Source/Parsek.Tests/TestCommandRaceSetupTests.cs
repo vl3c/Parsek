@@ -54,6 +54,9 @@ namespace Parsek.Tests
             Assert.Equal(0, request.Look);
             Assert.False(request.AlternateSites || request.NoRetakes);
             Assert.True(request.AllowUnscoredPlay);
+
+            // The applier sets TestGame, so that one file in the mod does (GrepAuditTests).
+            Assert.False(request.AlternateSites || request.NoRetakes || request.TestGame);
             Assert.Null(request.EndRealTime);
             Assert.Null(request.SaveName);
             // None, not the installed ones: a lane never depends on its install by accident.

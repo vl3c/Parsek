@@ -436,20 +436,13 @@ namespace Parsek
 
         /// <summary>
         /// Pure: the recording whose chain rows the history walk reads: the trajectory itself, or
-        /// the recording a re-aim window (<see cref="Parsek.Reaim.ReaimedTrajectory"/>) wraps. A
-        /// window re-places the orbit segments only; the chain, the split parent and the engine
-        /// events before the row are the recording's own.
+        /// the recording a re-aim window (<see cref="Parsek.Reaim.ReaimedTrajectory"/>) or a turned
+        /// later piece (<see cref="Parsek.Reaim.ReaimedPieceTrajectory"/>) wraps. A window re-places
+        /// the orbit segments only; the chain, the split parent and the engine events before the
+        /// row are the recording's own.
         /// </summary>
         internal static Recording ResolveNozzleGlowHistoryRecording(IPlaybackTrajectory traj)
-        {
-            for (int depth = 0; traj != null && depth < 8; depth++)
-            {
-                if (traj is Recording rec) return rec;
-                if (!(traj is Parsek.Reaim.ReaimedTrajectory window)) return null;
-                traj = window.Inner;
-            }
-            return null;
-        }
+            => Parsek.Reaim.ReaimedTrajectory.UnwrapRecorded(traj) as Recording;
 
         /// <summary><see cref="ResolveNozzleGlowSplitParent"/> over the player's committed trees. Not
         /// a playback catalog lookup: only a <see cref="Recording"/> of the player's gets here

@@ -86,7 +86,7 @@ namespace Parsek.Tests
         /// <summary>The end of the commit's pass: rows organized, none left pending.</summary>
         internal const string OrganizedToken = "Organized: rows=[1-9][0-9]* \\(judged=[1-9][0-9]* eva-or-debris=[0-9]+\\) still-pending=0";
         /// <summary>A version-4 cut placed by the split scan.</summary>
-        internal const string CutPlacedToken = "Maneuver cut placed: rec=\\w+ ut=[0-9.]+ rule=\\S+ placed=";
+        internal const string CutPlacedToken = "Maneuver cut placed: rec=[\\w-]+ ut=[0-9.]+ rule=\\S+ placed=";
         /// <summary>The descent row of a Mun landing (design 3.4, Orbit > Descent).</summary>
         internal const string DescentRowToken = "Split roles: '\\w+'=\\w+ '\\w+'=descent \\(cut";
 
@@ -110,12 +110,12 @@ namespace Parsek.Tests
             // Exact windows the flip moves (their produced save's version-3 row count equals the
             // window each was re-pinned to after its version-3 flight).
             new Lane { Spec = "B11-mun-orbit", Host = "mun-orbit-recorded-v3", ExactCount = true },
-            new Lane { Spec = "CS-5-career-mun-flyby", Host = "cs-career-mun1", ExactCount = true },
+            new Lane { Spec = "CS-5-career-mun-flyby", Host = "cs-career-mun1", ExactCount = false },
             // B13's flight verbatim before its Rewind-to-Launch, so B13's produced save.
             new Lane { Spec = "KSS-1-mun-lander-ksc-end-spawn", Host = "mun-landing-recorded", ExactCount = false },
             // A career continuation: the template's own trees keep their stamped rows.
-            new Lane { Spec = "CS-6-career-mun-orbit", Host = "cs-career-mun2", ExactCount = true },
-            new Lane { Spec = "CS-6c-career-mun-science", Host = "cs-career-mun4", ExactCount = true },
+            new Lane { Spec = "CS-6-career-mun-orbit", Host = "cs-career-mun2", ExactCount = false },
+            new Lane { Spec = "CS-6c-career-mun-science", Host = "cs-career-mun4", ExactCount = false },
             // Exact windows the flip leaves alone (the version-4 pass over the produced save
             // places the version-3 cuts and no other).
             new Lane { Spec = "B12-minmus-orbit", Host = "minmus-orbit-recorded", ExactCount = true },

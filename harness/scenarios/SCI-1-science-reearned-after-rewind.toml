@@ -16,7 +16,9 @@ id = "SCI-1-science-reearned-after-rewind"
 #       effective = min(awarded, headroom). Every walk logs `Earning:` or `Earning (cap hit):`
 #       with awarded (float R), effective (double R) and recordingId (`ScienceModule.cs` 541 /
 #       551). A recovered reading's capture UT is the recovery UT, so the committed row stays
-#       near UT 338 and the re-run's near UT 200: the re-run walks first.
+#       near UT 185 and the re-run's near UT 30: the re-run walks first. (Until 2026-12-21
+#       338 and 200: the canopy now opens fully at 1400 m, B1-pad-hop.toml, so the hop is
+#       about 155 s shorter, and the re-run's wait had to come down with it.)
 #   (b) The re-run is UNRECORDED (autoRecordOnLaunch off), so its recovery science is a direct
 #       untagged ledger row: `KSC science recorded: subject='...' ... recordingId=(none)`. The
 #       fresh launch guid keeps it from being tagged to the first flight.
@@ -40,11 +42,11 @@ id = "SCI-1-science-reearned-after-rewind"
 # button=experiment part=GooExperiment all=true` presses all THREE Goo units'
 # DeployExperiment (the verb has no per-unit selector: `part=` is a part NAME, `pid=` a
 # VESSEL, and three same-name candidates without `all=true` refuse
-# `partaction-part-arg-ambiguous`); a 1x wait to UT 200 lets stock create the data (the
+# `partaction-part-arg-ambiguous`); a 1x wait to UT 30 lets stock create the data (the
 # deploy animation runs first) and the inspect read `exp:data=1` on all three; `Recover` of
 # the pad vessel. All three readings are the pad subject `mysteryGoo@KerbinSrfLandedLaunchPad`.
 # (4) A third, unrecorded VAB launch (a Science game charges nothing), a FLIGHT warp to UT
-# 900 (past the committed recovery, near UT 350-450; stock's recovery summary locks warp at
+# 900 (past the committed recovery, near UT 185-250; stock's recovery summary locks warp at
 # the KSC), a save, and the `LedgerGroundTruth` batch (it runs in a Science game since PR
 # #2272, `pools=science`), whose at-clock walk is then a FULL walk with every earning in it
 # (`RecoveredRecordingEvidence`: the recovered Flea never respawns). No funds anywhere.
@@ -76,7 +78,7 @@ id = "SCI-1-science-reearned-after-rewind"
 # PRE-REGISTERED READINGS. `recover-button-locked` on the second Recover (stock's experiment
 # results dialog is up): a seam limit, not Parsek. `partaction-event-unavailable` on the Goo
 # press: a premise miss. `partaction applied ... count=` other than 3: the craft lost a Goo unit
-# at load. `backward-warp` on the UT 200 wait: raise the target, keep it below the committed
+# at load. `backward-warp` on the UT 30 wait: raise the target, keep it below the committed
 # recovery UT. (A) red with (B) green: the re-run was paid less than a first reading, so
 # something raised the subject before it (read the `Applied committed science` lines). A
 # `[TakeBack] Took back` line: read its identity and reason first; a take-back of the re-run is
@@ -141,7 +143,9 @@ steps = [
   # no per-unit selector, so all three pad readings are taken (arithmetic in the header).
   { cmd = "PartAction",       args = { button = "experiment", part = "GooExperiment", all = "true" }, expect = "OK" },
   # 1x: stock's results dialog follows the data, and a 1x wait ignores a TIMEWARP lock.
-  { cmd = "WarpToUT",         args = { ut = "200", maxRate = "1" },                 expect = "OK", budget = 300 },
+  # About 29 s of wait (the relaunch reads UT ~0.7): flight 1's own pad Goo reading of the
+  # same canisters is in within 3.6 s of launch (PAD_COLLECT).
+  { cmd = "WarpToUT",         args = { ut = "30",  maxRate = "1" },                 expect = "OK", budget = 300 },
   { cmd = "PartAction",       args = { button = "inspect", part = "GooExperiment", all = "true" }, expect = "OK" },
   { cmd = "Recover",          args = { pid = "${flea2.pid}" },                      expect = "OK", budget = 120 },
   { cmd = "MissionMark",      args = { label = "sci1-second-recovered" },           expect = "OK" },
@@ -162,7 +166,7 @@ steps = [
 throttle                 = 1.0
 apoapsisWindowMeters     = { min = 6000, max = 30000 }
 chuteArmMaxRateMps       = 30
-chuteFullDeployAltMeters = 2500
+chuteFullDeployAltMeters = 1400
 landedSituations         = ["LANDED", "SPLASHED"]
 ascentTimeoutSeconds     = 90
 coastTimeoutSeconds      = 180
