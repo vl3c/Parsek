@@ -714,7 +714,7 @@ the third step of the chain is being built already. One agent per track, tasks i
 | Gate and setup (the critical chain) | R1-10, R1-11, R1-12 (in review); R1-14 (being built) | R1-23, then T-13; R1-19, R1-15, R1-17 | R1-08, R1-10 and R1-11 ride T-13 | `RaceCore/`, `ParsekRaceScenario.cs`, `ParsekRaceBoot.cs`, `RaceGate.cs` |
 | Export (the critical chain) | R3E-01 with R3E-02 (in review); R3E-03, R3E-26 (being built) | R3E-04 | no | `RaceSync.cs`, the standing codec |
 | Exchange facts | - | R3E-06, then R3E-08, R3E-13 | R3E-08 and R3E-13 one batch each | `Config/FactCapture.cs`, `FlightRecorder.ToolUse.cs` |
-| Rival lane | R3W-03 (being built) | - | `RaceRivalLane`, owed for R3W-06 and R3W-07 too | `RaceWorld/` |
+| Rival lane | R3W-03 (being built) | - | no | `RaceWorld/` |
 | Engine and lane | P2b-09 with P2b-10 (in review) | - | the eleven lanes owed after P2b-08, then the 18 and three | the engine constructor, the positioner, `ParsekFlight.cs` |
 | Board | R4-01 with R4-02 (being built) | R4-04 after R3E-18 | no | `RaceCore/RaceCalendar.cs`, the ladder table |
 | Sites | R2-01 (in review) | R2-03, then R2-04, R2-02, R2-08 | each on RACE-9 once it exists, by hand before | `ParsekRaceBoot.cs`, `RaceWorld/` sites |
@@ -777,7 +777,7 @@ single-player half on RACE-20 (T-44).
 
 | Wave | Tasks |
 |---|---|
-| owed by merged tasks | R3W-06, R3W-07 (`RaceRivalLane`), R5-07 (H15 at 8) |
+| owed by merged tasks | none |
 | 0 | R2-01, R3W-04 |
 | 1 | R1-19, R2-02, R2-03, R2-08, R3E-08, R3E-13, R3W-21, R5-12 |
 | 2 | R1-20, R1-21, R2-04, R3W-03, R5-08 |

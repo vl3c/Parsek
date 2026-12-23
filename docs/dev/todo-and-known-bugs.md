@@ -1745,7 +1745,7 @@ Decided in it:
   logs some ids whole. Such a flight is `unreadable`, and so is one with a node in a key's place.
 
 Gates: `RivalFlightLoaderHeaderTests` (every committed fixture career through the exporter and back).
-In-game cell `RaceRivalLane.RivalHeadersFromScratchTree`, never flown.
+In-game cell `RaceRivalLane.RivalHeadersFromScratchTree`, passed on the PC on 2026-12-23.
 
 ## MP-RIVAL-POLICY: what happens when a rival's flight is over, `RivalPlaybackPolicy` [BUILT 2026-12-22, branch `mp/r3w-06-rival-policy-and-frame`; multiplayer R3W-06, design 7.7; no player-visible change, nothing constructs it in play until R3W-09]
 
@@ -1757,7 +1757,7 @@ Each of the three events writes one `[RivalLane]` Verbose line with the player a
 There is no watch query: rival ghosts cannot be watched in the first build. R3W-26 adds the query
 together with the exit from the watch, which has to come before the destroy.
 
-Gate: `RivalPlaybackPolicyTests`. In-game cell `RaceRivalLane.RivalPolicyOnTestEngine`, never flown.
+Gate: `RivalPlaybackPolicyTests`. In-game cell `RaceRivalLane.RivalPolicyOnTestEngine`, passed on the PC on 2026-12-23.
 
 ## MP-RIVAL-LANE-FRAME: which rival flights a frame plays, leaves out and opens, `RivalLaneFrame` [BUILT 2026-12-22, branch `mp/r3w-06-rival-policy-and-frame`; multiplayer R3W-07; no player-visible change, nothing calls it in play until R3W-09]
 
@@ -1780,7 +1780,7 @@ R3W-03 (`MP-RIVAL-HEADER-LOADER`) fills `EndIsLinkedOldTip`.
 A payload that fails to load makes its flight unplayable (`RivalFlight.MarkUnplayable`), so it leaves the
 open queue to the flights behind it.
 
-Gate: `RivalLaneFrameTests`. In-game cell `RaceRivalLane.RivalFrameFlagsAndOpens`, never flown.
+Gate: `RivalLaneFrameTests`. In-game cell `RaceRivalLane.RivalFrameFlagsAndOpens`, passed on the PC on 2026-12-23.
 
 ## RACE-OVERLAY-WRITER: the race overlay's files have no writer yet, so no lane can use `[fixture.raceOverlay]` [FILED 2026-12-23 by multiplayer T-48's first half, branch `mp/t-48-race-overlay`; harness, M]
 
@@ -1845,7 +1845,9 @@ the ghost looks like the vessel; the exporter must write one for those.
 
 Gates: `RivalFlightFlattenTests` (nine committed saves: within 0.5 m of the own ghost, 0.05 m a frame at
 contact, rotation 2.5 degrees), `RivalFlightLoaderPayloadTests`. In-game cell
-`RaceRivalLane.RivalPayloadFromScratchCache`, never flown.
+`RaceRivalLane.RivalPayloadFromScratchCache`, passed on the PC on 2026-12-23 on
+flown recordings. (On H15's corpus it had picked a synthetic debris whose relative stretch has no
+body-fixed copy, which loads without points; it now picks a flight that can be drawn.)
 
 ## RELATIVE-END-SAMPLE-ONE-FRAME-OFF: the first or last body-fixed sample of a section, Relative or Absolute, can hold the place of the physics frame before its time [FILED 2026-12-22 by multiplayer R3W-04 from the committed fixture saves. OPEN in the recorder; low: beside an anchor an own ghost is drawn from the offset, which is right]
 
