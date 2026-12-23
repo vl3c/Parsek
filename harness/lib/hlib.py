@@ -3943,13 +3943,13 @@ UIACTION_AWAIT_VALUES: Tuple[str, ...] = ("true", "false")
 # only when Unity's focused control name ALREADY matches, so writing their two fields
 # would draw an unfocused text box - a picture no click can produce. Filed in
 # docs/dev/todo-and-known-bugs.md rather than faked.
-# `RouteCommand action=`: the eleven the C# KnownActions carries, in its order. NOT a
+# `RouteCommand action=`: the thirteen the C# KnownActions carries, in its order. NOT a
 # VERB_SCOPED_CLOSED_ARGS row - that table admits one owner verb per arg key and `action`
 # is also KscAction's - so nothing else would catch a spec naming an action the seam does
 # not know. Mirrored here so a cell can compare the two mechanically.
 ROUTECOMMAND_ACTIONS: Tuple[str, ...] = (
     "create", "send-once", "pause", "activate", "link", "unlink", "set-cadence", "rescan",
-    "delete", "trim", "sections")
+    "delete", "trim", "sections", "goto", "watch")
 
 # `KscAction action=`: the sub-actions the C# `TestCommandKscAction.ParseKind` accepts, in
 # its order. NOT a VERB_SCOPED_CLOSED_ARGS row for the same reason as ROUTECOMMAND_ACTIONS
