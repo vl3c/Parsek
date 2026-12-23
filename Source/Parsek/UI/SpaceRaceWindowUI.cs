@@ -80,7 +80,9 @@ namespace Parsek
         private const int HeaderLines = 4;
         private const float ViewButtonWidth = 130f;
         private const float CellInset = 4f, StepIndent = 12f;
-        private const float HeldAlpha = 0.8f, SharedAlpha = 0.22f;
+        private const float HeldAlpha = 0.9f, SharedAlpha = 0.22f;
+        /// <summary>Of black over the window's grey, on which half of the players' colors cannot be read.</summary>
+        private const float PanelAlpha = 0.6f;
         private const float RuleAlpha = 0.25f;
 
         private readonly TableWindowChrome chrome;
@@ -93,7 +95,7 @@ namespace Parsek
         private float scrollViewHeight;
 
         private StockSkin skin;
-        private GUIStyle title, cell, muted, onHeld, bold, right, nameLine;
+        private GUIStyle title, cell, muted, onHeld, bold, right, nameLine, nameSwitch, panel;
 
         private SpaceRaceView view;
         /// <summary>The text and hover of each player and date of <see cref="view"/> drawn since <see cref="textsSince"/>.</summary>
@@ -186,6 +188,8 @@ namespace Parsek
             if (skin != null)
                 skin.Destroy();
             skin = null;
+            // They are made of its pictures.
+            cell = null;
         }
 
         public void DrawIfOpen(Rect mainWindowRect)
@@ -261,6 +265,10 @@ namespace Parsek
                 GUILayout.FlexibleSpace();
                 return;
             }
+            Color background = GUI.backgroundColor;
+            GUI.backgroundColor = new Color(0f, 0f, 0f, PanelAlpha);
+            GUILayout.BeginVertical(panel, GUILayout.ExpandHeight(true));
+            GUI.backgroundColor = background;
             Rect header = GUILayoutUtility.GetRect(0f, HeaderLines * RowHeight, GUILayout.ExpandWidth(true));
             header.width -= ScrollbarWidth();
             SpaceRaceColumns columns = SpaceRaceColumns.For(header.width, view.Players.Count);
@@ -270,6 +278,7 @@ namespace Parsek
             GUI.EndGroup();
             Rule(new Rect(header.x, header.yMax - 1f, header.width, 1f));
             DrawTable(columns);
+            GUILayout.EndVertical();
         }
 
         private void Refresh(RaceRuntime race)
@@ -368,8 +377,8 @@ namespace Parsek
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && may;
             at.height = StockSkin.ToggleHeight;
-            NoteIfCut(at, name, GUI.skin.toggle);
-            bool shown = GUI.Toggle(at, player.FlightsShown, name);
+            NoteIfCut(at, name, nameSwitch);
+            bool shown = GUI.Toggle(at, player.FlightsShown, name, nameSwitch);
             GUI.enabled = enabled;
             DisabledHoverEcho.Carry(at, may, RaceSettingsText.WhyBlocked(freeze));
             if (shown == player.FlightsShown || !may || race == null)
@@ -477,7 +486,7 @@ namespace Parsek
             GUIContent text;
             if (!texts.TryGetValue(player, out text))
                 texts[player] = text = new GUIContent(
-                    Shortened(SpaceRaceText.HeaderName(player), width - CellInset, player.IsLocal ? nameLine : GUI.skin.toggle),
+                    Shortened(SpaceRaceText.HeaderName(player), width - CellInset, player.IsLocal ? nameLine : nameSwitch),
                     SpaceRaceText.NameHover(player, DateTime.UtcNow));
             return text;
         }
@@ -521,6 +530,13 @@ namespace Parsek
             onHeld = new GUIStyle(cell);
             onHeld.normal.textColor = Color.black;
             right = new GUIStyle(cell) { alignment = TextAnchor.MiddleRight };
+            // White, so that the player's color comes out whole: the skin's own is a grey.
+            nameSwitch = new GUIStyle(GUI.skin.toggle);
+            foreach (GUIStyleState state in new[] { nameSwitch.normal, nameSwitch.hover, nameSwitch.active, nameSwitch.focused,
+                nameSwitch.onNormal, nameSwitch.onHover, nameSwitch.onActive, nameSwitch.onFocused })
+                state.textColor = Color.white;
+            panel = new GUIStyle { padding = new RectOffset((int)CellInset, (int)CellInset, (int)CellInset, (int)CellInset) };
+            panel.normal.background = Texture2D.whiteTexture;
         }
 
         /// <summary>A date that does not count. Darker than <see cref="ParsekUI.MutedTextColor"/>, which is too near white here.</summary>

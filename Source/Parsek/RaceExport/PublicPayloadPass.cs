@@ -80,9 +80,14 @@ namespace Parsek
             if (logged)
                 return;
             logged = true;
-            ParsekLog.Info(PublicPayloadJob.Tag, string.Format(CultureInfo.InvariantCulture,
+            string line = string.Format(CultureInfo.InvariantCulture,
                 "payloads derived: files={0} failed={1} bytes={2} steps={3} longestStepMs={4:F1}",
-                files, failed, bytes, steps, longestMs));
+                files, failed, bytes, steps, longestMs);
+            // A file that another program holds is tried again every minute.
+            if (files > 0)
+                ParsekLog.Info(PublicPayloadJob.Tag, line);
+            else
+                ParsekLog.Verbose(PublicPayloadJob.Tag, line);
         }
     }
 }

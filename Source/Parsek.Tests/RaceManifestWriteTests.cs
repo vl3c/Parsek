@@ -151,6 +151,8 @@ namespace Parsek.Tests
         {
             var show = new ConfigNode("SHOW");
             show.AddValue("rivals", "False");
+            var told = new ConfigNode("TOLD");
+            told.AddNode("ROW").AddValue("id", "Mun/Landing");
             var local = new RaceLocal
             {
                 SharedFolderPath = "\\\\server\\share\\My race",
@@ -160,6 +162,7 @@ namespace Parsek.Tests
                 LastStandingDigest = "abc",
                 FirstImportDone = false,
                 Show = show,
+                Told = told,
             };
             RaceLocal back;
             string reason;
@@ -169,6 +172,9 @@ namespace Parsek.Tests
             Assert.Equal("abc", back.LastStandingDigest);
             Assert.False(back.FirstImportDone);
             Assert.Equal("False", back.Show.GetValue("rivals"));
+            Assert.Equal("Mun/Landing", back.Told.GetNode("ROW").GetValue("id"));
+            // Written over the file it came from, each is there once.
+            Assert.Equal(2, RaceManifestCodec.WriteLocal(back, RaceManifestCodec.WriteLocal(local)).CountNodes);
 
             ConfigNode bare = RaceManifestCodec.WriteLocal(new RaceLocal { DisplayName = "Vera" });
             Assert.Equal(new[] { "displayName", "look" }, bare.values.Cast<ConfigNode.Value>().Select(v => v.name));

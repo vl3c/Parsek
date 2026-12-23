@@ -39,6 +39,8 @@ namespace Parsek
         internal const string TrajectorySuffix = ".prec";
         internal const string GhostSuffix = "_ghost.craft";
         internal const string TreeSuffix = ".cfg";
+        /// <summary>What a copy between the two folders ends in until it is whole.</summary>
+        internal const string PartSuffix = ".parsek-part";
 
         /// <summary>Parsek's ids have 32 or 36 characters. Without a limit no path length could be promised.</summary>
         internal const int MaxIdLength = 40;
@@ -68,6 +70,7 @@ namespace Parsek
                 || TryParsePayload(name, TreeSuffix, RaceFileKind.Tree, out file))
                 return true;
             if (name.EndsWith(".tmp", StringComparison.OrdinalIgnoreCase)
+                || name.EndsWith(PartSuffix, StringComparison.OrdinalIgnoreCase)
                 || name.IndexOf(".bak.", StringComparison.OrdinalIgnoreCase) >= 0)
                 ignored = IgnoredTemporary;
             else if (name.IndexOf(" (", StringComparison.Ordinal) >= 0

@@ -22,7 +22,8 @@ namespace Parsek
     /// the flight that shows it and the number of the standing it was first shared in.
     ///
     /// <para>A date with no flight is shared too and scores nothing. One of a flight that is not shared
-    /// now is left out: it comes with its flight.</para>
+    /// now is left out: it comes with its flight. One of a flight that is shared as it was last shared
+    /// (R3E-27) stays as it was.</para>
     /// </summary>
     internal sealed class MilestoneTable
     {
@@ -58,11 +59,13 @@ namespace Parsek
         {
         }
 
+        /// <param name="carried">The dates that the newest standing has with the flights that stay as they were in it.</param>
         /// <param name="firstShared">The number each date was first shared under, by <see cref="KeyOf"/>. Every
         /// standing the player keeps counts, not the newest alone: a date that was away while an older save
         /// was open is not a new one.</param>
         /// <param name="nextSeq">The number of the standing this is for.</param>
-        internal static MilestoneTable Build(PublicState state, IReadOnlyDictionary<string, int> firstShared, int nextSeq)
+        internal static MilestoneTable Build(PublicState state, List<StandingMilestone> carried, IReadOnlyDictionary<string, int> firstShared,
+            int nextSeq)
         {
             var table = new MilestoneTable();
             var flights = new List<FlownSpan>();
@@ -81,6 +84,8 @@ namespace Parsek
             }
 
             var byDate = new Dictionary<string, StandingMilestone>(StringComparer.Ordinal);
+            foreach (StandingMilestone row in carried)
+                byDate[DateOf(row)] = row;
             foreach (PublicMilestone row in state.Milestones)
             {
                 string flight = row.NeverShown ? ""
@@ -88,7 +93,8 @@ namespace Parsek
                     : FlightAt(row, flights, firstShared);
                 if ((flight.Length > 0 && !shared.Contains(flight)) || !CanBeShared(row))
                 {
-                    table.LeftOut++;
+                    if (!carried.Exists(c => KeyOf(c) == KeyOf(row.MilestoneId, row.UT, flight)))
+                        table.LeftOut++;
                     continue;
                 }
                 var found = new StandingMilestone { MilestoneId = row.MilestoneId, UT = row.UT, RecordingId = flight };

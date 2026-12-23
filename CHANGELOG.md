@@ -22,6 +22,8 @@ Not released yet.
   that do not count in that game, and names them. (MP-UNCOUNTED-PARTS-WARNING)
 - **In a multiplayer game, the new Space Race window shows who holds each first,** when every
   player got there, and the points. (MP-SPACE-RACE-WINDOW)
+- **In a multiplayer game, a message tells you when a rival takes a first from you,** or you take
+  one from them, also after you were away. (MP-RACE-MESSAGES)
 - **Your rivals' flights play as ghosts in flight, on the map and in the Tracking Station,**
   at the date they were flown, each in its owner's name, color and suit. (MP-RIVALS-IN-FLIGHT)
 

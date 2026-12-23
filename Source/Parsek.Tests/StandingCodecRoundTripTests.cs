@@ -198,6 +198,10 @@ namespace Parsek.Tests
             var index = new OwnMirrorIndex();
             index.Add(File2, Fill('b'), "Prec:2");
             index.Add(File1, Fill('a'), "Prec:1");
+            foreach (string name in new[] { File1, "000002.pstd", "000001.pstd" })
+                Assert.True(index.NoteCopiedOut(name));
+            Assert.False(index.NoteCopiedOut("000001.pstd"));
+            Assert.False(index.NoteCopiedOut("000001 (1).pstd"));
             byte[] bytes, again;
             string reason;
             Assert.True(index.TryWrite(out bytes, out reason), reason);
@@ -207,6 +211,10 @@ namespace Parsek.Tests
             Assert.Equal("1a", Find(back, "Prec:1"));
             Assert.Equal("2b", Find(back, "Prec:2"));
             Assert.Null(Find(back, "Prec:3"));
+            Assert.Equal(Fill('a'), back.ProofOf(File1));
+            Assert.Null(back.ProofOf("000001.pstd"));
+            Assert.True(back.IsCopiedOut(File1) && back.IsCopiedOut("000001.pstd") && back.IsCopiedOut("000002.pstd"));
+            Assert.False(back.IsCopiedOut(File2));
             Assert.True(back.TryWrite(out again, out reason), reason);
             Assert.Equal(bytes, again);
         }

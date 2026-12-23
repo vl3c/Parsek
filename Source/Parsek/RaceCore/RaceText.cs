@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
@@ -14,6 +15,9 @@ namespace Parsek
 
         /// <summary>The longest name of a player or race.</summary>
         internal const int MaxNameLength = 64;
+        /// <summary>The longest name inside a sentence.</summary>
+        internal const int ShortNameLength = 24;
+        internal const string UnknownDay = "day ?";
 
         /// <summary>The longest name of a vessel or mission.</summary>
         internal const int MaxVesselNameLength = 100;
@@ -22,6 +26,32 @@ namespace Parsek
         internal static string CleanName(string text)
         {
             return Clean(text, MaxNameLength, 1);
+        }
+
+        /// <summary><see cref="CleanName"/>, or <see cref="TypedName"/>, for a sentence: a long one ends in dots.</summary>
+        internal static string ShortName(string text, bool typed = false)
+        {
+            string name = typed ? TypedName(text) : CleanName(text);
+            return name.Length <= ShortNameLength ? name : name.Substring(0, ShortNameLength - 3).TrimEnd() + "...";
+        }
+
+        /// <summary><c>Ana, Bogdan and Carol</c>.</summary>
+        internal static string Listed(List<string> names)
+        {
+            return names.Count == 1 ? names[0]
+                : string.Join(", ", names.GetRange(0, names.Count - 1)) + " and " + names[names.Count - 1];
+        }
+
+        internal static string Day(RaceDate date)
+        {
+            return date.IsKnown ? "day " + date.Day.ToString(CultureInfo.InvariantCulture) : UnknownDay;
+        }
+
+        /// <summary><c>day 31, 2:14:05</c>.</summary>
+        internal static string DayAndTime(RaceDate date)
+        {
+            return !date.IsKnown ? UnknownDay : string.Format(CultureInfo.InvariantCulture, "{0}, {1}:{2:00}:{3:00}",
+                Day(date), date.Hour, date.Minute, date.Second);
         }
 
         /// <summary>

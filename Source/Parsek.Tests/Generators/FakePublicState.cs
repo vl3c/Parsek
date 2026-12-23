@@ -46,11 +46,18 @@ namespace Parsek.Tests.Generators
         internal readonly List<StandingLeftover> Leftovers = new List<StandingLeftover>();
         internal readonly List<StandingFlag> Flags = new List<StandingFlag>();
         internal string NotReady;
-        /// <summary>Why a mission cannot be shared now, by its id.</summary>
+        /// <summary>
+        /// Why a mission cannot be shared now, by its id. Of one that is <c>inert</c> only the ids of its
+        /// flights are known, and of one that is <c>not-merged</c> nothing.
+        /// </summary>
         internal readonly Dictionary<string, string> Held = new Dictionary<string, string>();
+        /// <summary>Held missions beside those of <see cref="Flights"/>.</summary>
+        internal readonly List<PublicTreeNotReady> AlsoHeld = new List<PublicTreeNotReady>();
         internal int Derived;
         /// <summary>What deriving one file takes.</summary>
         internal int StepMs;
+        /// <summary>A fault: files are wanted, and none is ever made.</summary>
+        internal bool DerivesNothing;
 
         internal FakePublicState(OwnMirrorIndex files, params Flight[] flights)
         {
@@ -58,13 +65,60 @@ namespace Parsek.Tests.Generators
             Flights = flights.ToList();
         }
 
-        public PublicStateResult Snapshot()
+        /// <summary>What the player did beside flying: hired, built, bought.</summary>
+        internal int Booked;
+        /// <summary>A mission is flown, or waits for its merge.</summary>
+        internal bool Pending;
+        /// <summary>How many of them the player threw away.</summary>
+        internal int Discards;
+        /// <summary>How many calls of <see cref="Prepare"/> a snapshot needs before it, and how many it had.</summary>
+        internal int PrepareSteps, Prepared;
+        internal int PrepareMs;
+        internal int Snapshots, TokensAsked;
+        /// <summary>So many snapshots more fail with an exception.</summary>
+        internal int Faults;
+        /// <summary>Of the last <see cref="Snapshot"/>.</summary>
+        internal ICollection<string> AskedWith;
+
+        public ulong ChangeToken()
         {
+            TokensAsked++;
+            ulong token = (ulong)Booked;
+            foreach (Flight f in Flights)
+                token += (ulong)(uint)(f.Id + " " + f.EndUT.ToString("R", CultureInfo.InvariantCulture)).GetHashCode() << 8;
+            return token;
+        }
+
+        public bool HasPendingFlight()
+        {
+            return Pending;
+        }
+
+        public int DiscardsByPlayer()
+        {
+            return Discards;
+        }
+
+        public bool Prepare()
+        {
+            Thread.Sleep(PrepareMs);
+            return ++Prepared % Math.Max(PrepareSteps, 1) != 0;
+        }
+
+        public PublicStateResult Snapshot(ICollection<string> sharedFlights)
+        {
+            Snapshots++;
+            AskedWith = sharedFlights;
+            if (Faults > 0)
+            {
+                Faults--;
+                throw new InvalidOperationException("planted fault");
+            }
             if (NotReady != null)
                 return new PublicStateResult { NotReadyReason = NotReady };
             var recs = new List<PublicRecording>();
             var trees = new List<PublicTree>();
-            var held = new List<PublicTreeNotReady>();
+            var held = new List<PublicTreeNotReady>(AlsoHeld);
             foreach (IGrouping<string, Flight> mission in Flights.GroupBy(f => f.Tree))
             {
                 List<PublicRecording> rows = mission.Select(f => new PublicRecording(f.Id, f.Tree, 1, f.EndUT, f.Name, false,
@@ -74,22 +128,50 @@ namespace Parsek.Tests.Generators
                     reason = "refused";
                 if (reason != null)
                 {
-                    held.Add(new PublicTreeNotReady { TreeId = mission.Key, Reason = reason, Recordings = rows });
+                    held.Add(new PublicTreeNotReady
+                    {
+                        TreeId = mission.Key, Reason = reason, Recordings = reason == "inert" || reason == "not-merged" ? null : rows,
+                        FlightIds = reason == "not-merged" ? null : rows.ConvertAll(r => r.Id),
+                        CanPass = reason == "not-merged" || reason == "files-dirty" || reason == "refused",
+                    });
                     continue;
                 }
-                var text = new StringBuilder(mission.Key);
-                foreach (Flight f in mission)
-                {
-                    string prec, ghost;
-                    NameOf(f, "Prec", out prec);
-                    NameOf(f, "Ghost", out ghost);
-                    text.Append(' ').Append(prec).Append(' ').Append(ghost);
-                }
-                trees.Add(new PublicTree(mission.Key, "Trip " + mission.Key, Encoding.ASCII.GetBytes(text.ToString())));
+                trees.Add(new PublicTree(mission.Key, "Trip " + mission.Key, TreeFile(mission)));
                 recs.AddRange(rows);
             }
             return new PublicStateResult { Shared = new PublicState(recs, trees, held, Milestones.ToList(),
                 Leftovers.Where(l => recs.Any(r => r.Id == l.RecordingId)).ToList(), Flags.Where(f => recs.Any(r => r.Id == f.RecordingId)).ToList()) };
+        }
+
+        /// <summary>The mission and, once all its flights' files are there, their proofs.</summary>
+        private byte[] TreeFile(IGrouping<string, Flight> mission)
+        {
+            var file = new ConfigNode();
+            file.AddNode(RaceTreeFile.NodeTree).AddValue("id", mission.Key);
+            var proofs = new ConfigNode(RaceTreeFile.NodeProofs);
+            foreach (Flight f in mission)
+            {
+                string prec, ghost;
+                NameOf(f, "Prec", out prec);
+                NameOf(f, "Ghost", out ghost);
+                if (prec == null || ghost == null)
+                    return Bytes(file);
+                ConfigNode row = proofs.AddNode(RaceTreeFile.NodeProof);
+                row.AddValue(StandingCodec.KeyId, f.Id);
+                row.AddValue(StandingCodec.KeyPrec, prec);
+                row.AddValue(StandingCodec.KeyGhost, ghost);
+            }
+            file.AddNode(proofs);
+            return Bytes(file);
+        }
+
+        private static byte[] Bytes(ConfigNode file)
+        {
+            byte[] bytes;
+            string reason;
+            if (!RaceCfgText.TryFormat(file, out bytes, out reason))
+                throw new InvalidOperationException(reason);
+            return bytes;
         }
 
         private string NameOf(Flight f, string kind, out string proof)
@@ -114,7 +196,7 @@ namespace Parsek.Tests.Generators
             }
             return () =>
             {
-                if (left.Count == 0)
+                if (left.Count == 0 || DerivesNothing)
                     return false;
                 PublicFile file = left.Dequeue();
                 Derived++;

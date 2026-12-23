@@ -139,6 +139,7 @@ C:LoadClassificationFacts
 C:ctx.Classify
 C:RewatchSession.OnScenarioLoad
 C:LogLoadClassification
+A:LoadedAs
 C:LoadReconcilePolicy.ToLoadKind
 A:initialLoadDone
 C:InSessionStagedStateHandoff.Drop
@@ -319,6 +320,7 @@ S:$"hasOrphanedLimboTree={hasOrphanedLimboTree}"
 A:refinedLoadKind
 C:LoadReconcilePolicy.ClassifyRefined
 A:ctx.RefinedLoadKind
+A:LoadedAs
 C:LogLoadClassification
 C:CheckLoadedSaveStamp
 A:loadedWorldUT
@@ -327,6 +329,8 @@ C:KerbalsModule.ReadLoadedSaveUT
 C:StockShadowTakeBack.NoteLoad
 C:CaptureSequence.CurrentHighWater
 C:LiveOnlyIncome.DropAfterTimeTravelLoad
+C:ResolveRowsHeldByLoadedState
+C:ReconcileVesselEndsAtLoad
 C:ResolveRowsHeldByLoadedState
 C:ReconcileRemovedReplayFlagsAtLoad
 C:ReconcileUnrecordedDeparturesAtLoad

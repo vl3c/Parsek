@@ -142,7 +142,7 @@ namespace Parsek.Tests
             Assert.Equal("Id TreeId StartUT EndUT VesselName ParentAnchored PrecHash PrecName GhostHash GhostFromVessel GhostName Format Generation Tools", fields(typeof(PublicRecording)));
             Assert.Equal("MilestoneId UT RecordingId NeverShown", fields(typeof(PublicMilestone)));
             Assert.Equal("Id Name Bytes Name64 Proof", fields(typeof(PublicTree)));
-            Assert.Equal("TreeId Reason Recordings", fields(typeof(PublicTreeNotReady)));
+            Assert.Equal("TreeId Reason CanPass Recordings FlightIds", fields(typeof(PublicTreeNotReady)));
             Assert.Equal("DisplayName Look SiteSlot", fields(typeof(StandingLook)));
             Assert.Equal("RecordingId FromUT UntilUT TypeName", fields(typeof(StandingLeftover)));
             // The one place where a kerbal's name is shared (design 4.3): the player put it on the flag.

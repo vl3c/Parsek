@@ -1215,12 +1215,17 @@
   },
   "FactCapture": {
    "levels": {
-    "INFO": 1
+    "INFO": 6,
+    "VERBOSE": 2,
+    "WARN": 3
    },
    "modules": {
-    "Config": 1
+    "Config": 2,
+    "Controllers": 5,
+    "Patches": 1,
+    "Recording": 3
    },
-   "sites": 1
+   "sites": 11
   },
   "FairingGhostVisual": {
    "helperSites": 5,
@@ -2924,13 +2929,14 @@
   },
   "RaceBoard": {
    "levels": {
-    "INFO": 1,
+    "INFO": 3,
     "VERBOSE": 2
    },
    "modules": {
+    "RaceCore": 2,
     "RaceWorld": 3
    },
-   "sites": 3
+   "sites": 5
   },
   "RaceDevInGame": {
    "levels": {
@@ -2953,14 +2959,14 @@
   "RaceExport": {
    "levels": {
     "INFO": 2,
-    "VERBOSE": 3,
+    "VERBOSE": 4,
     "WARN": 1
    },
    "modules": {
-    "RaceExport": 4,
+    "RaceExport": 5,
     "RaceWorld": 2
    },
-   "sites": 6
+   "sites": 7
   },
   "RaceLaunchInGame": {
    "levels": {
@@ -3026,16 +3032,15 @@
   "RaceSync": {
    "levels": {
     "ERROR": 1,
-    "INFO": 7,
+    "INFO": 20,
     "VERBOSE": 3,
-    "WARN": 3
+    "WARN": 9
    },
    "modules": {
-    "RaceCore": 1,
-    "RaceExport": 1,
-    "RaceWorld": 12
+    "RaceCore": 13,
+    "RaceWorld": 20
    },
-   "sites": 14
+   "sites": 33
   },
   "ReFlySession": {
    "levels": {
@@ -3228,7 +3233,7 @@
    "levels": {
     "ERROR": 4,
     "INFO": 75,
-    "VERBOSE": 161,
+    "VERBOSE": 162,
     "WARN": 32,
     "mixed": 9
    },
@@ -3236,9 +3241,9 @@
     "Controllers": 2,
     "Logistics": 19,
     "Patches": 3,
-    "Recording": 257
+    "Recording": 258
    },
-   "sites": 281
+   "sites": 282
   },
   "Recording": {
    "levels": {
@@ -4241,16 +4246,16 @@
    "helperSites": 10,
    "levels": {
     "ERROR": 12,
-    "INFO": 513,
+    "INFO": 516,
     "VERBOSE": 237,
     "WARN": 196,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 961,
+    "InGameTests": 964,
     "TestCommands": 1
    },
-   "sites": 962
+   "sites": 965
   },
   "TestSub": {
    "levels": {
@@ -4556,7 +4561,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13229,
+  "sites": 13265,
   "tags": 389
  }
 }

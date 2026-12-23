@@ -74,7 +74,7 @@ namespace Parsek.Tests
 
         private static PublicState Snapshot()
         {
-            PublicStateResult result = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf).Snapshot();
+            PublicStateResult result = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree).Snapshot(null);
             Assert.Null(result.NotReadyReason);
             return result.Shared;
         }

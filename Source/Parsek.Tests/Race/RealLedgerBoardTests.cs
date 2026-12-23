@@ -60,14 +60,14 @@ namespace Parsek.Tests.Race
                 }
             }
             Assert.True(Ledger.LoadFromNode(FixtureCorpus.LoadTextNode(Path.Combine(save, "Parsek", "GameState", "ledger.pgld"))));
-            PublicState state = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf).Snapshot().Shared;
+            PublicState state = new RaceExportSource(new OwnMirrorIndex(), PublicPayloadFixtures.GravParameterOf, ParsekRaceBoot.FlownTree).Snapshot(null).Shared;
             Assert.Empty(state.NotReadyTrees);
             Standing standing = RaceSync.Compose(state, Look, default(StandingGame));
             standing.PlayerId = player;
             standing.Seq = 1;
             standing.Look.DisplayName = player;
             standing.FormatClass = RaceFormatClass.Current;
-            standing.Milestones.AddRange(MilestoneTable.Build(state, new Dictionary<string, int>(), 1).Rows);
+            standing.Milestones.AddRange(MilestoneTable.Build(state, new List<StandingMilestone>(), new Dictionary<string, int>(), 1).Rows);
             for (int i = 0; i < standing.Milestones.Count; i++)
             {
                 StandingMilestone row = standing.Milestones[i];

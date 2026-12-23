@@ -933,10 +933,14 @@ from its creation (principle 9), so a single-player save stays byte-identical:
   (7.7; addition A2). Today nothing records that end. It is kept in the ledger as a new
   action type, `VesselEnded` (the recording, the vessel name, deleted or destroyed), so it
   follows the effective ledger, tombstones and deduplication like a recovery row and moves
-  no pool. After a rewind to before it, it behaves as single player's recovery row does
-  there (to verify in the code). A destroy event also fires when a scene unloads and when
-  the game quits, so the destroyed end is taken from stock `Vessel.Die` (to verify by
-  decompile), and a vessel a recorder is recording is left to the recorder.
+  no pool. After a rewind to before it, it stays, as single player's recovery row does
+  there; a revert, a quickload and every other load of a state from before it take it back.
+  A destroy event also fires when a scene unloads and when the game quits, so the destroyed
+  end is taken from stock `Vessel.Die`, which runs for neither, and a vessel a recorder is
+  recording is left to the recorder. A loss that Parsek itself makes good (after a rewind it
+  spawns a lost vessel again, a few times) is not an end, and neither is one a committed
+  later flight of the vessel makes void. A deleted vessel needs no new row: single player
+  already keeps one (`VesselTerminated`).
 
 The race mark is NOT a child of the PARSEK node. It is the node of a second, tiny scenario
 module (`ParsekRaceScenario`), for two reasons the reviews found:
@@ -985,7 +989,12 @@ module (`ParsekRaceScenario`), for two reasons the reviews found:
   A standing written while the folder was out of reach can find, when it is copied out, a
   file of the same seq that another machine wrote for this player meanwhile. It was never
   published, so no receipt names it: the exporter renumbers it and every later unpublished
-  standing to follow the folder's highest seq.
+  standing to follow the folder's highest seq. A game that finds a higher number of its own player
+  in the folder than its own mirror knows writes no standing at first: its save is new or older, or
+  another computer plays this seat, and a standing written from here would tell the rivals that the
+  flights in the unknown one are gone. It goes on once the own history is copied back from the folder.
+- **Never over a file.** A copy to the shared folder takes no name that is there. The same bytes count as
+  sent; other bytes are left as they are and stop the sharing until the difference is settled (7.15).
 - **Every standing is copied out, in order.** A standing is written to the local own mirror
   first and copied to the shared folder when it is reachable. Standings written while it was
   not are copied later, oldest first, so the chain in the folder has no hole of the writer's
@@ -1027,7 +1036,10 @@ module (`ParsekRaceScenario`), for two reasons the reviews found:
   or damaged for one session. The flight is still the player's, so its tree's last shared row,
   with its milestones, leftovers and flags, goes into the new standing unchanged; other flights
   are shared as usual. Only a real removal takes a flight out: a discard, a load of an older
-  save, or a merged Re-Fly.
+  save, or a merged Re-Fly. That holds inside such a mission too: a flight the player no longer has
+  leaves even while another flight of the mission cannot be read. The new standing names the files
+  of the last share, so those must still be whole in the own mirror; while one is not, nothing new is
+  written.
 - **Export only what is on disk.** The exporter runs after the save's sidecars are flushed,
   copies the files, and hashes the COPY. A standing never names bytes that were still
   changing.
@@ -1903,8 +1915,13 @@ A player's public state is exported as a new standing whenever it changed. At ea
 set with content hashes, the milestone table, the leftovers, the flags, names, the player's own
 name, look and site, disclosure facts. If it differs from `lastStandingDigest` in the local race
 file, it writes any new payload, then the standing (to the local `own/` folder first, from where it
-is copied to the shared folder), and stores the new digest. The receipts (`SEEN`) are not part of
-the digest: seeing a rival does not by itself cause an export.
+is copied to the shared folder), and stores the new digest. While the newest own standing reads, it
+says for itself what was shared last, and the stored digest is not asked. One whose file was
+damaged before it went out is written again under the next number, since nobody else has it. One that
+rivals can have, and whose file here does not read, may say something the next one would leave out. So nothing new
+is shared while the save is as it was loaded or a mission cannot be read; it goes on when the file reads again (a
+program may have held it for a moment), or once the player did something and every mission can be read. The
+receipts (`SEEN`) are not part of the digest: seeing a rival does not by itself cause an export.
 
 What "effective committed" means is exactly what single player already means by it (ERS): a
 flight that was merged and is not superseded, retired or discarded. So:
@@ -1934,9 +1951,16 @@ flight that was merged and is not superseded, retired or discarded. So:
 - A load that drops flights (a quickload, a loaded older save) drops them from the next standing
   (principle 7; the co-op rule "shared stays shared" is gone because nothing depends on a shared
   flight). That standing is written once the player does something new in the older save, a flight
-  or anything else that changes its history. Walking from building to building, into the Tracking
+  or anything else that changes its history. An older save is one whose flights were all shared before
+  and are not those of the newest standing: one is missing or ends sooner, or one is back that the player
+  took back since. So whoever plays on from an older save, and then looks into the one he left, brings
+  nothing back with that. A mission that is in the air in the loaded save is
+  nothing new until the player merges or discards it; discarding it counts, although it leaves the save as it was
+  loaded, and so does a revert. When Parsek drops it without asking, because nothing had changed (a visit to a vessel, a craft left on
+  the pad), that is still only a look. One that is begun there and discarded changes nothing. What is taken back in the newest save is shared at once. Walking from building to building, into the Tracking
   Station and back is nothing new, although the game loads its data again each time. Looking into an
-  old save and going back to the newest one leaves the race untouched. A date that comes back that
+  old save and going back to the newest one leaves the race untouched. A save with a flight that was never
+  shared is always shared: the player had played on in it, and the game ended before it could be. A date that comes back that
   way keeps the standing it first appeared in (`since`, 7.11). The player is told once, after the
   load: "2 shared flights left the race", because under the no-retakes rule a dropped first may not
   be retakable (7.11).
@@ -2012,7 +2036,8 @@ the standing alone, so points are right within seconds of a sync, and the ghosts
 copied a little in every frame, not one per poll, so it takes minutes of a running game and not
 hours, and the status text counts them ("receiving 340 of 2100"). Only files a sync program keeps
 online are held to the slower pace of 15.9. A newcomer's own first share waits until each rival's
-newest complete standing is in effect, never for one that is still half sent.
+newest complete standing is in effect, never for one that is still half sent. One that a sync program
+keeps online is waited for until it is here; a folder that cannot be read is given three polls.
 
 One older standing is fetched too: when the race has an end date and a rival's newest standing
 is stamped after it, the copy step also brings the highest-numbered one stamped before it, if
@@ -2281,7 +2306,7 @@ sees every date before flying anything; that is the ruling's intent, and the hou
 
 **Messages.** When a sync changes the holder of a milestone the local player held or now
 holds, one on-screen message says so ("Bogdan took Mun Landing: day 30 beats your day 42",
-"Mun Landing is yours again"). A sync that brings many changes sends one summary message; the
+"Mun Landing is yours now: day 42"). A sync that brings many changes sends one summary message; the
 window has the detail. These are events that changed something, which is what a screen message
 is for. Messages name a player in words; names are unique within a race (7.2), so a name
 cannot be confused with another player's. When both dates fall on one game day, the message
@@ -2557,6 +2582,11 @@ when they differ from the race's:
   from day 10 the money is back, and so is the mark. A save loaded from before the cheat has
   neither. So for funds, science and reputation the mark is read from the ledger row the cheat
   itself left, never from a list beside it.
+
+  Two rules of the capture. A tool first used in a stretch that is cut off a recording (a quickload
+  to before it, the uneventful end Parsek trims from a landed or orbiting flight) goes with that
+  stretch; money cheated in is still marked by its ledger row. A teleport marks a flight only when it
+  moved the vessel being recorded.
 
   Little of this is stored today. Single player keeps a cheat currency change as a ledger row and
   detects a changed gravity and a cheat teleport with log lines only (a currency change made
@@ -3734,7 +3764,7 @@ library, thin I/O shell), applied to the whole feature.
 | Port (declared in `RaceCore`) | Real adapter | Test double |
 |------|------|------|
 | `IRaceFolder`: list, read, safe-write and delete files under the LOCAL race directory (the own mirror and the rival cache) | `RaceWorld`, on `FileIOUtils` | an in-memory folder; also the synthetic shared-folder fixture builder |
-| `IRaceTransport`: ask for files to be copied between the shared folder and the local race directory, ask for the listing of a shared directory (copy-out needs the folder's highest seq, import the list of standings) and for the proof of a shared file (to heal it), and report what has arrived | `RaceWorld`, the copy step of 15.9: a main-thread transport first, the copy worker if allowed. Both keep their own small copy routine, because `FileIOUtils` logs through `ParsekLog` and has no retry | an in-memory copy that completes at once, or on demand to test half-synced states |
+| `IRaceTransport`: ask for files to be copied between the shared folder and the local race directory, ask for the listing of a shared directory (copy-out needs the folder's highest seq, import the list of standings) and for the proof of a shared file (to heal it), and report what has arrived. A file that is to have a known proof gets its name only when it has it, and one whose proof is not known only when it has the hash in its name | `RaceWorld`, the copy step of 15.9: a main-thread transport first, the copy worker if allowed. Both keep their own small copy routine, because `FileIOUtils` logs through `ParsekLog` and has no retry | an in-memory copy that completes at once, or on demand to test half-synced states |
 | `IRaceClock`: real time in UTC | `RaceWorld`, system clock | a settable clock |
 | `IPublicStateSource`: the player's public state as one immutable `PublicState`, and the files its flights are shared as, derived in small steps (the trajectory from the save's sidecar version, the ghost; 6.3), never a file of the save | `RaceExport`, `RaceExportSource` | a hand-built `PublicState` |
 | `IRacePayload`: the content hash and the local path of a rival recording's files by id | `RaceWorld`, over the rival cache | byte arrays |
@@ -4063,10 +4093,9 @@ is blocking. So the design changes:
   talks to it only through `IRaceTransport` (ask for a copy, a listing or a proof, read what
   has arrived).
 - **The setup dialog is the one place that touches the shared folder from a button.**
-  Validate, Create, Join and the Settings folder change read and write it directly, through
-  the same `IRaceTransport` port on its main-thread adapter. Until the transport exists (R3),
-  the dialog uses a smaller shared-folder port with the same main-thread adapter, which the
-  transport then absorbs.
+  Validate, Create, Join and the Settings folder change read and write it directly, through a
+  small port of their own (`IRaceSharedFolder`) that answers at once: the setup writes a race
+  from memory, in one step that it can undo, before there is a save to copy from.
 
 This is an exception to a standing repository rule, so it needs the owner's yes (open:
 question Q-18, section 13). Spike S8 (15.11) measures the stall on the common sync programs
@@ -4081,14 +4110,15 @@ draft's budgeted main-thread steps:
   it is spent, no further one is opened in that poll, and what is left waits for the next;
 - no import and no copying during a flight (an export in flight writes the own mirror only
   and copies out after the flight, or in at most two seconds on the way to the main menu), so every
-  read of the shared folder happens outside flight;
+  read of the shared folder happens outside flight. A change of scene lets go of every file of the
+  shared folder;
 - only files whose names are exactly the ones the race expects are read; anything else in a
   player's folder, a sync program's conflict copies included, is ignored;
 - files already on the PC are read first. When a listing shows files a sync program keeps
   online only, Parsek sets Windows' own "always keep on this device" mark on the race folder
   and on those files, once per session, so a program that obeys it downloads them by itself,
   without a stall (spike S8 checks which ones do);
-- a file still online only after a few polls is opened, because opening makes the program
+- a file still online only after a few polls, counted over scenes, is opened, because opening makes the program
   download it, at an import outside flight, with the time the open took logged. The time budget
   of the poll alone limits how many: one per poll would take a late joiner days.
 
