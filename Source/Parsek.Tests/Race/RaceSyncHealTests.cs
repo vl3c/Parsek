@@ -22,7 +22,7 @@ namespace Parsek.Tests.Race
         private static string Mine => "players/" + Me + "/";
 
         private readonly List<string> logLines = new List<string>(), messages = new List<string>();
-        private readonly InMemoryRaceFolder folder = new InMemoryRaceFolder();
+        private InMemoryRaceFolder folder = new InMemoryRaceFolder();
         private readonly FakeSyncedStore store = new FakeSyncedStore(SimSchedule.FromSeed(20));
         private readonly FakeClock clock = new FakeClock(new DateTime(2026, 12, 1, 20, 0, 0, DateTimeKind.Utc));
         private readonly FakePublicState.Flight a = new FakePublicState.Flight { Id = "a" };
@@ -32,6 +32,7 @@ namespace Parsek.Tests.Race
         private FakePublicState source;
         private SyncMemory memory;
         private int through;
+        private ConfigNode mods;
 
         public RaceSyncHealTests()
         {
@@ -89,7 +90,7 @@ namespace Parsek.Tests.Race
                 PlayerId = Me, RaceId = InMemoryRaceFolder.RaceId, RaceFormat = 1, Race = race, Memory = memory, SharedThrough = through,
                 LastStandingDigest = local.LastStandingDigest, SaveFolder = "Race 2", NewSaveFolder = newSaveFolder,
                 LoadedSave = memory.LoadedContent == null && !memory.FilesRead, InFlight = inFlight || leaves,
-                Look = new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 2 },
+                Look = new StandingLook { DisplayName = "Vera", Look = 1, SiteSlot = 2 }, Game = new StandingGame { Mods = mods },
             });
             for (int frame = 0; driver.Step(); frame++)
                 Assert.True(frame < 1000, "it does not end");
@@ -561,6 +562,67 @@ namespace Parsek.Tests.Race
             Assert.Equal(new[] { "a" }, Own(5).Recordings.Select(r => r.Id));
             Assert.Equal(4, Own(5).PrevSeq);
             Assert.Null(Own(5).ShareNote);
+        }
+
+        // catches: a standing of an older copy of the save, on another PC, taken for the own history, so that the newest
+        // flight left the race and no doing of the player's was seen to bring it back.
+        [Fact]
+        public void AStandingThatGoesOnFromAnOlderOne_IsNoOwnHistory_AlsoInALoadedSave()
+        {
+            Share(2);
+            source.Flights.Add(new FakePublicState.Flight { Id = "d", Tree = "t9" });
+            Share(1);
+            StartGame();
+            Scene();
+            AnotherPcShares(4, 2);
+            AMinuteLater();
+            Assert.Equal("replaces 4..4", Own(5).ShareNote);
+            Assert.Equal(new[] { "a", "d" }, Own(5).Recordings.Select(r => r.Id));
+            Assert.Equal(new[] { 1, 2, 3, 5 }, Seqs(false));
+            Assert.Equal(new[] { 1, 2, 3, 4, 5 }, Seqs(true));
+        }
+
+        // catches: two PCs whose mods differ, both only standing in the Space Center, that share in turn without end.
+        [Fact]
+        public void TwoIdlePcsWithOtherMods_ComeToAnEnd()
+        {
+            Share(2);
+            Dictionary<string, byte[]> copy = folder.Files.ToDictionary(f => f.Key, f => f.Value);
+            InMemoryRaceFolder firstFolder = folder, otherFolder = new InMemoryRaceFolder();
+            foreach (KeyValuePair<string, byte[]> file in copy)
+                otherFolder.Files[file.Key] = file.Value;
+            StartGame();
+            SyncMemory firstMemory = memory;
+            FakePublicState firstSource = source;
+            FakeRaceTransport firstTransport = transport;
+            folder = otherFolder;
+            StartGame();
+            SyncMemory otherMemory = memory;
+            FakePublicState otherSource = source;
+            FakeRaceTransport otherTransport = transport;
+            var said = new List<string>();
+            var throughs = new[] { through, through };
+            int last = 0, quiet = 0;
+            for (int poll = 0; poll < 40; poll++)
+            {
+                bool isFirst = poll % 2 == 0;
+                folder = isFirst ? firstFolder : otherFolder;
+                memory = isFirst ? firstMemory : otherMemory;
+                source = isFirst ? firstSource : otherSource;
+                transport = isFirst ? firstTransport : otherTransport;
+                through = throughs[poll % 2];
+                mods = new ConfigNode("MODS");
+                ConfigNode mod = mods.AddNode("MOD");
+                mod.AddValue("name", isFirst ? "one" : "other");
+                mod.AddValue("version", "1.0");
+                AMinuteLater();
+                throughs[poll % 2] = through;
+                said.AddRange(messages);
+                quiet = Seqs(true).Last() == last ? quiet + 1 : 0;
+                last = Seqs(true).Last();
+            }
+            Assert.True(quiet > 20, "it goes on up to " + last);
+            Assert.Contains(RaceSync.MessageTwoComputers, said);
         }
 
         // catches: the newest results renumbered without end because of an older one that never went out.

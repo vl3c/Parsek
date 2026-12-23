@@ -54,6 +54,8 @@ namespace Parsek
         /// The own mirror held everything that the shared folder has of this player, once in this visit of the save.
         /// </summary>
         internal bool HistoryIsHere;
+        /// <summary>This game wrote a standing in this visit of the save.</summary>
+        internal bool HasWritten;
         /// <summary>The highest number of this player's standings that were in the shared folder, by the save (<see cref="RaceSharedMark"/>) and by this visit of it.</summary>
         internal int SharedThrough;
         /// <summary>The older own standings that were asked for, by number. A standing never changes.</summary>

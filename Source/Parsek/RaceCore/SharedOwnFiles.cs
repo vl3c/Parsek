@@ -38,6 +38,8 @@ namespace Parsek
         /// <summary>The standings among them are in the own mirror, or were refused.</summary>
         internal bool HistoryJudged;
         internal int StandingsTaken;
+        /// <summary>A standing that came late does not go on from the own newest one: another computer wrote it.</summary>
+        internal bool IsForeign;
         internal int FilesBrought;
 
         /// <summary>The standing on its way and the files it names; 0 between two.</summary>

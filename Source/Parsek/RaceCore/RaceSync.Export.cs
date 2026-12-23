@@ -137,6 +137,7 @@ namespace Parsek
                 TellReplaced(inputs, result);
             inputs.Mirror.Add(back, RaceHash.Proof256(bytes));
             inputs.Mirror.HighestSeq = next.Seq;
+            inputs.Memory.HasWritten = true;
             // They are in the standing now: the same kind of change later is a new one, with its own time.
             foreach (string change in changes)
                 inputs.Memory.FirstSeenUtc.Remove(change);
