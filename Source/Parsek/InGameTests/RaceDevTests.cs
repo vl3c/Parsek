@@ -17,7 +17,7 @@ namespace Parsek.InGameTests
         internal const string DumpFileName = "race-content-dump.cfg";
 
         [InGameTest(Category = "RaceDev", Scene = GameScenes.MAINMENU,
-            Description = "Writes race-content-dump.cfg (the tech tree, the resources, every part's gameplay values as numbers and "
+            Description = "Writes race-content-dump.cfg (the tech tree, the resources, the physics settings, the planets, every part's gameplay values as numbers and "
                 + "hashes) into the KSP folder, and says how this install stands against the newest race content table.")]
         public void DumpRaceContent()
         {
@@ -42,6 +42,8 @@ namespace Parsek.InGameTests
             Dictionary<string, string> resources = ContentProbe.ReadResources();
             foreach (KeyValuePair<string, string> r in resources.OrderBy(r => r.Key, StringComparer.Ordinal))
                 dump.AddResource(r.Key, r.Value);
+            RaceWorldReading world = WorldValuesProbe.Read();
+            dump.AddWorld(world);
 
             RaceContentTable table = null;
             string id = RaceContentTables.CurrentId;
@@ -69,7 +71,7 @@ namespace Parsek.InGameTests
             File.WriteAllText(path, string.Join("\n", dump.Lines) + "\n", new UTF8Encoding(false));
             InGameAssert.IsGreaterThan(parts, 300, "the stock game alone has more parts");
             ParsekLog.Info(Tag, "Race content dump: parts=" + parts + " lines=" + dump.Lines.Count + " trees=" + trees.Length
-                + " path=" + path);
+                + " physics=" + world.Physics.Count + " planets=" + world.Planets.Count + " path=" + path);
             if (table == null)
             {
                 ParsekLog.Info(Tag, "Race content compare: table=none");

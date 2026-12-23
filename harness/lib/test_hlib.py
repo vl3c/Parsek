@@ -8216,7 +8216,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # The Space Center host of the race categories, in a race save it makes itself
         # (multiplayer T-29). A cell or category added to it: the spec's header says what moves.
         "RACE-9-sc-batch": ("SPACECENTER", {
-            "RaceMode": 8,
+            "RaceMode": 9,
             "RaceSites": 4,
             "RaceExchange": 3,
             "SpaceRace": 1,

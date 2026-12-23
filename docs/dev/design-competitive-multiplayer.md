@@ -1281,8 +1281,8 @@ must know stands on the page.
   an installed one the creator unticks says "installed, will not score", because the choice is
   final;
 - "allow play without scoring" (below), ticked by default (owner, 2026-11-15): whether a
-  game whose tech tree or counted parts differ from the race content table may still play,
-  without scoring;
+  game whose tech tree, counted parts, physics settings or planets differ from the race content
+  table may still play, without scoring;
 - an optional end date: a real-world date and time; without one the race never ends (7.10). It
   is typed in the creator's local time, stored in UTC, and shown to each player in their own
   local time;
@@ -1349,7 +1349,11 @@ nodes, so there's no cheating". It holds:
 - every stock resource's density, unit cost, specific heat, and how it flows and is pumped, because
   they are part of every tank and engine without standing in one;
 - the science value of every experiment (base value, cap, data scale) and each body's
-  science multipliers, because they set how fast science buys the tree (13.B).
+  science multipliers, because they set how fast science buys the tree (13.B);
+- KSP's own physics settings that decide how a craft flies (43 numbers and 23 curves: drag, lift, heat,
+  what breaks, the crew's mass) and nine numbers of every planet and moon (size, gravity, rotation, air,
+  orbit), because they change every flight and stand in no part. Two values count as the same within
+  0.1 percent. The list, and what is left out, is in plan R1-19.
 
 A dev tool generates the table on the owner's PC from three clean 1.12.5 installs with both
 expansions and no mod that changes the tech tree (so the stock tree loads): without ReStock, with
@@ -1396,14 +1400,16 @@ and engine is another one; a resource a mod adds is no difference.
 one tech tree. In the first build it is always the stock tree of the content table: "for the
 first implementation lets go with the stock tree, but later we can add support for other
 trees". A tree the creator defines, captured at creation as everyone's reference, is later
-(14). Sandbox has no tree, so only the parts are checked there (13.B). At Create, at every
+(14). Sandbox has no tree, so none is compared there; everything else is (13.B). At Create, at every
 join and at every load of a race save, before its first scene (the same check point as a
-modified Kerbin, 7.3), Parsek compares the game's loaded tree, and the gameplay values of its
-counted parts (the base set and the ticked sets), with the table. Not a difference: an extra
+modified Kerbin, 7.3), Parsek compares the game's loaded tree, the gameplay values of its
+counted parts (the base set and the ticked sets), the resources, the physics settings and the planets
+with the table. The physics settings and the planets are read as they are at that moment, because
+stock's debug menu can move them while the game runs. Not a difference: an extra
 node that holds no counted part and no upgrade of one and that no node of the table needs (a
-mod's extra branch), and a counted part this install lacks (13.B). What a difference does is
-the creator's setting "Allow play without scoring" (owner, 2026-11-15: "we should have an
-option 'allow play without scoring'"):
+mod's extra branch), a counted part this install lacks (13.B), and a planet the table does not
+have. What a difference does is the creator's setting "Allow play without scoring" (owner,
+2026-11-15: "we should have an option 'allow play without scoring'"):
 
 - **Off:** no race is created from the game, the game does not join, and the race save does not
   load. One message names what differs, the first three differences and a count ("Stayputnik unlocks
@@ -1414,16 +1420,17 @@ option 'allow play without scoring'"):
   what differs, and that from now on this game's flights do not score while it differs and a tech
   node bought meanwhile stops the save scoring for good; Continue or Cancel, and Cancel leaves the
   save untouched. While the tree differs, every flight the game records carries a mark like a tool's
-  (7.12), so none scores. A flight carrying a counted part with changed values scores 0, like a
+  (7.12), so none scores; so it is while the physics settings or a planet differ, but research bought
+  then is stock research and marks no save. A flight carrying a counted part with changed values scores 0, like a
   flight with an uncounted part (7.12). A tech node bought while the tree differs marks the save
   from that game date on, for good, even if the mod is removed later, because the research stays
   bought (the dated save mark of 7.12; dates before it keep their scores). The Space Race window
   shows the player as "not scoring", with the reason in the hover (7.13).
 
 In both states a part outside the ticked sets may always be installed and flown, and its
-flights score 0 by what flew (7.12). The setting governs only the tree and the changed values
-of counted parts. In the first build no launch, research or other stock button is blocked in
-either state: Off refuses only the create, the join and the load.
+flights score 0 by what flew (7.12). The setting governs only the tree, the changed values
+of counted parts, the physics settings and the planets. In the first build no launch, research or
+other stock button is blocked in either state: Off refuses only the create, the join and the load.
 
 **Joining later** (owner ruling 2026-11-14). A race always has four seats and there is no
 player count to set. Join works at any time while a seat is free: an hour after the race was
@@ -1472,8 +1479,8 @@ Refusals, each with its exact reason: the folder is missing or not writable; the
 race (Join) or already has one (Create); the race is full; the race's `raceFormat` is newer
 than the build; the display name is taken; the race uses the shared launch sites and this
 install lacks the expansion they need (7.3); Kerbin is modified (edge case 24); the tech
-tree or a counted part's values differ from the race content table and the race does not
-allow play without scoring (above; edge case 32); the build does not know the race's ladder
+tree, a counted part's values, the physics settings or a planet differ from the race content
+table and the race does not allow play without scoring (above; edge case 32); the build does not know the race's ladder
 or content table.
 
 **Who may join.** Anyone who can write to the shared folder can take a free seat. Sharing the
@@ -2494,7 +2501,9 @@ when they differ from the race's:
     these actions a mod can observe is spike S9's, as for the rest of the list;
   - a tech tree that differs from the race content table, in a race that allows play
     without scoring (7.2): every recording made while it differs carries it like a tool
-    used from the recording's start.
+    used from the recording's start;
+  - physics settings, or a planet, that differ from the table (7.2): the same, each named by itself. No
+    save mark comes of them.
   Not on the list, because they change nothing a rival could not also do: part clipping,
   non-strict part attachment, and the biome overlay.
   A flight flown with a listed tool **does not score** (owner ruling 2026-11-14): its
@@ -2815,15 +2824,17 @@ and progression rules have their own known limits, each a candidate for later ha
 - a module of a kind the part does not have at all, added by another mod (an autopilot module, a plume
   module, but also a reaction wheel on a fuel tank), is not in the part's gameplay values; the mod list
   shows the mod (7.2, 7.12). One more of a kind the part has is a change;
-- what no part says about itself is not compared, such as the density of a fuel;
+- the drag shape of a part is not compared: KSP keeps it in a file it writes itself
+  (`PartDatabase.cfg`), different with ReStock's models, and a player can edit it there;
+- of a planet the terrain, the oceans and the shape of its air above sea level are not compared;
+- a slider of the debug menu's physics screen moved during a flight is seen at the next load only, until
+  the record of tools used covers it (7.12, spike S9);
 - a player with ReStock builds with slightly other attach points and a few more side-mounted engines
   than one without; the owner accepted it (2026-12-22, 7.2);
 - a counted part's changed values are found by the writer's own game, against the shipped
   table; the payload does not carry them, so other games cannot check that finding;
 - facility costs and limits, contract packs and strategy mods are not in the race content
   table;
-- a planet pack that changes a ladder body other than Kerbin is not caught (only Kerbin is
-  checked, 7.3);
 - science earned by a flight that does not score still buys research in that player's game.
 
 Against all of those the answer is the same as at a table of friends: the board shows every

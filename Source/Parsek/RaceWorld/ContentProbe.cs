@@ -10,9 +10,11 @@ using KSP.Localization;
 namespace Parsek
 {
     /// <summary>
-    /// What this install has, for the race's tree and part check (<see cref="RaceContentCheck"/>).
-    /// Read once per process: mods do not change without a restart, and the parts, the config database
-    /// and the planets are loaded before the main menu.
+    /// What this install has, for the race's check of the tree, the parts, the physics settings and the
+    /// planets (<see cref="RaceContentCheck"/>). The tree and the parts are
+    /// read once per process: mods do not change without a restart, and the parts and the config database
+    /// are loaded before the main menu. The physics settings and the planets are read at every question
+    /// (<see cref="WorldValuesProbe"/>).
     /// </summary>
     internal static class ContentProbe
     {
@@ -30,9 +32,13 @@ namespace Parsek
         /// <summary>Test seam: replaces the live install.</summary>
         internal static Func<RaceContentSeen> ReadForTesting;
 
+        /// <summary>Test seam: replaces the live physics settings and planets.</summary>
+        internal static Func<RaceWorldReading> ReadWorldForTesting;
+
         internal static void ResetForTesting()
         {
             ReadForTesting = null;
+            ReadWorldForTesting = null;
             seen = null;
             heldFor = null;
             held = null;
@@ -47,6 +53,27 @@ namespace Parsek
         {
             if (tableId == null)
                 return RaceContentDiff.None;
+            RaceContentDiff content = ContentDiffFor(tableId, gameMode, partSets, bypassEntryCost);
+            RaceContentTable table = null;
+            RaceWorldReading world = null;
+            try
+            {
+                // One that does not read is said already, by the tree and the parts.
+                if (!RaceContentTables.TryGet(tableId, out table))
+                    return content;
+                world = ReadWorldForTesting != null ? ReadWorldForTesting() : WorldValuesProbe.Read();
+            }
+            catch (Exception ex)
+            {
+                ParsekLog.Error(Tag, "Reading the physics settings and the planets: " + ex);
+                if (table == null)
+                    return content;
+            }
+            return RaceContentCheck.WithWorld(content, table, world);
+        }
+
+        private static RaceContentDiff ContentDiffFor(string tableId, string gameMode, string[] partSets, bool bypassEntryCost)
+        {
             string asked = string.Join("|", tableId, gameMode, bypassEntryCost ? "bypass" : "costs", string.Join(",", partSets));
             if (asked == heldFor)
                 return held;

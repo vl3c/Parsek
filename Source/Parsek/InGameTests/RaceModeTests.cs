@@ -297,7 +297,8 @@ namespace Parsek.InGameTests
 
         [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
             Description = "The tech tree that the race's content check reads is the one stock's R&D holds: the same nodes, "
-                + "costs and parents; and the parts, resources and bodies it reads are there.")]
+                + "costs and parents; the parts, resources, physics settings and planets it reads are there, and nothing differs "
+                + "from the content table once there is one.")]
         public void ContentProbeMatchesRnD()
         {
             ProtoRDNode[] stock = AssetBase.RnDTechTree != null ? AssetBase.RnDTechTree.GetTreeNodes() : null;
@@ -325,7 +326,49 @@ namespace Parsek.InGameTests
             InGameAssert.IsGreaterThan(seen.Parts.Count, 300, "the stock game alone has more parts");
             InGameAssert.IsTrue(seen.Resources.ContainsKey("LiquidFuel") && seen.Bodies.ContainsKey("Kerbin")
                 && seen.Experiments.ContainsKey("crewReport"), "resources, bodies and experiments are read");
-            ParsekLog.Info(Tag, "ContentProbeMatchesRnD: nodes=" + ids.Count + " parts=" + seen.Parts.Count);
+            RaceWorldReading world = WorldValuesProbe.Read();
+            InGameAssert.AreEqual(RaceWorldValues.PhysicsNames.Count, world.Physics.Count, "every physics setting is read");
+            InGameAssert.IsTrue(RaceWorldValues.Near(world.Planets["Kerbin"][0], KerbinFingerprint.RadiusMeters)
+                && world.Planets.Count == seen.Bodies.Count, "every planet is read");
+            string table = RaceContentTables.CurrentId;
+            if (table != null)
+            {
+                RaceContentDiff diff = ContentProbe.DiffFor(table, "CAREER", RacePartSets.All, false);
+                InGameAssert.IsFalse(diff.Any, "stock KSP is as the table has it: " + RaceSetupText.Describe(diff));
+            }
+            ParsekLog.Info(Tag, "ContentProbeMatchesRnD: nodes=" + ids.Count + " parts=" + seen.Parts.Count
+                + " physics=" + world.Physics.Count + " planets=" + world.Planets.Count + " table=" + (table ?? "none"));
+        }
+
+        [InGameTest(Category = "RaceMode", Scene = GameScenes.SPACECENTER,
+            Description = "A physics setting changed in the running game, as stock's debug menu does it, is named by the race's "
+                + "content check at once, and is gone from it when the setting is back.")]
+        public void PhysicsChangeIsNamed()
+        {
+            // Against the running game itself, because the build may ship no table yet.
+            var table = new RaceContentTable();
+            RaceWorldReading before = WorldValuesProbe.Read();
+            foreach (KeyValuePair<string, double[]> value in before.Physics)
+                table.World.Physics.Add(value.Key, value.Value);
+            foreach (KeyValuePair<string, double[]> planet in before.Planets)
+                table.World.Planets.Add(planet.Key, planet.Value);
+            float drag = PhysicsGlobals.DragMultiplier;
+            RaceContentDiff changed;
+            try
+            {
+                PhysicsGlobals.DragMultiplier = drag / 2f;
+                changed = RaceContentCheck.WithWorld(RaceContentDiff.None, table, WorldValuesProbe.Read());
+            }
+            finally
+            {
+                PhysicsGlobals.DragMultiplier = drag;
+            }
+            string said = RaceSetupText.Describe(changed);
+            InGameAssert.IsTrue(changed.PhysicsDiffers && !changed.PlanetsDiffer && changed.Differences.Count == 1
+                && said.StartsWith("KSP's physics settings (DragMultiplier "), "the drag setting is the one difference: " + said);
+            InGameAssert.IsFalse(RaceContentCheck.WithWorld(RaceContentDiff.None, table, WorldValuesProbe.Read()).Any,
+                "nothing differs when it is back");
+            ParsekLog.Info(Tag, "PhysicsChangeIsNamed: " + said);
         }
 
         private static void CheckPage(RaceSetupDialog dialog, RaceSetupPage page)

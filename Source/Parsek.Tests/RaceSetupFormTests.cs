@@ -123,6 +123,9 @@ namespace Parsek.Tests
                 string detail = reason == RaceSetupReasons.ContentDiffers ? "" : " io:IOException";
                 string line = RaceSetupText.ForReason(reason + detail);
                 Assert.Equal(RaceSetupText.Reasons[reason], line);
+                // The differences follow this one.
+                Assert.Equal(reason == RaceSetupReasons.ContentDiffers, line.EndsWith(":", StringComparison.Ordinal));
+                line = line.TrimEnd(':') + (reason == RaceSetupReasons.ContentDiffers ? "." : "");
                 Assert.True(line.EndsWith(".", StringComparison.Ordinal) || line.EndsWith("game", StringComparison.Ordinal), line);
                 // A sentence, never the token of the log.
                 Assert.DoesNotContain(reason, line);

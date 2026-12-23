@@ -176,6 +176,95 @@ namespace Parsek.Tests
             Assert.False(diff.TreeDiffers);
         }
 
+        // ---- the physics settings and the planets ----
+
+        private static RaceContentDiff WithWorld(Action<RaceWorldReading> change, RaceContentDiff content = null)
+        {
+            RaceWorldReading here = SyntheticRaceContent.World();
+            change?.Invoke(here);
+            return RaceContentCheck.WithWorld(content ?? RaceContentDiff.None, SyntheticRaceContent.Table(), here);
+        }
+
+        private static void Set(RaceWorldReading here, string setting, double value, int point = 0) => here.Physics[setting][point] = value;
+
+        [Fact]
+        public void TheSameWorld_LeavesTheAnswerAsItIs()
+        {
+            var content = new RaceContentDiff { TreeDiffers = true };
+            Assert.Same(content, WithWorld(null, content));
+            // Half of what is allowed, and a planet of a mod's own.
+            Assert.False(WithWorld(here =>
+            {
+                Set(here, "DragMultiplier", 8.004);
+                Set(here, "DragCurveTip", 1.0005 * here.Physics["DragCurveTip"][13], 13);
+                here.Planets["Kerbin"][7] = 0.0000005;
+                here.Planets.Add("Rock", new double[9]);
+            }).Any);
+        }
+
+        [Theory]
+        [InlineData("DragMultiplier", 0, 8.02, "KSP's physics settings (DragMultiplier 8.02, stock 8).")]
+        [InlineData("DragMultiplier", 0, 4, "KSP's physics settings (DragMultiplier 4, stock 8).")]
+        [InlineData("ThermalConvectionEnabled", 0, 0, "KSP's physics settings (ThermalConvectionEnabled 0, stock 1).")]
+        [InlineData("DragCurveTip", 7, 0.25, "KSP's physics settings (DragCurveTip(1.5) 0.25, stock 1.375).")]
+        [InlineData("SpeedBrake.dragMachCurve", 13, 2, "KSP's physics settings (SpeedBrake.dragMachCurve(1000) 2, stock 2.125).")]
+        public void AChangedSetting_IsNamedWithBothValues(string setting, int point, double value, string expected)
+        {
+            RaceContentDiff diff = WithWorld(here => Set(here, setting, value, point));
+            Assert.Equal("Physics:" + setting, Kinds(diff));
+            Assert.True(diff.PhysicsDiffers);
+            Assert.False(diff.PlanetsDiffer || diff.TreeDiffers);
+            Assert.Equal(expected, RaceSetupText.Describe(diff));
+        }
+
+        [Fact]
+        public void ManyChangedSettings_AreOneDifference_AndAPlanetIsOne()
+        {
+            RaceContentDiff diff = WithWorld(here =>
+            {
+                Set(here, "DragMultiplier", 4);
+                Set(here, "KerbalCrewMass", 0);
+                Set(here, "DragCurveCd", 9, 2);
+                Set(here, "DragCurveCd", 9, 3);
+                here.Planets["Kerbin"][6] = 2 * 13500000000;
+                here.Planets["Mun"][1] = 0.1;
+                here.Planets["Mun"][0] = 210000;
+            }, Compare(seen => ChangeNode(seen, "general", n => n.Cost = "10")));
+            Assert.Equal("Physics:DragMultiplier Planet:Kerbin Planet:Mun NodeCost:general", Kinds(diff));
+            Assert.True(diff.PhysicsDiffers && diff.PlanetsDiffer && diff.TreeDiffers);
+            Assert.Equal("KSP's physics settings (DragMultiplier 4, stock 8, and 2 more). Kerbin's orbit (27000000000, stock 13500000000). "
+                + "Mun's radius (210000, stock 200000, and 1 more). And 1 more.", RaceSetupText.Describe(diff));
+        }
+
+        [Fact]
+        public void AMissingPlanet_IsADifference()
+        {
+            RaceContentDiff diff = WithWorld(here => here.Planets.Remove("Mun"));
+            Assert.Equal("PlanetMissing:Mun", Kinds(diff));
+            Assert.True(diff.PlanetsDiffer);
+            Assert.False(diff.PhysicsDiffers);
+            Assert.Equal("Mun is missing.", RaceSetupText.Describe(diff));
+        }
+
+        [Fact]
+        public void ChangedPartsStayNamed_BehindAChangedPlanet()
+        {
+            RaceContentDiff diff = WithWorld(here => here.Planets["Mun"][1] = 0.1,
+                Compare(seen => ChangeConfig(seen, "rotor", c => c.SetValue("mass", "0.1")), "SANDBOX"));
+            Assert.Equal("Planet:Mun PartValues:rotor", Kinds(diff));
+            Assert.Equal(new[] { "rotor" }, diff.Changed);
+            Assert.StartsWith("Mun's gravity (0.1, stock 0.166).", RaceSetupText.Describe(diff));
+        }
+
+        [Fact]
+        public void AWorldThatCannotBeRead_DiffersInBoth_AndLeavesTheTreeAlone()
+        {
+            RaceContentDiff diff = RaceContentCheck.WithWorld(RaceContentDiff.None, SyntheticRaceContent.Table(), null);
+            Assert.Equal("WorldUnreadable:world", Kinds(diff));
+            Assert.True(diff.PhysicsDiffers && diff.PlanetsDiffer);
+            Assert.False(diff.TreeDiffers);
+        }
+
         // ---- what the player reads ----
 
         [Fact]
@@ -204,6 +293,7 @@ namespace Parsek.Tests
         [InlineData("PartNode", "Stayputnik", "", "Basic Science", "Stayputnik is not in the tech tree here.")]
         [InlineData("PartValues", "<b>Wing</b>", null, null, "bWing/b has other values than in stock KSP.")]
         [InlineData("PartVariant", "Wing", null, null, "A variant of Wing has other values than in stock KSP.")]
+        [InlineData("WorldUnreadable", null, null, null, "Parsek could not read the physics settings and the planets of this KSP. KSP.log says why.")]
         [InlineData("Unreadable", null, null, null, "Parsek could not read the tech tree and the parts of this KSP. KSP.log says why.")]
         public void ALineForEachKind(string kind, string title, string here, string there, string expected)
         {
@@ -223,6 +313,9 @@ namespace Parsek.Tests
             string part = RaceSetupText.UnscoredWarning(Compare(seen => Part(seen, "rtg").Node = "general"));
             Assert.EndsWith("a flight with one of these parts does not score.", part);
             Assert.DoesNotContain("tech node", part);
+            Assert.Equal("This KSP is not the one this game was made for:\n\nKSP's physics settings (DragMultiplier 4, stock 8).\n\n"
+                + "Flights do not score while this is so. Your save is not changed.",
+                RaceSetupText.UnscoredWarning(WithWorld(here => Set(here, "DragMultiplier", 4))));
         }
     }
 
@@ -232,6 +325,7 @@ namespace Parsek.Tests
     {
         private readonly List<string> log = new List<string>();
         private readonly RaceContentSeen install = SyntheticRaceContent.Seen();
+        private readonly RaceWorldReading world = SyntheticRaceContent.World();
         private readonly Game game = NewGame();
         private int read, started;
         private string shown;
@@ -249,6 +343,7 @@ namespace Parsek.Tests
                 read++;
                 return install;
             };
+            ContentProbe.ReadWorldForTesting = () => world;
             ParsekRaceContentGate.ResetForTesting();
             ParsekRaceContentGate.ShowForTesting = (text, goOn, cancel) =>
             {
@@ -303,7 +398,7 @@ namespace Parsek.Tests
             Assert.Null(Judge(Link(false), out waits));
             Assert.Equal(1, read);
             Assert.Null(shown);
-            Assert.Equal(2, Lines("Content check: result=pass table=race-content-999 differences=0 first=none tree=same changedParts=0"));
+            Assert.Equal(2, Lines("Content check: result=pass table=race-content-999 differences=0 first=none tree=same changedParts=0 physics=same planets=same"));
         }
 
         [Fact]
@@ -315,6 +410,34 @@ namespace Parsek.Tests
             Assert.False(waits);
             Assert.Null(shown);
             Assert.Equal(1, Lines("Content check: result=refuse table=race-content-999 differences=1 first=NodeMissing:heavy tree=differs"));
+        }
+
+        /// <summary>A slider of the debug menu stays moved until KSP is closed, whatever was asked before.</summary>
+        [Fact]
+        public void PhysicsAreReadAtEveryQuestion()
+        {
+            bool waits;
+            Assert.Null(Judge(Link(false), out waits));
+            world.Physics["DragMultiplier"][0] = 4;
+            string reason = Judge(Link(false), out waits);
+            Assert.Equal("content-differs KSP's physics settings (DragMultiplier 4, stock 8).", reason);
+            Assert.Equal("This KSP is not the one this game was made for: KSP's physics settings (DragMultiplier 4, stock 8).",
+                RaceSetupText.ForReason(reason));
+            Assert.Equal(1, Lines("Content check: result=refuse table=race-content-999 differences=1 first=Physics:DragMultiplier"
+                + " tree=same changedParts=0 physics=differs planets=same"));
+            world.Physics["DragMultiplier"][0] = 8;
+            Assert.Null(Judge(Link(false), out waits));
+            Assert.Equal(1, read);
+        }
+
+        [Fact]
+        public void PhysicsThatCannotBeRead_KeepTheGameFromScoring()
+        {
+            ContentProbe.ReadWorldForTesting = () => throw new FormatException("no such setting");
+            RaceContentDiff diff = ContentProbe.DiffFor(Link(), false);
+            Assert.True(diff.PhysicsDiffers && diff.PlanetsDiffer);
+            Assert.False(diff.TreeDiffers);
+            Assert.Contains(log, l => l.Contains("[ERROR][Race]") && l.Contains("no such setting"));
         }
 
         [Fact]
@@ -497,7 +620,7 @@ namespace Parsek.Tests
         {
             Assert.Equal("content-differs Wing has other values than in stock KSP.", Run(false, text => throw new InvalidOperationException()));
             AssertNothingWritten();
-            Assert.Equal("This game cannot be played without scoring, and your KSP is not like the stock one. Wing has other values than in stock KSP.",
+            Assert.Equal("This KSP is not the one this game was made for: Wing has other values than in stock KSP.",
                 RaceSetupText.ForReason("content-differs Wing has other values than in stock KSP."));
         }
 

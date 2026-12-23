@@ -91,7 +91,9 @@ namespace Parsek.Tests.Race
             Line(file, tag, "GateReadsTheGameBeingEntered: cached and current games told apart, own mark=", true.ToString());
             Line(file, tag, "SettingsPagesOpenAndClose: folder=", RaceStatus.FolderOk);
             Line("RaceDifficultyInGameTests.cs", tag, "ProgressionSettingsHeld: controls grey, nine values held mode=", link.GameMode.ToString());
-            Line(file, tag, "ContentProbeMatchesRnD: nodes=", "62", " parts=", "500");
+            Line(file, tag, "ContentProbeMatchesRnD: nodes=", "62", " parts=", "500", " physics=",
+                RaceWorldValues.PhysicsNames.Count.ToString(), " planets=", "17", " table=", "none");
+            Line(file, tag, "PhysicsChangeIsNamed: ", "KSP's physics settings (DragMultiplier 4, stock 8).");
         }
 
         private static void Sites(RaceLink link)
@@ -144,13 +146,13 @@ namespace Parsek.Tests.Race
             lane.Label("race9-race");
             Line("ParsekTestCommandAddon.cs", "TestCommands", "runtests start category=", Categories,
                 " isolated=", "false", " ", "", "strict=", "false", " multi=", "5");
-            Batch("RaceMode", 8, () => RaceMode(bob.Plan.Link));
+            Batch("RaceMode", 9, () => RaceMode(bob.Plan.Link));
             Batch("RaceSites", 4, () => Sites(bob.Plan.Link));
             // SharedFilesAreDerivedInSteps has no committed flight here.
             Batch("RaceExchange", 3, RaceExchange, skipped: 1);
             Batch("SpaceRace", 1, SpaceRace);
             Batch("RaceLooks", 1, () => Looks(bob.Plan.Link));
-            Tally("multi:5", 17, 1);
+            Tally("multi:5", 18, 1);
             lane.Status(bob);
             lane.Label("race9-done");
             return string.Join("\n", lane.log) + "\n";
@@ -174,7 +176,7 @@ namespace Parsek.Tests.Race
             string text = Fly();
             Assert.Contains("category = \"" + Categories + "\"", Spec());
             string[] required = Patterns("required");
-            Assert.Equal(26, required.Length);
+            Assert.Equal(27, required.Length);
             Assert.All(required, p => Assert.Matches(p, text));
             Assert.All(Patterns("forbidden"), p => Assert.DoesNotMatch(p, text));
         }
@@ -199,6 +201,7 @@ namespace Parsek.Tests.Race
         [InlineData("the settings pages without the folder", "AndClose: folder=ok", "AndClose: folder=folder-missing")]
         [InlineData("skipped: the held settings", ".*ProgressionSettingsHeld.*", "")]
         [InlineData("skipped: the content check's reads", ".*ContentProbeMatchesRnD.*", "")]
+        [InlineData("skipped: the changed physics", ".*PhysicsChangeIsNamed.*", "")]
         [InlineData("skipped: the ground", ".*PatchHeights.*", "")]
         [InlineData("the space center of another site", "CheckHome: slot=1", "CheckHome: slot=0")]
         [InlineData("skipped: the copies", ".*Copies: .*", "")]

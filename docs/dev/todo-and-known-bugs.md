@@ -2390,8 +2390,8 @@ Decided in it:
   every player.
 
 Owed: fly RACE-22 on stock-tree without ReStock, with it, and with ReStock+, run the script and commit
-the four files (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19 "Making the table"). From
-then on the list of values is frozen with the table. Before that these joined it: an engine's
+the four files (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19 "Making the table"). These
+joined the list of values since the first build: an engine's
 propellants and a gimbal's range (2026-12-22), and the flow, lift, parachute, heat shield, decoupler and
 antenna values and the upgrade blocks (2026-12-23), then, on `mp/r1-19b-value-list` after a review, how a
 part holds heat, breaks, floats and passes fuel, intakes, radiators, motors, command modules, what a part
@@ -2400,8 +2400,10 @@ holds or uses it changed. On `mp/r1-followups` (2026-12-23) a panel's `sunTracki
 `scienceValueRatio` and the rate of an SAS unit that stands alone joined, and a key written twice counts
 as stock reads it: first line or last, key by key (the plan lists them). `ModuleEnginesFX` counts as `ModuleEngines` (so for RCS), or a visual mod that
 renames the one to the other would cost its player every engine. What stays unread, with the reasons, is
-in the plan; `Physics.cfg` and the bodies' size and air are the two that touch no part. The comparison at Create, Join
-and load is R1-20 (MP-RACE-CONTENT-CHECK).
+in the plan. Last, the same day, what stock reads of an engine's `minResToLeave` and an SAS unit's `RequireCrew`
+joined (a resource's `varyTime` did not: only the editor's text reads it), and KSP's physics settings
+and nine numbers of every planet (`RaceWorldValues`, dump format 3). **With that the list is frozen.**
+The comparison at Create, Join and load is R1-20 (MP-RACE-CONTENT-CHECK).
 
 Gates: `GameplayFingerprintTests`, `RaceContentTableTests`, `scripts/race/test_build_content_table.py`.
 
@@ -2420,7 +2422,7 @@ Owed: T-41's RACE-15 (a launch with an uncounted part, a dock with another), onc
 
 Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertnessTests`.
 
-## MP-RACE-CONTENT-CHECK: a multiplayer game knows whether this KSP's tree and parts are its own [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-20, design 7.2, 7.3; idle until the first content table is committed (MP-RACE-CONTENT-TABLE); in-game proof owed]
+## MP-RACE-CONTENT-CHECK: a multiplayer game knows whether this KSP's tree, parts, physics and planets are its own [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-20, design 7.2, 7.3; idle until the first content table is committed (MP-RACE-CONTENT-TABLE); in-game proof owed]
 
 What: `RaceCore/RaceContentCheck.cs` compares the tech tree, upgrades, experiments, science
 multipliers, resources and counted parts that `RaceWorld/ContentProbe.cs` reads, once per process, with
@@ -2441,12 +2443,16 @@ Decided in it:
 - **The Create page's `Check` and `Next` do not judge the content:** whether the game allows play
   without scoring is on the second page.
 - **If the dialog cannot be built, the save loads** and the text is a screen message.
+- **The physics settings and the planets count as well** (2026-12-23, branch `mp/r1-followups`): `Physics.cfg`
+  and stock's debug menu change every part's drag, heat and strength at once. `WorldValuesProbe` reads the
+  loaded values at every question, `RaceContentCheck.WithWorld` compares within 0.1 percent, in Sandbox too.
+  Not caught: drag shapes edited in `PartDatabase.cfg`, terrain, a slider moved during a flight (spike S9).
 
-Owed: RACE-9 (`ContentProbeMatchesRnD`); once a table is committed, the second `Game.Start` after
+Owed: RACE-9 (`ContentProbeMatchesRnD`, `PhysicsChangeIsNamed`); once a table is committed, the second `Game.Start` after
 Continue at the main menu (SITES-2, T-41's RACE-15), the refused load (T-42's RACE-17), and the
 question on the Create and Join pages (a step of RACE-19 on an install that differs).
 
-Gates: `RaceContentCheckTests`, `RaceContentGateTests`, `RaceContentSetupTests`, `RaceSetupDialogTests`.
+Gates: `RaceContentCheckTests`, `RaceWorldValuesTests`, `RaceContentGateTests`, `RaceContentSetupTests`, `RaceSetupDialogTests`.
 
 ## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; in-game proof owed: lane RACE-21 flew red once, see below]
 

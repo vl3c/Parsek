@@ -101,6 +101,19 @@ namespace Parsek.Tests.Generators
             };
         }
 
+        /// <summary>Made-up physics, but for the names, and two planets.</summary>
+        internal static RaceWorldReading World()
+        {
+            var world = new RaceWorldReading();
+            foreach (KeyValuePair<string, int> name in RaceWorldValues.PhysicsNames)
+                world.Physics.Add(name.Key, Enumerable.Range(0, name.Value).Select(i => name.Value == 1 ? 1 : 0.5 + i / 8.0).ToArray());
+            world.Physics["DragMultiplier"][0] = 8;
+            world.Physics["KerbalCrewMass"][0] = 0.045;
+            world.Planets.Add("Kerbin", new[] { 600000, 1.0012, 21549.42518309, 70000, 1.2, 1, 13500000000, 0, 0 });
+            world.Planets.Add("Mun", new[] { 200000, 0.166, 138984.4, 0, 0, 0, 12000000, 0.01, 0.2 });
+            return world;
+        }
+
         /// <summary>The table the script made of the three installs.</summary>
         internal static RaceContentTable Table()
         {
@@ -158,6 +171,7 @@ namespace Parsek.Tests.Generators
             dump.AddBody("Mun", RaceContentTable.BodyValues(4f, 1f, 1f, 1f, 3f, 2f, 2f));
             foreach (KeyValuePair<string, string> resource in Resources())
                 dump.AddResource(resource.Key, resource.Value);
+            dump.AddWorld(World());
             foreach (Part part in Parts(source))
                 dump.AddPart(part.Name, part.Url, part.Node, part.EntryCost, part.Values);
             return string.Join("\n", dump.Lines) + "\n";

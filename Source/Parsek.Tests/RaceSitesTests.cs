@@ -231,8 +231,8 @@ namespace Parsek.Tests
         [InlineData("site-setup-failed move-home: no-space-center", "Its space centers could not be set up.")]
         [InlineData("link-invalid:raceId", "Its race data cannot be read.")]
         [InlineData("content-table-unknown", "It was made with a newer version of Parsek.")]
-        [InlineData("content-differs Mun is made of cheese.", "This game cannot be played without scoring, and your KSP is not like "
-            + "the stock one. Mun is made of cheese.")]
+        [InlineData("content-differs Mun is made of cheese.", "This KSP is not the one this game was made for: "
+            + "Mun is made of cheese.")]
         [InlineData("content-not-confirmed", "Your KSP is not like the stock one, so your flights would not score. "
             + "Open it from the main menu to choose.")]
         public void TheMessage_SaysWhy(string reason, string why)

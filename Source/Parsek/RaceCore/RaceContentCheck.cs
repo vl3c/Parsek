@@ -52,7 +52,14 @@ namespace Parsek
         PartEntryCost,
         PartValues,
         PartVariant,
-        /// <summary>This install could not be read at all.</summary>
+        /// <summary>KSP's physics settings, one difference however many of them are changed.</summary>
+        Physics,
+        /// <summary>A planet, one difference however much of it is changed.</summary>
+        Planet,
+        PlanetMissing,
+        /// <summary>The physics settings and the planets could not be read.</summary>
+        WorldUnreadable,
+        /// <summary>The tree and the parts could not be read.</summary>
         Unreadable,
     }
 
@@ -64,9 +71,13 @@ namespace Parsek
         internal readonly string Title;
         /// <summary>What it is in this install and in the table, where a line of text can say it.</summary>
         internal readonly string Here, There;
+        /// <summary>How many more values of the same thing differ.</summary>
+        internal readonly int More;
 
-        internal RaceContentDifference(RaceContentDifferenceKind kind, string id, string title, string here = null, string there = null)
+        internal RaceContentDifference(RaceContentDifferenceKind kind, string id, string title, string here = null, string there = null,
+            int more = 0)
         {
+            More = more;
             What = kind;
             Id = id;
             Title = title;
@@ -83,7 +94,7 @@ namespace Parsek
     {
         internal static readonly RaceContentDiff None = new RaceContentDiff();
 
-        /// <summary>The tree first, then the resources, then the parts.</summary>
+        /// <summary>The physics settings and the planets first, which touch every flight, then the tree, the resources and the parts.</summary>
         internal readonly List<RaceContentDifference> Differences = new List<RaceContentDifference>();
 
         /// <summary>
@@ -91,6 +102,12 @@ namespace Parsek
         /// scores while it is (design 7.2).
         /// </summary>
         internal bool TreeDiffers;
+
+        /// <summary>
+        /// The physics settings, or a planet, are other ones: no flight made meanwhile scores either. Unlike
+        /// the tree it leaves nothing behind in the save.
+        /// </summary>
+        internal bool PhysicsDiffers, PlanetsDiffer;
 
         /// <summary>
         /// The counted parts with other values, in dot form, and behind a part's name the variants of it
@@ -114,7 +131,7 @@ namespace Parsek
     }
 
     /// <summary>
-    /// The tech tree and part-value check of a race (design 7.2), asked at create, at join and before a
+    /// The tech tree, part-value, physics and planet check of a race (design 7.2), asked at create, at join and before a
     /// race save's first scene.
     /// </summary>
     internal static class RaceContentCheck
@@ -125,7 +142,8 @@ namespace Parsek
         private const string Sandbox = "SANDBOX", Career = "CAREER";
 
         /// <summary>
-        /// What of <paramref name="seen"/> is not as the table has it.
+        /// What of <paramref name="seen"/> is not as the table has it; the physics settings and the planets
+        /// join with <see cref="WithWorld"/>.
         ///
         /// <para>What this install has and the table does not is no difference: a mod's branch of the
         /// tree, its parts, upgrades, experiments and resources. Where such a branch takes a counted
@@ -219,6 +237,45 @@ namespace Parsek
         }
 
         /// <summary>
+        /// <paramref name="content"/>, which holds for the whole process, together with how the physics
+        /// settings and the planets are now. In every mode: Sandbox flies under them too.
+        /// </summary>
+        /// <param name="here">Null: they could not be read.</param>
+        internal static RaceContentDiff WithWorld(RaceContentDiff content, RaceContentTable table, RaceWorldReading here)
+        {
+            var physics = new List<RaceValueDifference>();
+            var planets = new List<RaceValueDifference>();
+            if (here != null)
+                RaceWorldValues.Compare(table.World, here, physics, planets);
+            if (here != null && physics.Count + planets.Count == 0)
+                return content;
+            var diff = new RaceContentDiff
+            {
+                TreeDiffers = content.TreeDiffers, PhysicsDiffers = here == null || physics.Count > 0,
+                PlanetsDiffer = here == null || planets.Count > 0,
+            };
+            if (here == null)
+                diff.Differences.Add(new RaceContentDifference(RaceContentDifferenceKind.WorldUnreadable, "world", null));
+            if (physics.Count > 0)
+                diff.Differences.Add(DifferenceOf(RaceContentDifferenceKind.Physics, physics[0].Name,
+                    physics[0].What.Length == 0 ? physics[0].Name : physics[0].Name + "(" + physics[0].What + ")", physics));
+            foreach (IGrouping<string, RaceValueDifference> planet in planets.GroupBy(p => p.Name))
+                diff.Differences.Add(planet.First().What == null
+                    ? new RaceContentDifference(RaceContentDifferenceKind.PlanetMissing, planet.Key, planet.Key)
+                    : DifferenceOf(RaceContentDifferenceKind.Planet, planet.Key, planet.Key + "'s " + planet.First().What, planet.ToList()));
+            diff.Differences.AddRange(content.Differences);
+            diff.Changed.UnionWith(content.Changed);
+            return diff;
+        }
+
+        private static RaceContentDifference DifferenceOf(RaceContentDifferenceKind kind, string id, string title,
+            List<RaceValueDifference> values)
+        {
+            return new RaceContentDifference(kind, id, title, RaceSetupText.Value(values[0].Here), RaceSetupText.Value(values[0].There),
+                values.Count - 1);
+        }
+
+        /// <summary>
         /// The answer for an install that could not be read: nothing it flies is known to be fair.
         /// </summary>
         internal static RaceContentDiff Unreadable(string detail)
@@ -248,7 +305,8 @@ namespace Parsek
             ParsekLog.Info(Tag, "Content check: result=" + verdict.ToString().ToLowerInvariant()
                 + " table=" + (tableId ?? "none") + " differences=" + RaceSetupText.Number(diff.Differences.Count)
                 + " first=" + (diff.Any ? string.Join(",", diff.Differences.Take(RaceSetupText.DifferencesShown)) : "none")
-                + " tree=" + (diff.TreeDiffers ? "differs" : "same") + " changedParts=" + RaceSetupText.Number(diff.Changed.Count));
+                + " tree=" + (diff.TreeDiffers ? "differs" : "same") + " changedParts=" + RaceSetupText.Number(diff.Changed.Count)
+                + " physics=" + (diff.PhysicsDiffers ? "differs" : "same") + " planets=" + (diff.PlanetsDiffer ? "differs" : "same"));
             if (verdict == RaceContentVerdict.Refuse)
                 return RaceSetupReasons.With(RaceSetupReasons.ContentDiffers, RaceSetupText.Describe(diff));
             return verdict == RaceContentVerdict.Pass || confirmUnscored(RaceSetupText.UnscoredWarning(diff))
