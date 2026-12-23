@@ -369,8 +369,10 @@ H44 in TRACKSTATION, both re-pinned for a new cell).
 | Category | Scene | Host lane |
 |----------|-------|-----------|
 | RaceMode, RaceSites, RaceExchange, SpaceRace, RaceLooks | SPACECENTER | RACE-9 (T-29) |
-| RaceSitesFlight, RaceFacts, RaceRivalLane, RaceRivalIsolation, SpaceRaceFlight, RaceLooksFlight | FLIGHT | RACE-10 (T-35); `RaceFacts` also on RACE-20 (T-44, single-player save) |
-| RaceSitesTrackingStation, RaceFactsTrackingStation, RaceRivalLaneTrackingStation, RaceRivalIsolationTrackingStation | TRACKSTATION | RACE-11 (T-36); `RaceFactsTrackingStation` also on RACE-20 (T-44, single-player save) |
+| RaceRivalLane, RaceRivalIsolation | FLIGHT, any save with shared missions | RACE-23 (pad) and, for `RaceRivalLane`, RACE-24 (orbit) (T-35) |
+| RaceSitesFlight, RaceFacts, SpaceRaceFlight, RaceLooksFlight | FLIGHT | RACE-10 (T-35); `RaceFacts` also on RACE-20 (T-44, single-player save) |
+| RaceRivalLaneTrackingStation | TRACKSTATION, any save with shared missions | RACE-24 (T-36) |
+| RaceSitesTrackingStation, RaceFactsTrackingStation, RaceRivalIsolationTrackingStation | TRACKSTATION | RACE-11 (T-36); `RaceFactsTrackingStation` also on RACE-20 (T-44, single-player save) |
 | RaceSitesStock | SPACECENTER, a single-player save loaded after a race save | SITES-2 (R2-13) |
 | RaceSitesEditor | EDITOR | SITES-3 (R2-14) |
 
