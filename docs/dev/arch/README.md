@@ -859,7 +859,7 @@ for instructions, and the leaks of the headless ones (`*`):
 
 | Module | Methods | Can reach | Direct | Only via a callee | Instructions | Can reach | Direct | Leaks |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| RaceCore * | 174 | 0% | 0% | 0% | 7,751 | 0% | 0% | 0 |
+| RaceCore * | 183 | 0% | 0% | 0% | 8,191 | 0% | 0% | 0 |
 | Core * | 315 | 5% | 2% | 3% | 15,842 | 6% | 2% | 14 |
 | RaceWorld | 175 | 6% | 4% | 2% | 8,599 | 7% | 5% |  |
 | LogIO | 300 | 9% | 6% | 3% | 11,050 | 14% | 9% |  |
@@ -878,7 +878,7 @@ for instructions, and the leaks of the headless ones (`*`):
 | Display | 380 | 23% | 19% | 5% | 33,678 | 48% | 42% |  |
 | UI | 2,446 | 35% | 23% | 13% | 136,821 | 56% | 41% |  |
 | Ghost | 4,371 | 33% | 24% | 9% | 336,480 | 56% | 46% |  |
-| Controllers | 5,270 | 42% | 28% | 13% | 388,843 | 63% | 47% |  |
+| Controllers | 5,270 | 42% | 28% | 13% | 388,844 | 63% | 47% |  |
 | Config | 126 | 36% | 16% | 20% | 4,050 | 65% | 13% |  |
 | Patches | 1,258 | 66% | 49% | 17% | 56,595 | 80% | 65% |  |
 At the pin: 315 leaks in 141 methods, 39 seam calls.
