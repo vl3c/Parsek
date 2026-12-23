@@ -661,6 +661,7 @@ namespace Parsek
             // A walk that starts while a live-event recalculation is held by the open batch
             // runs the held one first, so the batch never reorders walks.
             LiveRecalcBatch.DrainBeforeOtherWalk(RecalculateAndPatchForLiveTimelineEvent);
+            DeferredLiveRecalc.NoteWalkStarted();
             var timing = new RecalculationTiming();
             lastRecalculationUnfinished = true;
             Initialize();

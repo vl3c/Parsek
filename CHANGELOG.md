@@ -574,6 +574,8 @@ Not released yet.
   experiment's result costs half the hitch. (LEDGER-RECOVERY-RECALC-PER-SUBJECT)
 - **No more freezes of 10 seconds or more when time warp ends** after you researched several
   techs in one sitting. (TECH-TREE-REFRESH-CONTRACT-FREEZE)
+- **Max Progression in the Alt+F12 cheat menu no longer freezes a career for over an hour,** and
+  several world-firsts at once cost one short pause. (MAX-PROGRESSION-RECALC-STORM)
 
 ---
 

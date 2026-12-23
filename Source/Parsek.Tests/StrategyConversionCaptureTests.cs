@@ -1102,10 +1102,12 @@ namespace Parsek.Tests
             // The deferred walk goes through the KSC door's one-frame host (WarpToTimeConsumer's
             // next frame) and cuts at the clock once it has passed the rows
             // (todo CHEAT-REAPPLY-STALE-CUTOFF).
-            int hostIdx = src.IndexOf("deferHost(() => RecalculateAndPatchForLiveTimelineEvent(", dispatchIdx, StringComparison.Ordinal);
+            int hostIdx = src.IndexOf("deferHost(() => RunDeferredLiveEventRecalc(deferredUt, \"strategy-conversion\"))", dispatchIdx, StringComparison.Ordinal);
             Assert.True(hostIdx > dispatchIdx, "the door's deferred recalc must run through the frame host");
-            Assert.True(src.IndexOf("ResolveDeferredLiveEventUT(deferredUt, TryReadNowUTForDeferredRecalc(), \"strategy-conversion\")",
-                hostIdx, StringComparison.Ordinal) > hostIdx, "the deferred walk must resolve its cutoff at run time");
+            int runIdx = src.IndexOf("internal static bool RunDeferredLiveEventRecalc(", StringComparison.Ordinal);
+            Assert.True(runIdx > 0, "RunDeferredLiveEventRecalc not found in LedgerOrchestrator");
+            Assert.True(src.IndexOf("ResolveDeferredLiveEventUT(eventUt, TryReadNowUTForDeferredRecalc(), reason)",
+                runIdx, StringComparison.Ordinal) > runIdx, "the deferred walk must resolve its cutoff at run time");
             Assert.Contains("(Action<Action>)WarpToTimeConsumer.RunNextFrame", src);
         }
 

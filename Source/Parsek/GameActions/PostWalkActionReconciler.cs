@@ -461,6 +461,7 @@ namespace Parsek
             // observed side). Lab rows walk in a second pass so this set is complete before
             // any of them would anchor a comparison of its own.
             var reconciledLabCredits = new HashSet<GameAction>();
+            var answers = new PassAnswers();
 
             for (int pass = 0; pass < 2; pass++)
             for (int i = 0; i < actions.Count; i++)
@@ -496,7 +497,7 @@ namespace Parsek
                 if (!exp.Reconcile) continue;
                 if (!HasTrackedPostWalkLeg(exp, fundsTracked, scienceTracked, repTracked))
                     continue;
-                if (IsOutsidePostWalkLiveCoverage(
+                if (answers.IsOutsideLiveCoverage(
                         action,
                         exp,
                         livePruneThreshold,
@@ -514,7 +515,7 @@ namespace Parsek
                 {
                     var result = CompareLeg(
                         action, "funds", exp.Funds, fundsTol, events, actions, utCutoff, livePruneThreshold,
-                        reconciledLabCredits);
+                        reconciledLabCredits, answers);
                     if (result != PostWalkCompareResult.Skipped)
                     {
                         anyCompared = true;
@@ -529,7 +530,7 @@ namespace Parsek
                 {
                     var result = CompareLeg(
                         action, "rep", exp.Rep, repTol, events, actions, utCutoff, livePruneThreshold,
-                        reconciledLabCredits);
+                        reconciledLabCredits, answers);
                     if (result != PostWalkCompareResult.Skipped)
                     {
                         anyCompared = true;
@@ -544,7 +545,7 @@ namespace Parsek
                 {
                     var result = CompareLeg(
                         action, "sci", exp.Sci, sciTol, events, actions, utCutoff, livePruneThreshold,
-                        reconciledLabCredits, pendingScience);
+                        reconciledLabCredits, answers, pendingScience);
                     if (result != PostWalkCompareResult.Skipped)
                     {
                         anyCompared = true;
@@ -571,6 +572,61 @@ namespace Parsek
                 $"mismatches(funds/rep/sci)={mismatchFunds}/{mismatchRep}/{mismatchSci}, " +
                 $"cutoffUT={cutoffLabel}, labCovered={labCovered}, " +
                 $"pendingSci={pendingScience.CoveredComparisons}");
+        }
+
+        /// <summary>
+        /// What one <see cref="ReconcilePostWalk"/> pass has already worked out, so a burst of
+        /// rows at one moment is not worked out again per row and leg. Both answers read only
+        /// the pass's own inputs (rows, events, cutoff, prune threshold) and the current
+        /// timeline, none of which the log-only pass changes, so they hold for the whole pass
+        /// and never outlive it. Without them a burst of N rows cost N x N event scans per leg
+        /// (todo MAX-PROGRESSION-RECALC-STORM: 4.4 s per recalculation for 392 milestones).
+        /// </summary>
+        private sealed class PassAnswers
+        {
+            private readonly Dictionary<GameAction, bool> outsideCoverage =
+                new Dictionary<GameAction, bool>();
+            private readonly Dictionary<(string Scope, double MomentUt, GameStateEventType EventType, string ReasonKey), PostWalkWindowGroup> groups =
+                new Dictionary<(string, double, GameStateEventType, string), PostWalkWindowGroup>();
+
+            /// <summary><see cref="IsOutsidePostWalkLiveCoverage"/>, asked once per row;
+            /// <paramref name="expectation"/> is the row's own classification.</summary>
+            internal bool IsOutsideLiveCoverage(
+                GameAction action,
+                PostWalkExpectation expectation,
+                double livePruneThreshold,
+                IReadOnlyList<GameStateEvent> events,
+                IReadOnlyList<GameAction> actions,
+                double? utCutoff)
+            {
+                if (outsideCoverage.TryGetValue(action, out bool outside))
+                    return outside;
+                outside = IsOutsidePostWalkLiveCoverage(
+                    action, expectation, livePruneThreshold, events, actions, utCutoff);
+                outsideCoverage[action] = outside;
+                return outside;
+            }
+
+            /// <summary><see cref="BuildPostWalkWindowGroup"/>, built once per recording tag,
+            /// capture moment and leg key: the group depends on nothing else of its anchor.</summary>
+            internal PostWalkWindowGroup GetGroup(
+                GameAction anchorAction,
+                PostWalkLeg anchorLeg,
+                IReadOnlyList<GameAction> actions,
+                double? utCutoff,
+                IReadOnlyList<GameStateEvent> events,
+                double livePruneThreshold)
+            {
+                var key = (anchorAction.RecordingId ?? "", LedgerHeldWindow.CaptureMomentUT(anchorAction),
+                    anchorLeg.EventType, anchorLeg.ReasonKey ?? "");
+                if (!groups.TryGetValue(key, out PostWalkWindowGroup group))
+                {
+                    group = BuildPostWalkWindowGroup(
+                        anchorAction, anchorLeg, actions, utCutoff, events, livePruneThreshold, this);
+                    groups[key] = group;
+                }
+                return group;
+            }
         }
 
         /// <summary>
@@ -1215,6 +1271,23 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The rows of one coalesced window that carry the same leg, shared by every member
+        /// through <see cref="PassAnswers.GetGroup"/>: read-only once built.
+        /// </summary>
+        private sealed class PostWalkWindowGroup
+        {
+            public double Expected;
+            public int ContributorCount;
+            public GameAction Primary;
+            public readonly List<string> ContributorIds = new List<string>();
+            public double ObservedWindowStartUt = double.PositiveInfinity;
+            public double ObservedWindowEndUt = double.NegativeInfinity;
+            public double DisplayWindowStartUt = double.PositiveInfinity;
+            public double DisplayWindowEndUt = double.NegativeInfinity;
+            public List<GameAction> LabCredits;
+        }
+
+        /// <summary>
         /// True when the leg is a reputation leg whose expected delta
         /// <see cref="GameStateRecorder"/> would not capture: the recorder ignores a
         /// <c>ReputationChanged</c> under its threshold (reason-aware through
@@ -1248,10 +1321,11 @@ namespace Parsek
             double? utCutoff,
             double livePruneThreshold,
             HashSet<GameAction> reconciledLabCredits,
+            PassAnswers answers,
             PendingScienceBudget pendingScience = null)
         {
             var aggregate = AggregatePostWalkWindow(
-                action, leg, tolerance, actions, utCutoff, events, livePruneThreshold);
+                action, leg, actions, utCutoff, events, livePruneThreshold, answers);
             if (!aggregate.IsPrimary)
                 return PostWalkCompareResult.Skipped;
 
@@ -1653,123 +1727,37 @@ namespace Parsek
         private static PostWalkWindowAggregate AggregatePostWalkWindow(
             GameAction anchorAction,
             PostWalkLeg anchorLeg,
-            double tolerance,
             IReadOnlyList<GameAction> actions,
             double? utCutoff,
             IReadOnlyList<GameStateEvent> events,
-            double livePruneThreshold)
+            double livePruneThreshold,
+            PassAnswers answers)
         {
-            double summedExpected = 0.0;
-            int expectedCount = 0;
-            GameAction primaryAction = null;
-            var contributorIds = new List<string>();
-            double observedWindowStartUt = double.PositiveInfinity;
-            double observedWindowEndUt = double.NegativeInfinity;
-            bool hasObservedWindow = false;
-            double displayWindowStartUt = double.PositiveInfinity;
-            double displayWindowEndUt = double.NegativeInfinity;
-            bool hasDisplayWindow = false;
-            List<GameAction> labCredits = null;
+            PostWalkWindowGroup group = answers.GetGroup(
+                anchorAction, anchorLeg, actions, utCutoff, events, livePruneThreshold);
 
-            if (actions != null)
-            {
-                for (int i = 0; i < actions.Count; i++)
-                {
-                    var other = actions[i];
-                    if (other == null) continue;
-                    if (!PostWalkActionsShareScope(anchorAction, other)) continue;
-                    if (Math.Abs(LedgerHeldWindow.CaptureMomentUT(other) - LedgerHeldWindow.CaptureMomentUT(anchorAction)) > PostWalkReconcileEpsilonSeconds)
-                        continue;
-                    if (utCutoff.HasValue &&
-                        !RecalculationEngine.IsSeedType(other.Type) &&
-                        other.UT > utCutoff.Value)
-                    {
-                        continue;
-                    }
-
-                    var otherExp = ClassifyPostWalk(other);
-                    if (!otherExp.Reconcile) continue;
-                    if (IsOutsidePostWalkLiveCoverage(
-                            other,
-                            otherExp,
-                            livePruneThreshold,
-                            events,
-                            actions,
-                            utCutoff))
-                    {
-                        continue;
-                    }
-
-                    bool matched = false;
-                    matched |= AccumulateMatchingPostWalkLeg(
-                        otherExp.Funds, anchorLeg,
-                        ref summedExpected, ref expectedCount);
-                    matched |= AccumulateMatchingPostWalkLeg(
-                        otherExp.Rep, anchorLeg,
-                        ref summedExpected, ref expectedCount);
-                    matched |= AccumulateMatchingPostWalkLeg(
-                        otherExp.Sci, anchorLeg,
-                        ref summedExpected, ref expectedCount);
-
-                    if (!matched) continue;
-
-                    if (other.Type == GameActionType.ScienceLabEarning)
-                    {
-                        if (labCredits == null) labCredits = new List<GameAction>();
-                        labCredits.Add(other);
-                    }
-
-                    if (primaryAction == null ||
-                        GetPostWalkPrimaryRank(other) > GetPostWalkPrimaryRank(primaryAction))
-                        primaryAction = other;
-
-                    GetPostWalkObservedWindow(
-                        other,
-                        anchorLeg,
-                        out double contributorWindowStartUt,
-                        out double contributorWindowEndUt,
-                        out string ignoredContributorWindowLabel);
-                    GetPostWalkObservedDisplayWindow(
-                        other,
-                        anchorLeg,
-                        out double contributorDisplayWindowStartUt,
-                        out double contributorDisplayWindowEndUt,
-                        out string ignoredContributorDisplayWindowLabel);
-                    if (!hasObservedWindow || contributorWindowStartUt < observedWindowStartUt)
-                        observedWindowStartUt = contributorWindowStartUt;
-                    if (!hasObservedWindow || contributorWindowEndUt > observedWindowEndUt)
-                        observedWindowEndUt = contributorWindowEndUt;
-                    hasObservedWindow = true;
-                    if (!hasDisplayWindow || contributorDisplayWindowStartUt < displayWindowStartUt)
-                        displayWindowStartUt = contributorDisplayWindowStartUt;
-                    if (!hasDisplayWindow || contributorDisplayWindowEndUt > displayWindowEndUt)
-                        displayWindowEndUt = contributorDisplayWindowEndUt;
-                    hasDisplayWindow = true;
-                    contributorIds.Add(ActionIdForPostWalk(other));
-                }
-            }
-
-            if (expectedCount == 0)
+            if (group.ContributorCount == 0)
             {
                 GetPostWalkObservedWindow(
                     anchorAction,
                     anchorLeg,
-                    out observedWindowStartUt,
-                    out observedWindowEndUt,
+                    out double observedWindowStartUt,
+                    out double observedWindowEndUt,
                     out string ignoredAnchorWindowLabel);
                 GetPostWalkObservedDisplayWindow(
                     anchorAction,
                     anchorLeg,
-                    out displayWindowStartUt,
-                    out displayWindowEndUt,
+                    out double displayWindowStartUt,
+                    out double displayWindowEndUt,
                     out string ignoredAnchorDisplayWindowLabel);
                 double anchorExpected = anchorLeg.Expected;
                 int anchorContributorCount = 1;
                 var anchorContributorIds = new List<string> { ActionIdForPostWalk(anchorAction) };
+                List<GameAction> anchorLabCredits = null;
                 AbsorbLabCreditsIntoWindow(
                     anchorAction, anchorLeg, observedWindowStartUt, observedWindowEndUt,
-                    actions, utCutoff, events, livePruneThreshold,
-                    ref anchorExpected, ref anchorContributorCount, anchorContributorIds, ref labCredits);
+                    actions, utCutoff, events, livePruneThreshold, answers,
+                    ref anchorExpected, ref anchorContributorCount, anchorContributorIds, ref anchorLabCredits);
                 return new PostWalkWindowAggregate
                 {
                     Expected = anchorExpected,
@@ -1780,31 +1768,133 @@ namespace Parsek
                     ObservedWindowEndUt = observedWindowEndUt,
                     DisplayWindowStartUt = displayWindowStartUt,
                     DisplayWindowEndUt = displayWindowEndUt,
-                    LabCredits = labCredits
+                    LabCredits = anchorLabCredits
                 };
             }
 
-            bool isPrimary = object.ReferenceEquals(primaryAction, anchorAction);
-            if (isPrimary)
-            {
-                AbsorbLabCreditsIntoWindow(
-                    primaryAction, anchorLeg, observedWindowStartUt, observedWindowEndUt,
-                    actions, utCutoff, events, livePruneThreshold,
-                    ref summedExpected, ref expectedCount, contributorIds, ref labCredits);
-            }
+            // Another member of the window owns this comparison.
+            if (!object.ReferenceEquals(group.Primary, anchorAction))
+                return new PostWalkWindowAggregate { IsPrimary = false };
+
+            // The absorb adds to its lists: the group's own stay as built.
+            double summedExpected = group.Expected;
+            int expectedCount = group.ContributorCount;
+            var contributorIds = new List<string>(group.ContributorIds);
+            List<GameAction> labCredits = group.LabCredits == null
+                ? null
+                : new List<GameAction>(group.LabCredits);
+            AbsorbLabCreditsIntoWindow(
+                anchorAction, anchorLeg, group.ObservedWindowStartUt, group.ObservedWindowEndUt,
+                actions, utCutoff, events, livePruneThreshold, answers,
+                ref summedExpected, ref expectedCount, contributorIds, ref labCredits);
 
             return new PostWalkWindowAggregate
             {
                 Expected = summedExpected,
                 ContributorCount = expectedCount,
-                IsPrimary = isPrimary,
+                IsPrimary = true,
                 ContributorLabel = FormatPostWalkContributorLabel(contributorIds, expectedCount),
-                ObservedWindowStartUt = observedWindowStartUt,
-                ObservedWindowEndUt = observedWindowEndUt,
-                DisplayWindowStartUt = displayWindowStartUt,
-                DisplayWindowEndUt = displayWindowEndUt,
-                LabCredits = isPrimary ? labCredits : null
+                ObservedWindowStartUt = group.ObservedWindowStartUt,
+                ObservedWindowEndUt = group.ObservedWindowEndUt,
+                DisplayWindowStartUt = group.DisplayWindowStartUt,
+                DisplayWindowEndUt = group.DisplayWindowEndUt,
+                LabCredits = labCredits
             };
+        }
+
+        /// <summary>
+        /// Every row that shares the anchor's scope, coalesce window and leg key, summed, with
+        /// the member that owns the comparison. Of the anchor it reads only the recording tag,
+        /// the capture moment and the leg's type and key (<see cref="PassAnswers.GetGroup"/>).
+        /// </summary>
+        private static PostWalkWindowGroup BuildPostWalkWindowGroup(
+            GameAction anchorAction,
+            PostWalkLeg anchorLeg,
+            IReadOnlyList<GameAction> actions,
+            double? utCutoff,
+            IReadOnlyList<GameStateEvent> events,
+            double livePruneThreshold,
+            PassAnswers answers)
+        {
+            var group = new PostWalkWindowGroup();
+            if (actions == null)
+                return group;
+
+            double anchorMomentUt = LedgerHeldWindow.CaptureMomentUT(anchorAction);
+            for (int i = 0; i < actions.Count; i++)
+            {
+                var other = actions[i];
+                if (other == null) continue;
+                if (!PostWalkActionsShareScope(anchorAction, other)) continue;
+                if (Math.Abs(LedgerHeldWindow.CaptureMomentUT(other) - anchorMomentUt) > PostWalkReconcileEpsilonSeconds)
+                    continue;
+                if (utCutoff.HasValue &&
+                    !RecalculationEngine.IsSeedType(other.Type) &&
+                    other.UT > utCutoff.Value)
+                {
+                    continue;
+                }
+
+                var otherExp = ClassifyPostWalk(other);
+                if (!otherExp.Reconcile) continue;
+                if (answers.IsOutsideLiveCoverage(
+                        other,
+                        otherExp,
+                        livePruneThreshold,
+                        events,
+                        actions,
+                        utCutoff))
+                {
+                    continue;
+                }
+
+                bool matched = false;
+                matched |= AccumulateMatchingPostWalkLeg(
+                    otherExp.Funds, anchorLeg,
+                    ref group.Expected, ref group.ContributorCount);
+                matched |= AccumulateMatchingPostWalkLeg(
+                    otherExp.Rep, anchorLeg,
+                    ref group.Expected, ref group.ContributorCount);
+                matched |= AccumulateMatchingPostWalkLeg(
+                    otherExp.Sci, anchorLeg,
+                    ref group.Expected, ref group.ContributorCount);
+
+                if (!matched) continue;
+
+                if (other.Type == GameActionType.ScienceLabEarning)
+                {
+                    if (group.LabCredits == null) group.LabCredits = new List<GameAction>();
+                    group.LabCredits.Add(other);
+                }
+
+                if (group.Primary == null ||
+                    GetPostWalkPrimaryRank(other) > GetPostWalkPrimaryRank(group.Primary))
+                    group.Primary = other;
+
+                GetPostWalkObservedWindow(
+                    other,
+                    anchorLeg,
+                    out double contributorWindowStartUt,
+                    out double contributorWindowEndUt,
+                    out string ignoredContributorWindowLabel);
+                GetPostWalkObservedDisplayWindow(
+                    other,
+                    anchorLeg,
+                    out double contributorDisplayWindowStartUt,
+                    out double contributorDisplayWindowEndUt,
+                    out string ignoredContributorDisplayWindowLabel);
+                if (contributorWindowStartUt < group.ObservedWindowStartUt)
+                    group.ObservedWindowStartUt = contributorWindowStartUt;
+                if (contributorWindowEndUt > group.ObservedWindowEndUt)
+                    group.ObservedWindowEndUt = contributorWindowEndUt;
+                if (contributorDisplayWindowStartUt < group.DisplayWindowStartUt)
+                    group.DisplayWindowStartUt = contributorDisplayWindowStartUt;
+                if (contributorDisplayWindowEndUt > group.DisplayWindowEndUt)
+                    group.DisplayWindowEndUt = contributorDisplayWindowEndUt;
+                group.ContributorIds.Add(ActionIdForPostWalk(other));
+            }
+
+            return group;
         }
 
         /// <summary>
@@ -1851,6 +1941,7 @@ namespace Parsek
             double? utCutoff,
             IReadOnlyList<GameStateEvent> events,
             double livePruneThreshold,
+            PassAnswers answers,
             ref double summedExpected,
             ref int expectedCount,
             List<string> contributorIds,
@@ -1883,7 +1974,7 @@ namespace Parsek
                     recordingId = lab.RecordingId ?? ""
                 };
                 if (!PostWalkEventMatchesAction(labEventShape, owner)) continue;
-                if (IsOutsidePostWalkLiveCoverage(
+                if (answers.IsOutsideLiveCoverage(
                         lab, labExp, livePruneThreshold, events, actions, utCutoff))
                     continue;
 

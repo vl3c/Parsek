@@ -101,6 +101,12 @@ namespace Parsek.TestCommands
         /// <c>Contract.Complete</c> patch treats it as the cheat it is.</summary>
         DebugCompleteContract,
 
+        /// <summary>Left-click Max Progression in the Alt+F12 cheat menu
+        /// (<c>Cheats.MaxProgression.OnPointerClick</c>, decompiled KSP 1.12.5:
+        /// <c>ProgressTracking.Instance.CheatProgression()</c>): every progress node completes
+        /// inside one stock call.</summary>
+        MaxProgression,
+
         /// <summary>An unrecognized <c>action</c> arg (REJECTED unknown-action).</summary>
         Unknown,
     }
@@ -124,7 +130,8 @@ namespace Parsek.TestCommands
         /// kerbal-not-applicant / kerbal-not-dismissable / kerbal-parsek-managed /
         /// unknown-building / building-already-down / facility-intact / unknown-strategy /
         /// factor-arg-invalid / strategy-already-active / no-strategy-slot /
-        /// strategy-not-active / unknown-contract / contract-not-offered. The building
+        /// strategy-not-active / unknown-contract / contract-not-offered /
+        /// progress-tracking-missing. The building
         /// applier adds demolish-not-applied / repair-not-applied when stock's call left no effect; the strategy applier adds
         /// strategy-cannot-activate / strategy-cannot-deactivate (carrying stock's own reason)
         /// and activate-not-applied / deactivate-not-applied.</summary>
@@ -239,6 +246,7 @@ namespace Parsek.TestCommands
                 case "gift-tech": return KscActionKind.GiftTech;
                 case "cheat-currency": return KscActionKind.CheatCurrency;
                 case "debug-complete-contract": return KscActionKind.DebugCompleteContract;
+                case "max-progression": return KscActionKind.MaxProgression;
                 default: return KscActionKind.Unknown;
             }
         }
@@ -270,6 +278,7 @@ namespace Parsek.TestCommands
                 case KscActionKind.GiftTech: return "tech-unlock";
                 case KscActionKind.CheatCurrency: return "cheat-currency";
                 case KscActionKind.DebugCompleteContract: return "contract-complete";
+                case KscActionKind.MaxProgression: return "cheat-progression";
                 default: return string.Empty;
             }
         }
@@ -459,6 +468,7 @@ namespace Parsek.TestCommands
                 case KscActionKind.GiftTech: return "unknown-tech-node";
                 case KscActionKind.CheatCurrency: return "unknown-pool";
                 case KscActionKind.DebugCompleteContract: return "unknown-contract";
+                case KscActionKind.MaxProgression: return "progress-tracking-missing";
                 default: return "unknown-target";
             }
         }
@@ -526,6 +536,7 @@ namespace Parsek.TestCommands
                 case KscActionKind.GiftTech: return ExecuteGiftTech(node);
                 case KscActionKind.CheatCurrency: return ExecuteCheatCurrency(pool, amount);
                 case KscActionKind.DebugCompleteContract: return ExecuteDebugCompleteContract(contract);
+                case KscActionKind.MaxProgression: return ExecuteMaxProgression();
                 default:
                     ParsekLog.Warn(Tag, "kscaction refused action=" + (action ?? string.Empty) + " reason=unknown-action target=");
                     return KscActionExecOutcome.Reject("unknown-action");
@@ -2291,6 +2302,58 @@ namespace Parsek.TestCommands
                     return c;
             }
             return null;
+        }
+
+        private static int CountCompleteNodes(ProgressTree tree)
+        {
+            if (tree == null) return 0;
+            int complete = 0;
+            for (int i = 0; i < tree.Count; i++)
+            {
+                ProgressNode node = tree[i];
+                if (node == null) continue;
+                if (node.IsComplete) complete++;
+                complete += CountCompleteNodes(node.Subtree);
+            }
+            return complete;
+        }
+
+        private static KscActionExecOutcome ExecuteMaxProgression()
+        {
+            const string action = "max-progression";
+            const string target = "all";
+            ProgressTracking tracking = ProgressTracking.Instance;
+            KscActionDecision d = Decide(action, target, new KscActionInputs
+            {
+                ArgPresent = true,
+                TargetResolves = tracking != null && tracking.achievementTree != null,
+            });
+            if (!d.Accepted)
+                return Refuse(action, target, d.RejectReason);
+
+            int before = CountCompleteNodes(tracking.achievementTree);
+            try
+            {
+                tracking.CheatProgression();
+            }
+            catch (System.Exception ex)
+            {
+                ParsekLog.Warn(Tag, "kscaction max-progression threw: " + ex.GetType().Name + ": " + ex.Message);
+            }
+
+            int after = CountCompleteNodes(tracking.achievementTree);
+            var ic = CultureInfo.InvariantCulture;
+            string observed = "nodes before=" + before.ToString(ic) + " after=" + after.ToString(ic);
+            if (after <= before)
+            {
+                ParsekLog.Info(Tag, "kscaction max-progression not applied: " + observed);
+                return Refuse(action, target, "progression-not-applied");
+            }
+
+            LogApplied(action, target, d.ManifestKind, observed);
+            var payload = OkPayload(action, target, "after", after.ToString(ic));
+            payload.Add(new KeyValuePair<string, string>("before", before.ToString(ic)));
+            return KscActionExecOutcome.Ok(payload);
         }
 
         private static KscActionExecOutcome ExecuteDebugCompleteContract(string contractArg)
