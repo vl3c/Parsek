@@ -21,7 +21,7 @@ Not released yet.
 
 ### Multiplayer
 
-- **Your rivals' flights play as ghosts around your own ship in flight,** at the date they were
+- **Your rivals' flights play as ghosts in flight and on the map,** at the date they were
   flown, each with its owner's name and color. (MP-RIVALS-IN-FLIGHT)
 
 ### Ghosts
