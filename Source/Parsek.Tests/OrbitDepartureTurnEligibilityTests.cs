@@ -404,6 +404,7 @@ namespace Parsek.Tests
             "jool-tylo-recorded 6ec68e87 ELIGIBLE",
             "jool-vall-recorded 6ec68e87 ELIGIBLE",
             "minmus-duna-recorded d06940fe launch-moon", // straight from Minmus
+            "minmus-ground-duna-recorded 6a3e28e5 launch-moon", // from the ground of Minmus
             "minmus-kpark-duna-recorded 3f264913 launch-moon", // started at Minmus, went by a Kerbin park
             "moho-orbit-recorded da917056 ELIGIBLE",
             "mun-duna-recorded 8ce4f418 launch-moon", // straight from the Mun

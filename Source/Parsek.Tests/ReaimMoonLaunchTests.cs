@@ -240,8 +240,8 @@ namespace Parsek.Tests
                     <= (Bodies.OrbitPeriod(moon) + (waits ? b.Chain.MoonParkPeriod : 0.0)) / 2.0 + 1e-3);
             }
             output.WriteLine(moon + " fromOrbit=" + fromOrbit + " " + r20);
-            // A wait is whole revolutions, so the exit misses Minmus's place by up to half of one.
-            Assert.True(r20.PhaseSoi < (waits ? 0.2 : 1e-3), "worst moon displacement " + r20.PhaseSoi.ToString("F3", IC) + " SOI");
+            // A wait is whole revolutions, so the exit misses Minmus's place, by no more than allowed.
+            Assert.True(r20.PhaseSoi < (waits ? MoonLaunchPlanner.MaxMoonExitMissSoi * 1.001 : 1e-3), "worst moon displacement " + r20.PhaseSoi.ToString("F3", IC) + " SOI");
             if (!fromOrbit)
                 Assert.True(r20.PadDeg < 0.01, "pad " + r20.PadDeg.ToString("F3", IC) + " deg");
         }
@@ -379,7 +379,8 @@ namespace Parsek.Tests
             output.WriteLine(string.Format(IC, "park {0}: {1} to {2} extra revolutions of {3:F0} s, place changes by {4:F2} m at most, exit off Minmus's place by {5:F0} s ({6:F2} SOI) at most, cadence {7:F0} s",
                 kerbinPark, fewestRevs, mostRevs, period, worstJump, worstMiss,
                 worstMiss / orbit * 2.0 * Math.PI * SplitRuleV4.BodyOf("Minmus").Sma / SplitRuleV4.BodyOf("Minmus").SoiRadius, u.CadenceSeconds));
-            Assert.True(mostRevs <= Math.Round(day / period));
+            Assert.True(mostRevs <= Math.Round((1 + MoonPadWait.MaxExtraDays) * day / period));
+            Assert.True(worstMiss <= pad.MaxExitMissSeconds + 1e-3);
             Assert.True(mostRevs > fewestRevs); // or the wait is no question about one window
             Assert.True(worstJump < 5.0, "the place jumps by " + worstJump.ToString("F1", IC) + " m");
             Assert.True(worstMiss > 1.0);

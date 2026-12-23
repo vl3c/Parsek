@@ -1,0 +1,195 @@
+schema = 1
+id = "V49G-minmus-ground-duna-player-loop"
+# =====================================================================================
+# A LOOPED FLIGHT THAT LIFTS OFF FROM MINMUS'S GROUND WAITS IN ORBIT FOR MINMUS, THEN LEAVES FOR DUNA.
+#
+# AUTHORED 2026-12-23, NEVER FLOWN. Track S step S5, `docs/dev/plans/plan-reaim-moon-launch.md`
+# sections 4, 11 and 12, todo REAIM-MOON-LAUNCH, owner ruling 2026-12-22.
+#
+# HOST: B49G's `minmus-ground-duna-recorded` (flight `2026-12-23_0726`): standing on Minmus, climb,
+# 1.9 revolutions on rails, burn, Kerbin periapsis burn, Duna orbit. Three rows: ground #0, climb #1,
+# space #2.
+#
+# WHAT THE LOOP DOES. Each launch starts when the pad has turned back to where it was recorded, so the
+# ground and the climb are drawn where flown. The last whole revolution at Minmus is then repeated until
+# Minmus is back in its place around Kerbin: 9 more revolutions on launch 0 (41,284.9 s), 26 on launch 1
+# (119,267.6 s). Whole revolutions of 4,587 s cannot hit that moment exactly, so the ship leaves Minmus
+# up to 0.18 of its sphere out of place (0.158 and 0.136 here).
+#
+# KERBIN'S EDGE IS NOT CLEAN AND NOT GATED. A launch from the ground keeps its recorded direction
+# (`moon turn not eligible reason=waits-at-the-moon`), so the line steps about one sphere radius
+# (84,160 km) where it leaves Kerbin, in every window. The lane requires that both crossings are
+# measured, and says nothing about their size.
+#
+# STOPS: seconds after the first launch (`${mc.phaseAnchorUt}`), from the unit the real builder makes
+# of this fixture. `MoonLaunchLaneSpecTests` recomputes each one with that launch's wait in it, checks
+# the ghost is on the body named here, and runs every log pattern below over the lines the code writes.
+# 12 s at 1x where a map line is enough: a crossing is read on the frame it is drawn, the census
+# line comes every 5 s, and it is measured only between two stops under 600 s apart
+# (`SeamCrossingTracker.MaxReadPastLegSeconds`).
+#
+# WHAT IT PROVES:
+#   1. The build says so: `moon launch Minmus->Kerbin->Duna TIMED to the moon` with the pad's day, the
+#      parking orbit and 9 more revolutions, and the engaged line carries the moon schedule.
+#   2. The ship is drawn on the ground of Minmus and lifts off there (far watch, `follow body=Minmus`),
+#      and again over the burn after the wait.
+#   3. The wait is drawn: `launch side after a wait at the moon` with each launch's own wait. Without the
+#      wait the ship would be past its burn at the middle stops.
+#   4. Minmus is in place when it leaves, on launch 0 and 1: the step there is 0.18 of its sphere at most.
+#   5. It meets Duna: the crossing Sun to Duna is clean, and it moves through its capture burn (far watch).
+#
+# FIRST READ ON THE FLIGHT, not gated:
+#   - the first watch crosses from row #0 to row #1 at liftoff: `follow re-keyed to the watched recording`.
+#   - how far the drone strays from the ship on the ground and in the climb (`maxGhostDevM`); gated only
+#     against 10 km.
+#
+# FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
+#   1 reuse: no other lane loops this host.   2 waits: explicit-UT, maxRate=1.
+#   3 dwells: 12 s, 60 s and 68 s where watched.   4/5 not applicable.
+#   6 fail fast: retry "none", deterministic. 7 windows: exact recording count.
+#   8 tier: operator; estimated wall about 480 s (356 s of 1x dwell, boot, load, three watches).
+#   9 flight_efficiency.py owed after the first green flight.
+# =====================================================================================
+tier = "operator"
+description = "NEVER FLOWN (authored 2026-12-23). Loops B49G's recorded flight from the ground of Minmus to Duna (minmus-ground-duna-recorded): each launch lifts off where it was flown, waits in its own parking orbit until Minmus is back in place, then leaves. Stops on the ground and in the climb, inside the wait, on the burn after it and around each sphere change of launch 0 and 1, and watches the capture burn at Duna. The step at Kerbin's edge is known and not gated."
+instanceProfile = "stock-minimal"
+tags = ["V49G", "player-loop", "loop-playback", "re-aim", "moon-launch", "ground-start", "seam-census", "minmus", "kerbin", "duna", "map-render", "far-watch", "pending-flight"]
+
+[fixture]
+saveTemplate       = "fixtures/saves/minmus-ground-duna-recorded"
+injectedRecordings = "none"
+craft              = []
+
+[driver]
+kind = "seam"
+steps = [
+  { cmd = "LoadGame",   args = { save = "${runSave}", name = "persistent" }, expect = "OK", budget = 300 },
+  { cmd = "StopRecording",                                                   expect = "OK" },
+  { cmd = "DiscardTree",                                                     expect = "OK" },
+  { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing",   value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "verboseLogging",     value = "true" }, expect = "OK" },
+  { cmd = "EnterMapView",                                                    expect = "OK", budget = 60 },
+  { cmd = "MissionConfig", args = { tree = "6a3e28e5dca84a378e7f79ce864be820", loop = "true" }, label = "mc", expect = "OK" },
+  # Launch 0, 2 s after it started: watched on the ground, through liftoff (22 s in) and into the climb.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+2}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "6a3e28e5dca84a378e7f79ce864be820", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+70}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 0, half way through the wait in orbit (9 more revolutions than recorded).
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+21649}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+21661}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Launch 0, the burn out of Minmus orbit (21 s long), watched from 20 s before it.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+53218}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "6a3e28e5dca84a378e7f79ce864be820", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+53278}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 0, 60 s before leaving Minmus.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+62923}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+62935}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # And 60 s after, around Kerbin.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+63043}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+63055}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 60 s before Kerbin's edge.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+333008}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+333020}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # And 180 s after, around the Sun.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+333248}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+333260}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 60 s before Duna's edge.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+6492401}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+6492413}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 180 s after it, around Duna.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+6492641}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+6492653}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 20 s before the capture burn at Duna, watched until 40 s into it.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+6539123}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", tree = "6a3e28e5dca84a378e7f79ce864be820", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+6539183}", maxRate = "1" }, expect = "OK", budget = 180 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # Launch 1, lifting off the ground.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19311216}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19311228}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Launch 1, half way through its own wait (26 more revolutions).
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19371840}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19371852}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Launch 1, inside the burn out of Minmus orbit.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19442427}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19442439}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Launch 1, 60 s before leaving Minmus.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19452106}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19452118}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # And 60 s after, around Kerbin.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19452226}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19452238}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # 60 s before Kerbin's edge.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19722190}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19722202}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # And 180 s after, around the Sun.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+19722430}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+19722442}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                    expect = "OK" },
+]
+
+[dimensionsCovered]
+# None until it has flown.
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+count = { min = 3, max = 3 }
+
+[expectations.logContracts]
+required = [
+  "missionconfig applied: mission='[^']*' tree=6a3e28e5dca84a378e7f79ce864be820 loop=True [^\\r\\n]*unitBuilt=True ",
+  # The ground start: the pad's day, the recorded parking orbit, and launch 0's nine more revolutions.
+  "MissionLoopUnit: mission='[^']*' moon launch Minmus->Kerbin->Duna TIMED to the moon \\(moonExit=[^\\r\\n]* padDay=40400\\.0s parkOrbit=[^\\r\\n]* waitRevs0=9",
+  "ENGAGED re-aim Kerbin->Duna via Sun; [^\\r\\n]*moon launch: moon=Minmus moonOrbit=",
+  "moon turn not eligible reason=waits-at-the-moon",
+  "re-aimed transfer ready: departUT=[^\\r\\n]* arriveAnchor=shell",
+  # Each launch waits its own time in orbit before the burn.
+  "launch side after a wait at the moon: #[0-9]+ rec=\\S+ cycle=0 bodyFixedShift=41284\\.9s ",
+  "launch side after a wait at the moon: #[0-9]+ rec=\\S+ cycle=1 bodyFixedShift=119267\\.6s ",
+  # Seen on the ground, over the burn, and through the capture burn at Duna.
+  "\\[FarWatch\\] follow body=Minmus recordingBody=Minmus match=True rec=#[0-9]+",
+  "\\[FarWatch\\] follow body=Duna recordingBody=Duna match=True rec=#[0-9]+",
+  "Orbit-turned re-aim ghost placed on its recorded section: rec=\\S+ ut=[0-9.]+ section=\\d+ \\[[^\\]]*\\] body=Duna ",
+  # Minmus is within 0.18 of its sphere on both launches; Duna is met.
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Minmus to=Kerbin verdict=(?:clean|jump) [^\\r\\n]*ratio=0\\.(?:0[0-9]|1[0-8])",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u1 from=Minmus to=Kerbin verdict=(?:clean|jump) [^\\r\\n]*ratio=0\\.(?:0[0-9]|1[0-8])",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Sun to=Duna verdict=clean ",
+  # Kerbin's edge only has to be read (header).
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u0 from=Kerbin to=Sun verdict=(?:clean|jump) ",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=u1 from=Kerbin to=Sun verdict=(?:clean|jump) ",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "timejump refused reason=",
+  "moon launch [^\\r\\n]*keeps today's look: reason=",
+  "PAD-ALIGN launch to Kerbin",
+  "LAUNCH HOLD engaged",
+  "from=Minmus to=Kerbin verdict=jump [^\\r\\n]*ratio=(?:0\\.19|0\\.[2-9]|[1-9])",
+  "from=Sun to=Duna verdict=jump",
+  "drone follow target jumped kind=SameBody",
+  "farwatch rejected reason=",
+  "maxGhostDevM=[0-9]{5,}",
+]
+
+[runtime]
+budgetSeconds = 1500
+
+[retry]
+policy = "none"
+
+[expectedFail]
+bugId = ""

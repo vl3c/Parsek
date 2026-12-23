@@ -45,33 +45,48 @@ namespace Parsek.Tests
             => new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
                 s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, body).getRelativePositionAtUT(ut);
 
+        private OrbitArrivalTurnFixtureTests.LoadedUnit Load()
+        {
+            ParsekLog.VerboseOverrideForTesting = true;
+            ParsekLog.TestSinkForTesting = l => lines.Add(l);
+            MissionLoopUnitBuilder.SuppressLogging = false;
+            return OrbitArrivalTurnFixtureTests.BuildUnit(Fixture,
+                c => CommittedListOptimizer.PopulateLoopSyncParentIndices(c),
+                new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true));
+        }
+
+        // The build: timed to Minmus, the wait on the one whole revolution flown on rails, no turned window.
+        // catches: the flight refused, or aimed as a launch from Kerbin.
+        [Fact]
+        public void TheRecordedFlight_IsTimedToMinmus_AndWaitsOnItsOwnParkingOrbit()
+        {
+            using (new StockReaimBodies())
+            {
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load();
+                MoonPadWait pad = u.Unit.MoonLaunch.Pad;
+                Assert.Single(lines, l => l.Contains("moon launch Minmus->Kerbin->Duna TIMED to the moon (moonExit=5301701.76")
+                    && l.Contains(" padDay=40400.0s parkOrbit=4587.2s waitRevs0=9 "));
+                Assert.Contains(lines, l => l.Contains("ENGAGED re-aim Kerbin->Duna via Sun; ") && l.Contains("moon launch: moon=Minmus "));
+                Assert.Contains(lines, l => l.Contains("moon turn not eligible reason=waits-at-the-moon"));
+                Assert.DoesNotContain(lines, l => l.Contains("PAD-ALIGN") || l.Contains("LAUNCH HOLD engaged"));
+                Assert.Equal(3, u.Unit.MemberIndices.Length);
+                Assert.Equal(5285597.1878161235, pad.ParkEndUT, 3);
+                OrbitSegment lap = u.Committed.SelectMany(r => r.OrbitSegments).Single(s => Math.Abs(s.endUT - pad.ParkEndUT) < 1e-3);
+                Assert.True(lap.startUT <= pad.RevolutionStartUT);
+                Assert.Empty(u.Unit.LoiterCuts ?? new List<GhostPlaybackLogic.LoopCut>());
+            }
+        }
+
         [Theory]
         [InlineData(0.0)]
         [InlineData(137.0)]
-        public void EveryWindow(double zup)
+        public void EveryWindow_ClimbsFromItsGround_WaitsOnItsOrbit_AndJoinsAtMinmusAndDuna(double zup)
         {
             using (var stock = new StockReaimBodies(zup))
             {
-                ParsekLog.VerboseOverrideForTesting = true;
-                ParsekLog.TestSinkForTesting = l => lines.Add(l);
-                MissionLoopUnitBuilder.SuppressLogging = false;
-                OrbitArrivalTurnFixtureTests.LoadedUnit u;
-                try
-                {
-                    u = OrbitArrivalTurnFixtureTests.BuildUnit(Fixture,
-                        c => CommittedListOptimizer.PopulateLoopSyncParentIndices(c),
-                        new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true));
-                }
-                finally
-                {
-                    foreach (string l in lines.Where(x => x.Contains("[Reaim") || x.Contains("MissionLoopUnit")).Take(40))
-                        output.WriteLine(l);
-                }
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load();
                 GhostPlaybackLogic.LoopUnit unit = u.Unit;
                 MoonPadWait pad = unit.MoonLaunch.Pad;
-                output.WriteLine(string.Format(IC, "span {0:R}..{1:R} pad day {2} rev {3:R} parkEnd {4:R} exit {5:R} cad {6:R} anchor {7:R} cuts {8} members {9}",
-                    unit.SpanStartUT, unit.SpanEndUT, pad.PadDaySeconds, pad.ParkPeriodSeconds, pad.ParkEndUT, pad.MoonExitUT, unit.CadenceSeconds,
-                    unit.PhaseAnchorUT, unit.LoiterCuts?.Count ?? 0, string.Join(",", unit.MemberIndices)));
                 List<IPlaybackTrajectory> all = u.Committed.Cast<IPlaybackTrajectory>().ToList();
                 var set = new GhostPlaybackLogic.LoopUnitSet(
                     new Dictionary<int, GhostPlaybackLogic.LoopUnit> { [unit.OwnerIndex] = unit },
@@ -79,50 +94,82 @@ namespace Parsek.Tests
                 Recording t = u.Committed[u.TransferMemberIndex];
                 ReaimMemberKey key = unit.ResolveReaimMemberKey(t.RecordingId, t.OrbitSegments);
                 CelestialBody minmus = stock["Minmus"], kerbin = stock["Kerbin"], duna = stock["Duna"], sun = stock["Sun"];
+                OrbitSegment lap = u.Committed.SelectMany(r => r.OrbitSegments).Single(s => Math.Abs(s.endUT - pad.ParkEndUT) < 1e-3);
                 double kerbinExit = u.Plan.RecordedSoiExitUT, dunaEntry = u.Plan.RecordedArrivalUT;
+                double worstEdge = 0, worstDuna = 0, worstJump = 0, worstPoint = 0, worstKerbin = 0, worstOff = 0;
+                var revs = new List<long>();
                 for (long k = 0; k <= Windows; k++)
                 {
+                    string at = "window " + k.ToString(IC);
                     MoonWindow w = unit.MoonLaunch.WindowAt(k);
+                    revs.Add(w.WaitRevolutions);
                     double launch = unit.LaunchUTForCycle(k), days = (launch - unit.SpanStartUT) / pad.PadDaySeconds;
-                    double Live(double rec)
-                    {
-                        Assert.True(GhostPlaybackLogic.TryResolveLiveUTAtLoopUT(unit, launch + 0.5, rec, out double live), rec.ToString("R", IC));
-                        return live;
-                    }
-                    double exitLive = Live(pad.MoonExitUT);
-                    Assert.True(ReaimPlaybackResolver.Shared.TryResolveWindowSegments(key, t.OrbitSegments, u.Plan, u.Schedule, k,
-                        out List<OrbitSegment> drawn, out _));
-                    OrbitSegment last = drawn.Last(s => s.bodyName == "Minmus"), fall = drawn.First(s => s.bodyName == "Kerbin");
-                    double Gap(OrbitSegment a, CelestialBody from, OrbitSegment b, double rec, double live, CelestialBody parent)
-                        => (from.orbit.getRelativePositionAtUT(live) + OnOrbit(a, from, rec) - OnOrbit(b, parent, rec)).magnitude;
-                    double edge0 = Gap(last, minmus, fall, pad.MoonExitUT, exitLive, kerbin);
-                    double asRec = Gap(last, minmus, fall, pad.MoonExitUT, pad.MoonExitUT, kerbin);
-                    OrbitSegment escape = drawn.Last(s => s.bodyName == "Kerbin");
-                    List<OrbitSegment> legs = drawn.Where(s => s.bodyName == "Sun").ToList();
-                    double shift = u.Plan.RecordedDepartureUT - u.Schedule.DepartureUTForWindow(k);
-                    double edge1 = (kerbin.orbit.getRelativePositionAtUT(kerbinExit - shift) + OnOrbit(escape, kerbin, kerbinExit) - OnOrbit(legs[0], sun, kerbinExit)).magnitude;
-                    OrbitSegment arrive = drawn.First(s => s.bodyName == "Duna");
-                    double edge2 = (duna.orbit.getRelativePositionAtUT(dunaEntry - shift) + OnOrbit(arrive, duna, dunaEntry) - OnOrbit(legs[legs.Count - 1], sun, dunaEntry)).magnitude;
+                    Assert.Equal(Math.Round(days), days, 9);
+                    double Live(double rec) => launch + (rec - unit.SpanStartUT) + (rec > pad.ParkEndUT ? w.WaitSeconds : 0.0);
 
-                    // Every sample before the exit, against the ground (climb) or the recorded place in space (after the wait).
-                    var worst = new Dictionary<string, double>();
+                    // Standing, climbing, and every burn and drop out of warp up to Kerbin's edge: how far from
+                    // the ground (before the wait) or the place in space (after it) it was recorded at.
                     foreach (int m in unit.MemberIndices)
                         foreach (TrajectoryPoint p in u.Committed[m].Points.Where(x => x.ut < kerbinExit))
                         {
                             double live = Live(p.ut);
-                            double back = GhostPlaybackLogic.ResolveSampleLoopTurnBack(m, live, p.ut, all, set, new LoopTurnBackBodiesCache())
-                                .BodyFixedShiftFor(p.bodyName).Seconds;
-                            double turned = OrbitArrivalTurn.Wrap180((live - p.ut - back) / stock[p.bodyName].rotationPeriod * 360.0);
-                            string what = p.bodyName + (p.ut < pad.ParkEndUT ? " climb" : "");
-                            worst.TryGetValue(what, out double soFar);
-                            worst[what] = Math.Max(soFar, Math.Abs(turned) * Math.PI / 180.0 * (stock[p.bodyName].Radius + p.altitude));
-                            if (p.ut < pad.ParkEndUT) Assert.Equal(0.0, back);
+                            Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, live, out double shown, out long cycle));
+                            Assert.Equal(k, cycle);
+                            Assert.Equal(p.ut, shown, 2);
+                            double back = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
+                                m, live, p.ut, all, set, new LoopTurnBackBodiesCache()).BodyFixedShiftFor(p.bodyName).Seconds;
+                            if (p.ut < pad.ParkEndUT)
+                                Assert.Equal(0.0, back);
+                            CelestialBody b = stock[p.bodyName];
+                            double turned = OrbitArrivalTurn.Wrap180((live - p.ut - back) / b.rotationPeriod * 360.0);
+                            worstPoint = Math.Max(worstPoint, Math.Abs(turned) * Math.PI / 180.0 * (b.Radius + p.altitude));
                         }
-                    output.WriteLine(string.Format(IC,
-                        "w{0}: launch {1:R} days {2:F9} revs {3} exit {4:F0} (off place {5:F0} km = {6:F3} SOI, as recorded {7:F0} m) kerbin edge {8:F0} km duna edge {9:F0} m offBest {10:F2} d; samples {11}",
-                        k, launch, days, w.WaitRevolutions, exitLive, edge0 / 1000, edge0 / minmus.sphereOfInfluence, asRec, edge1 / 1000, edge2,
-                        unit.MoonLaunch.OffBestSeconds(k) / 21600.0, string.Join(" ", worst.Select(x => x.Key + "=" + x.Value.ToString("F2", IC) + "m"))));
+
+                    // The wait: on the recorded lap all the way, and the place never jumps.
+                    double from = launch + (pad.RevolutionStartUT - unit.SpanStartUT), to = from + w.WaitSeconds + pad.ParkPeriodSeconds;
+                    Vector3d? before = null;
+                    for (double ut = from + 0.5; ut < to - 0.5; ut += 20.0)
+                    {
+                        Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(unit, ut, out double loopUT, out _));
+                        Assert.InRange(loopUT, pad.RevolutionStartUT - 1e-6, pad.ParkEndUT + 1e-6);
+                        Vector3d here = OnOrbit(lap, minmus, loopUT);
+                        if (before.HasValue)
+                        {
+                            double speed = Math.Sqrt(minmus.gravParameter * (2.0 / ((here + before.Value) * 0.5).magnitude - 1.0 / lap.semiMajorAxis));
+                            worstJump = Math.Max(worstJump, Math.Abs((here - before.Value).magnitude - 20.0 * speed));
+                        }
+                        before = here;
+                    }
+
+                    // The edges of Minmus, Kerbin and Duna, in the window the resolver draws.
+                    Assert.True(ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
+                        key, t.OrbitSegments, u.Plan, u.Schedule, k, out List<OrbitSegment> drawn, out _), at);
+                    double exitLive = Live(pad.MoonExitUT), shift = u.Plan.RecordedDepartureUT - u.Schedule.DepartureUTForWindow(k);
+                    Assert.Equal(Live(u.Plan.RecordedDepartureUT), u.Schedule.DepartureUTForWindow(k), 2);
+                    double Gap(OrbitSegment a, CelestialBody of, OrbitSegment b, CelestialBody parent, double rec, double live)
+                        => (of.orbit.getRelativePositionAtUT(live) + OnOrbit(a, of, rec) - OnOrbit(b, parent, rec)).magnitude;
+                    List<OrbitSegment> legs = drawn.Where(s => s.bodyName == "Sun").ToList();
+                    double edge = Gap(drawn.Last(s => s.bodyName == "Minmus"), minmus, drawn.First(s => s.bodyName == "Kerbin"), kerbin, pad.MoonExitUT, exitLive)
+                        / minmus.sphereOfInfluence;
+                    double kerbinGap = Gap(drawn.Last(s => s.bodyName == "Kerbin"), kerbin, legs[0], sun, kerbinExit, kerbinExit - shift);
+                    double dunaGap = Gap(drawn.First(s => s.bodyName == "Duna"), duna, legs[legs.Count - 1], sun, dunaEntry, dunaEntry - shift);
+                    worstEdge = Math.Max(worstEdge, edge);
+                    worstKerbin = Math.Max(worstKerbin, kerbinGap);
+                    worstDuna = Math.Max(worstDuna, dunaGap);
+                    worstOff = Math.Max(worstOff, Math.Abs(unit.MoonLaunch.OffBestSeconds(k)));
+                    output.WriteLine(string.Format(IC, "{0}: launch {1:F0}, {2} revolutions more, Minmus {3:F3} SOI off, Kerbin edge {4:F0} km, Duna edge {5:F0} m, off best {6:F1} d",
+                        at, launch, w.WaitRevolutions, edge, kerbinGap / 1000.0, dunaGap, unit.MoonLaunch.OffBestSeconds(k) / 21600.0));
                 }
+                output.WriteLine(string.Format(IC, "worst: Minmus {0:F3} SOI, Duna {1:F2} m, Kerbin {2:F0} km, samples {3:F2} m, wait {4:F2} m, off best {5:F1} d, revolutions {6}",
+                    worstEdge, worstDuna, worstKerbin / 1000.0, worstPoint, worstJump, worstOff / 21600.0, string.Join(" ", revs)));
+                Assert.True(worstPoint < 1.0, worstPoint.ToString("R", IC));
+                Assert.True(worstJump < 20.0, worstJump.ToString("R", IC));
+                Assert.True(worstEdge < MoonLaunchPlanner.MaxMoonExitMissSoi * 1.01, worstEdge.ToString("R", IC));
+                Assert.True(worstDuna < 100.0, worstDuna.ToString("R", IC));
+                Assert.True(worstOff < 26.0 * 21600.0, worstOff.ToString("R", IC));
+                // Kerbin's edge is the known step of a launch that does not turn (plan section 13): at most one
+                // sphere's radius, and the same in every window.
+                Assert.True(worstKerbin < 1.001 * kerbin.sphereOfInfluence, worstKerbin.ToString("R", IC));
             }
         }
     }

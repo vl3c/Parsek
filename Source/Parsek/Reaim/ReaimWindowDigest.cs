@@ -90,6 +90,7 @@ namespace Parsek.Reaim
                     h = Mix(h, pad.ParkPeriodSeconds);
                     h = Mix(h, pad.ParkEndUT);
                     h = Mix(h, pad.MoonExitUT);
+                    h = Mix(h, pad.MaxExitMissSeconds);
                 }
             }
             return h;

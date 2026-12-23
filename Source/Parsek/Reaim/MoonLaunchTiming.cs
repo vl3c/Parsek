@@ -12,7 +12,7 @@ namespace Parsek.Reaim
     // the fall past the planet replay on the recorded path, and the planet departure is off the best
     // day by at most half a moon orbit. The window's transfer is solved for the day it is flown on.
     // From the ground of a moon that turns under its pad (Minmus) the launch is on a whole moon day and
-    // the ship circles the moon a few times more until the moon is in place.
+    // the ship circles the moon more times until the moon is in place.
     //
     // PURE: plain doubles and recorded segments, no Unity.
 
@@ -33,10 +33,19 @@ namespace Parsek.Reaim
         /// <summary>The recorded instant the ship leaves the moon's SOI.</summary>
         internal double MoonExitUT { get; }
 
+        /// <summary>How early or late the exit may be against the moon's place before the launch goes a
+        /// moon day earlier for a closer one.</summary>
+        internal double MaxExitMissSeconds { get; }
+
         internal double RevolutionStartUT => ParkEndUT - ParkPeriodSeconds;
 
-        internal MoonPadWait(double padDaySeconds, double parkPeriodSeconds, double parkEndUT, double moonExitUT)
+        /// <summary>How many moon days earlier the launch may go for a closer exit.</summary>
+        internal const int MaxExtraDays = 3;
+
+        internal MoonPadWait(double padDaySeconds, double parkPeriodSeconds, double parkEndUT, double moonExitUT,
+            double maxExitMissSeconds = double.PositiveInfinity)
         {
+            MaxExitMissSeconds = maxExitMissSeconds;
             PadDaySeconds = padDaySeconds;
             ParkPeriodSeconds = parkPeriodSeconds;
             ParkEndUT = parkEndUT;
@@ -139,15 +148,30 @@ namespace Parsek.Reaim
         /// <summary>
         /// The launch of a pad on a turning moon whose exit should be <paramref name="exitShiftSeconds"/>
         /// after the recorded one: whole moon days (returned) and the whole parking revolutions that make
-        /// up the rest. The last day that leaves room is taken: an earlier one could land closer to a
-        /// whole revolution, for days more of circling. Pure.
+        /// up the rest. The last day that leaves room is taken when its exit is within
+        /// <see cref="MoonPadWait.MaxExitMissSeconds"/> of the asked one, else the last earlier one that is
+        /// (<see cref="MoonPadWait.MaxExtraDays"/>; a day is no whole number of revolutions, so each lands
+        /// elsewhere), else the closest of them. Pure.
         /// </summary>
         internal static double PadLaunchShiftSeconds(
             MoonPadWait pad, double exitShiftSeconds, out long revolutions, out double waitSeconds)
         {
-            double launchShift = Math.Floor(exitShiftSeconds / pad.PadDaySeconds + 1e-9) * pad.PadDaySeconds;
-            revolutions = (long)Math.Max(0.0,
-                Math.Round((exitShiftSeconds - launchShift) / pad.ParkPeriodSeconds));
+            double lastDay = Math.Floor(exitShiftSeconds / pad.PadDaySeconds + 1e-9);
+            double launchShift = double.NaN, closest = double.PositiveInfinity;
+            revolutions = 0;
+            for (int back = 0; back <= MoonPadWait.MaxExtraDays; back++)
+            {
+                double shift = (lastDay - back) * pad.PadDaySeconds;
+                double turns = Math.Max(0.0, Math.Round((exitShiftSeconds - shift) / pad.ParkPeriodSeconds));
+                double miss = Math.Abs(exitShiftSeconds - shift - turns * pad.ParkPeriodSeconds);
+                if (back > 0 && !(miss < closest - 1e-3))
+                    continue;
+                closest = miss;
+                launchShift = shift;
+                revolutions = (long)turns;
+                if (miss <= pad.MaxExitMissSeconds)
+                    break;
+            }
             waitSeconds = revolutions * pad.ParkPeriodSeconds;
             return launchShift;
         }
@@ -213,7 +237,7 @@ namespace Parsek.Reaim
 
         /// <summary>
         /// The newest window launched <paramref name="elapsedSeconds"/> after the first launch; false
-        /// before the first. An offset is under one moon orbit (and one moon day with a pad) and the
+        /// before the first. An offset is under one moon orbit (and a few moon days with a pad) and the
         /// cadence is longer than that (<see cref="MoonLaunchPlanner.Plan"/>), so only the even step's own window and its two
         /// neighbours can be the answer. Pure.
         /// </summary>
@@ -285,6 +309,10 @@ namespace Parsek.Reaim
 
     internal static class MoonLaunchPlanner
     {
+        /// <summary>How far beside its place the moon may stand when the ship leaves it after a wait of
+        /// whole revolutions, in SOI radii: what the player sees as the step at the moon's edge.</summary>
+        internal const double MaxMoonExitMissSoi = 0.18;
+
         internal const string DeclineRoute = "supply-route";
         internal const string DeclineEarlierFlight = "another-flight-starts-first";
         internal const string DeclineStation = "meets-a-station";
@@ -414,9 +442,9 @@ namespace Parsek.Reaim
 
             double synodic = even.SynodicPeriodSeconds;
             // A pad launch slides by up to one more moon day, and its wait is up to a day (and half a
-            // revolution) long.
+            // revolution) long; both grow by the days a launch goes earlier for a closer exit.
             double room = pad == null ? moonPeriodSeconds
-                : moonPeriodSeconds + 2.0 * pad.PadDaySeconds + pad.ParkPeriodSeconds;
+                : moonPeriodSeconds + 2.0 * (1 + MoonPadWait.MaxExtraDays) * pad.PadDaySeconds + pad.ParkPeriodSeconds;
             double cadence = Math.Max(1.0,
                 Math.Ceiling((spanEndUT - spanStartUT + room) / synodic - 1e-9)) * synodic;
             // The departure the recorded moon exit leads to once the parking after it is cut.

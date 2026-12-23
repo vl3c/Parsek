@@ -279,9 +279,12 @@ namespace Parsek
                 return sampled ? MoonLaunchPlanner.DeclineSampledParking : MoonLaunchPlanner.DeclineNoParkingOrbit;
             if (HasGroundPartIn(committed, drawn, parkEndUT - period, shape.MoonExitUT))
                 return MoonLaunchPlanner.DeclineGroundAfterParking;
+            double maxMiss = MoonLaunchPlanner.MaxMoonExitMissSoi
+                * bodyInfo.SoiRadius(shape.LaunchMoon) / bodyInfo.OrbitalVelocity(shape.LaunchMoon);
             pad = new MoonPadWait(
                 Math.Abs(bodyInfo.RotationPeriod(shape.LaunchMoon)), period,
-                Math.Min(parkEndUT, shape.MoonExitUT), shape.MoonExitUT);
+                Math.Min(parkEndUT, shape.MoonExitUT), shape.MoonExitUT,
+                maxMiss > 0.0 ? maxMiss : double.PositiveInfinity);
             return null;
         }
 

@@ -140,7 +140,7 @@ namespace Parsek.Tests
             new object[] { "duna-direct-recorded" }, new object[] { "eeloo-orbit-recorded" },
             new object[] { "eve-orbit-recorded" }, new object[] { "jool-orbit-recorded" },
             new object[] { "minmus-duna-recorded" }, new object[] { "minmus-kpark-duna-recorded" },
-            new object[] { "mun-duna-recorded" },
+            new object[] { "mun-duna-recorded" }, new object[] { "minmus-ground-duna-recorded" },
         };
 
         /// <summary>The premise of every distance below: recorded samples and recorded orbits are the same
@@ -260,6 +260,7 @@ namespace Parsek.Tests
         [InlineData("jool-orbit-recorded")]
         [InlineData("duna-direct-landing-recorded")]
         [InlineData("mun-duna-recorded")]
+        [InlineData("minmus-ground-duna-recorded")]
         public void ABurnBetweenTwoTurnedOrbits_DoesNotSlideOffItsPath(string fixture)
         {
             Load(fixture);
@@ -284,7 +285,7 @@ namespace Parsek.Tests
                             if (!anchored)
                                 break;
                             anchoredLegs += i == 0 ? 1 : 0;
-                            Assert.NotNull(segs);
+                            Assert.True(psiD == 0.0 || segs != null); // else the recorded orbits hold it
                             double off = (head
                                 - InSpace(body, leg.lats[i], leg.lons[i], leg.alts[i], ut, live, psiD)).magnitude;
                             Assert.True(off < 20.0, fixture + " w" + k + " " + leg.bodyName + " ut="
