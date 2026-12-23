@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using UnityEngine;
 
 namespace Parsek.Reaim
 {
@@ -153,20 +154,58 @@ namespace Parsek.Reaim
         internal static double BendDegrees(Vector3d before, Vector3d after)
             => Math.Atan2(Vector3d.Cross(before, after).magnitude, Vector3d.Dot(before, after)) * 180.0 / Math.PI;
 
+        /// <summary>
+        /// The rotation, in the ship's orbital frame just before the burn (+z along the path, +y away from the
+        /// Sun), that takes the recorded push of the burn to this launch's: the ship drawn through the burn is
+        /// turned by it, so its engines push the way the drawn path bends. Identity for a burn of no strength.
+        /// Pure.
+        /// </summary>
+        internal static Quaternion ThrustTurn(Vector3d recordedPos, Vector3d recordedBefore, Vector3d recordedAfter,
+            Vector3d pos, Vector3d before, Vector3d after)
+        {
+            Vector3 from = PushInOrbitalFrame(recordedPos, recordedBefore, recordedAfter),
+                to = PushInOrbitalFrame(pos, before, after);
+            if (from == Vector3.zero || to == Vector3.zero)
+                return Quaternion.identity;
+            Vector3 axis = Vector3.Cross(from, to);
+            if (axis.magnitude < 1e-5f)
+            {
+                if (Vector3.Dot(from, to) > 0f)
+                    return Quaternion.identity;
+                axis = Vector3.Cross(from, Math.Abs(from.y) < 0.9f ? Vector3.up : Vector3.right); // straight back
+            }
+            return TrajectoryMath.PureAngleAxis(
+                (float)(Math.Atan2(Vector3.Cross(from, to).magnitude, Vector3.Dot(from, to)) * 180.0 / Math.PI), axis);
+        }
+
+        private static Vector3 PushInOrbitalFrame(Vector3d pos, Vector3d before, Vector3d after)
+        {
+            Vector3d push = after - before;
+            if (!(push.magnitude > 1e-3))
+                return Vector3.zero;
+            return TrajectoryMath.PureRotateVector(
+                TrajectoryMath.PureInverse(TrajectoryMath.PureLookRotation(
+                    (Vector3)(before / before.magnitude), (Vector3)(pos / pos.magnitude))),
+                (Vector3)(push / push.magnitude));
+        }
+
         /// <summary>True when a launch's burn bends the path too much more than the recorded one. Pure.</summary>
         internal static bool BendsTooFar(double burnTurnDeg, double recordedBurnTurnDeg)
             => !(burnTurnDeg <= recordedBurnTurnDeg + MaxExtraBurnTurnDeg);
 
         /// <summary>The one line a launch prints (the lanes match it): what its first leg and its burn do, or
-        /// why it keeps the recorded look. A launch refused before its solve has no burn: NaN. Pure.</summary>
+        /// why it keeps the recorded look. A launch refused before its solve has no burn: NaN.
+        /// <paramref name="thrustTurnDeg"/> is the size of <see cref="ThrustTurn"/>. Pure.</summary>
         internal static string FormatLaunchLine(
-            string memberId, long window, string reason, double psiDeg, double burnUT, double burnTurnDeg, double burnDv)
+            string memberId, long window, string reason, double psiDeg, double burnUT, double burnTurnDeg, double burnDv,
+            double thrustTurnDeg)
         {
             var ic = CultureInfo.InvariantCulture;
             return $"kept first leg: member={memberId} window={window.ToString(ic)} " +
                 $"verdict={(reason == null ? "aimed" : "refused")} reason={reason ?? "none"} " +
                 $"psi={psiDeg.ToString("F3", ic)} burnUT={burnUT.ToString("F1", ic)} " +
-                $"burnTurn={burnTurnDeg.ToString("F2", ic)} burnDv={burnDv.ToString("F1", ic)}";
+                $"burnTurn={burnTurnDeg.ToString("F2", ic)} burnDv={burnDv.ToString("F1", ic)} " +
+                $"thrustTurn={thrustTurnDeg.ToString("F2", ic)}";
         }
 
         /// <summary>The one line a loop prints when it is built. <paramref name="refusedLaunches"/> of the

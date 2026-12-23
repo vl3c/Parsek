@@ -53,6 +53,8 @@ namespace Parsek.Reaim
             // orbits are drawn turned by and its launch moves for. 0 when the window keeps today's
             // departure.
             public double DepartureTurnDeg;
+            // KeptFirstLeg.ThrustTurn of a flight aimed from its burn (the default on every other window).
+            public UnityEngine.Quaternion ThrustTurn;
             // A later piece's entry (ReaimPlaybackResolver.Pieces.cs): its turned surface for the
             // window and the body-fixed turn it took. Unset on a member's entry.
             public OrbitArrivalTurn.TurnedPieceSurface PieceSurface;
@@ -422,7 +424,8 @@ namespace Parsek.Reaim
                 return new ReaimedTrajectory(inner, resolved.Segments, retimedPartEvents,
                     resolved.OrbitArrivalTurnDeg, plan.TargetBody,
                     LandingTurnSectionsBody(plan, resolved.OrbitArrivalTurnDeg, resolved.CaptureShiftSeconds),
-                    resolved.RecordedArrivalUT, plan.RecordedSoiExitUT, resolved.DepartureTurnDeg);
+                    resolved.RecordedArrivalUT, plan.RecordedSoiExitUT, resolved.DepartureTurnDeg,
+                    plan.KeptLeg != null ? plan.RecordedDepartureUT : double.NaN, resolved.ThrustTurn);
             }
             return inner;
         }
@@ -536,6 +539,7 @@ namespace Parsek.Reaim
             double arrivalRestitchRotationDeg = 0.0;
             double orbitArrivalTurnDeg = 0.0;
             double departureTurnDeg = 0.0;
+            var thrustTurn = default(UnityEngine.Quaternion);
             List<OrbitSegment> built;
             try
             {
@@ -559,7 +563,8 @@ namespace Parsek.Reaim
                     {
                         built = BuildWindowSegments(
                             memberId, memberSegments, plan, schedule, window, out captureShiftSeconds,
-                            out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg, out _);
+                            out arrivalRestitchRotationDeg, out orbitArrivalTurnDeg, out departureTurnDeg, out _,
+                            out thrustTurn);
                     }
                 }
             }
@@ -587,6 +592,7 @@ namespace Parsek.Reaim
                 ArrivalRestitchRotationDeg = arrivalRestitchRotationDeg,
                 OrbitArrivalTurnDeg = orbitArrivalTurnDeg,
                 DepartureTurnDeg = departureTurnDeg,
+                ThrustTurn = thrustTurn,
                 LastUse = ++useClock
             };
             cacheByKey[key] = entry;
@@ -687,8 +693,10 @@ namespace Parsek.Reaim
             string memberId, IReadOnlyList<OrbitSegment> memberSegments, ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule, long windowIndex,
             out double captureShiftSeconds, out double arrivalRestitchRotationDeg,
-            out double orbitArrivalTurnDeg, out double departureTurnDeg, out string departureDecline)
+            out double orbitArrivalTurnDeg, out double departureTurnDeg, out string departureDecline,
+            out UnityEngine.Quaternion thrustTurn)
         {
+            thrustTurn = default(UnityEngine.Quaternion);
             var ic = CultureInfo.InvariantCulture;
             // Default 0 for every fail/decline/miss return below (definite-assignment-safe); set on the
             // success path so ResolveForFrame can re-time the in-capture PartEvents by the SAME shift the
@@ -713,7 +721,7 @@ namespace Parsek.Reaim
 
             if (plan.KeptLeg != null)
                 return BuildKeptLegWindow(memberId, memberSegments, plan, schedule, windowIndex,
-                    launchBody, targetBody, out orbitArrivalTurnDeg, out departureTurnDeg);
+                    launchBody, targetBody, out orbitArrivalTurnDeg, out departureTurnDeg, out thrustTurn);
 
             // Adapt to the RECORDED transfer's direction (handedness) instead of forcing prograde: find the
             // recorded heliocentric leg's inclination (> 90 deg => the recorded transfer was retrograde) and

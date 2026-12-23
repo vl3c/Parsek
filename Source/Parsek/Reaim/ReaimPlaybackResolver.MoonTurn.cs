@@ -51,7 +51,7 @@ namespace Parsek.Reaim
                 using (ParsekLog.SuppressScope())
                 {
                     List<OrbitSegment> built = BuildWindowSegments(member.MemberId, segments, plan, trial, 0,
-                        out _, out _, out _, out double psiDeg, out string decline);
+                        out _, out _, out _, out double psiDeg, out string decline, out _);
                     answer.PsiDeg = psiDeg;
                     answer.Decline = decline ?? (built == null ? MoonTurnNoWindow : null);
                 }

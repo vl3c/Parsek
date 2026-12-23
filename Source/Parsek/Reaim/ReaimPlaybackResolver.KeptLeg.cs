@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using UnityEngine;
 
 namespace Parsek.Reaim
 {
@@ -21,6 +22,8 @@ namespace Parsek.Reaim
             public double PsiDeg;
             /// <summary>The recorded burn's own bend.</summary>
             public double RecordedBurnTurnDeg;
+            /// <summary>The recorded burn: where, and the speed before and after it.</summary>
+            public Vector3d RecordedPos, RecordedBefore, RecordedAfter;
         }
 
         // The window's segments, or null with the reason on its line: the recorded ones are drawn then, bit
@@ -29,12 +32,13 @@ namespace Parsek.Reaim
             string memberId, IReadOnlyList<OrbitSegment> memberSegments, ReaimMissionPlan plan,
             ReaimWindowPlanner.ReaimWindowSchedule schedule, long window,
             CelestialBody launchBody, CelestialBody targetBody,
-            out double orbitArrivalTurnDeg, out double departureTurnDeg)
+            out double orbitArrivalTurnDeg, out double departureTurnDeg, out Quaternion thrustTurn)
         {
+            thrustTurn = Quaternion.identity;
             orbitArrivalTurnDeg = 0.0;
             departureTurnDeg = 0.0;
             double burnUT = schedule.DepartureUTForWindow(window);
-            double burnTurn = double.NaN, burnDv = double.NaN;
+            double burnTurn = double.NaN, burnDv = double.NaN, thrustTurnDeg = double.NaN;
             LiveShell shell = default(LiveShell);
             string detail = null;
             List<OrbitSegment> assembled = null;
@@ -51,6 +55,9 @@ namespace Parsek.Reaim
                 {
                     burnTurn = KeptFirstLeg.BendDegrees(flight.BurnVel, shell.Shell.V1);
                     burnDv = (shell.Shell.V1 - flight.BurnVel).magnitude;
+                    thrustTurn = KeptFirstLeg.ThrustTurn(flight.RecordedPos, flight.RecordedBefore, flight.RecordedAfter,
+                        flight.BurnPos, flight.BurnVel, shell.Shell.V1);
+                    thrustTurnDeg = TrajectoryMath.ComputeQuaternionAngleDegrees(Quaternion.identity, thrustTurn);
                 }
             }
             if (reason == null && KeptFirstLeg.BendsTooFar(burnTurn, flight.RecordedBurnTurnDeg))
@@ -67,7 +74,7 @@ namespace Parsek.Reaim
                     $"member={memberId} window={window.ToString(CultureInfo.InvariantCulture)} solved from the burn: {detail}");
             ParsekLog.Info("Reaim", OrbitArrivalTurn.FormatTransferPlaneLine(memberId, window, shell.Shell, reason));
             ParsekLog.Info("Reaim", KeptFirstLeg.FormatLaunchLine(
-                memberId, window, reason, flight.PsiDeg, burnUT, burnTurn, burnDv));
+                memberId, window, reason, flight.PsiDeg, burnUT, burnTurn, burnDv, thrustTurnDeg));
             if (reason != null)
                 return null;
             orbitArrivalTurnDeg = shell.Shell.PsiDeg;
@@ -90,7 +97,7 @@ namespace Parsek.Reaim
             int refused = 0;
             using (ParsekLog.SuppressScope())
                 for (long w = 0; w < launches; w++)
-                    if (BuildKeptLegWindow(null, memberSegments, plan, schedule, w, launchBody, targetBody, out _, out _) == null)
+                    if (BuildKeptLegWindow(null, memberSegments, plan, schedule, w, launchBody, targetBody, out _, out _, out _) == null)
                         refused++;
             return refused;
         }
@@ -134,7 +141,7 @@ namespace Parsek.Reaim
                 if (i > 0)
                 {
                     if (!TryRecordedBurn(leg.Orbits[i - 1], leg.Orbits[i], plan.CommonAncestor, sun, at,
-                            out Vector3d kickBefore, out Vector3d kickAfter, out detail))
+                            out _, out Vector3d kickBefore, out Vector3d kickAfter, out detail))
                         return false;
                     vel += OrbitArrivalTurn.RotateAboutPole(kickAfter - kickBefore, psi);
                 }
@@ -144,7 +151,7 @@ namespace Parsek.Reaim
                 vel = orbits[i].getOrbitalVelocityAtUT(until).xzy;
             }
             if (!TryRecordedBurn(leg.Orbits[orbits.Length - 1], plan.HeliocentricLeg, plan.CommonAncestor, sun,
-                    leg.BurnUT, out Vector3d before, out Vector3d after, out detail))
+                    leg.BurnUT, out Vector3d recordedPos, out Vector3d before, out Vector3d after, out detail))
                 return false;
             if (double.IsNaN(pos.x + pos.y + pos.z + vel.x + vel.y + vel.z))
             {
@@ -156,6 +163,9 @@ namespace Parsek.Reaim
             flight.BurnVel = vel;
             flight.PsiDeg = psi;
             flight.RecordedBurnTurnDeg = KeptFirstLeg.BendDegrees(before, after);
+            flight.RecordedPos = recordedPos;
+            flight.RecordedBefore = before;
+            flight.RecordedAfter = after;
             return true;
         }
 
@@ -174,12 +184,12 @@ namespace Parsek.Reaim
             return true;
         }
 
-        // The recorded velocities either side of a burn taken at one instant.
+        // The recorded place and velocities either side of a burn taken at one instant.
         private static bool TryRecordedBurn(OrbitSegment from, OrbitSegment to, string sunName, CelestialBody sun,
-            double ut, out Vector3d before, out Vector3d after, out string detail)
+            double ut, out Vector3d pos, out Vector3d before, out Vector3d after, out string detail)
         {
             after = Vector3d.zero;
-            return TryRecordedState(from, sunName, sun, ut, out _, out before, out detail)
+            return TryRecordedState(from, sunName, sun, ut, out pos, out before, out detail)
                 && TryRecordedState(to, sunName, sun, ut, out _, out after, out detail);
         }
 
@@ -211,19 +221,30 @@ namespace Parsek.Reaim
             var kept = new List<OrbitSegment>(flight.Orbits.Length);
             for (int i = 0; i < flight.Orbits.Length; i++)
             {
-                OrbitSegment s = ReaimSegmentAssembler.ShiftInTime(
-                    ReaimOrbitSegmentConverter.ToSegment(flight.Orbits[i], plan.CommonAncestor), shift);
+                OrbitSegment s = AsRecorded(ReaimSegmentAssembler.ShiftInTime(
+                    ReaimOrbitSegmentConverter.ToSegment(flight.Orbits[i], plan.CommonAncestor), shift), plan.KeptLeg.Orbits[i]);
                 s.startUT = plan.KeptLeg.Orbits[i].startUT;
                 s.endUT = plan.KeptLeg.Orbits[i].endUT;
                 kept.Add(s);
             }
+            OrbitSegment? secondArc = SecondArcSegment(shell, plan.CommonAncestor, shift);
+            if (secondArc.HasValue)
+                secondArc = AsRecorded(secondArc.Value, plan.HeliocentricLeg);
             return AssembleWindowArrival(
                 memberSegments,
-                ReaimSegmentAssembler.ShiftInTime(
-                    ReaimOrbitSegmentConverter.ToSegment(shell.First, plan.CommonAncestor), shift),
+                AsRecorded(ReaimSegmentAssembler.ShiftInTime(
+                    ReaimOrbitSegmentConverter.ToSegment(shell.First, plan.CommonAncestor), shift), plan.HeliocentricLeg),
                 plan, double.NaN, double.NaN, 0.0, 0.0, false, true, shell.Shell.PsiDeg, 0.0, flight.PsiDeg,
-                SecondArcSegment(shell, plan.CommonAncestor, shift), shell.Shell.FoldUT + shift,
+                secondArc, shell.Shell.FoldUT + shift,
                 keptFirstLeg: kept);
+        }
+
+        // The attitude is stored against the path, so it stays right on a turned or solved orbit.
+        private static OrbitSegment AsRecorded(OrbitSegment drawn, in OrbitSegment recorded)
+        {
+            drawn.orbitalFrameRotation = recorded.orbitalFrameRotation;
+            drawn.angularVelocity = recorded.angularVelocity;
+            return drawn;
         }
     }
 }

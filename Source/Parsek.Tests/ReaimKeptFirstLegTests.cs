@@ -73,9 +73,11 @@ namespace Parsek.Tests
             return aimed;
         }
 
-        private static Vector3d At(OrbitSegment s, CelestialBody body, double ut)
+        private static Orbit OrbitOf(OrbitSegment s, CelestialBody body)
             => new Orbit(s.inclination, s.eccentricity, s.semiMajorAxis, s.longitudeOfAscendingNode,
-                s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, body).getRelativePositionAtUT(ut);
+                s.argumentOfPeriapsis, s.meanAnomalyAtEpoch, s.epoch, body);
+
+        private static Vector3d At(OrbitSegment s, CelestialBody body, double ut) => OrbitOf(s, body).getRelativePositionAtUT(ut);
 
         // Turned about the pole in the orbits' own frame (+Z).
         private static Vector3d Turned(Vector3d p, double deg) => OrbitArrivalTurn.RotateAboutPole(p.xzy, deg).xzy;
@@ -125,7 +127,7 @@ namespace Parsek.Tests
                     Assert.True(Ask(u, w, out List<OrbitSegment> drawn, out ReaimPlaybackResolver.WindowDecision d), "window " + w);
                     string said = Assert.Single(lines, l => l.Contains("kept first leg: member="));
                     Assert.Matches("kept first leg: member=" + rec.RecordingId + " window=" + w.ToString(IC)
-                        + @" verdict=aimed reason=none psi=-?[0-9.]+ burnUT=[0-9.]+ burnTurn=[0-9.]+ burnDv=[0-9.]+$", said);
+                        + @" verdict=aimed reason=none psi=-?[0-9.]+ burnUT=[0-9.]+ burnTurn=[0-9.]+ burnDv=[0-9.]+ thrustTurn=[0-9.]+$", said);
                     string plane = Assert.Single(lines, l => l.Contains("transfer plane: member="));
                     burns.Add(Field(said, "burnTurn")); dvs.Add(Field(said, "burnDv"));
                     mids.Add(plane.Contains("legs=two") ? Field(plane, "mid") : 0.0); arrs.Add(Field(plane, "arrive"));
@@ -168,6 +170,122 @@ namespace Parsek.Tests
                 Assert.True(worstEdge < 1000.0); Assert.True(worstBurn < 1000.0);
                 Assert.True(worstFold < 1000.0); Assert.True(worstArrive < 1000.0);
                 Assert.True(worstTurnedOut < 100.0); Assert.True(worstTurnedIn < 1.0);
+            }
+        }
+
+        // How the ship is held round the Sun, each launch against the drawn orbits: through the coast as the
+        // recording leads, turned round before the engine lights, and in the burn with its engines pushing the
+        // way the drawn path bends, as far off that push as the recorded nose was.
+        // catches: the braking burn drawn nose first.
+        [Fact]
+        public void TheBurnRoundTheSun_PushesTheWayThePathBends()
+        {
+            using (var stock = new StockReaimBodies())
+            {
+                OrbitArrivalTurnFixtureTests.LoadedUnit u = Load(Return);
+                Recording rec = u.Committed[u.TransferMemberIndex];
+                ReaimMemberKey key = u.Unit.ResolveReaimMemberKey(rec.RecordingId, rec.OrbitSegments);
+                CelestialBody sun = stock["Sun"];
+                var bodies = new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true);
+                double burnUT = u.Plan.RecordedDepartureUT, ignition = rec.PartEvents.First(
+                    e => e.eventType == PartEventType.EngineIgnited && e.ut > u.Plan.RecordedSoiExitUT).ut;
+                Vector3d Nose(OrbitSegment s, double ut, UnityEngine.Quaternion ofr)
+                {
+                    Orbit o = OrbitOf(s, sun);
+                    UnityEngine.Vector3 n = TrajectoryMath.PureRotateVector(TrajectoryMath.PureMultiply(
+                        TrajectoryMath.PureLookRotation(Unit(o.getOrbitalVelocityAtUT(ut).xzy), Unit(o.getRelativePositionAtUT(ut).xzy)),
+                        ofr), UnityEngine.Vector3.up);
+                    return new Vector3d(n.x, n.y, n.z);
+                }
+                Vector3d Push(OrbitSegment before, OrbitSegment after)
+                    => OrbitOf(after, sun).getOrbitalVelocityAtUT(burnUT).xzy - OrbitOf(before, sun).getOrbitalVelocityAtUT(burnUT).xzy;
+                // The recorded nose at the end of the burn, from the orbit recorded there.
+                OrbitSegment was = rec.OrbitSegments.Last(s => s.bodyName == "Sun" && s.endUT < burnUT), then = u.Plan.HeliocentricLeg;
+                double recordedOff = KeptFirstLeg.BendDegrees(Nose(then, burnUT, then.orbitalFrameRotation), Push(was, then));
+                output.WriteLine("recorded nose off the push: " + recordedOff.ToString("F2", IC));
+                Assert.True(recordedOff < 20.0);
+
+                GhostCoastAttitudePlan PlanOf(IPlaybackTrajectory t) => GhostCoastAttitudePlan.Build(
+                    t, UnityEngine.Vector3.up, b => stock[b].Radius, b => bodies.RotationPeriod(b));
+                GhostCoastAttitudePlan recorded = PlanOf(rec);
+                for (long w = 0; w <= Windows; w++)
+                {
+                    IPlaybackTrajectory flown = ReaimPlaybackResolver.Shared.ResolveForFrame(key, rec, u.Plan, u.Schedule, w, out _);
+                    Assert.IsType<ReaimedTrajectory>(flown);
+                    GhostCoastAttitudePlan plan = PlanOf(flown);
+                    GhostCoastRun At(double ut) => plan.Resolve(ut, flown.OrbitSegments.First(s => ut < s.endUT));
+                    OrbitSegment before = flown.OrbitSegments.Last(s => s.endUT == burnUT), after = flown.OrbitSegments.First(s => s.startUT == burnUT);
+                    Assert.Equal(then.orbitalFrameRotation, after.orbitalFrameRotation);
+                    Assert.True(TrajectoryMath.HasOrbitalFrameRotation(before));
+                    Vector3d push = Push(before, after);
+                    double worst = 0.0, step = 0.0;
+                    UnityEngine.Quaternion last = At(ignition).RecordedFrameRotation;
+                    for (double ut = ignition; ut < burnUT; ut += 0.5)
+                    {
+                        GhostCoastRun run = At(ut);
+                        Assert.Equal(GhostCoastLeadSource.AsRecorded, run.Source);
+                        Assert.Equal(-1, run.Lead);
+                        Assert.False(run.HasPreTurn);
+                        worst = Math.Max(worst, KeptFirstLeg.BendDegrees(Nose(before, ut, run.RecordedFrameRotation), push));
+                        step = Math.Max(step, TrajectoryMath.ComputeQuaternionAngleDegrees(last, run.RecordedFrameRotation));
+                        last = run.RecordedFrameRotation;
+                    }
+                    output.WriteLine(string.Format(IC, "window {0}: nose off the push at most {1:F2} deg in the burn, {2:F2} deg a half second", w, worst, step));
+                    Assert.InRange(worst, 0.0, recordedOff + 5.0);
+                    Assert.True(step < 2.0);
+                    // Every coast leads with the recorded end, and turns into the samples the window draws only.
+                    foreach (double ut in new[] { 34000000.0, 37000000.0, burnUT + 1000.0, 45000000.0, 60000000.0, 60380000.0 })
+                    {
+                        GhostCoastRun drawn = At(ut), asRecorded = recorded.Resolve(ut, rec.OrbitSegments.First(s => ut < s.endUT));
+                        Assert.Equal(asRecorded.Lead, drawn.Lead);
+                        Assert.Equal(asRecorded.Source, drawn.Source);
+                        Assert.Equal(asRecorded.RollDeg, drawn.RollDeg);
+                        Assert.Equal(ut < u.Plan.RecordedSoiExitUT || ut > u.Plan.RecordedArrivalUT ? asRecorded.HasPreTurn : false, drawn.HasPreTurn);
+                    }
+                    Assert.Equal(-1, At(burnUT + 1000.0).Lead);
+                    Assert.True(At(60380000.0).HasPreTurn); // the capture burn at Kerbin
+                }
+            }
+        }
+
+        private static UnityEngine.Vector3 Unit(Vector3d v)
+            => new UnityEngine.Vector3((float)(v.x / v.magnitude), (float)(v.y / v.magnitude), (float)(v.z / v.magnitude));
+
+        // An F9 to before the switch-on moves the loop's start; it must stay the loop it is.
+        // catches: one ship every 40 million s becoming twenty ships with jumps.
+        [Fact]
+        public void AnF9BehindTheSwitchOn_KeepsTheAim()
+        {
+            using (new StockReaimBodies())
+            {
+                OptimizerRepeatPassSweepTests.LoadFixture(Path.Combine(FixtureCorpus.HarnessSavesRoot(), Return));
+                CommittedListOptimizer.PopulateLoopSyncParentIndices(RecordingStore.CommittedRecordings.ToList());
+                MissionStore.ResetForTesting();
+                try
+                {
+                    MissionStore.EnsureDefaultsForTrees(RecordingStore.CommittedTrees.ToList());
+                    Mission m = MissionStore.Missions.Single();
+                    m.LoopTimeUnit = LoopTimeUnit.Auto;
+                    m.LoopIntervalSeconds = 0.0;
+                    MissionStore.SetLoopEnabled(m, true, 60393900.0);
+                    GhostPlaybackLogic.LoopUnit Built()
+                    {
+                        Assert.True(MissionLoopUnitBuilder.TryBuildLoopUnitForSelection(m, RecordingStore.CommittedTrees.ToList(),
+                            RecordingStore.CommittedRecordings.ToList(), 30.0, new OrbitArrivalTurnFixtureTests.RotatingStockBodies(true),
+                            TransitedBodyRotationMode.Loose, false, out GhostPlaybackLogic.LoopUnit built));
+                        return built;
+                    }
+                    GhostPlaybackLogic.LoopUnit first = Built();
+                    Assert.NotNull(first.ReaimPlan.Value.KeptLeg);
+                    Assert.Equal(1, MissionStore.RestampLoopsAheadOfClock(60393600.0, false, "test"));
+                    GhostPlaybackLogic.LoopUnit again = Built();
+                    Assert.True(again.IsReaim);
+                    Assert.NotNull(again.ReaimPlan.Value.KeptLeg);
+                    Assert.Equal(first.CadenceSeconds, again.CadenceSeconds);
+                    Assert.Equal(first.OverlapCadenceSeconds, again.OverlapCadenceSeconds);
+                    Assert.Equal(first.PhaseAnchorUT, again.PhaseAnchorUT);
+                }
+                finally { MissionStore.ResetForTesting(); }
             }
         }
 

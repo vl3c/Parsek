@@ -746,8 +746,7 @@ namespace Parsek
                     out Vector3 noseLocal))
                 return false;
             coast = ResolveCoastPlacement(seams, traj, noseLocal, ut, segment);
-            Quaternion alignedOfr = GhostAttitudeAxes.ComposeRolledAlignedFrameRotation(
-                coast.Run.Lead < 0 ? reversedOfr : forwardOfr, coast.Run.RollDeg);
+            Quaternion alignedOfr = coast.Run.FrameRotation(forwardOfr, reversedOfr);
             attitudeSegment = GhostAttitudeAxes.ApplyAlignedSubstitute(segment, alignedOfr, out hasOfr, out spinning);
             return true;
         }
