@@ -72,7 +72,7 @@ Both windows can be open simultaneously. The `Go to` button on timeline entries 
 Each committed recording contributes:
 - A **launch event** at `rec.StartUT` with vessel name and MET duration. EVA recordings show `EVA: Kerbal from Vessel (MET 5s)`.
 - A **spawn event** at `rec.EndUT` with vessel situation context: `Spawn: Vessel (Landed on Mun)`. Boarded EVA kerbals show `Board: Kerbal (Vessel)`.
-- A **crew death entry** per dead kerbal (bug #229) at `rec.EndUT`, read from `Recording.CrewEndStates`: `Lost: Bob Kerman (Vessel)`.
+- A **crew death entry** per dead kerbal (bug #229) at `rec.EndUT`, read from `Recording.CrewEndStates`: `Lost: Bob Kerman (Vessel)`. The end states are keyed by the owner of each seat; the row names the kerbal who sat there (`KerbalsModule.WhoSatInSeatOf`: a stand-in's death is the stand-in's, and the respawn it names is his), and the crew in a launch row's hover are the kerbals who flew.
 - A **separation entry** at the staging split point. A re-flyable slot emits an `UnfinishedFlightSeparation` row (`Unfinished Flight: Booster`) that carries Fly/Seal buttons so the player can re-fly the sibling or close the slot directly from the timeline; a post-merge or non-re-flyable split emits a plain `Separation` row (`Separation: Booster`) with only `Go to`. A split point is a branch point where a part came off (`JointBreak`, `Undock`, `Breakup`; `TimelineBuilder.IsSeparationBranchPointType`): a switch continuation, a dock, a board, an EVA or a placed part is not one and draws no plain `Separation` row (an `UnfinishedFlightSeparation` row follows the Unfinished Flight classifier alone).
 - Debris recordings and hidden recordings are skipped.
 
