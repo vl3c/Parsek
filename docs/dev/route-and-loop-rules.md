@@ -100,14 +100,15 @@ For loops and routes alike (12-23 21:04), the first one that is possible:
    for windows where aiming costs too much, at most 6 hours (12-22 18:03). A real ship cannot stand still there, so this is only
    for what lines 1 to 5 cannot solve.
 
-A replay never gets an orbit that was not flown (12-23 19:11 and 20:44). The page still draws one where aiming cannot do it.
+A replay never gets an orbit that was not flown (12-23 19:11 and 20:44). The page still draws one at the start, or before a dock, where aiming cannot do it.
 
 **A turned way in** (how line 5 works out, not a ruling). The path round the Sun is aimed at the point of the edge where the turned way in
 begins, so the ship does not jump and never waits, and every window can be flown. What is left is a corner at the edge: the
 ship comes from one direction and flies on in another. No fuel is charged for it. The planner picks the arrival inside the
 window that makes the corner small. A separate estimate for Moho (12-23, flat orbits, 23 windows, Moho's oval orbit included):
 the corner is 75 degrees in the median window, from 2 to 176, and 38 degrees when the path may cost 300 m/s more than the
-cheapest one. A real ship would need about 3,600 m/s for the median corner. How much more the path may cost to make the corner smaller is open.
+cheapest one. A real ship would need about 3,600 m/s for the median corner. How much more the path may cost to make the corner
+smaller is open. The page flies the cheapest path of each window, so its corners are larger.
 
 Edge cases, by what the recording shows at each end:
 
@@ -147,7 +148,7 @@ and both loops and routes still wait at the edge.
 The page (from PR 3594 on) has a switch for the orbit at the start of a route, one for the orbit at its end, and one for an orbit round the
 planet on the way to its moon. They say what the recorded flight did: with the switch on it had that orbit, with the switch
 off it had none. On the page, an aimed path between two planets or two moons may cost at most 100 m/s more than the path with the orbits, or the orbit
-is flown after all; round one planet the limit is the 2%. The 100 m/s is an assumption of the page, not a ruling (open).
+is flown after all, and a landing turns its way in; round one planet the limit is the 2%. The 100 m/s is an assumption of the page, not a ruling (open).
 
 ## 1. `ground-to-orbit`: from the ground to an orbit, no station
 
