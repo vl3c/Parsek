@@ -1085,9 +1085,13 @@ namespace Parsek
             string supersedeTargetId = target.SupersedeTargetId;
             string provisionalForRpId = target.ProvisionalForRpId;
             string switchSegmentSessionId = target.SwitchSegmentSessionId;
+            // The tool uses are in the save's node, not in the sidecar that failed, so a live
+            // attempt's own marks are intact: they are added to the committed copy's, not lost.
+            List<ToolUse> loadedToolUses = target.ToolUses;
 
             Recording sourceClone = Recording.DeepClone(source);
             target.ApplyPersistenceArtifactsFrom(sourceClone);
+            target.ToolUses = ToolUseFacts.Union(sourceClone.ToolUses, loadedToolUses);
             target.CopyStartLocationFrom(sourceClone);
             target.CopyVesselNamesFrom(sourceClone);
             DisplayNames.NoteChanged("hydration-repair", target.RecordingId);

@@ -269,7 +269,8 @@ wrong.
         `ParsekScenario.TrimRecordingPastUT` (`ParsekScenario.Trim.cs`) and
         `RecordingOptimizer.TailTrim.cs` keep a tool first used after the cut. Harmless while nothing
         writes the list; the task that adds its first writer (R3E-08) trims both, with a cell for
-        each, and this step checks that it did.
+        each, and this step checks that it did. (R3E-08 did: `ToolUseCaptureTests`; the pin of
+        `TrimBoringTailInternal` was re-taken with it, for the reason above.)
     - **What this rule costs.** The 44 live prerefactor tasks (small, playback, map; 37 merged) reach
       main only with the final merge, so single-player Parsek gets none of their fixes early;
       every merge of main can conflict in the hot files those tasks edit (task index C.1); and

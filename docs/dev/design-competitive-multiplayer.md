@@ -2489,6 +2489,11 @@ when they differ from the race's:
   neither. So for funds, science and reputation the mark is read from the ledger row the cheat
   itself left, never from a list beside it.
 
+  Two rules of the capture. A tool first used in a stretch that is cut off a recording (a quickload
+  to before it, the uneventful end Parsek trims from a landed or orbiting flight) goes with that
+  stretch; money cheated in is still marked by its ledger row. A teleport marks a flight only when it
+  moved the vessel being recorded.
+
   Little of this is stored today. Single player keeps a cheat currency change as a ledger row and
   detects a changed gravity and a cheat teleport with log lines only (a currency change made
   through a stock `Set` call raises no change event and is not seen). The per-flight fact is new

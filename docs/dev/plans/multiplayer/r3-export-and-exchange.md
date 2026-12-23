@@ -681,9 +681,9 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
   - The race module can load before `ParsekScenario` runs the Cold reset (stock loads the modules
     in the save's node order). The host's pass one frame after every load arms again, so the
     switch is right from there on, not earlier.
-  - R3E-08: the command seam arms when the game starts, before any save is loaded, so a
-    `NoteTestTooling` that does nothing while disarmed misses it. It has to remember the seam for
-    the process and mark the save when the switch arms.
+  - R3E-08 (settled there): the command seam arms when the game starts, before any save is loaded,
+    so a `NoteTestTooling` that does nothing while disarmed misses it. The seam is remembered for
+    the process and the save marked when the switch arms.
   - R3E-15: for the same reason as the first point, a `RACE_FACTS` child restored in the race
     module's `OnLoad` can be wiped by the Cold reset. Its restore must hold in both orders.
   - R3E-08 and R3E-13: leaving for the main menu disarms in the race host's own handler of the scene
@@ -795,6 +795,36 @@ Dropped: replaced by T-16, R1-08, T-02 and R3E-16's tests (OV-17).
 - **Size:** M. **Depends on:** R3E-06, R3E-07. **PC:** yes (the in-game test).
 - **Risk:** medium; VERIFY with S9 that no non-cheat stock path calls `PostOrbitSet` on the
   timeline.
+- **As built** (in review; todo id `MP-TOOL-CAPTURE`). VERIFY is answered: in KSP 1.12.5
+  (decompiled) `FlightGlobals.PostOrbitSet` is called by `SetShipOrbit`, `SetShipOrbitRendezvous`
+  and `SetVesselPosition` only, and those by the debug screens, the debug console and the legacy
+  debug toolbar only. Where the code leaves the text above, and what the next tasks need:
+  - **A flight carries the test-tools mark only while a tool is live** (design 7.12: a flight
+    recorded with none running carries nothing, even in a save whose `testTooling` is set). So the
+    start of a recording reads `FactCapture.LiveTestTooling()`, not `TestToolingUsed`. For a harness
+    flight the two are the same, since the seam is live from boot to quit.
+  - **What is live belongs to the process, the mark to the save.** The seam's arming and the running
+    batch survive every load; `ArmForLoadedSave` marks the save with them. So a seam armed before
+    any save is loaded marks a race save in both module orders. A batch is asked whether it still
+    runs, since one whose host scene is unloaded never reaches its end.
+  - `TestToolingUsed` is cleared by the save-scoped reset, not by a disarm, so it outlives a stretch
+    with Parsek off in the same save.
+  - The runner marks in `RunBatch`, which every entry point goes through, the single test included.
+    The autorun hook starts its batch there too and gives the detail `autorun`.
+  - `NoteToolUse` writes straight onto the active tree recording, not into a recorder buffer, so
+    every stop, split and save carries it. A teleport of a vessel the recorder does not record marks
+    nothing.
+  - Three carries were missing. `TreeCommitService.HasRecordingPayloadDifference` compares the uses,
+    else a recommit that differs only in a mark kept the old copy; the repair of a recording whose
+    sidecar failed to load adds the loaded marks to the committed ones instead of dropping them; and
+    the two trims. The merge, the split and the Re-Fly HEAD / TIP already kept them (R3E-07).
+  - For R3E-09: a use inside a boring tail goes with the tail, as asked above. A stock switch is read
+    again at the start of the next recording, so it is marked again; a cheated currency change in the
+    tail is left to its ledger row, that is to the save mark. The debug menu's contract completion and
+    Create kerbal rows carry the reason `Cheating` too but mark no flight here: they are debug actions.
+  - For R3E-13 and R3E-15: `RaceFacts` has two cells. RACE-20 runs both (sandbox: the funds cell
+    skips), pinned `total=2`; RACE-10 is not committed yet. R3E-15 persists `TestToolingUsed`, which
+    needs a way to set it from the save that holds in both module orders.
 
 ### R3E-09 Stock cheat switches and debug actions (A3)
 

@@ -232,8 +232,8 @@ namespace Parsek.Tests
             reading.Bodies.Add(new GravityHackDetector.BodyGravity("Kerbin", 0.5, 1.0));
             GravityHackDetector.BodyGravityReaderForTesting = () => reading;
 
-            Assert.Equal(1, GravityHackDetector.CheckBodyGravity("recording-start"));
-            Assert.Equal(1, GravityHackDetector.CheckBodyGravity("recording-start"));
+            Assert.Equal(1, GravityHackDetector.CheckBodyGravity("recording-start", out _));
+            Assert.Equal(1, GravityHackDetector.CheckBodyGravity("recording-start", out _));
 
             var warns = logLines.FindAll(l => l.Contains("[WARN][GravityHack]")
                 && l.Contains("Gravity differs from the stock planetary system at recording-start: Kerbin x0.5"));
@@ -250,7 +250,7 @@ namespace Parsek.Tests
             GravityHackDetector.BodyGravityReaderForTesting = () => reading;
             ParsekLog.VerboseOverrideForTesting = true;
 
-            Assert.Equal(0, GravityHackDetector.CheckBodyGravity("recording-start"));
+            Assert.Equal(0, GravityHackDetector.CheckBodyGravity("recording-start", out _));
 
             Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
             Assert.Contains(logLines, l => l.Contains("[GravityHack]") && l.Contains("1 bodies match the prefab"));
@@ -259,7 +259,7 @@ namespace Parsek.Tests
         [Fact]
         public void CheckBodyGravity_HeadlessRead_SkipsQuietly()
         {
-            Assert.Equal(0, GravityHackDetector.CheckBodyGravity("recording-start"));
+            Assert.Equal(0, GravityHackDetector.CheckBodyGravity("recording-start", out _));
             Assert.DoesNotContain(logLines, l => l.Contains("[WARN]"));
         }
 
