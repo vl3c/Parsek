@@ -1491,14 +1491,51 @@ Proof: truth-table rows and a 16-fixture sweep against a verbatim copy of the de
 and the no-tree answer of the three reads). In-game `GhostPlayback` and `Pipeline-Anchor`, lanes
 S1.4 (42/40/0/2) and H11 (7/7), passed on the PC on 2026-12-22.
 
-## MP-RACE-LOOK-TABLE, R5-07 as built: the four race looks as data [BUILT 2026-12-22, branch `mp/r5-07-look-table`; no player-visible change; H15 at `total=8` owed on the PC, colors wait for spike S3]
+## MP-OWN-CREW-SUITS: in a race save the player's own kerbals wear his suit, `RaceLooks` [BUILT 2026-12-23, branch `mp/r5-11-own-suits`; multiplayer R5-10 and R5-11, design 7.4]
+
+Every crew kerbal is put in the player's race look when a scene loads, and every later one as he joins
+the crew (`RaceLooks`, owned by the race session). Applicants, tourists and kerbals waiting for rescue
+keep their suit until they join. Nothing is kept in the save. Without the look's expansion the crew
+wears stock's blue or orange base suit (MP-RIVAL-DRESSER).
+
+Gates: `RaceLookDressTests`; in game `RaceLooks` `OwnCrewWearsTheLook`, passed on the PC on 2026-12-23 with and without the expansions
+(RACE-9 hosts it from now on).
+
+**Open: the inside view.** Stock shows the white suit in the cockpit and on the crew portrait for every
+base suit, so without the expansion those views do not match the kerbal outside. A postfix on
+`Kerbal.SetupKerbalModel` could paint the material, if the model inside is laid out like the one
+outside; that has to be looked at in the game first.
+
+## MP-RIVAL-DRESSER: a rival's ghost kerbals wear the rival's suit, `RaceLookDresser` [MERGED 2026-12-23 (PR 3492); multiplayer R5-08 and R5-12, design 7.4; no player-visible change, nothing calls it in play until R5-09]
+
+- **Colors (S3a).** White for the base suit, green (0x4FA83A) for the slim suit, whose cloth is a dark
+  olive gray, blue for the vintage one, orange for the future one. Read off the suits and stock's own
+  picker, kept apart in hue and for color-blind players.
+- **Without an expansion** the vintage look is stock's blue base suit and the future look stock's orange
+  one (`default_<gender>_3`, `_0`). Seen on the PC on 2026-12-23 on a copy without the expansions: stock
+  lists both and the base game holds their textures. No art is made, nothing ships.
+- **The dresser** builds any recorded kerbal as the look's own part where it is installed, else as the
+  base part with that suit's main texture and bump map on a copy that goes with the ghost.
+
+- **Bug fixed on the way: a ghost with a Vintage or Future kerbal threw without the expansions.** Stock
+  still lists those four kerbals there, found by name and with a prefab, but never sets them up, so the
+  ghost builder's first module search threw (`GhostVisualBuilder.AccumulateAttitudeAxisContribution`, S3
+  flight of 2026-12-23). The builder's part lookup (`FindSetUpPart`) now counts such a part as absent:
+  the build skips it like any missing part, and the dresser puts on the replacement suit. `main` has
+  the same bug in single player (a recorded spacewalk in such a suit, played after the expansion is
+  removed) until this change reaches it.
+
+Gates: `RaceLookTableTests`, `RaceLookDresserDecideTests`; in game `RaceLookPartsMatchStock` also holds
+the part lookup against stock's own expansion check. H15 at `total=9`
+(`EvaGhostDressedForEachLook`) passed on the PC on 2026-12-23, with and without the expansions. Owed:
+the owner's look at the blue and orange suits beside the real ones.
+
+## MP-RACE-LOOK-TABLE, R5-07 as built: the four race looks as data [BUILT 2026-12-22, branch `mp/r5-07-look-table`; no player-visible change; final colors and stock replacement suits since 2026-12-23, see MP-RIVAL-DRESSER]
 
 `RaceCore/RaceLookTable.cs` holds the four looks (design 7.4): the suit, the expansion it needs, the
-kerbal part per gender, the id of Parsek's replacement set and the player's color, with the part
-name rules. The part names are the ones stock's `ProtoCrewMember.GetKerbalEVAPartName()` returns.
-Placeholders, all in the one block marked PLACEHOLDERS in that file: the four colors (S3a) and the
-suit a replacement set is built on (S3b, today the base suit). A look number outside the table reads
-as look 0 with a `[RaceLooks]` warning.
+kerbal part per gender, the stock suit worn without that expansion and the player's color, with the
+part name rules. The part names are the ones stock's `ProtoCrewMember.GetKerbalEVAPartName()`
+returns. A look number outside the table reads as look 0 with a `[RaceLooks]` warning.
 
 Nothing in the mod reads it yet. It lands on its in-game cell (README rule 2), `GhostVisuals`
 `RaceLookPartsMatchStock` on lane H15: the table's part is the one stock picks for each suit and
@@ -1620,6 +1657,20 @@ in FLIGHT and TRACKSTATION; lanes H44 and S1.6 (both passed on 2026-12-22), GC-4
 V23T. Plan note: P3-04 says the positioner calls `GhostMapPresence.FindBodyByName`; it has its own
 `FindBodyByName(List<CelestialBody>, string)`, and the forwarder stays for the presence partials.
 
+## MP-LAUNCH-RULES: a race launches from the player's own space center, and from the other sites only when it was made with them [BUILT 2026-12-23, PR #3489; multiplayer R2-08, design 7.3; proven in game the same day]
+
+In a race created without Making History's four launch sites, stock's "Allow Other Launch Sites" option
+is held off: at every load, and when the difficulty window closes. Its switch in that window is grey
+with the reason as tooltip. In every race the launch lists of the editor and the Space Center show only
+the sites the race uses, and a launch from any other is refused with one message and a `[Race] Launch
+rules: launch refused site=.. reason=..` line. Refused in every race: the four sites stock offers after a
+visit (they favor whoever lives nearest, design 7.3) and a site another mod adds (the other players may
+not have it). The rule goes by the race mark, so it holds while Parsek is off in the save.
+`RaceCore/RaceLaunchRules.cs` decides, `Controllers/ParsekRaceLaunchHold.cs` holds the option,
+`Patches/RaceLaunchGuardPatch.cs` guards the launch and the lists. Proof: xUnit `RaceLaunchRulesTests`.
+The in-game category `RaceLaunch` (two Space Center cells, one editor cell) passed by hand on the PC on
+2026-12-23; lane SITES-3 (R2-14) will host it.
+
 ## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466), R2-03 (#3473), R2-04 (#3474), R2-06 (#3479), R2-07 (#3482), R2-05 (branch `mp/r2-05-home-position`), R2-09 and R2-11 (#3506) and R2-02 (#3507), design 7.3; open for the items at the end]
 
 What: at every scene request `ParsekRaceBoot` compares the sites that stand with the ones the game
@@ -1667,6 +1718,11 @@ Decided in it:
   from the objects again is wrong in a flight near another planet, by hundreds of metres.
 - **The Space Center camera** is lowered in every scene at a higher site, and placed at once: its own update
   does not run while the dialog after a recovery holds it.
+- **Parts stock holds outside its KSC object** (R2-02). While a Space Center is open, stock takes the carrier
+  of the camera out of the object and puts it back at the scene request. The sites of a race save are set up
+  before that request, so a load straight from one Space Center to a race's left the camera about 120 m low
+  (lane flight of 2026-12-23). `RaceSitesWorld.ReturnLooseParts` puts such parts back before the move.
+  Owed: the flight that proves it.
 - **An unknown site table** is a refused load too, with nothing changed.
 - **A scenery copy (R2-06, `RaceWorld/RaceScenery.cs`)** is the KSC at its top level with every stock
   behaviour, tag and trigger taken off. It is drawn only as near as stock draws the real one: above the
@@ -1723,6 +1779,35 @@ cell `RaceRivalLane.RivalFlightFromOwnRecording`, passed on the PC on 2026-12-22
 recording had no orbit segments in either, so a coast bridge on a rival's flight is still unproven in
 the game; multiplayer T-47 brings a flown flight with one.
 
+## MP-RIVAL-HEADER-LOADER: a rival's flights are read from the shared tree file alone [BUILT 2026-12-22, branch `mp/r3w-03-rival-header`; multiplayer R3W-03, design 7.7; no player-visible change, nothing calls it in play until R3W-05]
+
+What: `RivalFlightLoader.TryReadHeaders` (`RaceWorld/RivalFlightLoader.cs`) takes the bytes of one tree
+file and the standing that names it, and gives one `RivalFlightHeader` for every flight the standing
+lists under that tree. It opens no file and adds nothing to a store. The save's own tree reader does
+the reading.
+
+Decided in it:
+
+- **One list of keys** (`RaceCore/RaceTreeFile.Shared`): the exporter cuts what it writes to it, the
+  loader cuts what it reads to it, so no key outside it reaches the save's reader.
+- **A flight this install cannot play costs itself alone** and keeps its row with a reason:
+  `newer-format`, `older-format`, `missing-body`, `bad-number`, `bad-time`, `bad-orbit`, `unsafe-id`,
+  `duplicate`, `not-in-tree`, `unreadable`. A file that is of no use as a whole (`unreadable`, `too-large`,
+  `wrong-tree`, a tree of another format) gives every flight of it that reason.
+- **The root and the branch points are not handed to the reader.** It drops a whole tree whose root it
+  refuses, and no header asks for either.
+- **A flight that does not read still counts as "flown on"**, so the flight before it plays no crash.
+- **`bad-orbit`**: the terminal orbit is asked of `StockOrbitLimits`, the same check the flight's own
+  files go through.
+- **`unsafe-id`**: an id Windows cannot use as a file name (reserved, a dot at the end, a path) is refused
+  here again, though the standing's reader refuses a standing that holds one.
+- **At most 2000 flights in one mission**, because the reader's time grows with their square.
+- **No text over 256 characters** goes to the save's reader (the vessel name, cut to 100, never does): it
+  logs some ids whole. Such a flight is `unreadable`, and so is one with a node in a key's place.
+
+Gates: `RivalFlightLoaderHeaderTests` (every committed fixture career through the exporter and back).
+In-game cell `RaceRivalLane.RivalHeadersFromScratchTree`, passed on the PC on 2026-12-23.
+
 ## MP-RIVAL-POLICY: what happens when a rival's flight is over, `RivalPlaybackPolicy` [BUILT 2026-12-22, branch `mp/r3w-06-rival-policy-and-frame`; multiplayer R3W-06, design 7.7; no player-visible change, nothing constructs it in play until R3W-09]
 
 `RaceWorld/RivalPlaybackPolicy.cs` listens to its engine's created, destroyed and completed events. A
@@ -1733,7 +1818,7 @@ Each of the three events writes one `[RivalLane]` Verbose line with the player a
 There is no watch query: rival ghosts cannot be watched in the first build. R3W-26 adds the query
 together with the exit from the watch, which has to come before the destroy.
 
-Gate: `RivalPlaybackPolicyTests`. In-game cell `RaceRivalLane.RivalPolicyOnTestEngine`, never flown.
+Gate: `RivalPlaybackPolicyTests`. In-game cell `RaceRivalLane.RivalPolicyOnTestEngine`, passed on the PC on 2026-12-23.
 
 ## MP-RIVAL-LANE-FRAME: which rival flights a frame plays, leaves out and opens, `RivalLaneFrame` [BUILT 2026-12-22, branch `mp/r3w-06-rival-policy-and-frame`; multiplayer R3W-07; no player-visible change, nothing calls it in play until R3W-09]
 
@@ -1751,13 +1836,12 @@ other flag of the own lane that stays at its default is in `ComputeFlags`. Two o
 between two pieces of one flight, and where a kerbal leaves a seat, the next rival ghost appears after a
 short blank, because the header names no previous piece.
 
-Owed: R3W-03 must fill `EndIsLinkedOldTip` from the loaded tree with `LinkedOldTip.Is(row, the tree's rows)`;
-left false, a rival blows up in mid-flight where a flight was flown on.
+R3W-03 (`MP-RIVAL-HEADER-LOADER`) fills `EndIsLinkedOldTip`.
 
 A payload that fails to load makes its flight unplayable (`RivalFlight.MarkUnplayable`), so it leaves the
 open queue to the flights behind it.
 
-Gate: `RivalLaneFrameTests`. In-game cell `RaceRivalLane.RivalFrameFlagsAndOpens`, never flown.
+Gate: `RivalLaneFrameTests`. In-game cell `RaceRivalLane.RivalFrameFlagsAndOpens`, passed on the PC on 2026-12-23.
 
 ## RACE-OVERLAY-WRITER: the race overlay's files have no writer yet, so no lane can use `[fixture.raceOverlay]` [FILED 2026-12-23 by multiplayer T-48's first half, branch `mp/t-48-race-overlay`; harness, M]
 
@@ -1822,7 +1906,9 @@ the ghost looks like the vessel; the exporter must write one for those.
 
 Gates: `RivalFlightFlattenTests` (nine committed saves: within 0.5 m of the own ghost, 0.05 m a frame at
 contact, rotation 2.5 degrees), `RivalFlightLoaderPayloadTests`. In-game cell
-`RaceRivalLane.RivalPayloadFromScratchCache`, never flown.
+`RaceRivalLane.RivalPayloadFromScratchCache`, passed on the PC on 2026-12-23 on
+flown recordings. (On H15's corpus it had picked a synthetic debris whose relative stretch has no
+body-fixed copy, which loads without points; it now picks a flight that can be drawn.)
 
 ## RELATIVE-END-SAMPLE-ONE-FRAME-OFF: the first or last body-fixed sample of a section, Relative or Absolute, can hold the place of the physics frame before its time [FILED 2026-12-22 by multiplayer R3W-04 from the committed fixture saves. OPEN in the recorder; low: beside an anchor an own ghost is drawn from the offset, which is right]
 
@@ -2047,7 +2133,8 @@ Decided in it:
 - **The writer of the save works on copies.** `RecordingTree.Save` and `SaveRecordingInto` stamp the
   tree and the recordings they write (order, generation, snapshot mode, folder ids), and a share may
   change nothing. The copies hold only what is shared; the output is then cut to one list of keys
-  and nodes (`RaceTreeProjection.Shared`), so a key a later build adds stays private.
+  and nodes (`RaceCore/RaceTreeFile.Shared`, which the rival loader reads by too), so a key a later
+  build adds stays private.
 - **A kerbal's name never goes out.** A kerbal outside is a vessel with the kerbal's name, so such a
   recording is shared as "Kerbal on EVA", also when only its snapshot or its start situation says
   that it is one. A mission or vessel that carries a kerbal's name goes out the same way and keeps
@@ -2063,8 +2150,11 @@ Decided in it:
 - **When the first recording of a mission is not shared**, the earliest shared one is written as the
   root: the reader drops a tree whose root is missing.
 
-Owed: which reader keys R3W-03 needs beyond this list; `PROOFS` (R3E-03 / R3E-26);
-`recordedVesselGuid` and `vesselPersistentId` (R3E-25).
+R3W-03 added five keys to the list, those `LinkedOldTip` asks about: `splitRuleVersion`,
+`parentBranchPointId`, `childBranchPointId`, `vesselPersistentId`, `switchSegmentSessionId`.
+
+Owed: `PROOFS` (R3E-03 / R3E-26);
+`recordedVesselGuid` (R3E-25).
 
 Gates: `RaceExportSourceTests` (a fully filled recording and the largest career fixture against a
 second copy of the key list; every key the save writes is named shared or private),
