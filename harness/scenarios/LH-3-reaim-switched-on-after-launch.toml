@@ -2,47 +2,62 @@ schema = 1
 id = "LH-3-reaim-switched-on-after-launch"
 # =====================================================================================
 # A LOOP SWITCHED ON JUST AFTER A LAUNCH STARTS WITH THE NEXT WINDOW'S LAUNCH, FROM THE PAD
-# (todo REAIM-LAUNCH-BEFORE-LOOP-ANCHOR).
+# (todo REAIM-LAUNCH-BEFORE-LOOP-ANCHOR), AND THE DUNA FLIGHT THAT PARKS ROUND THE SUN KEEPS ITS
+# FIRST LEG (docs/dev/plans/plan-reaim-two-arc-trips.md section 8).
 #
-# THE DEFECT. The first window of a re-aimed loop was the first DEPARTURE after the loop was
+# DEFECT 1. The first window of a re-aimed loop was the first DEPARTURE after the loop was
 # switched on, and the launch stands one climb and parking orbit earlier. On duna-park-recorded
-# that lead is 13.8 million s (the flight parks around the Sun first), so a loop switched on
-# 5,005 s after a launch took that launch as its first: the ship appeared in mid-flight, launched
+# that lead is 13.8 million s (the flight parks round the Sun first), so a loop switched on
+# 5,000 s after a launch took that launch as its first: the ship appeared in mid-flight, launched
 # before the player asked for it. Since the fix the first LAUNCH stands after the switch-on.
 #
+# DEFECT 2. The flight leaves Kerbin's space for an orbit round the Sun and burns for Duna 1.39
+# turns later. The loop drew that orbit where it was recorded, so the ship jumped by up to two
+# spheres of influence at Kerbin's edge, and it shortened the trip after the burn by 2.86 million s.
+# A loop switched on now turns the first leg with Kerbin and aims the trip from the burn.
+#
 # THE LANE. LH-1's drive on LH-1's fixture and tree, with one TimeJump ahead of the switch-on, to
-# 5,005 s after the launch LH-1 watches (5336958314.496).
+# 5,000 s after the launch a loop switched on at the save's own time starts with (5336960691.036).
+# Then the same launch and the next one on the map at Kerbin's edge, at the burn round the Sun and
+# at Duna's edge, and beside the ship through that burn and from its last orbit to Duna's ground.
 #
-# The arithmetic (LaunchAfterSwitchOnLaneSpecTests builds the unit with the real builder and holds
-# every number and pattern below to it):
-#                                   fixed             before the fix
-#   switched on at                  5336963314.5 and a few seconds of the game's own clock
+# The arithmetic of the switch-on (LaunchAfterSwitchOnLaneSpecTests builds the unit with the real
+# builder and holds every number and pattern below to it):
+#                                   fixed             before the fix (a loop on the older clock)
+#   switched on at                  5336965691.5 and a few seconds of the game's own clock
 #   ENGAGED line's phaseAnchor      5356612184.195    5336966486.945
-#   the loop's first launch         5356611390.263    5336958314.496 (5,000 s in the past)
-#   StartLoopPlayback relaunchUt    5356611390.263    5376242916.605 (the launch after)
-#   first copy's advance (deltaN)   793.932 s         8172.449 s
-# The windows are 19645697.250 s apart and this loop flies every second one, so the old rule both
-# showed the past launch and skipped the next window.
+#   the loop's first launch         5356595117.488    5336958314.496 (in the past)
+#   StartLoopPlayback relaunchUt    5356595117.488    5376242916.605 (the launch after)
+#   first copy's advance (deltaN)   17066.707 s       8172.449 s
+# The first launch stands 19,634,426 s later than the one just gone. The windows are 19645697.250 s
+# apart and this loop flies every second one, so the old rule both showed the past launch and
+# skipped the next window.
 #
-# The game's own numbers may differ in the second decimal (LH-1's launch reads .508 there), so the
-# patterns pin whole seconds.
+# The stops after the first picture are held by ReaimKeptFirstLegLaneSpecTests.DunaPark.cs, which
+# flies them past the crossing census. Duna's edge keeps its one step of one sphere: a member of
+# the crew stands on Duna when the flight arrives there, so its arrival may not turn.
+#
+# The game's own numbers may differ in the second decimal, so the patterns pin whole seconds.
 #
 # GATES. The switch-on's own time; phaseAnchor and relaunchUt of the next window, both later than
 # it; no loop unit live at the switch-on (before the fix the unit went live there); the unit live
 # from the launch; cycle 0 played with its advance; EnterWatchMode on the tree OK 5 s after the
-# launch, as on LH-1.
+# launch, as on LH-1. Then on two launches running: both windows aimed from the burn, no jump at
+# Kerbin's edge, the first leg meeting the aimed arc at the burn, one sphere at Duna's edge; and
+# the far watch beside the ship on its recorded samples through the burn and down to the ground.
 #
 # FAST-LANE CHECKLIST (harness/README.md -> "Authoring a fast lane"):
-#   1 reuse a flight - considered: LH-1 flies the same drive, but its loop is on from the start and
-#     its later steps ride that loop, so the switch-on after a launch needs its own load.
-#   2 no idle waits / 3 minimal dwell - applied: one explicit-UT WarpToUT, LH-1's 20 s at 1x.
+#   1 reuse a flight - applied: the second half rides this lane's launch instead of a lane of its
+#     own. LH-1 and V25M fly the older clock on the same fixture (`olderClock`).
+#   2 no idle waits / 3 minimal dwell - applied: clock jumps between stops; 12 s on the map, 180 s
+#     through the burn, 310 s at 10x to the ground.
 #   4 / 5 / 6 not applicable: no burn, no coast, no mission. 7 not applicable: no count window.
-#   8 operator; 9 first green flight 73 s wall, LH-1 took 74 s with the same steps.
+#   8 operator; 9 the first half alone took 73 s wall; the whole lane owes flight_efficiency.py.
 # =====================================================================================
 tier = "operator"
-description = "LIVE-PROVEN 2026-12-23 (todo REAIM-LAUNCH-BEFORE-LOOP-ANCHOR). duna-park-recorded's Kerbin -> Duna loop switched on 5,000 s after a launch: the loop's first launch is the next window's, 19,653,076 s later, not the one already gone; nothing flies until then; at relaunchUt + 5 s the ship stands on the pad and EnterWatchMode on the tree answers OK."
+description = "duna-park-recorded's Kerbin -> Duna loop switched on 5,000 s after a launch: the first launch is the next window's, not the one already gone, and at relaunchUt + 5 s the ship stands on the pad and EnterWatchMode answers OK (todo REAIM-LAUNCH-BEFORE-LOOP-ANCHOR, live-proven 2026-12-23). Then two launches of the flight, which parks round the Sun first: no jump at Kerbin's edge, the burn round the Sun met, and a far watch through that burn and down to Duna's ground (extended 2026-12-23, plan-reaim-two-arc-trips.md section 8)."
 instanceProfile = "stock-minimal"
-tags = ["loop-playback", "reaim", "launch-hold", "screenshots"]
+tags = ["loop-playback", "reaim", "launch-hold", "screenshots", "heliocentric-parking-departure", "duna", "map-render", "scene-map", "far-watch"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/duna-park-recorded"
@@ -56,13 +71,60 @@ steps = [
   { cmd = "StopRecording", expect = "OK" },
   { cmd = "DiscardTree", expect = "OK" },
   { cmd = "SetSetting", args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "ghostRenderTracing", value = "true" }, expect = "OK" },
+  { cmd = "SetSetting", args = { name = "mapRenderTracing", value = "true" }, expect = "OK" },
   { cmd = "SetSetting", args = { name = "verboseLogging", value = "true" }, expect = "OK" },
-  { cmd = "TimeJump", args = { ut = "5336963314.5" }, expect = "OK", budget = 300 },
-  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true" }, expect = "OK" },
+  { cmd = "TimeJump", args = { ut = "5336965691.5" }, expect = "OK", budget = 300 },
+  { cmd = "MissionConfig", args = { tree = "ced7848157674b8ea19311377c0f6fbc", loop = "true" }, label = "mc", expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "ced7848157674b8ea19311377c0f6fbc" }, label = "slp", expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${slp.relaunchUt+5}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "EnterWatchMode", args = { tree = "ced7848157674b8ea19311377c0f6fbc" }, expect = "OK", budget = 120 },
   { cmd = "CaptureScreenshot", args = { label = "lh-3-next-window-launch-on-pad" }, expect = "OK" },
+  # The same launch on the map: both sides of Kerbin's edge.
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+291007}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+291019}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+291247}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+291259}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # The watches name the ship's recording: the tree's first live ghost is a stage left in Kerbin orbit.
+  # 200 s before the burn that leaves the orbit round the Sun; beside the ship through it; after it.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13793223}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13793235}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13793273}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", rec = "aa48920e43fb4bf483940e0d8191a1ce", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13793453}", maxRate = "1" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13793543}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13793555}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Both sides of Duna's edge.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+23177398}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+23177410}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+23177638}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+23177650}", maxRate = "1" }, expect = "OK", budget = 120 },
+  # Beside the ship from the last orbit through the air to the ground.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+23270453}" }, expect = "OK", budget = 300 },
+  { cmd = "ExitMapView", expect = "OK", budget = 60 },
+  { cmd = "FarWatch", args = { op = "start", rec = "aa48920e43fb4bf483940e0d8191a1ce", mode = "follow" }, expect = "OK", budget = 120 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+23270763}", maxRate = "10" }, expect = "OK", budget = 300 },
+  { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
+  { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
+  { cmd = "EnterMapView", expect = "OK", budget = 60 },
+  # The next launch: Kerbin's edge, the burn, Duna's edge.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+39582401}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+39582413}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+39582641}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+39582653}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+53084617}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+53084629}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+53084937}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+53084949}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+62468793}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+62468805}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+62469033}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+62469045}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "FlushAndQuit", expect = "OK" },
 ]
 
@@ -73,13 +135,32 @@ allowedAnomalies = []
 
 [expectations.logContracts]
 required = [
-  "SetLoopEnabled: loop ON for '[^']*' \\(tree=ced7848157674b8ea19311377c0f6fbc\\); anchorUT=53369633[0-9]{2}\\.",
+  "SetLoopEnabled: loop ON for '[^']*' \\(tree=ced7848157674b8ea19311377c0f6fbc\\); anchorUT=53369(656[0-9]{2}|657[0-9]{2})\\.",
   "MissionLoopUnit: mission='[^']*' ENGAGED re-aim Kerbin->Duna via Sun; .* phaseAnchor=53566121(7[0-9]|8[0-9]|9[0-9])\\.",
-  "startloopplayback initiated: mission='[^']*' tree=ced7848157674b8ea19311377c0f6fbc relaunchUt=53566113(89|9[0-2])\\.",
-  "Loop units live at UT=5356611(39[0-9]|40[0-9])\\.[0-9]{2} scene=Flight: live=[1-9][0-9]* ",
-  "per-loop launch advance: cycleIndex=0 Tsid=21549\\.[0-9]+s cadence=[0-9.E+]+s deltaN=79[0-9]\\.",
+  "startloopplayback initiated: mission='[^']*' tree=ced7848157674b8ea19311377c0f6fbc relaunchUt=53565951(1[6-9])\\.",
+  "Loop units live at UT=5356595(11[6-9]|12[0-9]|13[0-9])\\.[0-9]{2} scene=Flight: live=[1-9][0-9]* ",
+  "per-loop launch advance: cycleIndex=0 Tsid=21549\\.[0-9]+s cadence=[0-9.E+]+s deltaN=1706[67]\\.",
   "enterwatchmode initiated:",
   "capturescreenshot ok label=lh-3-next-window-launch-on-pad bytes=",
+  # The flight parks round the Sun before it leaves for Duna: both launches fly that orbit and join it.
+  "kept first leg: mission='[^']*' member=\\S+ loop=aimed reason=none exitUT=2547568544\\.1 burnUT=2561070900\\.0 [^\\r\\n]*arrival=member-at-target launch=early refusedLaunches=0/11",
+  "departure turn ELIGIBLE \\(Kerbin->Duna\\), launch pieces=1 ",
+  "descent trigger left path=direct reason=hold dest=Duna shape=landing hold=rotation Talign=65517\\.859[0-9]*s",
+  "kept first leg: member=\\S+ window=0 verdict=aimed reason=none psi=88\\.15[0-9]* burnUT=[0-9.]+ burnTurn=[0-9.]+ burnDv=[0-9.]+ thrustTurn=[0-9.]+",
+  "kept first leg: member=\\S+ window=1 verdict=aimed reason=none psi=-174\\.95[0-9]* burnUT=[0-9.]+ burnTurn=[0-9.]+ burnDv=[0-9.]+ thrustTurn=[0-9.]+",
+  # Kerbin's edge joins, and Duna's edge is one step of one sphere (a crew member stands on Duna already), on both.
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Kerbin to=Sun verdict=clean [^\\r\\n]*reaimed=true",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 from=Sun to=Duna verdict=jump ratio=(0\\.999[5-9]|1\\.000[0-4]) [^\\r\\n]*reaimed=true",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Kerbin to=Sun verdict=clean [^\\r\\n]*reaimed=true",
+  "seam-crossing pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 from=Sun to=Duna verdict=jump ratio=(0\\.999[5-9]|1\\.000[0-4]) [^\\r\\n]*reaimed=true",
+  "seam-join pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]0 body=Sun verdict=clean gap=[0-9]+m tol=1000m recordedUT=2561070900\\.0 ",
+  "seam-join pid=\\d+ recId=[0-9a-f-]{32,36} cycle=[uo]1 body=Sun verdict=clean gap=[0-9]+m tol=1000m recordedUT=2561070900\\.0 ",
+  "target parking orbit cut by 7993\\.4s: recorded samples before it shifted to stay on their orbit from arrival=2570454935\\.6",
+  # Beside the ship, round the Sun and down to Duna's ground.
+  "\\[FarWatch\\] follow body=Sun recordingBody=Sun match=True rec=#[0-9]+",
+  "\\[FarWatch\\] follow body=Duna recordingBody=Duna match=True rec=#[0-9]+",
+  "\\[FarWatch\\] ghost deviation over the watch samples=[1-9][0-9]* skips=[0-9]+ maxGhostDevM=[0-9]{1,4}\\.[0-9] ",
+  "\\[CameraFollow\\] unit watch retarget owner=[0-9]+ member #[0-9]+->#[0-9]+ at loopUT=25705423(8[1-9]|9[0-9])\\.",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",
@@ -90,10 +171,23 @@ forbidden = [
   "timejump refused",
   "first loop launch advance floored at the recorded span end",
   "capturescreenshot rejected reason=",
+  "warptout refused",
+  "kept first leg: [^\\r\\n]*(loop|verdict)=refused",
+  "FORCED FAITHFUL",
+  "reaim window fell back faithful",
+  "departure turn declined: member=",
+  "seam-crossing pid=[^\\r\\n]*from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "seam-crossing pid=[^\\r\\n]*from=Sun to=Duna verdict=unmeasured",
+  "seam-crossing pid=[^\\r\\n]*from=Sun to=Duna verdict=jump ratio=(?!0\\.999|1\\.000)",
+  "seam-join [^\\r\\n]*body=Sun verdict=(gap|unmeasured)",
+  "maxGhostDevM=[0-9]{5,}",
+  "drone follow target jumped kind=SameBody",
+  "farwatch rejected reason=",
+  "target parking orbit cut by [^\\r\\n]*drawn as before \\(",
 ]
 
 [runtime]
-budgetSeconds = 600
+budgetSeconds = 2400
 
 [retry]
 policy = "once"

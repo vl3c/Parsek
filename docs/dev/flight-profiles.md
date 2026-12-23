@@ -842,11 +842,11 @@ Lanes per family (rows) per timeline operation (columns).
 | RouteCommand | 69 | RVR 23, LSD 12, IR 11, H 5, GUI 4, RDK 4, MINE 3, RS 2, AST 1 +4 |
 | ReadVesselResources | 65 | MINE 14, LSD 12, RVR 9, IR 7, RDK 7, LAB 4, CI 2, PHC 2, STY 2 +6 |
 | AnswerMergeDialog | 57 | RF 18, CI 4, QL 4, RW 4, S 4, RB 2, RFK 2, RFN 2, RFQ 2, AJ 1 +14 |
-| EnterMapView | 51 | V 13, TP 7, FW 6, MRW 3, GUI 2, LSD 2, RF 2, SLM 2, FRM 1, GS 1 +12 |
-| ExitMapView | 47 | FW 19, V 9, MRW 3, GUI 2, RF 2, GS 1, H 1, KEY 1, LCO 1, LF 1 +7 |
+| EnterMapView | 52 | V 13, TP 7, FW 6, MRW 3, GUI 2, LSD 2, RF 2, SLM 2, FRM 1, GS 1 +13 |
+| ExitMapView | 48 | FW 19, V 9, MRW 3, GUI 2, RF 2, GS 1, H 1, KEY 1, LCO 1, LF 1, LH 1 +7 |
 | EnterWatchMode | 46 | FW 12, V 10, GA 2, GGH 2, LH 2, WL 2, WRC 2, AP 1, FAR 1, FXC 1 +11 |
 | Recover | 46 | RW 12, CS 10, L 4, PADX 3, QL 3, CX 2, CI 1, CPR 1, CRP 1, FFC 1 +8 |
-| FarWatch | 44 | FW 32, V 9, LCO 1, LH 1, OPM 1 |
+| FarWatch | 45 | FW 32, V 9, LH 2, LCO 1, OPM 1 |
 | KscMarkerRecover | 41 | RW 19, RLH 5, RSQ 5, CT 3, WTT 2, CI 1, CPR 1, CRP 1, EVA 1, RS 1 +2 |
 | ExportRenderManifest | 38 | V 35, B 1, FAR 1, H 1 |
 | PartParitySweep | 38 | PP 38 |
@@ -2898,7 +2898,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V23M-mun-landing-player-loop | operator | mun-landing-recorded | seam | Mun | warp, time-jump | - | LIVE-PROVEN 2026-12-08 |
 | V23T-mun-landing-ts-arrival | operator | mun-landing-recorded | seam | Mun | reload, save, warp, time-jump, scene-change | - | SPEC CHANGED 2026-10-07, RE-FLOWN PASS 20... |
 | V24W-duna-one-warp-stair | operator | duna-one-recorded | m3_loop_arrival_dwell | Kerbin, Duna | - | - | DISCIPLINE-COMPLETE 2026-08-25 ACROSS SIX... |
-| V25M-duna-park-player-loop | nightly | duna-park-recorded | seam | Kerbin, Duna, Sun | time-jump | - | RE-FLOWN GREEN 2026-12-23: 2026-12-23_1023 |
+| V25M-duna-park-player-loop | nightly | duna-park-recorded | seam | Kerbin, Duna, Sun | time-jump | - | 2026-12-23: loop switched on with olderCl... |
 | V26T-interbody-route-ts-arrival | operator | interbody-route-recorded | seam | Kerbin, Duna | reload, save, scene-change | - | RE-FLOWN GREEN 2026-12-23_1355 PASS |
 | V27M-rover-route-endpoint-substituted-map-lines | nightly | rover-route-recorded | seam | - | reload, save, warp, time-jump, scene-change | RouteGhostPlacement | RE-PINNED 2026-12-23 TO THE FILL-UNTIL-FU... |
 | V28M-tylo-player-loop | operator | tylo-orbit-recorded | seam | Jool, Tylo | warp, time-jump | - | LIVE-PROVEN 2026-09-26 |

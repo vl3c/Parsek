@@ -444,6 +444,12 @@ the updates below record how each verb arrived.
 > is addressable without a Missions-window draw first. All additive; the wire token and
 > every pre-existing key are unchanged.
 
+> Update (2026-12-23): `MissionConfig` gained an optional `olderClock=<true|false>` (applied only
+> on an enable; anything else is `REJECTED older-clock-arg-invalid`, subkind `driver-arg`). `true`
+> leaves the loop as a save from before the true transfer windows holds it (no
+> `Mission.LoopTrueWindowsFromUT`), which is also what a supply route's own mission flies, so the
+> lanes that guard that clock keep a host. No player path sets it. Additive.
+
 > Update (M-A7): one further verb, `ExportRenderManifest`, added the ADDITIVE way (never
 > in the reserved list above, like `SaveGame` and the EVA family), bringing the table to
 > **25 implemented / 7 reserved**. It flushes the armed render-composition recorder's

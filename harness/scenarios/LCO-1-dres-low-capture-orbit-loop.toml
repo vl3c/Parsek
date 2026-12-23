@@ -1,6 +1,6 @@
 # LCO-1-dres-low-capture-orbit-loop - a looped flight that brakes 10 km over Dres (no air) and stays in orbit
-# (todo REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP, docs/dev/plans/plan-reaim-moon-launch.md section 9). Green since
-# `2026-12-23_1831`.
+# (todo REAIM-AIRLESS-LOW-CAPTURE-ORBIT-JUMP, docs/dev/plans/plan-reaim-moon-launch.md section 9). Green on
+# `2026-12-23_1831`; the stops at Kerbin's edge were added after it (plan-reaim-departure-restitch.md section 4).
 #
 # THE HOST. Preset `low-capture-orbit` (Source/Parsek.Tests/Generators/LowCaptureOrbitFixture.cs) injects one
 # committed recording into `pad-runway-pair` (save UT 25.26): low Kerbin orbit, the trip round the Sun, a 40 s capture
@@ -13,7 +13,9 @@
 #     of the capture burn), and keeps the parking orbit whole;
 #   - no jump at Dres's edge on two launches running (one sphere radius before the fix);
 #   - beside the ship through both burns: the recorded samples stay on the orbits on either side of them.
-# WHAT IT DOES NOT PROVE: a real flight's samples, the Kerbin departure (launch-orbit-only: it jumps, as before).
+#   - no jump at Kerbin's edge on both launches either: the flight starts in orbit, so it turns where it stands and
+#     leaves at its own time (`departure turn ELIGIBLE ... turns where it stands`).
+# WHAT IT DOES NOT PROVE: a real flight's samples.
 #
 # STOPS: ReaimKeptFirstLegLaneSpecTests.LowCapture.cs recomputes each from the unit the real builder makes of the preset,
 # flies the edges past the crossing census and runs the patterns over the code's own lines.
@@ -25,7 +27,7 @@
 schema = 1
 id = "LCO-1-dres-low-capture-orbit-loop"
 tier = "operator"
-description = "Loops a computed flight that brakes 10 km over Dres and stays in orbit (preset low-capture-orbit): the map on both sides of Dres's edge on two launches running, and a far watch through the capture burn and the burn that raises the orbit"
+description = "Loops a computed flight that brakes 10 km over Dres and stays in orbit (preset low-capture-orbit): the map on both sides of Kerbin's edge and of Dres's on two launches running, and a far watch through the capture burn and the burn that raises the orbit"
 instanceProfile = "stock-minimal"
 tags = ["LCO-1", "reaim", "landing-turn", "low-capture", "loop-playback", "interplanetary", "dres", "map-render", "scene-map", "far-watch", "synthetic"]
 
@@ -49,6 +51,11 @@ steps = [
   { cmd = "TimeJump", args = { ut = "21119000" }, expect = "OK", budget = 300 },
   { cmd = "MissionConfig", args = { tree = "tree-lowcaptureorbit0000000000000lco1", loop = "true" }, label = "mc", expect = "OK" },
   { cmd = "StartLoopPlayback", args = { tree = "tree-lowcaptureorbit0000000000000lco1" }, expect = "OK", budget = 300 },
+  # Launch 0, both sides of Kerbin's edge.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+33430}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+33442}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+33550}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+33562}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Launch 0, 60 s before Dres's edge.
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13063504}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13063516}", maxRate = "1" }, expect = "OK", budget = 120 },
@@ -56,22 +63,26 @@ steps = [
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13063744}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13063756}", maxRate = "1" }, expect = "OK", budget = 120 },
   # Beside the ship through the 40 s capture burn, 10 km over the ground.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13109202}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13109167}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "tree-lowcaptureorbit0000000000000lco1", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13109342}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13109307}", maxRate = "1" }, expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
   # Beside it through the burn that raises the low point, 6.5 turns later.
-  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13317614}" }, expect = "OK", budget = 300 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+13317579}" }, expect = "OK", budget = 300 },
   { cmd = "ExitMapView", expect = "OK", budget = 60 },
   { cmd = "FarWatch", args = { op = "start", tree = "tree-lowcaptureorbit0000000000000lco1", mode = "follow" }, expect = "OK", budget = 120 },
-  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13317754}", maxRate = "1" }, expect = "OK", budget = 240 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+13317719}", maxRate = "1" }, expect = "OK", budget = 240 },
   { cmd = "FarWatch", args = { op = "status" }, expect = "OK" },
   { cmd = "FarWatch", args = { op = "stop" }, expect = "OK", budget = 120 },
   { cmd = "EnterMapView", expect = "OK", budget = 60 },
-  # Launch 1, both sides of the edge.
+  # Launch 1, both sides of Kerbin's edge, then of Dres's.
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+22819237}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+22819249}", maxRate = "1" }, expect = "OK", budget = 120 },
+  { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+22819357}" }, expect = "OK", budget = 300 },
+  { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+22819369}", maxRate = "1" }, expect = "OK", budget = 120 },
   { cmd = "TimeJump", args = { ut = "${mc.phaseAnchorUt+35849311}" }, expect = "OK", budget = 300 },
   { cmd = "WarpToUT", args = { ut = "${mc.phaseAnchorUt+35849323}", maxRate = "1" }, expect = "OK", budget = 120 },
   # And after it.
@@ -98,7 +109,10 @@ required = [
   "landing turn ELIGIBLE \\(Kerbin->Dres\\)[^\\r\\n]* airPassUT=20895583\\.4",
   "\\[ReaimPlayback\\] member=lowcaptureorbit0000000000000lco1 window=0 landing turn engaged: psi=-150\\.6[0-9]{2}deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
   "\\[ReaimPlayback\\] member=lowcaptureorbit0000000000000lco1 window=1 landing turn engaged: psi=-9\\.5[0-9]{2}deg .* gap=0\\.0m twoBodyGap=0\\.00[0-9]m ",
-  # No jump at Dres's edge, on both launches.
+  "departure turn ELIGIBLE \\(Kerbin->Dres\\)[^\\r\\n]*, turns where it stands",
+  # No jump at Kerbin's edge nor at Dres's, on both launches.
+  "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Kerbin to=Sun verdict=clean [^\\r\\n]*reaimed=true",
+  "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]1 from=Kerbin to=Sun verdict=clean [^\\r\\n]*reaimed=true",
   "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]0 from=Sun to=Dres verdict=clean [^\\r\\n]*reaimed=true",
   "seam-crossing pid=\\d+ recId=[\\w-]+ cycle=[uo]1 from=Sun to=Dres verdict=clean [^\\r\\n]*reaimed=true",
   # Beside the ship.
@@ -114,6 +128,8 @@ forbidden = [
   "reaim window fell back faithful",
   "FORCED FAITHFUL",
   "from=Sun to=Dres verdict=(jump|unmeasured)",
+  "from=Kerbin to=Sun verdict=(jump|unmeasured)",
+  "departure turn declined: member=",
   "maxGhostDevM=[0-9]{5,}",
   "drone follow target jumped kind=SameBody",
   "farwatch rejected reason=",

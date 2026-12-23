@@ -14,8 +14,8 @@ Not released yet.
   while that ship still flies on. (SCENE-GHOST-RULE-ONE-PLACE)
 - **One broken recording no longer stops the other ghosts and their ships from appearing,** and
   a flight whose part mod you removed no longer stutters the Space Center. (PAT-4)
-- **A looped flight to another planet no longer jumps where it leaves home:** it lifts off up to a
-  day earlier and waits at the edge of that planet's space. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
+- **A looped flight to another planet no longer jumps where it leaves home.** From the pad it lifts
+  off up to a day earlier and waits at that planet's edge. (REAIM-SOI-EDGE-DEPARTURE-JUMP)
 - **A looped ship that brakes in another planet's air, or very low over one without air, and stays
   in orbit no longer jumps** as it reaches that planet. (REAIM-AEROCAPTURE-ARRIVAL-JUMP)
 - **The few looped flights that still jump there now wait beside their planet** and jump once, when
@@ -50,6 +50,8 @@ Not released yet.
   or that you terminated or recovered. (TS-GHOSTS-OF-DOCKED-AND-EVA-LEGS)
 - **A rewatch or rewind no longer shows a ship's map icon before that ship has separated.**
   (CHAIN-MAP-GHOST-BEFORE-VESSEL-BORN)
+- **A looped ship's map line no longer goes out for a moment** where two parts of its path meet.
+  (LOOP-MAP-LINE-DARK-AT-JOIN)
 - **A ghost ship no longer blinks out for a frame** in flight near a ship whose own recording
   has already ended. (GHOST-BLINKS-IN-RELATIVE-SECTION-TAIL)
 - **A ghost ship no longer shows two map icons** while its own recording is playing.

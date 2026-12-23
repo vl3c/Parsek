@@ -298,9 +298,26 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
 
+## ~~LOOP-MAP-LINE-DARK-AT-JOIN~~: a looped ship's map line goes out for up to half a second at each join of its path at 1x [FILED and FIXED 2026-12-23 from lane LH-3 `2026-12-23_2022`, branch `claude/orbit-start-turn-1798051577` (1.0.6); re-flown green `2026-12-23_2038`; map, loops, low]
+
+LH-3 went red on one `line-blink`: the ship's line dark for 7 frames (0.12 s) where the leg before its burn round the Sun meets the aimed path, watched at 1x. The line patch hides a line whose applied orbit ended before the head (`stale-segment-awaiting-reseed`), and the reseed ran only on its half-second timer: the reseed on the crossing frame (MAP-GHOST-ORBIT-APPLIED-ON-A-TICK) skipped every loop-shifted ghost, because a loop clock held at an orbit's end moves that end with the live clock and would ask for a reseed every frame. Older than the branch, at any join of any loop; under warp the reseed already ran at once.
+
+Fix: `GhostMapPresence.AnyGhostHeadCrossedAppliedSegmentEdge` answers for a loop-shifted ghost too, once, and is armed again only when the head is over a second inside an applied orbit, which a held clock never is. The Tracking Station reads the same answer. Tests `GhostMapObservabilityTests.AnyGhostHeadCrossedAppliedSegmentEdge_LoopMember_FiresAtEveryJoin` and `_HeldLoopMember_FiresOnce`.
+
+---
+
+## ~~MAP-LINE-OF-KEPT-STAGE-OLD-ANGLE-ONE-FRAME~~: when a looped mission starts its next launch, the map line of a stage still in orbit is drawn for one frame at the last launch's angle [FILED and FIXED 2026-12-23 from lane LH-3 `2026-12-23_2000`, branch `claude/orbit-start-turn-1798051577` (1.0.6); re-flown clean `2026-12-23_2022` and `_2038`; map, loops, low]
+
+LH-3 went red on one `parity-drift` (1,274 km, tolerance 3.8 km) at the time jump into the second launch, on the probe left in Kerbin orbit. The deviation is the angle between the two launches' turns to 0.1 km (88.15 and -174.95 degrees). The loop keeps the stage's map vessel and places it again for the new launch; the first icon drive right after (`GhostMapPresence.ForceImmediateIconDrive`) still found the Director's seed of the frame before and put the last launch's orbit back, until the next physics tick. Older than the branch: any stage that outlives a launch and turns with it.
+
+Fix: the placement drops a seed of an earlier frame first (`ShadowRenderDriver.DropStockConicSeedOfEarlierFrame`), so that drive keeps the orbit just applied, as on a first creation. Test `IconRevealDriveTests.PlacingAMapVesselAgain_DropsTheSeedOfAnEarlierFrame_BeforeTheFirstDrive`.
+
+---
+
 ## FLYBY-SEAM-CENSUS-MISSES-JUMPS: some looped trips with a big burn round the Sun, or that start in orbit round the Sun, are still not aimed and jump at each planet [the census part DONE 2026-12-22; trips with one big burn round the Sun BUILT 2026-12-23, orbit and landing, lanes V20M, V20T, V20K, OC-2 and V3S green; OPEN: plan steps 5 to 8; re-aim, map render tracer, medium]
 
-- Left: steps 5 to 8 of `docs/dev/plans/plan-reaim-two-arc-trips.md`, and moving the `duna-park` shape to this look (its section 10, question 2; measured better at Kerbin, the same at Duna).
+- Built 2026-12-23, step 4, the flight that parks round the Sun first (`duna-park-recorded`): in a loop switched on from 1.0.6 on it flies its orbit round the Sun turned with Kerbin and takes the recorded time to Duna (33 days were left out before). Kerbin's edge 8 m (20,700 to 167,000 km before), the burn joined, Duna's edge one sphere as before (a crew member stands on Duna, so its arrival may not turn), the landing over the recorded ground, the same launches. Older loops and routes keep the parking rule and its descent trigger, guarded by AT-1, TP-4, TP-9, V25M and LH-1 with the seam's new `olderClock`; LH-3 flies the new look. Tests: `ReaimKeptFirstLegTests`, `ReaimKeptFirstLegLaneSpecTests`.
+- Left: steps 5 to 8 of `docs/dev/plans/plan-reaim-two-arc-trips.md`.
 - Then the crossing census can gate the lanes that loop these shapes. Test set: the owner's Moho, Dres and Jool-Tylo fly-bys of 2026-12-19 (evidence on his PC only, `logs\analysis\2026-12-19_w1-flyby\report.md`, never upload it). Gravity assists (W3f: Jool-Tylo, Moho by way of another planet) stay out of scope by ruling.
 
 Full history: `done/todo-and-known-bugs-v13.md`.

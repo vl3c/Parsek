@@ -1464,7 +1464,7 @@ ANOMALY_REASONS_RAISED_UNGATED: Tuple[Tuple[str, str], ...] = (
     # (todo SEAM-ENDPOINT-LENS-READS-A-LEG-LEFT-BY-A-BURN).
     # The factory-parity guard moved 849 -> 851 on 2026-12-22: the re-aim window's plan
     # digest in the chain key (todo REAIM-MAP-LEG-TURN-LEFTOVERS) landed above it.
-    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:851"),
+    ("factory-parity", "Source/Parsek/MapRender/ShadowRenderDriver.cs:864"),
     ("seam-endpoint-outside-soi", "Source/Parsek/MapRender/MapRenderProbe.cs:3039"),
 )
 
@@ -16022,6 +16022,8 @@ _SEAM_REFUSAL_SUBKINDS: Dict[str, str] = {
     "interval-arg-invalid": "driver-arg",
     # MissionConfig `unit=` (GS-12): present and not exactly `sec` / `auto`.
     "unit-arg-invalid": "driver-arg",
+    # MissionConfig `olderClock=`: present and not exactly `true` / `false`.
+    "older-clock-arg-invalid": "driver-arg",
     # Gate half: the live state declined. Nothing is misspelled - the run reached a
     # state these verbs do not drive. `loop-not-armed` wants a MissionConfig step
     # first; `unit-not-built` / `no-next-window` mean the mission resolved no loop unit
@@ -16795,7 +16797,8 @@ DETERMINISTIC_SEAM_ERROR_REASONS: Tuple[str, ...] = (
     "partaction-expect-snapshot-arg-invalid", "partaction-snapshot-arg-unexpected",
     "partaction-expect-snapshot-needs-rec", "partaction-rec-arg-invalid",
     "partaction-tolerance-arg-invalid", "picker-arg-conflict", "picker-arg-missing",
-    "pid-arg-invalid", "pointer-arg-conflict", "pointer-arg-invalid",
+    "older-clock-arg-invalid", "pid-arg-invalid", "pointer-arg-conflict",
+    "pointer-arg-invalid",
     "pointer-arg-missing", "popup-arg-missing",
     "readvesselresources-expect-arg-invalid",
     "readvesselresources-expect-snapshot-arg-invalid",

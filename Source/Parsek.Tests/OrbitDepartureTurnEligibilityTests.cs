@@ -332,6 +332,18 @@ namespace Parsek.Tests
             Kept("fall-past-span", c => { c.In.LaunchOrbitOnly = true; c.In.FallsPastSpan = true; });
         }
 
+        // catches: a launch that turns where it stands refused for a wait it does not have.
+        [Fact]
+        public void AFlightThatStartsInOrbit_MayTurn_AndNeedsNoCoastBeforeTheExit()
+        {
+            Row(null, c => c.In.LaunchOrbitOnly = true);
+            Action<Case> samplesUpToTheExit =
+                c => c.Probe.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Kerbin", 990.0, Exit));
+            Row("no-coast-before-exit", samplesUpToTheExit, "probe");
+            Row(null, c => { c.In.LaunchOrbitOnly = true; samplesUpToTheExit(c); });
+            Row("fall-past-span", c => { c.In.LaunchOrbitOnly = true; c.In.FallsPastSpan = true; });
+        }
+
         private static Recording AtSun(string id, bool debris, double startUT)
         {
             var r = new Recording { RecordingId = id, IsDebris = debris, LoopSyncParentIdx = 1, ExplicitStartUT = startUT };
@@ -352,7 +364,6 @@ namespace Parsek.Tests
             c.In.HasLaunchStation = true;
             c.Probe.LoopAnchorVesselId = 42u;
             c.In.LaunchDaySeconds = 0.0;
-            c.In.LaunchOrbitOnly = true;
             c.In.RecordedSoiExitUT = double.NaN;
             c.Probe.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Kerbin", 990.0, Exit));
             c.Probe.TrackSections.Add(Frames(ReferenceFrame.Absolute, "Kerbin", 2000.0, 2100.0));
@@ -368,7 +379,6 @@ namespace Parsek.Tests
                 ("launch-station", () => c.In.HasLaunchStation = false),
                 ("loop-anchor", () => c.Probe.LoopAnchorVesselId = 0u),
                 ("launch-day", () => c.In.LaunchDaySeconds = KerbinDay),
-                ("launch-orbit-only", () => c.In.LaunchOrbitOnly = false),
                 ("exit-state", () => c.In.RecordedSoiExitUT = Exit),
                 ("launch-data-after-exit", () => c.Probe.TrackSections.RemoveAt(2)),
                 ("no-coast-before-exit", () => c.Probe.TrackSections.RemoveAt(1)),
@@ -398,6 +408,9 @@ namespace Parsek.Tests
             plan.DepartureTurnDecline = null;
             plan.DepartureTurnEligible = true;
             ulong eligible = ReaimWindowDigest.Compute(null, plan, sched);
+            plan.DepartureTurnInPlace = true;
+            Assert.NotEqual(eligible, ReaimWindowDigest.Compute(null, plan, sched));
+            plan.DepartureTurnInPlace = false;
             plan.DepartureTurnHoldUT = 940.0;
             ulong waits = ReaimWindowDigest.Compute(null, plan, sched);
             Assert.Equal(4, new HashSet<ulong> { none, declined, eligible, waits }.Count);

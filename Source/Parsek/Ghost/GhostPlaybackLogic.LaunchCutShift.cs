@@ -156,7 +156,7 @@ namespace Parsek
         /// The shift clocks of a re-aimed loop whose windows end in orbit round the target and turn that
         /// orbit (todo REAIM-MAP-LEG-TURN-LEFTOVERS): the launch side's clock with the window's
         /// <see cref="LaunchCutClock.ArrivalTurn"/>, and, on a loop that turns its launch where it stands
-        /// (<c>KeptFirstLeg.TurnsInPlace</c>), its <see cref="LaunchCutClock.Turn"/>. A window that does
+        /// (<c>ReaimMissionPlan.DepartureTurnInPlace</c>), its <see cref="LaunchCutClock.Turn"/>. A window that does
         /// not turn keeps the launch side's own clock, and is asked again each time: only a turned answer is
         /// kept.
         /// </summary>
