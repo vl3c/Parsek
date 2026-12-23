@@ -64,6 +64,37 @@ namespace Parsek.Display
             return System.Math.Max(baseSpan / 3.0, 1.0);
         }
 
+        /// <summary>The key of one bridge conic's samples: read per bridge per frame, so a struct
+        /// and no text. Rounded, so a segment recomputed each frame keeps its entry.</summary>
+        internal readonly struct BridgeConicKey : System.IEquatable<BridgeConicKey>
+        {
+            private readonly string recordingId;
+            private readonly double startUT, endUT, semiMajorAxis, eccentricity, node;
+            private readonly bool tail;
+
+            internal BridgeConicKey(string recordingId, in OrbitSegment seg, bool tail)
+            {
+                this.recordingId = recordingId;
+                this.tail = tail;
+                startUT = System.Math.Round(seg.startUT, 1);
+                endUT = System.Math.Round(seg.endUT, 1);
+                semiMajorAxis = System.Math.Round(seg.semiMajorAxis);
+                eccentricity = System.Math.Round(seg.eccentricity, 6);
+                node = System.Math.Round(seg.longitudeOfAscendingNode, 2);
+            }
+
+            public bool Equals(BridgeConicKey o) =>
+                tail == o.tail && startUT.Equals(o.startUT) && endUT.Equals(o.endUT)
+                && semiMajorAxis.Equals(o.semiMajorAxis) && eccentricity.Equals(o.eccentricity)
+                && node.Equals(o.node) && string.Equals(recordingId, o.recordingId, System.StringComparison.Ordinal);
+
+            public override bool Equals(object obj) => obj is BridgeConicKey o && Equals(o);
+
+            public override int GetHashCode() =>
+                ((recordingId != null ? recordingId.GetHashCode() : 0) * 397) ^ (startUT.GetHashCode() * 31)
+                ^ endUT.GetHashCode() ^ semiMajorAxis.GetHashCode() ^ (tail ? 1 : 0);
+        }
+
         /// <summary>
         /// Returns 61 inertial body-relative samples along <paramref name="seg"/>'s lead-in
         /// (<paramref name="tail"/>=false: [startUT, startUT+span]) or tail (true:
@@ -82,9 +113,7 @@ namespace Parsek.Display
             // The node longitude keys an R4b-turned copy of a looped ground-ending predicted tail
             // (GhostPlaybackLogic.TurnMapTailSegment), so a turned and an unturned sample set of one
             // conic never share an entry.
-            string key = string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                "{0}|{1:F1}|{2:F1}|{3:F0}|{4:F6}|{5}|{6:F2}", recordingId, seg.startUT, seg.endUT,
-                seg.semiMajorAxis, seg.eccentricity, tail ? "t" : "l", seg.longitudeOfAscendingNode);
+            var key = new BridgeConicKey(recordingId, seg, tail);
             double liveRotAngle = Planetarium.InverseRotAngle;
             if (bridgeConicSampleCache.TryGetValue(key, out var cached))
             {

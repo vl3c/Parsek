@@ -1379,6 +1379,8 @@ namespace Parsek
                     reservedNow++;
                     string kerbalName = kvp.Key;
                     string occupant = GetActiveOccupant(kerbalName);
+                    // A held stand-in has no slot, so he is never a key of the map, which is read
+                    // backwards to name a seat's owner (ResolveHeldStandInReplacement answers for him).
                     if (occupant != null)
                     {
                         CrewReservationManager.SetReplacement(kerbalName, occupant);

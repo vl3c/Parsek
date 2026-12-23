@@ -212,7 +212,8 @@ RP_SIDECAR_BY_PRESET = {
     "leaves-departure": None,
     # RSC-3's spawn-room recording: one committed single-recording tree, no RP.
     "spawn-room": None,
-    # TSS-3's two landed deliveries on one spot: two committed single-recording trees, no RP.
+    # TSS-3's two landed deliveries on one spot and two long planes 20 m apart: four committed
+    # single-recording trees, no RP.
     "spawn-stack": None,
     # CI-13's landed ship with a part no install has: one committed tree, no RP.
     "spawn-missing-part": None,

@@ -528,7 +528,10 @@ INJECTED_RECORDINGS: Tuple[str, ...] = ("none", "all-synthetic", "rewind-b9",
                                         # SAME KSC grass point with a
                                         # TerminalPosition, ending ~30,000 s
                                         # after the save's clock, B 20 s after
-                                        # A. `--filter InjectSpawnStack`. No
+                                        # A; and two more, "Stack Plane A" and
+                                        # "Stack Plane B" (30 m), 20 m apart in
+                                        # line, 3 km north.
+                                        # `--filter InjectSpawnStack`. No
                                         # RP. Consumer:
                                         # TSS-3-two-deliveries-same-spot-ts.
                                         "spawn-stack",

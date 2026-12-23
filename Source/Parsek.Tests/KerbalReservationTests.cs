@@ -1127,7 +1127,7 @@ namespace Parsek.Tests
                 VesselName = "Stand-In Flight",
                 GhostVisualSnapshot = standInSnapshot,
                 ExplicitStartUT = 0,
-                ExplicitEndUT = 1000,
+                ExplicitEndUT = 500,
                 CrewEndStates = new Dictionary<string, KerbalEndState>
                 {
                     { "Jeb", KerbalEndState.Recovered }
@@ -1137,10 +1137,11 @@ namespace Parsek.Tests
 
             var actions = new List<GameAction>();
             actions.AddRange(LedgerOrchestrator.CreateKerbalAssignmentActions("rec-owner", 0.0, 1000.0));
-            actions.AddRange(LedgerOrchestrator.CreateKerbalAssignmentActions("rec-standin", 0.0, 1000.0));
+            actions.AddRange(LedgerOrchestrator.CreateKerbalAssignmentActions("rec-standin", 0.0, 500.0));
 
             module.Reset();
-            module.PrePass(actions);
+            // Past the stand-in's own flight, which holds him (design 9.3), inside the owner's.
+            module.PrePass(actions, 600.0);
             for (int i = 0; i < actions.Count; i++)
                 module.ProcessAction(actions[i]);
             module.PostWalk();

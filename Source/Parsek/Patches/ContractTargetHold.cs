@@ -70,13 +70,13 @@ namespace Parsek.Patches
         /// Whether a recording whose end is past still owes its vessel to the world: the spawn
         /// decision of the spawning scenes (the rewind lift and the chain hold-back included),
         /// without their "not in this scene" deferrals. A spawn given up for good
-        /// (<see cref="Recording.TerminalSpawnCannotSpawnSafely"/>, which the death of a spawned
-        /// vessel also sets) owes nothing.
+        /// (<see cref="GhostPlaybackLogic.IsSpawnSettledUnspawnable"/>: latched as unsafe, which the
+        /// death of a spawned vessel also sets, or out of attempts) owes nothing.
         /// </summary>
         internal static bool StillOwesItsVessel(Recording rec, Dictionary<uint, GhostChain> chains,
             Func<Recording, bool> liveLaunchPresent)
         {
-            if (rec == null || rec.TerminalSpawnCannotSpawnSafely
+            if (rec == null || GhostPlaybackLogic.IsSpawnSettledUnspawnable(rec)
                 || RecordingChainQueries.IsChainMidSegment(rec))
                 return false;
             return GhostPlaybackLogic.ShouldSpawnAtRecordingEnd(rec, isActiveChainMember: false,

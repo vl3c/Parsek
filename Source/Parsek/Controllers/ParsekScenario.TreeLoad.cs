@@ -814,11 +814,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// Returns true if a RECORDING_TREE ConfigNode represents an active (in-flight)
-        /// tree written by <c>SaveActiveTreeIfAny</c>, distinguished by the
-        /// <c>isActive=True</c> key.
-        /// </summary>
-        /// <summary>
         /// Collects every recording id the save node declares in ANY RECORDING_TREE -
         /// committed, active-marked and pending-marked alike - as the durable input to the
         /// committed-overlap discard guard. Pure over the ConfigNode, so the guard's input
