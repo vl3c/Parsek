@@ -725,6 +725,10 @@ namespace Parsek.Tests
             Standing changed = SessionAt(At(20, 0));
             Assert.Equal(At(20, 0), changed.ExportedRealTime);
             Assert.Equal("0.5", changed.Game.Difficulty.GetValue("ReentryHeatScale"));
+            source.Flights.Add(new FakePublicState.Flight { Id = "c", Tree = "t3" });
+            source.Held["t3"] = "files-dirty";
+            SessionAt(At(20, 1));
+            source.Held.Clear();
             game.Mods = Race.RaceDisclosureTests.Mods("Parsek 1.1.0");
             Assert.Equal(At(20, 5), SessionAt(At(20, 5)).ExportedRealTime);
             Assert.Single(Newest().Game.Mods.GetNodes("MOD"));

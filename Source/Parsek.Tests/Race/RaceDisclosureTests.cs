@@ -47,7 +47,7 @@ namespace Parsek.Tests.Race
             return RaceDisclosure.Of(new Standing { Game = new StandingGame { Mods = mods, Difficulty = difficulty } }, Race());
         }
 
-        private static string Hover(RaceDisclosure differs, bool local = true, string name = "Ana")
+        private static string Hover(RaceDisclosure differs, bool local = true, string name = "<Ana>")
         {
             var player = new RacePlayerBlock { DisplayName = name, IsLocal = local, SharedAt = Now, Disclosure = differs };
             Assert.Equal(differs.IsAny ? "! " + name : name, SpaceRaceText.HeaderName(player));

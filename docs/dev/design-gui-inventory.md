@@ -1871,7 +1871,7 @@ Top to bottom:
 
 | part | what it shows |
 |---|---|
-| title line | the game's name, `<name> - Test game` for a test game |
+| title line | the game's name, `<name> - Test game` for a test game; like the players' names it stands as typed, `<` and `>` included, for this window reads no rich text |
 | first column of the header | `By milestone` above `By date` (the chosen one stays pressed), and how many firsts nobody holds (`41 firsts open`) |
 | one block per player, in the player's color | the name, for a rival as the label of a switch that shows or hides that rival's flights (from the next scene on; greyed with a reason while race writes are held), after a `!` when that player's game has other mods or difficulty settings than the multiplayer game was made with; `12.50 points, 5 firsts`; `at day 61`; `site 2, 520 m` (the stock site reads `KSC`) |
 | by milestone | every first of the ladder under its body's name, one cell per player, and what the first is worth |

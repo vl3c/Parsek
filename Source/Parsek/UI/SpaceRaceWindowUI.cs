@@ -152,6 +152,13 @@ namespace Parsek
         /// <summary>The texts of a synthetic board that the last repaint cut off.</summary>
         internal readonly List<string> CutForTesting = new List<string>();
 
+        /// <summary>The name last drawn over a player's column; null when none was.</summary>
+        internal string NameDrawnForTesting(RacePlayerBlock player)
+        {
+            GUIContent text;
+            return texts.TryGetValue(player, out text) ? text.text : null;
+        }
+
         private float headerLeft;
 
         /// <summary>
@@ -283,7 +290,7 @@ namespace Parsek
         /// <param name="rules">Null when the race's file did not read.</param>
         internal static string GameName(RaceManifest rules)
         {
-            return rules == null ? "" : rules.TitleOf(RaceText.CleanName(rules.Name));
+            return rules == null ? "" : rules.TitleOf(RaceText.TypedName(rules.Name));
         }
 
         private float ScrollbarWidth()
@@ -464,6 +471,9 @@ namespace Parsek
         /// <param name="width">Of the player's column.</param>
         private GUIContent TextOf(RacePlayerBlock player, float width)
         {
+            // The layout pass has no real widths yet, and what it cut short would stay for the repaint.
+            if (Event.current.type == EventType.Layout)
+                return GUIContent.none;
             GUIContent text;
             if (!texts.TryGetValue(player, out text))
                 texts[player] = text = new GUIContent(

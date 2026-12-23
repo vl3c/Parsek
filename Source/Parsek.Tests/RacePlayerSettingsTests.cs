@@ -512,8 +512,9 @@ namespace Parsek.Tests
         [Fact]
         public void TheWindowNamesTheGame_AndSaysWhenItIsATestGame()
         {
+            session.Manifest.Name = "<b>Mun</b>";
             string plain = SpaceRaceWindowUI.GameName(session.Manifest);
-            Assert.Equal(RaceText.CleanName(session.Manifest.Name), plain);
+            Assert.Equal("<b>Mun</b>", plain);
             session.Manifest.TestGame = !session.Manifest.TestGame;
             Assert.Equal(plain + " - Test game", SpaceRaceWindowUI.GameName(session.Manifest));
             Assert.Equal("", SpaceRaceWindowUI.GameName(null));

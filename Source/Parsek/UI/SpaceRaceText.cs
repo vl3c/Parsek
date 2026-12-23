@@ -58,9 +58,10 @@ namespace Parsek
             return body == null ? Step(milestoneId) : body + ": " + Step(milestoneId);
         }
 
+        /// <summary>As the player typed it: the window's look reads no rich text (<see cref="StockSkin"/>).</summary>
         internal static string Name(RacePlayerBlock player)
         {
-            return RaceText.CleanName(player.DisplayName);
+            return RaceText.TypedName(player.DisplayName);
         }
 
         private static string ShortName(RacePlayerBlock player)

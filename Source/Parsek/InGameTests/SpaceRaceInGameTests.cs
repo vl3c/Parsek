@@ -138,6 +138,12 @@ namespace Parsek.InGameTests
                     InGameAssert.IsTrue(Mathf.Abs(window.ColumnsOffForTesting) <= 0.5f,
                         state.Id + " has its columns " + window.ColumnsOffForTesting.ToString("R", System.Globalization.CultureInfo.InvariantCulture) + " px off their headers");
                     InGameAssert.AreEqual(0, window.CutForTesting.Count, state.Id + " cuts: " + string.Join(" | ", window.CutForTesting));
+                    foreach (RacePlayerBlock player in mock.View.Players)
+                    {
+                        string name = SpaceRaceText.HeaderName(player), shown = window.NameDrawnForTesting(player) ?? "";
+                        InGameAssert.IsTrue(shown == name || (shown.EndsWith("...") && shown.Length > 7 && name.StartsWith(shown.Substring(0, shown.Length - 3))),
+                            state.Id + " shows '" + name + "' as '" + shown + "'");
+                    }
                     boards++;
                     dates += drawn;
                 }
