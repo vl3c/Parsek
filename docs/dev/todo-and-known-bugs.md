@@ -1310,11 +1310,11 @@ through the same helper.
 
 Open: Alt+F12 can change a setting between two scene loads; the next load sets it back.
 
-## RACE-RUNWAY-START-AFTER-UPGRADE: a plane left on a lower-level runway's start spot at a race's site 1 to 3 comes back as a real ship once the runway is upgraded [FILED and FIXED 2026-12-23, branch `mp/r2-17-runway-starts`, multiplayer; FLIGHT OWED]
+## RACE-RUNWAY-START-AFTER-UPGRADE: a plane left on a lower-level runway's start spot at a race's site 1 to 3 comes back as a real ship once the runway is fully built [FILED and FIXED 2026-12-23, branch `mp/r2-17-runway-starts`, multiplayer; FLIGHT OWED]
 
 - Found by reading when main's fix for the stock KSC (PR 3560, archived as RUNWAY-CIRCLE-MISSES-LOWER-LEVEL-START-SPOTS) was
   merged. That fix knows the first and second level's spots at the stock position alone. On a moved space center the runway circle
-  followed the spawn point stock has now, so an upgrade moved it 150 m (119 m) west, away from the planes that had started earlier.
+  followed the spawn point stock has now, so on the fully built runway it stood 150 m (119 m) west of the planes that had started on a lower level.
 - Also wrong before the upgrade: a plane that landed or taxied onto the first level's spot was put away in a race and
   stays in a single-player game.
 - Fix: a race's space center is the stock one turned about Kerbin's axis. `LiveHomeSpaceCenter.Resolve` recognises that (pad at

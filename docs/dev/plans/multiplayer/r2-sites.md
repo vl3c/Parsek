@@ -1043,7 +1043,7 @@ Logging (tag `RaceSites`, design section 10):
   the pad that stock finds occupied is site 1's. A folder holds one race, so two `raceFolder` steps take
   the first race out before the second is created.
 - **Added 2026-12-23** (todo RACE-RUNWAY-START-AFTER-UPGRADE): in the same game at site 1 a plane is recorded
-  on the first-level runway's start spot, the flight rewound and the runway upgraded; the replay's
+  on the first-level runway's start spot, the flight rewound and the runway fully built; the replay's
   end puts the plane away. A race's space center now has the runway circles of the stock one
   (`HomeSpaceCenter.TurnedEastDegrees`), so an upgrade moves none.
 
