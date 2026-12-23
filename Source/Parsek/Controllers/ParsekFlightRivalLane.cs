@@ -30,6 +30,10 @@ namespace Parsek
         private readonly RivalLaneVerdict[] verdicts;
         private readonly Func<string, bool> isShown;
         private readonly RivalOpenQueue opens;
+        private readonly RivalStyleSource styles;
+        private readonly string[] labels;
+        private GUIStyle labelStyle;
+        private int labelsShown = -1;
         private readonly ParsekLog.Lane log = new ParsekLog.Lane("rival");
         private bool stopped;
 
@@ -77,9 +81,14 @@ namespace Parsek
                 store = race.Rivals;
                 flags = new TrajectoryPlaybackFlags[store.Flights.Count];
                 verdicts = new RivalLaneVerdict[store.Flights.Count];
+                styles = new RivalStyleSource(store.Looks);
+                labels = new string[store.Flights.Count];
+                for (int i = 0; i < labels.Length; i++)
+                    labels[i] = styles.LabelOf(store.Flights[i]);
                 lane = new ParsekFlightPlaybackLane(this, this, RecordingPlaybackCatalog.None);
                 positioner = new ParsekFlightGhostPositioner(host, lane);
-                engine = new GhostPlaybackEngine(positioner, new DiagnosticsSink(), spawnBudget, RecordingPlaybackCatalog.None)
+                engine = new GhostPlaybackEngine(positioner, new DiagnosticsSink(), spawnBudget,
+                    RecordingPlaybackCatalog.None, styleSource: styles)
                 {
                     ResolvePlaybackDistanceOverride = positioner.ResolvePlaybackDistanceForEngine,
                     ResolvePlaybackActiveVesselDistanceOverride = positioner.ResolvePlaybackActiveVesselDistanceForEngine,
@@ -195,6 +204,74 @@ namespace Parsek
                 ParsekLog.ExitLane(before);
             }
         }
+
+        /// <summary>
+        /// The rival's name and the vessel's over each ghost in view (<c>OnGUI</c>). Stock's rules for a
+        /// ship's own label hold (<c>VesselLabels.ProcessLabel</c>): none on the map, none while the player
+        /// has the labels switched off, none farther from the flown vessel than stock labels a ship.
+        /// </summary>
+        internal void DrawLabels()
+        {
+            if (stopped || Event.current.type != EventType.Repaint)
+                return;
+            ParsekLog.Lane before = ParsekLog.EnterLane(log);
+            try
+            {
+                int shown = 0;
+                Camera camera = FlightCamera.fetch != null ? FlightCamera.fetch.mainCamera : null;
+                Vessel flown = FlightGlobals.ActiveVessel;
+                if (GameSettings.FLT_VESSEL_LABELS && !MapView.MapIsEnabled && VesselLabels.Instance != null
+                    && camera != null && flown != null)
+                    shown = DrawLabels(camera, flown.transform.position, VesselLabels.Instance.ShipLabel.maxDrawDistance);
+                if (shown == labelsShown)
+                    return;
+                labelsShown = shown;
+                ParsekLog.VerboseRateLimited(RivalFlight.LogTag, "labels", "labels shown="
+                    + shown.ToString(CultureInfo.InvariantCulture));
+            }
+            catch (Exception ex)
+            {
+                Stop("labels", ex);
+            }
+            finally
+            {
+                ParsekLog.ExitLane(before);
+            }
+        }
+
+        private int DrawLabels(Camera camera, Vector3 from, float farthest)
+        {
+            if (labelStyle == null)
+                // A rival types the names: no markup of theirs is followed.
+                labelStyle = new GUIStyle(GUI.skin.label)
+                {
+                    fontSize = 12,
+                    fontStyle = FontStyle.Bold,
+                    alignment = TextAnchor.UpperCenter,
+                    richText = false,
+                    normal = { textColor = Color.white },
+                };
+            int shown = 0;
+            Color content = GUI.contentColor;
+            foreach (KeyValuePair<int, GhostPlaybackState> slot in engine.ghostStates)
+            {
+                GameObject ghost = slot.Value.ghost;
+                if (labels[slot.Key] == null || ghost == null || !ghost.activeInHierarchy || slot.Value.explosionFired)
+                    continue;
+                Vector3 place = ghost.transform.position;
+                if ((place - from).sqrMagnitude > farthest * farthest
+                    || !SpawnWarningUI.TryPlaceGhostLabel(camera.WorldToScreenPoint(place), Screen.width, Screen.height, out Rect rect))
+                    continue;
+                GUI.contentColor = styles.StyleOf(store.Flights[slot.Key]).Color;
+                GUI.Label(rect, labels[slot.Key], labelStyle);
+                shown++;
+            }
+            GUI.contentColor = content;
+            return shown;
+        }
+
+        /// <summary>How many labels the last frame drew; -1 before the first.</summary>
+        internal int LabelsShown => labelsShown;
 
         // What a rival's file made the engine trip over once it would trip over every frame, and the
         // rest of the player's own frame comes after it.

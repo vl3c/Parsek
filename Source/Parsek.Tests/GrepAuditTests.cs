@@ -1120,7 +1120,7 @@ namespace Parsek.Tests
             return false;
         }
 
-        private static string ResolveRepoRoot()
+        internal static string ResolveRepoRoot()
         {
             // xUnit runs from Source/Parsek.Tests/bin/Debug/net472/ — walk up
             // until we find a directory containing 'scripts/' + 'Source/'.

@@ -22,7 +22,7 @@ Not released yet.
 ### Multiplayer
 
 - **Your rivals' flights play as ghosts around your own ship in flight,** at the date they were
-  flown. You can only see them. (MP-RIVALS-IN-FLIGHT)
+  flown, each with its owner's name and color. (MP-RIVALS-IN-FLIGHT)
 
 ### Ghosts
 

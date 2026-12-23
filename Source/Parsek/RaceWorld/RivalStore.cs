@@ -31,6 +31,7 @@ namespace Parsek
 
         private readonly List<RivalFlight> flights = new List<RivalFlight>();
         private readonly Dictionary<RivalFlight, RivalPayloadPaths> paths = new Dictionary<RivalFlight, RivalPayloadPaths>();
+        private readonly Dictionary<string, StandingLook> looks = new Dictionary<string, StandingLook>(StringComparer.Ordinal);
         private readonly SortedDictionary<string, int> keptOut = new SortedDictionary<string, int>(StringComparer.Ordinal);
 
         private RivalStore()
@@ -43,6 +44,9 @@ namespace Parsek
         /// its reason.
         /// </summary>
         internal IReadOnlyList<RivalFlight> Flights => flights;
+
+        /// <summary>The name and look of every rival with a standing in effect, by player id.</summary>
+        internal IReadOnlyDictionary<string, StandingLook> Looks => looks;
 
         /// <summary>The files <see cref="RivalFlightLoader.TryLoadPayload"/> asks for.</summary>
         internal RivalPayloadPaths PathsOf(RivalFlight flight)
@@ -83,6 +87,7 @@ namespace Parsek
         private void Add(RivalStandingVerdict verdict, IRaceFolder folder, Func<string, UnrecordedCoastBridge.BridgeBody?> bodies)
         {
             Standing standing = verdict.Shared;
+            looks[verdict.PlayerId] = standing.Look;
             RivalPayloadFiles here = RivalPayloadFiles.List(folder, verdict.CacheDir);
             var waiting = new Dictionary<string, Dictionary<string, StandingRecording>>(StringComparer.Ordinal);
             foreach (StandingRecording row in standing.Recordings)
