@@ -64,6 +64,7 @@ namespace Parsek.InGameTests
                         GhostMapVessels.ApplyOrbitStyle(ghosts[1], null);
                     }
                     yield return null;
+                    InGameAssert.AreEqual(where == "map", MapView.MapIsEnabled, where + ": the view");
                     InGameAssert.IsTrue(ghosts[0].orbitRenderer.nodeColor == style.Color,
                         where + ": the styled ghost has its color, got " + ghosts[0].orbitRenderer.nodeColor);
                     InGameAssert.IsTrue(ghosts[1].orbitRenderer.nodeColor == new Color(0.71f, 0.71f, 0.71f, 1f),
