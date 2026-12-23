@@ -139,10 +139,10 @@ namespace Parsek
             var proofs = new Dictionary<int, string>(inputs.Mirror.Standings);
             string refused = null;
             int taken = 0;
-            // What comes late can only go on from the newest one that was here, and it comes in any order: an own standing that
+            // What comes late can only go on from the newest one that was here or that the save knows (its mirror can be lost), and it comes in any order: an own standing that
             // replaced another PC's goes on from the one before that. At the first look an own number may be missing anywhere.
             bool isLate = inputs.Memory.HistoryIsHere;
-            int newest = inputs.Memory.HighestAtFirst ?? inputs.Mirror.HighestSeq;
+            int newest = inputs.Memory.HighestAtFirst ?? Math.Max(inputs.Mirror.HighestSeq, inputs.Memory.SharedThrough);
             inputs.Memory.HighestAtFirst = newest;
             if (shared.HighestSeq <= inputs.Mirror.HighestSeq || !RaceFreeze.WritesAllowed(out _))
                 return 0;

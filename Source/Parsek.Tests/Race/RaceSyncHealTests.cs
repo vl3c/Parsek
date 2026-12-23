@@ -607,12 +607,18 @@ namespace Parsek.Tests.Race
 
         // catches: a standing of an older copy of the save, on another PC, taken for the own history, so that the newest
         // flight left the race and no doing of the player's was seen to bring it back.
-        [Fact]
-        public void AStandingThatGoesOnFromAnOlderOne_IsNoOwnHistory_AlsoInALoadedSave()
+        // catches: another PC's standing taken in where the first look had to bring the own ones back.
+        [Theory]
+        [InlineData(0)]
+        [InlineData(1)]
+        [InlineData(2)]
+        public void AStandingThatGoesOnFromAnOlderOne_IsNoOwnHistory_AlsoInALoadedSave(int standingsLost)
         {
             Share(2);
             source.Flights.Add(new FakePublicState.Flight { Id = "d", Tree = "t9" });
             Share(1);
+            for (int seq = 3; standingsLost > 0 && seq > (standingsLost == 1 ? 2 : 0); seq--)
+                folder.Files.Remove(RacePaths.OwnStanding(seq));
             StartGame();
             Scene();
             AnotherPcShares(4, 2);
@@ -732,6 +738,30 @@ namespace Parsek.Tests.Race
             StartGame();
             Scene();
             Assert.Empty(transport.Sent);
+        }
+
+        // catches: the other PC's answer to a renumbering taken in as this game's own late standing.
+        [Fact]
+        public void AfterARenumberingInALoadedSave_WhatTheOtherPcAnswersIsNoOwnHistory()
+        {
+            Share(2);
+            transport.Missing = true;
+            source.Flights.Add(new FakePublicState.Flight { Id = "d", Tree = "t9" });
+            Share(1);
+            transport.Missing = false;
+            StartGame();
+            byte[] third = AnotherPcShares(3, 2);
+            Scene();
+            AssertSaid("own standings renumbered: from=3..3 to=4..4 because=000003.pstd");
+            Standing answer = Own(2);
+            answer.Seq = 5;
+            answer.PrevSeq = 3;
+            answer.PrevHash = RaceHash.Proof256(third);
+            store.Write(Pc, Mine + "standings/000005.pstd", StandingCodec.Write(answer, 1));
+            AMinuteLater();
+            Assert.Equal(new[] { 1, 2, 4, 6 }, Seqs(false));
+            Assert.Equal("replaces 5..5", Own(6).ShareNote);
+            Assert.Equal(new[] { "a", "d" }, Own(6).Recordings.Select(r => r.Id));
         }
 
         // catches: a game that ends in the middle of it and goes on with an older result as its newest.

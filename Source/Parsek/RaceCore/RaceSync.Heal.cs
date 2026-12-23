@@ -191,6 +191,7 @@ namespace Parsek
                     ParsekLog.Warn("RaceSync", "own standings not renumbered: file=" + taken + " reason=" + reason);
                 return false;
             }
+            memory.HasWritten = true;
             old.ForEach(seq => memory.OwnStandings.Remove(seq));
             inputs.Mirror = OwnMirror.Scan(ports.Local, inputs.PlayerId);
             inputs.Mirror.History.Add(memory.Files.History);
