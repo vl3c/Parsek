@@ -1647,11 +1647,11 @@ in every game.
   reads the same predicate as the greyed option. Two parts are certain: the setting itself
   is held off (set back at every load and whenever the stock difficulty window applies, since
   stock reads it directly, for example for the ground stations at those sites), and launches
-  from those sites are refused. The greyed option depends on reaching stock's toggle after
-  its window is built (the toggle has no named method of its own); if it cannot be reached,
-  the toggle stays live, snaps back to off when the window applies, and one screen message
-  says why, an event that changed a value the player had just set. The editor's site picker
-  does not list those sites at all, as in a stock game with the option off.
+  from those sites are refused. The option is greyed with its
+  reason as the switch's tooltip (built by R2-08). The launch lists of the editor and of the
+  Space Center show only the sites the race uses, so the ones stock hides until a visit never
+  show up there either, and a launch site another mod adds is refused in every race, because
+  the other players may not have it.
 
 **Launch areas.** The site table also lists the launch areas: for each of the four sites the
 pad (a circle around the pad's spawn point) and the runway (the whole strip, not only its
