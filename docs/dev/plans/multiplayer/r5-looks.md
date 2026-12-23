@@ -446,6 +446,8 @@ change it.
   - For the color half (decompiled): `OrbitRenderer.Start` is the only stock code that colors a
     vessel's own orbit renderer, and `SetColor` keeps the color on that renderer and touches no shared
     material, so one map vessel cannot tint another.
+  - The color half is in R3W-18's pull request as planned: `ApplyOrbitStyle`, `NeedsOrbitColor` and
+    `GhostMap.StyledGhostMapVesselKeepsColor`, with S1.6 and H44 re-pinned.
 
 ### R5-05 Parsek-drawn map overlays take the style (conditional, A5)
 

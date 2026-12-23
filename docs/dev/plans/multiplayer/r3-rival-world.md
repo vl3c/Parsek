@@ -1005,6 +1005,17 @@ cells and stay their own pull requests; the one member that waits for a later ta
   constructor form before it), R3W-09, spike S11 (ghost cost per frame at race scale; its
   measurement sets the cap). **PC:** no.
 - **Risk:** low; inert for own ghosts by construction.
+- **As built:** simpler than planned, with the same rules. No Core type and no constructor argument: the
+  engine has one hook, `MayBuildGhost(slot)`, asked in `TryReserveSpawnSlot` after the spawn
+  throttle, and null on the player's own engine, which is never refused by construction. The rival lane
+  answers it from `RaceWorld/RivalGhostRoom.cs`: a new rival ghost is built while the ghosts that stand
+  or are being built, own and rivals' together (`CountBuiltGhosts`), are fewer than `MaxGhosts`. One that
+  stands stays, also when the own ghosts fill the scene behind it. "Leftovers after flights" comes with
+  R3W-11, which makes the first leftover. The cap is 24, from spike S11 (`r0-spikes.md`): a scene that full
+  still runs at about 60 frames a second on the owner's PC.
+  - Most rivals are far away, and a far ghost stops being built halfway. Under a limit the engine drops such a
+    build when it hides the ghost, or it would hold a place until its flight ends; the player's own engine keeps
+    it as before, and there only standing ghosts count.
 
 ### R3W-15 A5: per-trajectory style
 
@@ -1161,6 +1172,22 @@ Superseded in part (2026-12-22): R3W-33 deleted `BuildLanded` and rebuilt the ce
   **PC:** yes.
 - **Risk:** medium; stock walks over the vessel list are guarded only through the set,
   which R3W-29 and R3W-30 prove.
+- **As built** (branch `mp/r3w-18-rival-map`), where the text above is wrong or silent:
+  - Before R3W-11, so without leftovers: a flight past its end is `None`. R3W-11 brings the leftover arms and
+    the header's `vtype`.
+  - `Decide` returns a place (`Orbit`, `Slide` for the last stretch from the orbit to the last sample, `Sample`),
+    not a world position: those axes turn, so the pose is worked out when it is asked for.
+  - Stock sits behind `IRivalMapVessels`, so the ticks are tested without a game. Two creates per tick; one
+    that fails is not tried again in the scene.
+  - An ended or hidden flight answers `BeforeStart` until the next tick removes its vessel: `PastEnd` would show
+    the icon on its last orbit for a quarter second.
+  - `Tail` only once the vessel is on that very segment; until the tick has moved it the icon is placed.
+  - Stock focuses a far vessel by its index in the saved list, which has no ghosts, so the rivals' map vessels
+    leave with the own ones when the player switches to an unloaded vessel (`ClearMapForFarSwitch`); the scene
+    reloads. The Tracking Station's Fly has the same rule: R3W-20 clears them there.
+  - Removal is `GhostMapPresence.RemoveForeignGhostVessel`: the map camera leaves the ghost first, and the
+    own collections are not touched.
+  - Color: stock's `OrbitRenderer.Start` colors the vessel a frame after its build, so every tick asks.
 
 ### R3W-19 "Whose ghost" answers for rivals
 

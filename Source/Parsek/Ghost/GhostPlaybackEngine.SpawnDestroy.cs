@@ -453,7 +453,7 @@ namespace Parsek
                     $"(used {spawnBudget.Used}/{spawnBudget.MaxPerFrame})", 1.0);
                 return false;
             }
-            return true;
+            return MayBuildGhost == null || MayBuildGhost(index);
         }
 
         /// <summary>

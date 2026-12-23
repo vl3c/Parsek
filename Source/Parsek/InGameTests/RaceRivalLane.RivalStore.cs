@@ -120,7 +120,7 @@ namespace Parsek.InGameTests
                 var link = new RaceLink(1, RaceIds.NewRaceId(), RaceIds.NewPlayerId(), 0, "", "", "", "", false, "SANDBOX", "", new string[0]);
                 race = RaceSession.Open(link, folder).Runtime;
                 ParsekFlight host = ParsekFlight.Instance;
-                int vessels = FlightGlobals.Vessels.Count;
+                int vessels = VesselsWithoutGhosts();
                 int committed = RecordingStore.CommittedRecordings.Count;
 
                 // Far before any flight: the lane is built and nothing is opened.
@@ -151,7 +151,7 @@ namespace Parsek.InGameTests
                 }
                 InGameAssert.IsTrue(flight.HasPayload, "The flight is opened, verdict " + lane.VerdictOf(slot) + " " + flight.UnplayableReason);
                 InGameAssert.IsNotNull(state, "The rival's engine has a ghost for it, verdict " + lane.VerdictOf(slot));
-                InGameAssert.AreEqual(vessels, FlightGlobals.Vessels.Count, "No vessel comes or goes");
+                InGameAssert.AreEqual(vessels, VesselsWithoutGhosts(), "No vessel but a ghost map vessel comes or goes");
                 InGameAssert.AreEqual(committed, RecordingStore.CommittedRecordings.Count, "Nothing joins the own recordings");
                 // A ghost too far away to be seen has no mesh.
                 UnityEngine.GameObject ghost = state.ghost;
@@ -304,6 +304,14 @@ namespace Parsek.InGameTests
                 lane?.Dispose();
                 Directory.Delete(scratch, true);
             }
+        }
+
+        private static int VesselsWithoutGhosts()
+        {
+            int count = 0;
+            foreach (Vessel vessel in FlightGlobals.Vessels)
+                count += GhostMapVessels.IsGhostMapVessel(vessel.persistentId) ? 0 : 1;
+            return count;
         }
 
         private static int OpenFlights(ParsekFlightRivalLane lane)
