@@ -41,7 +41,7 @@ namespace Parsek
             if (duration <= LoopTiming.MinLoopDurationSeconds)
                 return false;
 
-            double intervalSeconds = ResolveOverlapLoopIntervalSeconds(rec, recIdx, committed);
+            double intervalSeconds = ResolveOverlapLoopIntervalSeconds(rec, recIdx, committed, loopUnits);
             return GhostPlaybackLogic.IsOverlapLoop(intervalSeconds, duration);
         }
 
@@ -56,18 +56,20 @@ namespace Parsek
         /// way. <c>MapGroupOverlapFactTests</c> holds the twin equal to the predicate.
         /// </summary>
         internal static bool IsStandaloneOverlapRecording(
-            Recording rec, int recIdx, IReadOnlyList<Recording> committed)
+            Recording rec, int recIdx, IReadOnlyList<Recording> committed,
+            GhostPlaybackLogic.LoopUnitSet loopUnits = null)
         {
             if (rec == null || !rec.LoopPlayback) return false;
             if (recIdx < 0 || committed == null || !GhostPlaybackLogic.ShouldUseGlobalAutoLaunchQueue(rec))
-                return IsOverlapRecording(rec, recIdx, committed, null);
-            return IsAutoQueueOverlap(rec, recIdx, committed);
+                return IsOverlapRecording(rec, recIdx, committed, loopUnits);
+            return IsAutoQueueOverlap(rec, recIdx, committed, loopUnits);
         }
 
         // The auto-queue branch of IsOverlapRecording (a) with the queue counted
         // (GhostPlaybackLogic.TryResolveAutoLoopLaunchSchedule: cadence = gap * queue size, found
         // when the recording at recIdx is itself in the queue).
-        private static bool IsAutoQueueOverlap(Recording rec, int recIdx, IReadOnlyList<Recording> committed)
+        private static bool IsAutoQueueOverlap(Recording rec, int recIdx, IReadOnlyList<Recording> committed,
+            GhostPlaybackLogic.LoopUnitSet loopUnits)
         {
             if (!GhostPlaybackEngine.ShouldLoopPlayback(rec)) return false;
             double duration = GhostPlaybackEngine.EffectiveLoopDuration(rec);
@@ -80,7 +82,8 @@ namespace Parsek
             {
                 int queued = 0;
                 for (int i = 0; i < committed.Count; i++)
-                    if (GhostPlaybackLogic.ShouldUseGlobalAutoLaunchQueue(committed[i])) queued++;
+                    if (GhostPlaybackLogic.ShouldUseGlobalAutoLaunchQueue(committed[i])
+                        && (loopUnits == null || !loopUnits.IsMember(i))) queued++;
                 interval *= queued;
             }
             return GhostPlaybackLogic.IsOverlapLoop(interval, duration);
@@ -147,10 +150,11 @@ namespace Parsek
         /// ParsekKSC.GetLoopIntervalSeconds.
         /// </summary>
         private static double ResolveOverlapLoopIntervalSeconds(
-            Recording rec, int recIdx, IReadOnlyList<Recording> committed)
+            Recording rec, int recIdx, IReadOnlyList<Recording> committed,
+            GhostPlaybackLogic.LoopUnitSet loopUnits)
         {
             if (TryResolveOverlapScheduleAnchor(
-                    rec, recIdx, committed, out _, out double intervalSeconds))
+                    rec, recIdx, committed, loopUnits, out _, out double intervalSeconds))
                 return intervalSeconds;
 
             double globalInterval = ParsekSettings.Current?.autoLoopIntervalSeconds
@@ -164,11 +168,13 @@ namespace Parsek
         /// the PURE auto-launch-queue resolver. Mirrors ParsekKSC.TryGetLoopSchedule's schedule
         /// branch: for a global-auto-launch-queue recording the schedule start + cadence come from
         /// <see cref="GhostPlaybackLogic.TryResolveAutoLoopLaunchSchedule"/> (which sorts ALL queue
-        /// members so the slot/cadence is deterministic across scenes); otherwise the recording's own
+        /// members so the slot/cadence is deterministic across scenes, and leaves out the members of a
+        /// looped mission, <paramref name="loopUnits"/>, as the flight engine's queue does); otherwise the recording's own
         /// effective loop start + resolved interval. Returns false when the recording is not a loop.
         /// </summary>
         private static bool TryResolveOverlapScheduleAnchor(
             Recording rec, int recIdx, IReadOnlyList<Recording> committed,
+            GhostPlaybackLogic.LoopUnitSet loopUnits,
             out double scheduleStartUT, out double intervalSeconds)
         {
             scheduleStartUT = 0.0;
@@ -189,15 +195,12 @@ namespace Parsek
                 && committed != null
                 && GhostPlaybackLogic.ShouldUseGlobalAutoLaunchQueue(rec))
             {
-                var trajectories = new List<IPlaybackTrajectory>(committed.Count);
-                for (int i = 0; i < committed.Count; i++)
-                    trajectories.Add(committed[i]);
-
                 if (GhostPlaybackLogic.TryResolveAutoLoopLaunchSchedule(
-                        trajectories,
+                        committed,
                         recIdx,
                         baseIntervalSeconds,
-                        out GhostPlaybackLogic.AutoLoopLaunchSchedule autoSchedule))
+                        out GhostPlaybackLogic.AutoLoopLaunchSchedule autoSchedule,
+                        loopUnits?.OwnerByIndex))
                 {
                     scheduleStartUT = autoSchedule.LaunchStartUT;
                     intervalSeconds = autoSchedule.LaunchCadenceSeconds;
@@ -250,7 +253,7 @@ namespace Parsek
                 return false;
 
             if (!TryResolveOverlapScheduleAnchor(
-                    rec, recIdx, committed, out scheduleStartUT, out double intervalSeconds))
+                    rec, recIdx, committed, loopUnits, out scheduleStartUT, out double intervalSeconds))
                 return false;
 
             effectiveCadence = GhostPlaybackLogic.ComputeEffectiveLaunchCadence(

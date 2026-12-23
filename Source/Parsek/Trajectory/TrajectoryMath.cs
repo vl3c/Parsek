@@ -25,6 +25,26 @@ namespace Parsek
         internal const double MinUsableOrbitSemiMajorAxisMeters = 1.0;
 
         /// <summary>
+        /// The longitude (degrees) at fraction <paramref name="t"/> between two body-fixed
+        /// samples, along the shorter way round, so a step from 179.7 to -179.7 crosses 180 and
+        /// not 0. A step of at most 180 degrees is the plain linear one, bit for bit. Degrees
+        /// only: the "longitude" of a Relative section's point is metres, never pass one here.
+        /// </summary>
+        internal static double LerpLongitudeDegrees(double from, double to, double t)
+        {
+            double delta = to - from;
+            if (!(Math.Abs(delta) > 180.0))
+                return from + delta * t;
+            delta %= 360.0;
+            if (delta > 180.0) delta -= 360.0;
+            else if (delta < -180.0) delta += 360.0;
+            double lon = (from + delta * t) % 360.0;
+            if (lon > 180.0) lon -= 360.0;
+            else if (lon < -180.0) lon += 360.0;
+            return lon;
+        }
+
+        /// <summary>
         /// Decides whether to record a trajectory point based on velocity changes,
         /// a min-interval floor, and a max-interval backstop. Pure function for testability.
         ///

@@ -43,7 +43,7 @@ instant docks step 5 included. The order of all remaining 1.0.6 route, solver an
 | F1 Warp catch-up | A warp or a Parsek time jump delivers every run that came due | `plan-route-warp-catch-up.md` rev 2 | A1, C1, C2 | steps 1 and 2 merged (#3316, #3321, #3336); steps 3 to 5 and A2 at warp open |
 | F2 Station timing (destination lock and ladder) | A two-station route leaves the live start station and docks at the live destination, with a fallback ladder so no route stops for good | `plan-route-destination-lock.md` rev 4 | C3, A3 | steps 1 to 3 merged (#3323, #3349, #3351, #3353, #3356; LSD-7, LSD-8, LSD-10 green); steps 4 to 7 open, all in 1.0.6; Q1 ruled 2026-12-20 |
 | F3 Instant docks and waiting cuts | Docked waits leave a route's run; orbit waits cut in whole station orbits | `plan-route-instant-docks.md` rev 2 | A4, C5 (first half), `ROUTE-DOCKED-TIME-IN-RUN` | step 1a merged (#3320); steps 1b to 5 open, all in 1.0.6 |
-| F4 Trim follow-ups | A flight that qualifies only once trimmed is offered as a route | none yet (task T4.2 writes it) | C5 (second half), D1, D3, D5 | D3 and D5 merged (#3318); T4.1d built 2026-12-21; T4.2 open |
+| F4 Trim follow-ups | A flight that qualifies only once trimmed is offered as a route | design 6.8 | C5 (second half), D1, D3, D5 | D3 and D5 merged (#3318); T4.1d built 2026-12-21; T4.2 built 2026-12-22, lane RVR-26 owed a flight |
 | F5 Proving lanes | Every route feature flown green in a real game | this page, section 7 | B1 to B13, A2, A3, C6 | partly green |
 | F6 Route bugs | Known route defects fixed | the todo entries | section 6 below | T6.3 merged (#3332); the rest open |
 | F7 Close-out | Docs, PDFs, the owner's career play | this page | A6, D4 | owed at the end |
@@ -146,7 +146,8 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | ~~T4.1c~~ | Review D-3 (Apply live on a choice that settles to the current trim, writing a history row) and D-4 (the last hold kept across a trim). Todo D9, D10. | nothing | done 2026-12-19, branch `claude/route-trim-review-fixes` |
 | ~~T4.1d~~ | The trim plan's T3 dry build of the loop unit in `Preview` for non-Default choices (`plan-route-loop-start-choice.md` section 3), never built: a trim whose loop unit cannot be built (an inter-body route starting in a parking orbit) is not refused by the preview. | nothing | BUILT 2026-12-21 (`RouteTrimService.LoopUnitRefusal`, sequence step R10; no lane yet). The named example is not a failure: that unit builds, re-aimed or on the flat interval like the untrimmed route. The real gap was a loop that ends up to 1 s before a stop's dock, which the route builder accepts and the loop clock never delivers |
 | T4.1e | The PadAlignLaunch day snap for orbit starts (the trim plan's section 3 open point), moved under F2 (destination lock, `plan-route-destination-lock.md`). | F2 | moved to F2 |
-| T4.2 | Plan the trimmed-only candidates (a flight that qualifies as a route only once trimmed, C5): an Opus proposal, a Fable review, owner questions if any, then the build as T4.2b. | T4.1 | no plan; sequence step R10 |
+| ~~T4.2~~ | Plan and build the trimmed-only candidates (a flight that qualifies as a route only once trimmed, C5). | T4.1 | BUILT 2026-12-22 (sequence step R10): first the gain check an early end could skip (`untracked-gain-in-flight`), then the offer (`RouteTrimService.TrimOfferSearch` / `TrimOfferCache`, design 6.8); xUnit `RouteTrimOfferTests`; no owner question came up. The launch start is offered first (R6), one row per flight (C4), no commit announcement for such a flight |
+| T4.2b | Lane `RVR-26-rover-relay-c-trimmed-only` on a derived fixture (one unfinished dock edited into the rover C relay; no committed recording qualifies only once trimmed). | T4.2 | flown green 2026-12-22 (`2026-12-22_1815`); a really flown such flight stays with the owner's play (A6) |
 | T4.3 | Todo D3: `ApplyCapturedLogisticsMetadataToRecording` replaces a row's harvest window list when a recorder resumes it (code read): characterize, then fix. | nothing | DONE, PR #3318 (todo D3) |
 | T4.4 | Todo D5: delete `RouteCreationFormatters.BuildSummaryBlock` and the one-argument `FormatRejectMessage` with their tests (the two-argument one is live). | nothing | DONE, PR #3318 (todo D5) |
 | ~~T4.5~~ | `ParsekScenario.TrimRecordingPastUT` (the quickload-resume trim) did not trim `RouteHarvestWindows`, so mining from the abandoned future stayed on the row and, since PR #3318 merges a resumed recorder's windows into it, would be credited (follow-up of #3318). Todo D11. | #3318 | done 2026-12-19, branch `claude/route-trim-review-fixes` |
@@ -155,13 +156,13 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 
 | Task | Todo | Content | State |
 |---|---|---|---|
-| T6.1 | `ROUTE-VISIT-ORIGIN-REDOCK-SPAN` | A route from a depot the transport docked to twice before leaving cannot be created; the fix owes a fixture and a lane. | open, low; sequence step R11 |
+| ~~T6.1~~ | ~~`ROUTE-VISIT-ORIGIN-REDOCK-SPAN`~~ | A route from a depot the transport docked to twice before leaving could not be created. | FIXED 2026-12-21 by the station-ghost fix (73af523d: the depot's own line is cut in every new Default route), pinned 2026-12-22 with recorded-shape ids; owed: a recorded flight that docks twice at its depot origin, and a lane on it; sequence step R11 |
 | ~~T6.2~~ | `ROUTE-VISIT-EARLY-DOCK-RENDER` | A dock skipped before the first stop, or on a one-stop route, may not draw like a middle stop. | FIXED 2026-12-21 with `ROUTE-SECOND-VISIT-DESTINATION-STATION-GHOST` (one cause); sequence step R11; no lane yet |
 | T6.3 | `FORWARD-JUMP-ROTATING-FRAME-TURNS-KEPT-ORBITS` | The forward jump in low orbit turned loaded ships' orbits, the active vessel's included (confirmed by code and decompile read; characterization cell). Fixed per vessel: an orbit that holds stays on rails under the unpack hold and stock places it at its first fixed update; vessels already on rails before the jump too. Gates T5.10 and steers T1.5 and T3.3. Owner Q7: yes, in 1.0.6. | DONE, PR #3332 |
-| T6.4 | D6 | Multi-stop middle-stop part mask never un-hides on a unit-set change and is not in `BuildSignature` (#3177 review). | open; sequence step R11 |
-| T6.5 | D7 | GUIClip error on defocusing the Logistics rename field (owner logs 2026-12-12); reproduce first. | open; sequence step R11 |
-| T6.6 | A7's D6 | A re-dock flown from the station half becomes a second stop (`RD_RoleFlippedRedock_StaysASecondStop`): an owner decision whether that is right. | RULED 2026-12-20 "Same station stop": map the flipped window to its station by part set and fold it like any re-dock there; to build; sequence step R11 |
-| T6.7 | `ROUTE-CREATION-TREE-IDS-UNREAD`, `LOOPED-DOCK-LIVE-STATION` leftovers, `LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`, `WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE` | Re-read against F2; close what F2 makes moot, keep the rest. | re-read owed; sequence step R11 |
+| ~~T6.4~~ | D6 | Multi-stop middle-stop part mask never un-hides on a unit-set change and is not in `BuildSignature` (#3177 review). | FIXED 2026-12-22: the ghost remembers what the mask hid and shows it again, and the signature carries the mask when there is one; sequence step R11 |
+| ~~T6.5~~ | D7 | GUIClip error on defocusing the Logistics rename field (owner logs 2026-12-12); reproduce first. | FIXED 2026-12-22 from the code (not reproduced): a rename's commit waits for the next Layout pass (`EditFieldClickAway.TakeCommitOnLayout`), in the Recordings and Missions windows too; sequence step R11 |
+| ~~T6.6~~ | A7's D6 | A re-dock flown from the station half became a second stop, at the transport ship itself. | RULED 2026-12-20 "Same station stop"; BUILT 2026-12-22: the flipped window is mapped to its station by the crossed part sets and folds like any re-dock there (`RD_RoleFlippedRedock_IsThatStationsStop`); owed: a recorded flight with such a re-dock and a dispatch lane on it; sequence step R11 |
+| T6.7 | ~~`ROUTE-CREATION-TREE-IDS-UNREAD`~~ (fixed 2026-12-22), `LOOPED-DOCK-LIVE-STATION` leftovers, ~~`LOOP-KNOB-RECORDED-RELATIVE-ANCHOR-UNSHIFTED`~~ (built 2026-12-22, step L2), ~~`WATCH-LANE-BDOCK-APPROACH-RECORDED-ABSOLUTE`~~ (closed 2026-12-22) | Re-read against F2; close what F2 makes moot, keep the rest. | re-read owed; sequence step R11 |
 
 ## 7. F5 Proving lanes (section B; owner card C6: every item gets a lane)
 
@@ -172,7 +173,7 @@ cuts" (option D of the 2026-12-12 trim analysis) are this feature (owner card 20
 | T5.0c | fixture | Record a station stay of several orbits for T3.3 | a PC turn |
 | T5.0d | fixture | Record an interplanetary flight with a docked stop for T3.4 | a PC turn |
 | T5.0e | fixture | Record a pad-launched miner under Parsek for T5.11 | a PC turn |
-| T5.0f | fixture | Record two stations on different orbits round Kerbin with a recorded whole-lap phasing coast between them (and a direct-hop flight) for T2.4 and T2.5. The phasing flight: DONE 2026-12-20, `PHC-0-station-phasing-coast-record` green `2026-12-20_1335`, harvested into `station-phasing-recorded` (T2.4 can start). The direct-hop flight for T2.5: lane `PHC-1-station-direct-coast-record` authored 2026-12-22, flight and harvest into `station-direct-recorded` owed | a PC turn (the direct-hop flight) |
+| T5.0f | fixture | Record two stations on different orbits round Kerbin with a recorded whole-lap phasing coast between them (and a direct-hop flight) for T2.4 and T2.5. The phasing flight: DONE 2026-12-20, `PHC-0-station-phasing-coast-record` green `2026-12-20_1335`, harvested into `station-phasing-recorded` (T2.4 can start). The direct-hop flight for T2.5: DONE 2026-12-22, `PHC-1-station-direct-coast-record` green `2026-12-22_0559`, harvested into `station-direct-recorded` | nothing |
 | T5.1 | B1, A3 | LSD-5 green (trimmed route between two stations, origin hold): DONE 2026-12-19 `2026-12-19_1702` | T2.0b |
 | T5.2 | B2 | A station route that holds when either station moves and resumes when it is back (start half: LSD-5 green; destination half: LSD-6 hold half): DONE, LSD-6 hold half green `2026-12-20_0001` | T2.1a |
 | T5.3 | B3 | A route ended at an earlier stop (end-only trim) | nothing |
@@ -228,6 +229,7 @@ Owner questions:
   transfer between two stations round one planet; moon systems keep the "no per-leg Lambert" ban.
 - ~~T6.6~~ RULED 2026-12-20 14:57Z (card "Same station stop"): a re-dock flown from the station
   half is the same station; the flipped window maps to it by part set and folds like any re-dock.
+  Built 2026-12-22.
 
 ## 10. Changes from rev 1 (Fable review 2026-12-19)
 

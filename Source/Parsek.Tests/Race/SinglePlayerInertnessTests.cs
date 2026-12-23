@@ -193,6 +193,29 @@ namespace Parsek.Tests.Race
                     },
                 }
             },
+            {
+                "ParsekTestCommandAddon.RaceSetupImpl", new Entry
+                {
+                    Ungated = "makes a race from whatever save is loaded, a single-player one too, and in a new save only",
+                    // Its checks; everything it writes comes after the way to the main menu.
+                    Invoke = v => Assert.Equal(1, RaceCreatePlanTests.Plan().Link.RaceLinkFormat),
+                }
+            },
+            {
+                "ParsekTestCommandAddon.PrepareRaceCreate", new Entry
+                {
+                    Ungated = "RaceSetupImpl's create half, reached through it only",
+                    Invoke = v => Assert.Equal("Create", RaceCreatePlanTests.Plan().Action),
+                }
+            },
+            {
+                "ParsekTestCommandAddon.PrepareRaceJoin", new Entry
+                {
+                    Ungated = "RaceSetupImpl's join half, reached through it only",
+                    Invoke = v => Assert.Equal("Join",
+                        RaceJoinPlanTests.Plan(RaceJoinPlanTests.Request(), RaceJoinPlanTests.Shared()).Action),
+                }
+            },
         };
 
         private static void InvokeAll(Visit visit)

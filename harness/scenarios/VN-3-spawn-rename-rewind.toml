@@ -8,8 +8,8 @@ id = "VN-3-spawn-rename-rewind"
 # which this host cannot reach (below); the product took the respawn branch and every final
 # name was right. The rewind tokens are now that run's measured respawn lines (result id
 # `2026-10-11_1647`). LIVE-PROVEN on the re-pinned spec: result `2026-10-11_1733` PASS
-# attempt 1 (automation DLL sha256 prefix 62700230107ab2b4). saveParse stays REPORT-ONLY
-# until an operator arms it.
+# attempt 1 (automation DLL sha256 prefix 62700230107ab2b4). saveParse was REPORT-ONLY
+# until 2026-12-22 (armed below).
 #
 # THE HOST is CI-8's / RSC-1's: gloops-airshow (a pod on the pad, FLIGHT) plus the
 # spawn-control-target preset, one committed recording `rsc-target-0001` of a landed probe
@@ -115,12 +115,15 @@ allowedAnomalies = []
 [expectations.recordings]
 # The preset's one recording, the pad pod's (a near-instant start/stop keeps one, MC-3),
 # and the committed-restore clone's.
-count = { min = 2, max = 5 }
+# RE-PINNED 2026-12-22 (lane review) from {2, 5}: the last archived PASS
+# `2026-12-13_1021` read 2; this window holds on its last 6 PASS runs.
+count = { min = 2, max = 2 }
 
-# REPORT-ONLY until a reading run. One live vessel under the last name, none under an
+# Report-only until 2026-12-22. One live vessel under the last name, none under an
 # earlier one; the spawning leg carries the last name.
 [expectations.recordings.structure]
-gating         = false
+# ARMED 2026-12-22 (lane review, owner ruling V) off `2026-12-13_1021`; every bound inverted reds.
+gating         = true
 vesselNames    = { "VN3 Relay Final" = { min = 1, max = 1 }, "VN3 Relay Parsek" = { max = 0 }, "VN3 Relay Stock" = { max = 0 }, "VN3 Relay" = { max = 0 }, "Spawn Control Target" = { max = 0 } }
 recordingNames = { "VN3 Relay Final" = { min = 1, max = 1 }, "Spawn Control Target" = { max = 0 } }
 

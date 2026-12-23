@@ -27,8 +27,8 @@ namespace Parsek.Tests
 
         public void Dispose()
         {
-            RaceSession.Current?.Detach();
             RaceGate.Clear(out _);
+            ParsekRaceBoot.ReconcileSession(false);
             ParsekGameModeGate.ResetForTesting();
             ParsekLog.ResetTestOverrides();
         }

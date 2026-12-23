@@ -69,8 +69,6 @@ namespace Parsek.Logistics
         internal const string ResourceChildNode = "RESOURCE";
         internal const string ExcludedIntervalsNode = "EXCLUDED_INTERVALS";
         internal const string ExcludedIntervalValue = "excludedInterval";
-        internal const string CreationTreeRecordingsNode = "CREATION_TREE_RECORDINGS";
-        internal const string CreationTreeRecordingValue = "id";
         internal const string AdoptedEndpointPartsNode = "ADOPTED_ENDPOINT_PARTS";
         internal const string AdoptedEndpointPartsEntryNode = "ENDPOINT_PARTS";
         internal const string AdoptedPartFlightIdValue = "uid";
@@ -276,20 +274,6 @@ namespace Parsek.Logistics
                 {
                     if (!string.IsNullOrEmpty(key))
                         excludedNode.AddValue(ExcludedIntervalValue, key);
-                }
-            }
-
-            // CREATION_TREE_RECORDINGS (M-MIS-9-R1): the creation-time
-            // tree-membership snapshot scoping the recovery-credit sum. Sparse:
-            // an empty snapshot writes NO node (degenerate / pre-field route;
-            // the run-cost resolver then fails open to the whole current tree).
-            if (route.CreationTreeRecordingIds != null && route.CreationTreeRecordingIds.Count > 0)
-            {
-                ConfigNode creationNode = node.AddNode(CreationTreeRecordingsNode);
-                foreach (string rid in route.CreationTreeRecordingIds)
-                {
-                    if (!string.IsNullOrEmpty(rid))
-                        creationNode.AddValue(CreationTreeRecordingValue, rid);
                 }
             }
 
@@ -503,10 +487,6 @@ namespace Parsek.Logistics
             }
 
             LoadStringList(node, ExcludedIntervalsNode, ExcludedIntervalValue, route.ExcludedIntervalKeys);
-
-            // CREATION_TREE_RECORDINGS (M-MIS-9-R1). A missing node loads as an
-            // empty snapshot (readers fail open to the whole current tree).
-            LoadStringList(node, CreationTreeRecordingsNode, CreationTreeRecordingValue, route.CreationTreeRecordingIds);
 
             // --- RECORDING_IDS ---
             ConfigNode ridsNode = node.GetNode(RecordingIdsNode);
@@ -1116,8 +1096,7 @@ namespace Parsek.Logistics
         /// <summary>
         /// Loads a child node's repeated <paramref name="valueKey"/> values into
         /// <paramref name="target"/>, skipping null/empty entries. A missing node
-        /// or null value array adds nothing. Folds the two byte-identical
-        /// repeated-value loaders (EXCLUDED_INTERVALS, CREATION_TREE_RECORDINGS).
+        /// or null value array adds nothing.
         /// </summary>
         private static void LoadStringList(
             ConfigNode node, string nodeName, string valueKey, ICollection<string> target)

@@ -85,6 +85,8 @@ namespace Parsek
         /// <summary>Stretches the loader could not place: a relative stretch with no body-fixed copy, and
         /// where a decoupled piece's own samples do not cover the time.</summary>
         public List<RivalUtWindow> NotDrawnWindows;
+        /// <summary>See <see cref="RivalFlight.MissingParts"/>. Null for none.</summary>
+        public List<string> MissingParts;
     }
 
     /// <summary>
@@ -128,6 +130,7 @@ namespace Parsek
         // In order of time, no two of them overlapping.
         private List<RivalUtWindow> notDrawnWindows = new List<RivalUtWindow>();
         private ConfigNode ghostVisualSnapshot;
+        private IReadOnlyList<string> missingParts = new string[0];
 
         internal RivalFlight(RivalFlightHeader header)
         {
@@ -146,6 +149,10 @@ namespace Parsek
         internal RivalFlightHeader Header => header;
 
         internal bool HasPayload => attached;
+
+        /// <summary>The names, each once, of the parts of this craft that this install lacks and the ghost
+        /// is drawn without. Empty, never null.</summary>
+        internal IReadOnlyList<string> MissingParts => missingParts;
 
         /// <summary>False when the header says this install cannot play the flight, and from the
         /// moment its payload failed to load.</summary>
@@ -218,6 +225,7 @@ namespace Parsek
             trackSections = newSections;
             partEvents = payload.PartEvents ?? partEvents;
             ghostVisualSnapshot = payload.GhostVisualSnapshot;
+            missingParts = payload.MissingParts ?? missingParts;
             orbitSegments = UnrecordedCoastBridge.MergeForPlayback(recorded, coast.Bridges);
             notDrawnWindows = newNotDrawn;
             attached = true;

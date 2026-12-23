@@ -1,8 +1,9 @@
 schema = 1
 id = "MCI-4-parsek-career-upgrade"
-# TIER = operator. LIVE-PROVEN 2026-12-18_1806 (PASS) on its first flight;
+# LIVE-PROVEN 2026-12-18_1806 (PASS) on its first flight;
 # AUTHORED 2026-12-18. One boot: one cold load and the quit.
-tier = "operator"
+# NIGHTLY since 2026-12-22 (coverage promotion, docs/dev/research/lane-review-2026-12-22.md section 3).
+tier = "nightly"
 #
 # WHAT THIS SPEC IS FOR (todo MID-CAREER-INSTALL and MID-CAREER-REINSTALL-GAP, the
 # control). A Parsek career written by a build from before the mid-career install work,
@@ -18,7 +19,7 @@ tier = "operator"
 # hop, no stamp.
 description = "Load a Parsek career written before the mid-career install work: no fresh start, no uninstall gap, no contract adopted, and nothing in the career changes."
 instanceProfile = "stock-minimal"
-tags = ["career", "mid-career-install", "uninstall-gap", "MCI", "MCI-4", "pending-operator"]
+tags = ["career", "mid-career-install", "uninstall-gap", "MCI", "MCI-4"]
 
 [fixture]
 saveTemplate = "fixtures/saves/mci-upgrade-career"

@@ -3731,6 +3731,9 @@ namespace Parsek.InGameTests
             public double Longitude => vessel.longitude;
             public double Altitude => vessel.altitude;
             public double HeightFromTerrain => vessel.heightFromTerrain;
+            public double GroundAltitude => vessel.mainBody != null && vessel.mainBody.pqsController != null
+                ? LiveGround.ReadAltitude(vessel.mainBody, vessel.latitude, vessel.longitude)
+                : double.NaN;
             // Forced ballistic: never read as an EVA on the ground.
             public bool IsEva => false;
             public Quaternion SurfaceRelativeRotation => vessel.srfRelRotation;
@@ -6223,6 +6226,17 @@ namespace Parsek.InGameTests
                     CultureInfo.InvariantCulture,
                     "An icon click should open the ghost popup within {0} frames", GhostPopupWaitFrames));
 
+                // Esc: stock closes the popup itself (its OnDismiss, then Dismiss). It stays closed.
+                PopupDialog escPopup = DialogEscapeInGameTests.FindPopup(ParsekTrackingStation.GhostPopupDialogName);
+                InGameAssert.IsNotNull(escPopup, "The open ghost popup should be findable by its dialog name");
+                DialogEscapeInGameTests.PressEscOn(escPopup);
+                for (int i = 0; i < 10; i++)
+                    yield return null;
+                InGameAssert.IsFalse(host.IsGhostPopupOpenForGhost(ghostPid),
+                    "The ghost popup should stay closed after Esc");
+                InGameAssert.IsFalse(Parsek.Patches.GhostTrackingStationSelection.HasSelectedGhost,
+                    "Esc on the ghost popup should clear the ghost selection, as its Close button does");
+
                 Parsek.Patches.GhostTrackingStationSelection.ClearSelectedGhost("ts-popup-click-test-done");
                 yield return null;
 
@@ -6230,7 +6244,7 @@ namespace Parsek.InGameTests
 
                 ParsekLog.Info("TestRunner",
                     string.Format(CultureInfo.InvariantCulture,
-                        "TrackingStationGhostRowAndIconClick_OpenPopup: ghostPid={0} rowFrames={1} reclickFrames={2} iconFrames={3}",
+                        "TrackingStationGhostRowAndIconClick_OpenPopup: ghostPid={0} rowFrames={1} reclickFrames={2} iconFrames={3} escClosed=true",
                         ghostPid, rowFrames, reclickFrames, iconFrames));
             }
         }
@@ -12744,21 +12758,16 @@ namespace Parsek.InGameTests
             }
 
             // The end-of-recording EVA spawn is a SURFACE path. VesselSpawner clamps a Landed
-            // spawn against PQS terrain and TryWalkbackForEndOfRecordingSpawn snaps the
-            // walkback candidate with a downward raycast whose origin sits only
-            // WalkbackRaycastOriginOffsetMeters above the candidate — an altitude ceiling of
-            // ~1500 m AGL, documented on the constant. So the recorded endpoint lands on the
+            // spawn against PQS terrain and TryWalkbackForEndOfRecordingSpawn puts the
+            // walkback candidate on the ground under it. So the recorded endpoint lands on the
             // terrain beneath the parent, and it can only overlap the parent's colliders when
             // the parent is itself on the surface. Run the batch from an orbiting station and
             // the endpoint is a couple hundred kilometres below it: no overlap, no walkback,
             // and the test would silently measure nothing.
             //
             // SPLASHED is deliberately excluded (not just airborne/orbit): the fixture builds a
-            // TerminalState.Landed recording, so TryWalkbackForEndOfRecordingSpawn takes the
-            // raycast-snap branch. Over water that raycast passes through the (collider-less)
-            // ocean and hits the SEABED, snapping the spawn to seabed+1 and injecting the water
-            // depth into the measured travel — over deep ocean that pushes distFromEndpoint past
-            // the overshoot bound and false-fails a walkback that behaved correctly. Require
+            // TerminalState.Landed recording, and its points over water lie on the sea floor plus
+            // 2 m or at the datum, not where a Landed ship stands. Require
             // solid ground (landed or prelaunch on the pad), not merely LandedOrSplashed.
             bool onSolidGround = !activeVessel.Splashed
                 && (activeVessel.Landed
@@ -12922,7 +12931,10 @@ namespace Parsek.InGameTests
                 Vector3d endpointWorldPos = body.GetWorldSurfacePosition(targetLat, targetLon, endpointAlt);
                 var (endpointOverlap, _, endpointBlockerName, _) =
                     Parsek.SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                        endpointWorldPos, kerbalBounds, EvaSpawnOverlapPaddingMeters);
+                        endpointWorldPos,
+                        Parsek.VesselSpawner.ResolveSpawnBox(
+                            rec, snapshot, rec.Points[pointCount - 1], body, placedByOrbit: false),
+                        EvaSpawnOverlapPaddingMeters);
                 if (!endpointOverlap)
                 {
                     // No blocker at the endpoint means the spawner will place the kerbal at the
@@ -13043,8 +13055,7 @@ namespace Parsek.InGameTests
                 yield break;
             }
             // Same surface rules as EvaSpawnWalkbackOnOverlap: the Landed endpoint sits on the
-            // terrain under the active vessel, and a splashed host makes the walkback raycast
-            // snap to the seabed.
+            // terrain under the active vessel, so the host stands on solid ground.
             bool onSolidGround = !activeVessel.Splashed
                 && (activeVessel.Landed
                     || activeVessel.situation == Vessel.Situations.PRELAUNCH);
@@ -13174,7 +13185,10 @@ namespace Parsek.InGameTests
                 Vector3d endpointWorldPos = body.GetWorldSurfacePosition(targetLat, targetLon, endpointAlt);
                 var (endpointOverlap, _, endpointBlockerName, endpointBlocker) =
                     Parsek.SpawnCollisionDetector.CheckOverlapAgainstLoadedVessels(
-                        endpointWorldPos, spawnBounds, EvaSpawnOverlapPaddingMeters);
+                        endpointWorldPos,
+                        Parsek.VesselSpawner.ResolveSpawnBox(
+                            rec, donor, rec.Points[pointCount - 1], body, placedByOrbit: false),
+                        EvaSpawnOverlapPaddingMeters);
                 if (!endpointOverlap)
                 {
                     InGameAssert.Skip(
@@ -15684,6 +15698,19 @@ namespace Parsek.InGameTests
                 "Re-anchored engine audio host should re-enable with the part");
             InGameAssert.IsTrue(engineSource.isPlaying,
                 "Re-anchored engine audio should resume when the part becomes visible again");
+
+            // The loop part mask: a part it hid comes back when the mask drops it, but not once an
+            // event took the part off the ghost.
+            var mask = new HashSet<uint> { 100u };
+            state.logicalPartIds = new HashSet<uint> { 100u };
+            GhostPlaybackLogic.HideGhostParts(state, mask);
+            InGameAssert.IsFalse(partRoot.activeSelf, "The loop part mask should hide the part");
+            GhostPlaybackLogic.ShowGhostPartsNoLongerMasked(state, null);
+            InGameAssert.IsTrue(partRoot.activeSelf, "A part the mask no longer names should show again");
+            GhostPlaybackLogic.HideGhostParts(state, mask);
+            state.logicalPartIds.Remove(100u);
+            GhostPlaybackLogic.ShowGhostPartsNoLongerMasked(state, null);
+            InGameAssert.IsFalse(partRoot.activeSelf, "A part gone by an event should stay hidden");
         }
 
         [InGameTest(Category = "GhostAudio", Scene = GameScenes.FLIGHT,

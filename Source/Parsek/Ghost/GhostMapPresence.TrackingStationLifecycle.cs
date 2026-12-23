@@ -170,6 +170,7 @@ namespace Parsek
         {
             if (loopUnits == null)
                 loopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
+            NoteMapLoopUnits(loopUnits);
             RefreshGhostProtoNamesIfDisplayNamesMoved("trackstation");
             double currentUT = CurrentUTNow();
             var committed = RecordingStore.CommittedRecordings;
@@ -550,7 +551,8 @@ namespace Parsek
             string removeReason = ResolveTrackingStationRefreshRemovalReason(
                 rec, isSuppressed, alreadyMaterialized, hasOrbitBounds, isStateVector, fromCheckpoint,
                 segmentLookupUT, effUT, tsLoopEpochShift, effectiveSegments,
-                out bool acceptTerminalOrbitForLoopSynthesis);
+                out bool acceptTerminalOrbitForLoopSynthesis,
+                turnedLaterPiece: IsSwitchedOnLaterPiece(idx, rec, loopUnits));
             if (removeReason != null)
                 return removeReason;
 
@@ -804,7 +806,8 @@ namespace Parsek
             double effUT,
             double tsLoopEpochShift,
             List<OrbitSegment> effectiveSegments,
-            out bool acceptTerminalOrbitForLoopSynthesis)
+            out bool acceptTerminalOrbitForLoopSynthesis,
+            bool turnedLaterPiece = false)
         {
             // Past its end, once a successor has taken the vessel over or the player removed it, a
             // ghost created inside its window is retired here, before the endpoint-tail rescue below can keep driving it.
@@ -839,6 +842,7 @@ namespace Parsek
             // member) loses its proto-vessel on the first refresh tick after creation.
             acceptTerminalOrbitForLoopSynthesis =
                 tsLoopEpochShift != 0.0
+                && !turnedLaterPiece
                 && IsTerminalOrbitSynthesisSafeForLoopMember(rec);
             if (string.Equals(removeReason, "tracking-station-expired", StringComparison.Ordinal)
                 && TryResolveEndpointTailForMapPresence(
@@ -1149,6 +1153,42 @@ namespace Parsek
                 loopUnits = GhostPlaybackLogic.LoopUnitSet.Empty;
 
             var chains = GhostChainWalker.ComputeAllGhostChains(RecordingStore.CommittedTrees, currentUT);
+            List<int> eligibleIndices;
+            // The decisions below change no recording's chain fields, loop flag or trajectory, so
+            // they share one chain index; the spawns after them run outside it.
+            CommittedChainIndexScope.Begin(RecordingStore.CommittedRecordings, RecordingStore.StateVersion);
+            try
+            {
+                eligibleIndices = CollectTrackingStationSpawnHandoffs(committed, currentUT, loopUnits, chains);
+            }
+            finally
+            {
+                CommittedChainIndexScope.End();
+            }
+
+            if (eligibleIndices == null || eligibleIndices.Count == 0)
+                return;
+
+            GhostPlaybackLogic.InvalidateVesselCache();
+
+            for (int i = 0; i < eligibleIndices.Count; i++)
+            {
+                RunTrackingStationSpawnHandoffForEligibleIndex(
+                    committed,
+                    eligibleIndices[i],
+                    currentUT,
+                    chains);
+            }
+        }
+
+        /// <summary>The committed indices whose end spawn the Tracking Station runs now (null when
+        /// none). Decides only; the caller spawns.</summary>
+        private static List<int> CollectTrackingStationSpawnHandoffs(
+            IReadOnlyList<Recording> committed,
+            double currentUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits,
+            Dictionary<uint, GhostChain> chains)
+        {
             var timelineInactiveIds = CurrentTimelineInactiveRecordingIds(committed);
             List<int> eligibleIndices = null;
             for (int i = 0; i < committed.Count; i++)
@@ -1206,20 +1246,7 @@ namespace Parsek
                     eligibleIndices = new List<int>();
                 eligibleIndices.Add(i);
             }
-
-            if (eligibleIndices == null || eligibleIndices.Count == 0)
-                return;
-
-            GhostPlaybackLogic.InvalidateVesselCache();
-
-            for (int i = 0; i < eligibleIndices.Count; i++)
-            {
-                RunTrackingStationSpawnHandoffForEligibleIndex(
-                    committed,
-                    eligibleIndices[i],
-                    currentUT,
-                    chains);
-            }
+            return eligibleIndices;
         }
 
         internal static bool TryRunTrackingStationSpawnHandoffForIndex(
@@ -1702,6 +1729,7 @@ namespace Parsek
             // left out, so its first run seeds as an ordinary recording.
             GhostPlaybackLogic.LoopUnitSet loopUnits =
                 BuildStartupTrackingStationLoopUnits(committed).LiveAt(currentUT);
+            NoteMapLoopUnits(loopUnits);
 
             int created = 0, skippedDebris = 0, skippedSuppressed = 0, skippedSpawned = 0;
             int skippedTerminal = 0, skippedBeforeActivation = 0;

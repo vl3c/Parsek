@@ -1817,6 +1817,19 @@ the middle of a stored part. The gate is now structural - the CSV must equal the
 slot-ascending part names of the container's own `STOREDPART`s, and be absent entirely when
 the container is empty - and it was mutation-tested.
 
+### rover-relay-c-trimmed-only (GAME Mode = SANDBOX, derived from rover-relay-c-recorded)
+
+The host of `RVR-26-rover-relay-c-trimmed-only`: a flight that is refused as a supply route while
+one part of it qualifies. **PARTLY EDITED, NOT FLOWN.** It is `rover-relay-c-recorded` with one cargo
+window added to the launch recording `8604fbc7`: a dock at UT 140, on the drive from the runway to B,
+with no `undockUT`. Fuel gained at a dock whose end was never recorded has no recorded source, so the
+whole flight and every part from the launch are refused (`UntrackedCargoGain`), and the part from B to
+A (154.4 LiquidFuel and three stored parts) still qualifies. Only `persistent.sfs` differs from the
+source: that window, `Title` and `Description`. Built by
+`harness/tools/build_rover_relay_c_trimmed_only.py`, drift-gated by
+`harness/lib/test_build_rover_relay_c_trimmed_only.py`. Replace it when a flight of this kind has been
+flown and recorded.
+
 ## Re-tier
 
 The rule: re-tier from `pending-fixture` to `daily` is the LAST step of a spec's first

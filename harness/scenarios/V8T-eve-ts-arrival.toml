@@ -186,7 +186,7 @@ required  = [
   # (reaimed=True, phases=11) on the fixed DLL - baseline flights
   # 2026-08-11 red on exactly this token, live line carrying reaimed=True.
   # V5's Duna form restored, now for the honest reason.
-  "factory chain rec=\\w+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=True",
+  "factory chain rec=[\\w-]+ idx=\\d+ inst=\\d+ phases=\\d+ reaimed=True",
   "seam-endpoint summary evaluated=\\d+ outsideSoi=\\d+",
   "faithful-parity summary sampled=\\d+ overTolerance=\\d+",
 ]

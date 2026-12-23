@@ -42,6 +42,7 @@ namespace Parsek
                     $"new intentId={marker.IntentId:D} action={marker.Action}");
             }
             activeStockActionIntent = marker;
+            StockActionIntentLoadTie.NoteArmed(marker);
             var ic = CultureInfo.InvariantCulture;
             ParsekLog.Info("SwitchIntent",
                 $"armed: intentId={marker.IntentId:D} action={marker.Action} " +
@@ -66,11 +67,36 @@ namespace Parsek
             }
             var marker = activeStockActionIntent;
             activeStockActionIntent = null;
+            StockActionIntentLoadTie.NoteCleared(marker);
             var ic = CultureInfo.InvariantCulture;
             ParsekLog.Info("SwitchIntent",
                 $"cleared: intentId={marker.IntentId:D} action={marker.Action} " +
                 $"targetPid={marker.TargetVesselPersistentId.ToString(ic)} " +
-                $"reason={reason ?? "<none>"}");
+                $"reason={reason ?? "<none>"} ageS={IntentAgeText(marker)}");
+        }
+
+        /// <summary>
+        /// Seconds of real time since the click that armed <paramref name="marker"/>, for the
+        /// intent log lines: for a Fly it is mostly the scene load, which has no limit (todo
+        /// FLY-INTENT-EXPIRES-ON-SLOW-LOAD). "unknown" outside KSP.
+        /// </summary>
+        private static string IntentAgeText(StockActionIntentMarker marker)
+        {
+            float now;
+            try
+            {
+                now = StockActionIntentLoadTie.CurrentRealtime();
+            }
+            catch (Exception)
+            {
+                return "unknown";
+            }
+            return FormatIntentAge(now, marker.CapturedRealtime);
+        }
+
+        internal static string FormatIntentAge(float now, float captured)
+        {
+            return ((double)now - captured).ToString("F1", CultureInfo.InvariantCulture);
         }
 
         /// <summary>
@@ -96,7 +122,8 @@ namespace Parsek
                 $"activeSegmentRecordingId={session.ActiveSegmentRecordingId ?? "<null>"} " +
                 $"sourcePid={session.SourceVesselPersistentId.ToString(ic)} " +
                 $"focusedPid={session.FocusedVesselPersistentId.ToString(ic)} " +
-                $"switchUT={session.SwitchUT.ToString("R", ic)}");
+                $"switchUT={session.SwitchUT.ToString("R", ic)} " +
+                $"endingStampedRecordingId={session.EndingStampedRecordingId ?? "<null>"}");
         }
 
         /// <summary>
@@ -152,16 +179,16 @@ namespace Parsek
 
         /// <summary>
         /// Called by <see cref="LoadRewindStagingState"/> right after the intent
-        /// marker is loaded. Applies the documented cross-run / TTL / UT
+        /// marker is loaded. Applies the cross-run / own-load / TTL / UT
         /// regression staleness checks and clears the marker with the
-        /// appropriate reason on a miss. Fresh markers stay armed for the
-        /// future Phase C consume site to act on.
+        /// appropriate reason on a miss. A fresh marker stays armed for the
+        /// consume site.
         /// </summary>
         private void ValidateLoadedStockActionIntentFreshness()
         {
             if (activeStockActionIntent == null)
                 return;
-            float currentRealtime = Time.realtimeSinceStartup;
+            float currentRealtime = StockActionIntentLoadTie.CurrentRealtime();
             double currentUT = Planetarium.fetch != null
                 ? Planetarium.GetUniversalTime()
                 : activeStockActionIntent.CapturedUT;
@@ -169,11 +196,15 @@ namespace Parsek
                 activeStockActionIntent,
                 ParsekProcess.ProcessSessionId,
                 currentRealtime,
-                currentUT);
+                currentUT,
+                StockActionIntentLoadTie.Current);
             switch (classification)
             {
                 case StockActionIntentStaleness.StaleCrossRun:
                     ClearStockActionIntent("stale-cross-run");
+                    return;
+                case StockActionIntentStaleness.StaleIntentNotItsLoad:
+                    ClearStockActionIntent("stale-intent-not-its-load");
                     return;
                 case StockActionIntentStaleness.StaleIntentTtlExpired:
                 case StockActionIntentStaleness.StaleIntentUtRegressed:
@@ -184,7 +215,9 @@ namespace Parsek
                     ParsekLog.Info("SwitchIntent",
                         $"intent kept-armed on OnLoad: intentId={activeStockActionIntent.IntentId:D} " +
                         $"action={activeStockActionIntent.Action} " +
-                        $"targetPid={activeStockActionIntent.TargetVesselPersistentId}");
+                        $"targetPid={activeStockActionIntent.TargetVesselPersistentId} " +
+                        $"ageS={IntentAgeText(activeStockActionIntent)} " +
+                        $"loadStage={StockActionIntentLoadTie.Current.Stage}");
                     return;
             }
         }

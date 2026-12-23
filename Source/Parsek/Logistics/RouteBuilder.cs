@@ -349,6 +349,9 @@ namespace Parsek.Logistics
                     return RejectStartTrimUnresolved(source, committedTree,
                         isStopStart ? "stop" : "origin-peeled-transport", startUnresolved,
                         excludedIntervalKeys.Count);
+                if (!isStopStart)
+                    excludedIntervalKeys.UnionWith(RouteBackingMission.ComputeDepotLegExcludedIntervalKeys(
+                        committedTree, recordedDockUT, excludedIntervalKeys));
                 bool spanResolved = RouteBackingMission.TryComputeSelectionSpan(
                     committedTree, excludedIntervalKeys,
                     out double selectionStartUT, out double selectionEndUT);
@@ -366,6 +369,16 @@ namespace Parsek.Logistics
                         $"peeledTransport={(peeledTransport ? "1" : "0")}");
                     return new RouteBuildOutcome { RejectReason = "origin-span-mismatch" };
                 }
+            }
+
+            else if (!isHarvestStart && committedTree != null
+                && !RouteAnalysisEngine.IsKscOriginRecording(originRec)
+                && RouteAnalysisEngine.HasDockedOriginProof(originRec))
+            {
+                // The flight starts docked at its depot, and nothing below holds a one-stop
+                // run's loop to its dock: the depot's own leg goes here.
+                excludedIntervalKeys.UnionWith(RouteBackingMission.ComputeDepotLegExcludedIntervalKeys(
+                    committedTree, recordedDockUT, excludedIntervalKeys));
             }
 
             if (isHarvestStart)
@@ -398,6 +411,34 @@ namespace Parsek.Logistics
                         $"derivedEnd={(spanResolved ? selectionEndUT.ToString("R", ic) : "<none>")} " +
                         $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)}");
                     return new RouteBuildOutcome { RejectReason = "harvest-span-mismatch" };
+                }
+            }
+
+            // The two checks above hold the span to both ends. A launch-rooted run keeps
+            // whatever its dropped stages recorded, so its span may run past the last dock;
+            // with two or more stops it must still reach every dock, because a stop outside
+            // the span owes nothing and the run counts as complete without it: cargo taken
+            // on at an earlier stop would never arrive. A tree the composition cannot
+            // describe has no excluded keys and renders whole.
+            if (!isMidTreeOrigin && !isHarvestStart && analysisStopCount > 1
+                && excludedIntervalKeys.Count > 0)
+            {
+                bool spanResolved = RouteBackingMission.TryComputeSelectionSpan(
+                    committedTree, excludedIntervalKeys,
+                    out double selectionStartUT, out double selectionEndUT);
+                if (!spanResolved
+                    || selectionStartUT > analysisStops[0].DockUT + OriginSpanMatchToleranceSeconds
+                    || selectionEndUT < recordedDockUT - OriginSpanMatchToleranceSeconds)
+                {
+                    ParsekLog.Info(Tag,
+                        $"BuildRoute rejected: origin-span-mismatch (a stop is outside the loop) " +
+                        $"source={source.RecordingId ?? "<none>"} tree={committedTree.Id ?? "<none>"} " +
+                        $"stops={analysisStopCount.ToString(ic)} " +
+                        $"firstDock={analysisStops[0].DockUT.ToString("R", ic)} lastDock={recordedDockUT.ToString("R", ic)} " +
+                        $"derivedStart={(spanResolved ? selectionStartUT.ToString("R", ic) : "<none>")} " +
+                        $"derivedEnd={(spanResolved ? selectionEndUT.ToString("R", ic) : "<none>")} " +
+                        $"excludedKeys={excludedIntervalKeys.Count.ToString(ic)}");
+                    return new RouteBuildOutcome { RejectReason = "origin-span-mismatch" };
                 }
             }
 
@@ -526,25 +567,6 @@ namespace Parsek.Logistics
 
             double loopAnchorUT = initialStatus == RouteStatus.Active ? spanStartUT : -1.0;
 
-            // (M-MIS-9-R1) Creation-time tree-membership snapshot scoping the
-            // recovery-credit sum: every recording id in the source tree RIGHT
-            // NOW, including the post-undock fly-home-and-recover leg (gotcha
-            // G1). Post-creation branches mint new ids outside this set, so the
-            // per-cycle credit cannot inflate. The defensive null-tree path
-            // (production dialog/candidate sources always pass a committed
-            // tree) leaves the snapshot EMPTY so the run-cost resolver fails
-            // open to the whole current tree: a member-id fallback would
-            // exclude the recover leg if the tree id resolved later (G1).
-            var creationTreeRecordingIds = new HashSet<string>(StringComparer.Ordinal);
-            if (committedTree?.Recordings != null)
-            {
-                foreach (string treeRecId in committedTree.Recordings.Keys)
-                {
-                    if (!string.IsNullOrEmpty(treeRecId))
-                        creationTreeRecordingIds.Add(treeRecId);
-                }
-            }
-
             var route = new Route
             {
                 Id = routeId,
@@ -577,7 +599,6 @@ namespace Parsek.Logistics
                 // Backing-mission definition (design §0; Phase 5 capture).
                 BackingMissionTreeId = source.TreeId,
                 ExcludedIntervalKeys = excludedIntervalKeys,
-                CreationTreeRecordingIds = creationTreeRecordingIds,
                 RecordedDockUT = recordedDockUT,
                 // A2 review fold: the route-span pair (RecordedDockUT /
                 // DockMemberRecordingId) must reference the SAME leaf - the
@@ -611,7 +632,7 @@ namespace Parsek.Logistics
 
             LogBuiltRoute(routeId, originLabel, origin, source, spanStartUT, undockUT,
                 recordedDockUT, transitDuration, dispatchInterval, cadenceMultiplier,
-                recordingIds, excludedIntervalKeys, creationTreeRecordingIds, stops,
+                recordingIds, excludedIntervalKeys, stops,
                 isMultiStop, mode, ic);
             if (isStopStart)
             {
@@ -1231,7 +1252,6 @@ namespace Parsek.Logistics
             int cadenceMultiplier,
             List<string> recordingIds,
             HashSet<string> excludedIntervalKeys,
-            HashSet<string> creationTreeRecordingIds,
             List<RouteStop> stops,
             bool isMultiStop,
             Game.Modes mode,
@@ -1268,7 +1288,6 @@ namespace Parsek.Logistics
                 $"cadenceN={cadenceMultiplier.ToString(ic)} " +
                 $"members={recordingIds.Count.ToString(ic)} " +
                 $"excluded={excludedIntervalKeys.Count.ToString(ic)} " +
-                $"creationTreeRecordings={creationTreeRecordingIds.Count.ToString(ic)} " +
                 $"stops={stops.Count.ToString(ic)} " +
                 $"stop-resources={stopResources.ToString(ic)} " +
                 $"stop-inventory={stopInventory.ToString(ic)} " +
@@ -1415,49 +1434,6 @@ namespace Parsek.Logistics
                 return false;
             }
             return dockUT > rootLaunchUT && dockUT < undockUT;
-        }
-
-        /// <summary>
-        /// The span <see cref="BuildRoute"/> builds for <paramref name="analysis"/>: the last
-        /// stop's dock minus the span start (the origin undock on a mid-tree or stop-start
-        /// run, else the tree root's start, else the source's start). NaN when the analysis
-        /// is not eligible or has no stop. A trim and a creation with a trim choice size the
-        /// interval they hand the builder from it, so the builder keeps the cadence
-        /// multiplier N they ask for.
-        /// </summary>
-        internal static double ResolveRunSpanSeconds(RouteAnalysisResult analysis, RecordingTree tree)
-        {
-            if (analysis == null || !analysis.IsEligible || analysis.SourceRecording == null)
-                return double.NaN;
-            List<RouteAnalysisStop> stops = ResolveAnalysisStops(analysis);
-            RouteConnectionWindow last = stops[stops.Count - 1].ConnectionWindow;
-            if (last == null)
-                return double.NaN;
-            double spanStartUT;
-            if (analysis.StartKind == RouteStartKind.Harvest)
-            {
-                if (!(analysis.HarvestStartUT > 0.0))
-                    return double.NaN;
-                spanStartUT = analysis.HarvestStartUT;
-            }
-            else if (analysis.IsMidTreeDockedOrigin)
-            {
-                if (analysis.OriginConnectionWindow == null)
-                    return double.NaN;
-                spanStartUT = analysis.OriginConnectionWindow.UndockUT;
-            }
-            else if (tree?.Recordings != null
-                && !string.IsNullOrEmpty(tree.RootRecordingId)
-                && tree.Recordings.TryGetValue(tree.RootRecordingId, out Recording root)
-                && root != null)
-            {
-                spanStartUT = root.StartUT;
-            }
-            else
-            {
-                spanStartUT = analysis.SourceRecording.StartUT;
-            }
-            return last.DockUT - spanStartUT;
         }
 
         /// <summary>

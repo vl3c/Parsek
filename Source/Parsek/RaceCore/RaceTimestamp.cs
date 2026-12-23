@@ -5,8 +5,7 @@ namespace Parsek
 {
     /// <summary>
     /// The race's real-time stamps (design 6.5): <c>yyyy-MM-ddTHH:mm:ssZ</c>, UTC, the writer's own
-    /// PC clock as it was. Nothing corrects a stamp and nothing here compares two. The writer lands
-    /// with its first caller (R1-10).
+    /// PC clock as it was. Nothing corrects a stamp and nothing here compares two.
     /// </summary>
     internal static class RaceTimestamp
     {
@@ -20,6 +19,12 @@ namespace Parsek
             return text != null && text.Length == Length
                 && DateTime.TryParseExact(text, Pattern, CultureInfo.InvariantCulture,
                     DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal, out utc);
+        }
+
+        /// <summary>The stamp of a UTC time; parts of a second are dropped.</summary>
+        internal static string Format(DateTime utc)
+        {
+            return utc.ToString(Pattern, CultureInfo.InvariantCulture);
         }
     }
 }

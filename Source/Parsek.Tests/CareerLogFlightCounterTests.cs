@@ -393,6 +393,22 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void ResolveRecoverOnlyFlights_AfterALabVisit_StillPutsTheRecoverBack()
+        {
+            // GAP4-3: the event carries the run the lab banked (flight 4) before the recovery's own.
+            var events = new List<GameStateEvent>
+            {
+                XpEvent("Jebediah Kerman", 5000.0, null, E(4, "Orbit", "Kerbin"), E(5, "Recover")),
+                XpEvent("Valentina Kerman", 5000.0, null, E(4, "Recover"), E(5, "Orbit", "Kerbin"), E(5, "Recover")),
+            };
+
+            var result = KerbalsModule.ResolveRecoverOnlyFlights(events, new List<double> { 5000.0 }, out _);
+
+            Assert.Equal(new[] { "Jebediah Kerman" }, result.Keys);
+            Assert.Equal(new List<KerbalCareerLogEntry> { E(5, "Recover") }, result["Jebediah Kerman"]);
+        }
+
+        [Fact]
         public void ResolveRecoverOnlyAppends_SkipsPresentEntriesAndTakenFlightNumbers()
         {
             // Flight 3 already in the roster as is; flight 5 reused after a rewind by a flight

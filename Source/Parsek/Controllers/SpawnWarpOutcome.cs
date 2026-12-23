@@ -106,6 +106,8 @@ namespace Parsek
             "Parsek gave up on the spawn; KSP.log names the reason";
         internal const string ReasonNoLivingCrew =
             "none of its crew is alive to fly it";
+        internal const string ReasonEvaKerbalUnavailable =
+            "its kerbal is dead or aboard another vessel";
         internal const string ReasonInvalidSnapshot =
             "its saved vessel could not be rebuilt";
         internal const string ReasonOrbitTooLow =
