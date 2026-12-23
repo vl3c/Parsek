@@ -202,8 +202,6 @@ namespace Parsek.Tests
                 Assert.Contains(logLines, x => x.Contains(" " + reason + "]"));
             }
 
-            var oneWay = RoundTrip().Take(2).ToList();
-            Refused(StationLadder.StayReturnNotTimed, oneWay, Stay());
             var onwards = RoundTrip();
             onwards.Add(Station(StationRole.Destination, TS, 18000.0, 0.0, 1.0, 300u));
             Refused(StationLadder.StayOtherStationAfter, onwards, Stay());
@@ -217,6 +215,37 @@ namespace Parsek.Tests
             Refused(StationLadder.StayNoWholeLap, RoundTrip(), Stay(end: StayStart + 1999.0));
             Refused(StationLadder.StayUnusable, RoundTrip(), Stay(start: double.NaN));
             Refused(StationLadder.StayUnusable, RoundTrip(), Stay(end: StayStart + Span + 1.0));
+        }
+
+        // Whether the start station still sits on its recorded orbit is a live reading. When it stops
+        // matching after the ship left the destination, the run under way and the announced launch
+        // keep the waits they have (the ghost must not be docked again), and later launches fly as
+        // recorded. catches: the places read from the timed return dock.
+        [Fact]
+        public void AReturnNoLongerTimed_KeepsTheWaitsOfTheRunUnderWay()
+        {
+            StationLadderCoast back = CoastBack();
+            List<PhaseConstraint> trip = RoundTrip(biasBack: 300.0);
+            var a = Build(trip, Stay(), minSpacing: Span, back: back);
+            LadderLaunch first = Get(a, 0), second = Get(a, 1);
+            Assert.Equal(new[] { WaitKind.DockedLaps, WaitKind.CoastLaps }, first.Later.Select(w => w.Kind));
+            var ladderBase = new StationLadderBase { Set = true, Cycle = 0, LaunchUT = first.LaunchUT, Rung = first.Rung, Later = first.Later };
+            List<PhaseConstraint> untimed = trip.Take(2).ToList();
+            StationLadderInput input = Input(untimed, Stay());
+            Assert.Equal(StationLadder.StayReturnNotTimed, input.StayReason);
+            Assert.Single(input.Later);
+            Assert.False(input.SearchesLater);
+
+            double now = first.LaunchUT + 7000.0;
+            var b = Build(untimed, Stay(), minSpacing: Span, ladderBase: ladderBase,
+                committed: a.ResolvedStationLaunches, now: now, back: back);
+            Assert.Equal(Drawn(a, now, out _), Drawn(b, now, out _), 6);
+            Assert.Equal(Timing(a, 0).EffectiveSpanSeconds, Timing(b, 0).EffectiveSpanSeconds, 6);
+            Assert.Equal(second.LaunchUT, Get(b, 1).LaunchUT, 6);
+            Assert.True(StationLadder.SameWaits(second.Later, Get(b, 1).Later));
+            Assert.DoesNotContain(logLines, x => x.Contains("cannot fly"));
+            LadderLaunch fresh = Get(b, b.ResolvedStationLaunches.Count);
+            Assert.Null(fresh.Later);
         }
 
         private static StationLadderCoast LongerCoast() => StationLadderCoast.From(new PhasingKnobInput

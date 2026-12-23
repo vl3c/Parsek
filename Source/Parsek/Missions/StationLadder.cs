@@ -156,6 +156,9 @@ namespace Parsek
         public string StayReason;
         /// <summary>Where a run can wait after its first dock, in recorded order. Never null.</summary>
         public LadderPlace[] Later = Array.Empty<LadderPlace>();
+        /// <summary>True when a timed dock lies after one of <see cref="Later"/>: launches then pick
+        /// their laps there. False: only launches that already have some fly them.</summary>
+        public bool SearchesLater;
         /// <summary>The recorded run's length, not a number while nothing needs it.</summary>
         public double SpanSeconds = double.NaN;
         public double CapSeconds;

@@ -185,8 +185,10 @@ Not in the core: reading places from a recording, the clock, the save, the annou
 - A run is as long as its own waits make it. The next launch is due after the played run, and the spacing scales with
   the shorter run.
 - An announced launch keeps its departure and its first coast; only the later waits are solved again. A run under way
-  is drawn from its saved waits (`RouteLadderChain`, `LADDER_WAIT` nodes, `RouteCodec.LadderWaits.cs`).
-- A saved wait is not used, with one Warn that names why, when its place is gone, its lap changed, or its number lies
+  is drawn from its saved waits (`RouteLadderChain`, `LADDER_WAIT` nodes, `RouteCodec.LadderWaits.cs`). The places are
+  read from the recording alone: a start station that no longer matches its recorded orbit only stops new launches from
+  searching (`SearchesLater`). An announced launch on rung 4 whose waits no longer fit keeps them as shown.
+- A saved wait of the run under way is not used, with one Warn that names why, when its place is gone, its lap changed, or its number lies
   outside the limits: that place is then drawn as recorded.
 - `PhaseGrid` holds the three pure grid helpers the ladder and the search share, so neither the search nor its types
   join the type knot.

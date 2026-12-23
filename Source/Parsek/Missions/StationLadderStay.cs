@@ -108,7 +108,6 @@ namespace Parsek
                 after = Math.Max(after, input.Later[i].EndUT);
             if (!(back.StartUT >= after - StayEdgeSeconds) || !(back.PeriodSeconds > 0.0) || back.MaxExtraLaps < back.MinExtraLaps)
                 return false;
-            int returns = 0;
             for (int j = 1; j < input.Strict.Length; j++)
             {
                 StationLadderStrict s = input.Strict[j];
@@ -116,13 +115,14 @@ namespace Parsek
                     continue;
                 if (s.Role != StationRole.Return || !(s.DockUT >= back.EndUT - StayEdgeSeconds))
                     return false;
-                returns++;
             }
-            return returns > 0;
+            return true;
         }
 
         // Puts the places a run can wait at after its first dock on the input, in recorded order,
-        // and tells every strict station how many of them lie before it.
+        // and tells every strict station how many of them lie before it. Whether the return dock is
+        // timed is a live reading, so it takes no place away: a run under way still flies the waits
+        // it was launched with; new launches then fly every place as recorded.
         private static void ApplyLaterPlaces(StationLadderInput input, in StationLadderStay stay, StationLadderCoast back)
         {
             var places = new List<LadderPlace>();
@@ -130,7 +130,7 @@ namespace Parsek
             {
                 input.Stay = stay;
                 input.StayReason = RefuseStay(input, stay);
-                if (input.StayReason == null)
+                if (input.StayReason == null || input.StayReason == StayReturnNotTimed)
                     places.Add(new LadderPlace
                     {
                         Kind = WaitKind.DockedLaps, StartUT = stay.StartUT, EndUT = stay.EndUT, LapSeconds = stay.LapSeconds,
@@ -153,7 +153,10 @@ namespace Parsek
             for (int j = 0; j < input.Strict.Length; j++)
                 for (int i = 0; i < places.Count; i++)
                     if (input.Strict[j].DockUT > places[i].StartUT + StayEdgeSeconds)
+                    {
                         input.Strict[j].LaterPlaces = i + 1;
+                        input.SearchesLater = true;
+                    }
         }
 
         private static bool IsFinite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);

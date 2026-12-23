@@ -97,7 +97,7 @@ namespace Parsek
                 || double.IsNaN(floorUT) || double.IsInfinity(floorUT))
                 return;
 
-            if (ladder.Later.Length > 0)
+            if (ladder.SearchesLater)
                 ladderPlan = StationLadder.ToWaitPlan(ladder);
             ladderBuiltBase = ladderBase;
             if (!LadderInstallFirst(ladderBase))
