@@ -1461,7 +1461,11 @@ Singleplayer / Multiplayer before the career type selection".
   refusals. This task adds the other cases to that class. In a folder that holds the race without this
   player's join record, the record is put there too. The folder field uses R1-10's reason words. Nothing else is offered: mode,
   end date, "no retakes" and shared launch sites are fixed for good after Create, and the creator is a
-  player like the others (owner, 2026-11-15). R4-09 adds the Sync now button (calling `RequestSyncNow`)
+  player like the others (owner, 2026-11-15). After its review (2026-12-23): the session opens with
+  `IRaceFolder.RepairReplace`, which puts back a `local.cfg` a cut-off swap left aside; a `local.cfg`
+  of a newer format is refused (`local-format-newer`) and never replaced; a change reads the file
+  again and keeps what this build does not know; and a save that lost both its files takes the
+  folder first and the name after. R4-09 adds the Sync now button (calling `RequestSyncNow`)
   and the sync status text to this section (OV-40); rivals' times are R4.
 - **Proof:** xUnit `RacePlayerSettingsTests` (the four folder cases, name clash, look
   taken); `TooltipEchoBudgetTests` (hover text within 71 characters); the section's state

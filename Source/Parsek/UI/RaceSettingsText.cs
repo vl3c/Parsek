@@ -28,6 +28,7 @@ namespace Parsek
         {
             { RaceSession.ReasonOtherRace, "This folder holds another multiplayer game, not this one." },
             { RacePlayerSettings.LocalNotWritten, "Parsek could not write in your save. Nothing was changed." },
+            { RacePlayerSettings.LocalNewer, "A newer Parsek wrote your multiplayer settings in this save. Update Parsek to change them." },
             { RacePlayerSettings.OwnFilesUnreadable,
                 "This folder has no game file, and your save's copy of it is damaged. Use the folder the other players use." },
             { RaceSetupReasons.DisplayNameTaken, "A player in this game already has this name. Take another one." },

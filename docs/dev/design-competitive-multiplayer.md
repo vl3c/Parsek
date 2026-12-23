@@ -888,7 +888,8 @@ RaceLocal (saves/<save>/Parsek/Race/local.cfg; this machine only, not in the sav
   Beside it: Race/race.cfg and Race/own/player.cfg, copies of the race file and of
   this player's join record. Settings rebuilds the shared files from them (7.2).
   When local.cfg is lost, the name and look are read back from the newest standing of
-  the own mirror, else from the join record.
+  the own mirror, else from the join record: the save's copy, or, once the player has set
+  the folder again, the one there. The keys may be absent until then.
 
 RivalCache (local files under saves/<save>/Parsek/Race/rivals/<playerId>/, not named
             by the save, never exported; rebuilt from the folder if deleted)

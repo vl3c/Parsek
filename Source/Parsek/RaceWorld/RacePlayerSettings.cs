@@ -33,6 +33,9 @@ namespace Parsek
         /// <summary>The choice was accepted and <c>local.cfg</c> could not be written; followed by why.</summary>
         internal const string LocalNotWritten = "local-not-written";
 
+        /// <summary>A newer Parsek wrote <c>local.cfg</c>, so this one may neither read nor replace it.</summary>
+        internal const string LocalNewer = "local-format-newer";
+
         /// <summary>The save's own copy of the race or join file is gone or damaged, so it cannot be put into a folder without one.</summary>
         internal const string OwnFilesUnreadable = "own-files-unreadable";
 
@@ -56,8 +59,8 @@ namespace Parsek
 
         /// <summary>
         /// Points the race at another folder. False with a <see cref="RaceSetupReasons"/> reason,
-        /// <see cref="RaceSession.ReasonOtherRace"/>, <see cref="OwnFilesUnreadable"/> or
-        /// <see cref="LocalNotWritten"/>; both folders and <c>local.cfg</c> then stay as they were.
+        /// <see cref="RaceSession.ReasonOtherRace"/>, <see cref="OwnFilesUnreadable"/>,
+        /// <see cref="LocalNewer"/> or <see cref="LocalNotWritten"/>; both folders and <c>local.cfg</c> then stay as they were.
         /// </summary>
         /// <param name="moveHere">The player agreed to move the race; without it a folder with no race is refused.</param>
         internal static bool TrySetFolder(RaceSession session, string typed, bool moveHere, IRaceFolder own,
@@ -66,14 +69,21 @@ namespace Parsek
             string folder, before = session.HasFolder ? "set" : "missing", wrote = "";
             IRaceSharedFolder shared;
             RaceFolderUse use;
+            RaceLocal local = null;
+            ConfigNode held = null;
             reason = Inspect(session, typed, open, out folder, out shared, out use);
             bool samePath = folder != null && folder == session.Local?.SharedFolderPath;
             if (reason == null && use == RaceFolderUse.MoveHere && !moveHere)
                 reason = RaceSetupReasons.FolderNoRace;
             if (reason == null)
             {
-                reason = PutMissingFiles(session, use, own, shared, ref wrote)
-                    ?? Store(session, own, local => local.SharedFolderPath = folder);
+                reason = ReadLocal(session, own, out local, out held) ?? PutMissingFiles(session, use, own, shared, ref wrote);
+                if (reason == null)
+                {
+                    local.SharedFolderPath = folder;
+                    TakeFromJoinRecord(session, shared, local);
+                    reason = Store(session, own, local, held);
+                }
                 if (reason != null && wrote.Length > 0 && !shared.UndoWrites())
                     reason = RaceSetupReasons.With(reason, RaceSetupReasons.LeftBehind);
             }
@@ -220,12 +230,17 @@ namespace Parsek
                 else if (name == wasName && look == wasLook)
                     return true;
                 else
-                    reason = CheckFree(session, name, look, open)
-                        ?? Store(session, own, local =>
-                        {
-                            local.DisplayName = name;
-                            local.Look = look;
-                        });
+                {
+                    RaceLocal local = null;
+                    ConfigNode held = null;
+                    reason = CheckFree(session, name, look, open) ?? ReadLocal(session, own, out local, out held);
+                    if (reason == null)
+                    {
+                        local.DisplayName = name;
+                        local.Look = look;
+                        reason = Store(session, own, local, held);
+                    }
+                }
             }
             if (reason != null)
                 ParsekLog.Info(Tag, "Look change refused: reason=" + reason);
@@ -247,15 +262,55 @@ namespace Parsek
                 ? RaceSetupReasons.LookTaken : null;
         }
 
-        /// <summary>Everything else the file holds stays: only what <paramref name="change"/> sets is new.</summary>
-        private static string Store(RaceSession session, IRaceFolder own, Action<RaceLocal> change)
+        /// <summary>
+        /// What <c>local.cfg</c> holds now, for a change of a part of it: the exchange writes there
+        /// too, so the session's own copy can be older. A file that is gone or damaged is made again
+        /// from what the session knows.
+        /// </summary>
+        /// <param name="held">The file as it is, with what this build does not know; null without one.</param>
+        private static string ReadLocal(RaceSession session, IRaceFolder own, out RaceLocal local, out ConfigNode held)
         {
-            RaceLocal local = session.Local != null ? session.Local.Copy()
-                : new RaceLocal { DisplayName = session.DisplayName, Look = session.Look };
+            string reason;
+            local = null;
+            if (!RaceSession.TryReadNode(own, RaceManifestCodec.LocalFileName, out held, out reason)
+                || !RaceManifestCodec.TryReadLocal(held, out local, out reason))
+            {
+                held = null;
+                if (reason == RaceLinkCodec.ReasonFormatNewer)
+                    return LocalNewer;
+                if (reason.StartsWith(RaceReadReasons.IoPrefix, StringComparison.Ordinal))
+                    return RaceSetupReasons.With(LocalNotWritten, reason);
+                local = session.Local != null ? session.Local.Copy() : new RaceLocal { Look = -1 };
+            }
+            local.DisplayName = local.DisplayName ?? session.DisplayName;
+            if (local.Look < 0)
+                local.Look = session.Look;
+            return null;
+        }
+
+        /// <summary>
+        /// The name and look of a player whose save has lost both its files, from his join record in the
+        /// shared folder. Without one he plays on nameless, and gives himself a name once the folder is set.
+        /// </summary>
+        private static void TakeFromJoinRecord(RaceSession session, IRaceSharedFolder shared, RaceLocal local)
+        {
+            if (local.DisplayName != null && local.Look >= 0)
+                return;
+            PlayerManifest record = RacePlayerFolders.Read(shared, session.Link.RaceId).Players
+                .Find(p => p.PlayerId == session.Link.PlayerId);
+            ParsekLog.Info(Tag, "Folder change: name and look not known here, join record=" + (record != null ? "read" : "none"));
+            if (record == null)
+                return;
+            local.DisplayName = local.DisplayName ?? record.DisplayName;
+            if (local.Look < 0)
+                local.Look = record.Look;
+        }
+
+        private static string Store(RaceSession session, IRaceFolder own, RaceLocal local, ConfigNode held)
+        {
             byte[] bytes;
             string reason;
-            change(local);
-            if (!RaceSavePlan.TryFormatLocal(local, out bytes, out reason))
+            if (!RaceSavePlan.TryFormatLocal(local, out bytes, out reason, held))
                 return reason;
             if (!own.Replace(RaceManifestCodec.LocalFileName, bytes, out reason))
                 return RaceSetupReasons.With(LocalNotWritten, reason);

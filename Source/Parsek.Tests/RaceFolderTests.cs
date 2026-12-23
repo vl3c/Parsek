@@ -200,6 +200,32 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "local.cfg" }, Entries());
         }
 
+        /// <summary>The game ended between the two renames of a swap: the old file is under another name.</summary>
+        [Fact]
+        public void AReplaceCutOffHalfWay_IsPutBack_AndNotWhileFrozen()
+        {
+            string path = Path.Combine(root, "local.cfg"), aside = path + ".bak." + new string('a', 32);
+            File.WriteAllBytes(aside, InMemoryBytes(Parsek.Tests.Generators.InMemoryRaceFolder.LocalCfg()));
+            File.WriteAllBytes(path + ".tmp", Bytes);
+            RaceLink link = RaceSessionTests.Link();
+            var folder = new RaceFolder(root);
+            rewatching = true;
+            Assert.Null(RaceSession.Open(link, folder).Local);
+            Assert.True(File.Exists(aside));
+            rewatching = false;
+            Assert.Equal("Vera", RaceSession.Open(link, folder).Local.DisplayName);
+            Assert.False(File.Exists(aside) || File.Exists(path + ".tmp"));
+            string kept = Assert.Single(Entries(), e => e != "local.cfg");
+            Assert.StartsWith("local.cfg.interrupted-tmp.", kept);
+            folder.RepairReplace("../local.cfg");
+            new RaceFolder(null).RepairReplace("local.cfg");
+        }
+
+        private static byte[] InMemoryBytes(ConfigNode node)
+        {
+            return System.Text.Encoding.UTF8.GetBytes(Parsek.Tests.Generators.InMemoryRaceFolder.CfgText(node));
+        }
+
         [Fact]
         public void NothingIsWritten_WhileFrozen_OrOutsideTheFolder()
         {

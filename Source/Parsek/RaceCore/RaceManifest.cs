@@ -102,7 +102,9 @@ namespace Parsek
     {
         /// <summary>As the player typed it, unchecked (<see cref="RacePathRules.CheckRoot"/>); null when absent.</summary>
         internal string SharedFolderPath;
+        /// <summary>Null when the key is absent: nobody could say when the file was written.</summary>
         internal string DisplayName;
+        /// <summary>-1 when the key is absent.</summary>
         internal int Look;
         /// <summary>The stamp text of the last sync; null before the first.</summary>
         internal string LastSyncRealTime;
@@ -157,6 +159,12 @@ namespace Parsek
         internal const string KeyLastStandingDigest = "lastStandingDigest";
         internal const string KeyFirstImportDone = "firstImportDone";
         internal const string NodeShow = "SHOW";
+
+        /// <summary>The values <see cref="WriteLocal"/> writes from a <see cref="RaceLocal"/>.</summary>
+        private static readonly string[] LocalKeys =
+        {
+            KeySharedFolderPath, KeyDisplayName, KeyLook, KeyLastSyncRealTime, KeyLastStandingDigest, KeyFirstImportDone,
+        };
 
         internal const string KindHuman = "HUMAN";
         internal const string ReasonKindUnsupported = "kind-unsupported";
@@ -244,6 +252,8 @@ namespace Parsek
         /// <summary>
         /// <c>local.cfg</c> has no format number today and is read by its keys; one written there by
         /// a newer build is honoured, so that build can say its file must not be read as this one's.
+        /// Every key may be absent: a save that lost its files takes the shared folder again before
+        /// anybody knows the player's name (<see cref="RacePlayerSettings"/>).
         /// </summary>
         internal static bool TryReadLocal(ConfigNode node, out RaceLocal local, out string reason)
         {
@@ -256,9 +266,10 @@ namespace Parsek
             int format;
             if (HasValue(node, KeyRaceFormat) && !TryReadFormat(node, out format, out reason))
                 return false;
-            var l = new RaceLocal();
-            if (!TryReadName(node, KeyDisplayName, out l.DisplayName, out reason)
-                || !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out l.Look, out reason))
+            reason = null;
+            var l = new RaceLocal { Look = -1 };
+            if ((HasValue(node, KeyDisplayName) && !TryReadName(node, KeyDisplayName, out l.DisplayName, out reason))
+                || (HasValue(node, KeyLook) && !TryReadIndex(node, KeyLook, RaceSlots.LookCount, out l.Look, out reason)))
                 return false;
             if (HasValue(node, KeySharedFolderPath))
                 l.SharedFolderPath = node.GetValue(KeySharedFolderPath);
@@ -325,19 +336,33 @@ namespace Parsek
             return node;
         }
 
-        /// <summary>Everything a <see cref="RaceLocal"/> holds: a rewrite must not drop what another writer put there.</summary>
-        internal static ConfigNode WriteLocal(RaceLocal local)
+        /// <summary>
+        /// Everything a <see cref="RaceLocal"/> holds, then what the file being replaced,
+        /// <paramref name="before"/>, holds that this build does not know: a rewrite drops nothing
+        /// another writer put there.
+        /// </summary>
+        internal static ConfigNode WriteLocal(RaceLocal local, ConfigNode before = null)
         {
             var node = new ConfigNode();
             AddIfSet(node, KeySharedFolderPath, local.SharedFolderPath);
             AddIfSet(node, KeyDisplayName, local.DisplayName);
-            node.AddValue(KeyLook, Text(local.Look));
+            if (local.Look >= 0)
+                node.AddValue(KeyLook, Text(local.Look));
             AddIfSet(node, KeyLastSyncRealTime, local.LastSyncRealTime);
             AddIfSet(node, KeyLastStandingDigest, local.LastStandingDigest);
             if (local.FirstImportDone.HasValue)
                 node.AddValue(KeyFirstImportDone, Text(local.FirstImportDone.Value));
             if (local.Show != null)
                 local.Show.CopyTo(node.AddNode(NodeShow));
+            if (before != null)
+            {
+                foreach (ConfigNode.Value value in before.values)
+                    if (Array.IndexOf(LocalKeys, value.name) < 0)
+                        node.AddValue(value.name, value.value);
+                foreach (ConfigNode child in before.nodes)
+                    if (child.name != NodeShow)
+                        child.CopyTo(node.AddNode(child.name));
+            }
             return node;
         }
 

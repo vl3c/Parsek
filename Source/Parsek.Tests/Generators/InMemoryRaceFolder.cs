@@ -109,6 +109,14 @@ namespace Parsek.Tests.Generators
             return reason == null;
         }
 
+        /// <summary>Every path a repair was asked for, each with the number of reads before it.</summary>
+        internal readonly List<string> Repairs = new List<string>();
+
+        public void RepairReplace(string relativePath)
+        {
+            Repairs.Add(relativePath + "@" + Reads.Count);
+        }
+
         public bool Exists(string relativePath)
         {
             return RacePathRules.CheckRelative(relativePath) && Files.ContainsKey(relativePath);

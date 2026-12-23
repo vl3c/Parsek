@@ -100,11 +100,120 @@ namespace Parsek.Tests
         }
 
         [Fact]
-        public void NoNameAnywhere_CannotBeWritten()
+        public void BothFilesLost_TheFolderKnowsThePlayer()
         {
             own.Files.Remove("local.cfg");
-            Assert.StartsWith("file-not-readable local.cfg:", Set(NewPath, RaceSession.Open(RaceSessionTests.Link(), own)));
-            Assert.False(own.Files.ContainsKey("local.cfg"));
+            RaceSession bare = RaceSession.Open(RaceSessionTests.Link(), own);
+            Assert.Null(bare.DisplayName);
+            Assert.Null(Set(NewPath, bare));
+            Assert.Equal("Vera", bare.DisplayName);
+            Assert.Equal(1, bare.Look);
+            Assert.Contains(log, l => l.Contains("name and look not known here, join record=read"));
+            RaceSession next = RaceSession.Open(RaceSessionTests.Link(), own);
+            Assert.Equal("Vera", next.DisplayName);
+            Assert.Equal(NewPath, next.Local.SharedFolderPath);
+        }
+
+        [Fact]
+        public void NoNameAnywhere_TheFolderComesFirst_ThenTheName()
+        {
+            own.Files.Remove("local.cfg");
+            shared.Files.Remove(OwnRecord);
+            RaceSession bare = RaceSession.Open(RaceSessionTests.Link(), own);
+            Assert.Equal(RaceSettingsText.SetFolderFirst, SettingsRaceSection.WhyGreyed(bare, SettingsRaceButton.ChangePlayer));
+            Assert.Null(Set(NewPath, bare));
+            Assert.Contains(log, l => l.Contains("name and look not known here, join record=none"));
+            Assert.Null(SettingsRaceSection.WhyGreyed(bare, SettingsRaceButton.ChangePlayer));
+
+            // The folder is kept, and the next scene still asks for the name.
+            RaceSession next = RaceSession.Open(RaceSessionTests.Link(), own);
+            Assert.True(next.HasFolder);
+            Assert.Null(next.DisplayName);
+            Assert.Equal(-1, next.Look);
+            Assert.Equal("look-invalid", SetPlayer("Vera", next.Look, next));
+            Assert.Null(SetPlayer("Vera", 2, next));
+            next = RaceSession.Open(RaceSessionTests.Link(), own);
+            Assert.Equal("Vera", next.DisplayName);
+            Assert.Equal(2, next.Look);
+            Assert.Equal(NewPath, next.Local.SharedFolderPath);
+        }
+
+        [Fact]
+        public void ASettingsFileWithoutAName_TakesItFromTheJoinRecord()
+        {
+            ConfigNode local = LocalCfg();
+            local.RemoveValue("displayName");
+            local.RemoveValue("look");
+            own.With("local.cfg", local).With("own/player.cfg", PlayerCfg());
+            RaceSession next = RaceSession.Open(RaceSessionTests.Link(), own);
+            Assert.True(next.HasFolder);
+            Assert.Equal("Vera", next.DisplayName);
+            Assert.Equal(1, next.Look);
+        }
+
+        [Fact]
+        public void ANewerParseksSettings_AreNotTouched()
+        {
+            ConfigNode newer = LocalCfg();
+            newer.AddValue("raceFormat", "99");
+            own.With("local.cfg", newer).With("own/player.cfg", PlayerCfg());
+            byte[] bytes = own.Files["local.cfg"];
+            RaceSession bare = RaceSession.Open(RaceSessionTests.Link(), own);
+            Assert.False(bare.HasFolder);
+            Assert.Equal("local-format-newer", Set(NewPath, bare));
+            // A move puts nothing into the other folder either.
+            shared.Files.Clear();
+            own.With("race.cfg", RaceCfg());
+            Assert.Equal("local-format-newer", Set(NewPath, bare, true));
+            Assert.Empty(shared.Writes);
+            shared.With("race.cfg", RaceCfg()).WithPlayer(PlayerCfg());
+
+            // It can also have come while this session ran.
+            Assert.Equal("local-format-newer", SetPlayer("Vera K", 3));
+            Assert.Equal("Vera", session.DisplayName);
+            Assert.Empty(own.Writes);
+            Assert.Equal(bytes, own.Files["local.cfg"]);
+        }
+
+        [Fact]
+        public void WhatThisBuildDoesNotKnow_Stays()
+        {
+            ConfigNode local = LocalCfg();
+            local.AddValue("raceFormat", "1");
+            local.AddValue("somethingNew", "7");
+            local.AddNode("SHOW").AddValue("flags", "True");
+            ConfigNode told = local.AddNode("TOLD");
+            told.AddNode("ROW").AddValue("id", "Mun/Landing");
+            own.With("local.cfg", local);
+            // The exchange notes this after the session has read the file.
+            local.AddValue("lastStandingDigest", "abc");
+            RaceSession open = RaceSession.Open(RaceSessionTests.Link(), own);
+            own.With("local.cfg", local);
+
+            Assert.Null(SetPlayer("Vera K", 3, open));
+            Assert.Null(Set(NewPath, open));
+            ConfigNode back;
+            string reason;
+            Assert.True(RaceSession.TryReadNode(own, "local.cfg", out back, out reason), reason);
+            Assert.Equal("Vera K", back.GetValue("displayName"));
+            Assert.Equal("3", back.GetValue("look"));
+            Assert.Equal(NewPath, back.GetValue("sharedFolderPath"));
+            Assert.Equal("abc", back.GetValue("lastStandingDigest"));
+            Assert.Equal("1", back.GetValue("raceFormat"));
+            Assert.Equal("7", back.GetValue("somethingNew"));
+            Assert.Equal("Mun/Landing", back.GetNode("TOLD").GetNode("ROW").GetValue("id"));
+            Assert.Equal(6, back.values.Count);
+            Assert.Equal(2, back.nodes.Count);
+        }
+
+        [Fact]
+        public void ADamagedSettingsFile_IsMadeAgain()
+        {
+            own.With("local.cfg", "look = 1\r\nTOLD\r\n{\r\n");
+            Assert.Null(Set(NewPath));
+            RaceSession next = RaceSession.Open(RaceSessionTests.Link(), own);
+            Assert.Equal("Vera", next.DisplayName);
+            Assert.Equal(NewPath, next.Local.SharedFolderPath);
         }
 
         [Fact]

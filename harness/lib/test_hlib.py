@@ -20710,7 +20710,8 @@ class RaceCommandSourceSyncTests(unittest.TestCase):
                 return dict(re.findall(r'internal const string (\w+) = "([^"]*)";', fh.read()))
         self.assertEqual((hlib.RACECOMMAND_NO_RACE_REASON,
                           consts("RaceWorld", "RaceSession.cs")["ReasonOtherRace"],
-                          consts("RaceWorld", "RacePlayerSettings.cs")["OwnFilesUnreadable"]),
+                          consts("RaceWorld", "RacePlayerSettings.cs")["OwnFilesUnreadable"],
+                          consts("RaceWorld", "RacePlayerSettings.cs")["LocalNewer"]),
                          hlib.RACECOMMAND_REASONS)
         self.assertEqual(consts("RaceWorld", "RacePlayerSettings.cs")["LocalNotWritten"],
                          hlib.RACECOMMAND_ERROR_REASON)

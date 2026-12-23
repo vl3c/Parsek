@@ -6307,8 +6307,8 @@ line is `racecommand set-folder:` and the same fields. REJECTED: `racecommand-no
 runs), `other-race`, and `RaceSetup`'s words for the rest (`folder-path-unsafe`,
 `folder-characters`, `folder-path-too-long`, `folder-missing`, `folder-not-writable`,
 `folder-unreadable`, `folder-no-race`, `folder-has-players`, `race-unreadable`, `race-format-newer`,
-`file-not-readable`, `race-frozen`), and `own-files-unreadable <file>` (the save lost the copy the
-folder needs). ERROR: `local-not-written <why>`, `folder-not-written <why>`. In a spec `path` takes `${raceShared}` only.
+`file-not-readable`, `race-frozen`), `own-files-unreadable <file>` (the save lost the copy the
+folder needs) and `local-format-newer` (a newer Parsek wrote `local.cfg`). ERROR: `local-not-written <why>`, `folder-not-written <why>`. In a spec `path` takes `${raceShared}` only.
 
 **`status`.** Read-only. It reads the
 shared folder's `race.cfg` and each `players/<player id>/player.cfg` once, on the main thread, and

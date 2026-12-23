@@ -7,7 +7,8 @@ namespace Parsek
     /// and the local copy of the race file. The race scenario opens and attaches it when the race
     /// is active and detaches it as the scene ends; a single-player save never has one.
     ///
-    /// <para>Opening reads small files of the LOCAL race directory and writes nothing. Whatever is
+    /// <para>Opening reads small files of the LOCAL race directory; all it changes there is to put
+    /// back a <c>local.cfg</c> that a cut-off save left aside. Whatever is
     /// wrong with a file, the session opens without it and says why once: with no
     /// <c>local.cfg</c> there is no shared folder until the player names it again, and the name and
     /// look come from this player's own join record.</para>
@@ -35,10 +36,10 @@ namespace Parsek
         /// <summary>The local copy of <c>race.cfg</c>; null when it did not read or is another race's.</summary>
         internal readonly RaceManifest Manifest;
 
-        /// <summary>Null when neither <c>local.cfg</c> nor the join record read.</summary>
+        /// <summary>Null when neither <c>local.cfg</c> nor the join record says it.</summary>
         internal string DisplayName { get; private set; }
 
-        /// <summary>-1 when neither <c>local.cfg</c> nor the join record read.</summary>
+        /// <summary>-1 when neither <c>local.cfg</c> nor the join record says it.</summary>
         internal int Look { get; private set; } = -1;
 
         /// <summary>The shared folder is named and its location is safe to use; it may still not be there.</summary>
@@ -80,6 +81,7 @@ namespace Parsek
             PlayerManifest own;
             ConfigNode node;
             string reason;
+            folder.RepairReplace(RaceManifestCodec.LocalFileName);
             if (TryReadNode(folder, RaceManifestCodec.LocalFileName, out node, out reason))
                 RaceManifestCodec.TryReadLocal(node, out local, out reason);
             LogRefused(RaceManifestCodec.LocalFileName, reason);
@@ -102,14 +104,15 @@ namespace Parsek
                 HasFolder = RacePathRules.CheckRoot(local.SharedFolderPath);
                 if (!HasFolder && local.SharedFolderPath != null)
                     LogRefused(RaceManifestCodec.KeySharedFolderPath, RaceReadReasons.UnsafePath);
-                return;
+                if (DisplayName != null && Look >= 0)
+                    return;
             }
             TryReadOwnRecord(folder, link, out own, out reason);
             LogRefused(OwnPlayerPath, reason);
             if (own != null)
             {
-                DisplayName = own.DisplayName;
-                Look = own.Look;
+                DisplayName = DisplayName ?? own.DisplayName;
+                Look = Look >= 0 ? Look : own.Look;
             }
         }
 

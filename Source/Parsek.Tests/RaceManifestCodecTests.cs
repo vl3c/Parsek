@@ -275,10 +275,22 @@ namespace Parsek.Tests
             Assert.Equal("True", l.Show.GetValue("flags"));
         }
 
+        /// <summary>A save that lost its files keeps the folder before anybody knows the name.</summary>
         [Fact]
-        public void EveryRequiredKey()
+        public void NoKeyIsRequired()
         {
-            RaceCodecCells.RequiredKeys(Read, () => InMemoryRaceFolder.LocalCfg(), "displayName", "look");
+            ConfigNode node = InMemoryRaceFolder.LocalCfg();
+            node.RemoveValue("displayName");
+            node.SetValue("look", " ");
+            RaceLocal l = Local(node);
+            Assert.Null(l.DisplayName);
+            Assert.Equal(-1, l.Look);
+            Assert.Equal("C:\\Sync\\Race", l.SharedFolderPath);
+            ConfigNode written = RaceManifestCodec.WriteLocal(l);
+            Assert.False(written.HasValue("displayName") || written.HasValue("look"));
+            string reason;
+            Assert.False(Read(null, out reason));
+            Assert.Equal("no-node", reason);
         }
 
         [Theory]

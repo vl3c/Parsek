@@ -60,6 +60,7 @@ namespace Parsek.Tests
             Assert.Equal("racecommand set-folder: raceId=" + RaceId + " folder=ok changed=true",
                 TestCommandRaceCommand.FormatLine(TestCommandRaceCommand.BuildSetFolderPayload(Session(LocalCfg()), true)));
             Assert.Equal("ERROR", TestCommandRaceCommand.SetFolderVerdict("local-not-written io:IOException"));
+            Assert.Equal("REJECTED", TestCommandRaceCommand.SetFolderVerdict(RacePlayerSettings.LocalNewer));
             foreach (string refused in new[] { "racecommand-no-race", "missing-arg path", "other-race", "folder-missing" })
                 Assert.Equal("REJECTED", TestCommandRaceCommand.SetFolderVerdict(refused));
         }

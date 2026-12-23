@@ -57,7 +57,7 @@ namespace Parsek.Tests
             Assert.Equal(RaceSettingsText.PutBackFirst, RaceSettingsText.ForReason("race-frozen return-point"));
             foreach (string reason in new[]
                      {
-                         "other-race", "own-files-unreadable race.cfg", "local-not-written io:IOException", "folder-path-unsafe",
+                         "other-race", "own-files-unreadable race.cfg", "local-not-written io:IOException", "local-format-newer", "folder-path-unsafe",
                          "folder-characters", "folder-path-too-long", "folder-missing", "folder-not-writable x", "folder-unreadable x",
                          "folder-no-race", "folder-has-players", "race-unreadable x", "race-format-newer", "folder-not-written x",
                          "file-not-readable x", "display-name-empty", "display-name-taken", "look-taken", "look-invalid",

@@ -91,12 +91,13 @@ namespace Parsek
         }
 
         /// <summary>The bytes of <c>local.cfg</c>, once they read back as what was written; else a <see cref="RaceSetupReasons"/> reason.</summary>
-        internal static bool TryFormatLocal(RaceLocal local, out byte[] bytes, out string reason)
+        /// <param name="before">The file they replace, whose unknown keys stay.</param>
+        internal static bool TryFormatLocal(RaceLocal local, out byte[] bytes, out string reason, ConfigNode before = null)
         {
             ConfigNode node;
             RaceLocal back;
             string why;
-            bool ok = TryFormat(RaceManifestCodec.WriteLocal(local), out bytes, out node, out why)
+            bool ok = TryFormat(RaceManifestCodec.WriteLocal(local, before), out bytes, out node, out why)
                 && RaceManifestCodec.TryReadLocal(node, out back, out why)
                 && IsSame(RaceManifestCodec.KeyDisplayName, local.DisplayName, back.DisplayName, out why)
                 && IsSame(RaceManifestCodec.KeySharedFolderPath, local.SharedFolderPath, back.SharedFolderPath, out why);

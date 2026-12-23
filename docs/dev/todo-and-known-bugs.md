@@ -2262,6 +2262,15 @@ single-player save asks one flag per draw and shows nothing.
 
 The folder is read only when a button is pressed. "Not checked yet." stands there in each new scene.
 
+After its review, 2026-12-23:
+- a `local.cfg` that an interrupted save left under its backup name is put back when the race session
+  opens (`IRaceFolder.RepairReplace`), not while `RaceFreeze` holds writes;
+- a `local.cfg` of a newer format is neither read nor replaced: every change is refused with
+  `local-format-newer` and says so. A change reads the file again and keeps the keys and nodes this
+  build does not know, and what the exchange noted there since;
+- `local.cfg` may lack the name and the look, so a save that lost both its files takes the folder
+  again (the join record there gives the name and look; without one the player sets them next).
+
 Gates: `RacePlayerSettingsTests`, `RaceSetupFlowTests`, `RaceSetupDialogTests`, `SettingsWindowTextTests`,
 `SettingsSectionGateWiringTests`, `GrepAuditTests.RaceGateReaders`. Owed: the in-game category `RaceMode`
 in a race save (`SettingsPagesOpenAndClose`, with a picture of both pages) and a look at the section
@@ -2275,10 +2284,10 @@ too, and checks the input locks with every page. `op=state window=settings` read
 status and player. `ExitToMainMenu` also leaves the Space Center. The harness step `raceSave` spoils a
 race save for the Continue page. Lane RACE-19-setup-screens walks all of it and makes a real race.
 
-Known limit, seen while building and left as it is: a race save that lost its WHOLE `Parsek/Race/`
-folder opens from Continue, but Settings cannot take a folder for it. Nobody knows the player's name
-then, and `local.cfg` is not written without one (`RacePlayerSettingsTests.NoNameAnywhere_CannotBeWritten`).
-The player's way back is to start over in his seat. The lane therefore keeps the join record.
+~~Known limit: a race save that lost its WHOLE `Parsek/Race/` folder opens from Continue, but Settings
+cannot take a folder for it, because nobody knows the player's name then.~~ Fixed 2026-12-23
+(MP-SETTINGS-SECTION): the folder is taken first, the name comes from the player's join record in it,
+and without one he sets it afterwards.
 
 Gates: `TestCommandUiSetupTests`, `SettingsRaceButtonTests`, `Race19LaneLogTests`, harness
 `GuiCensusSeamVerbTests`, `RaceSaveHarnessStepSpecTests`, `RaceSaveHarnessStepTests`. Owed: the first
