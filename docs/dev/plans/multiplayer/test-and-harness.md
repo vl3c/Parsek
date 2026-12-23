@@ -618,8 +618,9 @@ Dropped: replaced by R1-10 and R1-11 (OV-01).
   the later pull request of the two), the `[RaceSites] Reconcile:` line on each scene request of a
   race save and at the main menu (each negative assertion of the lane, such as "no `Sites apply
   failed`", gets a source-sync cell for its literal, as `WarpRunTokenSourceSyncTests` does).
-- **As built (2026-12-22, not flown).** Three refusals more than planned: a join in an empty
-  folder, a taken look, and `set-folder` on the race's own folder answered `changed=false` (T-12).
+- **As built (2026-12-22, not flown).** R2-01 merged first, so the `Reconcile:` lines are in the lane:
+  each player's own site, and stock's Kerbin at each main menu. Three refusals more than planned: a
+  join in an empty folder, a taken look, and `set-folder` on the race's own folder answered `changed=false` (T-12).
   The order of the writes is read off a new token `wrote=save,players/<id>/player.cfg[,race.cfg]` on
   the `[Race] Create:` / `Join:` / `StartOver:` line, which names each file after it is written.
   Before a flight xUnit `Race1LaneLogTests` plays the lane's steps through the code that writes the
