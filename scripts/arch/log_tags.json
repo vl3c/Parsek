@@ -2888,12 +2888,12 @@
   },
   "RaceSitesInGame": {
    "levels": {
-    "INFO": 16
+    "INFO": 17
    },
    "modules": {
-    "InGameTests": 16
+    "InGameTests": 17
    },
-   "sites": 16
+   "sites": 17
   },
   "RaceSync": {
    "levels": {
@@ -4365,7 +4365,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12890,
+  "sites": 12891,
   "tags": 372
  }
 }

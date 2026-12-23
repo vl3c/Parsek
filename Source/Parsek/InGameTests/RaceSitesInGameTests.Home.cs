@@ -74,6 +74,37 @@ namespace Parsek.InGameTests
         }
 
         [InGameTest(Category = "RaceSitesFlight", Scene = GameScenes.FLIGHT,
+            Description = "In a race save the circles in which a parked flight has ended lie on the launch pad and the "
+                + "runway of the player's own site, and on none of the others.")]
+        public void RetirementCirclesAtHome()
+        {
+            if (!RaceGate.HasRaceMark)
+            {
+                InGameAssert.Skip("requires a race save");
+                return;
+            }
+            SiteRow home = HomeSite;
+            CelestialBody world = FlightGlobals.GetHomeBody();
+            world.GetLatLonAlt(LaunchPad.spawnPoints[0].GetSpawnPointTransform().position,
+                out double latitude, out double longitude, out _);
+            ParsekLog.Info(Tag, "RetirementCirclesAtHome: slot=" + home.Slot + " version=" + LiveHomeSpaceCenter.Current.Version
+                + " pad=" + G(LiveHomeSpaceCenter.Current.PadLatitude) + "," + G(LiveHomeSpaceCenter.Current.PadLongitude)
+                + " launchPoint=" + G(latitude) + "," + G(longitude));
+            InGameAssert.AreEqual(KscExclusionZone.Pad, KscZone(latitude, longitude, world), "the home launch pad");
+            // The stock KSC keeps its constant, which lies beside the place stock sets a plane down.
+            InGameAssert.AreEqual(KscExclusionZone.Runway, KscZone(LiveHomeSpaceCenter.Current.RunwayThresholdLatitude,
+                LiveHomeSpaceCenter.Current.RunwayThresholdLongitude, world), "the home runway");
+            foreach (SiteRow site in Rows)
+                if (site != home)
+                    InGameAssert.AreEqual(KscExclusionZone.None, KscZone(site.PadLatitude, site.PadLongitude, world),
+                        "the launch pad of site " + site.Slot);
+        }
+
+        private static KscExclusionZone KscZone(double latitude, double longitude, CelestialBody world)
+            => SpawnCollisionDetector.ClassifyKscExclusionZone(latitude, longitude, world.Radius,
+                SpawnCollisionDetector.DefaultKscExclusionRadiusMeters);
+
+        [InGameTest(Category = "RaceSitesFlight", Scene = GameScenes.FLIGHT,
             Description = "In a race save the space center's own ground station sends from the player's own site, "
                 + "where the network has it.")]
         public void HomeGroundStation()

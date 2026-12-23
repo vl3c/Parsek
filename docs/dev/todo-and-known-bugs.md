@@ -1671,7 +1671,7 @@ not have it). The rule goes by the race mark, so it holds while Parsek is off in
 The in-game category `RaceLaunch` (two Space Center cells, one editor cell) passed by hand on the PC on
 2026-12-23; lane SITES-3 (R2-14) will host it.
 
-## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466), R2-03 (#3473), R2-04 (#3474), R2-06 (#3479) and R2-07 (branch `mp/r2-07-copies-at-sites`), design 7.3; open for the items at the end]
+## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466), R2-03 (#3473), R2-04 (#3474), R2-06 (#3479), R2-07 (#3482), R2-05 (branch `mp/r2-05-home-position`), R2-09 and R2-11 (#3506) and R2-02 (#3507), design 7.3; open for the items at the end]
 
 What: at every scene request `ParsekRaceBoot` compares the sites that stand with the ones the game
 being entered wants and logs `[RaceSites] Reconcile: scene=.. applied=.. wanted=.. action=..`
@@ -1722,7 +1722,7 @@ Decided in it:
   of the camera out of the object and puts it back at the scene request. The sites of a race save are set up
   before that request, so a load straight from one Space Center to a race's left the camera about 120 m low
   (lane flight of 2026-12-23). `RaceSitesWorld.ReturnLooseParts` puts such parts back before the move.
-  Owed: the flight that proves it.
+  Flown the same day: 458 m over the space center after each of four such loads.
 - **An unknown site table** is a refused load too, with nothing changed.
 - **A scenery copy (R2-06, `RaceWorld/RaceScenery.cs`)** is the KSC at its top level with every stock
   behaviour, tag and trigger taken off. It is drawn only as near as stock draws the real one: above the
@@ -1730,10 +1730,12 @@ Decided in it:
   stands one at every site but the player's (`RaceSitesWorld.Scenery.cs`), site 0 included when the player is
   elsewhere, whether or not a seat is taken.
 
-Open: the coordinates of sites 1 to 3 are the survey's spots that spikes S4b and S5 flew, until S1b
-picks the final ones. Owed on the PC: one look at the log of a race save and of a single-player save, and
-the in-game categories `RaceSites`, `RaceSitesFlight`, `RaceSitesTrackingStation` and `RaceSitesStock` (never
-flown; lanes RACE-9, RACE-10, RACE-11 and SITES-2), and one refused load at the main menu.
+**Flown 2026-12-23** by a throwaway spec per site (race, single player, race again): the in-game categories
+`RaceSites`, `RaceSitesFlight`, `RaceSitesTrackingStation` and `RaceSitesStock` pass at sites 1, 2 and 3, with
+pictures of the space center, both launch areas and every copy; a race save with an unknown site table is
+turned back at the main menu. Lanes that will host them: RACE-9, RACE-10, RACE-11, SITES-2.
+
+Open: S1b's scan of the same day moves site 3; sites 1 and 2 stay.
 
 ## MP-SNAPSHOT-UNPACK-LIMIT: a snapshot file cannot unpack to more than its header says [DONE 2026-12-22, multiplayer R3E-30, branch `mp/r3e-30-unpack-limit`; no player-visible change]
 
