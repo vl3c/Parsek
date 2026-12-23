@@ -3,8 +3,9 @@
 # THE RUNWAY, AND THE ROUTE KEEPS ITS OWN ENDPOINTS. Todos ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-
 # AS-TRANSPORT and ROUTE-ENDPOINT-PROXIMITY-REBINDS-BOTH-ENDS-TO-ONE-VESSEL, and the owner's
 # 2026-12-13 radius ruling (a missing depot is replaced only by a vessel within 100 m of where
-# it was). Authored 2026-12-13 (branch `claude/route-endpoint-rebind`). NEVER FLOWN: every
-# token below is a first-flight prediction.
+# it was). Authored and live-proven 2026-12-13 (`_1715`). RE-PINNED 2026-12-23 (todo
+# DESIGN-REVIEW-2026-12-23, X1-G1): flight `2026-12-23_0820` was red on two lines the resolver
+# no longer writes here, see WHAT CHANGED; `2026-12-23_0841` PASS on the new pins.
 #
 # THE OWNER'S CASE (Steam career, 2026-12-13). A transporter launched from the runway docked
 # at a depot, loaded, undocked and delivered to a second depot; a supply route was made from
@@ -32,29 +33,31 @@
 #      out. The silo stop and the depot origin must transfer to the RESPAWNED silo and depot,
 #      within metres, and the cargo must move depot -> silo.
 #
+# WHAT CHANGED 2026-12-23. The resolver now knows a ship its end spawn brought back: the link
+# row the spawn writes joins the new launch id to the recorded one. So the proximity step looks
+# at that one ship only, instead of searching every craft around the spot and skipping the miner
+# (`Endpoint proximity transport excluded`) and the rebound silo (`Endpoint proximity
+# other-endpoint excluded`). Both ends still transfer to their own respawns, measured 2.16 m
+# for the silo, and 75 Ore still moves depot -> silo. The two exclusion lines left this lane:
+# the transport one is still pinned live by RVR-18 and RVR-19, the other-endpoint one by
+# `RouteEndpointDepotLegAndOneVesselTests`.
+#
 # WHAT THIS LANE GATES, AND WHAT IT CANNOT. It gates the fixed end state on a live flight:
-# both endpoints transferred to their own respawns (never to the rover, never to the miner,
-# whose respawn is excluded as the transport - the mirror direction of the transport fix),
-# the new `fromGuid= ... toGuid=` tail on the transfer line (a build marker), the one-vessel
-# guard's Info line when the origin resolves after the silo was rebound (the silo respawn is
-# then another endpoint of the route and is skipped; the depot respawn wins), and the
-# delivery. It does NOT reproduce the Steam defects on the old build: MINE-4's route sources
+# both endpoints found as their own ships under a new identity and transferred to them (never
+# to the rover, never to the miner), the `fromGuid= ... toGuid=` tail on the transfer line, and
+# the delivery. It does NOT reproduce the Steam defects on the old build: MINE-4's route sources
 # hold only the miner (the miner dominated both docks), so no depot leg is in the transport
 # set, and the runway is about 810 m from this depot and silo, out of reach of even the old
 # 500 m radius. No committed fixture carries a rewindable route tree whose sources hold a
 # depot leg; that shape is pinned headlessly with the Steam ids by
 # `RouteEndpointDepotLegAndOneVesselTests`.
 #
-# ORDER ASSUMPTION. The guard token assumes the cycle resolves the silo stop before the depot
-# origin, the order MINE-4's flights logged (`stop=0 role=destination` transfer, then
-# `stop=-1 role=origin`). If a flight shows the other order, the guard line is absent by
-# design (the depot resolves first, against the silo's OLD identity); re-pin from that flight.
 # =============================================================================
 
 schema = 1
 id = "RS-2-route-rewind-respawned-depot-runway-rover"
 tier = "nightly"
-description = "RS-2, NEVER FLOWN: on miner-rover-relay, MINE-4's recorded flight (the miner docks to the Ore Depot, loads, undocks, backs into the Ore Silo, unloads, undocks), commit, seal and create RS2 Ore Shuttle (depot = docked origin, silo = stop). Rewind-to-Launch the tree and warp to 600: the depot, silo and miner respawn as Parsek spawns with fresh pids and the route materializes. Roll the stock Bug-E Buggy out to the Runway, then send-once and warp to 600: the silo stop and the depot origin must transfer to their own respawns within metres (never to the rover or the respawned miner), the transfer line carries the new launch-guid tail, the one-vessel guard skips the rebound silo while resolving the depot, and 75 Ore moves depot -> silo. Gates the fixed end state of ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-AS-TRANSPORT / ROUTE-ENDPOINT-PROXIMITY-REBINDS-BOTH-ENDS-TO-ONE-VESSEL; the Steam source-ref shape itself is pinned headlessly."
+description = "RS-2, live-proven 2026-12-13, re-pinned and green again 2026-12-23: on miner-rover-relay, MINE-4's recorded flight (the miner docks to the Ore Depot, loads, undocks, backs into the Ore Silo, unloads, undocks), commit, seal and create RS2 Ore Shuttle (depot = docked origin, silo = stop). Rewind-to-Launch the tree and warp to 600: the depot, silo and miner respawn as Parsek spawns with fresh pids and the route materializes. Roll the stock Bug-E Buggy out to the Runway, then send-once and warp to 600: the silo stop and the depot origin must transfer to their own respawns within metres (never to the rover or the respawned miner), each end is first found as its own ship under a new identity, the transfer line carries the launch-guid tail, and 75 Ore moves depot -> silo. Gates the fixed end state of ROUTE-ENDPOINT-DEPOT-LEG-COUNTED-AS-TRANSPORT / ROUTE-ENDPOINT-PROXIMITY-REBINDS-BOTH-ENDS-TO-ONE-VESSEL; the Steam source-ref shape itself is pinned headlessly."
 instanceProfile = "stock-minimal"
 tags = ["mining", "logistics", "route", "dock", "docked-origin", "rewind", "endpoint-resolve", "RS-2"]
 
@@ -183,15 +186,13 @@ required = [
   # The rover on the Runway.
   "goeditor complete facility=SPH craft=Bug-E Buggy scene=EDITOR parts=[1-9][0-9]* ship=",
   "launchfromeditor complete scene=FLIGHT vessel=[^\\r\\n]* pid=[0-9]+ site=Runway situation=PRELAUNCH ",
-  # THE SUBJECT, after the rover is out: both endpoints transfer to their own respawns,
-  # within metres, and the line carries the launch-guid tail (the new build's marker).
+  # THE SUBJECT, after the rover is out: each endpoint's own ship is found under its new
+  # identity...
+  "(?s)MISSIONMARK label=rs2-rover-out (?:(?!MISSIONMARK label=rs2-delivered).)*?Endpoint ship is back under a new identity: recordedPid=4030840545 livePid=[0-9]+ vessel='Ore Silo'(?! - refused)",
+  "(?s)MISSIONMARK label=rs2-rover-out (?:(?!MISSIONMARK label=rs2-delivered).)*?Endpoint ship is back under a new identity: recordedPid=3950359723 livePid=[0-9]+ vessel='Ore Depot'(?! - refused)",
+  # ...and the endpoint transfers to it, within metres, with the launch-guid tail.
   "(?s)MISSIONMARK label=rs2-rover-out (?:(?!MISSIONMARK label=rs2-delivered).)*?Route endpoint transferred: route=[0-9a-f]{8} stop=0 role=destination from=4030840545/'<unknown>' to=[0-9]+/'Ore Silo' step=proximity distance=[0-9]\\.[0-9]{2} body=Kerbin at ut=[0-9.E+-]+ fromGuid=\\S+ toGuid=[0-9a-f]{32}",
   "(?s)MISSIONMARK label=rs2-rover-out (?:(?!MISSIONMARK label=rs2-delivered).)*?Route endpoint transferred: route=[0-9a-f]{8} stop=-1 role=origin from=3950359723/'<unknown>' to=[0-9]+/'Ore Depot' step=proximity distance=[0-9]\\.[0-9]{2} body=Kerbin at ut=[0-9.E+-]+ fromGuid=\\S+ toGuid=[0-9a-f]{32}",
-  # The respawned miner is still the route's transport (the mirror direction).
-  "(?s)MISSIONMARK label=rs2-rover-out (?:(?!MISSIONMARK label=rs2-delivered).)*?Endpoint proximity transport excluded: skipped=[1-9] reason=route-own-transport body=Kerbin",
-  # The one-vessel guard: resolving the depot origin after the silo stop was rebound skips
-  # the silo's respawn as another endpoint of this route, and the depot's respawn wins.
-  "(?s)MISSIONMARK label=rs2-rover-out (?:(?!MISSIONMARK label=rs2-delivered).)*?Endpoint proximity other-endpoint excluded: skipped=1 pid=[0-9]+ reason=route-other-endpoint endpointPid=3950359723 body=Kerbin resolvedPid=[0-9]+",
   # The cargo moves depot -> silo.
   "(?s)MISSIONMARK label=rs2-rover-out (?:(?!MISSIONMARK label=rs2-delivered).)*?Origin debit: route=[^ \\r\\n]+ origin=Ore Depot pid=[0-9]+ resource=Ore requested=(?:75|74\\.9[0-9]*)(?:\\.[0-9]+)?(?:E[+-]?[0-9]+)? debited=(?:75|74\\.9[0-9]*)(?:\\.[0-9]+)?(?:E[+-]?[0-9]+)? ",
   "(?s)MISSIONMARK label=rs2-rover-out (?:(?!MISSIONMARK label=rs2-delivered).)*?Delivery write: route=[^ \\r\\n]+ dest=Ore Silo pid=[0-9]+ resource=Ore requested=(?:75|74\\.9[0-9]*)(?:\\.[0-9]+)?(?:E[+-]?[0-9]+)? written=(?:75|74\\.9[0-9]*)(?:\\.[0-9]+)?(?:E[+-]?[0-9]+)? ",

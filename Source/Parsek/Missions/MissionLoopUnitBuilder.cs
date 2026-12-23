@@ -1162,6 +1162,28 @@ namespace Parsek
         }
 
         /// <summary>
+        /// The floor of a re-aimed loop's first departure. A loop switched on since todo
+        /// REAIM-PAD-ALIGNED-WINDOWS-DRIFT (<see cref="Mission.LoopFliesTrueWindows"/>) never has a first
+        /// copy already on its way when it is switched on: its launch, not only its departure, stands at
+        /// or after <paramref name="referenceUT"/>, the later of the switch-on and the flight's own end
+        /// (<see cref="ReaimWindowPlanner.DepartureNotBeforeUT"/>). An older loop has that copy under way
+        /// or behind it, and a supply route has announced its launch: both keep the floor they were timed
+        /// with, <paramref name="referenceUT"/> itself. Pure.
+        /// </summary>
+        private static double FirstDepartureNotBeforeUT(
+            Mission mission, in ReaimMissionPlan plan, IBodyInfo bodyInfo,
+            List<GhostPlaybackLogic.LoopCut> cuts, double spanStartUT, double span, double referenceUT)
+        {
+            if (!mission.LoopFliesTrueWindows)
+                return referenceUT;
+            double departure = cuts != null && cuts.Count > 0 && GhostPlaybackLogic.TotalCutLength(cuts) < span
+                ? GhostPlaybackLogic.CompressSpanUT(plan.RecordedDepartureUT, cuts)
+                : plan.RecordedDepartureUT;
+            return ReaimWindowPlanner.DepartureNotBeforeUT(
+                referenceUT, departure - spanStartUT, bodyInfo.RotationPeriod(plan.LaunchBody));
+        }
+
+        /// <summary>
         /// A loop switched on since todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT
         /// (<see cref="Mission.LoopFliesTrueWindows"/>) leaves at the true transfer windows instead of
         /// the pad snap's whole-day ones, which drift further off each time. Only where that costs
@@ -2080,9 +2102,13 @@ namespace Parsek
                 double pOrigin = bodyInfo.OrbitPeriod(plan.LaunchBody);
                 double pTarget = bodyInfo.OrbitPeriod(plan.TargetBody);
 
+                List<GhostPlaybackLogic.LoopCut> cuts = moonSchedule.HasValue
+                    ? moonCuts
+                    : ReaimLoiterCompressor.ComputeCuts(transferSegments, bodyInfo.GravParameter);
                 ReaimWindowPlanner.ReaimWindowSchedule sched = ReaimWindowPlanner.Plan(
                     pOrigin, pTarget, plan.RecordedDepartureUT, plan.RecordedTransferTofSeconds,
-                    spanStartUT, spanEndUT, referenceUT);
+                    spanStartUT, spanEndUT,
+                    FirstDepartureNotBeforeUT(mission, plan, bodyInfo, cuts, spanStartUT, span, referenceUT));
 
                 if (sched.Valid)
                 {
@@ -2104,9 +2130,6 @@ namespace Parsek
                     // shifts LATER by the cut excised before the transfer departure so the launch
                     // still lands ~1 orbit before the (unchanged, absolute) synodic window. Empty
                     // cuts (no compressible loiter) leave the clock byte-identical to faithful.
-                    List<GhostPlaybackLogic.LoopCut> cuts = moonSchedule.HasValue
-                        ? moonCuts
-                        : ReaimLoiterCompressor.ComputeCuts(transferSegments, bodyInfo.GravParameter);
                     // M-MIS-2 P4 (destination-loiter pre-landing trim): partition the transfer
                     // member's loiter runs so a recorded DESTINATION parking loiter can be
                     // re-timed jointly with the arrival hold (DestinationLoiterTrim) instead of
@@ -2618,6 +2641,20 @@ namespace Parsek
                     double descentSetMinStartUT = descentDecision.SetMinStartUT;
                     double conicEndRecorded = seamUT + descCaptureShift; // for the engage log line below
                     bool descentEngage = descentDecision.Engage;
+                    plan.ParkingKeepsRecordedFlightTime = plan.DepartedFromHeliocentricPark && !descentEngage
+                        && ReaimWindowPlanner.IsUnderOneRevolution(plan.RecordedTransferTofSeconds,
+                            plan.HeliocentricLeg.semiMajorAxis, bodyInfo.GravParameter(plan.CommonAncestor));
+                    if (plan.ParkingKeepsRecordedFlightTime)
+                    {
+                        reaimPlan = plan;
+                        if (!SuppressLogging)
+                            ParsekLog.Info("Reaim",
+                                $"MissionLoopUnit: mission='{mission.Name}' parking path keeps the recorded flight time " +
+                                $"dest={plan.TargetBody} " +
+                                $"tof={plan.RecordedTransferTofSeconds.ToString("R", CultureInfo.InvariantCulture)}s " +
+                                $"geomShift={descGeomShift.ToString("R", CultureInfo.InvariantCulture)}s " +
+                                "(no descent trigger: the approach plays at its recorded times)");
+                    }
                     if (descentEngage)
                     {
                         descentMemberIndices = descentSet;

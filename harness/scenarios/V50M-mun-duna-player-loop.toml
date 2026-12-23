@@ -13,7 +13,7 @@ id = "V50M-mun-duna-player-loop"
 # with the launches on whole Mun orbits and the jump at Kerbin's edge not gated.
 #
 # RE-AUTHORED 2026-12-23 for the turned launches (plan section 6): each launch goes when the Mun stands
-# where the whole climb and escape, turned with it, point the ship at the window's Sun leg. RE-FLIGHT OWED.
+# where the whole climb and escape, turned with it, point the ship at the window's Sun leg. GREEN `2026-12-23_0806` (181 s).
 #
 # HOST: B50's `mun-duna-recorded`: straight from the Mun, one recording.
 #
@@ -46,9 +46,9 @@ id = "V50M-mun-duna-player-loop"
 #   9 flight_efficiency.py owed after the first green flight.
 # =====================================================================================
 tier = "operator"
-description = "Loops B50's recorded flight from the Mun to Duna (mun-duna-recorded) and stops at every sphere change of launch 0 and at the Mun and Kerbin exits of launch 1: each launch goes when the Mun stands where its climb points the ship at the window's Sun leg, so the drawn path joins at the Mun, at Kerbin's edge and at Duna. Green 2026-12-23 on whole Mun orbits; the flight of the turned launches is owed."
+description = "Loops B50's recorded flight from the Mun to Duna (mun-duna-recorded) and stops at every sphere change of launch 0 and at the Mun and Kerbin exits of launch 1: each launch goes when the Mun stands where its climb points the ship at the window's Sun leg, so the drawn path joins at the Mun, at Kerbin's edge and at Duna. Green 2026-12-23 on the turned launches."
 instanceProfile = "stock-minimal"
-tags = ["V50M", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "mun", "kerbin", "duna", "map-render", "pending-flight"]
+tags = ["V50M", "player-loop", "loop-playback", "re-aim", "moon-launch", "seam-census", "mun", "kerbin", "duna", "map-render"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/mun-duna-recorded"

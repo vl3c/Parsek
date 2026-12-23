@@ -385,19 +385,6 @@ namespace Parsek
         }
 
         /// <summary>
-        /// BUG-C (2026-06-07 career playtest): re-applies the durable terminal-orbit
-        /// "cannot spawn safely" abandon from a saved RECORDING node onto an in-memory
-        /// committed recording. The in-session OnLoad reconcile clears all terminal
-        /// spawn-safety fields (via <see cref="TerminalOrbitSpawnSafety.Clear"/>) and
-        /// then restores only the saved subset; without re-restoring this flag a
-        /// terminal-orbit vessel that already died on spawn is re-materialized after
-        /// every scene change (it logs "will not be retried" yet is retried). The flag
-        /// is absent on a revert quicksave (no tree nodes), so the abandon correctly
-        /// does not carry across a revert. Mirrors
-        /// <see cref="RecordingTreeRecordCodec"/>'s save/load of the same keys, which
-        /// covers the cold-start rebuild path.
-        /// </summary>
-        /// <summary>
         /// Re-applies the durable "spawned debris gone" settle from a saved RECORDING node
         /// after the in-session reset cleared it (todo REPLAY-ORBITING-DEBRIS-NOT-RESTORED):
         /// a spawned debris piece that left the world is not spawned back after a scene
@@ -416,6 +403,19 @@ namespace Parsek
                 rec.SpawnedDebrisGone = true;
         }
 
+        /// <summary>
+        /// BUG-C (2026-06-07 career playtest): re-applies the durable terminal-orbit
+        /// "cannot spawn safely" abandon from a saved RECORDING node onto an in-memory
+        /// committed recording. The in-session OnLoad reconcile clears all terminal
+        /// spawn-safety fields (via <see cref="TerminalOrbitSpawnSafety.Clear"/>) and
+        /// then restores only the saved subset; without re-restoring this flag a
+        /// terminal-orbit vessel that already died on spawn is re-materialized after
+        /// every scene change (it logs "will not be retried" yet is retried). The flag
+        /// is absent on a revert quicksave (no tree nodes), so the abandon correctly
+        /// does not carry across a revert. Mirrors
+        /// <see cref="RecordingTreeRecordCodec"/>'s save/load of the same keys, which
+        /// covers the cold-start rebuild path.
+        /// </summary>
         internal static void RestorePersistedTerminalAbandon(Recording rec, ConfigNode savedTreeRecNode)
         {
             if (rec == null || savedTreeRecNode == null)

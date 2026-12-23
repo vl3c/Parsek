@@ -738,7 +738,14 @@ namespace Parsek.Tests
             Assert.False(module.ShouldFilterFromCrewDialog(Jeb));
             Assert.Equal(KerbalReservationKind.ReservedRetired, module.GetReservationKind(standIn));
 
+            // His own flight is ahead: he is held for it (design 9.3) and another fills in.
             Walk(module, actions, 200.0);
+            module.ApplyToRoster(roster);
+            Assert.True(module.ShouldFilterFromCrewDialog(standIn));
+            Assert.NotEqual(standIn, module.GetActiveOccupant(Jeb));
+
+            // It is over and the owner's is not: he is the stand-in again.
+            Walk(module, actions, 250.0);
             module.ApplyToRoster(roster);
             Assert.DoesNotContain(standIn, module.RetiredKerbals);
             Assert.Equal(standIn, module.GetActiveOccupant(Jeb));

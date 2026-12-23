@@ -289,7 +289,9 @@ D14 = ["kerbin", "duna", "scene-ts", "sandbox"]
 # SECOND WITNESS, NOT CLAIMED: `BDOCK-1-station-interceptor` prints the same two walker
 # lines (5-6 destroyed staging-debris chains per run, e.g. `2026-09-10_2215`), but its
 # pids are per-launch, so there it is regex-only evidence and carries no claim.
-D18 = ["intermediate-spawn-suppression", "chain-terminated-destruction-recovery"]
+# 2026-12-23: `chain-terminated-destruction-recovery` is no longer claimed here. The destroyed tips
+# above were the mission's own boosters, and a tree claims no vessel it made since PR 3387.
+D18 = ["intermediate-spawn-suppression"]
 
 [expectations]
 # EMPTY, AND THAT IS NOW A MEASUREMENT RATHER THAN A POSTURE: two runs took the
@@ -397,8 +399,10 @@ required  = [
   # D18 (the claim and its archive evidence are in [dimensionsCovered]). Fixture-byte
   # literals; the walker's em-dash suffix on the ResolveTermination line is left out.
   "\\[ChainWalker\\] Intermediate spawn suppressed: rec=58130506e8f84025b78a95d2497534ab vessel=Kerbal X",
-  "\\[ChainWalker\\] ResolveTermination: vessel=186323176 tip=0954c2659a3e4c1d831fff867bca441d terminalState=Destroyed ",
-  "\\[ChainWalker\\] Chain built: vessel=186323176 links=1 tip=0954c2659a3e4c1d831fff867bca441d spawnUT=6623307\\.3 terminated=True",
+  # RE-PINNED 2026-12-23: `2026-12-23_0848` went PARSEK-FAIL on the two destroyed-tip lines alone.
+  # Since PR 3387 a tree never claims a vessel it made, so this save's 23 destroyed boosters are in
+  # no chain any more. The walker says so once per tree; the line below is that rule on this save.
+  "\\[ChainWalker\\] Background-event scan: tree=400394de[0-9a-f]* left 9 recording\\(s\\) of its own vessels unclaimed ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

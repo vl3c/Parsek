@@ -67,6 +67,8 @@ namespace Parsek.Reaim
             h = Mix(h, schedule.PhaseAnchorUT);
             h = Mix(h, schedule.CadenceSeconds);
             h = Mix(h, schedule.Prograde);
+            if (plan.ParkingKeepsRecordedFlightTime)
+                h = Mix(h, plan.ParkingKeepsRecordedFlightTime);
             // Only a moon launch carries these, so every other digest is unchanged.
             if (schedule.MoonLaunch != null)
             {

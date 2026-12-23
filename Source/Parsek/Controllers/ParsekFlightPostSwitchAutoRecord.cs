@@ -446,6 +446,7 @@ namespace Parsek
         private bool HasPendingPostSwitchAutoRecordTransition()
         {
             return host.pendingTreeDockMerge
+                || (host.backgroundRecorder != null && host.backgroundRecorder.HasPendingMemberDocks)
                 || host.pendingSplitRecorder != null
                 || host.pendingSplitInProgress
                 || host.pendingBoardingTargetPid != 0

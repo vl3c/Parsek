@@ -11,6 +11,10 @@ namespace Parsek.Logistics
         // Delivery applier (item 6 Phase B)
         // ==================================================================
 
+        /// <summary>The reason prefix of an endpoint that vanished inside a delivery, the one
+        /// loss that stops a loop route (<see cref="RouteStatus.EndpointLost"/>).</summary>
+        internal const string LostAtDeliveryPrefix = "endpoint-destroyed-at-delivery:";
+
         /// <summary>
         /// Apply a pending delivery cycle (item 6 Phase B). Re-resolves the
         /// destination endpoint, builds a capacity probe against the live
@@ -179,7 +183,13 @@ namespace Parsek.Logistics
             if (!env.TryResolveEndpointVessel(stop.Endpoint, out Vessel destVessel, out string endpointReason)
                 || destVessel == null)
             {
-                string lostReason = "endpoint-destroyed-at-delivery:" + (endpointReason ?? "unknown");
+                if (RouteEndpointChainHold.IsHold(endpointReason))
+                {
+                    HoldDeliveryForSavedFlight(
+                        route, currentUT, cycleId, stopIndex, endpointReason, bumpCompletedCycle);
+                    return;
+                }
+                string lostReason = LostAtDeliveryPrefix + (endpointReason ?? "unknown");
                 ParsekLog.Info(Tag,
                     $"Delivery: route {ShortIdForLog(route)} cycle={cycleId} endpoint lost at delivery " +
                     $"reason={endpointReason ?? "<none>"}");
@@ -284,6 +294,38 @@ namespace Parsek.Logistics
                 BumpCompletedCycle = bumpCompletedCycle,
             };
             ApplyDeliveryFromPlan(route, plan, ctx);
+        }
+
+        /// <summary>
+        /// A run already on its way reaches an end whose ship is held back for a saved flight
+        /// (todo DESIGN-REVIEW-2026-12-23 X1-G1): nothing is delivered, but the ship is not lost,
+        /// so the route keeps running and only the hold and its row are recorded. When this
+        /// delivery is the whole cycle (<paramref name="wholeCycle"/>) the cycle counts as skipped,
+        /// which moves the cycle id on; a multi-stop cycle is counted at its last window
+        /// (<see cref="IsLostUndeliveredMultiStopCycle"/>), and its escrow still serves the pickup
+        /// windows ahead.
+        /// </summary>
+        private static void HoldDeliveryForSavedFlight(
+            Route route, double currentUT, string cycleId, int stopIndex, string endpointReason, bool wholeCycle)
+        {
+            const RouteDispatchEvaluator.EligibilityFailureKind kind =
+                RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost;
+            string detail = "stop-" + stopIndex.ToString(IC) + "-" + endpointReason;
+            route.RecordHold(kind, detail, 0.0, currentUT);
+            bool rowWritten = TryEmitRouteHeldRow(route, kind, detail, 0.0, currentUT, cycleId);
+            if (wholeCycle)
+            {
+                route.SkippedCycles += 1;
+                RouteStore.DropRouteEscrow(route.Id);
+            }
+            route.PendingDeliveryUT = null;
+            route.PendingStopIndex = -1;
+            route.NextEligibilityCheckUT = null;
+            ParsekLog.Info(Tag,
+                $"Delivery: route {ShortIdForLog(route)} cycle={cycleId} stop={stopIndex.ToString(IC)} " +
+                $"HELD at delivery reason={endpointReason} holdRow={(rowWritten ? "1" : "0")} " +
+                $"wholeCycle={(wholeCycle ? "1" : "0")} - a saved flight uses the ship, nothing delivered, route keeps running");
+            route.TransitionTo(RouteStatus.Active, "delivery-held-for-saved-flight");
         }
 
         /// <summary>
@@ -674,14 +716,19 @@ namespace Parsek.Logistics
         /// <summary>
         /// True when a multi-stop cycle reaching its last dock lost an endpoint in one of
         /// its windows (the route stopped as <see cref="RouteStatus.EndpointLost"/> this
-        /// pass) and no window of the cycle logged a
+        /// pass), or found it held back for a saved flight at its last window
+        /// (<see cref="HoldDeliveryForSavedFlight"/>), and no window of the cycle logged a
         /// <see cref="RouteEventType.RouteCargoDelivered"/> row. A cycle that delivered at
         /// any stop stays completed, matching the rewind's counter rebuild; a cycle with no
         /// lost endpoint stays completed whatever it delivered (a pure-pickup route).
         /// </summary>
         internal static bool IsLostUndeliveredMultiStopCycle(Route route, string cycleId)
         {
-            if (route == null || route.Status != RouteStatus.EndpointLost)
+            if (route == null)
+                return false;
+            bool heldAtDelivery = route.LastHoldKind == RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost
+                && RouteEndpointChainHold.IsHold(route.LastHoldDetail);
+            if (route.Status != RouteStatus.EndpointLost && !heldAtDelivery)
                 return false;
             if (string.IsNullOrEmpty(cycleId))
                 return false;

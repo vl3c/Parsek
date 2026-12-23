@@ -349,6 +349,21 @@ namespace Parsek.Tests
         }
 
         [Fact]
+        public void SurfaceDeploy_SeveralSurfaces_KeepTheirOwnState()
+        {
+            SnapshotPartBaseline two = GhostVisualBuilder.TryParseSnapshotPartBaseline(PartWithModules(
+                Module("ModuleAeroSurface", ("deploy", "True")),
+                Module("ModuleLiftingSurface", ("x", "1")),
+                Module("ModuleAeroSurface", ("deploy", "False"))));
+            Assert.Equal(new[] { "0=True", "2=False" },
+                two.deployModuleStates.ConvertAll(s => s.Key + "=" + s.Value).ToArray());
+
+            SnapshotPartBaseline one = GhostVisualBuilder.TryParseSnapshotPartBaseline(PartWithModules(
+                Module("ModuleAeroSurface", ("deploy", "True"))));
+            Assert.Null(one.deployModuleStates);
+        }
+
+        [Fact]
         public void SurfaceDeploy_DroppedOnACargoBayPart()
         {
             ConfigNode partNode = PartWithModules(

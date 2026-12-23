@@ -354,60 +354,84 @@ namespace Parsek.Tests.Logistics
         [Fact]
         public void DescribeHold_EndpointLost_OriginVsStop()
         {
-            Assert.Equal(
-                "origin vessel could not be found",
-                LogisticsHoldPresentation.DescribeHold(
-                    EndpointLost, "origin-no-vessel-within-radius", 0.0));
-            Assert.Equal(
-                "destination vessel could not be found - use Re-scan to find it, or delete this route",
-                LogisticsHoldPresentation.DescribeHold(
-                    EndpointLost, "stop-0-no-live-vessels", 0.0));
+            const string onGround =
+                " vessel could not be found - each run looks again within 100 m of its place;"
+                + " delete this route if it is gone for good";
+            const string inOrbit = " vessel could not be found - create the route again from a new flight";
+            string Long(string detail) => LogisticsHoldPresentation.DescribeHold(EndpointLost, detail, 0.0);
+
+            Assert.Equal("origin" + onGround, Long("origin-no-vessel-within-radius"));
+            Assert.Equal("destination" + onGround, Long("stop-0-no-live-vessels"));
+            Assert.Equal("origin" + inOrbit, Long("origin-pid-miss-no-surface-fallback"));
+            Assert.Equal("destination" + inOrbit, Long("stop-0-pid-miss-no-surface-fallback"));
+            // Unknown/empty token: destination is the safe default.
+            Assert.Equal("destination" + onGround, Long(null));
+        }
+
+        // catches S7-G3 / S8-G3: the text telling the player to press Re-scan where the button is
+        // not drawn. Only a loss inside a delivery stops the route, and only a stopped route's
+        // detail block draws it (LogisticsWindowUI.Detail); a lost end in orbit it can never find.
+        [Fact]
+        public void DescribeHold_EndpointLost_NamesRescanOnlyForAStoppedRoute()
+        {
             Assert.Equal(
                 "destination vessel could not be found - use Re-scan to find it, or delete this route",
                 LogisticsHoldPresentation.DescribeHold(
                     EndpointLost, "endpoint-destroyed-at-delivery:no-live-vessels", 0.0));
-            // Unknown/empty token: destination is the safe default.
-            Assert.Equal(
-                "destination vessel could not be found - use Re-scan to find it, or delete this route",
-                LogisticsHoldPresentation.DescribeHold(EndpointLost, null, 0.0));
+            foreach (string detail in new[]
+            {
+                "stop-0-no-live-vessels", "stop-1-no-vessel-within-radius", "origin-no-live-vessels",
+                "stop-0-pid-miss-no-surface-fallback", "origin-pid-miss-no-surface-fallback", null,
+                "endpoint-destroyed-at-delivery:pid-miss-no-surface-fallback",
+            })
+                Assert.DoesNotContain("Re-scan", LogisticsHoldPresentation.DescribeHold(EndpointLost, detail, 0.0));
         }
 
-        // catches: a chain-ghost hold (ROUTE-ENDPOINT-CHAIN-GHOST-PROXIMITY-REBIND) telling
-        // the player to Re-scan or delete a route that resumes by itself, in every token
-        // shape the gate, the delivery applier and the origin check produce.
+        // catches: an end held back for a saved flight (ROUTE-ENDPOINT-CHAIN-GHOST-PROXIMITY-REBIND,
+        // DESIGN-REVIEW-2026-12-23 X1-G1) telling the player to Re-scan or delete a route that
+        // resumes by itself, or leaving out until when, in every token shape the gate, the
+        // delivery applier and the origin check produce. The undated token is an older save's,
+        // or a return that is due.
         [Fact]
-        public void DescribeHold_EndpointLost_ChainGhostHold()
+        public void DescribeHold_EndpointLost_SavedFlightHold()
         {
-            const string ghostDestination =
-                "destination is a ghost until a recorded flight that docks with it ends"
-                + " - deliveries resume when it is back";
-            Assert.Equal(ghostDestination, LogisticsHoldPresentation.DescribeHold(
-                EndpointLost, "stop-0-" + RouteEndpointChainHold.HoldReason, 0.0));
-            Assert.Equal(ghostDestination, LogisticsHoldPresentation.DescribeHold(
-                EndpointLost, "endpoint-destroyed-at-delivery:" + RouteEndpointChainHold.HoldReason, 0.0));
-            Assert.Equal(
-                "origin vessel is a ghost until a recorded flight that docks with it ends"
-                + " - the route resumes when it is back",
-                LogisticsHoldPresentation.DescribeHold(
-                    EndpointLost, "origin-" + RouteEndpointChainHold.HoldReason, 0.0));
+            const string token = RouteEndpointChainHold.HoldReason;
+            string Long(string detail) => LogisticsHoldPresentation.DescribeHold(
+                EndpointLost, detail, 0.0, null, ut => "Y1, D0" + ut.ToString("F0"));
+            string Compact(string detail) => LogisticsHoldPresentation.CompactHold(
+                EndpointLost, detail, 0.0, null, ut => "Y1, D0" + ut.ToString("F0"));
 
-            Assert.Equal("destination is a ghost", LogisticsHoldPresentation.CompactHold(
-                EndpointLost, "stop-1-" + RouteEndpointChainHold.HoldReason, 0.0));
-            Assert.Equal("origin is a ghost", LogisticsHoldPresentation.CompactHold(
-                EndpointLost, "origin-" + RouteEndpointChainHold.HoldReason, 0.0));
+            Assert.Equal("destination is used by a later flight until Y1, D07 - deliveries resume when it is back",
+                Long("stop-0-" + token + ":7"));
+            Assert.Equal("destination is used by a later flight - deliveries resume when it is back",
+                Long("stop-0-" + token));
+            Assert.Equal("destination is used by a later flight - deliveries resume when it is back",
+                Long("endpoint-destroyed-at-delivery:" + token));
+            Assert.Equal("origin vessel is used by a later flight until Y1, D07 - the route resumes when it is back",
+                Long("origin-" + token + ":7"));
+            Assert.Equal("origin vessel is used by a later flight - the route resumes when it is back",
+                Long("origin-" + token));
+
+            Assert.Equal("destination back on Y1, D07", Compact("stop-1-" + token + ":7"));
+            Assert.Equal("destination used by a later flight", Compact("stop-1-" + token));
+            Assert.Equal("origin back on Y1, D07", Compact("origin-" + token + ":7"));
+            Assert.Equal("origin used by a later flight", Compact("origin-" + token));
+            string cell = LogisticsHoldPresentation.StatusCellText(
+                EndpointLost, "stop-1-" + token + ":7", 0.0, null, ut => "Y999, D426, 23:59");
+            Assert.Equal("Held: destination back on Y999, D426, 23:59", cell);
             // Any other EndpointLost token keeps the lost wording.
             Assert.Equal("destination vessel lost", LogisticsHoldPresentation.CompactHold(
                 EndpointLost, "stop-0-no-vessel-within-radius", 0.0));
 
             // A Route History row is past fact: the live-route advice tail is cut.
             Assert.Equal(
-                "destination is a ghost until a recorded flight that docks with it ends",
+                "destination is used by a later flight until Y1, D07",
                 LogisticsHoldPresentation.DescribeHoldForHistory(
-                    EndpointLost, "stop-0-" + RouteEndpointChainHold.HoldReason, 0.0, null));
+                    EndpointLost, "stop-0-" + token + ":7", 0.0, null, ut => "Y1, D07"));
             Assert.Equal(
-                "origin vessel is a ghost until a recorded flight that docks with it ends",
+                "origin vessel is used by a later flight",
                 LogisticsHoldPresentation.DescribeHoldForHistory(
-                    EndpointLost, "origin-" + RouteEndpointChainHold.HoldReason, 0.0, null));
+                    EndpointLost, "origin-" + token, 0.0, null));
         }
 
         // catches: token-shape drift between the loop and legacy paths (risk 1).

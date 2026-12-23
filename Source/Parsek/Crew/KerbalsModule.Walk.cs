@@ -114,9 +114,7 @@ namespace Parsek
                     rawCrewRecordings++;
                     rawCrewMembers += rawCrew.Count;
                 }
-                List<string> seatedStandIns = ReadSeatedStandIns(rec.GhostVisualSnapshot, rec.VesselSnapshot);
-                if (seatedStandIns != null)
-                    seatedStandInsByRecording[rec.RecordingId] = seatedStandIns;
+                NoteRecordedSeats(rec, rawCrew);
 
                 // Count chains that contain a looping segment (diagnostic only)
                 if (isLoop && isChain && !string.IsNullOrEmpty(chainId))
@@ -143,7 +141,21 @@ namespace Parsek
                 + " walkClockUT=" + FormatClockUT(walkClockUT)
                 + TakeCrewNameCacheCounts());
 
-            int closureRows = CollectRecoveryClosures(actions, recoveryClosures);
+            NoteRosterRows(actions);
+
+            // The holds and what ends them are resolved per kerbal who flew. A row an older build
+            // filed under the owner of the seat is read as the stand-in who sat in it.
+            kerbalsNamedByRows = recordedSeats.Count > 0 && actions != null
+                ? KerbalsNamedByCrewRows(actions) : null;
+            IReadOnlyList<GameAction> crewRows = recordedSeats.Count > 0
+                ? RowsByWhoFlew(actions, RecordedSeatsOf) : actions;
+            if (!ReferenceEquals(crewRows, actions))
+                ParsekLog.Verbose(Tag,
+                    "PrePass: crew rows filed under the owner of a seat are read as the stand-in who sat in it " +
+                    $"(rows={actions.Count.ToString(CultureInfo.InvariantCulture)} " +
+                    $"readAs={crewRows.Count.ToString(CultureInfo.InvariantCulture)})");
+
+            int closureRows = CollectRecoveryClosures(crewRows, recoveryClosures);
             if (closureRows > 0)
             {
                 ParsekLog.Verbose(Tag,
@@ -151,7 +163,7 @@ namespace Parsek
                     $"row(s) for {recoveryClosures.Count.ToString(CultureInfo.InvariantCulture)} kerbal(s)");
             }
 
-            int terminationClosures = CollectTerminationClosures(actions, recoveryClosures);
+            int terminationClosures = CollectTerminationClosures(crewRows, recoveryClosures);
             if (terminationClosures > 0)
             {
                 ParsekLog.Verbose(Tag,
@@ -166,7 +178,7 @@ namespace Parsek
                     treeIdByRecordingId[kvp.Key] = kvp.Value.TreeId;
                 int recoveryRowWins;
                 int retiredClosures = CollectKscRetirementClosures(
-                    actions, kscRetiredEndUTs, recoveryClosures, treeIdByRecordingId,
+                    crewRows, kscRetiredEndUTs, recoveryClosures, treeIdByRecordingId,
                     out recoveryRowWins);
                 ParsekLog.Verbose(Tag,
                     $"PrePass: {kscRetiredEndUTs.Count.ToString(CultureInfo.InvariantCulture)} KSC-retired " +
@@ -175,7 +187,7 @@ namespace Parsek
                     $"recordedRecoveryWins={recoveryRowWins.ToString(CultureInfo.InvariantCulture)}");
             }
 
-            int claimCount = CollectDockClaims(RecordingStore.CommittedTrees, actions);
+            int claimCount = CollectDockClaims(RecordingStore.CommittedTrees, crewRows);
             if (claimCount > 0)
             {
                 ParsekLog.Verbose(Tag,
@@ -192,7 +204,7 @@ namespace Parsek
                     "ends that recording's hold at the child's start)");
             }
 
-            int handoffs = CollectSplitHandoffs(actions);
+            int handoffs = CollectSplitHandoffs(crewRows);
             if (handoffs > 0)
             {
                 ParsekLog.Verbose(Tag,
@@ -217,16 +229,9 @@ namespace Parsek
 
             NoteUntaggedRecoveryFunds(action);
 
-            if (action.Type == GameActionType.KerbalDismissal)
-            {
-                NoteReachedRosterRow(action);
-                return;
-            }
-
             string rosterKerbalName;
             if (TryGetRosterCreatedKerbalName(action, out rosterKerbalName))
             {
-                NoteReachedRosterRow(action);
                 ledgerCreatedKerbals.Add(rosterKerbalName);
                 // The latest roster-creating row decides whether the name is a rescued
                 // kerbal (stock reuses names: a later hire or stand-in is somebody else).
@@ -281,16 +286,46 @@ namespace Parsek
                     $"endState={action.KerbalEndStateField} (loop replays are ghost-only, no per-cycle hold)");
             }
 
-            // Build the all-crew set for O(1) lookup in ComputeRetiredSet
-            allRecordingCrew.Add(name);
-            HashSet<string> rawCrew;
-            if (rawRecordingCrew.TryGetValue(recordingId, out rawCrew))
-            {
-                foreach (var rawName in rawCrew)
-                    allRecordingCrew.Add(rawName);
-            }
             KerbalEndState endState = action.KerbalEndStateField;
             NoteSeatedStandIns(recordingId, meta.EndUT, endState);
+
+            // The flight holds the kerbal who flew it (design 9.2).
+            HashSet<string> namedByRows = null;
+            if (kerbalsNamedByRows != null) kerbalsNamedByRows.TryGetValue(recordingId, out namedByRows);
+            List<CrewSeat> seats = RecordedSeatsOf(recordingId);
+            List<string> fliers = FliersOfRow(name, seats, namedByRows);
+            NoteWhoFlew(recordingId, seats, fliers == null ? name : null);
+            if (fliers == null)
+            {
+                HoldForFlight(name, meta, recordingId, endState, touristRow);
+                return;
+            }
+            for (int i = 0; i < fliers.Count; i++)
+                HoldForFlight(fliers[i], meta, recordingId, endState, touristRow);
+        }
+
+        /// <summary>Keeps who flew a flight, for O(1) lookup in ComputeRetiredSet: the kerbals who
+        /// sat in its seats, and the one a row names that stands as it is. A flight that does not
+        /// say who sat there gives the names in its crew.</summary>
+        private void NoteWhoFlew(string recordingId, List<CrewSeat> seats, string rowName)
+        {
+            if (rowName != null) allRecordingCrew.Add(rowName);
+            for (int i = 0; seats != null && i < seats.Count; i++)
+                allRecordingCrew.Add(seats[i].Flier);
+            HashSet<string> rawCrew;
+            if (seats == null && rawRecordingCrew.TryGetValue(recordingId, out rawCrew))
+                allRecordingCrew.UnionWith(rawCrew);
+        }
+
+        /// <summary>
+        /// Resolves the hold one recorded flight puts on a kerbal aboard it, from its end state and
+        /// everything that can end it early, and files it (<see cref="MergeHold"/>).
+        /// </summary>
+        private void HoldForFlight(string name, RecordingMeta meta, string recordingId,
+            KerbalEndState endState, bool touristRow)
+        {
+            if (IsFlightOfAGoneStandIn(name, meta, recordingId, endState))
+                return;
 
             // Map end states to reservation parameters:
             //   Dead      -> stock respawn on at the death (stamped on the recording):
@@ -447,6 +482,28 @@ namespace Parsek
             double openEndedStartUT = (!dead && double.IsPositiveInfinity(endUT))
                 ? meta.StartUT : double.NaN;
 
+            MergeHold(name, meta, recordingId, endState, permanent, endUT, deathRespawnUT,
+                openEndedStartUT, touristRow);
+
+            // A death row already names the kerbal who sat there, so the owner's end is not his.
+            if (!dead)
+                HoldStandInsNamedAboard(name, meta, recordingId, endState, endUT, openEndedStartUT);
+        }
+
+        /// <summary>
+        /// Files one flight's resolved hold under <paramref name="name"/>: a new reservation, or
+        /// the merge into the one he has (latest end, permanent wins, latest respawn instant,
+        /// earliest open-ended co-row start).
+        /// </summary>
+        private void MergeHold(string name, RecordingMeta meta, string recordingId, KerbalEndState endState,
+            bool permanent, double endUT, double deathRespawnUT, double openEndedStartUT, bool touristRow)
+        {
+            bool dead = endState == KerbalEndState.Dead;
+            string standsInFor = dead ? null : FindChainOwner(name);
+            if (standsInFor != null)
+                ParsekLog.Verbose(Tag,
+                    $"Stand-in hold: '{name}' flew recording '{recordingId}' in the seat of '{standsInFor}' " +
+                    $"and is held to its end (endUT={FormatClockUT(endUT)} {endState})");
             KerbalReservation existing;
             if (reservations.TryGetValue(name, out existing))
             {
@@ -810,18 +867,22 @@ namespace Parsek
         /// </summary>
         public void PostWalk()
         {
+            // The exits come first: a stand-in who left the chain has no seat to be held for.
+            ResolveChainExits();
+            int standInHolds = 0;
             LogExtendedReservations();
 
             // Permanent-loss state is derived from the current reservation walk, not
             // sticky historical state. Rebuild it each pass from the current timeline.
             foreach (var slot in slots.Values)
+            {
                 slot.OwnerPermanentlyGone = false;
+                slot.OwnerNotOnCrewYet = false;
+            }
 
             // 0. A respawn-on death merged with an open-ended co-row is a permanent loss
             // (decided on the merged set, so it never depends on row order).
             ResolveOpenEndedRespawnDeaths(reservations);
-
-            ResolveChainExits();
 
             // 1. Build/update chains for temporary reservations
             int permanentReservations = 0;
@@ -831,6 +892,7 @@ namespace Parsek
             int slotsCreated = 0;
             int touristHolds = 0;
             int rescueHolds = 0;
+            int hireHolds = 0;
             foreach (var kvp in reservations)
             {
                 if (kvp.Value.IsPermanent)
@@ -910,6 +972,7 @@ namespace Parsek
                             kvp.Value.RowTreeEndUT.Keys))
                     {
                         rescueHolds++;
+                        KeepSeatClosed(kvp.Key);
                         ParsekLog.Verbose(Tag,
                             $"Rescued kerbal hold: '{kvp.Key}' stranded until the flight that rescued " +
                             $"him ends (tree '{rescueTreeId}' endUT={FormatClockUT(rescueEndUT)} " +
@@ -917,6 +980,29 @@ namespace Parsek
                             $"{FormatClockUT(kvp.Value.ReservedUntilUT)}) - no slot or stand-in");
                         continue;
                     }
+                }
+
+                // A held stand-in is replaced in the seat he covers: the owner's own chain
+                // demands the next name, so he opens no slot and no chain of his own.
+                if (IsHeldAsStandIn(kvp.Key))
+                {
+                    standInHolds++;
+                    continue;
+                }
+
+                // A kerbal hired later (after a rewind to before his hire): his seat does not
+                // exist yet, so a stand-in there would be a free hired kerbal, as for a tourist
+                // and a rescued kerbal. Crossing the hire row recalculates, and he gets one then.
+                double hireUT;
+                if (IsHireStillAhead(kvp.Key, out hireUT))
+                {
+                    hireHolds++;
+                    KeepSeatClosed(kvp.Key);
+                    ParsekLog.Verbose(Tag,
+                        $"Not hired yet: '{kvp.Key}' held until {FormatClockUT(kvp.Value.ReservedUntilUT)}, " +
+                        $"no stand-in before his hire (hireUT={FormatClockUT(hireUT)} " +
+                        $"walkClockUT={FormatClockUT(walkClockUT)})");
+                    continue;
                 }
 
                 // Ensure slot exists
@@ -968,9 +1054,23 @@ namespace Parsek
                 + (rescueHolds > 0
                     ? " rescueHolds=" + rescueHolds.ToString(CultureInfo.InvariantCulture)
                     : "")
+                + (hireHolds > 0
+                    ? " hireHolds=" + hireHolds.ToString(CultureInfo.InvariantCulture)
+                    : "")
+                + (standInHolds > 0
+                    ? " standInHolds=" + standInHolds.ToString(CultureInfo.InvariantCulture)
+                    : "")
                 + (provisional ? " provisional=True" : "")
                 + " walkClockUT=" + FormatClockUT(walkClockUT)
                 + " nextReleaseUT=" + FormatClockUT(nextReservationReleaseUT));
+        }
+
+        /// <summary>A slot from later on the timeline (a plain rewind keeps them) offers nobody while
+        /// its owner is not on the crew yet.</summary>
+        private void KeepSeatClosed(string ownerName)
+        {
+            KerbalSlot slot;
+            if (slots.TryGetValue(ownerName, out slot)) slot.OwnerNotOnCrewYet = true;
         }
 
         /// <summary>

@@ -246,6 +246,9 @@ namespace Parsek
             public double StartUT;
             public double EndUT;
             public KerbalEndState EndState;
+            /// <summary>The kerbals who sat in <see cref="KerbalName"/>'s seat on this segment
+            /// (<c>KerbalsModule.WhoSatInSeatOf</c>); null on an entry built by hand.</summary>
+            public List<string> WhoSatThere;
         }
 
         internal delegate int ActiveChainIndexFunc(KerbalsModule.KerbalSlot slot);
@@ -1219,14 +1222,23 @@ namespace Parsek
                 slots,
                 BuildTraitMap(roster, slots),
                 formatDate);
+            List<KerbalsPresentation.FlightGroup> flownFlights = KerbalsPresentation.BuildFlightRows(
+                KerbalsPresentation.SegmentsByWhoFlew(endStates, rawCrewByRecordingId, replacements, slots),
+                missionNameByRecordingId, null, null, null, null, formatDate);
             KerbalsPresentation.RosterRowSet rosterRows = KerbalsPresentation.BuildRosterRows(
                 roster, slots, reservations, retired, flights, activeChainIndexOf, formatDate,
-                lossReFlyReachable);
+                lossReFlyReachable, flownFlights);
+
+            int standInFlights = 0;
+            foreach (KerbalsPresentation.FlightGroup group in flights)
+                foreach (KerbalsPresentation.FlightRow row in group.Rows)
+                    if (row.StandInName != null) standInFlights++;
 
             ParsekLog.Verbose("UI",
                 $"KerbalsWindow: built VM - roster={rosterRows.Involved.Count}+{rosterRows.Plain.Count} "
                 + $"omittedStandIns={rosterRows.OmittedStandIns} "
-                + $"flightGroups={flights.Count} endStates={endStates.Count}");
+                + $"flightGroups={flights.Count} endStates={endStates.Count} "
+                + $"standInFlights={standInFlights}");
 
             return new KerbalsViewModel
             {
@@ -1295,7 +1307,8 @@ namespace Parsek
                         TreeId = rec.TreeId,
                         StartUT = rec.StartUT,
                         EndUT = rec.EndUT,
-                        EndState = kvp.Value
+                        EndState = kvp.Value,
+                        WhoSatThere = KerbalsModule.WhoSatInSeatOf(rec, kvp.Key)
                     });
                 }
             }
