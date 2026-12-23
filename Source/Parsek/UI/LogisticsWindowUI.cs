@@ -504,8 +504,7 @@ namespace Parsek
         // Paused -> Active -> InTransit while still armed, so route.Status alone cannot
         // tell a Send-Once-in-transit from a Pause-armed-in-transit. This UI-side set
         // (populated when a Send Once succeeds, pruned on the ~1 Hz refresh) records the
-        // provenance so the disabled-button label is correct for the whole cycle; the
-        // status heuristic stays the fallback for entries lost across save/reload.
+        // provenance so the disabled-button label is correct for the whole cycle.
         private readonly HashSet<string> sendOnceArmedRouteIds = new HashSet<string>();
         // Two-step delete: the X button captures the route to confirm here during
         // the draw loop; ApplyPendingActions spawns the confirm dialog (once) and
@@ -1032,7 +1031,7 @@ namespace Parsek
                 return false;
             bool sendOnceArmed = !string.IsNullOrEmpty(route.Id)
                 && (sendOnceArmedRouteIds.Contains(route.Id) || route.SendOnceArmed);
-            return ResolveArmedKind(sendOnceArmed, route.Status) == ArmedSendKind.SendOnce;
+            return ResolveArmedKind(sendOnceArmed, RouteOrchestrator.IsRunUnderWay(route)) == ArmedSendKind.SendOnce;
         }
 
         /// <summary>True when a route is armed by Pause while a run is in flight.</summary>

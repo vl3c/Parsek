@@ -180,10 +180,9 @@ already absorbed it and a replay had nowhere to take cargo from or put it:
 
 `RouteDispatchEvaluator.CheckEligibility` walks endpoints (step 5) -> origin cargo
 (6) -> funds (7) -> destination capacity (8) and returns the FIRST failure, and
-both step 6 (`RouteOriginCargoCheck.HasRequired`, all-or-nothing) and step 8
-(`RouteDestinationCapacityCheck.HasCapacityForAllStops`, all-or-nothing through
-`plan.IsPartial`) were false on the harvested bytes. Any driven cycle BLOCKED and
-emitted nothing.
+both step 6 (`RouteOriginCargoCheck.HasRequired`: a source must cover the whole
+pickup) and step 8 (`RouteDestinationCapacityCheck`: something must fit at some
+stop) failed on the harvested bytes. Any driven cycle BLOCKED and emitted nothing.
 
 WHAT IT DOES, AND WHY IT IS NOT AN INVENTION. Both PHYSICAL ENDPOINTS are restored
 to the state THEIR OWN WINDOW recorded at ITS dock - not to a chosen number:
@@ -225,7 +224,7 @@ this cell says why.
 
 WHAT IS STILL NOT AVAILABLE FROM THESE BYTES: a SECOND completing cycle. After
 cycle 0 the endpoints are spent again exactly as the operator left them, so RVR-7
-drives ONE cycle by design rather than RVR-2's two.
+drives ONE cycle by design rather than RVR-2's three.
 
 -----------------------------------------------------------------------------
 THE IDENTITY SWAP AT HOP 1, which is what makes this fixture structurally
@@ -1630,11 +1629,11 @@ def verify_start_of_cycle_endpoints(lines: List[str]) -> List[str]:
       (e) THE LANE'S PREMISE, as arithmetic in the POSITIVE direction: B holds AT
           LEAST the window's pickup manifest, and A's free capacity is AT LEAST
           the window's delivery manifest, in both the resource and the slot
-          dimension. These are the two all-or-nothing gates
-          (`RouteOriginCargoCheck.HasRequired`, step 6, and
-          `RouteDestinationCapacityCheck.HasCapacityForAllStops`, step 8) that
-          RVR-7 forbids the hold tokens of; if either stops holding, that lane
-          reds on a forbid and this cell says why.
+          dimension. The first is the source gate
+          (`RouteOriginCargoCheck.HasRequired`, step 6) RVR-7 forbids the hold
+          token of; the second is what makes RVR-7's delivery a FULL one (a stop
+          with less room takes what fits, `partial=1`). If either stops holding
+          that lane reds and this cell says why.
 
     Slot capacity is asserted through the `slotIndex` values rather than through a
     constant, because `InventorySlots` is a part-config property and not a save
@@ -1781,9 +1780,9 @@ def verify_start_of_cycle_endpoints(lines: List[str]) -> List[str]:
         if (maximum - amount) + VESSEL_RESOURCE_EPS < delivery:
             problems.append(
                 "rover A has %r of LiquidFuel headroom against a %r delivery "
-                "manifest - RouteDestinationCapacityCheck is all-or-nothing, so a "
-                "driven cycle would block DestinationFull and RVR-7's forbid "
-                "would fire" % (maximum - amount, delivery))
+                "manifest - a stop is filled up to its room, so a driven cycle "
+                "would deliver a partial load (or be held with no room at all) "
+                "and RVR-7's full delivery would red" % (maximum - amount, delivery))
         free_slots = (len(_inventory_modules(lines, dest["span"]))
                       * INVENTORY_CONTAINER_SLOTS
                       - len(_live_stored_items(lines, dest["span"])))

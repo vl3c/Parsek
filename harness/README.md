@@ -1131,8 +1131,9 @@ screen while a route is actually holding, and no static fixture can be in that s
 clones deliberately declare NO `[expectations.routes]` block: the ORIGINALS keep that
 gating, and dropping it is what lets a clone append the extra `TimeJump` that moves a held
 run's date (it aged the old `(checked N ago)` suffix) without reding a cycle-count window. RVR-14's clone was DROPPED
-rather than written - its required-token set is byte-identical to RVR-13's and its hold
-renders the same literal, so it reaches no distinct window state.
+rather than written, because under the old all-or-nothing rule it held with RVR-13's own
+literal. Since 2026-12-23 (a run fills each stop up to its room and is held only when
+nothing fits) RVR-14 delivers a PARTIAL run, a window state no census lane photographs yet.
 
 | lane | host | what it photographs |
 |---|---|---|
@@ -1141,9 +1142,9 @@ renders the same literal, so it reaches no distinct window state.
 | `GUI-15-census-career-contracts` | `career-contract-pad` (SPACECENTER) | the Career State Contracts tab with REAL ROWS, on the one fixture whose ledger sidecar carries two accepts and no terminal row - every prior capture, including the operator's own dense career, read `Active (0)` |
 | `GUI-17-census-missions-loop-mun` / `GUI-18-census-missions-loop-duna` | `mun-orbit-recorded` / `duna-direct-recorded` (FLIGHT - `MissionConfig` is `RequiresFlight`) | the Missions tab with a loop ARMED: eight states behind one switch, against every prior dump reading `value=False`. The pair takes the two LABEL forms of the period cell (phase-locked, re-aim), which are a different control set from the editable field rather than a different string |
 | `GUI-19-census-timeline-supersede` | `refly-a-recorded` (FLIGHT) | the Timeline window over the one committed fixture carrying a `RECORDING_SUPERSEDES` entry, across all four tabs in FLIGHT - three of which had ZERO captures in that scene, and FLIGHT is the only scene the `W` column draws in. Plus the third and last period rendering, the editable form |
-| `GUI-20-census-logistics-hold-second-cycle` | RVR-8's `rover-relay-c-recorded` (FLIGHT) | the richest of the four clones, because RVR-8 delivers a cycle before it blocks: the Paused row with its dated hold detail line, `Recent runs:`, the dated `Last delivered on <date>: ...` line, Runs `1, 1 held` - then the ACTIVE section with `Pause` and the `Held:` Status cell (declared a MAY) |
+| `GUI-20-census-logistics-hold-second-cycle` | RVR-8's `rover-relay-c-recorded` (FLIGHT) | the richest of the four clones, because RVR-8 delivers a cycle before it blocks (rover A's tank staged empty, so the second run is held on the spent source): the Paused row with its dated hold detail line, `Recent runs:`, the dated `Last delivered on <date>: ...` line, Runs `1, 1 held` - then the ACTIVE section with `Pause` and the `Held:` Status cell (declared a MAY) |
 | `GUI-21-census-logistics-hold-origin-empty` | RVR-10's host + its `liveState` patch (FLIGHT) | the `OriginLacksCargo` hold over a drained source, the yellow `Held:` Status cell on the PAUSED row (the cyan `New (not yet run)` cell and guidance line it was designed for are gone since Logistics Model 1), Runs `0, 1 held`, and NO `Recent runs:` header - a blocked run emits no ledger cargo rows, so the ABSENCE is the state |
-| `GUI-22-census-logistics-hold-destination-full` | RVR-13's host + its `liveState` patch (FLIGHT) | the `DestinationFull` hold over a topped-out endpoint. The `<dest> tanks full:` capacity line is NOT bought and cannot be: it is gated on `RouteStatus == DestinationFull`, which the loop dispatch path never assigns |
+| `GUI-22-census-logistics-hold-destination-full` | RVR-13's host + its `liveState` patch (FLIGHT) | the `DestinationFull` hold over an endpoint with its tank AND its slots full (either one with room lets the run fly, owner ruling 2026-12-23). The `<dest> tanks full:` capacity line is NOT bought and cannot be: it is gated on `RouteStatus == DestinationFull`, which the loop dispatch path never assigns |
 
 WAVE 6 (authored AND FLOWN 2026-09-22, all four PASS on attempt 1 at 55-88 s wall, nine
 flights on one pinned DLL) is FOUR lanes, `GUI-24` through `GUI-27`, and its input is
@@ -3428,7 +3429,9 @@ The DESTINATION-SLOTS-FULL edge needs a destination with no free slot, and on
 `ConformalStorageUnit` containers of three slots, ships three stored parts, and one
 delivery cycle consumes at most two of the three that are free. (It IS reachable by
 playing `rover-route-recorded` - 3 of 6 free, one cycle consuming all three - which
-is RVR-16, and is why this key was not built earlier.)
+is RVR-16, and is why this key was not built earlier.) Full slots alone do not hold a
+run: one is held only when nothing it carries fits at any stop, so RVR-20 fills the
+slots and delivers the fuel, and RVR-13 fills the slots AND the tank and is held.
 
 ```toml
 [[fixture.liveState]]
@@ -3492,11 +3495,10 @@ RVR-20 is the lane this key exists for, and it is **LIVE-PROVEN**: first census
 `2026-09-06_2027`, PASS attempt 1, wall 56 s, every verifier PASS, `expectations
 mismatches=0`, staged by `liveState patched pid=4280917262 name=A
 resources=[LiquidFuel 200->0] inventory=keep fill=evaChute x3 slots=3
-[c0s1,c0s2,c1s2] from this vessel's own container (slot 0)`. The cycle then held
-`DestinationFull` on `stored-part:evaChute`, the fuel did NOT deliver, and the
-produced save reads rover A with six of six slots occupied - so the mode's own
-falsification (a no-op fill leaves RVR-15's staged state, which RVR-15 measured
-DELIVERING) never fired.
+[c0s1,c0s2,c1s2] from this vessel's own container (slot 0)`. That flight held the
+cycle on `stored-part:evaChute` under the old all-or-nothing rule; since 2026-12-23
+the fuel is delivered and the stored parts stay behind (`partial=1`, `2026-12-23_1437`).
+A no-op fill would still red it: RVR-15 measured the unfilled state delivering parts.
 
 A sibling key, `[fixture.career] funds`, staged a career funds pool for the supply-route
 funds gate; it was retired 2026-10-21 with route money (todo LOGISTICS-WITHOUT-MONEY), and
@@ -3559,8 +3561,8 @@ lane, and it flew green on 2026-09-06. It remains true that the edge cannot be r
 PLAYING this fixture - rover A starts with three free slots and one cycle consumes at
 most two - and that the limit is a property of THAT fixture rather than of the
 mechanism: on `rover-route-recorded` the destination starts with three free slots and
-one cycle consumes ALL THREE (a three-part manifest), so RVR-16 reaches the same gate
-with a single `resources` declaration and no new key.
+one cycle consumes ALL THREE (a three-part manifest), so RVR-16, its tank staged full by
+a single `resources` declaration, delivers the parts once and is held on the next run.
 
 ### Per-spec inventory seeds (`[[fixture.crewInventory]]`, `[[fixture.partInventory]]`)
 

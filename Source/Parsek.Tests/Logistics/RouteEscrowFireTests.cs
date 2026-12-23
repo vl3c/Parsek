@@ -328,8 +328,8 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(100u, seam.Debits[0].pid);
             // Reserve at dispatch held both; A released, B still live (the partial-cycle
             // hold - see test (3) for the competing-route view).
-            Assert.Equal(0.0, RouteStore.GetReservedForTesting(route.Id, 100u, "Ore"));
-            Assert.Equal(200.0, RouteStore.GetReservedForTesting(route.Id, 200u, "Ore"));
+            Assert.Equal(0.0, RouteStore.ReservedByRoute(route.Id, 100u, "Ore"));
+            Assert.Equal(200.0, RouteStore.ReservedByRoute(route.Id, 200u, "Ore"));
             Assert.Single(Dispatched());
 
             // Tick past dock B (1350): window 1 (source B pickup) due. Source B debits +
@@ -338,7 +338,7 @@ namespace Parsek.Tests.Logistics
 
             Assert.Equal(2, seam.Debits.Count);
             Assert.Equal(200u, seam.Debits[1].pid);
-            Assert.Equal(0.0, RouteStore.GetReservedForTesting(route.Id, 200u, "Ore"));
+            Assert.Equal(0.0, RouteStore.ReservedByRoute(route.Id, 200u, "Ore"));
 
             // Tick past station dock (1380): window 2 delivery fires, cycle completes.
             RouteOrchestrator.Tick(1380.0, env);
@@ -376,7 +376,7 @@ namespace Parsek.Tests.Logistics
             Assert.Single(seam.Debits);
             Assert.Equal(500u, seam.Debits[0].pid);
             Assert.True(seam.Debits[0].manifest.TryGetValue("LiquidFuel", out double amt) && amt == 400.0);
-            Assert.Equal(0.0, RouteStore.GetReservedForTesting(route.Id, 500u, "LiquidFuel"));
+            Assert.Equal(0.0, RouteStore.ReservedByRoute(route.Id, 500u, "LiquidFuel"));
 
             // Tick past the station dock (1350): delivery fires, cycle completes.
             RouteOrchestrator.Tick(1350.0, env);
@@ -408,7 +408,7 @@ namespace Parsek.Tests.Logistics
             RouteOrchestrator.Tick(1150.0, env);
 
             // Source B's reservation is LIVE (200 Ore held against pid 200).
-            Assert.Equal(200.0, RouteStore.GetReservedForTesting(route.Id, 200u, "Ore"));
+            Assert.Equal(200.0, RouteStore.ReservedByRoute(route.Id, 200u, "Ore"));
 
             // A competing route gating depot B sees its available reduced by route's 200
             // reservation. The net is taken through the PRODUCTION wrap
@@ -476,7 +476,7 @@ namespace Parsek.Tests.Logistics
             RouteOrchestrator.Tick(1350.0, env); // window 1 (source B) UNRESOLVED
 
             // Source B's reservation released despite the unresolved debit (no leak).
-            Assert.Equal(0.0, RouteStore.GetReservedForTesting(route.Id, 200u, "Ore"));
+            Assert.Equal(0.0, RouteStore.ReservedByRoute(route.Id, 200u, "Ore"));
 
             RouteOrchestrator.Tick(1380.0, env); // station delivery, cycle completes
 
@@ -535,7 +535,7 @@ namespace Parsek.Tests.Logistics
             // released - independent of any transport disposition.
             Assert.Single(seam.Debits);
             Assert.Equal(500u, seam.Debits[0].pid);
-            Assert.Equal(0.0, RouteStore.GetReservedForTesting(route.Id, 500u, "LiquidFuel"));
+            Assert.Equal(0.0, RouteStore.ReservedByRoute(route.Id, 500u, "LiquidFuel"));
         }
 
         // ==================================================================
@@ -778,8 +778,8 @@ namespace Parsek.Tests.Logistics
             // Tick at dock A (1150): dispatch reserves BOTH (A=100, B=200), window 0
             // debits + releases A. Source B's 200 reservation is now live (partial).
             RouteOrchestrator.Tick(1150.0, env);
-            Assert.Equal(200.0, RouteStore.GetReservedForTesting(route.Id, 200u, "Ore"));
-            Assert.Equal(0.0, RouteStore.GetReservedForTesting(route.Id, 100u, "Ore"));
+            Assert.Equal(200.0, RouteStore.ReservedByRoute(route.Id, 200u, "Ore"));
+            Assert.Equal(0.0, RouteStore.ReservedByRoute(route.Id, 100u, "Ore"));
 
             // Simulate a scene-switch / reload mid-gap: the RAM-only escrow is cleared.
             RouteStore.ClearAllEscrow("test-scene-switch");
@@ -794,7 +794,7 @@ namespace Parsek.Tests.Logistics
             {
                 if (pid == 200u)
                 {
-                    reservedAtBDebit = RouteStore.GetReservedForTesting(route.Id, 200u, "Ore");
+                    reservedAtBDebit = RouteStore.ReservedByRoute(route.Id, 200u, "Ore");
                     competitorSeesAtBDebit =
                         RouteStore.OtherRoutesReservedFor("route-competitor", 200u, "Ore");
                 }
@@ -841,7 +841,7 @@ namespace Parsek.Tests.Logistics
 
             // Tick at dock A: B's 200 reservation is live (partial cycle). No clear.
             RouteOrchestrator.Tick(1150.0, env);
-            Assert.Equal(200.0, RouteStore.GetReservedForTesting(route.Id, 200u, "Ore"));
+            Assert.Equal(200.0, RouteStore.ReservedByRoute(route.Id, 200u, "Ore"));
 
             // On window B's debit, snapshot the live reservation: it must still be
             // exactly 200 (the in-session resume did NOT re-reserve on top of it).
@@ -849,7 +849,7 @@ namespace Parsek.Tests.Logistics
             seam.OnDebit = pid =>
             {
                 if (pid == 200u)
-                    reservedAtBDebit = RouteStore.GetReservedForTesting(route.Id, 200u, "Ore");
+                    reservedAtBDebit = RouteStore.ReservedByRoute(route.Id, 200u, "Ore");
             };
 
             // Resume tick (no clear in between): dispatchAlready==true, escrow still
@@ -867,18 +867,17 @@ namespace Parsek.Tests.Logistics
         }
 
         // ==================================================================
-        // (11) C2: a cycle-complete drop SWEEP clears any residual reservation, even
-        //      when a release MISSED (reserve-pid != release-pid divergence).
+        // (11) C2: a release that MISSED (reserve-pid != release-pid divergence) leaves no
+        //      residual reservation behind.
         // ==================================================================
 
-        // catches (C2): a positive-residual reservation LEAKING past cycle-complete
-        // when the window's resolved release pid diverged from the dispatch-time
-        // reserve pid (a mid-cycle source-identity change / surface-fallback / craft-
-        // baked-pid regeneration), so the release missed the reserved key. The cycle-
-        // complete DropRouteEscrow must sweep it -> EscrowRouteCountForTesting == 0
-        // after the cycle regardless of pid divergence.
+        // catches (C2): a reservation LEAKING when the window's resolved release pid diverged
+        // from the dispatch-time reserve pid (a mid-cycle source-identity change / surface-
+        // fallback / craft-baked-pid regeneration), so the release missed the reserved key.
+        // After every window the hold is dropped and made again for the windows still ahead,
+        // so the missed amount is gone at once, and nothing is held after the cycle.
         [Fact]
-        public void CycleComplete_DropsResidual_WhenReleasePidDiverges()
+        public void WindowFired_LeavesNoResidual_WhenReleasePidDiverges()
         {
             var route = Build2SourceRoute();
             RouteStore.AddRoute(route);
@@ -892,21 +891,15 @@ namespace Parsek.Tests.Logistics
             var env = new EligibleEnv();
 
             RouteOrchestrator.Tick(1150.0, env); // window A debits + releases (pid 100 matches)
+            Assert.Equal(200.0, RouteStore.ReservedByRoute(route.Id, 200u, "Ore"));
             RouteOrchestrator.Tick(1350.0, env); // window B debits; release on 999 misses 200
 
-            // Mid-cycle the divergence left a positive residual on pid 200 (the release
-            // went to 999). This is the leak C2 closes.
-            Assert.Equal(200.0, RouteStore.GetReservedForTesting(route.Id, 200u, "Ore"));
+            Assert.Contains(logLines, l => l.Contains("ReleaseWindowEscrow") && l.Contains("pid=999"));
+            Assert.Equal(0.0, RouteStore.ReservedByRoute(route.Id, 200u, "Ore"));
 
-            // Station dock (1380): cycle completes -> DropRouteEscrow sweeps the residual.
-            RouteOrchestrator.Tick(1380.0, env);
-
-            Assert.Equal(0, RouteStore.EscrowRouteCountForTesting); // residual swept, no leak
-            Assert.Equal(0.0, RouteStore.GetReservedForTesting(route.Id, 200u, "Ore"));
+            RouteOrchestrator.Tick(1380.0, env); // station: cycle completes
+            Assert.Equal(0, RouteStore.EscrowRouteCountForTesting);
             Assert.Equal(1, route.CompletedCycles);
-            // The cycle-complete drop logged a sweep of the residual entry.
-            Assert.Contains(logLines, l => l.Contains("[Route]")
-                && l.Contains("DropRouteEscrow") && l.Contains("droppedResourceEntries=1"));
         }
 
         // ==================================================================
@@ -935,8 +928,8 @@ namespace Parsek.Tests.Logistics
             // Gap tick: dock A fired, dock B (1300) not reached - no window due.
             RouteOrchestrator.Tick(1200.0, env);
 
-            Assert.Equal(200.0, RouteStore.GetReservedForTesting(route.Id, 200u, "Ore"));
-            Assert.Equal(0.0, RouteStore.GetReservedForTesting(route.Id, 100u, "Ore"));
+            Assert.Equal(200.0, RouteStore.ReservedByRoute(route.Id, 200u, "Ore"));
+            Assert.Equal(0.0, RouteStore.ReservedByRoute(route.Id, 100u, "Ore"));
             Assert.Equal(200.0, RouteStore.OtherRoutesReservedFor("route-competitor", 200u, "Ore"));
             Assert.Contains(logLines, l => l.Contains("[Route]")
                 && l.Contains("ReEstablishInFlightCycleEscrow") && l.Contains("escrow re-established"));
@@ -947,7 +940,7 @@ namespace Parsek.Tests.Logistics
             seam.OnDebit = pid =>
             {
                 if (pid == 200u)
-                    reservedAtBDebit = RouteStore.GetReservedForTesting(route.Id, 200u, "Ore");
+                    reservedAtBDebit = RouteStore.ReservedByRoute(route.Id, 200u, "Ore");
             };
             RouteOrchestrator.Tick(1350.0, env);
             Assert.Equal(200.0, reservedAtBDebit);
@@ -973,7 +966,7 @@ namespace Parsek.Tests.Logistics
             RouteOrchestrator.LoopUnitResolverForTesting = (r, ut) => null;
             RouteOrchestrator.Tick(1200.0, env);
 
-            Assert.Equal(200.0, RouteStore.GetReservedForTesting(route.Id, 200u, "Ore"));
+            Assert.Equal(200.0, RouteStore.ReservedByRoute(route.Id, 200u, "Ore"));
         }
 
         // catches: the pre-pass reserving for a route that does not drive cycles
@@ -1009,9 +1002,12 @@ namespace Parsek.Tests.Logistics
                 Build2SourceRoute(lastObservedLoopCycleIndex: 0,
                     stop0LastFired: 0, stop1LastFired: 0, stop2LastFired: 0), out _));
 
-            // Both pickups fired, only the delivery window left: nothing to reserve.
-            Assert.False(RouteOrchestrator.TryGetInFlightMultiStopCycle(
-                Build2SourceRoute(stop0LastFired: 0, stop1LastFired: 0), out _));
+            // Both pickups fired, only the delivery left: a vessel origin still pays there,
+            // a Space Center origin does not, so nothing is reserved for it.
+            Route deliveryLeft = Build2SourceRoute(stop0LastFired: 0, stop1LastFired: 0);
+            Assert.True(RouteOrchestrator.TryGetInFlightMultiStopCycle(deliveryLeft, out _));
+            deliveryLeft.IsKscOrigin = true;
+            Assert.False(RouteOrchestrator.TryGetInFlightMultiStopCycle(deliveryLeft, out _));
         }
     }
 }

@@ -12,13 +12,12 @@ namespace Parsek.Tests.Logistics
     /// parts (ROUTE-DELIVERY-INTO-DOCKED-VISITOR), "one destination" is a vessel pid PLUS a
     /// part scope: a station and a lander docked together after both were recorded resolve to
     /// one composite pid but are written through disjoint part sets. Sharing the first stop's
-    /// probe by pid alone let the gate plan the lander's cargo against the station's tanks,
-    /// pass, debit the origin for the full manifest, and then drop what the lander's own tanks
-    /// could not take - every cycle.
+    /// probe by pid alone plans the lander's cargo against the station's tanks, so the run
+    /// loads and pays for cargo the lander's own tanks cannot take.
     ///
     /// <para>Driven through the production pieces: <see cref="EndpointScopedCache{TProbe}"/>
-    /// (what the destination gate and the Logistics window use) feeding
-    /// <see cref="RouteDestinationCapacityCheck.HasCapacityForAllStops"/>, and
+    /// (what the run's room reader and the Logistics window use) feeding
+    /// <see cref="RouteRunRoom.Read"/>, and
     /// <see cref="RoutePickupSourceGate"/>'s grouping for the pickup side.</para>
     /// </summary>
     public class RouteScopedProbeSharingTests
@@ -54,16 +53,17 @@ namespace Parsek.Tests.Logistics
         private static EndpointPartScope LanderScope() =>
             new EndpointPartScope(new[] { false, false, false, true, true, true }, true, 1);
 
-        /// <summary>The destination gate's per-stop lookup shape: resolve the stop (both stops
-        /// here resolve to the one composite pid), build that stop's scope, share a probe per
-        /// (pid, scope).</summary>
-        private static bool Gate(Route route, EndpointPartScope[] scopeByStop,
-            Func<EndpointPartScope, FakeProbe> probeOver, out int fullStop, out int probesBuilt)
+        /// <summary>What each stop would receive, through the run's per-stop lookup shape:
+        /// resolve the stop (both stops here resolve to the one composite pid), build that
+        /// stop's scope, share a probe per (pid, scope).</summary>
+        private static double[] Received(Route route, EndpointPartScope[] scopeByStop,
+            Func<EndpointPartScope, FakeProbe> probeOver, out int probesBuilt)
         {
             var cache = new EndpointScopedCache<IDeliveryCapacityProbe>();
             int built = 0;
-            bool ok = RouteDestinationCapacityCheck.HasCapacityForAllStops(
-                route,
+            RouteRunCargo cargo = RouteRunCargo.NewRun(route);
+            RouteRunForecast forecast = cargo.Forecast(0, RouteRunRoom.Read(
+                route, cargo, 0,
                 stopIndex =>
                 {
                     EndpointPartScope scope = scopeByStop[stopIndex];
@@ -72,63 +72,58 @@ namespace Parsek.Tests.Logistics
                         built++;
                         return probeOver(scope);
                     });
-                },
-                out _, out fullStop);
+                }));
             probesBuilt = built;
-            return ok;
+            return forecast.Delivered[0];
         }
 
         // catches: the BLOCKING lost-cargo path - stop 1 (the lander) reusing stop 0's
         // station-scoped probe. The station has room for both manifests, the lander has
-        // none; the gate must refuse, because the lander's writer fills only the lander.
+        // none: the lander is planned nothing, because its writer fills only the lander.
         [Fact]
-        public void TwoStopsOnOneComposite_DifferentScopes_GateMatchesEachWriter()
+        public void TwoStopsOnOneComposite_DifferentScopes_RoomMatchesEachWriter()
         {
             var route = new Route { Id = "r", Stops = new List<RouteStop> { Delivery(50.0), Delivery(50.0) } };
             var station = StationScope();
             var lander = LanderScope();
 
-            bool ok = Gate(route, new[] { station, lander },
+            double[] received = Received(route, new[] { station, lander },
                 scope => EndpointPartScope.KeyOf(scope) == EndpointPartScope.KeyOf(station)
                     ? new FakeProbe { Free = { { "LiquidFuel", 100.0 } } }
                     : new FakeProbe { Free = { { "LiquidFuel", 0.0 } } },
-                out int fullStop, out int built);
+                out int built);
 
-            Assert.False(ok);
-            Assert.Equal(1, fullStop);
+            Assert.Equal(new[] { 50.0, 0.0 }, received);
             Assert.Equal(2, built);
         }
 
-        // The mirror: the lander has room, so the cycle passes with each stop checked
-        // against its own parts.
+        // The mirror: the lander has room, so each stop is filled from its own parts.
         [Fact]
-        public void TwoStopsOnOneComposite_DifferentScopes_EachFits_Passes()
+        public void TwoStopsOnOneComposite_DifferentScopes_EachFits()
         {
             var route = new Route { Id = "r", Stops = new List<RouteStop> { Delivery(50.0), Delivery(50.0) } };
-            var station = StationScope();
 
-            bool ok = Gate(route, new[] { station, LanderScope() },
+            double[] received = Received(route, new[] { StationScope(), LanderScope() },
                 scope => new FakeProbe { Free = { { "LiquidFuel", 60.0 } } },
-                out _, out int built);
+                out int built);
 
-            Assert.True(ok);
+            Assert.Equal(new[] { 50.0, 50.0 }, received);
             Assert.Equal(2, built);
         }
 
         // catches: losing the shared-capacity accounting for two windows to the SAME
-        // endpoint (same scope built twice) - the combined manifest must be checked against
+        // endpoint (same scope built twice) - the combined manifest must be planned against
         // one tank, the hole the shared probe exists to close.
         [Fact]
-        public void TwoStopsSameScope_ShareOneProbe_CombinedManifestRefused()
+        public void TwoStopsSameScope_ShareOneProbe_SecondGetsTheRest()
         {
             var route = new Route { Id = "r", Stops = new List<RouteStop> { Delivery(60.0), Delivery(60.0) } };
 
-            bool ok = Gate(route, new[] { StationScope(), StationScope() },
+            double[] received = Received(route, new[] { StationScope(), StationScope() },
                 scope => new FakeProbe { Free = { { "LiquidFuel", 100.0 } } },
-                out int fullStop, out int built);
+                out int built);
 
-            Assert.False(ok);
-            Assert.Equal(1, fullStop);
+            Assert.Equal(new[] { 60.0, 40.0 }, received);
             Assert.Equal(1, built);
         }
 
@@ -138,11 +133,11 @@ namespace Parsek.Tests.Logistics
         {
             var route = new Route { Id = "r", Stops = new List<RouteStop> { Delivery(60.0), Delivery(60.0) } };
 
-            bool ok = Gate(route, new EndpointPartScope[] { null, null },
+            double[] received = Received(route, new EndpointPartScope[] { null, null },
                 scope => new FakeProbe { Free = { { "LiquidFuel", 100.0 } } },
-                out _, out int built);
+                out int built);
 
-            Assert.False(ok);
+            Assert.Equal(new[] { 60.0, 40.0 }, received);
             Assert.Equal(1, built);
         }
 
@@ -197,7 +192,7 @@ namespace Parsek.Tests.Logistics
             }
 
             Assert.True(RoutePickupSourceGate.TryBuildSourceGroups(
-                route, Resolve, out List<RoutePickupSourceGate.PickupSourceGroup> groups, out _));
+                route, RouteRunCargo.NewRun(route).Forecast(0, null), Resolve, out List<RoutePickupSourceGate.PickupSourceGroup> groups, out _));
             Assert.Equal(2, groups.Count);
 
             RoutePickupSourceGate.GateResult result = RoutePickupSourceGate.Evaluate(groups);
@@ -220,7 +215,7 @@ namespace Parsek.Tests.Logistics
                     .WithPartScopeKey("loaded:0,1,2");
 
             Assert.True(RoutePickupSourceGate.TryBuildSourceGroups(
-                route, Resolve, out List<RoutePickupSourceGate.PickupSourceGroup> groups, out _));
+                route, RouteRunCargo.NewRun(route).Forecast(0, null), Resolve, out List<RoutePickupSourceGate.PickupSourceGroup> groups, out _));
             Assert.Single(groups);
             Assert.False(RoutePickupSourceGate.Evaluate(groups).Covered);
         }

@@ -27,7 +27,7 @@ namespace Parsek.Logistics
     /// <para>This gate is INDEPENDENT of the single docked-origin
     /// (<see cref="Route.Origin"/>) provenance: the origin path gates
     /// <see cref="Route.CostManifest"/> against the origin vessel, the pickup-source
-    /// path gates each pickup stop's <see cref="RouteStop.PickupManifest"/> against
+    /// path gates what each pickup stop takes against
     /// that stop's endpoint vessel. The two are distinct provenances (launched /
     /// loaded-en-route) and must not double-count a resource. See
     /// <see cref="LiveRouteRuntimeEnvironment.OriginHasCargo"/> for the live wiring.</para>
@@ -284,33 +284,15 @@ namespace Parsek.Logistics
         /// holds the route; the evaluator's step-5 endpoint check normally catches
         /// this first, so this is the defensive re-resolve at the cargo gate).
         ///
-        /// <para>Only stops carrying a non-empty <see cref="RouteStop.PickupManifest"/>
-        /// or <see cref="RouteStop.InventoryPickupManifest"/> are pickup SOURCES; a
-        /// pure-delivery stop contributes nothing. Pure / KSP-free: the caller's
+        /// <para>Each stop asks its source for what <paramref name="forecast"/> says the run
+        /// takes there (<see cref="RouteRunForecast.PickupAt"/>); a stop that takes nothing
+        /// contributes nothing. Pure / KSP-free: the caller's
         /// <paramref name="resolver"/> owns every live read.</para>
         /// </summary>
         internal static bool TryBuildSourceGroups(
             Route route,
+            RouteRunForecast forecast,
             Func<RouteEndpoint, PickupSourceResolution> resolver,
-            out List<PickupSourceGroup> groups,
-            out string unresolvedReason)
-        {
-            return TryBuildSourceGroups(route, resolver, null, out groups, out unresolvedReason);
-        }
-
-        /// <summary>
-        /// M4b Phase B3 (C1): same as the 4-arg overload but with an optional
-        /// <paramref name="includeStop"/> filter applied BEFORE the source-vs-not
-        /// classification. The re-establish-on-resume path passes a predicate that
-        /// keeps ONLY the un-fired pickup windows of the cycle being resumed
-        /// (<c>stop.LastFiredCycleIndex &lt; cycleIndex</c>), so a window already
-        /// debited+released this cycle is NOT re-grouped (and so not re-reserved).
-        /// A null filter includes every stop (the dispatch-time full-cycle reserve).
-        /// </summary>
-        internal static bool TryBuildSourceGroups(
-            Route route,
-            Func<RouteEndpoint, PickupSourceResolution> resolver,
-            Func<RouteStop, bool> includeStop,
             out List<PickupSourceGroup> groups,
             out string unresolvedReason)
         {
@@ -331,14 +313,9 @@ namespace Parsek.Logistics
             {
                 RouteStop stop = route.Stops[i];
                 if (stop == null) continue;
-                if (includeStop != null && !includeStop(stop))
-                    continue; // C1: filtered out (e.g. an already-fired window on resume)
-
-                bool hasResourcePickup = stop.PickupManifest != null && stop.PickupManifest.Count > 0;
-                bool hasInventoryPickup = stop.InventoryPickupManifest != null
-                    && stop.InventoryPickupManifest.Count > 0;
-                if (!hasResourcePickup && !hasInventoryPickup)
-                    continue; // pure-delivery stop, not a source
+                RouteCargoAmounts pickup = forecast.PickupAt(i);
+                if (pickup.IsEmpty)
+                    continue; // takes nothing here, not a source
 
                 PickupSourceResolution res = resolver(stop.Endpoint);
                 if (!res.Resolved)
@@ -380,10 +357,8 @@ namespace Parsek.Logistics
                     groups.Add(group);
                 }
 
-                if (hasResourcePickup)
-                    SumResourceManifestInto(group.SummedResourceManifest, stop.PickupManifest);
-                if (hasInventoryPickup)
-                    SumInventoryManifestInto(group.SummedInventoryManifest, stop.InventoryPickupManifest);
+                SumResourceManifestInto(group.SummedResourceManifest, pickup.Resources);
+                SumInventoryManifestInto(group.SummedInventoryManifest, pickup.Parts);
             }
 
             return true;
@@ -465,8 +440,8 @@ namespace Parsek.Logistics
                     out string shortIdentity, out int shortQuantity);
                 if (!inventoryCovered)
                 {
-                    // Inventory escrow is not wired (the deferred B3 seam), so an
-                    // inventory short is always physical. Name the PART, not the
+                    // An inventory short always reads as physical (the counter may be
+                    // net of other routes' reservations). Name the PART, not the
                     // hash: the summed manifest carries PartName through
                     // SumInventoryManifestInto, so the token reads
                     // "inventory:<partName>" (hash fallback for special markers).
@@ -486,97 +461,6 @@ namespace Parsek.Logistics
             }
 
             return GateResult.Ok();
-        }
-
-        /// <summary>
-        /// M4b Phase B3 (plan D11 / OQ7): ONE source's escrow reservation - the
-        /// per-pid SUMMED resource amounts this route reserves against a single
-        /// resolved source vessel at dispatch. Keyed on the SAME resolved
-        /// <see cref="ResolvedPid"/> the B1 gate groups + nets on (so the reserve
-        /// and the gate read the same pid), with the SUMMED amounts the gate
-        /// checked (so reserve == sum-of-per-window-releases per pid).
-        /// </summary>
-        internal sealed class PickupSourceReservation
-        {
-            /// <summary>Resolved live vessel pid (the escrow key, same pid the gate netted on).</summary>
-            public uint ResolvedPid;
-            /// <summary>Player-facing vessel name for the reserve/release log lines (best-effort).</summary>
-            public string VesselName;
-            /// <summary>Summed per-resource reservation across this source's windows (positive only).</summary>
-            public Dictionary<string, double> SummedResourceManifest;
-        }
-
-        /// <summary>
-        /// M4b Phase B3: build the per-source escrow reservation list from a route's
-        /// pickup stops. Reuses <see cref="TryBuildSourceGroups"/> (the SAME grouping
-        /// the B1 gate uses), then projects each group to a
-        /// <see cref="PickupSourceReservation"/> carrying the resolved pid + summed
-        /// resource manifest. The orchestrator calls
-        /// <see cref="RouteStore.ReserveCargo"/> once per (pid, resource) entry at
-        /// dispatch. A source with no positive resource manifest (inventory-only or
-        /// zero-summed) contributes no reservation - inventory escrow is the B3 seam
-        /// left for a multi-window inventory consolidation, not wired here (resource
-        /// escrow is the primary deliverable). Returns the same
-        /// <paramref name="unresolvedReason"/> contract as
-        /// <see cref="TryBuildSourceGroups"/> (false on an unresolved endpoint - the
-        /// caller should not reserve a partial set).
-        /// </summary>
-        internal static bool TryBuildReservations(
-            Route route,
-            Func<RouteEndpoint, PickupSourceResolution> resolver,
-            out List<PickupSourceReservation> reservations,
-            out string unresolvedReason)
-        {
-            return TryBuildReservations(route, resolver, null, out reservations, out unresolvedReason);
-        }
-
-        /// <summary>
-        /// M4b Phase B3 (C1): same as the 4-arg overload but with an optional
-        /// <paramref name="includeStop"/> filter forwarded to
-        /// <see cref="TryBuildSourceGroups(Route, Func{RouteEndpoint, PickupSourceResolution}, Func{RouteStop, bool}, out List{PickupSourceGroup}, out string)"/>.
-        /// The re-establish-on-resume path passes a predicate that keeps only the
-        /// un-fired pickup windows of the resumed cycle, so the rebuilt reservation
-        /// covers exactly the windows that have NOT yet debited+released their hold.
-        /// </summary>
-        internal static bool TryBuildReservations(
-            Route route,
-            Func<RouteEndpoint, PickupSourceResolution> resolver,
-            Func<RouteStop, bool> includeStop,
-            out List<PickupSourceReservation> reservations,
-            out string unresolvedReason)
-        {
-            reservations = new List<PickupSourceReservation>();
-
-            if (!TryBuildSourceGroups(route, resolver, includeStop, out List<PickupSourceGroup> groups, out unresolvedReason))
-                return false;
-
-            for (int i = 0; i < groups.Count; i++)
-            {
-                PickupSourceGroup g = groups[i];
-                if (g.SummedResourceManifest == null || g.SummedResourceManifest.Count == 0)
-                    continue; // inventory-only / no resource pickup - no resource reservation
-
-                Dictionary<string, double> positive = null;
-                foreach (var kv in g.SummedResourceManifest)
-                {
-                    if (string.IsNullOrEmpty(kv.Key) || !(kv.Value > 0.0))
-                        continue;
-                    if (positive == null)
-                        positive = new Dictionary<string, double>(g.SummedResourceManifest.Count, StringComparer.Ordinal);
-                    positive[kv.Key] = kv.Value;
-                }
-                if (positive == null)
-                    continue; // every summed entry was non-positive
-
-                reservations.Add(new PickupSourceReservation
-                {
-                    ResolvedPid = g.ResolvedPid,
-                    VesselName = g.VesselName,
-                    SummedResourceManifest = positive,
-                });
-            }
-
-            return true;
         }
 
         /// <summary>
@@ -617,10 +501,10 @@ namespace Parsek.Logistics
         /// exactly this call.
         ///
         /// <para><b>The pre-image identity this exists to pin.</b> A cycle's reserve is
-        /// the SUMMED pickup manifest <c>M</c> over one source's windows, and each
-        /// window's release is that window's own manifest, fired together with a
-        /// physical debit of the SAME manifest (<c>RouteOrchestrator.EmitPickupHalf</c>).
-        /// So for any split of <c>M</c> into a fired part <c>f</c> and an unfired part
+        /// the SUMMED amount <c>M</c> its windows still take from one source, and each
+        /// window's release is that window's own amount, fired together with a
+        /// physical debit of the SAME amount (<c>RouteOrchestrator.EmitPickupHalf</c>).
+        /// So, while the stops' room does not change, for any split of <c>M</c> into a fired part <c>f</c> and an unfired part
         /// <c>M - f</c>, <c>NettedAvailable(S0 - f, M - f) == NettedAvailable(S0 - M, 0)</c>:
         /// a competitor's availability is INVARIANT from the holding route's dispatch
         /// through its cycle completion. The escrow is an exact pre-image of the debit -

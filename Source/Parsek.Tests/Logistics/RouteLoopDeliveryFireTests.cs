@@ -201,7 +201,7 @@ namespace Parsek.Tests.Logistics
             RouteStore.AddRoute(route);
             InstallUnitResolver(BuildUnit()); // span [1000,1300], cadence 300
             InstallFakeDeliveryApplier();
-            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e) =>
+            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e, due) =>
                 new RouteOrchestrator.OriginDebitOutcome
                 {
                     ActualDebited = new Dictionary<string, double>
@@ -290,7 +290,7 @@ namespace Parsek.Tests.Logistics
             InstallUnitResolver(BuildUnit()); // span [1000,1300], cadence 300
             InstallFakeDeliveryApplier();
             bool originDebitSeamCalled = false;
-            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e) =>
+            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, e, due) =>
             {
                 originDebitSeamCalled = true;
                 return default(RouteOrchestrator.OriginDebitOutcome);
@@ -875,7 +875,7 @@ namespace Parsek.Tests.Logistics
             InstallUnitResolver(BuildUnit());
             InstallFakeDeliveryApplier();
             int seamCalls = 0;
-            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, env) =>
+            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, env, due) =>
             {
                 seamCalls++;
                 return new RouteOrchestrator.OriginDebitOutcome
@@ -902,9 +902,9 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(120.0, debited.RouteResourceManifest["Oxidizer"]);
             Assert.Null(debited.RouteRequestedResourceManifest); // full debit
             Assert.Equal(777u, debited.RouteOriginVesselPid);
-            // The extended DispatchDebit line carries the attribution fields.
+            // The payment line carries the attribution fields.
             Assert.Contains(logLines, l =>
-                l.Contains("[Route]") && l.Contains("DispatchDebit:")
+                l.Contains("[Route]") && l.Contains("OriginPayment:")
                 && l.Contains("originPid=777") && l.Contains("debitedResources=2")
                 && l.Contains("short=0"));
         }
@@ -921,7 +921,7 @@ namespace Parsek.Tests.Logistics
             InstallUnitResolver(BuildUnit());
             InstallFakeDeliveryApplier();
             int seamCalls = 0;
-            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, env) =>
+            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, env, due) =>
             {
                 seamCalls++;
                 return new RouteOrchestrator.OriginDebitOutcome { OriginVesselPid = 999u };
@@ -948,7 +948,7 @@ namespace Parsek.Tests.Logistics
             RouteStore.AddRoute(route);
             InstallUnitResolver(BuildUnit());
             InstallFakeDeliveryApplier();
-            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, env) =>
+            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, env, due) =>
                 new RouteOrchestrator.OriginDebitOutcome
                 {
                     ActualDebited = new Dictionary<string, double> { { "LiquidFuel", 40.0 } },
@@ -998,9 +998,9 @@ namespace Parsek.Tests.Logistics
                 l.Contains("[WARN]") && l.Contains("[Route]")
                 && l.Contains("origin unresolved at debit")
                 && l.Contains("resolved-null-vessel"));
-            // The extended DispatchDebit line flags the unresolved outcome.
+            // The payment line flags the unresolved outcome.
             Assert.Contains(logLines, l =>
-                l.Contains("[Route]") && l.Contains("DispatchDebit:")
+                l.Contains("[Route]") && l.Contains("OriginPayment:")
                 && l.Contains("unresolved=1"));
         }
 
@@ -1016,7 +1016,7 @@ namespace Parsek.Tests.Logistics
             InstallUnitResolver(BuildUnit());
             InstallFakeDeliveryApplier();
             int seamCalls = 0;
-            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, env) =>
+            RouteOrchestrator.OriginDebitApplierForTesting = (r, ut, env, due) =>
             {
                 seamCalls++;
                 return new RouteOrchestrator.OriginDebitOutcome();

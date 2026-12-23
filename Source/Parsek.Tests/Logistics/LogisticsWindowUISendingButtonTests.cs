@@ -82,37 +82,26 @@ namespace Parsek.Tests.Logistics
 
     /// <summary>
     /// Pins the M6 armed-state classifier and labels
-    /// (<see cref="LogisticsWindowUI.ClassifyArmedSend"/> /
-    /// <see cref="LogisticsWindowUI.LabelForArmedState"/> /
+    /// (<see cref="LogisticsWindowUI.ResolveArmedKind"/> /
     /// <see cref="LogisticsWindowUI.TooltipForArmedState"/>). Both arming paths set
-    /// the same <see cref="Route.PauseAfterCurrentCycle"/> flag, so the armer is
-    /// inferred from the route's status: InTransit means Pause-mid-cycle, any other
-    /// dispatchable status means Send Once. <see cref="RouteStatus"/> is internal, so
-    /// theories take int ordinals and cast inside (mirrors the sibling tests).
+    /// the same <see cref="Route.PauseAfterCurrentCycle"/> flag: a Pause arms it only
+    /// while a run is under way, a Send Once at any other time.
     /// </summary>
     public class LogisticsWindowUIArmedStateTests
     {
-        // catches: an InTransit arm being labeled as a Send Once. A Pause requested
-        // while InTransit must classify as PauseAfterCycle and read
-        // "Pausing...".
-        [Fact]
-        public void InTransit_ClassifiesPauseAfterCycle_AndLabels()
-        {
-            var kind = LogisticsWindowUI.ClassifyArmedSend(RouteStatus.InTransit);
-            Assert.Equal(LogisticsWindowUI.ArmedSendKind.PauseAfterCycle, kind);
-        }
-
-        // catches: a Send-Once-armed dispatchable status being mislabeled as a pause.
-        // Active / the blocked-active waits / DestinationFull all classify as SendOnce
-        // and read "Delivering...".
+        // catches: a Pause pressed while a run is under way reading as a Send Once, a
+        // Send Once losing its own label once its run flies, and an armed route with no run
+        // under way (after a load, when who armed it is no longer known) reading as a Pause.
         [Theory]
-        [InlineData((int)RouteStatus.Active)]
-        [InlineData((int)RouteStatus.WaitingForResources)]
-        [InlineData((int)RouteStatus.DestinationFull)]
-        public void Dispatchable_ClassifiesSendOnce_AndLabels(int statusOrdinal)
+        [InlineData(false, true, (int)LogisticsWindowUI.ArmedSendKind.PauseAfterCycle)]
+        [InlineData(true, true, (int)LogisticsWindowUI.ArmedSendKind.SendOnce)]
+        [InlineData(true, false, (int)LogisticsWindowUI.ArmedSendKind.SendOnce)]
+        [InlineData(false, false, (int)LogisticsWindowUI.ArmedSendKind.SendOnce)]
+        public void ResolveArmedKind_PauseOnlyWhileARunIsUnderWay(
+            bool sendOnceArmed, bool runUnderWay, int expected)
         {
-            var kind = LogisticsWindowUI.ClassifyArmedSend((RouteStatus)statusOrdinal);
-            Assert.Equal(LogisticsWindowUI.ArmedSendKind.SendOnce, kind);
+            Assert.Equal((LogisticsWindowUI.ArmedSendKind)expected,
+                LogisticsWindowUI.ResolveArmedKind(sendOnceArmed, runUnderWay));
         }
 
         // catches: empty or shared tooltips. Each armed state carries a distinct,
@@ -128,38 +117,6 @@ namespace Parsek.Tests.Logistics
             Assert.False(string.IsNullOrEmpty(pause));
             Assert.False(string.IsNullOrEmpty(send));
             Assert.NotEqual(pause, send);
-        }
-
-        // THE M6 bug fix: a Send-Once arm un-pauses Paused -> Active -> InTransit while
-        // still armed, so once the cycle is in flight status alone reads InTransit for
-        // BOTH a Send-Once and a Pause arm. ResolveArmedKind honors the send-once
-        // provenance set, so a Send-Once-in-transit stays "Delivering..." and is
-        // NOT mislabeled "Pausing...".
-        [Fact]
-        public void ResolveArmedKind_SendOnceArmed_StaysSendOnce_EvenInTransit()
-        {
-            var kind = LogisticsWindowUI.ResolveArmedKind(sendOnceArmed: true, RouteStatus.InTransit);
-            Assert.Equal(LogisticsWindowUI.ArmedSendKind.SendOnce, kind);
-        }
-
-        // A genuine Pause-mid-cycle arm (not in the send-once set) reads PauseAfterCycle.
-        [Fact]
-        public void ResolveArmedKind_NotSendOnce_InTransit_IsPauseAfterCycle()
-        {
-            var kind = LogisticsWindowUI.ResolveArmedKind(sendOnceArmed: false, RouteStatus.InTransit);
-            Assert.Equal(LogisticsWindowUI.ArmedSendKind.PauseAfterCycle, kind);
-        }
-
-        // When provenance is unknown (post-reload), a non-InTransit armed route falls
-        // back to the status heuristic, which reads SendOnce.
-        [Theory]
-        [InlineData((int)RouteStatus.Active)]
-        [InlineData((int)RouteStatus.Paused)]
-        [InlineData((int)RouteStatus.WaitingForResources)]
-        public void ResolveArmedKind_NotSendOnce_NonTransit_FallsBackToSendOnce(int statusOrdinal)
-        {
-            var kind = LogisticsWindowUI.ResolveArmedKind(sendOnceArmed: false, (RouteStatus)statusOrdinal);
-            Assert.Equal(LogisticsWindowUI.ArmedSendKind.SendOnce, kind);
         }
     }
 

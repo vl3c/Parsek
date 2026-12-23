@@ -92,7 +92,7 @@ namespace Parsek.Tests.Logistics
             }
             public bool DestinationHasCapacity(Route route, out string fullResource)
             {
-                bool fits = RouteDestinationCapacityCheck.HasCapacityForAllStops(
+                bool fits = RouteDestinationCapacityCheck.HasRoom(
                     route,
                     stopIndex => new LiveDeliveryCapacityProbe(
                         vessels[route.Stops[stopIndex].Endpoint.VesselPersistentId], isLoaded: false),
