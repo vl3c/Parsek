@@ -243,8 +243,8 @@ about 110 years when each planet may be 10 degrees off, 75 years at 15 degrees a
 
 | | As flown (loops) | Optimized (routes) |
 |---|---|---|
-| **Today** | Round one planet, laps are cut only to meet a station or a moon. Between planets, a parking orbit is already cut to one lap, or up to about 10 before a landing. A dock on the ground is cut to 10 seconds. | A stop is cut to 10 seconds, or up to one lap when docked in orbit. Between planets, a parking orbit is cut as for loops. |
-| **Decided** | A parking orbit or a wait docked in orbit: about one lap. Drifting round the Sun: only the last part of a turn. Landed and idle: about 10 seconds. More stays only where a landing, a dock or a launch window needs it (12-23 19:16). Not built. | Stops are cut to 10 seconds (12-23 16:28). |
+| **Today** | Round one planet, laps are cut only to meet a station or a moon. Between planets, a parking orbit is already cut to one lap, or up to about 10 before a landing. A stop on the ground is cut to 10 seconds for each dock in it. | A stop on the ground is cut to 10 seconds for each dock in it, or up to one lap when docked in orbit. Between planets, a parking orbit is cut as for loops. |
+| **Decided** | A parking orbit or a wait docked in orbit: about one lap. Drifting round the Sun: only the last part of a turn. Landed and idle: about 10 seconds, once per stop, also when the ship docked there several times (12-19 17:20). More stays only where a landing, a dock or a launch window needs it (12-23 19:16). Not built. | Stops are cut to 10 seconds (12-23 16:28), once per stop, not per dock (12-19 17:20). |
 | **Open** | | A parking orbit round one planet, and other waits on the way: the same as loops? |
 
 ## 16. `planet-to-tilted-moon`: between Kerbin and Minmus, whose orbit is tilted by 6 degrees
@@ -259,5 +259,5 @@ about 110 years when each planet may be 10 degrees off, 75 years at 15 degrees a
 
 Design: `docs/parsek-logistics-supply-routes-design.md` section 8 (routes) and
 `docs/dev/design-mission-periodicity.md` (loops). Plan of the circling and ground launch rules:
-`docs/dev/plans/plan-route-catch-up-hop.md`. Order of the work:
-`docs/dev/plans/plan-1-0-6-loops-and-routes-sequence.md`.
+`docs/dev/plans/plan-route-catch-up-hop.md`. Order of the work, for
+loops and routes together: `docs/dev/plans/plan-one-launch-planner.md`.
