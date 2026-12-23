@@ -6052,10 +6052,15 @@ with no SourceChanged flip. It cannot re-commit the route's own tree: the host's
 xUnit-proven. `ListHandles kind=routes` gained `sources` / `sourceIds` / `sourceEpochs` (captured/live) /
 `sourceDrift` (read-only `RouteStore.DescribeSourceState`) so the lane compares the source set
 taken at creation with the one after the merge, the F9 and the cycle by regex backreference.
-Known remaining case (review 2026-11-16, fails safe): `SessionMerger.MergeTree` still runs
+Known remaining case (review 2026-11-16), CLOSED 2026-12-23 (GAP3-3 of PROJECT-REVIEW-2026-12-22,
+branch `other-ship-breakup`): `SessionMerger.MergeTree` ran
 `EnsureCheckpointSectionsForTopLevelOrbitSegments(markDirty: true)` on every member after the
-unchanged set is collected, so an orbital source that lacks checkpoint sections would still be
-rewritten and pause its route. It errs toward pausing, never toward replaying changed data.
+unchanged set was collected, so an orbital source that lacks checkpoint sections was still
+rewritten and paused its route. `MergeTree` now takes the kept ids and skips them before that
+step (`RouteSourceEpochMetadataRewriteTests.ReCommitOfRouteTree_KeptOrbitalSourceWithoutCheckpointSections_IsNotTouched`).
+The optimizer pass runs the same ensure on committed rows, but only on rows it may still organize:
+such a row got its checkpoint sections at the pass after its own commit, before a route could read
+it, and an organized version-4 row (the commit's kept later-flight rows) is never touched there.
 
 ---
 
