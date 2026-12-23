@@ -38,7 +38,7 @@ modules = [
     { name = "Timeline", headless = true, methods = 127, reachMethods = 11, directMethods = 0, instructions = 9617, reachInstructions = 2405, directInstructions = 0, leaks = 5 },
     { name = "RaceWorld", headless = false, methods = 340, reachMethods = 81, directMethods = 60, instructions = 17936, reachInstructions = 5317, directInstructions = 3575 },
     { name = "Reaim", headless = true, methods = 477, reachMethods = 48, directMethods = 25, instructions = 34076, reachInstructions = 10339, directInstructions = 5280, leaks = 60 },
-    { name = "GameActions", headless = false, methods = 2878, reachMethods = 559, directMethods = 263, instructions = 202117, reachInstructions = 61767, directInstructions = 32022 },
+    { name = "GameActions", headless = false, methods = 2878, reachMethods = 559, directMethods = 263, instructions = 202119, reachInstructions = 61767, directInstructions = 32022 },
     { name = "Logistics", headless = false, methods = 1538, reachMethods = 261, directMethods = 99, instructions = 139902, reachInstructions = 42865, directInstructions = 14662 },
     { name = "Recording", headless = false, methods = 4602, reachMethods = 984, directMethods = 641, instructions = 361461, reachInstructions = 112040, directInstructions = 67101 },
     { name = "SwitchIntent", headless = false, methods = 94, reachMethods = 24, directMethods = 5, instructions = 9073, reachInstructions = 2904, directInstructions = 115 },

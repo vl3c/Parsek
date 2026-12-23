@@ -739,7 +739,7 @@ namespace Parsek
         internal bool IsGapTakeoverRow => !string.IsNullOrEmpty(TakeoverId);
 
         /// <summary>
-        /// Set on a once-ever milestone row whose flight was discarded or retired: the row stays, because KSP
+        /// Set on a milestone row whose flight was discarded or retired: the row stays, because KSP
         /// paid it, and names no flight, but another flight that covers its date must not be taken for the
         /// one that earned it. Only a multiplayer save records it (<see cref="FactCapture"/>), so false says
         /// nothing in any other. Additive key <see cref="FlightGoneKey"/>, written only when set; no schema
@@ -753,7 +753,7 @@ namespace Parsek
         /// <summary>Sets <see cref="FlightGone"/> where a race reads it.</summary>
         internal void NoteFlightGone()
         {
-            if (FactCapture.Armed && CommittedMilestoneReach.IsOnceEverMilestoneRow(this))
+            if (FactCapture.Armed && Type == GameActionType.MilestoneAchievement)
                 FlightGone = true;
         }
 

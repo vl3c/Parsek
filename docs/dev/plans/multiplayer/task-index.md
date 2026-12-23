@@ -444,7 +444,7 @@ went.
 | T-49 | Campaign chain runner | M | go | - | - | - | lanes (one CS chain replay) | - | merged #2650 |
 | T-50 | Race campaign spec generator (RCA-k / RCB-k) | M | T-03, T-12, T-19, T-30, T-48 | - | - | - | no | - | 7 |
 | T-51 | Board oracle and its mutation checks | M | T-21, T-30, R4-02 | - | - | - | no | - | 7 |
-| T-52 | Real-ledger board, headless | S | R3E-11, R4-04, T-16 | - | - | - | no | T-31 | 7 |
+| T-52 | Real-ledger board, headless | S | R3E-11, R4-04 | - | - | - | no | R3E-11 | 7 (built, branch `mp/r3e-11-milestones`) |
 | T-53 | First change of hands: lanes RCA-1, RCB-1, RCA-2 | M | T-48, T-59, T-19, T-30, R4-04, T-50, T-60 | - | T-20 (`kind=rivals` steps), R4-07 (holder-change line) | - | flight | - | 8 |
 | T-54 | Paired lanes in the parallel runner | M | T-03, T-06 | - | - | - | lanes (one pair) | - | merged #2685 |
 | T-55 | Race integration variants (lanes RCI-1 to RCI-9) | M | T-48, T-50, T-21, T-19 | - | T-20 | - | flight | - | 8 |
@@ -1139,7 +1139,7 @@ T-52's real-ledger cells; R3E-22's driver tests; R3E-26's, R3E-27's and R3E-28's
 | R4-04 | The board: shapes, exact points and the bas... | 6 |
 | T-30 | `ListHandles kind=board` | 6 |
 | T-31 | "Same files, same board" (early half; T-37 is the late half) | 7 |
-| T-52 | Real-ledger board, headless | 7 |
+| T-52 | Real-ledger board, headless | 7 (built, branch `mp/r3e-11-milestones`) |
 
 ### F.4 MS-1d Live skeleton: two games, one folder, one flight, one board (35 tasks, 18 merged; left: waves 2 to 8)
 

@@ -1009,8 +1009,6 @@ Lands in R4-04's pull request (2026-12-22): the read lands with the board it rea
 
 ### T-31 "Same files, same board" (early half)
 
-Carries T-52 (2026-12-22), so the pull request waits for R3E-11 too.
-
 Split on 2026-11-15: this task keeps the base property on {T-16, T-18, R4-04}, so the
 headless skeleton (MS-1c) closes at wave 8; the changed-file scenario and the keep rule
 after the end date are T-37 (wave 12).
@@ -1457,8 +1455,12 @@ In MS-10, not MS-1d (2026-12-22): T-57 is the first run that cannot be checked b
 
 ### T-52 Real-ledger board, headless
 
-Lands in T-31's pull request.
+Landed with R3E-11 (2026-12-23), whose table it proves; it needs no simulator.
 
+- **As built:** the saves are read as a player's own model and through the real `RaceExportSource`, but
+  not written by T-16's builder: their sidecars are older than the layout it shares. A fourth save is
+  read too, `Fixtures/C1Career`, a long career with five once-ever rows that name no flight (none was
+  being recorded at the time, none scores).
 - **Change:** `Source/Parsek.Tests/Race/RealLedgerBoardTests.cs`: reads the campaign
   fixtures' ledgers (`cs-career-mun1`, `cs-career-mun4`, `C2CareerPostFix`, loaded through
   `FixtureCorpus`, the one way a test reads `harness/fixtures/saves`),
@@ -1468,7 +1470,7 @@ Lands in T-31's pull request.
   only synthetic rows).
 - **Proof:** the tests.
 - **Registers:** none.
-- **Size:** S. **Depends on:** R3E-11, R4-04, T-16. **PC:** no.
+- **Size:** S. **Depends on:** R3E-11, R4-04. **PC:** no.
 - **Risk:** low.
 
 ### T-53 First change of hands: lanes RCA-1, RCB-1, RCA-2 (stages S1, S2)

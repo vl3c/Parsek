@@ -2681,8 +2681,10 @@ The player's rules it builds:
   next standing and coming back puts them in again with the number they had, so nobody loses a first
   under "no retakes" by that. Every standing the player keeps is asked, not the newest alone.
 
-Owed: a mission shared as it was last shared (R3E-27) has to bring its dates along; the real ledgers of
-the career fixtures through this table (T-52).
+Tried on four real career ledgers (T-52, `RealLedgerBoardTests`): every ladder step they flew scores,
+and the five dates of the largest one that name no flight stay without one.
+
+Owed: a mission shared as it was last shared (R3E-27) has to bring its dates along.
 
 Gates: `MilestoneTableTests`, `RaceSyncExportTests`, `RaceExportSourceTests`, `StandingCodecTests`,
 `GameActionSaveRoundTripTests`, `StandingCodecRoundTripTests`, `StandingDigestTests`.
