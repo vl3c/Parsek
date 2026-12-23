@@ -72,7 +72,7 @@ Loops and routes that already run take new timing at once, from their next launc
 | **Decided** | A loop switched on just after its launch time shows nothing until the next launch (12-23 12:07). | One ship at a time per route (12-23 13:50). A trip longer than the time between two windows launches at every window (12-20, not built). |
 | **Decided** | Long waits are cut: "One lap, for every kind of wait" (12-23 19:16). See `long-wait`. | Same as loops (12-23 21:04). A stop is cut to the minimum, 10 seconds (12-23 16:28). Every trip goes forward, there is no return leg (12-23 16:29). |
 | **Decided** | | The 2% is "for certain segments like transfers between same-body stations". The new path between two planets is "a special rule", which "can use more or less fuel than what the flown mission did": the two are separate (12-23 19:51). |
-| **Decided** | A flight that went off directly from the launch or landed directly on arrival gets a path between the planets that is aimed for its ground (12-23 20:29). The wait at the edge of a planet's space stays as the last resort: "we still need it for the 'as flown' mission loops, to get them to work", when a flight went off directly from the launch or landed directly on arrival (12-23 20:21). | Same as loops (12-23 21:04). "If we can remove the SOI wait then it should be replaced": the ship circles at the planet it leaves and at its target instead (12-23 20:21). |
+| **Decided** | A flight that went off directly from the launch or landed directly on arrival gets a path between the planets that is aimed for its ground (12-23 20:29). Where that cannot be done for a landing, the recorded way in is turned to its place (12-23 21:15). The wait at the edge of a planet's space stays as the last resort: "we still need it for the 'as flown' mission loops, to get them to work", when a flight went off directly from the launch or landed directly on arrival (12-23 20:21). | Same as loops (12-23 21:04). "If we can remove the SOI wait then it should be replaced": the ship circles at the planet it leaves and at its target instead (12-23 20:21). |
 | **Open** | | What the 2% is measured on. Today it is 2% of the speed of Station A's orbit, per trip. |
 
 One launch planner serves both (12-23 19:09). Recordings themselves are never changed.
@@ -92,13 +92,22 @@ For loops and routes alike (12-23 21:04), the first one that is possible:
    Loops fly whole laps of the orbit as it was flown. Routes may also change the length of a lap, for up to 2% extra fuel.
 4. Aim the new path between the planets, when the recording has no orbit at that end: it leaves or arrives when the ground
    there is in the right spot (12-23 20:23 and 20:29). The flown launch and landing keep their shape and are only turned.
-5. Wait at the edge of the planet's space, as today (12-23 20:21): for Moho, for windows where aiming costs too much, and in
-   loops for the rest of a lap in line 3. Leaving, at most 6 hours (12-22 18:03). A real ship cannot stand still there,
-   so this is only for what lines 1 to 4 cannot solve.
+5. For a landing without an orbit first, where aiming cannot do it (Moho, and windows where it costs too much): turn the
+   recorded way in, from the edge of the target's space down to the ground, until it ends at its landing place. "Rotate the Moho SOI
+   entry trajectory so it aims straight at the landing spot", "basically identical to how it was recorded, but rotated to
+   align" (12-23 21:15). See "A turned way in" below.
+6. Wait at the edge of the planet's space, as today (12-23 20:21): in loops for the rest of a lap in line 3, and when leaving
+   for windows where aiming costs too much, at most 6 hours (12-22 18:03). A real ship cannot stand still there, so this is only
+   for what lines 1 to 5 cannot solve.
 
-A replay never gets an orbit that was not flown (12-23 19:11 and 20:44). So line 5 holds for routes too, although it was
-said for loops: this follows from the design rule and "the same rules", he did not say it about routes. The page still
-draws an orbit there.
+A replay never gets an orbit that was not flown (12-23 19:11 and 20:44). The page still draws one where aiming cannot do it.
+
+**A turned way in** (how line 5 works out, not a ruling). The path round the Sun is aimed at the point of the edge where the turned way in
+begins, so the ship does not jump and never waits, and every window can be flown. What is left is a corner at the edge: the
+ship comes from one direction and flies on in another. No fuel is charged for it. The planner picks the arrival inside the
+window that makes the corner small. A separate estimate for Moho (12-23, flat orbits, 23 windows, Moho's oval orbit included):
+the corner is 75 degrees in the median window, from 2 to 176, and 38 degrees when the path may cost 300 m/s more than the
+cheapest one. A real ship would need about 3,600 m/s for the median corner. How much more the path may cost to make the corner smaller is open.
 
 Edge cases, by what the recording shows at each end:
 
@@ -110,7 +119,7 @@ Edge cases, by what the recording shows at each end:
 | Leaves a moon for another planet | The moon has to be back in its place first. From Minmus decided, 12-22 18:03. | Same as loops (12-23 21:04). The simulator takes the cheapest path of each window that has the moon in place. |
 | Arrives in orbit, then docks | Laps in that orbit, the rest at the edge of the target's space. Decided, 12-23 20:21. | Laps until the station comes round. Decided, 12-23 20:17. |
 | Arrives in orbit, then lands | The same. | Laps until the landing place has turned under the ship. Decided, 12-23 20:17 (example 8). |
-| Arrives and lands directly, with no orbit | Same as routes. Decided, 12-23 20:29. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: line 5. Decided, 12-23 20:23. See "What aiming costs" below. |
+| Arrives and lands directly, with no orbit | Same as routes. Decided, 12-23 20:29. | Aims the new path so that the ship arrives when the landing place has turned to the right spot (at Duna at most 9 hours earlier or later), and turns the recorded approach round the planet to match. No wait. Moho turns too slowly for it: there the recorded way in is turned to the landing place (line 5). Decided, 12-23 20:23 and 21:15. See "What aiming costs" below. |
 | Lands on a body that always shows its planet the same side (Mun, Ike; not Minmus, which turns once in 11.2 hours) | Nothing to wait for on arrival from that planet. | The same. |
 | Goes straight to a moon of another planet | Same as routes: the new path is aimed so that the moon is in place on arrival. Decided, 12-23 20:36. | The cheapest path of each window that has the moon in place, then laps until the station comes round. Decided, 12-23 20:36. |
 | Goes to a moon of another planet, with an orbit round that planet on the way | Keeps that orbit, and waits there until the moon is in place, then flies on as recorded. The windows no longer depend on the moon. Decided, 12-23 20:36. | Keeps that orbit too, and circles there until the moon is in place. Decided, 12-23 20:44 (it replaces 20:36, when a route was to fly straight to the moon). A player who flies straight to Ike saves about 640 m/s against an orbit round Duna on the way (page's model, without air braking). |
