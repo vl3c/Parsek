@@ -111,9 +111,9 @@ the path may cost 300 m/s more than the cheapest one. A real ship would need abo
 The ship has to come from outside: with a corner above about 90 degrees it would have to cross the planet's space first
 to reach the point where the way in begins. In the same estimate the cheapest path comes from outside in 12 of the 23
 windows, in 17 with 300 m/s more and in all 23 with up to 1,300 m/s more. So the planner takes the cheapest path that
-comes from outside. It spends nothing more to make the corner smaller. Decided, 12-23 21:20: the path changes there from
-the Sun's space to the planet's, "there's really no line which continues, so its easy to hide". The page does the same,
-with corners of at most 88 degrees.
+comes from outside ("don't accept ones which go through the planet", 12-23 21:21). It spends nothing more to make the
+corner smaller. Decided, 12-23 21:20: the path changes there from the Sun's space to the planet's, "there's really no
+line which continues, so its easy to hide". The page does the same, with corners of at most 88 degrees.
 
 Edge cases, by what the recording shows at each end:
 
