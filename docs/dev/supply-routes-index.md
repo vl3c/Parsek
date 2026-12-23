@@ -273,6 +273,7 @@ decisions behind it.
 - 12-23 21:15 a direct landing that cannot be aimed (Moho): the recorded way in is turned to end at its
   landing place, "basically identical to how it was recorded, but rotated to align"; no wait at the edge.
   21:20, 21:21 its corner at the edge is "easy to hide"; no path that goes through the planet.
+  21:22 from the opposite side the icon jumps at the edge to where the turned way in begins.
 - 12-23 20:36, 20:44 an orbit flown round a planet on the way to its moon is kept.
 - 12-23 21:05 (card) a new path may be aimed between two moons, like between planets.
 - 12-23 20:39, 20:41 slingshots: trim the loitering, correct the path mid-flight.
