@@ -2671,10 +2671,14 @@ function tick(n) {
   if (!playing) return;
   const q = segAt(),
     e = q && q.s[2];
-  // the same limit as for whole routes: no more than one lap in SPIN seconds, except while the ship waits docked
-  const v = speed(),
-    lim = q && q.s[0] != "w" && q.s[0] != "t" ? Math.min(cur.TA, cur.TB) / SPIN : Infinity;
-  let x = t + Math.min(0.1, (n - last) / 1000) * Math.min(v, lim);
+  // the ship sets the pace: a lap of it takes about 7 seconds, half of that on the way from A to B round one body
+  let v = speed();
+  if (q) {
+    const [k, a, b] = q.s;
+    if (k == "c" || k == "b") v = (b - a) / (7 * Math.max(1, (k == "c" ? q.r.n : q.r.nb) || 1));
+    else if (k == "t" && cur.kind != "cross") v = (b - a) / 3.5;
+  }
+  let x = t + Math.min(0.1, (n - last) / 1000) * v;
   if (cur.kind == "cross" && t < e && x > e) x = e + 1;
   t = x;
   last = n;
@@ -3731,15 +3735,7 @@ function draw() {
   let m = O[b].R;
   const auto = vw == "auto";
   if (auto) {
-    if (p1.k == "trip" && l.kind == "cross") m = Math.max(l.c.r1, l.c.r2);
-    else {
-      for (const s of [l.X, l.Y])
-        if (s.b == b && !(l.kind == "cross" && s.b != frameOf(p1)))
-          m = Math.max(m, s.o.g && l.kind == "hop" ? s.o.r : s.o.r);
-      for (const z of r.ph)
-        if (z.r === p1.r && frameOf(z) == b && ((z.k == "circ" && !z.r.edge) || (z.k == "circ2" && !z.r.hold)))
-          m = Math.max(m, otherEnd(z));
-    }
+    m = reach(p1, r);
   } else {
     R.ob.forEach((o) => {
       if (o.b == b) m = Math.max(m, o.r);
@@ -4083,27 +4079,46 @@ function tickR() {
     : `Ship ${i + 1} is at ${nm(r.o[0].l.X)}. It leaves in ${dur(r.L - T)}.`;
   draw();
 }
-const PT = { load: 1.2, wait: 2.5, up: 2.2, down: 2.2, trip: 5 };
-// Play never turns the ship, or a station it is about to meet, faster than one lap in SPIN seconds. Of a long row of laps the
-// first and the last three are played like that and the ones between them pass in SPIN seconds together.
-const SPIN = 6;
-function lapRate(p, u) {
-  const l = p.r.l,
-    b = frameOf(p),
-    t = Math.min(p.k == "circ" ? p.r.Tp : p.r.Tb, ...[l.X, l.Y].filter((s) => s.b == b && !s.g).map((s) => s.o.T)),
-    rest = p.b - p.a - 6 * t;
-  return rest > 2 * t && u > p.a + 3 * t && u < p.b - 3 * t ? Math.max(rest, t) / SPIN : t / SPIN;
+// Play follows the ship: on screen it moves at about PACE pixels a second, never slower than SLOW or faster than FAST; a short
+// line across the picture takes a little longer. VIEW: half
+// the width of the picture. STOP: the least seconds that a stop takes.
+const PACE = 210,
+  SLOW = 130,
+  FAST = 290,
+  VIEW = 226,
+  STOP = 1.2;
+// how far the picture reaches when it follows the ship
+function reach(p1, r) {
+  const l = p1.r.l,
+    b = frameOf(p1);
+  let m = O[b].R;
+  if (p1.k == "trip" && l.kind == "cross") return Math.max(m, l.c.r1, l.c.r2);
+  for (const s of [l.X, l.Y]) if (s.b == b && !(l.kind == "cross" && s.b != frameOf(p1))) m = Math.max(m, s.o.r);
+  for (const z of r.ph)
+    if (z.r === p1.r && frameOf(z) == b && ((z.k == "circ" && !z.r.edge) || (z.k == "circ2" && !z.r.hold)))
+      m = Math.max(m, otherEnd(z));
+  return m;
 }
-// the longest step from u, at most du, that keeps the ship under that limit on a trip
-function slowTurn(p, u, du, dt) {
-  const at = (x) => {
-      const v = ship(p, x);
-      return v && Math.atan2(v[1], v[0]);
+// the next moment to show, dt seconds after u. a, b: the ends of this part; at: where the ship is; m: what the picture holds;
+// lap: the time of one lap, of which `keep` laps are shown at either end of a long part and the rest is left out
+// least: the shortest time for this part, z: the same for a stop, where the ship may stand still
+function pace({ a, b, at, m, lap, keep, z, least }, u, dt) {
+  if (lap && u > a + keep * lap && b - u > (keep + 1) * lap) u += Math.floor((b - u) / lap - keep) * lap;
+  if (!dt) return u;
+  if (!at(u)) return u + (dt * (b - a)) / z;
+  const px = (x, y) => {
+      const v = at(x),
+        w = at(y);
+      return (Math.hypot(v[0] - w[0], v[1] - w[1]) * VIEW) / m;
     },
-    a = at(u),
-    most = (TAU / SPIN) * dt;
-  for (let i = 0; i < 40 && a != null; i++, du *= 0.7) if (Math.abs(near(at(Math.min(p.b, u + du)) - a, TAU)) <= most) break;
-  return du;
+    c = Math.min(b - a, lap || Infinity);
+  let len = 0;
+  for (let i = 0; i < 40; i++) len += px(a + (c * i) / 40, a + (c * (i + 1)) / 40);
+  const f = least ? Math.min(1, len / PACE / least) : 1;
+  let d = (dt * c) / Math.max(len / PACE / f, z || 0);
+  for (let i = 0; i < 60 && px(u, u + d) > FAST * f * dt; i++) d *= 0.85;
+  if (!z) for (let i = 0; i < 60 && u + d < b && px(u, u + d) < SLOW * f * dt; i++) d *= 1.15;
+  return u + d;
 }
 function stopR() {
   go = false;
@@ -4116,11 +4131,24 @@ function stepR(n) {
     p = T < r.L ? null : phase(r, T),
     a = p ? p.a : Math.max(T0, ...Q.filter((z) => z.end < r.L).map((z) => z.end)),
     b = p ? p.b : r.L,
-    laps = p && ((p.k == "circ" && !p.r.edge) || (p.k == "circ2" && !p.r.hold)),
-    z = p ? PT[p.k] || 2.2 : 1.8,
-    dt = Math.min(0.1, Math.max(0, n - lt) / 1000);
-  let x = T + dt * (laps ? lapRate(p, T) : Math.max(1, b - a) / z);
-  if (p && p.k == "trip" && p.r.l.kind != "hop" && dt) x = T + slowTurn(p, T, x - T, dt);
+    dt = Math.min(0.1, Math.max(0, n - lt) / 1000),
+    X = r.o[0].l.X.o,
+    circ = p && (p.k == "circ" || p.k == "circ2"),
+    still = !p || p.k == "load" || p.k == "wait";
+  let x = pace(
+    {
+      a,
+      b,
+      at: p ? (u) => ship(p, u) : (u) => spot(X, u),
+      m: p ? reach(p, r) : X.r,
+      lap: circ ? (p.k == "circ" ? p.r.Tp : p.r.Tb) : still ? (p ? p.r.l.X.o : X).T : 0,
+      keep: circ ? 3 : 0.25,
+      least: p && p.k == "trip" ? 3 : 0,
+      z: still ? STOP : p && !ship(p, T) ? 2.2 : 0,
+    },
+    T,
+    dt,
+  );
   if (x >= b) x = b + 0.01;
   T = x;
   lt = n;
