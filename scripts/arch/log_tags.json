@@ -4216,12 +4216,12 @@
     "ERROR": 182,
     "INFO": 478,
     "VERBOSE": 51,
-    "WARN": 444
+    "WARN": 445
    },
    "modules": {
-    "TestCommands": 1155
+    "TestCommands": 1156
    },
-   "sites": 1155
+   "sites": 1156
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4240,16 +4240,16 @@
    "helperSites": 10,
    "levels": {
     "ERROR": 12,
-    "INFO": 510,
+    "INFO": 511,
     "VERBOSE": 237,
     "WARN": 196,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 958,
+    "InGameTests": 959,
     "TestCommands": 1
    },
-   "sites": 959
+   "sites": 960
   },
   "TestSub": {
    "levels": {
@@ -4555,7 +4555,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13204,
+  "sites": 13224,
   "tags": 389
  }
 }
