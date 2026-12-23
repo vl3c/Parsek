@@ -3911,6 +3911,8 @@ namespace Parsek
         {
             if (watchedRecordingIndex < 0)
             {
+                if (pivotEase.HasCentre)
+                    EndWatchPivotEase();
                 TickPostExitCameraProbe();
                 return;
             }
@@ -4043,6 +4045,7 @@ namespace Parsek
             flightCamera.pivotTranslateSharpness = 0f;
 
             // Drive camera orbit center to the cameraPivot's world position
+            TickWatchPivotEase(state);
             cameraParent.position = state.cameraPivot.position;
 
             // Update horizon proxy rotation and auto-detect camera mode
@@ -4064,6 +4067,7 @@ namespace Parsek
             if (watchedRecordingIndex < 0)
                 return;
             KeepCameraOnDuringEndHold();
+            TickWatchPivotEase(FindWatchedGhostState());
             TickNearWatchFrameCarry();
             TickNearModeEase();
         }

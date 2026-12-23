@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using Parsek;
 using Parsek.Rendering;
 using UnityEngine;
@@ -311,6 +312,110 @@ namespace Parsek.Tests.Rendering
                 l.Contains("[Pipeline-Terrain]")
                 && l.Contains("TailLift inactive: rec=" + rec.RecordingId)
                 && l.Contains("reason=stored-height-above-ground"));
+        }
+
+        // ----- a landing on the built grounds of the Space Center (todo END-HEIGHT-COUNTS-THE-SPACE-CENTER-GROUNDS) -----
+
+        private const string FleaFixture = "cs-science-flea";
+        private const string FleaRecording = "08a7d6e71e3e408f915fc0f3098a0e67";
+        private const double BareGroundAtKsc = 64.78;
+        private static double sceneryAltitude;
+        private static int sceneryRays;
+
+        public static bool SceneryPrefix(ref double __result)
+        {
+            sceneryRays++;
+            __result = sceneryAltitude;
+            return false;
+        }
+
+        // The ray's own body is Physics calls the test host cannot run, or compile.
+        public static System.Collections.Generic.IEnumerable<HarmonyLib.CodeInstruction> DefaultBody(
+            System.Collections.Generic.IEnumerable<HarmonyLib.CodeInstruction> _)
+        {
+            yield return new HarmonyLib.CodeInstruction(System.Reflection.Emit.OpCodes.Ldc_R8, double.NaN);
+            yield return new HarmonyLib.CodeInstruction(System.Reflection.Emit.OpCodes.Ret);
+        }
+
+        /// <summary>The lift every point of the recording's last airborne section is drawn with,
+        /// the ray finding <paramref name="scenery"/> (NaN: nothing loaded there).</summary>
+        private double[] LiftsOfTheFall(Recording rec, double bareGround, double scenery)
+        {
+            TerrainCacheBuckets.TerrainResolverForTesting = (name, lat, lon) => bareGround;
+            sceneryAltitude = scenery;
+            var harmony = new HarmonyLib.Harmony("parsek.tests.tail-lift-scenery");
+            try
+            {
+                harmony.Patch(HarmonyLib.AccessTools.Method(typeof(VesselSpawner), "CastDownOntoScenery"),
+                    prefix: new HarmonyLib.HarmonyMethod(typeof(FlightRecorderTerrainTests), nameof(SceneryPrefix)),
+                    transpiler: new HarmonyLib.HarmonyMethod(typeof(FlightRecorderTerrainTests), nameof(DefaultBody)));
+                var lifts = new System.Collections.Generic.List<double>();
+                foreach (TrajectoryPoint p in rec.Points)
+                    if (double.IsNaN(p.recordedGroundClearance))
+                        lifts.Add(ParsekFlight.ResolveEffectiveAltitudeWithTailLift(
+                            fakeKerbin, p.latitude, p.longitude, p.altitude, p.recordedGroundClearance,
+                            ReferenceFrame.Absolute, p.ut, rec.RecordingId) - p.altitude);
+                return lifts.ToArray();
+            }
+            finally
+            {
+                harmony.UnpatchAll("parsek.tests.tail-lift-scenery");
+            }
+        }
+
+        [Theory]
+        [InlineData(FleaFixture, FleaRecording)]
+        [InlineData("cs-career-ts1", "71288de785d2472ea60da273f42ce1c6")]
+        public void TailLift_ALandingOnTheSpaceCenterGrounds_IsDrawnWhereItLanded(string fixture, string recordingId)
+        {
+            Recording rec = LoadFixtureBooster(fixture, recordingId);
+            // The stored surface is the built grounds, metres above the bare terrain.
+            Assert.InRange(rec.TerrainHeightAtEnd - BareGroundAtKsc, 2.0, 4.0);
+            RecordingStore.AddCommittedInternal(rec);
+
+            double[] lifts = LiftsOfTheFall(rec, BareGroundAtKsc, rec.TerrainHeightAtEnd + 0.1);
+
+            Assert.All(lifts, l => Assert.Equal(0.0, l));
+            Assert.Contains(logLines, l => l.Contains("TailLift ground read: rec=" + recordingId)
+                && l.Contains("built=True"));
+        }
+
+        [Fact]
+        public void TailLift_ALandingOnTheGrounds_ReadsTheGroundOnlyInTheLastSeconds_AndOnce()
+        {
+            Recording rec = LoadFixtureBooster(FleaFixture, FleaRecording);
+            RecordingStore.AddCommittedInternal(rec);
+            sceneryRays = 0;
+            LiftsOfTheFall(rec, BareGroundAtKsc, rec.TerrainHeightAtEnd);
+            Assert.Equal(1, sceneryRays);
+        }
+
+        /// <summary>Nothing loaded there yet: the bare terrain is all there is, as before, and the
+        /// ground is read again on the next draw.</summary>
+        [Fact]
+        public void TailLift_WithNoSceneryLoaded_IsKept_AndReadAgain()
+        {
+            Recording rec = LoadFixtureBooster(FleaFixture, FleaRecording);
+            RecordingStore.AddCommittedInternal(rec);
+            double sunk = BareGroundAtKsc - rec.TerrainHeightAtEnd;
+
+            Assert.Equal(sunk, LiftsOfTheFall(rec, BareGroundAtKsc, double.NaN)[rec.Points.Count(
+                p => double.IsNaN(p.recordedGroundClearance)) - 1], 6);
+            Assert.All(LiftsOfTheFall(rec, BareGroundAtKsc, rec.TerrainHeightAtEnd), l => Assert.Equal(0.0, l));
+        }
+
+        /// <summary>The mirror: ground that really sank is bare where the ray stops, and the lift
+        /// stays; grounds that moved with the terrain lift by what THEY moved.</summary>
+        [Theory]
+        [InlineData(60.0, 60.02, -8.498437386)]
+        [InlineData(60.0, 63.5, -4.998437386)]
+        [InlineData(BareGroundAtKsc, 90.0, BareGroundAtKsc - 68.498437386)] // a roof over it, farther off than the ground
+        public void TailLift_GroundThatReallySank_StillLowersTheGhost(double bare, double scenery, double lift)
+        {
+            Recording rec = LoadFixtureBooster(FleaFixture, FleaRecording);
+            RecordingStore.AddCommittedInternal(rec);
+            double[] lifts = LiftsOfTheFall(rec, bare, scenery);
+            Assert.Equal(lift, lifts[lifts.Length - 1], 6);
         }
 
         private static Recording LoadFixtureBooster(string fixture, string recordingId)

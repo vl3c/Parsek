@@ -578,7 +578,7 @@ namespace Parsek
                 {
                     StartRecording(suppressStartScreenMessage: true);
                     if (IsRecording)
-                        Log("Auto-record started (quickload into a discarded flight)");
+                        Log("Auto-record started (the loaded flight's own recording was discarded or is held)");
                     return IsRecording;
                 });
         }

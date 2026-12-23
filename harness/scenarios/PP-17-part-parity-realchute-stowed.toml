@@ -37,10 +37,10 @@ tier = "operator"
 # pinned at 0. (8)/(9) after the first flight: tier by measured p50 and a
 # flight_efficiency.py check.
 #
-# AUTHORED 2026-12-20, never flown.
-description = "AUTHORED 2026-12-20 (todo REALCHUTE-SUPPORT), never flown: part ghost parity of the RealChute parts and the five stock chutes its patch converts, stowed in every skin on modded-realchute, photographed beside their Parsek ghosts in LKO over three source- or name-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
+# AUTHORED 2026-12-20, LIVE-PROVEN 2026-12-21 (PASS at 9920ae7).
+description = "AUTHORED 2026-12-20 (todo REALCHUTE-SUPPORT), LIVE-PROVEN 2026-12-21: part ghost parity of the RealChute parts and the five stock chutes its patch converts, stowed in every skin on modded-realchute, photographed beside their Parsek ghosts in LKO over three source- or name-filtered PartParitySweep labels, judged by the partParity verifier row (instrument gates gating, part verdicts report-only)."
 instanceProfile = "modded-realchute"
-tags = ["part-parity", "ghost-visual", "modded-realchute", "PP-17"]
+tags = ["part-parity", "ghost-visual", "modded-realchute", "PP-17", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/eva2-lko-crewed"

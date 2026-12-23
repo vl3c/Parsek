@@ -94,7 +94,8 @@ namespace Parsek
         public IReadOnlyList<RecordingAirPass> AirPasses = Array.Empty<RecordingAirPass>();
         /// <summary>The line's stored conics that overlap the group and stay above the surface,
         /// in UT order, whichever recording holds each: what
-        /// <see cref="MapLineGroups.IsCoastOnOneOrbit"/> reads.</summary>
+        /// <see cref="MapLineGroups.IsCoastOnOneOrbit"/> and
+        /// <see cref="MapLineGroups.LeadsIntoOrbit"/> read.</summary>
         public IReadOnlyList<OrbitSegment> Conics = Array.Empty<OrbitSegment>();
         /// <summary>A stay with no stay elements (Q1): one lap of the orbit it holds, in
         /// seconds (<see cref="MapLineGroups.StayLapSeconds"/>); NaN when no period can be read
@@ -612,6 +613,30 @@ namespace Parsek
             }
             return before >= 0 && after >= 0
                 && TrajectoryMath.AreOrbitSegmentsEquivalentForMapDisplay(group.Conics[before], group.Conics[after]);
+        }
+
+        /// <summary>
+        /// PURE (3.8): does the traced stretch <c>[startUT, endUT]</c> on <paramref name="body"/>
+        /// lead into an orbit the group draws after it: a conic on its body that starts at or after
+        /// its end, and none inside it? True for a deorbit or injection burn, a climb or a pull out
+        /// of the air whose group holds the orbit after it, whatever comes before the stretch. A
+        /// landing, a surface stay and a climb whose group ends with it have no orbit ahead, and a
+        /// stretch flown before the group is not on its line: false.
+        /// </summary>
+        internal static bool LeadsIntoOrbit(MapLineGroup group, string body, double startUT, double endUT)
+        {
+            if (group == null || string.IsNullOrEmpty(body)) return false;
+            if (endUT <= group.StartUT + EdgeToleranceSeconds) return false; // flown before the group
+            bool ahead = false;
+            for (int i = 0; i < group.Conics.Count; i++)
+            {
+                OrbitSegment c = group.Conics[i];
+                if (!string.Equals(c.bodyName, body, StringComparison.Ordinal)) continue;
+                if (c.endUT <= startUT + OneOrbitToleranceSeconds) continue;
+                if (c.startUT < endUT - OneOrbitToleranceSeconds) return false;
+                ahead = true;
+            }
+            return ahead;
         }
 
         // By UT, then by edge kind (maneuver, SOI, implicit), then by insertion order: an

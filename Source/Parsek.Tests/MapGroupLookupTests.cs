@@ -1183,8 +1183,9 @@ namespace Parsek.Tests
                 || Count(linePieces, "if (answer.Group == null || answer.Group.Rule == MapGroupRule.SurfaceOrAir) return true;") != 1
                 || Count(linePieces, "pieces, headPiece, answer.Group.EndUT, committed, loopUnits, chainRunMemberScratch);") != 1)
                 bad.Add(LinePieces + ": expected one definition and one call, taking the line's pieces up to the group's end and nothing with no group or on the ground");
-            if (Count(maskedClass, LegInSpace + "(") != 4 || MemberReads(legInSpace, "Group") != 2
-                || Count(legInSpace, "MapLineGroups.IsCoastOnOneOrbit(") != 1)
+            if (Count(maskedClass, LegInSpace + "(") != 4 || MemberReads(legInSpace, "Group") != 3
+                || Count(legInSpace, "MapLineGroups.IsCoastOnOneOrbit(") != 1
+                || Count(legInSpace, "MapLineGroups.LeadsIntoOrbit(") != 1)
                 bad.Add(LegInSpace + ": expected one definition and three calls (the forward legs, the head leg on its own answer, a kerbal's on the ship's)");
             CheckHelperWritesNoDrawState(maskedClass, LegInSpace, bad);
             // Two more: the line log's group end, and the kerbal's test for no group of its own.

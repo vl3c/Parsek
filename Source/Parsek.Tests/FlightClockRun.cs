@@ -18,6 +18,9 @@ namespace Parsek.Tests
         /// <summary>True: a crossed row walks through the flight scene's own wrapper
         /// (<see cref="ParsekFlight.RecalculateLedgerAtFlightClockCrossing"/>), as Update does.</summary>
         internal bool ThroughFlightWrapper;
+        /// <summary>The cursor's rule for the rows it may pass; the Space Center and Tracking
+        /// Station cursors use <see cref="LedgerOrchestrator.ClockPassesRecalculatedRowsOnly"/>.</summary>
+        internal Func<double, double, bool> PassRule = LedgerOrchestrator.ClockPassesCrewRowsOnly;
         internal readonly List<double> Recalculated = new List<double>();
         internal readonly List<string> Reasons = new List<string>();
         internal readonly List<double> Passed = new List<double>();
@@ -52,7 +55,7 @@ namespace Parsek.Tests
                 afterRecalculate: (after, upTo, reason) => Windows.Add(new KeyValuePair<double, double>(after, upTo)),
                 passesWithoutRecalculation: !PassCrewRows ? (Func<double, double, bool>)null : (after, upTo) =>
                 {
-                    bool passes = LedgerOrchestrator.ClockPassesCrewRowsOnly(after, upTo);
+                    bool passes = PassRule(after, upTo);
                     if (passes) Passed.Add(upTo);
                     return passes;
                 });
