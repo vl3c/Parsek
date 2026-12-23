@@ -90,7 +90,13 @@ namespace Parsek.InGameTests
                     // A module may name a clip its model has not got (FSbiplaneGear, a fixed gear): the
                     // real part does not move either.
                     string clip = module.animationName ?? clips.Find(c => c != null);
-                    if (clip != null && prefab.FindModelAnimators(clip).Length == 0)
+                    // One that names none, or only a stand-in for a tracker, has nothing to move.
+                    if (string.IsNullOrEmpty(clip) || FlightRecorder.IsPlaceholderClip(clip))
+                    {
+                        ParsekLog.Info("TestRunner", $"PartPacks clips: {prefab.partInfo.name} names no clip that moves ('{clip}')");
+                        continue;
+                    }
+                    if (prefab.FindModelAnimators(clip).Length == 0)
                     {
                         ParsekLog.Info("TestRunner", $"PartPacks clips: {prefab.partInfo.name} has no clip '{clip}' on its model");
                         continue;
@@ -113,14 +119,22 @@ namespace Parsek.InGameTests
                         }
                         Play(rec, state, t0 + 99.0);
                         Dictionary<Transform, (Vector3, Quaternion, Vector3)> before = Poses(state);
-                        // Some clips end where they began (Tundra's Falcon 9 interstage).
+                        // Some clips end where they began, one of them within a second (Tundra's
+                        // Falcon 9 interstage, the turn of Bluedog's Viking scan platform).
                         int moved = 0;
-                        foreach (double after in new[] { 101.0, 103.0, 107.0, 400.0 })
+                        for (double after = 100.25; moved == 0 && after < 112.0; after += 0.25)
                         {
                             Play(rec, state, t0 + after);
-                            moved += MovedSince(before);
+                            moved = MovedSince(before);
                         }
-                        bool coloured = info?.colors != null && info.colors.Count > 0;
+                        if (moved == 0)
+                        {
+                            Play(rec, state, t0 + 400.0);
+                            moved = MovedSince(before);
+                        }
+                        // A clip may only colour the part (Bluedog's MiniGoo).
+                        bool coloured = (info?.colors != null && info.colors.Count > 0)
+                            || (state.synthesizedMotionInfos?.modClips?.Exists(c => c.colors.Count > 0) ?? false);
                         if (moved == 0 && !coloured)
                             problem = $"the event of module {module.moduleIndex} moves nothing";
                     });
@@ -228,25 +242,47 @@ namespace Parsek.InGameTests
         public void EveryDeployableEngineOpens()
             => OnEveryPart("nozzles", new[] { ModPartModuleTable.DeployableEngineModuleName }, prefab =>
             {
-                double t0 = Planetarium.GetUniversalTime();
-                Recording rec = Fixture(prefab, t0);
-                AddEvent(rec, t0 + 10.0, PartEventType.EngineIgnited, 1f);
-                string problem = null;
-                WithGhost(rec, state =>
+                string problem = NozzleProblem(prefab);
+                if (problem == null) return null;
+                // The model with the nozzle may belong to another choice of the part's B9 switch, which
+                // turns the module off for the others (AJ10-118F, MB60, RL20).
+                foreach (ConfigNode b9 in prefab.partInfo.partConfig.GetNodes("MODULE"))
                 {
-                    DeployableGhostInfo info = null;
-                    state.deployableInfos?.TryGetValue(PartPid, out info);
-                    if (info == null)
+                    if (b9.GetValue("name") != GhostB9Subtypes.ModuleName) continue;
+                    foreach (ConfigNode subtype in b9.GetNodes(GhostB9Subtypes.SubtypeNodeName))
                     {
-                        problem = "no clip on the ghost";
-                        return;
+                        string name = subtype.GetValue("name");
+                        if (NozzleProblem(prefab,
+                            (GhostB9Subtypes.ModuleName, GhostB9Subtypes.ModuleIdKey, b9.GetValue(GhostB9Subtypes.ModuleIdKey) ?? ""),
+                            (GhostB9Subtypes.ModuleName, GhostB9Subtypes.SubtypeKey, name)) != null) continue;
+                        ParsekLog.Info("TestRunner", $"PartPacks nozzles: {prefab.partInfo.name} opens as '{name}'");
+                        return null;
                     }
-                    Dictionary<Transform, (Vector3, Quaternion, Vector3)> before = Poses(state);
-                    Play(rec, state, t0 + 400.0);
-                    if (MovedSince(before) == 0) problem = "the ignition moves nothing";
-                });
-                return problem;
+                }
+                return problem + ", nor with another subtype";
             });
+
+        private static string NozzleProblem(Part prefab, params (string module, string key, string value)[] saved)
+        {
+            double t0 = Planetarium.GetUniversalTime();
+            Recording rec = Fixture(prefab, t0, saved);
+            AddEvent(rec, t0 + 10.0, PartEventType.EngineIgnited, 1f);
+            string problem = null;
+            WithGhost(rec, state =>
+            {
+                DeployableGhostInfo info = null;
+                state.deployableInfos?.TryGetValue(PartPid, out info);
+                if (info == null)
+                {
+                    problem = "no clip on the ghost";
+                    return;
+                }
+                Dictionary<Transform, (Vector3, Quaternion, Vector3)> before = Poses(state);
+                Play(rec, state, t0 + 400.0);
+                if (MovedSince(before) == 0) problem = "the ignition moves nothing";
+            });
+            return problem;
+        }
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Every Firespitter propeller runs up with its engine, shows its disc at speed and stands again after")]
