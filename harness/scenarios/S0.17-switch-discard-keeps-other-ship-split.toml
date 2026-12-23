@@ -1,0 +1,135 @@
+schema = 1
+id = "S0.17-switch-discard-keeps-other-ship-split"
+# =====================================================================================
+# ANOTHER SHIP SEPARATES WHILE A SWITCH SEGMENT IS OPEN, THEN THE SEGMENT IS DISCARDED
+# (todo PROJECT-REVIEW-2026-12-22, GAP3-2). Authored 2026-12-23, branch `other-ship-breakup`.
+#
+# The scoped discard of an unchanged switch segment used to remove EVERY branch point made
+# since the switch, so a separation another ship of the flight had meanwhile lost its branch
+# point, its links and its rewind point (no Re-Fly). It now removes only the branch points
+# that name a recording it removes.
+#
+# THE ROAD, on GS-2's host (`gs2-orbital-stack`: one crewed Kerbal X, pid 3620499050, with
+# its probe core still attached under decoupler 2923926328, so the split has two
+# controllable halves and authors a rewind point):
+#   1. `StartRecording`, then Valentina leaves the ship (CI-1's road): ship and kerbal are
+#      two members of one live tree.
+#   2. Click the ship, then click the kerbal. The second click opens the segment under test
+#      on the kerbal; the first one's segment did nothing and goes the same way.
+#   3. With the kerbal flown, press "Decouple" on the BACKGROUND ship: the probe core comes
+#      off, the background recorder makes the JointBreak branch point and the rewind point.
+#   4. Click the ship again: the kerbal's segment did nothing and is discarded, scoped. The
+#      ship's branch point must be the one the discard keeps.
+#   5. ExitToSpaceCenter commits the tree and promotes the rewind point. Both halves stay
+#      in orbit and neither was flown at the split, so nothing is unfinished and the reaper
+#      then drops the point (GS-2's rule): the save holds none, by design.
+#
+# The branch point is followed by back-reference from its rewind point through the discard,
+# so a branch point made later cannot read green.
+#
+# FIRST FLIGHT `2026-12-23_1300` (92 s, DLL sha256 prefix b745f5c2b958): the ship's branch
+# point was the one kept and its rewind point was promoted, red on one spec error (the armed
+# line's `sourcePid` reads 0, not the ship's pid). Re-pinned; LIVE-PROVEN on the second,
+# `2026-12-23_1315` (PASS attempt 1, 66 s, same DLL).
+#
+# FAST-LANE CHECKLIST: (1) no existing lane has a second ship separate inside a segment;
+# (2) explicit-UT waits only; (3) the wait after the decouple covers the 0.5 s coalescing
+# window and the deferred rewind point save; (4)-(5) none; (6) retry `once`.
+# =====================================================================================
+tier = "daily"
+description = "A separation of another ship of the flight survives the discard of an unchanged switch segment: on gs2-orbital-stack, record the Kerbal X, send Valentina outside, switch to the ship and back to the kerbal, decouple the ship's probe core while the kerbal is flown, then switch to the ship: the kerbal's segment is discarded, the ship's JointBreak branch point and its rewind point stay and are promoted by the scene-exit commit."
+instanceProfile = "stock-minimal"
+tags = ["switch-segment", "stock-click", "S0.17", "pre-switch-auto-resolve", "background-recording", "rewind-point", "flown"]
+
+[fixture]
+saveTemplate = "fixtures/saves/gs2-orbital-stack"
+injectedRecordings = "none"
+craft = []
+
+[driver]
+kind = "seam"
+# `autoMerge = true` is LOAD-BEARING (the auto-resolution of the open segment) and
+# `verboseLogging = true` is mandatory (the classifier lines are Verbose).
+steps = [
+  { cmd = "LoadGame",                 args = { save = "${runSave}", name = "persistent" },     expect = "OK", budget = 300 },
+  { cmd = "SetSetting",               args = { name = "autoRecordOnLaunch", value = "false" }, expect = "OK" },
+  { cmd = "SetSetting",               args = { name = "autoRecordOnEva", value = "false" },    expect = "OK" },
+  { cmd = "SetSetting",               args = { name = "autoMerge", value = "true" },           expect = "OK" },
+  { cmd = "SetSetting",               args = { name = "verboseLogging", value = "true" },      expect = "OK" },
+  # Fixture UT 416.91; past the unpack and onFlightReady (CI-1's note).
+  { cmd = "WarpToUT",                 args = { ut = "420", maxRate = "1" },                    expect = "OK", budget = 120 },
+  { cmd = "StartRecording",                                                                    expect = "OK" },
+  # 1. ship and kerbal in one live tree
+  { cmd = "EvaExit",                  args = { kerbal = "Valentina Kerman", release = "true", settleSeconds = "5" }, expect = "OK", budget = 120 },
+  # 2. to the ship, then back to the kerbal: the segment under test
+  { cmd = "SimulateStockSwitchClick", args = { pid = "3620499050" },                           expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",                 args = { ut = "432", maxRate = "1" },                    expect = "OK", budget = 60 },
+  { cmd = "MissionMark",              args = { label = "s017-kerbal" },                        expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { vessel = "Valentina Kerman" },                  expect = "OK", budget = 120 },
+  { cmd = "WarpToUT",                 args = { ut = "436", maxRate = "1" },                    expect = "OK", budget = 60 },
+  # 3. the background ship separates
+  { cmd = "PartAction",               args = { button = "decouple", pid = "3620499050", part = "Decoupler.2", partPid = "2923926328" }, expect = "OK" },
+  { cmd = "WarpToUT",                 args = { ut = "444", maxRate = "1" },                    expect = "OK", budget = 60 },
+  # 4. the scoped discard
+  { cmd = "MissionMark",              args = { label = "s017-discard" },                       expect = "OK" },
+  { cmd = "SimulateStockSwitchClick", args = { pid = "3620499050" },                           expect = "OK", budget = 120 },
+  { cmd = "RecordingState",                                                                    expect = "OK" },
+  { cmd = "RecordingState",                                                                    expect = "OK" },
+  # 5. the commit
+  { cmd = "MissionMark",              args = { label = "s017-exit" },                          expect = "OK" },
+  { cmd = "ExitToSpaceCenter",                                                                 expect = "OK", budget = 120 },
+  { cmd = "FlushAndQuit",                                                                      expect = "OK" },
+]
+
+[dimensionsCovered]
+# CLAIM-IS-NOT-GATE: `switch-segment` <- the scoped discard of the armed session;
+# `bg-recording` <- the background separation's child; `eva-branch` <- the EVA split.
+D1 = ["switch-segment"]
+D5 = ["bg-recording", "eva-branch"]
+D14 = ["kerbin", "sandbox", "scene-flight"]
+
+[expectations]
+allowedAnomalies = []
+
+[expectations.recordings]
+# Read 5 on `2026-12-23_1300`: the ship's three legs, the probe core, the kerbal.
+count = { min = 5, max = 5 }
+
+# REPORT-ONLY, the same on both flights: the JointBreak is the background ship's; the one
+# VesselSwitchContinuation is the last click's, the discarded segment's is gone.
+[expectations.recordings.structure]
+gating         = false
+committedTrees = 1
+branchPoints   = { JointBreak = { min = 1, max = 1 }, EVA = { min = 1, max = 1 }, VesselSwitchContinuation = { min = 1, max = 1 } }
+
+[expectations.logContracts]
+required = [
+  "Tree branch created: type=EVA",
+  # 3. the background ship's separation, inside the kerbal's segment, with a rewind point
+  "(?s)MISSIONMARK label=s017-kerbal .*?\\[SwitchSegment\\] armed: sessionId=[0-9a-f-]{36} .*?Background separation child created \\(controlled\\): [^\\r\\n]*name='Kerbal X Probe'.*?MISSIONMARK label=s017-discard ",
+  "(?s)MISSIONMARK label=s017-kerbal .*?Background split: authoring RP \\(bp=[0-9a-f-]+ slots=2\\).*?MISSIONMARK label=s017-discard ",
+  # 4. the kerbal's segment is discarded and exactly the ship's branch point is kept
+  "(?s)MISSIONMARK label=s017-kerbal .*?\\[SwitchSegment\\] armed: sessionId=([0-9a-f-]{36}) .*?MISSIONMARK label=s017-discard .*?TryDiscardActiveSwitchSegmentAttempt pruned: sessionId=\\1 ",
+  "(?s)Background split: authoring RP \\(bp=([0-9a-f-]+) slots=2\\).*?MISSIONMARK label=s017-discard .*?kept 1 branch point\\(s\\) made since the switch that name no discarded recording \\(another ship of the flight\\) ids=\\[\\1\\]",
+  "(?s)MISSIONMARK label=s017-discard .*?switchclick complete site=map targetPid=3620499050 targetName=Kerbal X route=pre-switch-auto-discard activeVesselPid=3620499050 switched=true",
+  # 5. the rewind point is promoted with the commit
+  "(?s)RewindPoint begin: rp=(\\S+) bp=\\S+ slots=2 .*?MISSIONMARK label=s017-exit .*?CommitTree: promoted normal staging rp=\\1 ",
+  "exittospacecenter complete scene=SPACECENTER game-loaded=true elapsed=[0-9.]+s",
+]
+forbidden = [
+  "\\[Parsek\\]\\[ERROR\\]",
+  "pre-switch-dialog opening",
+  "switchclick refused",
+  "partaction rejected",
+  "TryDiscardActiveSwitchSegmentAttempt refused",
+]
+
+[runtime]
+# S0.16's shape without the F5 / F9; that one flies at ~70 s wall.
+budgetSeconds = 1500
+
+[retry]
+policy = "once"
+
+[expectedFail]
+bugId = ""
