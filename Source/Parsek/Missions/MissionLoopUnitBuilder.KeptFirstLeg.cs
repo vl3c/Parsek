@@ -87,6 +87,11 @@ namespace Parsek
             return reason == null;
         }
 
+        /// <summary>The loiter cuts a loop may make: none in the stay, which is flown whole however many turns
+        /// it takes. The planets stand at the burn as they did only when all of it is flown. Pure.</summary>
+        internal static List<GhostPlaybackLogic.LoopCut> OutsideTheStay(List<GhostPlaybackLogic.LoopCut> cuts, KeptFirstLeg leg)
+            => leg == null ? cuts : cuts.FindAll(c => !(c.EndUT > leg.ExitUT && c.StartUT < leg.BurnUT));
+
         private static bool TryFindKeptFirstLeg(
             IReadOnlyList<Recording> committed, List<int> memberIndices, IBodyInfo bodyInfo,
             out KeptFirstLeg leg, out string recordingId)

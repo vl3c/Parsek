@@ -180,6 +180,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData(Return)]
         [InlineData("duna3-landing-stock")]
+        [InlineData("moho2-landing-stock")]
         public void TheBurnRoundTheSun_PushesTheWayThePathBends(string fixture)
         {
             using (var stock = new StockReaimBodies())
@@ -214,15 +215,15 @@ namespace Parsek.Tests
                 GhostCoastAttitudePlan recorded = PlanOf(rec);
                 for (long w = 0; w <= Windows; w++)
                 {
-                    IPlaybackTrajectory flown = ReaimPlaybackResolver.Shared.ResolveForFrame(key, rec, u.Plan, u.Schedule, w, out _);
-                    Assert.IsType<ReaimedTrajectory>(flown);
+                    var flown = Assert.IsType<ReaimedTrajectory>(ReaimPlaybackResolver.Shared.ResolveForFrame(key, rec, u.Plan, u.Schedule, w, out _));
+                    Assert.True(flown.TryGetAimedBurn(out _, out UnityEngine.Quaternion thrustTurn));
                     GhostCoastAttitudePlan plan = PlanOf(flown);
                     GhostCoastRun At(double ut) => plan.Resolve(ut, flown.OrbitSegments.First(s => ut < s.endUT));
                     OrbitSegment before = flown.OrbitSegments.Last(s => s.endUT == burnUT), after = flown.OrbitSegments.First(s => s.startUT == burnUT);
                     Assert.Equal(then.orbitalFrameRotation, after.orbitalFrameRotation);
                     Assert.True(TrajectoryMath.HasOrbitalFrameRotation(before));
                     Vector3d push = Push(before, after);
-                    double worst = 0.0, step = 0.0;
+                    double worst = 0.0, recordedWorst = 0.0, step = 0.0;
                     UnityEngine.Quaternion last = At(ignition).RecordedFrameRotation;
                     for (double ut = ignition; ut < cutoff; ut += 0.5)
                     {
@@ -231,11 +232,15 @@ namespace Parsek.Tests
                         Assert.Equal(recorded.Resolve(ignition - 1.0, was).Lead, run.Lead);
                         Assert.False(run.HasPreTurn);
                         worst = Math.Max(worst, KeptFirstLeg.BendDegrees(Nose(before, ut, run.RecordedFrameRotation), push));
+                        // The same instant as recorded: the turn taken out, against the recorded path and push.
+                        recordedWorst = Math.Max(recordedWorst, KeptFirstLeg.BendDegrees(Nose(was, ut, TrajectoryMath.PureMultiply(
+                            TrajectoryMath.PureInverse(thrustTurn), run.RecordedFrameRotation)), Push(was, then)));
                         step = Math.Max(step, TrajectoryMath.ComputeQuaternionAngleDegrees(last, run.RecordedFrameRotation));
                         last = run.RecordedFrameRotation;
                     }
-                    output.WriteLine(string.Format(IC, "window {0}: nose off the push at most {1:F2} deg in the burn, {2:F2} deg a half second", w, worst, step));
-                    Assert.InRange(worst, 0.0, recordedOff + 5.0);
+                    output.WriteLine(string.Format(IC, "window {0}: nose off the push at most {1:F2} deg in the burn ({3:F2} recorded), {2:F2} deg a half second", w, worst, step, recordedWorst));
+                    Assert.InRange(worst, 0.0, recordedWorst + 1.0);
+                    Assert.True(recordedWorst < 19.0); // moho2 steers through its burn
                     Assert.True(step < 2.0);
                     if (fixture != Return) continue; // the coasts below are its own
                     // Every coast leads with the recorded end, and turns into the samples the window draws only.
@@ -629,7 +634,7 @@ namespace Parsek.Tests
             Assert.Null(Asked(LegOf(8e6, 10e6, (0.0, 8e6, 14e9))));
             Assert.Equal("burn-late", Asked(LegOf(8.01e6, 10e6, (0.0, 8.01e6, 14e9))));
             Assert.Equal("arrival-moon-tour", Asked(early, arrival: "moon-tour"));
-            Assert.Equal("stay-of-a-turn", Asked(LegOf(turn * 1.01, turn * 2, (0.0, turn * 1.01, 14e9))));
+            Assert.Null(Asked(LegOf(turn * 1.5, turn * 1.7, (0.0, turn * 1.5, 14e9)))); // a stay of a turn or more
             Assert.Null(Asked(LegOf(turn * 0.79, turn, (0.0, turn * 0.79, 14e9))));
             Assert.Equal("launch-moon", Asked(early, moon: true));
             Assert.Equal("cut-in-the-stay", Asked(early, cut: 1e6));
@@ -674,17 +679,16 @@ namespace Parsek.Tests
             Assert.False(ReaimPlaybackResolver.TryKeptLegTurn(new Vector3d(0.0, 1.0, 0.0), new Vector3d(1.0, 0.0, 0.0), out _));
         }
 
-        // A stay of a turn or more waits: its loop says so and keeps today's look (OnlyTheTripsWithABigBurnChange).
+        // A stay is flown whole: a turn of it left out would move the burn against the planets.
+        // catches: a cut in the stay, or a cut elsewhere (the parking orbit) lost with it.
         [Fact]
-        public void ALongStay_KeepsTodaysLook_AndTheLogSaysWhy()
+        public void TheStay_IsNeverCut()
         {
-            using (new StockReaimBodies())
-            {
-                Listen();
-                Assert.Throws<Xunit.Sdk.XunitException>(() => Load("moho2-landing-stock")); // not aimed
-                Assert.Single(lines, l => l.Contains("kept first leg: mission='moho2-landing-stock' ")
-                    && l.Contains(" loop=refused reason=stay-of-a-turn ") && l.EndsWith(" - today's look"));
-            }
+            KeptFirstLeg leg = LegOf(3e6, 10e6, (1e6, 3e6, 14e9));
+            GhostPlaybackLogic.LoopCut Cut(double from, double to) => new GhostPlaybackLogic.LoopCut { StartUT = from, LengthSeconds = to - from };
+            var cuts = new List<GhostPlaybackLogic.LoopCut> { Cut(1e5, 1e6), Cut(0.9e6, 1.1e6), Cut(1.5e6, 2e6), Cut(2.9e6, 3.1e6), Cut(3e6, 4e6) };
+            Assert.Equal(new[] { 1e5, 3e6 }, MissionLoopUnitBuilder.OutsideTheStay(cuts, leg).Select(c => c.StartUT));
+            Assert.Same(cuts, MissionLoopUnitBuilder.OutsideTheStay(cuts, null));
         }
 
         // Another recording of the unit round the Sun would stay behind: only the ship's own leg turns.
@@ -807,7 +811,7 @@ namespace Parsek.Tests
                     if (off != Dump(fx, true)) changed.Add(fx);
                 }
                 Assert.True(units > 30, units.ToString(IC));
-                Assert.Equal(new[] { "duna3-landing-stock", Return }, changed.OrderBy(f => f, StringComparer.Ordinal));
+                Assert.Equal(new[] { "duna3-landing-stock", Return, "moho2-landing-stock" }, changed.OrderBy(f => f, StringComparer.Ordinal));
             }
         }
 

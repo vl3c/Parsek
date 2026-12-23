@@ -19,7 +19,7 @@ namespace Parsek.Tests
     public class ReaimKeptFirstLegLandingTests : IDisposable
     {
         private const long Windows = 10;
-        private const string Duna3 = "duna3-landing-stock";
+        private const string Duna3 = "duna3-landing-stock", Moho2 = "moho2-landing-stock";
         private static readonly CultureInfo IC = CultureInfo.InvariantCulture;
         private readonly ITestOutputHelper output;
         private readonly List<string> lines = new List<string>();
@@ -140,6 +140,7 @@ namespace Parsek.Tests
         // catches: a landing left flying into empty space; a jump at the launch planet, at the burn or at a kept orbit's end.
         [Theory]
         [InlineData(Duna3, "moon-pass", 2, 4.9, 1126.0, 3.1)]
+        [InlineData(Moho2, "debris-leaves-target", 18, 13.2, 3441.0, 10.3)] // it waits 5.4 turns, flown whole
         public void ALandingWhoseArrivalKeepsItsPlace_IsAimedFromTheBurn(
             string fixture, string why, int windows, double mostBurnTurn, double mostDv, double mostArrive)
         {
@@ -171,7 +172,7 @@ namespace Parsek.Tests
         }
 
         private static readonly Dictionary<string, string> Lander = new Dictionary<string, string>
-        { [Duna3] = "b4d7ac0cf0da4dbab567f5e399288ad9" };
+        { [Duna3] = "b4d7ac0cf0da4dbab567f5e399288ad9", [Moho2] = "bbdc6f08533a40fe864720396083cfcb" };
 
         // The ground under a landing turns; the orbit it comes down from does not. They meet when the planet
         // stands, at the live descent, as it stood at the recorded one (plus the arrival's own turn).
@@ -215,10 +216,41 @@ namespace Parsek.Tests
 
         [Theory]
         [InlineData(Duna3)]
+        [InlineData(Moho2)]
         public void TheLanding_ComesDownOverTheRecordedGround(string fixture)
         {
             using (var stock = new StockReaimBodies())
                 LandsOverTheRecordedGround(stock, ReaimKeptFirstLegTests.Load(fixture), Lander[fixture], w => 0.0);
+        }
+
+        // The stage moho2 drops at Moho flies on for 42 minutes after the ship has landed. The wait before the next
+        // launch is long enough to draw all of it, once per launch.
+        // catches: the falling stage gone with the ship's last second, or drawn twice.
+        [Fact]
+        public void AStageStillFlyingWhenTheShipHasLanded_IsDrawnOnThroughTheWait()
+        {
+            using (new StockReaimBodies())
+            {
+                Loaded u = ReaimKeptFirstLegTests.Load(Moho2);
+                Assert.False(GhostPlaybackLogic.UnitHasUniformCycles(u.Unit));
+                List<int> late = Enumerable.Range(0, u.Committed.Count).Where(i => u.Committed[i].EndUT > u.Unit.SpanEndUT + 1.0).ToList();
+                foreach (int i in late)
+                    output.WriteLine(u.Committed[i].RecordingId + " " + (u.Committed[i].EndUT - u.Unit.SpanEndUT).ToString("F0", IC) + " s past the end, debris " + u.Committed[i].IsDebris);
+                Recording stage = u.Committed[Assert.Single(late)];
+                Assert.True(GhostPlaybackLogic.DebrisHasLoopFall(u.Unit, stage)); // what the engine asks for a dropped stage
+                for (long k = 0; k <= Windows; k++)
+                {
+                    Assert.True(GhostPlaybackLogic.TryComputeCycleSpanEndLiveUT(u.Unit, k, out double endLive));
+                    Assert.True(endLive + stage.EndUT - u.Unit.SpanEndUT < u.Unit.LaunchUTForCycle(k + 1));
+                    foreach (double past in new[] { 1.0, stage.EndUT - u.Unit.SpanEndUT - 1.0 })
+                    {
+                        Assert.True(GhostPlaybackLogic.TryComputeUnitLoopUT(u.Unit, endLive + past, out _, out long cycle));
+                        Assert.Equal(k, cycle);
+                        Assert.True(GhostPlaybackLogic.TryComputeFallLoopUT(u.Unit, k, endLive + past, out double at));
+                        Assert.Equal(u.Unit.SpanEndUT + past, at, 3);
+                    }
+                }
+            }
         }
 
         // duna3 without its pass of Ike and the stage it left on the way in: nothing is left that may not turn.

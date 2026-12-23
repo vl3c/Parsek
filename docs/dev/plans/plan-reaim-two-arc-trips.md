@@ -1,7 +1,7 @@
 # Plan: looped trips with a big burn, a long stay or a fast path round the Sun
 
 Status: designed and measured 2026-12-23 on `9ae535b76f`. Steps 1 to 3 are BUILT 2026-12-23 and on for loops
-switched on in 1.0.6; of step 4 the landings are built the same day (section 8). No released version writes the key that says so
+switched on in 1.0.6, step 4's landings and long stays the same day (section 8). No released version writes the key that says so
 (`loopTrueWindowsFromUT`). V20M flew green on both launches with the ship's attitude in the burn
 (`2026-12-23_1202`), V20K and OC-2 green the same day; V20T is owed (section 8). Step S5 of
 `plan-1-0-6-loops-and-routes-sequence.md`, todo FLYBY-SEAM-CENSUS-MISSES-JUMPS, weaknesses W3b, W3c and W3d
@@ -123,9 +123,8 @@ percent: `moho2` burns at 95 percent of the clock but 58 percent of the trip, an
 is first worked out unseen on copies of its values, so a refused one never differs from today's; its one line is
 `kept first leg: mission='<name>' member=<id> loop=aimed|refused reason=<r> exitUT= burnUT= burnAt= stayTurns= orbits=`.
 Loop reasons: `burn-late`, `arrival-<why>` (a landing the descent trigger times, a station, a moon tour; any other
-landing is aimed, below), `stay-of-a-turn`,
-`launch-moon`, `cut-in-the-stay`, `launch-<why>` (`other-recording-round-the-sun` among them: only the ship's own
-Sun leg is turned). Launch reasons: `burn-turn`, `kept-leg-state`, `assemble`, and the solver's own.
+landing is aimed, below), `launch-moon`, `cut-in-the-stay`, `launch-<why>` (`other-recording-round-the-sun` among them: only the ship's own
+Sun leg is turned; a stage that left the target for the Sun after the arrival is let be). Launch reasons: `burn-turn`, `kept-leg-state`, `assemble`, and the solver's own.
 
 ## 5. Measurements
 
@@ -312,6 +311,23 @@ a re-aimed window never draws samples round the Sun.
 - A window of a kept first leg names its samples at the target although its arrival did not turn
   (`ReaimPlaybackResolver.ResolveForFrame`): the capture burn is flown instead of the ship standing still, and the plan
   of the ship's attitude reads the recording. The nose stays within 0.05 degrees of the drawn push through `duna3`'s burn.
+
+**Built 2026-12-23 (step 4, long stays).** `moho2` waits 5.4 turns and is aimed in launches 0 to 10.
+
+- The stay is flown whole: no loiter cut may fall in it (`KeptFirstLeg.OutsideTheStay`), and `stay-of-a-turn` is
+  gone. The loop launches every 18 windows (52,530,235 s, 2432 Kerbin days), one ship instead of 20 at once.
+  Leaving whole turns out is step 5.
+- Launches 0 to 10, today against now: Kerbin's edge up to 27,100,000 km against 0; Moho's edge 238,000 to
+  10,500,000 km against 9645 km, one sphere of Moho (`arrival=debris-leaves-target`); the burn and the joins 567 km
+  against 0. Burn turn 6.1 / 13.2 degrees at 1945 to 3440 m/s, mid-course corner 6.0 / 6.5, arrival 5.3 / 10.3. The
+  landing is over the recorded ground (0.00000 degrees), and the wait for Moho's day (710,000 s) is at the edge.
+- The recorded burn steers: its nose is up to 18.4 degrees off the push, and every launch draws the same 18.4.
+- Two launch rules had to give way for it, on a kept first leg only. A dropped stage that leaves the target for the
+  Sun after the arrival no longer reads as `other-recording-round-the-sun`; its own 60 s round the Sun are drawn
+  where they were recorded, as on every aimed landing. And a stage still flying when the ship has landed (42 minutes
+  here) no longer refuses the early liftoff (`fall-past-span`): the engine draws that fall once per launch, in the
+  wait before the next (`GhostPlaybackLogic.TryComputeFallLoopUT`). A launch turned in place has no such wait and
+  is still refused.
 
 Recording lanes for
 steps 6 to 8 come first: a slow Duna trip of 1.6 turns, a Jool trip at 0.3 of the usual time (about 4.8 km/s

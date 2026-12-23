@@ -1008,7 +1008,7 @@ namespace Parsek.Tests
                 }
             Assert.True(others > 100, "others " + others);
             Assert.Equal(new[] { "duna-park-recorded ced78481" }, later);
-            Assert.Equal(new[] { "duna3-landing-stock 3b58b100", "kerbin-return-recorded 6c0002fe" }, aimed);
+            Assert.Equal(new[] { "duna3-landing-stock 3b58b100", "kerbin-return-recorded 6c0002fe", "moho2-landing-stock c173a690" }, aimed);
             // Degrees off the true window at the hundredth, as an older loop still flies.
             Assert.Equal(new[]
             {

@@ -31,7 +31,6 @@ namespace Parsek.Reaim
         // Whole loop, known when it is built.
         internal const string ReasonNotAsked = "not-asked";
         internal const string ReasonBurnLate = "burn-late";
-        internal const string ReasonWholeTurn = "stay-of-a-turn";
         internal const string ReasonLaunchMoon = "launch-moon";
         internal const string ReasonOtherAtSun = "other-recording-round-the-sun";
         internal const string ReasonCutInStay = "cut-in-the-stay";
@@ -128,9 +127,8 @@ namespace Parsek.Reaim
 
         /// <summary>
         /// Why a loop's launches cannot be aimed from the burn, null when they can: a late burn, an arrival
-        /// that cannot be flown (<c>arrival-</c> and its reason, <see cref="ArrivalRefusal"/>), a stay
-        /// of a whole turn or more (step 4 of the plan), a flight that starts at a moon, a loiter cut inside the
-        /// stay (its end, else NaN), a launch side that cannot turn (<c>launch-</c> and its reason). The two
+        /// that cannot be flown (<c>arrival-</c> and its reason, <see cref="ArrivalRefusal"/>), a flight
+        /// that starts at a moon, a loiter cut inside the stay (its end, else NaN), a launch side that cannot turn (<c>launch-</c> and its reason). The two
         /// declines are null for a side that may turn. Pure.
         /// </summary>
         internal string DecideLoop(
@@ -140,8 +138,6 @@ namespace Parsek.Reaim
                 return ReasonBurnLate;
             if (arrivalDecline != null)
                 return "arrival-" + arrivalDecline;
-            if (!(StayTurns < 1.0))
-                return ReasonWholeTurn;
             if (launchesFromMoon)
                 return ReasonLaunchMoon;
             if (!double.IsNaN(firstCutEndInStay))

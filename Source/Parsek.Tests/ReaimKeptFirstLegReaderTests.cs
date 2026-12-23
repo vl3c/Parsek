@@ -56,6 +56,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("kerbin-return-recorded")]
         [InlineData("duna3-landing-stock")]
+        [InlineData("moho2-landing-stock")]
         public void TheMap_DrawsUpToTheBurn_AndNothingOfTheRecordedOne(string fixture)
         {
             using (new StockReaimBodies())
@@ -115,6 +116,7 @@ namespace Parsek.Tests
         [Theory]
         [InlineData("kerbin-return-recorded")]
         [InlineData("duna3-landing-stock")]
+        [InlineData("moho2-landing-stock")]
         public void TheShip_FliesThroughTheBurn_WithNoStopAndNoHop(string fixture)
         {
             using (var stock = new StockReaimBodies())
