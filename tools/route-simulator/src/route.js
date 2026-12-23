@@ -395,9 +395,10 @@ function runsOld(R, N = 12) {
           R.legs.map((l) => ({
             l,
             L: l.s0 + sh,
-            G: l.s0 + sh + (l.kind == "hop" ? 0 : l.X.up),
+            G: l.s0 + sh + (l.kind == "hop" ? 0 : l.X.up) + (l.w || 0),
             dock: l.e0 + sh,
-            n: 0,
+            n: Math.round((l.w || 0) / lap),
+            Tp: lap,
             nb: 0,
             x: 0,
             miss: 0,
