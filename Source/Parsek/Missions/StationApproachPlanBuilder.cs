@@ -169,7 +169,8 @@ namespace Parsek
             }
 
             plan.HiddenAfterDockMembers = CollectAfterDockMembers(
-                tree, dock.BranchPointId, memberWindows, committed, carrierIndex);
+                tree, dock.BranchPointId, memberWindows, committed, carrierIndex,
+                dockedStretchOnly: stationLock.RouteFocus);
             return plan;
         }
 
@@ -489,12 +490,14 @@ namespace Parsek
         /// <summary>
         /// The members that descend from the dock: the dock's children, every later chain piece of
         /// each, and the children of each one's own branch point, transitively; the carrier itself
-        /// never. Sorted committed indices. Pure.
+        /// never. With <paramref name="dockedStretchOnly"/> (a supply route, whose ship flies on from
+        /// a middle stop) only the docked stretch: the children and their chain pieces, not what
+        /// the undock splits them into. Sorted committed indices. Pure.
         /// </summary>
         internal static int[] CollectAfterDockMembers(
             RecordingTree tree, string dockBranchPointId,
             IReadOnlyDictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindows,
-            IReadOnlyList<Recording> committed, int carrierIndex)
+            IReadOnlyList<Recording> committed, int carrierIndex, bool dockedStretchOnly = false)
         {
             if (tree?.BranchPoints == null || tree.Recordings == null || string.IsNullOrEmpty(dockBranchPointId))
                 return Array.Empty<int>();
@@ -524,7 +527,7 @@ namespace Parsek
                             queue.Enqueue(other.RecordingId);
                     }
                 }
-                if (!string.IsNullOrEmpty(rec.ChildBranchPointId))
+                if (!dockedStretchOnly && !string.IsNullOrEmpty(rec.ChildBranchPointId))
                 {
                     BranchPoint child = FindBranchPoint(tree, rec.ChildBranchPointId);
                     if (child?.ChildRecordingIds != null)

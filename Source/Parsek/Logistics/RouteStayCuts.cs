@@ -35,6 +35,13 @@ namespace Parsek.Logistics
 
         public readonly List<RouteKeptStay> Kept = new List<RouteKeptStay>();
 
+        /// <summary>The run waits at a station in orbit and then goes back to its start station
+        /// (<see cref="RouteDockedStay.ReturnsToStart"/>): every launch picks its own waits.</summary>
+        public bool ReturnsToStart;
+
+        /// <summary>The stay of those with the most whole laps on rails, null when none has one.</summary>
+        public RouteDockedStay ReturnStay;
+
         public double CutSeconds
         {
             get
@@ -86,6 +93,7 @@ namespace Parsek.Logistics
         internal const string KeptOverlap = "overlaps-another-stay";
         internal const string KeptMoved = "moved-while-docked";
         internal const string KeptMovementUnread = "movement-unread";
+        internal const string KeptPerLaunch = "timed-per-launch";
 
         /// <summary>The cuts and the kept stays of a run [<paramref name="spanStartUT"/>,
         /// <paramref name="spanEndUT"/>] with these docked stays. Never null.</summary>
@@ -106,6 +114,12 @@ namespace Parsek.Logistics
             for (int i = 0; i < ordered.Count; i++)
             {
                 RouteDockedStay stay = ordered[i];
+                if (stay.ReturnsToStart)
+                {
+                    plan.ReturnsToStart = true;
+                    if (stay.WholeLaps > (plan.ReturnStay?.WholeLaps ?? 0))
+                        plan.ReturnStay = stay;
+                }
                 string kept = Decide(stay, spanStartUT, spanEndUT, freeFromUT, out RouteStayCut cut);
                 if (kept == null)
                 {
@@ -128,6 +142,8 @@ namespace Parsek.Logistics
             cut = default(RouteStayCut);
             if (!stay.IsTold)
                 return stay.Reason;
+            if (stay.ReturnsToStart)
+                return KeptPerLaunch;
             if (!string.Equals(stay.Row, RouteDockedStays.RowLandedGround, StringComparison.Ordinal))
                 return KeptRowNotCut;
             double start = stay.DockUT + HalfPauseSeconds;

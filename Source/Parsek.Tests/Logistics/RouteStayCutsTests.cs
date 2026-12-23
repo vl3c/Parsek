@@ -36,6 +36,30 @@ namespace Parsek.Tests.Logistics
             return RouteStayCuts.Plan(stays, 0.0, 1000.0);
         }
 
+        // catches: a docked wait before the way back cut by a fixed length (every launch picks its
+        // own), or the wait with the fewer laps handed over.
+        [Fact]
+        public void StayBeforeTheWayBack_IsKept_AndTheLongestIsHandedOver()
+        {
+            RouteDockedStay Wait(string id, double dock, double laps) => new RouteDockedStay
+            {
+                WindowId = id, DockUT = dock, UndockUT = dock + 200.0, StaySeconds = 200.0, KeptSeconds = 0.0,
+                Row = RouteDockedStays.RowStationReturn, ReturnsToStart = true,
+                OnRailsStartUT = dock, OnRailsEndUT = dock + laps * 10.0, OnRailsLapSeconds = 10.0,
+            };
+
+            RouteStayCutPlan plan = Plan(Wait("a", 100.0, 0.5), Wait("b", 300.0, 7.0), Wait("c", 600.0, 2.0));
+
+            Assert.Empty(plan.Cuts);
+            Assert.All(plan.Kept, k => Assert.Equal("timed-per-launch", k.Reason));
+            Assert.True(plan.ReturnsToStart);
+            Assert.Equal("b", plan.ReturnStay.WindowId);
+            plan = Plan(Wait("a", 100.0, 0.5));
+            Assert.True(plan.ReturnsToStart);
+            Assert.Null(plan.ReturnStay);
+            Assert.False(Plan(Ground("g", 100.0, 200.0)).ReturnsToStart);
+        }
+
         // catches: a pair that drove or turned while docked losing that from the loop, or a pair
         // whose places or rotations could not be read being taken for a parked one.
         [Theory]

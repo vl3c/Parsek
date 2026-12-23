@@ -194,6 +194,25 @@ Not in the core: reading places from a recording, the clock, the save, the annou
   join the type knot.
 - The unreached-method pin fell back from 406 to 399.
 
+### 4.3 Switched on for a route that goes back (commit 3, second half: 3b, 2026-12-23)
+
+- `RouteDockedStays` reads a stay at a station whose only later stop is the start station as `station-return` and gives
+  its stretch on rails and its lap. A later stop at the stay's own station (a re-dock) may stand before the return;
+  any other station, a surface stop, another body or a landing after the stay breaks it, and it reads as before.
+- `RouteStayCuts` keeps such a stay on a scheduled route (`timed-per-launch`) and hands the longest one on
+  (`Mission.RouteLadderStay`, `RouteGoesBack`). Its laps are no fixed cut: every launch picks its own.
+- `MissionLoopUnitBuilder.WayBack.cs` reads the way back: the last run of whole laps between the last undock and the
+  return, only when laps there move the return, else a coast of under one lap (`StationLadderCoast.FromDirect`), else
+  none, with the reason in the ladder's line (`stay=[..] coastBack=[..]`). Recording data only, so a drifting station
+  never changes which places a saved run is read with. The unit's signature names all of it (`WB:`).
+- Cost, measured on the shape of `station-stay-recorded` (five laps docked, direct hops both ways), eight launches a
+  build, twelve random skies each, on the cloud machine: two stations on one orbit 0.3 s apart in lap 101 ms on average
+  and 248 ms at worst with both coasts; laps of 1957 / 1894 s and 1957 / 2349 s at most 12 ms. Both stations were met
+  on every launch of the last two pairs; on the first pair, whose line-ups hardly move, on 72 of 96 launches with
+  the coast back and 24 of 96 with none. The rest are rung 4: the destination is met and the return is not.
+- One station approach per unit is still drawn against the live station: the one at the destination. The return dock
+  is met by timing alone, within the ladder's tolerance, until R8 brings the second approach.
+
 ## 5. What is saved
 
 All additive, no format bump (absent = the recorded number, as today).
@@ -345,8 +364,8 @@ Each is one PR with CHANGELOG, todo, plan rows, one clean-context review. "Route
    clock, coast lead, map resolver, loop falls, dock instants). Tests: one insert is bit-identical to the old
    fields; two inserts with cuts between are continuous; cargo crosses once. Lanes LSD-11 and LSD-12 (12 must be green first).
 3. **A-B-A switched on** (Routes; needs `station-stay-recorded`, T5.0c). First half (3a: the ladder, the save, the
-   announced launch, the played length) BUILT 2026-12-23, inert, section 4.2; left (3b): the stay reader's row, handing
-   the stay to the builder, the lanes. The ladder calls the solver; docked laps
+   announced launch, the played length) BUILT 2026-12-23, inert, section 4.2. Second half (3b: the stay reader's row,
+   the stay and the way back handed to the builder) BUILT 2026-12-23, section 4.3; left: the lanes. The ladder calls the solver; docked laps
    and return coast per launch; stay reader row for "back to the start station"; `LADDER_WAIT`; per-run length
    in `RouteStaySwitch` / spacing. Closes 9.4 items 2 to 5. Tests: save and load mid-stay, an announced launch
    kept, station moved while docked, old save without nodes. Lanes: new LSD lane on that fixture (route created,

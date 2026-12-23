@@ -534,8 +534,7 @@ namespace Parsek
                 // Solve may collapse two stations on equal laps into one constraint, which the
                 // ladder never does. Any other shape keeps the paths below.
                 phaseLocked = TryApplyStationLadder(
-                    routeFocus.IsSet, originRead, mission, tree, extraction, originLock,
-                    stationLock.HaveDock ? stationLock.Dock.Carrier : null,
+                    routeFocus.IsSet, originRead, mission, tree, extraction, originLock, stationLock,
                     memberWindowByIndex, committed, memberIndices, spanStartUT, spanEndUT,
                     referenceUT, bodyInfo, cadence, span, transitedBodyRotationMode, ref relaunchSchedule,
                     ref phaseAnchorUT, ref effectiveCadence, ref effectiveOverlapCadence);
@@ -1437,7 +1436,7 @@ namespace Parsek
         /// </summary>
         private static bool TryApplyStationLadder(
             bool destinationLocked, bool originRead, Mission mission, RecordingTree tree, ConstraintExtraction extraction,
-            in StationLockResult originLock, Recording dockCarrier,
+            in StationLockResult originLock, in StationLockResult stationLock,
             Dictionary<int, GhostPlaybackLogic.LoopUnit.MemberWindow> memberWindowByIndex,
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices,
             double spanStartUT, double spanEndUT, double referenceUT, IBodyInfo bodyInfo,
@@ -1471,7 +1470,8 @@ namespace Parsek
                     // be the start station's piece the undock left behind) and with the
                     // destination-only extraction (the start station's undock would close the guard
                     // at once).
-                    int carrierIndex = FindMemberIndex(committed, memberIndices, dockCarrier);
+                    int carrierIndex = FindMemberIndex(
+                        committed, memberIndices, stationLock.HaveDock ? stationLock.Dock.Carrier : null);
                     double minSpacing = cadence;
                     IReadOnlyList<StationCommittedLaunch> pins = StationLaunchCommitment.For(mission.Id, minSpacing);
                     string pinSource = pins != null ? "session" : "none";
@@ -1491,11 +1491,20 @@ namespace Parsek
                         ladderExtraction.Constraints, originLock.Candidate.UT, spanStartUT, spanEndUT,
                         bodyInfo, mission.Id,
                         StationLadder.RunningCoastLapSeconds(mission.RouteLadderBase, pins));
+                    // A run back to the start station also waits after its first dock: docked, and
+                    // on the way back.
+                    StationLadderStay stay = LadderStayOf(mission, spanStartUT, spanEndUT);
+                    string noCoastBack = "not asked";
+                    StationLadderCoast coastBack = mission.RouteGoesBack && stationLock.HaveMeeting
+                        ? ReadCoastBack(committed, memberIndices, tree, returnLock, stationLock.Meeting,
+                            spanStartUT, spanEndUT, bodyInfo, out noCoastBack)
+                        : null;
                     if (MissionPeriodicity.TryBuildRelaunchSchedule(
                             ladderExtraction.Constraints, ladderExtraction.Support, ladderExtraction.UT0,
                             referenceUT, bodyInfo, out MissionRelaunchSchedule sched, minSpacing,
                             ladderExtraction.LaunchBodyName, transitedBodyRotationMode, null, pins, false,
-                            mission.RouteLadderBase, mission.Id, coast, mission.RouteLadderBuildUT)
+                            mission.RouteLadderBase, mission.Id, coast, mission.RouteLadderBuildUT,
+                            stay, coastBack)
                         && sched.IsStationLadder)
                     {
                         // Without a clock a launch let go may have been re-derived in the past: the
@@ -1518,7 +1527,11 @@ namespace Parsek
                                 $"cadence={effectiveCadence.ToString("F2", ic)}s " +
                                 $"kept={sched.CommittedLaunchesKept.ToString(ic)} " +
                                 $"coast=[{(coast != null ? coast.ToString() : "none")}] " +
-                                $"return={(returnStrict ? "strict" : returnLock.State == StationLockState.NotEvaluated ? "none" : returnLock.State + " (" + returnLock.Reason + ")")}",
+                                $"return={(returnStrict ? "strict" : returnLock.State == StationLockState.NotEvaluated ? "none" : returnLock.State + " (" + returnLock.Reason + ")")}" +
+                                (mission.RouteGoesBack
+                                    ? $" stay=[{(stay.IsSet ? stay.ToString() : "none")}] " +
+                                      $"coastBack=[{(coastBack != null ? coastBack.ToString() : "none: " + noCoastBack)}]"
+                                    : ""),
                                 60.0);
                         return true;
                     }
@@ -3122,6 +3135,7 @@ namespace Parsek
                     if (m.SpanStartFloorUT > 0.0)
                         sb.Append("SF:").Append(m.SpanStartFloorUT.ToString("R", ic)).Append('|');
                     AppendRouteStayCuts(sb, m);
+                    AppendRouteWayBack(sb, m);
                     AppendHiddenPartDigest(sb, m, ic);
                     // Sorted + joined so set order never perturbs the signature. The interval-level
                     // trim keys (ExcludedIntervalKeys) drive the unit's members + span, so fold

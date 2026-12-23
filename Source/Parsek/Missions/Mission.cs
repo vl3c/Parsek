@@ -116,6 +116,13 @@ namespace Parsek
         // (Route.RunLengthSeconds).
         public IReadOnlyList<GhostPlaybackLogic.LoopCut> DockedStayCuts;
 
+        // Route-owned backing missions only (never saved): the run goes back to its start station
+        // after the destination (Logistics/RouteStayCuts), so every launch picks how long it stays
+        // docked and how many laps it coasts back. RouteLadderStay is the docked wait whose laps
+        // may change; unset when it holds no whole one.
+        public bool RouteGoesBack;
+        public StationLadderStay RouteLadderStay;
+
         // Collapsed = the Missions tab draws only this mission's two-line bar (title, values,
         // summary, buttons) and hides the rows below it (vessel, interval detail, chapter and
         // Docked partner rows). Missions-tab view state only: it does not change looping or ghost

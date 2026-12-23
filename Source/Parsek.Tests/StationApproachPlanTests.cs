@@ -228,6 +228,10 @@ namespace Parsek.Tests
             int[] hidden = StationApproachPlanBuilder.CollectAfterDockMembers(tree, "bp1", windows, committed, 0);
 
             Assert.Equal(new[] { 1, 2, 3 }, hidden);
+            // catches: a supply ship that stays invisible after a middle stop at the live station
+            // it is timed to. Only the docked stretch is left undrawn on a route.
+            Assert.Equal(new[] { 1, 2 }, StationApproachPlanBuilder.CollectAfterDockMembers(
+                tree, "bp1", windows, committed, 0, dockedStretchOnly: true));
             Assert.Empty(StationApproachPlanBuilder.CollectAfterDockMembers(tree, "nope", windows, committed, 0));
         }
 

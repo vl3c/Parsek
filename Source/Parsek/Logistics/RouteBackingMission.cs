@@ -1925,6 +1925,20 @@ namespace Parsek.Logistics
             ResolveStayCutPlan(route, mission);
             IReadOnlyList<GhostPlaybackLogic.LoopCut> stayCuts = route.HasCutRun ? route.StayLoopCuts : null;
             mission.DockedStayCuts = stayCuts;
+            // A run back to the start station has no fixed cut: the ladder times each launch's waits.
+            if (originStation && destination.Found && route.StayCutPlan != null && route.StayCutPlan.ReturnsToStart)
+            {
+                mission.RouteGoesBack = true;
+                RouteDockedStay wait = route.StayCutPlan.ReturnStay;
+                if (wait != null)
+                    mission.RouteLadderStay = new StationLadderStay
+                    {
+                        StationPid = wait.StationPid,
+                        StartUT = wait.OnRailsStartUT,
+                        EndUT = wait.OnRailsEndUT,
+                        LapSeconds = wait.OnRailsLapSeconds,
+                    };
+            }
 
             mission.LoopPlayback = true;
             // A cut run whose cuts are gone (the source changed) plays the recorded run again; it
@@ -3101,7 +3115,8 @@ namespace Parsek.Logistics
                 });
             }
             return RouteDockedStays.ReadStored(route.Stops, tree.Recordings, transportLine, drawn,
-                spanStartUT, spanEndUT, bodyGravParameter, bodyRotationPeriod, bodyRadius);
+                spanStartUT, spanEndUT, bodyGravParameter, bodyRotationPeriod, bodyRadius,
+                endpoint => IsStartStation(route, endpoint));
         }
 
         // Topology signature over the backing tree: the BranchPoints/Recordings

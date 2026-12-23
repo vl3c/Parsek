@@ -10,7 +10,8 @@ namespace Parsek
     // and whole laps of the coast back keep the ghost where it was, but the way back also needs A
     // in place, so every launch takes the soonest pass of A they reach.
     //
-    // Nothing hands them in yet: with none, every schedule is what it was without this file.
+    // Only a supply route that goes back to its start station hands them in
+    // (MissionLoopUnitBuilder.WayBack.cs); without them the ladder keeps its own scan.
 
     /// <summary>
     /// The one unbroken stretch on rails of a docked wait at a ladder's destination, in recorded

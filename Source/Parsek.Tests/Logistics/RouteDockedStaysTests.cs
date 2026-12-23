@@ -252,6 +252,54 @@ namespace Parsek.Tests.Logistics
             Assert.Equal(123.0, read.KeptSeconds, 3);
         }
 
+        // catches: a run A to B to A whose docked wait at B is not handed to the station ladder, or
+        // one handed over whose rest does something else too: a third station, B again after A, a
+        // landing. A second dock at B on the way out of it changes nothing (whole laps of B's).
+        [Theory]
+        [InlineData("A", true)]
+        [InlineData("BA", true)]
+        [InlineData("AA", true)]
+        [InlineData("B", false)]
+        [InlineData("CA", false)]
+        [InlineData("AC", false)]
+        [InlineData("AB", false)]
+        [InlineData("GA", false)]
+        [InlineData("AG", false)]
+        public void StationStay_BackToTheStartStation_IsTimedPerLaunch(string rest, bool returns)
+        {
+            const double sma = 700000.0;
+            double period = Period(sma, KerbinMu);
+            double undock = 1000.0 + 3.0 * period + 123.0;
+            uint Root(char c) => c == 'B' ? 777u : c == 'A' ? 888u : c == 'C' ? 999u : 555u;
+            double last = undock + 1000.0 * rest.Length;
+            var s = new Shape(Kerbin, false, Kerbin, rest[rest.Length - 1] == 'G', dockA: 1000.0, undockA: undock,
+                dockB: last, rootA: 777u, rootB: Root(rest[rest.Length - 1]));
+            for (int i = 0; i < rest.Length - 1; i++)
+                s.LegB.RouteConnectionWindows = new List<RouteConnectionWindow>
+                {
+                    Window("mid", undock + 1000.0 * (i + 1), undock + 1000.0 * (i + 1) + 50.0, Kerbin, rest[i] == 'G', Root(rest[i])),
+                };
+            s.DockA.OrbitSegments.Add(Segment(Kerbin, sma, 1010.0, undock - 10.0));
+            s.LegB.TrackSections.Add(Section(SegmentEnvironment.ExoBallistic, undock, last));
+
+            List<RouteDockedStay> stays = RouteDockedStays.ReadStored(
+                new List<RouteStop> { new RouteStop { RecordedDockUT = 1000.0 }, new RouteStop { RecordedDockUT = last } },
+                s.Tree.Recordings, new List<string> { "launch", "dockA", "legB", "dockB" },
+                new List<RouteDrawnStretch> { Drawn(s.LegB, undock, last) }, 0.0, last,
+                b => KerbinMu, b => MunDay, null, e => e.RootPartUId == 888u);
+
+            RouteDockedStay stay = stays[0];
+            Assert.Equal(returns, stay.ReturnsToStart);
+            Assert.Equal(returns, stay.Row == RouteDockedStays.RowStationReturn);
+            Assert.Equal(100u, stay.StationPid);
+            Assert.Equal(3L, stay.WholeLaps);
+            if (returns)
+            {
+                Assert.True(stay.IsTold);
+                Assert.Equal(123.0, stay.KeptSeconds, 3);
+            }
+        }
+
         // catches: a station stay followed by a stop at ANOTHER station given a whole-orbit
         // number: whole orbits of the first station say nothing about the phase of the second
         // (that search is step 3). A later station that cannot be told apart from the first
