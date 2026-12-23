@@ -148,7 +148,7 @@ went.
 | S9 | Which debug actions a mod can observe | M | - | S0 | - | - | spike | - | 0 |
 | S10a | Count the relative stretches and their body... | S | - | S0 | - | - | spike (owner saves only) | - | 0 |
 | S10b | How far a flattened stretch drifts from its... | S | - | S10a | - | - | spike | - | 1 |
-| S11 | Ghost cost per frame at race scale (new) | S | - | S0 | - | - | spike | - | 0 |
+| S11 | Ghost cost per frame at race scale (new) | S | - | S0 | - | - | spike | - | done 2026-12-23 |
 | S12 | Hashing and signing inside KSP's Mono (new,... | S | - | S0 | - | - | spike | - | 0 |
 | S13 | Close-out: results into the design | S | - | every spike S0..S12 except S8a, S8b (they run last) | - | r0 Q4 (answered: a) | no | - | 2 |
 
@@ -1061,7 +1061,7 @@ proofs of D.4 and of each task's `PC` line; S13's reports with `test_doc_spec_sy
 | S7 | Flag replica with the stock plaque dialog | 0 |
 | S9 | Which debug actions a mod can observe | 0 |
 | S10a | Count the relative stretches and their body... | 0 |
-| S11 | Ghost cost per frame at race scale (new) | 0 |
+| S11 | Ghost cost per frame at race scale (new) | done 2026-12-23 |
 | S12 | Hashing and signing inside KSP's Mono (new,... | 0 |
 | S10b | How far a flattened stretch drifts from its... | 1 |
 | S13 | Close-out: results into the design | 2 |

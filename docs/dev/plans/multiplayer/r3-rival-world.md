@@ -1011,7 +1011,11 @@ cells and stay their own pull requests; the one member that waits for a later ta
   answers it from `RaceWorld/RivalGhostRoom.cs`: a new rival ghost is built while the ghosts that stand
   or are being built, own and rivals' together (`CountBuiltGhosts`), are fewer than `MaxGhosts`. One that
   stands stays, also when the own ghosts fill the scene behind it. "Leftovers after flights" comes with
-  R3W-11, which makes the first leftover. The cap is from spike S11 (`r0-spikes.md`).
+  R3W-11, which makes the first leftover. The cap is 24, from spike S11 (`r0-spikes.md`): a scene that full
+  still runs at about 60 frames a second on the owner's PC.
+  - Most rivals are far away, and a far ghost stops being built halfway. Under a limit the engine drops such a
+    build when it hides the ghost, or it would hold a place until its flight ends; the player's own engine keeps
+    it as before, and there only standing ghosts count.
 
 ### R3W-15 A5: per-trajectory style
 

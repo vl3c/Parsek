@@ -2136,6 +2136,12 @@ its hidden first frames; once 110 km away, where no ghost has one); `LazyOpenAtW
 flight in which a rival's ghost of many parts is built to the end and seen (RACE-3), suits and colors on the ghosts
 (R5-09), leftovers (R3W-11), the lanes RACE-3 and RACE-10 (T-26, T-35).
 
+## MP-GHOST-STEP-GROWS: each ghost costs more when there are many of them [OPEN, minor; found by multiplayer spike S11, 2026-12-23]
+
+With ghosts of a 73-part ship beside the player, Parsek's step per ghost is 0.26 ms at 8 ghosts, 0.30 at 16, 0.40 at
+32 and 0.44 at 64 (`docs/dev/plans/multiplayer/r0-spikes.md`, S11), in single player too. Other games started on the PC
+during the test, so part of it may be noise. Next: the per-phase budget lines of `UpdatePlayback` at 16 and 64 ghosts.
+
 ## MP-RIVAL-TAIL-LIFT: a rival's landed ghost is not lifted onto this PC's ground [OPEN, minor; found in R3W-09's first flight, 2026-12-23]
 
 An own recording that ended landed is raised over its last seconds when the ground here is higher or lower than

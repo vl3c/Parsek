@@ -1505,16 +1505,21 @@ namespace Parsek
             }
         }
 
-        /// <summary>Ghosts that stand or are being built, the overlap instances of a loop among them.</summary>
-        internal int CountBuiltGhosts()
+        /// <summary>
+        /// Ghosts that stand, the overlap instances of a loop among them.
+        /// </summary>
+        /// <param name="andBuilding">Those being built too. Only for an engine with
+        /// <see cref="MayBuildGhost"/>: without it a hidden ghost keeps its unfinished build, and nothing
+        /// of it is drawn.</param>
+        internal int CountBuiltGhosts(bool andBuilding)
         {
             int count = 0;
             foreach (GhostPlaybackState state in ghostStates.Values)
-                if (IsBuiltOrBuilding(state))
+                if (andBuilding ? IsBuiltOrBuilding(state) : HasLoadedGhostVisuals(state))
                     count++;
             foreach (List<GhostPlaybackState> overlaps in overlapGhosts.Values)
                 foreach (GhostPlaybackState state in overlaps)
-                    if (IsBuiltOrBuilding(state))
+                    if (andBuilding ? IsBuiltOrBuilding(state) : HasLoadedGhostVisuals(state))
                         count++;
             return count;
         }

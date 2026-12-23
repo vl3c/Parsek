@@ -7,8 +7,11 @@ namespace Parsek
     /// </summary>
     internal sealed class RivalGhostRoom
     {
-        /// <summary>Own and rivals' ghosts together. Set from spike S11's cost of one ghost.</summary>
-        internal const int MaxGhosts = 32;
+        /// <summary>
+        /// Own and rivals' ghosts together: about what fits in a frame at 60 frames a second, by spike S11
+        /// (0.6 ms for a ship of 73 parts that is near the player, on the owner's PC).
+        /// </summary>
+        internal const int MaxGhosts = 24;
 
         private int left;
 
@@ -16,7 +19,7 @@ namespace Parsek
         internal int Refused { get; private set; }
 
         /// <summary>A new frame.</summary>
-        /// <param name="built">The ghosts that stand or are being built, the player's own and the rivals'.</param>
+        /// <param name="built">The player's own ghosts that stand, and the rivals' that stand or are being built.</param>
         internal void Begin(int built)
         {
             left = MaxGhosts - built;
