@@ -113,7 +113,7 @@ keys = [
     "Parsek.GhostPlaybackLogic::cachedVesselPids",
     "Parsek.GhostPlaybackLogic::heldVesselLaunchGuidResolver",
     "Parsek.GhostPlaybackLogic::isGhostedOverride",
-    "Parsek.GhostPlaybackLogic::liveSameCraftOverride",
+    "Parsek.GhostPlaybackLogic::liveVesselsOverride",
     "Parsek.GhostPlaybackLogic::loopIntervalClampWarned",
     "Parsek.GhostPlaybackLogic::pausedExplosionOneShotAudioSources",
     "Parsek.GhostPlaybackLogic::vesselCacheValid",
