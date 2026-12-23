@@ -261,7 +261,7 @@ namespace Parsek.InGameTests.Spikes.S3
         // stand in for. "part|combo"; without a combo the part keeps its prefab texture.
         private static readonly string[] CloseRow =
         {
-            "kerbalEVA|default_male_2", "kerbalEVA|default_male_3", "kerbalEVAVintage|",
+            "kerbalEVA|default_male_2", "kerbalEVA|default_male_1", "kerbalEVA|default_male_3", "kerbalEVAVintage|",
             "kerbalEVA|default_male_0", "kerbalEVAFuture|", "kerbalEVASlimSuit|"
         };
 
@@ -299,7 +299,7 @@ namespace Parsek.InGameTests.Spikes.S3
             Quaternion face = Quaternion.AngleAxis(turnDegrees, ct.up) * Quaternion.LookRotation(-ct.forward, ct.up);
             for (int i = 0; i < run.Close.Count; i++)
                 Put(run.Close[i], ct.position + ct.forward * 3.5f
-                    + ct.right * (float)SpikeS3Format.RowOffset(i, run.Close.Count, 0.95), face);
+                    + ct.right * (float)SpikeS3Format.RowOffset(i, run.Close.Count, 0.9), face);
         }
 
         private static void Place(Run run, Camera cam, float turnDegrees)
