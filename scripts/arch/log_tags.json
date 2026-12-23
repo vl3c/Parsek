@@ -3034,14 +3034,14 @@
     "ERROR": 1,
     "INFO": 34,
     "VERBOSE": 4,
-    "WARN": 21
+    "WARN": 22
    },
    "modules": {
-    "RaceCore": 33,
+    "RaceCore": 34,
     "RaceExport": 1,
     "RaceWorld": 26
    },
-   "sites": 60
+   "sites": 61
   },
   "ReFlySession": {
    "levels": {
@@ -4562,7 +4562,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13316,
+  "sites": 13317,
   "tags": 389
  }
 }
