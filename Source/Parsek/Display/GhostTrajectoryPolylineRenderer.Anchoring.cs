@@ -659,15 +659,11 @@ namespace Parsek.Display
             var segA = segs[afterIdx];
             if (IsSeamResidualTooLarge(predResidStartKm, predResidEndKm, legRadiusKm))
             {
-                ParsekLog.VerboseRateLimited(Tag, "polyline.anchor." + rec.RecordingId,
-                    string.Format(System.Globalization.CultureInfo.InvariantCulture,
-                        "Anchor leg SKIPPED: rec={0} leg=[{1:F1},{2:F1}] body={3} anchored=false reason=seam-mismatch " +
-                        "predResidStart={4:F0}km predResidEnd={5:F0}km legRadius={6:F0}km relResid={7:F2} " +
-                        "before=seg{8}(ecc={9:F3} sma={10:F0}) after=seg{11}(ecc={12:F3} sma={13:F0})",
-                        rec.RecordingId, leg.startUT, leg.endUT, leg.bodyName ?? "(null)",
-                        predResidStartKm, predResidEndKm, legRadiusKm, relResid,
-                        beforeIdx, segB.eccentricity, segB.semiMajorAxis,
-                        afterIdx, segA.eccentricity, segA.semiMajorAxis),
+                ParsekLog.VerboseRateLimited(Tag, $"polyline.anchor.{rec.RecordingId}",
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"Anchor leg SKIPPED: rec={rec.RecordingId} leg=[{leg.startUT:F1},{leg.endUT:F1}] body={leg.bodyName ?? "(null)"} anchored=false reason=seam-mismatch " +
+                    $"predResidStart={predResidStartKm:F0}km predResidEnd={predResidEndKm:F0}km legRadius={legRadiusKm:F0}km relResid={relResid:F2} " +
+                    $"before=seg{beforeIdx}(ecc={segB.eccentricity:F3} sma={segB.semiMajorAxis:F0}) after=seg{afterIdx}(ecc={segA.eccentricity:F3} sma={segA.semiMajorAxis:F0})",
                     2.0);
                 return false; // leave the leg body-fixed; the marker rides the body-fixed head
             }
@@ -725,6 +721,7 @@ namespace Parsek.Display
             // sma/ecc + applied rotation angles so a future mismatch is self-evident without cross-grep.
             float residStart = Vector3.Distance(leg.scratchScaledSpace[0], cBefore) * sf / 1000f;
             float residEnd = Vector3.Distance(leg.scratchScaledSpace[m - 1], cAfter) * sf / 1000f;
+<<<<<<< HEAD
             ParsekLog.VerboseRateLimited(Tag, "polyline.anchor." + rec.RecordingId,
                 string.Format(System.Globalization.CultureInfo.InvariantCulture,
                     "Anchor leg: rec={0} leg=[{1:F1},{2:F1}] body={3} anchored=true basis=inertial " +
@@ -736,6 +733,14 @@ namespace Parsek.Display
                     afterIdx, segA.eccentricity, segA.semiMajorAxis, residStart, residEnd,
                     Quaternion.Angle(Quaternion.identity, rotStart),
                     Quaternion.Angle(Quaternion.identity, rotEnd), poleTurn),
+=======
+            ParsekLog.VerboseRateLimited(Tag, $"polyline.anchor.{rec.RecordingId}",
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"Anchor leg: rec={rec.RecordingId} leg=[{leg.startUT:F1},{leg.endUT:F1}] body={leg.bodyName ?? "(null)"} anchored=true basis=inertial " +
+                $"before=seg{beforeIdx}(ecc={segB.eccentricity:F3} sma={segB.semiMajorAxis:F0}) " +
+                $"after=seg{afterIdx}(ecc={segA.eccentricity:F3} sma={segA.semiMajorAxis:F0}) residualStart={residStart:F0}km residualEnd={residEnd:F0}km " +
+                $"rotAngleStart={Quaternion.Angle(Quaternion.identity, rotStart):F1} rotAngleEnd={Quaternion.Angle(Quaternion.identity, rotEnd):F1}",
+>>>>>>> origin/main
                 2.0);
             return true;
         }

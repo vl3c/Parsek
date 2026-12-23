@@ -19,7 +19,9 @@ tier = "nightly"
 #           away on purpose: a committed one would have flown the ship on, the held flight
 #           would then end where it starts, and no ship would be left for it to take.
 #   boot 3. The file is free and the load goes to the Space Center: the flight is committed as
-#           its own mission and its ship, still in orbit, is the one it ends with.
+#           its own mission and its ship, still in orbit, is the one it ends with: the ending was
+#           kept with the held flight in boot 2, from the ship in the save it was cut short in
+#           (todo FLIGHT-CUT-SHORT-HAS-NO-SHIP-AT-ITS-END).
 # Boot 3 has to be a new start: an in-session scene change never brings a held flight back.
 #
 # FAST-LANE CHECKLIST (harness/README.md). 1 a new spec, not two more boots on QL-20: QL-20's
@@ -97,8 +99,10 @@ required = [
   # boot 2: the flight is held and a fresh recording is armed, then started.
   "MISSIONMARK label=ql20b-root-([0-9a-f]{32})-tree-([0-9a-f]{32}) [\\s\\S]*?\\[harness\\] ---- relaunch: boot 2 [\\s\\S]*?\\[HeldFlight\\] Flight held: its root recording could not be read tree='[^'\\r\\n]*' id=\\2 kind=active root=\\1 reason=[^\\r\\n]*? recordings=1 freshRecording=armed; [\\s\\S]*?Fresh recording after held flight started: the flight records again as a new tree \\(held tree '[^'\\r\\n]*' id=\\2 activeRecId=\\1 stays held\\)[\\s\\S]*?MISSIONMARK label=ql20b-held-loaded ",
   "MISSIONMARK label=ql20b-root-([0-9a-f]{32})-tree-[\\s\\S]*?MISSIONMARK label=ql20b-fresh-(?!\\1)[0-9a-f]{32} ",
+  # boot 2 keeps the ship of the flight with it; boot 3 ends the flight with it.
+  "MISSIONMARK label=ql20b-root-([0-9a-f]{32})-tree-([0-9a-f]{32}) [\\s\\S]*?\\[harness\\] ---- relaunch: boot 2 [\\s\\S]*?\\[FlightCutShort\\] Ships of the held flight kept with it: tree='[^'\\r\\n]*' id=\\2 withoutEnding=1 kept=1 [\\s\\S]*?\\[harness\\] ---- relaunch: boot 3 [\\s\\S]*?\\[FlightCutShort\\] Ending taken from the ship in the save \\(held flight\\): rec=\\1 'Kerbal X' pid=3620499050 debris=False terminal=Orbiting ",
   # boot 3: the flight comes back as its own mission and takes the ship in orbit.
-  "MISSIONMARK label=ql20b-root-([0-9a-f]{32})-tree-([0-9a-f]{32}) [\\s\\S]*?\\[harness\\] ---- relaunch: boot 3 [\\s\\S]*?\\[HeldFlight\\] Ship end settled: AdoptWorldShip rec=\\1 'Kerbal X' pid=3620499050 [\\s\\S]*?\\[HeldFlight\\] Flight returned as its own mission tree='[^'\\r\\n]*' id=\\2 kind=active recordings=1 shipsInWorld=[01] [\\s\\S]*?MISSIONMARK label=ql20b-returned-1-\\1 ",
+  "MISSIONMARK label=ql20b-root-([0-9a-f]{32})-tree-([0-9a-f]{32}) [\\s\\S]*?\\[harness\\] ---- relaunch: boot 3 [\\s\\S]*?\\[HeldFlight\\] Ship end settled: AdoptWorldShip rec=\\1 'Kerbal X' pid=3620499050 [\\s\\S]*?\\[HeldFlight\\] Flight returned as its own mission tree='[^'\\r\\n]*' id=\\2 kind=active recordings=1 shipsInWorld=1 [\\s\\S]*?MISSIONMARK label=ql20b-returned-1-\\1 ",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

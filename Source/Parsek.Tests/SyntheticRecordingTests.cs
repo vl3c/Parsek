@@ -2,6 +2,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text.RegularExpressions;
 using Parsek.Rendering;
 using Parsek.Tests.Generators;
@@ -8531,6 +8532,131 @@ namespace Parsek.Tests
             return b;
         }
 
+        // Two long planes in the same preset (todo SPAWN-AT-SPACE-CENTER-FIXED-GAP): "Stack Plane A"
+        // and "Stack Plane B" are uncrewed copies of the stock Mallard of `mallard-splashed` (30 m,
+        // 24 m of it behind the cockpit), landed in line, B's cockpit 20 m behind A's. That is past
+        // the fixed 15 m gap and well inside A's fuselage, so only the ships' own size moves B. They
+        // stand 3 km north of the probes, so the lane's flight visit to a probe never loads them.
+
+        internal const string SpawnStackPlaneNameA = "Stack Plane A";
+        internal const string SpawnStackPlaneNameB = "Stack Plane B";
+        internal const string SpawnStackPlaneIdA = "spawn-stack-plane-a";
+        internal const string SpawnStackPlaneIdB = "spawn-stack-plane-b";
+        internal const double SpawnStackPlaneLat = 0.1900;
+        internal const double SpawnStackPlaneLon = -74.8300;
+        /// <summary>B's cockpit lies this far behind A's, over the fixed 15 m gap.</summary>
+        internal const double SpawnStackPlaneGapMeters = 20.0;
+
+        private static ConfigNode SpawnStackMallard()
+        {
+            ConfigNode save = FixtureCorpus.LoadNode(Path.Combine(
+                FixtureCorpus.HarnessSavesRoot(), "mallard-splashed", "persistent.sfs"));
+            return (save.GetNode("GAME") ?? save).GetNode("FLIGHTSTATE").GetNodes("VESSEL")
+                .First(v => v.GetValue("name") == "Mallard");
+        }
+
+        /// <summary>Where one of the two planes stands: A at the shared spot, B behind it on the
+        /// planes' own heading (the root cockpit's local +Y is the nose).</summary>
+        internal static (double lat, double lon) SpawnStackPlaneSpot(Quaternion attitude, bool second)
+        {
+            if (!second)
+                return (SpawnStackPlaneLat, SpawnStackPlaneLon);
+            LandedFootprint nose = SpawnCollisionDetector.BuildLandedFootprint(
+                new Bounds(new Vector3(0f, 1f, 0f), Vector3.zero), attitude, SpawnStackPlaneLat, SpawnStackPlaneLon);
+            double length = Math.Sqrt(nose.CenterEast * nose.CenterEast + nose.CenterNorth * nose.CenterNorth);
+            double perDegree = Math.PI * 600000.0 / 180.0;
+            return (SpawnStackPlaneLat - SpawnStackPlaneGapMeters * nose.CenterNorth / length / perDegree,
+                SpawnStackPlaneLon - SpawnStackPlaneGapMeters * nose.CenterEast / length
+                    / (perDegree * Math.Cos(SpawnStackPlaneLat * Math.PI / 180.0)));
+        }
+
+        private static ConfigNode SpawnStackPlaneSnapshot(
+            ConfigNode mallard, string id, string name, double lat, double lon, uint idOffset)
+        {
+            var ic = CultureInfo.InvariantCulture;
+            ConfigNode v = mallard.CreateCopy();
+            v.SetValue("pid", ScenarioWriter.DeriveVesselLaunchGuid(id));
+            v.SetValue("persistentId", ScenarioWriter.DeriveVesselPersistentId(id).ToString(ic));
+            v.SetValue("name", name);
+            v.SetValue("sit", "LANDED");
+            v.SetValue("landed", "True");
+            v.SetValue("splashed", "False");
+            v.SetValue("lat", lat.ToString("R", ic));
+            v.SetValue("lon", lon.ToString("R", ic));
+            v.SetValue("alt", SpawnStackAlt.ToString("R", ic));
+            v.SetValue("ref", (uint.Parse(v.GetValue("ref"), ic) + idOffset).ToString(ic));
+            foreach (ConfigNode part in v.GetNodes("PART"))
+            {
+                part.RemoveValues("crew");
+                part.SetValue("uid", (uint.Parse(part.GetValue("uid"), ic) + idOffset).ToString(ic));
+                part.SetValue("persistentId", (uint.Parse(part.GetValue("persistentId"), ic) + idOffset).ToString(ic));
+            }
+            return v;
+        }
+
+        internal static RecordingBuilder SpawnStackPlaneRecording(double baseUT, bool second)
+        {
+            string id = second ? SpawnStackPlaneIdB : SpawnStackPlaneIdA;
+            string name = second ? SpawnStackPlaneNameB : SpawnStackPlaneNameA;
+            ConfigNode mallard = SpawnStackMallard();
+            Assert.True(GhostVisualBuilder.TryParseQuaternion(mallard.GetValue("rot"), out Quaternion rot));
+            (double lat, double lon) = SpawnStackPlaneSpot(rot, second);
+            double t0 = baseUT + SpawnStackStartOffsetSeconds;
+            double tEnd = t0 + SpawnStackWindowSeconds + (second ? SpawnStackEndStaggerSeconds : 0.0);
+            ConfigNode snapshot = SpawnStackPlaneSnapshot(mallard, id, name, lat, lon, second ? 2u : 1u);
+            var b = new RecordingBuilder(name)
+                .WithRecordingId(id)
+                .WithRecordedVesselGuid(ScenarioWriter.DeriveVesselLaunchGuid(id))
+                .WithRecordingGroup("Synthetic")
+                .WithDefaultRotation(rot.x, rot.y, rot.z, rot.w);
+            b.AddPoint(t0, lat, lon, SpawnStackAlt + 20.0);
+            b.AddPoint(t0 + (tEnd - t0) * 0.5, lat, lon, SpawnStackAlt + 2.0);
+            b.AddPoint(tEnd, lat, lon, SpawnStackAlt);
+            b.WithTerminalState((int)TerminalState.Landed);
+            b.WithTerminalPosition("Kerbin", lat, lon, SpawnStackAlt);
+            b.WithTerrainHeightAtEnd(SpawnStackAlt - 2.0);
+            b.WithGhostVisualSnapshot(snapshot);
+            b.WithVesselSnapshot(snapshot.CreateCopy());
+            return b;
+        }
+
+        [Fact]
+        public void SpawnStackPlanes_StandPastTheFixedGapAndInsideEachOther()
+        {
+            const double radius = 600000.0;
+            Recording a = MaterializeSpawnSafetyRecording(SpawnStackPlaneRecording(21.16, second: false), SpawnStackPlaneIdA);
+            Recording b = MaterializeSpawnSafetyRecording(SpawnStackPlaneRecording(21.16, second: true), SpawnStackPlaneIdB);
+            TrajectoryPoint endA = a.Points.Last(), endB = b.Points.Last();
+            Assert.Equal(SpawnStackPlaneGapMeters, SpawnCollisionDetector.SurfaceDistance(
+                endA.latitude, endA.longitude, endB.latitude, endB.longitude, radius), 2);
+            // Farther from the probes than a landed craft loads at (2.5 km).
+            Assert.True(SpawnCollisionDetector.SurfaceDistance(
+                endB.latitude, endB.longitude, SpawnStackLat, SpawnStackLon, radius) > 2800.0);
+            foreach (Recording rec in new[] { a, b })
+            {
+                Assert.False(SpawnCollisionDetector.IsWithinKscExclusionZone(
+                    endA.latitude, endA.longitude, radius, SpawnCollisionDetector.DefaultKscExclusionRadiusMeters));
+                Assert.Equal(TerminalState.Landed, rec.TerminalStateValue);
+                Assert.Empty(rec.TrackSections);
+                Assert.All(rec.VesselSnapshot.GetNodes("PART"), p => Assert.False(p.HasValue("crew")));
+            }
+            Assert.NotEqual(a.VesselPersistentId, b.VesselPersistentId);
+
+            LandedFootprint footB = VesselSpawner.ResolveSpawnFootprint(
+                b, b.VesselSnapshot, endB, endB.latitude, endB.longitude);
+            LandedFootprint footA = VesselSpawner.ResolveSpawnFootprint(
+                a, a.VesselSnapshot, endA, endB.latitude, endB.longitude);
+            var standing = new List<LandedSpot> { new LandedSpot(endA.latitude, endA.longitude, footA) };
+            const double gap = SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters;
+            Assert.False(SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
+                endB.latitude, endB.longitude, standing, gap, radius).Nudged);
+            var bySize = SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
+                endB.latitude, endB.longitude, standing, gap, radius, footB);
+            Assert.True(bySize.Nudged && bySize.NudgedForSize && !bySize.Exhausted);
+            // The lane's LeafVesselPlacement cell allows 100 m from the recorded end.
+            Assert.InRange(bySize.NudgeMeters, 10.0, 60.0);
+        }
+
         [Fact]
         public void SpawnStack_BothEndOnOneSpotOutsideTheKscCircles()
         {
@@ -8628,8 +8754,8 @@ namespace Parsek.Tests
 
         /// <summary>
         /// Injects the <c>spawn-stack</c> preset behind <c>TSS-3-two-deliveries-same-spot-ts</c>:
-        /// <see cref="SpawnStackRecording"/> A and B as two committed single-recording trees,
-        /// no RewindPoint sidecar. Same env contract and guarded purge as every sibling
+        /// <see cref="SpawnStackRecording"/> A and B, then <see cref="SpawnStackPlaneRecording"/>
+        /// A and B, as four committed single-recording trees, no RewindPoint sidecar. Same env contract and guarded purge as every sibling
         /// injector. The clock is read off the target save, so it fits any host whose KSC
         /// grass at the shared point is clear (<c>gloops-airshow</c>).
         /// </summary>
@@ -8642,11 +8768,15 @@ namespace Parsek.Tests
                 {
                     writer.AddRecordingAsTree(SpawnStackRecording(baseUT, second: false));
                     writer.AddRecordingAsTree(SpawnStackRecording(baseUT, second: true));
+                    writer.AddRecordingAsTree(SpawnStackPlaneRecording(baseUT, second: false));
+                    writer.AddRecordingAsTree(SpawnStackPlaneRecording(baseUT, second: true));
                 },
                 content =>
                 {
                     Assert.Contains("vesselName = " + SpawnStackVesselNameA, content);
                     Assert.Contains("vesselName = " + SpawnStackVesselNameB, content);
+                    Assert.Contains("vesselName = " + SpawnStackPlaneNameA, content);
+                    Assert.Contains("vesselName = " + SpawnStackPlaneNameB, content);
                     Assert.Contains(SpawnStackRecordingIdA, content);
                     Assert.Contains(SpawnStackRecordingIdB, content);
                     Assert.Contains("TERMINAL_POSITION", content);

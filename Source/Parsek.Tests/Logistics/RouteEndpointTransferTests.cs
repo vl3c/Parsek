@@ -569,6 +569,31 @@ namespace Parsek.Tests.Logistics
             Assert.Contains("now delivering to A", screenMessages[0]);
         }
 
+        // A running route that lost an end reads as broken until its next run (S7-G3), so a rebind
+        // of that end drops the recorded loss; a loss of another end, a hold that is no loss and a
+        // stopped route (which Re-scan restarts) keep theirs.
+        [Theory]
+        [InlineData("stop-0-no-vessel-within-radius", (int)RouteStatus.Active, true)]
+        [InlineData("stop-1-no-vessel-within-radius", (int)RouteStatus.Active, false)]
+        [InlineData("origin-no-vessel-within-radius", (int)RouteStatus.Active, false)]
+        [InlineData("stop-0-endpoint-chain-ghosted:2000", (int)RouteStatus.Active, false)]
+        [InlineData("endpoint-destroyed-at-delivery:no-vessel-within-radius", (int)RouteStatus.EndpointLost, false)]
+        public void ApplyTransfers_DropsTheLossOfTheReboundEnd(string detail, int status, bool cleared)
+        {
+            RouteEndpoint recorded = RecordedEndpoint();
+            Route route = new RouteFixtureBuilder().WithId("route-loss").WithStop(DeliveryStop(recorded)).Build();
+            route.Status = (RouteStatus)status;
+            route.RecordHold(RouteDispatchEvaluator.EligibilityFailureKind.EndpointLost, detail, 0.0, 1500.0);
+
+            RouteEndpointTransfer.ApplyTransfers(
+                RouteEndpointTransfer.FindOwners(new List<Route> { route }, recorded), recorded,
+                resolvedPid: SubstitutePid, resolvedLaunchGuid: null, resolvedName: "A", resolvedRootPartFlightId: 987654u,
+                step: RouteEndpointResolver.EndpointResolutionStep.SurfaceProximity,
+                distanceMeters: 1.0, distanceKnown: true, ut: 1600.0);
+
+            Assert.Equal(cleared ? null : detail, route.LastHoldDetail);
+        }
+
         // catches: a rebind fired on a Keep decision (the same depot that drifted). Nothing
         // moves and nothing is announced.
         [Fact]

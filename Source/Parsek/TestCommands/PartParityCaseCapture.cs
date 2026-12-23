@@ -144,7 +144,7 @@ namespace Parsek.TestCommands
             foreach (Part p in real.parts)
                 if (p != null && !names.ContainsKey(p.persistentId)) names[p.persistentId] = p.partInfo?.name ?? "unknown";
             double seedUT = Planetarium.GetUniversalTime();
-            List<PartEvent> seeds = PartStateSeeder.EmitSeedEvents(sets, names, seedUT, PartParitySweepRunner.Tag);
+            List<PartEvent> seeds = PartStateSeeder.EmitSeedEvents(sets, names, seedUT, PartParitySweepRunner.Tag, real);
             wc.SeedEvents = seeds.Count;
 
             Action<ConfigNode> mutate = wc.ControlId == TestCommandPartParitySweep.ControlWrongSkin && wc.GhostVariant != null

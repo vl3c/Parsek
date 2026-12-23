@@ -96,6 +96,16 @@ namespace Parsek
         /// another recording's events are about to drive.</summary>
         internal static void RestoreBuiltSurfaceDeflection(DeployableGhostInfo info)
         {
+            if (info?.clips == null)
+            {
+                RestoreOneBuiltSurfaceDeflection(info);
+                return;
+            }
+            for (int i = 0; i < info.clips.Count; i++) RestoreOneBuiltSurfaceDeflection(info.clips[i]);
+        }
+
+        private static void RestoreOneBuiltSurfaceDeflection(DeployableGhostInfo info)
+        {
             if (info?.builtSurfaceDeployedRots == null) return;
             for (int i = 0; info.transforms != null && i < info.transforms.Count
                 && i < info.builtSurfaceDeployedRots.Length; i++)

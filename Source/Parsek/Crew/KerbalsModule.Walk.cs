@@ -447,6 +447,23 @@ namespace Parsek
             double openEndedStartUT = (!dead && double.IsPositiveInfinity(endUT))
                 ? meta.StartUT : double.NaN;
 
+            MergeHold(name, meta, recordingId, endState, permanent, endUT, deathRespawnUT,
+                openEndedStartUT, touristRow);
+
+            // A death row already names the kerbal who sat there, so the owner's end is not his.
+            if (!dead)
+                NoteSeatHolds(name, meta, recordingId, endState, endUT, openEndedStartUT);
+        }
+
+        /// <summary>
+        /// Files one flight's resolved hold under <paramref name="name"/>: a new reservation, or
+        /// the merge into the one he has (latest end, permanent wins, latest respawn instant,
+        /// earliest open-ended co-row start).
+        /// </summary>
+        private void MergeHold(string name, RecordingMeta meta, string recordingId, KerbalEndState endState,
+            bool permanent, double endUT, double deathRespawnUT, double openEndedStartUT, bool touristRow)
+        {
+            bool dead = endState == KerbalEndState.Dead;
             KerbalReservation existing;
             if (reservations.TryGetValue(name, out existing))
             {
@@ -810,6 +827,9 @@ namespace Parsek
         /// </summary>
         public void PostWalk()
         {
+            // The exits come first: a stand-in who left the chain has no seat to be held for.
+            ResolveChainExits();
+            int standInHolds = ApplySeatHolds();
             LogExtendedReservations();
 
             // Permanent-loss state is derived from the current reservation walk, not
@@ -820,8 +840,6 @@ namespace Parsek
             // 0. A respawn-on death merged with an open-ended co-row is a permanent loss
             // (decided on the merged set, so it never depends on row order).
             ResolveOpenEndedRespawnDeaths(reservations);
-
-            ResolveChainExits();
 
             // 1. Build/update chains for temporary reservations
             int permanentReservations = 0;
@@ -919,6 +937,11 @@ namespace Parsek
                     }
                 }
 
+                // A held stand-in is replaced in the seat he covers: the owner's own chain
+                // demands the next name, so he opens no slot and no chain of his own.
+                if (FindChainOwner(kvp.Key) != null)
+                    continue;
+
                 // Ensure slot exists
                 KerbalSlot slot;
                 if (!slots.TryGetValue(kvp.Key, out slot))
@@ -967,6 +990,9 @@ namespace Parsek
                     : "")
                 + (rescueHolds > 0
                     ? " rescueHolds=" + rescueHolds.ToString(CultureInfo.InvariantCulture)
+                    : "")
+                + (standInHolds > 0
+                    ? " standInHolds=" + standInHolds.ToString(CultureInfo.InvariantCulture)
                     : "")
                 + (provisional ? " provisional=True" : "")
                 + " walkClockUT=" + FormatClockUT(walkClockUT)

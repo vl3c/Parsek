@@ -1093,7 +1093,9 @@ namespace Parsek.Tests
             if (Count(maskedClass, "if (ArcSpansARevolution(seg.eccentricity, orbit.meanMotion, seg.startUT, seg.endUT))\n                        sampleUTs = null;") != 1)
                 bad.Add("ArcSpansARevolution: a conic stored over a revolution must draw whole (no sample UTs)");
             if (Regex.Matches(maskedClass, @"if \(fset\.hasStayKey\) stayEllipsesDrawn\+\+;\s*else fwdArcsDrawn\+\+;").Count != 1
-                || Count(maskedClass, "hasStayKey = true,") != 1 || Words(maskedClass, "stayEllipsesDrawn") != 4)
+                || Count(maskedClass, "hasStayKey = true,") != 1 || Words(maskedClass, "stayEllipsesDrawn") != 3
+                // The log line reads it inside an interpolated string, which the mask blanks.
+                || Count(rendererClass, " stays={stayEllipsesDrawn}\"") != 1)
                 bad.Add("stayEllipsesDrawn: a stay ellipse must be counted apart from the run arcs (stays=)");
             foreach (Match m in Regex.Matches(maskedBody, @"(?<![A-Za-z0-9_])mapGroup(?![A-Za-z0-9_])"))
             {

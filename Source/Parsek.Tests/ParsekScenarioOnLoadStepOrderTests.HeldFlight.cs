@@ -80,6 +80,9 @@ namespace Parsek.Tests
             internal HashSet<uint> World = new HashSet<uint> { RocketPid };
             internal double ClockUT = 100.0;
             internal double SaveUT = double.NaN;
+            /// <summary>The VESSEL nodes of the loaded save (read only with a <see cref="SaveUT"/>).</summary>
+            internal List<ConfigNode> SavedShips;
+            internal bool AutoMerge;
             internal ConfigNode Next;
             internal bool FreshArmed;
             internal string ScheduledRestore;
@@ -104,7 +107,7 @@ namespace Parsek.Tests
                     pid => pid == RocketPid ? RocketGuid : null);
             }
 
-            private static void InstallLoadedGame(double saveUT)
+            private static void InstallLoadedGame(double saveUT, List<ConfigNode> savedShips)
             {
                 if (double.IsNaN(saveUT))
                     return;
@@ -112,6 +115,8 @@ namespace Parsek.Tests
                 game.flightState = (FlightState)System.Runtime.Serialization.FormatterServices
                     .GetUninitializedObject(typeof(FlightState));
                 game.flightState.universalTime = saveUT;
+                if (savedShips != null)
+                    game.flightState.protoVessels = savedShips.Select(SavedProtoVessel).ToList();
                 // HighLogic.CurrentGame reads and writes HighLogic.fetch, which is null headless.
                 HighLogic.fetch = BackgroundRecorderCharacterizationSupport.Alive<HighLogic>();
                 HighLogic.CurrentGame = game;
@@ -145,7 +150,13 @@ namespace Parsek.Tests
                 List<string> rows = owner.RunScenario(new Scenario
                 {
                     Kind = "Cold", Scene = scene, PrimeWithColdLoad = false,
-                    Arm = () => { Bind(); InstallPlanetarium(ClockUT); InstallLoadedGame(SaveUT); },
+                    Arm = () =>
+                    {
+                        Bind();
+                        InstallPlanetarium(ClockUT);
+                        InstallLoadedGame(SaveUT, SavedShips);
+                        ParsekScenario.SetCachedAutoMergeForTesting(AutoMerge);
+                    },
                     SaveNode = () => save,
                     AfterLoad = () =>
                     {

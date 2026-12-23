@@ -323,7 +323,7 @@ namespace Parsek
 
             Vector3d worldPos = resolution.WorldPos;
             Vector3d recordedVel = ResolveStateVectorSeedVelocity(
-                traj, point, body, resolution, "create-placed", recordingIndex, rateLimit: true);
+                traj, point, body, resolution, "create-placed", recordingIndex);
             Vector3d seed = GhostIconPlacement.ComputeCarrierSeedVelocity(
                 worldPos - body.position, recordedVel, body.angularVelocity, out bool nudged);
 
