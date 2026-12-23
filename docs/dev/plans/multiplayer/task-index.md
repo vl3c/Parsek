@@ -230,16 +230,16 @@ went.
 | R1-11 | Join a race and start over in my seat | M | R1-10 | - | - | - | lanes (RACE-1) | - | merged #3467 |
 | R1-12 | Register the race formats with a golden folder | S | R1-03, R1-10, T-01 | - | - | - | no | - | merged #3467 |
 | R1-13 | Harness lanes MP-1 and MP-2 | - | dropped: work moved to T-13 | - | - | - | - | - | - |
-| R1-14 | The Start New window and the setup dialog shell | M | R1-12, T-13 | - | - | r1 Q1 (answered: never hidden) | in-game | - | 3 (in review, #3468) |
-| R1-15 | The Create page | M | R1-14, R1-19 | - | - | r1 Q2, Q3 (answered) | in-game | - | 4 (built) |
+| R1-14 | The Start New window and the setup dialog shell | M | R1-12, T-13 | - | - | r1 Q1 (answered: never hidden) | in-game | - | 3 (in review, branch `mp/r1-screens-and-rules`) |
+| R1-15 | The Create page | M | R1-14, R1-19 | - | - | r1 Q2, Q3 (answered) | in-game | - | 4 (in review, branch `mp/r1-screens-and-rules`) |
 | R1-16 | Lift the load-and-start route beside P10's... | S | P10-01 | - | - | - | tier run | - | merged #2674 |
-| R1-17 | The Join page and "start over in my seat" | M | R1-14, R1-19 | - | - | - | in-game | - | 4 (built) |
-| R1-18 | The Multiplayer section in Settings | M | R1-08, R1-09, R1-10, R1-14, R1-25 | - | - | - | in-game | - | 4 |
-| R1-19 | The race content table and its generator | M | R1-10 | - | - | - | in-game | - | 1 (in review) |
+| R1-17 | The Join page and "start over in my seat" | M | R1-14, R1-19 | - | - | - | in-game | - | 4 (in review, branch `mp/r1-screens-and-rules`) |
+| R1-18 | The Multiplayer section in Settings | M | R1-08, R1-09, R1-10, R1-14, R1-25 | - | - | - | in-game | - | 4 (in review, branch `mp/r1-screens-and-rules`) |
+| R1-19 | The race content table and its generator | M | R1-10 | - | - | - | in-game | - | 1 (in review, branch `mp/r1-screens-and-rules`) |
 | R1-20 | The tree and part-value check at create,... | M | R1-19, R1-11, R2-02 | - | - | - | in-game | - | 2 |
 | R1-21 | The progression settings are held | S | R2-08, R1-10 | - | - | - | in-game | - | 2 |
 | R1-22 | The launch warning | S | R1-19, R1-20 | - | - | - | in-game | - | 3 |
-| R1-23 | The test game key in the race manifest | S | R1-10, R1-06 | - | - | - | no (rides T-13) | T-13 | 2 (in review, #3504) |
+| R1-23 | The test game key in the race manifest | S | R1-10, R1-06 | - | - | - | no (rides T-13) | T-13 | 2 (in review, branch `mp/r1-screens-and-rules`) |
 | R1-24 | A race save is not the same as an active race | S | R1-03 | - | - | - | no | R1-04 | merged #3411 |
 | R1-25 | The race freeze: nothing is written during a Mission Rewatch or while Parsek is off | S-M | R1-04, R1-06 | - | - | - | no | - | merged #3447 |
 | R1-26 | The Continue page | M | R1-14 | - | - | - | in-game | - | 4 |
@@ -343,8 +343,8 @@ went.
 
 | id | title (short) | size | hard dependencies | spikes | soft (not counted) | owner gate | PC | lands in PR of | wave |
 |---|---|---|---|---|---|---|---|---|---|
-| R4-01 | The race calendar and the date rule | S | R1-08, R1-10 | - | - | - | no | - | 1 (in review) |
-| R4-02 | The ladder table standard-1 | S | R1-08, R1-10 | - | - | - | no | R4-01 | 1 (in review) |
+| R4-01 | The race calendar and the date rule | S | R1-08, R1-10 | - | - | - | no | - | 1 (in review, branch `mp/r1-screens-and-rules`) |
+| R4-02 | The ladder table standard-1 | S | R1-08, R1-10 | - | - | - | no | R4-01 | 1 (in review, branch `mp/r1-screens-and-rules`) |
 | R4-03 | The ladder filter at board time | S | R4-02, R3E-11 | - | - | - | no | R4-04 | 6 |
 | R4-04 | The board: shapes, exact points and the bas... | M | R4-01, R4-02, R4-03, R1-08, R3E-01, R3E-04, R3E-18 | - | - | - | no | - | 6 |
 | R4-05 | The replay is the proof: claim checks and t... | S | R4-04 | - | - | - | no | - | 7 |
@@ -404,8 +404,8 @@ went.
 | T-09 | Race grep gate: Recording types only in the... | - | dropped: work moved to R1-06 | - | - | - | - | - | - |
 | T-10 | Single-player inertness test (15.8) | S | T-01, R1-04 | - | - | - | no | - | merged #3448 |
 | T-11 | Seam verb `RaceSetup action=create/join` | - | dropped: work moved to R1-10, R1-11 | - | - | - | - | - | - |
-| T-12 | Seam action `RaceCommand action=set-folder`... | S | R1-08, R1-11 | - | - | - | no (rides T-13) | T-13 | 2 (in review, #3504) |
-| T-13 | Lane RACE-1-setup-create-join | M | T-03, T-04, R1-10, R1-11, R1-23 | - | R2-01 (merged first; its `Reconcile:` lines are in the lane) | - | flight | - | 2 (in review, #3504) |
+| T-12 | Seam action `RaceCommand action=set-folder`... | S | R1-08, R1-11 | - | - | - | no (rides T-13) | T-13 | 2 (in review, branch `mp/r1-screens-and-rules`) |
+| T-13 | Lane RACE-1-setup-create-join | M | T-03, T-04, R1-10, R1-11, R1-23 | - | R2-01 (merged first; its `Reconcile:` lines are in the lane) | - | flight | - | 2 (in review, branch `mp/r1-screens-and-rules`) |
 | T-14 | Lane RACE-5-stock-kerbin-after-race | - | dropped: work moved to R2-13 | - | - | - | - | - | - |
 | T-15 | Race grep gate: no writer of the own model | - | dropped: work moved to R1-06 | - | - | - | - | - | - |
 | T-16 | Generator `RaceFolderBuilder` | M | R3E-04, R1-10 | - | - | - | no | - | 4 |
@@ -704,7 +704,7 @@ One agent per track, tasks in order.
 
 | Track | In review or being built | Next | PC (a leased copy) | Files |
 |---|---|---|---|---|
-| Gate and setup (the critical chain) | R1-14, T-13 with R1-23 and T-12, R1-19 (in review); R1-15 with R1-17 (built) | R1-20, R1-26 | R1-08, R1-10 and R1-11 ride T-13 | `RaceCore/`, `ParsekRaceScenario.cs`, `ParsekRaceBoot.cs`, `RaceGate.cs` |
+| Gate and setup (the critical chain) | R1-14, R1-15, R1-17, R1-18, R1-19, T-13 with R1-23 and T-12 (in review, one pull request with R4-01 and R4-02) | R1-20, R1-26 | R1-08, R1-10 and R1-11 ride T-13 | `RaceCore/`, `ParsekRaceScenario.cs`, `ParsekRaceBoot.cs`, `RaceGate.cs` |
 | Export (the critical chain) | R3E-03 with R3E-26 (in review) | R3E-04 | no | `RaceSync.cs`, the standing codec |
 | Exchange facts | - | R3E-08, R3E-13 | R3E-08 and R3E-13 one batch each | `Config/FactCapture.cs`, `FlightRecorder.ToolUse.cs` |
 | Rival lane | R3W-03 (being built) | - | `RaceRivalLane`, owed for R3W-06 and R3W-07 too | `RaceWorld/` |
