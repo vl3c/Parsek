@@ -3440,14 +3440,16 @@
   },
   "RivalLane": {
    "levels": {
-    "INFO": 6,
-    "VERBOSE": 6,
-    "WARN": 1
+    "ERROR": 2,
+    "INFO": 7,
+    "VERBOSE": 7,
+    "WARN": 2
    },
    "modules": {
-    "RaceWorld": 13
+    "Controllers": 4,
+    "RaceWorld": 14
    },
-   "sites": 13
+   "sites": 18
   },
   "RivalStore": {
    "levels": {
@@ -4031,14 +4033,14 @@
   "TestCommands": {
    "levels": {
     "ERROR": 180,
-    "INFO": 473,
+    "INFO": 474,
     "VERBOSE": 52,
     "WARN": 439
    },
    "modules": {
-    "TestCommands": 1144
+    "TestCommands": 1145
    },
-   "sites": 1144
+   "sites": 1145
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4057,16 +4059,16 @@
    "helperSites": 5,
    "levels": {
     "ERROR": 11,
-    "INFO": 490,
+    "INFO": 491,
     "VERBOSE": 237,
     "WARN": 195,
     "mixed": 3
    },
    "modules": {
-    "InGameTests": 935,
+    "InGameTests": 936,
     "TestCommands": 1
    },
-   "sites": 936
+   "sites": 937
   },
   "TestSub": {
    "levels": {
@@ -4372,7 +4374,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12912,
+  "sites": 12919,
   "tags": 372
  }
 }
