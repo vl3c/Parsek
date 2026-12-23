@@ -28,8 +28,8 @@ namespace Parsek
     /// two points, and asks there and at the main menu, so the log dates the freeze even when no
     /// race file was about to be written.</para>
     ///
-    /// <para>And the launch rules' hold on the difficulty window (<see cref="ParsekRaceLaunchHold"/>,
-    /// plan R2-08).</para>
+    /// <para>And the two holds on the difficulty window: the launch rules' (<see cref="ParsekRaceLaunchHold"/>,
+    /// plan R2-08) and the progression settings' (<see cref="ParsekRaceDifficultyHold"/>, plan R1-21).</para>
     ///
     /// <para>In a single-player game it adds nothing to the save and logs one line per scene.</para>
     /// </summary>
@@ -103,14 +103,18 @@ namespace Parsek
 
         private void HandleDifficultyShown(DifficultyOptionsMenu menu)
         {
-            if (RaceGate.HasRaceMark)
-                ParsekRaceLaunchHold.GreyOption();
+            if (!RaceGate.HasRaceMark)
+                return;
+            ParsekRaceLaunchHold.GreyOption();
+            ParsekRaceDifficultyHold.GreyControls();
         }
 
         private void HandleDifficultyClosed(DifficultyOptionsMenu menu, bool applied)
         {
-            if (RaceGate.HasRaceMark)
-                ParsekRaceLaunchHold.Hold("difficulty-window");
+            if (!RaceGate.HasRaceMark)
+                return;
+            ParsekRaceLaunchHold.Hold("difficulty-window");
+            ParsekRaceDifficultyHold.Hold(true);
         }
 
         private void OnSceneRequest(GameScenes scene)

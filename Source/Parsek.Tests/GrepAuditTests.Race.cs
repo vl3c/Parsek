@@ -1814,6 +1814,8 @@ namespace Parsek.Tests
                 "the other half of the same reason; alone it would also freeze the main menu, where a race is created"),
             new RaceGateReader("Source/Parsek/Controllers/ParsekRaceLaunchHold.cs", "HasRaceMark",
                 "the held launch site option: the race fixed it, so it stays while Parsek is inert"),
+            new RaceGateReader("Source/Parsek/Controllers/ParsekRaceDifficultyHold.cs", "HasRaceMark",
+                "the nine held progression settings, for the same reason"),
             new RaceGateReader("Source/Parsek/Patches/RaceLaunchGuardPatch.cs", "HasRaceMark",
                 "the launch rules, for the same reason"),
         };

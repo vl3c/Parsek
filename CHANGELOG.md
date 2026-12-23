@@ -4,6 +4,13 @@ All notable changes to Parsek are documented here.
 
 ---
 
+## 1.1.0
+
+Not released yet.
+
+- **In a multiplayer game the reward and other progression settings stay as it was created:** their
+  controls in the difficulty window are grey. (MP-PROGRESSION-HELD)
+
 ## 1.0.6
 
 Not released yet.

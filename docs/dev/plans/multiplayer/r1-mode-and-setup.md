@@ -1598,31 +1598,46 @@ the stock tree only in the first build, one checkbox per part set, and the creat
 
 ### R1-21 The progression settings are held
 
-- **Change:** `RaceCore/RaceDifficultyHold.cs` (pure): `HeldKeys(link)` = the nine
-  progression settings of design 7.12, named against R1-10's `RaceDifficulty.Keys`
-  (`ScienceGainMultiplier`, `FundsGainMultiplier`, `RepGainMultiplier`,
-  `BypassEntryPurchaseAfterResearch`, `ResourceAbundance`, `PartUpgradesInSandbox`,
-  `PartUpgradesInCareer`, `EnableKerbalExperience`, `ImmediateLevelUp`), plus
-  `AllowOtherLaunchSites` when R2-08's `AlternateSitesBlocked(link)` holds; `Apply(values,
-  manifest)` sets them back to the manifest's values. R2-08's load hold and window hold call
-  it instead of their one key (an edit to R2-08's files), and its greying postfix greys each
-  held control found by its label key, with the reason ("Locked for this race") appended to
-  its own stock description. A control it cannot reach snaps back on apply, with one screen
-  message ("Progression settings stay as this race was created"), as R2-08's fallback does.
-  The held settings follow `RaceGate.HasRaceMark`, so they stay held while Parsek is inert
-  (R1-24). `AllowNegativeCurrency` is not one of the nine and has an owner already: single
-  player's `Patches/AllowNegativeCurrencyLockPatch.cs` greys it once a career runs, race saves
-  included, so this task leaves that key alone.
-- **Proof:** xUnit `RaceDifficultyHoldTests` (the nine keys are members of
-  `RaceDifficulty.Keys`; each is set back; the other thirty-four are untouched; the launch
-  sites key only when blocked). In-game `RaceModeTests.ProgressionSettingsHeld`
-  (SPACECENTER, RACE-9): each of the nine changed and applied is set back, and either the
-  control is greyed or the message was posted. Log: `[Race] Difficulty held: keys=..`.
-- **Registers:** `design-gui-inventory.md` (nine stock-control annotations, one message);
+- **Change:** `RaceCore/RaceDifficultyHold.cs` (pure): the nine progression settings of design
+  7.12, named against R1-10's `RaceDifficulty` lists (`ScienceGainMultiplier`,
+  `FundsGainMultiplier`, `RepGainMultiplier`, `BypassEntryPurchaseAfterResearch`,
+  `ResourceAbundance`, `PartUpgradesInSandbox`, `PartUpgradesInCareer`, `EnableKerbalExperience`,
+  `ImmediateLevelUp`), and the stock controls that show them in a running game.
+  `Controllers/ParsekRaceDifficultyHold.cs`, called beside R2-08's hold at the same three points
+  (the race scenario's load, the difficulty window shown, the window closed): sets the nine back to
+  the race's values and greys their controls, with the reason after the control's own stock tooltip.
+  A change it finds when the window closes is set back with one screen message ("Progression
+  settings stay as this race was created"). The held settings follow `RaceGate.HasRaceMark`, so they
+  stay held while Parsek is inert (R1-24). `AllowNegativeCurrency` is not one of the nine and has an
+  owner already: single player's `Patches/AllowNegativeCurrencyLockPatch.cs` greys it once a career
+  runs, race saves included, so this task leaves that key alone.
+- **As built (2026-12-23, branch `mp/r1-21-progression-held`):**
+  - At most five controls are grey at once, not nine. Decompiled
+    `DifficultyOptionsMenu.CreateDifficultWindow` offers the entry purchase bypass, the resource
+    abundance and kerbal experience in the new game window only, so a running game shows no control
+    for them; their values are held all the same. Career: the three reward sliders, part upgrades,
+    immediate level-up. Science: the science slider and the same two switches. Sandbox: its part
+    upgrades switch and immediate level-up.
+  - A stock slider has no name. It is found by the line of text above it, which stock writes from the
+    setting's text key and value; that line is greyed too.
+  - The window has run its first update when it is announced, so the Advanced section is hidden by
+    then, and stock greys only what is shown. `ParsekRaceLaunchHold.Grey` therefore greys the
+    control itself besides setting stock's condition.
+  - The race's values come from the save's own `Parsek/Race/race.cfg`, checked against the
+    difficulty digest in the race mark. A missing or edited copy sets nothing back (one log line per
+    load); the controls are grey even then, since that goes by the mark alone.
+  - "Allow Other Launch Sites" keeps R2-08's own hold: its value comes from the mark and needs no
+    race file.
+- **Proof:** xUnit `RaceDifficultyHoldTests` (the nine are of the race's list; each is set back and
+  the other thirty-four stay, with Parsek on and inert; the message only after the window; a missing,
+  foreign or edited race file; the switches' text keys and modes read from stock's own attributes).
+  In-game `RaceDifficultyInGameTests.ProgressionSettingsHeld` (category `RaceMode`, SPACECENTER,
+  RACE-9): the controls of both sections grey with their reason, and all nine changed and applied are
+  set back. Log: `[Race] Difficulty held: keys=.. at=..`, `[Race] Difficulty controls greyed: keys=..`.
+- **Registers:** `design-gui-inventory.md` (the stock-control annotations, one message);
   the README's race screen message row.
 - **Size:** S. **Depends on:** R2-08, R1-10. **PC:** yes.
-- **Risk:** low; the gain multipliers are sliders, which take the same not-interactable call
-  as a toggle.
+- **Risk:** low.
 
 ### R1-22 The launch warning
 
@@ -1893,7 +1908,7 @@ Hot files that force an order:
   and the `content-table-unknown` refusal after R1-10 lands; R4-02 adds the ladder refusal
   to the same check, so the two rebase.
 - `Patches/RaceLoadGatePatch.cs` (R2-02) and R2-08's hold: R1-20 adds the content check after
-  the Kerbin check; R1-21 replaces R2-08's one held key with the nine plus the sites key.
+  the Kerbin check; R1-21 holds its nine keys beside R2-08's one, in a file of its own.
 - `SaveFormat.cs` and `Fixtures/FormatGolden/checksums.txt`: R1-12 registers both race rows
   and writes the next free folder (expected `v4`); R3E-04 registers nothing and adds the one after
   it (expected `v5`) at `race-exchange = 1`
@@ -1935,7 +1950,7 @@ Unit (xUnit, headless, `Source/Parsek.Tests/`):
 | `SaveFormatTests`, `SaveFormatGoldenGateTests`, `FormatGoldenRaceTests`, `RaceFormatPinTests` (R1-12's cells) | the two rows at 1, pinned to `RaceFormat.LinkCurrent` and `RaceFormat.Current`, and the frozen race folder |
 | `GameplayFingerprintTests`, `RaceContentTableTests` | R1-19: a cosmetic key changes nothing, each listed value changes the hash, an added module is named; the generated table equals the committed dump's output byte for byte |
 | `RaceContentCheckTests` | R1-20: every difference kind; what is not a difference; Sandbox parts only; `Describe` invariant; `Decide` for the setting on and off |
-| `RaceDifficultyHoldTests` | R1-21: the nine keys held, the other thirty-four free, the sites key only when blocked |
+| `RaceDifficultyHoldTests` | R1-21: the nine keys held, the other thirty-four free |
 | `UncountedPartsTests`, `UncountedPartsWarningTests` | R1-22: the counted sets, clamps never reported, changed parts, one warning per new name |
 | `GrepAuditTests.Race.cs` | the shared `RaceSourceScan`; no store in `RaceCore`, the one no-writer gate (with the save-lifetime writers cell), the one recorder ban: each with anti-vacuity, planted-red and mirror cells; the race log tag list |
 | arch suite | the edges whose two ends exist declared (all 71 once `RaceExport` registers); `RaceCore` headless with no leak; the loader-only cell reading `scripts/race-loader-files-allowlist.txt` |
