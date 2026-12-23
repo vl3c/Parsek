@@ -4,9 +4,10 @@ using System.Globalization;
 
 namespace Parsek.Reaim
 {
-    // The later-piece turn's resolver entry (W1 step D, todo REAIM-LATER-PIECE-TURN). A turned piece
-    // of the transfer member's vessel line resolves the TRANSFER member's window first (the same
-    // entry every other reader of that window gets), takes its psi, and builds the piece's turned
+    // The piece turns' resolver entry: a later piece of a turned arrival (W1 step D, todo
+    // REAIM-LATER-PIECE-TURN) or a launch piece of a turned departure
+    // (OrbitDepartureTurn.Pieces.cs). It resolves the TRANSFER member's window first (the same
+    // entry every other reader of that window gets), takes its psi (its psiD for a launch piece), and builds the piece's turned
     // surface once per (piece, window) in the same cache, under the same per-member and total caps.
     // A piece the unit does not substitute (its use's switch off, not listed, the set declined), a
     // window that missed or kept today's look, or a psi of 0 hands the recorded piece back.
@@ -34,7 +35,7 @@ namespace Parsek.Reaim
             if (!TryResolvePieceEntry(transfer, transferSegments, piece, plan, schedule,
                     window, out CacheEntry entry, out windowIndex))
                 return piece;
-            return new ReaimedPieceTrajectory(piece, entry.PieceSurface, entry.OrbitArrivalTurnDeg, plan.TargetBody);
+            return new ReaimedPieceTrajectory(piece, entry.PieceSurface, entry.PieceTurnDeg, entry.PieceTurnBody);
         }
 
         /// <summary>
@@ -55,8 +56,7 @@ namespace Parsek.Reaim
         {
             segments = null;
             windowIndex = -1;
-            LaterPieceSet set = plan.LaterPieces;
-            if (set == null || !set.TryGetSubstitutedPiece(pieceRecordingId, out ulong _, out Recording piece)
+            if (!plan.TryGetSubstitutedPiece(pieceRecordingId, out LaterPieceSet _, out ulong _, out Recording piece)
                 || piece == null)
                 return false;
             if (!TryResolvePieceEntry(transfer, transferSegments, piece, plan, schedule,
@@ -77,14 +77,15 @@ namespace Parsek.Reaim
         {
             entry = default(CacheEntry);
             windowIndex = -1;
-            LaterPieceSet set = plan.LaterPieces;
-            if (piece == null || set == null || !set.TryGetSubstitutedPiece(piece.RecordingId, out ulong pieceDigest))
+            if (piece == null || !plan.TryGetSubstitutedPiece(
+                    piece.RecordingId, out LaterPieceSet set, out ulong pieceDigest, out Recording _))
                 return false;
             if (!TryResolveWindowEntry(transfer, transferSegments, plan, schedule,
                     window, out CacheEntry transferEntry, out windowIndex)
                 || transferEntry.Segments == null)
                 return false;
-            double psi = transferEntry.OrbitArrivalTurnDeg;
+            double psi = set.Use == LaterPieceUse.Launch
+                ? transferEntry.DepartureTurnDeg : transferEntry.OrbitArrivalTurnDeg;
             if (psi == 0.0 || double.IsNaN(psi) || double.IsInfinity(psi))
                 return false;
             return TryGetOrBuildPieceEntry(piece, set, plan, CombinePieceDigest(pieceDigest, transfer.Digest),
@@ -114,13 +115,16 @@ namespace Parsek.Reaim
                 return false;
             }
 
+            bool launch = set.Use == LaterPieceUse.Launch;
+            string turnBody = launch ? plan.LaunchBody : plan.TargetBody;
+            string label = launch ? "launch piece" : "later piece";
             if (!OrbitArrivalTurn.PieceTurnHasRotationPeriod(set.Use, set.TargetRotationPeriodSeconds))
             {
-                // Fail closed: a landing piece with no known target day is played faithful, never
+                // Fail closed: a piece whose clock carries the turn, with no known day, is played faithful, never
                 // turned with a zero wait (which would move its touchdown by psi).
                 failedBuilds.Add(key);
                 string skip =
-                    $"later piece not turned: piece={pieceId} use={OrbitArrivalTurn.PieceUseToken(set.Use)} " +
+                    $"{label} not turned: piece={pieceId} use={OrbitArrivalTurn.PieceUseToken(set.Use)} " +
                     $"window={window.ToString(CultureInfo.InvariantCulture)} reason=rotation-period-unknown " +
                     $"period={set.TargetRotationPeriodSeconds.ToString("R", CultureInfo.InvariantCulture)}";
                 if (ParsekLog.SuppressLogging)
@@ -133,7 +137,7 @@ namespace Parsek.Reaim
                 entry = default(CacheEntry);
                 return false;
             }
-            double holdDeltaSeconds = set.Use == LaterPieceUse.Landing
+            double holdDeltaSeconds = OrbitArrivalTurn.ClockCarriesTurn(set.Use)
                 ? psi / 360.0 * set.TargetRotationPeriodSeconds
                 : 0.0;
             double bodyFixedTurn;
@@ -143,7 +147,9 @@ namespace Parsek.Reaim
                 bodyFixedTurn = OrbitArrivalTurn.PieceBodyFixedTurnDeg(
                     psi, holdDeltaSeconds, set.TargetRotationPeriodSeconds);
                 surface = OrbitArrivalTurn.TurnPieceSurface(piece.OrbitSegments, piece.TrackSections, piece.Points,
-                    plan.TargetBody, psi, bodyFixedTurn);
+                    turnBody, psi, bodyFixedTurn,
+                    // The playback turns a launch-side fall with the planet already (R4b).
+                    launch ? OrbitArrivalTurn.GroundTailBody(piece.TerminalStateValue, piece.OrbitSegments) : null);
             }
             catch (Exception ex)
             {
@@ -154,7 +160,7 @@ namespace Parsek.Reaim
 
             var ic = CultureInfo.InvariantCulture;
             string message =
-                $"later piece turned: piece={pieceId} use={OrbitArrivalTurn.PieceUseToken(set.Use)} " +
+                $"{label} turned: piece={pieceId} use={OrbitArrivalTurn.PieceUseToken(set.Use)} " +
                 $"window={window.ToString(ic)} psi={psi.ToString("R", ic)} " +
                 $"bodyFixedTurn={bodyFixedTurn.ToString("R", ic)} " +
                 $"segments={(surface.Segments != null ? surface.Segments.Count : 0).ToString(ic)} " +
@@ -174,7 +180,10 @@ namespace Parsek.Reaim
                 Resolved = true,
                 Segments = surface.Segments,
                 RecordedArrivalUT = plan.RecordedArrivalUT,
-                OrbitArrivalTurnDeg = psi,
+                OrbitArrivalTurnDeg = launch ? 0.0 : psi,
+                DepartureTurnDeg = launch ? psi : 0.0,
+                PieceTurnDeg = psi,
+                PieceTurnBody = turnBody,
                 PieceSurface = surface,
                 PieceBodyFixedTurnDeg = bodyFixedTurn,
                 LastUse = ++useClock

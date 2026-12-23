@@ -29,28 +29,22 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The window whose trajectory a reader draws for that copy: <see cref="ResolveReaimWindow"/>,
-        /// or -1 (the recorded trajectory) while <see cref="DrawsRecordedLaunchBeforeAnchor"/>. Pure.
+        /// One rate-limited line per recording while a re-aim window's ghost is drawn on its
+        /// recorded launch (<see cref="Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt"/>). The primary
+        /// and the early second ghost are keyed apart by their loop cycle.
         /// </summary>
-        internal static long ResolveDrawnReaimWindow(
-            in LoopUnit unit, double liveUT, long copyCycle = PrimaryCopyCycle)
+        internal static void LogRecordedLaunchDraw(IPlaybackTrajectory recording, GhostPlaybackState state, double ut)
         {
-            return DrawsRecordedLaunchBeforeAnchor(unit, liveUT)
-                ? -1
-                : ResolveReaimWindow(unit, liveUT, copyCycle);
-        }
-
-        /// <summary>
-        /// True while the first copy flies its early launch, before the unit's anchor. It is window
-        /// 0's copy, but it is drawn from the recording: a window's trajectory has orbit segments
-        /// only, so on it the flight ghost would lose the climb from the pad and stand still between
-        /// the recorded orbits. The launch side of a window is the recorded one, so nothing else
-        /// differs. A window that turns its launch side (plan-reaim-departure-restitch.md P4) must
-        /// carry the recorded launch sections and end this rule. Pure.
-        /// </summary>
-        internal static bool DrawsRecordedLaunchBeforeAnchor(in LoopUnit unit, double liveUT)
-        {
-            return unit.IsReaim && liveUT < unit.PhaseAnchorUT;
+            if (recording == null || state == null)
+                return;
+            ParsekLog.VerboseRateLimited("Reaim",
+                $"recorded-launch|{recording.RecordingId}|{state.loopCycleIndex}",
+                System.Globalization.CultureInfo.InvariantCulture,
+                $"re-aim ghost drawn on its recorded launch: rec={recording.RecordingId} cycle={state.loopCycleIndex} " +
+                $"loopUT={ut:F2} sinceStart={ut - recording.StartUT:F1}s " +
+                $"section={TrajectoryMath.FindTrackSectionForUT(recording.TrackSections, ut)} " +
+                $"body={state.lastInterpolatedBodyName} alt={state.lastInterpolatedAltitude:F0}",
+                5.0);
         }
     }
 }

@@ -32,7 +32,7 @@ namespace Parsek
         // of a re-aim unit (the resolver's heliocentric pre-check leaves launch / arrival / debris
         // members on the faithful path, since only the inertial-fixed heliocentric leg needs re-aiming).
         // The window is the drawn copy's at the LIVE <paramref name="liveCurrentUT"/>
-        // (GhostPlaybackLogic.ResolveDrawnReaimWindow, the SAME one the flight engine takes), and the returned list is in recorded-span time, so
+        // (GhostPlaybackLogic.ResolveReaimWindow, the SAME one the flight engine takes), and the returned list is in recorded-span time, so
         // the caller searches it at the recorded-span effUT exactly as it would the recorded list.
         // Recording overload (tracking-station path).
         internal static List<OrbitSegment> ResolveEffectiveMapOrbitSegments(
@@ -79,7 +79,7 @@ namespace Parsek
                 return recorded;
             if (!unit.IsReaim)
                 return recorded;
-            long drawnWindow = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, liveCurrentUT, copyCycle);
+            long drawnWindow = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
             if (Parsek.Reaim.ReaimPlaybackResolver.Shared.TryResolveWindowSegments(
                     unit.ResolveReaimMemberKey(recordingId, recorded),
                     recorded, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
@@ -89,10 +89,10 @@ namespace Parsek
                 LogMapEffectiveSegments(committedIndex, "RE-AIMED", reaimed, unit.ReaimPlan.Value.CommonAncestor);
                 return reaimed;
             }
-            // A later piece of the turned arrival's vessel line (W1 step D): only on a unit whose
-            // piece set is switched on (both switches ship off); else the recorded list, unchanged.
-            Parsek.Reaim.LaterPieceSet pieces = unit.ReaimPlan.Value.LaterPieces;
-            if (pieces != null && pieces.SwitchOn && unit.LaterPieceTransferSegments != null
+            // A later piece of the turned arrival's vessel line (W1 step D) or a launch piece of a
+            // turned departure: only on a unit with a piece set switched on; else the recorded list,
+            // unchanged.
+            if (unit.ReaimPlan.Value.SubstitutesPieces && unit.LaterPieceTransferSegments != null
                 && Parsek.Reaim.ReaimPlaybackResolver.Shared.TryResolvePieceWindowSegments(
                     unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments),
                     unit.LaterPieceTransferSegments, recordingId, unit.ReaimPlan.Value, unit.ReaimSchedule.Value,
@@ -119,7 +119,8 @@ namespace Parsek
         /// </summary>
         internal static List<OrbitSegment> ResolveLandingTurnedMapOrbitSegments(
             int committedIndex, string recordingId, List<OrbitSegment> recorded,
-            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out string targetBody)
+            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out string targetBody,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
         {
             targetBody = null;
             if (string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null)
@@ -130,7 +131,7 @@ namespace Parsek
             Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
             if (!Parsek.Reaim.ReaimPlaybackResolver.ShouldSolveLandingTurn(plan))
                 return null;
-            long drawnWindow = GhostPlaybackLogic.ResolveDrawnReaimWindow(unit, liveCurrentUT);
+            long drawnWindow = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
             Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
             Parsek.Reaim.ReaimPlaybackResolver resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
             List<OrbitSegment> turnedPiece = ResolveLandingTurnedPieceSegments(
@@ -154,6 +155,57 @@ namespace Parsek
                 return null;
             targetBody = body;
             return reaimed;
+        }
+
+        /// <summary>
+        /// The launch end's twin of <see cref="ResolveLandingTurnedMapOrbitSegments"/>: the drawn
+        /// segment list of member <paramref name="committedIndex"/> when its window turned its launch
+        /// orbits by psiD (<c>OrbitDepartureTurn</c>), with the launch planet in
+        /// <paramref name="launchBody"/>; null (and a null body) for every other member and window, and
+        /// for all of them while the switch is off. A launch burn's line is anchored to the orbits
+        /// either side of it, so it must read the turned ones or it swings psiD off them. A window can
+        /// turn both ends: the two lists are then the same one, asked for with two bodies.
+        /// </summary>
+        internal static List<OrbitSegment> ResolveLaunchTurnedMapOrbitSegments(
+            int committedIndex, string recordingId, List<OrbitSegment> recorded,
+            double liveCurrentUT, GhostPlaybackLogic.LoopUnitSet loopUnits, out string launchBody,
+            long copyCycle = GhostPlaybackLogic.PrimaryCopyCycle)
+        {
+            launchBody = null;
+            if (!Parsek.Reaim.OrbitDepartureTurn.IsSwitchOn
+                || string.IsNullOrEmpty(recordingId) || recorded == null || loopUnits == null
+                || !loopUnits.TryGetUnitForMember(committedIndex, out GhostPlaybackLogic.LoopUnit unit)
+                || !unit.IsReaim || !unit.ReaimPlan.HasValue || !unit.ReaimSchedule.HasValue)
+                return null;
+            Parsek.Reaim.ReaimMissionPlan plan = unit.ReaimPlan.Value;
+            if (!plan.DepartureTurnEligible)
+                return null;
+            long window = GhostPlaybackLogic.ResolveReaimWindow(unit, liveCurrentUT, copyCycle);
+            Parsek.Reaim.ReaimPlaybackResolver resolver = Parsek.Reaim.ReaimPlaybackResolver.Shared;
+            List<OrbitSegment> turned;
+            if (plan.TryGetSubstitutedPiece(recordingId, out Parsek.Reaim.LaterPieceSet set, out _, out _))
+            {
+                if (set.Use != Parsek.Reaim.LaterPieceUse.Launch || unit.LaterPieceTransferSegments == null
+                    || string.IsNullOrEmpty(unit.LaterPieceTransferRecordingId)
+                    || !resolver.TryResolvePieceWindowSegments(
+                        unit.ResolveReaimMemberKey(unit.LaterPieceTransferRecordingId, unit.LaterPieceTransferSegments),
+                        unit.LaterPieceTransferSegments, recordingId, plan, unit.ReaimSchedule.Value,
+                        window, out turned, out long _))
+                    return null;
+            }
+            else
+            {
+                Parsek.Reaim.ReaimMemberKey key = unit.ResolveReaimMemberKey(recordingId, recorded);
+                if (!resolver.TryResolveWindowSegments(
+                        key, recorded, plan, unit.ReaimSchedule.Value, window, out turned, out long _)
+                    || !resolver.TryGetWindowDecision(
+                        key, recorded, plan, unit.ReaimSchedule.Value, window,
+                        out Parsek.Reaim.ReaimPlaybackResolver.WindowDecision decision)
+                    || decision.DepartureTurnDeg == 0.0)
+                    return null;
+            }
+            launchBody = plan.LaunchBody;
+            return turned;
         }
 
         // A switched-on later piece of a landing-turned window (W1 step E2): its turned segment list
@@ -188,6 +240,43 @@ namespace Parsek
                 return null;
             targetBody = body;
             return turned;
+        }
+
+        /// <summary>
+        /// The segment list one copy's own window draws, for a map vessel that is not the primary (the
+        /// early-launching next copy, a cycle ahead of the slot): the re-aimed or turned list of ITS
+        /// window, or null when that copy flies the recorded list (a non-re-aim member, a declined
+        /// window, no window). Its orbit and its line then agree, as the primary's do.
+        /// </summary>
+        internal static List<OrbitSegment> ResolveCopyWindowSegments(
+            int committedIndex, Recording rec, double liveCurrentUT,
+            GhostPlaybackLogic.LoopUnitSet loopUnits, long copyCycle)
+        {
+            if (rec == null)
+                return null;
+            List<OrbitSegment> own = ResolveEffectiveMapOrbitSegments(
+                committedIndex, rec.RecordingId, rec.OrbitSegments, liveCurrentUT, loopUnits, out long _, copyCycle);
+            return ReferenceEquals(own, rec.OrbitSegments) ? null : own;
+        }
+
+        /// <summary>
+        /// The segment a copy's map vessel is seeded with: <paramref name="recordedSegment"/> when the
+        /// copy flies the recorded list (<paramref name="copyWindowSegments"/> null), else the one of its
+        /// own window's list covering <paramref name="sampleUT"/>. False in a gap of that list (the
+        /// caller creates and re-seeds nothing, as the primary does in its trim gaps). Pure.
+        /// </summary>
+        internal static bool TrySelectCopyWindowSegment(
+            List<OrbitSegment> copyWindowSegments, double sampleUT, OrbitSegment recordedSegment,
+            out OrbitSegment segment)
+        {
+            segment = recordedSegment;
+            if (copyWindowSegments == null)
+                return true;
+            OrbitSegment? own = TrajectoryMath.FindOrbitSegmentForMapDisplay(copyWindowSegments, sampleUT);
+            if (!own.HasValue)
+                return false;
+            segment = own.Value;
+            return true;
         }
 
         // Re-aim covering-segment substitution for the FLIGHT create paths: when a Segment-source map
@@ -227,7 +316,7 @@ namespace Parsek
 
         // Diagnostic: log whether the map got the RE-AIMED or RECORDED segments, plus the heliocentric
         // (common-ancestor) leg's sma + count, so a map line still on the recorded transfer (wrong place in
-        // the target's orbit) is caught. The re-aimed list has ONE synthesized common-ancestor segment; the
+        // the target's orbit) is caught. The re-aimed list has one synthesized common-ancestor segment (two when folded); the
         // recorded list has the original (typically several). Verbose, rate-limited per member.
         private static void LogMapEffectiveSegments(int idx, string kind, List<OrbitSegment> segs, string ancestor)
         {
@@ -1034,6 +1123,14 @@ namespace Parsek
             }
 
             if (fragmentCount <= 1)
+                return;
+
+            // The first arc of a folded re-aimed transfer starts with the recorded coast and ends in
+            // the middle of it: widened over that coast it would be drawn on past the fold, along an
+            // orbit the ship leaves there.
+            if (rawEnd < rawExpandedEnd
+                && Parsek.Reaim.ReaimPlaybackResolver.Shared.IsBuiltOrbitChange(
+                    committed[recordingIndex].RecordingId, rawEnd))
                 return;
 
             // The expansion is purely ADDITIVE: it widens one applied fragment across its element-

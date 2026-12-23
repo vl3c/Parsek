@@ -76,7 +76,7 @@ cutPhase     = ApplyArrivalHoldToPhase(afterSoi,      holdPhasePos,    hold)   /
 loopUT       = DecompressSpanUT(spanStartUT + cutPhase, loiterCuts)
 ```
 
-`soiExitPhasePos = CompressSpanUT(soiExitAtUT, loiterCuts) - spanStartUT`. The Duna `holdPhasePos` is measured in recorded/compressed-span phase and is unchanged by the SOI-exit insertion that lies strictly before it, so feeding `afterSoi` into the arrival hold at its unchanged position composes correctly. Both holds reduce to the identity when their hold is 0 / position is NaN, so a unit with neither is byte-identical to the pre-hold clock.
+`soiExitPhasePos = CompressSpanUT(soiExitAtUT, loiterCuts) - spanStartUT`. The Duna `holdPhasePos` is measured in recorded/compressed-span phase and is unchanged by the SOI-exit insertion that lies strictly before it, so feeding `afterSoi` into the arrival hold at its unchanged position composes correctly. A window whose departure turns (`plan-reaim-departure-restitch.md`) holds at `soiExitPhasePos - 60 s` instead (`GhostPlaybackLogic.LaunchHoldPhasePos`, at most half the way back to the launch): the exit instant itself reads as the leg after it, so a ship standing there is drawn away from the planet for the whole hold. Every other window holds at `soiExitPhasePos` as before. Both holds reduce to the identity when their hold is 0 / position is NaN, so a unit with neither is byte-identical to the pre-hold clock.
 
 **Repay nets to zero.** Past the SOI-exit hold in region A, `loopUT = spanStart + (phaseFromLaunch - delta) = spanStart + phaseInCycle` = the BASELINE (not-engaged) loopUT at the same `currentUT`. So the heliocentric transfer, trans-target burn, Duna arrival, and arrival hold all play at baseline timing.
 

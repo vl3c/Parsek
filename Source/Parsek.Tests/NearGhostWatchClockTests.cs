@@ -372,7 +372,7 @@ namespace Parsek.Tests
         public void TheFlightScene_GivesBothPlacesTheSameResolver()
         {
             string flight = Source("Controllers", "ParsekFlight.cs");
-            Assert.Contains("engine.ResolvePlaybackPlace = Positioner.TryResolvePlaybackWorldPosition;", flight);
+            Assert.Matches(@"engine\.ResolvePlaybackPlace =[^;]*Positioner\.TryResolvePlaybackWorldPosition\(\s*index, traj, state, playbackUT, out place\);", flight);
             Assert.Contains("engine.ResolveHeldGhostPlace = PlaybackHost.TryResolveHeldGhostPlace;", flight);
             string keep = Source("Ghost", "GhostPlaybackEngine.NearWarpKeep.cs");
             int viewer = keep.IndexOf("nearViewerKnown = TryResolveNearViewer(trajectories, ctx, out nearViewerPlace);", StringComparison.Ordinal);
