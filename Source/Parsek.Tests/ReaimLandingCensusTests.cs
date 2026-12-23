@@ -72,13 +72,16 @@ namespace Parsek.Tests
             "jool-laythe-recorded 6ec68e87 direct trig=False T=52980.879 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-orbit-recorded 6ec68e87 direct trig=False T=none fence=- cad=30272707 reserved=False landingTurn=-",
             "jool-pol-recorded 6ec68e87 direct trig=False T=901902.62 fence=- cad=30272707 reserved=False landingTurn=not-landing",
-            "jool-tour-recorded 6ec68e87 direct trig=False T=211923.516 fence=- cad=30272707 reserved=False landingTurn=not-landing",
+            // The hold's shared period, with each moon's tolerance from its real orbital speed as in the game.
+            "jool-tour-recorded 6ec68e87 direct trig=False T=211924.18 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-tylo-recorded 6ec68e87 direct trig=False T=211926.36 fence=- cad=30272707 reserved=False landingTurn=not-landing",
             "jool-vall-recorded 6ec68e87 direct trig=False T=105962.09 fence=- cad=30272707 reserved=False landingTurn=not-landing",
-            // The Kerbin parking orbit cuts the flight, so the transfer row starts at Kerbin and is aimed
-            // (the half-aimed shape of plan-reaim-moon-launch.md section 1); its arrival is an orbit.
-            "minmus-kpark-duna-recorded 3f264913 direct trig=False T=none fence=- cad=19653076 reserved=False landingTurn=-",
+            // The three flights that start at a moon leave when it is back in place, on the exact window
+            // spacing (no snap to Kerbin's day); their arrivals are orbits.
+            "minmus-duna-recorded d06940fe direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=-",
+            "minmus-kpark-duna-recorded 3f264913 direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=-",
             "moho-orbit-recorded da917056 direct trig=False T=none fence=- cad=2909172 reserved=False landingTurn=-",
+            "mun-duna-recorded 8ce4f418 direct trig=False T=none fence=- cad=19645699 reserved=False landingTurn=-",
         };
 
         [Fact]
@@ -273,7 +276,7 @@ namespace Parsek.Tests
                                 unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                                 unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
+                                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
                             Mix(B(f.Resolved)); Mix(f.LoopUT); Mix(f.CycleIndex); Mix(B(f.IsInInterCycleTail));
                             Mix(B(f.HasSecondary)); Mix(f.HasSecondary ? f.SecondaryLoopUT : 0.0);
                             Mix(f.HasSecondary ? f.SecondaryCycleIndex : 0);
@@ -302,9 +305,14 @@ namespace Parsek.Tests
             // 129 units since the committed fixture moho2-landing-stock (a faithful unit: its
             // transfer leaves a five-revolution solar park); the other 128 read the earlier digest
             // unchanged, and the landing piece switch moves nothing here (same digest off and on).
-            Assert.Equal("133 units digest=ecd303999551630e", Got(0));
-            // Two refused flights on the bare recorded span and the half-aimed one on the Duna window.
-            Assert.Equal("3 units digest=4aa2bd078d20ff5f", Got(1));
+            // Until 2026-12-22 the stock table gave no orbital speed, so a moon's tolerance was a
+            // fraction of its period and not its sphere over its speed: b4ad9adfe13b5649 (129 units), ecd303999551630e (133). The game's
+            // own values move 19 loops that wait for a moon (a Mun trip repeats every 280,143 s, not
+            // every 15,149,246 s); the others read the same bits.
+            Assert.Equal("133 units digest=7546e10a8b9535d5", Got(0));
+            // All three on the moon-timed clock (4aa2bd078d20ff5f before it: two refused flights on the
+            // bare recorded span and one aimed as a Kerbin launch).
+            Assert.Equal("3 units digest=9c8970cf06b233d2", Got(1));
             Assert.Equal(new[] { "duna-direct-landing-recorded" }, turned.Distinct());
         }
     }

@@ -70,6 +70,9 @@ namespace Parsek
             traj = Parsek.Reaim.ReaimedTrajectory.DrawnSourceAt(traj, playbackUT);
             double knobShift = GhostPlaybackLogic.ResolveReadKnobShiftSeconds(state, unstampedCut, playbackUT);
 
+            // Read from the loop clock, never from the state's stamp: the far watch also asks with
+            // no state, and a hidden ghost's state carries none.
+            double coastLeadSeconds = ResolveQueryCoastLeadSeconds(index, traj, playbackUT);
             int cachedIndex = state != null ? state.playbackIndex : 0;
             if (GhostPlaybackEngine.ShouldRetireParentAnchoredDebrisOutsideRecordedRelativeCoverage(
                     traj,
@@ -97,7 +100,7 @@ namespace Parsek
 
             if (!authoredGapHasShadow
                 && TryResolveOrbitTailWorldPosition(
-                    traj, playbackUT, index * 10000, out worldPos, state))
+                    traj, playbackUT, index * 10000, out worldPos, state, coastLeadSeconds))
             {
                 return true;
             }
@@ -114,7 +117,7 @@ namespace Parsek
                             traj.RecordingId,
                             sectionIdx,
                             section);
-                        LoopTurnBack relativeTurnBack = WorldPositionLoopTurnBack(state, playbackUT, unstampedCut);
+                        LoopTurnBack relativeTurnBack = WorldPositionLoopTurnBack(state, playbackUT, unstampedCut: unstampedCut);
                         // A foreign-anchored section names no recording to compose against:
                         // its body-fixed frames below are its world position.
                         if (!skipRecordedRelativeResolverForAuthoredFrameGap
@@ -185,7 +188,7 @@ namespace Parsek
                         // is drawn.
                         if (TryResolveCheckpointSectionOrbitPoint(
                                 index, sectionIdx, section, playbackUT,
-                                WorldPositionLoopTurnBack(state, playbackUT), traj.RecordingId,
+                                WorldPositionLoopTurnBack(state, playbackUT, coastLeadSeconds, unstampedCut), traj.RecordingId,
                                 out _, out _, out CheckpointOrbitPoint checkpointOrbitPoint,
                                 queryRiderState: state))
                         {
@@ -241,7 +244,8 @@ namespace Parsek
 
             bool surfaceSkip = TrajectoryMath.IsSurfaceAtUT(traj.TrackSections, playbackUT);
             if (!surfaceSkip
-                && TryResolveOrbitWorldPosition(traj.OrbitSegments, playbackUT, index * 10000, out worldPos, state))
+                && TryResolveOrbitWorldPosition(
+                    traj.OrbitSegments, playbackUT, index * 10000, out worldPos, state, coastLeadSeconds, traj))
             {
                 return true;
             }
@@ -270,6 +274,21 @@ namespace Parsek
                 return TryResolveSurfaceWorldPosition(traj.SurfacePos.Value, out worldPos);
 
             return false;
+        }
+
+        /// <summary>
+        /// The coast lead a position query of member <paramref name="index"/> at
+        /// <paramref name="playbackUT"/> reads its orbit with
+        /// (<see cref="GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds"/> on the live clock):
+        /// 0 unless the loop clock is held at that UT now.
+        /// </summary>
+        private double ResolveQueryCoastLeadSeconds(int index, IPlaybackTrajectory traj, double playbackUT)
+        {
+            GhostPlaybackLogic.LoopUnitSet units = host?.cachedLoopUnits;
+            if (units == null || units.OwnerByIndex.Count == 0 || Planetarium.fetch == null)
+                return 0.0;
+            return GhostPlaybackLogic.ComputeUnitMemberCoastLeadSeconds(
+                index, Planetarium.GetUniversalTime(), playbackUT, units, traj, CoastLeadClock.Flight);
         }
 
         /// <summary>
@@ -342,18 +361,20 @@ namespace Parsek
         /// the UT read (<see cref="GhostPlaybackLogic.ResolveReadKnobShiftSeconds"/>); a null state
         /// has only that of <paramref name="unstampedCut"/>.</summary>
         internal static LoopTurnBack WorldPositionLoopTurnBack(
-            GhostPlaybackState state, double playbackUT, LaunchCutClock unstampedCut = null)
+            GhostPlaybackState state, double playbackUT, double coastLeadSeconds = 0.0,
+            LaunchCutClock unstampedCut = null)
         {
             double knobShift = GhostPlaybackLogic.ResolveReadKnobShiftSeconds(state, unstampedCut, playbackUT);
             if (state == null)
-                return new LoopTurnBack { KnobShiftSeconds = knobShift };
+                return new LoopTurnBack { KnobShiftSeconds = knobShift, CoastLeadSeconds = coastLeadSeconds };
             LoopTurnBack turnBack = state.loopTurnBackBodies == null
                 || double.IsNaN(playbackUT) || double.IsInfinity(playbackUT)
                 ? default(LoopTurnBack)
                 : new LoopTurnBack(state.loopTurnBackLiveUT - playbackUT, state.loopTurnBackBodies);
             turnBack.KnobShiftSeconds = knobShift;
             turnBack.StartStation = state.startStationPhase;
-            turnBack.TurnedConicBody = state.turnedConicBody;
+            turnBack.CoastLeadSeconds = coastLeadSeconds;
+            turnBack.TurnedConicBody = GhostPlaybackLogic.TurnedConicBodyOf(state);
             return turnBack;
         }
 

@@ -358,6 +358,28 @@ namespace Parsek
             return sameLaunch;
         }
 
+        /// <summary>
+        /// True when the loaded game's vessel list can be read, so a vessel
+        /// <see cref="MaterializedSourceVesselExists(Recording, bool)"/> does not find is really
+        /// not in the world.
+        /// </summary>
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        internal static bool LoadedWorldListsVessels()
+        {
+            if (materializedSourceVesselExistsOverrideForTesting != null)
+                return true;
+            try
+            {
+                return HighLogic.CurrentGame?.flightState?.protoVessels != null;
+            }
+            catch (Exception ex)
+            {
+                if (!IsHeadlessKspAccessFailure(ex))
+                    throw;
+                return false;
+            }
+        }
+
         private static bool LoadedRealVesselExists(uint sourcePid, out string vesselGuid)
         {
             vesselGuid = null;

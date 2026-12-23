@@ -29,10 +29,19 @@ namespace Parsek.Tests.Logistics
             ParsekLog.TestSinkForTesting = line => logLines.Add(line);
             ResourceTransferability.ResetForTesting();
             RouteStore.ResetForTesting();
+            RecordingStore.ResetForTesting();
+            VesselNameStore.ResetForTesting();
+            RouteEndpointNames.ResetForTesting();
+            // A preview builds the loop unit to learn the run's length.
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = new RouteStaySwitchTests.Bodies();
         }
 
         public void Dispose()
         {
+            RouteOrchestrator.LoopUnitBodyInfoForTesting = null;
+            RouteEndpointNames.ResetForTesting();
+            VesselNameStore.ResetForTesting();
+            RecordingStore.ResetForTesting();
             RouteStore.ResetForTesting();
             ResourceTransferability.ResetForTesting();
             ParsekLog.ResetTestOverrides();
@@ -80,6 +89,90 @@ namespace Parsek.Tests.Logistics
             Assert.Equal("0010", RouteTrimPresentation.TicksToken(RouteTrimService.TicksOf(set.Rows)));
             Assert.Contains(logLines, l => l.Contains("Trim sections: tree=88c012a6 rows=4 cargoWindows=2")
                 && l.Contains("whole=UntrackedCargoGain"));
+        }
+
+        // catches: the offered part losing time to a stay outside it (B is its start depot, A its
+        // end), or the row, the Create Route window and the route naming different lengths.
+        [Fact]
+        public void OfferedPart_HoldsNoWait_AndRunsAsRecorded()
+        {
+            GhostPlaybackLogic.ResetForTesting();
+            RecordingStore.ResetForTesting();
+            try
+            {
+                RecordingTree tree = Load();
+                foreach (Recording rec in tree.Recordings.Values)
+                    RecordingStore.AddCommittedInternal(rec);
+                RecordingStore.CommittedTrees.Add(tree);
+                var search = RouteTrimService.SearchOffer(
+                    tree, RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet));
+                int choices = 60, builds = 4;
+                search.Step(ref choices, ref builds);
+                var runs = new CandidateRunLengths();
+                runs.BeginSweep(1);
+                Assert.Equal(61.64, LogisticsWindowUI.CandidateRunSeconds(runs, search.Offer), 3);
+
+                Route route = RouteCreationService.CreatePausedFromCandidate(search.Offer, null,
+                    LogisticsWindowUI.ResolveWindowCreateInterval(search.Offer), Game.Modes.SANDBOX, 410.4,
+                    search.Offer.OfferedTrim).Route;
+                Assert.False(route.HasCutRun);
+                Assert.Empty(route.StayCutPlan.Cuts);
+                // The dock whose undock was never recorded is no wait of this run.
+                Assert.Empty(RouteTrimService.Preview(tree, search.Offer.OfferedTrim).KeptStays);
+                Assert.True(RouteOrchestrator.TrySendOneCycleNow(route, 420.0));
+                Assert.True(RouteOrchestrator.TryComputeSecondsToNextDockCrossing(route, 430.0, out double seconds));
+                Assert.Equal(51.64, seconds, 3);
+                Assert.Equal(61.64, RouteOrchestrator.NextRunTransitSeconds(route, 430.0), 3);
+            }
+            finally
+            {
+                RouteStore.ResetForTesting();
+                RecordingStore.ResetForTesting();
+                GhostPlaybackLogic.ResetForTesting();
+            }
+        }
+
+        // Run 2026-12-22_1815 read "vessel #90564594 -> A" in the list and "Kerbin (surface)"
+        // for A in the window: the windows store pids only, and A's stored pid (2123618197) is
+        // the one it flew under before the dock; the undock gave it 4280917262.
+        // catches: a depot or a stop named by its pid or its place while a recording names it.
+        [Fact]
+        public void PlayerText_NamesTheDepotAndTheStopByTheirVessels()
+        {
+            List<RecordingTree> trees = StructureListBdockFixtureTests.LoadFixtureTrees(Fixture, 3);
+            foreach (RecordingTree t in trees)
+            {
+                foreach (Recording rec in t.Recordings.Values)
+                    RecordingStore.AddCommittedInternal(rec);
+                RecordingStore.AddCommittedTreeInternal(t);
+            }
+            RecordingTree tree = trees.Single(t => t.Id == TreeId);
+            RouteTrimChoice fromB = RouteTrimTests.EndAt(null, startWindowId: WindowB);
+            RouteAnalysisResult offered = RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet, fromB);
+            Assert.True(offered.IsEligible);
+
+            Assert.Equal("B", LogisticsWindowUI.FormatCandidateOriginShort(offered, tree));
+            Assert.Equal("depot B", LogisticsWindowUI.FormatCandidateOrigin(offered, tree));
+            Assert.Equal("A", RouteCreationFormatters.EndpointNameOrPlace(offered.ConnectionWindow.EndpointAtDock.Value));
+
+            RouteTrimPreview preview = RouteTrimService.Preview(tree, fromB);
+            Assert.Equal("B", preview.OriginName);
+            Assert.Equal("A", preview.DestinationName);
+            RouteTrimSectionSet set = RouteTrimService.BuildSections(tree,
+                RouteAnalysisEngine.AnalyzeTree(tree, RouteAnalysisLogMode.Quiet), fromB);
+            string[] labels = RouteTrimPresentation.BuildRows(set.Rows, RouteTrimService.TicksOf(set.Rows),
+                e => RouteCreationFormatters.EndpointVesselName(e), null, ut => "", preview).Select(r => r.Label).ToArray();
+            Assert.DoesNotContain(labels, l => l.Contains("Kerbin") || l.Contains("#"));
+            Assert.Contains(labels, l => l.Contains(" A"));
+
+            // The line lane RVR-26 pins.
+            Assert.Contains(logLines, l => l.Contains(
+                "Endpoint named by a recording: pid=2123618197 root=0 name='A' source=recording-pid"));
+
+            // The live name wins over the recorded one.
+            RouteEndpointNames.LiveNameForTesting = e => e.VesselPersistentId == 90564594u ? "B live" : null;
+            Assert.Equal("B live", LogisticsWindowUI.FormatCandidateOriginShort(offered, tree));
+            Assert.Equal("A", RouteTrimService.Preview(tree, fromB).DestinationName);
         }
 
         // catches: the create press building another route than the lane's log lines and tank

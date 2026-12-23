@@ -53,6 +53,15 @@ namespace Parsek
         // playback from the recording's start instead of resuming mid-mission.
         public double LoopAnchorUT = double.NaN;
 
+        // The loop enable that asked for the true transfer windows (todo
+        // REAIM-PAD-ALIGNED-WINDOWS-DRIFT): MissionStore.SetLoopEnabled stamps the enable's own
+        // LoopAnchorUT here. It counts only while the two are equal, so a loop from before the key,
+        // and one an older build switched on again (that build keeps this key and writes a new
+        // anchor), keeps the whole-day windows it already flies. NaN = never asked; saved sparse as
+        // "loopTrueWindowsFromUT". A route's backing mission never carries it.
+        public double LoopTrueWindowsFromUT = double.NaN;
+        internal bool LoopFliesTrueWindows => LoopTrueWindowsFromUT == LoopAnchorUT;
+
         // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved,
         // never in MissionStore): recording id -> part persistentIds the loop ghost of that
         // recording hides. A multi-stop route's docked stretch at a middle stop draws only
@@ -97,6 +106,9 @@ namespace Parsek
         public StationCommittedLaunch RouteLadderNext;
         public bool RouteLadderNextSet;
         public bool RouteLadderBaseDeferred;
+        // The game UT the route's backing mission was made at (each tick makes it anew); NaN
+        // without a usable one. The ladder build re-derives no launch before it.
+        public double RouteLadderBuildUT = double.NaN;
 
         // Route-owned backing missions only (RouteBackingMission.BuildMission; never saved):
         // the route's span floor (Route.SpanStartFloorUT), the UT a mining-site start's loop
@@ -104,6 +116,14 @@ namespace Parsek
         // start at or after it and drops a member that ends before it. -1 = no floor; a
         // player mission never sets it.
         public double SpanStartFloorUT = -1.0;
+
+        // Route-owned backing missions only (never saved): the docked time a supply route's loop
+        // leaves out, sorted by start (Logistics/RouteStayCuts, plan-route-instant-docks.md). The
+        // loop-unit build puts them on a flat unit and refuses them on any other
+        // (MissionLoopUnitBuilder.RefuseRouteStayCuts). Null = the loop plays every second.
+        // RouteBackingMission.BuildMission sets it while the route runs the cut run
+        // (Route.RunLengthSeconds).
+        public IReadOnlyList<GhostPlaybackLogic.LoopCut> DockedStayCuts;
 
         // Collapsed = the Missions tab draws only this mission's two-line bar (title, values,
         // summary, buttons) and hides the rows below it (vessel, interval detail, chapter and
@@ -129,6 +149,7 @@ namespace Parsek
         internal static readonly HashSet<string> KnownKeys = new HashSet<string>(StringComparer.Ordinal)
         {
             "id", "treeId", "name", "loopPlayback", "loopIntervalSeconds", "loopTimeUnit", "loopAnchorUT",
+            "loopTrueWindowsFromUT",
             "collapsed", "selectionSchemaGeneration", "excludedInterval", "foreignDockLink",
             // Retired 2026-11-06 (todo GUI-D6): the coarse per-through-line exclusion nothing ever
             // wrote. Listed so an old save's value is consumed and dropped on the next save rather
@@ -160,6 +181,7 @@ namespace Parsek
             copy.LoopIntervalSeconds = LoopIntervalSeconds;
             copy.LoopTimeUnit = LoopTimeUnit;
             copy.LoopAnchorUT = LoopAnchorUT;
+            copy.LoopTrueWindowsFromUT = LoopTrueWindowsFromUT;
             copy.Collapsed = Collapsed;
             return copy;
         }
@@ -175,6 +197,9 @@ namespace Parsek
             node.AddValue("loopTimeUnit", LoopTimeUnit.ToString());
             node.AddValue("loopAnchorUT",
                 LoopAnchorUT.ToString("R", CultureInfo.InvariantCulture));
+            if (!double.IsNaN(LoopTrueWindowsFromUT))
+                node.AddValue("loopTrueWindowsFromUT",
+                    LoopTrueWindowsFromUT.ToString("R", CultureInfo.InvariantCulture));
             node.AddValue("collapsed", Collapsed);
             node.AddValue("selectionSchemaGeneration",
                 (NewerSelectionSchemaGeneration ?? CurrentSelectionSchemaGeneration).ToString(CultureInfo.InvariantCulture));
@@ -223,6 +248,9 @@ namespace Parsek
             if (double.TryParse(node.GetValue("loopAnchorUT"),
                     NumberStyles.Float, CultureInfo.InvariantCulture, out double loopAnchor))
                 m.LoopAnchorUT = loopAnchor;
+            if (double.TryParse(node.GetValue("loopTrueWindowsFromUT"),
+                    NumberStyles.Float, CultureInfo.InvariantCulture, out double trueWindowsFrom))
+                m.LoopTrueWindowsFromUT = trueWindowsFrom;
             if (bool.TryParse(node.GetValue("collapsed"), out bool collapsed))
                 m.Collapsed = collapsed;
 

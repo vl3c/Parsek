@@ -57,6 +57,7 @@ namespace Parsek.Tests
             { "landingTurnRiderLiveUT", Decision.Reset },
             { "turnedConicBody", Decision.Reset },
             { "startStationPhase", Decision.Reset },
+            { "coastLeadSeconds", Decision.Reset },
             { "partTree", Decision.Derive },
             { "decoupleSnapshot", Decision.Derive },
             { "decoupleSnapshotRootPid", Decision.Derive },
@@ -138,6 +139,7 @@ namespace Parsek.Tests
             { "positionedFrame", Decision.Reset },
             { "positionedThisFrame", Decision.Derive },
             { "cameraPivot", Decision.Carry },
+            { "cameraPivotCentre", Decision.Derive },
             { "horizonProxy", Decision.Carry },
             { "seamGhostTakenBy", Decision.Reset },
             { "pendingVisualBuild", Decision.Reset },
@@ -194,7 +196,7 @@ namespace Parsek.Tests
             { typeof(GhostSmokeTrailFade), "appliedLevel:Reset renderer:Built maxAlpha:Built fadeStartDns:Built fadeEndDns:Built shaderColorName:Built fadedColor:Built fadeToColor:Built material:Written" },
             { typeof(RcsGhostInfo), "currentPower:Reset nozzleMask:Reset recordedNozzles:Built partPersistentId:Built moduleIndex:Built particleSystems:Built kspEmitters:Built particleBaselines:Built emissionCurve:Built speedCurve:Built emissionScale:Built speedScale:Built fxRules:Built activeNozzles:Built maskUsable:Built mappedNozzleMask:Built kspEmitterNozzles:Built fxRuleNozzles:Built particleThrusters:Built" },
             { typeof(AudioGhostInfo), "currentPower:Reset partPersistentId:Built moduleIndex:Built selectionOrder:Built priorityClass:Built audioSource:Built clip:Built volumeCurve:Built pitchCurve:Built" },
-            { typeof(RoboticGhostInfo), "currentValue:Restored builtValue:Built active:Reset lastUpdateUT:Reset hasSegment:Reset steeringAngleDegrees:Reset segStartUT:BehindFlag segStartValue:BehindFlag segEndUT:BehindFlag segEndValue:BehindFlag followerReposeLogged:LogOnce rotorSpinLogged:LogOnce interpolationLogged:LogOnce partPersistentId:Built moduleIndex:Built moduleName:Built servoTransform:Built axisLocal:Built stowedPos:Built stowedRot:Built visualMode:Built poseAngleOffsetDegrees:Built spawnValue:Built hasSnapshotBaseline:Built wheelRadius:Built servoAttachConfig:Built hasSnapshotGeometryPose:Built snapshotGeometryPos:Built snapshotGeometryRot:Built followers:Built transformConstraints:Built nestedServos:Built pistonSlaves:Built pistonBaseLocalPos:Built" },
+            { typeof(RoboticGhostInfo), "currentValue:Restored builtValue:Built active:Reset lastUpdateUT:Reset hasSegment:Reset steeringAngleDegrees:Reset segStartUT:BehindFlag segStartValue:BehindFlag segEndUT:BehindFlag segEndValue:BehindFlag followerReposeLogged:LogOnce rotorSpinLogged:LogOnce interpolationLogged:LogOnce partPersistentId:Built moduleIndex:Built moduleName:Built servoTransform:Built axisLocal:Built stowedPos:Built stowedRot:Built visualMode:Built poseAngleOffsetDegrees:Built spawnValue:Built hasSnapshotBaseline:Built wheelRadius:Built servoAttachConfig:Built hasSnapshotGeometryPose:Built snapshotGeometryPos:Built snapshotGeometryRot:Built followers:Built transformConstraints:Built nestedServos:Built pistonSlaves:Built pistonBaseLocalPos:Built infernalJoint:Built" },
             { typeof(DeployableGhostInfo), "transitionActive:Reset transitionDurationSeconds:Reset transitionEventUT:Reset transitionStartUT:BehindFlag transitionStartFraction:BehindFlag transitionTargetFraction:BehindFlag clipLengthSeconds:Restored surfaceClipAngleDeg:Restored builtSurfaceDeployedRots:Reset builtSurfaceClipLengthSeconds:BehindFlag builtSurfaceClipAngleDeg:BehindFlag deployFraction:InGame currentDeployed:InGame breakSubtreeHidden:InGame partPersistentId:Built transforms:Built lookAtConstraints:Built colors:Built breakSubtreeRoot:Built extendMotionSeconds:Built retractMotionSeconds:Built surfaceComposition:Built snapsOnEvent:Built engineClip:Built engineClipModuleIndex:Built engineRunMask:Reset stowedObjects:Built stowedObjectsHidden:InGame spawnStowedObjectsHidden:Built clips:Built sharedPoses:Built moduleIndex:Built clipLayer:Built cargoBay:Built poseReleasedUT:Reset sharedTransforms:Built secondClip:Built firstClipSpan:Built secondClipSpan:Built startSeedSnaps:Built" },
             { typeof(WheelDamageGhostInfo), "damaged:InGame partPersistentId:Built damagedTransforms:Built undamagedTransforms:Built" },
             { typeof(GimbalGhostInfo), "currentDeflection:Reset lookAtDeflection:InGame partPersistentId:Built gimbalTransforms:Built neutralRotations:Built gimbalRangeDegrees:Built lookAtConstraints:Built" },
@@ -232,7 +234,7 @@ namespace Parsek.Tests
         private static readonly HashSet<Type> ReadOnlyAfterBuild = new HashSet<Type>
         {
             typeof(GhostEngineFxRule), typeof(GhostEngineFxCurves), typeof(GhostFxCurve), typeof(GhostSurfaceFxSource),
-            typeof(ServoAttachConfig), typeof(ServoFollower), typeof(LookAtConstraintGhostInfo),
+            typeof(ServoAttachConfig), typeof(ServoFollower), typeof(InfernalJointGhostInfo), typeof(InfernalMeshHalf), typeof(LookAtConstraintGhostInfo),
             typeof(ConverterLoopTransformState), typeof(WaterfallFloatStep), typeof(ThrottleGlowCurve),
             typeof(CanopyBonePose), typeof(CanopyGrowthCurve), typeof(CanopyBoneCurve),
             typeof(NozzlePoseTrack), typeof(FairingStructureNodeGhostInfo), typeof(DeploySharedTransform),

@@ -268,12 +268,12 @@ namespace Parsek.Tests
             LoopTurnBack live = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                 0, 1077650.0, 1077650.0, list, GhostPlaybackLogic.LoopUnitSet.Empty, cache);
             Assert.False(live.IsActive);
-            Assert.Equal(0.0, live.TurnBackOnlyFor("Kerbin"));
+            Assert.Equal(0.0, live.BodyFixedShiftFor("Kerbin"));
 
             LoopTurnBack loop = GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                 0, 150.0 + LoopOffsetSeconds, 150.0, list, GhostPlaybackLogic.LoopUnitSet.Empty, cache);
             Assert.True(loop.IsActive);
-            Assert.Equal(LoopOffsetSeconds, loop.TurnBackOnlyFor("Kerbin"), 6);
+            Assert.Equal(LoopOffsetSeconds, loop.BodyFixedShiftFor("Kerbin"), 6);
         }
 
         // ---- Space Center ----

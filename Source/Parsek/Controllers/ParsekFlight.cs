@@ -455,6 +455,10 @@ namespace Parsek
             // Orbit fields
             public long orbitCacheKey;
             public double orbitUT;
+            // The coast lead the orbit was read with (LoopTurnBack.CoastLeadSeconds): the re-apply
+            // reads the orbit at OrbitDrawUT, and orbitUT stays the recorded UT.
+            public double orbitLeadSeconds;
+            internal double OrbitDrawUT => orbitUT + orbitLeadSeconds;
             public Vector3d orbitContinuityOffset;
             public bool hasOrbitContinuityOffset;
             public double orbitContinuityAnchorUT;
@@ -2267,7 +2271,8 @@ namespace Parsek
         /// <summary>The launch cut the engine draws <paramref name="index"/> with, for a far-watch read
         /// with no ghost state (the copy is not drawn), which would else miss its shift.</summary>
         internal LaunchCutClock LaunchCutForFarWatch(int index, Recording rec)
-            => GhostPlaybackLogic.ResolveLaunchCutOf(index, rec != null ? rec.LoopSyncParentIdx : -1, cachedLoopUnits);
+            => GhostPlaybackLogic.ResolveLaunchCutOf(index, rec != null ? rec.LoopSyncParentIdx : -1, cachedLoopUnits,
+                () => Planetarium.GetUniversalTime());
 
         internal GhostPlaybackState WatchedGhostStateForFarWatch(int index)
         {
@@ -3793,6 +3798,8 @@ namespace Parsek
 
         /// <summary>The far watch changed its held camera frame with the view kept: the roll eases.</summary>
         internal void ArmWatchCameraRollForFarWatch(string context) => watchMode?.ArmWatchCameraRoll(context);
+        internal void ArmWatchCameraRollForFarWatch(string context, Vector3 fromForward, Vector3 fromUp, float seconds)
+            => watchMode?.ArmWatchCameraRoll(context, fromForward, fromUp, seconds);
         internal int WatchedRecordingIndexForDiagnostics => watchMode != null
             ? watchMode.WatchedRecordingIndex
             : -1;

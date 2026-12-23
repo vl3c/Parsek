@@ -299,7 +299,8 @@ RE-DERIVED 2026-09-23 on `ksc-pad-retire`: the one-liner below prints `291 specs
 not held, so `EX-1-ghost-extension-past-endut` became the retirement witness and dropped the
 D18 `ghost-extension-past-endut` claim (no host left; todo
 D18-GHOST-EXTENSION-SINGLE-POINT-HOST). LF-1 and LF-2 keep `loop-first-run-is-real`
-(coveredBy=2) on a moved subject, live-proven by readings `2026-09-23_1812` / `_1814`. D18 is 9 of 12.
+(coveredBy=2) on a moved subject, live-proven by readings `2026-09-23_1812` / `_1814` (re-hosted
+2026-12-22 on `miner-rover-landed`, re-flights owed). D18 is 9 of 12.
 
 RE-DERIVED 2026-09-23 on `held-ghost-fix`: the one-liner below prints `289 specs 196 of
 250`. The new D18 cell rides `EX-1-ghost-extension-past-endut`, scoped to the KSC

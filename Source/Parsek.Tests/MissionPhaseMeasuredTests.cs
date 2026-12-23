@@ -883,6 +883,32 @@ namespace Parsek.Tests
             Assert.Contains(logLines, l => l.Contains("Profile build: mission=m") && l.Contains(" measureBurnPoints=9"));
         }
 
+        // catches (todo MEASURED-COAST-HOLDS-A-FIRING): the orbit after an RCS firing given to the
+        // coast as its start orbit. A steady firing from 20 s to 80 s raises the orbit; the coast
+        // starts on an orbit nothing measured, and ends on the raised one.
+        [Fact]
+        public void RcsFiringEarlyInACoast_StartOrbitUnknown_EndOrbitMeasured()
+        {
+            OrbitSegment before = Conic("Kerbin", 100000, 120000, 0), after = Conic("Kerbin", 100000, 400000, 0);
+            List<TrajectoryPoint> pts = Sampled(before, 0, 20, 10.0)
+                .Concat(Sampled(after, 30, 500, 10.0)).ToList();
+            Recording r = new ProfilePiece("early-rcs").StartsOn("Kerbin")
+                .Points(SegmentEnvironment.ExoBallistic, pts)
+                .PartEvent(20, PartEventType.RCSActivated, 811, 1f)
+                .PartEvent(80, PartEventType.RCSStopped, 811)
+                .Ends(TerminalState.Orbiting).Build();
+
+            PhasePlan plan = Analyze(r);
+            Assert.Equal(1, plan.Measured);
+            ProfilePhase orbit = plan.Phases[0];
+            Assert.False(orbit.FirstOrbit.HasMeasured, "start orbit borrowed from after the firing");
+            Assert.True(orbit.LastOrbit.HasMeasured);
+            Assert.InRange(orbit.LastOrbit.Measured.ApoapsisRadius, 990000, 1010000);
+            Assert.Equal(1, plan.MeasureCutCoasts);
+            BuildProfile(r);
+            Assert.Contains(logLines, l => l.Contains("Profile build: mission=m") && l.Contains(" measureCutCoasts=1"));
+        }
+
         // catches: the coasts after a stage dropped while still burning lost to its firing span.
         // The recorder writes no shutdown for a part that leaves firing, so the real optimizer cut
         // writes its ignition again at the cut (RecordingOptimizer.BuildTransientStateSeeds); read

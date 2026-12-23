@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Text;
+
+namespace Parsek.Logistics
+{
+    /// <summary>One stretch of docked time left out of a supply route's run.</summary>
+    internal struct RouteStayCut
+    {
+        public double StartUT;
+        public double EndUT;
+
+        public double LengthSeconds => EndUT - StartUT;
+    }
+
+    /// <summary>A docked stay that stays in the run as recorded, and why.</summary>
+    internal struct RouteKeptStay
+    {
+        public RouteDockedStay Stay;
+
+        /// <summary>A <see cref="RouteStayCuts"/> <c>Kept*</c> token, or the reader's own
+        /// <see cref="RouteDockedStay.Reason"/>.</summary>
+        public string Reason;
+    }
+
+    /// <summary>What <see cref="RouteStayCuts.Plan"/> decides for one route.</summary>
+    internal sealed class RouteStayCutPlan
+    {
+        /// <summary>Sorted by start, never overlapping, all inside the run.</summary>
+        public readonly List<RouteStayCut> Cuts = new List<RouteStayCut>();
+
+        /// <summary>The stay each cut is taken from, in step with <see cref="Cuts"/>.</summary>
+        public readonly List<RouteDockedStay> CutStays = new List<RouteDockedStay>();
+
+        public readonly List<RouteKeptStay> Kept = new List<RouteKeptStay>();
+
+        public double CutSeconds
+        {
+            get
+            {
+                double total = 0.0;
+                for (int i = 0; i < Cuts.Count; i++)
+                    total += Cuts[i].LengthSeconds;
+                return total;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Turns the docked stays of a supply route's run into the stretches its loop leaves out
+    /// (plan-route-instant-docks.md step 2, owner rulings O1, O5, O7). Pure. Only a landed stay
+    /// whose remaining run stays on the ground is cut; every other row keeps the stay as
+    /// recorded, with a reason. Fail closed: a stay the reader could not tell, or whose docked pair
+    /// drove or cannot be shown to have stood still, is kept.
+    /// </summary>
+    internal static class RouteStayCuts
+    {
+        /// <summary>How long the ghost stays docked at each dock on the ground (O5). Applied to
+        /// every dock, so a visit of several docks pauses at each. The one place that sets it.</summary>
+        internal const double GroundPauseSecondsPerDock = 10.0;
+
+        // Half of the pause follows the dock and half precedes the undock, so the ghost is seen
+        // docking and undocking as recorded and the cut never touches a dock instant.
+        private const double HalfPauseSeconds = GroundPauseSecondsPerDock / 2.0;
+
+        // A stay this close to the pause is the pause: 10 s at a game time of years is not 10.0
+        // to the bit.
+        private const double MinCutSeconds = 1e-3;
+
+        /// <summary>A docked pair that got farther than this from where it docked, in metres, was
+        /// driven while docked, and its stay is kept as recorded: the drive is part of the run, and
+        /// the ghost would jump over it. A parked pair settles up to half a metre
+        /// (the committed rover fixtures).</summary>
+        internal const double MaxDockedMovementMeters = 2.0;
+
+        /// <summary>A docked pair that turned farther than this from its rotation at the dock, in
+        /// degrees, was turned while docked, and its stay is kept as recorded: the ghost would snap
+        /// to the new heading over the cut. A parked pair settles by about 1.5 degrees (the relay
+        /// rover fixture).</summary>
+        internal const double MaxDockedTurnDegrees = 5.0;
+
+        internal const string KeptShort = "short-stay";
+        internal const string KeptRowNotCut = "row-not-cut";
+        internal const string KeptOutsideRun = "outside-run";
+        internal const string KeptOverlap = "overlaps-another-stay";
+        internal const string KeptMoved = "moved-while-docked";
+        internal const string KeptMovementUnread = "movement-unread";
+
+        /// <summary>The cuts and the kept stays of a run [<paramref name="spanStartUT"/>,
+        /// <paramref name="spanEndUT"/>] with these docked stays. Never null.</summary>
+        internal static RouteStayCutPlan Plan(
+            IReadOnlyList<RouteDockedStay> stays, double spanStartUT, double spanEndUT)
+        {
+            var plan = new RouteStayCutPlan();
+            if (stays == null)
+                return plan;
+            var ordered = new List<RouteDockedStay>();
+            for (int i = 0; i < stays.Count; i++)
+            {
+                if (stays[i] != null)
+                    ordered.Add(stays[i]);
+            }
+            ordered.Sort((a, b) => a.DockUT.CompareTo(b.DockUT));
+            double freeFromUT = spanStartUT;
+            for (int i = 0; i < ordered.Count; i++)
+            {
+                RouteDockedStay stay = ordered[i];
+                string kept = Decide(stay, spanStartUT, spanEndUT, freeFromUT, out RouteStayCut cut);
+                if (kept == null)
+                {
+                    plan.Cuts.Add(cut);
+                    plan.CutStays.Add(stay);
+                    freeFromUT = stay.UndockUT;
+                }
+                else
+                {
+                    plan.Kept.Add(new RouteKeptStay { Stay = stay, Reason = kept });
+                }
+            }
+            return plan;
+        }
+
+        // Null with the cut set, or the reason the stay is kept.
+        private static string Decide(
+            RouteDockedStay stay, double spanStartUT, double spanEndUT, double freeFromUT, out RouteStayCut cut)
+        {
+            cut = default(RouteStayCut);
+            if (!stay.IsTold)
+                return stay.Reason;
+            if (!string.Equals(stay.Row, RouteDockedStays.RowLandedGround, StringComparison.Ordinal))
+                return KeptRowNotCut;
+            double start = stay.DockUT + HalfPauseSeconds;
+            double end = stay.UndockUT - HalfPauseSeconds;
+            if (!(end - start > MinCutSeconds))
+                return KeptShort;
+            // Written so that an unknown end of the run (NaN) keeps the stay.
+            if (!(start > spanStartUT && end < spanEndUT))
+                return KeptOutsideRun;
+            if (stay.DockUT < freeFromUT)
+                return KeptOverlap;
+            if (double.IsNaN(stay.MovedMeters) || double.IsNaN(stay.TurnedDegrees))
+                return KeptMovementUnread;
+            if (stay.MovedMeters > MaxDockedMovementMeters || stay.TurnedDegrees > MaxDockedTurnDegrees)
+                return KeptMoved;
+            cut = new RouteStayCut { StartUT = start, EndUT = end };
+            return null;
+        }
+
+        /// <summary>
+        /// One line: <c>Docked stay cuts: id=... run=... cuts=N cut=... shortRun=...
+        /// [start..end] ... kept=K [window=... reason]</c>, at most
+        /// <see cref="RouteDockedStays.MaxLoggedStays"/> of each. InvariantCulture.
+        /// </summary>
+        internal static string FormatLogLine(
+            string routeId, double spanStartUT, double spanEndUT, RouteStayCutPlan plan)
+        {
+            CultureInfo ic = CultureInfo.InvariantCulture;
+            double run = spanEndUT - spanStartUT;
+            var sb = new StringBuilder();
+            sb.Append("Docked stay cuts: id=").Append(routeId ?? "<none>")
+                .Append(" run=").Append(run.ToString("0.###", ic))
+                .Append(" cuts=").Append(plan.Cuts.Count.ToString(ic))
+                .Append(" cut=").Append(plan.CutSeconds.ToString("0.###", ic))
+                .Append(" shortRun=").Append((run - plan.CutSeconds).ToString("0.###", ic));
+            for (int i = 0; i < plan.Cuts.Count && i < RouteDockedStays.MaxLoggedStays; i++)
+            {
+                sb.Append(" [").Append(plan.Cuts[i].StartUT.ToString("0.###", ic))
+                    .Append("..").Append(plan.Cuts[i].EndUT.ToString("0.###", ic)).Append(']');
+            }
+            sb.Append(" kept=").Append(plan.Kept.Count.ToString(ic));
+            for (int i = 0; i < plan.Kept.Count && i < RouteDockedStays.MaxLoggedStays; i++)
+            {
+                sb.Append(" [window=").Append(plan.Kept[i].Stay.WindowId ?? "<none>")
+                    .Append(' ').Append(plan.Kept[i].Reason);
+                if (string.Equals(plan.Kept[i].Reason, KeptMoved, StringComparison.Ordinal))
+                    sb.Append(" moved=").Append(plan.Kept[i].Stay.MovedMeters.ToString("0.##", ic)).Append('m')
+                        .Append(" turned=").Append(plan.Kept[i].Stay.TurnedDegrees.ToString("0.##", ic)).Append("deg");
+                sb.Append(']');
+            }
+            return sb.ToString();
+        }
+    }
+}

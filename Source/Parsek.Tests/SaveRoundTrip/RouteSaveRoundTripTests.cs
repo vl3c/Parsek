@@ -48,14 +48,25 @@ namespace Parsek.Tests.SaveRoundTrip
                         "AutoExcludedNewIntervalKeys", "AutoExcludeTopologySignature",
                         "IntermediateStopRenderCache", "IntermediateStopRenderSignature",
                         "CachedLoopUnit", "LoopUnitBuilderSignature", "LoopUnitTopologySignature",
-                        "LoopUnitStationReadingsEpoch")
+                        "LoopUnitStationReadingsEpoch", "StayCutPlan", "StayCutPlanSignature",
+                        "StayCutPlanMissingBody", "StayLoopCuts")
+                    .NotPersisted("what the run length switch saw of the route's runs; a load must look again",
+                        "StaySwitch")
                     .NotPersisted("looked at once per loaded route: a load must look again",
                         "OldLaunchCapChecked")
                     // The codec keeps a station ladder point only with a known rung (1, 2, 4;
                     // 0 for a virtual base), so the filler writes known rungs.
                     .Fill("LadderBaseRung", () => (byte)2)
                     .Fill("LadderNextRung", () => (byte)2)
-                    .Then(o => SortInventory(((Route)o).InventoryCostManifest)),
+                    .Then(o =>
+                    {
+                        var r = (Route)o;
+                        SortInventory(r.InventoryCostManifest);
+                        // The codec keeps a run length only when it is shorter than the recorded
+                        // run, and derives the interval from it.
+                        r.RunLengthSeconds = 0.5 * r.TransitDuration;
+                        r.DispatchInterval = RouteCadence.DeriveDispatchInterval(r.CadenceMultiplier, r.RunLengthSeconds);
+                    }),
                 new FieldSpec(typeof(RouteStop))
                     .Then(o =>
                     {

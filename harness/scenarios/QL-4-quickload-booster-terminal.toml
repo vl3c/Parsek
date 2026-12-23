@@ -99,9 +99,9 @@ id = "QL-4-quickload-booster-terminal"
 # shape is F5, fly on, Merge in the pre-switch decision dialog (the live callers of
 # ParsekFlight.CommitTreeFlight), F9.
 #
-# ONE SEAM DEVIATION. The LoadGame seam refuses `recording-active`, and its only opt-in
-# (`allowLiveRecorder=refly`) needs a live Re-Fly marker, so the lane stops the recorder
-# before the load. CommitTree auto-resumes a recorder on the still-active vessel
+# ONE SEAM DEVIATION. The LoadGame seam refuses `recording-active`, and when this lane was
+# written its only opt-in (`allowLiveRecorder=refly`) needed a live Re-Fly marker, so the lane
+# stops the recorder before the load (QL-22 flies the F9 with the recorder running). CommitTree auto-resumes a recorder on the still-active vessel
 # (H58 flight 1, the committed-restore clone), so StopRecording runs after it as well
 # (H58 / EX-1 / LF-1 / LF-2's pair). A player's F9 would carry that resumed clone into
 # the Limbo stash at OnSceneChangeRequested; TryRestoreActiveTreeNode pops the stash

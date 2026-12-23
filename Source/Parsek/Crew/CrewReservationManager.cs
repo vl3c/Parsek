@@ -247,7 +247,9 @@ namespace Parsek
             }
             else
             {
-                orphanPlaced = PlaceOrphanedReplacements(roster, swappedOriginals);
+                orphanPlaced = PlaceOrphanedReplacements(roster, swappedOriginals,
+                    SelectKerbalsKeptOutside(ReadLiveEvaVessels(playerShip), crewReplacements,
+                        ers, spawnedPids, Planetarium.GetUniversalTime()));
             }
             swapCount += orphanPlaced;
 
@@ -336,6 +338,8 @@ namespace Parsek
         ///
         /// Adds successfully-placed originals to <paramref name="swappedOriginals"/>
         /// so RemoveReservedEvaVessels can proceed cleanly afterwards.
+        /// A kerbal of <paramref name="keptOutside"/> (<see cref="SelectKerbalsKeptOutside"/>) keeps
+        /// his empty seat: he is outside on his own EVA vessel and can board again.
         /// Returns the number of placements completed.
         ///
         /// `internal` rather than `private` so the in-game integration test
@@ -344,7 +348,7 @@ namespace Parsek
         /// SpawnCrew + RemoveReservedEvaVessels side effects.
         /// </summary>
         internal static int PlaceOrphanedReplacements(
-            KerbalRoster roster, HashSet<string> swappedOriginals)
+            KerbalRoster roster, HashSet<string> swappedOriginals, ICollection<string> keptOutside = null)
         {
             int placed = 0;
             int orphanCount = 0;
@@ -357,6 +361,7 @@ namespace Parsek
             int skippedAlreadyOnActiveVessel = 0;        // Info: nothing to do, expected sometimes
             int skippedAssignedToOtherVessel = 0;        // Info: stand-in busy on another live vessel — placing would duplicate
             int skippedOriginalStillOnActiveVessel = 0;  // Info: defensive — Pass 1 didn't swap them but they're seated
+            int skippedOriginalOutside = 0;              // Info: he is on EVA and keeps his seat
             int skippedSnapshotMiss = 0;                 // Warn: orphan but no snapshot trail
             int skippedNoMatchingPart = 0;               // Warn: snapshot found but no live part
 
@@ -414,6 +419,14 @@ namespace Parsek
                 {
                     CrewLog($"Orphan placement: '{originalName}' is still seated on the active vessel — skipping (Pass 1 left it unprocessed)");
                     skippedOriginalStillOnActiveVessel++;
+                    continue;
+                }
+
+                if (keptOutside != null && keptOutside.Contains(originalName))
+                {
+                    CrewLog($"Orphan placement: '{originalName}' is outside on EVA - his seat stays free, " +
+                        $"stand-in '{replacementName}' not placed");
+                    skippedOriginalOutside++;
                     continue;
                 }
 
@@ -563,6 +576,7 @@ namespace Parsek
                     $"skippedAlreadyOnActiveVessel={skippedAlreadyOnActiveVessel} " +
                     $"skippedAssignedToOtherVessel={skippedAssignedToOtherVessel} " +
                     $"skippedOriginalStillOnActiveVessel={skippedOriginalStillOnActiveVessel} " +
+                    $"skippedOriginalOutside={skippedOriginalOutside} " +
                     $"skippedSnapshotMiss={skippedSnapshotMiss} " +
                     $"skippedNoMatchingPart={skippedNoMatchingPart}");
             }
@@ -996,6 +1010,29 @@ namespace Parsek
                         $"Rescued {rescued} orphaned crew member(s) from vessel strip → Available");
                 return rescued;
             }
+        }
+
+        /// <summary>The live EVA vessels other than <paramref name="playerShip"/>, ghost map
+        /// vessels left out: the set <c>RemoveReservedEvaVessels</c> walks.</summary>
+        private static List<EvaVesselFacts> ReadLiveEvaVessels(Vessel playerShip)
+        {
+            var result = new List<EvaVesselFacts>();
+            List<Vessel> vessels = FlightGlobals.Vessels;
+            for (int v = 0; vessels != null && v < vessels.Count; v++)
+            {
+                Vessel vessel = vessels[v];
+                if (vessel == null || vessel == playerShip || !vessel.isEVA
+                    || GhostMapPresence.IsGhostMapVessel(vessel.persistentId))
+                    continue;
+                result.Add(new EvaVesselFacts
+                {
+                    Pid = vessel.persistentId,
+                    Guid = vessel.id != Guid.Empty ? vessel.id.ToString("N") : null,
+                    CrewName = GetEvaCrewName(vessel),
+                    Loaded = vessel.loaded,
+                });
+            }
+            return result;
         }
 
         /// <summary>

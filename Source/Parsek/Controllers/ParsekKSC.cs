@@ -177,7 +177,8 @@ namespace Parsek
         private Dictionary<uint, GhostChain> passGhostChains;
         private bool passGhostChainsBuilt;
         private bool pauseMenuOpen;
-        private readonly CareerLedgerClockCursor kscLedgerClock = new CareerLedgerClockCursor("ksc");
+        private readonly CareerLedgerClockCursor kscLedgerClock = new CareerLedgerClockCursor(
+            "ksc", passesWithoutRecalculation: LedgerOrchestrator.ClockPassesRecalculatedRowsOnly);
         internal static Action<GhostPlaybackState> PauseGhostAudioAction = GhostPlaybackLogic.PauseAllAudio;
         internal static Action<GhostPlaybackState> UnpauseGhostAudioAction = GhostPlaybackLogic.UnpauseAllAudio;
         internal static Func<int> PauseExplosionOneShotAudioAction = GhostPlaybackLogic.PauseExplosionOneShotAudio;
@@ -1315,7 +1316,7 @@ namespace Parsek
                 unit.ArrivalHoldSeconds, unit.ArrivalHoldAtUT, unit.ArrivalAlignPeriodSeconds,
                 unit.LaunchBodyRotationPeriodSeconds, unit.LaunchHoldEngaged, unit.RecordedSoiExitUT,
                 unit.ArrivalJointSecondaryPeriodSeconds, unit.ArrivalJointSecondaryToleranceSeconds,
-                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource);
+                unit.ArrivalJointMaxWholeHoldPeriods, unit.ArrivalTurnSource, unit.MoonLaunch);
 
             // Cycle-wrap / camera-handoff diagnostics: the first member to run this frame observes
             // the unit-wide transition and logs it once (rate-limited per unit owner).
@@ -2679,7 +2680,8 @@ namespace Parsek
             LoopTurnBack loopTurnBack = recIdx >= 0
                 ? GhostPlaybackLogic.ResolveSampleLoopTurnBack(
                     recIdx, targetUT - replayOffsetSeconds, targetUT,
-                    RecordingStore.CommittedRecordings, currentLoopUnits, kscLoopTurnBackCache)
+                    RecordingStore.CommittedRecordings, currentLoopUnits, kscLoopTurnBackCache,
+                    CoastLeadClock.Plain)
                 : default(LoopTurnBack);
             if (!TryInterpolateKscPlaybackPose(
                     rec,
@@ -3310,15 +3312,18 @@ namespace Parsek
                     // EVA kerbal or placed part is also not pushed off its spot by a vessel
                     // of an earlier committed tree (the capsule it came from) that already
                     // stood there when it was recorded and has not moved since.
+                    LandedFootprint footprint = VesselSpawner.ResolveSpawnFootprint(
+                        rec, spawnSnapshot, lastPt, spawnLat, spawnLon);
                     var existingLanded = VesselSpawner.GatherExistingLandedVesselPositions(
                         body, 0u, rec, spawnLat, spawnLon,
-                        SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters);
+                        SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters, spawnFootprint: footprint);
                     var deOverlap = SpawnCollisionDetector.ComputeDeOverlappedLandedSpawn(
                         spawnLat,
                         spawnLon,
                         existingLanded,
                         SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters,
-                        body.Radius);
+                        body.Radius,
+                        footprint);
                     if (deOverlap.Nudged)
                     {
                         // The new spot's terrain or sea floor may sit above the recorded
@@ -3333,6 +3338,7 @@ namespace Parsek
                             $"(existing landed={existingLanded.Count}, " +
                             $"nearest now={deOverlap.NearestBlockerMeters.ToString("F1", CultureInfo.InvariantCulture)}m, " +
                             $"min={SpawnCollisionDetector.DefaultLandedSpawnSeparationMeters.ToString("F0", CultureInfo.InvariantCulture)}m" +
+                            (deOverlap.NudgedForSize ? ", ships' size" : "") +
                             (deOverlap.Exhausted ? ", spiral-exhausted" : "") + ") " +
                             $"lat {spawnLat.ToString("F6", CultureInfo.InvariantCulture)}->{deOverlap.Latitude.ToString("F6", CultureInfo.InvariantCulture)} " +
                             $"lon {spawnLon.ToString("F6", CultureInfo.InvariantCulture)}->{deOverlap.Longitude.ToString("F6", CultureInfo.InvariantCulture)} " +

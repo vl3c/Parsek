@@ -205,15 +205,19 @@ count = { min = 6, max = 6 }
 #   split the transfer and no member held parking + coast + arrival.
 #
 #   THE SCHEDULE, AND THIS IS THE LANE'S HEADLINE, because it is where Moho parts
-#   company with Dres. `cadence == synodic EXACTLY` -- 2,909,172.3997171265 for
-#   both -- i.e. ONE synodic period, where V9 measured Dres landing on exactly TWO
-#   (22,785,806.61 against an 11,392,903.31 synodic). The difference is the span:
-#   this unit spans 2,884,092.9 game s against a 2,909,172.4 s synodic, a ratio of
-#   0.9914, where Dres's spanned ~1.79 synodic. Both are the planner landing on a
-#   whole multiple; WHICH multiple falls out of where the span sits. Pinning the
-#   exact digits means a change in either the synodic derivation or the multiple
-#   selection reds this lane.
+#   company with Dres. `cadence == synodic EXACTLY` -- i.e. ONE synodic period, where
+#   V9 measured Dres landing on exactly TWO (22,785,806.61 against an 11,392,903.31
+#   synodic). The difference is the span: this unit spans 2,884,092.9 game s against a
+#   2,918,346.4 s synodic, a ratio of 0.9883, where Dres's spanned ~1.79 synodic. Both
+#   are the planner landing on a whole multiple; WHICH multiple falls out of where the
+#   span sits. Pinning the digits means a change in either the synodic derivation or the
+#   multiple selection reds this lane.
 #
+# SINCE 2026-12-23 (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT) a loop switched on by the build
+# flies the TRUE windows, so the two tokens are the Kepler period 2,918,346.38 s, worked out
+# offline (DepartureTurnLaneSyncTests.TheLanesBuildLines_AreTheLoopUnits) and NOT YET FLOWN.
+# Every flight before it printed 2,909,172.3997171265 for both, the whole-day period below,
+# which a loop switched on before that build still flies.
 #
 # WHAT "cadence == synodic" DOES AND DOES NOT MEAN -- read this before citing the
 # byte-equality as a measurement, because it is partly an artifact of the code.
@@ -223,14 +227,13 @@ count = { min = 6, max = 6 }
 # commented "kept identical so window-index<->departure stays 1:1"). So whenever
 # pad-align applies AND the multiple is one, the two tokens are byte-equal BY
 # CONSTRUCTION. Two consequences, both stated rather than buried:
-#   * The pinned 2,909,172.3997171265 is not the physical synodic. It is EXACTLY 135
+#   * The 2,909,172.3997171265 of those flights is not the physical synodic. It is EXACTLY 135
 #     Kerbin sidereal days (135 x 21,549.4251830898); the Kepler value is 2,918,346.4
-#     s, 9,174 s / 0.314% away. The span ratio against the pinned divisor is 0.9914
+#     s, 9,174 s / 0.314% away. The span ratio against that divisor is 0.9914
 #     and against the physical one 0.9883 -- the conclusion is unchanged either way.
 #   * V9's Dres pin of 11,392,903.31 is the RAW synodic, because pad-align was
-#     SKIPPED there (its cadence is 2x, not 1x). So V9 and V11 pin two different
-#     quantities under one name, and a naive "Dres 11.39M vs Moho 2.91M" comparison
-#     is comparing a raw period with a day-quantized one.
+#     SKIPPED there (its cadence is 2x, not 1x). Since the true windows both lanes pin
+#     the raw period.
 # THE GENUINELY MEASURED FACT is the MULTIPLE: this unit schedules on ONE window
 # spacing where Dres scheduled on TWO, and pad-align applied here where it did not
 # there. That is what these tokens are armed for.
@@ -258,9 +261,11 @@ required = [
   "member#1 segs=18 startBody=Kerbin supported=True target=Moho",
   "transferMemberSegs=18 plan.Supported=True",
   "ENGAGED re-aim Kerbin->Moho via Sun",
-  # Schedule: cadence == ONE synodic, to the digit (Dres landed on two).
-  "synodic=2909172.3997171265",
-  "cadence=2909172.3997171265",
+  # The true windows (todo REAIM-PAD-ALIGNED-WINDOWS-DRIFT), NOT FLOWN: a loop switched on by this build.
+  "\\[Reaim\\] MissionLoopUnit: mission='[^']*' Kerbin->Moho flies the TRUE WINDOWS: every 2918346\\.381[0-9]*s",
+  # Schedule: cadence == ONE synodic period, the Kepler one (Dres landed on two).
+  "synodic=2918346\\.381[0-9]*",
+  "cadence=2918346\\.381[0-9]*",
   # Loiter compression at a scale nothing else in the suite reaches.
   "loiterCuts=1 cutSeconds=391267",
 ]

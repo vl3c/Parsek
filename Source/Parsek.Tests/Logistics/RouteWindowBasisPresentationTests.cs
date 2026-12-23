@@ -148,6 +148,11 @@ namespace Parsek.Tests.Logistics
             // The early part is waited out on the way: the arrival keeps its date.
             Assert.Equal(windowUT + route.TransitDuration,
                 launchUT + RouteOrchestrator.NextRunTransitSeconds(route, now), 6);
+
+            // The same on a route whose runs leave out docked time.
+            route.RunLengthSeconds = route.TransitDuration - 40.0;
+            Assert.Equal(windowUT + route.TransitDuration - 40.0,
+                launchUT + RouteOrchestrator.NextRunTransitSeconds(route, now), 6);
         }
 
         // catches: the zero-drift countdown approximating with the uniform

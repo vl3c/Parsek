@@ -1056,19 +1056,24 @@ namespace Parsek.Logistics
             double baseUT = b.Set ? b.LaunchUT : double.NaN;
             byte baseRung = b.Set ? b.Rung : (byte)0;
             long baseLaps = b.Set ? b.Laps : 0;
+            double baseLap = b.Set ? b.CoastLapSeconds : 0.0;
             long nextCycle = haveNext ? next.Cycle : -1;
             double nextUT = haveNext ? next.LaunchUT : double.NaN;
             byte nextRung = haveNext ? next.Rung : (byte)0;
             long nextLaps = haveNext ? next.Laps : 0;
-            if (!Route.IsValidLadderPoint(baseCycle, baseUT, baseRung, true))
+            double nextLap = haveNext ? next.CoastLapSeconds : 0.0;
+            // With no base the route waits for its first launch, which is announced all the same:
+            // a load must not derive it again from the floor, before the clock.
+            if (b.Set && !Route.IsValidLadderPoint(baseCycle, baseUT, baseRung, true))
             {
-                baseCycle = -1; baseUT = double.NaN; baseRung = 0; baseLaps = 0;
-                nextCycle = -1; nextUT = double.NaN; nextRung = 0; nextLaps = 0;
+                baseCycle = -1; baseUT = double.NaN; baseRung = 0; baseLaps = 0; baseLap = 0.0;
+                nextCycle = -1; nextUT = double.NaN; nextRung = 0; nextLaps = 0; nextLap = 0.0;
             }
             bool same = route.LadderBaseCycle == baseCycle && SameUT(route.LadderBaseUT, baseUT)
                 && route.LadderBaseRung == baseRung && route.LadderBaseLaps == baseLaps
                 && route.LadderNextCycle == nextCycle && SameUT(route.LadderNextUT, nextUT)
-                && route.LadderNextRung == nextRung && route.LadderNextLaps == nextLaps;
+                && route.LadderNextRung == nextRung && route.LadderNextLaps == nextLaps
+                && route.LadderBaseCoastLapSeconds == baseLap && route.LadderNextCoastLapSeconds == nextLap;
             if (same)
                 return false;
             string was = RouteLadderChain.Format(route.LadderBaseCycle, route.LadderBaseRung,
@@ -1077,10 +1082,12 @@ namespace Parsek.Logistics
             route.LadderBaseUT = baseUT;
             route.LadderBaseRung = baseRung;
             route.LadderBaseLaps = baseLaps;
+            route.LadderBaseCoastLapSeconds = baseLap;
             route.LadderNextCycle = nextCycle;
             route.LadderNextUT = nextUT;
             route.LadderNextRung = nextRung;
             route.LadderNextLaps = nextLaps;
+            route.LadderNextCoastLapSeconds = nextLap;
             ParsekLog.Verbose(Tag,
                 $"Route ladder base: route {ShortIdForLog(route)} base " +
                 $"{RouteLadderChain.Format(baseCycle, baseRung, baseLaps, baseUT)} (was {was}) " +
