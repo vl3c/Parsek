@@ -178,6 +178,9 @@ namespace Parsek.Tests
             return driver;
         }
 
+        /// <summary>What Settings says of the sharing once the last look is over.</summary>
+        private string line;
+
         /// <summary>So many looks at the shared folder, each stayed in until everything is done.</summary>
         private void Poll(int polls = 1, int secondsApart = 60)
         {
@@ -191,6 +194,7 @@ namespace Parsek.Tests
                         AssertCacheIsSound();
                 }
                 last = RaceSimMachine.ResultOf(driver);
+                line = RaceSettingsText.Sync(driver.Report, clock.UtcNow);
                 driver.Stop();
                 clock.AdvanceReal(TimeSpan.FromSeconds(secondsApart));
                 AssertCacheIsSound();
@@ -406,13 +410,60 @@ namespace Parsek.Tests
             WriteShared();
             Poll();
             Assert.Equal("KeptPrevious 2 8/8", Said(Ana));
+            Assert.Equal("Something the others shared is still on its way.", line);
             Assert.Equal(1, Exported());
             Assert.Contains(logLines, l => l.Contains("[INFO][RaceSync] rival's standing is still arriving: player=" + Ana + " seq=3 reason=still-arriving"));
             race.Players[0].Repair();
             WriteShared();
             Poll();
             Assert.Equal("Applied 3 11/11", Said(Ana));
+            Assert.Equal("Up to date, looked just now.", line);
             Assert.Equal(0, Warnings());
+        }
+
+        // catches: "up to date" while nobody knows what the rivals shared.
+        [Fact]
+        public void SettingsSaysUpToDate_OnlyWhenTheRivalsWereLookedAt()
+        {
+            WriteShared();
+            Poll();
+            Assert.Equal("Up to date, looked just now.", line);
+            foreach (string fails in new[] { "players", "players/" + Ana + "/standings" })
+            {
+                transport.Fails[fails] = "io:IOException";
+                Poll();
+                Assert.Equal("A file cannot be read or written now. Parsek tries again every minute.", line);
+                transport.Fails.Clear();
+            }
+            RaceSyncDriver driver = Begin();
+            var said = new List<string>();
+            do
+                said.Add(RaceSettingsText.Sync(driver.Report, clock.UtcNow));
+            while (driver.Step());
+            Assert.DoesNotContain(said, s => s.StartsWith("Up to date"));
+            Assert.Contains("Looking at what the others shared.", said);
+            Assert.Equal("Up to date, looked just now.", RaceSettingsText.Sync(driver.Report, clock.UtcNow));
+            transport.Missing = true;
+            Poll();
+            Assert.StartsWith("The folder is not there now.", line);
+        }
+
+        // catches: a file that did not come over leaves "up to date" standing.
+        [Fact]
+        public void AFileThatDidNotComeOver_IsStillOnItsWay()
+        {
+            WriteShared();
+            transport.Fails[SharedPayloadOfAna()] = "io:IOException";
+            Poll();
+            Assert.Equal("Something the others shared is still on its way.", line);
+            transport.Fails.Clear();
+            Poll();
+            Assert.Equal("Up to date, looked just now.", line);
+        }
+
+        private string SharedPayloadOfAna()
+        {
+            return store.List(Pc, "players/" + Ana + "/payload").First().Path;
         }
 
         /// <summary>A poll that is still asking says nothing new, and neither does one that gets no answer.</summary>

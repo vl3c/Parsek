@@ -1550,7 +1550,10 @@ location, the player's display name and look (both cosmetic, changeable to any f
 change reaches the others with the player's next standing, 6.1),
 Sync now, and status text: how far the sharing is, in one line. "Up to date" is said only when nothing
 waits; otherwise the line says what is under way ("Receiving: 120 of 900 files are here.") or what it
-waits for and what the player can do about it. Sync now looks at the folder at once instead of within
+waits for and what the player can do about it. Nothing waits when the player's own flights are out and every
+rival's newest share was looked at and is all here; a mission whose files are missing or damaged can never go
+out, and the line says that instead. A folder that is named during a scene is shared in from the next one, and
+until then the line says so and Sync now is grey. Sync now looks at the folder at once instead of within
 the minute, and once more for a press that comes while a look is under way. It is grey during a rewatch, like the other buttons there, and during a flight it leaves the folder alone
 (7.5). The rivals' last shared times are in the Space Race window.
 

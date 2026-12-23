@@ -66,6 +66,8 @@ namespace Parsek
 
         // ------------------------------------------------------------------ the line beside Sync now
 
+        /// <summary>Of a folder that was named in this scene.</summary>
+        internal const string NextScene = "Sharing begins in the next scene.";
         private const string WaitsForAFile = "A file cannot be read or written now. Parsek tries again every minute.";
 
         /// <summary>By what a reason of <see cref="RaceSync"/> begins with. The rest are files that do not open.</summary>
@@ -95,8 +97,8 @@ namespace Parsek
             if (sync.Outcome == SyncOutcome.Asking)
                 return "Looking at the folder.";
             if (sync.Share == ShareState.NoFolder)
-                return "Sharing begins in the next scene.";
-            if (sync.Share == ShareState.Offline)
+                return NextScene;
+            if (sync.Share == ShareState.Offline || sync.Rivals == RivalsLook.Offline)
                 return "The folder is not there now. Everything goes out when it is back.";
             if (sync.WaitsFor != null)
                 return Waits.TryGetValue(sync.WaitsFor.Substring(0, sync.WaitsFor.IndexOf(':') + 1), out string text)
@@ -107,8 +109,16 @@ namespace Parsek
                 return "Sending your flights.";
             if (sync.FilesDone < sync.FilesTotal)
                 return string.Format(CultureInfo.InvariantCulture, "Receiving: {0} of {1} files are here.", sync.FilesDone, sync.FilesTotal);
-            if (sync.ImportHold != null)
+            if (sync.ImportHold == RaceSync.OwnFlightPrefix + RaceSync.ReasonFilesDirty)
+                return "What you flew goes out once the game was saved.";
+            if (sync.ImportHold != null || sync.Rivals == RivalsLook.Failed)
                 return WaitsForAFile;
+            if (sync.Rivals == RivalsLook.UnderWay)
+                return "Looking at what the others shared.";
+            if (sync.IsArriving)
+                return "Something the others shared is still on its way.";
+            if (sync.NeverOut > 0)
+                return string.Format(CultureInfo.InvariantCulture, "{0} of your missions cannot be shared: files of it are missing or damaged.", sync.NeverOut);
             return "Up to date, looked " + SpaceRaceText.Ago(utcNow - sync.LookedAt.Value) + ".";
         }
 

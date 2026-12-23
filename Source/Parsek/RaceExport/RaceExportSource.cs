@@ -22,7 +22,7 @@ namespace Parsek
         internal const string ReasonInert = "inert";
         internal const string ReasonUnsafeId = "unsafe-id";
         /// <summary>The flight has changes that no save has written yet.</summary>
-        internal const string ReasonFilesDirty = "files-dirty";
+        internal const string ReasonFilesDirty = RaceSync.ReasonFilesDirty;
         /// <summary>The flight names no trajectory file by its content, or its files could not be read.</summary>
         internal const string ReasonNoTrajectory = "no-trajectory";
         internal const string ReasonBadTime = "bad-time";

@@ -109,7 +109,15 @@ namespace Parsek.Tests
             other.ImportHold = RaceSync.HoldNotMerged;
             Assert.Contains("merge or discard your flight", line(other));
             other.ImportHold = RaceSync.OwnFlightPrefix + "files-dirty";
+            Assert.Equal("What you flew goes out once the game was saved.", line(other));
+            other.ImportHold = RaceSync.OwnFlightPrefix + "withdrawal";
             Assert.Contains("tries again every minute", line(other));
+            other.ImportHold = null;
+            other.IsArriving = true;
+            other.NeverOut = 1;
+            Assert.StartsWith("Something the others shared", line(other));
+            other.IsArriving = false;
+            Assert.StartsWith("1 of your missions cannot be shared", line(other));
         }
 
         [Fact]

@@ -32,6 +32,7 @@ namespace Parsek
             if (result.ImportHold != null)
                 inputs.Memory.Rivals.Pause();
             inputs.Memory.Rivals.Report(ports, PlayerOf(inputs), result);
+            result.NeverOut = CountNeverOut(inputs, result.PublicState);
             FillBoard(ports, inputs, result);
             return result;
         }

@@ -52,7 +52,8 @@ namespace Parsek
                 : new GUIContent(RaceSetupText.EndOfPath(path, PathShown), RaceSetupText.EndOfPath(path, HoverMost)));
             GUILayout.Label(status);
 
-            string sync = session.HasFolder ? RaceSettingsText.Sync(session.Sync.Report, DateTime.UtcNow) : "";
+            string sync = !session.HasFolder ? ""
+                : session.FolderWaitsForNextScene ? RaceSettingsText.NextScene : RaceSettingsText.Sync(session.Sync.Report, DateTime.UtcNow);
             GUILayout.BeginHorizontal();
             GUILayout.Label(sync);
             Button(session, SettingsRaceButton.SyncNow, "Sync now", RaceSettingsText.SyncHover, ref pressed, SyncButtonWidth);
@@ -85,7 +86,8 @@ namespace Parsek
             string freeze;
             if (!RaceFreeze.WritesAllowed(out freeze))
                 return RaceSettingsText.WhyBlocked(freeze);
-            return button != SettingsRaceButton.ChangeFolder && !session.HasFolder ? RaceSettingsText.SetFolderFirst : null;
+            return button != SettingsRaceButton.ChangeFolder && !session.HasFolder ? RaceSettingsText.SetFolderFirst
+                : button == SettingsRaceButton.SyncNow && session.FolderWaitsForNextScene ? RaceSettingsText.NextScene : null;
         }
 
         internal static void Press(RaceSession session, SettingsRaceButton button)

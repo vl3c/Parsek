@@ -58,7 +58,6 @@ namespace Parsek
         private HashSet<string> hiddenRivals;
         /// <summary>What <see cref="hiddenRivals"/> was read from; a change of the player's choice brings a new one.</summary>
         private ConfigNode hiddenOf;
-        private readonly Dictionary<string, SortedSet<string>> missingParts = new Dictionary<string, SortedSet<string>>(StringComparer.Ordinal);
 
         /// <param name="folder">The save's race directory, the one the session was opened with.</param>
         internal RaceRuntime(RaceSession session, IRaceFolder folder)
@@ -96,14 +95,17 @@ namespace Parsek
         }
 
         /// <summary>
-        /// The parts of a rival's ships that this install lacks, each once: of the flights that were opened since the
-        /// save was loaded, so the list grows, and a scene that draws no rivals knows what the ones before it found.
+        /// The parts of a rival's ships that this install lacks, each once, as far as it is known
+        /// (<see cref="SyncMemory.MissingParts"/>). The list grows as flights are opened.
         /// </summary>
         internal IReadOnlyList<string> MissingPartsOf(string playerId)
         {
+            Dictionary<string, SortedSet<string>> known = Session.Sync.MissingParts;
+            if (known == null)
+                return new string[0];
             SortedSet<string> found;
-            if (!missingParts.TryGetValue(playerId, out found))
-                missingParts[playerId] = found = new SortedSet<string>(StringComparer.Ordinal);
+            if (!known.TryGetValue(playerId, out found))
+                known[playerId] = found = new SortedSet<string>(StringComparer.Ordinal);
             if (Rivals != null)
             {
                 foreach (RivalFlight flight in Rivals.Flights)

@@ -2762,8 +2762,10 @@ Decided in it:
 - **Nothing here moves a point.** A late share counts, and so does the last good share of a changed folder.
 - **The sentence names the folder, never a culprit** (7.15).
 - **Two games of one race can show another `<`**: it says what this PC saw, so `SameFilesSameBoardPropertyTests` leaves it out.
-- **The missing parts are those of the flights opened here since the save was loaded**: the shares carry no part list.
-- What does not fit the 248 characters of the hover goes in this order: parts, mods, settings, a newer Parsek, a disagreement.
+- **The missing parts are those of the flights opened here in this visit of the save** (`SyncMemory.MissingParts`): the shares
+  carry no part list.
+- In the 248 characters of the hover the changed files come first. The names of settings, mods and parts shorten to a count before
+  a disagreement or a newer Parsek is left out.
 
 Owed: a look at it in the game (GUI-4's board after the end has a late date).
 

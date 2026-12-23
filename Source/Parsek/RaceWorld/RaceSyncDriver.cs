@@ -72,6 +72,9 @@ namespace Parsek
         /// <summary><see cref="SyncMemory.Final"/>.</summary>
         internal RaceFinal Final => inputs?.Memory.Final;
 
+        /// <summary><see cref="SyncMemory.MissingParts"/>; null before the scene's exchange began.</summary>
+        internal Dictionary<string, SortedSet<string>> MissingParts => inputs?.Memory.MissingParts;
+
         /// <summary><see cref="SyncMemory.SharedThrough"/>; 0 before the scene's exchange began.</summary>
         internal int SharedThrough => inputs?.Memory.SharedThrough ?? 0;
 
@@ -81,7 +84,8 @@ namespace Parsek
             {
                 string freeze;
                 bool may = RaceFreeze.WritesAllowed(out freeze);
-                return RaceSyncReport.Of(last, inputs != null && inputs.InFlight, lastPoll, may ? null : freeze);
+                return RaceSyncReport.Of(last, inputs != null && inputs.InFlight, lastPoll, may ? null : freeze,
+                    last == null ? RivalsLook.UnderWay : inputs.Memory.Rivals.LookAt(inputs.Memory.Shared, HasFolderWork));
             }
         }
 

@@ -2,6 +2,18 @@ using System;
 
 namespace Parsek
 {
+    /// <summary>How far a look at the rivals' folders is.</summary>
+    internal enum RivalsLook
+    {
+        /// <summary>Every rival's newest share was looked at.</summary>
+        Done,
+        UnderWay,
+        /// <summary>A folder could not be read. The next look tries again.</summary>
+        Failed,
+        /// <summary>The shared folder went away meanwhile.</summary>
+        Offline,
+    }
+
     /// <summary>Where the exchange of a save stands, for the line in Settings (design 7.2).</summary>
     internal struct RaceSyncReport
     {
@@ -20,9 +32,14 @@ namespace Parsek
         internal string ImportHold;
         /// <summary>Of the rivals' files.</summary>
         internal int FilesDone, FilesTotal;
+        internal RivalsLook Rivals;
+        /// <summary><see cref="SyncResult.IsArriving"/>.</summary>
+        internal bool IsArriving;
+        /// <summary><see cref="SyncResult.NeverOut"/>.</summary>
+        internal int NeverOut;
 
         /// <param name="last">Null before the first run, and after a fault.</param>
-        internal static RaceSyncReport Of(SyncResult last, bool inFlight, DateTime lookedAt, string freeze)
+        internal static RaceSyncReport Of(SyncResult last, bool inFlight, DateTime lookedAt, string freeze, RivalsLook rivals)
         {
             var report = new RaceSyncReport { Freeze = freeze, InFlight = inFlight };
             if (last == null)
@@ -35,6 +52,9 @@ namespace Parsek
             report.ImportHold = last.ImportHold;
             report.FilesDone = last.FilesDone;
             report.FilesTotal = last.FilesTotal;
+            report.Rivals = rivals;
+            report.IsArriving = last.IsArriving;
+            report.NeverOut = last.NeverOut;
             return report;
         }
     }

@@ -1036,7 +1036,7 @@ Lands in R6-05's pull request.
   **As built (2026-12-23, branch `mp/r6-04-notes`, todo id `MP-RACE-NOTES`):**
   - `RaceCore/RacePlayerNotes.cs`, made of the player's record, with two that the task did not name: the sentence for changed
     files and the one for a disagreement (R3E-19, design 7.15).
-  - `RaceRuntime.MissingPartsOf` gathers over the scenes of a visit: a scene without rivals still knows them. The window asks
+  - `RaceRuntime.MissingPartsOf` gathers in `SyncMemory` over the scenes of a visit: a scene without rivals still knows them. The window asks
     each second, since flights open one after the other.
   - No bodies: a game with other planets is refused when it joins (R1-20), and a cell already has `cannot-watch`.
 

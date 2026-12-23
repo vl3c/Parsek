@@ -253,9 +253,10 @@ namespace Parsek
             // Between two passes of one frame the window must hold the same controls.
             if (Event.current.type == EventType.Layout)
             {
+                SpaceRaceView before = view;
                 if (race != null)
                     Refresh(race);
-                if (Time.realtimeSinceStartup - textsSince > TextsLast)
+                if (view != before || Time.realtimeSinceStartup - textsSince > TextsLast)
                 {
                     textsSince = Time.realtimeSinceStartup;
                     texts.Clear();

@@ -46,6 +46,15 @@ namespace Parsek
             return poll != null && Poll == poll && isConcluded;
         }
 
+        /// <summary>How far the look at the rivals' folders is. <see cref="SyncResult.IsArriving"/> says whether all of it was there.</summary>
+        /// <param name="isWorking">Something is still being asked or taken in.</param>
+        internal RivalsLook LookAt(SharedOwnFiles poll, bool isWorking)
+        {
+            return offline ? RivalsLook.Offline
+                : IsConcludedAt(poll) ? RivalsLook.Done
+                : isWorking ? RivalsLook.UnderWay : RivalsLook.Failed;
+        }
+
         /// <summary>
         /// Says in the result of a new run where the rivals stand: from the first one on, by what the cache of
         /// this PC says.
@@ -266,6 +275,7 @@ namespace Parsek
             isChanged = false;
             result.Verdicts.Clear();
             result.FilesDone = 0;
+            result.IsArriving = false;
             int left = openFiles - openChecks;
             foreach (RivalState rival in rivals.Values)
             {
@@ -275,6 +285,8 @@ namespace Parsek
                 result.Verdicts.Add(verdict);
                 result.FilesDone += rival.Named.FindAll(f => rival.Here.Contains(f.Name)).Count;
                 left += rival.Wanted.FindAll(f => !rival.Here.Contains(f.Name)).Count;
+                result.IsArriving |= verdict.FilesDone < verdict.FilesTotal
+                    || verdict.Outcome == RivalStandingOutcome.KeptPrevious && verdict.Marks.Count == 0 && rival.NewestSeq > rival.AppliedSeq;
                 Log(verdict);
             }
             result.FilesTotal = result.FilesDone + left;

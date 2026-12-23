@@ -236,6 +236,28 @@ namespace Parsek.Tests
             Assert.False(driver.Step());
         }
 
+        // catches: "up to date" while a mission of the player's stays behind for good.
+        [Fact]
+        public void AMissionWhoseFilesAreGone_IsSaidInSettings_OnceItIsInNoShare()
+        {
+            source.AlsoHeld.Add(new PublicTreeNotReady { TreeId = "t9", Reason = "file-missing", FlightIds = new[] { "z" }, Recordings = new[]
+                { new PublicRecording("z", "t9", 1, 200, "Z", false, "0", "z.pprec", "0", false, "z.pghost", 2, 4, null) } });
+            source.AlsoHeld.Add(new PublicTreeNotReady { TreeId = "t8", Reason = "inert" });
+            RaceSyncDriver driver = Begin();
+            Finish(driver);
+            Assert.Equal(2, driver.Report.NeverOut);
+            Assert.StartsWith("2 of your missions cannot be shared", RaceSettingsText.Sync(driver.Report, clock.UtcNow));
+            driver.Stop();
+            source.AlsoHeld.Clear();
+            Scene();
+            // One that was shared before its files went stays in the shares.
+            string shared = Own().Latest.Recordings[0].TreeId;
+            source.Held[shared] = "file-missing";
+            driver = Begin();
+            Finish(driver);
+            Assert.Equal(0, driver.Report.NeverOut);
+        }
+
         [Fact]
         public void TheReport_SaysNothingBeforeTheFirstLook_AndThatItIsPaused()
         {

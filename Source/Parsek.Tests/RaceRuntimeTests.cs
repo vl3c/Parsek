@@ -88,6 +88,30 @@ namespace Parsek.Tests
             Assert.EndsWith("dropped flights=3", Assert.Single(StoreLines("scene exit")));
         }
 
+        // catches: the parts a flight scene found forgotten at the Space Center.
+        [Fact]
+        public void ThePartsThatARivalUsesAndThisGameLacks_AreKnownInTheNextScene()
+        {
+            var memory = new SyncMemory();
+            Action<RaceRuntime> start = r => r.Session.StartSync(new FakePublicState(memory.Files), null, memory, null, default(StandingGame), false, false);
+            RaceRuntime race = Open();
+            Assert.Empty(race.MissingPartsOf(ana.Id));
+            start(race);
+            race.SceneReady(GameScenes.FLIGHT, RivalFlightFlattenTests.Body);
+            Action<string, string[]> opened = (rec, parts) => race.Rivals.Flights.Single(f => f.Header.RecordingId == rec)
+                .AttachPayload(new RivalFlightPayload { MissingParts = parts.ToList() }, name => null, out _);
+            opened("b1", new[] { "wing.b", "wing.a" });
+            Assert.Equal(new[] { "wing.a", "wing.b" }, race.MissingPartsOf(bo.Id));
+            opened("b2", new[] { "tank", "wing.a" });
+            race.SceneExit();
+
+            race = Open();
+            start(race);
+            Assert.Null(race.Rivals);
+            Assert.Equal(new[] { "tank", "wing.a", "wing.b" }, race.MissingPartsOf(bo.Id));
+            Assert.Empty(race.MissingPartsOf(ana.Id));
+        }
+
         [Fact]
         public void ARivalThePlayerHasHidden_IsLeftOut_AndEveryOtherOneIsThere()
         {
