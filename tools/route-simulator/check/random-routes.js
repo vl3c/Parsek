@@ -59,7 +59,10 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
   if (st[0].g) st[0].wl = pick([0, 0, 1, 4]);
   const R = build(st, bk),
     name = st.map(keyOf).join(" > ") + (st[0].wl ? ` wl ${st[0].wl}` : "") + (bk ? " back" : "");
-  if (R) leaveEarly(R, Math.random() < 0.5);
+  if (R) {
+    leaveEarly(R, Math.random() < 0.5);
+    planeOnTheWay(R, Math.random() < 0.5);
+  }
   if (!R) {
     console.log("nobuild", name);
     continue;
@@ -92,7 +95,16 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
           const c = l.c,
             s1 = near(z.L - l.s0, X.o.T),
             s2 = near(z.dock - l.e0, Y.o.T);
-          if (!turns(l)) {
+          if (tilts(l)) {
+            // the ship is on the far side of Kerbin from where the moon will be, and the station is where it docks
+            const m = O[c.k2],
+              da = near(z.tl.at(z.G) + Math.PI - m.l0 - (TAU * z.E) / m.T, TAU);
+            if (Math.abs(da) > 2e-3 || (z.G - z.L - X.up) > 2 * z.Tp + 60) err("tilt", name, da);
+            if (!(Y.g && locked(Y.b))) {
+              const s = near(z.dock - l.e0 - (Y.o.T * (z.G - l.G0)) / m.T, Y.o.T);
+              if (Math.abs(s) > 2) err("tend", name, s);
+            }
+          } else if (!turns(l)) {
             if (!(X.g && locked(X.b)) && Math.abs(near(z.L - l.s0, X.o.T)) > 2) err("start", name, s1);
             if (!(Y.g && locked(Y.b)) && Math.abs(s2) > 2) err("end", name, s2);
             if (!c.turn && Math.abs(near(z.G - c.W0, c.P)) > 2) err("moon", name, 1);
@@ -108,7 +120,7 @@ for (let q = 0; q < +(process.argv[2] || 0); q++) {
           }
           if (z.n && Math.abs(z.n * z.Tp - (z.G - z.L - X.up)) > 2) err("laps1", name, 1);
           if (z.nb && Math.abs(z.nb * z.Tb - (z.dock - Y.dn - z.E)) > 2) err("laps2", name, 1);
-          if (c.anc != "Sun" && z.x > c.max + 0.01) err("fuel", name, z.x);
+          if (c.anc != "Sun" && !tilts(l) && z.x > c.max + 0.01) err("fuel", name, z.x);
         }
         pd = z.dock + (Y.stay || 0);
       });

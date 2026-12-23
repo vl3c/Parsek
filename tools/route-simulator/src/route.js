@@ -43,7 +43,7 @@ function build(stops, back, wl = waits(stops), at = null) {
   for (let i = 0; i < P.length - 1; i++) {
     const X = P[i],
       Y = P[i + 1],
-      l = { i, X, Y };
+      l = { i, X, Y, ang };
     if (X.b == Y.b) {
       if (X.g && Y.g) {
         const v = (s) => [
@@ -158,6 +158,49 @@ function turned(l, due) {
     b = Y.g && locked(Y.b) ? { w: 0, n: 0, Tp: 0 } : fit(Y.o.T, c.lb[0], c.lb[1], l.e0 + Y.o.T * sp - Y.dn - E);
   return { L, G, E, dock: E + b.w + Y.dn, n: 0, Tp: 0, nb: b.n, Tb: b.Tp, x: 0, ok: true };
 }
+// A trip up to a moon on a round but tilted orbit. The ship leaves at once, goes round in its low orbit and then flies in the
+// moon's own plane, so the moon can be met anywhere on its orbit. The plane is changed in the low orbit, where that crosses
+// the moon's plane, or (x.way) on the way out, where it is cheapest.
+const TILT = { Minmus: { inc: 6 * RAD, lan: 78 * RAD } },
+  BURN = 60;
+const tilts = (l) => l.kind == "cross" && !l.c.turn && !l.c.k1 && !!TILT[l.c.k2];
+const lowTilt = (c) => 2 * Math.sqrt(c.mu / c.r1) * Math.sin(TILT[c.k2].inc / 2);
+// th: how far from the crossing of the two planes the ship meets the moon
+function wayTilt(c, th) {
+  const e = (c.r2 - c.r1) / (c.r2 + c.r1),
+    h = Math.sqrt(c.mu / ((2 * c.r1 * c.r2) / (c.r1 + c.r2))),
+    up = Math.abs(Math.sin(TILT[c.k2].inc) * Math.sin(th));
+  let b = Infinity;
+  for (let d = 90; d < 180; d += 0.5) {
+    const s = up / Math.sin((180 - d) * RAD);
+    if (s <= 1) b = Math.min(b, 2 * h * (1 + e * Math.cos(d * RAD)) * Math.sin(Math.asin(s) / 2));
+  }
+  return b;
+}
+function tilted(l, due, ang) {
+  const c = l.c,
+    X = l.X,
+    Y = l.Y,
+    Tm = O[c.k2].T,
+    T = per(c.mu, c.r1),
+    a = due + X.up,
+    f0 = ang(X.o, due) + X.sw,
+    at = (t) => f0 + (TAU * (t - a)) / T,
+    moon = (t) => O[c.k2].l0 + (TAU * t) / Tm,
+    nd = l.x.way ? null : a + (mod(TILT[c.k2].lan - f0, Math.PI) / TAU) * T,
+    t0 = nd == null ? a : nd + BURN,
+    G = t0 + mod(moon(t0 + c.tau) - Math.PI - at(t0), TAU) / (TAU / T - TAU / Tm),
+    E = G + c.tau,
+    b =
+      Y.g && locked(Y.b)
+        ? { w: 0, n: 0, Tp: 0 }
+        : fit(Y.o.T, c.lb[0], c.lb[1], l.e0 + (Y.o.T * (G - l.G0)) / Tm - Y.dn - E),
+    x = nd == null ? wayTilt(c, moon(E) - TILT[c.k2].lan) : lowTilt(c);
+  return { L: due, G, E, dock: E + b.w + Y.dn, n: 0, Tp: T, nb: b.n, Tb: b.Tp, x, tl: { nd, at }, ok: true };
+}
+function planeOnTheWay(R, on) {
+  for (const l of [...R.legs, ...(R.best ? R.best.legs : [])]) if (tilts(l)) l.x.way = on;
+}
 // one leg flown from `due` on
 function fly(l, due) {
   let r;
@@ -174,6 +217,7 @@ function fly(l, due) {
     r.G = r.L + l.X.up + r.n * r.Tp;
     r.E = r.nb ? r.G + l.c.tau : r.dock - l.Y.dn;
   } else if (turns(l)) r = turned(l, due);
+  else if (tilts(l)) r = tilted(l, due, l.ang);
   else r = crossGen(l.c, due, 0, l.x);
   return r && { ...r, l, due };
 }
@@ -225,7 +269,11 @@ function phases(R, o) {
     if (l.kind == "hop") return add("trip", r.L, r.dock, r);
     const a = r.L + X.up;
     add("up", r.L, a, r);
-    add("circ", a, r.G, r);
+    if (r.tl && r.tl.nd != null) {
+      add("circ", a, r.tl.nd, r);
+      add("tilt", r.tl.nd, r.tl.nd + BURN, r);
+      add("circ", r.tl.nd + BURN, r.G, r);
+    } else add("circ", a, r.G, r);
     add("trip", r.G, r.E, r);
     const e = r.dock - Y.dn;
     add("circ2", r.E, e, r);

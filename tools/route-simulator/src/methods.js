@@ -62,6 +62,10 @@ const HOW = {
     st: "Built.",
   },
 };
+const MINMUS = {
+  plan: "Launches at once. Changes its plane in low orbit, flies straight to the moon, and circles there until the station is in place.",
+  st: "Not built. The other idea: change the plane on the way, for much less fuel. Both are on this page, under Optimized.",
+};
 function situation(l, i) {
   const { X, Y, c } = l;
   if (l.kind == "hop") return "ground-to-ground";
@@ -108,6 +112,7 @@ function methods(R) {
       l,
       id,
       ...HOW[id],
+      ...(tilts(l) ? MINMUS : {}),
       old: today(R, l, i, HOW[id].old),
       ...(id == "ground-to-station" && !oldTurned(R)
         ? { st: "Built only for a route with one station that stays round this body. The straight way up is not built." }
