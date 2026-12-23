@@ -254,6 +254,7 @@ namespace Parsek.Tests.Race.Sim
             Race.EndRealTime = null;
             Mark = RaceLinkCodecTests.BuildLinkNode();
             Mark.SetValue(RaceLinkCodec.KeyPlayerId, playerId);
+            Mark = RaceLinkCodec.WithSlot(Mark, Seat);
             NewGame();
         }
 
