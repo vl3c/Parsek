@@ -561,12 +561,8 @@ namespace Parsek
                 // own tree is exempt (IsInReFlySessionTree). Orbital recordings whose extrapolated tail extends past the
                 // live UT would otherwise draw a duplicate ghost of the player's
                 // still-live vessel at the Space Center.
-                double kscActivationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
-                PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, kscActivationStartUT);
-                bool historicalNeverReplayed =
-                    !GhostPlaybackLogic.IsInReFlySessionTree(SessionSuppressionState.ActiveMarker, rec)
-                    && PlaybackScopeTracker.IsHistoricalNeverReplayed(
-                        rec.RecordingId, currentUT, kscActivationStartUT);
+                bool historicalNeverReplayed = NotePlayheadAndResolveHistorical(
+                    rec, currentUT, SessionSuppressionState.ActiveMarker);
 
                 TimelineInactiveReason inactiveReason = TimelineInactiveReason.None;
                 if (!string.IsNullOrEmpty(rec.RecordingId)
@@ -2380,6 +2376,22 @@ namespace Parsek
             SpawnOnlyNone,
             SpawnOnlyLoopFirstRun,
             SpawnOnlyPastEnd,
+        }
+
+        /// <summary>
+        /// Notes the playhead for <paramref name="rec"/> and answers whether it is a flight the
+        /// player only ever passed in normal play, never went back to: outside a loop such a
+        /// recording draws no ghost here and spawns no vessel. The tree
+        /// <paramref name="activeReFlyMarker"/> re-flies is exempt.
+        /// </summary>
+        internal static bool NotePlayheadAndResolveHistorical(
+            Recording rec, double currentUT, ReFlySessionMarker activeReFlyMarker)
+        {
+            double activationStartUT = GhostPlaybackEngine.ResolveGhostActivationStartUT(rec);
+            PlaybackScopeTracker.NotePlayhead(rec.RecordingId, currentUT, activationStartUT);
+            return !GhostPlaybackLogic.IsInReFlySessionTree(activeReFlyMarker, rec)
+                && PlaybackScopeTracker.IsHistoricalNeverReplayed(
+                    rec.RecordingId, currentUT, activationStartUT);
         }
 
         /// <summary>
