@@ -76,7 +76,7 @@ tier = "operator"
 description = "LSD-13 mission loop added laps (todo LOOP-MAP-POLYLINE-PHASING-KNOB, sequence step L2): on depot-route-recorded the pad-launched docking mission is looped, its first launch at 44519.10 flies two laps more than recorded (5581.89 s), and after them the flight map's line and icon, the Depot beside the ship and the Space Center ghost are all turned by the same 5581.9 s as the 3D ghost: three looks (closing burn, approach, docked) with a picture and a map-geometry dump each, then the docked pair at the Space Center."
 instanceProfile = "stock-minimal"
 tags = ["LSD-13", "missions", "loop-playback", "docking", "station", "added-laps", "map-render",
-        "map-geometry", "screenshots", "scene-ksc", "pending-flight"]
+        "map-geometry", "screenshots", "scene-ksc", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/depot-route-recorded"
