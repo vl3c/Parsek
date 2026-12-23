@@ -3,7 +3,7 @@ id = "QL-20b-locked-root-file-sets-flight-aside"
 tier = "nightly"
 # =====================================================================================
 # QL-20b (todo LOAD-UNREADABLE-FILE-DROPS-RECORDING, the ROOT recording). AUTHORED 2026-12-22,
-# NEVER FLOWN. Another program (a virus scanner, a sync tool) holds the file of the flight's
+# LIVE-PROVEN 2026-12-23 (`2026-12-23_0142`). Another program (a virus scanner, a sync tool) holds the file of the flight's
 # FIRST recording while the game loads.
 #
 # THE BUG. QL-20 holds a side recording's file: the flight goes on without it. A flight whose
@@ -32,7 +32,7 @@ tier = "nightly"
 description = "QL-20b (LOAD-UNREADABLE-FILE-DROPS-RECORDING, the first recording): record Kerbal X in LKO, save and crash, then load while another program holds the flight's first recording file. The flight is set aside, not lost, and the ship records again; that new piece is thrown away and the game saved. The next start, at the Space Center with the file free, brings the flight back as its own mission with its ship in the world."
 instanceProfile = "stock-minimal"
 tags = ["QL-20b", "quickload", "sidecar-lock", "held-flight", "cold-load", "three-boot", "kerbin",
-        "sandbox", "pending-flight"]
+        "sandbox"]
 
 [fixture]
 saveTemplate       = "fixtures/saves/gs2-orbital-stack"

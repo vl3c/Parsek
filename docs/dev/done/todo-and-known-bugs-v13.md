@@ -11467,3 +11467,15 @@ Full history: `done/todo-and-known-bugs-v13.md`.
 Full history: `done/todo-and-known-bugs-v13.md`.
 
 ---
+
+## ~~REWIND-STALE-WORLD-RESCUE-BEFORE-LANDING: a kerbal rescued before the landing time is still aboard his pod after a rewind~~ DONE 2026-12-22
+
+- Closed 2026-12-23: flown green in RSQ-6 `2026-12-23_0540` (PR 3480).
+
+- Built: the restored world takes him out of the pod (`RewindStaleWorldTests`).
+- Owed: no lane flies a rescue out of order. A variant of `RSQ-5` (stock-tree, the after-landing mirror) with the pickup before the landing time.
+- Proof: `Restored-world rescued kerbal (` and `Rescued crew taken out of their pod (`.
+
+Full history: `done/todo-and-known-bugs-v13.md`.
+
+---

@@ -26,8 +26,8 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | profile modded-planets | 1 |
 | autopilot (mission) lanes | 191 |
 | seam-only lanes | 752 |
-| LIVE-PROVEN date in status row | 823 |
-| no LIVE-PROVEN date | 120 |
+| LIVE-PROVEN date in status row | 824 |
+| no LIVE-PROVEN date | 119 |
 | no status row | 0 |
 | expectedFail armed | 1 |
 
@@ -168,7 +168,7 @@ One row per harness lane, derived from its spec, for finding gaps in what the la
 | RS | 2 | - | 2 | - | - | - | 2 |
 | RSC | 3 | - | 3 | - | - | - | 3 |
 | RSF | 1 | - | 1 | - | - | - | 1 |
-| RSQ | 6 | - | - | 6 | - | - | 5 |
+| RSQ | 6 | - | - | 6 | - | - | 6 |
 | RVC | 1 | - | - | 1 | - | - | 1 |
 | RVR | 26 | 1 | 25 | - | - | - | 24 |
 | RW | 28 | - | - | 28 | - | 1 | 27 |
@@ -469,8 +469,8 @@ Injected recordings (`fixture.injectedRecordings`, lanes not on `none`):
 
 | body | lanes | autopilot | live-proven | families |
 |---|---|---|---|---|
-| Kerbin | 643 | 157 | 570 | PP 30, FW 29, QL 29, RF 29, B 28, RW 28, V 28, EVA 23 +137 |
-| Mun | 105 | 16 | 94 | RW 24, V 9, FW 8, B 6, RSQ 6, CS 5, MRW 5, SOI 5, CT 4 +26 |
+| Kerbin | 643 | 157 | 571 | PP 30, FW 29, QL 29, RF 29, B 28, RW 28, V 28, EVA 23 +137 |
+| Mun | 105 | 16 | 95 | RW 24, V 9, FW 8, B 6, RSQ 6, CS 5, MRW 5, SOI 5, CT 4 +26 |
 | Minmus | 20 | 7 | 16 | V 8, B 7, MRW 2, AP 1, GA 1, TP 1 |
 | Moho | 3 | 1 | 2 | V 2, B 1 |
 | Eve | 12 | 4 | 6 | V 7, B 4, FAR 1 |
@@ -2441,7 +2441,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | RSQ-3-rescue-deferral-kept-across-rewind | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +2 | - | LIVE-PROVEN 2026-11-21 |
 | RSQ-4-rescue-deferral-kept-across-discard-refly | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, re-fly, revert, reload +4 | - | LIVE-PROVEN 2026-11-21 |
 | RSQ-5-rescue-pod-held-until-pickup | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, reload, save, warp +2 | - | LIVE-PROVEN 2026-12-01 |
-| RSQ-6-rescued-before-the-landing | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp +2 | - | AUTHORED 2026-12-22, NEVER FLOWN. |
+| RSQ-6-rescued-before-the-landing | operator | cs-career-mun4 | seam | Kerbin, Mun | rewind-to-launch, save, warp +2 | - | LIVE-PROVEN 2026-12-23 |
 
 ### RVC (1)
 
@@ -2803,7 +2803,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V1-map-dwell-mun-orbit | nightly | b2-lko-craft +inj rewind-b9 | v1_map_dwell | Kerbin, Mun | - | - | SPAWN SEED GUARD 2026-12-08, FLOWN GREEN... |
 | V10-dres-loop-arrival | operator | dres-orbit-recorded | seam | Dres | warp, time-jump | - | FLOWN GREEN 2026-12-23: 2026-12-23_0036 PASS |
 | V11-moho-player-loop | operator | moho-orbit-recorded | seam | Moho | - | - | LIVE-PROVEN 2026-08-13 |
-| V11A-moho-loop-arrival | operator | moho-orbit-recorded | seam | Moho | warp, time-jump | - | FLOWN GREEN 2026-12-22 WITH THE TURN AND... |
+| V11A-moho-loop-arrival | operator | moho-orbit-recorded | seam | Moho | warp, time-jump | - | FLOWN GREEN 2026-12-23 ON THE TRUE WINDOW... |
 | V12-eeloo-player-loop | operator | eeloo-orbit-recorded | seam | Eeloo | - | - | FLOWN TWICE GREEN 2026-08-13 AND ARMED TH... |
 | V12A-eeloo-loop-arrival | operator | eeloo-orbit-recorded | seam | Eeloo | warp, time-jump | - | FLOWN GREEN 2026-12-22 WITH THE TURN AND... |
 | V13-jool-player-loop | operator | jool-orbit-recorded | seam | Jool | - | - | THE JOOL PROGRAM'S LOOP-UNIT READING, ARM... |
@@ -2865,7 +2865,7 @@ Columns: tier (`xfail` when `expectedFail` is armed), host save (`+inj` with inj
 | V7M-minmus-player-loop | operator | minmus-orbit-recorded | seam | Minmus | time-jump | - | RE-FLOWN 2026-11-30 ON THE 200 km NEAR RA... |
 | V7T-minmus-ts-arrival | operator | minmus-orbit-recorded | seam | Minmus | reload, save, time-jump, scene-change | - | 2026-09-27: FLOWN GREEN (2026-09-27_1230,... |
 | V7W-minmus-physics-warp | nightly | minmus-orbit-recorded | seam | Minmus | warp, physics-warp, time-jump | - | LIVE-PROVEN 2026-09-26 |
-| V8-eve-player-loop | nightly | eve-orbit-recorded | seam | Eve | time-jump | - | FLOWN GREEN 2026-12-22 WITH THE TURN AND... |
+| V8-eve-player-loop | nightly | eve-orbit-recorded | seam | Eve | time-jump | - | FLOWN GREEN 2026-12-23 WITH THE WAIT BESI... |
 | V8F-eve-loop-faithful | nightly | eve-orbit-recorded | seam | Eve | time-jump | - | RE-FLOWN GREEN 2026-11-22 ON THE FAITHFUL... |
 | V8T-eve-ts-arrival | operator | eve-orbit-recorded | seam | Eve | reload, save, time-jump, scene-change | - | CRITERION (b) RENDER-TOKEN CONTROL FLOWN... |
 
