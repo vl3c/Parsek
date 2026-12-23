@@ -2908,19 +2908,19 @@
   "Race": {
    "helperSites": 2,
    "levels": {
-    "ERROR": 6,
-    "INFO": 27,
+    "ERROR": 9,
+    "INFO": 34,
     "VERBOSE": 4,
-    "WARN": 9,
+    "WARN": 10,
     "mixed": 2
    },
    "modules": {
-    "Controllers": 24,
+    "Controllers": 29,
     "Patches": 2,
-    "RaceCore": 3,
-    "RaceWorld": 19
+    "RaceCore": 5,
+    "RaceWorld": 23
    },
-   "sites": 48
+   "sites": 59
   },
   "RaceBoard": {
    "levels": {
@@ -2986,21 +2986,21 @@
   },
   "RaceModeInGame": {
    "levels": {
+    "INFO": 11
+   },
+   "modules": {
+    "InGameTests": 11
+   },
+   "sites": 11
+  },
+  "RaceSetupMenuInGame": {
+   "levels": {
     "INFO": 8
    },
    "modules": {
     "InGameTests": 8
    },
    "sites": 8
-  },
-  "RaceSetupMenuInGame": {
-   "levels": {
-    "INFO": 7
-   },
-   "modules": {
-    "InGameTests": 7
-   },
-   "sites": 7
   },
   "RaceSites": {
    "levels": {
@@ -3589,14 +3589,14 @@
    "levels": {
     "ERROR": 4,
     "INFO": 10,
-    "VERBOSE": 13,
+    "VERBOSE": 12,
     "WARN": 4
    },
    "modules": {
-    "Controllers": 10,
+    "Controllers": 9,
     "RaceWorld": 21
    },
-   "sites": 31
+   "sites": 30
   },
   "RivalStore": {
    "levels": {
@@ -4216,12 +4216,12 @@
     "ERROR": 182,
     "INFO": 478,
     "VERBOSE": 51,
-    "WARN": 444
+    "WARN": 445
    },
    "modules": {
-    "TestCommands": 1155
+    "TestCommands": 1156
    },
-   "sites": 1155
+   "sites": 1156
   },
   "TestHelper": {
    "helperSites": 1,
@@ -4240,16 +4240,16 @@
    "helperSites": 10,
    "levels": {
     "ERROR": 12,
-    "INFO": 513,
+    "INFO": 511,
     "VERBOSE": 237,
     "WARN": 196,
     "mixed": 4
    },
    "modules": {
-    "InGameTests": 961,
+    "InGameTests": 959,
     "TestCommands": 1
    },
-   "sites": 962
+   "sites": 960
   },
   "TestSub": {
    "levels": {
@@ -4371,16 +4371,16 @@
   "UI": {
    "levels": {
     "INFO": 137,
-    "VERBOSE": 185,
+    "VERBOSE": 186,
     "WARN": 33
    },
    "modules": {
     "Config": 1,
     "Controllers": 10,
     "Missions": 1,
-    "UI": 343
+    "UI": 344
    },
-   "sites": 355
+   "sites": 356
   },
   "UIScale": {
    "levels": {
@@ -4555,7 +4555,7 @@
  "totals": {
   "forwarders": 79,
   "nonLiteralSites": 236,
-  "sites": 13211,
+  "sites": 13225,
   "tags": 389
  }
 }

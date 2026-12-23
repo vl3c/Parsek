@@ -32,7 +32,7 @@ namespace Parsek.Tests
             NewGamePreset preset;
             string reject;
             bool ok = TestCommandRaceSetup.TryParse(key => args.TryGetValue(key, out string value) ? value : null,
-                out request, out mode, out preset, out reject);
+                out request, out mode, out preset, out _, out reject);
             Assert.Equal(ok, reject == null);
             Assert.Equal(ok, request != null);
             if (ok)
@@ -122,7 +122,7 @@ namespace Parsek.Tests
                 given[args[i]] = args[i + 1];
             string reject;
             bool ok = TestCommandRaceSetup.TryParseJoin(key => given.TryGetValue(key, out string value) ? value : null,
-                out request, out reject);
+                out request, out _, out reject);
             Assert.Equal(ok, reject == null);
             Assert.Equal(ok, request != null);
             return reject;
@@ -164,6 +164,26 @@ namespace Parsek.Tests
                 ParseJoin(out request, "folder", "f", "startOverPlayerId", "p_x", "name", "Bob"));
             Assert.Equal("racesetup-arg-invalid look=1",
                 ParseJoin(out request, "folder", "f", "startOverPlayerId", "p_x", "look", "1"));
+        }
+
+        [Theory]
+        [InlineData(null, true, false)]
+        [InlineData("cancel", true, false)]
+        [InlineData("continue", true, true)]
+        [InlineData("", false, false)]
+        [InlineData("Continue", false, false)]
+        [InlineData("yes", false, false)]
+        public void TheAnswerToTheUnscoredWarning(string raw, bool ok, bool goOn)
+        {
+            bool read;
+            Assert.Equal(ok, TestCommandRaceSetup.TryParseUnscoredConfirm(raw, out read));
+            Assert.Equal(goOn, read);
+
+            RaceCreateRequest create;
+            string refused = "racesetup-arg-invalid unscoredConfirm=" + raw;
+            Assert.Equal(ok ? null : refused, Parse(Args("unscoredConfirm", raw), out create));
+            RaceJoinRequest join;
+            Assert.Equal(ok ? null : refused, ParseJoin(out join, "folder", "f", "name", "Bob", "unscoredConfirm", raw));
         }
 
         [Fact]

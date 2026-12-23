@@ -827,8 +827,8 @@ Logging (tag `RaceSites`, design section 10):
   this task first shows that the Space Center's own launch window also reaches
   `StartWithNewLaunch` (if not, a second prefix on that path).
 - **PC:** yes.
-- **Later edit:** R1-21 widens the hold and the greying from this one key to the nine
-  progression settings of design 7.12 plus this key (owner, 2026-11-15).
+- **Later edit:** R1-21 holds and greys the nine progression settings of design 7.12 beside this
+  key, through the same window helpers (owner, 2026-11-15).
 - **Risk:** low; there is no stock path to a copy's pad, so the guard is a backstop.
 
 - **As built (2026-12-23, branch `mp/r2-08-launch-rules`):**

@@ -347,8 +347,8 @@ namespace Parsek
         /// <see cref="GameAction.ModSubject"/> and an absolute <see cref="GameAction.ModPayload"/>;
         /// <see cref="ModProgressKeeper"/> writes the rows and merges them back add-only, never
         /// before their date. Moves no pool. A row no flight made is untagged; a tagged one is
-        /// retired with its owner by a Re-Fly supersede. 45 is taken on the multiplayer branch.
-        /// Explicitly numbered and append-only; an older build keeps it as an unknown type.
+        /// retired with its owner by a Re-Fly supersede. Explicitly numbered and append-only; an
+        /// older build keeps it as an unknown type.
         /// </summary>
         ModProgress = 46,
 

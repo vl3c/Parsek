@@ -997,6 +997,11 @@ namespace Parsek.TestCommands
                         TestCommandLoadGame.DecideLoadFaultScene(loadFaultPhase, state.Scene);
                     if (loadFaultSceneRefusal != null)
                         return DispatchResult.Reject(loadFaultSceneRefusal);
+                    // unscoredConfirm= (multiplayer R1-20): the same fail-closed spelling check.
+                    if (!TestCommandRaceSetup.TryParseUnscoredConfirm(
+                            Arg(parsed, TestCommandRaceSetup.UnscoredConfirmKey), out _))
+                        return DispatchResult.Reject(
+                            TestCommandLoadGame.UnscoredConfirmArgInvalidReason);
                     if (state.Recording
                         && !TestCommandLoadGame.AdmitsLiveRecorder(
                             liveRecorderOptIn, state.ActiveReFlyMarker))

@@ -1453,6 +1453,22 @@ ids = "process: the ids of the embedded tables, fixed for the life of the DLL"
 loaded = "process: the tables parsed so far; one never changes"
 
 [[type]]
+name = "Parsek.ContentProbe"
+reason = "this install's tech tree and parts, which only a restart of the game changes"
+[type.fields]
+seen = "process: the install as read once, after the game's own loading"
+heldFor = "process: what the last answer was for (table, mode, part sets, bypass); another question replaces it"
+held = "process: that answer"
+
+[[type]]
+name = "Parsek.ParsekRaceContentGate"
+reason = "the answers to the question whether a race save may load without scoring"
+[type.fields]
+passFor = "scoped: the game StartAccepted starts, null again when that call of Game.Start returns"
+seamContinues = "scoped: the automation seam's answer, for the one call StartForSeam makes"
+seamArmed = "process: set once, as the automation seam arms"
+
+[[type]]
 name = "Parsek.RaceSites"
 reason = "Kerbin's objects outlive a save, so what a race changed on them does too"
 [type.fields]

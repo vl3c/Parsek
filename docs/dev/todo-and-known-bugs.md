@@ -1875,6 +1875,23 @@ not have it). The rule goes by the race mark, so it holds while Parsek is off in
 The in-game category `RaceLaunch` (two Space Center cells, one editor cell) passed by hand on the PC on
 2026-12-23; lane SITES-3 (R2-14) hosts it, green on its first flight the same day.
 
+## MP-PROGRESSION-HELD: the nine progression settings of a race stay as it was created [BUILT 2026-12-23, branch `mp/r1-21-progression-held`; multiplayer R1-21, design 7.12; in-game cell never flown]
+
+The three reward multipliers, the entry purchase bypass, resource abundance, the two part upgrade
+switches, kerbal experience and immediate level-up are set back to the race's values at every load of a
+race save and when stock's difficulty window closes. The ones that window shows in a running game are
+grey there, with the reason after their stock tooltip; one that still changed is set back with one
+message. The rule goes by the race mark, so it holds while Parsek is off in the save. The other
+settings stay the player's own. `RaceCore/RaceDifficultyHold.cs` names them,
+`Controllers/ParsekRaceDifficultyHold.cs` holds and greys, `RaceSession.ReadDifficulty` reads the values
+from the save's `race.cfg` and refuses a copy that does not match the mark's difficulty digest; then
+nothing is set back (`[Race] Difficulty not held` line) and the controls are grey all the same. Proof:
+xUnit `RaceDifficultyHoldTests`. Owed on the PC: in-game `RaceMode` at the Space Center of a race save
+(`ProgressionSettingsHeld`, on lane RACE-9), in a career for the sliders, and `RaceLaunch`, whose switch now goes grey
+through the same helper.
+
+Open: Alt+F12 can change a setting between two scene loads; the next load sets it back.
+
 ## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466), R2-03 (#3473), R2-04 (#3474), R2-06 (#3479), R2-07 (#3482), R2-05 (branch `mp/r2-05-home-position`), R2-09 and R2-11 (#3506) and R2-02 (#3507), design 7.3; open for the items at the end]
 
 What: at every scene request `ParsekRaceBoot` compares the sites that stand with the ones the game
@@ -1907,7 +1924,10 @@ Decided in it:
   `Game.Start`, sets the sites up before the save's first scene is asked for. When a step fails (what was
   laid is taken back), when Kerbin is not the stock one (`RaceCore/KerbinFingerprint.cs`: size, turn,
   gravity, the KSC's placement numbers, ground heights at the pad and at eight points far from every
-  site; or Kopernicus or KSC Switcher is loaded), or when the race mark is a newer build's or damaged, the
+  site; or Kopernicus or KSC Switcher is loaded. Hack Gravity left on from a game Parsek does not manage
+  is put back first (`ParsekRaceBoot.RefuseStart`, `ParsekRaceSetup.ReadInstall`): `ParsekScenario.OnAwake`,
+  which does it for every game, comes later, and it would read as a mod's gravity), or when the race mark is
+  a newer build's or damaged, the
   load is turned back: the player stays at the main menu with one message, `[Race] Race load refused:
   reason=.. path=.. save=..`. Vessels parked at the home site would otherwise be destroyed. Create and
   join ask the same (`kerbin-changed <difference>`).
@@ -2291,6 +2311,28 @@ Gates: `RaceCfgTextTests`, `RaceManifestCodecTests` and its sibling classes, `Ra
 `RaceFolderTests`, `RaceSessionTests`, `RaceInertTests`, `TestCommandRaceCommandTests`, harness
 `RaceCommandSourceSyncTests`. The in-game proof rides on lane RACE-1 (T-13).
 
+## MP-SETTINGS-HEIGHT: Settings did not fit a 1280x720 screen in a multiplayer game [FIXED 2026-12-23, branch `mp/r1-settings-height`; found in the pictures of RACE-19's flights; look in the game owed]
+
+What was wrong: in Advanced the window was 807 px tall, about 155 of them the Multiplayer section, so
+everything below `Run Diagnostics Report` was off the screen, `Defaults` and `Close` included. In single
+player (about 650 px) the same happened at UI scale 1.5 and 2.
+
+Fix: the sections scroll when the window is taller than the screen, and only then; the help strip and the
+two buttons stay in view (`SettingsWindowPresentation.AdvanceScroll`, `design-gui-inventory.md` 3.8). A
+window that fits is untouched.
+
+In the same change:
+- with no shared folder, the section's own line says that the name and color cannot be changed. The
+  button stays grey: a free name and a free suit can only be told from the folder. Its hover already
+  said `Set the shared folder first.`;
+- on every setup page a message ("Type the whole path of the folder...") goes when a field is typed in,
+  not only at Check or Next;
+- `UiAction op=state window=settings key=scrollY`, and RACE-19 takes 14 pictures.
+
+Gates: `SettingsWindowHeightFitTests`, `RaceSetupDialogTests`, `SettingsWindowTextTests`,
+`TestCommandUiWindowStateTests`, `Race19LaneLogTests`; in game `RaceSetupMenu` (RACE-21) checks the
+message. Owed: RACE-19 again, for its `r19-settings-*` pictures, and RACE-21.
+
 ## MP-SETTINGS-SECTION: the Multiplayer section in Settings [BUILT 2026-12-23, branch `mp/r1-18-settings-section`; multiplayer R1-18, design 7.2; in-game proof owed]
 
 What: in a running race the Settings window has a Multiplayer section (`UI/SettingsRaceSection.cs`),
@@ -2321,15 +2363,17 @@ After its review, 2026-12-23:
 Gates: `RacePlayerSettingsTests`, `RaceSetupFlowTests`, `RaceSetupDialogTests`, `SettingsWindowTextTests`,
 `SettingsSectionGateWiringTests`, `GrepAuditTests.RaceGateReaders`. Owed: the in-game category `RaceMode`
 in a race save (`SettingsPagesOpenAndClose`, with a picture of both pages) and a look at the section
-itself; then T-43 (built, MP-SETUP-SCREENS-LANE).
+itself; then T-43 (flown green, MP-SETUP-SCREENS-LANE).
 
-## MP-SETUP-SCREENS-LANE: a lane walks the multiplayer setup screens [BUILT 2026-12-23, branch `mp/t-43-setup-screens-lane`; multiplayer T-43; test tooling, no player-visible change; first flight owed]
+## MP-SETUP-SCREENS-LANE: a lane walks the multiplayer setup screens [BUILT 2026-12-23, branch `mp/t-43-setup-screens-lane`; multiplayer T-43; test tooling, no player-visible change; flown green 2026-12-23]
 
 What: `UiAction op=setup` (`TestCommandUiSetup.cs`, `ParsekTestCommandAddon.UiSetup.cs`) drives the
 Start New window and the Create, Join, Continue and Settings pages by name and text, at the main menu
 too, and checks the input locks with every page. `op=state window=settings` reads the section's folder,
 status and player. `ExitToMainMenu` also leaves the Space Center. The harness step `raceSave` spoils a
 race save for the Continue page. Lane RACE-19-setup-screens walks all of it and makes a real race.
+The lane opens Parsek's main window before Settings, in both visits: the seam refuses a window behind a
+closed main window, and `Race19LaneLogTests` asks the seam's own rule (`mp/r1-followups`, 2026-12-23).
 
 ~~Known limit: a race save that lost its WHOLE `Parsek/Race/` folder opens from Continue, but Settings
 cannot take a folder for it, because nobody knows the player's name then.~~ Fixed 2026-12-23
@@ -2337,10 +2381,10 @@ cannot take a folder for it, because nobody knows the player's name then.~~ Fixe
 and without one he sets it afterwards.
 
 Gates: `TestCommandUiSetupTests`, `SettingsRaceButtonTests`, `Race19LaneLogTests`, harness
-`GuiCensusSeamVerbTests`, `RaceSaveHarnessStepSpecTests`, `RaceSaveHarnessStepTests`. Owed: the first
-flight of RACE-19-setup-screens.
+`GuiCensusSeamVerbTests`, `RaceSaveHarnessStepSpecTests`, `RaceSaveHarnessStepTests`. First flight of
+RACE-19-setup-screens: `2026-12-23_0802`, PASS, 113 s. Its picture steps came later (MP-SETTINGS-HEIGHT).
 
-## MP-CREATE-JOIN-PAGES: create or join a multiplayer game from the main menu [BUILT 2026-12-22, branch `mp/r1-15-create-join-pages`; multiplayer R1-15 and R1-17, design 7.2; in-game proof owed, lane RACE-21]
+## MP-CREATE-JOIN-PAGES: create or join a multiplayer game from the main menu [BUILT 2026-12-22, branch `mp/r1-15-create-join-pages`; multiplayer R1-15 and R1-17, design 7.2; pages flown green in lane RACE-21, 2026-12-23]
 
 What: the two Create pages of the setup dialog (`UI/RaceSetupDialog.Create.cs`) over a pure form
 (`RaceCore/RaceSetupForm.cs`) and one text for each reason of a refusal (`RaceCore/RaceSetupText.cs`).
@@ -2397,20 +2441,75 @@ Decided in it:
   every player.
 
 Owed: fly RACE-22 on stock-tree without ReStock, with it, and with ReStock+, run the script and commit
-the four files (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19 "Making the table"). From
-then on the list of values is frozen with the table. Before that these joined it: an engine's
+the four files (`docs/dev/plans/multiplayer/r1-mode-and-setup.md`, R1-19 "Making the table"). These
+joined the list of values since the first build: an engine's
 propellants and a gimbal's range (2026-12-22), and the flow, lift, parachute, heat shield, decoupler and
 antenna values and the upgrade blocks (2026-12-23), then, on `mp/r1-19b-value-list` after a review, how a
 part holds heat, breaks, floats and passes fuel, intakes, radiators, motors, command modules, what a part
 uses, experiments, the base variant, and the stock resources. A changed resource makes every part that
-holds or uses it changed. `ModuleEnginesFX` counts as `ModuleEngines` (so for RCS), or a visual mod that
+holds or uses it changed. On `mp/r1-followups` (2026-12-23) a panel's `sunTracking`, an experiment's
+`scienceValueRatio` and the rate of an SAS unit that stands alone joined, and a key written twice counts
+as stock reads it: first line or last, key by key (the plan lists them). `ModuleEnginesFX` counts as `ModuleEngines` (so for RCS), or a visual mod that
 renames the one to the other would cost its player every engine. What stays unread, with the reasons, is
-in the plan; `Physics.cfg` and the bodies' size and air are the two that touch no part. The comparison at Create, Join
-and load is R1-20.
+in the plan. Last, the same day, what stock reads of an engine's `minResToLeave` and an SAS unit's `RequireCrew`
+joined (a resource's `varyTime` did not: only the editor's text reads it), then the `DumpExcess` of what a converter makes, and KSP's physics settings
+and nine numbers of every planet (`RaceWorldValues`, dump format 3). **With that the list is frozen.**
+The comparison at Create, Join and load is R1-20 (MP-RACE-CONTENT-CHECK).
 
 Gates: `GameplayFingerprintTests`, `RaceContentTableTests`, `scripts/race/test_build_content_table.py`.
 
-## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; in-game proof owed: lane RACE-21 flew red once, see below]
+## MP-UNCOUNTED-PARTS-WARNING: a flight with parts that do not count says so while Revert still works [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-22, design 7.12; idle until the first content table is committed (MP-RACE-CONTENT-TABLE); in-game proof owed]
+
+What: `RaceCore/UncountedParts.cs` sorts a vessel's parts into the ones outside the game's part sets and
+the counted ones with other values; `RaceWorld/UncountedPartsWarning.cs` posts one screen message with
+up to three part titles as the player's vessel leaves the launch site and when a dock or an engineer
+brings another such part. An engineer's part is heard by stock's attach event (2026-12-23): the kerbal
+who builds is the active vessel, so the ship's own change was passed over. Stowed parts are read as well, launch clamps never.
+
+Not told: a game whose tech tree differs says so before it loads (MP-RACE-CONTENT-CHECK), so its flights
+do not repeat it; and what a kerbal carries in his own inventory is not read, like in the design's
+rule, which goes by the ghost snapshot.
+
+Owed: T-41's RACE-15 (a launch with an uncounted part, a dock with another), once a table is committed.
+
+Gates: `UncountedPartsTests`, `UncountedPartsWarningTests`, `SinglePlayerInertnessTests`.
+
+## MP-RACE-CONTENT-CHECK: a multiplayer game knows whether this KSP's tree, parts, physics and planets are its own [BUILT 2026-12-23, branch `mp/r1-20-content-check`; multiplayer R1-20, design 7.2, 7.3; idle until the first content table is committed (MP-RACE-CONTENT-TABLE); in-game proof owed]
+
+What: `RaceCore/RaceContentCheck.cs` compares the tech tree, upgrades, experiments, science
+multipliers, resources and counted parts that `RaceWorld/ContentProbe.cs` reads, once per process, with
+the table the game names. It is asked before a create or a join makes anything and before a save's
+first scene. Where play without scoring is allowed the player is asked in stock's confirmation dialog,
+with the first three differences; where it is not, the game is refused. `RaceSession.ContentDiff` has
+the accepted difference for the launch warning (R1-22) and the export (R3E-25).
+
+Decided in it:
+
+- **A question answers later, so the start is asked twice.** `ParsekRaceContentGate` turns the start
+  back, and Continue starts the same game with a pass that lives for that one call.
+- **What a player lacks is no difference:** a counted part, an upgrade or an experiment that is not
+  installed. Without an expansion they are missing, and there is less to score with.
+- **Only the main menu asks.** A race save loaded from inside another game (no stock button does it)
+  is turned back to the main menu with a message that says to open it there. F9 and the pause menu's
+  Load never pass `Game.Start`, so they are not asked either.
+- **The Create page's `Check` and `Next` do not judge the content:** whether the game allows play
+  without scoring is on the second page.
+- **If the dialog cannot be built, the save loads** and the text is a screen message.
+- **What could not be read keeps nobody out of his save** (the lead, 2026-12-23): a failed read is not
+  held, the next question reads again, and at load it is a warning whatever the setting, with a text that
+  says the game could not be compared. Create and Join still refuse when unscored play is off.
+- **The physics settings and the planets count as well** (2026-12-23, branch `mp/r1-followups`): `Physics.cfg`
+  and stock's debug menu change every part's drag, heat and strength at once. `WorldValuesProbe` reads the
+  loaded values at every question, `RaceContentCheck.WithWorld` compares within 0.1 percent, in Sandbox too.
+  Not caught: drag shapes edited in `PartDatabase.cfg`, terrain, a slider moved during a flight (spike S9).
+
+Owed: RACE-9 with these two cells (`ContentProbeMatchesRnD`, `PhysicsChangeIsNamed`); once a table is committed, the second `Game.Start` after
+Continue at the main menu (SITES-2, T-41's RACE-15), the refused load (T-42's RACE-17), and the
+question on the Create and Join pages (a step of RACE-19 on an install that differs).
+
+Gates: `RaceContentCheckTests`, `RaceWorldValuesTests`, `RaceContentGateTests`, `RaceContentSetupTests`, `RaceSetupDialogTests`.
+
+## MP-START-NEW-WINDOW: Start New asks Singleplayer or Multiplayer, and the multiplayer pages behind it [BUILT 2026-12-22, branch `mp/r1-14-start-new-window`; multiplayer R1-14 with the Continue page of R1-26, design 7.1, 7.2; lane RACE-21 flown green 2026-12-23, `2026-12-23_0648`]
 
 What: `Controllers/ParsekRaceMenu.cs` puts `UI/RaceSetupDialog.cs` behind the main menu's Start New.
 Singleplayer calls what the button called before; Multiplayer opens the setup dialog's first page.
@@ -2430,10 +2529,11 @@ Decided in it:
   page logs under `Race`.
 - **Continue calls the private code behind Resume Saved** (`MainMenu.OnLoadDialogFinished`). A game
   version without it greys `Load` and points at Resume Saved.
-- **Names other players typed are never read as text styles.**
+- **Names are shown as they were typed, never read as text styles,** on every page and in Settings:
+  `RaceText.TypedName`, for labels with rich text off. `RaceText.CleanName` stays for the others.
 
 Fixed after the review and the first flight of RACE-21 (`2026-12-22_2300`, PARSEK-FAIL "locks after
-Cancel", build c09702588), not flown again yet:
+Cancel", build c09702588), flown green since (`2026-12-23_0648`):
 
 - A greyed save could be loaded: Unity's `ToggleGroup.Start` turns its first toggle on when none is,
   greyed or not. A row that does not load is never picked, and a group with nothing picked stays so.
@@ -2449,11 +2549,25 @@ Cancel", build c09702588), not flown again yet:
   keyboard navigation shares and removes when it closes, stock's new game window too. The cell now
   compares the names of the locks without that one and `applicationFocus`, and prints them.
 
+Fixed on `mp/r1-picture-flaws` (2026-12-23) from the pictures of RACE-21 `2026-12-23_0648`:
+
+- "Check again" touched both edges of its button: stock never widens a button that has a width. Each
+  button now grows to its text and stock's margin of 8, a player's name is cut inside its own, and
+  RACE-21 measures every button on every page.
+- Join's second page counted the players twice: the answer of the first page came along. A page's
+  answer is now dropped when the page changes, so an old one is not there on a later visit either.
+- Create and Join showed no answer beside "Check" at UI scale 1.5 because the test never pressed Check
+  there; the one at scale 2 was the old answer of the visit before. The test now presses it.
+- Join showed "Mun or bBust/b" for a name typed "Mun or <b>Bust</b>".
+- Singleplayer / Multiplayer stood 72 further right than stock's game types, which have the flag column
+  beside them. RACE-21 compares the two.
+- `r114-start-new-singleplayer` showed the choice another cell had picked, which the window remembers.
+
 Left for R1-26: whether the shared folder is there and when it was last shared, and the note for a
 copied save whose sharing is paused.
 
 Gates: `RaceSetupFlowTests`, `RaceSetupDialogTests`, `RaceSaveListingTests`; in game the category
-`RaceSetupMenu` (RACE-21, not flown).
+`RaceSetupMenu` (RACE-21, flown green 2026-12-23).
 
 ## MP-RACE-CREATE: Parsek creates a race and the save it is played in [BUILT 2026-12-22, branch `mp/r1-10-create-race`; multiplayer R1-10, design 6.1 to 6.5, 7.2 to 7.4; no player-visible change: only the seam verb `RaceSetup action=create` reaches it until the setup dialog (R1-15)]
 
@@ -2721,7 +2835,7 @@ Decided in it:
   scenarios in the save's own order.
 
 Gates: `RaceFileNamesTests`, `StandingCodecTests`, `OwnMirrorTests`, `RaceFolderWriteTests`,
-`RaceCfgTextTests`. In-game cell `RaceExchange.LocalFolderAndShortIds`, never flown (lane RACE-9).
+`RaceCfgTextTests`. In-game cell `RaceExchange.LocalFolderAndShortIds` (lane RACE-9, green 2026-12-23).
 
 ## MP-PUBLIC-STATE: what a player shares in a race, read from their own flights [BUILT 2026-12-22, branch `mp/r3e-01-exchange-vocabulary`; multiplayer R3E-02, design 4.3, 6.1, 7.5; no player-visible change: nothing writes it anywhere until R3E-04]
 

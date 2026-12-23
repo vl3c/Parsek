@@ -8226,7 +8226,7 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
         # The Space Center host of the race categories, in a race save it makes itself
         # (multiplayer T-29). A cell or category added to it: the spec's header says what moves.
         "RACE-9-sc-batch": ("SPACECENTER", {
-            "RaceMode": 6,
+            "RaceMode": 9,
             "RaceSites": 4,
             "RaceExchange": 3,
             "SpaceRace": 2,
@@ -8264,7 +8264,8 @@ class MultiCategoryBatchWiringGroupTests(unittest.TestCase):
     # on its crew cell's expectation alone) and LEFT the same day on its green flight, pinned whole.
     # PP-47 ENTERED on 2026-12-23 (todos INFERNAL-ROBOTICS-REPLAY, KAS-LINK-READS-AS-DOCK) and
     # LEFT the same day on its green flight, pinned whole.
-    # RACE-9 ENTERED 2026-12-23 (multiplayer T-29), authored and never flown: every constituent.
+    # RACE-9 ENTERED 2026-12-23 (multiplayer T-29): every constituent. It flew green that day with
+    # fourteen cells, and four categories have grown since; it leaves on a green flight with all twenty.
     INTERIM_PIN_IDS: set = {"RACE-9-sc-batch"}
 
     # PER-CONSTITUENT NARROWING of INTERIM_PIN_IDS. A member listed here has only
@@ -11372,12 +11373,12 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "SCI-1-science-reearned-after-rewind.toml": "tier=operator by the calibration discipline, NOT debt: science re-earned after a Rewind-to-Launch in the stock Science game cs-science-new (CS-1's VAB hop with one pad Goo committed, rewound, a fresh CS Flea's three Goo units re-read unrecorded on the pad, then the LedgerGroundTruth batch); authored 2026-10-25 on career-science-pad, whose first flight was INVALID (ProbesBeforeCrew locked the Flea's parts in the VAB), re-cut 2026-10-26; its reading run red the pre-ruling pins as predicted, and it was RE-PINNED 2026-10-27 to the owner ruling (earliest recovery wins: the re-run paid in full, the committed flight capped, nothing taken back; todo SCIENCE-REEARN-AFTER-REWIND-TAKES-FULL-CREDIT closed by design). LIVE-PROVEN 2026-10-27 (`2026-10-27_1710`) after one premise-pin re-cut; owed: the ordinary promotion call (stock-tree is not in the nightly set)",
         "CTW-1-contract-goal-twin-withdrawn.toml": "tier=operator by MECHANISM, NOT debt: its host `career-new-goal-twin` derives from `cs-career-new`, which needs the stock-tree instance (not in the nightly instance set). Seam-only: a committed pad launch, the original 'reach space' offer accepted at the Space Center, Rewind-to-Launch, the Offered copy withdrawn by its goal key and its Accept refused (todo CONTRACT-TWIN-GUID-SEEDED-TYPES). AUTHORED 2026-11-06, NEVER FLOWN; owed: its first flight",
         "RACE-0-stock-sites-baseline.toml": "tier=operator by MECHANISM, NOT debt: a race lane (multiplayer plan test-and-harness section 4: every race lane is operator-tier and flies with `--tag race`), seam-only on `fresh-career`: `ListHandles kind=sites` reads the stock site baseline SITES-2 compares against (T-07). AUTHORED 2026-11-16; LIVE-PROVEN 2026-11-17 (`2026-11-17_0035`, first flight, PASS attempt 1, 46 s) and its measured values re-pinned from that flight's KSP.log; the confirming flight `2026-11-17_0317` red on a one-flight altitude pin, the windows were re-sized from both flights and `2026-11-17_0340` read PASS attempt 1 (52 s; flight_efficiency.py total 45 s)",
-        "RACE-20-single-player-hosts.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `b1-pad-craft`: a save with no race mark from the pad to the Space Center to the Tracking Station logs the race gate's idle line per scene and no other race line (multiplayer T-44). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
+        "RACE-20-single-player-hosts.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `b1-pad-craft`: a save with no race mark from the pad to the Space Center to the Tracking Station logs the race gate's idle line per scene and no other race line (multiplayer T-44). LIVE-PROVEN 2026-12-23 (`2026-12-23_0649`, PASS, 50 s)",
         "RACE-22-content-dump.toml": "tier=operator by PURPOSE, NOT debt: a dev tool run as a lane (multiplayer R1-19): at the main menu of stock-tree the in-game category RaceDev writes race-content-dump.cfg, the input of scripts/race/build_content_table.py; flown when a race content table is made, once each on stock, with ReStock and with ReStock+. AUTHORED 2026-12-22, NEVER FLOWN; owed: those three flights",
         "RACE-1-setup-create-join.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined by three players, refused for five reasons, B starting over, then the career save and the creator's race save loaded again (multiplayer T-13, with R1-23 and T-12). AUTHORED 2026-12-22, NEVER FLOWN; owed: its first flight",
-        "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight, which pins the split",
-        "RACE-19-setup-screens.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the Start New window, the Create, Join and Continue pages and the Settings section walked through their own controls (`UiAction op=setup`), with one real race made and joined (multiplayer T-43). AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
-        "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). AUTHORED 2026-12-22, first flight (the window's cell alone) red on the cell's own lock count (fixed); owed: its first green flight",
+        "RACE-9-sc-batch.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created, joined as a second player at slot 1, then the Space Center race categories as one batch in that race save (multiplayer T-29). LIVE-PROVEN 2026-12-23 with its first fourteen cells; owed: a flight with all twenty, which pins the split",
+        "RACE-19-setup-screens.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: the Start New window, the Create, Join and Continue pages and the Settings section walked through their own controls (`UiAction op=setup`), with one real race made and joined and a picture of each page (multiplayer T-43). LIVE-PROVEN 2026-12-23 (`2026-12-23_0802`, first flight, before the pictures)",
+        "RACE-21-start-new-window.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `eva2-lko-crewed`: at the main menu the in-game category RaceSetupMenu opens the window behind Start New and the multiplayer pages, takes every way out and photographs each page (multiplayer R1-14, R1-15, R1-17). LIVE-PROVEN 2026-12-23 (`2026-12-23_0648`, 3 of 3 cells, 67 s; the first flight red on the cell's own lock count)",
         "SITES-1-four-sites.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race created and joined three times, and in each player's save the space center, the recovery point, the pad, the runway and the ground read at the player's own site before a launch, in the flight and after a full-value recovery, with one revert at site 1 (multiplayer R2-12). AUTHORED and LIVE-PROVEN 2026-12-23 (`2026-12-23_0503`, PASS attempt 1, 116 s; the first flight `2026-12-23_0451` red on windows taken from another building level)",
         "SITES-3-launch-rules.toml": "tier=operator by MECHANISM, NOT debt: a race lane (see RACE-0), seam-only on `fresh-career` (stock-tree) with an empty race folder: a race without the other launch sites, joined at site 1 (the RaceLaunch cells, a desert launch turned down, a rocket stock finds on the own pad), and one with them, where the desert launch goes through (multiplayer R2-14). AUTHORED and LIVE-PROVEN 2026-12-23 (`2026-12-23_0453`, first flight, PASS attempt 1, 77 s)",
         "GFR-1-ghost-fire-reach-frame-time.toml": "tier=operator by PURPOSE, NOT debt: a measurement lane whose product is milliseconds a person reads (the full ghost reentry fire at the old 300 m reach and at trial reaches up to the near ghost range, 1 and 4 burning ghosts, todo REENTRY-FIRE-300M-REACH); it lifts the frame cap and wants the PC quiet. AUTHORED 2026-12-16, LIVE-PROVEN on its first flight 2026-12-17_1943 (102 s wall, 1 / 0 pinned whole); owed: nothing, it is flown when the reach is weighed again",
@@ -19771,7 +19772,7 @@ class LoadGamePlayerLoadSourceSyncTests(unittest.TestCase):
         self.assertLess(body.index("NewSaveStarter.LoadSave(save, name)"), guard)
         self.assertLess(body.index("if (route == LoadRoute.Failed)"), guard)
         self.assertLess(body.index("game.flightState.activeVesselIdx = focusIdx;"), guard)
-        for request in ("StartLoadedGame(game)", "FlightDriver.StartAndFocusVessel(game, idx);"):
+        for request in ("StartLoadedGame(game, playUnscored)", "FlightDriver.StartAndFocusVessel(game, idx);"):
             self.assertLess(body.index(fire), body.index(request), request)
         self.assertIn("TestCommandLoadGame.TryParsePlayerLoad(playerLoadArg, out bool playerLoad)",
                       body)
@@ -20868,6 +20869,8 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
         self.assertEqual(list(hlib.RACESETUP_ACTIONS), sync(text, "KnownActions"))
         self.assertEqual(list(hlib.RACESETUP_SWITCH_VALUES), sync(text, "SwitchTokens"))
         self.assertEqual(list(hlib.RACESETUP_PART_TOKENS), sync(text, "PartTokens"))
+        self.assertEqual(list(hlib.UNSCORED_CONFIRM_VALUES), sync(text, "ConfirmTokens"))
+        self.assertEqual(consts["UnscoredConfirmKey"], hlib.UNSCORED_CONFIRM_KEY)
         self.assertEqual(consts["PartsInstalled"], hlib.RACESETUP_PARTS_INSTALLED)
         self.assertEqual(consts["ArgInvalidReason"], hlib.RACESETUP_ARG_INVALID_REASON)
         self.assertEqual(consts["NotActiveReason"], hlib.RACESETUP_NOT_ACTIVE_REASON)
@@ -20879,6 +20882,21 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
                          set(hlib.RACESETUP_JOIN_REQUIRED_KEYS + hlib.RACESETUP_JOIN_OPTIONAL_KEYS))
         self.assertEqual([consts[n] for n in re.findall(r"return Missing\((\w+),", join)],
                          list(hlib.RACESETUP_JOIN_REQUIRED_KEYS))
+
+    def test_load_game_has_the_same_answer(self):
+        self.assertIn('UnscoredConfirmArgInvalidReason = "%s";' % hlib.LOADGAME_UNSCORED_CONFIRM_INVALID_REASON,
+                      self._source("TestCommands", "TestCommandLoadGame.cs"))
+        for name in ("TestCommandDispatcher.cs", "ParsekTestCommandAddon.cs"):
+            text = self._source("TestCommands", name)
+            self.assertIn("TestCommandRaceSetup.TryParseUnscoredConfirm(", text)
+            self.assertIn("TestCommandLoadGame.UnscoredConfirmArgInvalidReason", text)
+        self.assertEqual(("LoadGame", hlib.UNSCORED_CONFIRM_VALUES),
+                         hlib.VERB_SCOPED_CLOSED_ARGS[hlib.UNSCORED_CONFIRM_KEY])
+        self.assertEqual("driver-arg", hlib.classify_seam_refusal_subkind(
+            hlib.LOADGAME_UNSCORED_CONFIRM_INVALID_REASON))
+        # The player's words behind the token are no part of it.
+        self.assertEqual("driver-gate", hlib.classify_seam_refusal_subkind(
+            "content-differs%20Start%20costs%201%20science%20here."))
 
     def test_the_reasons_mirror_the_c_sharp(self):
         text = self._source("RaceCore", "RaceSetupReasons.cs")
@@ -20926,6 +20944,7 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
                                ({"preset": "Custom"}, "racesetup-arg-invalid"),
                                ({"sites": "true"}, "racesetup-arg-invalid"),
                                ({"unscored": "no"}, "racesetup-arg-invalid"),
+                               ({"unscoredConfirm": "yes"}, "racesetup-arg-invalid"),
                                ({"look": "-1"}, "racesetup-arg-invalid"),
                                ({"parts": "mh,"}, "racesetup-arg-invalid"),
                                ({"endDate": "2026-12-24"}, "racesetup-arg-invalid"),
@@ -20943,7 +20962,8 @@ class RaceSetupSourceSyncTests(unittest.TestCase):
         over = {"action": "join", "folder": "${raceShared}", "startOverPlayerId": "${made.playerId}",
                 "as": "camp-r"}
         self.assertEqual([], check(self.JOIN))
-        self.assertEqual([], check(dict(self.JOIN, look="9", anyway="on")))
+        self.assertEqual([], check(dict(self.JOIN, look="9", anyway="on", unscoredConfirm="continue")))
+        self.assertEqual([], check(dict(over, unscoredConfirm="cancel")))
         self.assertEqual([], check(over))
         for key in ("folder", "name"):
             errs = check({k: v for k, v in self.JOIN.items() if k != key})
@@ -34099,7 +34119,7 @@ class RaceParseRowSpecTests(unittest.TestCase):
     # NAMING: the roster is deliberately NOT called `*ARMED_ALLOWLIST` (another cell
     # reads that roster out of this file's source by name).
     # RACE-1 (T-13): authored 2026-12-22, never flown.
-    # RACE-9 (T-29): authored 2026-12-23, never flown.
+    # RACE-9 (T-29): first flown green 2026-12-23.
     RACEPARSE_ARMED_SPECS = {"RACE-1-setup-create-join.toml", "RACE-9-sc-batch.toml"}
     # A race folder, and the scan report-only: RACE-19 (T-43) spoils its produced save's
     # race section on purpose, so the row has no own player to scan that save for.

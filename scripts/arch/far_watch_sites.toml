@@ -194,6 +194,8 @@ members = [
 "Parsek.WatchModeController::ResolveWatchDistanceMeters(Parsek.GhostPlaybackState)" = { count = 2, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:620,624" }
 "Parsek.WatchModeController::SamplePostExitCameraCore(string&)" = { count = 1, codes = ["CAMERA-OK"], audit = "A WatchModeController.ExitCameraProbe.cs:113" }
 "Parsek.WatchModeController::TryResolveWatchEntryState(int32,System.Collections.Generic.IReadOnlyList`1<Parsek.Recording>,Parsek.Recording&,Parsek.GhostPlaybackState&)" = { count = 2, codes = ["WATCH-INTERNAL"], audit = "A WatchModeController.cs:1833,1839" }
+"Parsek.UncountedPartsWarning::HandleFlightReady()" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "multiplayer R1-22: the warning that a flight will not score reads the vessel the player flies, and nothing while a camera drone exists" }
+"Parsek.UncountedPartsWarning::Read(Vessel)" = { count = 1, codes = ["SKIP-WHILE-DRONE"], audit = "multiplayer R1-22: the warning that a flight will not score reads the vessel the player flies, and nothing while a camera drone exists" }
 
 [sites.IsGhostMapVessel]
 "Parsek.GhostMapPresence::IsGhostMapVessel(uint32)" = { count = 1, codes = ["DRONE-DIFFERENT"], audit = "C Ghost/GhostMapPresence.cs:733, 735: the forwarder to the service; the guard set moved to its owning service (GhostMapVessels, multiplayer P3-02 to P3-04)" }
@@ -395,3 +397,5 @@ guards = [
 "Parsek.TestCommands.ParsekTestCommandAddon::OnRecoverSeamRecoveredObserved(ProtoVessel,bool)" = { events = ["onVesselRecovered"], status = "exempt", reason = "TEST-SEAM observer; the seam refuses vessel verbs while far-watching (H7)" }
 "Parsek.TestCommands.ParsekTestCommandAddon::OnTsRecoverRecoveredObserved(ProtoVessel,bool)" = { events = ["onVesselRecovered"], status = "exempt", reason = "TEST-SEAM observer; the seam refuses vessel verbs while far-watching (H7)" }
 "Parsek.ParsekFlight::OnVesselSwitchingForFarWatch(Vessel,Vessel)" = { events = ["onVesselSwitching"], status = "exempt", reason = "far watch own camera capture at each hand-over switch (7.7); it reads the two vessels, it records nothing" }
+"Parsek.UncountedPartsWarning::HandleSituationChange(GameEvents/HostedFromToAction`2<Vessel,Vessel/Situations>)" = { events = ["onVesselSituationChange"], status = "exempt", reason = "looks at nothing while CameraDroneIdentity.Exists" }
+"Parsek.UncountedPartsWarning::HandleVesselModified(Vessel)" = { events = ["onVesselWasModified"], status = "exempt", reason = "looks at nothing while CameraDroneIdentity.Exists" }

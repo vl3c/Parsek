@@ -36,7 +36,7 @@ namespace Parsek
                 return false;
             string path = session.HasFolder ? session.Local.SharedFolderPath : null;
             string status = RaceSettingsText.Status(session.HasFolder, session.FolderSeen);
-            string name = "You: " + RaceText.CleanName(session.DisplayName);
+            string name = "You: " + RaceText.TypedName(session.DisplayName);
             SettingsRaceButton? pressed = null;
 
             GUILayout.Label(Header, header);
@@ -50,7 +50,7 @@ namespace Parsek
             GUILayout.Label(status);
 
             GUILayout.BeginHorizontal();
-            GUILayout.Label(name);
+            TypedLabel(name);
             Button(session, SettingsRaceButton.ChangePlayer, "Change", RaceSettingsText.ChangePlayerHover, ref pressed);
             GUILayout.EndHorizontal();
             GUILayout.BeginHorizontal();
@@ -86,6 +86,16 @@ namespace Parsek
                 RaceSetupDialog.InGame(session).ChangeFolder();
             else
                 RaceSetupDialog.InGame(session).ChangePlayer();
+        }
+
+        /// <summary>A name shows as it was typed, never read as a text style.</summary>
+        private static void TypedLabel(string text)
+        {
+            GUIStyle label = GUI.skin.label;
+            bool rich = label.richText;
+            label.richText = false;
+            GUILayout.Label(text);
+            label.richText = rich;
         }
 
         private static void DrawLook(int look)
