@@ -3278,7 +3278,8 @@ Decided in it:
   sharing until the player presses Sync now or loads the save again (`two-computers`). One message says so, and how to go on.
 - **An own number that rivals can have seen is never given to another standing.**
 - **While the player has done nothing in a loaded save and this game has written no standing, an unknown newer one is its own
-  history** when it goes on from the newest own one, however late it comes: an older backup must not withdraw what came after it.
+  history** when it goes on from the newest own one that was here at the first look, or from a later one, however late and in
+  whatever order it comes: an older backup must not withdraw what came after it.
   One that goes on from an older one, or from another file, is another computer's and is answered at once.
 - **Own standings get other numbers with the newest first**, so a game that is killed in between keeps its newest content newest.
 - **An own standing that was passed over and whose number is taken stays behind** when a later one is out.
@@ -3297,7 +3298,7 @@ was changed since, is taken for another computer's: the own one gets a second nu
 goes on with the next load. A rival who took the other computer's file of a number goes by the right ones again from the second
 standing after it.
 
-Open, found by the simulator, and there without this change too: seed 1765 of `LostDirectory` (`accused`: a file that stayed half
+Open, found by the simulator, and there without this change too: seeds 1765 and 70296 of `LostDirectory` (`accused`: a file that stayed half
 for days marks an honest player), seeds 460 and 517 of `LongRace` (`clutter`: `rivals/<id>/incoming/<seq>.pstd` of a second look that was cut off
 stays), and seed 60176 of `TwoPcsOneSeat` (a copied save goes by a rival's standing before a file of it is there). All belong to the
 import (MP-WITNESS, MP-RIVAL-CLEANUP).

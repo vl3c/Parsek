@@ -79,7 +79,7 @@ namespace Parsek
         {
             foreach (int seq in inputs.Memory.Shared.Seqs)
             {
-                if (inputs.Mirror.Standings.ContainsKey(seq))
+                if (inputs.Mirror.Standings.ContainsKey(seq) || inputs.Memory.HistoryIsHere && seq < inputs.Mirror.HighestSeq)
                     continue;
                 RequestCopy(ports.Transport, inputs.Memory.Shared, new RaceCopyRequest
                 {
@@ -139,8 +139,11 @@ namespace Parsek
             var proofs = new Dictionary<int, string>(inputs.Mirror.Standings);
             string refused = null;
             int taken = 0;
-            // What comes late can only go on from the newest one. At the first look an own number may be missing anywhere.
+            // What comes late can only go on from the newest one that was here, and it comes in any order: an own standing that
+            // replaced another PC's goes on from the one before that. At the first look an own number may be missing anywhere.
             bool isLate = inputs.Memory.HistoryIsHere;
+            int newest = inputs.Memory.HighestAtFirst ?? inputs.Mirror.HighestSeq;
+            inputs.Memory.HighestAtFirst = newest;
             if (shared.HighestSeq <= inputs.Mirror.HighestSeq || !RaceFreeze.WritesAllowed(out _))
                 return 0;
             foreach (int seq in shared.Seqs)
@@ -151,7 +154,7 @@ namespace Parsek
                 bool isHere = shared.Brought.Contains(name);
                 byte[] bytes = null;
                 if (reason == null)
-                    reason = !isHere ? ReasonNotArrived : Judge(ports.Local, inputs.PlayerId, seq, proofs, isLate ? inputs.Mirror.HighestSeq : 0, out bytes);
+                    reason = !isHere ? ReasonNotArrived : Judge(ports.Local, inputs.PlayerId, seq, proofs, isLate ? newest : 0, out bytes);
                 if (reason == null && !KeepFile(ports.Local, RacePaths.OwnStanding(seq), bytes, out reason))
                     reason = WritePrefix + reason;
                 if (isHere)

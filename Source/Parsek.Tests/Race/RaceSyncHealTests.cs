@@ -564,6 +564,47 @@ namespace Parsek.Tests.Race
             Assert.Null(Own(5).ShareNote);
         }
 
+        // catches: the own standing that replaced another PC's taken for foreign, because that one had come before it.
+        [Theory]
+        [InlineData(4, 5)]
+        [InlineData(5, 4)]
+        public void AnOlderBackup_TakesInAnOwnStandingThatReplacedAnother_InAnyOrder(int first, int second)
+        {
+            Share(2);
+            source.Flights.Add(new FakePublicState.Flight { Id = "b", Tree = "t2" });
+            Share(1);
+            Dictionary<string, byte[]> backup = folder.Files.ToDictionary(f => f.Key, f => f.Value);
+            int throughThen = through;
+            AnotherPcShares(4, 3);
+            var c = new FakePublicState.Flight { Id = "c", Tree = "t3" };
+            source.Flights.Add(c);
+            clock.AdvanceReal(TimeSpan.FromHours(1));
+            Scene();
+            Assert.Equal(3, Own(5).PrevSeq);
+            var real = new Dictionary<int, byte[]>();
+            foreach (int seq in new[] { 4, 5 })
+                real[seq] = TakeAway(Mine + "standings/" + RaceFileNames.Standing(seq));
+            source.Flights.Remove(c);
+            folder.Files.Clear();
+            foreach (KeyValuePair<string, byte[]> file in backup)
+                folder.Files[file.Key] = file.Value;
+            through = throughThen;
+            StartGame();
+            Scene();
+            foreach (int seq in new[] { first, second })
+            {
+                store.Write(Pc, Mine + "standings/" + RaceFileNames.Standing(seq), real[seq]);
+                for (int poll = 0; poll < 3; poll++)
+                {
+                    AMinuteLater();
+                    Assert.Empty(messages);
+                }
+            }
+            Assert.Equal(new[] { 1, 2, 3, 4, 5 }, Seqs(true));
+            Assert.Equal(real[5], There(Mine + "standings/000005.pstd"));
+            Assert.DoesNotContain(folder.Files.Keys, k => k.StartsWith("incoming/own/"));
+        }
+
         // catches: a standing of an older copy of the save, on another PC, taken for the own history, so that the newest
         // flight left the race and no doing of the player's was seen to bring it back.
         [Fact]
