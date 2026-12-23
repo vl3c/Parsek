@@ -1019,6 +1019,36 @@ namespace Parsek.Tests
                 && l.Contains("reason=orbit unknown"));
         }
 
+        // catches (S11-G3): the vessel row and the phase row showing what the readable burns spent
+        // as the whole (a flight half flown before the readings existed): both read `-`, a coast
+        // beside them stays empty, and the log names the phase that has the hole.
+        [Fact]
+        public void VesselAndPhaseSpent_WithOneBurnNotRead_AreADash_AndLogged()
+        {
+            Recording r = Leg(new ProfilePiece("half-read")
+                    .Cp(0, 1000, "Kerbin", 680000, 0.005)
+                    .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1030).Engine(999, 1029)
+                    .Cp(1030, 3000, "Kerbin", 700000, 0.02)
+                    .Dv(2998.98, DeltaVTrigger.BurnStart, 2400)
+                    .Sec(SegmentEnvironment.ExoPropulsive, 3000, 3010).Engine(2999, 3009)
+                    .Dv(3010.25, DeltaVTrigger.BurnEnd, 2200)
+                    .Cp(3010, 5000, "Kerbin", 720000, 0.02)
+                    .Dv(5000, DeltaVTrigger.End, 2200),
+                0, 5000, 1, TerminalState.Orbiting);
+            r.VesselName = "Half Read";
+            MissionProfile p = Build(Tree("half-read", new[] { r }, new BranchPoint[0]));
+            MissionProfileRow header = p.Rows.Single(x => x.Kind == MissionProfileRowKind.Line);
+            MissionProfileRow phase = p.Rows.Single(x => x.Kind == MissionProfileRowKind.Phase);
+            Assert.Equal("-", header.Spent);
+            Assert.False(header.HasSpent);
+            Assert.Equal("2,200", header.Left);
+            Assert.Equal("-", phase.Spent);
+            Assert.False(phase.HasSpent);
+            Assert.Contains(p.Rows, x => x.EventKind == ProfileEventKind.Burn && x.Spent == "200");
+            Assert.Contains(logLines, l => l.Contains("[Profile]") && l.Contains("Profile line: id=half-read")
+                && l.EndsWith(" spent=unknown(Orbit)", StringComparison.Ordinal));
+        }
+
         // catches: rows that depend on where the recording was cut (section 11.2 row
         // independence): mun-landing-recorded's one version-1 recording re-cut inside a coast
         // with checkpoint evidence spanning the cut, inside a burn, at the atmosphere exit and

@@ -1533,6 +1533,100 @@ namespace Parsek.Tests
             Assert.Equal(MissionPhaseAnalyzer.GapDeltaVStagingUnread, burn.DeltaVGap);
         }
 
+        // catches (S11-G3): the vessel's total adding up only the parts whose Spent is known. The
+        // same flight with the reads before its stagings spends 2100; without them the ascent is
+        // unknown, and the circularization's 400 alone read as the whole flight.
+        [Fact]
+        public void RecordedDeltaV_AscentWithAnUnreadStaging_LeavesTheTotalUnknown()
+        {
+            PhasePlan plan = Analyze(TwoStagings(), TwoStagingAscent(withPreStagingReads: false).Build());
+            Assert.True(double.IsNaN(plan.SpentRecorded), "total=" + plan.SpentRecorded.ToString("R", CultureInfo.InvariantCulture));
+            Assert.True(plan.SpentUnknown);
+            Assert.True(plan.Phases.Single(p => p.Kind == ProfilePhaseKind.Ascent).SpentUnknown);
+            // The pad wait spends nothing of its own: the ignition on it is the ascent's.
+            Assert.False(plan.Phases.Single(p => p.Kind == ProfilePhaseKind.Prelaunch).SpentUnknown);
+            Assert.Equal(1100, plan.LeftAtEnd, 3);
+        }
+
+        // Two burns of one orbit phase: the first with a staging inside it (read just before the
+        // drop or not), the second whole. The first spends 650, the second 200.
+        private static PhasePlan TwoBurnsOneStaging(bool withPreStagingRead)
+        {
+            ProfilePiece piece = new ProfilePiece("two-burns")
+                .Cp(0, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Dv(0, DeltaVTrigger.Start, 3400)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1030).Engine(999, 1029)
+                .Dv(998.98, DeltaVTrigger.BurnStart, 3400);
+            if (withPreStagingRead) piece.Dv(1009.98, DeltaVTrigger.PreStaging, 3050);
+            piece.Dv(1011.25, DeltaVTrigger.Staging, 2700)
+                .Dv(1030.25, DeltaVTrigger.BurnEnd, 2400)
+                .Cp(1030, 3000, "Kerbin", 700000, 0.02)
+                .Sec(SegmentEnvironment.ExoPropulsive, 3000, 3010).Engine(2999, 3009)
+                .Dv(2998.98, DeltaVTrigger.BurnStart, 2400)
+                .Dv(3010.25, DeltaVTrigger.BurnEnd, 2200)
+                .Cp(3010, 5000, "Kerbin", 720000, 0.02)
+                .Dv(5000, DeltaVTrigger.End, 2200)
+                .Ends(TerminalState.Orbiting, "Kerbin", 720000, 0.02, 5000);
+            return Analyze(new List<ProfileAnchorInput>
+            {
+                new ProfileAnchorInput { Kind = ProfileEventKind.StageSeparation, UT = 1010, Count = 1 },
+            }, piece.Build());
+        }
+
+        // catches (S11-G3): a phase that adds up its burns leaving the unknown one out.
+        [Fact]
+        public void RecordedDeltaV_PhaseWithOneUnknownBurn_IsUnknown_AndSoIsTheTotal()
+        {
+            PhasePlan read = TwoBurnsOneStaging(withPreStagingRead: true);
+            Assert.Equal(new[] { 650.0, 200.0 }, Burns(read).Select(b => Math.Round(b.SpentRecorded, 3)).ToArray());
+            Assert.Equal(850, read.SpentRecorded, 3);
+            Assert.False(read.SpentUnknown);
+
+            PhasePlan plan = TwoBurnsOneStaging(withPreStagingRead: false);
+            Assert.True(double.IsNaN(Burns(plan)[0].SpentRecorded), Trace(plan));
+            Assert.Equal(200, Burns(plan)[1].SpentRecorded, 3);
+            ProfilePhase orbit = plan.Phases.Single(p => p.Events.Any(e => e.Kind == ProfileEventKind.Burn));
+            Assert.True(double.IsNaN(orbit.SpentRecorded), "phase=" + orbit.SpentRecorded.ToString("R", CultureInfo.InvariantCulture));
+            Assert.True(orbit.SpentUnknown);
+            Assert.True(double.IsNaN(plan.SpentRecorded), "total=" + plan.SpentRecorded.ToString("R", CultureInfo.InvariantCulture));
+            Assert.True(plan.SpentUnknown);
+        }
+
+        // catches (S11-G3, the other way round): a part with no engine burn read as unknown, which
+        // would turn nearly every total into `-`: the pad wait, the coasts, an unpowered glide and
+        // an RCS trim (no engine fired; the game's figure counts no RCS) spend nothing.
+        [Fact]
+        public void RecordedDeltaV_PartsWithoutAnEngineBurn_NeverMakeTheTotalUnknown()
+        {
+            Recording r = new ProfilePiece("quiet")
+                .Cp(0, 500, "Kerbin", LkoSma, LkoEcc)
+                .Sec(SegmentEnvironment.ExoPropulsive, 500, 505)
+                .Cp(505, 1000, "Kerbin", LkoSma, LkoEcc)
+                .Dv(998.98, DeltaVTrigger.BurnStart, 2400)
+                .Sec(SegmentEnvironment.ExoPropulsive, 1000, 1010).Engine(999, 1009)
+                .Dv(1010.25, DeltaVTrigger.BurnEnd, 2200)
+                .Cp(1010, 3000, "Kerbin", FallingSma, FallingEcc)
+                .Sec(SegmentEnvironment.Atmospheric, 3000, 3400, alt0: 70000, alt1: 100)
+                .Sec(SegmentEnvironment.SurfaceStationary, 3400, 3500)
+                .Dv(3500, DeltaVTrigger.End, 2200)
+                .Ends(TerminalState.Landed, "Kerbin").Build();
+            PhasePlan plan = Analyze(r);
+            Assert.Contains(Burns(plan), b => !b.EngineTimed && double.IsNaN(b.SpentRecorded));
+            Assert.Equal(200, plan.SpentRecorded, 3);
+            Assert.False(plan.SpentUnknown);
+        }
+
+        // catches (S11-G3): a line with no snapshots at all (an old flight, a background vessel)
+        // gaining a `-`: it has no totals, as before.
+        [Fact]
+        public void RecordedDeltaV_NoSnapshots_NothingIsMarkedUnknown()
+        {
+            PhasePlan plan = Analyze(Launch().Build());
+            Assert.NotEmpty(Burns(plan));
+            Assert.False(plan.SpentUnknown);
+            Assert.All(plan.Phases, p => Assert.False(p.SpentUnknown));
+        }
+
         // ------------------------------------------------------------------ maneuvers (4.8.2)
 
         // A transfer burn from low Kerbin orbit, a hand-flown physics coast (altitude moving,

@@ -602,6 +602,34 @@ namespace Parsek.Tests
             }
         }
 
+        // catches (S11-G3): a vessel's Spent total over the parts it could read only. The three
+        // flights below were recorded before the delta-v readings for most of their way: 369, 973
+        // and 500 m/s stood for a trip to Ike, to Gilly and to Laythe. A flight read from its
+        // start on keeps its total.
+        [Theory]
+        [InlineData("duna-ike-recorded", "311d98e3", "-", "728")]
+        [InlineData("eve-gilly-recorded", "75a6ab25", "-", "93")]
+        [InlineData("jool-laythe-recorded", "ddcc6d00", "-", "4,492")]
+        [InlineData("mun-landing-recorded-v4", "5d4a191c", "5,092", "1,562")]
+        [InlineData("minmus-duna-recorded", "7ae45eb7", "859", "1,560")]
+        public void VesselTotal_IsADash_WhenABurnOfTheLineHasNoRecordedSpent(string fixture, string line,
+            string spent, string left)
+        {
+            List<RecordingTree> trees = StructureListBdockFixtureTests.LoadFixtureTrees(fixture, -1)
+                .GroupBy(t => t.Id).Select(g => g.First()).ToList();
+            RecordingTree tree = trees.Single(t => t.Recordings.Keys.Any(k => k.StartsWith(line, StringComparison.Ordinal)));
+            MissionProfile p = BuildLikeTheWindow(trees, tree.Id, id => MissionNameOf(trees, id)).Profile;
+            MissionProfileRow header = p.Rows.Single(r => r.Kind == MissionProfileRowKind.Line
+                && r.LineId.StartsWith(line, StringComparison.Ordinal));
+            output.WriteLine(Row(header));
+            Assert.Equal(spent, header.Spent);
+            Assert.Equal(spent != "-", header.HasSpent);
+            Assert.Equal(left, header.Left);
+            // The rows under it: a phase with an unread burn is a dash too, a coast is empty.
+            bool unread = p.Rows.Any(r => r.LineId == header.LineId && r.Kind == MissionProfileRowKind.Phase && r.Spent == "-");
+            Assert.Equal(spent == "-", unread);
+        }
+
         internal static List<string> FixturesWithTrees() => new List<string>(FixtureCorpus.FixturesWithTrees());
 
         // catches: a crash, a broken tiling, or a line set that drifted from the Missions tab's

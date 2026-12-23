@@ -153,7 +153,7 @@ Click: `ParsekLog.Info("UI", "Mission Profile button: tree=... mission=... name=
 | Element | expands | The tree: indent + caret (phases and vessel headers) + the element label (section 3). |
 | Location | 150 | Where it happens, never a repeat of the label; on an event only when it differs from its phase's location or names a site or biome (owner decision 2026-11-22): `Kerbin, Launch Pad`, `Kerbin`, `Mun`, `Kerbin, Shores`, `Kerbin -> Mun` for a transfer (the Log's `StructureLocationFormatter` words). An orbit phase is labelled `Kerbin orbit` and located `Kerbin`. |
 | Duration | 80 | Phases and burns: `3m 52s`, `2h 26m`, `4d 2h`, `2y 371d` (the top two units, same calendar as Time). Instant events: empty. |
-| Spent (header `Spent \u0394v`, the Greek capital delta) | 80 | Drawn in the house orange, a new palette entry `ParsekUI.StatusColorKind.Orange` = (1, 0.6, 0.25), #ff9940, between the countdown amber #ffcc66 and the error red (owner decision 2026-11-22: "use an orange color for the spent deltav values"); the `~` of an estimate in the same orange. Delta-v spent: per burn, per phase (the sum of its burns, ascent and landing included) and per vessel line, from the game's own delta-v recorded at each step (section 8.1). Flights recorded before that: burns only, `~` estimate (4.6) or `-`. |
+| Spent (header `Spent \u0394v`, the Greek capital delta) | 80 | Drawn in the house orange, a new palette entry `ParsekUI.StatusColorKind.Orange` = (1, 0.6, 0.25), #ff9940, between the countdown amber #ffcc66 and the error red (owner decision 2026-11-22: "use an orange color for the spent deltav values"); the `~` of an estimate in the same orange. Delta-v spent: per burn, per phase (the sum of its burns, ascent and landing included) and per vessel line, from the game's own delta-v recorded at each step (section 8.1). A phase or a vessel with an engine burn whose Spent was not recorded reads `-`, never the sum of the rest. Flights recorded before that: burns only, `~` estimate (4.6) or `-`. |
 | Left (header `Left \u0394v`) | 80 | Delta-v left after the burn, at the phase end, at a staging that dropped fuel, and at the line's end (8.1). Empty for flights recorded before that. |
 
 There is no `Orbit / result` column any more (owner report 2026-12-21: "I'm not sure if the last
@@ -1583,8 +1583,12 @@ game's own delta-v readout (the stock Delta-V app, `Vessel.VesselDeltaV`) as sna
   complete pair (flights recorded before the pre-staging read, an Unknown or late settled read, a
   separation fired outside staging) has an unknown drop, and every Spent across it is unknown (`-`,
   gap `delta-v unknown (no reading just before a staging)`) rather than a split of the fall in Left
-  between burned and dropped fuel (not met today by a vessel's total, nor by a phase that adds up
-  its burns: both leave such a burn out, see todo DESIGN-REVIEW-2026-12-23); a burn then falls back to the estimate of 4.6. The stock Delta-V app can be switched off in
+  between burned and dropped fuel; a burn then falls back to the estimate of 4.6. A total is never
+  the sum of the readable parts alone: a phase with an engine burn whose Spent is unknown (or an
+  ascent, a flight or a suborbital hop that fired an engine and has no reading at one of its ends)
+  is `-`, and so is the vessel's total. Estimates are not added into either. A phase that fired no
+  engine spent nothing: its cell stays empty and it never makes the total unknown (RCS alone counts
+  as no engine, because the game's figures leave RCS out). The stock Delta-V app can be switched off in
   the game settings; then no figures exist and the Profile falls back to the estimate of 4.6.
   Known limit: an engine with two modes (the RAPIER) changes the game's vacuum figure when it
   switches mode, with no fuel used and no reading taken at the switch, so the change counts as Spent.
@@ -1615,7 +1619,8 @@ section 10): every flight flown after it ships carries real figures.
 - `[Profile]` Verbose per merged piece a line leaves to the run that reached it first (section 5):
   `Profile line stops at a merge: line= owner= piece= origin= pieceStart= rowEnd=`.
 - `[Profile]` Verbose per line (bounded by the line count, under 20 in practice): line id, pieces,
-  first and last UT, phase kinds in order with the rule that named each, gaps by reason.
+  first and last UT, phase kinds in order with the rule that named each, gaps by reason, and the
+  recorded Spent total (`spent=<m/s>`, `none`, or `unknown(<phases>)` naming what has the hole).
 - `[Profile]` InfoRateLimited when a line has an `In space` phase, keyed by line id and reason.
 - Recorder: one `[DeltaV]` Verbose line per snapshot (recording id, trigger, UT, vacuum total,
   stage count, ready or timed out) and one Info summary per recording at commit (snapshots, unknowns).
