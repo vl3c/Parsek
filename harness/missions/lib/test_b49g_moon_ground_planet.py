@@ -622,11 +622,13 @@ class ShellAndSpecTests(unittest.TestCase):
         self.assertIn(jump, _source("Controllers", "TimeJumpManager.cs"))
         self.assertIn(organized, _source("Recording", "SplitRuleV4.Pass.cs"))
         good = [jump.format(2708531065, "Kerbal X", "LANDED"),
-                organized.format(3, 3, 0, 0, 2, 0, 0), organized.format(1, 1, 0, 0, 0, 0, 0)]
+                # The flown line: `cuts placed` counts the orbit-kind cuts only, not the ground's and the climb's.
+                organized.format(3, 3, 0, 0, 0, 0, 0)]
         for line in good:
             self.assertTrue(any(re.search(rx, line) for rx in contracts["required"]), line)
             self.assertFalse(any(re.search(rx, line) for rx in contracts["forbidden"]), line)
         for line in (jump.format(1, "Kerbal X", "ORBITING"),
+                     organized.format(1, 1, 0, 0, 0, 0, 0), organized.format(3, 3, 0, 0, 2, 0, 0),
                      organized.format(3, 2, 1, 0, 2, 0, 0),
                      organized.format(2, 2, 0, 1, 1, 0, 0)):
             self.assertFalse(any(re.search(rx, line) for rx in contracts["required"]), line)

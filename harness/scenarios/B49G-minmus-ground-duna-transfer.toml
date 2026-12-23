@@ -55,7 +55,7 @@
 #
 # AS FLOWN: climb into 45.8 x 30.2 km, burn 159.7 m/s at 5,291,966, Minmus exit 5,301,702, Kerbin
 # exit 5,571,786, Duna entry 11,731,180. PINNED from it: three rows, ground, climb and space
-# (`Organized: rows=3`, no cut placed at the commit), and three recordings.
+# (`Organized: rows=3`, `cuts placed=0`: that counts orbit cuts only), and three recordings.
 #
 # FAIL FAST (all by name): park off the gate; the landing's own (autopilot off, no progress,
 # never settled); over 30 degrees off the vertical; jump refused or short; not settled after
