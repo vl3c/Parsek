@@ -115,11 +115,13 @@ namespace Parsek
                 bytes = StandingCodec.Write(next, inputs.RaceFormat);
             }
 
+            string hold = HoldNewStanding(inputs, latest, next);
+            if (hold != null)
+                return hold;
             // Never over a file that is there: a number is given out once.
             if (!ports.Local.SafeWriteNew(RacePaths.OwnStanding(next.Seq), bytes, out reason))
                 return WritePrefix + reason;
-            inputs.Mirror.Standings[next.Seq] = RaceHash.Proof256(bytes);
-            inputs.Mirror.Latest = back;
+            inputs.Mirror.Add(back, RaceHash.Proof256(bytes));
             inputs.Mirror.HighestSeq = next.Seq;
             // They are in the standing now: the same kind of change later is a new one, with its own time.
             foreach (string change in changes)

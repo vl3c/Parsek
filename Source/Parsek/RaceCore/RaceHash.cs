@@ -33,6 +33,23 @@ namespace Parsek
                 return Hex(sha.ComputeHash(bytes, 0, count), ProofLength);
         }
 
+        /// <summary>
+        /// The proof of the bytes given to <paramref name="sha"/> so far with <c>TransformBlock</c>, for a
+        /// file read in parts. It takes no more afterwards.
+        /// </summary>
+        internal static string EndProof(SHA256 sha)
+        {
+            sha.TransformFinalBlock(new byte[0], 0, 0);
+            return Hex(sha.Hash, ProofLength);
+        }
+
+        /// <summary><see cref="EndProof"/> for the hash in a name.</summary>
+        internal static string EndName(SHA1 sha)
+        {
+            sha.TransformFinalBlock(new byte[0], 0, 0);
+            return Hex(sha.Hash, NameLength);
+        }
+
         internal static bool IsName64(string text)
         {
             return IsHex(text, NameLength);

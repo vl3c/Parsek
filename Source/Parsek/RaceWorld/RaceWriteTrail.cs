@@ -41,7 +41,8 @@ namespace Parsek
             internal byte[] Bytes;
         }
 
-        private readonly string root;
+        /// <summary>The shared folder.</summary>
+        internal readonly string Root;
         private readonly Action<string, string> move;
         private readonly Action<int> wait;
         private readonly List<NotedFile> files = new List<NotedFile>();
@@ -54,7 +55,7 @@ namespace Parsek
         /// <param name="wait">Takes milliseconds; null: the calling thread sleeps.</param>
         internal RaceWriteTrail(string root, Action<string, string> move = null, Action<int> wait = null)
         {
-            this.root = root;
+            Root = root;
             this.move = move ?? File.Move;
             this.wait = wait ?? Thread.Sleep;
         }
@@ -118,13 +119,13 @@ namespace Parsek
         {
             // A folder that is out of reach shows no file and still holds it. Asked on both sides of
             // the removal: it can go away in between.
-            if (!Directory.Exists(root))
+            if (!Directory.Exists(Root))
                 return false;
             RaceFileState state = file.Bytes != null ? Compare(file.Path, file.Bytes) : RaceFileState.Same;
             // Other bytes are somebody else's file, which took the name first.
             bool gone = state == RaceFileState.Absent || state == RaceFileState.Other
                 || (state == RaceFileState.Same && TryDeleteFile(file.Path));
-            return gone && Directory.Exists(root);
+            return gone && Directory.Exists(Root);
         }
 
         internal static RaceFileState Compare(string path, byte[] bytes)
@@ -182,7 +183,7 @@ namespace Parsek
             }
             catch (DirectoryNotFoundException)
             {
-                return Directory.Exists(root);
+                return Directory.Exists(Root);
             }
             catch (Exception ex)
             {
@@ -210,7 +211,7 @@ namespace Parsek
         {
             while (!remove(item))
             {
-                if (!Directory.Exists(root) || !WaitAgain())
+                if (!Directory.Exists(Root) || !WaitAgain())
                     return false;
             }
             return true;

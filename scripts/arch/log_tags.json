@@ -2901,15 +2901,15 @@
   "RaceSync": {
    "levels": {
     "ERROR": 1,
-    "INFO": 8,
-    "VERBOSE": 2,
-    "WARN": 3
+    "INFO": 12,
+    "VERBOSE": 3,
+    "WARN": 6
    },
    "modules": {
-    "RaceCore": 2,
-    "RaceWorld": 12
+    "RaceCore": 4,
+    "RaceWorld": 18
    },
-   "sites": 14
+   "sites": 22
   },
   "ReFlySession": {
    "levels": {
@@ -4370,7 +4370,7 @@
  "totals": {
   "forwarders": 77,
   "nonLiteralSites": 235,
-  "sites": 12905,
+  "sites": 12914,
   "tags": 372
  }
 }

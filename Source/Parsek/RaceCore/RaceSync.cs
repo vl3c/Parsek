@@ -2,15 +2,22 @@ namespace Parsek
 {
     /// <summary>
     /// One run of the exchange (design 7.5, 7.6), on the caller's thread and in one piece. It holds no
-    /// state: what it must remember is in <see cref="SyncInputs"/>. The later stages (the copy to the
-    /// shared folder, the import) follow the export here, each in a file of its own.
+    /// state: what it must remember is in <see cref="SyncInputs"/>. The copy to the shared folder follows
+    /// the export and takes more than a call: the caller lets the transport work and goes on with
+    /// <see cref="CopyOut"/>. The import comes here too, in a file of its own.
     /// </summary>
     internal static partial class RaceSync
     {
         internal static SyncResult Run(SyncPorts ports, SyncInputs inputs)
         {
             var result = new SyncResult();
+            if (IsAsking(ports, inputs))
+            {
+                result.Outcome = SyncOutcome.Asking;
+                return result;
+            }
             result.Reason = Export(ports, inputs, result);
+            CopyOut(ports, inputs, result);
             return result;
         }
     }

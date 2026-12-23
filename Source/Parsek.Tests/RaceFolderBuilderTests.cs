@@ -411,6 +411,7 @@ namespace Parsek.Tests
             RaceReadReasons.UnsafePath, // an unsafe id is refused before a path is made of it
             RaceReadReasons.AlreadyExists, RaceReadReasons.CannotDelete, RaceReadReasons.FrozenPrefix, // writing
             RaceReadReasons.IoPrefix, // the disk
+            RaceReadReasons.Offline, RaceReadReasons.OtherBytes, // the copy: the folder is away, or the file is not the one asked for
         };
 
         [Fact]

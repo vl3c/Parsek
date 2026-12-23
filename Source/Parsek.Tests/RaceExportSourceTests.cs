@@ -685,6 +685,79 @@ namespace Parsek.Tests
             Assert.Equal("unknown", ids(Snapshot()));
         }
 
+        /// <summary>
+        /// From the save to another player's sync program, through the host and the real transport. No
+        /// folder that is not named, or that is not there, is ever made.
+        /// </summary>
+        [Fact]
+        public void ASave_GoesOutToTheSharedFolder_ThroughTheHost()
+        {
+            string top = Path.Combine(Path.GetTempPath(), "parsek-out-" + Guid.NewGuid().ToString("N"));
+            string save = Path.Combine(top, "save"), shared = Path.Combine(top, "shared");
+            string folder = Path.Combine(save, "Parsek", "Recordings");
+            Directory.CreateDirectory(folder);
+            RecordingPaths.SaveRootOverrideForTesting = save;
+            RaceGate.Clear(out _);
+            RaceFreeze.ResetForTesting();
+            try
+            {
+                string me = RaceSessionTests.Link().PlayerId, reason;
+                AddTree("t-a", SavedFlight(folder, "a"));
+                RaceFolder race = RaceFolder.ForSave(save);
+                byte[] raceFile = Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(InMemoryRaceFolder.RaceCfg(RaceSessionTests.Link().RaceId)));
+                Action<string> joins = path => Assert.True(race.Replace("local.cfg",
+                    Encoding.UTF8.GetBytes(InMemoryRaceFolder.CfgText(InMemoryRaceFolder.LocalCfg(sharedFolder: path))), out reason), reason);
+                Assert.True(race.SafeWriteNew("race.cfg", raceFile, out reason), reason);
+                var boot = new ParsekRaceBoot();
+                joins(null);
+                Scene(boot, race);
+                Assert.Equal(1, NewestOwn(race).Seq);
+                Assert.DoesNotContain(logLines, l => l.Contains("shared folder:"));
+
+                joins(shared);
+                Scene(boot, race);
+                Assert.False(Directory.Exists(shared));
+                Assert.Single(logLines, l => l.Contains("[WARN][RaceSync] shared folder: state=Offline reason=offline left=1"));
+
+                Directory.CreateDirectory(shared);
+                File.WriteAllBytes(Path.Combine(shared, "race.cfg"), raceFile);
+                Directory.CreateDirectory(Path.Combine(shared, "players", me));
+                File.WriteAllText(Path.Combine(shared, "players", me, "player.cfg"), "x");
+                Scene(boot, race);
+                Assert.Contains(logLines, l => l.Contains("[RaceSync] shared folder: state=UpToDate left=0"));
+                string own = Path.Combine(save, "Parsek", "Race", "own"), theirs = Path.Combine(shared, "players", me);
+                Func<string, string[]> under = root => Directory.GetFiles(root, "*", SearchOption.AllDirectories)
+                    .Select(p => p.Substring(root.Length + 1).Replace('\\', '/')).Where(p => p.Contains("/")).OrderBy(p => p, StringComparer.Ordinal).ToArray();
+                Assert.Equal(4, under(own).Length);
+                Assert.Equal(under(own), under(theirs));
+                Assert.All(under(own), p => Assert.Equal(File.ReadAllBytes(Path.Combine(own, p)), File.ReadAllBytes(Path.Combine(theirs, p))));
+
+                // An older save, looked at: its withdrawal stays here.
+                RecordingStore.ResetForTesting();
+                logLines.Clear();
+                Scene(boot, race);
+                Assert.Contains(logLines, l => l.Contains("shared folder: state=Held reason=withdrawal"));
+                Assert.Equal(4, under(theirs).Length);
+            }
+            finally
+            {
+                RaceGate.Clear(out _);
+                RaceFreeze.ResetForTesting();
+                RecordingPaths.SaveRootOverrideForTesting = null;
+                Directory.Delete(top, true);
+            }
+        }
+
+        /// <summary>The next scene may be a flight, and the player may pull the drive out.</summary>
+        [Fact]
+        public void TheHost_StopsTheExchange_BeforeItLeavesAScene()
+        {
+            string boot = SourceTextCache.ReadAllText(Path.Combine(FixtureCorpus.RepoRoot(), "Source", "Parsek", "Controllers", "ParsekRaceBoot.cs"));
+            int request = boot.IndexOf("private void OnSceneRequest(", StringComparison.Ordinal);
+            int stop = boot.IndexOf("RaceSession.Current?.Sync.Stop();", StringComparison.Ordinal);
+            Assert.InRange(stop, request, boot.IndexOf("DecideAtRequest(scene, scene ==", StringComparison.Ordinal));
+        }
+
         [Theory]
         [InlineData(GameScenes.SPACECENTER, true)]
         [InlineData(GameScenes.TRACKSTATION, true)]
