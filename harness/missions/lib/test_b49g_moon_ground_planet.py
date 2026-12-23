@@ -89,8 +89,11 @@ class ParamTests(unittest.TestCase):
         ours, theirs = _raw(), b49._raw(b49.B49)
         self.assertEqual(theirs["legs"], ours["legs"])
         for key, value in theirs.items():
-            if key not in ("legs", "departNodeUtMin", "departNodeUtMax"):
+            if key not in ("legs", "departNodeUtMin", "departNodeUtMax", "departParkMaxEccentricity"):
                 self.assertEqual(value, ours[key], key)
+        # The climb ends at 45.7 x 30.2 km; MechJeb's return planner refuses only above e 0.2.
+        climbed = (45734.9 - 30247.5) / (45734.9 + 30247.5 + 2 * 60000.0)
+        self.assertTrue(climbed < ours["departParkMaxEccentricity"] < 0.2)
 
     def test_the_burn_is_half_a_park_orbit_after_the_coast(self):
         p = _params()
