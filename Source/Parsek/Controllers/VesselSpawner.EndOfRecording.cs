@@ -146,7 +146,7 @@ namespace Parsek
             if (vesselSnapshot == null)
                 return default;
             return SpawnCollisionDetector.BuildLandedFootprint(
-                SpawnCollisionDetector.ComputeVesselBounds(vesselSnapshot),
+                vesselSnapshot,
                 ResolveSurfaceRelativeSpawnRotation(rec, vesselSnapshot, rotationPoint),
                 lat, lon);
         }
@@ -164,7 +164,7 @@ namespace Parsek
                     > spawnFootprint.Reach + SpawnCollisionDetector.LandedFootprintSearchMeters)
                 return default;
             return SpawnCollisionDetector.BuildLandedFootprint(
-                SpawnCollisionDetector.ComputeVesselBounds(BuildPartLayoutNode(pv)),
+                BuildPartLayoutNode(pv),
                 TrajectoryMath.SanitizeQuaternion(pv.rotation), spawnLat, spawnLon);
         }
 

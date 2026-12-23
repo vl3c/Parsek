@@ -507,6 +507,8 @@ namespace Parsek.Tests
             [typeof(StockActionIntentLoadTie)] = () => StockActionIntentLoadTie.NoteScenarioLoaded(),
             // ParsekScenario.OnLoad cold branch: VesselNameStore.Load(node).
             [typeof(VesselNameStore)] = () => VesselNameStore.Load(EmptyScenarioNode()),
+            // VesselNameStore.Load reads the re-spawned vessels' ids from the same node.
+            [typeof(SpawnIdentityMap)] = () => VesselNameStore.Load(EmptyScenarioNode()),
             // ParsekScenario.OnLoad cold branch: MissionStore.Load(node).
             [typeof(MissionStore)] = () => MissionStore.Load(EmptyScenarioNode()),
             // The helper's ClearAllEscrow, then the cold branch's RouteStore.LoadRoutesFrom(node).

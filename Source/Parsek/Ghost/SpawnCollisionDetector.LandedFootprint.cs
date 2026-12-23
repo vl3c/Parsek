@@ -52,6 +52,13 @@ namespace Parsek
         /// </summary>
         internal const double LandedFootprintSearchMeters = 200.0;
 
+        /// <summary>The footprint of the craft a VESSEL node describes; see the bounds overload.</summary>
+        internal static LandedFootprint BuildLandedFootprint(
+            ConfigNode vesselSnapshot, Quaternion? surfaceRelativeRotation, double lat, double lon)
+        {
+            return BuildLandedFootprint(ComputeVesselBounds(vesselSnapshot), surfaceRelativeRotation, lat, lon);
+        }
+
         /// <summary>
         /// The footprint of a craft with bounds <paramref name="local"/> (root part's axes) and the
         /// surface-relative attitude <paramref name="surfaceRelativeRotation"/> on the east / north
