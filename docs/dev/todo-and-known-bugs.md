@@ -901,6 +901,8 @@ Found by the first flight (PP-31, `2026-12-23_0048`, 194 of 235 cases alike) and
 - A lamp clip on a model that plays another clip on start was read half as bright (Airplane Plus's galaxy cockpit windows).
 - The steering motion pushed a deployed second surface shut while the first was stowed; it asks the surface's own clip now.
 
+The first stowed flight (PP-30, `2026-12-23_0107`, 1003 of 1026 cases alike) added two of Firespitter's: a propeller or rotor of adjustable size showed one blade and its parts-list preview (`FSpropellerTweak`), and the flipping Apache gear stood unturned (`FSanimateManually`). Both build as their modules do now. Not defects of a replay: Mk2 Expansion ships two parts under one name for its short and long chines, so the real part never changes its look either; OPT's `opt_vtol_egg`, `opt_vtol_heli1` and `opt_vtol_rudder1` name a depth mask their model has not got; a landing gear's suspension sits 2 to 6 cm deeper on the real part.
+
 Still open: a flap already open on a ship that splits off and is flown at once gets no angle event, so its replay keeps the side its config names.
 
 Not a replay defect: OPT's `opt_vtol_hc1` shows the plume of its unlit second engine mode on the real part.

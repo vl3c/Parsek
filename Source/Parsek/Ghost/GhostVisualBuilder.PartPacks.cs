@@ -84,6 +84,103 @@ namespace Parsek
             copy.gameObject.SetActive(true);
         }
 
+        /// <summary>
+        /// Builds a Firespitter propeller of adjustable size as its module does: the blades it copies, the
+        /// blade and engine lengths, the exhausts, and without the objects only the parts list shows.
+        /// </summary>
+        private static void BuildTweakedPropeller(
+            PropellerTweakPlan plan, Transform modelRoot, Dictionary<Transform, Transform> cloneMap,
+            uint persistentId, string partName)
+        {
+            if (plan == null) return;
+            Transform Ghost(string name)
+            {
+                Transform source = FindTransformRecursive(modelRoot, name);
+                return source != null && cloneMap.TryGetValue(source, out Transform ghost) ? ghost : null;
+            }
+            foreach (Transform source in FindTransformsRecursive(modelRoot, plan.Preview))
+                if (cloneMap.TryGetValue(source, out Transform preview) && preview != null) preview.gameObject.SetActive(false);
+
+            Transform root = Ghost(plan.PropellerRoot), blade = Ghost(plan.BladeRoot);
+            if (root == null || blade == null)
+            {
+                LogModPartMiss(partName, persistentId, ModPartModuleTable.FirespitterTweakModuleName,
+                    $"no propeller '{plan.PropellerRoot}' or blade '{plan.BladeRoot}'");
+                return;
+            }
+            Transform extender = Ghost(plan.EngineExtender), exhaust = Ghost(plan.Exhaust);
+            if (extender != null)
+            {
+                extender.localScale = plan.ExtenderScale;
+                Transform end = Ghost(plan.EngineEnd), section = Ghost(plan.MovableSection);
+                if (end != null && section != null) section.position = end.position;
+                Renderer first = exhaust != null ? exhaust.GetComponent<Renderer>() : null;
+                if (first != null) first.enabled = plan.Exhausts > 0;
+                for (int e = 1; exhaust != null && e < plan.Exhausts; e++)
+                    CopyModelObject(exhaust, exhaust.parent).localPosition = exhaust.localPosition + plan.ExhaustStep * e;
+            }
+            foreach (Transform part in blade.GetComponentsInChildren<Transform>(true))
+                if (part.name == plan.BladeScaler) part.localScale = plan.BladeScale;
+            for (int b = 1; b < plan.Blades; b++)
+            {
+                Transform copy = CopyModelObject(blade, root);
+                copy.position = blade.position;
+                copy.localRotation = Quaternion.Euler(plan.BladeEuler(b));
+                // The module sets this before the blade length, which a scaler that is the blade root takes back.
+                copy.localScale = blade.name == plan.BladeScaler ? plan.BladeScale : Vector3.one;
+            }
+            ParsekLog.VerboseRateLimited("GhostVisual", $"fs-tweak-{partName}",
+                string.Format(CultureInfo.InvariantCulture,
+                    "    Adjustable propeller '{0}' pid={1}: blades={2} length={3:F2} engine={4} exhausts={5}",
+                    partName, persistentId, plan.Blades, plan.BladeScale.x, extender != null, plan.Exhausts), 60.0);
+        }
+
+        /// <summary>A copy that keeps the object's name, so what looks for the model's objects finds it.</summary>
+        private static Transform CopyModelObject(Transform source, Transform parent)
+        {
+            Transform copy = UnityEngine.Object.Instantiate(source.gameObject, parent).transform;
+            copy.name = source.name;
+            return copy;
+        }
+
+        /// <summary>
+        /// The parts of a Firespitter gear a script turns beside its clip (<c>FSanimateManually</c>): from the
+        /// pose of the model's "End" object, gear down, to the modelled one, gear up. The side the gear
+        /// is mounted on picks "EndInverted", and is saved.
+        /// </summary>
+        private static void AddGearSwivels(
+            Part prefab, ConfigNode partNode, DeployableGhostInfo info, Transform modelRoot,
+            Dictionary<Transform, Transform> cloneMap, uint persistentId, string partName)
+        {
+            if (info?.transforms == null) return;
+            List<ConfigNode> saved = null;
+            int n = 0;
+            for (int m = 0; m < prefab.Modules.Count; m++)
+            {
+                PartModule module = prefab.Modules[m];
+                if (module == null || module.moduleName != ModPartModuleTable.FirespitterSwivelModuleName) continue;
+                if (saved == null) saved = SnapshotModulesNamed(partNode, module.moduleName);
+                bool inverted = n < saved.Count && IsTrueText(saved[n].GetValue("invertMotion"))
+                    && ModPartMember.ReadText(module, "allowInvert") == "1";
+                n++;
+                string name = ModPartMember.ReadText(module, "targetObject");
+                Transform source = FindTransformRecursive(modelRoot, name);
+                Transform end = FindTransformRecursive(modelRoot, name + (inverted ? "EndInverted" : "End"));
+                if (source == null || end == null || !cloneMap.TryGetValue(source, out Transform ghost) || ghost == null)
+                {
+                    LogModPartMiss(partName, persistentId, module.moduleName, $"no '{name}' or no end pose of it");
+                    continue;
+                }
+                info.transforms.RemoveAll(s => s.t == ghost);
+                info.transforms.Add(new DeployableTransformState
+                {
+                    t = ghost, stowedPos = source.localPosition, deployedPos = source.localPosition,
+                    stowedRot = source.localRotation, deployedRot = end.localRotation,
+                    stowedScale = source.localScale, deployedScale = source.localScale,
+                });
+            }
+        }
+
         /// <summary>The part's Firespitter propellers, one info each. They follow the recorded engine, or the
         /// recorded spin where the engine is Firespitter's own.</summary>
         private static void AppendFirespitterPropellers(
@@ -205,6 +302,10 @@ namespace Parsek
                 Transform ghost = ResolveGhostTransformForPrefabTransform(source, modelRoot, modelNode, cloneMap);
                 if (ghost != null) result.Add(ghost);
             }
+            // The copied blades too, which no model object stands for.
+            if (everyMatch && result.Count > 0)
+                foreach (Transform t in modelNode.GetComponentsInChildren<Transform>(true))
+                    if (t.name == result[0].name && !result.Contains(t)) result.Add(t);
             return result;
         }
 

@@ -277,6 +277,26 @@ namespace Parsek.InGameTests
             });
 
         [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
+            Description = "Every propeller of adjustable size has the saved blades, and no preview from the parts list")]
+        public void EveryTweakedPropellerHasItsBlades()
+            => OnEveryPart("tweaked propellers", new[] { ModPartModuleTable.FirespitterTweakModuleName }, prefab =>
+            {
+                double t0 = Planetarium.GetUniversalTime();
+                Recording rec = Fixture(prefab, t0, (ModPartModuleTable.FirespitterTweakModuleName, "bladeNumber", "5"));
+                PropellerTweakPlan plan = PropellerTweakPlan.Resolve(prefab.partInfo.partConfig, null);
+                string problem = null;
+                WithGhost(rec, state =>
+                {
+                    Transform root = state.ghost.transform;
+                    int blades = GhostVisualBuilder.FindTransformsRecursive(root, plan.BladeRoot).FindAll(b => DrawnBelow(b) > 0).Count;
+                    if (blades != 5) problem = $"draws {blades} blades of 5";
+                    foreach (Transform preview in GhostVisualBuilder.FindTransformsRecursive(root, plan.Preview))
+                        if (preview.gameObject.activeSelf) problem = "the preview is shown";
+                });
+                return problem;
+            });
+
+        [InGameTest(Category = Category, Scene = GameScenes.FLIGHT,
             Description = "Every mesh switch shows the saved choice and hides the others, and every texture switch paints it")]
         public void EverySwitchShowsTheSavedChoice()
             => OnEveryPart("switches", GhostMeshSwitches.ModuleNames, prefab =>

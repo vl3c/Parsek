@@ -577,6 +577,39 @@ namespace Parsek.Tests
             Assert.Null(GhostAdjustableFairing.Resolve(null, null, null));
         }
 
+        // ------------------------------------------------------------- adjustable propellers
+
+        [Fact]
+        public void ATweakedPropeller_TakesTheSavedNumbers()
+        {
+            ConfigNode config = Part(Node("MODULE", "name=FSpropellerTweak|propellerRootName=mainrotor|bladeRootName=BladeHolder"
+                + "|bladeScalerName=holder|engineExtensionAxis=1, 0, 0|engineScaleRange=0, 5|exhaustFrequency=3|exhaustDistance=-0.5"));
+            PropellerTweakPlan plan = PropellerTweakPlan.Resolve(config, Part(Node("MODULE",
+                "name=FSpropellerTweak|bladeNumber=4|bladeLengthSlider=2|engineLengthSlider=0.5")));
+            Assert.Equal(("mainrotor", "BladeHolder", "holder", "preview"),
+                (plan.PropellerRoot, plan.BladeRoot, plan.BladeScaler, plan.Preview));
+            Assert.Equal(4, plan.Blades);
+            Assert.Equal(new Vector3(0, 0, 90), plan.BladeEuler(1));
+            Assert.Equal(new Vector3(0, 0, 270), plan.BladeEuler(3));
+            Assert.Equal(new Vector3(2, 1.5f, 1), plan.BladeScale);
+            Assert.Equal(new Vector3(3.5f, 1, 1), plan.ExtenderScale);
+            Assert.Equal(2, plan.Exhausts);
+            Assert.Equal(new Vector3(0, -0.5f, 0), plan.ExhaustStep);
+        }
+
+        [Fact]
+        public void ATweakedPropeller_WithNothingSaved_TakesTheModulesOwnNumbers()
+        {
+            PropellerTweakPlan plan = PropellerTweakPlan.Resolve(
+                Part(Node("MODULE", "name=FSpropellerTweak|engineLengthSlider=0.3|originalBladeRotation=10")), null);
+            Assert.Equal((2, 1), (plan.Blades, plan.Exhausts));
+            Assert.Equal(new Vector3(0, 0, 190), plan.BladeEuler(1));
+            Assert.Equal(new Vector3(1, 1, 1), plan.BladeScale);
+            Assert.Equal(new Vector3(1, 1, 3.2f), plan.ExtenderScale);
+            Assert.Null(PropellerTweakPlan.Resolve(Part(Node("MODULE", "name=FSengine")), null));
+            Assert.Null(PropellerTweakPlan.Resolve(null, null));
+        }
+
         // ------------------------------------------------------------- filling tanks
 
         [Theory]

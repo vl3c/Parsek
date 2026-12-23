@@ -101,7 +101,7 @@ required = [
   "\\[Parsek\\]\\[INFO\\]\\[PartParity\\] state cases: states=all contexts=none install=[1-9][0-9]* \\(",
   # Never flown: the total is exact, the split regexed (a cell skips when no installed pack
   # carries its modules).
-  "BATCH_COMPLETE v1 total=7 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=PartPacks scene=FLIGHT",
+  "BATCH_COMPLETE v1 total=8 passed=[1-9][0-9]* failed=0 skipped=[0-9]+ category=PartPacks scene=FLIGHT",
 ]
 forbidden = [
   "\\[Parsek\\]\\[ERROR\\]",

@@ -217,7 +217,7 @@ namespace Parsek
         {
             "ModuleEngines", "ModuleEnginesFX", "ModuleRCSFX", "ModuleGimbal", "ModuleResourceConverter",
             "ModuleScienceExperiment", "ModuleResourceScanner", "ModuleEngineIgnitor", "ModuleDecouple", "ModuleCargoBay",
-            "ModuleReactionWheel", "ModuleCommand", "ModuleGenerator", "ModuleCrossFeed", "ModuleToggleCrossfeed",
+            "ModuleReactionWheel", "ModuleResourceIntake", "ModuleCommand", "ModuleGenerator", "ModuleCrossFeed", "ModuleToggleCrossfeed",
         };
 
         /// <summary>The shown subtype of every B9 module of the part config, in config order.

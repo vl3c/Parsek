@@ -480,6 +480,8 @@ namespace Parsek
         internal const string MultiStateEngineModuleName = "ModuleMultiStateEngine";
         internal const string PropSpinnerModuleName = "WBIPropSpinner";
         internal const string FirespitterPropellerModuleName = "FSplanePropellerSpinner";
+        internal const string FirespitterTweakModuleName = "FSpropellerTweak";
+        internal const string FirespitterSwivelModuleName = "FSanimateManually";
         /// <summary>Interstellar Fuel Switch's tanks whose clip shows how full they are.</summary>
         internal static readonly string[] FillClipModuleNames = { "AnimatedContainerContent", "InflatableStorageTank" };
         /// <summary>Station Parts Expansion Redux's adjustable base legs, posed from the snapshot.</summary>

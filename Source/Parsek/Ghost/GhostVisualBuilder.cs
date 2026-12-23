@@ -1531,6 +1531,10 @@ namespace Parsek
             bool hasModPartModules = HasModPartVisualModule(prefab);
             if (needsFullHierarchy || hasModPartModules)
                 EnsureFullModelHierarchy(modelRoot, modelNode.transform, cloneMap, partName);
+            // Before everything that looks for the propeller's blades.
+            if (hasModPartModules)
+                BuildTweakedPropeller(PropellerTweakPlan.Resolve(prefab.partInfo?.partConfig, partNode),
+                    modelRoot, cloneMap, persistentId, partName);
 
             if (hasRoboticModules)
                 roboticInfos = TryBuildRoboticInfos(
@@ -1556,6 +1560,7 @@ namespace Parsek
                 BuildModPartSpins(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform,
                     cloneMap, deployableInfo, ref synthesizedMotionInfos);
                 PoseAdjustableLegs(prefab, partNode, persistentId, partName, modelRoot, modelNode.transform, cloneMap);
+                AddGearSwivels(prefab, partNode, deployableInfo, modelRoot, cloneMap, persistentId, partName);
                 heatInfo = TryBuildModPartGlow(prefab, modelNode.transform, partName, persistentId);
             }
 
