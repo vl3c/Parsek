@@ -38,6 +38,7 @@ namespace Parsek.Tests
         private static void Reset()
         {
             StationLadder.CirclingEnabledForTesting = null;
+            GhostPlaybackLogic.ResetForTesting();
             ParsekLog.ResetTestOverrides();
             ParsekLog.ResetRateLimitsForTesting();
             MissionLoopUnitBuilder.SuppressLogging = false;
@@ -109,18 +110,18 @@ namespace Parsek.Tests
         // B moved by `degrees` of its orbit ahead of where the save has it: the first run's launch, its
         // place P, laps, their length and both burns.
         [Theory]
-        [InlineData("station-direct-recorded", 0, 8874.01, 2111.19, 9, 1866.27, 22.69)]
-        [InlineData("station-direct-recorded", 10, 8874.01, 2111.19, 11, 1866.57, 22.44)]
+        [InlineData("station-direct-recorded", 0, 8874.01, 1121.93, 13, 2020.59, 44.78)]
+        [InlineData("station-direct-recorded", 10, 8874.01, 1121.93, 13, 2016.54, 41.85)]
         [InlineData("station-direct-recorded", 50, 8874.01, 1121.93, 11, 2019.64, 44.09)]
         [InlineData("station-direct-recorded", 180, 8874.01, 1121.93, 6, 2010.13, 37.19)]
-        [InlineData("station-phasing-recorded", 0, 14695.34, 7865.09, 12, 1862.64, 33.91)]
+        [InlineData("station-phasing-recorded", 0, 14695.34, 3027.63, 13, 2010.76, 38.64)]
         [InlineData("station-phasing-recorded", 10, 14695.34, 3027.63, 12, 2016.09, 42.52)]
         [InlineData("station-phasing-recorded", 50, 14695.34, 3027.63, 11, 2008.05, 36.66)]
         [InlineData("station-phasing-recorded", 180, 14695.34, 3027.63, 5, 2007.97, 36.59)]
         [InlineData("bdock-redock-transfer-recorded", 0, 4385.25, 0, 0, 0, 0)]
-        [InlineData("bdock-redock-transfer-recorded", 10, 4385.25, 484.69, 2, 1930.32, 17.78)]
-        [InlineData("bdock-redock-transfer-recorded", 50, 4385.25, 484.69, 6, 1911.95, 32.47)]
-        [InlineData("bdock-redock-transfer-recorded", 180, 4385.25, 633.85, 17, 2014.73, 43.15)]
+        [InlineData("bdock-redock-transfer-recorded", 10, 4385.25, 484.47, 2, 1930.32, 17.78)]
+        [InlineData("bdock-redock-transfer-recorded", 50, 4385.25, 484.25, 6, 1911.95, 32.47)]
+        [InlineData("bdock-redock-transfer-recorded", 180, 4385.25, 471.83, 17, 2014.73, 43.56)]
         public void TheFirstRun_CirclesFromItsRecordedPlace(
             string fixture, double degrees, double launchUT, double at, long laps, double lap, double fuel)
         {
@@ -145,6 +146,9 @@ namespace Parsek.Tests
             Assert.InRange(c.DeltaV - fuel, -0.01, 0.01);
             Assert.InRange(l.DestinationErrorSeconds, -1e-4, 1e-4);
 
+            // Never beside Station B: a ship that has arrived would leave a station that is not there yet.
+            Assert.True(c.AtUT < x.Route.RecordedDockUT - CirclingDeparture.ArrivalSecondsUnread);
+
             // The orbit against the recorded points: the same place, and the speed step is the fuel.
             Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(c.Orbit, StationMeetingPointTests.KerbinMu, out TwoBodyOrbit orbit));
             Vector3d recorded = CirclingDepartureTests.DrawnAt(x.Ship, c.AtUT);
@@ -162,6 +166,69 @@ namespace Parsek.Tests
             Assert.True(RouteLoopClock.TryGetDockInstant(unit, dockUT, 0, l.LaunchUT, dock + 500.0, out double delivered, out _, out DockInstantRefusal why), why.ToString());
             Assert.InRange(delivered - dock, -1e-6, RouteLoopClock.DockInstantToleranceSeconds);
             Assert.Contains(lines, z => z.Contains("station ladder: base=[none]") && z.Contains(" circling=[") && !z.Contains("circling=[none"));
+        }
+
+        // The pick and the drawing together: while the clock stands at P the route's ship, and no other
+        // vessel of the recording, is on the orbit the launch picked, back at P after each lap, and
+        // Station A's recorded piece is gone from the first burn on.
+        [Theory]
+        [InlineData("station-direct-recorded")]
+        [InlineData("station-phasing-recorded")]
+        [InlineData("bdock-redock-transfer-recorded")]
+        public void TheDrawingFliesTheOrbitTheLaunchPicked(string fixture)
+        {
+            Flown x = Load(fixture);
+            x.MoveB(50.0);
+            GhostPlaybackLogic.LoopUnit unit = x.Build(x.ActivateUT);
+            GhostPlaybackLogic.CirclingBodyForTesting = name => name == "Kerbin"
+                ? new UnrecordedCoastBridge.BridgeBody { Rotation = StationMeetingPointTests.Kerbin } : (UnrecordedCoastBridge.BridgeBody?)null;
+            GhostPlaybackLogic.CirclingMemberPidForTesting = i => x.Save.Committed[i].VesselPersistentId;
+            Assert.True(unit.RelaunchSchedule.TryGetLadderStartStation(out uint stationA, out _, out _));
+            int circled = 0;
+            for (long cycle = 0; cycle < 3; cycle++)
+            {
+                LadderLaunch l = Launch(unit.RelaunchSchedule, cycle);
+                LadderCircling c = l.Circling;
+                if (c == null)
+                    continue;
+                circled++;
+                double begin = l.LaunchUT + (c.AtUT - unit.SpanStartUT);
+                double LoopUT(double ut) => GhostPlaybackLogic.ComputeScheduledSpanLoopFrame(ut, unit.PhaseAnchorUT,
+                    unit.SpanStartUT, unit.SpanEndUT - unit.SpanStartUT, unit.RelaunchSchedule, null, 0.0).LoopUT;
+                Assert.True(TwoBodyOrbit.TryCreateFromSegmentStoredFrame(c.Orbit, StationMeetingPointTests.KerbinMu, out TwoBodyOrbit orbit));
+                foreach (double lead in new[] { 1.0, 0.5 * c.LapSeconds, c.LapSeconds, c.Seconds - 1.0 })
+                {
+                    double now = begin + lead;
+                    Assert.Equal(c.AtUT, LoopUT(now), 5);
+                    foreach (int i in unit.MemberIndices)
+                    {
+                        Recording member = x.Save.Committed[i];
+                        bool circles = GhostPlaybackLogic.TryGetCirclingOrbit(unit, member, now, LoopUT(now), out LoopCircling circling);
+                        Assert.True(circles == (member == x.Ship) || member.LoopSyncParentIdx >= 0
+                            || GhostPlaybackLogic.IsStartStationPieceHiddenByCircling(unit, i, now, LoopUT(now)),
+                            member.VesselName + " " + member.RecordingId + " circles=" + circles + " at lead " + lead);
+                        if (!circles)
+                            continue;
+                        Assert.Equal(lead, circling.LeadSeconds, 4);
+                        Vector3d place = orbit.GetPositionAtUT(circling.OrbitUT), start = orbit.GetPositionAtUT(c.AtUT);
+                        double gone = (place - start).magnitude;
+                        if (lead == c.LapSeconds)
+                            Assert.InRange(gone, 0.0, 1.0);
+                        else if (lead == 0.5 * c.LapSeconds)
+                            Assert.True(gone > 2.0 * 670000.0);
+                    }
+                }
+                Assert.False(GhostPlaybackLogic.TryGetCirclingOrbit(unit, x.Ship, begin - 0.01, LoopUT(begin - 0.01), out _));
+                Assert.False(GhostPlaybackLogic.TryGetCirclingOrbit(unit, x.Ship, begin + c.Seconds + 0.01, LoopUT(begin + c.Seconds + 0.01), out _));
+                foreach (int i in unit.MemberIndices)
+                    if (x.Save.Committed[i].VesselPersistentId == stationA && unit.StationApproachOf(i) == null)
+                    {
+                        Assert.False(GhostPlaybackLogic.IsStartStationPieceHiddenByCircling(unit, i, begin - 1.0, LoopUT(begin - 1.0)));
+                        Assert.True(GhostPlaybackLogic.IsStartStationPieceHiddenByCircling(unit, i, begin + 1.0, LoopUT(begin + 1.0)));
+                        Assert.True(GhostPlaybackLogic.IsStartStationPieceHiddenByCircling(unit, i, begin + c.Seconds + 20.0, LoopUT(begin + c.Seconds + 20.0)));
+                    }
+            }
+            Assert.True(circled > 0);
         }
 
         // Saved in the middle of the laps, then loaded with B somewhere else: the run under way ends

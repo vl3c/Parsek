@@ -46,6 +46,9 @@ namespace Parsek
         public double UndockUT;
         /// <summary>The start of the station approach, or the dock.</summary>
         public double ApproachStartUT;
+        /// <summary>Where the recording has the destination at the meeting: the last stretch beside it
+        /// is left out (<see cref="CirclingDeparture.BesideDestinationMeters"/>). Null leaves nothing out.</summary>
+        public StationMeetingPoint? Destination;
         /// <summary>The body both stations orbit.</summary>
         public BodyRotation? Body;
         public BodyOrbitLimits? Limits;
@@ -104,6 +107,15 @@ namespace Parsek
         /// recorded velocity agree this well (m/s).</summary>
         internal const double MaxVelocityMisfit = 2.0;
 
+        /// <summary>The ship does not start to circle this near the destination: it would leave a
+        /// station that is not there yet. A little more than the distance at which the recorder starts
+        /// to place a ship relative to a station.</summary>
+        internal const double BesideDestinationMeters = 2500.0;
+
+        /// <summary>The same as a time before the meeting, where the recording does not say how fast the
+        /// destination went.</summary>
+        internal const double ArrivalSecondsUnread = 120.0;
+
         // A velocity is measured over two positions at least and at most this far apart. The same
         // most holds between two instants the ship is drawn on a line between.
         private const double MinPairSeconds = 0.1;
@@ -159,6 +171,7 @@ namespace Parsek
             table.ReadPoints(q);
             table.ReadCoasts(q);
             table.instants.Sort((a, b) => a.UT.CompareTo(b.UT));
+            table.LeaveOutTheArrival(q.Destination);
             return table.Finish(q.Limits.Value, q.OriginPeriodSeconds, q.SpanSeconds, out refusal) ? table : null;
         }
 
@@ -337,6 +350,30 @@ namespace Parsek
                 if (to < q.ApproachStartUT)
                     AddCoastInstant(orbit, to);
             }
+        }
+
+        // Drops the instants after the last one that is not beside the destination.
+        private void LeaveOutTheArrival(StationMeetingPoint? destination)
+        {
+            if (!(destination is StationMeetingPoint at) || at.BodyName != body.BodyName)
+                return;
+            TwoBodyOrbit station = default(TwoBodyOrbit);
+            bool haveOrbit = at.HasVelocity && MeasuredOrbitStoredFrame.TryToStoredFrameSegment(
+                    new MeasuredOrbit.Elements
+                    {
+                        HasState = true, StateUT = at.UT, StatePosition = at.Inertial,
+                        StateVelocity = at.HasSettledVelocity ? at.SettledVelocity : at.InertialVelocity,
+                        StartUT = at.UT, EndUT = at.UT,
+                    }, body.BodyName, Mu, 0.0, out OrbitSegment segment, out _)
+                && TwoBodyOrbit.TryCreateFromSegmentStoredFrame(segment, Mu, out station);
+            int keep = instants.Count;
+            while (keep > 0 && IsBeside(instants[keep - 1]))
+                keep--;
+            instants.RemoveRange(keep, instants.Count - keep);
+
+            bool IsBeside(in CirclingInstant p)
+                => haveOrbit ? (station.GetPositionAtUT(p.UT) - p.Position).magnitude < BesideDestinationMeters
+                    : p.UT > at.UT - ArrivalSecondsUnread;
         }
 
         private void AddCoastInstant(TwoBodyOrbit orbit, double ut)

@@ -11,7 +11,7 @@ namespace Parsek
         private static CirclingDeparture ReadCirclingDeparture(
             IReadOnlyList<Recording> committed, IReadOnlyList<int> memberIndices, int carrierIndex,
             RecordingTree tree, ConstraintExtraction extraction, IReadOnlyList<PhaseConstraint> ladderConstraints,
-            double undockUT, double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, out CirclingRefusal refusal)
+            double undockUT, in StationLockResult destinationLock, double spanStartUT, double spanEndUT, IBodyInfo bodyInfo, out CirclingRefusal refusal)
         {
             refusal = CirclingRefusal.UnusableInput;
             PhaseConstraint origin = default(PhaseConstraint), destination = default(PhaseConstraint);
@@ -47,6 +47,7 @@ namespace Parsek
                 Segments = segments,
                 UndockUT = start,
                 ApproachStartUT = end,
+                Destination = destinationLock.HaveMeeting ? destinationLock.Meeting : (StationMeetingPoint?)null,
                 Body = (bodyInfo as IStationGeometrySource)?.BodyRotationOf(body),
                 Limits = bodyInfo is IBodyOrbitLimitsSource source
                     && source.TryGetOrbitLimits(body, out BodyOrbitLimits limits) ? limits : (BodyOrbitLimits?)null,

@@ -1727,7 +1727,7 @@ namespace Parsek
                     CirclingRefusal noCircling = CirclingRefusal.None;
                     CirclingDeparture circling = StationLadder.CirclingEnabled
                         ? ReadCirclingDeparture(committed, memberIndices, carrierIndex, tree, extraction,
-                            ladderExtraction.Constraints, originLock.Candidate.UT, spanStartUT, spanEndUT, bodyInfo, out noCircling)
+                            ladderExtraction.Constraints, originLock.Candidate.UT, stationLock, spanStartUT, spanEndUT, bodyInfo, out noCircling)
                         : null;
                     if (MissionPeriodicity.TryBuildRelaunchSchedule(
                             ladderExtraction.Constraints, ladderExtraction.Support, ladderExtraction.UT0,
