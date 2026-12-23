@@ -78,10 +78,13 @@ namespace Parsek
                 if (!LeavesAVessel(rec, flights))
                     continue;
                 double end = rec.EndUT;
+                // A touchdown under parachutes that was only predicted is later than the real flight: a stage
+                // that was deleted on its way down never stood.
+                double flownUntil = KerbalsModule.RecoveryHoldEndUT(rec);
                 var ends = new List<double>();
                 Action<double> endAt = ut =>
                 {
-                    if (ut > end - ShortestStandSeconds)
+                    if (ut > flownUntil - ShortestStandSeconds)
                         ends.Add(Math.Max(ut, end));
                 };
                 foreach (ReFlyInvokeHold.ChangeClaim claim in claims)

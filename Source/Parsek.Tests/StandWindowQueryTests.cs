@@ -176,6 +176,34 @@ namespace Parsek.Tests
             Assert.Equal("a 100-500", Stands());
         }
 
+        /// <summary>A stage under parachutes ends at a touchdown Parsek predicted. It can go before that.</summary>
+        [Theory]
+        [InlineData(GameActionType.VesselTerminated, 300, "")]
+        [InlineData(GameActionType.VesselRecovered, 300, "")]
+        [InlineData(GameActionType.VesselEnded, 300, "")]
+        [InlineData(GameActionType.VesselTerminated, 700, "a 500-700")]
+        [InlineData(GameActionType.VesselRecovered, 50, "a 500-")]
+        public void AStageThatWentOnItsWayDown_NeverStood(GameActionType type, double ut, string stands)
+        {
+            Recording stage = Flight("a", 10, 500);
+            stage.TerminalPredicted = true;
+            stage.TrackSections.Add(new TrackSection { source = TrackSectionSource.Predicted, startUT = 100, endUT = 500 });
+            Row(type, "a", ut);
+            Assert.Equal(stands, Stands());
+        }
+
+        /// <summary>The same, when it was flown on before it was down.</summary>
+        [Fact]
+        public void AStageFlownOnOnItsWayDown_StandsWhereThatFlightEnds()
+        {
+            Recording stage = Flight("a", 10, 500);
+            stage.TerminalPredicted = true;
+            stage.TrackSections.Add(new TrackSection { source = TrackSectionSource.Predicted, startUT = 100, endUT = 500 });
+            Tree(stage);
+            Tree(Flight("b", 300, 600));
+            Assert.Equal("b 600-", Stands());
+        }
+
         /// <summary>The row names the flight that hit it; what was lost stands beside it.</summary>
         [Fact]
         public void UntilAnotherFlightDestroyedIt()
