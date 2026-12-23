@@ -178,6 +178,46 @@ namespace Parsek.Tests
             file = Node();
             AddMilestone(file.GetNode("STANDING").GetNode("MILESTONES"), "Mun/Landing", "9.95E1", 1);
             Assert.Equal("duplicate:M", Refusal(Bytes(file)));
+            file = Node();
+            ConfigNode seen = file.GetNode("STANDING").AddNode("SEEN");
+            for (int i = 1; i <= 2; i++)
+            {
+                ConfigNode row = seen.AddNode("RIVAL");
+                row.AddValue("playerId", InMemoryRaceFolder.PlayerId('2'));
+                row.AddValue("seq", i.ToString(CultureInfo.InvariantCulture));
+                row.AddValue("hash", Proof);
+            }
+            Assert.Equal("duplicate:RIVAL", Refusal(Bytes(file)));
+        }
+
+        /// <summary>A receipt is refused with its file, like every other row (R3E-19).</summary>
+        [Theory]
+        [InlineData("playerId", null, "missing:playerId")]
+        [InlineData("playerId", "p_1", "unsafe-id:playerId")]
+        [InlineData("playerId", InMemoryRaceFolder.LocalPlayerId, "unsafe-id:playerId")]
+        [InlineData("seq", null, "missing:seq")]
+        [InlineData("seq", "0", "bad-value:seq")]
+        [InlineData("seq", "-4", "bad-value:seq")]
+        [InlineData("seq", "1000000000", "bad-value:seq")]
+        [InlineData("hash", null, "missing:hash")]
+        [InlineData("hash", "00", "bad-value:hash")]
+        [InlineData("hash", "aaaaaaaaaaaaaaaa", "bad-value:hash")]
+        public void OneWrongReceipt_RefusesTheFile(string key, string value, string why)
+        {
+            ConfigNode file = Node(), seen = file.GetNode("STANDING").AddNode("SEEN");
+            foreach (char player in "23")
+            {
+                ConfigNode row = seen.AddNode("RIVAL");
+                row.AddValue("playerId", InMemoryRaceFolder.PlayerId(player));
+                row.AddValue("seq", "4");
+                row.AddValue("hash", Proof);
+            }
+            Assert.Equal(2, Read(Bytes(file)).Seen.Count);
+            ConfigNode second = seen.GetNodes("RIVAL")[1];
+            second.RemoveValue(key);
+            if (value != null)
+                second.AddValue(key, value);
+            Assert.Equal(why, Refusal(Bytes(file)));
         }
 
         [Fact]

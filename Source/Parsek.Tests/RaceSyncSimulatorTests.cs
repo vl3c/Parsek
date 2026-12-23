@@ -174,11 +174,11 @@ namespace Parsek.Tests
                 for (int i = 0; i < order.Length; i++)
                 {
                     Scene(ben);
-                    Assert.Equal(1, RaceSim.Rival(to, ben, Ana).Seq);
+                    Assert.Equal(1, RaceSim.Rival(ben, Ana).Seq);
                     Bring(from, to, order[i]);
                 }
                 Scene(ben);
-                Assert.Equal(new[] { "a", "b" }, RaceSim.Rival(to, ben, Ana).Recordings.Select(r => r.Id));
+                Assert.Equal(new[] { "a", "b" }, RaceSim.Rival(ben, Ana).Recordings.Select(r => r.Id));
             }
         }
 
@@ -213,7 +213,7 @@ namespace Parsek.Tests
                 ana.Clock.AdvanceReal(TimeSpan.FromDays(1));
                 store.RunUntilQuiet();
                 Scene(ben);
-                Assert.Null(RaceSim.Rival(store, ben, Ana));
+                Assert.Null(RaceSim.Rival(ben, Ana));
             }
             store.SetOnline("Ana", true);
             int last = 0;
@@ -221,12 +221,15 @@ namespace Parsek.Tests
             {
                 store.Advance();
                 Scene(ben);
-                Standing seen = RaceSim.Rival(store, ben, Ana);
-                Assert.InRange(seen != null ? seen.Seq : 0, last, 20);
+                Standing seen = RaceSim.Rival(ben, Ana);
+                // A file that is half there in three polls counts as changed, until it is whole.
+                if ((seen != null ? seen.Seq : 0) < last)
+                    Assert.Equal(new[] { WitnessLog.Mark(WitnessLog.WordChanged) }, ben.VerdictOf(Ana).Value.Marks);
                 last = seen != null ? seen.Seq : 0;
             }
+            Assert.Empty(ben.VerdictOf(Ana).Value.Marks);
             Assert.Equal(20, last);
-            Assert.Equal(20, RaceSim.Rival(store, ben, Ana).Recordings.Count);
+            Assert.Equal(20, RaceSim.Rival(ben, Ana).Recordings.Count);
             Assert.Equal(Enumerable.Range(1, 20).Select(RaceFileNames.Standing),
                 store.List("Ben", RacePaths.SharedStandings(Ana)).Select(f => f.Path.Substring(f.Path.LastIndexOf('/') + 1)));
         }
@@ -244,7 +247,7 @@ namespace Parsek.Tests
             Assert.InRange(Scene(ana), 440 / 4, 441 / 4 + 8);
             store.RunUntilQuiet();
             Scene(ben);
-            Assert.Equal(200, RaceSim.Rival(store, ben, Ana).Recordings.Count);
+            Assert.Equal(200, RaceSim.Rival(ben, Ana).Recordings.Count);
         }
     }
 }

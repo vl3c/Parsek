@@ -50,6 +50,34 @@ namespace Parsek.Tests
                 new StandingMilestone { MilestoneId = "ReachedSpace", UT = 0.1 + 0.2, RecordingId = "", Since = 7 } }, back.Milestones);
         }
 
+        /// <summary>
+        /// What the player had of the others: by their ids, whatever the order they came in, and not part of what
+        /// makes a standing new. Two games that see each other's news would else answer each other for ever.
+        /// </summary>
+        [Fact]
+        public void Receipts_ComeBackInOneOrder_AndAreNoNews()
+        {
+            Standing none = Full(), one = Full(), other = Full();
+            Assert.Empty(none.Seen);
+            Assert.DoesNotContain("SEEN", Encoding.UTF8.GetString(StandingCodec.Write(none, 1)));
+            string a = InMemoryRaceFolder.PlayerId('2'), b = InMemoryRaceFolder.PlayerId('3');
+            foreach (KeyValuePair<Standing, string[]> s in new Dictionary<Standing, string[]> { { one, new[] { b, a } }, { other, new[] { a, b } } })
+            {
+                foreach (string id in s.Value)
+                {
+                    s.Key.Seen.Add(id, id == a ? 12 : 3);
+                    s.Key.SeenProofs.Add(id, new string(id == a ? 'c' : 'd', 64));
+                }
+            }
+            byte[] bytes = StandingCodec.Write(one, 1);
+            Assert.Equal(bytes, StandingCodec.Write(other, 1));
+            Standing back = Read(bytes);
+            Assert.Equal(new[] { a + " 12 " + new string('c', 64), b + " 3 " + new string('d', 64) },
+                back.Seen.Select(s => s.Key + " " + s.Value + " " + back.SeenProofs[s.Key]));
+            Assert.Equal(bytes, StandingCodec.Write(back, 1));
+            Assert.Equal(StandingCodec.Digest(none), StandingCodec.Digest(back));
+        }
+
         [Fact]
         public void TheText_IsTheSameOnEveryPc()
         {

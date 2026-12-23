@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Reflection;
 using System.Text;
 using Parsek.Tests.Generators;
 using Parsek.Tests.Race.Sim;
@@ -176,12 +175,6 @@ namespace Parsek.Tests
             return driver;
         }
 
-        /// <summary>Of the driver's last run; null once it has let go.</summary>
-        private static SyncResult ResultOf(RaceSyncDriver driver)
-        {
-            return (SyncResult)typeof(RaceSyncDriver).GetField("last", BindingFlags.Instance | BindingFlags.NonPublic).GetValue(driver);
-        }
-
         /// <summary>So many looks at the shared folder, each stayed in until everything is done.</summary>
         private void Poll(int polls = 1)
         {
@@ -194,7 +187,7 @@ namespace Parsek.Tests
                     if (!cacheIsDamaged)
                         AssertCacheIsSound();
                 }
-                last = ResultOf(driver);
+                last = RaceSimMachine.ResultOf(driver);
                 driver.Stop();
                 AssertCacheIsSound();
                 Assert.DoesNotContain(logLines, l => l.Contains("[ERROR]"));
@@ -278,7 +271,7 @@ namespace Parsek.Tests
             Assert.Equal(new[] { "a1", "a2", "a3", "a4" }, VerdictOf(Ana).Shared.Recordings.Select(r => r.Id));
             // The names are the owner's; the older standing nobody needs is not fetched.
             string[] named = store.List(Pc, "players/" + Ana + "/payload").Select(f => f.Path.Substring(("players/" + Ana + "/").Length)).ToArray();
-            Assert.Equal(named.Concat(new[] { "player.cfg", "standings/000003.pstd" }).OrderBy(p => p, StringComparer.Ordinal), Cached(AnaCache));
+            Assert.Equal(named.Concat(new[] { "player.cfg", "standings/000003.pstd", "witness.cfg" }).OrderBy(p => p, StringComparer.Ordinal), Cached(AnaCache));
             Assert.Equal(1, Exported());
             Assert.Contains("firstImportDone = True", Encoding.UTF8.GetString(folder.Files["local.cfg"]));
             Assert.Contains(logLines, l => l.Contains("[INFO][RaceSync] rival: player=" + Ana + " outcome=Applied seq=3 flights=4"));
@@ -296,8 +289,8 @@ namespace Parsek.Tests
             StartGame();
             Poll();
             Assert.Equal("Applied 3 11/11", Said(Ana));
-            // The shared race.cfg is the only file that is copied when nothing is new.
-            Assert.DoesNotContain(folder.Writes.Skip(writes), p => p.StartsWith("rivals/") && p != "rivals/index.cfg");
+            // Her newest standing and the one before it are read again, and nothing that stays is written.
+            Assert.DoesNotContain(folder.Writes.Skip(writes), p => p.StartsWith("rivals/") && p != "rivals/index.cfg" && !p.Contains("/incoming/"));
         }
 
         /// <summary>What a scene load finds the cache by (R3W-05's <c>RivalCache</c>), to the letter.</summary>
@@ -364,12 +357,12 @@ namespace Parsek.Tests
             var counts = new List<string>();
             while (driver.Step())
             {
-                if (ResultOf(driver).Verdicts.Exists(v => v.PlayerId == Ana && v.AppliedSeq == 3))
-                    counts.Add(ResultOf(driver).FilesDone + "/" + ResultOf(driver).FilesTotal);
+                if (RaceSimMachine.ResultOf(driver).Verdicts.Exists(v => v.PlayerId == Ana && v.AppliedSeq == 3))
+                    counts.Add(RaceSimMachine.ResultOf(driver).FilesDone + "/" + RaceSimMachine.ResultOf(driver).FilesTotal);
             }
             Assert.Equal("0/11", counts[0]);
             Assert.Contains("9/17", counts);
-            Assert.Equal("17/17", ResultOf(driver).FilesDone + "/" + ResultOf(driver).FilesTotal);
+            Assert.Equal("17/17", RaceSimMachine.ResultOf(driver).FilesDone + "/" + RaceSimMachine.ResultOf(driver).FilesTotal);
         }
 
         [Fact]
@@ -537,7 +530,7 @@ namespace Parsek.Tests
             cacheIsDamaged = true;
             Poll();
             Assert.Equal("Applied 3 11/11", Said(Ana));
-            Assert.Contains(logLines, l => l.Contains("[WARN][RaceSync] rival's kept standing not used: player=" + Ana + " seq=3 reason=still-arriving"));
+            Assert.Contains(logLines, l => l.Contains("[WARN][RaceSync] rival's kept standing not used: player=" + Ana + " seq=3 reason=other-bytes"));
             Assert.Empty(messages);
         }
 
@@ -637,7 +630,8 @@ namespace Parsek.Tests
             transport.PerStep = 10;
             Poll();
             Assert.Equal(210, transport.AskedFor.Count(p => p.Contains("/payload/")));
-            Assert.Equal(RivalImport.MaxOpenFiles, transport.MostOpen);
+            // And her standing, which is read again beside them.
+            Assert.Equal(RivalImport.MaxOpenFiles + 1, transport.MostOpen);
             Assert.DoesNotContain(logLines, l => l.Contains("rivals' files: receiving"));
         }
 
@@ -876,7 +870,7 @@ namespace Parsek.Tests
                 clock.AdvanceReal(TimeSpan.FromSeconds(1));
                 for (int i = 0; driver.Step(); i++)
                     Assert.True(i < 5000);
-                last = ResultOf(driver);
+                last = RaceSimMachine.ResultOf(driver);
                 driver.Stop();
                 int isOut = logLines.FindIndex(mark, l => l.Contains("exported seq="));
                 int at = logLines.FindIndex(mark, l => l.Contains("rival's standing applied"));
@@ -923,7 +917,7 @@ namespace Parsek.Tests
                 for (int i = 0; driver.Step(); i++)
                     Assert.True(i < 1000);
                 Assert.Equal(polls + 1, transport.Polls);
-                last = ResultOf(driver);
+                last = RaceSimMachine.ResultOf(driver);
                 driver.Stop();
                 Assert.Equal("Applied 3 11/11", Said(Ana));
             }
@@ -1042,7 +1036,7 @@ namespace Parsek.Tests
                 transport.Missing = true;
                 for (int i = 0; driver.Step(); i++)
                     Assert.True(i < 100);
-                last = ResultOf(driver);
+                last = RaceSimMachine.ResultOf(driver);
                 driver.Stop();
                 Assert.Equal(index, folder.Files["rivals/index.cfg"]);
                 Assert.Equal("Applied 3 11/11", Said(Ana));

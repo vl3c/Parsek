@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Reflection;
 using Parsek.Tests.Generators;
 
 namespace Parsek.Tests.Race.Sim
@@ -222,6 +223,8 @@ namespace Parsek.Tests.Race.Sim
         private FakePublicState own;
         private SimPublicState source;
         private RaceSyncDriver driver;
+        /// <summary>By player id, as the game last had them. The next game has them from the cache.</summary>
+        private readonly Dictionary<string, RivalStandingVerdict> rivals = new Dictionary<string, RivalStandingVerdict>(StringComparer.Ordinal);
         internal SimDisk Disk { get; private set; }
         internal FakeRaceTransport Transport { get; private set; }
 
@@ -300,6 +303,28 @@ namespace Parsek.Tests.Race.Sim
                 Look = new StandingLook { DisplayName = Name, Look = 1, SiteSlot = 2 }, LastStandingDigest = local.LastStandingDigest,
             });
             IsLoaded = true;
+            NoteRivals();
+        }
+
+        private static readonly FieldInfo LastResult = typeof(RaceSyncDriver).GetField("last", BindingFlags.Instance | BindingFlags.NonPublic);
+
+        /// <summary>Of the driver's last run; null once it has let go.</summary>
+        internal static SyncResult ResultOf(RaceSyncDriver driver)
+        {
+            return (SyncResult)LastResult.GetValue(driver);
+        }
+
+        private void NoteRivals()
+        {
+            foreach (RivalStandingVerdict verdict in ResultOf(driver)?.Verdicts ?? new List<RivalStandingVerdict>())
+                rivals[verdict.PlayerId] = verdict;
+        }
+
+        /// <summary>What the import says of a rival; null before it said anything.</summary>
+        internal RivalStandingVerdict? VerdictOf(string rivalId)
+        {
+            RivalStandingVerdict verdict;
+            return rivals.TryGetValue(rivalId, out verdict) ? verdict : (RivalStandingVerdict?)null;
         }
 
         private void TakeSave()
@@ -322,7 +347,9 @@ namespace Parsek.Tests.Race.Sim
         /// <summary>False when there is no work left in this scene.</summary>
         internal bool Frame()
         {
-            return driver.Step();
+            bool goesOn = driver.Step();
+            NoteRivals();
+            return goesOn;
         }
 
         internal void LeaveScene(bool toMainMenu = false)

@@ -41,10 +41,10 @@ namespace Parsek.Tests.Generators
         internal RivalCacheBuilder Refused(RacePlayerBuilder player, int seq, string reason)
         {
             Rival rival = rivals.Find(r => r.Player == player);
-            ConfigNode row = rival.Witness.AddNode(RivalCache.NodeRefused);
+            ConfigNode row = rival.Witness.AddNode(WitnessLog.NodeRefused);
             row.AddValue(StandingCodec.KeySeq, seq.ToString(CultureInfo.InvariantCulture));
             row.AddValue(StandingCodec.KeyProof, RaceHash.Proof256(player.Files()["standings/" + RaceFileNames.Standing(seq)]));
-            row.AddValue(RivalCache.KeyReason, reason);
+            row.AddValue(WitnessLog.KeyReason, reason);
             return this;
         }
 

@@ -79,6 +79,8 @@ namespace Parsek
             offline = playersSettled = isConcluded = false;
             waitsForPlayers = true;
             ReadKnown(syncPorts, player);
+            wroteWitness = false;
+            pollNumber++;
             foreach (RivalState rival in rivals.Values)
                 rival.BeginPoll();
             List(RacePlayerFolders.DirectoryName, RacePlayerFolders.MaxEntries, TakePlayers);
@@ -116,6 +118,7 @@ namespace Parsek
                 StateOf(known.Key);
             foreach (RivalState rival in rivals.Values)
                 ReadCache(rival);
+            CompareReceipts();
         }
 
         /// <summary>An answer of the transport to one of the import's requests; any other is passed over.</summary>
@@ -178,8 +181,11 @@ namespace Parsek
             playersSettled = failedLists == 0 || failedLists >= PatientPolls;
             foreach (string name in arrival.Names ?? new string[0])
             {
-                if (RaceIds.IsPlayerId(name) && name != self.PlayerId)
-                    AskRival(StateOf(name));
+                if (!RaceIds.IsPlayerId(name) || name == self.PlayerId)
+                    continue;
+                RivalState rival = StateOf(name);
+                rival.IsThere = true;
+                AskRival(rival);
             }
             // One of whom only the cache knows.
             foreach (RivalState rival in rivals.Values)
@@ -304,6 +310,12 @@ namespace Parsek
             // Without a record nobody can tell whose race his standings are of.
             if (rival.Unlisted || rival.Record == null || !IsOfThisRace(rival))
                 rival.Seqs.Clear();
+            // What was refused before would be taken as new.
+            if (rival.IsWitnessUnread)
+            {
+                rival.Seqs.Clear();
+                rival.Unlisted = rival.Failed = true;
+            }
             Next(rival);
         }
 
@@ -320,27 +332,51 @@ namespace Parsek
                 rival.Walked = true;
                 if (!rival.Unlisted)
                     rival.NewestSeq = rival.Seqs.Count > 0 ? rival.Seqs[rival.Seqs.Count - 1] : 0;
+                CheckNumbers(rival);
                 KeepRecord(rival);
                 rival.FailedPolls = rival.Failed ? rival.FailedPolls + 1 : 0;
                 rival.Settled = rival.FailedPolls == 0 || rival.FailedPolls >= PatientPolls;
                 PlanFiles(rival);
+                CheckAgain(rival);
                 return;
             }
             rival.Tried.Add(seq);
-            WithdrawnStanding withdrawn;
-            if (!rival.Withdrawn.TryGetValue(seq, out withdrawn) || rival.Asked.Contains(withdrawn.File.Name))
+            RefusedStanding row = rival.Witness.RefusalOf(seq);
+            if (row != null)
+            {
+                rival.Turns++;
+                rival.HadTurn.Add(seq);
+            }
+            if (row == null || row.File == null)
                 AskStanding(rival, seq);
             else
-                AskFile(rival, withdrawn.File, isRight =>
+                AskFault(rival, row, isRight =>
                 {
                     if (isRight)
                     {
                         ParsekLog.Info(Tag, string.Format(CultureInfo.InvariantCulture,
-                            "rival's file is right again: player={0} seq={1} file={2}", rival.PlayerId, seq, withdrawn.File.Name));
-                        rival.Withdrawn.Remove(seq);
+                            "rival's file is right again: player={0} seq={1} file={2}", rival.PlayerId, seq, row.File));
+                        ClearRefusal(rival, row);
                     }
                     AskStanding(rival, seq);
                 });
+        }
+
+        /// <summary>Asks for the file for which a standing was refused, unless that was done in this poll.</summary>
+        private void AskFault(RivalState rival, RefusedStanding row, Action<bool> then)
+        {
+            RivalFile file = RivalFile.Named(row.File, row.FileProof);
+            RaceFileName before;
+            RaceFileNames.TryParse(row.File, out before, out _);
+            if (file != null && !rival.Asked.Contains(file.Name))
+                AskFile(rival, file, then);
+            else if (file != null)
+                then(false);
+            // The owner took the older standing away, so there is nothing that it does not connect to.
+            else if (!rival.Seqs.Contains(before.Seq))
+                then(true);
+            else
+                Reread(rival, before.Seq, (proof, bytes, reason) => then(proof == row.FileProof));
         }
 
         /// <summary>
@@ -354,10 +390,27 @@ namespace Parsek
                 int seq = rival.Seqs[i];
                 if (seq < rival.AppliedSeq && (!IsAfterEnd(rival.Shared) || seq <= (rival.BeforeEnd?.Seq ?? 0)))
                     return 0;
-                if (!rival.Tried.Contains(seq) && !rival.Cached.Contains(seq) && !rival.AfterEnd.Contains(seq))
+                if (!rival.Tried.Contains(seq) && !rival.Cached.Contains(seq) && !rival.AfterEnd.Contains(seq) && MayTake(rival, seq))
                     return seq;
             }
             return 0;
+        }
+
+        /// <summary>
+        /// Refused standings have their turn a few at a poll, whatever a folder is filled with. One that the standing
+        /// after it contradicts is not taken in the place of that one: nobody can tell which of the two was changed.
+        /// </summary>
+        private static bool MayTake(RivalState rival, int seq)
+        {
+            if (rival.Witness.RefusalOf(seq) != null)
+                return rival.Turns < MaxRereads && !rival.HadTurn.Contains(seq);
+            string name = RaceFileNames.Standing(seq);
+            foreach (RefusedStanding row in rival.Witness.Refused.Values)
+            {
+                if (row.File == name)
+                    return false;
+            }
+            return true;
         }
 
         /// <summary>Null, or why the file is still there.</summary>
@@ -377,40 +430,19 @@ namespace Parsek
 
         private void TakeStanding(RivalState rival, int seq, RaceArrival arrival)
         {
-            string reason = arrival.Reason, path = RacePaths.RivalIncoming(rival.CacheDir, RaceFileNames.Standing(seq)), refused;
+            string reason = arrival.Reason, path = RacePaths.RivalIncoming(rival.CacheDir, RaceFileNames.Standing(seq));
+            string seen = rival.Witness.ProofOf(seq);
             byte[] bytes = null;
-            Standing standing = null;
-            WithdrawnStanding withdrawn;
+            RefusedStanding row = rival.Witness.RefusalOf(seq);
             // The same bytes as before are no news.
-            if (reason == null && (!rival.Refused.TryGetValue(seq, out refused) || refused != arrival.Proof)
-                && (!rival.Withdrawn.TryGetValue(seq, out withdrawn) || withdrawn.Proof != arrival.Proof))
+            if (reason == null && row?.Proof != arrival.Proof)
                 ports.Local.TryRead(path, StandingCodec.MaxBytes, out bytes, out reason);
-            if (bytes != null)
-            {
-                rival.Withdrawn.Remove(seq);
-                switch (RivalStandingCheck.Judge(bytes, rival.PlayerId, seq, name => rival.Listed.Contains(name) || rival.Here.Contains(name),
-                    out standing, out reason))
-                {
-                    case RivalStandingUse.Applies:
-                        Apply(rival, standing, path);
-                        break;
-                    case RivalStandingUse.NewerFormat:
-                        // Kept for the update that reads it; the walk goes on to one that this build can use.
-                        if (seq > rival.AppliedSeq && Keep(rival, seq, path))
-                            rival.NewerSeq = Math.Max(rival.NewerSeq, seq);
-                        Info("rival's standing is of a newer race format", rival, seq, null);
-                        break;
-                    case RivalStandingUse.StillArriving:
-                        Info("rival's standing is still arriving", rival, seq, reason);
-                        break;
-                    default:
-                        rival.Refused[seq] = arrival.Proof;
-                        Warn("rival's standing refused", rival, seq, reason);
-                        break;
-                }
-            }
+            if (bytes != null && (seen == null || seen == arrival.Proof || TakesOtherBytes(rival, seq, arrival.Proof, bytes)))
+                Judge(rival, seq, arrival.Proof, bytes, path);
+            else if (reason == RaceReadReasons.TooLarge && seen != null)
+                TakesOtherBytes(rival, seq, null, null);
             else if (reason == RaceReadReasons.TooLarge)
-                Warn("rival's standing refused", rival, seq, reason);
+                RefuseOwnBytes(rival, seq, null, reason);
             else if (IsFailure(reason))
             {
                 rival.Failed = true;
@@ -420,7 +452,39 @@ namespace Parsek
             Next(rival);
         }
 
-        private void Apply(RivalState rival, Standing standing, string path)
+        private void Judge(RivalState rival, int seq, string proof, byte[] bytes, string path)
+        {
+            Standing standing;
+            string reason;
+            RivalStandingUse use = RivalStandingCheck.Judge(bytes, rival.PlayerId, seq,
+                name => rival.Listed.Contains(name) || rival.Here.Contains(name), out standing, out reason);
+            RefusedStanding row = rival.Witness.RefusalOf(seq);
+            if (use == RivalStandingUse.Refused)
+            {
+                RefuseOwnBytes(rival, seq, proof, reason);
+                return;
+            }
+            if (row != null)
+                ClearRefusal(rival, row);
+            switch (use)
+            {
+                case RivalStandingUse.Applies:
+                    if (FitsHistory(rival, standing, proof))
+                        Apply(rival, standing, proof, path);
+                    break;
+                case RivalStandingUse.NewerFormat:
+                    // Kept for the update that reads it; the walk goes on to one that this build can use.
+                    if (seq > rival.AppliedSeq && Keep(rival, seq, path))
+                        rival.NewerSeq = Math.Max(rival.NewerSeq, seq);
+                    Info("rival's standing is of a newer race format", rival, seq, null);
+                    break;
+                default:
+                    Info("rival's standing is still arriving", rival, seq, reason);
+                    break;
+            }
+        }
+
+        private void Apply(RivalState rival, Standing standing, string proof, string path)
         {
             bool isNewest = standing.Seq > rival.AppliedSeq;
             if (!isNewest && IsAfterEnd(standing))
@@ -430,8 +494,15 @@ namespace Parsek
             }
             if (!Keep(rival, standing.Seq, path))
                 return;
+            rival.Right.Add(standing.Seq);
+            if (rival.Witness.ProofOf(standing.Seq) == null)
+            {
+                rival.Witness.See(standing.Seq, new SeenStanding { Proof = proof, FirstSeenUtc = ports.Clock.UtcNow });
+                rival.Fresh.Add(standing.Seq);
+            }
             if (isNewest)
             {
+                ClearRefusalsUpTo(rival, standing.Seq);
                 rival.Shared = standing;
                 FindBeforeEnd(rival);
             }
@@ -469,11 +540,16 @@ namespace Parsek
         /// </summary>
         private void ReadCache(RivalState rival)
         {
+            if (rival.Witness == null || rival.IsWitnessUnread)
+            {
+                ReadWitness(rival);
+                rival.CacheRead = false;
+            }
             var seqs = new List<int>();
             foreach (string name in ListLocal(RacePaths.RivalStandings(rival.CacheDir)))
             {
                 RaceFileName file;
-                if (RaceFileNames.TryParse(name, out file, out _) && file.FileKind == RaceFileKind.Standing && !rival.Withdrawn.ContainsKey(file.Seq))
+                if (RaceFileNames.TryParse(name, out file, out _) && file.FileKind == RaceFileKind.Standing)
                     seqs.Add(file.Seq);
             }
             seqs.Sort();
@@ -509,12 +585,25 @@ namespace Parsek
         private Standing ReadKept(RivalState rival, int seq)
         {
             byte[] bytes;
-            string reason;
+            string reason, proof = null, seen = rival.Witness.ProofOf(seq);
             Standing standing = null;
             RivalStandingUse use = RivalStandingUse.Refused;
             if (ports.Local.TryRead(RacePaths.RivalStandings(rival.CacheDir) + "/" + RaceFileNames.Standing(seq), StandingCodec.MaxBytes, out bytes, out reason))
+            {
+                proof = RaceHash.Proof256(bytes);
                 // Its files were listed when it was put there.
-                use = RivalStandingCheck.Judge(bytes, rival.PlayerId, seq, name => true, out standing, out reason);
+                if (seen != null && seen != proof)
+                    reason = RaceReadReasons.OtherBytes;
+                else
+                    use = RivalStandingCheck.Judge(bytes, rival.PlayerId, seq, name => true, out standing, out reason);
+            }
+            if (proof != null && rival.Witness.RefusalOf(seq)?.Proof == proof)
+            {
+                rival.Cached.Remove(seq);
+                return null;
+            }
+            if (use == RivalStandingUse.Applies && seen == null)
+                rival.Witness.See(seq, new SeenStanding { Proof = proof, FirstSeenUtc = ports.Clock.UtcNow });
             if (use == RivalStandingUse.NewerFormat)
                 rival.NewerSeq = Math.Max(rival.NewerSeq, seq);
             else if (use != RivalStandingUse.Applies)

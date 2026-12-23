@@ -703,10 +703,10 @@ Dropped: replaced by R1-06 (OV-11).
     is a file no Parsek wrote, and today's reader refuses it; the line break that does come through is
     U+2028, in `NameWithTags`.
   - **Waits:** `testGame` is added to the written node until R1-23 gives the manifest its field.
-    Receipts (R3E-19) and tool marks from the recording (R3E-10) have no writer
-    yet; the export brings each when its task lands, and `Says(...)` puts a mark into a standing until then.
-    `EditedNewest`, `TwoMachines`, `DeletedLatest` and `FutureStamp` read as sound today and wait for
-    R3E-19.
+    Tool marks from the recording (R3E-10) have no writer yet; the export brings them when that task lands,
+    and `Says(...)` puts a mark into a standing until then. A builder player has no import, so a receipt comes
+    in by `Says(...)` too. `EditedNewest`, `TwoMachines` and `DeletedLatest` are caught by who saw the real file
+    (R3E-19); `FutureStamp` reads as sound.
   - **Missions have no branch points** (`Fly(...)` takes flights alone); whoever first needs a
     separation or a dock in a shared tree adds them, through `ScenarioWriter.MaterializeTree`.
   - **The completeness cell** reads the reason constants of `RaceReadReasons`, `StandingCodec` and
@@ -824,7 +824,10 @@ Dropped: replaced by R1-06 (OV-11).
     messages, "receiving n of m" and nothing imported while the own flight is not out.
   - **What R3E-20 and R3E-29 have to end** is left out of `agree` in one place (`RaceSimChecks.WhatIsOpen`): two PCs on
     one seat, and a PC without its race directory, which may stay held as `shared-newer:` or `conflict:`. The other rules
-    hold there today. R3E-19 (a refused file) and R1-27 (the later joiner moves) add theirs.
+    hold there today. R1-27 (the later joiner moves) adds its own.
+  - **Since R3E-19 `RaceSim.Rival` is the import's own verdict** (`RaceSimMachine.VerdictOf`), and `PlainRivalReader` is left
+    to the planted defects. A new rule, `accused`: an honest race marks nobody, and at rest, with everything put back, no
+    PC has a mark. `log` gives the line of an applied standing its place once per player and number in a game.
   - **The store learned two things:** an upload with the bytes the cloud has is no conflict, as sync programs
     compare contents, and `TryPeek` looks without opening. `FakeRaceTransport` answers a file kept online that is opened
     without a connection with an error; it threw.

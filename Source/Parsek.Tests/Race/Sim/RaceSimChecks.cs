@@ -30,6 +30,8 @@ namespace Parsek.Tests.Race.Sim
             internal readonly HashSet<string> Sent = new HashSet<string>(StringComparer.Ordinal);
             internal readonly HashSet<string> Lost = new HashSet<string>(StringComparer.Ordinal);
             internal readonly Dictionary<string, int> TakenOfRival = new Dictionary<string, int>(StringComparer.Ordinal);
+            /// <summary>The standings of rivals that this game said it applied.</summary>
+            internal readonly HashSet<string> Applied = new HashSet<string>(StringComparer.Ordinal);
             /// <summary>The warnings since the game was started.</summary>
             internal readonly HashSet<string> Warnings = new HashSet<string>(StringComparer.Ordinal);
             internal int Lines, MayWrite;
@@ -93,6 +95,7 @@ namespace Parsek.Tests.Race.Sim
         internal void NewGame(RaceSimMachine m)
         {
             Of(m).Warnings.Clear();
+            Of(m).Applied.Clear();
         }
 
         internal void NewScene(RaceSimMachine m, bool inFlight)
@@ -360,6 +363,9 @@ namespace Parsek.Tests.Race.Sim
             // A changed file can take a standing away again.
             if ((taken != null ? taken.Seq : 0) < before && !everTouched)
                 throw new SimFailure("back", name + " after " + before.ToString(CultureInfo.InvariantCulture));
+            string says = MarksOn(r.Machine, rival);
+            if (says != null && !everTouched)
+                throw new SimFailure("accused", r.Machine.Name + " says of " + rival + ", whose files nobody changed: " + says);
             if (taken == null)
                 return;
             foreach (string path in Named(taken))
@@ -370,6 +376,19 @@ namespace Parsek.Tests.Race.Sim
             if (taken.Seq != before)
                 Taken++;
             r.TakenOfRival[rival] = taken.Seq;
+        }
+
+        /// <summary>
+        /// What a PC holds against a rival's files; null when it is nothing. Two PCs on one seat do give one number to
+        /// two files, so of theirs nothing is said here.
+        /// </summary>
+        private string MarksOn(RaceSimMachine m, string rival)
+        {
+            RivalStandingVerdict? verdict = m.VerdictOf(rival);
+            if (verdict == null || records.Select(r => r.Machine.PlayerId).Distinct().Count() < records.Count)
+                return null;
+            string[] all = verdict.Value.Marks.Concat(verdict.Value.Disagreements).ToArray();
+            return all.Length > 0 ? string.Join(", ", all) : null;
         }
 
         private static IEnumerable<string> Named(Standing s)
@@ -396,7 +415,8 @@ namespace Parsek.Tests.Race.Sim
                     r.NotShared = line.Substring(reason + NotSharedLine.Length);
                 else if (line.Contains("[RaceSync] exported seq=") || line.Contains("[RaceSync] nothing new: "))
                     r.NotShared = null;
-                if (line.Contains("copied out seq=") || line.Contains("standing passed over") || line.Contains("rival's standing applied: "))
+                if (line.Contains("copied out seq=") || line.Contains("standing passed over")
+                    || line.Contains("rival's standing applied: ") && r.Applied.Add(line))
                     r.MayWrite += LinesPerStanding;
                 if (line.Contains("[ERROR]") && !r.Machine.Disk.Killed)
                     throw new SimFailure("error", line);
@@ -417,17 +437,10 @@ namespace Parsek.Tests.Race.Sim
             foreach (Record r in records)
             {
                 RaceSimMachine m = r.Machine;
-                string held = m.Share ?? "nothing";
-                // Two PCs on one seat give a number out twice, and an own history that is gone is not brought
-                // back: R3E-20 and R3E-29. Until then nothing may be sent, and that has to be said. It is not
-                // where local.cfg alone is left and nothing had gone out: its digest is taken for a share.
-                if (r.LostDirectory && (r.Own.Count == 0 || held.StartsWith("Held reason=" + RaceSync.SharedNewerPrefix, StringComparison.Ordinal)
-                    || held.StartsWith("Held reason=" + RaceSync.ConflictPrefix, StringComparison.Ordinal)))
+                if (IsStuck(r, shape))
                     continue;
-                if (shape == SimShape.TwoPcsOneSeat && records.Exists(o => o != r && o.Machine.PlayerId == m.PlayerId))
-                    continue;
-                if (held != "UpToDate")
-                    return m.Name + " says " + held;
+                if (m.Share != "UpToDate")
+                    return m.Name + " says " + (m.Share ?? "nothing");
                 if (r.Own.Count == 0)
                     return m.Name + " has no standing";
                 Standing newest = r.Own.Values.Last().Value;
@@ -439,15 +452,32 @@ namespace Parsek.Tests.Race.Sim
                     return m.Name + " is still dated by a wrong clock";
                 foreach (Record other in records)
                 {
-                    if (other.Machine.PlayerId == m.PlayerId)
+                    // One who cannot share what he flew takes nothing in either.
+                    if (other.Machine.PlayerId == m.PlayerId || IsStuck(other, shape))
                         continue;
                     Standing seen = rivalAsTaken(other.Machine, m.PlayerId);
                     if (seen == null || KeyOf(seen) != KeyOf(newest))
                         return other.Machine.Name + " goes by " + (seen != null ? RaceFileNames.Standing(seen.Seq) : "nothing") + " of " + m.Name
                             + ", whose newest is " + RaceFileNames.Standing(newest.Seq);
+                    string says = MarksOn(other.Machine, m.PlayerId);
+                    if (says != null)
+                        return other.Machine.Name + " still says of " + m.Name + ", whose files are as they were: " + says;
                 }
             }
             return IncompleteAnywhere();
+        }
+
+        /// <summary>
+        /// Two PCs on one seat give a number out twice, and an own history that is gone is not brought back: R3E-20
+        /// and R3E-29. Until then nothing may be sent, and that has to be said. It is not where local.cfg alone is
+        /// left and nothing had gone out: its digest is taken for a share.
+        /// </summary>
+        private bool IsStuck(Record r, SimShape shape)
+        {
+            string held = r.Machine.Share ?? "nothing";
+            return r.LostDirectory && (r.Own.Count == 0 || held.StartsWith("Held reason=" + RaceSync.SharedNewerPrefix, StringComparison.Ordinal)
+                    || held.StartsWith("Held reason=" + RaceSync.ConflictPrefix, StringComparison.Ordinal))
+                || shape == SimShape.TwoPcsOneSeat && records.Exists(o => o != r && o.Machine.PlayerId == r.Machine.PlayerId);
         }
 
         /// <summary>Every standing that anybody can see now has all its files, on every PC.</summary>
