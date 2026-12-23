@@ -1620,7 +1620,7 @@ in FLIGHT and TRACKSTATION; lanes H44 and S1.6 (both passed on 2026-12-22), GC-4
 V23T. Plan note: P3-04 says the positioner calls `GhostMapPresence.FindBodyByName`; it has its own
 `FindBodyByName(List<CelestialBody>, string)`, and the forwarder stays for the presence partials.
 
-## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466), R2-03 (#3473), R2-04 (#3474), R2-06 (#3479) and R2-07 (branch `mp/r2-07-copies-at-sites`), design 7.3; open for the items at the end]
+## MP-RACE-SITES: which space center stands when, `RaceSites` and the site table [BUILT 2026-12-22, multiplayer R2-01 (#3466), R2-03 (#3473), R2-04 (#3474), R2-06 (#3479), R2-07 (#3482), R2-05 (branch `mp/r2-05-home-position`), R2-09 and R2-11 (#3506) and R2-02 (#3507), design 7.3; open for the items at the end]
 
 What: at every scene request `ParsekRaceBoot` compares the sites that stand with the ones the game
 being entered wants and logs `[RaceSites] Reconcile: scene=.. applied=.. wanted=.. action=..`

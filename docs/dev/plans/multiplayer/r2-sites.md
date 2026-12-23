@@ -227,7 +227,7 @@ Readers of the space center position or of launch-site names:
 | `SpawnCollisionDetector.IsWithinKscExclusionZone` (:240), `ClassifyKscExclusionZone` (:271), `DecideLaunchSiteEndOfFlightRetirement` (:353) | those constants | follows `HomeSpaceCenter` after P1 |
 | `LaunchSiteExclusionZones.Classify` (LaunchSiteExclusionZones.cs:182), `GetAltSiteCircles` (:236), cache `cachedRuntimeCircles` (:133) | KSC via the detector, Making History sites from `PSystemSetup.LaunchSites` | the alternate sites do not move, and the KSC's own pad and runway are never in this list: stock keeps them in `SpaceCenterFacilityLaunchSites` (decompiled 2026-12-22, OV-52). Nothing to filter; P1-03 keys the cache on `HomeSpaceCenter`'s version all the same |
 | `VesselSpawner.EvaluateKscEndOfFlightRetirement` (VesselSpawner.KscRetirement.cs:88, :127, :153) | the classifier above | follows `HomeSpaceCenter` |
-| `LaunchSiteOnlyGhost` hidden set (LaunchSiteOnlyGhost.cs:36-39, :274) | classifier, cached against `RecordingStore.StateVersion` and the tree count | stale across a move unless the key also holds `HomeSpaceCenter`'s version; R2-05 adds it (OV-53) |
+| `LaunchSiteOnlyGhost` hidden set (LaunchSiteOnlyGhost.cs:36-39, :274) | classifier, cached against `RecordingStore.StateVersion` and the tree count | recomputed after a move: the key holds `LiveHomeSpaceCenter`'s version since #3463 |
 | `FlightRecorder.ResolveLandedAtLaunchSite` (FlightRecorder.StartRecording.cs:336-342) and `CaptureStartLocation` (:247-272) | the live `landedAt` name, then `FlightDriver.LaunchSiteName` (:364) | stock names at the own site; a copy with retagged colliders gives no name |
 | `RecordingOptimizer.IsLaunchSiteStart` (RecordingOptimizer.cs:647) and `IsLaunchSiteDepartureBoundary` (:724) | `LaunchSiteName` and `StartSituation` only, no position | no change |
 | `RouteAnalysisEngine.IsKscOriginRecording` (Logistics/RouteAnalysisEngine.cs:1453) | a non-empty `LaunchSiteName` on Kerbin | a copy must never give a launch-site name, or a route from a rival's pad reads as a KSC origin |
@@ -253,8 +253,8 @@ Hooks and patterns R2 reuses:
 Module placement today (the folder is the module): `SpawnCollisionDetector.cs` sits in `Ghost/`,
 `LaunchSiteExclusionZones.cs` in `Controllers/`, `LaunchSiteOnlyGhost.cs` in `Ghost/`, and the
 `ParsekScenario*.cs` files in `Controllers/`. `RaceWorld` (features) therefore must not call
-`LaunchSiteExclusionZones` (a backward edge into entry); it only sets `HomeSpaceCenter` (Core)
-and the Parsek readers follow that value.
+`LaunchSiteExclusionZones` (a backward edge into entry); it moves the space center, and
+the Parsek readers follow that (`LiveHomeSpaceCenter`, R2-05).
 
 ### 3.3 How the known mods do it (from memory, every point to verify)
 
@@ -664,6 +664,14 @@ Logging (tag `RaceSites`, design section 10):
   RACE-10): the KSC zone classifier answers Pad at the home pad's spawn point. The
   single-player suite and lanes EX-1, LF-1, LF-2 stay green (stock value unchanged outside a
   race).
+- **As built** (todo id `MP-RACE-SITES`): no code. Main solved it another way with the KSC Switcher support
+  (#3463): `Recording/LiveHomeSpaceCenter.cs` reads where the game's own launch pad and runway stand, once per
+  frame, and gives a new version when they moved; the circles, their cache and `LaunchSiteOnlyGhost` read
+  that. A race's move is seen the same way, so `HomeSpaceCenter.Apply`, `RestoreStock` and
+  `SiteTable.HomePointsFor` are not needed and nothing sets the home position. The proof is
+  `RaceSitesFlight.RetirementCirclesAtHome`; the rest is held by `ModdedLaunchSiteTests` and lane KSW-1. One
+  difference remains between players: at sites 1 to 3 the runway circle lies on the launch point itself, at
+  the stock KSC on stock's constant beside it (todo entry of the runway circle, owner ruling 2026-09-23).
 - **Registers:** `scripts/arch/lifetimes.toml`: `HomeSpaceCenter`'s static tagged `process`
   ("the home center of the loaded game; written only by Apply / RestoreStock, which
   `RaceSites` calls at every scene request that changes the sites") and
