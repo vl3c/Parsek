@@ -3,7 +3,8 @@ id = "DKN-5-control-leaves-a-dead-depot"
 tier = "operator"
 # =====================================================================================
 # DKN-5: A TUG UNDOCKS FROM A DEPOT THAT HAS NOTHING TO COMMAND IT, AND CONTROL GOES WITH THE
-# TUG (todo UNDOCK-FOCUS-MOVE-RECORDS-UNDER-WRONG-VESSEL). AUTHORED 2026-12-23.
+# TUG (todo UNDOCK-FOCUS-MOVE-RECORDS-UNDER-WRONG-VESSEL). AUTHORED 2026-12-23, LIVE-PROVEN the
+# same day (`2026-12-23_0902`, PASS).
 #
 # THE DEFECT (found by code reading, fixed 2026-11-20). The joined ship keeps the depot's root
 # and vessel id, so that is the recorded vessel. Were the focus already on the tug when the
@@ -30,7 +31,7 @@ tier = "operator"
 # =====================================================================================
 description = "DKN-5: a tug docks by drift with a depot that has no command part, is controlled from its own probe core and undocks; the focus goes with the tug, and each half must get its own recording (todo UNDOCK-FOCUS-MOVE-RECORDS-UNDER-WRONG-VESSEL)."
 instanceProfile = "stock-minimal"
-tags = ["dock", "undock", "focus-move", "DKN-5", "pending-flight"]
+tags = ["dock", "undock", "focus-move", "DKN-5", "flown"]
 
 [fixture]
 saveTemplate = "fixtures/saves/dkn-drift-dock-depot"
