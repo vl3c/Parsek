@@ -188,6 +188,8 @@ RP_SIDECAR_BY_PRESET = {
     "overlap-cap": None,
     # SLM-1's standalone non-overlap orbital loop: one committed tree, no RP.
     "standalone-loop-map": None,
+    # SLE-1's two standalone loops (a crash, a wait): two committed trees, no RP.
+    "standalone-loop-ends": None,
     # RB-1 / RB-3's resurrection RP: the two-slot tree under rp_rb_root, whose
     # quicksave re-admits the host's own Jumping Flea.
     "rewind-readback": "rp_rb_root",
