@@ -5224,13 +5224,13 @@ class IngameBatchWiringGroupTests(unittest.TestCase):
     # PP-29-part-parity-kpbs-states ENTERED on 2026-12-22 (todo KPBS-BASE-MODULES: the
     # PlanetaryBaseParts category, `total=6` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. LEFT the same day (`_2150`), pinned whole.
-    # PP-47-part-parity-scansat-states ENTERED on 2026-12-23 (todo SCANSAT-SCANNERS-AND-MAPS: the
+    # PP-46-part-parity-scansat-stowed ENTERED on 2026-12-23 (todo SCANSAT-SCANNERS-AND-MAPS: the
     # ScanSatParts category, `total=3` literal with the split regexed; every cell skips
     # without the mod). Not an H-series id. It leaves on its first green flight.
     INTERIM_PIN_IDS: set = {
         "FGV-1-fairing-ghost-visual",
         "PP-16-part-parity-realchute-air",
-        "PP-47-part-parity-scansat-states",
+        "PP-46-part-parity-scansat-stowed",
         "RW-28-cheat-rows-kept-on-rewind",
     }
 
@@ -11408,7 +11408,6 @@ class PendingOperatorTagHonestyTests(unittest.TestCase):
         "PP-28-part-parity-kpbs-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo KPBS-BASE-MODULES): the parts of Kerbal Planetary Base Systems stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_2154)",
         "PP-29-part-parity-kpbs-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo KPBS-BASE-MODULES): the parts of Kerbal Planetary Base Systems in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the PlanetaryBaseParts in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. LIVE-PROVEN 2026-12-22 (run 2026-12-22_2150)",
         "PP-46-part-parity-scansat-stowed.toml": "tier=operator by PURPOSE, NOT debt: PP-11's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat stowed in every skin beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
-        "PP-47-part-parity-scansat-states.toml": "tier=operator by PURPOSE, NOT debt: PP-4's shape on modded-parts (todo SCANSAT-SCANNERS-AND-MAPS): the parts of SCANsat in every orbit state case beside their Parsek ghosts in LKO over three resumable source-filtered PartParitySweep steps, then the ScanSatParts in-game cells; its product is a case directory for the owner's viewer and its parity verdicts are report-only. AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "SCN-1-scansat-map-across-rewind.toml": "tier=operator by PURPOSE, NOT debt: a SCANsat map across a Rewind-to-Launch (todo SCANSAT-SCANNERS-AND-MAPS, owner request 2026-12-22) on modded-parts: a strip of the Mun scanned in a pad flight is off the map at the rewind point and back on the date it was scanned at. AUTHORED 2026-12-23, NEVER FLOWN; owed: its first flight",
         "PP-12-part-parity-burst-dust-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's P9 burst and dust reading run on stock-minimal (design-part-ghost-parity.md Appendix G, G.5, G.7 piece X7): every stock burst case (part and vessel explosions, Parsek's custom explosion, every decoupler and joint break) in the air and every ModuleSurfaceFX engine's launch dust on the ground and over the sea, real against ghost from the b1-pad-craft pad host over two labels, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; verdicts are report-only. AUTHORED 2026-12-11 as the committed form of the throwaway P9-burst-dust (flown six times 2026-11-28); owed: its first flight, nothing else",
         "PP-14-part-parity-motion-stock.toml": "tier=operator by PURPOSE, NOT debt: the part ghost parity tool's orbit MOTION reading run on stock-minimal (design-part-ghost-parity.md Appendix H, H.4, H.7 row M6): every transforming stock part pressed for real in LKO and photographed live through its motion beside its event-route ghost posed at each real frame's UT and progress, over two `motion=all` PartParitySweep steps on PP-3's host, judged by the partParity verifier row, whose product is a case directory for the owner's viewer; motion verdicts are report-only. AUTHORED 2026-11-27 (branch `claude/project-thread-sif2cl-m6`), LIVE-PROVEN 2026-11-27 (`2026-11-27_2359`, PASS attempt 1, after its `limit=20` reading flights); nothing owed beyond its status row",
@@ -22207,7 +22206,7 @@ class PartParityModPartsLaneShapeTests(unittest.TestCase):
 
 
 class PartParityPartModLanesShapeTests(unittest.TestCase):
-    """PP-20 to PP-29, PP-46 and PP-47 (todo PART-MOD-SUPPORT-PRIORITY): six groups of the pinned part mods on
+    """PP-20 to PP-29 and PP-46 (todo PART-MOD-SUPPORT-PRIORITY): six groups of the pinned part mods on
     modded-parts, each stowed in every skin (PP-11's shape) and in its orbit states (PP-4's),
     narrowed by `source=`, resumable steps inside the S8 cap, report-only."""
 
@@ -22220,15 +22219,16 @@ class PartParityPartModLanesShapeTests(unittest.TestCase):
         "kpbs": "PlanetaryBaseInc",
         "scansat": "SCANsat",
     }
-    # Group -> (stowed lane number, states lane number).
+    # Group -> (stowed lane number, states lane number). SCANsat has no part a states sweep plans.
     NUMBERS = {"sspx": (20, 23), "nf-structure": (21, 24), "nf-power": (22, 25), "dmagic": (26, 27),
-               "kpbs": (28, 29), "scansat": (46, 47)}
+               "kpbs": (28, 29), "scansat": (46, None)}
 
     def _lanes(self):
         for group, source in self.GROUPS.items():
             stowed, states = self.NUMBERS[group]
             yield stowed, "PP-%d-part-parity-%s-stowed.toml" % (stowed, group), source, "skins"
-            yield states, "PP-%d-part-parity-%s-states.toml" % (states, group), source, "states"
+            if states is not None:
+                yield states, "PP-%d-part-parity-%s-states.toml" % (states, group), source, "states"
 
     def test_each_lane_sweeps_its_mods_in_resumable_steps(self):
         for number, name, source, axis in self._lanes():

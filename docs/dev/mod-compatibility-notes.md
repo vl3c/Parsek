@@ -329,7 +329,7 @@ Known gaps. A neighbour attached with EVA construction during a recording grows 
 ## SCANsat - scanners that unfold and maps that follow the timeline
 Todos SCANSAT-SCANNERS-AND-MAPS and MOD-PROGRESS-RETURNS-ON-ITS-DATE, version 22.3, read 2026-12-22 from the decompiled DLL, the part configs and the models. It needs ModuleManager and KSPTextureLoader 1.0.36 or newer; with an older one KSP does not load SCANsat at all. CKAN lists its licence as restricted and some models are all rights reserved: nothing of it is committed here.
 
-**Scanners.** Every SCANsat part carries the module `SCANsat` (13 parts play a clip named `Deploy`, three older ones their own). The row in `ModPartModuleTable` is `startMarked` and `clipSpeedIsState`: the state is the direction the clip was last sent, falling back to `scanning` before anything played. `scanning` alone is wrong, because SCANsat clears it when the power runs out, leaves the dish out and tries again 30 physics frames later. A module without a clip is skipped. `ModuleSCANresourceScanner` has no clip of its own: its parts unfold through a stock module and replayed before.
+**Scanners.** Sixteen parts carry the module `SCANsat` with a clip (13 play one named `Deploy`, three older ones their own). The row in `ModPartModuleTable` is `startMarked` and `clipSpeedIsState`: the state is the direction the clip was last sent, falling back to `scanning` before anything played. `scanning` alone is wrong, because SCANsat clears it when the power runs out, leaves the dish out and tries again 30 physics frames later. A module without a clip is skipped. The resource scanners (`ModuleSCANresourceScanner`) do not move.
 
 **Maps.** SCANsat keeps, per body, a 360 x 180 grid with one bit per scanner type (1 to 256); scanning only sets bits, its reset button clears them. `ScanSatProgressAdapter` reads the grids by reflection and files the new cells of one type on one body as one `ModProgress` row, packed.
 - A row waits until a type gained 4 % of a body, so an active scan does not write a row per poll. A save, a scene change and a rewind file what is left at once.
@@ -344,7 +344,7 @@ Todos SCANSAT-SCANNERS-AND-MAPS and MOD-PROGRESS-RETURNS-ON-ITS-DATE, version 22
 
 If a new SCANsat version renames what Parsek reads, Parsek says so once in the log and leaves the maps alone.
 
-**Status:** xUnit-proven (`ScanSatTests`, `ModProgressTests`). In-game cells `ScanSatParts` (3, FLIGHT) and `ScanSatMaps` (1), each skips without the mod; lanes PP-46, PP-47 and SCN-1 on the `modded-parts` install (authored 2026-12-23, not flown yet).
+**Status:** xUnit-proven (`ScanSatTests`, `ModProgressTests`). In-game cells `ScanSatParts` (3, FLIGHT) and `ScanSatMaps` (1), each skips without the mod; lanes PP-46 and SCN-1 on the `modded-parts` install (authored 2026-12-23, not flown yet).
 
 ## StageRecovery - recovered stages end Recovered
 StageRecovery (linuxgurugamer, assembly `StageRecovery`) listens on `onVesselWillDestroy`. When KSP deletes an unloaded stage in the home body's atmosphere (or StageRecovery pre-recovers a crewed one and then calls `Vessel.Die`), it pays the stage's value with `Funding.AddFunds(..., TransactionReasons.VesselRecovery)`, returns its crew to the roster and fires `onVesselRecovered(protoVessel, false)`, all before the vessel is gone.
