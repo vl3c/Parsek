@@ -54,6 +54,10 @@ namespace Parsek
         /// The own mirror held everything that the shared folder has of this player, once in this visit of the save.
         /// </summary>
         internal bool HistoryIsHere;
+        /// <summary>The highest own number here or known to the save before the first look of this visit. What comes late goes on from there; null before that look.</summary>
+        internal int? HighestAtFirst;
+        /// <summary>This game wrote a standing in this visit of the save, or gave one another number.</summary>
+        internal bool HasWritten;
         /// <summary>The highest number of this player's standings that were in the shared folder, by the save (<see cref="RaceSharedMark"/>) and by this visit of it.</summary>
         internal int SharedThrough;
         /// <summary>The older own standings that were asked for, by number. A standing never changes.</summary>
@@ -61,6 +65,8 @@ namespace Parsek
         /// <summary>Which own files are kept, and the standings that this was worked out from.</summary>
         internal KeepRule Kept;
         internal string KeptOf;
+        /// <summary>The missions that an own standing took back, by id, until the player is told.</summary>
+        internal readonly HashSet<string> Left = new HashSet<string>(StringComparer.Ordinal);
         /// <summary>What was warned of in this visit of the save, each once.</summary>
         internal readonly HashSet<string> Warned = new HashSet<string>(StringComparer.Ordinal);
         /// <summary>The state of the copy to the shared folder as it was last logged.</summary>
@@ -81,6 +87,13 @@ namespace Parsek
         /// <summary><see cref="IPublicStateSource.DiscardsByPlayer"/> as the save was loaded.</summary>
         internal int LoadedDiscards;
         internal readonly RivalImport Rivals = new RivalImport();
+        internal OwnHeal Heal = new OwnHeal();
+        /// <summary>
+        /// The folder name of the save that this one is a copy of, which is still there: then nothing is shared from here.
+        /// Null when it is none. Asked once in a visit of the save.
+        /// </summary>
+        internal string CopyOf;
+        internal bool CopyAsked;
         /// <summary>
         /// By rival, the parts of their ships that this install lacks: of the flights that were opened in this visit
         /// of the save, so that a scene that draws no rivals knows what the ones before it found.
@@ -119,6 +132,10 @@ namespace Parsek
         internal string LastStandingDigest;
         /// <summary>What the player was told before this visit of the save; null when nothing ever was on this PC.</summary>
         internal RaceTold Told;
+        /// <summary>The save's folder name.</summary>
+        internal string SaveFolder;
+        /// <summary>The same, when <c>local.cfg</c> has to be told as the scene begins; else null.</summary>
+        internal string NewSaveFolder;
         /// <summary>False: this game joined and does not know yet what its rivals shared. Null for a race's creator.</summary>
         internal bool? FirstImportDone;
         /// <summary>The scan of the own mirror; <see cref="RaceSync.Run"/> keeps it true to what it writes.</summary>

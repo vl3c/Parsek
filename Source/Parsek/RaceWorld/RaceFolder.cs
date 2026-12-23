@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Runtime.CompilerServices;
 
 namespace Parsek
@@ -155,30 +157,57 @@ namespace Parsek
         /// <summary>The names in one folder under <paramref name="root"/>, for both race folders.</summary>
         internal static bool TryListNames(string root, string relativeDirectory, int maxEntries, out string[] names, out string reason)
         {
-            names = null;
+            return TryList(root, relativeDirectory, maxEntries, false, out names, out _, out reason);
+        }
+
+        /// <summary>The same with <see cref="RaceArrival.Stamps"/>. Asking for them can cost a look at each file.</summary>
+        internal static bool TryListStamped(string root, string relativeDirectory, int maxEntries, out string[] names, out string[] stamps, out string reason)
+        {
+            return TryList(root, relativeDirectory, maxEntries, true, out names, out stamps, out reason);
+        }
+
+        private static bool TryList(string root, string relativeDirectory, int maxEntries, bool withStamps, out string[] names, out string[] stamps, out string reason)
+        {
+            names = stamps = null;
             string path;
             if (!TryResolve(root, relativeDirectory, out path, out reason))
                 return false;
             try
             {
-                var found = new List<string>();
-                foreach (string entry in Directory.EnumerateFileSystemEntries(path))
+                var found = new SortedDictionary<string, string>(StringComparer.Ordinal);
+                foreach (FileSystemInfo entry in withStamps ? new DirectoryInfo(path).EnumerateFileSystemInfos()
+                    : Directory.EnumerateFileSystemEntries(path).Select(p => (FileSystemInfo)new FileInfo(p)))
                 {
                     if (found.Count == maxEntries)
                     {
                         reason = RaceReadReasons.TooManyEntries;
                         return false;
                     }
-                    found.Add(Path.GetFileName(entry));
+                    found[entry.Name] = withStamps ? StampOf(entry) : "";
                 }
-                found.Sort(StringComparer.Ordinal);
-                names = found.ToArray();
+                names = found.Keys.ToArray();
+                stamps = withStamps ? found.Values.ToArray() : null;
                 return true;
             }
             catch (Exception ex)
             {
                 reason = ReasonOf(ex);
                 return false;
+            }
+        }
+
+        private static string StampOf(FileSystemInfo entry)
+        {
+            var file = entry as FileInfo;
+            try
+            {
+                return file == null ? "" : file.Length.ToString(CultureInfo.InvariantCulture) + "-"
+                    + file.LastWriteTimeUtc.Ticks.ToString(CultureInfo.InvariantCulture);
+            }
+            catch (IOException)
+            {
+                // It went away while the folder was gone through. The rest of the folder is still there.
+                return "";
             }
         }
 

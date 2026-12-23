@@ -42,6 +42,8 @@ namespace Parsek.Tests.Race.Sim
         internal readonly List<string> Deleted = new List<string>();
         /// <summary>Every file compared with the one that is there.</summary>
         internal readonly List<string> Compared = new List<string>();
+        /// <summary>Every file whose bytes were asked for, in order.</summary>
+        internal readonly List<string> Proven = new List<string>();
         /// <summary>Every shared file that was asked for, in order.</summary>
         internal readonly List<string> AskedFor = new List<string>();
         /// <summary>The most of those that were open at a time.</summary>
@@ -62,13 +64,16 @@ namespace Parsek.Tests.Race.Sim
 
         public bool HasWork => arrivals.Count > 0 || open.Any(o => !IsAsleep(o.Key) || !looked.Contains(o.Key));
 
-        public void RequestListing(string directory, int maxEntries)
+        public void RequestListing(string directory, int maxEntries, bool withStamps = false)
         {
             Add("list ", directory, () =>
             {
-                string[] names = store.List(machine, directory).Select(f => f.Path.Substring(directory.Length + 1).Split('/')[0])
+                IReadOnlyList<SyncedFileInfo> files = store.List(machine, directory);
+                string[] names = files.Select(f => f.Path.Substring(directory.Length + 1).Split('/')[0])
                     .Distinct().OrderBy(n => n, StringComparer.Ordinal).ToArray();
                 Answer(new RaceArrival { SharedPath = directory, IsListing = true, Names = names.Length <= maxEntries ? names : null,
+                    Stamps = withStamps && names.Length <= maxEntries
+                        ? Array.ConvertAll(names, n => files.FirstOrDefault(f => f.Path == directory + "/" + n).Stamp ?? "") : null,
                     Reason = names.Length <= maxEntries ? null : RaceReadReasons.TooManyEntries });
             });
         }
@@ -85,6 +90,24 @@ namespace Parsek.Tests.Race.Sim
             }
             Add(kind, request.SharedPath, () => Copy(request));
             MostOpen = Math.Max(MostOpen, open.Count(o => o.Key.StartsWith("in ")));
+        }
+
+        public void RequestProof(RaceCopyRequest request)
+        {
+            Add("proof ", request.SharedPath, () =>
+            {
+                byte[] bytes = null;
+                string reason = !store.Exists(machine, request.SharedPath) ? RaceReadReasons.NotFound
+                    : store.IsPlaceholder(machine, request.SharedPath) ? RaceReadReasons.KeptOnline : null;
+                if (reason == null)
+                {
+                    Proven.Add(request.SharedPath);
+                    store.TryOpen(machine, request.SharedPath, out bytes, out _);
+                    reason = Check(request, bytes);
+                }
+                Answer(new RaceArrival { SharedPath = request.SharedPath, IsProof = true, Reason = reason,
+                    Proof = bytes != null && reason != RaceReadReasons.TooLarge ? RaceHash.Proof256(bytes) : null });
+            });
         }
 
         public void Forget(string sharedPath)
@@ -113,13 +136,19 @@ namespace Parsek.Tests.Race.Sim
         private void Copy(RaceCopyRequest request)
         {
             string proof;
+            bool isOut = request.Direction == RaceCopyDirection.ToShared;
+            if (isOut && request.IfThere == RaceIfThere.Leave && store.Exists(machine, request.SharedPath))
+            {
+                Answer(new RaceArrival { SharedPath = request.SharedPath, Reason = RaceReadReasons.AlreadyExists });
+                return;
+            }
             if (request.Direction == RaceCopyDirection.ToLocal && kept.TryGetValue(request.SharedPath, out proof))
             {
                 kept.Remove(request.SharedPath);
                 Answer(new RaceArrival { SharedPath = request.SharedPath, Proof = proof });
                 return;
             }
-            bool isThere = store.Exists(machine, request.SharedPath);
+            bool isThere = !(isOut && request.IfThere == RaceIfThere.Replace) && store.Exists(machine, request.SharedPath);
             byte[] bytes = null, there = null;
             string reason = null;
             // A file kept online that is opened while the sync program has no connection.
@@ -171,7 +200,7 @@ namespace Parsek.Tests.Race.Sim
                 open.Remove(request);
                 string path = PathOf(key), reason;
                 if (Missing || Fails.TryGetValue(path, out reason))
-                    Answer(new RaceArrival { SharedPath = path, IsListing = key.StartsWith("list "), IsDeletion = key.StartsWith("delete "), Reason = Missing ? RaceReadReasons.Offline : Fails[path] });
+                    Answer(new RaceArrival { SharedPath = path, IsListing = key.StartsWith("list "), IsDeletion = key.StartsWith("delete "), IsProof = key.StartsWith("proof "), Reason = Missing ? RaceReadReasons.Offline : Fails[path] });
                 else
                     request.Value();
             }
@@ -213,7 +242,7 @@ namespace Parsek.Tests.Race.Sim
 
         private bool IsPlaceholder(string key)
         {
-            return !Missing && !key.StartsWith("list ") && !key.StartsWith("delete ") && !(key.StartsWith("in ") && kept.ContainsKey(PathOf(key)))
+            return !Missing && !key.StartsWith("list ") && !key.StartsWith("delete ") && !key.StartsWith("proof ") && !(key.StartsWith("in ") && kept.ContainsKey(PathOf(key)))
                 && store.IsPlaceholder(machine, PathOf(key));
         }
 

@@ -270,6 +270,101 @@ namespace Parsek.Tests
             Assert.False(Directory.Exists(shared) && !fake);
         }
 
+        /// <summary>What a player's own files are looked at and put back with (R3E-20), by both.</summary>
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void ThePort_SaysWhetherAFileIsRight_AndWritesOverOneOnlyWhenTold(bool fake)
+        {
+            byte[] one = Bytes(300, 1), two = Bytes(300, 2);
+            string proof = RaceHash.Proof256(one);
+            var sharedFiles = new Dictionary<string, byte[]> { { "p/right", one }, { "p/wrong", two }, { "p/long", one.Concat(two).ToArray() }, { "p/away", one }, { "p/sub/x", one } };
+            IRaceTransport port = transport;
+            Func<string, byte[]> readShared = p => File.Exists(Path.Combine(shared, p)) ? File.ReadAllBytes(Path.Combine(shared, p)) : null;
+            Action<string, byte[]> write = (p, bytes) => Put(shared, p, bytes);
+            Func<bool> isStillOnline = () => files.Online.Contains("away") && files.Pins.Count == 0;
+            if (fake)
+            {
+                var store = new FakeSyncedStore(SimSchedule.FromSeed(1));
+                store.AddMachine("m");
+                var folder = new InMemoryRaceFolder();
+                folder.Files["own/one"] = one;
+                folder.Files["own/bad"] = two;
+                port = new FakeRaceTransport(store, "m", folder);
+                readShared = p => { byte[] b; store.TryPeek("m", p, out b); return b; };
+                write = (p, bytes) => store.Write("m", p, bytes);
+                isStillOnline = () => store.IsPlaceholder("m", "p/away");
+                foreach (KeyValuePair<string, byte[]> f in sharedFiles) write(f.Key, f.Value);
+                store.MakePlaceholder("m", "p/away");
+            }
+            else
+            {
+                foreach (KeyValuePair<string, byte[]> f in sharedFiles) write(f.Key, f.Value);
+                Put(local, "own/one", one);
+                Put(local, "own/bad", two);
+                files.Online.Add("away");
+            }
+            Func<List<RaceArrival>> run = () =>
+            {
+                var all = new List<RaceArrival>();
+                while (port.HasWork)
+                {
+                    port.Step();
+                    all.AddRange(port.Drain());
+                    ms += 16;
+                }
+                return all;
+            };
+            Func<Dictionary<string, string>> stamps = () =>
+            {
+                port.RequestListing("p", 9, true);
+                RaceArrival listed = run().Single();
+                Assert.Equal(listed.Names.Length, listed.Stamps.Length);
+                return listed.Names.Select((n, i) => new KeyValuePair<string, string>(n, listed.Stamps[i])).ToDictionary(p => p.Key, p => p.Value);
+            };
+            port.BeginPoll();
+            port.RequestListing("p", 9, false);
+            Assert.Null(run().Single().Stamps);
+            Dictionary<string, string> before = stamps();
+            Assert.Equal(new[] { "away", "long", "right", "sub", "wrong" }, before.Keys.OrderBy(n => n, StringComparer.Ordinal));
+            Assert.Equal("", before["sub"]);
+            Assert.All(before.Where(s => s.Key != "sub"), s => Assert.Matches("^[0-9]+-[0-9]+$", s.Value));
+            Assert.Equal(before, stamps());
+
+            foreach (string name in new[] { "right", "right", "wrong", "long", "away", "none" })
+                port.RequestProof(new RaceCopyRequest { SharedPath = "p/" + name, MaxBytes = 300, Proof = proof });
+            List<RaceArrival> looked = run();
+            Assert.Equal("p/away:kept-online p/long:too-large p/none:not-found p/right:ok p/wrong:other-bytes", Said(looked.OrderBy(a => a.SharedPath, StringComparer.Ordinal)));
+            Assert.All(looked, a => Assert.True(a.IsProof && !a.IsListing && !a.IsDeletion));
+            Assert.Equal(proof, looked.Single(a => a.Reason == null).Proof);
+            Assert.True(isStillOnline());
+            foreach (string name in new[] { "right", "wrong" })
+                port.RequestProof(new RaceCopyRequest { SharedPath = "p/" + name, MaxBytes = 300, Name64 = RaceHash.Name64(one) });
+            Assert.Equal("p/right:ok p/wrong:other-bytes", Said(run().OrderBy(a => a.SharedPath, StringComparer.Ordinal)));
+
+            Action<string, string, RaceIfThere> send = (from, to, ifThere) => port.RequestCopy(new RaceCopyRequest
+                { Direction = RaceCopyDirection.ToShared, SharedPath = "p/" + to, LocalPath = "own/" + from, MaxBytes = 300, Proof = proof, IfThere = ifThere });
+            send("one", "wrong", RaceIfThere.Leave);
+            send("one", "right", RaceIfThere.Leave);
+            send("one", "new", RaceIfThere.Leave);
+            Assert.Equal("p/new:ok p/right:already-exists p/wrong:already-exists", Said(run().OrderBy(a => a.SharedPath, StringComparer.Ordinal)));
+            Assert.Equal(two, readShared("p/wrong"));
+            Assert.Equal(one, readShared("p/new"));
+            // What is damaged here takes nobody's place.
+            send("bad", "long", RaceIfThere.Replace);
+            send("one", "wrong", RaceIfThere.Replace);
+            send("one", "newer", RaceIfThere.Replace);
+            Assert.Equal("p/long:other-bytes p/newer:ok p/wrong:ok", Said(run().OrderBy(a => a.SharedPath, StringComparer.Ordinal)));
+            Assert.Equal(600, readShared("p/long").Length);
+            Assert.Equal(one, readShared("p/wrong"));
+            Assert.Equal(one, readShared("p/newer"));
+            write("p/right", one.Concat(two).ToArray());
+            Dictionary<string, string> after = stamps();
+            Assert.Equal(new[] { "away", "long", "new", "newer", "right", "sub", "wrong" }, after.Keys.OrderBy(n => n, StringComparer.Ordinal));
+            Assert.NotEqual(before["right"], after["right"]);
+            Assert.Equal(before["long"], after["long"]);
+        }
+
         /// <summary>
         /// Every scene that ends stops the transport, and until R3E-17 each scene is one poll. A file that is
         /// kept online for good still arrives in the fourth poll that looks at it.
