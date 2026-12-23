@@ -22,6 +22,20 @@ When referencing prior item numbers from source comments or plans, consult the r
 
 ---
 
+## COLLECT-LOGS-IGNORES-THE-RUN-COPY: after a flight that does not pass, the harness collects from the dev KSP install instead of the flown one [FILED 2026-12-23 from MRW-14 `2026-12-23_1659`; test harness, low; OPEN]
+
+`run.py` hands `scripts/collect-logs.py --ksp-dir` a private copy of the run's logs and save. `find_ksp_dir` takes a folder only when it holds `KSP_x64_Data/Managed/Assembly-CSharp.dll`, which that copy does not, so it goes on to the dev install: `ERROR: Save directory not found` when the dev install has no save of that name, and the wrong logs with no error when it has one. `run.py` logs only the exit code. The run's own KSP.log and save are still kept under `harness/results/` and in the results archive. Fix: a folder given with `--ksp-dir` is used as it is, and an absent one is an error.
+
+---
+
+## ~~REWATCH-SHIP-SWITCH-CAMERA-TURNS~~: switching from a landed ship to one in orbit turned the camera for 2 s [FILED and FIXED 2026-12-23 from the owner's Steam rewatch; MRW-14 `2026-12-23_1724` green; watch camera, low]
+
+The owner's log (PC `logs/2026-12-23_1747_steam-duna-landing-rewatch`): a step from the landed lander (#505) to the ship in orbit (#531) read the new ship's orbit in the same frame, then eased the angles and rolled the picture by 129.5 degrees over 2 s; the step back rolled 102.4 degrees. The ease on a switch was on purpose (WATCH-STEP-SETS-MODE-AT-CUT, 1.0.5); he now wants a cut.
+
+Fix: a switch to another ship eases nothing, in the near and the far watch: a running ease is finished, a running roll and an SOI turn end, and the first reading's mode change applies at once. Until the camera drone arrives, the picture is turned to the new ship's horizon, so the first picture is right too. A ship's own mode change, V and a segment hand-over ease as before. Design `docs/dev/design-far-watch.md` 7.7; xUnit `WatchCameraRollEaseTests`, `WatchCameraViewCarryTests`, `FarWatchCarryTests`, `FarWatchMunFixTests`; lane MRW-14 item 8 (four steps between a kerbal and a lander on the Mun and the ship in Mun orbit).
+
+---
+
 ## ~~FAR-WATCH-FROM-THE-PAD-STOPS-FOLLOWING: watching a ship round the Sun from the launch pad, the camera's ship is taken for lost on every tick~~ FIXED 2026-12-23, flown green on lane V3S `2026-12-23_1710` [FILED 2026-12-23 from lane V3S `2026-12-23_1551`; far watch, medium]
 
 - Was: `drone follow target jumped kind=SameBody` 5,981 times, 79.4 km each tick, and no deviation sample in the whole watch of the burn round the Sun.
