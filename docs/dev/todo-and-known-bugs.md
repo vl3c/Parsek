@@ -2473,6 +2473,11 @@ Decided in it:
 - **A player in the shared folder is who his newest standing says** (since MP-LATER-JOINER-MOVES): the name,
   look and site of a seat come from it (`RacePlayerFolders.Read`), from `player.cfg` where none reads.
 
+**Open, to be ruled:** a joiner is late as soon as somebody has shared (R1-11 "when the race has standings", R1-17
+"somebody has shared"), and every game now shares an empty standing soon after it starts. So in a "no retakes" game each
+joiner reads "The others have already flown", also when nobody has. Late could mean instead that somebody has shared a
+flight or a first (`RaceJoinPlan.Late`, `RaceJoinForm.Notes`); RACE-1 pins `late=true` for the rule as it is.
+
 Owed: the in-game proof, lane RACE-1 (T-13).
 
 Gates: `RaceJoinPlanTests`, `RaceJoinRunTests`, `RaceSlotsTests`, `RaceTextTests`, `RaceModDiffTests`,
