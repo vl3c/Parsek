@@ -656,7 +656,7 @@ function orbits() {
     if (z.tour) {
       const Q = (RU.plan || []).map((q) => q.o.find((q) => q.speed != null)).filter(Boolean);
       say.push(
-        `Flies every launch that fits closely, or the best one when none comes within 10 years. What does not fit is hidden at the edges of the planets' space: here corners of up to ${nf(Math.max(...Q.map((q) => q.tilt)))} degrees, and speeds that differ by up to ${nf(Math.max(...Q.map((q) => q.speed)))} m/s in all.`,
+        `Flies every launch that fits closely, or the best one when none comes within 10 years. What does not fit is hidden at the edges of the planets' space: here corners of up to ${((n) => `${nf(n)} degree${n == 1 ? "" : "s"}`)(Math.round(Math.max(...Q.map((q) => q.tilt))))}, and speeds that differ by up to ${nf(Math.max(...Q.map((q) => q.speed)))} m/s in all.`,
       );
     } else if (bend >= 1) {
       const pl = the(z.Y.b);
