@@ -644,8 +644,35 @@ namespace Parsek
                         LogSamples(rec, recordingIndex, ut, plan);
                     break;
             }
-            placement.WorldPos = world;
+            placement.WorldPos = CarryRoundCirclingOrbit(rec, turnBack, body, world);
             return true;
+        }
+
+        /// <summary>
+        /// Live: a placement at the instant the loop clock stands at, moved round the orbit the ship
+        /// circles on meanwhile (<see cref="LoopCirclingCarry"/>); the same place for every other.
+        /// </summary>
+        private Vector3d CarryRoundCirclingOrbit(
+            Recording rec, in LoopTurnBack turnBack, CelestialBody body, Vector3d world)
+        {
+            LoopCircling circling = turnBack.Circling;
+            if (circling == null
+                || !string.Equals(circling.Orbit.bodyName, body.bodyName, StringComparison.Ordinal))
+                return world;
+            BodyFixedTurn shift = LoopCircling.OrbitTurn(turnBack, circling.Orbit.bodyName);
+            var turn = default(GhostPlaybackLogic.TailPlanetTurn);
+            if (!shift.IsNone
+                && !(tailTurnLookup != null
+                    ? tailTurnLookup(body, shift.Seconds, out turn)
+                    : GhostPlaybackLogic.TryResolveTailPlanetTurn(body, shift, out turn)))
+                return world;
+            if (!LoopCirclingCarry.TryCreate(circling, body.gravParameter, turn, out LoopCirclingCarry carry))
+                return world;
+            if (ParsekLog.IsVerboseEnabled)
+                ParsekLog.VerboseRateLimited(logTag, keyPrefix + "circling-" + rec.RecordingId,
+                    LoopCircling.FormatDrawn(logPrefix, rec.RecordingId, circling,
+                        carry.Radius - body.Radius), 5.0);
+            return carry.Place(body.position, world);
         }
 
         /// <summary>
