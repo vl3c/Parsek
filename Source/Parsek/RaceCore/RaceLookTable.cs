@@ -36,11 +36,14 @@ namespace Parsek
         /// <see cref="Needs"/> is not installed; null for a look every install has.</summary>
         internal readonly string ReplacementVariant;
 
+        /// <summary>That variant is dyed in the player's color; stock's blue suit is mostly white from the front.</summary>
+        internal readonly bool ReplacementIsDyed;
+
         /// <summary>The player's color, 0xRRGGBB.</summary>
         internal readonly int UiRgb;
 
         internal RaceLook(int index, RaceSuitStyle suit, RaceSuitExpansion needs,
-            string maleEvaPart, string femaleEvaPart, string replacementVariant, int uiRgb)
+            string maleEvaPart, string femaleEvaPart, string replacementVariant, bool replacementIsDyed, int uiRgb)
         {
             Index = index;
             Suit = suit;
@@ -48,6 +51,7 @@ namespace Parsek
             MaleEvaPart = maleEvaPart;
             FemaleEvaPart = femaleEvaPart;
             ReplacementVariant = replacementVariant;
+            ReplacementIsDyed = replacementIsDyed;
             UiRgb = uiRgb;
         }
     }
@@ -64,8 +68,10 @@ namespace Parsek
 
         // The colors of the suits as stock's suit picker shows them (spike S3a), lifted where a line
         // on the dark map needs it: the slim suit is a dark olive gray, its color a green of that
-        // family. The four also stay apart for the three kinds of color blindness.
-        private const int WhiteRgb = 0xEAF6F6;
+        // family. The white suit's is light purple, because white icons look like the player's own grey
+        // ones (owner ruling 2026-12-23). For a red-blind player that one is near the blue; the name
+        // on every label tells them apart.
+        private const int LightPurpleRgb = 0xE0B0FF;
         private const int GreenRgb = 0x4FA83A;
         private const int BlueRgb = 0x3FA9F5;
         private const int OrangeRgb = 0xFC9704;
@@ -79,13 +85,13 @@ namespace Parsek
         private static readonly RaceLook[] Looks =
         {
             new RaceLook(0, RaceSuitStyle.Base, RaceSuitExpansion.None,
-                "kerbalEVA", "kerbalEVAfemale", null, WhiteRgb),
+                "kerbalEVA", "kerbalEVAfemale", null, false, LightPurpleRgb),
             new RaceLook(1, RaceSuitStyle.Slim, RaceSuitExpansion.None,
-                "kerbalEVASlimSuit", "kerbalEVASlimSuitFemale", null, GreenRgb),
+                "kerbalEVASlimSuit", "kerbalEVASlimSuitFemale", null, false, GreenRgb),
             new RaceLook(2, RaceSuitStyle.Vintage, RaceSuitExpansion.MakingHistory,
-                "kerbalEVAVintage", "kerbalEVAfemaleVintage", BlueVariant, BlueRgb),
+                "kerbalEVAVintage", "kerbalEVAfemaleVintage", BlueVariant, true, BlueRgb),
             new RaceLook(3, RaceSuitStyle.Future, RaceSuitExpansion.BreakingGround,
-                "kerbalEVAFuture", "kerbalEVAfemaleFuture", OrangeVariant, OrangeRgb),
+                "kerbalEVAFuture", "kerbalEVAfemaleFuture", OrangeVariant, false, OrangeRgb),
         };
 
         internal const int LookCount = 4;
@@ -133,6 +139,15 @@ namespace Parsek
         {
             string variant = LookAt(look).ReplacementVariant;
             return variant == null ? null : SuitName(RaceSuitStyle.Base, female, variant);
+        }
+
+        /// <summary>The color (0xRRGGBB) the cloth of a suit is dyed in when a kerbal of this look wears it; null
+        /// for a suit worn as stock made it.</summary>
+        internal static int? DyeOf(string stockSuit, int look)
+        {
+            RaceLook row = LookAt(look);
+            return row.ReplacementIsDyed && stockSuit != null
+                && (stockSuit == ReplacementSuitFor(look, false) || stockSuit == ReplacementSuitFor(look, true)) ? row.UiRgb : (int?)null;
         }
 
         private static string SuitName(RaceSuitStyle style, bool female, string variant)

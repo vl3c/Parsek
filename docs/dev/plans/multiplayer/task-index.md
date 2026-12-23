@@ -283,7 +283,7 @@ went.
 | R3E-11 | Milestone reach rows (A1) and the MILESTONE... | M | R3E-04 | - | - | - | no | - | merged #3541 |
 | R3E-12 | The vessel-ended ledger row type (A2 data) | M | go | - | - | - | no | - | merged #2671 |
 | R3E-13 | Record a vessel's end outside a recording (... | M | R3E-06, R3E-12 | - | - | - | in-game | - | merged #3525 |
-| R3E-14 | The stand query (A2) and the LEFTOVERS block | M | R3E-04, R3E-12 | - | - | - | no | - | 4 (in review) |
+| R3E-14 | The stand query (A2) and the LEFTOVERS block | M | R3E-04, R3E-12 | - | - | - | no | - | merged #3561 |
 | R3E-15 (mods and settings built 2026-12-23; the test tooling waits for R3E-08) | Disclosure facts | S | R3E-04, R3E-06, R1-03, R1-10 | - | - | - | no | - | 4 |
 | R3E-16 | The main-thread transport and the copy-out | M | R3E-04, R1-08, R1-10, T-02 | - | - | - | no | - | merged #3525 |
 | R3E-17 | Sync ticks, and what holds an import or a withdrawal back | M | R3E-16, R3E-27, R1-25 | - | - | - | no | - | merged #3525 |
@@ -1311,7 +1311,7 @@ RACE-12-flown-rival-campaign over the folder T-59 harvests (T-33).
 | R3W-33 | A foreign lane's ghost gives its own map pose | merged #3413 |
 | R5-04 | Ghost map vessels carry the style (A5) | merged #3451 |
 | R3E-13 | Record a vessel's end outside a recording (... | merged #3525 |
-| R3E-14 | The stand query (A2) and the LEFTOVERS block | 4 (in review) |
+| R3E-14 | The stand query (A2) and the LEFTOVERS block | merged #3561 |
 | T-33 | Lane RACE-12-flown-rival-campaign (harvest by T-59) | 5 |
 | T-47 | Rival fixture content for hosted cells | 5 |
 | R3W-27 | Grep gates: rival store names and the loade... | merged #3533 |

@@ -707,11 +707,11 @@ def _count_ghost_chain_nodes(scenario: SfsNode) -> int:
 #   - ``ghost-map-vessel``: a FLIGHTSTATE VESSEL that is a Parsek ghost map
 #     ProtoVessel. ``GhostMapVessels.BuildGhostProtoVesselNode`` builds it with
 #     the name ``GhostMapPresence`` composes (``GhostVesselNamePrefix + name``,
-#     "Ghost: ") and exactly ONE part, ``sensorBarometer``;
+#     "Ghost: ", or a rival's "Ana: ") and exactly ONE part, ``sensorBarometer``;
 #     ``ParsekScenario.OnSave`` strips every one through
 #     ``GhostMapPresence.StripFromSave`` -> ``GhostMapVessels.StripFromSave``
 #     (fail-closed), so one in a save means
-#     the strip was skipped. The signature is the prefix AND the lone barometer
+#     the strip was skipped. The signature is a prefix AND the lone barometer
 #     part, never the prefix alone: a player craft may be named "Ghost: ...".
 #   - ``parsek-module``: a MODULE node (a PartModule, or a VESSELMODULES child)
 #     whose name carries "parsek". Parsek ships no PartModule and no
@@ -740,9 +740,11 @@ STOCK_LOAD_KINDS: Tuple[str, ...] = (
     STOCK_LOAD_GHOST_VESSEL, STOCK_LOAD_PARSEK_MODULE,
     STOCK_LOAD_PARSEK_NODE, STOCK_LOAD_PARSEK_KEY)
 
-# GhostMapPresence.GhostVesselNamePrefix and the one part
+# GhostMapPresence.GhostVesselNamePrefix, the end every name prefix has (a rival's
+# is the player's name in its place), and the one part
 # GhostMapVessels.BuildGhostProtoVesselNode creates.
 GHOST_MAP_VESSEL_NAME_PREFIX = "Ghost: "
+GHOST_MAP_VESSEL_NAME_SEPARATOR = ": "
 GHOST_MAP_VESSEL_PART_NAME = "sensorBarometer"
 
 # The ParsekScenario children this module parses (see parse_parsek_scenario).
@@ -781,7 +783,7 @@ def _carries_parsek(text: Optional[str]) -> bool:
 def _is_ghost_map_vessel(node: SfsNode) -> bool:
     if node.name != "VESSEL":
         return False
-    if not (node.value("name") or "").startswith(GHOST_MAP_VESSEL_NAME_PREFIX):
+    if GHOST_MAP_VESSEL_NAME_SEPARATOR not in (node.value("name") or ""):
         return False
     parts = node.nodes_named("PART")
     return len(parts) == 1 and parts[0].value("name") == GHOST_MAP_VESSEL_PART_NAME

@@ -87,6 +87,7 @@ namespace Parsek.Tests
         [InlineData("OrbitalSurveyCreditPatch", "science and milestone rewards")]
         [InlineData("StockInputSettingsPatches.AddParsekRowPatch", "the Parsek menus key setting")]
         [InlineData("RaceSuitPickerSetupPatch", "the multiplayer suit lock")]
+        [InlineData("RaceSuitDyePatch", "the multiplayer suit colors")]
         [InlineData("DisplayPatch", null)]
         [InlineData("SomethingNew", null)]
         [InlineData("", null)]

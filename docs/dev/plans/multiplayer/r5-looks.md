@@ -415,7 +415,7 @@ change it.
   today's behavior. The orbit color of a rival map vessel is set by `RivalMapPresence`'s tick
   (R3W-18) through this helper (OV-44); the orbit-line patch is not touched.
 - **Proof:** xUnit on `ComposeGhostVesselName` (null style byte-equal to today; a style gives
-  `Ghost: Ana - Kerbal X`) and on `NeedsOrbitColor`. In-game `GhostMap`
+  `Ana: Kerbal X`) and on `NeedsOrbitColor`. In-game `GhostMap`
   `StyledGhostMapVesselKeepsColor` (FLIGHT, map view; the existing category, hosted by S1.6
   in FLIGHT and H44 in TRACKSTATION,
   since the cell needs no race save): build an orbit ghost through the
@@ -557,8 +557,8 @@ Lands only with R3W-26 (watching a live rival ghost).
   look's color (from `RaceLookTable`, R5-07) and `LabelPrefix = "<display name> - "` (OV-45) in
   place of the neutral placeholder. `RivalMapPresence` (R3W-18) already composes the map name
   through `GhostMapPresence.ComposeGhostVesselName` and sets the orbit color through R5-04's helper
-  from its tick (OV-44), so the map and Tracking Station show `Ghost: Ana - Kerbal X` and R3W-16's
-  flight label `Ana - Kerbal X` with no change there. The missing-part strip keeps every part
+  from its tick (OV-44), so the map and Tracking Station show `Ana: Kerbal X` and R3W-16's
+  flight label the same with no change there. The missing-part strip keeps every part
   `RaceLookTable.IsKerbalEvaPartName` accepts (OV-56, 9.3; built with R3W-04, which keeps every
   kerbal on EVA). If rivals
   are drawn at the KSC scene, the same source goes to that build call (`ParsekKSC.cs:1607`; 9.6).
@@ -628,9 +628,15 @@ Lands only with R3W-26 (watching a live rival ghost).
   too, and those are the vintage and the future look there. `RaceLookTable.ReplacementSuitFor`
   names them; R5-08 puts them on ghosts and R5-11 on the player's own kerbals, by `ComboId`. No file
   ships, no texture is made, nothing is added to the stock picker. Landed in R5-08's pull request.
-- **Owed:** the owner's look at the pictures (S3). The orange one is a close match. The blue one is
-  clearly blue from behind and mostly white from the front; if that is not enough, a recolor in memory
-  takes its place behind the same name.
+- **The blue one is dyed** (2026-12-23). Undyed it is clearly blue from behind and mostly white from the
+  front. `RaceLookTable.DyeOf(suit, look)` gives the player's color for the stand-in of the vintage suit
+  and nothing for every other suit; `RaceSuitDye.Dye` sets it as the color of the suit's material, on
+  a rival's ghost right after the textures, and on own kerbals outside through
+  `Patches/RaceSuitDyePatch.cs`, after stock's `KerbalEVA.SetDefaultTextures` (only while a race's
+  `RaceLooks` is started). Seen on the PC (S3's second photo flight): blue from the front and the back, the
+  stripes, belt and chest details visible, face, hair and backpack in their own color; the helmet ring is
+  dyed with the suit. The lighter 8CC8FF was paler and lost its blue in the shade.
+- **Owed:** the owner's answer on the card (dyed, or stock's own striped suit).
 
 ### R5-13 A harness lane pins the `RaceLooks` category
 
@@ -844,4 +850,4 @@ light color stay the player's (owner, 2026-11-15).
    Tracking Station list has no color.
    Answered (owner, 2026-11-15): (a), merged with r3w's label question (OV-45, OV-58): one
    prefix format `LabelPrefix = "<display name> - "`; map and Tracking Station name
-   `Ghost: Ana - Kerbal X`; floating label in flight `Ana - Kerbal X`, in the rival's color.
+   `Ghost: Ana - Kerbal X`; floating label in flight `Ana - Kerbal X`, in the rival's color. Since 2026-12-23 both read `Ana: Kerbal X`.

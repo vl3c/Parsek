@@ -343,7 +343,7 @@ namespace Parsek
                 CelestialBody body = GhostMapVessels.FindBodyByName(place.BodyName);
                 if (body == null || !TryMakeOrbit(flight, place, body, ut, out Orbit orbit))
                     return false;
-                var owner = new GhostMapVesselOwner(flight.Header.PlayerId, flight.RecordingId);
+                var owner = new GhostMapVesselOwner(flight.Header.PlayerId, flight.RecordingId, style);
                 if (!GhostMapVessels.TryLoadGhostProtoVessel(orbit, GhostMapPresence.ComposeGhostVesselName(flight.VesselName, style),
                         TypeOf(flight.GhostVisualSnapshot), owner, "rival " + flight.RecordingId, out GhostMapVesselLoad load))
                     return false;

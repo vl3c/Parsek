@@ -172,8 +172,8 @@ namespace Parsek.Tests
             GhostMapVessels.Register(4243u, GhostMapVesselOwner.OwnTimeline);
             GhostMapVessels.RegisterForeignForTesting(4242u, "lane-B", "rec-B7");
 
-            Assert.Equal("<b>Ana - Kerbal X</b> is a rival's ghost and cannot be flown.",
-                ForeignLaneGhostRefusal.RefusedText(4242u, "Ghost: Ana - Kerbal X", "flown", "own"));
+            Assert.Equal("<b>Ana: Kerbal X</b> is a rival's ghost and cannot be flown.",
+                ForeignLaneGhostRefusal.RefusedText(4242u, "Ana: Kerbal X", "flown", "own"));
             Assert.Equal("own", ForeignLaneGhostRefusal.RefusedText(4243u, "Ghost: Kerbal X", "flown", "own"));
             Assert.Null(ForeignLaneGhostRefusal.RefusedText(9999u, "Kerbal X", "renamed", null));
         }
