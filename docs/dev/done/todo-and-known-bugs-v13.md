@@ -12580,3 +12580,29 @@ a probe-less tank that holds the root part; expect an Undock branch with one rec
 - Fix: the cell notes the playhead before both starts, as after a rewind to before them, and puts the replay scope back at its end.
 
 ---
+
+## ~~SCANSAT-SCANNERS-AND-MAPS: SCANsat scanners unfold on replays and its maps follow the timeline~~ [DONE 2026-12-23, PRs 3500 and 3505; ASKED by the owner 2026-12-22 ("we need to add support for scansat with the maps also"); BUILT 2026-12-23, branch `claude/project-thread-flv94y` (1.0.6), flown green 2026-12-23 (PP-46, SCN-1); mods, ghosts, career, medium]
+
+Closed 2026-12-23: the owner confirmed the rule on a decision card ("Return on their original dates"), for SCANsat and ResearchBodies.
+
+What a player saw: a replayed scanner stayed folded, and after a rewind the maps were back at the rewind point and stayed there, although the flights that scanned them were still on the timeline.
+
+- Scanners: one row of `ModPartModuleTable` for the module `SCANsat`. The deploy state is where the clip was last sent, not `scanning`, which SCANsat clears when the power runs out while the dish stays out.
+- Maps: `ScanSatProgressAdapter` on the shared part (MOD-PROGRESS-RETURNS-ON-ITS-DATE). A row holds the map cells found since the last row, per planet and scanner type; the write only adds cells.
+- A satellite Parsek spawns at the end of its recording away from the player is told to SCANsat, which otherwise scans only for vessels it saw loaded.
+
+Mod facts and gaps: `docs/dev/mod-compatibility-notes.md`, "SCANsat". Accepted: a save that maps every planet with every scanner type holds rows that are never joined together (bounded by the 4 % threshold per planet and type, measured small, watch it).
+
+---
+
+## ~~MOD-PROGRESS-RETURNS-ON-ITS-DATE: progress a mod keeps in its own save data comes back on the date it was made~~ [DONE 2026-12-23; FILED and BUILT 2026-12-23 with SCANSAT-SCANNERS-AND-MAPS; shared with ResearchBodies; career, mods, medium]
+
+Closed 2026-12-23: the owner confirmed the rule on a decision card ("Return on their original dates"), for SCANsat and ResearchBodies.
+
+Rule (owner ruling 2026-12-23; the resource scan ruling of 2026-10-06 applied to mods): after a rewind a mod's maps or discoveries go back to the rewind point, and each piece returns when the clock reaches the date it was first made. Getting it earlier by a new flight is allowed. Nothing arrives before its date and nothing is taken away while the clock runs forward. Player rule and mechanism: `docs/parsek-game-actions-and-resources-recorder-design.md` 3.16.
+
+Shape: ledger action `ModProgress` (46) with the mod, a key and packed data; `ModProgressKeeper` polls each `IModProgressAdapter`, files what is new and writes what is due. The rows carry no money and ask for no recalculation. A mod is one adapter.
+
+Two decisions that go a little past the wording of the ruling, told to the owner on 2026-12-23: an undone Re-Fly that reloads the world drops the rows it made; and maps a save already holds when Parsek first sees them are filed at that date, not at the unknown date they were made.
+
+---
