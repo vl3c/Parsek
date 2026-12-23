@@ -650,14 +650,14 @@ namespace Parsek.Tests
             // A folding radiator (trackingSpeed 0.1) holds the long wave for its 62.5 s cap.
             Assert.Equal(109.2, PartParitySweepPlan.WaveWorstCaseSeconds(PartParityStateBucket.Long, 4,
                 PartParityStateRules.SunTrackerCapSecondsFor(0.1)), 6);
-            // The airbrake's and the cabin light's 5 s settle caps bound a quick wave holding one.
-            Assert.Equal(36.2, PartParitySweepPlan.WaveWorstCaseSeconds(PartParityStateBucket.Quick, 4, 0.0,
+            // The airbrake's 7 s and the cabin light's 5 s settle caps bound a quick wave holding one.
+            Assert.Equal(38.2, PartParitySweepPlan.WaveWorstCaseSeconds(PartParityStateBucket.Quick, 4, 0.0,
                 new[] { "light", "airbrake" }), 6);
             Assert.Equal(36.2, PartParitySweepPlan.WaveWorstCaseSeconds(PartParityStateBucket.Quick, 4, 0.0,
                 new[] { "cabin-light" }), 6);
             Assert.Equal(60.0, PartParitySweepPlan.WaveWorstCaseSeconds(PartParityStateBucket.Air, 5, 0.0,
                 new[] { "parachute" }), 6);
-            Assert.Equal(5.0, PartParityStateRules.SettleCapSeconds("airbrake"));
+            Assert.Equal(7.0, PartParityStateRules.SettleCapSeconds("airbrake"));
             Assert.Equal(5.0, PartParityStateRules.SettleCapSeconds("cabin-light"));
             Assert.Equal(5.0, PartParityStateRules.SettleCapSeconds("light"));
             Assert.True(PartParitySweepPlan.ShouldStartStateWave(0.0, 480, 1000.0));

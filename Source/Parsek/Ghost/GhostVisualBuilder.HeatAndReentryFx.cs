@@ -209,6 +209,7 @@ namespace Parsek
                 }
 
                 AnimationState animState = anim[animationName];
+                StopOtherClips(anim);
                 animState.enabled = true;
                 animState.weight = 1f;
 

@@ -184,6 +184,59 @@ namespace Parsek
             return clips[0];
         }
 
+        /// <summary>
+        /// One info per control surface / airbrake module of a part with two or more, joined by
+        /// <see cref="DeployableGhostInfo.clips"/> (a flap and its slat, a pair of brake plates);
+        /// returns the first. Null on a part with one, or when none finds its transform.
+        /// </summary>
+        private static DeployableGhostInfo BuildSeveralSurfaceDeployables(
+            Part prefab, Transform modelRoot, Transform modelNode, Dictionary<Transform, Transform> cloneMap,
+            uint persistentId, string partName)
+        {
+            List<KeyValuePair<int, SurfaceDeployConfig>> surfaces = CollectSurfaceModules(
+                ModPartModulePoll.ModuleNames(prefab), prefab.partInfo?.partConfig);
+            if (surfaces.Count < 2) return null;
+            var clips = new List<DeployableGhostInfo>();
+            int built = 0;
+            for (int i = 0; i < surfaces.Count; i++)
+            {
+                DeployableGhostInfo clip = BuildSurfaceDeployableInfo(modelRoot, modelNode, cloneMap,
+                    surfaces[i].Value, persistentId, partName, surfaces[i].Value.airbrake ? "AeroSurface" : "ControlSurface");
+                if (clip != null) built++;
+                else clip = new DeployableGhostInfo
+                {
+                    partPersistentId = persistentId,
+                    transforms = new List<DeployableTransformState>(),
+                };
+                clip.clips = clips;
+                clip.moduleIndex = surfaces[i].Key;
+                clips.Add(clip);
+            }
+            if (built == 0) return null;
+            GhostPlaybackLogic.BindSharedDeployTransforms(clips);
+            ParsekLog.VerboseRateLimited("GhostVisual", $"surface-deploy-several-{partName}",
+                $"    Surfaces '{partName}' pid={persistentId}: modules={surfaces.Count} moving={built}", 60.0);
+            return clips[0];
+        }
+
+        /// <summary>Pure: a part's control surface and airbrake modules by module index, each with
+        /// the config node of the same module (the n-th of its name).</summary>
+        internal static List<KeyValuePair<int, SurfaceDeployConfig>> CollectSurfaceModules(
+            IList<string> moduleNames, ConfigNode partConfig)
+        {
+            var surfaces = new List<KeyValuePair<int, SurfaceDeployConfig>>();
+            int airbrakes = 0, controls = 0;
+            for (int m = 0; moduleNames != null && m < moduleNames.Count; m++)
+            {
+                bool airbrake = moduleNames[m] == "ModuleAeroSurface";
+                if (!airbrake && moduleNames[m] != "ModuleControlSurface") continue;
+                ConfigNode module = FindModuleNode(partConfig, moduleNames[m], airbrake ? airbrakes++ : controls++);
+                if (module != null)
+                    surfaces.Add(new KeyValuePair<int, SurfaceDeployConfig>(m, ReadSurfaceDeployConfig(module)));
+            }
+            return surfaces;
+        }
+
         /// <summary>A start-marked row's event starts its clip, at the module's own speed.</summary>
         private static void StampStartMarkedDeploy(DeployableGhostInfo info, ModPartModuleRow row, PartModule module)
         {

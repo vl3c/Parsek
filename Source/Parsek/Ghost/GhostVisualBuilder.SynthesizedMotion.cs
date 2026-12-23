@@ -17,6 +17,9 @@ namespace Parsek
             public float deployAngleDeg;
             /// <summary>A displaceVelocity blade, whose deploy lands in one physics frame.</summary>
             public bool displaceVelocity;
+            /// <summary>An airbrake, whose angle stock signs from its config alone and poses as
+            /// <see cref="SurfaceDeflectionComposition.Fixed"/>.</summary>
+            public bool airbrake;
         }
 
         /// <summary>Stock ModuleControlSurface field defaults (decompiled KSP 1.12.5).</summary>
@@ -58,25 +61,39 @@ namespace Parsek
             return !float.IsNaN(value) && !float.IsInfinity(value);
         }
 
-        private static bool TryGetSurfaceDeployConfig(Part prefab, string moduleName, string deployAngleKey,
-            out SurfaceDeployConfig config)
+        /// <summary>
+        /// Pure: the surface config of a part config's MODULE node. An airbrake's angle takes
+        /// stock's sign here: ModuleAeroSurface copies <c>brakeDeployInvert</c> over
+        /// <c>deployInvert</c> (decompiled OnAwake and OnStart), so no saved value changes it.
+        /// </summary>
+        internal static SurfaceDeployConfig ReadSurfaceDeployConfig(ConfigNode module)
+        {
+            bool airbrake = module.GetValue("name") == "ModuleAeroSurface";
+            SurfaceDeployConfig config = ResolveSurfaceDeployConfig(
+                module.GetValue("transformName"), module.GetValue("ctrlSurfaceRange"),
+                module.GetValue(airbrake ? "aeroDeployAngle" : "deployAngle"), module.GetValue("displaceVelocity"));
+            if (!airbrake) return config;
+            if (!TryParseFiniteFloat(module.GetValue("ctrlSurfaceRange"), out float range)) range = StockCtrlSurfaceRangeDeg;
+            bool invert = bool.TryParse(module.GetValue("brakeDeployInvert")?.Trim(), out bool raw) && raw;
+            config.deployAngleDeg = SurfaceDeployDeflection.AirbrakeDeflection(config.deployAngleDeg, range, invert);
+            config.airbrake = true;
+            return config;
+        }
+
+        private static bool TryGetSurfaceDeployConfig(Part prefab, string moduleName, out SurfaceDeployConfig config)
         {
             config = default(SurfaceDeployConfig);
-            ConfigNode partConfig = prefab?.partInfo?.partConfig;
-            if (partConfig == null) return false;
-            ConfigNode module = FindModuleNode(partConfig, moduleName);
+            ConfigNode module = FindModuleNode(prefab?.partInfo?.partConfig, moduleName);
             if (module == null) return false;
-            config = ResolveSurfaceDeployConfig(
-                module.GetValue("transformName"), module.GetValue("ctrlSurfaceRange"),
-                module.GetValue(deployAngleKey), module.GetValue("displaceVelocity"));
+            config = ReadSurfaceDeployConfig(module);
             return true;
         }
 
         private static bool TryGetAeroSurfaceDeployInfo(Part prefab, out SurfaceDeployConfig config)
-            => TryGetSurfaceDeployConfig(prefab, "ModuleAeroSurface", "aeroDeployAngle", out config);
+            => TryGetSurfaceDeployConfig(prefab, "ModuleAeroSurface", out config);
 
         private static bool TryGetControlSurfaceDeployInfo(Part prefab, out SurfaceDeployConfig config)
-            => TryGetSurfaceDeployConfig(prefab, "ModuleControlSurface", "deployAngle", out config);
+            => TryGetSurfaceDeployConfig(prefab, "ModuleControlSurface", out config);
 
         private static bool TryGetRobotArmScannerDeployAnimations(
             Part prefab, out List<string> animationNames)
@@ -726,6 +743,10 @@ namespace Parsek
             // too (stock defaults it to "suntransform"), and slewing that would rotate geometry
             // which never moves in game.
             if (!TryGetModuleBoolField(module, "isTracking", out bool isTracking) || !isTracking)
+                return null;
+            // Stock turns the pivot by Lerp(rotation, target, deltaTime * trackingSpeed) (decompiled
+            // ModuleDeployablePart), so a tracker whose config sets the speed to 0 stands still.
+            if (TryGetModuleFloatField(module, "trackingSpeed", out float trackingSpeed) && trackingSpeed == 0f)
                 return null;
             if (!TryGetModuleStringField(module, "pivotName", out string pivotName))
                 return null;

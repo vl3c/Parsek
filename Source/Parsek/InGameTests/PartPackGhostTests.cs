@@ -84,8 +84,17 @@ namespace Parsek.InGameTests
                 List<DeployClipModule> modules = GhostVisualBuilder.CollectSeveralDeployModules(prefab)
                     ?? new List<DeployClipModule> { new DeployClipModule { oneWay = PlaysOnce(prefab) } };
                 string problem = null;
+                List<string> clips = ModPartModulePoll.DeployClips(prefab, ModPartModulePoll.ModuleNames(prefab));
                 foreach (DeployClipModule module in modules)
                 {
+                    // A module may name a clip its model has not got (FSbiplaneGear, a fixed gear): the
+                    // real part does not move either.
+                    string clip = module.animationName ?? clips.Find(c => c != null);
+                    if (clip != null && prefab.FindModelAnimators(clip).Length == 0)
+                    {
+                        ParsekLog.Info("TestRunner", $"PartPacks clips: {prefab.partInfo.name} has no clip '{clip}' on its model");
+                        continue;
+                    }
                     // Each clip gets a ghost of its own, so one that moves cannot hide one that does not.
                     Recording rec = Fixture(prefab, t0);
                     if (module.oneWay)
@@ -299,6 +308,9 @@ namespace Parsek.InGameTests
             {
                 rule.Split(name => GhostVisualBuilder.FindTransformRecursive(root, name) != null,
                     out List<string> hidden, out List<string> shown);
+                // An object that draws nothing (a collider) shows nothing either way.
+                hidden.RemoveAll(name => GhostVisualBuilder.FindTransformRecursive(root, name)
+                    .GetComponentsInChildren<Renderer>(true).Length == 0);
                 foreach (string name in shown)
                     if (!GhostVisualBuilder.FindTransformRecursive(root, name).gameObject.activeSelf) return name + " is hidden";
                 foreach (string name in hidden)

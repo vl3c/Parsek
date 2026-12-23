@@ -193,6 +193,7 @@ namespace Parsek
             // animation group took it first (and the aero surface before the control surface),
             // so the surface opinion is kept only when it will pose the surface's own info.
             bool? aeroSurfaceDeployed = null;
+            List<KeyValuePair<int, bool>> surfaceStates = null;
             bool? controlSurfaceDeployed = null;
             bool hasEarlierDeployableFamily = cargoBayClosedPosition.HasValue;
 
@@ -305,12 +306,14 @@ namespace Parsek
                         continue;
                     case "ModuleAeroSurface":
                         hasHandlerBesideBay = true;
+                        AddSnapshotSurfaceState(ref surfaceStates, i, module);
                         if (!aeroSurfaceDeployed.HasValue
                             && TryClassifySnapshotSurfaceDeploy(module, out bool aeroDeployed))
                             aeroSurfaceDeployed = aeroDeployed;
                         continue;
                     case "ModuleControlSurface":
                         hasHandlerBesideBay = true;
+                        AddSnapshotSurfaceState(ref surfaceStates, i, module);
                         if (!controlSurfaceDeployed.HasValue
                             && TryClassifySnapshotSurfaceDeploy(module, out bool controlDeployed))
                             controlSurfaceDeployed = controlDeployed;
@@ -416,8 +419,19 @@ namespace Parsek
             ReadSnapshotModPartModules(
                 modules, hasDedicatedAnimateHandler && !modPosesInStockPlace, !hasDedicatedAnimateHandler, baseline);
             ReadSnapshotEngineModeClip(modules, baseline);
+            // Several surfaces on one part: each starts where its own module was saved.
+            if (!hasEarlierDeployableFamily && baseline.deployModuleStates == null && surfaceStates?.Count > 1)
+                baseline.deployModuleStates = surfaceStates;
 
             return baseline.HasAnyBaseline ? baseline : null;
+        }
+
+        private static void AddSnapshotSurfaceState(
+            ref List<KeyValuePair<int, bool>> states, int moduleIndex, ConfigNode module)
+        {
+            if (!TryClassifySnapshotSurfaceDeploy(module, out bool deployed)) return;
+            if (states == null) states = new List<KeyValuePair<int, bool>>();
+            states.Add(new KeyValuePair<int, bool>(moduleIndex, deployed));
         }
 
         /// <summary>

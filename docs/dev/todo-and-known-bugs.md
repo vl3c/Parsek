@@ -852,6 +852,15 @@ Measured first, from the packs' configs and decompiled code: Mk2 Expansion, Mk3 
 
 Several animation modules on one part (review 2026-12-23): each keeps its own events and clip, by the clip it plays, also a stock animation beside a mod's module; a cargo bay or tracker that moves nothing no longer keeps the mod's module from being recorded.
 
+Found by the first flight (PP-31, `2026-12-23_0048`, 194 of 235 cases alike) and fixed, all of them wrong on any ship, not only with these packs:
+- An airbrake or flap already open when a recording starts could open to the wrong side: only a deploy during the recording carried the signed angle. The start, rails-span and promotion events carry it now, and an airbrake's built pose takes stock's order and `brakeDeployInvert`.
+- A part with two control surfaces or airbrakes (Airplane Plus's double fowler flap, Bluedog's X-15 and S-IC airbrakes) moved only the first. Each has its own clip now.
+- A radiator or antenna whose `trackingSpeed` is 0 (OPT's belt radiators, Bluedog's louvers and omni antennas) turned to the Sun on the replay.
+- A `ModuleAnimationGroup` clip that only lights lamps (OPT's reactors) stayed dark.
+- A lamp clip on a model that plays another clip on start was read half as bright (Airplane Plus's galaxy cockpit windows).
+
+Not a replay defect: OPT's `opt_vtol_hc1` shows the plume of its unlit second engine mode on the real part.
+
 Left open there as known gaps: changes of paint, mesh or fill during a recording; windmilling and thrust-driven propellers; `ModuleTundraSoot`, `ModuleBdbAccelAnimation`, Bluedog's data-removal clip and Firespitter's smaller movers; the second heat shield of `bluedog_Pioneer_Probe`; the drill, doors and lamps of `bluedog_LTV`, beside its solar panel. Engine plumes of the packs' Waterfall configs belong to the Waterfall work (rank 8).
 
 ---

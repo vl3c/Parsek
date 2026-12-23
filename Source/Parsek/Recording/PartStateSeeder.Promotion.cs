@@ -25,7 +25,7 @@ namespace Parsek
         internal static int EmitPromotionStateEvents(
             PartTrackingSets live, List<PromotionPartFacts> facts, List<PartEvent> recordedEvents,
             List<PartEvent> events, double seedUT, double lastInterestingUT, double currentUT,
-            string logTag)
+            string logTag, Vessel vessel = null)
         {
             if (live == null || facts == null || facts.Count == 0 || events == null)
                 return 0;
@@ -38,7 +38,7 @@ namespace Parsek
             }
 
             PartTrackingSets shown = BuildShownStates(live, facts, recordedEvents);
-            List<PartEvent> diff = EmitDiffEvents(shown, live, names, seedUT, logTag, label: null);
+            List<PartEvent> diff = EmitDiffEvents(shown, live, names, seedUT, logTag, label: null, vessel: vessel);
             for (int i = 0; i < diff.Count; i++)
             {
                 PartEvent evt = diff[i];
@@ -201,6 +201,11 @@ namespace Parsek
                         SetModuleOn(shown.deployedAnimateGenericModules, pid,
                             spawn.deployModuleStates[i].Key, spawn.deployModuleStates[i].Value);
             }
+            for (int i = 0; spawn.deployModuleStates != null && i < spawn.deployModuleStates.Count; i++)
+                if (fact.moduleFamilies.TryGetValue(spawn.deployModuleStates[i].Key, out PromotionModuleFamily family)
+                    && (family == PromotionModuleFamily.AeroSurface || family == PromotionModuleFamily.ControlSurface))
+                    SetModuleOn(ModuleSet(shown, family), pid,
+                        spawn.deployModuleStates[i].Key, spawn.deployModuleStates[i].Value);
             if (fact.aeroSurfaceIndex >= 0)
                 SetModuleOn(shown.deployedAeroSurfaceModules, pid, fact.aeroSurfaceIndex, spawn.surfaceDeployed);
             else

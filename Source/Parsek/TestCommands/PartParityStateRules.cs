@@ -554,7 +554,7 @@ namespace Parsek.TestCommands
 
         internal const double AirbrakeStillDeg = 0.05;
         internal const double AirbrakeWindowSeconds = 0.5;
-        internal const double AirbrakeCapSeconds = 5.0;
+        internal const double AirbrakeCapSeconds = 7.0;
 
         internal const double CanopyWindowDeg = 3.0;
         internal const double CanopyCapSeconds = 4.0;

@@ -277,6 +277,7 @@ namespace Parsek
                 {
                     AnimationState state = animation[clipName];
                     if (state == null) continue;
+                    StopOtherClips(animation);
                     state.enabled = true;
                     state.speed = 0f;
                     state.weight = 1f;

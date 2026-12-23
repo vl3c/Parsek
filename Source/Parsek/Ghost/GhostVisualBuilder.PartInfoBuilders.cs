@@ -642,6 +642,11 @@ namespace Parsek
             if (deployableInfo == null && !hasStandaloneAnimateGenericDeploy)
                 deployableInfo = TryBuildModEngineClip(prefab, partNode, modelRoot, modelNodeTransform, persistentId, partName);
 
+            // Several surface modules on one part: each surface follows its own events.
+            if (deployableInfo == null && (hasAeroSurfaceDeploy || hasControlSurfaceDeploy))
+                deployableInfo = BuildSeveralSurfaceDeployables(
+                    prefab, modelRoot, modelNodeTransform, cloneMap, persistentId, partName);
+
             // Detect ModuleAeroSurface visual transforms (airbrakes/control surfaces).
             if (deployableInfo == null && hasAeroSurfaceDeploy)
             {
@@ -1405,7 +1410,12 @@ namespace Parsek
                 Vector3 stowedPos = ghostT.localPosition;
                 Quaternion stowedRot = ghostT.localRotation;
                 Vector3 stowedScale = ghostT.localScale;
-                Quaternion deployedRot = stowedRot * Quaternion.AngleAxis(deployAngleDegrees, Vector3.right);
+                // A control surface's side comes from its vessel, so an event without a recorded
+                // deflection keeps this pose; an airbrake's is stock's own.
+                Quaternion deployedRot = config.airbrake
+                    ? GhostPlaybackLogic.ComposeSurfaceDeployedRotation(
+                        stowedRot, deployAngleDegrees, SurfaceDeflectionComposition.Fixed)
+                    : stowedRot * Quaternion.AngleAxis(deployAngleDegrees, Vector3.right);
 
                 resolvedTransforms.Add(new DeployableTransformState
                 {
