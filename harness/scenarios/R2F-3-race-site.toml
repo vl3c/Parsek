@@ -21,6 +21,7 @@ steps = [
   { cmd = "MissionMark", args = { label = "race" }, expect = "OK" },
   { cmd = "RunTests", args = { category = "RaceSites" }, expect = "OK", budget = 240 },
   { cmd = "CaptureScreenshot", args = { label = "site3-ksc" }, expect = "OK" },
+  { cmd = "RunTests", args = { category = "ScratchGround" }, expect = "OK", budget = 120 },
   { cmd = "ListHandles", args = { kind = "sites" }, expect = "OK" },
   { cmd = "WarpToUT", args = { ut = "11200", maxRate = "1000" }, expect = "OK", budget = 120 },
   { cmd = "CaptureScreenshot", args = { label = "site3-ksc-later" }, expect = "OK" },
